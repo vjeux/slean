@@ -676,11 +676,17 @@ impl D {
                 "checks" => {
                     let _ = self.names(v);
                 }
-                "moreGlobalServerArgs"
-                | "moreServerArgs"
-                | "testDriverArgs"
-                | "lintDriverArgs"
-                | "keywords" => {
+                "testDriverArgs" => {
+                    if let Ok(a) = self.strings(v) {
+                        p.test_driver_args = a;
+                    }
+                }
+                "lintDriverArgs" => {
+                    if let Ok(a) = self.strings(v) {
+                        p.lint_driver_args = a;
+                    }
+                }
+                "moreGlobalServerArgs" | "moreServerArgs" | "keywords" => {
                     let _ = self.strings(v);
                 }
                 "releaseRepo" | "releaseRepo?" => {
@@ -693,8 +699,17 @@ impl D {
                         p.build_archive = Some(s);
                     }
                 }
-                "testDriver" | "testRunner" | "lintDriver" | "description" | "homepage"
-                | "license" => {
+                "testDriver" | "testRunner" => {
+                    if let Ok(s) = self.string(v) {
+                        p.test_driver = s;
+                    }
+                }
+                "lintDriver" => {
+                    if let Ok(s) = self.string(v) {
+                        p.lint_driver = s;
+                    }
+                }
+                "description" | "homepage" | "license" => {
                     let _ = self.string(v);
                 }
                 "licenseFiles" => {
@@ -719,7 +734,9 @@ impl D {
                     }
                 }
                 "builtinLint" | "builtinLint?" => {
-                    let _ = self.opt_bool(v);
+                    if let Ok(b) = self.opt_bool(v) {
+                        p.builtin_lint = b;
+                    }
                 }
                 _ => {}
             }
@@ -1170,6 +1187,11 @@ pub fn load_toml_config(input: &str, file_name: &str) -> Result<PackageConfig, V
         prefer_release_build: false,
         release_repo: None,
         build_archive: None,
+        test_driver: String::new(),
+        test_driver_args: Vec::new(),
+        builtin_lint: None,
+        lint_driver: String::new(),
+        lint_driver_args: Vec::new(),
         allow_import_all: false,
         bootstrap: false,
         enable_artifact_cache: None,

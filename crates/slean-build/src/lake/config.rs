@@ -312,6 +312,14 @@ pub struct PackageConfig {
     /// archive's file name (default `Lake.defaultBuildArchive`).
     pub release_repo: Option<String>,
     pub build_archive: Option<String>,
+    /// `testDriver` (`testRunner` before it) and `testDriverArgs`, `lintDriver` and
+    /// `lintDriverArgs`: what `lake test` and `lake lint` run (`Package.test`, `Package.lint`).
+    pub test_driver: String,
+    pub test_driver_args: Vec<String>,
+    pub lint_driver: String,
+    pub lint_driver_args: Vec<String>,
+    /// `builtinLint?`: whether `lake lint` runs Lake's builtin linting (Lake's, not native).
+    pub builtin_lint: Option<bool>,
     pub allow_import_all: bool,
     pub bootstrap: bool,
     pub enable_artifact_cache: Option<bool>,

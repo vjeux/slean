@@ -110,6 +110,10 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
     if matches!(inv.command.as_deref(), Some("exe" | "exec")) {
         return lake_exe(&inv, args);
     }
+    if matches!(inv.command.as_deref(), Some("test" | "lint")) {
+        let lint = inv.command.as_deref() == Some("lint");
+        return lake_test(&mut inv, args, lint);
+    }
     if inv.command.as_deref() != Some("build") {
         return Err(format!("command {}", inv.command.as_deref().unwrap_or("none")).into());
     }
@@ -159,11 +163,36 @@ fn run_build(plan: &Plan, inv: &Invocation) -> i32 {
 /// [`run_build`], or, for `exe`, as `lake exe` builds its executable: `mkBuildConfig`'s defaults,
 /// the monitor on standard error (Lake's `AnsiMode` then follows standard error) and no success
 /// summary (`showSuccess := false`).
+/// How [`run_build_mode`] reports: `lake build`'s (Lake's output on standard output, then its
+/// summary), an executable's before it runs (`lake exe`: on standard error, no summary when it
+/// succeeds), or a library test driver's (`Package.test`: on standard output, no summary when it
+/// succeeds).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BuildMode {
+    Build,
+    Exe,
+    TestLib,
+}
+
 fn run_build_as(plan: &Plan, inv: &Invocation, exe: bool) -> i32 {
+    run_build_mode(
+        plan,
+        inv,
+        if exe {
+            BuildMode::Exe
+        } else {
+            BuildMode::Build
+        },
+    )
+}
+
+fn run_build_mode(plan: &Plan, inv: &Invocation, mode: BuildMode) -> i32 {
+    let exe = mode == BuildMode::Exe;
+    let quiet_success = mode != BuildMode::Build;
     // `lake build` with no targets where the root package has no default targets: Lake warns
     // (unless `--allow-empty`), fails when warnings fail (`failLv`), else builds nothing
     // ("Nothing to build.", the empty plan's summary).
-    if !exe
+    if mode == BuildMode::Build
         && inv.args.is_empty()
         && plan.ws.root().config.default_targets.is_empty()
         && !inv.opts.allow_empty
@@ -231,7 +260,7 @@ fn run_build_as(plan: &Plan, inv: &Invocation, exe: bool) -> i32 {
     if report.ok() && report.built > 0 && !opts.no_build {
         crate::cli::refresh_region_archives(plan);
     }
-    if exe && report.ok() {
+    if quiet_success && report.ok() {
         return 0;
     }
     crate::cli::lake_summary(plan, &opts, &report)
@@ -253,22 +282,48 @@ fn lake_exe(inv: &Invocation, args: &[String]) -> Result<i32, Delegated> {
     let Some((spec, exe_args)) = inv.args.split_first() else {
         return Err("exe: no executable target".into());
     };
+    let loaded = load_recorded_or_toml(inv, "exe")?;
+    run_exe_target(inv, args, spec, exe_args, loaded)
+}
+
+/// The workspace of a command that does not describe it (`exe`, `test`, `lint`): its
+/// `lakefile.toml` files decoded, or a `lakefile.lean` workspace's recorded description (FR26);
+/// and whether its manifest is missing.
+fn load_recorded_or_toml(
+    inv: &Invocation,
+    what: &str,
+) -> Result<(Workspace, Toolchain, bool), Delegated> {
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
-    let (ws, toolchain, manifest_missing) = if needs_lake_loader(&dir) {
+    if needs_lake_loader(&dir) {
         // `-K`/`-R` change what the elaboration makes: not the recorded load's.
         if !inv.opts.other.is_empty() {
-            return Err("exe: lakefile.lean with -K/-R".into());
+            return Err(format!("{what}: lakefile.lean with -K/-R").into());
         }
-        let sysroot = lake_sysroot().ok_or("exe: no sysroot")?;
-        let key = super::describe_cache::key(&dir, &sysroot).ok_or("exe: no description key")?;
-        let text = super::describe_cache::lookup(&key).ok_or("exe: no recorded description")?;
-        let d =
-            super::offer::parse_description(&text).map_err(|e| format!("exe: description: {e}"))?;
+        let sysroot = lake_sysroot().ok_or_else(|| format!("{what}: no sysroot"))?;
+        let key = super::describe_cache::key(&dir, &sysroot)
+            .ok_or_else(|| format!("{what}: no description key"))?;
+        let text = super::describe_cache::lookup(&key)
+            .ok_or_else(|| format!("{what}: no recorded description"))?;
+        let d = super::offer::parse_description(&text)
+            .map_err(|e| format!("{what}: description: {e}"))?;
         let (ws, toolchain) = described_workspace(&d)?;
-        (ws, toolchain, false)
+        Ok((ws, toolchain, false))
     } else {
-        load_toml_workspace(&dir)?
-    };
+        load_toml_workspace(&dir)
+    }
+}
+
+/// [`lake_exe`]'s build and run of the executable `spec` (`exe` or `pkg/exe`) with `exe_args`,
+/// in the loaded workspace: Lake's `exe` (and `Package.test`/`Package.lint` with an executable
+/// driver).
+fn run_exe_target(
+    inv: &Invocation,
+    args: &[String],
+    spec: &str,
+    exe_args: &[String],
+    (ws, toolchain, manifest_missing): (Workspace, Toolchain, bool),
+) -> Result<i32, Delegated> {
+    let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
     // `parseExeTargetSpec`: `exe` or `pkg/exe`, an executable target (Lake reports anything else).
     let is_exe = match spec.split_once('/') {
         Some((pkg, e)) => ws.packages.iter().any(|p| {
@@ -289,13 +344,8 @@ fn lake_exe(inv: &Invocation, args: &[String]) -> Result<i32, Delegated> {
     if !inv.opts.no_build {
         super::cdn::fill_workspace(&ws, &toolchain);
     }
-    let plan = Plan::new_with(
-        ws,
-        toolchain,
-        std::slice::from_ref(spec),
-        fetch_opts(inv).as_ref(),
-    )
-    .map_err(|e| format!("plan: {e}"))?;
+    let plan = Plan::new_with(ws, toolchain, &[spec.to_string()], fetch_opts(inv).as_ref())
+        .map_err(|e| format!("plan: {e}"))?;
     artifact_cache_unconsulted(&plan)?;
     lake_dynlibs_fresh(&plan)?;
     let [exe] = plan.exes.as_slice() else {
@@ -311,6 +361,110 @@ fn lake_exe(inv: &Invocation, args: &[String]) -> Result<i32, Delegated> {
         return Ok(code);
     }
     Ok(spawn_with_env(&file, exe_args, &vars))
+}
+
+/// `lake test` and `lake lint` (Lake/CLI/Main.lean, `Package.test`/`Package.lint` in
+/// Lake/CLI/Actions.lean): the root package's driver (`pkg/driver` or `driver`,
+/// `Package.resolveDriver`) run natively when it is an executable (built as `lake exe` builds it,
+/// then run with the driver's configured arguments and those after `--`) or, for `test`, a library
+/// (built as `lake build` builds it, Lake's output on standard output, no summary when it
+/// succeeds). Anything else goes to Lake, which reports it: no driver, a script (a
+/// `lakefile.lean` package's), arguments before `--`, `lint`'s builtin linting.
+fn lake_test(inv: &mut Invocation, args: &[String], lint: bool) -> Result<i32, Delegated> {
+    let what = if lint { "lint" } else { "test" };
+    // `subArgs`: what follows `--`, which the command line's leading options may have read
+    // already (`lake test -- a b`), else among the command's arguments (`lake test -v -- a b`).
+    let (before, sub_args) = if let Some(i) = inv.opts.other.iter().position(|o| o == "--") {
+        inv.opts.other.remove(i);
+        (Vec::new(), std::mem::take(&mut inv.args))
+    } else {
+        match inv.args.iter().position(|a| a == "--") {
+            Some(i) => (inv.args[..i].to_vec(), inv.args[i + 1..].to_vec()),
+            None => (inv.args.clone(), Vec::new()),
+        }
+    };
+    inv.args = before;
+    inv.process_options().map_err(|_| "arguments")?;
+    if let Some(o) = unhandled_option(&inv.opts.other) {
+        return Err(format!("option {o}").into());
+    }
+    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
+        return Err("option -h/-J/-f".into());
+    }
+    // `noArgsRem`: Lake reports them.
+    if !inv.args.is_empty() {
+        return Err(format!("{what}: arguments before --").into());
+    }
+    let loaded = load_recorded_or_toml(inv, what)?;
+    let root = loaded.0.root();
+    let (driver, cfg_args) = if lint {
+        // (`builtinLint`, the package's or the command line's, is Lake's.)
+        if root.config.builtin_lint == Some(true) {
+            return Err("lint: builtin linting".into());
+        }
+        (
+            root.config.lint_driver.clone(),
+            root.config.lint_driver_args.clone(),
+        )
+    } else {
+        (
+            root.config.test_driver.clone(),
+            root.config.test_driver_args.clone(),
+        )
+    };
+    // `Package.resolveDriver`.
+    let (pkg_name, driver) = match driver.split('/').collect::<Vec<_>>()[..] {
+        [""] => return Err(format!("{what}: no driver configured").into()),
+        [p, d] => (p.to_string(), d.to_string()),
+        [d] => (root.base_name.to_string(), d.to_string()),
+        _ => return Err(format!("{what}: invalid driver").into()),
+    };
+    let Some(pkg) = loaded
+        .0
+        .packages
+        .iter()
+        .find(|p| p.base_name.to_string() == pkg_name)
+    else {
+        return Err(format!("{what}: unknown driver package").into());
+    };
+    // A script comes first (`pkg.scripts.find?`): only a `lakefile.lean` package has scripts,
+    // which no description lists.
+    if pkg.config_file.extension().and_then(|e| e.to_str()) == Some("lean") {
+        return Err(format!("{what}: a lakefile.lean package's driver may be a script").into());
+    }
+    let spec = format!("{pkg_name}/{driver}");
+    if pkg
+        .config
+        .lean_exes
+        .iter()
+        .any(|e| e.name.to_string() == driver)
+    {
+        let mut exe_args = cfg_args;
+        exe_args.extend(sub_args);
+        return run_exe_target(inv, args, &spec, &exe_args, loaded);
+    }
+    let is_lib = pkg
+        .config
+        .lean_libs
+        .iter()
+        .any(|l| l.name.to_string() == driver);
+    if lint || !is_lib || !cfg_args.is_empty() || !sub_args.is_empty() {
+        return Err(format!("{what}: driver {driver} is not covered").into());
+    }
+    let (ws, toolchain, manifest_missing) = loaded;
+    if !inv.opts.no_build {
+        super::cdn::fill_workspace(&ws, &toolchain);
+    }
+    let plan = Plan::new_with(ws, toolchain, &[spec], fetch_opts(inv).as_ref())
+        .map_err(|e| format!("plan: {e}"))?;
+    artifact_cache_unconsulted(&plan)?;
+    lake_dynlibs_fresh(&plan)?;
+    let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    if manifest_missing {
+        create_manifest(&dir, plan.ws.root())?;
+    }
+    log_native(args);
+    Ok(run_build_mode(&plan, inv, BuildMode::TestLib))
 }
 
 /// The toolchain of slean's `lake`: the Lean installed next to it (Lake's co-located install),

@@ -2175,6 +2175,90 @@ pub fn run(args: &Args) -> Result<(), String> {
             cx4.err
         ),
     );
+    // 51. `lake test` and `lake lint` natively (spec 031 FR30): a library test driver built as
+    // `lake build` builds it (on standard output, no summary), an executable test driver built and
+    // run with its configured arguments and those after `--` (its exit code Lake's), an executable
+    // lint driver the same way; each natively, with the output and exit code of Lake's own.
+    let td = scratch.join("test-drivers");
+    let mut td_wrong = Vec::new();
+    let td_case = |name: &str, lakefile: &str| -> Result<PathBuf, String> {
+        let mut dirs = Vec::new();
+        for side in ["native", "own"] {
+            let d = td.join(name).join(side);
+            self::write(&d.join("lakefile.toml"), lakefile)?;
+            self::write(&d.join("T.lean"), "def t := 1\n")?;
+            self::write(
+                &d.join("Main.lean"),
+                "def main (args : List String) : IO UInt32 := do\n  IO.println s!\"args {args}\"\n  return 3\n",
+            )?;
+            run_in(&d, &lake, &["update"], &native_env)?;
+            dirs.push(d);
+        }
+        Ok(td.join(name))
+    };
+    let td_log = td.join("native.log");
+    let td_log_arg = format!("lake-native={}", td_log.to_string_lossy());
+    for (name, lakefile, cmd) in [
+        (
+            "lib",
+            "name = \"t\"\ntestDriver = \"T\"\n\n[[lean_lib]]\nname = \"T\"\n",
+            &["test"][..],
+        ),
+        (
+            "exe",
+            "name = \"t\"\ntestDriver = \"tst\"\ntestDriverArgs = [\"x\"]\n\n[[lean_exe]]\nname = \"tst\"\nroot = \"Main\"\n",
+            &["test", "--", "y", "z"][..],
+        ),
+        (
+            "lint",
+            "name = \"t\"\nlintDriver = \"t/lnt\"\n\n[[lean_exe]]\nname = \"lnt\"\nroot = \"Main\"\n",
+            &["lint", "--", "q"][..],
+        ),
+    ] {
+        let base = td_case(name, lakefile)?;
+        for round in ["first", "again"] {
+            let _ = std::fs::remove_file(&td_log);
+            let native = run_in(
+                &base.join("native"),
+                &lake,
+                cmd,
+                &[native_env[0], ("SLEAN_LOG", td_log_arg.as_str())],
+            )?;
+            let path = std::fs::read_to_string(&td_log).unwrap_or_default();
+            let own = run_in(
+                &base.join("own"),
+                &lake,
+                cmd,
+                &[native_env[0], ("SLEAN_OFF", "lake-native")],
+            )?;
+            let same = without_totals(comparable(&native, &base.join("native")))
+                == without_totals(comparable(&own, &base.join("own")))
+                && native.code == own.code;
+            if !same
+                || !path
+                    .lines()
+                    .last()
+                    .is_some_and(|l| l.starts_with("native:"))
+            {
+                td_wrong.push(format!(
+                    "{name} ({round}, lake {}): {path}native exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
+                    cmd.join(" "),
+                    native.code,
+                    native.out,
+                    native.err,
+                    own.code,
+                    own.out,
+                    own.err
+                ));
+            }
+        }
+    }
+    step(
+        51,
+        "lake test and lake lint natively, with Lake's own output (FR30)",
+        td_wrong.is_empty(),
+        td_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
