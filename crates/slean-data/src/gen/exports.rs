@@ -9807,6 +9807,7 @@ lean_obj::export! {
         l_Lean_Expr_lt___boxed = lean_expr_lt(O borrowed, O borrowed) -> u8; // Lean.Expr.lt (boxed, over its extern symbol)
         l_Lean_Expr_mkAppData___boxed = lean_expr_mk_app_data(u64, u64) -> u64; // Lean.Expr.mkAppData (boxed, over its extern symbol)
         l_Lean_Expr_instantiateRev___boxed = lean_expr_instantiate_rev(O borrowed, O borrowed) -> O; // Lean.Expr.instantiateRev (boxed, over its extern symbol)
+        l_Lean_BinderInfo_toUInt64___boxed = lean_uint8_to_uint64(u8) -> u64; // Lean.BinderInfo.toUInt64 (boxed, over its extern symbol)
         l_Lean_Expr_dbgToString___boxed = lean_expr_dbg_to_string(O borrowed) -> O; // Lean.Expr.dbgToString (boxed, over its extern symbol)
         l_Lean_Expr_instantiate1___boxed = lean_expr_instantiate1(O borrowed, O borrowed) -> O; // Lean.Expr.instantiate1 (boxed, over its extern symbol)
         l_Lean_Expr_instantiateRange___boxed = lean_expr_instantiate_range(O borrowed, O borrowed, O borrowed, O borrowed) -> O; // Lean.Expr.instantiateRange (boxed, over its extern symbol)

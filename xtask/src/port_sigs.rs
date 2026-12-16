@@ -567,8 +567,10 @@ fn runtime_defined_symbols(text: &str) -> BTreeSet<String> {
     out
 }
 
-/// The `fn lean_<name>(` items of `lean_h_exports.rs`'s text (its definitions and its
-/// `twin_exports!` list).
+/// The `lean_` functions `lean_h_exports.rs`'s text exports: its `fn lean_<name>(` items (its
+/// definitions, the `obj_exports!` and `twin_exports!` items), and the names its list macros
+/// (`float_exports!`, `uint_exports!`, `sint_exports!`, ...: an invocation of one of its own macros
+/// with no `fn` item) each expand into a `#[no_mangle]` function.
 fn lean_h_export_names(text: &str) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     for line in text.lines() {
@@ -583,6 +585,59 @@ fn lean_h_export_names(text: &str) -> BTreeSet<String> {
             }
             rest = &tail[end..];
         }
+    }
+    let ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    // The file's own macros: an invocation of another (`assert_eq!` in its tests) exports nothing.
+    let local: BTreeSet<&str> = text
+        .lines()
+        .filter_map(|l| l.trim_start().strip_prefix("macro_rules! "))
+        .map(|r| r.split(|c: char| !ident(c)).next().unwrap_or(""))
+        .filter(|n| !n.is_empty())
+        .collect();
+    let mut at = 0;
+    while at < text.len() {
+        let line_end = text[at..].find('\n').map_or(text.len(), |i| at + i);
+        let line = &text[at..line_end];
+        let start = at + (line.len() - line.trim_start().len());
+        at = line_end + 1;
+        // An invocation of one of the file's macros opening a line: `name!(` or `name! {`.
+        let s = &text[start..line_end];
+        let Some(bang) = s.find('!') else { continue };
+        if !local.contains(&s[..bang]) {
+            continue;
+        }
+        let Some(open) = s[bang + 1..].trim_start().chars().next() else {
+            continue;
+        };
+        let close = match open {
+            '(' => ')',
+            '{' => '}',
+            _ => continue,
+        };
+        let body_start = start + bang + 1 + s[bang + 1..].find(open).unwrap_or(0) + 1;
+        let mut depth = 1usize;
+        let mut body_end = text.len();
+        for (k, c) in text[body_start..].char_indices() {
+            if c == open {
+                depth += 1;
+            } else if c == close {
+                depth -= 1;
+                if depth == 0 {
+                    body_end = body_start + k;
+                    break;
+                }
+            }
+        }
+        let body = &text[body_start..body_end];
+        if body.split(|c: char| !ident(c)).any(|w| w == "fn") {
+            continue;
+        }
+        for w in body.split(|c: char| !ident(c)) {
+            if w.starts_with("lean_") {
+                out.insert(w.to_string());
+            }
+        }
+        at = at.max(body_end);
     }
     out
 }
@@ -1160,16 +1215,42 @@ mod tests {
         assert!(!names.contains("lean_imported"));
     }
 
-    /// spec 016 FR35: the runtime's exported lean.h functions are read from both forms
-    /// `lean_h_exports.rs` writes them in.
+    /// spec 016 FR35: the runtime's exported lean.h functions are read from every form
+    /// `lean_h_exports.rs` writes them in: its functions, its `fn` item macros and its list macros
+    /// (spec 002 FR29: `Float.add`'s and `UInt8.log2`'s boxed forms are built over
+    /// `lean_float_add` and `lean_uint8_log2`, which `float_exports!` and `uint_exports!` define).
     #[test]
     fn the_runtime_s_lean_h_exports_are_read() {
         let text = "    fn lean_thunk_get_own(t: b_lean_obj_arg) -> lean_obj_res {\n\
                     twin_exports! {\n    fn lean_mk_thunk(c: lean_obj_arg) -> lean_obj_res;\n}\n\
-                    // fn lean_not_a_fn\n";
+                    // fn lean_not_a_fn\n\
+                    macro_rules! float_exports {\n    ($t:ty, $($n:ident),*) => { lean_in_a_rule };\n}\n\
+                    macro_rules! uint_exports {\n    ($($t:ty: $($n:ident),*;)*) => {};\n}\n\
+                    float_exports!(f64, lean_float_add,\n    lean_float_to_uint8: u8);\n\
+                    uint_exports! {\n    u8: lean_uint8_log2, lean_uint8_to_float;\n}\n\
+                    obj_exports! {\n    fn lean_int8_of_int(a: b_lean_obj_arg) -> u8 {\n        \
+                    lean_int8_of_big_int(a) as u8\n    }\n}\n\
+                    #[test]\nfn t() {\n    assert_eq!(lean_not_exported(0), 0);\n}\n";
         let names = super::lean_h_export_names(text);
         assert!(names.contains("lean_thunk_get_own") && names.contains("lean_mk_thunk"));
         assert!(!names.contains("lean_not_a_fn"));
+        for n in [
+            "lean_float_add",
+            "lean_float_to_uint8",
+            "lean_uint8_log2",
+            "lean_uint8_to_float",
+            "lean_int8_of_int",
+        ] {
+            assert!(names.contains(n), "{n}: {names:?}");
+        }
+        for n in [
+            "lean_in_a_rule",
+            "lean_int8_of_big_int",
+            "lean_obj_arg",
+            "lean_not_exported",
+        ] {
+            assert!(!names.contains(n), "{n}: {names:?}");
+        }
     }
 
     use super::ordered_imports;

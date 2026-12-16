@@ -263,6 +263,26 @@ conv_exports! {
     lean_bool_to_uint32: u8 => u8 => u32 => u32;
     lean_bool_to_uint64: u8 => u8 => u64 => u64;
     lean_bool_to_usize: u8 => u8 => usize => usize;
+    lean_uint8_to_uint16: u8 => u8 => u16 => u16;
+    lean_uint8_to_uint32: u8 => u8 => u32 => u32;
+    lean_uint8_to_uint64: u8 => u8 => u64 => u64;
+    lean_uint8_to_usize: u8 => u8 => usize => usize;
+    lean_uint16_to_uint8: u16 => u16 => u8 => u8;
+    lean_uint16_to_uint32: u16 => u16 => u32 => u32;
+    lean_uint16_to_uint64: u16 => u16 => u64 => u64;
+    lean_uint16_to_usize: u16 => u16 => usize => usize;
+    lean_uint32_to_uint8: u32 => u32 => u8 => u8;
+    lean_uint32_to_uint16: u32 => u32 => u16 => u16;
+    lean_uint32_to_uint64: u32 => u32 => u64 => u64;
+    lean_uint32_to_usize: u32 => u32 => usize => usize;
+    lean_uint64_to_uint8: u64 => u64 => u8 => u8;
+    lean_uint64_to_uint16: u64 => u64 => u16 => u16;
+    lean_uint64_to_uint32: u64 => u64 => u32 => u32;
+    lean_uint64_to_usize: u64 => u64 => usize => usize;
+    lean_usize_to_uint8: usize => usize => u8 => u8;
+    lean_usize_to_uint16: usize => usize => u16 => u16;
+    lean_usize_to_uint32: usize => usize => u32 => u32;
+    lean_usize_to_uint64: usize => usize => u64 => u64;
 }
 
 /// The unsigned fixed-width integers' `log2` (0 for 0 and 1) and conversions to floats.
@@ -291,6 +311,59 @@ uint_exports! {
     u32: lean_uint32_log2, lean_uint32_to_float, lean_uint32_to_float32;
     u64: lean_uint64_log2, lean_uint64_to_float, lean_uint64_to_float32;
     usize: lean_usize_log2, lean_usize_to_float, lean_usize_to_float32;
+}
+
+/// The unsigned fixed-width integers' arithmetic, bitwise operations and comparisons (`lean.h`'s
+/// `static inline` functions, wrapping, a division by 0 giving 0 and a remainder by 0 its
+/// dividend, a shift by its amount modulo the width), exported over `lean.rs`'s twins: the boxed
+/// forms of the `@[extern]` declarations over them are built in Rust over these symbols (spec 002
+/// FR29: `UInt8.add`'s boxed form calls `lean_uint8_add`).
+macro_rules! uint_op_exports {
+    ($($t:ty: $($bin:ident),*; $($un:ident),*; $($cmp:ident),*;)*) => {
+        $(
+            $(
+                #[unsafe(no_mangle)]
+                pub extern "C" fn $bin(a1: $t, a2: $t) -> $t {
+                    crate::lean::$bin(a1, a2)
+                }
+            )*
+            $(
+                #[unsafe(no_mangle)]
+                pub extern "C" fn $un(a: $t) -> $t {
+                    crate::lean::$un(a)
+                }
+            )*
+            $(
+                #[unsafe(no_mangle)]
+                pub extern "C" fn $cmp(a1: $t, a2: $t) -> u8 {
+                    crate::lean::$cmp(a1, a2)
+                }
+            )*
+        )*
+    };
+}
+
+uint_op_exports! {
+    u8: lean_uint8_add, lean_uint8_sub, lean_uint8_mul, lean_uint8_div, lean_uint8_mod,
+        lean_uint8_land, lean_uint8_lor, lean_uint8_xor, lean_uint8_shift_left,
+        lean_uint8_shift_right; lean_uint8_complement, lean_uint8_neg; lean_uint8_dec_eq,
+        lean_uint8_dec_lt, lean_uint8_dec_le;
+    u16: lean_uint16_add, lean_uint16_sub, lean_uint16_mul, lean_uint16_div, lean_uint16_mod,
+        lean_uint16_land, lean_uint16_lor, lean_uint16_xor, lean_uint16_shift_left,
+        lean_uint16_shift_right; lean_uint16_complement, lean_uint16_neg; lean_uint16_dec_eq,
+        lean_uint16_dec_lt, lean_uint16_dec_le;
+    u32: lean_uint32_add, lean_uint32_sub, lean_uint32_mul, lean_uint32_div, lean_uint32_mod,
+        lean_uint32_land, lean_uint32_lor, lean_uint32_xor, lean_uint32_shift_left,
+        lean_uint32_shift_right; lean_uint32_complement, lean_uint32_neg; lean_uint32_dec_eq,
+        lean_uint32_dec_lt, lean_uint32_dec_le;
+    u64: lean_uint64_add, lean_uint64_sub, lean_uint64_mul, lean_uint64_div, lean_uint64_mod,
+        lean_uint64_land, lean_uint64_lor, lean_uint64_xor, lean_uint64_shift_left,
+        lean_uint64_shift_right; lean_uint64_complement, lean_uint64_neg; lean_uint64_dec_eq,
+        lean_uint64_dec_lt, lean_uint64_dec_le;
+    usize: lean_usize_add, lean_usize_sub, lean_usize_mul, lean_usize_div, lean_usize_mod,
+        lean_usize_land, lean_usize_lor, lean_usize_xor, lean_usize_shift_left,
+        lean_usize_shift_right; lean_usize_complement, lean_usize_neg; lean_usize_dec_eq,
+        lean_usize_dec_lt, lean_usize_dec_le;
 }
 
 /// `Float` and `Float32`: IEEE arithmetic and comparisons; conversions to integers saturate, NaN
@@ -737,6 +810,22 @@ mod tests {
         assert_eq!(lean_uint64_log2(u64::MAX), 63);
         assert_eq!(lean_int8_to_float(0xff), -1.0);
     }
+
+    /// spec 010 FR25, spec 002 FR29: the unsigned operations and width conversions are exported
+    /// under `lean.h`'s names with its semantics (wrapping, a division by 0 giving 0 and a
+    /// remainder by 0 its dividend, a shift by its amount modulo the width, casts that truncate):
+    /// the symbols the boxed forms of their `@[extern]` declarations call.
+    #[test]
+    fn unsigned_operations_are_exported_with_lean_h_s_semantics() {
+        assert_eq!(lean_uint8_add(250, 10), 4);
+        assert_eq!(lean_uint16_div(7, 0), 0);
+        assert_eq!(lean_uint32_mod(7, 0), 7);
+        assert_eq!(lean_uint64_shift_left(1, 65), 2);
+        assert_eq!(lean_usize_neg(1), usize::MAX);
+        assert_eq!(lean_uint8_dec_le(3, 3), 1);
+        assert_eq!(lean_uint16_to_uint8(0x1ff), 0xff);
+        assert_eq!(lean_usize_to_uint64(usize::MAX), u64::MAX);
+    }
 }
 
 /// The functions `lean.rs` already has as Rust twins, exported under `lean.h`'s names.
@@ -797,4 +886,9 @@ twin_exports! {
     fn lean_task_map(f: lean_obj_arg, t: lean_obj_arg, prio: lean_obj_arg, sync: u8) -> lean_obj_res;
     fn lean_task_spawn(c: lean_obj_arg, prio: lean_obj_arg) -> lean_obj_res;
     fn lean_thunk_pure(v: lean_obj_arg) -> lean_obj_res;
+    fn lean_uint8_of_nat(a: b_lean_obj_arg) -> u8;
+    fn lean_uint16_of_nat(a: b_lean_obj_arg) -> u16;
+    fn lean_uint32_of_nat(a: b_lean_obj_arg) -> u32;
+    fn lean_uint64_of_nat(a: b_lean_obj_arg) -> u64;
+    fn lean_usize_of_nat(a: b_lean_obj_arg) -> usize;
 }
