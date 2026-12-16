@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5e940088b1bdba61
+//! ports.txt fingerprint: f507e56a6f310aa6
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -1331,10 +1331,6 @@ lean_obj::export! {
         l_inline___redArg___boxed(O) -> O; // inline._redArg (boxed)
         l_instBEqOption(O, O) -> O; // instBEqOption def (Erased, Object) : Object
         l_instBEqOption___redArg(O) -> O; // instBEqOption._redArg def (Object) : Object
-        l_instBEqOption_beq(O, O, O, O) -> u8; // instBEqOption.beq def (Erased, Object, TObject, TObject) : UInt8
-        l_instBEqOption_beq___boxed(O, O, O, O) -> O; // instBEqOption.beq (boxed)
-        l_instBEqOption_beq___redArg(O, O, O) -> u8; // instBEqOption.beq._redArg def (Object, TObject, TObject) : UInt8
-        l_instBEqOption_beq___redArg___boxed(O, O, O) -> O; // instBEqOption.beq._redArg (boxed)
         l_instBEqProd(O, O, O, O) -> O; // instBEqProd def (Erased, Erased, Object, Object) : Object
         l_instBEqProd___redArg(O, O) -> O; // instBEqProd._redArg def (Object, Object) : Object
         l_instDecidableDite(O, O, O, u8, O, O) -> u8; // instDecidableDite def (Erased, Erased, Erased, UInt8, Object, Object) : UInt8
@@ -1433,6 +1429,11 @@ lean_obj::export! {
     aliases [];
     globals [l_Task_Priority_dedicated, l_Task_Priority_default, l_Task_Priority_max, l_instInhabitedNonScalar, l_instInhabitedNonScalar_default, l_instInhabitedPNonScalar, l_instInhabitedPNonScalar_default, l_instInhabitedPUnit, l_instInhabitedProp, l_instInhabitedTrue, l_instTransIff];
     scalar_globals [l_instDecidableFalse: u8, l_instDecidableTrue: u8];
+    port "instBEqOption.beq" = crate::derived::inst_beq_option_beq {
+        fn l_instBEqOption_beq(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::Option<lean_obj::Obj>, x3: lean_types::Option<lean_obj::Obj>) -> bool;
+        boxed l_instBEqOption_beq___boxed;
+        red_arg l_instBEqOption_beq___redArg(x1, x2, x3) boxed l_instBEqOption_beq___redArg___boxed;
+    }
     port "flip" = crate::core_data::init::core::flip {
         fn l_flip(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_flip___redArg(x3, x4, x5);
@@ -1901,8 +1902,6 @@ lean_obj::export! {
         l___private_Init_Data_Array_Basic_0__Array_findSomeRevM_x3f_find(O, O, O, O, O, O, O, O) -> O; // _private.Init.Data.Array.Basic.0.Array.findSomeRevM?.find def (Erased, Erased, Erased, Object, TObject, Object, @& TObject, Erased) : TObject
         l___private_Init_Data_Array_Basic_0__Array_findSomeRevM_x3f_find___boxed(O, O, O, O, O, O, O, O) -> O; // _private.Init.Data.Array.Basic.0.Array.findSomeRevM?.find (boxed)
         l___private_Init_Data_Array_Basic_0__Array_firstM_go(O, O, O, O, O, O, O) -> O; // _private.Init.Data.Array.Basic.0.Array.firstM.go def (Erased, Erased, Erased, Object, TObject, Object, TObject) : TObject
-        l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop(O, O, O, O, O, O, usize, usize, O) -> O; // _private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop def (Erased, Erased, Erased, Object, Object, TObject, USize, USize, TObject) : TObject
-        l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___boxed(O, O, O, O, O, O, O, O, O) -> O; // _private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop (boxed)
         l___private_Init_Data_Array_Basic_0__Array_insertIdx_loop(O, O, O, O) -> O; // _private.Init.Data.Array.Basic.0.Array.insertIdx.loop def (Erased, @& TObject, Object, TObject) : Object
         l___private_Init_Data_Array_Basic_0__Array_insertIdx_loop___boxed(O, O, O, O) -> O; // _private.Init.Data.Array.Basic.0.Array.insertIdx.loop (boxed)
         l___private_Init_Data_Array_Basic_0__Array_mapFinIdxMUnsafe_map(O, O, O, O, O, O, usize, usize, O) -> O; // _private.Init.Data.Array.Basic.0.Array.mapFinIdxMUnsafe.map def (Erased, Erased, Erased, Object, @& Object, TObject, USize, USize, Object) : TObject
@@ -1979,6 +1978,11 @@ lean_obj::export! {
         fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: usize, x6: usize, x7: lean_obj::LArray<lean_types::init::core::NonScalar>) -> lean_obj::Obj;
         boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___boxed;
         red_arg l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___redArg(x3, x4, x5, x6, x7) boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___redArg___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop" = crate::core_data::init::data::array::basic::array_for_in_prime_unsafe_loop {
+        fn l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::LArray<lean_obj::Obj>, x5: lean_obj::Obj, x6: usize, x7: usize, x8: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___boxed;
+        red_arg l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___redArg(x3, x4, x5, x6, x7, x8) boxed l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___redArg___boxed;
     }
     global l_Array_instFunctor = crate::gen_constants::c_l_array_instfunctor;
     global l_Array_back___auto__1 = crate::gen_constants::c_l_array_back_auto_1;
