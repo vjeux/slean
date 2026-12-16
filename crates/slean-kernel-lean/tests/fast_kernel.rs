@@ -29,6 +29,7 @@ const UNCHECKED_INDUCTIVES: &str = "fast_kernel_unchecked_inductives.lean";
 const QUERIES: &str = "fast_kernel_queries.lean";
 const EXCEPTIONS: &str = "fast_kernel_exceptions.lean";
 const EXCEPTION_ENV: &str = "fast_kernel_exception_env.lean";
+const NAT_SIZE: &str = "fast_kernel_nat_size.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -921,5 +922,51 @@ fn an_inductive_blocks_rejection_holds_its_declared_types() {
     let _ = std::fs::remove_file(&log);
     for l in census.lines() {
         assert!(!l.contains("reject"), "{census}");
+    }
+}
+
+/// spec 014 FR29, FR31: with LEAN_NAT_MAX_SIZE=16, the numerals a `Kernel.whnf` computes are
+/// bounded as Lean's kernel bounds them, refused with its messages, and a numeral past a machine
+/// word is given back: the reference's output, and no query left to it.
+#[test]
+fn numerals_are_bounded_as_lean_bounds_them() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-nat-size-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        NAT_SIZE,
+        &[
+            ("LEAN_NAT_MAX_SIZE", "16".into()),
+            ("SLEAN_LOG", format!("fast-kernel-all={}", log.display())),
+        ],
+    );
+    let reference = run(
+        &lean,
+        NAT_SIZE,
+        &[
+            ("LEAN_NAT_MAX_SIZE", "16".into()),
+            ("SLEAN_KERNEL", "ref".into()),
+        ],
+    );
+    assert_eq!(nbe, reference);
+    for line in [
+        "18446744073709551616",
+        "refused a `Nat` numeral because its size exceeds the maximum",
+        "refused to evaluate `Nat.pow` because the result would exceed",
+        "does not fit in a 32-bit unsigned integer",
+    ] {
+        assert!(nbe.contains(line), "{nbe}");
+    }
+    let census = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    for l in census.lines() {
+        assert!(!l.contains("Kernel."), "{census}");
     }
 }

@@ -230,6 +230,9 @@ fn pair_key(a: ExprId, b: ExprId) -> u64 {
 /// The size in bytes of a natural number, as Lean's `lean_nat_size_in_bytes` bounds it.
 /// The bytes Lean counts for a numeral (`lean_nat_size_in_bytes`): eight per 64-bit limb, eight
 /// for a small one.
+/// Lean's kernel's refusal of a numeral past `LEAN_NAT_MAX_SIZE` (spec 014 FR31: its words).
+const NAT_TOO_BIG: &str = "the kernel refused a `Nat` numeral because its size exceeds the maximum; increase the LEAN_NAT_MAX_SIZE environment variable to allow it";
+
 pub(crate) fn nat_bytes(v: &BigUint) -> usize {
     (v.bits() as usize).div_ceil(64).max(1) * 8
 }
@@ -1386,13 +1389,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     fn infer_uncached(&mut self, e: ExprId, node: ExprNode, infer_only: bool) -> R<ExprId> {
         match node.view() {
-            ExprView::NatSmall(_) => self.lit_type(true, infer_only),
+            // `infer_lit`: a numeral's size is checked as it enters the kernel.
+            ExprView::NatSmall(v) => {
+                self.check_nat_size(nat_bytes(&BigUint::from(v)))?;
+                self.lit_type(true, infer_only)
+            }
             ExprView::NatBig(n) => {
-                if nat_bytes(self.st.nat(n)) > nat_max_size() {
-                    return reject(
-                        "the kernel refused a `Nat` numeral because its size exceeds the maximum",
-                    );
-                }
+                self.check_nat_size(nat_bytes(self.st.nat(n)))?;
                 self.lit_type(true, infer_only)
             }
             ExprView::Str(_) => self.lit_type(false, infer_only),
@@ -2451,9 +2454,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     fn check_nat_size(&self, bytes: usize) -> R<()> {
         if bytes > nat_max_size() {
-            return reject(
-                "the kernel refused a `Nat` numeral because its size exceeds the maximum",
-            );
+            return reject_other(NAT_TOO_BIG);
         }
         Ok(())
     }
@@ -2461,7 +2462,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     fn count_arg(&self, v: &BigUint, op: &str) -> R<u32> {
         match v.to_u32() {
             Some(k) => Ok(k),
-            None => reject(format!(
+            None => reject_other(format!(
                 "the kernel refused to evaluate `{op}` because its second argument does not fit in a 32-bit unsigned integer"
             )),
         }
@@ -2537,8 +2538,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             3 => {
                 let k = self.count_arg(&v2, "Nat.pow")?;
                 if v1 > BigUint::one() && k != 0 && nat_bytes(&v1) > nat_max_size() / k as usize {
-                    return reject(
-                        "the kernel refused to evaluate `Nat.pow` because the result would exceed the maximum numeral size",
+                    return reject_other(
+                        "the kernel refused to evaluate `Nat.pow` because the result would exceed the maximum numeral size; increase the LEAN_NAT_MAX_SIZE environment variable to allow it",
                     );
                 }
                 v1.pow(k)

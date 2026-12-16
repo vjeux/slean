@@ -2387,6 +2387,11 @@ impl<'t, T: Terms> Enc<'t, T> {
                     )
                 }
                 ExprView::NatSmall(k) => mk_lit(&mk_literal_nat(Nat::from_u64(k))),
+                ExprView::NatBig(n) => {
+                    let digits = self.t.nat(n).to_u64_digits();
+                    let v = lean_obj::Value::into_obj(lean_obj::Nat::from_limbs(&digits));
+                    mk_lit(&mk_literal_nat(v))
+                }
                 ExprView::Str(s) => {
                     mk_lit(&Obj::mk_cnstr(1, &[&crate::obj::mk_string(self.t.str(s))]))
                 }
