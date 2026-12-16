@@ -1202,6 +1202,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         vec(&mut self.lctx, 1 << 10);
         vec(&mut self.in_scope, 1 << 10);
         vec(&mut self.scope, 1 << 10);
+        vec(&mut self.undo, 1 << 12);
         if self.big_index.capacity() > 1 << 18 {
             self.big_index = HashTable::with_capacity(1 << 16);
         }
@@ -1294,7 +1295,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let envs =
             vec(&self.envs) + vec(&self.frame_vals) + self.env_index.bytes() + map(&self.collapsed);
         let overlay = self.st.local_bytes() + vec(&self.lctx);
-        let caches = self.eval_memo.bytes()
+        // The regions' undo log and the filter of what their rollbacks forgot (FR30): a worker
+        // whose regions logged hundreds of millions of writes kept their room for the rest of the
+        // run, unseen by the heavy gate.
+        let caches = vec(&self.undo)
+            + vec(&self.forgotten)
+            + self.eval_memo.bytes()
             + self.infer_memo.iter().map(MemoMap::bytes).sum::<usize>()
             + self.deq_memo.bytes()
             + self.deq_fail.bytes()
@@ -3153,6 +3159,21 @@ mod buffers_tests {
             usize::MAX,
             "computed again at length: no more rollbacks"
         );
+    }
+
+    /// spec 014 FR30: the regions' undo log counts in a worker's bytes, and its room goes back
+    /// with its session.
+    #[test]
+    fn the_undo_log_counts_and_gives_its_room_back() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let before = w.held_bytes()[3];
+        w.undo.reserve(1 << 20);
+        let entry = std::mem::size_of::<super::region::Undo>();
+        assert!(w.held_bytes()[3] >= before + (1 << 20) * entry, "counted");
+        w.reset_session();
+        assert!(w.undo.capacity() <= 4 << 12, "given back");
     }
 
     /// spec 014 FR28: a session's big numbers count in its bytes by their digits, until the
