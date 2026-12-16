@@ -1493,6 +1493,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// FR28): its session was reset, its room given back.
     #[cold]
     #[inline(never)]
+    /// Whether this worker holds room of its run's heavy gate (spec 014 FR28).
+    pub(crate) fn holds_heavy(&self) -> bool {
+        self.heavy.as_deref().is_some_and(|c| c.ticket != 0)
+    }
+
     pub(crate) fn heavy_release(&mut self) {
         if let Some(claim) = self.heavy.as_deref_mut() {
             claim.release();
@@ -3149,6 +3154,24 @@ mod buffers_tests {
             usize::MAX,
             "computed again at length: no more rollbacks"
         );
+    }
+
+    /// spec 014 FR28: a worker holding room of the heavy gate (a deferred declaration checked
+    /// again) gives it back with its session.
+    #[test]
+    fn a_resumed_declaration_gives_its_room_back_with_its_session() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let gate = std::sync::Arc::new(super::heavy::HeavyGate::new(1 << 30));
+        w.set_heavy_gate(Some(gate.clone()));
+        assert!(!w.holds_heavy());
+        assert!(gate.try_reserve(7, 64 << 20));
+        w.heavy_resume(7, 64 << 20);
+        assert!(w.holds_heavy());
+        w.reset_session();
+        assert!(!w.holds_heavy());
+        assert_eq!(gate.held(), (0, 0), "its room is back");
     }
 
     /// spec 014 FR28: a session's big numbers count in its bytes by their digits, until the

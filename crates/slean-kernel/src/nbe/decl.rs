@@ -918,8 +918,12 @@ fn check_nbe_impl<
                             // check, its grown room given back (spec 014 FR17): a worker that
                             // checked a heavy declaration may take no other for long (the last
                             // of a run), and held its memory meanwhile (gruszka-verify, FLT at
-                            // 32 workers, Dec 14).
-                            if w.vk.session_full() {
+                            // 32 workers, Dec 14). So is the session of a declaration holding room of
+                            // the heavy gate, which gives it back: a deferred declaration checked
+                            // again in a session under its size kept its reservation for the rest
+                            // of the run (17 such held 38 GiB of a 45 GiB budget while one worker
+                            // ran, the CFSG check, gruszka-verify, Dec 16).
+                            if w.vk.session_full() || w.vk.holds_heavy() {
                                 w.vk.reset_session();
                             }
                             if let Some(t) = t {
