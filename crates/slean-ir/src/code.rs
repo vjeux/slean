@@ -304,6 +304,14 @@ pub struct Code {
 }
 
 impl Code {
+    /// Whether this code was compiled from a persistent `Decl` object: an imported declaration's
+    /// (read from its module's file), not one of the module being elaborated.
+    pub fn is_imported(&self) -> bool {
+        // SAFETY: the code keeps its `Decl` object alive (`origin`).
+        self.origin != 0
+            && unsafe { crate::abi::lean_is_persistent(self.origin as crate::abi::Obj) }
+    }
+
     /// The native code callers should use: the thoroughly compiled version once there is one, else
     /// the code compiled just in time, if any.
     pub fn jit_code(&self) -> Option<JitCode> {

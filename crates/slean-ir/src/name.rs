@@ -273,6 +273,18 @@ fn escape_part(s: &str) -> Option<String> {
 /// `String.Internal.mangle`.
 pub fn mangle_str(s: &str) -> String {
     let mut r = String::with_capacity(s.len());
+    mangle_str_into(s, &mut r);
+    r
+}
+
+/// `String.Internal.mangle s`, appended to `r`. A component of letters and digits only (most of
+/// them) is copied whole (spec 015 FR34: the interpreter mangles the name of every constant it
+/// loads to look its symbol up).
+fn mangle_str_into(s: &str, r: &mut String) {
+    if s.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        r.push_str(s);
+        return;
+    }
     for c in s.chars() {
         let v = c as u32;
         if c.is_ascii_alphanumeric() {
@@ -287,7 +299,6 @@ pub fn mangle_str(s: &str) -> String {
             let _ = write!(r, "_U{v:08x}");
         }
     }
-    r
 }
 
 fn check_lower_hex(k: usize, s: &[u8]) -> bool {
@@ -318,27 +329,28 @@ fn need_disambiguation(prev: &[Comp], next: &str) -> bool {
         || check_disambiguation(next.as_bytes())
 }
 
-/// `Name.mangleAux`.
+/// `Name.mangleAux`, appended to `r`: each component is mangled in place, and the disambiguating
+/// `00` inserted before it when its mangled form needs one.
 fn mangle_aux(n: &[Comp], r: &mut String) {
     let Some((last, init)) = n.split_last() else {
         return;
     };
     match last {
         Comp::Str(s) => {
-            let m = mangle_str(s);
             if init.is_empty() {
-                if check_disambiguation(m.as_bytes()) {
-                    r.push_str("00");
+                let start = r.len();
+                mangle_str_into(s, r);
+                if check_disambiguation(&r.as_bytes()[start..]) {
+                    r.insert_str(start, "00");
                 }
-                r.push_str(&m);
             } else {
                 mangle_aux(init, r);
-                r.push_str(if need_disambiguation(init, &m) {
-                    "_00"
-                } else {
-                    "_"
-                });
-                r.push_str(&m);
+                r.push('_');
+                let start = r.len();
+                mangle_str_into(s, r);
+                if need_disambiguation(init, &r[start..]) {
+                    r.insert_str(start, "00");
+                }
             }
         }
         Comp::Num(i) => {
@@ -466,5 +478,71 @@ mod tests {
             module_init_fn_name(&n("Mathlib.Tactic"), Some("mathlib"), IrPhases::Comptime),
             "meta_initialize_mathlib_Mathlib_Tactic"
         );
+    }
+
+    /// `Name.mangleAux` as Lean writes it, one string per component (the reference for
+    /// [`mangle_aux`], which mangles in place).
+    fn reference_mangle(n: &[Comp]) -> String {
+        let Some((last, init)) = n.split_last() else {
+            return String::new();
+        };
+        match last {
+            Comp::Str(s) => {
+                let m = mangle_str(s);
+                if init.is_empty() {
+                    if check_disambiguation(m.as_bytes()) {
+                        format!("00{m}")
+                    } else {
+                        m
+                    }
+                } else {
+                    let sep = if need_disambiguation(init, &m) {
+                        "_00"
+                    } else {
+                        "_"
+                    };
+                    format!("{}{sep}{m}", reference_mangle(init))
+                }
+            }
+            Comp::Num(i) if init.is_empty() => format!("{i}_"),
+            Comp::Num(i) => format!("{}_{i}_", reference_mangle(init)),
+        }
+    }
+
+    /// spec 015 FR34: mangling a name in place, a component of letters and digits copied whole,
+    /// gives Lean's `Name.mangle`: every pair of components among escapes, underscores, digits,
+    /// disambiguated starts, non-ASCII letters and numbers.
+    #[test]
+    fn mangling_in_place_matches_lean() {
+        let comps = [
+            Comp::Str("Lean".into()),
+            Comp::Str("_closed_3".into()),
+            Comp::Str("a_".into()),
+            Comp::Str("x1".into()),
+            Comp::Str("1x".into()),
+            Comp::Str("_x41".into()),
+            Comp::Str("u0041".into()),
+            Comp::Str("U0001f600".into()),
+            Comp::Str("\u{1f600}".into()),
+            Comp::Str("\u{3b1}\u{2081}".into()),
+            Comp::Str("a\u{271d}".into()),
+            Comp::Str("b'".into()),
+            Comp::Str("".into()),
+            Comp::Str("_".into()),
+            Comp::Num(0),
+            Comp::Num(42),
+        ];
+        for a in &comps {
+            for b in &comps {
+                for n in [vec![a.clone()], vec![a.clone(), b.clone()]] {
+                    let name = Name::from_comps(n.clone());
+                    assert_eq!(
+                        name.mangle("l_"),
+                        format!("l_{}", reference_mangle(&n)),
+                        "{name:?}"
+                    );
+                }
+            }
+        }
     }
 }

@@ -360,9 +360,10 @@ pub fn open_library(path: &Path) -> Result<(), String> {
     open_global(path).map(|_| ())
 }
 
-/// Symbols defined at run time (code compiled by `slean-ir`), consulted before the process's own.
-fn registered_symbols() -> &'static std::sync::RwLock<std::collections::HashMap<String, usize>> {
-    static S: std::sync::OnceLock<std::sync::RwLock<std::collections::HashMap<String, usize>>> =
+/// Symbols defined at run time (code compiled by `slean-ir`), consulted before the process's own
+/// (FxHash: SipHash on every symbol lookup cost more than the map's work, spec 015 FR34).
+fn registered_symbols() -> &'static std::sync::RwLock<crate::code::FxMap<String, usize>> {
+    static S: std::sync::OnceLock<std::sync::RwLock<crate::code::FxMap<String, usize>>> =
         std::sync::OnceLock::new();
     S.get_or_init(Default::default)
 }
@@ -380,12 +381,66 @@ pub fn register_symbol(name: &str, addr: usize) {
 /// which that tool's own executable did not link: their initializers would make the interpreter
 /// and `runModInit` treat those modules as native here (spec 015 FR16) and run their code with
 /// their `builtin_initialize` state never set up.
-static HIDDEN: OnceLock<(Vec<String>, Vec<String>)> = OnceLock::new();
+static HIDDEN: OnceLock<Hidden> = OnceLock::new();
+
+/// [`HIDDEN`]'s names and prefixes, with the first `head_len` bytes of each (the length of the
+/// shortest, at most 8), sorted: a name sharing none of these heads is hidden by none of them,
+/// which most names show with one search (spec 015 FR34: the full test cost every symbol lookup
+/// twenty comparisons).
+struct Hidden {
+    exact: Vec<String>,
+    prefixes: Vec<String>,
+    head_len: usize,
+    heads: Vec<u64>,
+}
+
+/// The first `n` (at most 8) bytes of `s` as a word.
+fn head(s: &[u8], n: usize) -> u64 {
+    let mut w = [0u8; 8];
+    w[..n].copy_from_slice(&s[..n]);
+    u64::from_le_bytes(w)
+}
+
+impl Hidden {
+    fn new(exact: Vec<String>, prefixes: Vec<String>) -> Hidden {
+        let head_len = exact
+            .iter()
+            .chain(&prefixes)
+            .map(|s| s.len())
+            .min()
+            .unwrap_or(0)
+            .min(8);
+        let mut heads: Vec<u64> = exact
+            .iter()
+            .chain(&prefixes)
+            .map(|s| head(s.as_bytes(), head_len))
+            .collect();
+        heads.sort_unstable();
+        heads.dedup();
+        Hidden {
+            exact,
+            prefixes,
+            head_len,
+            heads,
+        }
+    }
+
+    /// Whether `name` is one of the names or starts with one of the prefixes ([`hidden_by`]).
+    fn hides(&self, name: &str) -> bool {
+        let b = name.as_bytes();
+        // A hidden name, or a name a hidden prefix starts, is at least `head_len` long and shares
+        // its head with that name or prefix.
+        if b.len() >= self.head_len && self.heads.binary_search(&head(b, self.head_len)).is_err() {
+            return false;
+        }
+        hidden_by(&self.exact, &self.prefixes, name)
+    }
+}
 
 /// Hides `exact` names and names starting with one of `prefixes` from [`lookup_symbol`] (see
 /// [`HIDDEN`]); the first call wins.
 pub fn hide_symbols(exact: Vec<String>, prefixes: Vec<String>) {
-    let _ = HIDDEN.set((exact, prefixes));
+    let _ = HIDDEN.set(Hidden::new(exact, prefixes));
 }
 
 /// Whether `name` is one of `exact` or starts with one of `prefixes`.
@@ -395,9 +450,7 @@ pub fn hidden_by(exact: &[String], prefixes: &[String], name: &str) -> bool {
 
 /// Whether [`hide_symbols`] hides `name` (and no [`reveal_package`] revealed it since).
 pub fn is_hidden(name: &str) -> bool {
-    HIDDEN
-        .get()
-        .is_some_and(|(exact, prefixes)| hidden_by(exact, prefixes, name))
+    HIDDEN.get().is_some_and(|h| h.hides(name))
         && !REVEALED
             .read()
             .unwrap_or_else(|e| e.into_inner())
@@ -453,12 +506,25 @@ pub fn lookup_symbol(name: &str) -> *mut c_void {
 }
 
 /// The dynamic linker's process-wide definition of `name` (`dlsym(RTLD_DEFAULT)`), null when none.
+/// The name is made a C string on the stack when it fits (every Lean symbol in practice), so that
+/// a lookup allocates nothing (spec 015 FR34).
 fn dynamic_symbol(name: &str) -> *mut c_void {
-    let Ok(c) = CString::new(name) else {
+    let b = name.as_bytes();
+    if b.contains(&0) {
         return std::ptr::null_mut();
+    }
+    let mut buf = [0u8; 512];
+    let heap: CString;
+    let p: *const c_char = if b.len() < buf.len() {
+        buf[..b.len()].copy_from_slice(b);
+        buf.as_ptr().cast()
+    } else {
+        heap = CString::new(name).expect("no NUL (checked above)");
+        heap.as_ptr()
     };
-    // SAFETY: dlsym with a valid C string.
-    unsafe { dlsym(RTLD_DEFAULT, c.as_ptr()) }
+    // SAFETY: dlsym with a NUL-terminated string: `buf` past the name is zeroed, and `heap` is
+    // a `CString`; both outlive the call.
+    unsafe { dlsym(RTLD_DEFAULT, p) }
 }
 
 /// spec 015 FR18: whether a library loaded now can bind `name`: the dynamic linker's definition
@@ -506,6 +572,33 @@ pub const LIBM_NATIVES: &[&str] = &[
     "sinf", "sinh", "sinhf", "sqrt", "sqrtf", "tan", "tanf", "tanh", "tanhf",
 ];
 
+/// spec 015 FR34: whether no object [`lookup_native`] accepts can define `name`, known without
+/// the dynamic linker: slean's own object is the executable and its GNU hash table
+/// (`lean_obj::dynsym`) lacks `name`, no other object may implement declarations (none opened or
+/// named), and `name` is neither registered nor one of [`LIBM_NATIVES`] (nor asked about by the
+/// probe log, which names the object of a refused definition). A `dlsym` miss scans every loaded
+/// object and formats an error message, about 2,100 instructions: a no-image `import Lean` missed
+/// 3,800 constants' symbols so. Without `capi` (no lean-obj), always false.
+fn surely_not_native(name: &str) -> bool {
+    #[cfg(feature = "capi")]
+    let own_lacks =
+        || lean_obj::dynsym::has_table() && lean_obj::dynsym::lookup(name.as_bytes()).is_none();
+    #[cfg(not(feature = "capi"))]
+    let own_lacks = || false;
+    surely_not_native_given(name, own_lacks)
+}
+
+/// [`surely_not_native`], given whether the executable's symbol table surely lacks `name`.
+fn surely_not_native_given(name: &str, own_lacks: impl FnOnce() -> bool) -> bool {
+    static OWN_IS_EXE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *OWN_IS_EXE.get_or_init(|| in_executable(lookup_symbol as *const () as usize))
+        && !LIBM_NATIVES.contains(&name)
+        && !crate::probe::enabled()
+        && native_objects().read().unwrap().is_empty()
+        && !registered_symbols().read().unwrap().contains_key(name)
+        && own_lacks()
+}
+
 /// spec 003 FR14 (gap 6): the address of `name` as the native implementation of a declaration
 /// (an `@[extern]` C function, an `@[export]` name, a compiled declaration's symbol), all names
 /// that files on disk (`.ir`, `.olean`) choose. Null unless it is defined by slean's own
@@ -514,6 +607,9 @@ pub const LIBM_NATIVES: &[&str] = &[
 /// the system's other libraries (`system`, `execve`, `memcpy`, `dlsym`, ...), which IR from a
 /// file must not reach. A refusal is noted in the probe log (`native-refused`).
 pub fn lookup_native(name: &str) -> *mut c_void {
+    if surely_not_native(name) {
+        return std::ptr::null_mut();
+    }
     let p = lookup_symbol(name);
     if p.is_null()
         || LIBM_NATIVES.contains(&name)
@@ -1714,6 +1810,45 @@ mod hidden_tests {
         assert!(!hidden("initialize_Lean"));
         assert!(!hidden("l_Lean_Elab_Command_elabCommand"));
     }
+
+    /// spec 015 FR34: the test of a name against the hidden ones' first bytes hides exactly what
+    /// comparing every hidden name and prefix hides (`lean` hides four packages: twenty
+    /// comparisons a symbol lookup made for nothing), names shorter than the shortest hidden one
+    /// and a hidden set with an empty prefix included.
+    #[test]
+    fn the_head_filter_hides_what_the_full_test_hides() {
+        let mut exact = Vec::new();
+        let mut prefixes = Vec::new();
+        for p in ["Lake", "LakeMain", "LeanExport", "LeanChecker"] {
+            let (e, pre) = super::package_symbols(p);
+            exact.extend(e);
+            prefixes.extend(pre);
+        }
+        let names = [
+            "initialize_Lake",
+            "initialize_Lake_Build",
+            "meta_initialize_LakeMain",
+            "runtime_initialize_LeanChecker_Replay",
+            "l_Lake_cli",
+            "l___private_LeanExport_0__x",
+            "l___private_Lean_Parser_0__y",
+            "l_Lean_Parser_Term_app",
+            "l_Lakefile",
+            "initialize_Lean",
+            "l_",
+            "",
+            "lp_mathlib_Mathlib_x",
+        ];
+        let h = super::Hidden::new(exact.clone(), prefixes.clone());
+        for n in names {
+            assert_eq!(h.hides(n), super::hidden_by(&exact, &prefixes, n), "{n}");
+        }
+        assert!(h.hides("l_Lake_cli") && !h.hides("l_Lean_Parser_Term_app"));
+        let all = super::Hidden::new(Vec::new(), vec![String::new()]);
+        assert!(names.iter().all(|n| all.hides(n)));
+        let none = super::Hidden::new(Vec::new(), Vec::new());
+        assert!(!names.iter().any(|n| none.hides(n)));
+    }
 }
 
 #[cfg(test)]
@@ -1746,5 +1881,33 @@ mod toolchain_dir_tests {
         assert_eq!(toolchain_of_exe(&stray), None);
         assert!(toolchain_dir_from(None, Some(stray), true).is_err());
         let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[cfg(test)]
+mod native_shortcut_tests {
+    /// spec 015 FR34: the lookup that skips the dynamic linker does so only for a name the
+    /// executable lacks, and never hides a definition `lookup_native` accepts elsewhere: a symbol
+    /// registered at run time or a C math function.
+    #[test]
+    fn skipping_the_dynamic_linker_hides_no_accepted_definition() {
+        let lacks = || true;
+        super::register_symbol("fr34_registered_symbol", 0x1234);
+        assert!(!super::surely_not_native_given(
+            "fr34_registered_symbol",
+            lacks
+        ));
+        assert_eq!(
+            super::lookup_native("fr34_registered_symbol") as usize,
+            0x1234
+        );
+        assert!(!super::surely_not_native_given("sin", lacks));
+        assert!(!super::surely_not_native_given(
+            "fr34_no_such_symbol",
+            || false
+        ));
+        // The test is an executable, with no library opened: a name its table lacks is skipped.
+        assert!(super::surely_not_native_given("fr34_no_such_symbol", lacks));
+        assert!(super::lookup_native("fr34_no_such_symbol").is_null());
     }
 }

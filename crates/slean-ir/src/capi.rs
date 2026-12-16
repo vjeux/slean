@@ -190,8 +190,10 @@ fn decl_name_obj(d: &LObj) -> &LObj {
 }
 
 /// The code of the (borrowed) `Decl` object `d`: its signature now, its body when first run.
-fn lazy_code(d: &LObj) -> Result<Code, String> {
-    let name = name_of(name_id(decl_name_obj(d)));
+/// `known` is the function `d` was found for, whose name is its own (spec 015 FR34: decoding the
+/// name object again cost a search of the interned names).
+fn lazy_code(d: &LObj, known: Option<FnId>) -> Result<Code, String> {
+    let name = name_of(known.unwrap_or_else(|| name_id(decl_name_obj(d))));
     let sig = Decoder::new()
         .decl_signature(LiveObj(raw(d)), Some(name))
         .map_err(|e| e.to_string())?;
@@ -218,6 +220,11 @@ fn lazy_code(d: &LObj) -> Result<Code, String> {
 
 /// The code of the (borrowed) `Decl` object `d`, compiling it on first use.
 fn decl_code(d: &LObj) -> Arc<Code> {
+    decl_code_of(d, None)
+}
+
+/// [`decl_code`] of a declaration found for the function `known`, if given (see [`lazy_code`]).
+fn decl_code_of(d: &LObj, known: Option<FnId>) -> Arc<Code> {
     let persistent = is_persistent(d);
     let addr = d.addr();
     {
@@ -231,7 +238,7 @@ fn decl_code(d: &LObj) -> Arc<Code> {
             return code.clone();
         }
     }
-    let code = Arc::new(lazy_code(d).unwrap_or_else(|e| {
+    let code = Arc::new(lazy_code(d, known).unwrap_or_else(|e| {
         interp::throw(format!(
             "decoding the IR of {}: {e}",
             name_of(name_id(decl_name_obj(d)))
@@ -261,6 +268,10 @@ pub struct LeanEnv {
     /// References to both, for an environment that outlives its creating call
     /// ([`LeanEnv::new_owned`]).
     _held: Option<(LeanEnvironment, Options)>,
+    /// The last function whose module [`LeanEnv::imported_module`] found, and that module: a
+    /// symbol lookup asks it twice in a row (`module_has_native_code`, then `native_names`),
+    /// and the search costs a query of the imports' map (spec 015 FR34).
+    module_memo: std::sync::Mutex<Option<(FnId, Option<(usize, ImportedModule)>)>>,
 }
 
 // SAFETY: the objects are only read and reference-counted, which Lean does from any thread.
@@ -269,6 +280,7 @@ unsafe impl Send for LeanEnv {}
 unsafe impl Sync for LeanEnv {}
 
 /// An imported module: its index among the imports and its name.
+#[derive(Clone)]
 struct ImportedModule {
     idx: lean_obj::Nat,
     name: lean_types::init::prelude::Name,
@@ -278,18 +290,28 @@ impl LeanEnv {
     /// The imported module that declares `f`, if any: a key (its name's object, which the imports
     /// keep alive) and the module.
     fn imported_module(&self, f: &Name) -> Option<(usize, ImportedModule)> {
+        let id = intern(f);
+        let mut memo = self.module_memo.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((g, m)) = &*memo
+            && *g == id
+        {
+            return m.clone();
+        }
         let env = self.env();
-        let opt_idx = slean_env::environment::get_module_idx_for_q(env, &name_obj(intern(f)));
-        let idx = opt_idx.get()?;
-        let names = slean_env::environment::all_imported_module_names(env);
-        let name = idx.to_u64().and_then(|i| names.get(i as usize))?.clone();
-        Some((
-            as_raw(&name) as usize,
-            ImportedModule {
-                idx: idx.clone(),
-                name,
-            },
-        ))
+        let opt_idx = slean_env::environment::get_module_idx_for_q(env, &name_obj(id));
+        let found = opt_idx.get().and_then(|idx| {
+            let names = slean_env::environment::all_imported_module_names(env);
+            let name = idx.to_u64().and_then(|i| names.get(i as usize))?.clone();
+            Some((
+                as_raw(&name) as usize,
+                ImportedModule {
+                    idx: idx.clone(),
+                    name,
+                },
+            ))
+        });
+        *memo = Some((id, found.clone()));
+        found
     }
 
     /// An imported module's name and its initializer's symbol.
@@ -318,6 +340,7 @@ impl LeanEnv {
             env: env as RawLean,
             opts: opts as RawLean,
             _held: None,
+            module_memo: Default::default(),
         }
     }
 
@@ -339,6 +362,7 @@ impl LeanEnv {
             env: self.env,
             opts: self.opts,
             _held: Some((self.env().clone(), self.opts().clone())),
+            module_memo: Default::default(),
         }
     }
 
@@ -351,6 +375,7 @@ impl LeanEnv {
             env: self.env,
             opts: self.opts,
             _held: Some((env, opts)),
+            module_memo: Default::default(),
         }
     }
 
@@ -376,7 +401,9 @@ impl LeanEnv {
 
     fn find(&self, f: FnId, boxed: bool) -> Option<Arc<Code>> {
         let opt = self.find_decl(f, boxed);
-        opt.get().map(|d| decl_code(d.as_obj()))
+        // The declaration found for `f` is named `f`; `f._boxed`'s name is decoded.
+        opt.get()
+            .map(|d| decl_code_of(d.as_obj(), (!boxed).then_some(f)))
     }
 
     /// An `Option Name` query of `f`, decoded.
@@ -411,15 +438,23 @@ impl Env for LeanEnv {
         .to_string()
     }
 
-    fn native_names(&self, f: &Name) -> (String, String) {
-        let s = slean_compiler_ir::compiler::mod_pkg_ext::get_symbol_stem(
-            self.env().clone(),
-            name_obj(intern(f)),
-        );
-        // `mk_mangled_boxed_name(mangled)` takes a new reference to the stem, which C++ keeps:
-        // the stem is shared, so the append copies it, as in C++.
-        let b = slean_compiler_ir::compiler::name_mangling::mk_mangled_boxed_name(s.clone());
-        (s.as_str().to_string(), b.as_str().to_string())
+    fn native_names(&self, f: &Name, boxed: bool) -> (String, Option<String>) {
+        // `getSymbolStem` (`symbol_stem`), with the declaring module this lookup's
+        // `module_has_native_code` found, mangling the decoded name: the stem is made as a Rust
+        // string, and the boxed name only for a declaration that has a boxed version (spec 015
+        // FR34).
+        use slean_compiler_ir::compiler::mod_pkg_ext;
+        let pkg = match self.imported_module(f) {
+            Some((_, m)) => {
+                mod_pkg_ext::environment_get_module_package_by_idx_q(self.env(), &m.idx)
+            }
+            None => mod_pkg_ext::environment_get_module_package_q(self.env().clone()),
+        };
+        let stem = f.mangle(&crate::name::package_symbol_prefix(
+            pkg.get().map(|p| p.as_str()),
+        ));
+        let boxed = boxed.then(|| crate::name::mangled_boxed_name(&stem));
+        (stem, boxed)
     }
 
     fn export_name(&self, f: &Name) -> Option<String> {
