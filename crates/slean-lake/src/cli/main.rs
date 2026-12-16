@@ -8,10 +8,7 @@
 //! definitions are private, so only `cli` and `LakeOptions.mkLoadConfig` are entries; the rest
 //! are Rust functions in the module's order.
 //!
-//! The source is slean's patched Lake (`lean-patches/0071-lake-slean-describe.patch`: the
-//! `sleanDescribe?` option, `--slean-describe`, and its uses in `build` and `setup-file`), whose
-//! compiled code runs beside these ports. Layouts (the patched stage1 IR, `cargo xtask abi-gen
-//! --stats`): a `LakeOptions` holds 27 objects ([`lo`]) and 22 bytes ([`lob`]); a `LoadConfig` 16 objects (`lakeEnv`, `lakeArgs?`, `wsDir`, `pkgIdx`,
+//! Layouts (`cargo xtask abi-gen --stats`): a `LakeOptions` holds 26 objects ([`lo`]) and 22 bytes ([`lob`]); a `LoadConfig` 16 objects (`lakeEnv`, `lakeArgs?`, `wsDir`, `pkgIdx`,
 //! `pkgName`, `relPkgDir`, `pkgDir`, `relConfigFile`, `configFile`, `configLang?`,
 //! `relManifestFile`, `packageOverrides`, `lakeOpts`, `leanOpts`, `scope`, `remoteUrl`) and the
 //! bytes `reconfigure`, `updateDeps`, `updateToolchain`; a `BuildConfig` `toLogConfig`,
@@ -62,8 +59,6 @@ mod lo {
     pub const CHALLENGE_FROM_EXPORT: usize = 23;
     pub const SOLUTION_FROM_EXPORT: usize = 24;
     pub const BUILTIN_LINT: usize = 25;
-    /// slean's `sleanDescribe?` (Rust-only Lake CLI option, appended past upstream `LakeOptions` fields).
-    pub const SLEAN_DESCRIBE: usize = 26;
 }
 
 /// The byte fields of a `LakeOptions`.
@@ -699,10 +694,6 @@ fn lake_long_option(c: &mut Cli, o: &str) -> R<()> {
             let f = take_opt_arg(c, "--file", "path")?;
             c.set_field(lo::CONFIG_FILE, FilePath::mk(f).into_obj());
         }
-        "--slean-describe" => {
-            let dir = take_opt_arg(c, "--slean-describe", "path")?;
-            c.set_field(lo::SLEAN_DESCRIBE, some(FilePath::mk(dir).into_obj()));
-        }
         "--help" => c.set_byte(lob::WANTS_HELP, 1),
         "--" => {
             let sub = c.take_args();
@@ -992,20 +983,6 @@ fn out_lv(opts: &Obj) -> u8 {
 /// standard error.
 fn stderr_logger(min_lv: u8, ansi: u8) -> Obj {
     Closure::from_fn(2, move |a| {
-        crate::util::log::out_stream_log_entry(&Obj::boxed(1), &a[0], min_lv, ansi);
-        Obj::boxed(0)
-    })
-    .into_obj()
-}
-
-/// spec 031 FR26: whether a load run with [`recording_stderr_logger`] logged an entry (at any
-/// level, printed or not: another verbosity would print it).
-static LOAD_LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// [`stderr_logger`], recording in [`LOAD_LOGGED`] that it was given an entry.
-fn recording_stderr_logger(min_lv: u8, ansi: u8) -> Obj {
-    Closure::from_fn(2, move |a| {
-        LOAD_LOGGED.store(true, std::sync::atomic::Ordering::Relaxed);
         crate::util::log::out_stream_log_entry(&Obj::boxed(1), &a[0], min_lv, ansi);
         Obj::boxed(0)
     })
@@ -1318,21 +1295,7 @@ fn lake_build_cmd(c: &mut Cli) -> R<()> {
     process_options(c)?;
     let opts = c.opts().clone();
     let config = c.load_config()?;
-    // slean: the workspace offered to the native build, and whether its load logged anything
-    // (spec 031 FR26: only a quiet load's description is recorded).
-    let Some(dir) = opt(field(&opts, lo::SLEAN_DESCRIBE)).cloned() else {
-        let ws = c.load_workspace(config)?;
-        return lake_build_loaded(c, &opts, &ws);
-    };
-    let lg = recording_stderr_logger(out_lv(&c.opts), byte(&c.opts, lob::ANSI_MODE));
-    let ws = load_workspace(config, &lg).map_err(|_| Halt::Exit(1))?;
-    let quiet = !LOAD_LOGGED.load(std::sync::atomic::Ordering::Relaxed);
-    io(crate::cli::serve::slean_describe(
-        ws.clone(),
-        FilePath::cast_ref(&dir).clone(),
-        lean_types::Option::none(),
-        quiet,
-    ))?;
+    let ws = c.load_workspace(config)?;
     lake_build_loaded(c, &opts, &ws)
 }
 
@@ -1549,14 +1512,11 @@ fn lake_setup_file_cmd(c: &mut Cli) -> R<()> {
                 }
             }
         };
-        // slean: the workspace also offered to the native build.
-        let describe = field(&opts, lo::SLEAN_DESCRIBE).clone();
-        exit(crate::cli::serve::setup_file(
+        exit(crate::cli::serve::setup_file_entry(
             load_config,
             FilePath::mk(file),
             lean_types::Option::from_obj(header),
             build_cfg,
-            lean_types::Option::from_obj(describe),
         ))
     })
 }
@@ -2037,7 +1997,6 @@ fn initial_options(args: Obj, elan: Obj, lean: Obj, lake: Obj) -> Obj {
         none(),
         none(),
         lint_args,
-        none(),
     ];
     Obj::new_ctor(0, objs, LAKE_OPTIONS_BYTES)
         .u8(lob::VERBOSITY, 1)

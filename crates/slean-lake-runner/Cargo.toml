@@ -1,6 +1,6 @@
 [package]
 name = "slean-lake-runner"
-description = "slean's runner of lakefile.lean workspaces: their description for slean-build's native build, from Lake's own exported functions (spec 031 FR14, FR25; Step 2B)"
+description = "slean's runner of lakefile.lean workspaces: loaded in the lake process and described for slean-build's native build, through Lake's exported functions (spec 031 FR14, FR25, FR35; Step 2B)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -21,4 +21,9 @@ slean-data = { path = "../slean-data" }
 # `ModuleHeader`'s `ToJson` (setup-file's header), ported there.
 slean-env = { path = "../slean-env" }
 slean-version = { path = "../slean-version" }
+# spec 038 FR7: a build refreshes its packages' region archives.
+slean-olean-abi = { path = "../slean-olean-abi" }
+# spec 031 FR35: the loader slean-build calls in process (`lake::offer::InProcess`), and the
+# native path it runs again inside Lean's `main`.
+slean-build = { path = "../slean-build" }
 serde_json = { workspace = true }

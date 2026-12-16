@@ -43,17 +43,39 @@ pub enum Lake {
     /// Lean's compiled Lake runs it: with the original arguments, or with these when the native
     /// path already consumed input the arguments now carry (`setup-file -`'s header line).
     Delegate(Option<Vec<String>>),
+    /// spec 031 FR35: its workspace needs Lake's loader, which runs in this process only inside
+    /// Lean's `main` (`offer::set_in_process`): the native path runs again there, nothing built
+    /// or printed yet.
+    InLean,
 }
 
 /// Why an invocation goes to Lean's Lake (logged), and its replacement arguments, if any.
 pub(super) struct Delegated {
     why: String,
     args: Option<Vec<String>>,
+    /// spec 031 FR35: the invocation needs the loader, which runs inside Lean's `main`
+    /// ([`Lake::InLean`]).
+    in_lean: bool,
+}
+
+impl Delegated {
+    /// The loader is needed, and it runs only inside Lean's `main`.
+    fn in_lean() -> Delegated {
+        Delegated {
+            why: "lake loader: inside Lean's main".into(),
+            args: None,
+            in_lean: true,
+        }
+    }
 }
 
 impl From<String> for Delegated {
     fn from(why: String) -> Delegated {
-        Delegated { why, args: None }
+        Delegated {
+            why,
+            args: None,
+            in_lean: false,
+        }
     }
 }
 
@@ -83,12 +105,9 @@ pub fn try_lake(args: &[String]) -> Lake {
     if slean_version::TARGET.minor() != 36 {
         return Lake::Delegate(None);
     }
-    // The child side of `offer`: Lean's Lake, unchanged.
-    if super::offer::is_child(args) {
-        return Lake::Delegate(None);
-    }
     match try_native(args) {
         Ok(code) => Lake::Ran(code),
+        Err(d) if d.in_lean => Lake::InLean,
         Err(d) => {
             log_line(&format!("delegated ({}): lake {}", d.why, args.join(" ")));
             Lake::Delegate(d.args)
@@ -833,7 +852,7 @@ fn header_json(s: &str) -> Option<super::header::Header> {
 /// Lake reads the same way.
 /// The first of a build's options (`Options::other`) the native path does not handle. `-K` and
 /// `-R`/`--reconfigure` are handled: they change only how a `lakefile.lean` is elaborated (its
-/// `get_config?`, its `.olean`), which Lake's describing child does with the same arguments
+/// `get_config?`, its `.olean`), which Lake's loader does with the same arguments
 /// (FR14); a `lakefile.toml` reads neither.
 fn unhandled_option(other: &[String]) -> Option<&str> {
     let mut rest = other.iter();
@@ -900,6 +919,7 @@ fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
                     return Err(Delegated {
                         why: "header JSON".into(),
                         args: relayed,
+                        in_lean: false,
                     });
                 }
             }
@@ -909,6 +929,7 @@ fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     let relay = |why: String| Delegated {
         why,
         args: relayed.clone(),
+        in_lean: false,
     };
     run_setup_file(&dir, &file, header, inv, args).map_err(|d| relay(d.why))
 }
@@ -1070,7 +1091,7 @@ fn described_workspace(d: &super::offer::Description) -> Result<(Workspace, Tool
 }
 
 /// Lake's probes of the plan's libraries whose `extraDep` only Lake evaluates (spec 031 FR20),
-/// through `probe` (the child's files, or the warm daemon's Lake in-process), applied to the plan;
+/// through `probe` (Lake's loader in this process, or the warm daemon's Lake), applied to the plan;
 /// `Err` when a probe is stale, Lake's own build deciding then.
 pub fn probe_plan(
     plan: &mut Plan,
@@ -1086,7 +1107,7 @@ pub fn probe_plan(
     plan.apply_probes(probes).map_err(|e| format!("plan: {e}"))
 }
 
-/// A child Lake ran the command (`why` names the reason): logged as delegated.
+/// A Lake run of the command (`why` names the reason): logged as delegated.
 fn ran_through_lake(why: &str, args: &[String], code: i32) -> Result<i32, Delegated> {
     log_line(&format!(
         "delegated (lake loader: {why}): lake {}",
@@ -1095,20 +1116,31 @@ fn ran_through_lake(why: &str, args: &[String], code: i32) -> Result<i32, Delega
     Ok(code)
 }
 
-/// `lake build` of a workspace that needs Lake's loader (spec 031 FR14): Lake loads it in a child
-/// and describes it, unless its description is recorded and up to date (FR26); slean builds when
-/// it plans the described workspace, else Lake runs the command (the one it already loaded).
+/// Lake runs the command on the workspace it loaded (`why` names the reason), or, for a recorded
+/// description outside Lean's `main`, the native path runs again inside it (spec 031 FR35).
+fn lake_runs(pending: super::offer::Pending, why: &str, args: &[String]) -> Result<i32, Delegated> {
+    match pending.lake_runs() {
+        Some(code) => ran_through_lake(why, args, code),
+        None => Err(Delegated::in_lean()),
+    }
+}
+
+/// `lake build` of a workspace that needs Lake's loader (spec 031 FR14): Lake loads it in this
+/// process and describes it, unless its description is recorded and up to date (FR26); slean
+/// builds when it plans the described workspace, else Lake runs the command (on the workspace it
+/// already loaded).
 fn build_through_lake(inv: &Invocation, args: &[String]) -> Result<i32, Delegated> {
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
     // The record holds what a plain load reads (FR26): an option that changes what Lake loads
-    // (`-K`, `-R`, `--packages`, `-f`, ...) always loads through the child.
+    // (`-K`, `-R`, `--packages`, `-f`, ...) always loads.
     let plain_load = inv.opts.other.is_empty() && inv.opts.config_file.is_none();
     let offered = match lake_sysroot().filter(|_| plain_load) {
         Some(sysroot) => super::offer::offer_cached(args, &dir, &sysroot),
         None => super::offer::offer(args),
     };
-    let mut pending = match offered? {
+    let mut pending = match offered {
         super::offer::Offer::Ran(code) => return ran_through_lake("not described", args, code),
+        super::offer::Offer::InLean => return Err(Delegated::in_lean()),
         super::offer::Offer::Described(p) => p,
     };
     let planned = described_workspace(&pending.description)
@@ -1129,11 +1161,9 @@ fn build_through_lake(inv: &Invocation, args: &[String]) -> Result<i32, Delegate
         });
     let plan = match planned {
         Ok(plan) => plan,
-        Err(why) => return ran_through_lake(&why, args, pending.lake_runs()),
+        Err(why) => return lake_runs(pending, &why, args),
     };
-    if let Err(code) = pending.native() {
-        return ran_through_lake("lake exited", args, code);
-    }
+    drop(pending);
     log_native(args);
     Ok(run_build(&plan, inv))
 }
@@ -1145,8 +1175,9 @@ fn setup_file_through_lake(
     args: &[String],
     file: &str,
 ) -> Result<i32, Delegated> {
-    let mut pending = match super::offer::offer(args)? {
+    let mut pending = match super::offer::offer(args) {
         super::offer::Offer::Ran(code) => return ran_through_lake("not described", args, code),
+        super::offer::Offer::InLean => return Err(Delegated::in_lean()),
         super::offer::Offer::Described(p) => p,
     };
     let path = std::fs::canonicalize(file).unwrap_or_else(|_| PathBuf::from(file));
@@ -1165,11 +1196,9 @@ fn setup_file_through_lake(
     });
     let (plan, edited) = match prepared {
         Ok(p) => p,
-        Err(why) => return ran_through_lake(&why, args, pending.lake_runs()),
+        Err(why) => return lake_runs(pending, &why, args),
     };
-    if let Err(code) = pending.native() {
-        return ran_through_lake("lake exited", args, code);
-    }
+    drop(pending);
     log_native(args);
     Ok(build_setup(&plan, &edited, inv))
 }
@@ -1626,7 +1655,7 @@ mod tests {
     }
 
     /// spec 031 FR1: `-K` and `-R` are a native build's options (they change only a `lakefile.lean`'s
-    /// elaboration, which Lake's describing child does); any other unhandled option is not.
+    /// elaboration, which Lake's loader does); any other unhandled option is not.
     #[test]
     fn config_options_are_native() {
         let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();

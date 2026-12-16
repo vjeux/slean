@@ -1,24 +1,23 @@
-//! `lake --slean-describe=<dir> build …` and `lake --slean-describe=<dir> setup-file …` answered
-//! by the runner (spec 031 FR14, FR25, FR26; the coordinator's Step 2B): the workspace loaded
-//! with Lake's own exported loader (`Lake.loadWorkspace`, whichever code Lake's is: slean-lake's
-//! ports or Lake compiled from its IR, spec 002 FR30), described ([`crate::describe`]) and
-//! offered to slean's native build ([`crate::offer`]), slean's probe requests answered from
-//! Lake's exported functions too ([`crate::probe`]). Lake's stock CLI knows no
-//! `--slean-describe`, so this entry is what lets it run Lake's own code everywhere else.
+//! slean-build's loader of `lakefile.lean` workspaces, in the `lake` process (spec 031 FR14, FR25,
+//! FR26, FR35; the coordinator's Step 2B): `lake build …` and `lake setup-file …` whose workspace
+//! needs Lake's loader. The workspace is loaded with Lake's exported loader (`Lake.loadWorkspace`:
+//! slean-lake's Rust ports, the user's `lakefile.lean` elaborated by slean's frontend as user code
+//! importing Lake) and described ([`crate::describe`]) for slean-build's native build, which asks
+//! its probes here too ([`crate::probe`]). slean's `lake` runs the native path again inside Lean's
+//! `main` ([`main_in_lean`]) when it finds the loader needed, with this loader registered
+//! (`slean_build::lake::offer::set_in_process`).
 //!
 //! The workspace is loaded once, as Lake's `build` loads it: its log printed as it comes (on
 //! standard error, at the options' level and ANSI mode), and whether it logged anything recorded
-//! (FR26). A failed load exits with 1, its errors printed. When slean builds (`native`), the
-//! entry exits with 254; otherwise it runs the rest of Lake's command itself on the loaded
-//! workspace (Lake/CLI/Main.lean's `build` after `loadWorkspace`: `parseTargetSpecs`, the
-//! empty-targets warning, the buildable check, `Workspace.runBuild (buildSpecs specs)`;
-//! Serve.lean's `setupFile`: `Workspace.runBuild (setupServerModule …)` and the `ModuleSetup`
-//! printed), so a load's side effects (a manifest written, dependencies cloned) and its messages
-//! happen once.
+//! (FR26). A failed load exits with 1, its errors printed. When slean does not build it, the rest
+//! of Lake's command runs here on the loaded workspace (Lake/CLI/Main.lean's `build` after
+//! `loadWorkspace`: `parseTargetSpecs`, the empty-targets warning, the buildable check,
+//! `Workspace.runBuild (buildSpecs specs)`; Serve.lean's `setupFile`: `Workspace.runBuild
+//! (setupServerModule …)` and the `ModuleSetup` printed), so a load's side effects (a manifest
+//! written, dependencies cloned) and its messages happen once.
 //!
-//! The entry runs behind slean-lake's CLI (`SLEAN_DEBUG=lake-runner-entry`) until the flip, and
-//! declines (`None`) a command line it does not run exactly as Lake would: another command, an
-//! option it does not know.
+//! The loader declines (`None`) a command line it does not run exactly as Lake would: another
+//! command, an option it does not know. Lake's own CLI then runs it.
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -66,14 +65,10 @@ lean_obj::import! {
     fn module_header_from_json(j: lean_types::lean::data::json::basic::Json) -> Obj = "l_Lean_instFromJsonModuleHeader_fromJson";
 }
 
-/// The option that makes a command line the offer's (`slean_build::lake::offer::OPTION`).
-pub const OPTION: &str = "--slean-describe";
-
-/// What the entry needs from a command line: the offer's directory, the options that shape the
-/// load and the build, the targets, and the command line without the offer.
+/// What the loader needs from a command line: the options that shape the load and the build, the
+/// targets, and the command line itself.
 #[derive(Debug, Default, PartialEq)]
 pub struct Invocation {
-    pub dir: String,
     pub root_dir: String,
     pub config_file: String,
     pub packages: Option<String>,
@@ -144,8 +139,8 @@ fn log_level(s: &str) -> Option<u8> {
 }
 
 /// The command line with each option's attached argument split off, as Lake's CLI splits it
-/// (Lake/Util/Cli.lean): `--long=arg` and `"--long arg"`, `-x=arg` and `"-x arg"`. The offer's
-/// own `--slean-describe=<dir>` stays whole, and nothing after `--` is touched.
+/// (Lake/Util/Cli.lean): `--long=arg` and `"--long arg"`, `-x=arg` and `"-x arg"`; nothing after
+/// `--` is touched.
 fn split_options(args: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     let mut it = args.iter();
@@ -155,9 +150,7 @@ fn split_options(args: &[String]) -> Vec<String> {
             out.extend(it.by_ref().cloned());
             break;
         }
-        let split = if a.starts_with("--slean-describe") {
-            None
-        } else if a.starts_with("--") {
+        let split = if a.starts_with("--") {
             a.find('=').or_else(|| a.find(' '))
         } else if a.starts_with('-') && matches!(a.as_bytes().get(2), Some(b'=' | b' ')) {
             Some(2)
@@ -175,31 +168,8 @@ fn split_options(args: &[String]) -> Vec<String> {
     out
 }
 
-/// The command line without the offer (`--slean-describe=<dir>`, or the option then its
-/// argument), every other argument as given; nothing after `--` is touched.
-pub fn without_offer(args: &[String]) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if a == "--" {
-            out.push(a.clone());
-            out.extend(it.by_ref().cloned());
-            break;
-        }
-        if a.starts_with("--slean-describe=") {
-            continue;
-        }
-        if a == OPTION {
-            let _ = it.next();
-            continue;
-        }
-        out.push(a.clone());
-    }
-    out
-}
-
-/// Parses `lake --slean-describe=<dir> build …` (`None` when the entry declines it): the command
-/// must be `build`, and every option one whose effect the entry reproduces.
+/// Parses `lake build …` or `lake setup-file …` (`None` when the loader declines it): every
+/// option one whose effect the loader reproduces.
 pub fn parse(args: &[String]) -> Option<Invocation> {
     let mut inv = Invocation {
         root_dir: ".".into(),
@@ -212,16 +182,7 @@ pub fn parse(args: &[String]) -> Option<Invocation> {
     let mut command = None;
     let args = split_options(args);
     let mut it = args.iter();
-    let mut dir = None;
     while let Some(a) = it.next() {
-        if let Some(d) = a.strip_prefix("--slean-describe=") {
-            dir = Some(d.to_string());
-            continue;
-        }
-        if a == OPTION {
-            dir = Some(it.next()?.clone());
-            continue;
-        }
         inv.rest.push(a.clone());
         if a == "--" {
             let tail: Vec<String> = it.by_ref().cloned().collect();
@@ -276,7 +237,6 @@ pub fn parse(args: &[String]) -> Option<Invocation> {
             _ => inv.targets.push(a.clone()),
         }
     }
-    inv.dir = dir?;
     inv.command = command?;
     matches!(inv.command.as_str(), "build" | "setup-file").then_some(inv)
 }
@@ -518,31 +478,115 @@ fn build_loaded(inv: &Invocation, ws: Obj) -> u32 {
         )
     })
     .into_obj();
-    match workspace_run_build(Obj::boxed(0), ws, build, cfg) {
-        Ok(_) => 0,
+    match workspace_run_build(Obj::boxed(0), ws.clone(), build, cfg) {
+        Ok(_) => {
+            refresh_region_archives(&ws);
+            0
+        }
         Err(e) => main_error(slean_init::system::init::system::io_error::to_string(e).as_str()),
     }
 }
 
-/// The entry, `main`'s way (`args`: Lake's command line, a `List String`): `lake args` itself
-/// when the entry declines the command line, else the load, the offer, and `254` when slean
-/// builds or the rest of Lake's `build`. Its exit code (a boxed `UInt32`).
-pub fn main(args: Obj) -> Result<Obj, Obj> {
+/// spec 038 FR7: after a build, each workspace package's library directory gets its region
+/// archive brought up to date when that is cheap (`Policy::WhenCheap`), as `slean build` and the
+/// native path do. Lake never reads the archive, so no trace changes; a failure is reported and the
+/// build still succeeds.
+fn refresh_region_archives(ws: &Obj) {
+    lean_obj::import! {
+        /// `Lake.Package.leanLibDir pkg`.
+        fn package_lean_lib_dir(pkg: Obj) -> LString = "l_Lake_Package_leanLibDir";
+    }
+    // `Workspace.packages` (field 4, v4.35 and v4.36).
+    let Some(packages) = ws.ctor().map(|c| c.field(4).clone()) else {
+        return;
+    };
+    for pkg in LArray::<Obj>::cast_ref(&packages).iter() {
+        let dir = std::path::PathBuf::from(package_lean_lib_dir(pkg.clone()).as_str());
+        if !dir.is_dir() {
+            continue;
+        }
+        let policy = slean_olean_abi::archive::Policy::WhenCheap;
+        if let Err(e) = slean_olean_abi::archive::refresh(&dir, policy) {
+            eprintln!("warning: region archive of {}: {e}", dir.display());
+        }
+    }
+}
+
+/// The native path again inside Lean's `main` (`slean_lake::lake_main::run_with`; `args`: Lake's
+/// command line, a `List String`), with this loader registered: what it runs natively, else Lake's
+/// own CLI on the command line (the native path's replacement arguments when it consumed input
+/// they now carry). Its exit code (a boxed `UInt32`).
+pub fn main_in_lean(args: Obj) -> Result<Obj, Obj> {
     let mut list = Vec::new();
     let mut l = &args;
     while let Some(c) = l.ctor() {
         list.push(LString::cast_ref(c.field(0)).as_str().to_string());
         l = c.field(1);
     }
-    Ok(Obj::boxed(run(&list, args) as usize))
+    slean_build::lake::offer::set_in_process(&LOADER);
+    use slean_build::lake::native::Lake;
+    let code = match slean_build::lake::native::try_lake(&list) {
+        Lake::Ran(code) => code as u32,
+        Lake::Delegate(relayed) => lake_cli(string_list(relayed.as_deref().unwrap_or(&list))),
+        // Not with the loader registered; Lake's own CLI regardless.
+        Lake::InLean => lake_cli(string_list(&list)),
+    };
+    Ok(Obj::boxed(code as usize))
 }
 
-fn run(list: &[String], args: Obj) -> u32 {
-    let Some(inv) = parse(list) else {
-        // A command line the entry declines goes to Lake's own CLI without the offer, which Lake
-        // does not know (stock Lake's CLI rejects the option): Lake runs the command itself, and
-        // its exit code (never the offer's 254) tells the build so.
-        return lake_cli(string_list(&without_offer(list)));
+/// The loader slean-build calls (spec 031 FR35).
+struct Loader;
+
+static LOADER: Loader = Loader;
+
+/// A loaded workspace awaiting slean-build's decision: `build`'s, or `setup-file`'s with its file
+/// and header.
+struct Loaded {
+    inv: Invocation,
+    ws: Obj,
+    setup: Option<Setup>,
+}
+
+/// `setup-file`'s file, as given and resolved, and its header.
+struct Setup {
+    file: String,
+    path: FilePath,
+    header: Option<Obj>,
+}
+
+impl slean_build::lake::offer::InProcess for Loader {
+    fn describe(
+        &self,
+        args: &[String],
+    ) -> Result<(String, Box<dyn slean_build::lake::offer::Session>), i32> {
+        match load(args) {
+            Ok((text, loaded)) => Ok((text, Box::new(loaded))),
+            Err(code) => Err(code as i32),
+        }
+    }
+}
+
+impl slean_build::lake::offer::Session for Loaded {
+    fn probes(&mut self, request: &str, build: bool) -> String {
+        crate::probe::probes(&self.ws, request, build)
+    }
+
+    fn lake_runs(self: Box<Self>) -> i32 {
+        let Loaded { inv, ws, setup } = *self;
+        let code = match setup {
+            None => build_loaded(&inv, ws),
+            Some(s) => setup_build(&inv, ws, s),
+        };
+        code as i32
+    }
+}
+
+/// Loads `lake <args>`'s workspace and describes it, or runs the command another way: its exit
+/// code then. A command line the loader declines goes to Lake's own CLI; a failed load printed its
+/// errors.
+fn load(args: &[String]) -> Result<(String, Loaded), u32> {
+    let Some(inv) = parse(args) else {
+        return Err(lake_cli(string_list(args)));
     };
     // `-U`'s deprecation, logged as its option is processed (`MainM`'s logger).
     if inv.deprecated_u {
@@ -552,24 +596,25 @@ fn run(list: &[String], args: Obj) -> u32 {
     // Before anything is loaded: Lake's own CLI says what is wrong with the root or the
     // installation.
     let Some(cfg) = load_config(&inv, &inv.rest) else {
-        return lake_cli(string_list(&inv.rest));
+        return Err(lake_cli(string_list(&inv.rest)));
     };
-    if inv.command == "setup-file" {
-        return setup_file(&inv, cfg, args);
-    }
+    let setup = if inv.command == "setup-file" {
+        Some(setup_file_args(&inv, &cfg, args)?)
+    } else {
+        None
+    };
     LOGGED.store(false, std::sync::atomic::Ordering::Relaxed);
     let Ok(ws) = load_workspace(cfg, &recording_logger(inv.out_lv(), inv.ansi)) else {
-        // `MainM.runLoggerIO`: the logger printed the errors.
-        return 1;
+        // `MainM.runLoggerIO`: the logger printed the errors; `setupFile` says more.
+        if setup.is_some() {
+            eprint("Failed to load the Lake workspace.\n");
+        }
+        return Err(1);
     };
     let quiet = !LOGGED.load(std::sync::atomic::Ordering::Relaxed);
-    let dir = path(&inv.dir);
-    let probes = |req: &str, build: bool| Some(crate::probe::probes(&ws, req, build));
-    match crate::offer::slean_describe(&ws, &dir, None, quiet, probes) {
-        Ok(crate::offer::Verdict::Native) => 254,
-        Ok(crate::offer::Verdict::Lake) => build_loaded(&inv, ws),
-        Err(e) => main_error(slean_init::system::init::system::io_error::to_string(e).as_str()),
-    }
+    let header = setup.as_ref().and_then(|s| s.header.clone());
+    let text = crate::describe::description(&ws, header, quiet);
+    Ok((text, Loaded { inv, ws, setup }))
 }
 
 /// `setupFile`'s configuration (`mkBuildConfig opts`: `out` standard error, no success line).
@@ -603,17 +648,16 @@ fn eprint(msg: &str) {
     let _ = e.flush();
 }
 
-/// `lake setup-file <file> [header]` (Lake/CLI/Main.lean's `setupFile`, then
-/// Lake/CLI/Serve.lean's `setupFile`): the header read (`-`: a line of standard input), the
-/// workspace loaded once and offered, else the file's imports built (`setupServerModule`) and its
-/// `ModuleSetup` printed. The cases `setupFile` answers without loading (no configuration file,
-/// the file is the configuration file, `LAKE_INVALID_CONFIG`) are declined before anything is
-/// read.
-fn setup_file(inv: &Invocation, cfg: Obj, args: Obj) -> u32 {
+/// `lake setup-file <file> [header]` before the load (Lake/CLI/Main.lean's `setupFile`, then
+/// Lake/CLI/Serve.lean's `setupFile`): the file resolved and the header read (`-`: a line of
+/// standard input). The cases `setupFile` answers without loading (no configuration file, the
+/// file is the configuration file, `LAKE_INVALID_CONFIG`) go to Lake's own CLI before anything is
+/// read; `Err` is that run's exit code, or a header's error.
+fn setup_file_args(inv: &Invocation, cfg: &Obj, args: &[String]) -> Result<Setup, u32> {
     let (file, header) = match inv.targets.as_slice() {
         [f] => (f.clone(), None),
         [f, h] => (f.clone(), Some(h.clone())),
-        _ => return lake_cli(args),
+        _ => return Err(lake_cli(string_list(args))),
     };
     let file_path = resolve_path(path(&file));
     // `LoadConfig.configFile` (field 8).
@@ -625,7 +669,7 @@ fn setup_file(inv: &Invocation, cfg: Obj, args: Obj) -> u32 {
         || config_str.as_str() == Fp::to_string(&file_path).as_str()
         || std::env::var_os("LAKE_INVALID_CONFIG").is_some()
     {
-        return lake_cli(args);
+        return Err(lake_cli(string_list(args)));
     }
     let header = match header {
         None => None,
@@ -633,7 +677,7 @@ fn setup_file(inv: &Invocation, cfg: Obj, args: Obj) -> u32 {
             let h = if h == "-" {
                 let mut line = String::new();
                 if let Err(e) = std::io::stdin().read_line(&mut line) {
-                    return main_error(&e.to_string());
+                    return Err(main_error(&e.to_string()));
                 }
                 line
             } else {
@@ -657,26 +701,24 @@ fn setup_file(inv: &Invocation, cfg: Obj, args: Obj) -> u32 {
             };
             match r {
                 Ok(h) => Some(h),
-                Err(e) => return main_error(&format!("failed to parse header JSON: {e}")),
+                Err(e) => return Err(main_error(&format!("failed to parse header JSON: {e}"))),
             }
         }
     };
-    LOGGED.store(false, std::sync::atomic::Ordering::Relaxed);
-    let Ok(ws) = load_workspace(cfg, &recording_logger(inv.out_lv(), inv.ansi)) else {
-        eprint("Failed to load the Lake workspace.\n");
-        return 1;
-    };
-    let quiet = !LOGGED.load(std::sync::atomic::Ordering::Relaxed);
-    let probes = |req: &str, build: bool| Some(crate::probe::probes(&ws, req, build));
-    let offered = crate::offer::slean_describe(&ws, &path(&inv.dir), header.clone(), quiet, probes);
-    // `discard <| (sleanDescribe ws dir header?).toBaseIO`: only `native` stops here.
-    if let Ok(crate::offer::Verdict::Native) = offered {
-        return 254;
-    }
-    let header = header.map_or_else(none, some);
+    Ok(Setup {
+        file,
+        path: file_path,
+        header,
+    })
+}
+
+/// The rest of `setupFile` on the loaded workspace: the file's imports built
+/// (`setupServerModule`) and its `ModuleSetup` printed. Its exit code.
+fn setup_build(inv: &Invocation, ws: Obj, s: Setup) -> u32 {
+    let header = s.header.map_or_else(none, some);
     let (name, fp) = (
-        lean_obj::Shared::new(LString::new(&file).into_obj()),
-        lean_obj::Shared::new(file_path.into_obj()),
+        lean_obj::Shared::new(LString::new(&s.file).into_obj()),
+        lean_obj::Shared::new(s.path.into_obj()),
     );
     let header = lean_obj::Shared::new(header);
     let build = Closure::from_fn(7, move |a| {
@@ -717,35 +759,11 @@ mod tests {
         v.iter().map(|a| a.to_string()).collect()
     }
 
-    /// spec 031 FR25: a command line the entry declines reaches Lake's own CLI without the offer,
-    /// in either form, the rest as given and nothing after `--` touched.
+    /// spec 031 FR25, FR35: the loader takes `lake build …`: the options that shape the load and
+    /// the build read, the targets kept.
     #[test]
-    fn a_declined_command_line_loses_only_the_offer() {
-        assert_eq!(
-            without_offer(&s(&["--slean-describe=/d", "build", "--zzz", "A"])),
-            s(&["build", "--zzz", "A"])
-        );
-        assert_eq!(
-            without_offer(&s(&["-v", "--slean-describe", "/d", "serve"])),
-            s(&["-v", "serve"])
-        );
-        assert_eq!(
-            without_offer(&s(&[
-                "--slean-describe=/d",
-                "env",
-                "--",
-                "--slean-describe=/x"
-            ])),
-            s(&["env", "--", "--slean-describe=/x"])
-        );
-    }
-
-    /// spec 031 FR25: the entry takes `lake --slean-describe=<dir> build …`: the options that shape
-    /// the load and the build read, the targets kept, the offer taken out.
-    #[test]
-    fn the_entry_reads_the_load_and_the_build() {
+    fn the_loader_reads_the_load_and_the_build() {
         let inv = parse(&s(&[
-            "--slean-describe=/tmp/d",
             "-d",
             "w",
             "-R",
@@ -758,7 +776,6 @@ mod tests {
             "Bar:shared",
         ]))
         .expect("taken");
-        assert_eq!(inv.dir, "/tmp/d");
         assert_eq!(inv.root_dir, "w");
         assert!(inv.reconfigure && inv.no_build);
         assert_eq!((inv.verbosity, inv.out_lv(), inv.ansi), (0, 2, 2));
@@ -779,35 +796,19 @@ mod tests {
                 "Bar:shared"
             ])
         );
-        let v = parse(&s(&[
-            "--slean-describe=/d",
-            "build",
-            "--log-level",
-            "warn",
-            "-v",
-        ]))
-        .expect("taken");
+        let v = parse(&s(&["build", "--log-level", "warn", "-v"])).expect("taken");
         assert_eq!(v.out_lv(), 2);
-        let u = parse(&s(&["--slean-describe=/d", "-U", "build", "--old"])).expect("taken");
+        let u = parse(&s(&["-U", "build", "--old"])).expect("taken");
         assert!(u.update_deps && u.deprecated_u && u.old_mode);
-        let u = parse(&s(&["--slean-describe=/d", "--update", "build"])).expect("taken");
+        let u = parse(&s(&["--update", "build"])).expect("taken");
         assert!(u.update_deps && !u.deprecated_u && !u.old_mode);
-        let o = parse(&s(&[
-            "--slean-describe=/d",
-            "build",
-            "-o",
-            "out.json",
-            "--package",
-            "dep",
-        ]))
-        .expect("taken");
+        let o = parse(&s(&["build", "-o", "out.json", "--package", "dep"])).expect("taken");
         assert_eq!(
             (o.outputs_file.as_deref(), o.package.as_deref()),
             (Some("out.json"), Some("dep"))
         );
         // Lake's attached forms: `--long=arg`, `-x=arg`.
         let e = parse(&s(&[
-            "--slean-describe=/d",
             "build",
             "-o=out.json",
             "--package=dep",
@@ -820,29 +821,22 @@ mod tests {
         );
     }
 
-    /// spec 031 FR25: a command line the entry would not run exactly as Lake does (an
-    /// unknown option or log level, another command, no offer) stays Lake's; `-K` is read,
+    /// spec 031 FR25, FR35: a command line the loader would not run exactly as Lake does (an
+    /// unknown option or log level, another command, none) stays Lake's; `-K` is read,
     /// attached or not.
     #[test]
-    fn the_entry_declines_what_it_would_run_differently() {
-        assert!(parse(&s(&["--slean-describe=/d", "--zzz", "build"])).is_none());
-        assert!(parse(&s(&["--slean-describe=/d", "build", "--log-level", "loud"])).is_none());
-        assert!(parse(&s(&["--slean-describe=/d", "serve"])).is_none());
+    fn the_loader_declines_what_it_would_run_differently() {
+        assert!(parse(&s(&["--zzz", "build"])).is_none());
+        assert!(parse(&s(&["build", "--log-level", "loud"])).is_none());
+        assert!(parse(&s(&["serve"])).is_none());
         // `setup-file`: its file and header are the command's arguments.
-        let sf = parse(&s(&["--slean-describe=/d", "setup-file", "F.lean", "-"])).expect("taken");
+        let sf = parse(&s(&["setup-file", "F.lean", "-"])).expect("taken");
         assert_eq!(
             (sf.command.as_str(), sf.targets.clone()),
             ("setup-file", s(&["F.lean", "-"]))
         );
-        assert!(parse(&s(&["build"])).is_none());
-        let inv = parse(&s(&[
-            "--slean-describe=/d",
-            "-Kenv=dev",
-            "-K",
-            "flag",
-            "build",
-        ]))
-        .expect("taken");
+        assert!(parse(&s(&["-q"])).is_none());
+        let inv = parse(&s(&["-Kenv=dev", "-K", "flag", "build"])).expect("taken");
         assert_eq!(
             inv.config_opts,
             vec![("env".into(), "dev".into()), ("flag".into(), String::new())]

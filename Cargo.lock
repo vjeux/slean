@@ -1644,7 +1644,6 @@ dependencies = [
  "slean-env",
  "slean-init",
  "slean-ir",
- "slean-lake-runner",
  "slean-leanexport",
  "slean-leanobj",
  "slean-meta",
@@ -1667,9 +1666,11 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "serde_json",
+ "slean-build",
  "slean-data",
  "slean-env",
  "slean-init",
+ "slean-olean-abi",
  "slean-version",
 ]
 

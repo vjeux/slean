@@ -1,6 +1,6 @@
 //! The description cache of `lakefile.lean` workspaces (spec 031 FR26): a `lake build` of a
 //! workspace whose description (FR14, FR25) was recorded and whose inputs have not changed since
-//! plans from the recorded description, without running Lake's loader in a child.
+//! plans from the recorded description, without running Lake's loader (or entering Lean's `main`).
 //!
 //! The record holds the description and what Lake's load
 //! of the workspace read that can change it: the toolchain (the sysroot, its `lean`, whether it
@@ -8,7 +8,7 @@
 //! file; for a `lakefile.lean`, Lake's elaborated configuration (its `.olean` and trace, which
 //! Lake re-elaborates, printing what the elaboration prints, when they are missing or stale); and
 //! each dependency's checked-out revision. Any difference, and any file that cannot be read, is a
-//! miss: the child runs as before and its description is recorded again.
+//! miss: Lake's loader runs as before and its description is recorded again.
 //!
 //! Records live in slean's cache (spec 007 FR1: `lake-descriptions/`, one file per workspace
 //! root), not in the workspace: a build writes nothing of its own there, so a no-op build writes
@@ -42,37 +42,19 @@ fn stamp(p: &Path) -> Option<String> {
     ))
 }
 
-/// The variable FR14's describing child runs with (and so everything it starts): a `lake` under
-/// it has no key, so it never plans from a record.
-pub const NO_RECORD: &str = "SLEAN_INTERNAL_LAKE_NO_RECORD";
-
 /// The key of a `lake build` in `root` with the toolchain at `sysroot`, its records in slean's
-/// cache; `None` when one of its parts cannot be read, without a cache directory, or under
-/// [`NO_RECORD`] (no caching then).
+/// cache; `None` when one of its parts cannot be read or without a cache directory.
 pub fn key(root: &Path, sysroot: &Path) -> Option<Key> {
-    key_with(
-        root,
-        sysroot,
-        std::env::var_os(NO_RECORD).is_some(),
-        slean_config::cache_dir(CACHE)?,
-    )
+    key_with(root, sysroot, slean_config::cache_dir(CACHE)?)
 }
 
 /// [`key`] with its records in `records`.
 pub fn key_in(root: &Path, sysroot: &Path, records: &Path) -> Option<Key> {
-    key_with(
-        root,
-        sysroot,
-        std::env::var_os(NO_RECORD).is_some(),
-        records.to_path_buf(),
-    )
+    key_with(root, sysroot, records.to_path_buf())
 }
 
-/// [`key`], under [`NO_RECORD`] when `no_record`, its records in `records`.
-fn key_with(root: &Path, sysroot: &Path, no_record: bool, records: PathBuf) -> Option<Key> {
-    if no_record {
-        return None;
-    }
+/// [`key`], its records in `records`.
+fn key_with(root: &Path, sysroot: &Path, records: PathBuf) -> Option<Key> {
     let root = std::fs::canonicalize(root).ok()?;
     let sysroot = std::fs::canonicalize(sysroot).ok()?;
     let exe = std::env::current_exe().ok()?;
@@ -279,22 +261,6 @@ pub fn store(key: &Key, description: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// spec 031 FR26: under FR14's describing child (its variable set) a `lake` has no key, so it
-    /// never plans from a record; elsewhere the same workspace and toolchain have one.
-    #[test]
-    fn a_lake_under_the_describing_child_has_no_key() {
-        let d = std::env::temp_dir().join(format!("slean-describe-nokey-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(d.join("sysroot/bin")).unwrap();
-        std::fs::write(d.join("sysroot/bin/lean"), "lean").unwrap();
-        assert!(key_with(&d, &d.join("sysroot"), false, d.join("records")).is_some());
-        assert_eq!(
-            key_with(&d, &d.join("sysroot"), true, d.join("records")),
-            None
-        );
-        std::fs::remove_dir_all(&d).unwrap();
-    }
 
     fn description(root: &Path, dep: &Path) -> String {
         serde_json::json!({

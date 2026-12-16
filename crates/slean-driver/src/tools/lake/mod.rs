@@ -40,20 +40,18 @@ fn keep_entry_points() {
 }
 
 #[cfg(slean_lake_linked)]
-fn run(args: Vec<CString>) -> i32 {
+fn run(args: Vec<CString>, in_lean: bool) -> i32 {
     keep_entry_points();
-    // spec 031 FR25 (Step 2B): the offer's command line through slean-lake-runner's entry, which
-    // loads with Lake's own exported loader and hands the rest to Lake's own CLI; behind
-    // `SLEAN_DEBUG=lake-runner-entry` until slean-lake's CLI goes.
-    let offer = |a: &CString| a.to_bytes().starts_with(b"--slean-describe");
-    if slean_config::env::debug("lake-runner-entry") && args.iter().skip(1).any(offer) {
-        return slean_lake::lake_main::run_with(args, slean_lake_runner::entry::main);
+    // spec 031 FR35: a workspace that needs Lake's loader is loaded in this process, inside Lean's
+    // `main`: the native path runs again there, with slean-lake-runner's loader registered.
+    if in_lean {
+        return slean_lake::lake_main::run_with(args, slean_lake_runner::entry::main_in_lean);
     }
     slean_lake::lake_main::run(args)
 }
 
 #[cfg(not(slean_lake_linked))]
-fn run(_args: Vec<CString>) -> i32 {
+fn run(_args: Vec<CString>, _in_lean: bool) -> i32 {
     eprintln!("lake: built without Lake (build it with `cargo xtask slean`)");
     1
 }
@@ -102,6 +100,7 @@ pub fn main() -> ! {
         .map(|a| a.into_string().ok())
         .collect();
     let mut relayed = None;
+    let mut in_lean = false;
     // spec 038 FR2: `lake --olean` is `SLEAN_OLEAN=1 lake`: `.olean` files, for Lean's own tools and
     // stock Lean interop, in this run and the `lean` runs it starts (run again with the variable).
     if let Some(utf8) = &utf8
@@ -139,6 +138,7 @@ pub fn main() -> ! {
             slean_build::lake::native::Lake::Ran(code) => std::process::exit(code),
             // Without arguments of its own, Lean's Lake gets these (`--no-cdn`, `--olean` taken out).
             slean_build::lake::native::Lake::Delegate(args) => relayed = args.or(relayed),
+            slean_build::lake::native::Lake::InLean => in_lean = true,
         }
     }
     let program = std::env::args_os().next().unwrap_or_default();
@@ -151,5 +151,5 @@ pub fn main() -> ! {
             .map(|a| os_to_cstring(&a).expect("command-line argument contains a NUL byte"))
             .collect(),
     };
-    std::process::exit(run(args));
+    std::process::exit(run(args, in_lean));
 }

@@ -141,10 +141,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "SLEAN_INTERNAL_LINK_ARGS",
         "The link line `cargo xtask stdlib` gives the build scripts of slean's binaries.",
     ),
-    e(
-        "SLEAN_INTERNAL_LAKE_NO_RECORD",
-        "Set on the child `lake` that loads and describes a workspace (spec 031 FR14), and so on everything it starts: a `lake` under it never plans from a recorded description (FR26).",
-    ),
 ];
 
 /// spec 007 FR4: the areas of `SLEAN_LOG`.
@@ -689,10 +685,6 @@ pub const TUNE_KEYS: &[Entry] = &[
 
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
 pub const DEBUG_FLAGS: &[Entry] = &[
-    e(
-        "lake-runner-entry",
-        "`lake --slean-describe` goes through slean-lake-runner's entry (Lake's own exported loader, then Lake's own CLI) rather than slean-lake's CLI (spec 031 FR25; Step 2B, until the flip).",
-    ),
     e(
         "fork-server",
         "A native `lake build` runs its modules' `lean` in a fork-server whose parent read the dependency modules once (spec 030 FR29).",
