@@ -7835,7 +7835,7 @@ fn search_for_inits(sysroot: &std::path::Path) -> Vec<PathBuf> {
 /// (`static X: T = "l_x";`: `import!` statics, generated constants' globals).
 pub(crate) fn rust_read_globals() -> std::collections::HashSet<String> {
     let mut rust_read = std::collections::HashSet::new();
-    let mut stack = vec![PathBuf::from("crates")];
+    let mut stack = vec![crate::util::repo_root().join("crates")];
     while let Some(dir) = stack.pop() {
         let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;

@@ -1298,7 +1298,7 @@ fn startup_gap_report(
     let count = |k: &str| rows.iter().filter(|r| r.0 == k).count();
     println!(
         "\nstartup gap at {head} (every module initializer runs at start-up, so each item blocks every test):\n\
-         - glue sharing the port's globals into the original's (`__share_globals`, `set_original_global`): {} modules, {} globals. The all-Rust binary has no originals, so the first such module aborts; a missing original should be skipped there (slean-leanobj, frontend), not ported;\n\
+         - glue sharing the port's globals into the original's (`__share_globals`, `set_original_global`): {} modules, {} globals; no blocker: a missing original is skipped (slean-leanobj's `share_global_with`, `original_addr_if_linked`);\n\
          - initializer steps whose function no port defines (`init_steps`, resolved by name at run time; builtin_initialize refs, options, attributes and registrations): {} in {} modules;\n\
          - alias statics the glue takes from the original (`__alias_statics`, `original_global`): {} symbols in {} modules (each needs a Rust value: a `global` entry);\n\
          - modules no crate ports, their initializers stubbed (no globals, no builtin registrations): {};\n\
@@ -1536,7 +1536,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // the pure-Rust glue drops the call (`abi_gen::pure_rust_needs_init`).
     let mut noop_inits: Vec<(String, String)> = vec![];
     if init_std {
-        let search = vec![root.join("target/slean-toolchain/lib/lean")];
+        // The release's library (its IR and init schedules); the slean toolchain's lib/lean is
+        // empty in a `--no-stock` build.
+        let lib = crate::stdlib::official_toolchain()
+            .map(|t| t.join("lib/lean"))
+            .unwrap_or_else(|| root.join("target/slean-toolchain/lib/lean"));
+        let search = vec![lib];
         let rust_read = crate::abi_gen::rust_read_globals();
         let mut needs: BTreeMap<String, bool> = BTreeMap::new();
         undefined.retain(|s| {
