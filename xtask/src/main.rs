@@ -71,6 +71,7 @@ mod perf_tests;
 mod port_context;
 mod port_drift;
 mod port_reach;
+mod port_route;
 mod port_sigs;
 mod porting;
 mod ports_check;

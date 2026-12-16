@@ -22,7 +22,9 @@ pub const USAGE: &str =
       the base, a generated block at the
       end of each crate's ports-compat.txt), so its compiled original runs there until re-ported.
       --callers lists the held ports whose Rust function Rust code still calls (those keep v4.36's
-      behavior there: each must follow the target itself).
+      behavior there: each must follow the target itself). --route makes each of them call its
+      compiled original on the target (a line at the top of the port, the original's import at
+      the end of its file), when the original's ABI there is the base's; it lists the others.
 ";
 
 pub(crate) type Range = (lean_abi_gen::calls::Position, lean_abi_gen::calls::Position);
@@ -266,8 +268,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let only = flag("--crate");
     let show_diff = args.iter().any(|a| a == "--diff");
     let write_compat = args.iter().any(|a| a == "--write-compat");
+    if args.iter().any(|a| a == "--route") {
+        let held = held_with_rust_callers(&PathBuf::from("."), target, only.as_deref(), false)?;
+        return crate::port_route::write_routes(&PathBuf::from("."), base, target, &held);
+    }
     if args.iter().any(|a| a == "--callers") {
-        return held_with_rust_callers(&PathBuf::from("."), target, only.as_deref());
+        return held_with_rust_callers(&PathBuf::from("."), target, only.as_deref(), true)
+            .map(drop);
     }
     let (base_root, target_root) = (
         crate::abi_gen::resolve_sysroot(base, true)?,
@@ -572,7 +579,8 @@ fn held_with_rust_callers(
     root: &Path,
     target: slean_version::LeanMinor,
     only: Option<&str>,
-) -> Result<(), String> {
+    print: bool,
+) -> Result<Vec<crate::port_route::Held>, String> {
     let mut sources: Vec<(PathBuf, String)> = Vec::new();
     let mut stack = vec![root.join("crates")];
     while let Some(d) = stack.pop() {
@@ -640,10 +648,24 @@ fn held_with_rust_callers(
         }
         let gates = crate::import_drift::line_gates(text);
         let mut enclosing = String::new();
+        // A block of --route's imports (at the end of a file) is no code of the function before it.
+        let mut in_routes = false;
         for (i, line) in text.lines().enumerate() {
+            if line.starts_with("// ---- port-drift --route v4.") {
+                in_routes = true;
+                continue;
+            }
+            if in_routes {
+                in_routes = !line.starts_with("// ---- end of port-drift --route v4.");
+                continue;
+            }
             // A function with code for the target version (a gate, a `TARGET.minor()` test) follows it
             // itself, forwarding to the compiled original or re-ported: its callers are not listed.
-            if !enclosing.is_empty() && version_tokens.iter().any(|t| line.contains(t.as_str())) {
+            // (--route's own lines, `// port-drift --route:`, do not count for --route: it rewrites them.)
+            if !enclosing.is_empty()
+                && !(!print && line.contains("// port-drift --route:"))
+                && version_tokens.iter().any(|t| line.contains(t.as_str()))
+            {
                 follows.insert((files[file_idx].0.clone(), enclosing.clone()));
             }
             if gates
@@ -789,9 +811,20 @@ fn held_with_rust_callers(
         }
     }
     let mut total = 0;
+    let mut held = Vec::new();
     for (krate, out) in &by_crate {
-        println!("{krate} ({}):", out.len());
+        if print {
+            println!("{krate} ({}):", out.len());
+        }
         for (lean, rust, sites) in out {
+            held.push(crate::port_route::Held {
+                krate: (*krate).to_owned(),
+                lean: (*lean).to_owned(),
+                rust: (*rust).to_owned(),
+            });
+            if !print {
+                continue;
+            }
             let shown: Vec<&str> = sites.iter().take(3).copied().collect();
             println!(
                 "  `{lean}` = {rust}: {} call site(s): {}{}",
@@ -802,11 +835,13 @@ fn held_with_rust_callers(
         }
         total += out.len();
     }
-    println!(
-        "port-drift --callers: {total} ports held on {} that Rust code outside held ports still calls",
-        target.minor_str()
-    );
-    Ok(())
+    if print {
+        println!(
+            "port-drift --callers: {total} ports held on {} that Rust code outside held ports still calls",
+            target.minor_str()
+        );
+    }
+    Ok(held)
 }
 
 /// The last component of `decl` as its uses spell it (no private prefix, no macro scope).
