@@ -12,8 +12,10 @@ use std::marker::PhantomData;
 /// and [`Shared::into_inner`] gives the thread holding it an ordinary owned value.
 ///
 /// Lean values are immutable except through `make_mut`, which updates an object in place only
-/// when it is exclusive. A multi-threaded object is never exclusive, so `make_mut` copies it,
-/// and no thread can see another one's update.
+/// when it is exclusive, and `make_mut_unshared`, which also updates a multi-threaded object in
+/// place when its handle holds the object's only reference. `make_mut` copies a multi-threaded
+/// object; and an object reachable from a value another thread holds or borrows has more than one
+/// reference (the path from that value holds one), so no thread can see another one's update.
 ///
 /// An [`Obj`] or a typed handle can't be sent to another thread without it:
 ///
@@ -35,8 +37,9 @@ pub struct Shared<T: Value> {
 
 // SAFETY: after `Shared::new`, every object reachable from `v` is multi-threaded (atomic counts)
 // or persistent (counts never touched), so `Clone`, `Drop` and `into_inner` are sound on any
-// thread; borrowed reads only see immutable data, since in-place updates need an exclusive
-// object and a multi-threaded object is never exclusive.
+// thread; borrowed reads only see immutable data, since an in-place update of a multi-threaded
+// object needs its only reference (`make_mut_unshared`), and every object reachable from `v` has
+// one more while `v` lives (the path from `v` holds it).
 unsafe impl<T: Value> Send for Shared<T> {}
 // SAFETY: as for `Send`: `&Shared<T>` only allows reads and atomic retains.
 unsafe impl<T: Value> Sync for Shared<T> {}
@@ -291,6 +294,70 @@ mod tests {
             "a multi-threaded object is copied, never updated"
         );
         assert_eq!(s.get().ctor().unwrap().field(0).unbox(), Some(1));
+    }
+
+    /// spec 003 FR8: the only reference to a multi-threaded object updates it in place
+    /// (`make_mut_unshared`), and a value set in it is marked multi-threaded; a shared one is
+    /// copied, and its other holders see nothing change.
+    #[test]
+    fn the_only_reference_to_a_multi_threaded_object_updates_it_in_place() {
+        let pair = Obj::new_ctor(0, [Obj::boxed(1), Obj::boxed(2)], 0).finish();
+        let mut mine = Shared::new(pair).into_inner();
+        assert_eq!(mine.rc(), -1);
+        let before = mine.addr();
+        let fresh = LString::new("fresh").into_obj();
+        let probe = fresh.clone();
+        assert!(probe.rc() > 0, "a fresh value is single-threaded");
+        mine.make_mut_unshared().unwrap().set(0, fresh);
+        assert_eq!(mine.addr(), before, "the only reference updates in place");
+        assert_eq!(mine.rc(), -1, "the object stays multi-threaded");
+        assert!(probe.rc() < 0, "a value set in it is marked multi-threaded");
+        let s = Shared::new(mine);
+        let mut other = s.clone().into_inner();
+        assert_eq!(other.rc(), -2);
+        let at = other.addr();
+        other.make_mut_unshared().unwrap().set(1, Obj::boxed(9));
+        assert_ne!(other.addr(), at, "a shared object is copied");
+        assert_eq!(s.get().ctor().unwrap().field(1).unbox(), Some(2));
+    }
+
+    /// spec 003 FR8: an object whose other references were dropped on other threads is updated in
+    /// place only once they are all gone (count -1), and after their reads: every reader reads
+    /// the fields as they were (the acquire fence orders the readers' reads before the update).
+    #[test]
+    fn a_released_multi_threaded_object_updates_in_place_after_its_readers() {
+        use crate::Value as _;
+        for round in 0..200usize {
+            let pair =
+                Obj::new_ctor(0, [Obj::boxed(round), LString::new("old").into_obj()], 0).finish();
+            let mut mine = Shared::new(pair).into_inner();
+            let readers: Vec<_> = (0..4)
+                .map(|_| {
+                    let s = Shared::new(mine.clone());
+                    std::thread::spawn(move || {
+                        let o = s.into_inner();
+                        let c = o.ctor().unwrap();
+                        (
+                            c.field(0).unbox(),
+                            LString::cast_ref(c.field(1)).as_str().to_string(),
+                        )
+                    })
+                })
+                .collect();
+            while mine.rc() != -1 {
+                std::thread::yield_now();
+            }
+            let at = mine.addr();
+            mine.make_mut_unshared()
+                .unwrap()
+                .set(1, LString::new("new").into_obj());
+            assert_eq!(mine.addr(), at, "updated in place");
+            for r in readers {
+                assert_eq!(r.join().unwrap(), (Some(round), "old".to_string()));
+            }
+            let c = mine.ctor().unwrap();
+            assert_eq!(LString::cast_ref(c.field(1)).as_str(), "new");
+        }
     }
 
     /// spec 003 FR8: only persistent objects and scalars are `Persistent`.

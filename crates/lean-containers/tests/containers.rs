@@ -336,6 +336,41 @@ fn tree_map_matches_a_model() {
     assert_eq!((shared.size(), m2.size()), (n, n + 1));
 }
 
+/// spec 003 FR8: an update of a multi-threaded tree map through its only reference (an
+/// `IO.Ref`'s map, taken out of the reference) reuses its nodes in place, and a value inserted
+/// is marked multi-threaded; a shared multi-threaded map is copied, the other holder's unchanged.
+#[test]
+fn tree_map_updates_a_multi_threaded_map_held_once_in_place() {
+    use lean_containers::TreeMapExt;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    let mut m = TreeMap::<K, LString>::empty();
+    for k in 0..200 {
+        m = m.insert(by_value, key(k), val(k));
+    }
+    let m = TreeMap::<K, LString>::from_obj(lean_obj::Shared::new(m.into_obj()).into_inner());
+    assert_eq!(m.obj().rc(), -1);
+    let root = m.obj().addr();
+    let v = val(1000);
+    let probe = v.clone();
+    // an existing key: the path's nodes are rebuilt with no rebalancing, the root in place
+    let m = m.insert(by_value, key(3), v);
+    assert_eq!(m.obj().addr(), root, "the root is updated in place");
+    assert!(
+        probe.as_obj().rc() < 0,
+        "an inserted value is marked multi-threaded"
+    );
+    let shared = m.clone();
+    let m2 = m.insert(by_value, key(4), val(4000));
+    assert_ne!(
+        m2.obj().addr(),
+        root,
+        "a shared multi-threaded map is copied"
+    );
+    assert_eq!(shared.get(by_value, &key(4)).unwrap().as_str(), "v4");
+    assert_eq!(m2.get(by_value, &key(4)).unwrap().as_str(), "v4000");
+    assert_eq!(m2.get(by_value, &key(3)).unwrap().as_str(), "v1000");
+}
+
 /// spec 017 FR3: `Nat` keys hash as Lean's `UInt64.ofNat` (the low 64 bits, big numbers
 /// included) and compare by value.
 #[test]

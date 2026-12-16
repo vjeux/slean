@@ -23,7 +23,7 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 - **FR5 — Checked reads.** Reading an object's fields MUST check its shape (scalar or object, kind, tag, field counts) against the layout first. A value of the wrong type MUST read as wrong data or panic, never as memory corruption.
 - **FR6 — State guards.** Monad handles MUST NOT be `Copy`. A state cell's contents MUST only be taken through a guard that mutably borrows the handle, so calling into Lean or a Lean closure while the state is out doesn't compile.
 - **FR7 — Re-entrant closures.** A Rust closure handed to Lean MUST be `Fn + 'static` and MUST NOT capture a monad handle. Its glue builds a handle from the call's own arguments.
-- **FR8 — Threads.** Lean objects MUST NOT cross threads except through `Shared<T>` (marks the graph multi-threaded) or `Persistent<T>` (reference count 0).
+- **FR8 — Threads.** Lean objects MUST NOT cross threads except through `Shared<T>` (marks the graph multi-threaded) or `Persistent<T>` (reference count 0). A multi-threaded object MUST be updated in place only through its only reference (`Obj::make_mut_unshared`: a count of -1, read atomically and followed by an acquire fence, so the other threads' reads before their release decrements happen before the update), every value it then holds marked multi-threaded; `Obj::make_mut` copies it.
 - **FR9 — Panics stop at the boundary.** A Rust panic MUST NOT unwind into C. The glue MUST abort with the panic's message, location and backtrace.
 - **FR10 — Memory errors are caught.** Every landed batch MUST pass Lean's smoke tests under the runtime's debug mode, which poisons freed memory and checks every reference-count operation.
 - **FR11 — Lean's catch rules.** Ported code MUST catch exceptions only through Lean's named combinators (`try_catch`, `try_catch_runtime`, `catch_internal_id`), never by matching every error, which would catch interrupts and heartbeat errors that Lean's `tryCatch` lets through.
@@ -47,7 +47,7 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 | FR5 | `a_wrong_shape_panics`; `out_of_range_fields_panic`; `out_of_range_scalars_panic`; `ctor_fields_and_scalars_are_checked` | unit |
 | FR6 | `Layer::state` (its `compile_fail` doctest uses the handle while a guard is held); positive control `positive_controls_compile` | unit |
 | FR7 | `Closure::from_fn` (its `compile_fail` doctest captures a handle); positive control `positive_controls_compile` | unit |
-| FR8 | `Shared` (its `compile_fail` doctest sends an `Obj` to a thread); `shared_values_cross_threads_with_balanced_counts`; `make_mut_on_a_shared_value_copies`; `persistent_holds_only_count_zero_objects` | unit |
+| FR8 | `Shared` (its `compile_fail` doctest sends an `Obj` to a thread); `shared_values_cross_threads_with_balanced_counts`; `make_mut_on_a_shared_value_copies`; `the_only_reference_to_a_multi_threaded_object_updates_it_in_place`; `a_released_multi_threaded_object_updates_in_place_after_its_readers`; `persistent_holds_only_count_zero_objects` | unit |
 | FR9 | `catching_lets_the_panic_unwind`; TODO: a test that a panic in an export aborts with its message | unit |
 | FR10 | `xtask batch-check`; `memory_reports_are_recognized`; `oracle lean-tests-smoke` (run with the toolchain of cargo xtask slean --memcheck, spec 010); `inc_of_a_freed_object_aborts_with_a_report`; `double_free_aborts_with_a_report` | CI, integration, unit |
 | FR11 | `review: cargo xtask lint-exceptions (joins CI once its findings reach zero)` | review |

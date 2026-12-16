@@ -52,7 +52,7 @@ fn mk(cell: &mut Option<Obj>, sz: usize, k: Obj, v: Obj, l: Obj, r: Obj) -> Obj 
     match cell.take() {
         Some(mut c) => {
             {
-                let mut m = c.make_mut().expect("a tree node");
+                let mut m = c.make_mut_unshared().expect("a tree node");
                 for (i, f) in fields.into_iter().enumerate() {
                     m.set(i, f);
                 }
@@ -84,7 +84,7 @@ struct Taken {
 fn take(mut t: Obj) -> Taken {
     let size = size(&t);
     let (k, v, l, r) = {
-        let mut c = t.make_mut().expect("a tree node");
+        let mut c = t.make_mut_unshared().expect("a tree node");
         (c.take(1), c.take(2), c.take(3), c.take(4))
     };
     Taken {
