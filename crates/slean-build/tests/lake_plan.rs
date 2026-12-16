@@ -130,6 +130,7 @@ fn no_build_failures_are_lakes() {
     write(&root.join("Foo/A.lean"), "def a := 1\n");
     let plan = plan(&root, &[]).unwrap();
     let opts = BuildOptions {
+        old: false,
         jobs: 2,
         rehash: false,
         no_build: true,

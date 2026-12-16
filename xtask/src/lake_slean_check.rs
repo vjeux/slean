@@ -4876,6 +4876,123 @@ pub fn run(args: &Args) -> Result<(), String> {
         dl_wrong.is_empty(),
         dl_wrong.join("\n\n"),
     );
+    // 64. `--old` natively (spec 031 FR49, `checkHashUpToDate'`): a module whose source changed but
+    // whose artifacts are newer than it is up to date (its saved log replayed, its importers up to
+    // date by hash), with and without `--no-build` and `-v`; a source newer than its artifacts is
+    // rebuilt; without `--old` the edit is rebuilt. Each natively, with stock Lake's output, exit
+    // code and modules rebuilt (times aside).
+    let od = scratch.join("old-mode");
+    let _ = std::fs::remove_dir_all(&od);
+    let od_log = od.join("native.log");
+    let od_log_arg = format!("lake-native={}", od_log.to_string_lossy());
+    let mut od_wrong = Vec::new();
+    // (Each step: an edit of `Od/B.lean`, whether the artifacts are then made newer, the command.)
+    let od_steps: Vec<(&str, bool, Vec<&str>)> = vec![
+        ("def b := 2\n", true, vec!["build", "-v", "--old"]),
+        ("def b := 3\n", true, vec!["build", "--old", "--no-build"]),
+        ("def b := 4\n", true, vec!["build", "--old"]),
+        ("def b := 5\n", false, vec!["build", "-v", "--old"]),
+        ("def b := 6\n", true, vec!["build"]),
+    ];
+    let mut od_outcomes: Vec<Vec<(i32, String, String)>> = Vec::new();
+    let mut od_paths: Vec<String> = Vec::new();
+    for side in ["native", "own"] {
+        let ws = od.join(side);
+        self::write(
+            &ws.join("lakefile.toml"),
+            "name = \"od\"\ndefaultTargets = [\"Od\"]\n\n[[lean_lib]]\nname = \"Od\"\n",
+        )?;
+        self::write(&ws.join("Od.lean"), "import Od.B\ndef a := b + 1\n")?;
+        self::write(&ws.join("Od/B.lean"), "def b := 1\n")?;
+        let mut env: Vec<(&str, &str)> = vec![native_env[0]];
+        if side == "own" {
+            env.push(REFERENCE);
+        } else {
+            env.push(("SLEAN_LOG", od_log_arg.as_str()));
+        }
+        run_in(&ws, &lake, &["update"], &env)?;
+        run_in(&ws, &lake, &["build"], &env)?;
+        let mut outs = Vec::new();
+        for (edit, newer, cmd) in &od_steps {
+            // A second apart, so that modification times order the edit and the artifacts.
+            std::thread::sleep(std::time::Duration::from_millis(1100));
+            self::write(&ws.join("Od/B.lean"), edit)?;
+            if *newer {
+                std::thread::sleep(std::time::Duration::from_millis(1100));
+                let now = std::time::SystemTime::now();
+                let mut stack = vec![ws.join(".lake/build")];
+                while let Some(d) = stack.pop() {
+                    for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+                        let p = e.path();
+                        if p.is_dir() {
+                            stack.push(p);
+                        } else if let Ok(f) = std::fs::File::options().append(true).open(&p) {
+                            let _ = f.set_modified(now);
+                        } else if let Ok(f) = std::fs::File::open(&p) {
+                            let _ = f.set_modified(now);
+                        }
+                    }
+                }
+            }
+            let _ = std::fs::remove_file(&od_log);
+            let o = run_in(&ws, &lake, cmd, &env)?;
+            if side == "native" {
+                od_paths.push(std::fs::read_to_string(&od_log).unwrap_or_default());
+            }
+            let ws_s = ws.to_string_lossy().into_owned();
+            let strip_time = |s: &str| -> String {
+                s.lines()
+                    .map(|l| match (l.rfind(" ("), l.ends_with(')')) {
+                        (Some(at), true)
+                            if l[at + 2..l.len() - 1]
+                                .trim_end_matches("ms")
+                                .trim_end_matches('s')
+                                .chars()
+                                .all(|c| c.is_ascii_digit() || c == '.') =>
+                        {
+                            l[..at].to_string()
+                        }
+                        _ => l.to_string(),
+                    })
+                    .filter(|l| !l.starts_with("trace: .> "))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            outs.push((
+                o.code,
+                unordered_jobs(&strip_time(&o.out.replace(&ws_s, "<ws>"))),
+                strip_time(&o.err.replace(&ws_s, "<ws>")),
+            ));
+        }
+        od_outcomes.push(outs);
+    }
+    for (k, (_, _, cmd)) in od_steps.iter().enumerate() {
+        let (n, own) = (&od_outcomes[0][k], &od_outcomes[1][k]);
+        let path = od_paths.get(k).cloned().unwrap_or_default();
+        if n != own
+            || !path
+                .lines()
+                .last()
+                .is_some_and(|l| l.starts_with("native:"))
+        {
+            od_wrong.push(format!(
+                "step {k} (lake {}): {path}native exit {}:\n{}\n{}\nLake's own exit {}:\n{}\n{}",
+                cmd.join(" "),
+                n.0,
+                n.1,
+                n.2,
+                own.0,
+                own.1,
+                own.2
+            ));
+        }
+    }
+    step(
+        64,
+        "--old natively: a module newer than its edited source up to date, as stock Lake (FR49)",
+        od_wrong.is_empty(),
+        od_wrong.join("\n\n"),
+    );
     // 49. The root's configuration in `lake update`, `resolve-deps` and `translate-config`
     // natively (spec 031 FR34, FR38, FR39, FR45): both `lakefile.lean` and `lakefile.toml` (Lake's
     // info, the Lean one used), `-f` with and without an extension, a missing one, an unsupported

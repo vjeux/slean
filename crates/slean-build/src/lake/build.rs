@@ -477,6 +477,9 @@ pub struct FetchOpts {
 /// Options of `slean build`.
 #[derive(Clone, Debug)]
 pub struct BuildOptions {
+    /// spec 031 FR49: Lake's `--old` (`getIsOldMode`): a module whose input hash changed is up to
+    /// date when its artifacts are newer than its source.
+    pub old: bool,
     pub jobs: usize,
     /// Rehash every output instead of trusting `.hash` files (Lake's `--rehash`).
     pub rehash: bool,
@@ -4064,6 +4067,14 @@ impl Plan {
             });
             up_to_date = self.artifacts_exist(i);
         }
+        // spec 031 FR49: `--old` (`checkHashUpToDate'`): artifacts newer than the source
+        // (`MTime.checkUpToDate`), unless a package that writes the cache has the input's outputs
+        // there (`fetchFromCache?` comes first).
+        let mut mtime_up_to_date = false;
+        if !up_to_date && opts.old && self.newer_than_source(i) && !self.cache_maps(i, trace.hash) {
+            up_to_date = true;
+            mtime_up_to_date = true;
+        }
         let total = self.modules.len();
         if up_to_date {
             let k = self.take_index(finished, opts, 2);
@@ -4089,8 +4100,9 @@ impl Plan {
                 }
             }
             let out = self.outputs(i, opts.rehash, !opts.dry_run)?;
-            if !opts.dry_run {
-                // Up to date by hash: Lake saves the outputs (`OutputStatus.isCacheable`).
+            if !opts.dry_run && !mtime_up_to_date {
+                // Up to date by hash: Lake saves the outputs (`OutputStatus.isCacheable`; not when
+                // up to date by modification time).
                 self.cache_module(i, &out, trace.hash)?;
             }
             let export = ExportInfo::new(m, &out, &info)?;
@@ -4283,6 +4295,55 @@ impl Plan {
         };
         super::cache_cmd::write_map_as(&ac.dir, &scope, &[entry], None, None, true)
             .map_err(|e| format!("could not write outputs to cache: {e}"))
+    }
+
+    /// spec 031 FR49: `Module.getMTime` newer than the source's (`MTime.checkUpToDate`): the latest
+    /// of the module's `.olean` files (natively its own `.slean`), `.ilean`, `.c`, and with the
+    /// module system its `.ir.sig` and `.ir`, else its `.ltar` archive's; `false` when one is
+    /// missing.
+    fn newer_than_source(&self, i: usize) -> bool {
+        let m = &self.modules[i];
+        let mtime = |p: &Path| std::fs::metadata(p).and_then(|md| md.modified()).ok();
+        let Some(src) = mtime(&m.lean_file) else {
+            return false;
+        };
+        let is_module = self.inputs[i].header.is_module;
+        let mut files: Vec<&PathBuf> = if self.native_slean && m.slean.exists() {
+            vec![&m.slean, &m.ilean]
+        } else {
+            let mut f = vec![&m.olean, &m.ilean];
+            if is_module {
+                f.extend([&m.olean_server, &m.olean_private]);
+            }
+            f
+        };
+        files.push(&m.c);
+        if is_module && !(self.native_slean && m.slean.exists()) {
+            files.extend([&m.ir_sig, &m.ir]);
+        }
+        let latest = files
+            .iter()
+            .map(|f| mtime(f))
+            .collect::<Option<Vec<_>>>()
+            .and_then(|v| v.into_iter().max())
+            .or_else(|| mtime(&m.ltar));
+        latest.is_some_and(|t| src < t)
+    }
+
+    /// spec 031 FR49: whether a package that writes Lake's artifact cache has a mapping for the
+    /// module's input hash (which `fetchFromCache?` tries before `--old`'s check).
+    fn cache_maps(&self, i: usize, input: Hash) -> bool {
+        let Some(ac) = &self.art_cache else {
+            return false;
+        };
+        let Some(pc) = ac.pkgs.get(self.modules[i].pkg).filter(|c| c.writable) else {
+            return false;
+        };
+        ac.dir
+            .join("outputs")
+            .join(&pc.scope)
+            .join(format!("{}.json", input.hex()))
+            .is_file()
     }
 
     /// spec 031 FR47: whether a module of a package that writes Lake's artifact cache has the

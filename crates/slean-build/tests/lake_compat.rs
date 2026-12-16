@@ -83,6 +83,7 @@ fn slean_with(
     // Lake's own `.olean` files, which stock Lake reads (spec 038 FR2: native mode is the default).
     plan.native_slean = false;
     let r = plan.build(&BuildOptions {
+        old: false,
         jobs: 4,
         rehash: false,
         no_build: false,

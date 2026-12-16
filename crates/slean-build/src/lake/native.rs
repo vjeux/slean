@@ -422,6 +422,7 @@ fn native_build(
     let mut plan = Plan::new_with(ws, toolchain, &inv.args, fetch_opts(inv).as_ref())
         .map_err(|e| format!("plan: {e}"))?;
     artifact_cache_unconsulted(&mut plan)?;
+    old_mode_unmodeled(&plan, &inv.opts.other)?;
     lake_dynlibs_fresh(&plan)?;
     if manifest_missing {
         create_manifest(&dir, plan.ws.root())?;
@@ -516,6 +517,8 @@ fn run_build_mode(plan: &Plan, inv: &Invocation, mode: BuildMode) -> i32 {
         super::cdn::fill(plan);
     }
     let opts = BuildOptions {
+        // spec 031 FR49.
+        old: inv.opts.other.iter().any(|o| o == "--old"),
         jobs: lake_jobs(&env_var),
         rehash: inv.opts.rehash,
         no_build: inv.opts.no_build,
@@ -825,6 +828,7 @@ fn run_exe_target(
     let mut plan = Plan::new_with(ws, toolchain, &[spec.to_string()], fetch_opts(inv).as_ref())
         .map_err(|e| format!("plan: {e}"))?;
     artifact_cache_unconsulted(&mut plan)?;
+    old_mode_unmodeled(&plan, &inv.opts.other)?;
     lake_dynlibs_fresh(&plan)?;
     let [exe] = plan.exes.as_slice() else {
         return Err("exe: not one executable planned".into());
@@ -2195,6 +2199,7 @@ fn lake_test(inv: &mut Invocation, args: &[String], lint: bool) -> Result<i32, D
     let mut plan = Plan::new_with(ws, toolchain, &[spec], fetch_opts(inv).as_ref())
         .map_err(|e| format!("plan: {e}"))?;
     artifact_cache_unconsulted(&mut plan)?;
+    old_mode_unmodeled(&plan, &inv.opts.other)?;
     lake_dynlibs_fresh(&plan)?;
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
     if manifest_missing {
@@ -2360,6 +2365,18 @@ fn artifact_cache_unused(ws: &Workspace) -> Result<(), String> {
 /// has filled the dependencies by then), or, for the root package's mappings, when any other job
 /// of the plan is: on a machine where some project wrote Mathlib's mappings, a workspace whose
 /// Mathlib is built stays native.
+/// spec 031 FR49: `--old` is modeled for modules; native code's jobs (object files, libraries,
+/// executables) check their modification times too, which slean's build does not yet: a plan
+/// with them goes to Lake under `--old` (`other`: the command's options).
+fn old_mode_unmodeled(plan: &Plan, other: &[String]) -> Result<(), String> {
+    if other.iter().any(|o| o == "--old")
+        && (!plan.exes.is_empty() || !plan.statics.is_empty() || !plan.cos.is_empty())
+    {
+        return Err("--old with native code".into());
+    }
+    Ok(())
+}
+
 fn artifact_cache_unconsulted(plan: &mut Plan) -> Result<(), String> {
     // spec 031 FR47: the build saves the outputs of the packages that write the cache, and
     // restores an out-of-date module of one that reads it from the outputs the cache holds.
@@ -2443,6 +2460,7 @@ fn artifact_cache_writes(ws: &Workspace) -> Option<super::build::ArtCache> {
 /// (its report's failures).
 fn silent_dry_run() -> BuildOptions {
     BuildOptions {
+        old: false,
         jobs: lake_jobs(&env_var),
         rehash: false,
         no_build: false,
@@ -2571,14 +2589,14 @@ enum OptUse {
 /// The first option the native path does not model for a command of kind `use_`, which goes to
 /// Lake: the load's (`-K`, `-R`, `--update`/`-U`, `--packages`, `--keep-toolchain`) go through
 /// Lake's loader ([`load_recorded_or_toml`]); `--no-cache`/`--try-cache` are Lake's `noCache`
-/// ([`lake_no_cache`]); `--old`, `--fail-fast`, `--offline` and `-o` change a build. Lake ignores
-/// every other option for these commands.
+/// ([`lake_no_cache`]); `--fail-fast`, `--offline` and `-o` change a build (`--old` is modeled,
+/// spec 031 FR49). Lake ignores every other option for these commands.
 fn foreign_option(other: &[String], use_: OptUse) -> Option<&str> {
     note_no_cache(other);
     let mut rest = other.iter();
     while let Some(o) = rest.next() {
         match o.as_str() {
-            "--old" | "--fail-fast" | "--offline" | "-o" if use_ == OptUse::Build => {
+            "--fail-fast" | "--offline" | "-o" if use_ == OptUse::Build => {
                 return Some(o);
             }
             o if super::cli_args::takes_arg(o) => {
@@ -2594,7 +2612,8 @@ fn unhandled_option(other: &[String]) -> Option<&str> {
     let mut rest = other.iter();
     while let Some(o) = rest.next() {
         match o.as_str() {
-            "-R" | "--reconfigure" => {}
+            // (`--old`: spec 031 FR49.)
+            "-R" | "--reconfigure" | "--old" => {}
             "-K" => {
                 rest.next()?;
             }
@@ -2847,6 +2866,7 @@ fn prepare_setup(
 /// Builds the imports of `edited` and prints its setup, as `lake setup-file` does: its exit code.
 fn build_setup(plan: &Plan, edited: &super::build::EditedFile, inv: &Invocation) -> i32 {
     let opts = BuildOptions {
+        old: false,
         jobs: lake_jobs(&env_var),
         rehash: inv.opts.rehash,
         no_build: inv.opts.no_build,
@@ -2989,6 +3009,7 @@ fn build_through_lake(inv: &Invocation, args: &[String]) -> Result<i32, Delegate
                 pending.probe(libs, !inv.opts.no_build)
             })?;
             artifact_cache_unconsulted(&mut plan)?;
+            old_mode_unmodeled(&plan, &inv.opts.other)?;
             lake_dynlibs_fresh(&plan)?;
             Ok(plan)
         });
@@ -3572,7 +3593,11 @@ mod tests {
             unhandled_option(&s(&["-R", "-K", "env=dev", "--reconfigure"])),
             None
         );
-        assert_eq!(unhandled_option(&s(&["-K", "a=b", "--old"])), Some("--old"));
+        assert_eq!(
+            unhandled_option(&s(&["-K", "a=b", "--fail-fast"])),
+            Some("--fail-fast")
+        );
+        assert_eq!(unhandled_option(&s(&["--old", "-R"])), None);
         assert_eq!(unhandled_option(&s(&["-U"])), Some("-U"));
     }
 

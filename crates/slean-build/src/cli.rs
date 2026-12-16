@@ -93,6 +93,7 @@ pub fn main(args: &[String]) -> i32 {
     let mut aot_now = false;
     let mut aot_update: Option<u64> = None;
     let mut opts = BuildOptions {
+        old: false,
         jobs: default_jobs(),
         rehash: false,
         no_build: false,
@@ -398,6 +399,7 @@ pub fn setup_file_in(
         .collect();
     let plan = Plan::from_roots(ws, toolchain, roots).map_err(|e| (1, e))?;
     let opts = BuildOptions {
+        old: false,
         jobs: default_jobs(),
         rehash: false,
         no_build,
