@@ -24,7 +24,11 @@ pub(super) fn run(inv: &mut Invocation) -> Result<i32, Delegated> {
                 opts.retain(|(k2, _)| k2 != k);
                 opts.push((k.to_string(), v.to_string()));
             }
-            o => return Err(format!("option {o}").into()),
+            // Lake ignores every other option for `translate-config` (their arguments skipped).
+            o if super::cli_args::takes_arg(o) => {
+                other.next();
+            }
+            _ => {}
         }
     }
     // `mkLoadConfig`: Lake's error for a missing workspace directory (spec 031 FR45).
@@ -39,6 +43,10 @@ pub(super) fn run(inv: &mut Invocation) -> Result<i32, Delegated> {
         return Err(Delegated::in_lean());
     };
     let log = super::init::Logger::new(inv);
+    // As Lake processes `-U`: its deprecation.
+    if inv.opts.other.iter().any(|o| o == "-U") {
+        log.log(2, "the '-U' shorthand for '--update' is deprecated");
+    }
     let mut args = inv.args.clone().into_iter();
     // `parseLangSpec (← takeArg "configuration language")`.
     let lang = match args.next() {

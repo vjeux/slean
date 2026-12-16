@@ -944,7 +944,12 @@ pub(super) fn run(
                 lake_opts.retain(|(k2, _): &(String, String)| k2 != k);
                 lake_opts.push((k.to_string(), v.to_string()));
             }
-            o => return Err(format!("option {o}").into()),
+            // Lake ignores every other option for `update` and `resolve-deps` (their arguments
+            // skipped).
+            o if super::cli_args::takes_arg(o) => {
+                other.next();
+            }
+            _ => {}
         }
     }
     // spec 031 FR53: `Lake.Env.pkgUrlMap` (`computePkgUrlMap`): the Git URLs `LAKE_PKG_URL_MAP`

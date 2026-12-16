@@ -332,11 +332,23 @@ impl Logger {
 /// `lake new` (`new`) or `lake init`, natively: the exit code, or why it goes to Lake.
 pub(super) fn run(inv: &mut Invocation, new: bool) -> Result<i32, Delegated> {
     inv.process_options()?;
-    let offline = inv.opts.other.iter().any(|o| o == "--offline");
-    if let Some(o) = inv.opts.other.iter().find(|o| *o != "--offline") {
-        return Err(format!("option {o}").into());
+    // `--offline`; Lake ignores every other option for `new` and `init`.
+    let mut offline = false;
+    let mut other = inv.opts.other.iter();
+    while let Some(o) = other.next() {
+        match o.as_str() {
+            "--offline" => offline = true,
+            o if super::cli_args::takes_arg(o) => {
+                other.next();
+            }
+            _ => {}
+        }
     }
     let log = Logger::new(inv);
+    // As Lake processes `-U`: its deprecation.
+    if inv.opts.other.iter().any(|o| o == "-U") {
+        log.warning("the '-U' shorthand for '--update' is deprecated");
+    }
     // The CLI's arguments: `takeArg "package name"` (`new`) or `takeArgD "."` (`init`), the
     // template spec, then nothing else (`noArgsRem`).
     let mut args = inv.args.clone().into_iter();
