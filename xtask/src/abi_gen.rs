@@ -1648,8 +1648,6 @@ fn write_exports(
     let computed_mode = !args.iter().any(|a| a == "--aliases-only");
     // Each module's coverage of its computed constants, printed (`--report`).
     let report = args.iter().any(|a| a == "--report");
-    // spec 016 FR50/FR51: slean-lake's configuration generators run whatever the exports' state.
-    let lake_gen = args.iter().any(|a| a == "--encoders" || a == "--decoders");
     let constants_on = constants && args.iter().any(|a| a == "--on");
     // spec 016 FR40: `--monads A,B` adds the crates with a port in one of those monads (a changed
     // row of handles.txt or import-handles.txt), decided once Lean's declarations are loaded.
@@ -1692,7 +1690,7 @@ fn write_exports(
                     .join(", ")
             ));
         }
-    } else if monads.is_empty() && !force && !constants && !lake_gen {
+    } else if monads.is_empty() && !force && !constants {
         crates.retain(|d| !exports_up_to_date(d));
         if crates.is_empty() {
             eprintln!(
@@ -1730,16 +1728,6 @@ fn write_exports(
             .collect();
     let env = slean_ir::fileenv::FileEnv::open_modules(&env_roots, &search)?;
     stamp("FileEnv::open_modules", t1);
-    // spec 016 FR50: `--encoders` writes slean-lake's configuration encoders instead of exports;
-    // FR51: `--decoders` its configuration TOML decoders.
-    if args.iter().any(|a| a == "--encoders") {
-        let enc = tdb.lake_encoders(&env)?;
-        return write_lake_gen(&ENCODERS_GEN, &enc, args.iter().any(|a| a == "--on"), minor);
-    }
-    if args.iter().any(|a| a == "--decoders") {
-        let dec = tdb.lake_decoders(&env)?;
-        return write_lake_gen(&DECODERS_GEN, &dec, args.iter().any(|a| a == "--on"), minor);
-    }
     let t1 = std::time::Instant::now();
     // Each module's imports in emitInitFn's order (`lean_patches::import_order`), from one
     // `module_infos`: that sorts every module's declarations, so calling it per swapped module
@@ -1934,11 +1922,7 @@ fn write_exports(
                     base = merge_version_constants(&base, &c, &held);
                 }
                 if krate == "slean-lake" {
-                    for f in ["lake/encoders.entries.txt", "lake/decoders.entries.txt"] {
-                        if let Ok(e) = std::fs::read_to_string(abi_base.join(f)) {
-                            append_filtered(&mut base, &e, &mut base_decls);
-                        }
-                    }
+                    append_filtered(&mut base, &compat_lake_entries(), &mut base_decls);
                 }
             }
             base
@@ -4130,50 +4114,46 @@ const CONSTANTS: Section = Section {
     end: CONSTANTS_END,
 };
 
-/// spec 016 FR50: slean-lake's generated configuration encoders.
+/// spec 016 FR50/FR51: slean-lake's configuration encoders and decoders, `#[derive(LakeConfig)]`
+/// in src/config/encoding.rs: on another version, the version's own (`compat/v4_35`) instead.
 const ENCODERS: Section = Section {
-    begin: "# ---- generated encoders: `cargo xtask abi-gen --exports --encoders` (spec 016 FR50); do not edit ----",
-    end: "# ---- end of generated encoders ----",
+    begin: "# ---- the configurations' encoders: src/config/encoding.rs's `#[derive(LakeConfig)]` (spec 016 FR50) ----",
+    end: "# ---- end of the configurations' encoders ----",
 };
-const ENCODERS_PENDING: &str = "# pending (generated encoders, off until their landing gate): ";
-const ENCODERS_MOD: &str = "#[path = \"gen/encoders.rs\"]\npub mod gen_encoders;\n";
-
-/// spec 016 FR51: slean-lake's generated configuration TOML decoders.
 const DECODERS: Section = Section {
-    begin: "# ---- generated decoders: `cargo xtask abi-gen --exports --decoders` (spec 016 FR51); do not edit ----",
-    end: "# ---- end of generated decoders ----",
+    begin: "# ---- the configurations' decoders: src/config/encoding.rs's `#[derive(LakeConfig)]` (spec 016 FR51) ----",
+    end: "# ---- end of the configurations' decoders ----",
 };
-const DECODERS_PENDING: &str = "# pending (generated decoders, off until their landing gate): ";
-const DECODERS_MOD: &str = "#[path = \"gen/decoders.rs\"]\npub mod gen_decoders;\n";
 
-/// Where a generator of slean-lake's writes: its ports.txt section and pending prefix, its
-/// module (declared by `src/lib.rs`) and file, and its log line's name.
-struct LakeGen {
-    section: &'static Section,
-    pending: &'static str,
-    module_decl: &'static str,
-    module: &'static str,
-    file: &'static str,
-    what: &'static str,
+/// The ports of a version's own configuration encoders and decoders, `compat/v4_35`'s files (each
+/// function's doc names its declaration): `Decl = gen_encoders::f` / `gen_decoders::f`.
+fn compat_lake_entries() -> String {
+    let mut out = String::new();
+    for (file, module) in [("encoders", "gen_encoders"), ("decoders", "gen_decoders")] {
+        let path = format!("crates/slean-lake/compat/v4_35/{file}.rs");
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let mut doc: Option<String> = None;
+        for line in text.lines() {
+            let l = line.trim();
+            if let Some(d) = l.strip_prefix("/// `") {
+                doc = d.split('`').next().map(str::to_string);
+            } else if let Some(rest) = l.strip_prefix("pub fn ") {
+                let f: String = rest
+                    .chars()
+                    .take_while(|c| c.is_alphanumeric() || *c == '_')
+                    .collect();
+                if let Some(d) = doc.take() {
+                    out.push_str(&format!("{d} = {module}::{f}\n"));
+                }
+            } else if !l.starts_with("///") && !l.starts_with("#[") {
+                doc = None;
+            }
+        }
+    }
+    out
 }
-
-const ENCODERS_GEN: LakeGen = LakeGen {
-    section: &ENCODERS,
-    pending: ENCODERS_PENDING,
-    module_decl: ENCODERS_MOD,
-    module: "gen_encoders",
-    file: "encoders.rs",
-    what: "encoders",
-};
-
-const DECODERS_GEN: LakeGen = LakeGen {
-    section: &DECODERS,
-    pending: DECODERS_PENDING,
-    module_decl: DECODERS_MOD,
-    module: "gen_decoders",
-    file: "decoders.rs",
-    what: "decoders",
-};
 
 /// A ports.txt without a generated section.
 fn without_section(text: &str, s: &Section) -> String {
@@ -4254,80 +4234,6 @@ fn rewrite_constants_section(
         CONSTANTS_PENDING,
         auto_on,
     )
-}
-
-/// spec 016 FR50: slean-lake's generated encoders written: `src/gen/encoders.rs` (declared by its
-/// `src/lib.rs`) and their ports in ports.txt's generated section, new ones pending until their
-/// landing gate (`on`: every one switched on).
-/// spec 016 FR50/FR51: one of slean-lake's configuration generators' output written: its
-/// `src/gen/<file>` (declared by `src/lib.rs`) and its entries in ports.txt's generated section,
-/// new ones pending until their landing gate (`on`: every one switched on).
-fn write_lake_gen(
-    g: &LakeGen,
-    enc: &lean_abi_gen::encoders::Encoders,
-    on: bool,
-    minor: slean_version::LeanMinor,
-) -> Result<(), String> {
-    let entries: Vec<String> = enc
-        .fns
-        .iter()
-        .map(|(lean, rust, _)| format!("{lean} = {}::{rust}", g.module))
-        .collect();
-    if !minor.is_default() {
-        let out_dir = abi_out_dir(minor).join("lake");
-        std::fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
-        let file = out_dir.join(g.file);
-        std::fs::write(&file, strip_inner_doc_comments(&enc.file(g.what)))
-            .map_err(|e| format!("{}: {e}", file.display()))?;
-        let entries_file = out_dir.join(format!("{}.entries.txt", g.what));
-        std::fs::write(&entries_file, entries.join("\n") + "\n")
-            .map_err(|e| format!("{}: {e}", entries_file.display()))?;
-        eprintln!(
-            "abi-gen --{} ({}): {} {} -> {}",
-            g.what,
-            minor.minor_str(),
-            enc.fns.len(),
-            g.what,
-            file.display()
-        );
-        return Ok(());
-    }
-    let dir = std::path::Path::new("crates/slean-lake");
-    let path = dir.join("ports.txt");
-    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let pending = if on { "" } else { g.pending };
-    let ports = rewrite_section(
-        &text,
-        g.section,
-        pending,
-        &entries,
-        &Default::default(),
-        g.pending,
-        &Default::default(),
-    );
-    if ports != text {
-        std::fs::write(&path, &ports).map_err(|e| e.to_string())?;
-    }
-    let file = dir.join("src").join("gen").join(g.file);
-    std::fs::write(&file, enc.file(g.what)).map_err(|e| format!("{}: {e}", file.display()))?;
-    let lib = dir.join("src").join("lib.rs");
-    let lib_text = std::fs::read_to_string(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
-    if !lib_text.contains(g.module_decl) {
-        std::fs::write(
-            &lib,
-            format!("{}\n\n{}", lib_text.trim_end(), g.module_decl),
-        )
-        .map_err(|e| e.to_string())?;
-    }
-    eprintln!(
-        "abi-gen --{}: {} {}, {} imports, {} globals",
-        g.what,
-        enc.fns.len(),
-        g.what,
-        enc.imports.len(),
-        enc.globals.len()
-    );
-    Ok(())
 }
 
 /// spec 016 FR46: a crate's generated constants written: `src/gen/constants.rs` (declared by its

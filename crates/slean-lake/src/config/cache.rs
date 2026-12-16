@@ -1118,8 +1118,10 @@ fn write_entries(
             return Ok(());
         }
         let line = entry_line(k.get(), Json::cast_ref(c.field(0)));
-        log.io(slean_init::system::init::system::io::handle_put_str_ln(h, line))
-            .map(drop)
+        log.io(slean_init::system::init::system::io::handle_put_str_ln(
+            h, line,
+        ))
+        .map(drop)
     })
 }
 
@@ -1182,7 +1184,9 @@ pub fn cache_map_write_file(
         log.io(lean_calls::init::system::io::lock(&h, true))?;
         let version = crate::util::date::to_json(cache_map_schema_version());
         let line = slean_data::data::json::compress(version);
-        log.io(slean_init::system::init::system::io::handle_put_str_ln(&h, line))?;
+        log.io(slean_init::system::init::system::io::handle_put_str_ln(
+            &h, line,
+        ))?;
         write_entries(&mut log, &h, &cache, platform_independent)?;
         Ok(Obj::boxed(0))
     })();
@@ -1683,7 +1687,8 @@ fn handle_failure_in(
                 if size > Nat::from_u64(0) {
                     if let Ok(ty) = obj_get(out, "content_type", json_get_str) {
                         if ty.as_str() != artifact_content_type().as_str() {
-                            if let Ok(resp) = slean_init::system::init::system::io::read_file(&tmp) {
+                            if let Ok(resp) = slean_init::system::init::system::io::read_file(&tmp)
+                            {
                                 msg = format!("{msg}\nunexpected response:\n{}", resp.as_str());
                             }
                         }
@@ -1802,7 +1807,9 @@ fn handle_transfer_in(
             } else {
                 // No intra-cache hard links (they break permissions and pruning): copies.
                 for extra in extra_paths.iter() {
-                    if let Err(e) = slean_init::system::init::system::io::write_bin_file(extra, &contents) {
+                    if let Err(e) =
+                        slean_init::system::init::system::io::write_bin_file(extra, &contents)
+                    {
                         let e = slean_init::system::init::system::io_error::to_string(e);
                         lg.log(
                             crate::util::elog::ERROR,
@@ -2264,9 +2271,9 @@ fn download_artifacts_in(
         let url = reservoir_artifacts_url(service.clone(), scope.clone());
         infos = fetch_urls_in(lg, url.as_str(), infos)?;
     }
-    lg.io(slean_init::system::init::system::io::create_dir_all(artifact_dir(
-        cache.clone(),
-    )))?;
+    lg.io(slean_init::system::init::system::io::create_dir_all(
+        artifact_dir(cache.clone()),
+    ))?;
     let cfg = transfer_config(0, scope.clone(), infos, LString::new(""));
     transfer_in(lg, &cfg)
 }

@@ -284,7 +284,7 @@ fn name_map_entries(m: &Obj) -> Vec<(Obj, Obj)> {
     out
 }
 
-use crate::gen_encoders::{
+use crate::config::encoding::{
     input_dir_config_to_toml, input_file_config_to_toml, lean_exe_config_to_toml,
     lean_lib_config_to_toml,
 };
@@ -370,7 +370,7 @@ pub fn package_mk_toml_config(pkg: Obj, t: Obj) -> Obj {
 /// `PackageConfig.toToml n cfg t` (the generated declaration; its leading argument is unused).
 fn package_config_to_toml(n: Name, cfg: Obj, t: Obj) -> Obj {
     let unused = Obj::boxed(0);
-    crate::gen_encoders::package_config_to_toml(Name::cast_ref(&unused), n, cfg, t)
+    crate::config::encoding::package_config_to_toml(Name::cast_ref(&unused), n, cfg, t)
 }
 
 /// The instance lambdas FR46's generated objects close over (Lake/CLI/Translate/Toml.lean).

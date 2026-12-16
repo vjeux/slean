@@ -1034,15 +1034,21 @@ fn list_items(mut l: Obj) -> Vec<Obj> {
 /// keyword (its table array's key and its configuration kind) and its configuration's generated
 /// decoder (spec 016 FR51).
 const TARGET_KINDS: [(&str, fn(Name, Obj, LArray<Obj>) -> Obj); 4] = [
-    ("lean_lib", crate::gen_decoders::lean_lib_config_decode_toml),
-    ("lean_exe", crate::gen_decoders::lean_exe_config_decode_toml),
+    (
+        "lean_lib",
+        crate::config::encoding::lean_lib_config_decode_toml,
+    ),
+    (
+        "lean_exe",
+        crate::config::encoding::lean_exe_config_decode_toml,
+    ),
     (
         "input_file",
-        crate::gen_decoders::input_file_config_decode_toml,
+        crate::config::encoding::input_file_config_decode_toml,
     ),
     (
         "input_dir",
-        crate::gen_decoders::input_dir_config_decode_toml,
+        crate::config::encoding::input_dir_config_decode_toml,
     ),
 ];
 
@@ -1199,7 +1205,7 @@ fn load_toml_config_go(cfg: &Obj, log: &mut Log) -> Result<Obj, Failed> {
     let key_name = name_mk_num(base_name.clone(), ws_idx);
     let pretty_name = name_to_string(base_name.clone(), 0);
     // `PackageConfig.decodeToml keyName origName t`, generated (spec 016 FR51).
-    let (config, es) = decoded(crate::gen_decoders::package_config_decode_toml(
+    let (config, es) = decoded(crate::config::encoding::package_config_decode_toml(
         lean_types::init::prelude::Name::cast_ref(&key_name),
         lean_types::init::prelude::Name::cast_ref(&orig_name),
         table.clone(),
@@ -1368,7 +1374,7 @@ fn load_lake_config_core_go(path: Obj, env: &Obj, log: &mut Log) -> Result<Obj, 
         });
     }
     let table = rc.field(0).clone();
-    let (config, es) = decoded(crate::gen_decoders::lake_config_decode_toml(
+    let (config, es) = decoded(crate::config::encoding::lake_config_decode_toml(
         table,
         LArray::new(),
     ));

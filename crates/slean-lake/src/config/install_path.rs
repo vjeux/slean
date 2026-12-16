@@ -307,7 +307,8 @@ pub fn lake_build_home_q(lake: FilePath) -> LOption<FilePath> {
 fn lake_install_of_exe(lake: &FilePath) -> Option<Obj> {
     let home = path(&build_home(lake.to_string().as_str())?);
     let (install, lib) = lake_install_at(&home, Some(lake.clone()));
-    slean_init::system::init::system::io::path_exists(&join_fp(&lib, "Lake.olean")).then_some(install)
+    slean_init::system::init::system::io::path_exists(&join_fp(&lib, "Lake.olean"))
+        .then_some(install)
 }
 
 /// `Lake.getLakeInstall? lake`: the build home of the executable, if it holds `Lake.olean`.

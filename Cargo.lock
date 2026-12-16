@@ -1640,6 +1640,7 @@ version = "0.0.0"
 dependencies = [
  "lean-calls",
  "lean-containers",
+ "lean-derive",
  "lean-obj",
  "lean-types",
  "serde_json",

@@ -1,7 +1,8 @@
 //! Derive macros for the instances Lean's deriving handlers generate (spec 002 FR17,
 //! Lean/Elab/Deriving/*.lean). `cargo xtask abi-gen --safe` puts them on the generated
 //! lean-types, with `#[lean(..)]` attributes describing the Lean type; they are never written by
-//! hand. The derived code follows the handler's: field order, JSON keys, `?` fields, error texts.
+//! hand (but `LakeConfig`, slean-lake's description of a Lake configuration's encoders and
+//! decoder, `lake_config.rs`). The derived code follows the handler's: field order, JSON keys, `?` fields, error texts.
 //! It runs over the traits and base instances of lean-types' `derive` module.
 //!
 //! Attributes (one item per attribute):
@@ -987,6 +988,18 @@ pub fn derive_repr(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(BEq, attributes(lean))]
 pub fn derive_beq(input: TokenStream) -> TokenStream {
     run(input, beq)
+}
+
+mod lake_config;
+
+/// spec 016 FR50/FR51: a Lake configuration's `mkDeclFields`, `toToml` and `decodeToml`
+/// (`lake_config.rs`).
+#[proc_macro_derive(LakeConfig, attributes(lake))]
+pub fn derive_lake_config(input: TokenStream) -> TokenStream {
+    let input = syn::parse_macro_input!(input as DeriveInput);
+    lake_config::lake_config(&input)
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
 }
 
 /// `deriving Inhabited` (Lean/Elab/Deriving/Inhabited.lean): the default value the generator

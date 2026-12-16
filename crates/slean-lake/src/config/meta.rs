@@ -95,7 +95,9 @@ fn get_id(stx: &Syntax) -> Name {
 
 /// `mkIdentFrom src val`.
 fn mk_ident_from(src: &Syntax, val: Name) -> Syntax {
-    sx(slean_init::core_data::init::meta::defs::mk_ident_from(src, val, false))
+    sx(slean_init::core_data::init::meta::defs::mk_ident_from(
+        src, val, false,
+    ))
 }
 
 /// `n.modifyBase f`: `f` on the name without its macro scopes, which are put back.
@@ -889,7 +891,9 @@ fn parent_field_view(stx: Syntax, ctx: &Obj, state: Obj) -> M<FieldView> {
             };
             let n = modify_base(get_id(&type_id), |type_name| {
                 let s = get_string_bang(&type_name);
-                slean_init::core_data::init::prelude::name_mk_simple(LString::new(&format!("to{s}")))
+                slean_init::core_data::init::prelude::name_mk_simple(LString::new(&format!(
+                    "to{s}"
+                )))
             });
             mk_ident_from(&type_id, n)
         }

@@ -43,13 +43,16 @@ fn mk_ident(n: Name) -> Syntax {
 /// `mkCIdent c`.
 fn mk_c_ident(c: &str) -> Syntax {
     Syntax::from_obj(
-        slean_init::core_data::init::meta::defs::mk_c_ident_from(&quote::missing(), name(c), false).into_obj(),
+        slean_init::core_data::init::meta::defs::mk_c_ident_from(&quote::missing(), name(c), false)
+            .into_obj(),
     )
 }
 
 /// `Syntax.mkStrLit s` with no info.
 fn str_lit(s: LString) -> Syntax {
-    Syntax::from_obj(slean_init::core_data::init::meta::defs::syntax_mk_str_lit(s, none_info()).into_obj())
+    Syntax::from_obj(
+        slean_init::core_data::init::meta::defs::syntax_mk_str_lit(s, none_info()).into_obj(),
+    )
 }
 
 /// `quote n` of a name: `` `n `` when its parts need no escaping (`Init`'s
@@ -145,8 +148,12 @@ pub fn lean_ver_to_lean(v: Obj) -> TSyntax {
     let s = crate::util::version::std_ver_to_string(v);
     let quoted = slean_init::core_data::init::data::repr::string_quote(s);
     let lit = Syntax::from_obj(
-        slean_init::core_data::init::meta::defs::syntax_mk_lit(name("interpolatedStrLitKind"), quoted, none_info())
-            .into_obj(),
+        slean_init::core_data::init::meta::defs::syntax_mk_lit(
+            name("interpolatedStrLitKind"),
+            quoted,
+            none_info(),
+        )
+        .into_obj(),
     );
     let interp = quote::mk_node(&name("interpolatedStrKind"), vec![lit]);
     ts(node("Lake.DSL.verLit", vec![atom("v!"), interp]))
@@ -170,7 +177,9 @@ pub fn get_escaped_name_parts_q(
             }
         }
         NameView::Str { pre: p, str: s } => {
-            match slean_init::core_data::init::data::to_string::name::escape_part(s.clone(), false).get() {
+            match slean_init::core_data::init::data::to_string::name::escape_part(s.clone(), false)
+                .get()
+            {
                 Some(s) => {
                     get_escaped_name_parts_q(lean_types::List::cons(s.clone(), acc), p.clone())
                 }
@@ -191,8 +200,11 @@ pub fn mk_name_lit_q(n: Name) -> lean_types::Option<TSyntax> {
             let parts: Vec<String> = parts.iter().map(|s| s.as_str().to_string()).collect();
             let lit = format!("`{}", parts.join("."));
             lean_types::Option::some(ts(Syntax::from_obj(
-                slean_init::core_data::init::meta::defs::syntax_mk_name_lit(LString::new(&lit), none_info())
-                    .into_obj(),
+                slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
+                    LString::new(&lit),
+                    none_info(),
+                )
+                .into_obj(),
             )))
         }
         None => lean_types::Option::none(),
@@ -580,7 +592,7 @@ fn name_map_entries(m: &Obj) -> Vec<(Obj, Obj)> {
     out
 }
 
-use crate::gen_encoders::{
+use crate::config::encoding::{
     input_dir_config_mk_decl_fields, input_file_config_mk_decl_fields,
     lean_exe_config_mk_decl_fields, lean_lib_config_mk_decl_fields,
 };
@@ -866,7 +878,7 @@ pub fn package_mk_lean_config(pkg: Obj) -> TSyntax {
 /// unused).
 fn package_config_mk_decl_fields(cfg: Obj, fs: LArray<TSyntax>) -> LArray<TSyntax> {
     let unused = Obj::boxed(0);
-    crate::gen_encoders::package_config_mk_decl_fields(
+    crate::config::encoding::package_config_mk_decl_fields(
         Name::cast_ref(&unused),
         Name::cast_ref(&unused),
         cfg,
