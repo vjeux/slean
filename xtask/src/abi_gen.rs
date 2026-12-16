@@ -1154,12 +1154,20 @@ fn read_v36_lam_port_blocks(
 /// version's generated constants may include it: a lambda its compiler made a closed term), unless
 /// the version holds it (`held`): then the generated constant replaces the hand line, which the
 /// version's compat would drop anyway (two entries for one declaration are refused).
+/// The declaration of a `ports.txt` entry `Lean.Name = rust::path`: before its last ` = `, since
+/// a declaration's name may hold `=` (`Lean.Parser.Tactic.Grind.grind_filterGen!=_`).
+fn port_decl(l: &str) -> Option<&str> {
+    l.rsplit_once(" = ")
+        .or_else(|| l.split_once('='))
+        .map(|(d, _)| d.trim())
+}
+
 fn merge_version_constants(
     base: &str,
     entries: &str,
     held: &std::collections::BTreeSet<String>,
 ) -> String {
-    let decl_of = |l: &str| l.split_once('=').map(|(d, _)| d.trim().to_owned());
+    let decl_of = |l: &str| port_decl(l).map(str::to_owned);
     let generated: std::collections::BTreeSet<String> =
         entries.lines().filter_map(decl_of).collect();
     let hand: std::collections::BTreeSet<String> = base.lines().filter_map(decl_of).collect();
@@ -1879,8 +1887,8 @@ fn write_exports(
                     for l in src.lines() {
                         let s = l.split('#').next().unwrap_or("").trim();
                         let s = s.strip_prefix("pending ").unwrap_or(s);
-                        if let Some((d, _)) = s.split_once('=') {
-                            if !seen.insert(d.trim().to_string()) {
+                        if let Some(d) = port_decl(s) {
+                            if !seen.insert(d.to_string()) {
                                 continue;
                             }
                         }
@@ -1924,7 +1932,7 @@ fn write_exports(
                 )
                 .unwrap_or_default()
                 .lines()
-                .filter_map(|l| l.split_once('=').map(|(d, _)| d.trim().to_owned()))
+                .filter_map(|l| port_decl(l).map(str::to_owned))
                 .collect()
             };
             let mut compat_matched: BTreeSet<String> = BTreeSet::new();

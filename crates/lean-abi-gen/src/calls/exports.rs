@@ -76,8 +76,11 @@ pub fn read_ports(text: &str) -> Result<Vec<Port>, String> {
             Some((entry.trim(), true))
         })
         .map(|(l, pending)| {
+            // At the last ` = `: a declaration's name may hold `=` (a syntax kind's generated
+            // parser, `Lean.Parser.Tactic.Grind.grind_filterGen!=_`), a Rust path never does.
             let (lean, rust) = l
-                .split_once('=')
+                .rsplit_once(" = ")
+                .or_else(|| l.split_once('='))
                 .ok_or_else(|| format!("ports.txt: `{l}` is not `Lean.Name = rust::path`"))?;
             let rust = rust.trim();
             let (rust, unchecked) = match rust.strip_suffix("(unchecked)") {
@@ -709,6 +712,23 @@ mod tests {
                 ("B.g", "crate::g", true, true),
                 ("C.h", "crate::h", true, false),
             ]
+        );
+    }
+
+    /// spec 016 FR27: an entry splits at its last ` = `, so a declaration whose name holds `=`
+    /// (the parsers `syntax` generates for `grind_filter`'s comparisons) is read whole.
+    #[test]
+    fn a_name_holding_an_equals_sign_is_read_whole() {
+        let text = "A.gen!=_ = crate::a\n\
+                    # pending (gate): A.gen<=_ = crate::b\n";
+        let ports = super::read_ports(text).unwrap();
+        let got: Vec<(&str, &str)> = ports
+            .iter()
+            .map(|p| (p.lean.as_str(), p.rust.as_str()))
+            .collect();
+        assert_eq!(
+            got,
+            vec![("A.gen!=_", "crate::a"), ("A.gen<=_", "crate::b")]
         );
     }
 
