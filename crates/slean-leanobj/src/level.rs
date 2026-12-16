@@ -152,6 +152,12 @@ mod tests {
     }
 }
 
+// The C export of `level == level`, beside its port: lean-glue imports it directly (lean-types'
+// `HashEq` of `Level`), so every binary that links lean-types links it.
+lean_obj::export! {
+    native fn lean_level_eq(l1: &Level, l2: &Level) -> bool = crate::level::level_eq;
+}
+
 /// C++ `level == level` (`src/kernel/level.cpp`): structural equality, with hash, depth and
 /// pointer shortcuts.
 pub fn level_eq(l1: &Level, l2: &Level) -> bool {

@@ -3,12 +3,11 @@
 
 use lean_obj::{Nat, Value};
 use slean_leanobj::abi::internal_panic;
-use slean_leanobj::obj::Level;
 
 lean_obj::export! {
     native fn lean_level_mk_data(h: u64, depth: &Nat, has_mvar: u8, has_param: u8) -> u64 = crate::cpp::level::mk_data;
-    native fn lean_level_eq(l1: &Level, l2: &Level) -> bool = slean_leanobj::level::level_eq;
 }
+// `lean_level_eq` is exported beside its port, in slean-leanobj's level.rs.
 
 /// `Level.mkData` (`lean_level_mk_data`), panicking as Lean's on a depth past 2^24 - 1.
 pub fn mk_data(h: u64, depth: &Nat, has_mvar: u8, has_param: u8) -> u64 {

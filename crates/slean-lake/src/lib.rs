@@ -13,6 +13,21 @@
 // functions the runtime calls (spec 010 FR20).
 #[cfg(test)]
 use slean_init as _;
+
+#[cfg(test)]
+mod link_tests {
+    /// spec 026 FR8: lean-types' `Eq` of `Expr` and `Level` calls `lean_expr_eqv` and
+    /// `lean_level_eq` (lean-glue's direct imports), which slean-leanobj exports beside their ports:
+    /// this crate's unit tests, which link no slean-frontend, link and run them.
+    #[test]
+    fn lean_types_equalities_link_without_the_frontend() {
+        use lean_obj::{Obj, Value};
+        let e: lean_types::lean::expr::Expr = Value::from_obj(Obj::boxed(0));
+        assert!(e == e.clone());
+        let l: lean_types::lean::level::Level = Value::from_obj(Obj::boxed(0));
+        assert!(l == l.clone());
+    }
+}
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
 /// Kept at crate root on the default build so `cargo fmt` descends into `src/gen/derived/`.
 #[cfg(not(slean_non_default_abi))]

@@ -45,7 +45,7 @@ with the type's name.
 | FR5 | `structure_constructor_getters_and_updates`; `make_mut_copies_shared_objects` | unit |
 | FR6 | `review: lean-types builds with #![forbid(unsafe_code)]; the glue lint over lean-glue` | review |
 | FR7 | `nullary_overrides_are_globals_and_the_others_functions`; `computed_fields_of_boxed_constructors_use_lean_accessors`; lean-types `computed_data_follows_leans_formulas`; `name_hash_follows_init`; `xtask compiler-diff` (the data words are in every `.olean`); `review: generated computed-field constructors call lean_glue::overrides` | unit, review |
-| FR8 | `review: abi-gen --safe emits a HashEq impl per type with derived instances; lean-types' hash_eq.rs follows Init/Prelude.lean, Lean/Level.lean and Lean/Expr.lean`; `kind_markers_name_their_derives` (xtask) | review |
+| FR8 | `review: abi-gen --safe emits a HashEq impl per type with derived instances; lean-types' hash_eq.rs follows Init/Prelude.lean, Lean/Level.lean and Lean/Expr.lean`; `kind_markers_name_their_derives` (xtask); `lean_types_equalities_link_without_the_frontend` (slean-lake: the equalities lean-glue imports directly link in a crate's unit tests) | review |
 | FR9 | `review: cargo xtask abi-gen --safe then git status shows no change` | review |
 | FR10 | `scalars_follow_usize_fields` | unit |
 
