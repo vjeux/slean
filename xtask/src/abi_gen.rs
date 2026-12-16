@@ -257,6 +257,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let do_safe = args.iter().any(|a| a == "--safe");
     let do_calls = args.iter().any(|a| a == "--calls");
+    if do_calls && args.iter().any(|a| a == "--write-compat-overlays") {
+        return write_calls_compat_overlays(&args);
+    }
     if do_safe || do_calls {
         if do_safe {
             safe_views(&sysroot, minor, args.iter().any(|a| a == "--prune-types"))?;
@@ -3065,6 +3068,210 @@ fn write_exports(
         write_abi_stamp(minor, sysroot)?;
     }
     stamp("total", t0);
+    Ok(())
+}
+
+/// spec 036 FR2: generate checked-in deduplicated `crates/lean-calls/compat/{v4_33,v4_34,v4_35,v4_37}.rs`
+/// overlays from each non-default minor's generated `lean-calls` tree so building `lean-calls` on
+/// any of the 5 supported Lean versions requires zero `target/lean-abi/<V>/lean-calls` generation.
+fn write_calls_compat_overlays(args: &[String]) -> Result<(), String> {
+    use std::collections::{BTreeMap, BTreeSet, HashMap};
+    use std::fmt::Write as _;
+
+    let minors = [
+        slean_version::LeanMinor::V4_35,
+        slean_version::LeanMinor::V4_34,
+        slean_version::LeanMinor::V4_33,
+        slean_version::LeanMinor::V4_37,
+    ];
+    if !args.iter().any(|a| a == "--from-existing") {
+        for minor in minors {
+            let sysroot = resolve_abi_sysroot(minor, true)?;
+            write_calls(&sysroot, &[], minor)?;
+        }
+    }
+
+    let compat_root = PathBuf::from("crates/lean-calls/compat");
+    let files_root = compat_root.join("files");
+    if compat_root.exists() {
+        std::fs::remove_dir_all(&compat_root)
+            .map_err(|e| format!("{}: {e}", compat_root.display()))?;
+    }
+    std::fs::create_dir_all(&files_root).map_err(|e| format!("{}: {e}", files_root.display()))?;
+
+    let base_src = PathBuf::from("crates/lean-calls/src");
+    let mut dedup: HashMap<String, String> = HashMap::new();
+    let mut total_reused = 0usize;
+    let mut total_overlays = 0usize;
+
+    fn strip_child_mods(text: &str) -> String {
+        let mut out = String::with_capacity(text.len());
+        for line in text.lines() {
+            let t = line.trim();
+            if t.starts_with("pub mod ") && t.ends_with(';') {
+                continue;
+            }
+            out.push_str(line);
+            out.push('\n');
+        }
+        out
+    }
+
+    fn emit_tree(
+        node: &[String],
+        children: &BTreeMap<Vec<String>, BTreeSet<String>>,
+        leaves: &BTreeMap<Vec<String>, String>,
+        indent: usize,
+        out: &mut String,
+    ) {
+        let pad = " ".repeat(indent);
+        if let Some(kids) = children.get(&node.to_vec()) {
+            for k in kids {
+                let mut child = node.to_vec();
+                child.push(k.clone());
+                let has_kids = children.contains_key(&child);
+                let has_leaf = leaves.get(&child);
+                if has_kids {
+                    let _ = writeln!(out, "{pad}#[path = \".\"]");
+                    let _ = writeln!(out, "{pad}pub mod {k} {{");
+                    if let Some(inc) = has_leaf {
+                        let _ = writeln!(out, "{pad}    include!(\"{inc}\");");
+                    }
+                    emit_tree(&child, children, leaves, indent + 4, out);
+                    let _ = writeln!(out, "{pad}}}");
+                } else if let Some(path) = has_leaf {
+                    let _ = writeln!(out, "{pad}#[path = \"{path}\"]");
+                    let _ = writeln!(out, "{pad}pub mod {k};");
+                }
+            }
+        }
+    }
+
+    for minor in minors {
+        let tag = format!("v{}", minor.minor_str().replace('.', "_"));
+        let src_dir = abi_out_dir(minor).join("lean-calls/src");
+        let mut all_files = Vec::new();
+        crate::util::walk(&src_dir, &mut all_files);
+        all_files.sort();
+
+        let mut children: BTreeMap<Vec<String>, BTreeSet<String>> = BTreeMap::new();
+        let mut raw_bodies: BTreeMap<Vec<String>, (PathBuf, String)> = BTreeMap::new();
+        for f in all_files {
+            if f.extension().and_then(|e| e.to_str()) != Some("rs") {
+                continue;
+            }
+            let rel = f
+                .strip_prefix(&src_dir)
+                .map_err(|e| e.to_string())?
+                .to_path_buf();
+            if rel == PathBuf::from("mod.rs") {
+                continue;
+            }
+            let segs: Vec<String> = rel
+                .with_extension("")
+                .components()
+                .map(|c| {
+                    let s = c.as_os_str().to_string_lossy().into_owned();
+                    if matches!(
+                        s.as_str(),
+                        "do" | "type"
+                            | "match"
+                            | "loop"
+                            | "in"
+                            | "ref"
+                            | "mod"
+                            | "fn"
+                            | "use"
+                            | "where"
+                            | "impl"
+                            | "async"
+                            | "await"
+                            | "try"
+                            | "abstract"
+                            | "final"
+                            | "override"
+                            | "macro"
+                    ) {
+                        format!("r#{s}")
+                    } else {
+                        s
+                    }
+                })
+                .collect();
+            for depth in 0..segs.len() {
+                children
+                    .entry(segs[..depth].to_vec())
+                    .or_default()
+                    .insert(segs[depth].clone());
+            }
+            let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+            raw_bodies.insert(segs, (rel, text));
+        }
+
+        let mut leaves: BTreeMap<Vec<String>, String> = BTreeMap::new();
+        let mut reused = 0usize;
+        let mut unique_for_ver = 0usize;
+        for (segs, (rel, text)) in raw_bodies {
+            let has_kids = children.contains_key(&segs);
+            let stripped = strip_child_mods(&text);
+            let has_items = stripped.lines().any(|l| {
+                let t = l.trim();
+                !t.is_empty() && !t.starts_with("//")
+            });
+            if !has_items {
+                continue;
+            }
+            let rel_str = rel.to_string_lossy().replace('\\', "/");
+            if !has_kids {
+                let base_file = base_src.join(&rel);
+                if let Ok(base_text) = std::fs::read_to_string(&base_file)
+                    && base_text == text
+                {
+                    leaves.insert(segs, format!("../src/{rel_str}"));
+                    reused += 1;
+                    continue;
+                }
+            }
+            let body = if has_kids { stripped } else { text };
+            let target_rel = if let Some(existing) = dedup.get(&body) {
+                existing.clone()
+            } else {
+                let out_rel = if has_kids {
+                    format!(
+                        "files/{tag}/{}_items.rs",
+                        rel.with_extension("").to_string_lossy().replace('\\', "/")
+                    )
+                } else {
+                    format!("files/{tag}/{rel_str}")
+                };
+                let dst = compat_root.join(&out_rel);
+                std::fs::create_dir_all(dst.parent().unwrap()).map_err(|e| e.to_string())?;
+                std::fs::write(&dst, &body).map_err(|e| format!("{}: {e}", dst.display()))?;
+                dedup.insert(body, out_rel.clone());
+                unique_for_ver += 1;
+                out_rel
+            };
+            leaves.insert(segs, target_rel);
+        }
+
+        let mut idx = format!(
+            "// Generated by `cargo xtask abi-gen --calls --write-compat-overlays` for Lean {}; do not edit (spec 036 FR2).\n",
+            minor.minor_str()
+        );
+        emit_tree(&[], &children, &leaves, 0, &mut idx);
+        let idx_path = compat_root.join(format!("{tag}.rs"));
+        std::fs::write(&idx_path, idx).map_err(|e| format!("{}: {e}", idx_path.display()))?;
+        total_reused += reused;
+        total_overlays += unique_for_ver;
+        eprintln!(
+            "abi-gen --calls overlay ({}): {reused} identical modules reused via #[path], {unique_for_ver} new overlay files",
+            minor.minor_str()
+        );
+    }
+    eprintln!(
+        "abi-gen --calls --write-compat-overlays: {total_reused} reused references, {total_overlays} deduplicated overlay files under {}",
+        compat_root.display()
+    );
     Ok(())
 }
 

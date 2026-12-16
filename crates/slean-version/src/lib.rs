@@ -577,7 +577,9 @@ macro_rules! lean_glue_compat_mods {
     };
 }
 
-/// Declare `lean-calls`'s non-default generated `init`, `lean`, and `lean_std` modules.
+/// Declare `lean-calls`'s non-default generated `init`, `lean`, and `lean_std` modules from
+/// checked-in deduplicated overlays (`crates/lean-calls/compat/v4_3X.rs`, zero
+/// `target/lean-abi/<V>/lean-calls` needed at build time, spec 036 FR2).
 #[cfg(not(any(
     feature = "lean_4_33",
     feature = "lean_4_34",
@@ -592,7 +594,7 @@ macro_rules! lean_calls_non_default_abi_mods {
 #[macro_export]
 macro_rules! lean_calls_non_default_abi_mods {
     () => {
-        #[path = "../../../target/lean-abi/4.33/lean-calls/src/mod.rs"]
+        #[path = "../compat/v4_33.rs"]
         mod generated;
         pub use generated::*;
     };
@@ -601,7 +603,7 @@ macro_rules! lean_calls_non_default_abi_mods {
 #[macro_export]
 macro_rules! lean_calls_non_default_abi_mods {
     () => {
-        #[path = "../../../target/lean-abi/4.34/lean-calls/src/mod.rs"]
+        #[path = "../compat/v4_34.rs"]
         mod generated;
         pub use generated::*;
     };
@@ -610,7 +612,7 @@ macro_rules! lean_calls_non_default_abi_mods {
 #[macro_export]
 macro_rules! lean_calls_non_default_abi_mods {
     () => {
-        #[path = "../../../target/lean-abi/4.35/lean-calls/src/mod.rs"]
+        #[path = "../compat/v4_35.rs"]
         mod generated;
         pub use generated::*;
     };
@@ -619,7 +621,7 @@ macro_rules! lean_calls_non_default_abi_mods {
 #[macro_export]
 macro_rules! lean_calls_non_default_abi_mods {
     () => {
-        #[path = "../../../target/lean-abi/4.37/lean-calls/src/mod.rs"]
+        #[path = "../compat/v4_37.rs"]
         mod generated;
         pub use generated::*;
     };
