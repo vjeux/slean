@@ -555,11 +555,11 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
                 })
                 .sum()
         };
-        // budgets of 1 MiB in total: 12/100 for images, 2/100 for plugin shims, 4/100 for
+        // budgets of 1 MiB in total: 8/100 for images, 2/100 for plugin shims, 4/100 for
         // databases, 1/100 for module summaries and `lean --version` answers (a 256th of it)
         let hundredth = (1u64 << 20) / 100;
         for (d, budget) in [
-            ("images", hundredth * 12),
+            ("images", hundredth * 8),
             ("plugin-shims", hundredth * 2),
             ("unpacked-db", hundredth * 4),
             ("module-summaries", hundredth - hundredth / 256),

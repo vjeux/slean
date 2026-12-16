@@ -329,7 +329,9 @@ fn import_cache_hits_only_identical_keys() {
         assert_eq!(saved, lean_box(1));
         let mut files: Vec<String> = std::fs::read_dir(&dir)
             .unwrap()
-            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .map(|e| e.unwrap())
+            .filter(|e| e.file_type().unwrap().is_file())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
             .collect();
         files.sort();
         // the image, its verification marker (spec 011 FR11) and the record of the files its key
@@ -338,6 +340,13 @@ fn import_cache_hits_only_identical_keys() {
         assert!(files[1].ends_with(".img"), "{files:?}");
         assert_eq!(files[0], files[1].replace(".img", ".files"));
         assert_eq!(files[2], files[1].replace(".img", ".ok"));
+        // spec 011 FR29: and its base record: one module, its name's and its region's elements
+        let key = files[1].trim_end_matches(".img");
+        let base = slean_image::bases::read(&slean_image::bases::path(&dir, key))
+            .expect("the image's base record");
+        assert_eq!((base.modules, base.elems.len()), (1, 2), "{base:?}");
+        let same = slean_image::bases::find_best_subset_base(&dir, &base).expect("its own base");
+        assert_eq!((same.key.as_str(), same.modules), (key, 1));
 
         let hit = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
         assert_eq!(lean_obj_tag(hit), 1);

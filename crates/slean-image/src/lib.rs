@@ -25,8 +25,10 @@
 //! computed, to find what differs between two keys (spec 007 FR4).
 //! An image is written the second time its key misses (the first miss leaves a marker), so
 //! one-off imports cost nothing (`SLEAN_IMAGES=always` writes it on the first miss); the directory
-//! is kept under `SLEAN_TUNE=image-max-bytes` (default 20 GiB) by evicting the least recently used
-//! images.
+//! is kept under `SLEAN_TUNE=image-max-bytes` (default 2 GiB, its share of the caches' budget,
+//! spec 011 FR29) by evicting the least recently used images.
+//! Each image records its import's module set ([`bases`]), so that an import finds the image whose
+//! import is the largest subset of its own, its base (spec 011 FR29).
 //! A miss, a stale or torn file, or an object graph that cannot be compacted (external objects)
 //! falls back to Lean's own import.
 //! An image is data, never code (spec 003 FR14, spec 011 FR11, [`verify`]): its graph is validated
@@ -59,6 +61,7 @@ macro_rules! stats {
     };
 }
 
+pub mod bases;
 pub mod init_state;
 pub mod key_files;
 pub mod manifest;
@@ -309,10 +312,19 @@ pub fn sorted_lib_ids(ids: impl Iterator<Item = String>) -> Vec<String> {
     v
 }
 
+/// spec 011 FR29: what an import's module set ([`bases::ModuleSet`]) is made of besides its module
+/// names, taken from its key: the digest of what its images depend on besides the modules, and an
+/// element for each region.
+pub struct SetInputs {
+    pub env: String,
+    pub regions: Vec<u64>,
+}
+
 /// The fingerprint of an import: everything `finalizeImport`'s result depends on (see the crate
 /// documentation). `regions` is the `Array CompactedRegion` of the imported modules' parts.
 /// With it, the files it covers, whose change times it leaves out (spec 011 FR18): the regions it
-/// names by identity (the bytes this process mapped), then the binary and its libraries.
+/// names by identity (the bytes this process mapped), then the binary and its libraries; and the
+/// inputs of its module set (spec 011 FR29, [`module_set`]).
 ///
 /// # Safety
 /// The objects are valid and borrowed, of the types `slean_import_image_load` declares
@@ -326,7 +338,7 @@ pub unsafe fn import_fingerprint(
     module_names: b_lean_obj_arg,
     regions: b_lean_obj_arg,
     stage: Stage,
-) -> Result<(String, Vec<key_files::KeyFile>), String> {
+) -> Result<(String, Vec<key_files::KeyFile>, SetInputs), String> {
     // SAFETY: the objects have the declared types (the caller's contract): a `CompactedRegion`'s
     // field 0 is its file name, a `String` whose `lean_string_size` counts the trailing NUL.
     unsafe {
@@ -354,8 +366,10 @@ pub unsafe fn import_fingerprint(
         let content: Vec<bool> = paths.iter().map(|p| content_addressed(p)).collect();
         let digests = region_digests(&paths, &ids, &content);
         let mut files = Vec::new();
+        let mut elems = Vec::with_capacity(paths.len());
         for (i, ((path, id), r)) in paths.iter().zip(ids).zip(&views).enumerate() {
             region_identity(&mut d, path, id, content[i], digests[i]);
+            elems.push(region_elem(path, id, content[i], digests[i], r));
             if !content[i] {
                 files.push(key_files::KeyFile {
                     path: path.to_vec(),
@@ -372,6 +386,17 @@ pub unsafe fn import_fingerprint(
         let libs = key_libs(&inputs, stage);
         d.binary(&libs);
         let key = d.finish();
+        // spec 011 FR29: what the import's images depend on besides its modules
+        let mut e = Digest::new();
+        e.bytes(b"slean import base env v1");
+        e.u64(trust_level as u64);
+        e.u64(flags as u64);
+        e.object(opts)?;
+        e.binary(&libs);
+        let set = SetInputs {
+            env: e.finish(),
+            regions: elems,
+        };
         let exe = std::env::current_exe().unwrap_or_default();
         for p in std::iter::once(exe.as_os_str().as_encoded_bytes())
             .chain(libs.iter().map(|l| l.as_bytes()))
@@ -386,8 +411,92 @@ pub unsafe fn import_fingerprint(
         if let Some(log) = slean_config::log("image-key") {
             log_key_parts(&log, &key, &libs, imports, opts, module_names, regions);
         }
-        Ok((key, files))
+        Ok((key, files, set))
     }
+}
+
+/// spec 011 FR29: a region's element of its import's module set ([`bases::elem`]): the identity its
+/// key names it by ([`region_identity`]: its path for a content-addressed archive's, else the digest
+/// of its bytes, else its file identity), its size and its base address (an image's references into
+/// it hold that address).
+fn region_elem(
+    path: &[u8],
+    read: Option<slean_olean_abi::archive::FileId>,
+    content_addressed: bool,
+    digest: Option<[u8; 32]>,
+    r: &RegionView,
+) -> u64 {
+    let size = (r.size as u64).to_le_bytes();
+    let base = (r.base_addr as u64).to_le_bytes();
+    if content_addressed {
+        return bases::elem(bases::REGION, &[b"c", path, &size, &base]);
+    }
+    if let Some(g) = digest {
+        return bases::elem(bases::REGION, &[b"d", &g, &size, &base]);
+    }
+    match read.or_else(|| slean_olean_abi::archive::FileId::of_path(path)) {
+        Some(id) => {
+            let mut f = Vec::with_capacity(40);
+            for x in [id.size, id.mtime as u64, id.mtime_ns, id.dev, id.ino] {
+                f.extend_from_slice(&x.to_le_bytes());
+            }
+            bases::elem(bases::REGION, &[b"f", path, &f, &size, &base])
+        }
+        None => bases::elem(bases::REGION, &[b"a", path, &size, &base]),
+    }
+}
+
+/// spec 011 FR29: a module name's element of its import's module set: its components, root first
+/// (`Name.str p s`, tag 1; `Name.num p i`, tag 2, its number when small), down to `Name.anonymous`
+/// (a scalar). A big number component is its tag alone: module names have none, and two modules
+/// that only such components told apart would still differ by their regions' elements.
+fn name_elem(n: &lean_obj::Obj, buf: &mut Vec<u8>, comps: &mut Vec<(u8, lean_obj::Obj)>) -> u64 {
+    use lean_obj::Value as _;
+    buf.clear();
+    comps.clear();
+    let mut o = n.clone();
+    while let Some(c) = o.ctor() {
+        let fields = c.fields();
+        let (Some(prefix), Some(x)) = (fields.first(), fields.get(1)) else {
+            break;
+        };
+        comps.push((c.tag(), x.clone()));
+        let prefix = prefix.clone();
+        o = prefix;
+    }
+    for (tag, x) in comps.iter().rev() {
+        match (*tag, x.unbox()) {
+            (2, Some(i)) => {
+                buf.push(2);
+                buf.extend_from_slice(&(i as u64).to_le_bytes());
+            }
+            (1, None) if x.tag() == Some(LeanString as u8) => {
+                buf.push(1);
+                buf.extend_from_slice(lean_obj::LString::cast_ref(x).as_bytes());
+                buf.push(0);
+            }
+            (t, _) => {
+                buf.push(3);
+                buf.push(t);
+            }
+        }
+    }
+    bases::elem(bases::NAME, &[buf])
+}
+
+/// spec 011 FR29: the module set of an import (`module_names`, its `Array Name`) whose key gave
+/// `inputs`.
+pub fn module_set(
+    inputs: SetInputs,
+    module_names: &lean_obj::LArray<lean_obj::Obj>,
+) -> bases::ModuleSet {
+    let mut elems = inputs.regions;
+    elems.reserve(module_names.len());
+    let (mut buf, mut comps) = (Vec::new(), Vec::new());
+    for n in module_names.iter() {
+        elems.push(name_elem(n, &mut buf, &mut comps));
+    }
+    bases::ModuleSet::new(inputs.env, module_names.len() as u32, elems)
 }
 
 /// spec 011 FR17: whether the region file `path` is mapped from a content-addressed archive (spec 038
@@ -1581,6 +1690,9 @@ pub fn evict(dir: &Path, max_bytes: u64, keep: &Path) {
         if p != keep && std::fs::remove_file(&p).is_ok() {
             let _ = std::fs::remove_file(marker_path(&p));
             let _ = std::fs::remove_file(key_files::files_path(&p));
+            if let Some(key) = p.file_stem().and_then(|k| k.to_str()) {
+                bases::remove(dir, key);
+            }
             // spec 011 FR20: an image evicted before any process loaded it marks its key
             if unused {
                 let _ = std::fs::write(p.with_extension("evicted"), b"");
@@ -1641,6 +1753,23 @@ pub fn expire_markers(dir: &Path, days: u64) {
             let _ = std::fs::remove_file(&p);
         }
     }
+    // spec 011 FR29: the base records of images no longer there, and torn temporary ones (a save
+    // writes its image first, then its record)
+    if let Ok(entries) = std::fs::read_dir(bases::dir_of(dir)) {
+        for e in entries.flatten() {
+            let p = e.path();
+            let gone = match p.extension().and_then(|x| x.to_str()) {
+                Some("base") => p
+                    .file_stem()
+                    .and_then(|k| k.to_str())
+                    .is_none_or(|k| !dir.join(format!("{k}.img")).exists()),
+                _ => true,
+            };
+            if gone && age(&p).is_some_and(|a| a.as_secs() > 600) {
+                let _ = std::fs::remove_file(&p);
+            }
+        }
+    }
 }
 
 fn max_bytes() -> u64 {
@@ -1682,7 +1811,7 @@ pub unsafe extern "C" fn slean_import_image_load(
             }
             let dir = image_dir()?;
             load_aot_libraries();
-            let (fp, files) = import_fingerprint(
+            let (fp, files, set) = import_fingerprint(
                 imports,
                 opts,
                 trust_level,
@@ -1695,6 +1824,14 @@ pub unsafe extern "C" fn slean_import_image_load(
             let path = dir.join(format!("{fp}.img"));
             if !path.exists() {
                 log_event("miss", &fp);
+                // spec 011 FR29: how far the import is from the images there (its best base)
+                if slean_config::log("image").is_some() {
+                    let m = module_set(set, lean_obj::ffi::borrow(&module_names));
+                    let base = bases::find_best_subset_base(&dir, &m);
+                    let delta = bases::delta(&m, base.as_ref());
+                    let b = base.map_or_else(|| "-".to_string(), |b| b.key);
+                    log_event_why("base", &fp, &format!("{b} {delta}"));
+                }
                 SAVE_FOLLOWS.store(
                     save_follows(
                         &path,
@@ -1720,6 +1857,7 @@ pub unsafe extern "C" fn slean_import_image_load(
                 ] {
                     let _ = std::fs::remove_file(p);
                 }
+                bases::remove(&dir, &fp);
                 return None;
             }
             let env = match load_image_why(&path, &fp, dep_regions(regions)) {
@@ -1915,7 +2053,7 @@ pub unsafe extern "C" fn slean_import_image_save(
             }
             let dir = image_dir()?;
             load_aot_libraries();
-            let (fp, files) = import_fingerprint(
+            let (fp, files, set) = import_fingerprint(
                 imports,
                 opts,
                 trust_level,
@@ -2021,6 +2159,8 @@ pub unsafe extern "C" fn slean_import_image_save(
                 return Some(());
             }
             let importer = std::process::id();
+            // spec 011 FR29: the module set the image's base record holds
+            let set = module_set(set, lean_obj::ffi::borrow(&module_names));
             // writes the image, then logs it as the importing process, removes the key's
             // first-sighting marker and evicts; an environment that cannot be an image leaves
             // `unsaveable`
@@ -2128,6 +2268,8 @@ pub unsafe extern "C" fn slean_import_image_save(
                     log_event_pid("too-big-saved", &fp, importer);
                     return None;
                 }
+                // spec 011 FR29: its base record, then the directory under its budget
+                bases::write(path.parent()?, &fp, &set);
                 evict(path.parent()?, max_bytes(), &path);
                 // spec 011 FR26: the manifest of a hit without the walk, under the import's pre-key
                 note_manifest(

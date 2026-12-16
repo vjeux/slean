@@ -351,7 +351,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "image-max-bytes",
-        "The size the import-image directory is kept under (default 20 GiB).",
+        "The size the import-image directory is kept under (default 2 GiB: 8/100ths of `cache-max-gb`, spec 011 FR29).",
     ),
     e(
         "image-build-savers",
