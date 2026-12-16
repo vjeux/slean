@@ -52,6 +52,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             println!("keeps abi-gen's eliminators: {why}");
         }
         println!(
+            "migrate-types-to-macro --check: the derive defines {} functions of parametric types' \
+             instances",
+            PARAMETRIC_COVERED.load(Relaxed)
+        );
+        println!(
             "migrate-types-to-macro --check: the derive defines {} eliminators of {} types; {} types \
              keep abi-gen's (skip(Elim))",
             ELIMS_COVERED.load(Relaxed),
@@ -251,6 +256,13 @@ fn parse_elim_macro(tokens: proc_macro2::TokenStream) -> Option<(String, Vec<boo
     Some((decl, borrows, arms))
 }
 
+/// Whether `decl` is an eliminator (`T.c.elim`, `T.ctorElim`; a hygienic type's macro scopes
+/// come last).
+fn is_elim_decl(decl: &str) -> bool {
+    let d = decl.split("._@.").next().unwrap_or(decl);
+    d.ends_with(".elim") || d.ends_with(".ctorElim")
+}
+
 /// The arms of one eliminator table.
 type ElimArms = Vec<(Option<usize>, Vec<String>)>;
 
@@ -322,7 +334,7 @@ fn existing_derived(module: &str) -> Result<(Existing, ElimTables), String> {
                 .iter()
                 .map(|a| matches!(a, syn::FnArg::Typed(t) if matches!(*t.ty, Type::Reference(_))))
                 .collect();
-            if decl.ends_with(".elim") || decl.ends_with(".ctorElim") {
+            if is_elim_decl(decl) {
                 elims.insert(decl.to_string(), None);
             }
             out.insert(decl.to_string(), borrows);
@@ -359,6 +371,14 @@ fn with_export_overrides(
     if first.is_empty() {
         return Ok(item);
     }
+    // A parametric type's methods take its type parameters' instances first (stage 3c).
+    let k = match parse(&item)? {
+        syn::Item::Struct(s) => s.generics.type_params().count(),
+        syn::Item::Enum(e) => e.generics.type_params().count(),
+        _ => 0,
+    };
+    let is_ref =
+        |a: &syn::FnArg| matches!(a, syn::FnArg::Typed(t) if matches!(*t.ty, Type::Reference(_)));
     let mut opts: Vec<String> = Vec::new();
     for (class, method) in CLASSES {
         // The derive's default method for this class, if the item derives it.
@@ -404,17 +424,37 @@ fn with_export_overrides(
             }
         };
         let inst = decl[..decl.len() - suffix.len()].to_string();
+        let arity = match *class {
+            "BEq" | "Ord" | "DecidableEq" | "Repr" => 2,
+            "Inhabited" => 0,
+            _ => 1,
+        };
+        if k > 0 {
+            // `Inhabited`'s instance is the derive's when it takes just the instances; the other
+            // classes' instances (closures over the method) are abi-gen's.
+            if *class == "Inhabited" && existing.get(&inst).is_none_or(|b| b.len() != k) {
+                opts.push(format!("no_inst({class})"));
+            }
+            match existing.get(&decl) {
+                // Another arity: value parameters, or a parameter without an instance.
+                Some(had) if had.len() != k + arity => opts.push(format!("skip({class})")),
+                Some(had) => {
+                    if let (Some(&h), Some(o)) = (had.get(k), dflt.sig.inputs.iter().nth(k))
+                        && h != is_ref(o)
+                    {
+                        opts.push(format!("{}({class})", if h { "borrowed" } else { "owned" }));
+                    }
+                }
+                None => opts.push(format!("skip({class})")),
+            }
+            continue;
+        }
         // An instance that is no constant (none, or over the type's value parameters: abi-gen
         // translates those from the IR) is not the derive's.
         if existing.get(&inst).is_none_or(|b| !b.is_empty()) && *class != "DecidableEq" {
             opts.push(format!("no_inst({class})"));
         }
         // The type's value parameters the method takes first (LCNF's `pu : Purity`).
-        let arity = match *class {
-            "BEq" | "Ord" | "DecidableEq" | "Repr" => 2,
-            "Inhabited" => 0,
-            _ => 1,
-        };
         let had_arity = existing.get(&decl).map_or(arity, Vec::len);
         let extra = had_arity.saturating_sub(arity);
         if extra > 0 {
@@ -440,7 +480,7 @@ fn with_export_overrides(
     // family's take its indices too), take the value as the derive's do (else `borrowed(Elim)`)
     // and pass the continuation the constructors' fields as the derive's table does (else they
     // stay abi-gen's: `skip(Elim)`).
-    let is_elim = |d: &str| d.ends_with(".elim") || d.ends_with(".ctorElim");
+    let is_elim = is_elim_decl;
     let ours: Vec<&lean_export_abi::derived::DerivedExport> =
         first.iter().filter(|e| is_elim(&e.lean)).collect();
     if !ours.is_empty() {
@@ -498,19 +538,23 @@ fn with_export_overrides(
             ELIM_TYPES_COVERED.fetch_add(1, Relaxed);
         }
     }
-    if opts.is_empty() {
-        return Ok(item);
-    }
-    // After the `#[derive(..)]` line, else after the macro's.
-    let line = format!("#[lean({})]\n", opts.join(", "));
-    let at = item
-        .find("#[derive(")
-        .or_else(|| item.find("#[lean_obj::lean_enum("))
-        .and_then(|i| item[i..].find('\n').map(|j| i + j + 1))
-        .ok_or("an item with exports has a derive or a macro")?;
-    let out = format!("{}{line}{}", &item[..at], &item[at..]);
+    let out = if opts.is_empty() {
+        item
+    } else {
+        // After the `#[derive(..)]` line, else after the macro's.
+        let line = format!("#[lean({})]\n", opts.join(", "));
+        let at = item
+            .find("#[derive(")
+            .or_else(|| item.find("#[lean_obj::lean_enum("))
+            .and_then(|i| item[i..].find('\n').map(|j| i + j + 1))
+            .ok_or("an item with exports has a derive or a macro")?;
+        format!("{}{line}{}", &item[..at], &item[at..])
+    };
     // The options must give abi-gen's exports exactly.
     for e in exports(&out)? {
+        if k > 0 && !is_elim_decl(&e.lean) {
+            PARAMETRIC_COVERED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
         let ours: Vec<bool> = e
             .sig
             .inputs
@@ -536,6 +580,8 @@ static ELIMS_COVERED: std::sync::atomic::AtomicUsize = std::sync::atomic::Atomic
 static ELIM_TYPES_COVERED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static ELIM_TYPES_KEPT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static ELIMS_KEPT: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+/// `--check`'s count of the derived functions of parametric types the derive defines.
+static PARAMETRIC_COVERED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// The values the derive's eliminators pass each constructor's continuation, by tag, as
 /// [`ElimTables`] spells them (`k` for a nullary constructor).

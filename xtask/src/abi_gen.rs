@@ -5776,6 +5776,32 @@ fn derived_exports(
         &str,
         std::collections::BTreeMap<String, Vec<String>>,
     > = Default::default();
+    // Each covered function's module is named in the section of the crate that swaps its
+    // declaration's module, whichever pass would have written it.
+    for (decl, (rel, f)) in &covered {
+        if !*f {
+            continue;
+        }
+        let Some(module) = tdb.module_of(decl) else {
+            continue;
+        };
+        let Some(c) = owners
+            .get(&module)
+            .cloned()
+            .or_else(|| in_share(&module).then(|| "slean-data".to_string()))
+        else {
+            continue;
+        };
+        let Some(c) = derived_crates.iter().map(|s| s.as_str()).find(|d| *d == c) else {
+            continue;
+        };
+        derived_lines
+            .entry(c)
+            .or_default()
+            .entry(format!("derived ::lean_types::{rel}"))
+            .or_default()
+            .push(decl.clone());
+    }
     for (i, decl, owner) in &plan {
         let (name, path, class, borrow) = &rows[*i];
         let decl = decl.clone();
@@ -5796,16 +5822,8 @@ fn derived_exports(
         // The method (or `Inhabited`'s default) the derive defines: its port is the module's line;
         // an instance that is the closure over it is still built here, over its C entry.
         let skip_method = matches!(covered.get(&decl), Some((_, true)));
-        if let Some((module, true)) = covered.get(&decl) {
-            derived_lines
-                .entry(c)
-                .or_default()
-                .entry(format!("derived ::lean_types::{module}"))
-                .or_default()
-                .push(decl.clone());
-            if *class == "Inhabited" {
-                continue;
-            }
+        if skip_method && *class == "Inhabited" {
+            continue;
         }
         // The instance object: its own name (`derived_inst`), else `<ns>.inst<Class><Last>`, the
         // private one of a private type even when its `.default` is public.
@@ -6805,24 +6823,6 @@ fn derived_exports(
         Default::default();
     for (decl, why) in ir_decls {
         if !seen.insert(decl.clone()) {
-            continue;
-        }
-        // An eliminator the derive defines in lean-types (spec 016 FR69): its crate's section
-        // names the module.
-        if let Some((rel, true)) = covered.get(&decl)
-            && let Some(module) = tdb.module_of(&decl)
-            && let Some(c) = owners
-                .get(&module)
-                .cloned()
-                .or_else(|| in_share(&module).then(|| "slean-data".to_string()))
-            && let Some(c) = derived_crates.iter().map(|s| s.as_str()).find(|d| *d == c)
-        {
-            derived_lines
-                .entry(c)
-                .or_default()
-                .entry(format!("derived ::lean_types::{rel}"))
-                .or_default()
-                .push(decl.clone());
             continue;
         }
         let aux = aux_module.get(&decl).cloned();

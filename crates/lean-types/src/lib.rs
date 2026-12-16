@@ -30,6 +30,9 @@ pub mod derive_config;
 pub mod derive_hand;
 mod derive_macros;
 pub mod derive_rpc;
+/// The derived instances of parametric types: values of a type parameter through its instance
+/// (spec 016 FR69, stage 3c).
+pub mod derive_via;
 pub mod exception;
 pub mod expr_data;
 #[cfg(not(slean_non_default_abi))]
