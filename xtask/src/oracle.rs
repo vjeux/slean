@@ -137,8 +137,7 @@ struct OracleArgs {
     no_reference_kernel: bool,
     /// Olean-check items (the `lean-core` and `mathlib` corpora): slean's side runs its own
     /// `leanchecker --fresh <root>`, compared with the reference's by exit code and output (spec
-    /// 040 FR51), instead of `slean check --olean`. Use with `--slean-env SLEAN_KERNEL=nbe` for
-    /// leanchecker's fast path.
+    /// 040 FR51), instead of `slean check --olean`.
     #[arg(long)]
     olean_leanchecker: bool,
     /// Ignore cached results (and replace them).

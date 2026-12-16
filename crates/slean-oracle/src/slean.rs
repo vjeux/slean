@@ -330,11 +330,6 @@ mod tests {
         let extra = crate::corpus::item_slean_env("tests/lake/tests/precompileLink");
         assert_eq!(extra, &[("SLEAN_TUNE", "precompile=clang")]);
         assert!(crate::corpus::item_slean_env("tests/elab/1234.lean").is_empty());
-        // spec 013 FR4: slean's test pinning the reference kernel's heartbeats runs on it.
-        assert_eq!(
-            crate::corpus::item_slean_env("tests/lean/elab/kernel_speculation.lean"),
-            &[("SLEAN_KERNEL", "ref")]
-        );
         // spec 022 FR16: the tests of simp's candidate rejection run with it on.
         assert_eq!(
             crate::corpus::item_slean_env("tests/lean/simp/simp_arena_rejects.lean"),

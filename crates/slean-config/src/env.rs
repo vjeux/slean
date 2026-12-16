@@ -1,6 +1,6 @@
 //! spec 007 FR3–FR8: the environment variables slean reads, all of them listed here.
 //!
-//! A user sets one of [`USER_VARS`]: eight knobs, and four lists that hold everything else:
+//! A user sets one of [`USER_VARS`]: seven knobs, and four lists that hold everything else:
 //!
 //! - `SLEAN_LOG=<area>[=<file>][,…]` ([`log`]): diagnostics of an area ([`LOG_AREAS`]), on
 //!   stderr or appended to a file; `all` is every area.
@@ -33,10 +33,6 @@ const fn e(name: &'static str, doc: &'static str) -> Entry {
 
 /// spec 007 FR3: the variables a user may set, each documented.
 pub const USER_VARS: &[Entry] = &[
-    e(
-        "SLEAN_KERNEL",
-        "The kernel that checks declarations: `nbe` (the fast kernel, the default for the Lean versions whose kernel rules it implements, up to v4.36) or `ref` (the reference port, the default from v4.37).",
-    ),
     e(
         "SLEAN_PROOF_CACHE",
         "The proof-term cache of batch elaboration: `0` keeps none, a directory moves it.",
@@ -275,7 +271,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "fast-kernel",
-        "The fast kernel's disagreements with the reference kernel (spec 014 FR15): `slean-kernel disagreement: <decl> reference=<…> fast=<…>`, on standard error when this area is off.",
+        "slean-kernel's disagreements and panics (spec 014 FR15): `slean-kernel disagreement: <decl> port=<…> fast=<…>` (its port accepting what its evaluation-based kernel rejected), on standard error when this area is off.",
     ),
     e(
         "rc-census",
@@ -283,7 +279,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "fast-kernel-all",
-        "A line for every declaration the fast kernel checked beside the reference (`SLEAN_DEBUG=fast-kernel-check`): both verdicts and times, and what the fast kernel loaded.",
+        "A line for every declaration slean-kernel decides (its verdict, times and what it loaded), and the census of what it could not decide as Lean does (spec 014 FR15).",
     ),
     e(
         "par-kernel",
@@ -765,10 +761,6 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "import-rescan-check",
         "Each later import pass also rescans every module, compared structurally (spec 017 FR25).",
-    ),
-    e(
-        "fast-kernel-check",
-        "The reference kernel decides each declaration a batch elaboration adds, and the fast kernel checks it beside it (spec 014 FR15): a different verdict goes to `SLEAN_LOG`'s `fast-kernel`.",
     ),
     e(
         "compact",

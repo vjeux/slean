@@ -48,13 +48,10 @@ fn a_big_numeral_is_decoded_in_linear_time() {
     let out = run(
         &lean,
         BIG_NUMERAL,
-        &[
-            ("SLEAN_DEBUG", "fast-kernel-check".into()),
-            (
-                "SLEAN_LOG",
-                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
-            ),
-        ],
+        &[(
+            "SLEAN_LOG",
+            format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+        )],
     );
     let text = std::fs::read_to_string(&log).unwrap_or_else(|e| panic!("the log: {e}\n{out}"));
     let _ = std::fs::remove_file(&log);
@@ -63,7 +60,7 @@ fn a_big_numeral_is_decoded_in_linear_time() {
         .lines()
         .find(|l| l.starts_with("slean-kernel: fkBigNumeralRfl "))
         .unwrap_or_else(|| panic!("no fkBigNumeralRfl line in the log:\n{text}"));
-    assert!(line.contains("reference=accept fast=accept"), "{line}");
+    assert!(line.contains("fast=accept"), "{line}");
     let fast_ms: f64 = line
         .split(' ')
         .find_map(|w| w.strip_prefix("fast_ms="))
@@ -72,27 +69,24 @@ fn a_big_numeral_is_decoded_in_linear_time() {
     assert!(fast_ms < 2000.0, "{line}");
     assert!(
         text.lines()
-            .any(|l| l.starts_with("slean-kernel: fkBigNumeralMod ")
-                && l.contains("reference=accept fast=accept")),
+            .any(|l| l.starts_with("slean-kernel: fkBigNumeralMod ") && l.contains("fast=accept")),
         "{text}"
     );
 }
 
-/// spec 014 FR15: a natural number literal holding a negative number (lake's
-/// tests/challenge-olean-issue) leaves the check to the reference kernel: the fast kernel decides
-/// on natural numbers, the reference computes with the runtime's number, sign included. With the
-/// fast kernel deciding, the output is the reference's and no disagreement is logged (it rejected
-/// the reference's acceptance of `boom`).
+/// spec 014 FR15 (DIFFERENCES.md, terms slean's kernel cannot hold): a natural number literal
+/// holding a negative number (an `Int` cast to `Nat` by `unsafeCast`, lake's
+/// tests/challenge-olean-issue, with which Lean's kernel proves `False`) is refused, with an error
+/// naming the declaration, and so `boom` is not proved.
 #[test]
-fn a_negative_natural_number_literal_is_the_references() {
+fn a_negative_natural_number_literal_is_refused() {
     let Some(lean) = lean() else {
         eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
         return;
     };
-    let reference = expected(NEGATIVE_LITERAL);
-    let nbe = run(&lean, NEGATIVE_LITERAL, &[("SLEAN_KERNEL", "nbe".into())]);
-    assert!(!nbe.contains("disagreement"), "{nbe}");
-    assert_eq!(nbe, reference);
+    let out = run(&lean, NEGATIVE_LITERAL, &[]);
+    assert!(!out.contains("disagreement"), "{out}");
+    assert!(out.contains("slean-kernel cannot check 'badNat'"), "{out}");
 }
 
 /// `file`'s output with the fast kernel deciding, after asserting it is the reference kernel's
@@ -100,22 +94,28 @@ fn a_negative_natural_number_literal_is_the_references() {
 fn the_references_output(file: &str) -> Option<String> {
     let lean = lean()?;
     let reference = expected(file);
-    let nbe = run(&lean, file, &[("SLEAN_KERNEL", "nbe".into())]);
+    let nbe = run(&lean, file, &[]);
     assert!(!nbe.contains("disagreement"), "{nbe}");
     assert_eq!(nbe, reference);
     Some(nbe)
 }
 
-/// spec 014 FR15 (the kernel soundness audit, Dec 14): two constants whose names differ in a
-/// number past 2^64 are two constants: a check whose terms hold such a name is the reference
-/// kernel's, as the fast kernel's names hold numbers below 2^64 (it read them as one name).
+/// spec 014 FR15 (the kernel soundness audit, Dec 14; DIFFERENCES.md, terms slean's kernel cannot
+/// hold): two constants whose names differ in a number past 2^64 would be one name to slean-kernel,
+/// whose names hold numbers below 2^64 (read as one, `True.intro` proved the second, which unfolds
+/// to `False`): a declaration of such a name is refused, with an error naming it.
 #[test]
-fn a_name_number_past_a_machine_word_is_the_references() {
-    let Some(out) = the_references_output(BIG_NAME_NUMBER) else {
+fn a_name_number_past_a_machine_word_is_refused() {
+    let Some(lean) = lean() else {
         eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
         return;
     };
-    assert!(out.contains("declaration type mismatch, 'bad'"), "{out}");
+    let out = run(&lean, BIG_NAME_NUMBER, &[]);
+    assert!(
+        out.contains("slean-kernel cannot check 'foo.18446744073709551616'"),
+        "{out}"
+    );
+    assert!(!out.contains("declaration type mismatch, 'bad'"), "{out}");
 }
 
 /// spec 014 FR15 (the kernel soundness audit, Dec 14): a mutual block whose member's type names
@@ -160,7 +160,7 @@ fn unsafe_and_partial_declarations_are_the_fast_kernels() {
     );
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
-    for l in census.lines() {
+    for l in census_lines(&census) {
         assert!(!l.contains("unsupported") && !l.contains("reject"), "{l}");
     }
 }
@@ -192,7 +192,7 @@ fn unchecked_inductive_blocks_are_the_fast_kernels() {
     );
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
-    for l in census.lines() {
+    for l in census_lines(&census) {
         assert!(
             !l.contains("unchecked") && !l.contains("reject") && !l.contains("no answer"),
             "{l}"
@@ -203,8 +203,7 @@ fn unchecked_inductive_blocks_are_the_fast_kernels() {
 /// spec 014 FR29: `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check` in a local context of
 /// variables and `let` variables (metadata included) are answered by the fast kernel, with the
 /// reference's answers, and ill-typed terms with its exceptions (spec 014 FR31), a variable outside
-/// the context included; none left to the reference (the census); held against the reference, no
-/// answer differs.
+/// the context included; none it cannot answer (the census).
 #[test]
 fn kernel_queries_are_the_fast_kernels() {
     let Some(lean) = lean() else {
@@ -217,9 +216,8 @@ fn kernel_queries_are_the_fast_kernels() {
             std::process::id()
         ))
     };
-    let (census, shadow) = (tmp("queries"), tmp("queries-shadow"));
+    let census = tmp("queries");
     let _ = std::fs::remove_file(&census);
-    let _ = std::fs::remove_file(&shadow);
     let nbe = run(
         &lean,
         QUERIES,
@@ -228,21 +226,11 @@ fn kernel_queries_are_the_fast_kernels() {
     let reference = expected(QUERIES);
     assert_eq!(nbe, reference);
     assert!(nbe.contains("Nat → Nat") && nbe.contains("true"), "{nbe}");
-    let both = run(
-        &lean,
-        QUERIES,
-        &[
-            ("SLEAN_DEBUG", "fast-kernel-check".into()),
-            ("SLEAN_LOG", format!("fast-kernel={}", shadow.display())),
-        ],
-    );
-    assert_eq!(both, reference);
     let left = std::fs::read_to_string(&census).unwrap_or_default();
-    let disagreements = std::fs::read_to_string(&shadow).unwrap_or_default();
     let _ = std::fs::remove_file(&census);
-    let _ = std::fs::remove_file(&shadow);
-    assert!(disagreements.is_empty(), "{disagreements}");
-    let queries: Vec<&str> = left.lines().filter(|l| l.contains("Kernel.")).collect();
+    let queries: Vec<&str> = census_lines(&left)
+        .filter(|l| l.contains("Kernel."))
+        .collect();
     assert!(queries.is_empty(), "{left}");
 }
 
@@ -251,8 +239,8 @@ fn kernel_queries_are_the_fast_kernels() {
 /// projection, a theorem that is not a proposition, a type and a function expected under binders of
 /// one name, unknown and declared constants, free variables, an unsafe constant, an undefined
 /// universe, an unsafe definition's value, an inductive type, a nested occurrence that is not
-/// well-typed, in the local context of the parameters) with the reference's output; none
-/// left to the reference (the census), none different from the reference's (held against it).
+/// well-typed, in the local context of the parameters) with Lean's output; none without Lean's
+/// exception (the census).
 #[test]
 fn rejections_are_reported_as_the_reference_reports_them() {
     let Some(lean) = lean() else {
@@ -265,9 +253,8 @@ fn rejections_are_reported_as_the_reference_reports_them() {
             std::process::id()
         ))
     };
-    let (census, shadow) = (tmp("exceptions"), tmp("exceptions-shadow"));
+    let census = tmp("exceptions");
     let _ = std::fs::remove_file(&census);
-    let _ = std::fs::remove_file(&shadow);
     let nbe = run(
         &lean,
         EXCEPTIONS,
@@ -279,21 +266,12 @@ fn rejections_are_reported_as_the_reference_reports_them() {
         nbe.contains("function expected") && nbe.contains("invalid return type"),
         "{nbe}"
     );
-    let both = run(
-        &lean,
-        EXCEPTIONS,
-        &[
-            ("SLEAN_DEBUG", "fast-kernel-check".into()),
-            ("SLEAN_LOG", format!("fast-kernel={}", shadow.display())),
-        ],
-    );
-    assert_eq!(both, reference);
     let left = std::fs::read_to_string(&census).unwrap_or_default();
-    let differences = std::fs::read_to_string(&shadow).unwrap_or_default();
     let _ = std::fs::remove_file(&census);
-    let _ = std::fs::remove_file(&shadow);
-    assert!(differences.is_empty(), "{differences}");
-    assert!(!left.contains(" reject ("), "{left}");
+    assert!(
+        !census_lines(&left).any(|l| l.contains(" reject (")),
+        "{left}"
+    );
 }
 
 /// spec 014 FR15 (the kernel soundness audit, Dec 14): the fast kernel keeps the imported
@@ -341,8 +319,8 @@ fn a_bool_true_with_levels_is_not_bool_true() {
 /// spec 014 FR20: a declaration of the anonymous name (one the parser recovered without its
 /// name, which Lean's kernel declares) and a declaration that names it are the fast kernel's,
 /// under the name it gives that constant (its own placeholder is the constant of the anonymous
-/// name, which never resolves), with the reference's output; a constant of Lean's with that name
-/// is the reference's.
+/// name, which never resolves), with Lean's output; a constant of Lean's with that name is refused
+/// (DIFFERENCES.md, terms slean's kernel cannot hold).
 #[test]
 fn a_declaration_of_the_anonymous_name_is_the_fast_kernels() {
     let Some(lean) = lean() else {
@@ -359,19 +337,19 @@ fn a_declaration_of_the_anonymous_name_is_the_fast_kernels() {
         ANONYMOUS_NAME,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    let reference = expected(ANONYMOUS_NAME);
-    assert_eq!(nbe, reference);
+    // Lean's output up to the constant named as slean-kernel names the anonymous one.
+    let lean_out = expected(ANONYMOUS_NAME);
+    let first = |s: &str| s.lines().take(3).map(str::to_string).collect::<Vec<_>>();
+    assert_eq!(first(&nbe), first(&lean_out), "{nbe}");
     assert!(nbe.contains("expected identifier"), "{nbe}");
+    assert!(nbe.contains("slean-kernel cannot check"), "{nbe}");
     for n in ["after_the_anonymous_one", "names_the_anonymous_one"] {
         let line = format!("'{n}' does not depend on any axioms");
         assert!(nbe.contains(&line), "{nbe}");
     }
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
-    let left: Vec<&str> = census
-        .lines()
-        .filter(|l| !l.contains("mkCasesOn"))
-        .collect();
+    let left: Vec<&str> = census_lines(&census).collect();
     assert!(
         left.iter()
             .all(|l| l.contains("the name the fast kernel gives")),
@@ -410,13 +388,10 @@ fn a_definition_value_is_decoded_when_a_check_unfolds_it() {
     let out = run(
         &lean,
         LAZY_VALUES,
-        &[
-            ("SLEAN_DEBUG", "fast-kernel-check".into()),
-            (
-                "SLEAN_LOG",
-                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
-            ),
-        ],
+        &[(
+            "SLEAN_LOG",
+            format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+        )],
     );
     let text = std::fs::read_to_string(&log).unwrap_or_else(|e| panic!("the log: {e}\n{out}"));
     let _ = std::fs::remove_file(&log);
@@ -426,7 +401,7 @@ fn a_definition_value_is_decoded_when_a_check_unfolds_it() {
             .lines()
             .find(|l| l.starts_with(&format!("slean-kernel: {name} ")))
             .unwrap_or_else(|| panic!("no {name} line in the log:\n{text}"));
-        assert!(line.contains("reference=accept fast=accept"), "{line}");
+        assert!(line.contains("fast=accept"), "{line}");
         line.split(' ')
             .find_map(|w| w.strip_prefix("values="))
             .and_then(|v| v.parse().ok())
@@ -452,13 +427,10 @@ fn a_checks_own_terms_go_with_it() {
     let out = run(
         &lean,
         OWN_TERMS,
-        &[
-            ("SLEAN_DEBUG", "fast-kernel-check".into()),
-            (
-                "SLEAN_LOG",
-                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
-            ),
-        ],
+        &[(
+            "SLEAN_LOG",
+            format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+        )],
     );
     let text = std::fs::read_to_string(&log).unwrap_or_else(|e| panic!("the log: {e}\n{out}"));
     let _ = std::fs::remove_file(&log);
@@ -468,7 +440,7 @@ fn a_checks_own_terms_go_with_it() {
             .lines()
             .find(|l| l.starts_with(&format!("slean-kernel: {name} ")))
             .unwrap_or_else(|| panic!("no {name} line in the log:\n{text}"));
-        assert!(line.contains("reference=accept fast=accept"), "{line}");
+        assert!(line.contains("fast=accept"), "{line}");
         let store: usize = line
             .split(' ')
             .find_map(|w| w.strip_prefix("store="))
@@ -478,6 +450,13 @@ fn a_checks_own_terms_go_with_it() {
         // expressions; the statement's list alone would take five.
         assert!(store <= 2048, "{line}");
     }
+}
+
+/// The census lines of a `SLEAN_LOG=fast-kernel-all` log: what slean-kernel could not decide as Lean
+/// does.
+fn census_lines(log: &str) -> impl Iterator<Item = &str> {
+    log.lines()
+        .filter(|l| l.starts_with("slean-kernel census:"))
 }
 
 fn data(name: &str) -> PathBuf {
@@ -540,7 +519,7 @@ fn a_block_that_declares_a_name_twice_is_the_references() {
     let reference = lean_test_expected(&path);
     // Every `#guard_msgs` of the test passes: nothing is printed.
     assert!(reference.trim().is_empty(), "{reference}");
-    let nbe = run_path(&lean, &path, &[("SLEAN_KERNEL", "nbe".into())]);
+    let nbe = run_path(&lean, &path, &[]);
     assert_eq!(nbe, reference);
 }
 
@@ -576,7 +555,6 @@ fn structures_over_the_files_own_constants_are_not_rejected() {
                 &lean,
                 &path,
                 &[
-                    ("SLEAN_KERNEL", "nbe".into()),
                     (
                         "SLEAN_OFF",
                         if par == "0" { "par-kernel" } else { "" }.into(),
@@ -610,13 +588,10 @@ fn kernel_errors(out: &str) -> Vec<String> {
         .collect()
 }
 
-/// spec 014 FR15: with `SLEAN_DEBUG=fast-kernel-check`, the fast kernel checks the declarations the
-/// elaborator adds beside the reference and agrees with it on each (accepted and rejected ones
-/// alike), logging no disagreement, no panic and no inductive block whose generated constants
-/// differ from the reference's (binder names included: `FkList`'s are hygienic); with
-/// `SLEAN_KERNEL=nbe` and by default, its verdicts are the elaborator's (the output the reference
-/// kernel's, `SLEAN_KERNEL=ref`, messages included), inductive blocks added with the
-/// constants it generates: the same declarations are rejected as with the reference kernel.
+/// spec 014 FR15: slean-kernel decides the declarations the elaborator adds (accepted and rejected
+/// ones alike, `SLEAN_LOG=fast-kernel-all` logging each), with no disagreement or panic logged,
+/// inductive blocks added with the constants it generates: the output, messages included, is
+/// Lean's.
 #[test]
 fn the_fast_kernel_checks_add_decl() {
     let Some(lean) = lean() else {
@@ -625,60 +600,38 @@ fn the_fast_kernel_checks_add_decl() {
     };
     let log = std::env::temp_dir().join(format!("slean-fast-kernel-{}.log", std::process::id()));
     let _ = std::fs::remove_file(&log);
-    let shadow = run(
+    let out = run(
         &lean,
         ADD_DECL,
-        &[
-            ("SLEAN_DEBUG", "fast-kernel-check".into()),
-            (
-                "SLEAN_LOG",
-                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
-            ),
-        ],
+        &[(
+            "SLEAN_LOG",
+            format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+        )],
     );
     let text = std::fs::read_to_string(&log).expect("the log");
     let _ = std::fs::remove_file(&log);
     assert!(
-        !text.contains("disagreement")
-            && !text.contains("panic")
-            && !text.contains("inductive mismatch"),
+        !text.contains("disagreement") && !text.contains("panic"),
         "{text}"
     );
     for line in [
-        "slean-kernel: fkDouble reference=accept fast=accept",
-        "slean-kernel: fkDouble_two reference=accept fast=accept",
-        "slean-kernel: FkTree reference=accept fast=accept",
-        "slean-kernel: FkTree.size reference=accept fast=accept",
-        "slean-kernel: fkPair_eta reference=accept fast=accept",
-        "slean-kernel: FkList reference=accept fast=accept",
-        "slean-kernel: FkList.len reference=accept fast=accept",
-        "slean-kernel: fkGoodThm reference=accept fast=accept",
-        "slean-kernel: fkBadThm reference=reject fast=reject",
-        "slean-kernel: fkBadDef reference=reject fast=reject",
-        "slean-kernel: fkUnknown reference=reject fast=reject",
+        "slean-kernel: fkDouble fast=accept",
+        "slean-kernel: fkDouble_two fast=accept",
+        "slean-kernel: FkTree fast=accept",
+        "slean-kernel: FkTree.size fast=accept",
+        "slean-kernel: fkPair_eta fast=accept",
+        "slean-kernel: FkList fast=accept",
+        "slean-kernel: FkList.len fast=accept",
+        "slean-kernel: fkGoodThm fast=accept",
+        "slean-kernel: fkBadThm fast=reject",
+        "slean-kernel: fkBadDef fast=reject",
+        "slean-kernel: fkUnknown fast=reject",
     ] {
         assert!(text.contains(line), "no `{line}` in the log:\n{text}");
     }
-    let ref_out = expected(ADD_DECL);
-    let reference = kernel_errors(&ref_out);
-    assert_eq!(
-        reference.len(),
-        4,
-        "the reference's rejections: {reference:?}"
-    );
-    assert_eq!(
-        kernel_errors(&shadow),
-        reference,
-        "the shadow check changed the output"
-    );
-    let nbe = run(&lean, ADD_DECL, &[("SLEAN_KERNEL", "nbe".into())]);
-    assert_eq!(kernel_errors(&nbe), reference, "{nbe}");
-    // The default is the fast kernel, and its output, messages included, the reference's.
-    assert_eq!(
-        run(&lean, ADD_DECL, &[]),
-        ref_out,
-        "the default kernel's output"
-    );
+    let lean_out = expected(ADD_DECL);
+    assert_eq!(kernel_errors(&lean_out).len(), 4, "{lean_out}");
+    assert_eq!(out, lean_out);
 }
 
 /// spec 014 FR15: a check decodes the constants it needs when it first needs one, not the ones
@@ -697,13 +650,10 @@ fn a_check_loads_only_the_constants_it_needs() {
     let out = run(
         &lean,
         LAZY,
-        &[
-            ("SLEAN_DEBUG", "fast-kernel-check".into()),
-            (
-                "SLEAN_LOG",
-                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
-            ),
-        ],
+        &[(
+            "SLEAN_LOG",
+            format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+        )],
     );
     let text = std::fs::read_to_string(&log).expect("the log");
     let _ = std::fs::remove_file(&log);
@@ -712,7 +662,7 @@ fn a_check_loads_only_the_constants_it_needs() {
         .lines()
         .find(|l| l.starts_with("slean-kernel: fkLazy "))
         .unwrap_or_else(|| panic!("no fkLazy line in the log:\n{text}"));
-    assert!(line.contains("reference=accept fast=accept"), "{line}");
+    assert!(line.contains("fast=accept"), "{line}");
     let field = |key: &str| -> usize {
         line.split(' ')
             .find_map(|w| w.strip_prefix(key))
@@ -727,10 +677,9 @@ fn a_check_loads_only_the_constants_it_needs() {
     assert!(held <= 40, "{line}");
 }
 
-/// spec 014 FR15: the quotient package. With `SLEAN_DEBUG=fast-kernel-check`, the four constants the
-/// fast kernel declares for `init_quot` are the reference kernel's exactly (no inductive mismatch
-/// logged); with `SLEAN_KERNEL=nbe`, they are the ones added, and declarations that use them
-/// (including the reduction of `Quot.lift` on `Quot.mk`) are accepted.
+/// spec 014 FR15: the quotient package: the four constants slean-kernel declares for `init_quot` are
+/// added, and declarations that use them (including the reduction of `Quot.lift` on `Quot.mk`) are
+/// accepted.
 #[test]
 fn the_fast_kernel_declares_the_quotient_package() {
     let Some(lean) = lean() else {
@@ -740,40 +689,33 @@ fn the_fast_kernel_declares_the_quotient_package() {
     let log =
         std::env::temp_dir().join(format!("slean-fast-kernel-quot-{}.log", std::process::id()));
     let _ = std::fs::remove_file(&log);
-    let shadow = run(
+    let out = run(
         &lean,
         QUOT,
-        &[
-            ("SLEAN_DEBUG", "fast-kernel-check".into()),
-            (
-                "SLEAN_LOG",
-                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
-            ),
-        ],
+        &[(
+            "SLEAN_LOG",
+            format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+        )],
     );
     let text = std::fs::read_to_string(&log).expect("the log");
     let _ = std::fs::remove_file(&log);
     assert!(
-        !text.contains("disagreement")
-            && !text.contains("panic")
-            && !text.contains("inductive mismatch"),
+        !text.contains("disagreement") && !text.contains("panic"),
         "{text}"
     );
     for line in [
-        "slean-kernel: Quot reference=accept fast=accept",
-        "slean-kernel: fkInd reference=accept fast=accept",
-        "slean-kernel: fkLift reference=accept fast=accept",
+        "slean-kernel: Quot fast=accept",
+        "slean-kernel: fkInd fast=accept",
+        "slean-kernel: fkLift fast=accept",
     ] {
         assert!(text.contains(line), "no `{line}` in the log:\n{text}");
     }
-    assert!(!shadow.contains("error"), "{shadow}");
-    let nbe = run(&lean, QUOT, &[("SLEAN_KERNEL", "nbe".into())]);
-    assert!(!nbe.contains("error"), "{nbe}");
+    assert!(!out.contains("error"), "{out}");
 }
 
 /// spec 014 FR15: the fast kernel's decoding cache holds Lean objects across declarations;
 /// once the imports' regions are freed (`Environment.freeRegions`, which leanchecker runs
-/// between modules) none of them is touched again. `SLEAN_KERNEL=nbe leanchecker Init` crashed
+/// between modules) none of them is touched again. `leanchecker Init` on the fast kernel crashed
 /// in the cache's drop (a release read an object in an unmapped region).
 #[test]
 fn the_fast_kernel_forgets_freed_regions() {
@@ -789,7 +731,6 @@ fn the_fast_kernel_forgets_freed_regions() {
     for module in ["Init.Prelude", "Init.Core"] {
         let out = Command::new(&checker)
             .arg(module)
-            .env("SLEAN_KERNEL", "nbe")
             .output()
             .expect("run leanchecker");
         assert!(
@@ -828,11 +769,8 @@ fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
     assert!(nbe.contains("'fib_small' has type"), "{nbe}");
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
-    for l in census.lines() {
-        assert!(
-            !l.contains("fib_") && !l.contains("reference: T "),
-            "{census}"
-        );
+    for l in census_lines(&census) {
+        assert!(!l.contains("fib_") && !l.contains("census: T "), "{census}");
     }
 }
 
@@ -875,15 +813,16 @@ fn diagnostics_count_unfoldings_as_lean_does() {
     }
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
-    for l in census.lines() {
+    for l in census_lines(&census) {
         assert!(!l.contains("diagnostics"), "{census}");
     }
 }
 
 /// spec 014 FR15, FR29: a projection index from 2^32 - 1 on (past what Lean v4.36's kernel takes,
-/// and past any structure's fields) is an invalid projection, as the reference reports it: the
-/// queries and the declaration are the fast kernel's, but a reduction that makes a new such
-/// projection, which is given back only as the term it was decoded from, is the reference's.
+/// and past any structure's fields) is an invalid projection, as Lean reports it, in the queries
+/// and the declaration; a reduction that makes a new such projection, which slean-kernel gives back
+/// only as the term it was decoded from, is refused (DIFFERENCES.md, terms slean's kernel cannot
+/// hold).
 #[test]
 fn projection_indices_past_32_bits_are_invalid_projections() {
     let Some(lean) = lean() else {
@@ -900,18 +839,25 @@ fn projection_indices_past_32_bits_are_invalid_projections() {
         BIG_PROJECTIONS,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    let reference = expected(BIG_PROJECTIONS);
-    assert_eq!(nbe, reference);
+    let lean_out = expected(BIG_PROJECTIONS);
+    assert_eq!(nbe.lines().count(), lean_out.lines().count(), "{nbe}");
+    for (ours, theirs) in nbe.lines().zip(lean_out.lines()) {
+        if theirs.starts_with("whnf beta 42949672") {
+            assert!(
+                ours.contains("slean-kernel cannot answer Kernel.whnf"),
+                "{ours}"
+            );
+        } else {
+            assert_eq!(ours, theirs);
+        }
+    }
     assert!(nbe.contains("(P.mk 7 9).4294967297"), "{nbe}");
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
-    let left: Vec<&str> = census
-        .lines()
-        .filter(|l| !l.contains("mkCasesOn"))
-        .collect();
+    let left: Vec<&str> = census_lines(&census).collect();
     assert!(
         left.iter()
-            .all(|l| l.contains("Kernel.whnf a term not given back")),
+            .all(|l| l.contains("Kernel.whnf declined: a term not given back")),
         "{census}"
     );
     assert_eq!(left.len(), 3, "{census}");
@@ -943,7 +889,7 @@ fn an_inductive_blocks_rejection_holds_its_declared_types() {
     assert!(nbe.contains("Nat.succ (E3 → Nat)"), "{nbe}");
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
-    for l in census.lines() {
+    for l in census_lines(&census) {
         assert!(!l.contains("reject"), "{census}");
     }
 }
@@ -982,7 +928,7 @@ fn numerals_are_bounded_as_lean_bounds_them() {
     }
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
-    for l in census.lines() {
+    for l in census_lines(&census) {
         assert!(!l.contains("Kernel."), "{census}");
     }
 }
@@ -1015,7 +961,7 @@ fn a_declaration_near_the_recursion_limit_is_the_ports() {
     );
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
-    for l in census.lines() {
+    for l in census_lines(&census) {
         assert!(
             !l.contains("tooDeep") && !l.contains("deepEnough"),
             "{census}"

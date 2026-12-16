@@ -585,10 +585,13 @@ impl Checker<'_> {
                     _ => None,
                 })
                 .collect();
+            // Each with a new type checker of Lean's (spec 014 FR15: its unfoldings counted as Lean's).
+            self.fresh_for_counts();
             for &(_, nested) in &res.aux2nested {
                 self.check(nested, &d.lparams)?;
             }
             self.ambient.clear();
+            self.fresh_for_counts();
             for t in &d.types {
                 for c in &t.ctors {
                     let ty = self.get_overlay_or_env(c.name)?.cval().ty;
@@ -893,10 +896,12 @@ impl<'d, 'n> AddInductive<'d, 'n> {
                 None => false,
             };
             if !checked {
+                tc.fresh_for_counts();
                 tc.check(it.ty, &self.d.lparams)?;
             }
             self.nindices.push(0);
             let mut i = 0;
+            tc.fresh_for_counts();
             let mut ty = tc.whnf(it.ty)?;
             while let Some((dom, body)) = Self::pi_parts(tc, ty) {
                 if i < self.nparams {
@@ -906,6 +911,7 @@ impl<'d, 'n> AddInductive<'d, 'n> {
                         ty = instantiate1(&mut tc.st, body, p);
                     } else {
                         let pt = self.param_type(tc, i);
+                        tc.fresh_for_counts();
                         if !tc.is_def_eq(dom, pt)? {
                             return crate::tc::reject_other(
                                 "parameters of all inductive datatypes must match",
@@ -919,6 +925,7 @@ impl<'d, 'n> AddInductive<'d, 'n> {
                     ty = instantiate1(&mut tc.st, body, l);
                     *self.nindices.last_mut().expect("pushed") += 1;
                 }
+                tc.fresh_for_counts();
                 ty = tc.whnf(ty)?;
             }
             if i != self.nparams {
@@ -926,6 +933,7 @@ impl<'d, 'n> AddInductive<'d, 'n> {
                     "number of parameters mismatch in inductive datatype declaration",
                 );
             }
+            tc.fresh_for_counts();
             let s = tc.ensure_sort_for(ty, ty)?;
             let ExprView::Sort(l) = tc.st.expr_view(s) else {
                 unreachable!()
@@ -1059,10 +1067,12 @@ impl<'d, 'n> AddInductive<'d, 'n> {
     }
 
     fn is_rec_argument(&self, tc: &mut Checker<'_>, t: ExprId) -> R<Option<usize>> {
+        tc.fresh_for_counts();
         let mut t = tc.whnf(t)?;
         while let Some((_, b)) = Self::pi_parts(tc, t) {
             let l = self.mk_local_decl_for(tc, t);
             let i = instantiate1(&mut tc.st, b, l);
+            tc.fresh_for_counts();
             t = tc.whnf(i)?;
         }
         Ok(self.is_valid_ind_app(tc, t))
@@ -1075,6 +1085,7 @@ impl<'d, 'n> AddInductive<'d, 'n> {
         cname: NameId,
         arg_idx: usize,
     ) -> R<()> {
+        tc.fresh_for_counts();
         let t = tc.whnf(t)?;
         if !self.has_ind_occ(tc, t) {
             Ok(())
@@ -1124,6 +1135,7 @@ impl<'d, 'n> AddInductive<'d, 'n> {
                     None => false,
                 };
                 if !checked {
+                    tc.fresh_for_counts();
                     tc.check(c.ty, &self.d.lparams)?;
                 }
                 let mut t = c.ty;
@@ -1131,6 +1143,7 @@ impl<'d, 'n> AddInductive<'d, 'n> {
                 while let Some((d, b)) = Self::pi_parts(tc, t) {
                     if i < self.nparams {
                         let pt = self.param_type(tc, i);
+                        tc.fresh_for_counts();
                         if !tc.is_def_eq(d, pt)? {
                             return crate::tc::reject_other(format!(
                                 "arg #{} of '{}' does not match inductive datatypes parameters'",
@@ -1140,6 +1153,7 @@ impl<'d, 'n> AddInductive<'d, 'n> {
                         }
                         t = instantiate1(&mut tc.st, b, self.params[i]);
                     } else {
+                        tc.fresh_for_counts();
                         let s = tc.ensure_type(d)?;
                         let ExprView::Sort(sl) = tc.st.expr_view(s) else {
                             unreachable!()
@@ -1225,6 +1239,7 @@ impl<'d, 'n> AddInductive<'d, 'n> {
         while let Some((d, b)) = Self::pi_parts(tc, ty) {
             let fv = self.mk_local_decl_for(tc, ty);
             if i >= self.nparams {
+                tc.fresh_for_counts();
                 let s = tc.ensure_type(d)?;
                 let ExprView::Sort(sl) = tc.st.expr_view(s) else {
                     unreachable!()
@@ -1323,13 +1338,16 @@ impl<'d, 'n> AddInductive<'d, 'n> {
 
     /// For a recursive field `u_i`: its own binders and the indices of its result type.
     fn rec_field(&self, tc: &mut Checker<'_>, u_i: ExprId) -> R<(Vec<ExprId>, usize, Vec<ExprId>)> {
+        tc.fresh_for_counts();
         let t = tc.infer(u_i)?;
+        tc.fresh_for_counts();
         let mut u_i_ty = tc.whnf(t)?;
         let mut xs = Vec::new();
         while let Some((_, b)) = Self::pi_parts(tc, u_i_ty) {
             let x = self.mk_local_decl_for(tc, u_i_ty);
             xs.push(x);
             let i = instantiate1(&mut tc.st, b, x);
+            tc.fresh_for_counts();
             u_i_ty = tc.whnf(i)?;
         }
         let (it_idx, it_indices) = self.get_i_indices(tc, u_i_ty)?;
@@ -1339,6 +1357,7 @@ impl<'d, 'n> AddInductive<'d, 'n> {
     fn mk_rec_infos(&mut self, tc: &mut Checker<'_>) -> R<()> {
         let ntypes = self.d.types.len();
         for d_idx in 0..ntypes {
+            tc.fresh_for_counts();
             let mut t = tc.whnf(self.d.types[d_idx].ty)?;
             let mut i = 0;
             let mut indices = Vec::new();
@@ -1351,6 +1370,7 @@ impl<'d, 'n> AddInductive<'d, 'n> {
                     t = instantiate1(&mut tc.st, b, idx);
                 }
                 i += 1;
+                tc.fresh_for_counts();
                 t = tc.whnf(t)?;
             }
             let app = tc.st.mk_apps(self.ind_consts[d_idx], &self.params);
@@ -1525,6 +1545,7 @@ impl<'d, 'n> AddInductive<'d, 'n> {
             // With a block checker, the caller checks the export's recursor type once it is
             // known to equal this one (`Checker::check_inductive_block`).
             if self.nbe.is_none() {
+                tc.fresh_for_counts();
                 tc.check(rec_ty, &rec_lps)?;
             }
             let mut rec_pre = tc.st.mk_const(rec_name, rec_lvls);
@@ -1539,6 +1560,7 @@ impl<'d, 'n> AddInductive<'d, 'n> {
                 let intro = tc.st.mk_apps(intro, &b_u);
                 let lhs = tc.st.mk_apps(rec_pre, &it_indices);
                 let lhs = tc.st.mk_app(lhs, intro);
+                tc.fresh_for_counts();
                 let expected = tc.infer(lhs)?;
                 let reduct = tc.whnf(lhs)?;
                 let actual = tc.infer(reduct)?;

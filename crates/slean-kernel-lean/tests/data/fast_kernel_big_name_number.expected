@@ -1,5 +1,0 @@
-accepted
-fast_kernel_big_name_number.lean:10:0: error: (kernel) declaration type mismatch, 'bad' has type
-  True
-but it is expected to have type
-  foo✝¹⁸⁴⁴⁶⁷⁴⁴⁰⁷³⁷⁰⁹⁵⁵¹⁶¹⁷⁻⁰

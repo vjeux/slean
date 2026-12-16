@@ -3,15 +3,12 @@
 //! v4.36.0), replacing the C++ originals; export!'s native form makes their C entries over safe
 //! functions (spec 003 DEC-4).
 
-use crate::declaration::DefinitionSafety;
 use crate::environment::Environment;
 use crate::exception::{R, except_ok};
 use crate::interrupt::Scopes;
-use crate::local_ctx::LocalCtx;
 use crate::nbe_bridge::Query;
 use crate::obj::Obj;
 use crate::obj::ObjExt as _;
-use crate::type_checker::TypeChecker;
 
 lean_obj::import! {
     fn lean_elab_environment_to_kernel_env(env: Obj) -> Obj = "lean_elab_environment_to_kernel_env";
@@ -80,15 +77,11 @@ fn elab_add(
     let kenv = {
         let k = to_kernel_env(elab_env);
         if check {
-            // The reference's checked addition: a valid speculative check, or the check itself;
-            // with the fast kernel as `SLEAN_KERNEL` and `SLEAN_DEBUG=fast-kernel-check` say (spec 014
-            // FR15).
-            crate::nbe_bridge::add_checked(
-                &k,
-                d,
-                || crate::spec::consume(&k, d, max_heartbeat, max_rec_depth, cancel_tk),
-                || k.add(d, true),
-            )?
+            // slean-kernel's checked addition: a valid speculative check, or the check itself (spec
+            // 014 FR15).
+            crate::nbe_bridge::add_checked(&k, d, || {
+                crate::spec::consume(&k, d, max_heartbeat, max_rec_depth, cancel_tk)
+            })?
         } else {
             crate::nbe_bridge::add_unchecked(&k, d)?
         }
@@ -118,7 +111,7 @@ fn add_decl(
         let e = Environment::from_obj(env);
         let d = decl.clone();
         let r = if check {
-            crate::nbe_bridge::add_checked(&e, &d, || None, || e.add(&d, true))
+            crate::nbe_bridge::add_checked(&e, &d, || None)
         } else {
             crate::nbe_bridge::add_unchecked(&e, &d)
         }
@@ -200,96 +193,51 @@ pub fn elab_add_decl_without_checking(env: Obj, decl: &Obj) -> Obj {
     elab_add_decl(env, 0, 0, decl, &Obj::boxed(0), false)
 }
 
-/// `type_checker(env.to_kernel_env(), local_ctx(lctx))` running `f`; the elaboration
-/// environment, the kernel environment and the context stay alive until `f` returns, as the
-/// C++ temporaries do.
-fn with_type_checker(env: Obj, lctx: Obj, f: impl FnOnce(&mut TypeChecker) -> R<Obj>) -> Obj {
-    let r = {
-        let kenv = to_kernel_env(&env);
-        let l = LocalCtx::from_obj(lctx);
-        let mut tc = TypeChecker::new(&kenv, &l, None, DefinitionSafety::Safe);
-        f(&mut tc)
-    };
-    let r = catch(r);
-    drop(env);
-    r
-}
-
-/// spec 014 FR29: slean-kernel's answer to a query, if it gives one ([`nbe_bridge::kernel_query`]).
-fn fast_query(
-    elab_env: &Obj,
-    lctx: &Obj,
-    q: Query,
-    args: &[&Obj],
-) -> Result<Result<Obj, Box<crate::exception::KernelError>>, String> {
+/// spec 014 FR29: the answer to a query (`q` of `args` in `lctx`), slean-kernel's
+/// ([`nbe_bridge::kernel_query`]): its value, Lean's exception, or an exception saying it could
+/// not answer, which no query of Lean's tests or library meets (the census, spec 014 FR15).
+fn answer(elab_env: &Obj, lctx: &Obj, q: Query, args: &[&Obj]) -> Obj {
     let kenv = to_kernel_env(elab_env);
-    crate::nbe_bridge::kernel_query(&kenv, lctx, q, args)
-}
-
-/// The answer to a query: slean-kernel's `fast` with the fast kernel deciding; the reference's
-/// otherwise (with `SLEAN_DEBUG=fast-kernel-check`, held against slean-kernel's).
-fn answer(
-    q: Query,
-    fast: Result<Result<Obj, Box<crate::exception::KernelError>>, String>,
-    reference: impl FnOnce() -> Obj,
-) -> Obj {
-    let why = match crate::nbe_bridge::mode() {
-        crate::nbe_bridge::Mode::Nbe => match fast {
-            Ok(Ok(v)) => return except_ok(&v),
-            // spec 014 FR31: Lean's exception, as the reference raises it.
-            Ok(Err(ex)) => return ex.into_except(),
-            Err(why) => why,
-        },
-        crate::nbe_bridge::Mode::Shadow => {
-            let r = reference();
-            crate::nbe_bridge::compare_query(q, fast.ok(), &r);
-            return r;
+    match crate::nbe_bridge::kernel_query(&kenv, lctx, q, args) {
+        Ok(Ok(v)) => except_ok(&v),
+        // spec 014 FR31: Lean's exception, as Lean's kernel raises it.
+        Ok(Err(ex)) => ex.into_except(),
+        Err(why) => {
+            crate::nbe_bridge::census(|| (q.label().into(), format!("declined: {why}")));
+            crate::exception::other(
+                &kenv,
+                &format!("slean-kernel cannot answer {} ({why})", q.label()),
+            )
+            .into_except()
         }
-        crate::nbe_bridge::Mode::Off => "the reference kernel alone".into(),
-    };
-    crate::nbe_bridge::census(|| (q.label().into(), why));
-    reference()
+    }
 }
 
 /// `Kernel.isDefEq (env : Environment) (lctx : LocalContext) (a b : Expr) : Except
 /// Kernel.Exception Bool` (all arguments owned).
 pub fn kernel_is_def_eq(obj_env: Obj, lctx: Obj, a: Obj, b: Obj) -> Obj {
     crate::initialize();
-    let fast = fast_query(&obj_env, &lctx, Query::IsDefEq, &[&a, &b]);
-    answer(Query::IsDefEq, fast, || {
-        with_type_checker(obj_env, lctx, move |tc| {
-            tc.is_def_eq(&a, &b).map(|v| Obj::boxed(usize::from(v)))
-        })
-    })
+    answer(&obj_env, &lctx, Query::IsDefEq, &[&a, &b])
 }
 
 /// `Kernel.whnf (env : Environment) (lctx : LocalContext) (e : Expr) : Except Kernel.Exception
 /// Expr` (all arguments owned).
 pub fn kernel_whnf(obj_env: Obj, lctx: Obj, a: Obj) -> Obj {
     crate::initialize();
-    let fast = fast_query(&obj_env, &lctx, Query::Whnf, &[&a]);
-    answer(Query::Whnf, fast, || {
-        with_type_checker(obj_env, lctx, move |tc| tc.whnf(&a))
-    })
+    answer(&obj_env, &lctx, Query::Whnf, &[&a])
 }
 
 /// `Kernel.check (env : Environment) (lctx : LocalContext) (e : Expr) : Except Kernel.Exception
 /// Expr` (all arguments owned).
 pub fn kernel_check(obj_env: Obj, lctx: Obj, a: Obj) -> Obj {
     crate::initialize();
-    let fast = fast_query(&obj_env, &lctx, Query::Check, &[&a]);
-    answer(Query::Check, fast, || {
-        with_type_checker(obj_env, lctx, move |tc| {
-            tc.check_ignore_undefined_universes(&a)
-        })
-    })
+    answer(&obj_env, &lctx, Query::Check, &[&a])
 }
 
 /// `mkCasesOnImp (env : Kernel.Environment) (declName : @& Name) : Except Kernel.Exception
 /// Declaration` (`library/constructions/cases_on.cpp`).
 pub fn mk_cases_on(env: Obj, n: &Obj) -> Obj {
     crate::initialize();
-    crate::nbe_bridge::census(|| ("mkCasesOn".into(), "entry".into()));
     let env = Environment::from_obj(env);
     // `name(n, true)`.
     let n = n.clone();

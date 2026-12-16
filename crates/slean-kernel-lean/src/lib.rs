@@ -1,11 +1,10 @@
-//! Lean v4.36.0's kernel (`src/kernel`) ported to Rust over Lean's own objects.
-//!
-//! This is the kernel the elaborator calls (`Environment.addDecl`, `Kernel.whnf`,
-//! `Kernel.isDefEq`, `Kernel.check`). It keeps the C++ algorithm, caches, `check_system`
-//! points and object ownership, so it allocates the same Lean objects as the C++ kernel
-//! (heartbeats count allocations), hits the deterministic-timeout and recursion limits at the
-//! same points, and builds the same `Kernel.Exception` values. slean's own checker for
-//! exports, `.olean` files and builds is the separate, faster `slean-kernel`.
+//! The kernel entry points the elaborator calls (`Environment.addDecl`, `Kernel.whnf`,
+//! `Kernel.isDefEq`, `Kernel.check`, `mkCasesOn`), over Lean's own objects: slean-kernel decides
+//! every declaration and query (its evaluation-based kernel, and its port of Lean's type checker,
+//! [`nbe_bridge`]); this crate decodes Lean's objects for it, encodes what it generates and the
+//! exceptions it raises (`Kernel.Exception`, as Lean's kernel builds them), keeps Lean's kernel's
+//! limits (heartbeats, recursion depth, cancellation) and its speculative checks (spec 013 FR9),
+//! and builds `casesOn` (`library/constructions/cases_on.cpp`).
 //!
 //! Each module names the C++ file it ports. Lean is Apache 2.0 (see NOTICE).
 
@@ -16,13 +15,11 @@
 pub(crate) const V4_37: bool = slean_version::TARGET.minor() >= 37;
 
 pub mod cases_on;
-pub mod cpp_map;
 pub mod declaration;
 pub mod environment;
 pub mod exception;
 pub mod expr;
 pub mod ffi;
-pub mod inductive;
 pub mod instantiate;
 pub mod interrupt;
 pub mod level;
@@ -31,10 +28,7 @@ pub mod name;
 pub mod nat;
 pub mod nbe_bridge;
 pub mod obj;
-pub mod quot;
-pub mod sharecommon;
 pub mod spec;
-pub mod type_checker;
 
 /// The kernel entry points this crate exports in place of Lean's C++ ones. A reference from code
 /// the binary runs keeps them in the link. Also registers the speculative checks' hook with
@@ -68,9 +62,6 @@ pub fn initialize() {
         level::initialize_level();
         expr::initialize_expr();
         declaration::initialize_declaration();
-        type_checker::initialize_type_checker();
-        inductive::initialize_inductive();
-        quot::initialize_quot();
         cases_on::initialize_cases_on();
         slean_leanobj::abi::set_heartbeats(before);
     });

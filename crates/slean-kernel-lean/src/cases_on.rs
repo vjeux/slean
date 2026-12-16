@@ -156,7 +156,7 @@ pub fn mk_cases_on(env: &Environment, n: &Obj) -> R<Obj> {
     let ind_val = ind_info.to_inductive_val().obj().clone();
     let mut ngen = NameGenerator::new(CNSTR_FRESH.get());
     // `mk_rec_name(n)`: `n + name("rec")`.
-    let rec_name = crate::inductive::mk_rec_name(n);
+    let rec_name = name_mk_str(n, "rec");
     let rec_info = env.get(&rec_name)?;
     let rec_val = rec_info.to_recursor_val().obj().clone();
     let rv = rec_info.to_recursor_val();

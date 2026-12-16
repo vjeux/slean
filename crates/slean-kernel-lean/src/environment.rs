@@ -7,8 +7,6 @@ use crate::expr::*;
 use crate::name::*;
 use crate::obj::ObjExt as _;
 use crate::obj::{Obj, list_head, list_is_nil, list_iter, list_tail};
-use crate::sharecommon::ShareCommonPersistent;
-use crate::type_checker::TypeChecker;
 
 lean_obj::import! {
     fn lean_environment_add(env: Obj, info: Obj) -> Obj = "lean_environment_add";
@@ -160,50 +158,6 @@ impl Environment {
         Ok(r)
     }
 
-    fn check_name(&self, n: &Obj) -> R<()> {
-        if self.find(n).is_some() {
-            return Err(KernelError::already_declared(self, n));
-        }
-        Ok(())
-    }
-
-    fn check_duplicated_univ_params(&self, ls: &Obj) -> R<()> {
-        let mut ls = ls.clone();
-        while !list_is_nil(&ls) {
-            let p = list_head(&ls).clone();
-            ls = list_tail(&ls).clone();
-            if list_iter(&ls).any(|q| name_eq(q, &p)) {
-                return Err(other(
-                    self,
-                    &format!(
-                        "failed to add declaration to environment, duplicate universe level parameter: '{}'",
-                        name_to_string(&p)
-                    ),
-                ));
-            }
-        }
-        Ok(())
-    }
-
-    fn check_constant_val(&self, v: ConstantVal<'_>, checker: &mut TypeChecker<'_>) -> R<()> {
-        self.check_name(v.get_name())?;
-        self.check_duplicated_univ_params(v.get_lparams())?;
-        check_no_metavar_no_fvar(self, v.get_name(), v.get_type())?;
-        let sort = checker.check(v.get_type(), v.get_lparams())?;
-        checker.ensure_sort(&sort, v.get_type())?;
-        Ok(())
-    }
-
-    fn check_constant_val_new(
-        &self,
-        v: ConstantVal<'_>,
-        diag: Option<&mut Diagnostics>,
-        ds: DefinitionSafety,
-    ) -> R<()> {
-        let mut checker = TypeChecker::new_empty(self, diag, ds);
-        self.check_constant_val(v, &mut checker)
-    }
-
     /// `add_core`.
     pub fn add_core(&mut self, info: &ConstantInfo) {
         let old = std::mem::replace(&mut self.0, Obj::nil());
@@ -215,151 +169,23 @@ impl Environment {
         Environment(lean_environment_add(self.0.clone(), info.0.clone()))
     }
 
-    /// The checks `add_axiom(d, true)` makes before adding `d`.
-    fn check_axiom(&self, d: &Obj, diag: Option<&mut Diagnostics>) -> R<()> {
-        let v = decl_val(d);
-        self.check_constant_val_new(
-            v.to_constant_val(),
-            diag,
-            if !decl_is_unsafe(d) {
-                DefinitionSafety::Safe
-            } else {
-                DefinitionSafety::Unsafe
-            },
-        )
-    }
-
-    fn add_axiom(&self, d: &Obj, check: bool) -> R<Environment> {
-        let mut diag = ScopedDiagnostics::new(self, check);
-        if check {
-            self.check_axiom(d, diag.get())?;
-        }
-        let info = ConstantInfo::of_declaration(d);
-        Ok(diag.update(self.add_info(&info)))
-    }
-
-    /// The checks `add_definition(d, true)` makes before adding `d`, a definition that is not
-    /// unsafe (safe or partial: both are checked before they are added).
-    fn check_definition(&self, d: &Obj, diag: Option<&mut Diagnostics>) -> R<()> {
-        let v = decl_val(d);
-        let mut checker = TypeChecker::new_empty(self, diag, DefinitionSafety::Safe);
-        self.check_constant_val(v.to_constant_val(), &mut checker)?;
-        check_no_metavar_no_fvar(self, v.get_name(), v.get_value())?;
-        let val_type = checker.check(v.get_value(), v.get_lparams())?;
-        if !checker.is_def_eq(&val_type, v.get_type())? {
-            return Err(KernelError::definition_type_mismatch(self, d, &val_type));
-        }
-        Ok(())
-    }
-
-    fn add_definition(&self, d: &Obj, check: bool) -> R<Environment> {
-        let mut diag = ScopedDiagnostics::new(self, check);
-        let v = decl_val(d);
-        if v.get_safety() == DefinitionSafety::Unsafe {
-            if check {
-                let mut checker =
-                    TypeChecker::new_empty(self, diag.get(), DefinitionSafety::Unsafe);
-                self.check_constant_val(v.to_constant_val(), &mut checker)?;
-            }
-            let new_env = self.add_info(&ConstantInfo::of_declaration(d));
-            if check {
-                let mut checker =
-                    TypeChecker::new_empty(&new_env, diag.get(), DefinitionSafety::Unsafe);
-                check_no_metavar_no_fvar(&new_env, v.get_name(), v.get_value())?;
-                let val_type = checker.check(v.get_value(), v.get_lparams())?;
-                if !checker.is_def_eq(&val_type, v.get_type())? {
-                    return Err(KernelError::definition_type_mismatch(
-                        &new_env, d, &val_type,
-                    ));
-                }
-            }
-            Ok(diag.update(new_env))
-        } else {
-            if check {
-                self.check_definition(d, diag.get())?;
-            }
-            Ok(diag.update(self.add_info(&ConstantInfo::of_declaration(d))))
+    /// `add(declaration, false)`: `d` added without checking, as Lean's kernel's `add_axiom` ...
+    /// `add_mutual` add it with `check` false (a mutual block's own shape is checked all the same).
+    /// An inductive block and the quotient package, which Lean's kernel checks and generates the
+    /// constants of either way, are slean-kernel's ([`crate::nbe_bridge::add_unchecked`]).
+    pub fn add_unchecked(&self, d: &Obj) -> R<Environment> {
+        match decl_kind(d) {
+            DeclKind::MutualDefinition => self.add_mutual_unchecked(d),
+            DeclKind::Quot | DeclKind::Inductive => Err(exception(
+                "an inductive block or the quotient package is added by slean-kernel",
+            )),
+            _ => Ok(self.add_info(&ConstantInfo::of_declaration(d))),
         }
     }
 
-    /// The checks `add_theorem(d, true)` makes before adding `d`.
-    fn check_theorem(&self, d: &Obj, diag: Option<&mut Diagnostics>) -> R<()> {
-        let v = decl_val(d);
-        let mut checker = TypeChecker::new_empty(self, diag, DefinitionSafety::Safe);
-        let mut share = ShareCommonPersistent::new();
-        let val = share.share(v.get_value());
-        let ty = share.share(v.get_type());
-        share.release_tables();
-
-        self.check_constant_val(v.to_constant_val(), &mut checker)?;
-        if !checker.is_prop(&ty)? {
-            return Err(KernelError::theorem_type_is_not_prop(
-                self,
-                v.get_name(),
-                &ty,
-            ));
-        }
-        check_no_metavar_no_fvar(self, v.get_name(), &val)?;
-        let val_type = checker.check(&val, v.get_lparams())?;
-        if !checker.is_def_eq(&val_type, &ty)? {
-            return Err(KernelError::definition_type_mismatch(self, d, &val_type));
-        }
-        // C++ destroys `val_type`, `type`, `val`, `share`, then `checker`.
-        drop(val_type);
-        drop(ty);
-        drop(val);
-        drop(share);
-        drop(checker);
-        Ok(())
-    }
-
-    fn add_theorem(&self, d: &Obj, check: bool) -> R<Environment> {
-        let mut diag = ScopedDiagnostics::new(self, check);
-        if check {
-            self.check_theorem(d, diag.get())?;
-        }
-        Ok(diag.update(self.add_info(&ConstantInfo::of_declaration(d))))
-    }
-
-    /// The checks `add_opaque(d, true)` makes before adding `d`.
-    fn check_opaque(&self, d: &Obj, diag: Option<&mut Diagnostics>) -> R<()> {
-        let v = decl_val(d);
-        let mut checker = TypeChecker::new_empty(self, diag, DefinitionSafety::Safe);
-        self.check_constant_val(v.to_constant_val(), &mut checker)?;
-        check_no_metavar_no_fvar(self, v.get_name(), v.get_value())?;
-        let val_type = checker.check(v.get_value(), v.get_lparams())?;
-        if !checker.is_def_eq(&val_type, v.get_type())? {
-            return Err(KernelError::definition_type_mismatch(self, d, &val_type));
-        }
-        Ok(())
-    }
-
-    fn add_opaque(&self, d: &Obj, check: bool) -> R<Environment> {
-        let mut diag = ScopedDiagnostics::new(self, check);
-        if check {
-            self.check_opaque(d, diag.get())?;
-        }
-        Ok(diag.update(self.add_info(&ConstantInfo::of_declaration(d))))
-    }
-
-    /// spec 013 FR9: the checks `add(d, true)` makes before it adds `d`, without adding it, for
-    /// the declarations the kernel checks before adding them (axioms, definitions that are not
-    /// unsafe, theorems, opaque constants); `None` for the others. Without diagnostics: the
-    /// speculative checks run only when they are off.
-    pub(crate) fn check_before_add(&self, d: &Obj) -> Option<R<()>> {
-        Some(match decl_kind(d) {
-            DeclKind::Axiom => self.check_axiom(d, None),
-            DeclKind::Definition if decl_val(d).get_safety() != DefinitionSafety::Unsafe => {
-                self.check_definition(d, None)
-            }
-            DeclKind::Theorem => self.check_theorem(d, None),
-            DeclKind::Opaque => self.check_opaque(d, None),
-            _ => return None,
-        })
-    }
-
-    fn add_mutual(&self, d: &Obj, check: bool) -> R<Environment> {
-        let mut diag = ScopedDiagnostics::new(self, check);
+    /// `add_mutual(d, false)`: the block's members added, after the checks of its shape Lean's
+    /// kernel makes either way.
+    fn add_mutual_unchecked(&self, d: &Obj) -> R<Environment> {
         let vs = d.field(0);
         if list_is_nil(vs) {
             return Err(other(self, "invalid empty mutual definition"));
@@ -371,82 +197,13 @@ impl Environment {
                 "invalid mutual definition, declaration is not tagged as unsafe/partial",
             ));
         }
-        let lparams = Val(list_head(vs)).get_lparams();
-        if check {
-            let mut checker = TypeChecker::new_empty(self, diag.get(), safety);
-            let mut found: Vec<Obj> = Vec::new();
-            for v in list_iter(vs) {
-                let v = Val(v);
-                if v.get_safety() != safety {
-                    return Err(other(
-                        self,
-                        "invalid mutual definition, declarations must have the same safety annotation",
-                    ));
-                }
-                if !names_eq(v.get_lparams(), lparams) {
-                    return Err(other(
-                        self,
-                        "invalid mutual definition, declarations must have the same universe level parameters",
-                    ));
-                }
-                if found.iter().any(|n| name_eq(n, v.get_name())) {
-                    return Err(other(
-                        self,
-                        &format!(
-                            "invalid mutual definition, duplicate declaration name '{}'",
-                            name_to_string(v.get_name())
-                        ),
-                    ));
-                }
-                found.push(v.get_name().clone());
-                self.check_constant_val(v.to_constant_val(), &mut checker)?;
-            }
-        }
         let mut new_env = self.clone();
         for v in list_iter(vs) {
             new_env.add_core(&ConstantInfo::of_definition_val(v));
         }
-        if check {
-            let mut checker = TypeChecker::new_empty(&new_env, diag.get(), safety);
-            for v in list_iter(vs) {
-                let v = Val(v);
-                check_no_metavar_no_fvar(&new_env, v.get_name(), v.get_value())?;
-                let val_type = checker.check(v.get_value(), v.get_lparams())?;
-                if !checker.is_def_eq(&val_type, v.get_type())? {
-                    return Err(KernelError::definition_type_mismatch(
-                        &new_env, d, &val_type,
-                    ));
-                }
-            }
-        }
-        Ok(diag.update(new_env))
+        Ok(new_env)
     }
 
-    /// `add(declaration, check)`.
-    pub fn add(&self, d: &Obj, check: bool) -> R<Environment> {
-        match decl_kind(d) {
-            DeclKind::Axiom => self.add_axiom(d, check),
-            DeclKind::Definition => self.add_definition(d, check),
-            DeclKind::Theorem => self.add_theorem(d, check),
-            DeclKind::Opaque => self.add_opaque(d, check),
-            DeclKind::MutualDefinition => self.add_mutual(d, check),
-            DeclKind::Quot => self.add_quot(),
-            DeclKind::Inductive => crate::inductive::add_inductive(self, d),
-        }
-    }
-
-    /// `add_quot` (`kernel/quot.cpp`).
-    fn add_quot(&self) -> R<Environment> {
-        crate::quot::add_quot(self)
-    }
-
-    /// `environment::check_name`, for `add_quot` and `add_inductive`.
-    pub(crate) fn check_name_pub(&self, n: &Obj) -> R<()> {
-        self.check_name(n)
-    }
-    pub(crate) fn check_duplicated_univ_params_pub(&self, ls: &Obj) -> R<()> {
-        self.check_duplicated_univ_params(ls)
-    }
     pub(crate) fn mark_quot_initialized_pub(&mut self) {
         self.mark_quot_initialized()
     }
@@ -493,9 +250,4 @@ pub fn check_no_loose_bvars(env: &Environment, e: &Obj) -> R<()> {
         ));
     }
     Ok(())
-}
-
-/// A plain C++ `exception` with a message.
-pub(crate) fn plain(msg: &str) -> Box<KernelError> {
-    exception(msg)
 }

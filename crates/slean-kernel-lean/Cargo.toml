@@ -15,7 +15,7 @@ slean-rt = { path = "../slean-rt" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 slean-env = { path = "../slean-env" }
-# The fast kernel on `addDecl` (spec 014 FR15, `SLEAN_KERNEL=nbe`, `SLEAN_DEBUG=fast-kernel-check`).
+# slean-kernel on `addDecl` and the kernel queries (spec 014 FR15), its logs (`SLEAN_LOG`).
 slean-config = { path = "../slean-config" }
 slean-kernel = { path = "../slean-kernel" }
 slean-term = { path = "../slean-term" }

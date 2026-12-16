@@ -1285,6 +1285,24 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         Ok(())
     }
 
+    /// Where Lean's kernel makes a new `type_checker` (`add_inductive_fn::tc()`, the final checks of
+    /// `add_inductive`), its caches start empty: with unfoldings counted, so do these, and the counts
+    /// under `diagnostics` are Lean's (spec 014 FR15). Otherwise they stay, as they change no verdict.
+    pub fn fresh_for_counts(&mut self) {
+        if self.unfolds.is_none() {
+            return;
+        }
+        for c in &mut self.infer_cache {
+            c.clear();
+        }
+        self.whnf_core_cache.clear();
+        self.whnf_cache.clear();
+        self.unfold_cache.clear();
+        self.unit_like.clear();
+        self.success.clear();
+        self.failure.clear();
+    }
+
     /// Declares that the current thread's stack has `bytes` of room left for this
     /// checker; deeper recursion declines instead of overflowing.
     pub fn set_stack_room(&mut self, bytes: usize) {

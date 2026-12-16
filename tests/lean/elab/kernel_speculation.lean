@@ -27,11 +27,11 @@ theorem usesBad : 1 = 2 := bad.elim
 #guard_msgs in
 #print axioms usesBad
 
--- A check that times out in the kernel, at the reference's point: the kernel's check of
--- `sumUpTo 3000` counts between 264,000 and 265,000 ticks, so it times out with
--- `maxHeartbeats 264` and not with 265. `slowFirst`'s long check comes first, so that the
--- speculative checks of the two finish before their real checks start (the one at 265 is used,
--- the one at 264 times out and the real check reports it).
+-- A check that times out in the kernel, and one within the limit: the kernel's check of
+-- `sumUpTo 30000` is far past `maxHeartbeats 264` (slean's kernel does not count Lean's heartbeats,
+-- spec 013 DEC-1, so no check near the limit), `sumUpTo 3000`'s within 265. `slowFirst`'s long
+-- check comes first, so that the speculative checks of the two finish before their real checks
+-- start (the one at 265 is used, the one at 264 times out and the real check reports it).
 def addKernelDecide (n : Name) (len : Nat) : Elab.Term.TermElabM Unit := do
   let total := len * (len - 1) / 2
   let type ← Elab.Term.elabType (← `((List.range $(quote len)).foldl (· + ·) 0 = $(quote total)))
@@ -48,7 +48,7 @@ run_elab addKernelDecide `slowFirst 12000
 /-- error: (kernel) deterministic timeout -/
 #guard_msgs in
 set_option maxHeartbeats 264 in
-run_elab addKernelDecide `sumUpTo3000Timeout 3000
+run_elab addKernelDecide `sumUpTo30000Timeout 30000
 
 set_option maxHeartbeats 265 in
 run_elab addKernelDecide `sumUpTo3000 3000

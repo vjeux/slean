@@ -1,20 +1,12 @@
-//! The fast kernel on `addDecl` (spec 014 FR15): slean-kernel, the slean-term kernel that
-//! decides definitional equality by evaluation, checks a declaration the elaborator adds.
-//!
-//! - By default (in a batch elaboration as in a long-lived process: the language server's file
-//!   workers, the REPL, `--run`), and with `SLEAN_KERNEL=nbe`: the fast kernel's acceptance
-//!   stands. An accepted
-//!   declaration is added without checking (an inductive block is still added, and so checked, by
-//!   the reference, which generates its constants); a rejected one goes to the reference, whose
-//!   verdict stands (its exception and message, or its acceptance, the disagreement logged); one
-//!   the fast kernel declines or does not handle (the quotient package) goes to the reference.
-//! - `SLEAN_KERNEL=ref`, and by default on a Lean version whose kernel rules differ from the fast
-//!   kernel's (v4.37; [`default_mode`]): the reference kernel alone.
-//! - `SLEAN_DEBUG=fast-kernel-check`: the reference's result stands, and the fast kernel checks
-//!   the same declaration beside it; a different verdict (one accepts, the other rejects) goes to
-//!   `SLEAN_LOG`'s `fast-kernel` (standard error when that area is off), as a line
-//!   `slean-kernel disagreement: <decl> reference=<…> fast=<…>`. With
-//!   `SLEAN_LOG=fast-kernel-all[=<file>]`, every checked declaration gets a line, with both times.
+//! slean-kernel on `addDecl` and the kernel queries (spec 014 FR15, FR29): the slean-term kernel that
+//! decides definitional equality by evaluation checks a declaration the elaborator adds, and its
+//! port of Lean's type checker decides what that one declines or does not handle: an inductive block,
+//! the quotient package, a declaration under `diagnostics`, Lean's exception for a rejection (spec
+//! 014 FR31), `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check`, and on a Lean version whose
+//! kernel rules differ from the evaluation-based kernel's (v4.37) every declaration
+//! ([`add_checked`]). An accepted declaration is added without checking. With
+//! `SLEAN_LOG=fast-kernel-all[=<file>]`, every declaration decided gets a line ([`add_checked`]),
+//! and the census ([`census`]) what could not be decided as Lean does.
 //!
 //! The declaration's own terms are decoded from the live objects into its checker's overlay
 //! ([`decode_own`], through slean-kernel's `Worker::check_decoded` and
@@ -40,7 +32,7 @@ use crate::declaration::{
     ind_type_type, rule_cnstr, rule_nfields, rule_rhs,
 };
 use crate::environment::Environment;
-use crate::exception::{KernelError, R};
+use crate::exception::R;
 use crate::expr::*;
 use crate::level::{LevelKind, level_kind, level_lhs, level_rhs, param_id, succ_of};
 use crate::name::{name_is_anonymous, name_is_string, name_numeral, name_prefix, name_string};
@@ -59,67 +51,6 @@ use slean_term::{
 use slean_term::{Frozen, Terms};
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
-
-/// Which kernel checks `addDecl`'s declarations.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Mode {
-    /// The reference kernel alone.
-    Off,
-    /// The reference decides; the fast kernel checks beside it and disagreements are logged.
-    Shadow,
-    /// The fast kernel decides.
-    Nbe,
-}
-
-/// The mode the environment asks for, once read ([`mode_from`]); `None`: the default.
-static ASKED: OnceLock<Option<Mode>> = OnceLock::new();
-
-/// The mode: what `SLEAN_KERNEL` and `SLEAN_DEBUG=fast-kernel-check` ask for, else
-/// [`default_mode`].
-pub fn mode() -> Mode {
-    let asked = *ASKED.get_or_init(|| {
-        mode_from(
-            std::env::var("SLEAN_KERNEL").ok().as_deref(),
-            slean_config::debug("fast-kernel-check"),
-        )
-    });
-    asked.unwrap_or_else(default_mode)
-}
-
-/// spec 014 FR15: `SLEAN_KERNEL=ref`, the reference alone; `SLEAN_KERNEL=nbe`, the fast kernel
-/// whatever the other says; `SLEAN_DEBUG=fast-kernel-check`, the reference deciding with the fast
-/// kernel beside it; otherwise nothing asked.
-fn mode_from(kernel: Option<&str>, shadow: bool) -> Option<Mode> {
-    match kernel {
-        Some("ref") => Some(Mode::Off),
-        Some("nbe") => Some(Mode::Nbe),
-        _ if shadow => Some(Mode::Shadow),
-        _ => None,
-    }
-}
-
-/// spec 014 FR15: unasked, the fast kernel decides, in a batch elaboration (`lean` on one file,
-/// spec 010 FR17) as in a long-lived process (the language server's file workers, `--run`, the
-/// REPL, the daemon, Lake). A long-lived process kept the reference until Dec 14: the fast
-/// kernel's decoding cache then kept, per thread, every constant it decoded and every declaration
-/// it checked to the end of the process, and doubled its peak (perf-sat, Dec 13: lean-bench
-/// tactic-tree 384 -> 913 MiB, repl-multi-client 1,465 -> 2,916 MiB, a file worker's growth over
-/// an edit session +133 -> +270 MiB). A declaration's own terms now go with its check, loaded
-/// constants come without their values, the stores are pooled across threads and bounded
-/// ([`with_known`]): on main d816b8692 (perf-sat, Dec 14, 88 cores / 176 threads of a shared
-/// machine at load 9-14, both kernels alternating, best of 3, reference -> fast kernel)
-/// tactic-tree peaked at 460 -> 450 MiB, repl-multi-client 1,395 -> 1,535 MiB,
-/// lsp-proof-edit 558 -> 557 MiB and lsp-soak 524 -> 561 MiB, the soak's file worker settling
-/// +96 -> +80 MiB over its 25 edits, for 12-14% less CPU (the same wall time: those runs wait
-/// on the server's round trips).
-///
-///
-/// spec 036 FR3: on a Lean version whose kernel rules differ from the evaluation-based kernel's,
-/// slean-kernel's reference port decides, following that version's rules
-/// ([`evaluation_kernel_decides`]).
-fn default_mode() -> Mode {
-    Mode::Nbe
-}
 
 /// Whether the evaluation-based kernel's definitional-equality rules are those of Lean
 /// 4.`minor`'s kernel: it decides as the kernels up to v4.36 do (it passed the GRH and oracle runs
@@ -173,17 +104,6 @@ fn one_line(s: &str) -> String {
     }
 }
 
-/// Whether a reference error is a verdict (a rejection) rather than a resource limit.
-fn is_rejection(e: &KernelError) -> bool {
-    !matches!(
-        e,
-        KernelError::DeterministicTimeout
-            | KernelError::ExcessiveMemory
-            | KernelError::DeepRecursion
-            | KernelError::Interrupted
-    )
-}
-
 /// A disagreement's line (and, with `SLEAN_LOG=fast-kernel-all`, every declaration's): to
 /// `SLEAN_LOG`'s `fast-kernel` area, on standard error when it is off (a disagreement is never
 /// silent).
@@ -194,38 +114,23 @@ fn log_line(line: &str) {
     }
 }
 
-/// Where `SLEAN_LOG=fast-kernel-all[=<file>]` sends a line for every declaration checked beside
-/// the reference.
+/// Where `SLEAN_LOG=fast-kernel-all[=<file>]` sends a line for every declaration slean-kernel
+/// decides and the census.
 fn log_all() -> Option<&'static slean_config::LogTarget> {
     static A: OnceLock<Option<slean_config::LogTarget>> = OnceLock::new();
     A.get_or_init(|| slean_config::log("fast-kernel-all"))
         .as_ref()
 }
 
-/// spec 014 FR15: with `SLEAN_LOG=fast-kernel-all[=<file>]`, a line for each time the reference kernel
-/// works with the fast kernel deciding: `slean-kernel reference: <what> <why>`, `what` a declaration
-/// (the fast kernel rejected it, declined or does not check it) or an entry point only the reference
-/// serves (`Kernel.whnf`, `mkCasesOn`, an unchecked addition), the census of what the fast kernel still
-/// leaves to the reference (Step 2A).
+/// spec 014 FR15: with `SLEAN_LOG=fast-kernel-all[=<file>]`, a line for each declaration or query
+/// slean-kernel could not decide as Lean does (`slean-kernel census: <what> <why>`, `what` a
+/// declaration or an entry point: `Kernel.whnf`, `mkCasesOn`), the census none of Lean's tests or
+/// library adds to but `mkCasesOn`'s entries.
 pub(crate) fn census(line: impl FnOnce() -> (String, String)) {
     if let Some(t) = log_all() {
         let (what, why) = line();
-        t.write(&format!("slean-kernel reference: {what} {why}\n"));
+        t.write(&format!("slean-kernel census: {what} {why}\n"));
     }
-}
-
-/// The census line's reason for an unchecked addition: `unchecked (<kind>)`.
-pub(crate) fn unchecked_label(d: &Obj) -> String {
-    let kind = match decl_kind(d) {
-        DeclKind::Axiom => "axiom",
-        DeclKind::Definition => "definition",
-        DeclKind::Theorem => "theorem",
-        DeclKind::Opaque => "opaque",
-        DeclKind::MutualDefinition => "mutual",
-        DeclKind::Quot => "quot",
-        DeclKind::Inductive => "inductive",
-    };
-    format!("unchecked ({kind})")
 }
 
 /// The name of a declaration's first constant, for messages.
@@ -247,10 +152,8 @@ pub(crate) fn decl_label(d: &Obj) -> String {
 
 /// [`check`], a panic of the fast kernel (a bug in it) logged and taken as no verdict, so that it
 /// never takes the elaborator down.
-fn check_caught(env: &Environment, d: &Obj, after: Option<&Environment>) -> Verdict {
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        check_against(env, d, after)
-    })) {
+fn check_caught(env: &Environment, d: &Obj) -> Verdict {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| check(env, d))) {
         Ok(v) => v,
         Err(p) => {
             let msg = p
@@ -268,196 +171,202 @@ fn check_caught(env: &Environment, d: &Obj, after: Option<&Environment>) -> Verd
     }
 }
 
-/// `env.add(d, check)` with the fast kernel as the mode says: `speculated` is the addition a valid
-/// speculative check stands in for (spec 013 FR9; with the fast kernel deciding, the speculation is
-/// slean-kernel's), `reference` the reference kernel's checked addition.
+/// `env.add(d, true)`, slean-kernel deciding (spec 014 FR15): `speculated` is the addition a valid
+/// speculative check stands in for (spec 013 FR9).
+///
+/// slean-kernel decides every declaration, in a batch elaboration (`lean` on one file, spec 010
+/// FR17) as in a long-lived process (the language server's file workers, `--run`, the REPL, the
+/// daemon, Lake): its evaluation-based kernel, and its port of Lean's type checker for an inductive
+/// block, the quotient package, `diagnostics`, Lean's exceptions and whatever the evaluation-based
+/// kernel declines. A declaration's own terms go with its check, loaded constants come without
+/// their values, and the stores are pooled across threads and bounded ([`with_known`]).
+///
+/// spec 036 FR3: on a Lean version whose kernel rules differ from the evaluation-based kernel's,
+/// the port decides, following that version's rules ([`evaluation_kernel_decides`]).
 pub(crate) fn add_checked(
     env: &Environment,
     d: &Obj,
     speculated: impl FnOnce() -> Option<Environment>,
-    reference: impl FnOnce() -> R<Environment>,
 ) -> R<Environment> {
-    match mode() {
-        Mode::Off => speculated().map_or_else(reference, Ok),
-        Mode::Shadow => {
-            let t = Instant::now();
-            let r = speculated().map_or_else(reference, Ok);
-            let t_ref = t.elapsed();
-            let t = Instant::now();
-            let v = check_caught(env, d, r.as_ref().ok());
-            let t_fast = t.elapsed();
-            let ref_label = match &r {
-                Ok(_) => "accept".to_string(),
-                Err(e) if is_rejection(e) => "reject".to_string(),
-                Err(_) => "resource".to_string(),
-            };
-            let disagree = matches!(
-                (&r, &v),
-                (Ok(_), Verdict::Reject(_)) | (Err(_), Verdict::Accept)
-            ) && !matches!(&r, Err(e) if !is_rejection(e));
-            // spec 014 FR31: slean's report of a rejection, held against the reference's exception.
-            if let Err(e) = &r
-                && is_rejection(e)
-                && !matches!(v, Verdict::Accept)
-            {
-                compare_rejection(env, d, e);
-            }
-            if disagree {
-                log_line(&format!(
-                    "slean-kernel disagreement: {} reference={ref_label} fast={}",
-                    decl_label(d),
-                    v.label()
-                ));
-            } else if let Some(t) = log_all() {
-                t.write(&format!(
-                    "slean-kernel: {} reference={ref_label} fast={} ref_ms={:.3} fast_ms={:.3} decode_ms={:.3} setup_ms={:.3} check_ms={:.3} thaw_ms={:.3} dec_ms={:.3} freeze_ms={:.3} loaded={} values={} held={} store={} kept={}\n",
-                    decl_label(d),
-                    v.label(),
-                    t_ref.as_secs_f64() * 1e3,
-                    t_fast.as_secs_f64() * 1e3,
-                    PHASES.with(|p| p.get()[0]),
-                    PHASES.with(|p| p.get()[1]),
-                    PHASES.with(|p| p.get()[2]),
-                    DECODE_PHASES.with(|p| p.get()[0]),
-                    DECODE_PHASES.with(|p| p.get()[1]),
-                    DECODE_PHASES.with(|p| p.get()[2]),
-                    LOADED.with(|n| n.get()),
-                    VALUES.with(|n| n.get()),
-                    HELD.with(|n| n.get()),
-                    STORE.with(|n| n.get()),
-                    KEPT.with(|n| n.get()),
-                ));
-            }
-            r
+    let Some(log) = log_all() else {
+        return decide(env, d, speculated);
+    };
+    // With `SLEAN_LOG=fast-kernel-all`, a line for the declaration: the verdict, the times and
+    // what the evaluation-based kernel loaded (zero when it did not check it).
+    PHASES.with(|p| p.set([0.0; 3]));
+    DECODE_PHASES.with(|p| p.set([0.0; 3]));
+    for c in [&LOADED, &VALUES, &HELD, &STORE, &KEPT] {
+        c.with(|n| n.set(0));
+    }
+    let t = Instant::now();
+    let r = decide(env, d, speculated);
+    let verdict = match &r {
+        Ok(_) => "accept",
+        Err(e) => match **e {
+            crate::exception::KernelError::DeterministicTimeout
+            | crate::exception::KernelError::DeepRecursion
+            | crate::exception::KernelError::Interrupted => "stop",
+            _ => "reject",
+        },
+    };
+    log.write(&format!(
+        "slean-kernel: {} fast={verdict} fast_ms={:.3} decode_ms={:.3} setup_ms={:.3} check_ms={:.3} thaw_ms={:.3} dec_ms={:.3} freeze_ms={:.3} loaded={} values={} held={} store={} kept={}\n",
+        decl_label(d),
+        t.elapsed().as_secs_f64() * 1e3,
+        PHASES.with(|p| p.get()[0]),
+        PHASES.with(|p| p.get()[1]),
+        PHASES.with(|p| p.get()[2]),
+        DECODE_PHASES.with(|p| p.get()[0]),
+        DECODE_PHASES.with(|p| p.get()[1]),
+        DECODE_PHASES.with(|p| p.get()[2]),
+        LOADED.with(|n| n.get()),
+        VALUES.with(|n| n.get()),
+        HELD.with(|n| n.get()),
+        STORE.with(|n| n.get()),
+        KEPT.with(|n| n.get()),
+    ));
+    r
+}
+
+/// [`add_checked`]'s verdict.
+fn decide(
+    env: &Environment,
+    d: &Obj,
+    speculated: impl FnOnce() -> Option<Environment>,
+) -> R<Environment> {
+    let kind = decl_kind(d);
+    // Under `diagnostics`, the port checks the declaration, counting its unfoldings as Lean's
+    // kernel counts them (spec 014 FR15).
+    if env.get_diag().is_enabled() {
+        if matches!(kind, DeclKind::Inductive | DeclKind::Quot) {
+            return inductive(env, d, true);
         }
-        Mode::Nbe => {
-            // Under `diagnostics`, slean-kernel's reference port checks the declaration, counting its
-            // unfoldings as Lean's kernel counts them (spec 014 FR15); an inductive block and the
-            // quotient package are the reference's.
-            if env.get_diag().is_enabled() {
-                let kind = decl_kind(d);
-                let why = if matches!(kind, DeclKind::Inductive | DeclKind::Quot) {
-                    "diagnostics".to_string()
-                } else {
-                    match port_check(env, d, kind, None, PortUse::Decide { unfolds: true }) {
-                        Ok(Port::Accepts(counts)) => {
-                            let mut diag = env.get_diag();
-                            for (n, k) in &counts {
-                                for _ in 0..*k {
-                                    diag.record_unfold(n);
-                                }
-                            }
-                            return env.add(d, false).map(|e| e.set_diag(&diag));
-                        }
-                        Ok(Port::Rejects(ex)) => return Err(ex),
-                        Err(why) => match lean_rejection(env, d) {
-                            Some(ex) => return Err(ex),
-                            None => format!("diagnostics ({why})"),
-                        },
-                    }
-                };
-                census(|| (decl_label(d), why));
-                return reference();
+        return match port_check(env, d, kind, None, PortUse::Decide { unfolds: true }) {
+            Ok(Port::Accepts(counts)) => {
+                let diag = with_unfolds(env, &counts);
+                env.add_unchecked(d).map(|e| e.set_diag(&diag))
             }
-            // A cancelled check stops as Lean's kernel stops one (spec 014 FR15).
-            if crate::interrupt::cancel_requested() {
-                return Err(Box::new(crate::exception::KernelError::Interrupted));
-            }
-            // slean-kernel's own speculative check, valid for this environment.
-            if let Some(e) = speculated() {
-                return Ok(e);
-            }
-            // A rejection is the reference's to decide: its exception and message when it rejects
-            // the declaration too, its acceptance (the disagreement logged) when it does not.
-            let rejected = |m: String, reference: &dyn Fn() -> R<Environment>| match reference() {
-                Err(e) => Err(e),
-                Ok(e) => {
-                    log_line(&format!(
-                        "slean-kernel disagreement: {} reference=accept fast={}",
-                        decl_label(d),
-                        Verdict::Reject(m).label()
-                    ));
-                    Ok(e)
-                }
-            };
-            DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
-            let r = if matches!(decl_kind(d), DeclKind::Inductive | DeclKind::Quot) {
-                match nbe_inductive_caught(env, d) {
-                    IndOutcome::Added(e) => Ok(Ok(e)),
-                    IndOutcome::Rejected(m) => Err(Some(m)),
-                    IndOutcome::Stopped(ex) => Ok(Err(ex)),
-                    IndOutcome::Unknown => {
-                        census(|| (decl_label(d), "inductive (no answer)".into()));
-                        Err(None)
-                    }
-                }
-            } else if !evaluation_kernel_decides() {
-                // spec 036 FR3: slean-kernel's reference port, with the target version's rules.
-                DEPTH_LIMIT.with(|c| c.set(None));
-                let usage = PortUse::Decide { unfolds: false };
-                match port_check(env, d, decl_kind(d), None, usage) {
-                    Ok(Port::Accepts(_)) => Ok(env.add(d, false)),
-                    Ok(Port::Rejects(ex)) => Ok(Err(ex)),
-                    Err(why) => match why.strip_prefix("decoding: reject (") {
-                        // The declaration's own checks, made by decoding: its rejection.
-                        Some(m) => Err(Some(m.trim_end_matches(')').to_string())),
-                        None => {
-                            census(|| (decl_label(d), format!("the port: {why}")));
-                            Err(None)
-                        }
-                    },
-                }
-            } else {
-                match check_caught(env, d, None) {
-                    Verdict::Accept => Ok(env.add(d, false)),
-                    Verdict::Reject(m) => Err(Some(m)),
-                    // A mutual block whose own checks fail (the ones the fast kernel's order cannot make,
-                    // [`mutual_unsupported`]): Lean's kernel rejects it.
-                    Verdict::Unsupported(why) if MUTUAL_REJECTED.contains(&why) => {
-                        Err(Some(why.to_string()))
-                    }
-                    // Near Lean's kernel's recursion limit: slean-kernel's reference port, which counts
-                    // its recursion depth (and heartbeats) as Lean's kernel does (spec 014 FR31).
-                    Verdict::Unsupported(TOO_DEEP) => {
-                        // The port's loads need no margin under the limit either.
-                        DEPTH_LIMIT.with(|c| c.set(None));
-                        let usage = PortUse::Decide { unfolds: false };
-                        match port_check(env, d, decl_kind(d), None, usage) {
-                            Ok(Port::Accepts(_)) => Ok(env.add(d, false)),
-                            Ok(Port::Rejects(ex)) => Ok(Err(ex)),
-                            Err(why) => {
-                                census(|| (decl_label(d), format!("{TOO_DEEP}: {why}")));
-                                Err(None)
-                            }
-                        }
-                    }
-                    v => {
-                        census(|| (decl_label(d), v.label()));
-                        Err(None)
-                    }
-                }
-            };
-            DEPTH_LIMIT.with(|c| c.set(None));
-            let reference = std::cell::RefCell::new(Some(reference));
-            let run = || match reference.borrow_mut().take() {
-                Some(f) => f(),
-                None => Err(crate::exception::exception(
-                    "the reference kernel ran twice",
-                )),
-            };
-            match r {
-                Ok(r) => r,
-                // spec 014 FR31: Lean's exception, as the reference raises it.
-                Err(Some(m)) => match lean_rejection(env, d) {
-                    Some(ex) => Err(ex),
-                    None => {
-                        census(|| (decl_label(d), Verdict::Reject(m.clone()).label()));
-                        rejected(m, &run)
-                    }
-                },
-                Err(None) => run(),
-            }
+            Ok(Port::Rejects(ex)) => Err(ex),
+            Err(why) => declined(env, d, &why),
+        };
+    }
+    // A cancelled check stops as Lean's kernel stops one (spec 014 FR15).
+    if crate::interrupt::cancel_requested() {
+        return Err(Box::new(crate::exception::KernelError::Interrupted));
+    }
+    // slean-kernel's own speculative check, valid for this environment.
+    if let Some(e) = speculated() {
+        return Ok(e);
+    }
+    if matches!(kind, DeclKind::Inductive | DeclKind::Quot) {
+        return inductive(env, d, false);
+    }
+    if !evaluation_kernel_decides() {
+        return by_port(env, d);
+    }
+    DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
+    let v = check_caught(env, d);
+    DEPTH_LIMIT.with(|c| c.set(None));
+    match v {
+        Verdict::Accept => env.add_unchecked(d),
+        Verdict::Reject(m) => rejected(env, d, m),
+        // A mutual block whose own checks fail (the ones the evaluation-based kernel's order cannot
+        // make, [`mutual_unsupported`]): Lean's kernel rejects it.
+        Verdict::Unsupported(why) if MUTUAL_REJECTED.contains(&why) => {
+            rejected(env, d, why.to_string())
         }
+        // Declined (near Lean's kernel's recursion limit, which the port counts as Lean's kernel
+        // does, spec 014 FR31, or out of the evaluation-based kernel's reach): the port decides.
+        _ => by_port(env, d),
+    }
+}
+
+/// The diagnostics of `env` with `counts`, the unfoldings of a check, recorded.
+fn with_unfolds(env: &Environment, counts: &[(Obj, u64)]) -> crate::environment::Diagnostics {
+    let mut diag = env.get_diag();
+    for (n, k) in counts {
+        for _ in 0..*k {
+            diag.record_unfold(n);
+        }
+    }
+    diag
+}
+
+/// slean-kernel's port of Lean's type checker decides `d` (spec 014 FR15).
+fn by_port(env: &Environment, d: &Obj) -> R<Environment> {
+    // The port's loads need no margin under the recursion limit.
+    DEPTH_LIMIT.with(|c| c.set(None));
+    match port_check(
+        env,
+        d,
+        decl_kind(d),
+        None,
+        PortUse::Decide { unfolds: false },
+    ) {
+        Ok(Port::Accepts(_)) => env.add_unchecked(d),
+        Ok(Port::Rejects(ex)) => Err(ex),
+        Err(why) => match why.strip_prefix("decoding: reject (") {
+            // The declaration's own checks, made by decoding: its rejection.
+            Some(m) => rejected(env, d, m.trim_end_matches(')').to_string()),
+            None => declined(env, d, &why),
+        },
+    }
+}
+
+/// slean-kernel rejected `d` with message `m`: Lean's exception, as the port reports it (spec 014
+/// FR31); the port's acceptance, when the evaluation-based kernel's rejection was not its
+/// (logged as a disagreement); else the message.
+fn rejected(env: &Environment, d: &Obj, m: String) -> R<Environment> {
+    match lean_rejection_or_why(env, d) {
+        Ok(ex) => Err(ex),
+        Err(why) if why == PORT_ACCEPTS => {
+            log_line(&format!(
+                "slean-kernel disagreement: {} port=accept fast={}",
+                decl_label(d),
+                Verdict::Reject(m).label()
+            ));
+            env.add_unchecked(d)
+        }
+        Err(why) => {
+            census(|| {
+                (
+                    decl_label(d),
+                    format!("{} ({why})", Verdict::Reject(m.clone()).label()),
+                )
+            });
+            Err(crate::exception::other(env, &m))
+        }
+    }
+}
+
+/// slean-kernel could not decide `d` (`why`): an error, which no declaration of Lean's tests or
+/// library meets (the census, spec 014 FR15).
+fn declined(env: &Environment, d: &Obj, why: &str) -> R<Environment> {
+    census(|| (decl_label(d), format!("declined: {why}")));
+    Err(crate::exception::other(
+        env,
+        &format!("slean-kernel cannot check '{}' ({why})", decl_label(d)),
+    ))
+}
+
+/// An inductive block or the quotient package, checked by slean-kernel's port and its generated
+/// constants added (with `unfolds`, its unfoldings counted as Lean's kernel counts them).
+fn inductive(env: &Environment, d: &Obj, unfolds: bool) -> R<Environment> {
+    DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
+    let r = nbe_inductive_caught(env, d, unfolds);
+    DEPTH_LIMIT.with(|c| c.set(None));
+    match r {
+        IndOutcome::Added(e) => Ok(e),
+        IndOutcome::Stopped(ex) => Err(ex),
+        IndOutcome::Rejected(m) => match lean_rejection(env, d) {
+            // spec 014 FR31: Lean's exception, as the port reports it.
+            Some(ex) => Err(ex),
+            None => {
+                census(|| (decl_label(d), Verdict::Reject(m.clone()).label()));
+                Err(crate::exception::other(env, &m))
+            }
+        },
+        IndOutcome::Declined(why) => declined(env, d, &why),
     }
 }
 
@@ -560,10 +469,10 @@ struct Dec<'s, B: TermsMut> {
     /// the kernel to ask when it unfolds one ([`Loader`], slean-kernel's `EnvLoader::value`).
     values: bool,
     /// Why the decoded terms are not the fast kernel's to check, if they are not (spec 014
-    /// FR15): something the store's terms cannot hold as Lean's objects do, which the reference
-    /// reads as it is, so the check is the reference's. A natural number literal holding a
-    /// negative number (an `Int` cast to `Nat` by `unsafeCast`: lake's
-    /// tests/challenge-olean-issue), which the reference computes with as the runtime does; a
+    /// FR15): something the store's terms cannot hold as Lean's objects do, so that slean-kernel
+    /// cannot check it (DIFFERENCES.md). A natural number literal holding a negative number (an
+    /// `Int` cast to `Nat` by `unsafeCast`: lake's tests/challenge-olean-issue), which Lean's kernel
+    /// computes with as the runtime does; a
     /// name's number past 2^64, a variable's or projection's index or a count past 2^32, which
     /// would be read as another (two names, or two indices, made one).
     unsupported: Option<&'static str>,
@@ -1421,8 +1330,8 @@ thread_local! {
     /// The objects of this file the store's memo kept alive after the last check (for
     /// `SLEAN_LOG=fast-kernel-all`).
     static KEPT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    /// With the fast kernel deciding, the recursion depth the reference allows the current check: a
-    /// declaration nested deeper goes to the reference, which reports `deepRecursion`.
+    /// The recursion depth Lean's kernel allows the current check: a declaration nested deeper goes
+    /// to slean-kernel's reference port, which reports `deepRecursion` as Lean's kernel does.
     static DEPTH_LIMIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
     /// Why the current check's own terms are not the fast kernel's to check, if they are not
     /// ([`Dec::unsupported`]).
@@ -1513,35 +1422,22 @@ impl Known {
 
 /// The fast kernel's verdict on adding `d` to `env`.
 pub fn check(env: &Environment, d: &Obj) -> Verdict {
-    check_against(env, d, None)
-}
-
-/// [`check`], with `after`, the environment the reference kernel made from `d`: an inductive
-/// declaration's constants slean-kernel generates must be the reference's, exactly (binder names
-/// and infos included); a difference is logged as `slean-kernel inductive mismatch`.
-pub fn check_against(env: &Environment, d: &Obj, after: Option<&Environment>) -> Verdict {
     let kind = decl_kind(d);
     if kind == DeclKind::Quot && env.is_quot_initialized() {
         return Verdict::Accept;
     }
-    let v = with_known(|known| check_with(known, env, d, kind, after));
+    let v = with_known(|known| check_with(known, env, d, kind));
     match v {
         // A check without the values of theorems can miss an unfolding Lean's kernel does: a
         // rejection is checked again with every value (once, from scratch; rejections are rare).
-        Verdict::Reject(_) => check_with(&mut Known::new(true), env, d, kind, after),
+        Verdict::Reject(_) => check_with(&mut Known::new(true), env, d, kind),
         v => v,
     }
 }
 
-fn check_with(
-    known: &mut Known,
-    env: &Environment,
-    d: &Obj,
-    kind: DeclKind,
-    after: Option<&Environment>,
-) -> Verdict {
+fn check_with(known: &mut Known, env: &Environment, d: &Obj, kind: DeclKind) -> Verdict {
     let t0 = Instant::now();
-    let (decoded, expected) = prepare(known, env, d, kind, after);
+    let decoded = prepare(known, env, d, kind);
     let t_decode = t0.elapsed();
     let setup = std::cell::Cell::new(std::time::Duration::ZERO);
     let skip = match decoded {
@@ -1599,21 +1495,7 @@ fn check_with(
                         };
                         // Past the limit, the reference stops at once (the count is past it).
                         let _ = lean_limits_back(&tc);
-                        // A block with a type of the anonymous name: its generated constants are
-                        // named after the fast kernel's name for it (FR20), the reference's after
-                        // the anonymous name, the same once given back; not compared.
-                        let anonymous = !quot
-                            && list_iter(ind_decl_types(d))
-                                .any(|t| name_is_anonymous(ind_type_name(t)));
-                        let mismatch = match (&r, &expected) {
-                            (Ok(generated), Some(expected)) if !anonymous => generated_mismatch(
-                                &tc.st,
-                                generated,
-                                expected,
-                            ),
-                            _ => None,
-                        };
-                        return (r.map(|_| ()), Some(buffers), mismatch);
+                        return (r.map(|_| ()), Some(buffers), None);
                     }
                     let t1 = Instant::now();
                     let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
@@ -1676,8 +1558,8 @@ fn check_with(
         }
         Err(p) => std::panic::resume_unwind(p),
     };
-    // A term nested near the reference's recursion limit: the check is the reference's, which
-    // reports `deepRecursion` where the fast kernel would not.
+    // A term nested near Lean's kernel's recursion limit: the check is slean-kernel's reference
+    // port's, which reports `deepRecursion` where the fast kernel would not.
     if too_deep_for_the_reference(depth.get()) {
         return Verdict::Unsupported(TOO_DEEP);
     }
@@ -1851,39 +1733,38 @@ fn decode_own_into(
     r
 }
 
-/// Why a check whose terms hold a natural number literal with a negative number is the
-/// reference's ([`Dec::unsupported`]).
+/// Why a check whose terms hold a natural number literal with a negative number is refused
+/// ([`Dec::unsupported`], DIFFERENCES.md).
 const NEGATIVE_LITERAL: &str = "a natural number literal holding a negative number";
 /// The checker's ids of the free variables a query's terms hold and its context does not declare
 /// ([`Dec::outside`]): past any variable the checker makes.
 const OUTSIDE_FVARS: u32 = 1 << 30;
-/// Why a query whose terms hold a metavariable is the reference's (which reports it, or reduces
-/// around it).
+/// Why a query whose terms hold a metavariable is refused (DIFFERENCES.md).
 const QUERY_MVAR: &str = "a metavariable in a query";
-/// Why a check whose terms hold a name with a number past 2^64 is the reference's
-/// ([`Dec::unsupported`]).
+/// Why a check whose terms hold a name with a number past 2^64 is refused
+/// ([`Dec::unsupported`], DIFFERENCES.md).
 const BIG_NAME_NUMBER: &str = "a name with a number past 2^64";
 /// The projection index of every index from 2^32 - 1 on ([`Dec::proj_index`]).
 const BIG_PROJ: u32 = u32::MAX;
-/// Why a check whose terms hold an index or a count past 2^32 is the reference's
-/// ([`Dec::unsupported`]).
+/// Why a check whose terms hold an index or a count past 2^32 is refused
+/// ([`Dec::unsupported`], DIFFERENCES.md).
 const BIG_INDEX: &str = "an index or a count past 2^32";
 /// The name the fast kernel gives the constant of the anonymous name (spec 014 FR20): Lean's kernel
 /// declares and resolves one (a declaration the parser recovered without its name), while the fast
 /// kernel's placeholder for an unused variable is the constant of the anonymous name, which never
 /// resolves. [`Enc`] gives the anonymous name back for it.
 const ANONYMOUS_STAND_IN: &str = "\u{0}anonymous";
-/// Why a check whose terms hold a name of Lean's that is [`ANONYMOUS_STAND_IN`] is the reference's
-/// ([`Dec::unsupported`]).
+/// Why a check whose terms hold a name of Lean's that is [`ANONYMOUS_STAND_IN`] is refused
+/// ([`Dec::unsupported`], DIFFERENCES.md).
 const STAND_IN_NAME: &str = "the name the fast kernel gives the anonymous constant";
 
-/// Why a mutual block (`Declaration.mutualDefnDecl`) is the reference kernel's, if it is. slean-kernel
+/// Why a mutual block (`Declaration.mutualDefnDecl`) is one Lean's kernel rejects, if it is. slean-kernel
 /// checks a block's members one after another, the others visible while it checks a value (its
 /// `check_decl`, spec 014 FR20), where `add_mutual` checks every member's type before any member is
 /// visible, then every value with all of them: the verdicts agree unless a member's type names a
 /// member (visible to the fast kernel when a member before it named it). The block's own checks
-/// (a safe block, members of another safety or other universe parameters) are left to the
-/// reference, with its messages. An empty block is [`decode_with`]'s.
+/// (a safe block, members of another safety or other universe parameters) are left to
+/// slean-kernel's reference port, with Lean's messages. An empty block is [`decode_with`]'s.
 /// The reasons [`mutual_unsupported`] and [`decode_with`] give for a mutual block, each one Lean's
 /// kernel rejects.
 const MUTUAL_REJECTED: [&str; 4] = [
@@ -1967,8 +1848,8 @@ fn decode_with<B: TermsMut>(
     // left to the port, which makes them in Lean's order.
     let lax = LAX_DECODE.with(|c| c.get());
     // spec 014 FR15: a mutual block is checked as `add_mutual` checks it when the fast kernel's
-    // order cannot tell (see [`mutual_unsupported`]); the others are the reference's, with its
-    // messages.
+    // order cannot tell (see [`mutual_unsupported`]): Lean's kernel rejects those, with the messages
+    // of slean-kernel's reference port.
     if !lax
         && kind == DeclKind::MutualDefinition
         && let Some(why) = mutual_unsupported(d)
@@ -2089,169 +1970,6 @@ fn set_value(c: &mut ConstantInfo, value: ExprId) {
         ConstantInfo::Opaque(o) => o.value = value,
         _ => {}
     }
-}
-
-/// The constants the reference kernel generated for the inductive declaration `d`, found in
-/// `after` (the environment it made): the types, their constructors, their recursors and the
-/// auxiliary recursors of nested occurrences (`rec_1`, …). `None` when one is missing.
-fn decode_generated(
-    after: &Environment,
-    d: &Obj,
-    store: &Store,
-    known: &mut Known,
-) -> Option<Vec<ConstantInfo>> {
-    let mut b = store.builder();
-    let mut dec = Dec::new(&mut b, std::mem::take(&mut known.memo), known.theorems);
-    let mut names: Vec<Obj> = Vec::new();
-    let quot = decl_kind(d) == DeclKind::Quot;
-    if quot {
-        names.extend(QUOT_NAMES.iter().map(|p| crate::name::mk_name(p)));
-    }
-    let types: Vec<Obj> = if quot {
-        Vec::new()
-    } else {
-        list_iter(ind_decl_types(d)).cloned().collect()
-    };
-    for t in &types {
-        names.push(ind_type_name(t).clone());
-        for c in list_iter(ind_type_cnstrs(t)) {
-            names.push(constructor_name(c).clone());
-        }
-        names.push(crate::name::name_mk_str(ind_type_name(t), "rec"));
-        for i in 1.. {
-            let n = crate::name::name_mk_str(ind_type_name(t), &format!("rec_{i}"));
-            if after.find(&n).is_none() {
-                break;
-            }
-            names.push(n);
-        }
-    }
-    let mut out = Vec::with_capacity(names.len());
-    let mut complete = true;
-    for n in &names {
-        match after.find(n) {
-            Some(ci) => out.push(dec.constant(&ci)),
-            None => complete = false,
-        }
-    }
-    known.memo = std::mem::take(&mut dec.m);
-    b.give_back();
-    complete.then_some(out)
-}
-
-/// The first difference between the constants slean-kernel generated and the reference's, by
-/// name: a missing or extra constant, or the part of one that differs.
-fn generated_mismatch<T: Terms>(
-    t: &T,
-    generated: &[ConstantInfo],
-    expected: &[ConstantInfo],
-) -> Option<String> {
-    let by_name: FxHashMap<NameId, &ConstantInfo> =
-        expected.iter().map(|c| (c.name(), c)).collect();
-    for g in generated {
-        let Some(e) = by_name.get(&g.name()) else {
-            return Some(format!(
-                "{}: not generated by the reference",
-                t.name_to_string(g.name())
-            ));
-        };
-        if g == *e {
-            continue;
-        }
-        let part = if std::mem::discriminant(g) != std::mem::discriminant(*e) {
-            "kind".to_string()
-        } else if g.cval().level_params != e.cval().level_params {
-            "universe parameters".to_string()
-        } else if g.cval().ty != e.cval().ty {
-            format!(
-                "type {}",
-                expr_diff(t, g.cval().ty, e.cval().ty).unwrap_or_default()
-            )
-        } else {
-            match (g, *e) {
-                (ConstantInfo::Rec(g), ConstantInfo::Rec(e)) if g.rules != e.rules => {
-                    let d = g.rules.iter().zip(&e.rules).find(|(a, b)| a != b);
-                    match d {
-                        Some((a, b)) if a.rhs != b.rhs => format!(
-                            "rule {} {}",
-                            t.name_to_string(a.ctor),
-                            expr_diff(t, a.rhs, b.rhs).unwrap_or_default()
-                        ),
-                        _ => "rules".to_string(),
-                    }
-                }
-                _ => "fields".to_string(),
-            }
-        };
-        return Some(format!("{}: {part} differs", t.name_to_string(g.name())));
-    }
-    if generated.len() != expected.len() {
-        let mine: FxHashSet<NameId> = generated.iter().map(|c| c.name()).collect();
-        if let Some(e) = expected.iter().find(|e| !mine.contains(&e.name())) {
-            return Some(format!(
-                "{}: not generated by slean-kernel",
-                t.name_to_string(e.name())
-            ));
-        }
-    }
-    None
-}
-
-/// Where two terms first differ: the binders on the way down, then the two differing nodes.
-fn expr_diff<T: Terms>(t: &T, a: ExprId, b: ExprId) -> Option<String> {
-    use slean_term::ExprView as V;
-    let mut stack = vec![(a, b, String::new())];
-    while let Some((a, b, path)) = stack.pop() {
-        if a == b {
-            continue;
-        }
-        let at = |p: &str| -> String {
-            let p = p.trim_start();
-            let skip = p.len().saturating_sub(160);
-            let skip = (skip..p.len())
-                .find(|&i| p.is_char_boundary(i))
-                .unwrap_or(0);
-            p[skip..].to_string()
-        };
-        match (t.expr_view(a), t.expr_view(b)) {
-            (V::App(f1, x1), V::App(f2, x2)) => {
-                stack.push((x1, x2, format!("{path} @arg")));
-                stack.push((f1, f2, path));
-            }
-            (V::Lam(n1, t1, b1, i1), V::Lam(n2, t2, b2, i2))
-            | (V::Pi(n1, t1, b1, i1), V::Pi(n2, t2, b2, i2)) => {
-                let (s1, s2) = (t.name_to_string(n1), t.name_to_string(n2));
-                if n1 != n2 {
-                    return Some(format!("at [{}]: binder name {s1} vs {s2}", at(&path)));
-                }
-                if i1 != i2 {
-                    return Some(format!("at [{}]: binder {s1}: {i1:?} vs {i2:?}", at(&path)));
-                }
-                stack.push((b1, b2, format!("{path} {s1}")));
-                stack.push((t1, t2, format!("{path} ({s1} :)")));
-            }
-            (V::Let(n1, t1, v1, b1, d1), V::Let(n2, t2, v2, b2, d2)) if n1 == n2 && d1 == d2 => {
-                let s = t.name_to_string(n1);
-                stack.push((b1, b2, format!("{path} let {s}")));
-                stack.push((v1, v2, format!("{path} (let {s} :=)")));
-                stack.push((t1, t2, format!("{path} (let {s} :)")));
-            }
-            (V::Proj(s1, i1, e1), V::Proj(s2, i2, e2)) if s1 == s2 && i1 == i2 => {
-                stack.push((e1, e2, format!("{path} .{i1}")));
-            }
-            (x, y) => {
-                let show = |v: &V| match *v {
-                    V::Const(c, _) => t.name_to_string(c),
-                    V::Lam(n, ..) => format!("fun {}", t.name_to_string(n)),
-                    V::Pi(n, ..) => format!("pi {}", t.name_to_string(n)),
-                    V::Let(n, ..) => format!("let {}", t.name_to_string(n)),
-                    ref v => format!("{v:?}"),
-                };
-                return Some(format!("at [{}]: {} vs {}", at(&path), show(&x), show(&y)));
-            }
-        }
-    }
-    None
 }
 
 /// Lean objects for slean-term terms: the constants slean-kernel generates for an inductive
@@ -2591,38 +2309,18 @@ pub fn with_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
     })
 }
 
-/// Decodes `d` into `known` (its store thawed for the purpose and frozen again), with, given
-/// `after`, the constants the reference generated for an inductive block.
-#[allow(clippy::type_complexity)]
+/// Decodes `d` into `known` (its store thawed for the purpose and frozen again).
 fn prepare(
     known: &mut Known,
     env: &Environment,
     d: &Obj,
     kind: DeclKind,
-    after: Option<&Environment>,
-) -> (
-    Result<FxHashSet<NameId>, Verdict>,
-    Option<Vec<ConstantInfo>>,
-) {
+) -> Result<FxHashSet<NameId>, Verdict> {
     let t0 = Instant::now();
     let store = thaw_for(known, env);
     let t_thaw = t0.elapsed();
     let decoded = decode(env, d, kind, &store, known);
     let t_decode = t0.elapsed();
-    // The reference's own constants for an inductive block, to hold slean-kernel's against.
-    let expected = match (&decoded, after) {
-        (Ok(_), Some(after)) if matches!(kind, DeclKind::Inductive | DeclKind::Quot) => {
-            let e = decode_generated(after, d, &store, known);
-            if e.is_none() {
-                log_line(&format!(
-                    "slean-kernel inductive mismatch: {}: a constant is missing from the reference's environment",
-                    decl_label(d)
-                ));
-            }
-            e
-        }
-        _ => None,
-    };
     known.store = Some(store.freeze());
     let t_all = t0.elapsed();
     let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
@@ -2633,7 +2331,7 @@ fn prepare(
             ms(t_all.saturating_sub(t_decode)),
         ])
     });
-    (decoded, expected)
+    decoded
 }
 
 /// `known`'s store, thawed for a check in `env`: started afresh when regions were freed since or `env`
@@ -2697,28 +2395,29 @@ enum IndOutcome {
     /// Stopped at one of Lean's kernel's limits, with its exception (a deterministic timeout,
     /// `deepRecursion`).
     Stopped(Box<crate::exception::KernelError>),
-    /// Left to the reference kernel.
-    Unknown,
+    /// Not decided, for this reason.
+    Declined(String),
 }
 
-/// With the fast kernel deciding, checks the inductive declaration `d` (or the quotient package) with
-/// slean-kernel and adds the constants it generates (spec 014 FR15), on this thread: Lean objects
-/// are made here.
-fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
+/// Checks the inductive declaration `d` (or the quotient package) with slean-kernel's port and adds the
+/// constants it generates (spec 014 FR15), on this thread: Lean objects are made here. With
+/// `unfolds`, the check's unfoldings go to the environment's diagnostics, counted as Lean's kernel
+/// counts them.
+fn nbe_inductive(env: &Environment, d: &Obj, unfolds: bool) -> IndOutcome {
     let kind = decl_kind(d);
     if kind == DeclKind::Quot && env.is_quot_initialized() {
         return IndOutcome::Added(env.clone());
     }
     with_known(|known| {
-        let (decoded, _) = prepare(known, env, d, kind, None);
+        let decoded = prepare(known, env, d, kind);
         let skip = match decoded {
             Ok(skip) if matches!(kind, DeclKind::Inductive | DeclKind::Quot) => skip,
-            Ok(_) => return IndOutcome::Unknown,
+            Ok(_) => return IndOutcome::Declined("not an inductive block".into()),
             Err(Verdict::Reject(m)) => return IndOutcome::Rejected(m),
-            Err(_) => return IndOutcome::Unknown,
+            Err(v) => return IndOutcome::Declined(format!("decoding: {}", v.label())),
         };
         let Some(frozen) = known.store.as_ref() else {
-            return IndOutcome::Unknown;
+            return IndOutcome::Declined("no store".into());
         };
         // spec 014 FR15: the constants the block names, loaded when the check first needs one;
         // the block's own terms decoded into the checker's overlay, gone with the check.
@@ -2740,6 +2439,10 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
             // This thread's own stack: a check that needs more declines.
             tc.set_stack_room(crate::interrupt::stack_available().saturating_sub(1 << 20));
             lean_limits(&mut tc);
+            if unfolds {
+                tc.unfolds = Some(FxHashMap::default());
+                tc.v4_36_rec_order = true;
+            }
             // The block's metadata, for the generated constants that hold it (a constructor's type
             // with a `match`, its recursor's minor premise).
             let mut kvs: Vec<Obj> = Vec::new();
@@ -2785,10 +2488,17 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
                         }
                     }
                     if !all {
-                        IndOutcome::Unknown
+                        IndOutcome::Declined("a generated constant not given back".into())
                     } else {
                         if kind == DeclKind::Quot {
                             out.mark_quot_initialized_pub();
+                        }
+                        if let Some(counts) = tc.unfolds.take() {
+                            let mut counts: Vec<(NameId, u64)> = counts.into_iter().collect();
+                            counts.sort_unstable();
+                            let counts: Vec<(Obj, u64)> =
+                                counts.into_iter().map(|(n, k)| (enc.name(n), k)).collect();
+                            out = out.set_diag(&with_unfolds(env, &counts));
                         }
                         IndOutcome::Added(out)
                     }
@@ -2796,7 +2506,7 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
                 Err(e) if e.failure == slean_kernel::Failure::Reject => {
                     IndOutcome::Rejected(e.msg.clone())
                 }
-                Err(_) => IndOutcome::Unknown,
+                Err(e) => IndOutcome::Declined(one_line(&e.msg)),
             }
         };
         // What the check loaded goes to the store before the next, as for any other check.
@@ -2810,8 +2520,10 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
 }
 
 /// [`nbe_inductive`], with a panic logged and taken as no verdict.
-fn nbe_inductive_caught(env: &Environment, d: &Obj) -> IndOutcome {
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| nbe_inductive(env, d))) {
+fn nbe_inductive_caught(env: &Environment, d: &Obj, unfolds: bool) -> IndOutcome {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        nbe_inductive(env, d, unfolds)
+    })) {
         Ok(o) => o,
         Err(p) => {
             let msg = p
@@ -2824,7 +2536,7 @@ fn nbe_inductive_caught(env: &Environment, d: &Obj) -> IndOutcome {
                 decl_label(d),
                 one_line(msg)
             ));
-            IndOutcome::Unknown
+            IndOutcome::Declined(format!("a panic: {}", one_line(msg)))
         }
     }
 }
@@ -2832,32 +2544,13 @@ fn nbe_inductive_caught(env: &Environment, d: &Obj) -> IndOutcome {
 /// `add(d, false)`, the addition without checking (`addDeclWithoutChecking`, and the elaborator's
 /// additions of what it already checked): a declaration is only added to the environment, except an
 /// inductive block and the quotient package, which Lean's kernel checks and generates the constants
-/// of either way (`add_inductive`, `add_quot`). With the fast kernel deciding, those are slean-kernel's,
-/// as on `addDecl` (spec 014 FR15): one it rejects or declines goes to the reference kernel, whose
-/// verdict stands.
+/// of either way (`add_inductive`, `add_quot`): slean-kernel's port does, as on `addDecl` (spec 014
+/// FR15), counting its unfoldings under `diagnostics`.
 pub(crate) fn add_unchecked(env: &Environment, d: &Obj) -> R<Environment> {
     if matches!(decl_kind(d), DeclKind::Inductive | DeclKind::Quot) {
-        // The reference counts unfoldings for `diagnostics`, as on `addDecl`.
-        if mode() == Mode::Nbe && !env.get_diag().is_enabled() {
-            match nbe_inductive_caught(env, d) {
-                IndOutcome::Added(e) => return Ok(e),
-                IndOutcome::Stopped(ex) => return Err(ex),
-                IndOutcome::Rejected(m) => {
-                    // spec 014 FR31: Lean's exception, as the reference raises it.
-                    if let Some(ex) = lean_rejection(env, d) {
-                        return Err(ex);
-                    }
-                    census(|| (decl_label(d), Verdict::Reject(m).label()));
-                }
-                IndOutcome::Unknown => {
-                    census(|| (decl_label(d), "inductive (no answer)".into()));
-                }
-            }
-        } else {
-            census(|| (decl_label(d), unchecked_label(d)));
-        }
+        return inductive(env, d, env.get_diag().is_enabled());
     }
-    env.add(d, false)
+    env.add_unchecked(d)
 }
 
 /// What `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check` ask of the kernel (spec 014 FR29).
@@ -2879,11 +2572,10 @@ impl Query {
 }
 
 /// spec 014 FR29: `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check` (`q` of `args` in the local
-/// context `lctx`, over the kernel environment `env`) answered by slean-kernel's reference port as
-/// the reference kernel's `type_checker` answers them: a term (Lean's objects, the original ones for
-/// the parts that came from `args` or `lctx`) or a `Bool`. `None` when the query is the
-/// reference's: with `SLEAN_KERNEL=ref`, a metavariable in the terms it reads, a free variable
-/// `lctx` does not declare, an error (the reference's exception and message stand), a
+/// context `lctx`, over the kernel environment `env`) answered by slean-kernel's port of Lean's type
+/// checker as Lean's kernel's `type_checker` answers them: a term (Lean's objects, the original ones
+/// for the parts that came from `args` or `lctx`), a `Bool`, or Lean's exception. `Err` when it
+/// cannot answer: a metavariable in the terms it reads, a free variable `lctx` does not declare, a
 /// decline, or an answer slean-term's terms cannot give back.
 pub(crate) fn kernel_query(
     env: &Environment,
@@ -2891,9 +2583,6 @@ pub(crate) fn kernel_query(
     q: Query,
     args: &[&Obj],
 ) -> Result<Result<Obj, Box<crate::exception::KernelError>>, String> {
-    if mode() == Mode::Off {
-        return Err("the reference kernel alone".into());
-    }
     if args.iter().any(|a| crate::expr::has_mvar(a)) {
         return Err(QUERY_MVAR.into());
     }
@@ -3111,53 +2800,11 @@ fn decode_query(
     r
 }
 
-/// spec 014 FR29: with `SLEAN_DEBUG=fast-kernel-check`, a query slean-kernel answered and the
-/// reference's answer `reference` (an `Except`), a different answer reported as a disagreement.
-pub(crate) fn compare_query(
-    q: Query,
-    fast: Option<Result<Obj, Box<crate::exception::KernelError>>>,
-    reference: &Obj,
-) {
-    let fast = match fast {
-        None => return,
-        Some(Ok(v)) => v,
-        Some(Err(ex)) => {
-            if let Some(m) = exception_obj_mismatch(&ex.into_except(), reference) {
-                log_line(&format!(
-                    "slean-kernel exception mismatch: {} {m}",
-                    q.label()
-                ));
-            }
-            return;
-        }
-    };
-    let fast = &fast;
-    let same = reference.obj_tag() == 1 && {
-        let r = reference.field(0);
-        match q {
-            Query::IsDefEq => r.unbox() == fast.unbox(),
-            Query::Whnf | Query::Check => crate::instantiate::is_equal(r, fast),
-        }
-    };
-    if !same {
-        log_line(&format!(
-            "slean-kernel disagreement: {} reference={} fast=answer",
-            q.label(),
-            if reference.obj_tag() == 1 {
-                "another answer"
-            } else {
-                "exception"
-            }
-        ));
-    }
-}
-
 /// spec 014 FR31: Lean's kernel exception for a declaration the fast kernel rejects, as the
 /// reference kernel raises it: the check run again by slean-kernel's reference port alone (in
 /// the order of Lean's checks), its rejection's kind, terms and local context given back as
 /// Lean's objects. `None` when that check does not reject with a report of Lean's (a rejection of
-/// slean's own, a decline, an acceptance: the reference then decides) or a term cannot be given
-/// back.
+/// slean's own, a decline, an acceptance) or a term cannot be given back.
 fn lean_rejection(env: &Environment, d: &Obj) -> Option<Box<crate::exception::KernelError>> {
     lean_rejection_or_why(env, d).ok()
 }
@@ -3319,7 +2966,7 @@ fn port_check(
     let unfolds = matches!(usage, PortUse::Decide { unfolds: true });
     with_known(|known| {
         LAX_DECODE.with(|c| c.set(usage == PortUse::Report));
-        let (decoded, _) = prepare(known, env, d, kind, None);
+        let decoded = prepare(known, env, d, kind);
         LAX_DECODE.with(|c| c.set(false));
         let skip = decoded.map_err(|v| format!("decoding: {}", v.label()))?;
         let frozen = known.store.as_ref().ok_or("no store")?;
@@ -3452,7 +3099,7 @@ fn encode_rejection<T: Terms>(
     enc.mdatas = kvs;
     enc.kvt = Some(kvt);
     let mut ex_env = if rej.in_value {
-        env.add(d?, false).ok()?
+        env.add_unchecked(d?).ok()?
     } else {
         env.clone()
     };
@@ -3538,251 +3185,6 @@ fn encode_rejection<T: Terms>(
     })
 }
 
-/// spec 014 FR31: how slean's exception `ours` differs from the reference kernel's `theirs`, if it
-/// does: another kind, message, name or term. The terms are compared with each free variable
-/// read as its place in its exception's local context, with its name and type there.
-fn exception_mismatch(
-    ours: &crate::exception::KernelError,
-    theirs: &crate::exception::KernelError,
-) -> Option<String> {
-    use crate::exception::KernelError as K;
-    let name = |a: &Obj, b: &Obj| crate::name::name_eq(a, b);
-    let term = |la: Option<&Obj>, a: &Obj, lb: Option<&Obj>, b: &Obj| {
-        let (a, b) = (canonical_fvars(la, a), canonical_fvars(lb, b));
-        a.is_some() && b.is_some() && crate::instantiate::is_equal(&a.unwrap(), &b.unwrap())
-    };
-    let ok = match (ours, theirs) {
-        (K::UnknownConstant { name: a, .. }, K::UnknownConstant { name: b, .. })
-        | (K::AlreadyDeclared { name: a, .. }, K::AlreadyDeclared { name: b, .. }) => name(a, b),
-        (K::DeclTypeMismatch { given_type: a, .. }, K::DeclTypeMismatch { given_type: b, .. }) => {
-            term(None, a, None, b)
-        }
-        (
-            K::DeclHasMVars {
-                name: n, expr: a, ..
-            },
-            K::DeclHasMVars {
-                name: m, expr: b, ..
-            },
-        )
-        | (
-            K::DeclHasFVars {
-                name: n, expr: a, ..
-            },
-            K::DeclHasFVars {
-                name: m, expr: b, ..
-            },
-        ) => name(n, m) && crate::instantiate::is_equal(a, b),
-        (
-            K::FunExpected {
-                lctx: la, expr: a, ..
-            },
-            K::FunExpected {
-                lctx: lb, expr: b, ..
-            },
-        )
-        | (
-            K::TypeExpected {
-                lctx: la, expr: a, ..
-            },
-            K::TypeExpected {
-                lctx: lb, expr: b, ..
-            },
-        )
-        | (
-            K::InvalidProj {
-                lctx: la, proj: a, ..
-            },
-            K::InvalidProj {
-                lctx: lb, proj: b, ..
-            },
-        ) => term(Some(la), a, Some(lb), b),
-        (
-            K::LetTypeMismatch {
-                lctx: la,
-                name: n,
-                given_type: ga,
-                expected_type: xa,
-                ..
-            },
-            K::LetTypeMismatch {
-                lctx: lb,
-                name: m,
-                given_type: gb,
-                expected_type: xb,
-                ..
-            },
-        ) => name(n, m) && term(Some(la), ga, Some(lb), gb) && term(Some(la), xa, Some(lb), xb),
-        (
-            K::ExprTypeMismatch {
-                lctx: la,
-                expr: ea,
-                expected_type: xa,
-                ..
-            },
-            K::ExprTypeMismatch {
-                lctx: lb,
-                expr: eb,
-                expected_type: xb,
-                ..
-            },
-        ) => term(Some(la), ea, Some(lb), eb) && term(Some(la), xa, Some(lb), xb),
-        (
-            K::AppTypeMismatch {
-                lctx: la,
-                app: ea,
-                fun_type: fa,
-                arg_type: aa,
-                ..
-            },
-            K::AppTypeMismatch {
-                lctx: lb,
-                app: eb,
-                fun_type: fb,
-                arg_type: ab,
-                ..
-            },
-        ) => {
-            term(Some(la), ea, Some(lb), eb)
-                && term(Some(la), fa, Some(lb), fb)
-                && term(Some(la), aa, Some(lb), ab)
-        }
-        (
-            K::ThmTypeIsNotProp { name: n, ty: a, .. },
-            K::ThmTypeIsNotProp { name: m, ty: b, .. },
-        ) => name(n, m) && term(None, a, None, b),
-        (K::Other(a), K::Other(b)) => a == b,
-        _ => false,
-    };
-    (!ok).then(|| {
-        format!(
-            "ours={} reference={}",
-            exception_kind(ours),
-            exception_kind(theirs)
-        )
-    })
-}
-
-/// spec 014 FR31: how the `Except.error` object `ours` differs from the reference's answer
-/// `theirs`, if it does: not an exception, another kind, message, name or term (the terms
-/// compared as [`exception_mismatch`] compares them).
-fn exception_obj_mismatch(ours: &Obj, theirs: &Obj) -> Option<String> {
-    if theirs.obj_tag() != 0 {
-        return Some("reference=answer".into());
-    }
-    let (a, b) = (ours.field(0), theirs.field(0));
-    if a.is_scalar() || b.is_scalar() {
-        return (!(a.is_scalar() && b.is_scalar() && a.unbox() == b.unbox()))
-            .then(|| "another resource exception".into());
-    }
-    let tag = a.obj_tag();
-    if tag != b.obj_tag() {
-        return Some(format!("ours=#{tag} reference=#{}", b.obj_tag()));
-    }
-    let name = |i: usize| crate::name::name_eq(a.field(i), b.field(i));
-    let term = |l: Option<usize>, i: usize| {
-        let (la, lb) = (l.map(|l| a.field(l)), l.map(|l| b.field(l)));
-        match (
-            canonical_fvars(la, a.field(i)),
-            canonical_fvars(lb, b.field(i)),
-        ) {
-            (Some(x), Some(y)) => crate::instantiate::is_equal(&x, &y),
-            _ => false,
-        }
-    };
-    let ok = match tag {
-        0 | 1 => name(1),
-        2 => term(None, 2),
-        3 | 4 => name(1) && crate::instantiate::is_equal(a.field(2), b.field(2)),
-        5 | 6 | 10 => term(Some(1), 2),
-        7 => name(2) && term(Some(1), 3) && term(Some(1), 4),
-        8 => term(Some(1), 2) && term(Some(1), 3),
-        9 => term(Some(1), 2) && term(Some(1), 3) && term(Some(1), 4),
-        11 => name(1) && term(None, 2),
-        12 => crate::obj::string_to_str(a.field(0)) == crate::obj::string_to_str(b.field(0)),
-        _ => false,
-    };
-    (!ok).then(|| format!("exception #{tag} differs"))
-}
-
-/// The constructor of a kernel exception, for messages.
-fn exception_kind(e: &crate::exception::KernelError) -> String {
-    use crate::exception::KernelError as K;
-    match e {
-        K::UnknownConstant { .. } => "unknownConstant".into(),
-        K::AlreadyDeclared { .. } => "alreadyDeclared".into(),
-        K::DeclTypeMismatch { .. } => "declTypeMismatch".into(),
-        K::DeclHasMVars { .. } => "declHasMVars".into(),
-        K::DeclHasFVars { .. } => "declHasFVars".into(),
-        K::FunExpected { .. } => "funExpected".into(),
-        K::TypeExpected { .. } => "typeExpected".into(),
-        K::LetTypeMismatch { .. } => "letTypeMismatch".into(),
-        K::ExprTypeMismatch { .. } => "exprTypeMismatch".into(),
-        K::AppTypeMismatch { .. } => "appTypeMismatch".into(),
-        K::InvalidProj { .. } => "invalidProj".into(),
-        K::ThmTypeIsNotProp { .. } => "thmTypeIsNotProp".into(),
-        K::Other(m) => format!("other ({})", one_line(m)),
-        K::DeterministicTimeout => "deterministicTimeout".into(),
-        K::ExcessiveMemory => "excessiveMemory".into(),
-        K::DeepRecursion => "deepRecursion".into(),
-        K::Interrupted => "interrupted".into(),
-    }
-}
-
-/// `e` with each free variable of `lctx` read as its place there and its name and type: a constant
-/// `_lctx.<index>.<user name>` applied to its type, read the same way; `None` for a variable `lctx`
-/// does not declare.
-fn canonical_fvars(lctx: Option<&Obj>, e: &Obj) -> Option<Obj> {
-    if !crate::expr::has_fvar(e) {
-        return Some(e.clone());
-    }
-    let l = crate::local_ctx::LocalCtx::from_obj(lctx?.clone());
-    let mut missing = false;
-    let r = crate::instantiate::replace_offset(e, &mut |x, _| {
-        if !crate::expr::has_fvar(x) {
-            return Some(x.clone());
-        }
-        if expr_kind(x) != ExprKind::FVar {
-            return None;
-        }
-        let Some(dcl) = l.find_local_decl(fvar_name(x)) else {
-            missing = true;
-            return Some(x.clone());
-        };
-        let k = Nat::view(dcl.0.field(0));
-        let idx = if k.is_small() {
-            k.get_small_value() as u32
-        } else {
-            u32::MAX
-        };
-        let n = crate::name::name_mk_num(&crate::name::mk_name(&["_lctx"]), idx);
-        let n = crate::name::name_mk_str(&n, &crate::name::name_to_string(dcl.get_user_name()));
-        let ty = canonical_fvars(lctx, dcl.get_type()).unwrap_or_else(|| dcl.get_type().clone());
-        Some(mk_app(&mk_const(&n, &Obj::nil()), &ty))
-    });
-    (!missing).then_some(r)
-}
-
-/// spec 014 FR31: with `SLEAN_DEBUG=fast-kernel-check`, slean's report of a rejection held against
-/// the reference's exception `theirs`, a difference logged.
-fn compare_rejection(env: &Environment, d: &Obj, theirs: &crate::exception::KernelError) {
-    match lean_rejection_or_why(env, d) {
-        Ok(ours) => {
-            if let Some(m) = exception_mismatch(&ours, theirs) {
-                log_line(&format!(
-                    "slean-kernel exception mismatch: {} {m}",
-                    decl_label(d)
-                ));
-            }
-        }
-        Err(why) => log_line(&format!(
-            "slean-kernel exception missing: {} reference={} why={why}",
-            decl_label(d),
-            exception_kind(theirs)
-        )),
-    }
-}
-
 /// With the fast kernel deciding, slean-kernel's speculative check of `d` against a speculative
 /// environment (spec 013 FR9, spec 014 FR15), with the recursion budget of the speculation's
 /// scope: whether it accepts.
@@ -3794,7 +3196,7 @@ pub(crate) fn speculate_check(env: &Environment, d: &Obj) -> bool {
         return false;
     }
     DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
-    let v = check_caught(env, d, None);
+    let v = check_caught(env, d);
     DEPTH_LIMIT.with(|c| c.set(None));
     matches!(v, Verdict::Accept)
 }
@@ -3802,26 +3204,6 @@ pub(crate) fn speculate_check(env: &Environment, d: &Obj) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// spec 014 FR15: unasked, the fast kernel decides, in a batch elaboration as in a long-lived
-    /// process; `SLEAN_KERNEL=ref` or `nbe` decides either way, and without `SLEAN_KERNEL=nbe`,
-    /// `SLEAN_DEBUG=fast-kernel-check` runs the reference with the fast kernel beside it.
-    #[test]
-    fn the_fast_kernel_is_the_default() {
-        assert_eq!(mode_from(None, false), None);
-        assert_eq!(mode_from(Some(""), false), None);
-        assert_eq!(default_mode(), Mode::Nbe);
-        assert_eq!(mode_from(Some("nbe"), false), Some(Mode::Nbe));
-        assert_eq!(mode_from(Some("ref"), false), Some(Mode::Off));
-        assert_eq!(mode_from(Some("ref"), true), Some(Mode::Off));
-        assert_eq!(mode_from(None, true), Some(Mode::Shadow));
-        assert_eq!(mode_from(Some("nbe"), true), Some(Mode::Nbe));
-        assert!(
-            slean_config::env::DEBUG_FLAGS
-                .iter()
-                .any(|f| f.name == "fast-kernel-check")
-        );
-    }
 
     /// spec 036 FR3 with spec 014 FR15: on a Lean version whose kernel rules differ from the
     /// evaluation-based kernel's (v4.37), slean-kernel's reference port decides, following that
@@ -3832,7 +3214,6 @@ mod tests {
             assert!(fast_kernel_rules_match(minor), "4.{minor}");
         }
         assert!(!fast_kernel_rules_match(37));
-        assert_eq!(default_mode(), Mode::Nbe);
         assert_eq!(
             evaluation_kernel_decides(),
             slean_version::TARGET.minor() < 37

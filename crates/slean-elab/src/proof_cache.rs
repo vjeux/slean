@@ -2371,7 +2371,7 @@ impl Probe {
         .to_u64()
         .map_or(usize::MAX, |n| n as usize);
         let tk = core.ctx().to_cold().cancel_tk_q().clone();
-        let add_decl = lean_calls::lean::environment::environment_add_decl_core_; // lean-calls: the kernel's entry (`lean_add_decl`), which SLEAN_KERNEL routes
+        let add_decl = lean_calls::lean::environment::environment_add_decl_core_; // lean-calls: the kernel's entry (`lean_add_decl`), slean-kernel's
         let t1 = Instant::now();
         let r = add_decl(kenv, max_hb, max_rec, &decl, &tk);
         let t_kernel = t1.elapsed().as_micros();

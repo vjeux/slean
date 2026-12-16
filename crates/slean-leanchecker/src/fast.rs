@@ -1,5 +1,4 @@
-//! spec 014 FR16: `leanchecker`'s checks on the evaluation-based kernel (the default; off with
-//! `SLEAN_KERNEL=ref`).
+//! spec 014 FR16: `leanchecker`'s checks on the evaluation-based kernel.
 //!
 //! The reference (lean4 `src/LeanChecker.lean`, v4.36.0) imports, for every target module, the
 //! environment of its imports and replays the module's own constants into it through Lean's
@@ -28,18 +27,6 @@ use slean_term::{ExprId, ExprView, Frozen, NameId, Terms};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-
-/// Whether the fast path is on: unless `SLEAN_KERNEL=ref`. On by default since the oracle's olean
-/// corpus (Init, Lean, Mathlib) gave the reference leanchecker's exit codes and output with it on
-/// (spec 001 FR8).
-pub fn enabled() -> bool {
-    enabled_by(std::env::var_os("SLEAN_KERNEL").as_deref())
-}
-
-/// [`enabled`] for a value of `SLEAN_KERNEL`.
-fn enabled_by(kernel: Option<&std::ffi::OsStr>) -> bool {
-    kernel.is_none_or(|v| v != "ref")
-}
 
 /// `SLEAN_LOG=leanchecker`: what the fast path did (spec 007 FR4).
 pub fn stats() -> bool {
@@ -1141,17 +1128,6 @@ mod tests {
             c.join("Dir.olean")
         );
         let _ = std::fs::remove_dir_all(&base);
-    }
-
-    /// spec 014 FR16: the fast path is on unless `SLEAN_KERNEL=ref` (the reference kernel
-    /// alone), `SLEAN_KERNEL=nbe` included.
-    #[test]
-    fn the_fast_path_is_the_default() {
-        use std::ffi::OsStr;
-        assert!(enabled_by(None));
-        assert!(enabled_by(Some(OsStr::new("nbe"))));
-        assert!(enabled_by(Some(OsStr::new(""))));
-        assert!(!enabled_by(Some(OsStr::new("ref"))));
     }
 
     /// spec 014 FR16: a module's environment holds its imports' constants, transitively, and
