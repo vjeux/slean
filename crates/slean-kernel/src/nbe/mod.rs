@@ -696,6 +696,9 @@ pub(crate) struct Vk<
     /// The session's checks that asked again for what a rollback forgot, each keeping the regions
     /// open then.
     pub(crate) region_recomputes: u64,
+    /// The bytes of big numbers' digits rollbacks gave back since the C library's heap was last
+    /// trimmed for them (spec 014 FR28).
+    region_big_freed: usize,
 }
 
 /// Values the checker refers to.
@@ -1039,6 +1042,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             region_freed: 0,
             forgotten: Vec::new(),
             region_recomputes: 0,
+            region_big_freed: 0,
         };
         vk.start_session();
         vk.set_stack_room(4 << 20);
