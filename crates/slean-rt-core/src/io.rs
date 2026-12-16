@@ -1563,7 +1563,7 @@ fn stat_common(filename: Borrowed<'_>, follow: bool) -> Owned {
                     let t = (v.mtime_sec, i64::from(v.mtime_nsec));
                     (t, t, v.size, 1, 1)
                 }
-                None => return Owned::io_uv_error(errno_of(&e), &filename),
+                None => return Owned::io_uv_error(-errno_of(&e), Some(&filename)),
             }
         }
     };
@@ -1718,7 +1718,7 @@ pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
     };
     match std::fs::hard_link(o.as_ref(), l.as_ref()) {
         Ok(()) => Owned::io_unit(),
-        Err(e) => Owned::io_uv_error(errno_of(&e), &orig),
+        Err(e) => Owned::io_uv_error(-errno_of(&e), Some(&orig)),
     }
 }
 
@@ -1913,7 +1913,7 @@ pub fn lean_io_remove_file(filename: Borrowed<'_>) -> Owned {
     };
     match std::fs::remove_file(p.as_ref()) {
         Ok(()) => Owned::io_unit(),
-        Err(e) => Owned::io_uv_error(errno_of(&e), &filename),
+        Err(e) => Owned::io_uv_error(-errno_of(&e), Some(&filename)),
     }
 }
 

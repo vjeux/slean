@@ -173,6 +173,87 @@ fn the_current_directory_is_read_and_set() {
     }
 }
 
+/// spec 003 FR19: libuv's system entries (`Std.Internal.UV.System`) over the frame: ids, CPUs, names,
+/// the environment, the current directory, random bytes in a resolved promise, resource usage.
+#[test]
+fn uv_system_entries_answer() {
+    use slean_rt_core::uv::system::*;
+    // SAFETY: as above; results are owned, read while they live, then released.
+    unsafe {
+        let value = |r: *mut lean_object| {
+            assert!(lean_io_result_is_ok(r));
+            lean_io_result_get_value(r)
+        };
+        let r = lean_uv_os_getpid();
+        assert_eq!(lean_unbox_uint64(value(r)), u64::from(std::process::id()));
+        lean_dec(r);
+        let r = lean_uv_cpu_info();
+        let cpus = value(r);
+        assert!(lean_array_size(cpus) > 0);
+        let first = lean_array_get_core(cpus, 0);
+        assert!(
+            lean_ctor_get_uint64(lean_ctor_get(first, 1), 0) > 0,
+            "user time"
+        );
+        lean_dec(r);
+        let r = lean_uv_os_uname();
+        assert!(
+            !lean_string_bytes(lean_ctor_get(value(r), 0)).is_empty(),
+            "sysname"
+        );
+        lean_dec(r);
+        let (k, v) = (s("SLEAN_UV_FRAME_TEST"), s("v2"));
+        assert!(ok(lean_uv_os_setenv(k, v)));
+        let r = lean_uv_os_getenv(k);
+        assert_eq!(lean_string_bytes(lean_ctor_get(value(r), 0)), b"v2");
+        lean_dec(r);
+        let r = lean_uv_os_environ();
+        let env = value(r);
+        let found = (0..lean_array_size(env)).any(|i| {
+            lean_string_bytes(lean_ctor_get(lean_array_get_core(env, i), 0))
+                == b"SLEAN_UV_FRAME_TEST"
+        });
+        assert!(found);
+        lean_dec(r);
+        assert!(ok(lean_uv_os_unsetenv(k)));
+        let r = lean_uv_os_getenv(k);
+        assert_eq!(value(r), lean_box(0), "none once unset");
+        lean_dec(r);
+        let nul = s("A\0B");
+        assert!(!ok(lean_uv_os_setenv(nul, v)));
+        let (dot, missing) = (s("."), s("/no/such/directory/for/slean"));
+        assert!(ok(lean_uv_chdir(dot)));
+        assert!(!ok(lean_uv_chdir(missing)));
+        for o in [k, v, nul, dot, missing] {
+            lean_dec(o);
+        }
+        slean_rt_core::task::lean_init_task_manager_using(1);
+        let r = lean_uv_random(16);
+        // the promise's task holds `some (Except.ok bytes)`
+        let t = slean_rt_core::task::lean_io_promise_result_opt(value(r));
+        let res = lean_ctor_get(lean_task_get(t), 0);
+        assert_eq!(lean_ptr_tag(res), 1, "Except.ok");
+        assert_eq!(lean_sarray_size(lean_ctor_get(res, 0)), 16);
+        lean_dec(t);
+        lean_dec(r);
+        assert!(!ok(lean_uv_random(1 << 40)), "too big");
+        for r in [
+            lean_uv_getrusage(),
+            lean_uv_hrtime(),
+            lean_uv_uptime(),
+            lean_uv_get_total_memory(),
+            lean_uv_os_get_passwd(),
+            lean_uv_os_homedir(),
+            lean_uv_os_tmpdir(),
+            lean_uv_os_gethostname(),
+            lean_uv_cwd(),
+            lean_uv_exepath(),
+        ] {
+            assert!(ok(r));
+        }
+    }
+}
+
 // Lean's `Init` defines the `IO.Error` constructors the runtime builds errors with (`@[export]`):
 // this binary has no Lean code, so they are stand-ins, each a constructor of its own tag holding
 // the file name (when the kind has one) and the details.

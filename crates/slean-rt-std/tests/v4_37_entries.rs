@@ -223,7 +223,7 @@ fn rename_if_new_refuses_an_existing_target() {
     let (a, b, c) = (dir.join("a"), dir.join("b"), dir.join("c"));
     std::fs::write(&a, b"a").unwrap();
     std::fs::write(&c, b"c").unwrap();
-    let s = |p: &std::path::Path| unsafe { slean_rt::string::mk_string(p.to_str().unwrap()) };
+    let s = |p: &std::path::Path| slean_rt::string::mk_string(p.to_str().unwrap());
     unsafe {
         let (sa, sb, sc) = (s(&a), s(&b), s(&c));
         let r = slean_rt::io::rename_if_new(sa, sb);
@@ -246,12 +246,17 @@ fn rename_if_new_refuses_an_existing_target() {
 /// another group.
 #[test]
 fn os_get_group_refuses_an_id_out_of_range() {
+    use slean_rt::frame::{Borrowed, FromC};
     use slean_rt::lean::*;
+    // SAFETY: borrowed scalars; the results are owned, read and released.
     unsafe {
-        let r = slean_rt::uv::system::get_group_of_nat(lean_box(1usize << 40));
+        let group = |n: usize| {
+            slean_rt::uv::system::get_group_of_nat(Borrowed::from_c(lean_box(n))).into_raw()
+        };
+        let r = group(1usize << 40);
         assert!(!lean_io_result_is_ok(r));
         lean_dec(r);
-        let r = slean_rt::uv::system::get_group_of_nat(lean_box(0));
+        let r = group(0);
         assert!(lean_io_result_is_ok(r), "group 0");
         lean_dec(r);
     }

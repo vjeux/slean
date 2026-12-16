@@ -176,14 +176,33 @@ impl Borrowed<'_> {
 }
 
 impl<'a> Borrowed<'a> {
-    /// A string object's bytes, without its terminating NUL (`None` for any other object).
-    pub fn str_bytes(self) -> Option<&'a [u8]> {
+    /// A string object's bytes with its terminating NUL (`None` for any other object).
+    fn string_with_nul(self) -> Option<&'a [u8]> {
         if lean_is_scalar(self.0) {
             return None;
         }
-        // SAFETY: a live heap object (the frame's contract) whose header reads; a string's bytes
-        // live as long as the borrow.
-        unsafe { (lean_ptr_tag(self.0) == LeanString as u8).then(|| lean_string_bytes(self.0)) }
+        // SAFETY: a live heap object (the frame's contract) whose header reads; a string's `size`
+        // bytes (its NUL included) live as long as the borrow.
+        unsafe {
+            (lean_ptr_tag(self.0) == LeanString as u8).then(|| {
+                core::slice::from_raw_parts(lean_string_cstr(self.0), lean_string_size(self.0))
+            })
+        }
+    }
+
+    /// A string object's bytes, without its terminating NUL (`None` for any other object).
+    pub fn str_bytes(self) -> Option<&'a [u8]> {
+        self.string_with_nul().map(|b| &b[..b.len() - 1])
+    }
+
+    /// A string object as a C string (`None` for any other object, or a string holding a NUL byte).
+    pub fn c_str(self) -> Option<&'a core::ffi::CStr> {
+        core::ffi::CStr::from_bytes_with_nul(self.string_with_nul()?).ok()
+    }
+
+    /// A `Nat` small enough to be a scalar (`None` for a big one).
+    pub fn small_nat(self) -> Option<usize> {
+        lean_is_scalar(self.0).then(|| lean_unbox(self.0))
     }
 }
 
@@ -269,13 +288,62 @@ impl Owned {
         Owned(unsafe { lean_io_result_mk_error(crate::io::lean_decode_io_error(code, name)) })
     }
 
-    /// An `IO` error decoded from the OS error `code` by libuv's decoder (`lean_decode_uv_error` of
-    /// `-code`) about the file `name`.
-    pub fn io_uv_error(code: i32, name: &dyn AsObj) -> Owned {
-        // SAFETY: as `io_os_error`.
-        Owned(unsafe {
-            lean_io_result_mk_error(crate::io::lean_decode_uv_error(-code, name.obj()))
-        })
+    /// An `IO` error decoded from the libuv error `uv` (a negated `errno`) about the file `name`, if
+    /// any (`lean_decode_uv_error`).
+    pub fn io_uv_error(uv: i32, name: Option<&dyn AsObj>) -> Owned {
+        Owned::io_error(Owned::uv_error(uv, name))
+    }
+
+    /// The `IO.Error` value of the libuv error `uv` about the file `name`, if any.
+    pub fn uv_error(uv: i32, name: Option<&dyn AsObj>) -> Owned {
+        let name = name.map_or(core::ptr::null_mut(), |n| n.obj());
+        // SAFETY: the decoder borrows `name`, live for the call (null: none).
+        Owned(unsafe { crate::io::lean_decode_uv_error(uv, name) })
+    }
+
+    /// An `IO` error result holding the error `e`.
+    pub fn io_error(e: Owned) -> Owned {
+        // SAFETY: a fresh result taking `e`'s reference.
+        Owned(unsafe { lean_io_result_mk_error(e.into_raw()) })
+    }
+
+    /// An `IO` invalid-argument error (`EINVAL`) with the message `msg`.
+    pub fn io_invalid_argument(msg: &str) -> Owned {
+        // SAFETY: the error takes the fresh message.
+        Owned::io_error(Owned(unsafe {
+            crate::io::lean_mk_io_error_invalid_argument(
+                libc::EINVAL as u32,
+                crate::string::mk_string(msg),
+            )
+        }))
+    }
+
+    /// A boxed `UInt64`.
+    pub fn uint64(v: u64) -> Owned {
+        Owned(lean_box_uint64(v))
+    }
+
+    /// A new `ByteArray` of `bytes`.
+    pub fn byte_array(bytes: &[u8]) -> Owned {
+        let n = bytes.len();
+        // SAFETY: a fresh byte array of capacity `n`, its `n` bytes written before its size is set.
+        unsafe {
+            let a = lean_alloc_sarray(1, 0, n);
+            core::ptr::copy_nonoverlapping(bytes.as_ptr(), lean_sarray_cptr(a), n);
+            lean_sarray_set_size(a, n);
+            Owned(a)
+        }
+    }
+
+    /// A promise (thread-shared, as one a loop thread resolves) already resolved with `v`.
+    pub fn resolved_promise(v: Owned) -> Owned {
+        // SAFETY: a fresh promise, resolved with `v`'s reference; the runtime is initialized
+        // (an entry runs in it).
+        unsafe {
+            let p = crate::uv::mk_mt_promise();
+            crate::task::lean_io_promise_resolve(v.into_raw(), p);
+            Owned(p)
+        }
     }
 
     /// The `IO` error of a file name holding a NUL byte.
@@ -296,3 +364,25 @@ pub fn errno_of(e: &std::io::Error) -> i32 {
         crate::io::win32_to_errno(e.raw_os_error().unwrap_or(0) as u32)
     }
 }
+
+/// Scalars arrive and return as they are.
+macro_rules! scalar_frame {
+    ($($t:ty),*) => {
+        $(
+            impl FromC for $t {
+                type C = $t;
+                unsafe fn from_c(c: $t) -> Self {
+                    c
+                }
+            }
+            impl IntoC for $t {
+                type C = $t;
+                fn into_c(self) -> $t {
+                    self
+                }
+            }
+        )*
+    };
+}
+
+scalar_frame!(u8, u16, u32, u64, usize, i8, i16, i32, i64, isize, f32, f64);
