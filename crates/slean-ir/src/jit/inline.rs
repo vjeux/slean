@@ -60,9 +60,7 @@ pub(super) fn inline_calls_charging(
     // a constructor that no longer escapes (an `EStateM.Result`, an `Option`, a pair built by the
     // callee and taken apart by the caller) is not allocated.
     let mut removed = Vec::new();
-    let body = if slean_config::env::off("aot-scalar-replace") {
-        body
-    } else {
+    let body = {
         let mut jumps = HashMap::new();
         count_jumps(&body, &mut jumps);
         scalar_replace(

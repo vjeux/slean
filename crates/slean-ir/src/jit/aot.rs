@@ -265,28 +265,6 @@ impl Jit {
         Ok(id)
     }
 
-    /// The library's heartbeat-charging switch (`slean_aot_charge_heartbeats`, one byte,
-    /// initially 1): a weak definition in every object, so the library has one, which slean may
-    /// clear after loading it to run native code without charging.
-    fn charge_flag(&mut self) -> Result<DataId, String> {
-        const SYM: &str = "slean_aot_charge_heartbeats";
-        if let Some(&id) = self.unit().data.get(SYM) {
-            return Ok(id);
-        }
-        let u = self.unit();
-        let id = u
-            .module
-            .declare_data(SYM, Linkage::Preemptible, true, false)
-            .map_err(|e| format!("{SYM}: {e}"))?;
-        let mut d = DataDescription::new();
-        d.define(Box::new([1u8]));
-        u.module
-            .define_data(id, &d)
-            .map_err(|e| format!("{SYM}: {e}"))?;
-        u.data.insert(SYM.to_string(), id);
-        Ok(id)
-    }
-
     /// Whether the reference `lean` runs `decl` natively (an `extern`, or a function of Lean's
     /// own libraries, which the compiling process has loaded), so that its interpreter calls it
     /// through the boxed wrapper; the declarations of the packages being compiled (and Lake's,
@@ -326,24 +304,11 @@ pub(super) fn boxing_heartbeats(decl: &Decl) -> (usize, usize) {
 }
 
 impl Translator<'_, '_> {
-    /// Charges `n` heartbeats (`lean_inc_heartbeat`, as many allocations) when the library's
-    /// charging switch is on.
+    /// Charges `n` heartbeats (`lean_inc_heartbeat`, as many allocations).
     pub(super) fn charge_heartbeats(&mut self, n: usize) -> Result<(), String> {
-        if n == 0 {
-            return Ok(());
-        }
-        let flag = self.jit.charge_flag()?;
-        let addr = self.data_addr(flag);
-        let on = self.b.ins().uload8(types::I32, NOTRAP, addr, 0);
-        let charge = self.b.create_block();
-        let done = self.b.create_block();
-        self.b.ins().brif(on, charge, &[], done, &[]);
-        self.b.switch_to_block(charge);
         for _ in 0..n {
             self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
         }
-        self.b.ins().jump(done, &[]);
-        self.b.switch_to_block(done);
         Ok(())
     }
     /// The address of data object `id`.
@@ -703,17 +668,13 @@ fn compile_module_with(
         }
     }
     // spec 015 FR23: small callees of this module inlined.
-    let inline = !slean_config::env::off("aot-inline");
     let module_fns: std::collections::HashSet<&Name> = info.decls.iter().collect();
     // spec 015 FR24, FR25: which borrowed parameters of this module's own compiled functions never
     // let an argument escape, and the constructors passed only to those, kept on the stack.
-    let stack_alloc = !slean_config::env::off("aot-stack-alloc");
     let summary = if let Some(s) = batch_summary {
         s
-    } else if stack_alloc {
-        Arc::new(super::escape::analyze(&funcs, &|f: &Name| env.decl(f)))
     } else {
-        Default::default()
+        Arc::new(super::escape::analyze(&funcs, &|f: &Name| env.decl(f)))
     };
     for d in &funcs {
         let callee = |f: &Name| -> Option<Arc<Decl>> {
@@ -722,20 +683,12 @@ fn compile_module_with(
             }
             env.decl(f)
         };
-        let inlined = if inline {
-            super::inline::inline_calls_charging(d, &callee)
-        } else {
-            None
-        };
+        let inlined = super::inline::inline_calls_charging(d, &callee);
         if let Some((_, charges)) = &inlined {
             jit.alloc_charges = charges.clone();
         }
         let d: &Decl = inlined.as_ref().map_or(&**d, |(d, _)| d);
-        let planned = if stack_alloc {
-            super::stack_alloc::plan(d, &summary, &|f: &Name| env.decl(f))
-        } else {
-            None
-        };
+        let planned = super::stack_alloc::plan(d, &summary, &|f: &Name| env.decl(f));
         let d = match planned {
             // The escape analysis's check: allocated as usual, asserted exclusive where they die.
             Some((_, stack)) if slean_config::env::debug("stack-sentinel") => {
@@ -1477,21 +1430,20 @@ pub fn compile_modules(
     let next = std::sync::atomic::AtomicUsize::new(0);
     // spec 015 FR24: one summary for every function the modules compile together, so a constructor
     // passed to another module's function of the batch can stay on the stack too.
-    let summary: Option<Arc<super::escape::Summary>> = (!slean_config::env::off("aot-stack-alloc"))
-        .then(|| {
-            let mut own = vec![];
-            for m in mods {
-                for n in &m.decls {
-                    if let Some(d) = env.decl(n)
-                        && matches!(&*d, Decl::Fdecl { .. })
-                        && !d.params().is_empty()
-                    {
-                        own.push(d);
-                    }
+    let summary: Option<Arc<super::escape::Summary>> = Some({
+        let mut own = vec![];
+        for m in mods {
+            for n in &m.decls {
+                if let Some(d) = env.decl(n)
+                    && matches!(&*d, Decl::Fdecl { .. })
+                    && !d.params().is_empty()
+                {
+                    own.push(d);
                 }
             }
-            Arc::new(super::escape::analyze(&own, &|f: &Name| env.decl(f)))
-        });
+        }
+        Arc::new(super::escape::analyze(&own, &|f: &Name| env.decl(f)))
+    });
     let results = std::sync::Mutex::new(Vec::new());
     std::thread::scope(|s| {
         for _ in 0..jobs.max(1) {

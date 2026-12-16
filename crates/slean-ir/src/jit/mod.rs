@@ -1300,8 +1300,6 @@ impl Jit {
         std::collections::HashSet<VarId>,
     )> {
         let batch: std::collections::HashSet<&Name> = todo.iter().map(|d| d.name()).collect();
-        let inline = !slean_config::env::off("aot-inline");
-        let stack = !slean_config::env::off("aot-stack-alloc");
         let lookup = |f: &Name| -> Option<Arc<Decl>> {
             if batch.contains(f) {
                 self.decl(f)
@@ -1309,27 +1307,15 @@ impl Jit {
                 None
             }
         };
-        let summary = if stack {
-            escape::analyze(todo, &|f: &Name| self.decl(f))
-        } else {
-            Default::default()
-        };
+        let summary = escape::analyze(todo, &|f: &Name| self.decl(f));
         todo.iter()
             .map(|d| {
-                let (inlined, charges) = if inline {
-                    match inline::inline_calls_charging(d, &lookup) {
-                        Some((d2, c)) => (Some(d2), c),
-                        None => (None, Default::default()),
-                    }
-                } else {
-                    (None, Default::default())
+                let (inlined, charges) = match inline::inline_calls_charging(d, &lookup) {
+                    Some((d2, c)) => (Some(d2), c),
+                    None => (None, Default::default()),
                 };
                 let cur: &Decl = inlined.as_ref().unwrap_or(d);
-                let planned = if stack {
-                    stack_alloc::plan(cur, &summary, &|f: &Name| self.decl(f))
-                } else {
-                    None
-                };
+                let planned = stack_alloc::plan(cur, &summary, &|f: &Name| self.decl(f));
                 match planned {
                     Some((pd, s)) => (Some(pd), charges, s),
                     None => (inlined, charges, Default::default()),
@@ -2895,7 +2881,6 @@ mod runtime_import_tests {
         "lean_uint64_",
         "lean_uint8_",
         "lean_usize_",
-        "slean_aot_charge_heartbeats",
         "slean_ir_rt_call",
         "slean_ir_rt_incomplete_case",
         "slean_ir_rt_load",

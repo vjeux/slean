@@ -119,10 +119,7 @@ fn aot_libraries_bind_lazily_and_interpose() {
     #[cfg(target_os = "linux")]
     {
         let own = relocations_against_own_symbols(&dir.join("base.so"));
-        assert!(
-            own.iter().all(|s| s == "slean_aot_charge_heartbeats"),
-            "{own:?}"
-        );
+        assert!(own.is_empty(), "{own:?}");
     }
     assert_eq!(exec(&["main.so", "base.so"]), "6 ababab\n");
     // `Tpkg.f` edited: only `Tpkg.A` goes to the overlay, loaded before the base.

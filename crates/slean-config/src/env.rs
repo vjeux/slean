@@ -262,22 +262,6 @@ pub const OFF_FEATURES: &[Entry] = &[
         "Ahead-of-time libraries: neither built by `slean build` nor loaded (spec 015 FR4).",
     ),
     e(
-        "aot-charge",
-        "Ahead-of-time code charging the heartbeats the interpreter would spend.",
-    ),
-    e(
-        "aot-inline",
-        "Inlining small callees of the module (object code) or batch (just in time) slean compiles (spec 015 FR23).",
-    ),
-    e(
-        "aot-scalar-replace",
-        "Scalar replacement of the constructors inlining leaves unescaped (spec 015 FR23).",
-    ),
-    e(
-        "aot-stack-alloc",
-        "Constructors passed only to parameters that never let them escape, kept in their caller's stack frame (spec 015 FR25).",
-    ),
-    e(
         "apply-n-direct",
         "Compiled code calling a closure with up to 16 arguments through `lean_apply_<n>` (spec 015 FR26); `lean_apply_n` with an array instead.",
     ),
