@@ -71,8 +71,19 @@ lean_structure! {
     }
 }
 
+lean_structure! {
+    "Std.Tactic.BVDecide.BVExpr.WithCache" WithCache WithCacheView WithCacheApi [T0]
+    tag 0 shape(2, 0)
+    mk "Std.Tactic.BVDecide.BVExpr.WithCache.mk" [0 [val, cache] 0 []]
+    {
+        "val" val: obj(T0, 0) with with_val;
+        "cache" cache: obj(crate::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::Cache, 1) with with_cache;
+    }
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Cache;
     pub struct Key;
+    pub struct WithCache<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

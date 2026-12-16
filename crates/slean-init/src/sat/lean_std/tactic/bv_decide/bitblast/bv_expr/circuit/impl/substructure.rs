@@ -1,9 +1,9 @@
 //! Std/Tactic/BVDecide/Bitblast/BVExpr/Circuit/Impl/Substructure.lean (Copyright (c) 2024 Lean
 //! FRO, LLC, Apache 2.0; spec 002 FR29): a `BVLogicalExpr` turned into an AIG with maximal subterm
-//! sharing. Its predicates are bitblasted through the term-level cache by `BVPred.bitblast`, which
-//! stays compiled (bv_decide bitblasts in slean-sat, so Std's circuits are cold: spec 002 FR29's
-//! end state runs them from their IR); its gates are slean-init's `AIG.mk*Cached` at `BVBit`
-//! (Std/Sat/AIG/Cached.lean, the functions this module's compiled code specializes).
+//! sharing. Its predicates are bitblasted through the term-level cache by `BVPred.bitblast`
+//! ([`super::pred`]: slean-sat's circuits on Lean's AIG and cache); its gates are slean-init's
+//! `AIG.mk*Cached` at `BVBit` (Std/Sat/AIG/Cached.lean, the functions this module's compiled
+//! code specializes).
 
 use crate::sat::lean_std::sat::aig::cached::{Builder, R};
 use crate::sat::lean_std::sat::aig::{cached_gates, r#if};
@@ -25,15 +25,13 @@ use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl:
 pub type BVLogicalExpr = BoolExpr<BVPred>;
 
 lean_obj::import! {
-    /// `BVPred.bitblast aig ⟨pred, cache⟩` (Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Pred).
-    fn bv_pred_bitblast(aig: AIG<BVBit>, input: Obj) -> Return = "l_Std_Tactic_BVDecide_BVPred_bitblast";
     /// `instDecidableEqBVBit`, the closure compiled code passes as `DecidableEq BVBit` (derived:
     /// spec 002 FR17 leaves it to lean-derive).
     pap fn inst_decidable_eq_bv_bit() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_instDecidableEqBVBit___boxed" / 2;
 }
 
 /// `Hashable BVBit` and `DecidableEq BVBit`: the cached builders' instances.
-fn instances() -> (Hashable<Obj>, Obj) {
+pub(super) fn instances() -> (Hashable<Obj>, Obj) {
     use lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_HASHABLE_BV_BIT;
     (
         Hashable::from_obj(INST_HASHABLE_BV_BIT.get().clone().into_obj()),
@@ -94,8 +92,7 @@ pub fn go(aig: AIG<BVBit>, expr: BVLogicalExpr, cache: Cache) -> Return {
         let mut r: R = loop {
             match expr.view() {
                 BoolExprView::Literal { a0 } => {
-                    let ret =
-                        bv_pred_bitblast(aig, structure([a0.clone().into_obj(), cache.into_obj()]));
+                    let ret = super::pred::bitblast_pred(aig, a0, cache);
                     let ep = Entrypoint::<BVBit>::from_obj(ret.result().clone());
                     aig = ep.aig().clone();
                     cache = ret.cache().clone();
@@ -167,9 +164,4 @@ pub fn go(aig: AIG<BVBit>, expr: BVLogicalExpr, cache: Cache) -> Return {
 pub fn bitblast(expr: BVLogicalExpr) -> Entrypoint<BVBit> {
     let ret = go(aig_empty(), expr, cache_empty());
     Entrypoint::from_obj(ret.result().clone())
-}
-
-/// A structure of object fields only (`WithCache`: constructor 0, no scalars).
-fn structure<const N: usize>(fields: [Obj; N]) -> Obj {
-    Obj::new_ctor(0, fields, 0).finish()
 }

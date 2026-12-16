@@ -1477,6 +1477,7 @@ Std.Tactic.BVDecide.BVExpr.replicate._override = sat::lean_std::tactic::bv_decid
 Std.Tactic.BVDecide.BVExpr.shiftLeft._override = sat::lean_std::tactic::bv_decide::bitblast::bv_expr::computed::shift_left_override
 Std.Tactic.BVDecide.BVExpr.shiftRight._override = sat::lean_std::tactic::bv_decide::bitblast::bv_expr::computed::shift_right_override
 Std.Tactic.BVDecide.BVExpr.arithShiftRight._override = sat::lean_std::tactic::bv_decide::bitblast::bv_expr::computed::arith_shift_right_override
+Std.Tactic.BVDecide.BVPred.bitblast = sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::pred::bitblast
 Std.Sat.AIG.toCNF.State.empty = sat::lean_std::sat::aig::cnf::empty
 Std.Sat.AIG.toCNF' = sat::lean_std::sat::aig::cnf::to_cnf_prime
 Std.Sat.AIG.toCNF = sat::lean_std::sat::aig::cnf::to_cnf
