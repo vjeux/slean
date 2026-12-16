@@ -17,6 +17,12 @@ enum Status {
     Diff,
 }
 
+/// The order two applications' `n` arguments are compared in (spec 014 FR35): last to first
+/// when `last_first` (Lean's `is_def_eq_args`; a list cell's tail), else first to last.
+fn arg_order(n: usize, last_first: bool) -> impl Iterator<Item = usize> {
+    (0..n).map(move |j| if last_first { n - 1 - j } else { j })
+}
+
 /// Which side of a lazy delta step waits for the other to unfold (spec 014 FR34).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Wait {
@@ -641,6 +647,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                             self.log(super::region::Undo::DeqFail(key));
                         }
                     }
+                    // Both sides unfold, both remembered (spec 014 FR35): one may land on the
+                    // other's earlier form (`uPtArrs[0]!` on `permArrs[0]!`).
+                    self.remember(past, false, *t_n, ht);
+                    self.remember(past, true, *s_n, hs);
                     *t_n = self.unfold_whnf_core(*t_n)?;
                     *s_n = self.unfold_whnf_core(*s_n)?;
                 }
@@ -736,9 +746,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
     }
 
-    /// The arguments of two applications with the same number of arguments, pairwise, first
-    /// to last (Lean goes last to first; this order lets a function argument be found equal,
-    /// and remembered, before the structures built from it are compared).
+    /// The arguments of two applications with the same number of arguments, pairwise, last to
+    /// first as Lean's `is_def_eq_args` (spec 014 FR35): the last arguments (an index, a list's
+    /// tail) tell two applications apart cheaply where the first ones (a whole array) may cost a
+    /// computation.
     fn def_eq_args(&mut self, t: V, s: V) -> R<bool> {
         let ta = self.args(t);
         let sa = self.args(s);
@@ -749,10 +760,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Some((c, _, k)) => self.relevant_args(c, k),
             None => u64::MAX,
         };
-        for (i, (&a, &b)) in ta.iter().zip(&sa).enumerate() {
+        for i in arg_order(ta.len(), true) {
             if i < 64 && mask >> i & 1 == 0 {
                 continue;
             }
+            let (a, b) = (ta[i], sa[i]);
             if !self.def_eq(a, b)? {
                 if crate::trace_delta() {
                     eprintln!(
@@ -899,15 +911,26 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         let ta = self.args(t);
         let sa = self.args(s);
-        let mask = match self.const_head(t) {
+        let head = self.const_head(t);
+        let mask = match head {
             Some((c, _, k)) => self.relevant_args(c, k),
             None => u64::MAX,
         };
-        for (i, (&a, &b)) in ta.iter().zip(&sa).enumerate() {
+        // A recursive type's constructor application (a list cell) compares its arguments last to
+        // first (spec 014 FR35): its last ones (the tail) tell it apart cheaply where its first
+        // ones may cost a computation. Other applications, structures' included, first to last as
+        // Lean's `is_def_eq_app` (all last to first costs Mathlib 4%, every constructor 1.5%).
+        let ctor = head.is_some_and(|(c, _, _)| match self.decl(c) {
+            Some(ConstantInfo::Ctor(cv)) => {
+                matches!(self.decl(cv.induct), Some(ConstantInfo::Induct(iv)) if iv.is_rec)
+            }
+            _ => false,
+        });
+        for i in arg_order(ta.len().min(sa.len()), ctor) {
             if i < 64 && mask >> i & 1 == 0 {
                 continue;
             }
-            if !self.def_eq(a, b)? {
+            if !self.def_eq(ta[i], sa[i])? {
                 return Ok(false);
             }
         }
@@ -1020,6 +1043,15 @@ mod tests {
         assert_eq!(past.len(), 1, "an abbreviation's application is remembered");
         let other = w.mk_nat_small(9);
         assert!(w.met_past(p, other, &past).expect("no error"));
+    }
+
+    /// spec 014 FR35: same-head arguments compare last to first (Lean's `is_def_eq_args`), and a
+    /// recursive type's constructor cell its tail first; others first to last.
+    #[test]
+    fn arguments_compare_last_to_first_where_the_tail_tells_them_apart() {
+        assert_eq!(super::arg_order(3, true).collect::<Vec<_>>(), [2, 1, 0]);
+        assert_eq!(super::arg_order(3, false).collect::<Vec<_>>(), [0, 1, 2]);
+        assert_eq!(super::arg_order(0, true).count(), 0);
     }
 
     /// spec 014 FR34: a side applying a built-in `Nat` operation waits while the other side applies
