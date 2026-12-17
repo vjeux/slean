@@ -2,13 +2,16 @@
 //! perf/OPPORTUNITIES.md's import-header pooling row, after the Kimina Lean Server,
 //! arXiv:2504.21230).
 //!
-//! The files are grouped by their header (their imports). Each group runs in one process: two
-//! different import sets in one process break environment extensions, whose initializers each
-//! import registers anew. That process imports the header once (`Lean.Elab.processHeaderCore`)
-//! and elaborates every file's commands on the imported environment (`Lean.Elab.process`, the
-//! command loop `lean` runs after the header) on tasks of Lean's thread pool, all of them
-//! sharing the environment by reference. A file's verdict is the one `lean <file>` gives: its
-//! errors, and whether a declaration uses `sorry`.
+//! The files are grouped by their header (their imports), and one worker process checks every
+//! group, one after another (spec 011 FR32): it imports each group's header once
+//! (`Lean.Elab.processHeaderCore`, through the environment loader, which keeps the process's
+//! imports and extends one when a header imports more modules after another's) and elaborates the
+//! group's files' commands on the imported environment (`Lean.Elab.process`, the command loop
+//! `lean` runs after the header) on tasks of Lean's thread pool, all of them sharing the
+//! environment by reference. Each environment sees what its own imports registered (environment
+//! extensions, spec 011 FR30; the registries initializers fill, FR32), as a process importing only
+//! that header does. A file's verdict is the one `lean <file>` gives: its errors, and whether a
+//! declaration uses `sorry`.
 
 use lean_obj::{LString, Nat, Obj, Shared, Value};
 use lean_types::Option as LOption;
@@ -68,7 +71,7 @@ static KERNEL_REPLAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 /// stopped, and the file that took it there found as a crash's is (spec 033 FR11).
 static MEMORY_LIMIT_KB: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// Worker processes started (one per header group, more after a crash or a limit).
+/// Worker processes started (one for the batch, more after a crash or a limit).
 static WORKERS: AtomicUsize = AtomicUsize::new(0);
 
 /// How often a worker's memory is read against `--memory-limit-mb`.
@@ -195,17 +198,21 @@ fn run(args: &[String]) -> Result<i32, String> {
         run_here(snippets, jobs)?;
         return Ok(0);
     } else {
-        // One worker process per header group, one after another (each uses every core).
+        // One worker process for every header group (spec 011 FR32), the groups one after
+        // another (each uses every core): the files in group order, each group's header imported
+        // once.
         let mut results: Vec<Option<Json>> = (0..n).map(|_| None).collect();
         let mut snippets: Vec<Option<Snippet>> = snippets.into_iter().map(Some).collect();
-        for (_, idx) in &groups {
-            let group: Vec<Snippet> = idx
-                .iter()
-                .map(|&i| snippets[i].take().expect("once"))
-                .collect();
-            for (i, r) in idx.iter().zip(run_worker_process(&group, jobs, timeout)?) {
-                results[*i] = Some(r);
-            }
+        let order: Vec<usize> = groups
+            .iter()
+            .flat_map(|(_, idx)| idx.iter().copied())
+            .collect();
+        let files: Vec<Snippet> = order
+            .iter()
+            .map(|&i| snippets[i].take().expect("once"))
+            .collect();
+        for (i, r) in order.iter().zip(run_worker_process(&files, jobs, timeout)?) {
+            results[*i] = Some(r);
         }
         results
             .into_iter()
@@ -277,7 +284,8 @@ fn read_snippets(input: &str) -> Result<Vec<Snippet>, String> {
     Ok(out)
 }
 
-/// Runs a header group in child processes (`slean verify-batch --worker`), so that a file that
+/// Runs the batch's files (its header groups in order) in child processes (`slean verify-batch
+/// --worker`), so that a file that
 /// brings its process down (a stack overflow, an abort) takes no other file with it: a worker
 /// reports each file as it starts and finishes; when it dies, the files it had not started run
 /// in a new worker, and the files it was running run one at a time in another, where the file
@@ -693,7 +701,7 @@ fn split_header(code: &str, file_name: &str) -> Result<Split, String> {
     })
 }
 
-/// The worker's Lean `main`: the header imported once, the files elaborated on the pool.
+/// The worker's Lean `main`: each group's header imported once, its files elaborated on the pool.
 fn worker_main(_args: Obj) -> Result<Obj, Obj> {
     let (snippets, jobs) = {
         let mut job = JOB.get().expect("set").lock().expect("job");
@@ -726,45 +734,64 @@ fn worker_main(_args: Obj) -> Result<Obj, Obj> {
             .clone(),
         lean_types::Boxed::new(true),
     );
-    let results: Vec<Option<Json>> = match import_header(&snippets[0].code, &opts) {
-        Err(e) => snippets
-            .iter()
-            .enumerate()
-            .map(|(i, s)| {
-                let r = failure(&s.id, &e, 0.0);
-                emit(&json!({"done": i, "result": r}));
-                Some(r)
-            })
-            .collect(),
-        Ok(env) => {
-            let work = Arc::new(Work {
-                snippets,
-                env: Shared::new(env),
-                opts: Shared::new(opts),
-                next: AtomicUsize::new(0),
-                results: Mutex::new((0..n).map(|_| None).collect()),
-            });
-            let tasks: Vec<lean_types::Task<Obj>> = (0..jobs.min(n))
-                .map(|_| {
-                    let w = work.clone();
-                    let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
-                        w.drain();
-                        lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
-                    });
-                    let t = slean_init::system::init::system::io::io_as_task(
-                        act.into_obj(),
-                        Nat::small(PRIO_MAX),
-                    );
-                    lean_types::Task::from_obj(t.into_obj())
-                })
-                .collect();
-            for t in &tasks {
-                t.get();
-            }
-            let r = std::mem::take(&mut *work.results.lock().expect("results"));
-            r
+    // the files by header, in the order of their groups' first files
+    let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
+    for (i, s) in snippets.iter().enumerate() {
+        let k = header_key(&s.code);
+        match groups.iter_mut().find(|(g, _)| *g == k) {
+            Some((_, idx)) => idx.push(i),
+            None => groups.push((k, vec![i])),
         }
-    };
+    }
+    let mut results: Vec<Option<Json>> = (0..n).map(|_| None).collect();
+    let mut snippets: Vec<Option<Snippet>> = snippets.into_iter().map(Some).collect();
+    for (_, idx) in groups {
+        let group: Vec<Snippet> = idx
+            .iter()
+            .map(|&i| snippets[i].take().expect("once"))
+            .collect();
+        match import_header(&group[0].code, &opts) {
+            Err(e) => {
+                for (s, &i) in group.iter().zip(&idx) {
+                    let r = failure(&s.id, &e, 0.0);
+                    emit(&json!({"done": i, "result": r}));
+                    results[i] = Some(r);
+                }
+            }
+            Ok(env) => {
+                let m = group.len();
+                let work = Arc::new(Work {
+                    snippets: group,
+                    ids: idx.clone(),
+                    env: Shared::new(env),
+                    opts: Shared::new(opts.clone()),
+                    next: AtomicUsize::new(0),
+                    results: Mutex::new((0..m).map(|_| None).collect()),
+                });
+                let tasks: Vec<lean_types::Task<Obj>> = (0..jobs.min(m))
+                    .map(|_| {
+                        let w = work.clone();
+                        let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
+                            w.drain();
+                            lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
+                        });
+                        let t = slean_init::system::init::system::io::io_as_task(
+                            act.into_obj(),
+                            Nat::small(PRIO_MAX),
+                        );
+                        lean_types::Task::from_obj(t.into_obj())
+                    })
+                    .collect();
+                for t in &tasks {
+                    t.get();
+                }
+                let r = std::mem::take(&mut *work.results.lock().expect("results"));
+                for (r, &i) in r.into_iter().zip(&idx) {
+                    results[i] = r;
+                }
+            }
+        }
+    }
     if let Some(job) = JOB.get().expect("set").lock().expect("job").as_mut() {
         job.results = results;
     }
@@ -779,6 +806,9 @@ fn import_header(
     code: &str,
     opts: &lean_types::lean::data::options::Options,
 ) -> Result<lean_types::lean::environment::LeanEnvironment, String> {
+    // Each import clears the flag a cold process sets once at start, whether it succeeds or not
+    // (`withImporting`): set again for every group's header.
+    slean_lean::data::util::importing_flag::enable_initializers_execution();
     let split = split_header(code, "<batch>")?;
     let imports = slean_lean::elab::import::header_to_imports(split.header.clone(), true);
     let is_module = header_key(code).starts_with("module");
@@ -812,7 +842,7 @@ fn import_header(
     if !errors.is_empty() {
         return Err(format!("header: {}", errors.join("; ")));
     }
-    // Each import clears the flag a cold process sets once at start.
+    // and for the files' commands, which may import too (`#eval` of `importModules`)
     slean_lean::data::util::importing_flag::enable_initializers_execution();
     Ok(env)
 }
@@ -820,6 +850,8 @@ fn import_header(
 /// The files of a group, handed out in order to the pool's tasks.
 struct Work {
     snippets: Vec<Snippet>,
+    /// Each file's index among the worker's files (what its reports name).
+    ids: Vec<usize>,
     env: Shared<lean_types::lean::environment::LeanEnvironment>,
     opts: Shared<lean_types::lean::data::options::Options>,
     next: AtomicUsize,
@@ -833,14 +865,14 @@ impl Work {
             let Some(s) = self.snippets.get(i) else {
                 return;
             };
-            emit(&json!({"start": i}));
+            emit(&json!({"start": self.ids[i]}));
             // spec 006 FR13: each file in its own elaboration session, so that it starts with none
             // of the last file's memos on this thread.
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 slean_lean::session::ElabSession::run(|| self.check(i, s))
             }))
             .unwrap_or_else(|_| failure(&s.id, "internal error (panic)", 0.0));
-            emit(&json!({"done": i, "result": r}));
+            emit(&json!({"done": self.ids[i], "result": r}));
             self.results.lock().expect("results")[i] = Some(r);
         }
     }

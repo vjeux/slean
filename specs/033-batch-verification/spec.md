@@ -11,7 +11,7 @@ Reinforcement learning on proofs checks thousands of independent small files: th
 ## Requirements
 
 - **FR1 — Command.** `slean verify-batch [IN | -] [--out OUT] [--jobs N] [--timeout-ms T] [--forbid-axioms] [--kernel-replay] [--strict] [--memory-limit-mb M]` MUST read one JSON object per line, `{id, code}` or `{id, path}`, and write one JSON line per input, in input order: `{id, ok, errors, sorry, axioms, messages, elapsedMs}`. `messages` are `{severity, line, column, text}`, lines counted in the whole file. A summary goes to stderr.
-- **FR2 — Header groups.** Files MUST be grouped by their header: the leading `module`, `prelude` and `import` lines, comments and blank lines skipped. Each group MUST run in one process (a child `slean verify-batch --worker`, FR6), because an import's initializers register environment extensions that an earlier import set's environments do not know. That process imports the group's header once (`Lean.Elab.processHeaderCore`, as `lean` does).
+- **FR2 — Header groups.** Files MUST be grouped by their header: the leading `module`, `prelude` and `import` lines, comments and blank lines skipped. One worker process (a child `slean verify-batch --worker`, FR6) MUST check every group, one after another, importing each group's header once (`Lean.Elab.processHeaderCore`, as `lean` does) through the environment loader (spec 011 FR32: kept imports, and the extension in memory of a header importing more modules after another's); each environment MUST see only what its own imports registered (environment extensions, spec 011 FR30; the registries initializers fill, spec 011 FR32), as a process importing only that header does.
 - **FR3 — Elaboration.** Each file's commands MUST be elaborated on its group's imported environment by `Lean.Elab.process`, the command loop `lean` runs after the header, with the options `lean` runs a file with (`internal.cmdlineSnapshots` and `Elab.async` on), on up to `--jobs` (default: the machine's parallelism) tasks of Lean's thread pool. Files are independent: a declaration of one file is not visible in another.
 - **FR4 — Verdict.** `errors` MUST count the file's error messages, `sorry` MUST say whether a "declaration uses `sorry`" warning was logged, and `ok` MUST mean neither. A header that fails to import MUST fail every file of its group with the import's error.
 - **FR5 — Agreement.** For every file of the end-to-end batch and of the Mathlib benchmark, the verdict (an error, a `sorry`, `ok`) MUST equal the reference Lean's on the file.
@@ -44,9 +44,11 @@ Reinforcement learning on proofs checks thousands of independent small files: th
 
 The coordinator gave the perf-snapshot track the import-header pooling row (spec 002 DEC-9 lists the optimization tracks) on Dec 12, 2026. perf-daemon's `slean daemon` (spec 030) already reuses an imported header across consecutive checks; it serves one request at a time and records what incremental builds need, so batch verification is a separate command, agreed with perf-daemon. Dec 12, 2026.
 
-### DEC-2 — In process, on the pool, one process per header
+### DEC-2 — In process, on the pool, one process for every header
 
-A file's commands run on tasks of one process sharing the imported environment, instead of a pool of REPL processes each holding its own copy: the environment is the memory and the import is the time. Two different import sets never share a process (FR2). Files run on Lean's thread pool, whose threads live on, as the snapshot RPC's candidates do (spec 032 FR3). Dec 12, 2026.
+A file's commands run on tasks of one process sharing the imported environment, instead of a pool of REPL processes each holding its own copy: the environment is the memory and the import is the time. Files run on Lean's thread pool, whose threads live on, as the snapshot RPC's candidates do (spec 032 FR3). Dec 12, 2026.
+
+Until Dec 17, 2026, two different import sets never shared a process: an import's initializers registered environment extensions and registry entries that the other import set's environments then saw. With them scoped by import closure (spec 011 FR30, FR32), one worker checks every group (spec 011 FR32's unified environment loader: a header importing more modules after another's extends that import in memory instead of a new process importing it from scratch). Dec 17, 2026.
 
 ## Open questions
 
