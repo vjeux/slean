@@ -83,11 +83,222 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         rustfmt(chunk)?;
     }
     write_tests(&sections)?;
+    let callers = rewrite_derived_callers(&modules)?;
     println!(
-        "migrate-types-to-macro: {} modules ({types} types) moved to crates/lean-types/src; now run `cargo xtask abi-gen --safe`",
+        "migrate-types-to-macro: {} modules ({types} types) moved to crates/lean-types/src, {callers} calls of their derived functions moved to the derive's; now run `cargo xtask abi-gen --safe`",
         modules.len()
     );
     Ok(())
+}
+
+/// The runtime a crate's derived functions run on, from that crate (as the port lists name it).
+fn derive_rt_of(krate: &str) -> &'static str {
+    match krate {
+        "slean-init" => "crate::derive_rt::Rt",
+        "slean-lean" => "crate::data::derive_rt::Rt",
+        _ => "::slean_lean::data::derive_rt::Rt",
+    }
+}
+
+/// The `.rs` files under `dir`, recursively, but `gen/` directories.
+fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            if p.file_name().is_some_and(|n| n != "gen") {
+                rust_files(&p, out);
+            }
+        } else if p.extension().is_some_and(|x| x == "rs") {
+            out.push(p);
+        }
+    }
+}
+
+/// The generated derived functions, by crate and Rust name: their declaration, and whether they
+/// return an object.
+type OldFns = std::collections::HashMap<(String, String), (String, bool)>;
+/// The derive's functions, by declaration: module path, Rust name, extra generics, whether they
+/// return an object.
+type NewFns = std::collections::HashMap<String, (String, String, usize, bool)>;
+
+/// [`rewrite_derived_callers`] on one file of crate `krate`: the text, and how many calls moved.
+fn rewrite_calls(text: &str, krate: &str, old: &OldFns, new_fns: &NewFns) -> (String, usize) {
+    let mut count = 0;
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(i) = rest.find("derived::") {
+        // The path before `derived::`: which crate's derived module.
+        let before = &rest[..i];
+        let start = before
+            .rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == ':'))
+            .map_or(0, |j| j + 1);
+        let prefix = &before[start..];
+        let target = match prefix.trim_start_matches("::") {
+            "crate::" => Some(krate.to_string()),
+            "slean_init::" => Some("slean-init".to_string()),
+            "slean_lean::" => Some("slean-lean".to_string()),
+            _ => None,
+        };
+        let after = &rest[i + "derived::".len()..];
+        let name: String = after
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        let hit = target
+            .and_then(|t| old.get(&(t, name.clone())))
+            .and_then(|(d, old_obj)| new_fns.get(d).map(|n| (n, *old_obj)));
+        match hit {
+            Some(((rel, rust, extra, new_obj), old_obj)) => {
+                out.push_str(&rest[..start]);
+                let path = format!(
+                    "::lean_types::{rel}::{rust}::<{}{}>",
+                    derive_rt_of(krate),
+                    ", _".repeat(*extra)
+                );
+                let tail = &after[name.len()..];
+                // A call whose generated function returned an object, of a typed function
+                // now: the object of its result, as before.
+                let mut args_end = None;
+                if old_obj && !new_obj && tail.starts_with('(') {
+                    let mut depth = 0i32;
+                    for (j, c) in tail.char_indices() {
+                        match c {
+                            '(' | '[' | '{' => depth += 1,
+                            ')' | ']' | '}' => {
+                                depth -= 1;
+                                if depth == 0 {
+                                    args_end = Some(j + 1);
+                                    break;
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                match args_end {
+                    Some(end) => {
+                        out.push_str(&format!(
+                            "::lean_obj::Value::into_obj({path}{})",
+                            &tail[..end]
+                        ));
+                        rest = &tail[end..];
+                    }
+                    None => {
+                        out.push_str(&path);
+                        rest = tail;
+                    }
+                }
+                count += 1;
+            }
+            None => {
+                out.push_str(&rest[..i + "derived::".len()]);
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    (out, count)
+}
+
+/// spec 016 FR69: the ports that call a migrated module's derived functions by their generated
+/// names (`crate::derived::f`, `slean_init::derived::f`) call the derive's instead,
+/// `::lean_types::<module>::<f>::<RT, _ × extra>` (the calling crate's runtime). Returns the
+/// number of calls moved.
+fn rewrite_derived_callers(modules: &[String]) -> Result<usize, String> {
+    use lean_export_abi::derived::DerivedKind;
+    // The derive's functions, by declaration.
+    let mut new_fns = NewFns::default();
+    for m in modules {
+        let Some(file) = migrated_file(m) else {
+            continue;
+        };
+        let text =
+            std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let parsed = syn::parse_file(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+        let rel = lean_abi_gen::types::module_path(m);
+        for item in &parsed.items {
+            for e in lean_export_abi::derived::exports(item)
+                .map_err(|e| format!("{}: {e}", file.display()))?
+            {
+                if let DerivedKind::Fn { rust, extra } = e.kind {
+                    let out = match &e.sig.output {
+                        syn::ReturnType::Type(_, t) => t.to_token_stream().to_string(),
+                        syn::ReturnType::Default => String::new(),
+                    };
+                    let obj = out.replace(' ', "").trim_start_matches("::") == "lean_obj::Obj";
+                    new_fns.insert(e.lean, (rel.clone(), rust.to_string(), extra, obj));
+                }
+            }
+        }
+    }
+    let mut old = OldFns::default();
+    let crates: Vec<PathBuf> = std::fs::read_dir("crates")
+        .map_err(|e| format!("crates: {e}"))?
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    for dir in &crates {
+        let krate = dir
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let Ok(rd) = std::fs::read_dir(dir.join("src/gen/derived")) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let Ok(text) = std::fs::read_to_string(e.path()) else {
+                continue;
+            };
+            // Each function's doc names its declaration: `/// `Lean.X`...` then `pub fn f`.
+            let mut decl: Option<String> = None;
+            for (at, line) in text.lines().enumerate() {
+                let l = line.trim();
+                if let Some(d) = l.strip_prefix("/// `") {
+                    decl = d.split('`').next().map(str::to_string);
+                } else if let Some(rest) = l.strip_prefix("pub fn ") {
+                    let f: String = rest
+                        .chars()
+                        .take_while(|c| c.is_alphanumeric() || *c == '_')
+                        .collect();
+                    // Its signature, up to its body (a `lean_elim!` one ends with `;`: an object).
+                    let sig: String = text.lines().skip(at).take(6).collect::<Vec<_>>().join(" ");
+                    let sig = sig.split('{').next().unwrap_or_default().replace(' ', "");
+                    let obj = sig.ends_with("->lean_obj::Obj") || sig.contains(");");
+                    if let Some(d) = decl.take() {
+                        old.insert((krate.clone(), f), (d, obj));
+                    }
+                } else if !l.starts_with("///") && !l.starts_with("#[") {
+                    decl = None;
+                }
+            }
+        }
+    }
+    let mut count = 0;
+    for dir in &crates {
+        let krate = dir
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let mut files = Vec::new();
+        rust_files(&dir.join("src"), &mut files);
+        for file in files {
+            let Ok(text) = std::fs::read_to_string(&file) else {
+                continue;
+            };
+            if !text.contains("derived::") {
+                continue;
+            }
+            let (out, n) = rewrite_calls(&text, &krate, &old, &new_fns);
+            if n > 0 {
+                count += n;
+                std::fs::write(&file, out).map_err(|e| format!("{}: {e}", file.display()))?;
+            }
+        }
+    }
+    Ok(count)
 }
 
 /// The file of module `rel` (`lean::message`) under `root`.
@@ -2294,6 +2505,48 @@ pub enum TraceResult { Success, Failure, Error }
                 "crate::Option<crate::Boxed<TraceResult,>,>",
             );
         verify_text("Lean.Message", view, &laid_out, "message.rs").unwrap();
+    }
+
+    /// spec 016 FR69: a port's call of a migrated module's generated derived function becomes the
+    /// derive's, with the calling crate's runtime and the function's extra generics; a call whose
+    /// generated function returned an object takes the object of the typed result; other
+    /// functions stay.
+    #[test]
+    fn calls_of_generated_derived_functions_move_to_the_derive() {
+        let mut old = OldFns::default();
+        old.insert(
+            ("slean-lean".into(), "lean_inst_beq_foo_beq".into()),
+            ("Lean.instBEqFoo.beq".into(), false),
+        );
+        old.insert(
+            ("slean-init".into(), "inst_from_json_bar_from_json".into()),
+            ("instFromJsonBar.fromJson".into(), true),
+        );
+        let mut new_fns = NewFns::default();
+        new_fns.insert(
+            "Lean.instBEqFoo.beq".into(),
+            ("lean::foo".into(), "lean_inst_beq_foo_beq".into(), 0, false),
+        );
+        new_fns.insert(
+            "instFromJsonBar.fromJson".into(),
+            (
+                "init::bar".into(),
+                "inst_from_json_bar_from_json".into(),
+                2,
+                false,
+            ),
+        );
+        let text = "let a = crate::derived::lean_inst_beq_foo_beq(&x, &y);\n\
+                    let b = slean_init::derived::inst_from_json_bar_from_json(i, (j));\n\
+                    let c = crate::derived::other(z);\n";
+        let (out, n) = rewrite_calls(text, "slean-lean", &old, &new_fns);
+        assert_eq!(n, 2);
+        assert_eq!(
+            out,
+            "let a = ::lean_types::lean::foo::lean_inst_beq_foo_beq::<crate::data::derive_rt::Rt>(&x, &y);\n\
+             let b = ::lean_obj::Value::into_obj(::lean_types::init::bar::inst_from_json_bar_from_json::<crate::data::derive_rt::Rt, _, _>(i, (j)));\n\
+             let c = crate::derived::other(z);\n"
+        );
     }
 
     /// spec 016 FR68: a migrated module names its own items without its path, but its child
