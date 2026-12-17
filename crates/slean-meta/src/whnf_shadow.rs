@@ -641,8 +641,6 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         chk: &mut slean_kernel::Checker<'_, Self>,
         t: ExprId,
     ) -> slean_kernel::R<Vec<NameId>> {
-        // `tryUnificationHints`' `getRecordedHints`.
-        note_native_read(READ_HINTS);
         let mut tree = match chk.ctx.hint_tree.take() {
             Some(t) => t,
             None => {
@@ -658,7 +656,6 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     }
 
     fn exponent_threshold(chk: &mut slean_kernel::Checker<'_, Self>) -> u64 {
-        note_native_read(READ_EXPONENT_THRESHOLD);
         chk.ctx
             .note_recorded_read(slean_meta_arena::RecordedRead::ExponentiationThreshold);
         chk.ctx.exponent_threshold
@@ -2200,14 +2197,14 @@ pub fn is_def_eq(
         let reads = NATIVE_READS.with(|r| r.replace(0));
         match p {
             Some(Promotion::Answer(b, wb)) => {
-                record_native_reads(m, reads)?;
+                synth_shadow::record_search_deps(m.inner_mut(), reads)?;
                 if let Some(wb) = wb {
                     apply_write_back(m, wb);
                 }
                 return Ok(b);
             }
             Some(Promotion::Stuck) => {
-                record_native_reads(m, reads)?;
+                synth_shadow::record_search_deps(m.inner_mut(), reads)?;
                 return crate::basic_misc::throw_is_def_eq_stuck();
             }
             Some(Promotion::Fallback(_)) | None => {}
@@ -2258,30 +2255,10 @@ fn small_question(t: &Expr, s: &Expr) -> bool {
     t.approx_depth() < NATIVE_MIN_DEPTH && s.approx_depth() < NATIVE_MIN_DEPTH
 }
 
-/// What a native answer read that Meta records as it reads it (`getRecordedHints`,
-/// `getRecordedOption`): an enclosing type class search keeps it among its cache entry's
-/// dependencies ([`record_native_reads`]).
-const READ_HINTS: u8 = 1;
-const READ_EXPONENT_THRESHOLD: u8 = 2;
-
 thread_local! {
+    /// The reads the last promoted answer noted ([`slean_meta_arena::RecordedRead`] bits): Meta
+    /// records them as its own reads would, for an enclosing type class search's cache entry.
     static NATIVE_READS: Cell<u8> = const { Cell::new(0) };
-}
-
-fn note_native_read(what: u8) {
-    NATIVE_READS.with(|r| r.set(r.get() | what));
-}
-
-/// Records for Meta what the native answer read ([`READ_HINTS`], ...), as Meta's own reads
-/// record it.
-fn record_native_reads(m: &mut MetaM<'_>, reads: u8) -> crate::imports::MetaResult<()> {
-    if reads & READ_HINTS != 0 {
-        crate::unification_hint::record_hints_access(m.inner_mut())?;
-    }
-    if reads & READ_EXPONENT_THRESHOLD != 0 {
-        crate::synth_instance::get_recorded_option_raw(m.inner_mut(), N_EXPONENT_THRESHOLD.get())?;
-    }
-    Ok(())
 }
 
 /// Whether Meta's own engine must answer: a trace of `isDefEq` or diagnostics are on (the native
@@ -3327,6 +3304,10 @@ fn shadow_question_on(
     if let Want::Native(_) = want {
         // The native engine answers for Meta: its effects written back on `true`.
         let res = slean_meta_arena::defeq::is_def_eq(chk, id, rid);
+        {
+            use slean_meta_arena::ArenaCtx as _;
+            NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
+        }
         let promotion = match res {
             Ok(false) => Promotion::Answer(false, None),
             Ok(true) => match write_back(chk, dec) {

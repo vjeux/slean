@@ -1480,7 +1480,7 @@ fn unify_holds(chk: &slean_kernel::Checker<'_, MetaCtx>, memo: &mut SynthMemo, t
 /// `getRecordedOption` (`backward.synthInstance.canonInstances`, `synthInstance.maxSize`,
 /// `maxSynthPendingDepth`, `exponentiation.threshold`) and the unification hints' generation, so
 /// its cache entry depends on what Lean's would (spec 020 FR6, FR10).
-fn record_search_deps(
+pub(crate) fn record_search_deps(
     c: &mut slean_core::rt::core_m::CoreM<'_>,
     reads: u8,
 ) -> crate::prelude::MetaResult<()> {
