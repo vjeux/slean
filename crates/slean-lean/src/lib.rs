@@ -38,7 +38,7 @@ pub mod tactic_meta;
 /// its 17,000 slots again) after the merge.
 pub fn entry_points() -> Vec<*const ()> {
     crate::core::config_elab::register(crate::elab::config_eval::engine::elab_config_plain);
-    let mut v = crate::exports::entry_points();
+    let mut v = crate::module_init::entry_points();
     v.extend(crate::meta::level_params::hook_entries::entry_points());
     v.extend(crate::elab_decl::selftest::probes());
     v.extend(crate::sym::selftest::probes());
@@ -54,10 +54,9 @@ pub fn entry_points() -> Vec<*const ()> {
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
 #[path = "gen/derived/mod.rs"]
 pub mod derived;
-#[path = "gen/exports.rs"]
-pub mod exports;
 #[path = "gen/lean_globals.rs"]
 pub mod lean_globals;
+pub mod module_init;
 
 // spec 016 FR67: the lines of this crate's port list that name no function of its own.
 lean_obj::lean_ports! {
