@@ -613,7 +613,10 @@ pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: Nat) -> Comm
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
     let r = (|| -> CommandResult<()> {
-        crate::elab::command::elab_command(m, get_arg(&choice_stx, &i))?;
+        crate::elab::command::elab_command(
+            m,
+            slean_init::core_data::init::prelude::syntax_get_arg(&choice_stx, &i),
+        )?;
 
         use lean_types::lean::elab::info_tree::types::{
             ChoiceResolutionInfo, ChoiceResolutionInfoApi, Info, InfoApi,
@@ -1187,8 +1190,9 @@ pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
             use lean_types::lean::doc_string::add::{
                 VersoDocstringMarkupView, VersoDocstringViewApi as _,
             };
-            let view =
-                lean_calls::lean::doc_string::add::of(&TSyntax::from_obj(stx.clone().into_obj()));
+            let view = crate::doc::doc_string::add::verso_docstring_view_of(&TSyntax::from_obj(
+                stx.clone().into_obj(),
+            ));
             match view.markup().view() {
                 VersoDocstringMarkupView::ParseFailure { .. } => {
                     let view = lean_obj::Shared::new(view.clone());
@@ -1942,20 +1946,20 @@ pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     let id = arg(&stx, 1);
     let ns = get_scope(m)?.curr_namespace().clone();
-    let k = lean_obj::Shared::new(lean_calls::init::prelude::get_id(&id));
+    let k = lean_obj::Shared::new(slean_init::core_data::init::prelude::syntax_get_id(&id));
     let ns = lean_obj::Shared::new(ns);
     let kind: Name = lift_core_r(m, move |m| {
         crate::elab::log::check_syntax_node_kind_at_namespaces(m, k.get(), ns.get())
     })?;
-    let str_lit = |s: &Syntax| lean_calls::init::meta::defs::is_str_lit_q(s);
+    let str_lit = |s: &Syntax| slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(s);
     let a2 = arg(&stx, 2);
-    let text_q = if lean_calls::init::meta::defs::is_none(&a2) {
+    let text_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&a2) {
         LOption::none()
     } else {
         str_lit(&arg(&a2, 0))
     };
     let a3 = arg(&stx, 3);
-    let since_q = if lean_calls::init::meta::defs::is_none(&a3) {
+    let since_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&a3) {
         LOption::none()
     } else {
         str_lit(&arg(&a3, 3))

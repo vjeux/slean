@@ -18,7 +18,7 @@ pub fn none() -> WhereFinallyView {
 /// `WhereFinallyView.isNone o := o.ref.isMissing && o.tactic.raw.isMissing`
 pub fn is_none(o: &WhereFinallyView) -> bool {
     slean_init::core_data::init::prelude::syntax_is_missing(o.r#ref())
-        && is_missing(o.tactic().raw())
+        && slean_init::core_data::init::prelude::syntax_is_missing(o.tactic().raw())
 }
 
 fn arg(stx: &Syntax, i: usize) -> Syntax {

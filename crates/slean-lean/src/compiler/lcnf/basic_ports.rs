@@ -2196,9 +2196,12 @@ pub mod entries {
         let big = |n: &Nat| n.to_u64().map_or(u128::MAX, u128::from);
         let is_ref = !info.size().is_zero() || !info.usize().is_zero() || !info.ssize().is_zero();
         let name = || {
-            lean_calls::init::data::to_string::name::to_string(info.name().clone(), true)
-                .as_str()
-                .to_string()
+            slean_init::core_data::init::data::to_string::name::name_to_string(
+                info.name().clone(),
+                true,
+            )
+            .as_str()
+            .to_string()
         };
         let max_objs = big(crate::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS.get());
         let problem = if big(info.cidx())

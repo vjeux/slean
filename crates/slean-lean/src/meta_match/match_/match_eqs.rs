@@ -877,8 +877,12 @@ pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<Ma
         let map: lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, MatchEqns> =
             Value::from_obj(s.map().clone());
         let found = crate::data::data::persistent_hash_map::find_q(
-            lean_calls::init::prelude::INST_B_EQ.get().clone(),
-            lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone(),
+            slean_init::lean_globals::init::prelude::INST_B_EQ
+                .get()
+                .clone(),
+            slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
+                .get()
+                .clone(),
             &map,
             match_decl_name.clone(),
         );

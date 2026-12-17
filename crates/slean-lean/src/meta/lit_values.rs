@@ -457,7 +457,7 @@ crate::static_name! {
 /// `(n : Rat)`: Rat's `NatCast` instance (the instance object is the function).
 fn nat_to_rat(n: Nat) -> lean_types::init::data::rat::basic::Rat {
     let f = lean_obj::closure::Closure::from_obj(lean_obj::Value::into_obj(
-        lean_calls::init::data::rat::basic::INST_NAT_CAST
+        slean_init::lean_globals::init::data::rat::basic::INST_NAT_CAST
             .get()
             .clone(),
     ));

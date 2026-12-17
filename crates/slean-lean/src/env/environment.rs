@@ -1723,7 +1723,7 @@ fn instantiate_val_type(c: &ConstantVal, ls: &List<Level>) -> Expr {
 pub fn instantiate_level_params_call(e: &Expr, ps: &List<Name>, us: &List<Level>) -> Expr {
     use lean_calls::lean::util::instantiate_level_params::instantiate_level_params;
 
-    instantiate_level_params(e, ps.clone(), us.clone())
+    crate::meta::level_params::exports::instantiate_level_params(e, ps.clone(), us.clone())
 }
 /// `ConstantInfo.instantiateTypeLevelParams c ls`.
 pub fn instantiate_type_level_params(
@@ -4962,8 +4962,10 @@ pub fn realize_const(
     if !are_realizations_enabled_for_const(&env, &for_const) {
         return Err(ext_io_user_error(&format!(
             "trying to realize `{}` but `enableRealizationsForConst` must be called for `{}` first",
-            lean_calls::init::data::to_string::name::to_string(const_name, true).as_str(),
-            lean_calls::init::data::to_string::name::to_string(for_const, true).as_str()
+            slean_init::core_data::init::data::to_string::name::name_to_string(const_name, true)
+                .as_str(),
+            slean_init::core_data::init::data::to_string::name::name_to_string(for_const, true)
+                .as_str()
         )));
     }
 
@@ -5178,7 +5180,8 @@ pub fn replay_kernel_port(
                 let msg = format!(
                     "PANIC at _private.Lean.Environment.0.Lean.Environment.replayConsts.replayKernel \
                      Lean.Environment:2968:17: {} must be definition/theorem",
-                    lean_calls::init::data::to_string::name::to_string(name, true).as_str()
+                    slean_init::core_data::init::data::to_string::name::name_to_string(name, true)
+                        .as_str()
                 );
                 let inh_k = lean_types::init::prelude::Inhabited::<KernelEnvironment>::from_obj(
                     kenv.clone().into_obj(),

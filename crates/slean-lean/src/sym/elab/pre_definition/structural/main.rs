@@ -782,7 +782,7 @@ fn structural_recursion_v436(
             m.inner_mut().inner_mut(),
             p.clone(),
         )?;
-        let r = pb::add_non_rec(
+        let r = crate::elab::pre_definition::basic::add_non_rec(
             m,
             doc_ctx.clone(),
             p,

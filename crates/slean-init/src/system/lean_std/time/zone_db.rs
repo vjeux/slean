@@ -687,7 +687,7 @@ fn id_from_path(p: &FilePath) -> String {
 
 /// `TZdb.parseTZIfFromDisk path id`.
 fn parse_tzif_from_disk(p: &FilePath, id: &str) -> IoResult<ZoneRules> {
-    let Ok(binary) = lean_calls::init::system::io::read_bin_file(p) else {
+    let Ok(binary) = crate::system::init::system::io::read_bin_file(p) else {
         return Err(user_error(&format!(
             "unable to locate {id} in the local timezone database at '{}'",
             p.to_string().as_str()

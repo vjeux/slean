@@ -104,7 +104,7 @@ pub fn verso_docstring_markup_stx(m: &VersoDocstringMarkup) -> Syntax {
 pub fn verso_docstring_view_of(doc_comment: &TSyntax) -> VersoDocstringView {
     let body = ds::arg(doc_comment.raw(), 1);
     let first = ds::arg(&body, 0);
-    let markup = if lean_calls::init::prelude::is_of_kind(
+    let markup = if slean_init::core_data::init::prelude::syntax_is_of_kind(
         first.clone(),
         crate::lean_globals::lean::doc_string::syntax::PARSE_FAILURE_KIND.get(),
     ) {

@@ -828,7 +828,7 @@ pub fn run_and_collect_messages(m: &mut CommandM<'_>, cmd: Syntax) -> CoreResult
         // `withReader ({ · with snap? := none })`
         let ctx = m.ctx().clone().with_snap_q(lean_types::Option::none());
         m.with_ctx(&ctx, |m| {
-            lean_calls::lean::elab::command::elab_command_top_level(m, cmd)
+            crate::elab::command::elab_command_top_level(m, cmd)
         })?;
         let tasks = m.with_state(|s| s.snapshot_tasks().clone());
         let mut from_tasks = empty();
@@ -868,7 +868,7 @@ pub fn run_and_collect_messages(m: &mut CommandM<'_>, cmd: Syntax) -> CoreResult
 
 /// `logException ex` in `CommandElabM`.
 fn log_exception(m: &mut CommandM<'_>, ex: Exception) -> CoreResult<()> {
-    lean_calls::lean::elab::command::log_exception_at_run_linters(m, ex).map(|_| ())
+    crate::elab::command::log_exception_spec(m, ::lean_obj::retype(ex)).map(|_| ())
 }
 
 /// `elabPostprocessTraces` (`@[command_elab postprocessTracesCmd]`): `postprocess_traces post in

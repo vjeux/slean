@@ -262,7 +262,7 @@ pub fn set_decl_name(stx: Syntax, name: Name) -> Syntax {
         slean_init::core_data::init::syntax::syntax_set_arg(
             stx,
             &n(1),
-            set_arg(s1, &n(3), set_arg(s13, &n(0), id)),
+            slean_init::core_data::init::syntax::syntax_set_arg(s1, &n(3), set_arg(s13, &n(0), id)),
         )
     } else {
         stx

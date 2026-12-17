@@ -560,7 +560,7 @@ fn bv_trace_have(
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let proof = lean_types::Option::<Syntax>::from_obj(proof).get().cloned();
     let core = m.inner().ctx().clone();
-    let info = lean_calls::init::prelude::from_ref(core.r#ref(), false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(core.r#ref(), false);
     let Some(proof) = proof else {
         return Ok(quote_node(
             &info,
@@ -576,8 +576,10 @@ fn bv_trace_have(
     let cold = core.to_cold();
     let hygiene = Syntax::ident(
         info.clone(),
-        lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new("")),
-        lean_calls::init::prelude::lean_add_macro_scope(
+        slean_init::core_data::init::prelude::string_to_raw_substring_prime(
+            lean_obj::LString::new(""),
+        ),
+        slean_init::core_data::init::prelude::add_macro_scope(
             cold.quot_context().clone(),
             Name::anonymous(),
             cold.curr_macro_scope().clone(),

@@ -270,7 +270,7 @@ pub mod hover {
         let caps = vec![d.inst(), get_opts, msg.into_obj()];
         d.bind_with(inst_env.get_env().clone(), caps, |c, env| {
             let env: lean_types::lean::environment::LeanEnvironment =
-                lean_calls::lean::environment::set_recording_deps(Value::from_obj(env), false);
+                crate::env::environment::set_recording_deps(Value::from_obj(env), false);
             let caps = vec![c[0].clone(), env.into_obj(), c[2].clone()];
             Dict::of(&c[0]).bind_with(c[1].clone(), caps, |c, opts| {
                 Dict::of(&c[0]).pure(
@@ -311,7 +311,7 @@ pub mod hover {
         ];
         d.bind_with(inst_env.get_env().clone(), caps, |c, env| {
             let env: lean_types::lean::environment::LeanEnvironment =
-                lean_calls::lean::environment::set_recording_deps(Value::from_obj(env), false);
+                crate::env::environment::set_recording_deps(Value::from_obj(env), false);
             let mut caps = c.to_vec();
             caps.push(env.into_obj());
             Dict::of(&c[0]).bind_with(c[1].clone(), caps, |c, mctx| {

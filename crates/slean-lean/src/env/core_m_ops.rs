@@ -72,7 +72,7 @@ pub fn mk_unique_name(
     infix: Name,
 ) -> Prod<Name, DeclNameGenerator> {
     let infix = if slean_init::core_data::init::prelude::name_has_macro_scopes(g.name_prefix())
-        && has_macro_scopes(&infix)
+        && slean_init::core_data::init::prelude::name_has_macro_scopes(&infix)
     {
         slean_init::core_data::init::prelude::name_erase_macro_scopes(&infix)
     } else {

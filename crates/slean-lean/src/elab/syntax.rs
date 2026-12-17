@@ -1409,7 +1409,8 @@ pub(crate) fn cmd_trace(
     )
     .expect("IO.Ref");
     let inherited = r.get();
-    let opt = lean_calls::init::prelude::name_append_core(&name(&["trace"]), cls.clone());
+    let opt =
+        slean_init::core_data::init::prelude::name_append_core(&name(&["trace"]), cls.clone());
     if es_imports::check_trace_option_go(&inherited, &opts, &opt) {
         es_imports::add_trace(m, cls.clone(), msg())?;
     }
@@ -1485,8 +1486,9 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
         };
         let local = is_local_attr_kind(&sc.attr_kind);
         crate::elab::macro_rules::cmd_with_exporting(m, !local, |m| {
-            let cat_id =
-                lean_calls::init::prelude::erase_macro_scopes(&crate::elab::quot::get_id(&sc.cat));
+            let cat_id = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                &crate::elab::quot::get_id(&sc.cat),
+            );
             let env = cmd_env(m);
             match crate::parser::safe::entries2::get_parser_category(env.clone(), &cat_id).get() {
                 Some(cat) => {
@@ -1515,8 +1517,9 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
                 m,
                 es_imports::add_category_info_pap(sc.cat.clone(), cat_id.clone()).into_obj(),
             )?;
-            let syntax_parser =
-                lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(sc.ps.clone()));
+            let syntax_parser = slean_init::core_data::init::prelude::mk_null_node(
+                lean_obj::LArray::from_vec(sc.ps.clone()),
+            );
             let max_prec = crate::lean_globals::lean::parser::types::MAX_PREC
                 .get()
                 .clone();
@@ -1549,7 +1552,10 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
                     let mut i = 1usize;
                     loop {
                         let ns = curr_namespace(m)?;
-                        let full = lean_calls::init::prelude::name_append(ns.clone(), n.clone());
+                        let full = slean_init::core_data::init::prelude::name_append(
+                            ns.clone(),
+                            n.clone(),
+                        );
                         let taken = has_const_cmd(m, &full, false) || {
                             let p =
                                 crate::core::modifiers::mk_private_name(&cmd_env(m), full.clone());
@@ -1576,11 +1582,12 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
             )?);
             let id_ref = sc.name.clone().unwrap_or_else(|| sc.tk.clone());
             let ns = curr_namespace(m)?;
-            let mut kind = lean_calls::init::prelude::name_append(ns.clone(), nm.clone());
+            let mut kind =
+                slean_init::core_data::init::prelude::name_append(ns.clone(), nm.clone());
             if local {
                 kind = crate::core::modifiers::mk_private_name(&cmd_env(m), kind);
             }
-            let cat_parser_id = lean_calls::init::meta::defs::mk_ident_from(
+            let cat_parser_id = slean_init::core_data::init::meta::defs::mk_ident_from(
                 &id_ref,
                 es_imports::name_append_after(cat_id.clone(), LString::new("_parser")),
                 false,
@@ -1595,7 +1602,7 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
                 lean_types::Prod::from_obj(r);
             let (val, lhs_prec) = (pr.fst().clone(), pr.snd().get().cloned());
             let decl_name = sc.name.clone().unwrap_or_else(|| {
-                lean_calls::init::meta::defs::mk_ident_from(&id_ref, nm.clone(), true)
+                slean_init::core_data::init::meta::defs::mk_ident_from(&id_ref, nm.clone(), true)
                     .raw()
                     .clone()
             });
@@ -1615,7 +1622,9 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
             );
             let mut attrs = sc.attrs.clone().unwrap_or_default();
             if !attrs.is_empty() {
-                attrs.push(lean_calls::init::prelude::mk_atom(LString::new(",")));
+                attrs.push(slean_init::core_data::init::prelude::mk_atom(LString::new(
+                    ",",
+                )));
             }
             attrs.push(attr_instance);
             let vis = crate::elab::command::visibility_of_attr_kind(

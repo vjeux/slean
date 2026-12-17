@@ -445,7 +445,7 @@ fn byte_array(v: &[u8]) -> ByteArray {
 /// `LRAT.loadLRATProof path`: `path`'s bytes parsed, a parse error thrown as a user error.
 #[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.loadLRATProof", io, boxed)]
 pub fn load_lrat_proof(path: &FilePath) -> Result<LArray<IntAction>, IoError> {
-    let proof = lean_calls::init::system::io::read_bin_file(path)?;
+    let proof = crate::system::init::system::io::read_bin_file(path)?;
     run(bytes(&proof)).map_err(|err| IoError::user_error(LString::new(&err)))
 }
 
@@ -597,7 +597,7 @@ fn add_int(acc: &mut Vec<u8>, lit: &Int) {
 /// `addInt`'s `assert!` failure: Lean's panic message (`panic` returns the default, which the
 /// caller substitutes).
 fn add_int_panic() {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = crate::system::init::util::mk_panic_message_with_decl(
         &LString::new("Std.Tactic.BVDecide.LRAT.Parser"),
         &LString::new(
             "_private.Std.Tactic.BVDecide.LRAT.Parser.0.Std.Tactic.BVDecide.LRAT.lratProofToBinary.addInt",
@@ -625,5 +625,5 @@ pub fn dump_lrat_proof(
     } else {
         byte_array(lrat_proof_to_string(proof).as_bytes())
     };
-    lean_calls::init::system::io::write_bin_file(path, &out).map(drop)
+    crate::system::init::system::io::write_bin_file(path, &out).map(drop)
 }

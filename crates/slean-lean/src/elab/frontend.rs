@@ -327,7 +327,10 @@ pub fn regions_to_module_artifacts(
             Some("sig") => {
                 let q = p.clone();
                 let b = slean_init::system::init::system::file_path::with_extension(
-                    with_extension(p, &LString::new("")),
+                    slean_init::system::init::system::file_path::with_extension(
+                        p,
+                        &LString::new(""),
+                    ),
                     &LString::new("olean"),
                 );
                 (b, Box::new(move |a| a.with_ir_sig_q(LOption::some(q))))

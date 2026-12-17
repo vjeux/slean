@@ -295,7 +295,7 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                 if num_ctors == 1 {
                     set_inline_attribute(m, &decl_name, 2)?;
                 } else {
-                    if !lean_calls::lean::compiler::lcnf::util::is_runtime_builtin_type(ind_name) {
+                    if !crate::compiler::lcnf::util::entries::is_runtime_builtin_type(ind_name) {
                         let impl_name =
                             mk_ctor_idx_impl(m, ind_name, ind_cval.level_params(), &decl_type)?;
                         set_implemented_by(m, &decl_name, &impl_name)?;

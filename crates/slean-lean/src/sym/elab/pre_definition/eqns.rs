@@ -1202,8 +1202,11 @@ pub fn split_match_q(
                 })?;
                 return Ok(None);
             };
-            match lean_calls::lean::meta::tactic::split::split_match(m, mvar_id.clone(), e.clone())
-            {
+            match crate::tactic::meta::tactic::split::exports::split_match(
+                m,
+                mvar_id.clone(),
+                e.clone(),
+            ) {
                 Ok(gs) => return Ok(Some(gs)),
                 Err(ex) if crate::sym::elab::pre_definition::util::caught(&ex) => {
                     let e2 = e.clone();
@@ -1264,10 +1267,7 @@ pub fn mk_eqn_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr>
                 )?;
                 let mvar_id = r.snd().clone();
                 // `rfl` before `deltaLHS`, so that no `id` checkpoint enters the proof
-                if lean_calls::lean::elab::pre_definition::eqns_utils::try_u_refl(
-                    m,
-                    mvar_id.clone(),
-                )? {
+                if crate::elab::pre_definition::eqns_utils::try_u_refl(m, mvar_id.clone())? {
                     crate::core::rt::trace::trace(m, ELAB_DEFINITION_EQNS.get(), || {
                         of_str("proved directly by rfl")
                     })?;
@@ -1302,19 +1302,31 @@ pub fn mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) ->
             ))
         },
         |m| {
-            if eu::try_u_refl(m, mvar_id.clone())? {
+            if crate::elab::pre_definition::eqns_utils::try_u_refl(m, mvar_id.clone())? {
                 return Ok(());
             }
-            if eu::try_contradiction(m, mvar_id.clone())? {
+            if crate::elab::pre_definition::eqns_utils::try_contradiction(m, mvar_id.clone())? {
                 return Ok(());
             }
-            if let Some(g) = eu::simp_match_q(m, mvar_id.clone())?.get().cloned() {
+            if let Some(g) =
+                crate::elab::pre_definition::eqns_utils::simp_match_q(m, mvar_id.clone())?
+                    .get()
+                    .cloned()
+            {
                 return mk_eqn_proof_go(m, decl_name, &g);
             }
-            if let Some(g) = eu::simp_if_q(m, mvar_id.clone(), true)?.get().cloned() {
+            if let Some(g) =
+                crate::elab::pre_definition::eqns_utils::simp_if_q(m, mvar_id.clone(), true)?
+                    .get()
+                    .cloned()
+            {
                 return mk_eqn_proof_go(m, decl_name, &g);
             }
-            if let Some(g) = eu::whnf_reducible_lhs_q(m, mvar_id.clone())?.get().cloned() {
+            if let Some(g) =
+                crate::elab::pre_definition::eqns_utils::whnf_reducible_lhs_q(m, mvar_id.clone())?
+                    .get()
+                    .cloned()
+            {
                 return mk_eqn_proof_go(m, decl_name, &g);
             }
             // `Simp.mkContext (config := { dsimp := false })`
@@ -1349,7 +1361,7 @@ pub fn mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) ->
                 }
                 TacticResultCNMView::NoChange => {
                     if let Some(gs) =
-                        lean_calls::lean::meta::tactic::cases_on_stuck_lhs::cases_on_stuck_lhs_q(
+                        crate::tactic::meta::tactic::cases_on_stuck_lhs::exports::cases_on_stuck_lhs_q(
                             m,
                             mvar_id.clone(),
                         )?
@@ -1361,7 +1373,7 @@ pub fn mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) ->
                         }
                         return Ok(());
                     }
-                    if let Some(gs) = lean_calls::lean::meta::tactic::split::split_target_q(
+                    if let Some(gs) = crate::tactic::meta::tactic::split::exports::split_target_q(
                         m,
                         mvar_id.clone(),
                         true,

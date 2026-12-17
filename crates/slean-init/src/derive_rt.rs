@@ -11,7 +11,7 @@ pub struct Rt;
 
 impl lean_types::derive::ReprRt for Rt {
     fn name_repr(n: &Name, prec: u64) -> lean_types::init::data::format::basic::Format {
-        lean_calls::init::meta::defs::repr_prec(n.clone(), &Nat::from_u64(prec))
+        crate::core_data::init::meta::defs::name_repr_prec(n.clone(), &Nat::from_u64(prec))
     }
     fn inst(decl: &'static str) -> lean_obj::Obj {
         crate::derived::repr_inst(decl)

@@ -1362,19 +1362,22 @@ pub fn mk_let_config(
                 &kind("letNegOpt"),
             )
         {
-            let opt = get_arg(item, &n(1));
+            let opt = slean_init::core_data::init::prelude::syntax_get_arg(item, &n(1));
             if slean_init::core_data::init::prelude::syntax_is_of_kind(
                 opt.clone(),
                 &kind("letOpts"),
             ) {
-                config =
-                    crate::elab::binders::let_config_set_from(config, get_arg(&opt, &n(0)), pos);
+                config = crate::elab::binders::let_config_set_from(
+                    config,
+                    slean_init::core_data::init::prelude::syntax_get_arg(&opt, &n(0)),
+                    pos,
+                );
             }
         } else if slean_init::core_data::init::prelude::syntax_is_of_kind(
             item.clone(),
             &kind("letOptEq"),
         ) {
-            let b = get_arg(item, &n(3));
+            let b = slean_init::core_data::init::prelude::syntax_get_arg(item, &n(3));
             let id = if slean_init::core_data::init::prelude::syntax_is_of_kind(
                 b.clone(),
                 &crate::elab::options::name_of(&["ident"]),

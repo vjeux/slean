@@ -22,5 +22,5 @@ pub fn get_struct_id(g: &mut GoalM<'_>, ty: Expr) -> Result<LOption<Nat>, Except
         return Ok(LOption::none());
     }
 
-    classify_order_q(sym(g), ty)
+    crate::sym::arith::classify::entry_classify_order_q(sym(g), ty)
 }

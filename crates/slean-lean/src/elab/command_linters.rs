@@ -1195,7 +1195,7 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     m.state()
         .update(|s| s.with_prev_linter_states(lean_types::Option::some(next)));
     let info_promise: Promise<InfoTree> = lean_types::externs::init::system::promise::new();
-    let cancel_tk = lean_calls::init::system::cancel_token::new();
+    let cancel_tk = slean_init::system::init::system::cancel_token::new();
     // `fun (prev, infoSt) => do …; statePromise.resolve (← runStatefulLinters stx prev …)`.
     let act = Closure::from_monadic_fn_with::<CommandFamily>(
         vec![

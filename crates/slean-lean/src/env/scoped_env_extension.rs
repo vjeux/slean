@@ -900,7 +900,10 @@ pub fn register_scoped_env_extension_unsafe(descr: Descr) -> Result<Ext, ScopedI
 
     if descr.log_writes() && descr.entry_decl_q().get().is_none() {
         use lean_types::init::system::io_error::ErrorApi as _;
-        let n = lean_calls::init::data::to_string::name::to_string(descr.name().clone(), true);
+        let n = slean_init::core_data::init::data::to_string::name::name_to_string(
+            descr.name().clone(),
+            true,
+        );
         return Err(ScopedIoError::user_error(lean_obj::LString::new(&format!(
             "scoped environment extension `{}` with `logWrites` must set `entryDecl?`",
             n.as_str()

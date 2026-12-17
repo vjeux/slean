@@ -25,7 +25,7 @@ pub fn panic_with_pos(
     col: Nat,
     msg: &LString,
 ) -> Obj {
-    lean_calls::init::prelude::panic::<Obj>(inst, mk_panic_message(mod_name, line, col, msg))
+    crate::core_data::init::prelude::panic(inst, mk_panic_message(mod_name, line, col, msg))
 }
 
 /// `mkPanicMessageWithDecl modName declName line col msg`:
@@ -59,5 +59,5 @@ pub fn panic_with_pos_with_decl(
     msg: &LString,
 ) -> Obj {
     let m = mk_panic_message_with_decl(mod_name, decl_name, line, col, msg);
-    lean_calls::init::prelude::panic::<Obj>(inst, m)
+    crate::core_data::init::prelude::panic(inst, m)
 }

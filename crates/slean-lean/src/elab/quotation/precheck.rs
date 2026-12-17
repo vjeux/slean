@@ -66,7 +66,7 @@ fn log_lint_if(
 ) -> Result<Obj, Exception> {
     let opt = lean_types::lean::data::options::Option::<lean_types::Boxed<bool>>::from_obj(opt);
     let lo = crate::elab::log::linter_options_of(env(m), options(m));
-    if lean_calls::lean::linter::init::get_linter_value(&opt, &lo) {
+    if crate::elab::linter::entries::get_linter_value(&opt, &lo) {
         let msg = crate::elab::log::lint_message(&opt, &stx, msg);
         crate::core::rt::log::log_warning_at(m, &stx, msg)?;
     }
@@ -83,7 +83,7 @@ fn with_ref<T>(
     use lean_obj::monad::MonadHandle as _;
     use lean_types::lean::core_m::ContextApi as _;
     let core_ctx = m.inner().inner().inner().ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(new_ref);
     let ctx = m.ctx();
     m.inner_mut().with_inner(
@@ -169,7 +169,7 @@ pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     {
         use lean_types::lean::elab::deprecated_syntax::SyntaxDeprecationEntryApi as _;
-        let kind = lean_calls::init::prelude::get_kind(stx.clone());
+        let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
         // Deprecated syntax kinds in quotations.
         {
             let ext =

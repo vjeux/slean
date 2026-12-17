@@ -1688,7 +1688,7 @@ pub fn check_deprecated_core(
     {
         if m.ctx().check_deprecated() {
             {
-                lean_calls::lean::linter::deprecated::check_deprecated(
+                crate::elab::linter::deprecated::entries::check_deprecated(
                     m.inner_mut(),
                     const_name,
                     allow_suggestion,
@@ -4530,9 +4530,12 @@ fn run_attribute(
         m,
         move |m| {
             let r = run(m);
-            let head = lean_calls::init::prelude::get_arg(&stx2, &lean_obj::Nat::from_u64(0));
-            if lean_calls::init::prelude::is_ident(&head)
-                || lean_calls::init::meta::defs::is_atom(&head)
+            let head = slean_init::core_data::init::prelude::syntax_get_arg(
+                &stx2,
+                &lean_obj::Nat::from_u64(0),
+            );
+            if slean_init::core_data::init::prelude::syntax_is_ident(&head)
+                || slean_init::core_data::init::meta::defs::syntax_is_atom(&head)
             {
                 let ci = lean_types::lean::elab::info_tree::types::CommandInfo::from_obj(
                     ElabInfo::mk(el2.clone(), head).into_obj(),
@@ -4768,8 +4771,8 @@ pub fn elab_term_aux(
                         .has_trace()
                 };
                 let tag = has_trace.then(|| {
-                    lean_calls::init::data::to_string::name::to_string(
-                        lean_calls::init::prelude::get_kind(stx.clone()),
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
+                        slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()),
                         true,
                     )
                 });

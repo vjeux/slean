@@ -35,11 +35,11 @@ fn private_lean_name(module: &str, last: &str) -> Name {
 fn tag_ext(name: Name, async_mode: AsyncMode, log_writes: bool) -> Result<Obj, IoError> {
     let _ = log_writes;
 
-    lean_calls::lean::env_extension::mk_tag_declaration_extension(
+    ::lean_obj::retype_result(crate::env::env_extension::mk_tag_declaration_extension(
         Shared::new(name).into_inner(),
         Shared::new(async_mode).into_inner(),
         log_writes,
-    )
+    ))
 }
 
 /// `mkMapDeclarationExtension name asyncMode logWrites exportEntriesFn`.
@@ -51,7 +51,7 @@ fn map_ext(
 ) -> Result<Obj, IoError> {
     let _ = log_writes;
 
-    lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
+    crate::env::env_extension::mk_map_declaration_extension(
         Shared::new(name).into_inner(),
         Shared::new(async_mode).into_inner(),
         log_writes,
@@ -79,12 +79,10 @@ pub fn default_export(env: LeanEnvironment, s: &Obj) -> Obj {
         .collect();
 
     {
-        let exporting = lean_calls::lean::environment::set_exporting(env, true);
+        let exporting = crate::env::environment::set_exporting(env, true);
         let exported: Vec<Obj> = all
             .iter()
-            .filter(|p| {
-                lean_calls::lean::environment::contains(exporting.clone(), pair_name(p), false)
-            })
+            .filter(|p| crate::env::environment::contains(exporting.clone(), pair_name(p), false))
             .cloned()
             .collect();
         let exported = LArray::from_iter(exported);

@@ -89,7 +89,9 @@ pub fn declare_builtin_doc_string_and_ranges(
     };
     if let Some(doc) = doc.get() {
         // v4.36 strips the docstring's leading spaces; up to v4.35 it is declared as written.
-        let doc = lean_calls::init::data::string::extra::remove_leading_spaces(doc.clone());
+        let doc = slean_init::core_data::init::data::string::extra::string_remove_leading_spaces(
+            doc.clone(),
+        );
         let value = app2(
             name(&["Lean", "addBuiltinDocString"]),
             name_to_expr(decl_name.clone()),

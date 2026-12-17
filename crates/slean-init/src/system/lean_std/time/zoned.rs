@@ -44,8 +44,10 @@ fn iso_offset(seconds: i128) -> String {
     boxed
 )]
 pub fn transition_utc_seconds(rule: TransitionRule, year: Int, wall_offset: &Offset) -> UnitVal {
-    let day =
-        lean_calls::lean_std::time::zoned::recurring_rule::to_epoch_day(rule.spec().clone(), year);
+    let day = crate::system::lean_std::time::zoned::transition_spec_to_epoch_day(
+        rule.spec().clone(),
+        year,
+    );
     let secs = Int::cast_ref(day.as_obj())
         .mul(&Int::from_i64(86_400))
         .add(Int::cast_ref(rule.time().as_obj()))

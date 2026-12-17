@@ -75,13 +75,13 @@ pub fn register_tag_attribute(
 ) -> Result<TagAttribute, IoError> {
     let _ = log_writes;
 
-    lean_calls::lean::attributes::register_tag_attribute(
+    crate::env::attributes::register_tag_attribute(
         // lean-calls: spec 036 FR4 (multi-version compat)
         name,
         descr,
         validate,
         r#ref,
-        application_time,
+        lean_types::lean::attributes::AttributeApplicationTime::from_repr(application_time),
         async_mode,
         log_writes,
     )
@@ -230,9 +230,15 @@ pub fn env_ext_modify_state<T: Value>(
 ) -> LeanEnvironment {
     let _ = (bump_gen, &log);
 
-    lean_calls::lean::environment::env_extension_modify_state(
+    crate::env::environment::env_ext_modify_state_export(
         // lean-calls: spec 036 FR4 (multi-version compat)
-        ext, env, f, async_mode, async_decl, bump_gen, log,
+        ::lean_obj::retype(ext),
+        env,
+        f,
+        async_mode,
+        async_decl,
+        bump_gen,
+        log,
     )
 }
 
@@ -338,9 +344,15 @@ pub fn persistent_ext_modify_state<A: Value, B: Value, S: Value>(
 ) -> LeanEnvironment {
     let _ = (bump_gen, &log);
 
-    lean_calls::lean::environment::persistent_env_extension_modify_state(
+    crate::env::environment::persistent_modify_state_export(
         // lean-calls: spec 036 FR4 (multi-version compat)
-        ext, env, f, async_mode, async_decl, bump_gen, log,
+        ::lean_obj::retype(ext),
+        env,
+        f,
+        async_mode,
+        async_decl,
+        bump_gen,
+        log,
     )
 }
 

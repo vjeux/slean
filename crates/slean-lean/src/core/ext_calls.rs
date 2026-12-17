@@ -19,7 +19,14 @@ pub fn find_q<T: Value>(
 ) -> lean_types::Option<T> {
     use lean_calls::lean::env_extension::find_q;
 
-    find_q(inst, ext, env, n, mode, level)
+    crate::env::env_extension::map_find(
+        inst,
+        ext,
+        env,
+        n,
+        mode,
+        lean_types::lean::environment::OLeanLevel::from_repr(level),
+    )
 }
 
 /// `ext.contains (asyncMode := mode) env n`.

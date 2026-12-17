@@ -2261,7 +2261,9 @@ pub fn elab_match_aux(
             .iter()
             .map(|d| {
                 let h_name = match d.h_q().get() {
-                    Some(h) => LOption::some(lean_calls::init::prelude::get_id(h)),
+                    Some(h) => {
+                        LOption::some(slean_init::core_data::init::prelude::syntax_get_id(h))
+                    }
                     None => LOption::none(),
                 };
                 DiscrInfo::mk(h_name)

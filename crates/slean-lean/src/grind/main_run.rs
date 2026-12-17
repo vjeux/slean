@@ -375,7 +375,7 @@ pub fn mk_goal_core(m: &mut GrindM<'_>, mvar_id: MVarId) -> Res<Goal> {
     };
     let config = crate::grind::grind_m::get_config(m)?;
     let mvar_id = if config.clean() {
-        lean_calls::lean::meta::tactic::expose_names::expose_names(grind_meta(m), mvar_id)?
+        crate::tactic::meta::tactic::expose_names::exports::expose_names(grind_meta(m), mvar_id)?
     } else {
         mvar_id
     };

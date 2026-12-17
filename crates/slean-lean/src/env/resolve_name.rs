@@ -2328,7 +2328,7 @@ pub mod local_name {
                             inst_opts,
                             inst_log,
                             inst_ctx,
-                            review(given),
+                            slean_init::core_data::init::prelude::macro_scopes_view_review(given),
                             false,
                         );
                         bind(&b, x, k0.into_obj())
@@ -2389,15 +2389,17 @@ pub mod local_name {
             };
             let given_view = MacroScopesView::from_obj(given_view);
             let curr_ns = Name::from_obj(curr_ns);
-            let full_view = extract_macro_scopes(full);
+            let full_view = slean_init::core_data::init::prelude::extract_macro_scopes(full);
             let user = crate::core::private_name::private_to_user_name_q(full_view.name().clone())
                 .get()
                 .cloned()
                 .unwrap_or_else(|| full_view.name().clone());
             let full_view = full_view.with_name(user);
-            let full_name = review(full_view.clone());
+            let full_name =
+                slean_init::core_data::init::prelude::macro_scopes_view_review(full_view.clone());
             if is_prefix_of(&curr_ns, &full_name) {
-                let local_view = extract_macro_scopes(ld::user_name(&d));
+                let local_view =
+                    slean_init::core_data::init::prelude::extract_macro_scopes(ld::user_name(&d));
                 if crate::data::data::name_map::basic::macro_scopes_view_is_suffix_of(
                     &local_view,
                     &given_view,
@@ -2439,7 +2441,9 @@ pub mod local_name {
             skip: u8,
         ) -> Obj {
             let decls = LocalContext::cast_ref(&lctx).decls().clone();
-            let given_name = review(MacroScopesView::from_obj(given_view.clone()));
+            let given_name = slean_init::core_data::init::prelude::macro_scopes_view_review(
+                MacroScopesView::from_obj(given_view.clone()),
+            );
             let id = crate::data::vocab::metavar_context::state_insts::ID_MONAD
                 .get()
                 .clone();
@@ -2484,7 +2488,8 @@ pub mod local_name {
             amc: Obj,
             curr_ns: Obj,
         ) -> Obj {
-            let view = extract_macro_scopes(Name::from_obj(n));
+            let view =
+                slean_init::core_data::init::prelude::extract_macro_scopes(Name::from_obj(n));
             let name = view.name().clone();
             let fld = lam_3_pap(lctx, c1, cmp, aux, curr_ns);
             resolve_local_name_loop(

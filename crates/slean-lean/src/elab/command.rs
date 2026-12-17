@@ -1273,7 +1273,7 @@ fn with_ref_cmd<T>(
     let ctx = m
         .ctx()
         .clone()
-        .with_ref(lean_calls::init::prelude::replace_ref(r, &old));
+        .with_ref(slean_init::core_data::init::prelude::replace_ref(r, &old));
     m.with_ctx(&ctx, k)
 }
 
@@ -1293,7 +1293,7 @@ fn with_inc_rec_depth_cmd<T>(
         let r = get_ref(m)?;
         let msg = crate::data::vocab::message::message_of_format(
             <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
-                lean_calls::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE.get().clone(),
+                slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE.get().clone(),
             ),
         );
         return Err(Exception::error(r, msg));
@@ -1378,16 +1378,19 @@ fn elab_command_go_core(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()>
         return Ok(());
     }
     // the trace node's tag: a `declaration` command's declaration kind
-    let tag_stx = if lean_calls::init::prelude::is_of_kind(stx.clone(), DECLARATION_KIND.get()) {
-        lean_calls::init::prelude::get_arg(stx, &Nat::from_u64(1))
+    let tag_stx = if slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        DECLARATION_KIND.get(),
+    ) {
+        slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(1))
     } else {
         stx.clone()
     };
     // built only when a trace option is set: the node reads it only then
     let tag =
         lean_types::lean::data::options::OptionsApi::has_trace(get_scope(m)?.opts()).then(|| {
-            lean_calls::init::data::to_string::name::to_string(
-                lean_calls::init::prelude::get_kind(tag_stx),
+            slean_init::core_data::init::data::to_string::name::name_to_string(
+                slean_init::core_data::init::prelude::syntax_get_kind(tag_stx),
                 true,
             )
         });
@@ -1535,8 +1538,8 @@ fn elab_expanded_commands(m: &mut CommandM<'_>, decl: &Name, stx_new: Syntax) ->
         return elab_command(m, stx_new);
     };
     let args_of = |s: &Syntax| -> Vec<Syntax> {
-        if lean_calls::init::prelude::is_of_kind(s.clone(), NULL_KIND.get()) {
-            lean_calls::init::prelude::get_args(s)
+        if slean_init::core_data::init::prelude::syntax_is_of_kind(s.clone(), NULL_KIND.get()) {
+            slean_init::core_data::init::prelude::syntax_get_args(s)
                 .iter()
                 .cloned()
                 .collect()
@@ -1601,7 +1604,7 @@ fn elab_expanded_commands(m: &mut CommandM<'_>, decl: &Name, stx_new: Syntax) ->
             .collect(),
     );
     // `desc := decl_name%.toString`
-    let desc = lean_calls::init::data::to_string::name::to_string(
+    let desc = slean_init::core_data::init::data::to_string::name::name_to_string(
         crate::core::private_name::mk_private_name_core(
             crate::elab::options::name_of(&["Lean", "Elab", "Command"]),
             crate::elab::options::name_of(&["Lean", "Elab", "Command", "elabCommand", "go"]),
@@ -1960,11 +1963,11 @@ pub fn mk_state(
         crate::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
             .get()
             .clone(),
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .add(&Nat::from_u64(1)),
         max_rec_depth,
-        lean_calls::init::meta_types::INST_INHABITED_NAME_GENERATOR_DEFAULT
+        slean_init::lean_globals::init::meta_types::INST_INHABITED_NAME_GENERATOR_DEFAULT
             .get()
             .clone(),
         aux_decl_n_gen,

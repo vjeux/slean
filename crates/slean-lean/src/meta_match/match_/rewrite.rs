@@ -240,9 +240,7 @@ fn rw_matcher_core(
                 }
                 let h_type = get_mvar_type(m, h)?;
                 // v4.37's compiled `isEqnThmHypothesis` borrows its argument.
-                if lean_calls::lean::meta::tactic::simp::rewrite::is_eqn_thm_hypothesis(
-                    h_type.clone(),
-                ) {
+                if crate::simp::rewrite::exports::is_eqn_thm_hypothesis(h_type.clone()) {
                     or_else(
                         m,
                         |m| {

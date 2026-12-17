@@ -33,7 +33,7 @@ pub fn init_fn_stored_traces_ext() -> Result<Obj, IoError> {
     .into_inner();
     let _ = &n;
 
-    lean_calls::lean::environment::register_env_extension::<Obj>(
+    crate::env::environment::register_env_extension(
         mk_initial,
         lean_types::Option::none(),
         AsyncMode::main_only(),

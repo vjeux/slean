@@ -49,8 +49,8 @@ pub fn on_set(tk: &CancelToken, action: Obj) {
         Closure::from_obj(caps[0].clone()).apply1(Obj::boxed(0))
     });
     let task = lean_types::externs::init::system::promise::result_q(tk.promise());
-    drop(lean_calls::init::system::io::base_io_chain_task(
-        task,
+    drop(crate::system::init::system::io::base_io_chain_task(
+        ::lean_obj::retype(task),
         k.into_obj(),
         Nat::small(0),
         true,

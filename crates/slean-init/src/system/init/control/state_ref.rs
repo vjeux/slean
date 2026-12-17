@@ -95,13 +95,13 @@ pub fn run_prime(inst: Monad<Obj>, l: MonadLiftT<Obj, Obj>, x: Obj, s: Obj) -> O
 /// over the reference.
 #[lean_obj::lean_export("StateRefT'.instMonad", erased = [0, 1, 2], red_arg(x3))]
 pub fn inst_monad(inst: Monad<Obj>) -> Monad<Obj> {
-    lean_calls::init::prelude::reader_t_inst_monad(inst)
+    crate::core_data::init::prelude::reader_t_inst_monad(inst)
 }
 
 /// `StateRefT'.instMonadFunctor`: `inferInstanceAs (MonadFunctor m (ReaderT _ _))`.
 #[lean_obj::lean_export("StateRefT'.instMonadFunctor", erased = [0, 1, 2], red_arg(void), red_arg_boxed)]
 pub fn inst_monad_functor() -> lean_types::init::prelude::MonadFunctor<Obj> {
-    lean_calls::init::prelude::inst_monad_functor()
+    crate::core_data::init::prelude::reader_t_inst_monad_functor()
 }
 
 /// `StateRefT'.lift x _`: `x`, whatever the reference.

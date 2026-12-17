@@ -992,7 +992,7 @@ fn bv_trace_final_tac(
     types: Option<Syntax>,
 ) -> Syntax {
     use lean_types::lean::elab::tactic::bv_decide::TraceActionView;
-    let info = lean_calls::init::prelude::from_ref(ref_, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(ref_, false);
     let types = stx_node(&info, "null", types.into_iter().collect());
     match action.view() {
         TraceActionView::Normalize => stx_node(
@@ -1002,7 +1002,7 @@ fn bv_trace_final_tac(
         ),
         TraceActionView::Check { path } => {
             use lean_types::init::prelude::{SourceInfo, SourceInfoApi};
-            let lit = lean_calls::init::meta::defs::mk_str_lit(
+            let lit = slean_init::core_data::init::meta::defs::syntax_mk_str_lit(
                 FilePathApi::to_string(path).clone(),
                 SourceInfo::none(),
             );

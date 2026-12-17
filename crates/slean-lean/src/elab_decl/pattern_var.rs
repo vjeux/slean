@@ -1079,7 +1079,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
         let Some(id_stx) = ident.get().cloned() else {
             return throw_error(m, message());
         };
-        let name = lean_calls::init::prelude::get_id(&id_stx);
+        let name = slean_init::core_data::init::prelude::syntax_get_id(&id_stx);
         if lean_types::externs::init::prelude::name_beq(&name, &Name::anonymous()) {
             return throw_error(m, message());
         }
@@ -1134,7 +1134,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
                 let s = TrySuggestion::mk(
                     SuggestionText::tsyntax(
                         name_of("ident"),
-                        lean_calls::init::meta::defs::lean_mk_ident(c.clone()),
+                        slean_init::core_data::init::meta::defs::mk_ident(c.clone()),
                     ),
                     LOption::none(),
                     LOption::none(),

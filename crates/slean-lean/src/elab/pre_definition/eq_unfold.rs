@@ -133,7 +133,7 @@ fn const_unfold_act(
             .get()
             .cloned()
     else {
-        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &lean_obj::LString::new("Lean.Elab.PreDefinition.EqUnfold"),
             &lean_obj::LString::new("Lean.Meta.getConstUnfoldEqnFor?"),
             lean_obj::Nat::from_u64(33),

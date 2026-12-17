@@ -454,7 +454,7 @@ pub fn collect_syntax_based_semantic_tokens(
     let ident_kind = support::name(&["ident"]);
     // `($e.$id:ident)
     if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &term("proj"))
-        && p::is_of_kind(arg(&stx, 2), &ident_kind)
+        && slean_init::core_data::init::prelude::syntax_is_of_kind(arg(&stx, 2), &ident_kind)
     {
         let tokens = collect_syntax_based_semantic_tokens(text, arg(&stx, 0));
         return tokens.push(semantic_token(arg(&stx, 2), SemanticTokenType::Property));
@@ -987,7 +987,7 @@ pub mod verso {
                 _ => unreachable!(),
             }
         } else {
-            for a in lean_calls::init::prelude::get_args(stx).iter() {
+            for a in slean_init::core_data::init::prelude::syntax_get_args(stx).iter() {
                 verso_go(st, a);
             }
         }

@@ -192,7 +192,7 @@ pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
                 _ => return Ok(LOption::none()),
             };
             if !global_decl_found {
-                pending.push(review_view(given));
+                pending.push(slean_init::core_data::init::prelude::macro_scopes_view_review(given));
             }
             projs.insert(0, s);
             cur = pre;

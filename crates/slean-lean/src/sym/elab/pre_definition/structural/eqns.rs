@@ -166,10 +166,7 @@ pub fn mk_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr> {
                 let id = crate::data::vocab::expr::mvar_id_bang(&main);
                 let p = crate::meta::meta_tactic::intro::exports::intros(m, id)?;
                 let mvar_id = p.snd().clone();
-                if !lean_calls::lean::elab::pre_definition::eqns_utils::try_u_refl(
-                    m,
-                    mvar_id.clone(),
-                )? {
+                if !crate::elab::pre_definition::eqns_utils::try_u_refl(m, mvar_id.clone())? {
                     let g = crate::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?;
                     go_unfold(m, decl_name, &g)?;
                 }
@@ -331,7 +328,7 @@ fn go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
         move |_, _| Ok(c(of_str("step:\n"), of_goal(&g))),
         |m| {
             let step = |m: &mut MetaM<'_>, msg: &'static str| trace(m, cls(), || of_str(msg));
-            if eu::try_u_refl(m, mvar_id.clone())? {
+            if crate::elab::pre_definition::eqns_utils::try_u_refl(m, mvar_id.clone())? {
                 return step(m, "tryURefl succeeded");
             }
             if crate::elab::pre_definition::eqns_utils::try_contradiction(m, mvar_id.clone())? {

@@ -108,7 +108,7 @@ fn raw(t: &TSyntax) -> &Syntax {
 
 /// `a == b` on `TSyntax`: `Syntax.structEq` of the raw syntax.
 fn tsyntax_beq(a: &TSyntax, b: &TSyntax) -> bool {
-    lean_calls::init::meta::defs::struct_eq(raw(a), raw(b))
+    slean_init::core_data::init::meta::defs::syntax_struct_eq(raw(a), raw(b))
 }
 
 fn contains(tacs: &[TSyntax], t: &TSyntax) -> bool {
@@ -206,7 +206,7 @@ fn ref_info(c: &CoreM<'_>) -> lean_types::init::prelude::SourceInfo {
 
 /// `$tacs;*`: the tactics separated by `mkAtom ";"`.
 fn semi_sep(tacs: &[TSyntax]) -> Vec<Syntax> {
-    let sep = lean_calls::init::meta::defs::mk_sep_array(
+    let sep = slean_init::core_data::init::meta::defs::mk_sep_array(
         &LArray::from_vec(tacs.iter().map(|t| raw(t).clone()).collect()),
         Syntax::atom(
             lean_types::init::prelude::SourceInfo::none(),
@@ -365,7 +365,10 @@ fn eval_suggest_atomic(t: &mut TacticM<'_>, tac: &TSyntax) -> TacticResult<TSynt
 fn opt1(stx: &Syntax) -> Option<Option<Syntax>> {
     if syntax::is_none(stx) {
         Some(None)
-    } else if lean_calls::init::prelude::matches_null(stx.clone(), &lean_obj::Nat::small(1)) {
+    } else if slean_init::core_data::init::prelude::syntax_matches_null(
+        stx.clone(),
+        &lean_obj::Nat::small(1),
+    ) {
         Some(Some(syntax::arg(stx, 0)))
     } else {
         None
@@ -376,7 +379,10 @@ fn opt1(stx: &Syntax) -> Option<Option<Syntax>> {
 fn inline_args(stx: &Syntax) -> Option<Option<Syntax>> {
     if syntax::is_none(stx) {
         Some(None)
-    } else if lean_calls::init::prelude::matches_null(stx.clone(), &lean_obj::Nat::small(3)) {
+    } else if slean_init::core_data::init::prelude::syntax_matches_null(
+        stx.clone(),
+        &lean_obj::Nat::small(3),
+    ) {
         Some(Some(syntax::arg(stx, 1)))
     } else {
         None
@@ -385,7 +391,7 @@ fn inline_args(stx: &Syntax) -> Option<Option<Syntax>> {
 
 /// The empty null node an omitted optional piece of a quotation pattern must be.
 fn absent(stx: &Syntax) -> bool {
-    lean_calls::init::prelude::matches_null(stx.clone(), &lean_obj::Nat::small(0))
+    slean_init::core_data::init::prelude::syntax_matches_null(stx.clone(), &lean_obj::Nat::small(0))
 }
 
 /// `$[only%$only]?`: the `only` atom at the user's token.
@@ -463,7 +469,7 @@ fn simp_trace_to_simp(t: &mut TacticM<'_>, tac: &TSyntax) -> TacticResult<TSynta
         let args_stx = syntax::arg(&rest, 3);
         let args = if syntax::is_none(&args_stx) {
             None
-        } else if lean_calls::init::prelude::matches_null(
+        } else if slean_init::core_data::init::prelude::syntax_matches_null(
             args_stx.clone(),
             &lean_obj::Nat::small(1),
         ) {
@@ -600,7 +606,8 @@ fn config_has_suggestions_or_locals(config: &TSyntax) -> bool {
         let Some(ident) = arg_q(&pos_config_item, 1) else {
             return false;
         };
-        let id = lean_calls::init::prelude::erase_macro_scopes(&syntax::get_id(&ident));
+        let id =
+            slean_init::core_data::init::prelude::name_erase_macro_scopes(&syntax::get_id(&ident));
         syntax::is_of_kind(&pos_config_item, POS_CONFIG_ITEM.get())
             && (crate::tactic::calls::name_beq(&id, SUGGESTIONS.get())
                 || crate::tactic::calls::name_beq(&id, LOCALS.get()))
@@ -622,7 +629,7 @@ fn merge_params(ps1: &[Syntax], ps2: &[Syntax]) -> Vec<Syntax> {
     for p in ps2 {
         if !r
             .iter()
-            .any(|x| lean_calls::init::meta::defs::struct_eq(x, p))
+            .any(|x| slean_init::core_data::init::meta::defs::syntax_struct_eq(x, p))
         {
             r.push(p.clone());
         }
@@ -658,8 +665,8 @@ fn merge_grind_q(tac1: &TSyntax, tac2: &TSyntax) -> Option<TSyntax> {
     use lean_calls::lean::elab::tactic::grind::main as g;
     let empty = LArray::new();
     if !tsyntax_beq(
-        &g::set_grind_params(tac1.clone(), &empty),
-        &g::set_grind_params(tac2.clone(), &empty),
+        &crate::tactic_meta::grind_elab::main_::set_grind_params(tac1.clone(), &empty),
+        &crate::tactic_meta::grind_elab::main_::set_grind_params(tac2.clone(), &empty),
     ) {
         return None;
     }
@@ -3495,14 +3502,14 @@ pub fn elab_register_try_tactic(
         lean_obj::Nat::small(1000)
     } else {
         let lit = syntax::arg(&syntax::arg(&prio_opt, 0), 3);
-        lean_calls::init::meta::defs::is_nat_lit_q(&lit)
+        slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(&lit)
             .get()
             .cloned()
             .unwrap_or_else(|| lean_obj::Nat::small(1000))
     };
     let tac_stx = syntax::arg(stx, 3);
     let pretty = |s: &Syntax| {
-        lean_calls::init::data::format::basic::pretty(
+        slean_init::core_data::init::data::format::basic::pretty(
             crate::elab::util::syntax_pretty_print(s.clone()),
             &lean_obj::Nat::small(120),
             lean_obj::Nat::small(0),
@@ -3514,23 +3521,25 @@ pub fn elab_register_try_tactic(
     let name = crate::tactic::names::simple(&format!("_auxTryTactic{tac_hash}"));
     let none = lean_types::init::prelude::SourceInfo::none();
     let prio_stx: Syntax = lean_obj::Value::from_obj(
-        lean_calls::init::meta::defs::mk_num_lit(
+        slean_init::core_data::init::meta::defs::syntax_mk_num_lit(
             lean_obj::LString::new(&prio.to_string()),
             none.clone(),
         )
         .into_obj(),
     );
-    let name_id: Syntax =
-        lean_obj::Value::from_obj(lean_calls::init::meta::defs::lean_mk_ident(name).into_obj());
+    let name_id: Syntax = lean_obj::Value::from_obj(
+        slean_init::core_data::init::meta::defs::mk_ident(name).into_obj(),
+    );
     let tac_text: Syntax = lean_obj::Value::from_obj(
-        lean_calls::init::meta::defs::mk_str_lit(pretty(&tac_stx), none).into_obj(),
+        slean_init::core_data::init::meta::defs::syntax_mk_str_lit(pretty(&tac_stx), none)
+            .into_obj(),
     );
     let q = crate::tactic::quote::Q::from_command(c);
     let cmd = register_try_tactic_cmd(&q, &prio_stx, &name_id, &tac_text);
     let final_cmd = if syntax::is_none(&doc) {
         cmd
     } else {
-        lean_calls::init::syntax::set_arg(doc, &lean_obj::Nat::small(1), cmd)
+        slean_init::core_data::init::syntax::syntax_set_arg(doc, &lean_obj::Nat::small(1), cmd)
     };
     crate::elab::command::elab_command(c, final_cmd)
 }

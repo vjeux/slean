@@ -609,8 +609,10 @@ pub fn choice_resolution_info_format(
     use lean_types::lean::elab::info_tree::types::ChoiceResolutionInfoApi as _;
     let stx = info.stx().clone();
     let idx = info.chosen_alt_idx().clone();
-    let n = lean_calls::init::prelude::get_num_args(&stx);
-    let kind = lean_calls::init::prelude::get_kind(lean_calls::init::prelude::get_arg(&stx, &idx));
+    let n = slean_init::core_data::init::prelude::syntax_get_num_args(&stx);
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(
+        slean_init::core_data::init::prelude::syntax_get_arg(&stx, &idx),
+    );
     let f = fapp(
         fapp(
             fapp(ftext("[ChoiceResolution] alternative "), fnat(&idx)),

@@ -6450,14 +6450,14 @@ pub fn elab_app_fn(
         use lean_types::OptionApi as _;
         use lean_types::lean::elab::term::term_elab_m::{ContextApi as _, LValApi as _};
         if lean_types::externs::init::prelude::name_beq(
-            &lean_calls::init::prelude::get_kind(f.clone()),
+            &slean_init::core_data::init::prelude::syntax_get_kind(f.clone()),
             K_CHOICE.get(),
         ) {
             // Choice nodes elaborate with `errToSorry := false`.
             let ctx = m.ctx().clone().with_err_to_sorry(false);
             return m.with_ctx(&ctx, |m| {
                 let mut acc = acc;
-                let alts: Vec<Syntax> = lean_calls::init::prelude::get_args(&f)
+                let alts: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&f)
                     .iter()
                     .cloned()
                     .collect();
@@ -6494,9 +6494,10 @@ pub fn elab_app_fn(
          -> Result<List<lean_types::lean::level::Level>> {
             match us {
                 None => Ok(List::nil()),
-                Some(us) => {
-                    elab_explicit_univs(m, &lean_calls::init::meta::defs::get_sep_args(&us))
-                }
+                Some(us) => elab_explicit_univs(
+                    m,
+                    &slean_init::core_data::init::meta::defs::syntax_get_sep_args(&us),
+                ),
             }
         };
         let text = |s: &str| {
@@ -6505,9 +6506,10 @@ pub fn elab_app_fn(
         match elab_app_fn_case(&f) {
             AppFnCase::FieldIdx(e, idx_stx, us) => {
                 let us = univs(m, us)?;
-                let Some(idx) = lean_calls::init::meta::defs::is_field_idx_q(&idx_stx)
-                    .get()
-                    .cloned()
+                let Some(idx) =
+                    slean_init::core_data::init::meta::defs::syntax_is_field_idx_q(&idx_stx)
+                        .get()
+                        .cloned()
                 else {
                     let msg = MessageData::compose(
                         MessageData::compose(
@@ -6544,7 +6546,7 @@ pub fn elab_app_fn(
                 for (i, comp) in comps.into_iter().enumerate() {
                     let levels = if i == last { us.clone() } else { List::nil() };
                     let s = crate::data::data::name::get_string_bang(
-                        &lean_calls::init::prelude::get_id(&comp),
+                        &slean_init::core_data::init::prelude::syntax_get_id(&comp),
                     );
                     new.push(LVal::field_name(
                         comp,
@@ -6603,8 +6605,8 @@ pub fn elab_app_fn(
             }
             AppFnCase::DottedIdent(id, us) => {
                 let us = univs(m, us)?;
-                let n = lean_calls::init::prelude::erase_macro_scopes(
-                    &lean_calls::init::prelude::get_id(&id),
+                let n = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                    &slean_init::core_data::init::prelude::syntax_get_id(&id),
                 );
                 let (id2, et) = (id.clone(), expected_type_q.clone());
                 let res = crate::elab::term::term_elab_m::with_ref(m, &f, move |m| {

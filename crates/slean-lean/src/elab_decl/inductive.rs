@@ -514,30 +514,36 @@ pub fn inductive_syntax_to_view(
         )?;
         // `monotonicity_by` arrived in v4.35 (Lean/Elab/Inductive.lean).
 
-        let monotonicity_q = match lean_calls::init::prelude::get_optional_q(&arg(&decl, 7))
-            .get()
-            .cloned()
-        {
-            None => lean_types::Option::none(),
-            Some(stx) => {
-                let s2 = stx.clone();
-                let t =
-                    term::with_ref(m, &stx, move |m| -> R<lean_types::init::prelude::Syntax> {
-                        let rf = m.inner().inner().ctx().r#ref().clone();
-                        let info = lean_calls::init::prelude::from_ref(&rf, false);
-                        Ok(lean_calls::init::prelude::node2(
-                            info.clone(),
-                            PARSER_TERM_BY_TACTIC.get().clone(),
-                            lean_types::init::prelude::Syntax::atom(
-                                info,
-                                lean_obj::LString::new("by"),
-                            ),
-                            arg(&s2, 1),
-                        ))
-                    })?;
-                lean_types::Option::some(lean_types::init::prelude::TSyntax::mk(t))
-            }
-        };
+        let monotonicity_q =
+            match slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(&decl, 7))
+                .get()
+                .cloned()
+            {
+                None => lean_types::Option::none(),
+                Some(stx) => {
+                    let s2 = stx.clone();
+                    let t = term::with_ref(
+                        m,
+                        &stx,
+                        move |m| -> R<lean_types::init::prelude::Syntax> {
+                            let rf = m.inner().inner().ctx().r#ref().clone();
+                            let info = slean_init::core_data::init::prelude::source_info_from_ref(
+                                &rf, false,
+                            );
+                            Ok(slean_init::core_data::init::prelude::syntax_node2(
+                                info.clone(),
+                                PARSER_TERM_BY_TACTIC.get().clone(),
+                                lean_types::init::prelude::Syntax::atom(
+                                    info,
+                                    lean_obj::LString::new("by"),
+                                ),
+                                arg(&s2, 1),
+                            ))
+                        },
+                    )?;
+                    lean_types::Option::some(lean_types::init::prelude::TSyntax::mk(t))
+                }
+            };
 
         if is_token(&arg(&arg(&decl, 3), 0), ":=") {
             let tk = arg(&decl, 3);

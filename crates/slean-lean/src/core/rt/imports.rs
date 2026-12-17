@@ -173,7 +173,7 @@ pub fn is_trace_class_enabled(ctx: &CoreContext, cls: Name) -> bool {
 /// `Lean.OptionFlags.ofOptions opts` (>= v4.36); in <= v4.35 computes the exact same 10-bit flag
 /// mask directly from `opts` so `whnf` / `isDefEq` / `CoreM` see identical semantics (spec 036 FR4).
 pub fn option_flags_of_options(opts: &Options) -> u16 {
-    lc::core_m::of_options(opts)
+    crate::env::core_m::option_flags_of_options(opts)
 }
 
 /// `Lean.Kernel.isDiagnosticsEnabled env`.
@@ -298,5 +298,5 @@ pub fn message_data_of_format(f: Format) -> MessageData {
 pub fn environment_set_recording_deps(env: Environment, recording: bool) -> Environment {
     let _ = recording;
 
-    lc::environment::set_recording_deps(env, recording)
+    crate::env::environment::set_recording_deps(env, recording)
 }
