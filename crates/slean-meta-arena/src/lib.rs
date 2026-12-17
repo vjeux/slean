@@ -715,6 +715,15 @@ pub trait ArenaCtx: ReduceCtx {
         None
     }
 
+    /// An `inferType` result an earlier question computed for a closed term (no free variable,
+    /// no metavariable), by the reduction settings it ran with ([`Config::reduction_key`]).
+    fn infer_memo(_chk: &mut Checker<'_, Self>, _key: (u32, ExprId)) -> Option<ExprId> {
+        None
+    }
+
+    /// Records an `inferType` result for a closed term ([`ArenaCtx::infer_memo`]).
+    fn infer_memo_insert(_chk: &mut Checker<'_, Self>, _key: (u32, ExprId), _ty: ExprId) {}
+
     /// Records a `getFunInfoNArgs` result for a closed function ([`ArenaCtx::fun_info_memo`]).
     fn fun_info_memo_insert(
         _chk: &mut Checker<'_, Self>,

@@ -383,7 +383,15 @@ fn check_cache<C: ArenaCtx>(
     if chk.st.expr(e).has_mvar() {
         return k(chk);
     }
+    // A closed term's type an earlier question computed (it depends on the environment and the
+    // reduction settings alone).
+    let memo_key = (!chk.st.expr(e).has_fvar()).then(|| (chk.ctx.config().reduction_key(), e));
     if chk.ctx.mctx().infer_done.contains(&e) || C::infer_type_cached(chk, e) {
+        if let Some(key) = memo_key
+            && let Some(ty) = C::infer_memo(chk, key)
+        {
+            return Ok(ty);
+        }
         let (idx, fresh) = (chk.ctx.mctx().ngen.idx, chk.ctx.mctx().fresh_names);
         chk.ctx.mctx_mut().quiet += 1;
         let r = k(chk);
@@ -391,11 +399,17 @@ fn check_cache<C: ArenaCtx>(
         m.quiet -= 1;
         m.ngen.idx = idx;
         m.fresh_names = fresh;
+        if let (Some(key), Ok(ty)) = (memo_key, &r) {
+            C::infer_memo_insert(chk, key, *ty);
+        }
         return r;
     }
     let r = k(chk)?;
     if !chk.st.expr(r).has_mvar() && chk.ctx.mctx().quiet == 0 {
         chk.ctx.mctx_mut().infer_done.insert(e);
+    }
+    if let Some(key) = memo_key {
+        C::infer_memo_insert(chk, key, r);
     }
     Ok(r)
 }
