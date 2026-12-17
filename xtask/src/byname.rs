@@ -426,6 +426,11 @@ pub fn scan(root: &Path) -> Result<(Vec<Row>, Vec<Dynamic>, Vec<Recursion>), Str
         if !rel.contains("/gen/") && krate != "lean-obj-macros" {
             scan_originals(&krate, &rel, &text, &table, &mut rows, &mut dynamic);
         }
+        // spec 016 FR67: a crate's module-initializer table, the generated glue's module tables.
+        if rel.ends_with(&format!("/{}", crate::module_init::FILE)) {
+            scan_module_init(&krate, &rel, &text, &mut rows);
+            continue;
+        }
         // The `export!` inputs: the generated glue, and hand-written blocks (self-tests, natives).
         if text.contains("lean_obj::export!") {
             scan_exports(&krate, &rel, &text, &mut rows);
@@ -835,6 +840,97 @@ fn push_site(
             .unwrap_or("")
             .to_string(),
     });
+}
+
+/// spec 016 FR67: the names a crate's module-initializer table hands to the by-name APIs: its
+/// modules' initializers, their globals and their steps' symbols, as a module table's.
+fn scan_module_init(krate: &str, rel: &str, text: &str, rows: &mut Vec<Row>) {
+    let Ok(entries) = crate::module_init::parse(text) else {
+        return;
+    };
+    let line_of = |needle: &str| {
+        text.lines()
+            .position(|l| l.contains(needle))
+            .map_or(0, |i| i + 1)
+    };
+    let mut push = |needle: &str, api: &str, symbol: &str| {
+        rows.push(Row {
+            krate: krate.to_string(),
+            loc: format!("{rel}:{}", line_of(needle)),
+            api: api.to_string(),
+            symbol: symbol.to_string(),
+        });
+    };
+    for e in &entries {
+        let stem = lean_export_abi::module_initializer(&e.module);
+        let header = format!("{:?} {{", e.module);
+        for s in [
+            format!("runtime_initialize_{stem}"),
+            format!("meta_initialize_{stem}"),
+            format!("initialize_{stem}"),
+        ] {
+            push(
+                &header,
+                "module_init! (the original's initializer when the port is off)",
+                &s,
+            );
+        }
+        for g in &e.globals {
+            push(g, "global (original_global, set_original_global)", g);
+        }
+        for g in &e.scalar_globals {
+            let s = g.split(':').next().unwrap_or(g).trim();
+            push(
+                g,
+                "scalar global (original_addr, original_addr_if_linked)",
+                s,
+            );
+        }
+        for item in e.steps.iter().chain(&e.meta_steps) {
+            let toks: Vec<&str> = item.split_whitespace().collect();
+            match toks.first().copied() {
+                Some("init") => {
+                    if let Some(sym) = toks.get(1) {
+                        push(item, "init step (resolve: the init entry's function)", sym);
+                    }
+                    if let (Some(&"->"), Some(g)) = (toks.get(2), toks.get(3)) {
+                        let api = if toks.len() > 4 {
+                            "init step scalar global (original_addr_if_linked)"
+                        } else {
+                            "init step global (set_original_global)"
+                        };
+                        push(item, api, g);
+                    }
+                }
+                Some("builtin") => {
+                    if let Some(sym) = toks.get(1) {
+                        push(
+                            item,
+                            "builtin step (resolve: the registration's original, checked or unported)",
+                            sym,
+                        );
+                    }
+                }
+                Some("constant") => {
+                    if let Some(sym) = toks.get(1) {
+                        push(
+                            item,
+                            "constant step (set_original_global / original_addr_if_linked)",
+                            sym,
+                        );
+                    }
+                    if let Some(d) = toks.get(2) {
+                        push(
+                            item,
+                            "constant step (eval_constant: the declaration's IR, interpreted)",
+                            d.trim_matches('"'),
+                        );
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
 }
 
 /// The names a generated `src/gen/exports.rs` hands to the by-name APIs, from its `export!`

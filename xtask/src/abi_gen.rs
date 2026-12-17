@@ -1612,6 +1612,9 @@ fn write_exports(
     // spec 016 FR70: `--verify` (`cargo xtask abi-verify`): check the attributed crates' every
     // #[lean_export] against the IR, writing nothing.
     let verify = args.iter().any(|a| a == "--verify");
+    // spec 016 FR67: `--module-init` (with `--crate X`): write the crates' module-initializer
+    // tables (`src/module_init.rs`) from the IR in place of their generated exports.
+    let module_init = args.iter().any(|a| a == "--module-init");
     // `--init-gaps`: for each generated module left without `init_steps` (its compiled
     // initializer runs), print the computed constants
     // that have no Rust behind it (spec 016 FR37's condition), the ports its init! steps wait for.
@@ -2756,6 +2759,7 @@ fn write_exports(
                     dir.display(),
                     src.exports().count()
                 );
+                check_module_init_table(&dir, &out, &init_chains.module_of_stem, &krate)?;
                 if !check.fixes.is_empty() {
                     return Err(format!(
                         "abi-verify: {}: {} generated attribute(s) differ from the IR's (regenerate: cargo xtask abi-gen --exports --crate {krate}): {}",
@@ -2773,6 +2777,18 @@ fn write_exports(
             }
             crate::lean_export::set_attributes(&check.fixes)?;
         } else if verify {
+            continue;
+        }
+        // spec 016 FR67: a crate with a module-initializer table keeps no generated exports: the
+        // table is checked against the module tables derived here (`--module-init`: written).
+        let table = dir.join(crate::module_init::FILE);
+        if is_default && (table.exists() || module_init) {
+            if module_init {
+                write_module_init_table(&dir, &out, &init_chains.module_of_stem)?;
+            } else {
+                check_module_init_table(&dir, &out, &init_chains.module_of_stem, &krate)?;
+            }
+            stamp(&dir.display().to_string(), tc);
             continue;
         }
         let _ = writeln!(
@@ -2827,6 +2843,61 @@ fn write_exports(
 /// Std module no crate swaps whose initializer only computes constants nothing native reads,
 /// `pure_rust_needs_init`), one C symbol a line: a pure-Rust (`xtask slean --no-stock`) link
 /// PROVIDEs each as `slean_noop_module_initializer`.
+/// spec 016 FR67: checks crate `dir`'s module-initializer table (if it has one) against the module
+/// tables `exports` (the generated exports this pass derived from the IR) holds.
+fn check_module_init_table(
+    dir: &std::path::Path,
+    exports: &str,
+    module_of_stem: &std::collections::HashMap<String, String>,
+    krate: &str,
+) -> Result<(), String> {
+    let table = dir.join(crate::module_init::FILE);
+    let Ok(text) = std::fs::read_to_string(&table) else {
+        return Ok(());
+    };
+    let expected = crate::module_init::from_exports(exports, module_of_stem)?;
+    let actual =
+        crate::module_init::parse(&text).map_err(|e| format!("{}: {e}", table.display()))?;
+    match crate::module_init::diff(&expected, &actual) {
+        None => Ok(()),
+        Some(d) => Err(format!(
+            "{}: the module-initializer table differs from the IR (spec 016 FR67): {d}\n  (cargo xtask abi-gen --exports --module-init --crate {krate} rewrites it)",
+            table.display()
+        )),
+    }
+}
+
+/// spec 016 FR67: writes crate `dir`'s module-initializer table from the module tables of
+/// `exports`; a crate still declaring its generated exports declares the table instead, and its
+/// generated exports go.
+fn write_module_init_table(
+    dir: &std::path::Path,
+    exports: &str,
+    module_of_stem: &std::collections::HashMap<String, String>,
+) -> Result<(), String> {
+    let entries = crate::module_init::from_exports(exports, module_of_stem)?;
+    let table = dir.join(crate::module_init::FILE);
+    std::fs::write(&table, crate::module_init::render(&entries))
+        .map_err(|e| format!("{}: {e}", table.display()))?;
+    let lib = dir.join("src/lib.rs");
+    let text = std::fs::read_to_string(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
+    let wired = text
+        .replace(
+            "#[path = \"gen/exports.rs\"]\npub mod exports;\n",
+            "pub mod module_init;\n",
+        )
+        .replace("exports::entry_points()", "module_init::entry_points()");
+    if wired != text {
+        std::fs::write(&lib, wired).map_err(|e| format!("{}: {e}", lib.display()))?;
+    }
+    let generated = dir.join("src/gen/exports.rs");
+    if generated.exists() {
+        std::fs::remove_file(&generated).map_err(|e| format!("{}: {e}", generated.display()))?;
+    }
+    eprintln!("abi-gen: {}: {} modules", table.display(), entries.len());
+    Ok(())
+}
+
 pub(crate) const NOOP_INITIALIZERS: &str = "crates/slean-init/gen/noop-initializers.txt";
 
 /// `--calls`: the lean-calls crate (SAFETY.md tier 2): for each module of
@@ -4429,6 +4500,10 @@ fn derived_exports(
     // would duplicate its forwards).
     let mut exported: Vec<(String, String)> = Vec::new();
     for (crate_name, _) in &ports_text {
+        // spec 016 FR67: a crate's module-initializer table defines its modules.
+        for e in crate::module_init::tables_of(&PathBuf::from("crates").join(crate_name)) {
+            exported.push((crate_name.clone(), e.module));
+        }
         let Ok(text) = std::fs::read_to_string(format!("crates/{crate_name}/src/gen/exports.rs"))
         else {
             continue;
@@ -6750,6 +6825,12 @@ impl InitChains {
                         rust.insert(m.trim_end_matches(';').trim_end_matches('"').to_string());
                     }
                 }
+                // spec 016 FR67: a crate's module-initializer table.
+                rust.extend(
+                    crate::module_init::tables_of(&d.path())
+                        .into_iter()
+                        .map(|e| e.module),
+                );
             }
         }
         let rust_read = rust_read_globals();
@@ -6810,6 +6891,14 @@ impl InitChains {
                     {
                         stems.insert(stem.to_string());
                     }
+                }
+                // spec 016 FR67: the imports a crate's module-initializer table calls.
+                for e in crate::module_init::tables_of(&d.path()) {
+                    stems.extend(
+                        e.imports
+                            .iter()
+                            .map(|m| lean_export_abi::module_initializer(m)),
+                    );
                 }
             }
         }

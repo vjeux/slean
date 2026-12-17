@@ -508,6 +508,15 @@ pub fn mangle(lean: &str) -> String {
     r
 }
 
+/// spec 016 FR67: the stem of module `module`'s initializers (`initialize_<stem>`,
+/// `runtime_initialize_<stem>`, `meta_initialize_<stem>`): its name mangled as Lean's
+/// `Name.mangle ""` (`mkModuleInitializationFunctionName`).
+pub fn module_initializer(module: &str) -> String {
+    let mut r = String::new();
+    mangle_aux(&parse_name(module), &mut r);
+    r
+}
+
 // ---- Monad handles
 
 /// A monad handle (lean-types' `monad` module) and the slots its compiled functions take: one role

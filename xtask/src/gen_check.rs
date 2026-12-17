@@ -76,6 +76,8 @@ pub fn generators(root: &Path) -> Vec<Generator> {
                 "/direct-calls.txt",
                 "crates/lean-abi-gen/globals-used.txt",
                 "/src/gen/exports.rs",
+                // spec 016 FR67: the globals a module-initializer table defines.
+                "/src/module_init.rs",
             ]),
             outputs: strs(&["crates/lean-calls/src/", "/src/gen/lean_globals.rs"]),
         },
@@ -86,6 +88,7 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             // instances go to (spec 002 FR17).
             inputs: with_ports(&[
                 "/src/gen/exports.rs",
+                "/src/module_init.rs",
                 "crates/lean-abi-gen/types-used.txt",
                 "crates/lean-abi-gen/with-used.txt",
             ]),

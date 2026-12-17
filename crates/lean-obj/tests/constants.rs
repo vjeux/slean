@@ -40,6 +40,7 @@ lean_obj::lean_export_entry!(
         symbol: "slean_const_test_a",
         slot: &(),
         global: Some(&GLOBAL_A),
+        keep: &[],
     }
 );
 lean_obj::lean_export_entry!(
@@ -47,6 +48,7 @@ lean_obj::lean_export_entry!(
         symbol: "slean_const_test_b",
         slot: &(),
         global: Some(&GLOBAL_B),
+        keep: &[],
     }
 );
 
@@ -87,6 +89,7 @@ lean_obj::lean_export_entry!(
         symbol: "slean_const_test_c",
         slot: &(),
         global: Some(&GLOBAL_C),
+        keep: &[],
     }
 );
 

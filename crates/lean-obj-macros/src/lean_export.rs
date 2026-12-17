@@ -152,6 +152,7 @@ fn expand_constant(
                     symbol: #sym_s,
                     slot: &(),
                     global: Some(&__GLOBAL),
+                    keep: &[],
                 }
             );
         }
