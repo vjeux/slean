@@ -19,6 +19,8 @@ use crate::local_ctx::LocalCtx;
 use crate::name::{NameGenerator, mk_name, name_eq, name_mk_str, name_to_string};
 use crate::obj::ObjExt as _;
 use crate::obj::{Obj, list_head, list_iter, list_length, list_of};
+use lean_types::lean::declaration::{Declaration, DefinitionVal};
+use lean_types::prelude::*;
 use slean_leanobj::obj::Expr;
 
 // The persistent names `initialize_constructions_util` and `initialize_constants` create (C++ builds
@@ -132,8 +134,7 @@ fn mk_definition_inferring_unsafe(
     let all = list_of(&[n.clone()]);
     let val = mk_definition_val(n, params, t, v, hints, safety, &all);
     drop(all);
-    // `declaration_kind::Definition`.
-    Obj::mk_cnstr(1, &[&val])
+    Declaration::defn_decl(DefinitionVal::from_obj(val)).into_obj()
 }
 
 /// `reducibility_hints::mk_abbreviation()`: `ReducibilityHints.abbrev`, the scalar 1.

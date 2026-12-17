@@ -6,7 +6,19 @@ use crate::exception::{KernelError, R, exception, other};
 use crate::expr::*;
 use crate::name::*;
 use crate::obj::ObjExt as _;
-use crate::obj::{Obj, list_head, list_is_nil, list_iter, list_tail};
+use crate::obj::{Obj, list_head, list_is_nil, list_tail};
+use lean_obj::Value as _;
+use lean_types::lean::declaration::{
+    ConstantInfo as LConstantInfo, Declaration as LDeclaration, DeclarationView,
+};
+use lean_types::prelude::*;
+
+/// The constant an `Option ConstantInfo` holds, copied (`to_optional`).
+fn some_info(o: &Obj) -> Option<ConstantInfo> {
+    lean_types::Option::<LConstantInfo>::cast_ref(o)
+        .get()
+        .map(|c| ConstantInfo(c.as_obj().clone()))
+}
 
 lean_obj::import! {
     fn lean_environment_add(env: Obj, info: Obj) -> Obj = "lean_environment_add";
@@ -125,12 +137,7 @@ impl Environment {
 
     /// `find`.
     pub fn find(&self, n: &Obj) -> Option<ConstantInfo> {
-        let o = lean_environment_find(self.0.clone(), n.clone());
-        let r = if o.is_scalar() {
-            None
-        } else {
-            Some(ConstantInfo(o.field(0).clone()))
-        };
+        let r = some_info(&lean_environment_find(self.0.clone(), n.clone()));
         if crate::spec::recording() {
             crate::spec::record_find(n, r.as_ref().map(|i| &i.0));
         }
@@ -139,16 +146,12 @@ impl Environment {
 
     /// `get`.
     pub fn get(&self, n: &Obj) -> R<ConstantInfo> {
-        let o = lean_environment_find(self.0.clone(), n.clone());
-        if o.is_scalar() {
+        let Some(r) = some_info(&lean_environment_find(self.0.clone(), n.clone())) else {
             if crate::spec::recording() {
                 crate::spec::record_find(n, None);
             }
             return Err(KernelError::unknown_constant(self, n));
-        }
-        let o = o;
-        let r = ConstantInfo(o.field(0).clone());
-        drop(o);
+        };
         if crate::spec::recording() {
             crate::spec::record_find(n, Some(&r.0));
         }
@@ -183,20 +186,21 @@ impl Environment {
     /// `add_mutual(d, false)`: the block's members added, after the checks of its shape Lean's
     /// kernel makes either way.
     fn add_mutual_unchecked(&self, d: &Obj) -> R<Environment> {
-        let vs = d.field(0);
-        if list_is_nil(vs) {
+        let DeclarationView::MutualDefnDecl { defns } = LDeclaration::cast_ref(d).view() else {
+            unreachable!("a mutual definition block")
+        };
+        let Some(first) = defns.iter().next() else {
             return Err(other(self, "invalid empty mutual definition"));
-        }
-        let safety = Val(list_head(vs)).get_safety();
-        if safety == DefinitionSafety::Safe {
+        };
+        if Val(first.as_obj()).get_safety() == DefinitionSafety::Safe {
             return Err(other(
                 self,
                 "invalid mutual definition, declaration is not tagged as unsafe/partial",
             ));
         }
         let mut new_env = self.clone();
-        for v in list_iter(vs) {
-            new_env.add_core(&ConstantInfo::of_definition_val(v));
+        for v in defns.iter() {
+            new_env.add_core(&ConstantInfo::of_definition_val(v.as_obj()));
         }
         Ok(new_env)
     }

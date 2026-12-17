@@ -8,7 +8,8 @@ use crate::exception::{R, except_ok};
 use crate::interrupt::Scopes;
 use crate::nbe_bridge::Query;
 use crate::obj::Obj;
-use crate::obj::ObjExt as _;
+use lean_obj::Value as _;
+use lean_types::prelude::*;
 
 lean_obj::import! {
     fn lean_elab_environment_to_kernel_env(env: Obj) -> Obj = "lean_elab_environment_to_kernel_env";
@@ -44,7 +45,7 @@ fn catch(r: R<Obj>) -> Obj {
 
 /// The token of an `Option IO.CancelToken`.
 fn cancel_tk(opt: &Obj) -> Option<&Obj> {
-    (!opt.is_scalar()).then(|| opt.field(0))
+    lean_types::Option::<Obj>::cast_ref(opt).get()
 }
 
 /// `elab_environment::to_kernel_env`.

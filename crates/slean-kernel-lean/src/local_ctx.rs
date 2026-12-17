@@ -5,26 +5,16 @@ use crate::expr::*;
 use crate::instantiate::{abstract_range, has_loose_bvar, lower_loose_bvars};
 use crate::name::NameGenerator;
 use crate::obj::Obj;
-use crate::obj::ObjExt as _;
+use lean_obj::Value as _;
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{Expr, FVarId};
+use lean_types::lean::local_context::{
+    LocalContext, LocalDecl as LDecl, LocalDeclKind, LocalDeclView,
+};
+use lean_types::prelude::*;
 
 lean_obj::import! {
-    fn lean_mk_local_decl(
-        index: Obj,
-        fvarid: Obj,
-        user_name: Obj,
-        ty: Obj,
-        bi: u8,
-    ) -> Obj = "lean_mk_local_decl";
-    fn lean_mk_let_decl(
-        index: Obj,
-        fvarid: Obj,
-        user_name: Obj,
-        ty: Obj,
-        val: Obj,
-    ) -> Obj = "lean_mk_let_decl";
-    fn lean_local_decl_binder_info(d: Obj) -> u8 = "lean_local_decl_binder_info";
     fn lean_mk_empty_local_ctx(u: Obj) -> Obj = "lean_mk_empty_local_ctx";
-    fn lean_local_ctx_num_indices(lctx: Obj) -> Obj = "lean_local_ctx_num_indices";
     fn lean_local_ctx_mk_local_decl(
         lctx: Obj,
         name: Obj,
@@ -48,44 +38,72 @@ pub struct LocalDecl(pub Obj);
 
 impl LocalDecl {
     fn new_let(idx: u32, n: &Obj, un: &Obj, t: &Obj, v: &Obj) -> LocalDecl {
-        let i = crate::nat::Nat::from_u64(u64::from(idx));
-        LocalDecl(lean_mk_let_decl(
-            i,
-            n.clone(),
-            un.clone(),
-            t.clone(),
-            v.clone(),
-        ))
+        LocalDecl(
+            LDecl::ldecl(
+                lean_obj::Nat::from_u64(u64::from(idx)),
+                FVarId::cast_ref(n).clone(),
+                Name::cast_ref(un).clone(),
+                Expr::cast_ref(t).clone(),
+                Expr::cast_ref(v).clone(),
+                false,
+                LocalDeclKind::Default,
+            )
+            .into_obj(),
+        )
     }
     fn new_local(idx: u32, n: &Obj, un: &Obj, t: &Obj, bi: BinderInfo) -> LocalDecl {
-        let i = crate::nat::Nat::from_u64(u64::from(idx));
-        LocalDecl(lean_mk_local_decl(
-            i,
-            n.clone(),
-            un.clone(),
-            t.clone(),
-            bi as u8,
-        ))
+        LocalDecl(
+            LDecl::cdecl(
+                lean_obj::Nat::from_u64(u64::from(idx)),
+                FVarId::cast_ref(n).clone(),
+                Name::cast_ref(un).clone(),
+                Expr::cast_ref(t).clone(),
+                lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
+                LocalDeclKind::Default,
+            )
+            .into_obj(),
+        )
+    }
+    fn view(&self) -> LocalDeclView<'_> {
+        LDecl::cast_ref(&self.0).view()
     }
     pub fn get_name(&self) -> &Obj {
-        self.0.field(1)
+        match self.view() {
+            LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
+                fvar_id.as_obj()
+            }
+            _ => unreachable!(),
+        }
     }
     pub fn get_user_name(&self) -> &Obj {
-        self.0.field(2)
+        match self.view() {
+            LocalDeclView::Cdecl { user_name, .. } | LocalDeclView::Ldecl { user_name, .. } => {
+                user_name.as_obj()
+            }
+            _ => unreachable!(),
+        }
     }
     pub fn get_type(&self) -> &Obj {
-        self.0.field(3)
+        match self.view() {
+            LocalDeclView::Cdecl { r#type, .. } | LocalDeclView::Ldecl { r#type, .. } => {
+                r#type.as_obj()
+            }
+            _ => unreachable!(),
+        }
     }
     /// `get_value`: a copy, like the C++ `optional<expr>` it returns.
     pub fn get_value(&self) -> Option<Obj> {
-        if self.0.obj_tag() == 0 {
-            None
-        } else {
-            Some(self.0.field(4).clone())
+        match self.view() {
+            LocalDeclView::Ldecl { value, .. } => Some(value.as_obj().clone()),
+            _ => None,
         }
     }
+    /// `LocalDecl.binderInfo`: a `let` variable's is `default`.
     pub fn get_info(&self) -> BinderInfo {
-        BinderInfo::from_u8(lean_local_decl_binder_info(self.0.clone()))
+        match self.view() {
+            LocalDeclView::Cdecl { bi, .. } => BinderInfo::from_u8(bi as u8),
+            _ => BinderInfo::Default,
+        }
     }
     /// `mk_ref`.
     pub fn mk_ref(&self) -> Obj {
@@ -118,16 +136,19 @@ impl LocalCtx {
         &self.0
     }
 
+    /// `LocalContext.numIndices`: the size of its declaration array.
     fn num_indices(&self) -> u32 {
-        lean_local_ctx_num_indices(self.0.clone())
-            .unbox()
+        LocalContext::cast_ref(&self.0)
+            .decls()
+            .size()
+            .to_u64()
             .unwrap_or(0) as u32
     }
 
     /// The low-level `mk_local_decl(n, un, type, value)`.
     pub fn mk_let_decl_core(&mut self, n: &Obj, un: &Obj, ty: &Obj, value: &Obj) -> LocalDecl {
         let idx = self.num_indices();
-        let old = std::mem::replace(&mut self.0, Obj::nil());
+        let old = std::mem::replace(&mut self.0, Obj::boxed(0));
         self.0 =
             lean_local_ctx_mk_let_decl(old, n.clone(), un.clone(), ty.clone(), value.clone(), 0);
         LocalDecl::new_let(idx, n, un, ty, value)
@@ -136,7 +157,7 @@ impl LocalCtx {
     /// The low-level `mk_local_decl(n, un, type, bi)`.
     pub fn mk_local_decl_core(&mut self, n: &Obj, un: &Obj, ty: &Obj, bi: BinderInfo) -> LocalDecl {
         let idx = self.num_indices();
-        let old = std::mem::replace(&mut self.0, Obj::nil());
+        let old = std::mem::replace(&mut self.0, Obj::boxed(0));
         self.0 = lean_local_ctx_mk_local_decl(old, n.clone(), un.clone(), ty.clone(), bi as u8);
         LocalDecl::new_local(idx, n, un, ty, bi)
     }
@@ -170,13 +191,11 @@ impl LocalCtx {
 
     /// `find_local_decl(n)`.
     pub fn find_local_decl(&self, n: &Obj) -> Option<LocalDecl> {
+        // `to_optional`: copy the payload, release the `some` cell.
         let o = lean_local_ctx_find(self.0.clone(), n.clone());
-        if o.is_scalar() {
-            None
-        } else {
-            // `to_optional`: copy the payload, release the `some` cell.
-            Some(LocalDecl(o.field(0).clone()))
-        }
+        lean_types::Option::<LDecl>::cast_ref(&o)
+            .get()
+            .map(|d| LocalDecl(d.as_obj().clone()))
     }
 
     /// `get_local_decl(n)`.
