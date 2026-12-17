@@ -298,55 +298,23 @@ pub(crate) fn instantiate_level_params<C: ArenaCtx>(
     go(chk, e, ps, ls, &mut FxHashMap::default())
 }
 
-/// `mkLevelIMax' u v` (cheap simplifications, else `imax u v`).
+/// `mkLevelIMax' u v` (the kernel's [`slean_kernel::mk_level_imax_prime`]).
 pub(crate) fn mk_level_imax_prime<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     u: LevelId,
     v: LevelId,
 ) -> LevelId {
-    if is_never_zero(chk, v) {
-        mk_level_max_prime(chk, u, v)
-    } else if is_zero(chk, v) || is_zero(chk, u) {
-        v
-    } else if u == v {
-        u
-    } else {
-        chk.st.mk_imax(u, v)
-    }
+    slean_kernel::mk_level_imax_prime(&mut chk.st, u, v)
 }
 
-/// `mkLevelMax' u v` (`mkLevelMaxCore`'s cheap simplifications, else `max u v`).
+/// `mkLevelMax' u v` (`mkLevelMaxCore`'s cheap simplifications, else `max u v`: the kernel's
+/// [`slean_kernel::mk_level_max_prime`]).
 pub(crate) fn mk_level_max_prime<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     u: LevelId,
     v: LevelId,
 ) -> LevelId {
-    let subsumes = |chk: &Checker<'_, C>, u: LevelId, v: LevelId| {
-        if is_explicit(chk, v) && offset(chk, u) >= offset(chk, v) {
-            return true;
-        }
-        match chk.st.level_view(u) {
-            LevelView::Max(u1, u2) => v == u1 || v == u2,
-            _ => false,
-        }
-    };
-    if u == v {
-        u
-    } else if is_zero(chk, u) {
-        v
-    } else if is_zero(chk, v) || subsumes(chk, u, v) {
-        u
-    } else if subsumes(chk, v, u) {
-        v
-    } else if level_offset(chk, u) == level_offset(chk, v) {
-        if offset(chk, u) >= offset(chk, v) {
-            u
-        } else {
-            v
-        }
-    } else {
-        chk.st.mk_max(u, v)
-    }
+    slean_kernel::mk_level_max_prime(&mut chk.st, u, v)
 }
 
 /// The `LBool` of `solve`.

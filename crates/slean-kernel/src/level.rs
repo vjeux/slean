@@ -411,6 +411,16 @@ pub(crate) trait LevelOps: TermsMut {
 
 impl<T: TermsMut> LevelOps for T {}
 
+/// `mkLevelMax' u v` on a store ([`LevelOps::mk_level_max_prime`]), for Meta's engine.
+pub fn mk_level_max_prime<T: TermsMut>(st: &mut T, u: LevelId, v: LevelId) -> LevelId {
+    st.mk_level_max_prime(u, v)
+}
+
+/// `mkLevelIMax' u v` on a store ([`LevelOps::mk_level_imax_prime`]), for Meta's engine.
+pub fn mk_level_imax_prime<T: TermsMut>(st: &mut T, u: LevelId, v: LevelId) -> LevelId {
+    st.mk_level_imax_prime(u, v)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

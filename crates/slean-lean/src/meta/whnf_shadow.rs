@@ -4558,12 +4558,24 @@ impl Dec {
         let v = match l.view() {
             LevelView::Zero => TLevelView::Zero,
             LevelView::Succ { a0 } => TLevelView::Succ(self.level(st, a0)),
+            // At universe levels ([`Dec::lsubst`]: `instantiateValueLevelParams`), a `max` or
+            // `imax` with a parameter is rebuilt as `Level.substParams` does (`mkLevelMax'`).
             LevelView::Max { a0, a1 } => {
                 let (a, b) = (self.level(st, a0), self.level(st, a1));
+                if !self.lsubst.is_empty() && l.has_param() {
+                    let id = slean_kernel::mk_level_max_prime(st, a, b);
+                    self.levels.insert(l.as_obj().addr(), id);
+                    return id;
+                }
                 TLevelView::Max(a, b)
             }
             LevelView::Imax { a0, a1 } => {
                 let (a, b) = (self.level(st, a0), self.level(st, a1));
+                if !self.lsubst.is_empty() && l.has_param() {
+                    let id = slean_kernel::mk_level_imax_prime(st, a, b);
+                    self.levels.insert(l.as_obj().addr(), id);
+                    return id;
+                }
                 TLevelView::IMax(a, b)
             }
             LevelView::Param { a0 } => {
