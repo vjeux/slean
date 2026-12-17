@@ -2628,13 +2628,101 @@ fn name_hash(n: &Name) -> u64 {
     n.as_obj().ctor().map_or(1723, |c| c.u64(0))
 }
 
+/// Whether a module's `[init]` declarations ran in this process ([`running_inits_of`]).
+static RAN_INITS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// spec 011 FR30: `f`, run as the `[init]` declarations of the module `module`: the persistent
-/// extensions they register are that module's ([`defined_outside`]).
+/// extensions they register are that module's ([`defined_outside`]), and so is what they add to
+/// another registry ([`initializing_module`]).
 pub fn running_inits_of<R>(module: &Name, f: impl FnOnce() -> R) -> R {
+    RAN_INITS.store(true, std::sync::atomic::Ordering::Relaxed);
     let prev = INIT_MODULE.with(|m| m.replace(Some(name_hash(module))));
     let r = f();
     INIT_MODULE.with(|m| m.set(prev));
     r
+}
+
+/// spec 011 FR32: whether a module's `[init]` declarations ran in this process. An import image's
+/// initializers' state, which replaces the cells' values with what they held in the saving
+/// process, is then not restored: the image's modules' initializers run instead (those that ran
+/// are skipped, `interpretedModInits`), and what they register is tagged as it is.
+pub fn module_inits_ran() -> bool {
+    RAN_INITS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// spec 011 FR32: the module whose `[init]` declarations this thread runs, by the hash of its name
+/// (`Name.hash`), or `None` outside them (the binary's builtin initialization, part of every
+/// import closure). A process-wide registry that `initialize` declarations fill tags each entry
+/// with it, so that each environment sees the entries of its own imports ([`closure_rank`]), as a
+/// fresh process importing them would have registered them.
+pub fn initializing_module() -> Option<u64> {
+    INIT_MODULE.with(std::cell::Cell::get)
+}
+
+/// spec 011 FR32: the rank of a registry entry tagged with [`initializing_module`] in the view of
+/// `env`'s imports: 0 for an untagged entry (builtin), 1 + the module's index for one of `env`'s
+/// modules, and `None` for an entry of another import closure (left out). Sorting the entries
+/// kept by their rank, stably, orders them as a fresh process importing `env`'s modules registers
+/// them: the builtin entries, then each module's in `env`'s order, each module's in its order.
+pub fn closure_rank(env: &LeanEnvironment) -> impl Fn(Option<u64>) -> Option<usize> + use<> {
+    let ranks = module_ranks(env);
+    move |tag| match tag {
+        None => Some(0),
+        Some(h) => ranks.get(&h).map(|i| i + 1),
+    }
+}
+
+/// `env`'s modules by the hash of their names, with their indices, kept for the latest
+/// environments' module lists (each held, so that its address names it while kept).
+fn module_ranks(env: &LeanEnvironment) -> std::sync::Arc<rustc_hash::FxHashMap<u64, usize>> {
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    type Kept = Vec<(
+        lean_obj::Shared<LArray<Name>>,
+        std::sync::Arc<rustc_hash::FxHashMap<u64, usize>>,
+    )>;
+    static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Vec::new());
+    let names = header(env).module_names().clone();
+    let addr = names.as_obj().addr();
+    if let Some((_, r)) = KEPT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .find(|(n, _)| n.get().as_obj().addr() == addr)
+    {
+        return r.clone();
+    }
+    let ranks: rustc_hash::FxHashMap<u64, usize> = names
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (name_hash(n), i))
+        .collect();
+    let ranks = std::sync::Arc::new(ranks);
+    let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    if kept.len() >= 8 {
+        kept.remove(0);
+    }
+    kept.push((lean_obj::Shared::new(names), ranks.clone()));
+    ranks
+}
+
+/// spec 011 FR30, FR32: [`DEFINED_BY`] kept in an import image's initializers' state, so that a
+/// hit, which registers the image's persistent extensions without running their initializers,
+/// knows their modules too.
+fn defined_by_participant() {
+    lean_obj::init_snapshot::participate(lean_obj::init_snapshot::Participant {
+        name: "persistent-extension-modules",
+        save: || {
+            lean_obj::init_snapshot::encode_tags(
+                &DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()),
+            )
+        },
+        restore: |b| {
+            lean_obj::init_snapshot::restore_tags(
+                &mut DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()),
+                b,
+            )
+        },
+    });
 }
 
 /// spec 011 FR30: a function telling, by position among the persistent extensions, those an
@@ -2741,6 +2829,9 @@ pub fn register_persistent_env_extension_unsafe(
     );
     // spec 011 FR30: the module whose initializers registered it (kept when registered again
     // outside a module's)
+    // registered with the builtin extensions, before any import saves or restores an image's state
+    static PARTICIPATES: std::sync::Once = std::sync::Once::new();
+    PARTICIPATES.call_once(defined_by_participant);
     let module = INIT_MODULE.with(std::cell::Cell::get);
     let mut defined = DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner());
     if defined.len() <= pos {

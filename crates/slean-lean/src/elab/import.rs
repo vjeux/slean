@@ -248,12 +248,17 @@ pub(crate) fn import_modules_with_image(
                 crate::env::keyed_decls_attribute::flush_all_pending();
                 // Not with plugins or `--load-dynlib` libraries loaded: they may register extensions or
                 // attributes before the import, so that the builtin tables are not the saving run's.
-                let restored = !native && !crate::env::load_dynlib::any_loaded() && {
-                    // The restore sets the interpreter's globals and the restored closures call into
-                    // it: bound to the runtime first, which no initializer run has done.
-                    crate::compiler_ir::compiler::init_attr::ensure_interpreter_ready();
-                    import_image_init_restore()
-                };
+                // Nor once a module's initializers ran in this process (spec 011 FR32): the state
+                // replaces the cells' values, which hold what those modules registered.
+                let restored = !native
+                    && !crate::env::load_dynlib::any_loaded()
+                    && !crate::env::environment::module_inits_ran()
+                    && {
+                        // The restore sets the interpreter's globals and the restored closures call into
+                        // it: bound to the runtime first, which no initializer run has done.
+                        crate::compiler_ir::compiler::init_attr::ensure_interpreter_ready();
+                        import_image_init_restore()
+                    };
                 if !restored {
                     let mods = if native {
                         use lean_types::lean::environment::EnvironmentHeaderApi as _;

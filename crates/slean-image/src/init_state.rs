@@ -193,6 +193,17 @@ fn end_with(slots: &[(&[u8], usize, usize)], skip: &[Obj]) -> Result<Summary, St
             );
         }
     }
+    // spec 011 FR32: each cell the initializers wrote, by its label, for the registries a process's
+    // several import closures must each see their own part of (`SLEAN_LOG=image-stats`)
+    if slean_config::log("image-stats").is_some() {
+        for (label, _, _) in &by_global {
+            let label = LString::from_obj(label.clone());
+            stats!("slean-image: initializers' cell {}", label.as_str());
+        }
+        for (label, _, _) in &by_name {
+            stats!("slean-image: initializers' cell [init] {label:?}");
+        }
+    }
     // The objects the cells held before (the builtin initialization's): referred to, not kept
     // ([`Baseline`]); cell `i` is the `i`th of the globals' cells then the named ones.
     let roots: Vec<(u32, Obj)> = by_global
