@@ -264,7 +264,7 @@ pub fn sep_by1_indent_formatter_entry(m: &mut FormatterM<'_>, p: Obj, _sep: &LSt
 /// `Lean.Parser.mkAntiquot.formatter`
 pub fn mk_antiquot_formatter(m: &mut FormatterM<'_>, name_: LString, kind: Name, anonymous: bool,
         is_pseudo_kind: bool) -> Result<(), Exception> { leading_node_formatter(m,
-        slean_init::core_data::init::prelude::name_append(slean_init::core_data::init::prelude::name_append(kind.clone(),
+        lean_calls::init::prelude::name_append(lean_calls::init::prelude::name_append(kind.clone(),
         if is_pseudo_kind.clone() { PP_N3.get().clone() } else { PP_N4.get().clone() }), PP_N5.get().clone()),
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone(), fclo({ let name_ = name_.clone();
         let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone();
@@ -484,7 +484,7 @@ pub fn pp_dedent_parenthesizer(m: &mut ParenthesizerM<'_>, a: Obj) -> Result<(),
 /// `Lean.Parser.mkAntiquotSplice.parenthesizer`
 pub fn mk_antiquot_splice_parenthesizer(m: &mut ParenthesizerM<'_>, kind: Name, p: Obj, suffix: Obj) -> Result<(),
         Exception> { crate::pp::paren_entries::leading_node_parenthesizer(m,
-        slean_init::core_data::init::prelude::name_append(kind.clone(), PP_N9.get().clone()),
+        lean_calls::init::prelude::name_append(kind.clone(), PP_N9.get().clone()),
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone(), pclo({ let kind = kind.clone();
         let p = p.clone(); let suffix = suffix.clone();
         Box::new(move |m: &mut ParenthesizerM<'_>| crate::pp::paren_entries::atomic_parenthesizer(m,
@@ -607,7 +607,7 @@ pub fn not_symbol_formatter_entry(m: &mut FormatterM<'_>, s: &LString) -> Result
 
 /// `Lean.Parser.mkAntiquotSplice.formatter`
 pub fn mk_antiquot_splice_formatter(m: &mut FormatterM<'_>, kind: Name, p: Obj, suffix: Obj) -> Result<(),
-        Exception> { leading_node_formatter(m, slean_init::core_data::init::prelude::name_append(kind.clone(), PP_N9.get().clone()),
+        Exception> { leading_node_formatter(m, lean_calls::init::prelude::name_append(kind.clone(), PP_N9.get().clone()),
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone(), fclo({ let kind = kind.clone();
         let p = p.clone(); let suffix = suffix.clone(); Box::new(move |m: &mut FormatterM<'_>| atomic_formatter(m,
         fclo({ let kind = kind.clone(); let p = p.clone(); let suffix = suffix.clone();
@@ -803,7 +803,7 @@ pub fn char_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.mkAntiquot.parenthesizer`
 pub fn mk_antiquot_parenthesizer(m: &mut ParenthesizerM<'_>, name_: LString, kind: Name, anonymous: bool,
         is_pseudo_kind: bool) -> Result<(), Exception> { crate::pp::paren_entries::leading_node_parenthesizer(m,
-        slean_init::core_data::init::prelude::name_append(slean_init::core_data::init::prelude::name_append(kind.clone(),
+        lean_calls::init::prelude::name_append(lean_calls::init::prelude::name_append(kind.clone(),
         if is_pseudo_kind.clone() { PP_N3.get().clone() } else { PP_N4.get().clone() }), PP_N5.get().clone()),
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone(), pclo({ let name_ = name_.clone();
         let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone();

@@ -1359,6 +1359,10 @@ enum Wrap {
     /// Both sides of a `Result` as other views (`Result<Obj, E>` where `Result<Lean<Expr>, E>` is
     /// wanted): `lean_obj::retype_result(…)`.
     RetypeResult,
+    /// A borrow where the port takes the value by reference (`&T` wanted, `T` given): `&…`.
+    Borrow,
+    /// A value where the port takes it owned (`T` wanted, `&T` given): `….clone()`.
+    Own,
 }
 
 /// The owned and borrowed retype conversions [`Wrap::Retype`] writes, as prefixes closed by `)`.
@@ -1396,6 +1400,35 @@ pub fn retype_of(label: &str) -> Option<bool> {
     let have = rest.strip_suffix('`')?;
     let (w, h) = (object_view(want)?, object_view(have)?);
     (w == h && want != have).then_some(w)
+}
+
+/// A mismatch only in borrowing (spec 016 FR54): `Some(true)` for `expected `&T`, found `T``
+/// (borrow the argument), `Some(false)` for `expected `T`, found `&T`` (clone it), `T` the same.
+pub fn borrow_of(label: &str) -> Option<bool> {
+    let rest = label.strip_prefix("expected `")?;
+    let (want, rest) = rest.split_once("`, found `")?;
+    let have = rest.strip_suffix('`')?;
+    if let Some(w) = want.strip_prefix('&') {
+        (w.trim_start() == have).then_some(true)
+    } else {
+        let h = have.strip_prefix('&')?;
+        (h.trim_start() == want).then_some(false)
+    }
+}
+
+/// Whether an expression needs no parentheses before `.clone()` or after `&`: a path, a call or a
+/// field chain, no operator or space at its top level.
+fn is_simple_expr(e: &str) -> bool {
+    let mut depth = 0i32;
+    for c in e.chars() {
+        match c {
+            '(' | '[' | '{' | '<' => depth += 1,
+            ')' | ']' | '}' | '>' => depth -= 1,
+            c if depth == 0 && (c.is_whitespace() || "+-*/%!|^=?".contains(c)) => return false,
+            _ => {}
+        }
+    }
+    !e.is_empty()
 }
 
 /// Whether a mismatch label is between two `Result`s whose `Ok` and `Err` types are each the same
@@ -1475,6 +1508,13 @@ fn wrap(
             Wrap::Retype { borrowed: false } => format!("{RETYPE_OWNED}{arg})"),
             Wrap::Retype { borrowed: true } => format!("{RETYPE_BORROWED}{arg})"),
             Wrap::RetypeResult => format!("{RETYPE_RESULT}{arg})"),
+            Wrap::Borrow if is_simple_expr(&arg) => format!("&{arg}"),
+            Wrap::Borrow => format!("&({arg})"),
+            Wrap::Own => match arg.strip_prefix('&') {
+                Some(inner) if is_simple_expr(inner) => format!("{inner}.clone()"),
+                _ if is_simple_expr(&arg) => format!("{arg}.clone()"),
+                _ => format!("({arg}).clone()"),
+            },
         };
         if !new.contains("::from_repr(")
             && !new.ends_with(" as u8)")
@@ -2628,6 +2668,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                         || covers(&kept, &p.file, p.byte_start, p.byte_end))
                 {
                     Wrap::RetypeResult
+                } else if let Some(borrow) = borrow_of(&p.label)
+                    && inside(&kept, &p.file, p.byte_start, p.byte_end)
+                {
+                    // An argument of a rewritten call the port borrows or takes owned.
+                    if borrow { Wrap::Borrow } else { Wrap::Own }
                 } else if compared_index(&p.label, &enums)
                     && let Ok(text) = std::fs::read_to_string(&p.file)
                     && let Some((s, e)) = compared_call(
@@ -3053,6 +3098,29 @@ mod tests {
             ))
         );
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// spec 016 FR54: an argument a rewritten call wants borrowed is borrowed, one it wants owned is
+    /// cloned (positive control: a mismatch in the type itself is neither).
+    #[test]
+    fn borrow_mismatches_are_converted() {
+        assert_eq!(
+            borrow_of("expected `&Lean<Expr>`, found `Lean<Expr>`"),
+            Some(true)
+        );
+        assert_eq!(
+            borrow_of("expected `Lean<Name>`, found `&Lean<Name>`"),
+            Some(false)
+        );
+        assert_eq!(
+            borrow_of("expected `&Lean<Expr>`, found `Lean<Name>`"),
+            None
+        );
+        assert_eq!(borrow_of("expected `u32`, found `char`"), None);
+        assert!(is_simple_expr("stx.get_arg(&i).clone()"));
+        assert!(is_simple_expr("crate::a::f::<T>(x, y)"));
+        assert!(!is_simple_expr("a + b"));
+        assert!(!is_simple_expr("x as u8"));
     }
 
     #[test]
