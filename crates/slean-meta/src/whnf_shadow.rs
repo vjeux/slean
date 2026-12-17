@@ -120,6 +120,9 @@ struct Stats {
     decode_ns: u64,
     /// The heads of the first differing inputs, for the report.
     samples: Vec<String>,
+    /// With samples on: the agreeing questions by head (count, native and Meta nanoseconds), for
+    /// where the engine is slower than Meta.
+    by_head: Option<FxHashMap<String, (u64, u64, u64)>>,
     /// Differences by the input's head.
     heads: Option<FxHashMap<String, u64>>,
     /// Declines by reason.
@@ -150,6 +153,7 @@ impl Stats {
             native_ns: 0,
             obj_all_ns: 0,
             decode_ns: 0,
+            by_head: None,
             samples: Vec::new(),
             heads: None,
             declines: None,
@@ -202,6 +206,17 @@ fn report(s: &Stats) {
         s.exit_ns as f64 / 1e6
     );
     if samples_enabled() {
+        let mut heads: Vec<(&String, &(u64, u64, u64))> =
+            s.by_head.iter().flat_map(|m| m.iter()).collect();
+        heads.sort_by_key(|(_, (_, n, o))| std::cmp::Reverse(*n as i64 - *o as i64));
+        for (h, (c, n, o)) in heads.iter().take(12) {
+            eprintln!(
+                "{}-shadow slower head: {h} x{c}: native {:.1} ms, Meta {:.1} ms",
+                s.class,
+                *n as f64 / 1e6,
+                *o as f64 / 1e6
+            );
+        }
         for x in &s.samples {
             eprintln!("{}-shadow sample: {x}", s.class);
         }
@@ -2217,22 +2232,37 @@ fn shadow_question_on(
         prefix: chk.ctx.name_id(&mut chk.st, &prefix),
         idx,
     });
-    let fresh_ctx = move || {
+    // The context the engine starts from; with samples on, a copy for the rerun that shows the
+    // steps (the main run moves the tables in).
+    let make_ctx = move |decls, ldecls, eassigned, lassigned, base_lctx| {
         let mut a = slean_meta_arena::MCtx::new(
             depth,
             level_assign_depth,
-            decls.clone(),
-            ldecls.clone(),
-            base.0.clone(),
-            base.1.clone(),
+            decls,
+            ldecls,
+            eassigned,
+            lassigned,
         );
         if let Some(g) = ngen {
             a.ngen = g;
         }
-        a.base_lctx = base_lctx.clone();
+        a.base_lctx = base_lctx;
         a
     };
-    chk.ctx.arena = fresh_ctx();
+    let rerun = samples.then(|| {
+        (
+            decls.clone(),
+            ldecls.clone(),
+            base.0.clone(),
+            base.1.clone(),
+            base_lctx.clone(),
+        )
+    });
+    let fresh_ctx = move || {
+        let (d, l, e, la, b) = rerun.clone().expect("samples keep the starting context");
+        make_ctx(d, l, e, la, b)
+    };
+    chk.ctx.arena = make_ctx(decls, ldecls, base.0, base.1, base_lctx);
     chk.ctx.mvar_ids = ids;
     let decode_ns = t0.elapsed().as_nanos() as u64;
     let t1 = std::time::Instant::now();
@@ -2375,6 +2405,16 @@ fn record_outcome(class: Class, input: &Expr, obj_ns: u64, outcome: Outcome, kep
                 s.obj_ns += obj_ns;
                 s.native_ns += native_ns;
                 s.decode_ns += decode_ns;
+                if samples_enabled() {
+                    let e = s
+                        .by_head
+                        .get_or_insert_with(FxHashMap::default)
+                        .entry(head_name(input))
+                        .or_default();
+                    e.0 += 1;
+                    e.1 += native_ns;
+                    e.2 += obj_ns;
+                }
             }
             Outcome::Differ { decode_ns, sample } => {
                 s.differ += 1;
