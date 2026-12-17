@@ -53,6 +53,7 @@ impl Key {
 }
 
 /// A node of the tree as [`TrieSource::view`] gives it.
+#[derive(Clone)]
 pub enum TrieView<N, V> {
     /// `.node vs children`: its values and its children in `Key.lt` order.
     Node(Vec<V>, Vec<(Key, N)>),

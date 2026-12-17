@@ -368,9 +368,6 @@ pub struct MCtx {
     /// (the base is not on it).
     etrail: Vec<ExprId>,
     ltrail: Vec<LevelId>,
-    /// The fresh names Meta would have taken from its name generator so far (free variables of
-    /// binders it opened, metavariables it made): the generator's index advances by this much.
-    pub fresh_names: u64,
     /// Meta's name generator (`Core.State.ngen`): global to the question, never rolled back
     /// nor restored with a snapshot (names are never reused across branches).
     pub ngen: NameGen,
@@ -387,9 +384,6 @@ pub struct MCtx {
     pub(crate) def_eq_perm: FxHashMap<(ExprId, ExprId, u64), bool>,
     /// `Meta.Cache.defEqTrans`: emptied by every `checkpointDefEq`.
     pub(crate) def_eq_trans: FxHashMap<(ExprId, ExprId, u64), bool>,
-    /// Inside a computation Meta answers from its cache: nothing it computes is recorded as
-    /// computed (Meta would not have computed it).
-    pub quiet: u32,
     /// The question's local context (codes, [`MVarDecl::lctx`]): with the binders the engine
     /// opened since ([`MCtx::current_lctx`]), a new metavariable's at the current position.
     pub base_lctx: std::rc::Rc<[u32]>,
@@ -569,16 +563,7 @@ impl MCtx {
         let n = st.mk_name_num(self.ngen.prefix, self.ngen.idx);
         name_site(self.ngen.idx);
         self.ngen.idx += 1;
-        self.fresh_names += 1;
         n
-    }
-
-    /// A name taken from the generator that is never materialized (a free variable's id
-    /// abstracted away before the result escapes).
-    pub fn bump_fresh(&mut self) {
-        name_site(self.ngen.idx);
-        self.ngen.idx += 1;
-        self.fresh_names += 1;
     }
 
     /// `mkAuxMVar lctx ty numScopeArgs`: a natural metavariable at the current depth.
@@ -783,18 +768,6 @@ pub trait ArenaCtx: ReduceCtx {
     /// metavariable may be class-typed) and answers `false` otherwise.
     fn synth_pending(chk: &mut Checker<'_, Self>, m: ExprId) -> R<bool> {
         default_synth_pending(chk, m)
-    }
-
-    /// Whether Meta's inferType cache (`Meta.Cache.inferType`) holds `e` (no metavariables) under
-    /// `inferType`'s configuration: a hit takes no names (`checkInferTypeCache`).
-    fn infer_type_cached(_chk: &mut Checker<'_, Self>, _e: ExprId) -> bool {
-        false
-    }
-
-    /// Whether Meta's FunInfo cache (`Meta.Cache.funInfo`) holds `getFunInfoNArgs f nargs` (or
-    /// `getFunInfo f`, `nargs` none) at the current transparency: a hit mints no names.
-    fn fun_info_cached(_chk: &mut Checker<'_, Self>, _f: ExprId, _nargs: Option<u32>) -> bool {
-        false
     }
 
     /// Whether the metadata map `m` is a pattern annotation (`patternAnnotation?`:

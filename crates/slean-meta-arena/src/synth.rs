@@ -51,12 +51,22 @@ pub struct InstanceEntry {
     pub synth_order: Vec<u32>,
 }
 
+/// A candidate instance's value.
+#[derive(Clone, Copy, Debug)]
+pub enum InstVal {
+    /// A global instance: its name and number of universe parameters.
+    Global(NameId, u32),
+    /// A local instance's free variable.
+    Local(ExprId),
+}
+
 /// `Instance`: a candidate and the order in which its instance-implicit arguments are
 /// synthesized (their positions among its arguments).
 #[derive(Clone, Debug)]
 pub struct Instance {
-    /// The candidate: a constant at fresh universe metavariables, or a local instance.
-    pub val: ExprId,
+    /// The candidate: a global instance (its universe levels instantiated at fresh metavariables
+    /// when it is tried: upstream Lean's lazy `getInstances`, lean4#16132), or a local one.
+    pub val: InstVal,
     /// `synthOrder`
     pub synth_order: Vec<u32>,
 }
@@ -154,7 +164,6 @@ fn mk_local_decl<C: ArenaCtx>(
     ty: ExprId,
     bi: BinderInfo,
 ) -> ExprId {
-    mctx(chk).bump_fresh();
     chk.mk_local_decl(name, ty, bi)
 }
 
@@ -639,13 +648,23 @@ pub fn open_abstract_mvars_result<C: SynthHost>(
 
 /// `getInstances type`: the candidates, tried last first.
 pub fn get_instances<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Vec<Instance>> {
+    timed(0, || get_instances_impl(chk, ty))
+}
+
+fn get_instances_impl<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Vec<Instance>> {
     // The local instances before the telescope adds its own (Lean reads them first).
+    let t_tele = std::time::Instant::now();
     let locals: Vec<(NameId, ExprId)> = C::local_instances(chk).clone();
     forall_telescope_reducing(chk, ty, false, move |chk, _, ty| {
         let Some(class_name) = is_class(chk, ty)? else {
             return decline("getInstances: type class instance expected");
         };
+        PHASE_NS[5].fetch_add(
+            t_tele.elapsed().as_nanos() as u64,
+            std::sync::atomic::Ordering::Relaxed,
+        );
         let mut entries = C::global_instances(chk, ty)?;
+        let t_loop = std::time::Instant::now();
         // `insertionSort fun e₁ e₂ => e₁.priority < e₂.priority`: stable.
         for i in 1..entries.len() {
             let mut j = i;
@@ -659,16 +678,16 @@ pub fn get_instances<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Ve
             if C::instance_hidden(chk, e.name) {
                 continue;
             }
-            let ls: Vec<LevelId> = (0..e.num_levels)
-                .map(|_| mk_fresh_level_mvar(chk))
-                .collect();
-            let ls = chk.st.intern_levels(&ls);
-            let val = chk.st.mk_const(e.name, ls);
             out.push(Instance {
-                val,
+                val: InstVal::Global(e.name, e.num_levels),
                 synth_order: e.synth_order,
             });
         }
+        PHASE_NS[6].fetch_add(
+            t_loop.elapsed().as_nanos() as u64,
+            std::sync::atomic::Ordering::Relaxed,
+        );
+        let t_locals = std::time::Instant::now();
         for (cls, fvar) in locals {
             if cls != class_name {
                 continue;
@@ -686,10 +705,14 @@ pub fn get_instances<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Ve
                     .collect())
             })?;
             out.push(Instance {
-                val: fvar,
+                val: InstVal::Local(fvar),
                 synth_order,
             });
         }
+        PHASE_NS[7].fetch_add(
+            t_locals.elapsed().as_nanos() as u64,
+            std::sync::atomic::Ordering::Relaxed,
+        );
         Ok(out)
     })
 }
@@ -813,6 +836,10 @@ impl TableKey {
 
 /// `mkTableKey e` (`e` has no assigned metavariables).
 pub fn mk_table_key<C: SynthHost>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    timed(2, || mk_table_key_impl(chk, e))
+}
+
+fn mk_table_key_impl<C: SynthHost>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     let tc = chk.st.mk_name_str(NameId::ANONYMOUS, "_tc");
     let mut s = TableKey {
         tc,
@@ -837,7 +864,14 @@ fn get_subgoals<C: SynthHost>(
     xs: &[ExprId],
     inst: &Instance,
 ) -> R<(Vec<ExprId>, ExprId, ExprId)> {
-    let mut inst_val = inst.val;
+    let mut inst_val = match inst.val {
+        InstVal::Global(name, n) => {
+            let ls: Vec<LevelId> = (0..n).map(|_| mk_fresh_level_mvar(chk)).collect();
+            let ls = chk.st.intern_levels(&ls);
+            chk.st.mk_const(name, ls)
+        }
+        InstVal::Local(x) => x,
+    };
     let mut inst_type = crate::infer::infer_type(chk, inst_val)?;
     let mut mvars: Vec<ExprId> = Vec::new();
     let mut subst: Vec<ExprId> = Vec::new();
@@ -873,6 +907,14 @@ fn get_subgoals<C: SynthHost>(
 
 /// `tryResolve mvar inst`: the metavariable context and the subgoals when `inst` applies.
 fn try_resolve<C: SynthHost>(
+    chk: &mut Checker<'_, C>,
+    mvar: ExprId,
+    instance: &Instance,
+) -> R<Option<(Snap, Vec<ExprId>)>> {
+    timed(1, || try_resolve_impl(chk, mvar, instance))
+}
+
+fn try_resolve_impl<C: SynthHost>(
     chk: &mut Checker<'_, C>,
     mvar: ExprId,
     instance: &Instance,
@@ -1281,7 +1323,10 @@ impl Synth {
         crate::trace(|| {
             format!(
                 "apply {} to goal {} (ngen {})",
-                chk.pp(inst.val),
+                match inst.val {
+                    InstVal::Global(n, _) => chk.st.name_to_string(n),
+                    InstVal::Local(x) => chk.pp(x),
+                },
                 chk.pp(key),
                 chk.ctx.mctx().ngen.idx
             )
@@ -1587,6 +1632,10 @@ fn apply_abstract_result<C: SynthHost>(
 
 /// `synthInstance? type` for a nested resolution.
 pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
+    timed(4, || synth_instance_impl(chk, ty))
+}
+
+fn synth_instance_impl<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
     let ty = inst(chk, ty);
     let (ty, key, kind) = preprocess(chk, ty)?;
     let max = C::max_result_size(chk);
@@ -1668,8 +1717,27 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
 /// with its output parameters erased, `synthPendingDepth` and `maxResultSize`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct NestedKey {
+    /// `localInsts`
     pub local_insts: Vec<(NameId, ExprId)>,
+    /// `type` (the cache key's: output parameters erased)
     pub ty: ExprId,
+    /// `synthPendingDepth`
     pub synth_pending_depth: u32,
+    /// `maxResultSize`
     pub max_result_size: usize,
+}
+
+/// Nanoseconds per engine phase (inclusive): `getInstances`, `tryResolve`, `mkTableKey`,
+/// unused, nested `synthInstance?`.
+pub static PHASE_NS: [std::sync::atomic::AtomicU64; 10] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 10];
+
+fn timed<T>(i: usize, f: impl FnOnce() -> T) -> T {
+    let t0 = std::time::Instant::now();
+    let r = f();
+    PHASE_NS[i].fetch_add(
+        t0.elapsed().as_nanos() as u64,
+        std::sync::atomic::Ordering::Relaxed,
+    );
+    r
 }
