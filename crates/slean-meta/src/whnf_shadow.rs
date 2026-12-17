@@ -35,6 +35,7 @@ slean_core::static_name! {
     N_SUNFOLD_MATCH_ALT = "sunfoldMatchAlt";
     N_INACCESSIBLE = "_inaccessible";
     N_PAT_WITH_REF = "_patWithRef";
+    N_SLEAN_KV = "_sleanKV";
     N_SMART_UNFOLDING = "smartUnfolding";
     N_REDUCIBLE_CLASS_FIELD = "backward.whnf.reducibleClassField";
     N_ACC_REC = "Acc.rec";
@@ -665,10 +666,13 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         chk: &mut slean_kernel::Checker<'_, Self>,
         m: slean_term::MDataId,
     ) -> bool {
+        // `patternAnnotation?`: `inaccessible?` (the whole map `_inaccessible := true`) or
+        // `patternWithRef?` (a `_patWithRef` entry, whatever else the map holds).
         let inacc = chk.st.mk_name_from_dotted("_inaccessible");
         let pat = chk.st.mk_name_from_dotted("_patWithRef");
         let kv = chk.st.mdata(m);
-        kv.0.len() == 1 && kv.0.iter().any(|(k, _)| *k == inacc || *k == pat)
+        (kv.0.len() == 1 && kv.0[0] == (inacc, DataValue::Bool(true)))
+            || kv.0.iter().any(|(k, _)| *k == pat)
     }
 
     fn is_nondep_let(chk: &mut slean_kernel::Checker<'_, Self>, x: ExprId) -> bool {
@@ -3973,6 +3977,8 @@ struct Dec {
     /// the variables it names: its metavariables and universe-metavariable levels, for the local
     /// context object `closure_lctx` (by address; a declaration changes only with it).
     fvar_closures: FxHashMap<usize, std::rc::Rc<FVarClosure>>,
+    /// The metadata map objects numbered by [`Dec::kv_slot`], by address.
+    kv_slots: FxHashMap<usize, u64>,
     closure_lctx: Option<Obj>,
 }
 
@@ -4032,6 +4038,7 @@ impl Dec {
             seen: FxHashSet::default(),
             seen_levels: FxHashSet::default(),
             fvar_closures: FxHashMap::default(),
+            kv_slots: FxHashMap::default(),
             closure_lctx: None,
         }
     }
@@ -4475,17 +4482,15 @@ impl Dec {
                         TExprView::Str(st.intern_str(val.as_str()))
                     }
                 },
-                // The checker reads through metadata: only smart unfolding's annotations
-                // (`sunfoldMatch`, `sunfoldMatchAlt`) and the pattern annotations Meta's
-                // definitional equality consumes (`inaccessible?`, `patternWithRef?`) are kept,
-                // the other maps are empty.
-                ExprView::Mdata { .. } => {
+                // A map that is one of the annotations the engine reads whole (`annotation?`: one
+                // `kind := true` entry, for smart unfolding's `sunfoldMatch`, `sunfoldMatchAlt` and
+                // `inaccessible?`) decodes as it is. Any other map keeps its object's identity (an
+                // `_sleanKV` entry numbering it, the object kept), with `_patWithRef`'s entry for
+                // `patternWithRef?`: terms whose maps differ (two recursive calls' positions)
+                // never decode to one term, whose objects the write-back would then merge.
+                ExprView::Mdata { data_0, .. } => {
                     let k = pop(&mut done, 1);
-                    let pat = slean_data::vocab::expr3::pattern_with_ref_q(e)
-                        .get()
-                        .is_some()
-                        .then(|| N_PAT_WITH_REF.get());
-                    let kv = [
+                    let exact = [
                         N_SUNFOLD_MATCH.get(),
                         N_SUNFOLD_MATCH_ALT.get(),
                         N_INACCESSIBLE.get(),
@@ -4495,13 +4500,26 @@ impl Dec {
                         slean_data::vocab::expr3::annotation_q(kind, e)
                             .get()
                             .is_some()
-                    })
-                    .or(pat)
-                    .map(|kind| {
-                        let n = self.name(st, kind.as_obj());
-                        KVMap(vec![(n, DataValue::Bool(true))])
-                    })
-                    .unwrap_or_else(|| KVMap(Vec::new()));
+                    });
+                    let kv = match exact {
+                        Some(kind) => {
+                            KVMap(vec![(self.name(st, kind.as_obj()), DataValue::Bool(true))])
+                        }
+                        None => {
+                            let mut v = Vec::with_capacity(2);
+                            if slean_data::vocab::expr3::pattern_with_ref_q(e)
+                                .get()
+                                .is_some()
+                            {
+                                let n = self.name(st, N_PAT_WITH_REF.get().as_obj());
+                                v.push((n, DataValue::Bool(true)));
+                            }
+                            let slot = self.kv_slot(data_0.as_obj());
+                            let n = self.name(st, N_SLEAN_KV.get().as_obj());
+                            v.push((n, DataValue::Nat(slean_term::NatValue::Small(slot))));
+                            KVMap(v)
+                        }
+                    };
                     let m = st.intern_mdata(kv);
                     TExprView::MData(m, k[0])
                 }
@@ -4521,6 +4539,18 @@ impl Dec {
             done.push(id);
         }
         done.pop()
+    }
+
+    /// The number of the metadata map object `kv` ([`Dec::expr`]'s `_sleanKV` entries), the object
+    /// kept: its address is its identity.
+    fn kv_slot(&mut self, kv: &Obj) -> u64 {
+        if let Some(&s) = self.kv_slots.get(&kv.addr()) {
+            return s;
+        }
+        self.roots.push(kv.clone());
+        let s = self.kv_slots.len() as u64;
+        self.kv_slots.insert(kv.addr(), s);
+        s
     }
 
     /// The number of free variable `fv`, registered when new (without a declaration: for a
