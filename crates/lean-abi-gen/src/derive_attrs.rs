@@ -310,6 +310,17 @@ const VIA: &[(&str, &[&str], &str)] = &[
         &["ToJson", "FromJson"],
         "crate::derive_hand::RpcRefJson",
     ),
+    // The ilean maps' hand-written instances (Lean/Data/Lsp/Internal.lean), the runtime's port.
+    (
+        "Lean.Lsp.ModuleRefs",
+        &["ToJson", "FromJson"],
+        "crate::lean::data::lsp::internal::ModuleRefsJson",
+    ),
+    (
+        "Lean.Lsp.Decls",
+        &["ToJson", "FromJson"],
+        "crate::lean::data::lsp::internal::DeclsJson",
+    ),
     // `Lake.Hash`'s own (a hex string), not its `UInt64` field's.
     (
         "Lake.Hash",

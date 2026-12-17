@@ -47,6 +47,15 @@ pub trait JsonRt {
     fn date_time_to_iso8601(dt: lean_obj::Obj) -> LString;
     /// `Std.Time.DateTime.fromISO8601String s`: the date-time object, or the parse error.
     fn date_time_of_iso8601(s: LString) -> Result<lean_obj::Obj, LString>;
+    /// `toJson m` of a `Lean.Lsp.ModuleRefs` (`instToJsonModuleRefs`, hand-written in
+    /// Lean/Data/Lsp/Internal.lean: keyed by each identifier's compressed JSON).
+    fn module_refs_to_json(m: &lean_obj::Obj) -> Json;
+    /// `fromJson? j` of a `Lean.Lsp.ModuleRefs` (each key parsed back to its identifier): the map.
+    fn module_refs_from_json(j: &Json) -> Result<lean_obj::Obj, LString>;
+    /// `toJson m` of a `Lean.Lsp.Decls` (`instToJsonDecls`, hand-written in Lean/Data/Lsp/Internal.lean).
+    fn decls_to_json(m: &lean_obj::Obj) -> Json;
+    /// `fromJson? j` of a `Lean.Lsp.Decls`: the map.
+    fn decls_from_json(j: &Json) -> Result<lean_obj::Obj, LString>;
     /// `toJson m` of a `JsonRpc.Message` (`instToJsonMessage`, hand-written in
     /// Lean/Data/JsonRpc.lean).
     fn json_rpc_message_to_json(m: lean_obj::Obj) -> Json;

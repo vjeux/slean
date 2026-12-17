@@ -76,6 +76,18 @@ impl JsonRt for Rt {
     fn date_time_of_iso8601(s: LString) -> Result<Obj, LString> {
         J::date_time_of_iso8601(s)
     }
+    fn module_refs_to_json(m: &Obj) -> Json {
+        J::module_refs_to_json(m)
+    }
+    fn module_refs_from_json(j: &Json) -> Result<Obj, LString> {
+        J::module_refs_from_json(j)
+    }
+    fn decls_to_json(m: &Obj) -> Json {
+        J::decls_to_json(m)
+    }
+    fn decls_from_json(j: &Json) -> Result<Obj, LString> {
+        J::decls_from_json(j)
+    }
     fn json_rpc_message_to_json(m: Obj) -> Json {
         J::json_rpc_message_to_json(m)
     }

@@ -663,30 +663,6 @@ static K_L_BOOL_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = l
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
     x_2
 });
-/// `Lean.Array.fromJson?._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Json.getObjValAs?._at_.Lean.Server.instFromJsonIlean.fromJson.spec_3.spec_4.spec_6.spec_8._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON_SPEC__3_SPEC__4_SPEC__6_SPEC__8___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("expected JSON array, got '"));
-    x_1
-});
-/// `Lean.Array.fromJson?._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Json.getObjValAs?._at_.Lean.Server.instFromJsonIlean.fromJson.spec_3.spec_4.spec_6.spec_8._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON_SPEC__3_SPEC__4_SPEC__6_SPEC__8___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("'"));
-    x_1
-});
-/// `Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonLeanILeanHeaderSetupInfoParams.fromJson.spec_2.spec_2._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_LSP_INSTFROMJSONLEANILEANHEADERSETUPINFOPARAMS_FROMJSON_SPEC__2_SPEC__2___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("expected JSON array, got '"));
-    x_1
-});
-/// `Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonLeanILeanHeaderSetupInfoParams.fromJson.spec_2.spec_2._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_LSP_INSTFROMJSONLEANILEANHEADERSETUPINFOPARAMS_FROMJSON_SPEC__2_SPEC__2___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("'"));
-    x_1
-});
 /// `Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Server.Test.Runner.Client.instFromJsonHyp.fromJson.spec_1.spec_2._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_TEST_RUNNER_CLIENT_INSTFROMJSONHYP_FROMJSON_SPEC__1_SPEC__2___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
@@ -3458,25 +3434,6 @@ static K_L_LEAN_LSP_INSTFROMJSONCOMPLETIONOPTIONS_FROMJSON___CLOSED__6: lean_obj
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("."));
     x_1
 });
-/// `Lean.Lsp.instFromJsonDeclInfo._lam_0._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONDECLINFO___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Expected list of length 8, not length "));
-    x_1
-});
-/// `Lean.Lsp.instFromJsonDeclInfo._lam_0._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONDECLINFO___LAM__0___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Expected list"));
-    x_1
-});
-/// `Lean.Lsp.instFromJsonDecls._lam_0._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONDECLS___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONDECLINFO___LAM__0___CLOSED__1.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
-    x_2
-});
 /// `Lean.Lsp.instFromJsonDiagnosticTag._lam_0._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_LSP_INSTFROMJSONDIAGNOSTICTAG___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
@@ -3868,268 +3825,6 @@ static K_L_LEAN_LSP_INSTFROMJSONLEANDIAGNOSTICTAG___LAM__0___CLOSED__0: lean_obj
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("unknown LeanDiagnosticTag"));
     x_1
 });
-/// `Lean.Lsp.instFromJsonLeanILeanHeaderSetupInfoParams.fromJson._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANHEADERSETUPINFOPARAMS_FROMJSON___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("version"));
-    x_1
-});
-/// `Lean.Lsp.instFromJsonLeanILeanHeaderSetupInfoParams.fromJson._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANHEADERSETUPINFOPARAMS_FROMJSON___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Lean"));
-    x_1
-});
-/// `Lean.Lsp.instFromJsonLeanILeanHeaderSetupInfoParams.fromJson._closed_11`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANHEADERSETUPINFOPARAMS_FROMJSON___CLOSED__11: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(": "));
-    x_1
-});
-/// `Lean.Lsp.instFromJsonLeanILeanHeaderSetupInfoParams.fromJson._closed_2`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANHEADERSETUPINFOPARAMS_FROMJSON___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Lsp"));
-    x_1
-});
-/// `Lean.Lsp.instFromJsonLeanILeanHeaderSetupInfoParams.fromJson._closed_6`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANHEADERSETUPINFOPARAMS_FROMJSON___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("."));
-    x_1
-});
-/// `Lean.Lsp.instFromJsonLeanILeanHeaderSetupInfoParams.fromJson._closed_8`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANHEADERSETUPINFOPARAMS_FROMJSON___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANHEADERSETUPINFOPARAMS_FROMJSON___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = call_l_lean_name_mkstr1(x_1.clone());
-    x_2
-});
-/// `Lean.Lsp.instFromJsonLeanILeanHeaderSetupInfoParams.fromJson._closed_9`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANHEADERSETUPINFOPARAMS_FROMJSON___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: u8 = 1u8;
-    let x_2: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANHEADERSETUPINFOPARAMS_FROMJSON___CLOSED__8.get().clone();
-    let x_3: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, u8,) = (x_2.clone(), x_1,);
-        let i1_3: lean_obj::Obj = K_L_LEAN_NAME_TOSTRINGWITHTOKEN___CLOSED__0.get().clone();
-        match i1_2 as usize { 0 => { let i1_4: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone()); i1_4 } 1 => { let i1_5: u8 = call_l_lean_name_isinaccessibleusername(i1_1.clone());
-        match i1_5 as usize { 0 => { let i1_6: u8 = call_l_lean_name_hasmacroscopes(&i1_1);
-        match i1_6 as usize { 0 => { let i1_7: u8 = call_l_private_init_data_tostring_name_0_lean_name_tostringwithtoken_maybepseudosyntax(
-        &i1_1);
-        match i1_7 as usize { 0 => { let i1_8: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone());
-        i1_8 } 1 => { let i1_9: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_6, i1_1.clone()); i1_9 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_10: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_5, i1_1.clone()); i1_10 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_11: u8 = 0u8;
-        let i1_12: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_11, i1_1.clone()); i1_12 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") } };
-    x_3
-});
-/// `Lean.Lsp.instFromJsonLeanIleanInfoParams`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS___CLOSED__0.get().clone();
-    x_1
-});
-/// `Lean.Lsp.instFromJsonLeanIleanInfoParams._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_lsp_instfromjsonleanileaninfoparams_fromjson_0());
-    x_1
-});
-/// `Lean.Lsp.instFromJsonLeanIleanInfoParams.fromJson._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("LeanIleanInfoParams"));
-    x_1
-});
-/// `Lean.Lsp.instFromJsonLeanIleanInfoParams.fromJson._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANHEADERSETUPINFOPARAMS_FROMJSON___CLOSED__2.get().clone();
-    let x_3: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANHEADERSETUPINFOPARAMS_FROMJSON___CLOSED__1.get().clone();
-    let x_4: lean_obj::Obj = call_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone());
-    x_4
-});
-/// `Lean.Lsp.instFromJsonLeanIleanInfoParams.fromJson._closed_10`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__10: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANHEADERSETUPINFOPARAMS_FROMJSON___CLOSED__11.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__9.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str()].concat()));
-    x_3
-});
-/// `Lean.Lsp.instFromJsonLeanIleanInfoParams.fromJson._closed_11`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__11: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("decls"));
-    x_1
-});
-/// `Lean.Lsp.instFromJsonLeanIleanInfoParams.fromJson._closed_12`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__12: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__11.get().clone();
-    let x_2: lean_obj::Obj = call_l_lean_name_mkstr1(x_1.clone());
-    x_2
-});
-/// `Lean.Lsp.instFromJsonLeanIleanInfoParams.fromJson._closed_13`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__13: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: u8 = 1u8;
-    let x_2: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__12.get().clone();
-    let x_3: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, u8,) = (x_2.clone(), x_1,);
-        let i1_3: lean_obj::Obj = K_L_LEAN_NAME_TOSTRINGWITHTOKEN___CLOSED__0.get().clone();
-        match i1_2 as usize { 0 => { let i1_4: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone()); i1_4 } 1 => { let i1_5: u8 = call_l_lean_name_isinaccessibleusername(i1_1.clone());
-        match i1_5 as usize { 0 => { let i1_6: u8 = call_l_lean_name_hasmacroscopes(&i1_1);
-        match i1_6 as usize { 0 => { let i1_7: u8 = call_l_private_init_data_tostring_name_0_lean_name_tostringwithtoken_maybepseudosyntax(
-        &i1_1);
-        match i1_7 as usize { 0 => { let i1_8: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone());
-        i1_8 } 1 => { let i1_9: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_6, i1_1.clone()); i1_9 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_10: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_5, i1_1.clone()); i1_10 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_11: u8 = 0u8;
-        let i1_12: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_11, i1_1.clone()); i1_12 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") } };
-    x_3
-});
-/// `Lean.Lsp.instFromJsonLeanIleanInfoParams.fromJson._closed_14`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__14: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__13.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__3.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str()].concat()));
-    x_3
-});
-/// `Lean.Lsp.instFromJsonLeanIleanInfoParams.fromJson._closed_15`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__15: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANHEADERSETUPINFOPARAMS_FROMJSON___CLOSED__11.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__14.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str()].concat()));
-    x_3
-});
-/// `Lean.Lsp.instFromJsonLeanIleanInfoParams.fromJson._closed_2`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: u8 = 1u8;
-    let x_2: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__1.get().clone();
-    let x_3: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, u8,) = (x_2.clone(), x_1,);
-        let i1_3: lean_obj::Obj = K_L_LEAN_NAME_TOSTRINGWITHTOKEN___CLOSED__0.get().clone();
-        match i1_2 as usize { 0 => { let i1_4: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone()); i1_4 } 1 => { let i1_5: u8 = call_l_lean_name_isinaccessibleusername(i1_1.clone());
-        match i1_5 as usize { 0 => { let i1_6: u8 = call_l_lean_name_hasmacroscopes(&i1_1);
-        match i1_6 as usize { 0 => { let i1_7: u8 = call_l_private_init_data_tostring_name_0_lean_name_tostringwithtoken_maybepseudosyntax(
-        &i1_1);
-        match i1_7 as usize { 0 => { let i1_8: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone());
-        i1_8 } 1 => { let i1_9: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_6, i1_1.clone()); i1_9 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_10: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_5, i1_1.clone()); i1_10 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_11: u8 = 0u8;
-        let i1_12: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_11, i1_1.clone()); i1_12 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") } };
-    x_3
-});
-/// `Lean.Lsp.instFromJsonLeanIleanInfoParams.fromJson._closed_3`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANHEADERSETUPINFOPARAMS_FROMJSON___CLOSED__6.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__2.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str()].concat()));
-    x_3
-});
-/// `Lean.Lsp.instFromJsonLeanIleanInfoParams.fromJson._closed_4`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANHEADERSETUPINFOPARAMS_FROMJSON___CLOSED__9.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__3.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str()].concat()));
-    x_3
-});
-/// `Lean.Lsp.instFromJsonLeanIleanInfoParams.fromJson._closed_5`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANHEADERSETUPINFOPARAMS_FROMJSON___CLOSED__11.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__4.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str()].concat()));
-    x_3
-});
-/// `Lean.Lsp.instFromJsonLeanIleanInfoParams.fromJson._closed_6`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("references"));
-    x_1
-});
-/// `Lean.Lsp.instFromJsonLeanIleanInfoParams.fromJson._closed_7`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__6.get().clone();
-    let x_2: lean_obj::Obj = call_l_lean_name_mkstr1(x_1.clone());
-    x_2
-});
-/// `Lean.Lsp.instFromJsonLeanIleanInfoParams.fromJson._closed_8`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: u8 = 1u8;
-    let x_2: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__7.get().clone();
-    let x_3: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, u8,) = (x_2.clone(), x_1,);
-        let i1_3: lean_obj::Obj = K_L_LEAN_NAME_TOSTRINGWITHTOKEN___CLOSED__0.get().clone();
-        match i1_2 as usize { 0 => { let i1_4: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone()); i1_4 } 1 => { let i1_5: u8 = call_l_lean_name_isinaccessibleusername(i1_1.clone());
-        match i1_5 as usize { 0 => { let i1_6: u8 = call_l_lean_name_hasmacroscopes(&i1_1);
-        match i1_6 as usize { 0 => { let i1_7: u8 = call_l_private_init_data_tostring_name_0_lean_name_tostringwithtoken_maybepseudosyntax(
-        &i1_1);
-        match i1_7 as usize { 0 => { let i1_8: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone());
-        i1_8 } 1 => { let i1_9: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_6, i1_1.clone()); i1_9 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_10: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_5, i1_1.clone()); i1_10 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_11: u8 = 0u8;
-        let i1_12: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_11, i1_1.clone()); i1_12 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") } };
-    x_3
-});
-/// `Lean.Lsp.instFromJsonLeanIleanInfoParams.fromJson._closed_9`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__8.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON___CLOSED__3.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str()].concat()));
-    x_3
-});
 /// `Lean.Lsp.instFromJsonLogConfig`, a closed term the lambdas read, built once.
 static K_L_LEAN_LSP_INSTFROMJSONLOGCONFIG: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLOGCONFIG___CLOSED__0.get().clone();
@@ -4384,12 +4079,6 @@ static K_L_LEAN_LSP_INSTFROMJSONLOGCONFIG_FROMJSON___CLOSED__9: lean_obj::LeanLa
         <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
         &x_1)).as_str()].concat()));
     x_3
-});
-/// `Lean.Lsp.instFromJsonRefInfo._lam_0._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTFROMJSONREFINFO___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Expected list of length 4 or 5, not "));
-    x_1
 });
 /// `Lean.Lsp.instFromJsonResolvableCompletionItem`, a closed term the lambdas read, built once.
 static K_L_LEAN_LSP_INSTFROMJSONRESOLVABLECOMPLETIONITEM: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
@@ -4823,12 +4512,6 @@ static K_L_LEAN_LSP_INSTINHABITEDDIAGNOSTICWITH_DEFAULT___REDARG___CLOSED__0: le
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish();
     x_2
 });
-/// `Lean.Lsp.instInhabitedImportInfo.default._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTINHABITEDIMPORTINFO_DEFAULT___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(""));
-    x_1
-});
 /// `Lean.Lsp.instToJsonClientInfo.toJson._closed_2`, a closed term the lambdas read, built once.
 static K_L_LEAN_LSP_INSTTOJSONCLIENTINFO_TOJSON___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
@@ -5004,24 +4687,6 @@ static K_L_LEAN_LSP_INSTTOJSONINITIALIZEPARAMS_TOJSON___CLOSED__6: lean_obj::Lea
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("workspaceFolders"));
     x_1
 });
-/// `Lean.Lsp.instToJsonLeanILeanHeaderSetupInfoParams.toJson._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTTOJSONLEANILEANHEADERSETUPINFOPARAMS_TOJSON___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-    x_2
-});
-/// `Lean.Lsp.instToJsonLeanIleanInfoParams`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTTOJSONLEANILEANINFOPARAMS: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_LSP_INSTTOJSONLEANILEANINFOPARAMS___CLOSED__0.get().clone();
-    x_1
-});
-/// `Lean.Lsp.instToJsonLeanIleanInfoParams._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTTOJSONLEANILEANINFOPARAMS___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_lsp_insttojsonleanileaninfoparams_tojson_0());
-    x_1
-});
 /// `Lean.Lsp.instToJsonLogConfig`, a closed term the lambdas read, built once.
 static K_L_LEAN_LSP_INSTTOJSONLOGCONFIG: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = K_L_LEAN_LSP_INSTTOJSONLOGCONFIG___CLOSED__0.get().clone();
@@ -5030,18 +4695,6 @@ static K_L_LEAN_LSP_INSTTOJSONLOGCONFIG: lean_obj::LeanLazy<lean_obj::Obj> = lea
 /// `Lean.Lsp.instToJsonLogConfig._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_LSP_INSTTOJSONLOGCONFIG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_lsp_insttojsonlogconfig_tojson_0());
-    x_1
-});
-/// `Lean.Lsp.instToJsonRefInfo._lam_3._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTTOJSONREFINFO___LAM__3___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("definition"));
-    x_1
-});
-/// `Lean.Lsp.instToJsonRefInfo._lam_3._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_LSP_INSTTOJSONREFINFO___LAM__3___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("usages"));
     x_1
 });
 /// `Lean.Lsp.instToJsonResolvableCompletionItem`, a closed term the lambdas read, built once.
@@ -6017,20 +5670,6 @@ static K_L_LEAN_OPTION_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish();
     x_2
 });
-/// `Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonLeanIleanInfoParams.fromJson.spec_0.spec_3.spec_5._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_OPTION_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_LSP_INSTFROMJSONLEANILEANINFOPARAMS_FROMJSON_SPEC__0_SPEC__3_SPEC__5___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Json.getObjValAs?._at_.Lean.Server.instFromJsonIlean.fromJson.spec_3.spec_6.spec_9._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_OPTION_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON_SPEC__3_SPEC__6_SPEC__9___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish();
-    x_2
-});
 /// `Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonClientInfo.fromJson.spec_1.spec_1._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_OPTION_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_LSP_INSTFROMJSONCLIENTINFO_FROMJSON_SPEC__1_SPEC__1___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
@@ -6512,385 +6151,6 @@ static K_L_LEAN_SERVER_TEST_RUNNER_INSTFROMJSONGETWIDGETSRESPONSE_FROMJSON___CLO
         &x_1)).as_str()].concat()));
     x_3
 });
-/// `Lean.Server.instFromJsonIlean`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN___CLOSED__0.get().clone();
-    x_1
-});
-/// `Lean.Server.instFromJsonIlean._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_server_instfromjsonilean_fromjson_0());
-    x_1
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("version"));
-    x_1
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Lean"));
-    x_1
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_10`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__10: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__9.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__7.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str()].concat()));
-    x_3
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_11`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__11: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(": "));
-    x_1
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_12`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__12: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__11.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__10.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str()].concat()));
-    x_3
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_13`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__13: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("module"));
-    x_1
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_14`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__14: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__13.get().clone();
-    let x_2: lean_obj::Obj = call_l_lean_name_mkstr1(x_1.clone());
-    x_2
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_15`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__15: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: u8 = 1u8;
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__14.get().clone();
-    let x_3: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, u8,) = (x_2.clone(), x_1,);
-        let i1_3: lean_obj::Obj = K_L_LEAN_NAME_TOSTRINGWITHTOKEN___CLOSED__0.get().clone();
-        match i1_2 as usize { 0 => { let i1_4: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone()); i1_4 } 1 => { let i1_5: u8 = call_l_lean_name_isinaccessibleusername(i1_1.clone());
-        match i1_5 as usize { 0 => { let i1_6: u8 = call_l_lean_name_hasmacroscopes(&i1_1);
-        match i1_6 as usize { 0 => { let i1_7: u8 = call_l_private_init_data_tostring_name_0_lean_name_tostringwithtoken_maybepseudosyntax(
-        &i1_1);
-        match i1_7 as usize { 0 => { let i1_8: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone());
-        i1_8 } 1 => { let i1_9: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_6, i1_1.clone()); i1_9 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_10: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_5, i1_1.clone()); i1_10 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_11: u8 = 0u8;
-        let i1_12: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_11, i1_1.clone()); i1_12 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") } };
-    x_3
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_16`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__16: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__15.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__7.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str()].concat()));
-    x_3
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_17`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__17: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__11.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__16.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str()].concat()));
-    x_3
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_18`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__18: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("directImports"));
-    x_1
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_19`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__19: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__18.get().clone();
-    let x_2: lean_obj::Obj = call_l_lean_name_mkstr1(x_1.clone());
-    x_2
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_2`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Server"));
-    x_1
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_20`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__20: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: u8 = 1u8;
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__19.get().clone();
-    let x_3: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, u8,) = (x_2.clone(), x_1,);
-        let i1_3: lean_obj::Obj = K_L_LEAN_NAME_TOSTRINGWITHTOKEN___CLOSED__0.get().clone();
-        match i1_2 as usize { 0 => { let i1_4: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone()); i1_4 } 1 => { let i1_5: u8 = call_l_lean_name_isinaccessibleusername(i1_1.clone());
-        match i1_5 as usize { 0 => { let i1_6: u8 = call_l_lean_name_hasmacroscopes(&i1_1);
-        match i1_6 as usize { 0 => { let i1_7: u8 = call_l_private_init_data_tostring_name_0_lean_name_tostringwithtoken_maybepseudosyntax(
-        &i1_1);
-        match i1_7 as usize { 0 => { let i1_8: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone());
-        i1_8 } 1 => { let i1_9: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_6, i1_1.clone()); i1_9 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_10: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_5, i1_1.clone()); i1_10 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_11: u8 = 0u8;
-        let i1_12: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_11, i1_1.clone()); i1_12 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") } };
-    x_3
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_21`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__21: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__20.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__7.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str()].concat()));
-    x_3
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_22`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__22: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__11.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__21.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str()].concat()));
-    x_3
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_23`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__23: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("references"));
-    x_1
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_24`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__24: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__23.get().clone();
-    let x_2: lean_obj::Obj = call_l_lean_name_mkstr1(x_1.clone());
-    x_2
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_25`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__25: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: u8 = 1u8;
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__24.get().clone();
-    let x_3: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, u8,) = (x_2.clone(), x_1,);
-        let i1_3: lean_obj::Obj = K_L_LEAN_NAME_TOSTRINGWITHTOKEN___CLOSED__0.get().clone();
-        match i1_2 as usize { 0 => { let i1_4: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone()); i1_4 } 1 => { let i1_5: u8 = call_l_lean_name_isinaccessibleusername(i1_1.clone());
-        match i1_5 as usize { 0 => { let i1_6: u8 = call_l_lean_name_hasmacroscopes(&i1_1);
-        match i1_6 as usize { 0 => { let i1_7: u8 = call_l_private_init_data_tostring_name_0_lean_name_tostringwithtoken_maybepseudosyntax(
-        &i1_1);
-        match i1_7 as usize { 0 => { let i1_8: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone());
-        i1_8 } 1 => { let i1_9: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_6, i1_1.clone()); i1_9 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_10: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_5, i1_1.clone()); i1_10 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_11: u8 = 0u8;
-        let i1_12: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_11, i1_1.clone()); i1_12 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") } };
-    x_3
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_26`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__26: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__25.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__7.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str()].concat()));
-    x_3
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_27`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__27: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__11.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__26.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str()].concat()));
-    x_3
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_28`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__28: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("decls"));
-    x_1
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_29`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__29: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__28.get().clone();
-    let x_2: lean_obj::Obj = call_l_lean_name_mkstr1(x_1.clone());
-    x_2
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_3`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Ilean"));
-    x_1
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_30`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__30: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: u8 = 1u8;
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__29.get().clone();
-    let x_3: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, u8,) = (x_2.clone(), x_1,);
-        let i1_3: lean_obj::Obj = K_L_LEAN_NAME_TOSTRINGWITHTOKEN___CLOSED__0.get().clone();
-        match i1_2 as usize { 0 => { let i1_4: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone()); i1_4 } 1 => { let i1_5: u8 = call_l_lean_name_isinaccessibleusername(i1_1.clone());
-        match i1_5 as usize { 0 => { let i1_6: u8 = call_l_lean_name_hasmacroscopes(&i1_1);
-        match i1_6 as usize { 0 => { let i1_7: u8 = call_l_private_init_data_tostring_name_0_lean_name_tostringwithtoken_maybepseudosyntax(
-        &i1_1);
-        match i1_7 as usize { 0 => { let i1_8: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone());
-        i1_8 } 1 => { let i1_9: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_6, i1_1.clone()); i1_9 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_10: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_5, i1_1.clone()); i1_10 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_11: u8 = 0u8;
-        let i1_12: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_11, i1_1.clone()); i1_12 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") } };
-    x_3
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_31`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__31: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__30.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__7.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str()].concat()));
-    x_3
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_32`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__32: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__11.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__31.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str()].concat()));
-    x_3
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_4`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__3.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__2.get().clone();
-    let x_3: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__1.get().clone();
-    let x_4: lean_obj::Obj = call_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone());
-    x_4
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_5`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: u8 = 1u8;
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__4.get().clone();
-    let x_3: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, u8,) = (x_2.clone(), x_1,);
-        let i1_3: lean_obj::Obj = K_L_LEAN_NAME_TOSTRINGWITHTOKEN___CLOSED__0.get().clone();
-        match i1_2 as usize { 0 => { let i1_4: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone()); i1_4 } 1 => { let i1_5: u8 = call_l_lean_name_isinaccessibleusername(i1_1.clone());
-        match i1_5 as usize { 0 => { let i1_6: u8 = call_l_lean_name_hasmacroscopes(&i1_1);
-        match i1_6 as usize { 0 => { let i1_7: u8 = call_l_private_init_data_tostring_name_0_lean_name_tostringwithtoken_maybepseudosyntax(
-        &i1_1);
-        match i1_7 as usize { 0 => { let i1_8: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone());
-        i1_8 } 1 => { let i1_9: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_6, i1_1.clone()); i1_9 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_10: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_5, i1_1.clone()); i1_10 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_11: u8 = 0u8;
-        let i1_12: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_11, i1_1.clone()); i1_12 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") } };
-    x_3
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_6`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("."));
-    x_1
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_7`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__6.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__5.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str()].concat()));
-    x_3
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_8`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = call_l_lean_name_mkstr1(x_1.clone());
-    x_2
-});
-/// `Lean.Server.instFromJsonIlean.fromJson._closed_9`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: u8 = 1u8;
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON___CLOSED__8.get().clone();
-    let x_3: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, u8,) = (x_2.clone(), x_1,);
-        let i1_3: lean_obj::Obj = K_L_LEAN_NAME_TOSTRINGWITHTOKEN___CLOSED__0.get().clone();
-        match i1_2 as usize { 0 => { let i1_4: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone()); i1_4 } 1 => { let i1_5: u8 = call_l_lean_name_isinaccessibleusername(i1_1.clone());
-        match i1_5 as usize { 0 => { let i1_6: u8 = call_l_lean_name_hasmacroscopes(&i1_1);
-        match i1_6 as usize { 0 => { let i1_7: u8 = call_l_private_init_data_tostring_name_0_lean_name_tostringwithtoken_maybepseudosyntax(
-        &i1_1);
-        match i1_7 as usize { 0 => { let i1_8: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_2, i1_1.clone());
-        i1_8 } 1 => { let i1_9: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_6, i1_1.clone()); i1_9 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_10: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_5, i1_1.clone()); i1_10 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let i1_11: u8 = 0u8;
-        let i1_12: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
-        &i1_3, i1_11, i1_1.clone()); i1_12 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") } };
-    x_3
-});
 /// `Lean.Server.instInhabitedCodeActionProvider`, a closed term the lambdas read, built once.
 static K_L_LEAN_SERVER_INSTINHABITEDCODEACTIONPROVIDER: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTINHABITEDCODEACTIONPROVIDER___CLOSED__0.get().clone();
@@ -6924,23 +6184,6 @@ static K_L_LEAN_SERVER_INSTINHABITEDSERVERREQUESTRESPONSE_DEFAULT___REDARG___CLO
     let mut x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_1.clone()], 1).finish();
     x_3.make_mut().expect("a new constructor").set_u8(0, x_2);
     x_3
-});
-/// `Lean.Server.instToJsonIlean`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTTOJSONILEAN: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTTOJSONILEAN___CLOSED__0.get().clone();
-    x_1
-});
-/// `Lean.Server.instToJsonIlean._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTTOJSONILEAN___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_server_insttojsonilean_tojson_0());
-    x_1
-});
-/// `Lean.Server.instToJsonIlean.toJson._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_INSTTOJSONILEAN_TOJSON___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-    x_2
 });
 /// `Lean.SimplePersistentEnvExtension.instInhabited._aux_1._redArg._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_SIMPLEPERSISTENTENVEXTENSION_INSTINHABITED___AUX__1___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
@@ -8619,37 +7862,6 @@ static K_L_PROD_REPR___AT___00LIST_REPR___AT___00LEAN_INSTREPRKVMAP_REPR_SPEC__0
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
     x_2
 });
-/// `Std.DTreeMap.Internal.Impl.foldlM._at_.Lean.Json.getObjValAs?._at_.Lean.Server.instFromJsonIlean.fromJson.spec_3.spec_7._closed_0`, a closed term the lambdas read, built once.
-static K_L_STD_DTREEMAP_INTERNAL_IMPL_FOLDLM___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON_SPEC__3_SPEC__7___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("usages"));
-    x_1
-});
-/// `Std.DTreeMap.Internal.Impl.foldlM._at_.Lean.Json.getObjValAs?._at_.Lean.Server.instFromJsonIlean.fromJson.spec_3.spec_7._closed_1`, a closed term the lambdas read, built once.
-static K_L_STD_DTREEMAP_INTERNAL_IMPL_FOLDLM___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON_SPEC__3_SPEC__7___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("definition"));
-    x_1
-});
-/// `Std.DTreeMap.Internal.Impl.foldlM._at_.Lean.Json.getObjValAs?._at_.Lean.Server.instFromJsonIlean.fromJson.spec_4.spec_9._closed_0`, a closed term the lambdas read, built once.
-static K_L_STD_DTREEMAP_INTERNAL_IMPL_FOLDLM___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON_SPEC__4_SPEC__9___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Expected list of length 8, not length "));
-    x_1
-});
-/// `Std.DTreeMap.Internal.Impl.foldlM._at_.Lean.Json.getObjValAs?._at_.Lean.Server.instFromJsonIlean.fromJson.spec_4.spec_9._closed_1`, a closed term the lambdas read, built once.
-static K_L_STD_DTREEMAP_INTERNAL_IMPL_FOLDLM___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON_SPEC__4_SPEC__9___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Expected list"));
-    x_1
-});
-/// `Std.DTreeMap.Internal.Impl.foldlM._at_.Lean.Json.getObjValAs?._at_.Lean.Server.instFromJsonIlean.fromJson.spec_4.spec_9._closed_2`, a closed term the lambdas read, built once.
-static K_L_STD_DTREEMAP_INTERNAL_IMPL_FOLDLM___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON_SPEC__4_SPEC__9___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_STD_DTREEMAP_INTERNAL_IMPL_FOLDLM___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON_SPEC__4_SPEC__9___CLOSED__1.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
-    x_2
-});
 /// `Std.DTreeMap.Internal.Impl.forInStep._at_.Std.DTreeMap.Internal.Impl.Const.beq._at_.Std.DTreeMap.Const.beq._at_.Std.TreeMap.beq._at_.Lean.Compiler.LCNF.instBEqPostponedCompileDecls.beq.spec_1.spec_1.spec_2.spec_5._redArg._closed_0`, a closed term the lambdas read, built once.
 static K_L_STD_DTREEMAP_INTERNAL_IMPL_FORINSTEP___AT___00STD_DTREEMAP_INTERNAL_IMPL_CONST_BEQ___AT___00STD_DTREEMAP_CONST_BEQ___AT___00STD_TREEMAP_BEQ___AT___00LEAN_COMPILER_LCNF_INSTBEQPOSTPONEDCOMPILEDECLS_BEQ_SPEC__1_SPEC__1_SPEC__2_SPEC__5___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
@@ -8697,19 +7909,6 @@ static K_L_SUM_REPR___AT___00ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTEXTCO
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
     x_2
 });
-/// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Server.instFromJsonIlean.fromJson.spec_2.spec_2.spec_3._closed_0`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_INIT_DATA_ARRAY_BASIC_0__ARRAY_MAPMUNSAFE_MAP___AT___00LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON_SPEC__2_SPEC__2_SPEC__3___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Expected array, got other JSON type"));
-    x_1
-});
-/// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Server.instFromJsonIlean.fromJson.spec_2.spec_2.spec_3._closed_1`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_INIT_DATA_ARRAY_BASIC_0__ARRAY_MAPMUNSAFE_MAP___AT___00LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON_SPEC__2_SPEC__2_SPEC__3___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L___PRIVATE_INIT_DATA_ARRAY_BASIC_0__ARRAY_MAPMUNSAFE_MAP___AT___00LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON_SPEC__2_SPEC__2_SPEC__3___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
-    x_2
-});
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonDiagnosticWith.fromJson._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonPublishDiagnosticsParams.fromJson.spec_2.spec_4.spec_5.spec_11.spec_16.spec_18.spec_23._closed_0`, a closed term the lambdas read, built once.
 static K_L___PRIVATE_INIT_DATA_ARRAY_BASIC_0__ARRAY_MAPMUNSAFE_MAP___AT___00LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_OPTION_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_LSP_INSTFROMJSONDIAGNOSTICWITH_FROMJSON___AT___00LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_LSP_INSTFROMJSONPUBLISHDIAGNOSTICSPARAMS_FROMJSON_SPEC__2_SPEC__4_SPEC__5_SPEC__11_SPEC__16_SPEC__18_SPEC__23___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
@@ -8723,18 +7922,6 @@ static K_L___PRIVATE_INIT_DATA_ARRAY_BASIC_0__ARRAY_MAPMUNSAFE_MAP___AT___00LEAN
     let x_1: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLEANDIAGNOSTICTAG___LAM__0___CLOSED__0.get().clone();
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
     x_2
-});
-/// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Json.getObjValAs?._at_.Lean.Server.instFromJsonIlean.fromJson.spec_3.spec_5._closed_0`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_INIT_DATA_ARRAY_BASIC_0__ARRAY_MAPMUNSAFE_MAP___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON_SPEC__3_SPEC__5___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(""));
-    x_1
-});
-/// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Json.getObjValAs?._at_.Lean.Server.instFromJsonIlean.fromJson.spec_3.spec_5._closed_1`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_INIT_DATA_ARRAY_BASIC_0__ARRAY_MAPMUNSAFE_MAP___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_INSTFROMJSONILEAN_FROMJSON_SPEC__3_SPEC__5___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Expected list of length 4 or 5, not "));
-    x_1
 });
 /// `_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.instEvalExprReduceConfig.evalExpr._lam_0._closed_0`, a closed term the lambdas read, built once.
 static K_L___PRIVATE_LEAN_ELAB_BUILTINCOMMAND_0__LEAN_ELAB_COMMAND_INSTEVALEXPRREDUCECONFIG_EVALEXPR___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
@@ -9481,22 +8668,10 @@ lean_obj::import! {
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__1";
     fn call_l_bitvec_repr(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_BitVec_repr";
     fn call_l_int_repr(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Int_repr";
-    fn call_l_lean_array_fromjson_x3f_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsonleanileaninfoparams_fromjson_spec_0_spec_0_spec_1_spec_3(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Array_fromJson_x3f___at___00Lean_Array_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Lsp_instFromJsonLeanIleanInfoParams_fromJson_spec__0_spec__0_spec__1_spec__3";
-    fn call_l_lean_array_fromjson_x3f_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_server_instfromjsonilean_fromjson_spec_3_spec_4_spec_6_spec_8(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Array_fromJson_x3f___at___00Lean_Array_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Server_instFromJsonIlean_fromJson_spec__3_spec__4_spec__6_spec__8";
-    fn call_l_lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsonleanileaninfoparams_fromjson_spec_0_spec_0_spec_1(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Array_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Lsp_instFromJsonLeanIleanInfoParams_fromJson_spec__0_spec__0_spec__1";
-    fn call_l_lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_server_instfromjsonilean_fromjson_spec_3_spec_4_spec_6(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Array_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Server_instFromJsonIlean_fromJson_spec__3_spec__4_spec__6";
     fn call_l_lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsonresolvablecompletionlist_fromjson_spec_0_spec_0(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Array_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Lsp_instFromJsonResolvableCompletionList_fromJson_spec__0_spec__0";
     fn call_l_lean_array_tojson_at_00lean_json_opt_at_00lean_lsp_insttojsoninitializeparams_tojson_spec_3_spec_3(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Array_toJson___at___00Lean_Json_opt___at___00Lean_Lsp_instToJsonInitializeParams_toJson_spec__3_spec__3";
-    fn call_l_lean_array_tojson_at_00lean_list_tojson_at_00lean_option_tojson_at_00lean_lsp_insttojsonleanileaninfoparams_tojson_spec_1_spec_1_spec_2(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Array_toJson___at___00Lean_List_toJson___at___00Lean_Option_toJson___at___00Lean_Lsp_instToJsonLeanIleanInfoParams_toJson_spec__1_spec__1_spec__2";
-    fn call_l_lean_array_tojson_at_00lean_list_tojson_at_00lean_option_tojson_at_00lean_server_insttojsonilean_tojson_spec_1_spec_1_spec_2(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Array_toJson___at___00Lean_List_toJson___at___00Lean_Option_toJson___at___00Lean_Server_instToJsonIlean_toJson_spec__1_spec__1_spec__2";
     fn call_l_lean_compiler_instbeqinlineattributekind_beq(a0: u8,
         a1: u8) -> u8 = "l_Lean_Compiler_instBEqInlineAttributeKind_beq";
     fn call_l_lean_compiler_insthashableinlineattributekind_hash(
@@ -9624,15 +8799,10 @@ lean_obj::import! {
     fn call_l_lean_instreprdeclarationrange_repr_redarg(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instReprDeclarationRange_repr___redArg";
     fn call_l_lean_insttoexprhtml_toexpr(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instToExprHtml_toExpr";
-    fn call_l_lean_json_compress(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_compress";
     fn call_l_lean_json_getbool_x3f(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_getBool_x3f";
     fn call_l_lean_json_getnat_x3f(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_getNat_x3f";
-    fn call_l_lean_json_getobj_x3f(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_getObj_x3f";
     fn call_l_lean_json_getobjval_x3f(a0: lean_obj::Obj,
         a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_getObjVal_x3f";
-    fn call_l_lean_json_getobjvalas_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_server_instfromjsonilean_fromjson_spec_3_spec_6(
-        a0: lean_obj::Obj,
-        a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_getObjValAs_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Server_instFromJsonIlean_fromJson_spec__3_spec__6";
     fn call_l_lean_json_getobjvald(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_getObjValD";
     fn call_l_lean_json_getstr_x3f(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_getStr_x3f";
     fn call_l_lean_json_gettag_x3f(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_getTag_x3f";
@@ -9641,7 +8811,6 @@ lean_obj::import! {
         a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_opt___at___00Lean_Lsp_instToJsonCompletionItem_toJson_spec__5";
     fn call_l_lean_json_opt_at_00lean_lsp_insttojsonresolvablecompletionitem_tojson_spec_0(a0: lean_obj::Obj,
         a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_opt___at___00Lean_Lsp_instToJsonResolvableCompletionItem_toJson_spec__0";
-    fn call_l_lean_json_parse(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_parse";
     fn call_l_lean_json_parsectorfields(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: lean_obj::Obj,
         a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_parseCtorFields";
     fn call_l_lean_json_pretty(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_pretty";
@@ -9677,8 +8846,6 @@ lean_obj::import! {
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Lsp_instFromJsonResolvableCompletionItem_fromJson";
     fn call_l_lean_lsp_instfromjsonversionedtextdocumentidentifier_fromjson(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Lsp_instFromJsonVersionedTextDocumentIdentifier_fromJson";
-    fn call_l_lean_lsp_instordrefident_ord(a0: &lean_obj::Obj,
-        a1: &lean_obj::Obj) -> u8 = "l_Lean_Lsp_instOrdRefIdent_ord";
     fn call_l_lean_lsp_insttojsonclientcapabilities_tojson(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Lsp_instToJsonClientCapabilities_toJson";
     fn call_l_lean_lsp_insttojsonclientinfo_tojson(
@@ -9702,10 +8869,6 @@ lean_obj::import! {
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Lsp_instToJsonVersionedTextDocumentIdentifier_toJson";
     fn call_l_lean_lsp_insttojsonworkspacefolder_tojson(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Lsp_instToJsonWorkspaceFolder_toJson";
-    fn call_l_lean_lsp_refident_fromjson_x3f(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Lsp_RefIdent_fromJson_x3f";
-    fn call_l_lean_lsp_refident_tojson(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Lsp_RefIdent_toJson";
-    fn call_l_lean_lsp_refinfo_location_parentdecl_x3f(
-        a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Lsp_RefInfo_Location_parentDecl_x3f";
     fn call_l_lean_messagedata_offormat(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_MessageData_ofFormat";
     fn call_l_lean_messagedata_ofname(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_MessageData_ofName";
     fn call_l_lean_messagedata_ofsyntax(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_MessageData_ofSyntax";
@@ -9742,8 +8905,6 @@ lean_obj::import! {
     fn call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(
         a0: &lean_obj::Obj, a1: u8,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_toStringWithSep___at___00Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0_spec__0";
-    fn call_l_lean_option_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_server_instfromjsonilean_fromjson_spec_3_spec_6_spec_9(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Option_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Server_instFromJsonIlean_fromJson_spec__3_spec__6_spec__9";
     fn call_l_lean_option_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsonlogconfig_fromjson_spec_1_spec_2(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Option_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Lsp_instFromJsonLogConfig_fromJson_spec__1_spec__2";
     fn call_l_lean_option_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsonresolvablecompletionitem_fromjson_spec_0_spec_0(
@@ -9771,7 +8932,6 @@ lean_obj::import! {
         a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Widget_instFromJsonTaggedText_fromJson___redArg";
     fn call_l_lean_widget_insttojsontaggedtext_tojson_redarg(a0: lean_obj::Obj,
         a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Widget_instToJsonTaggedText_toJson___redArg";
-    fn call_l_list_appendtr_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_appendTR___redArg";
     fn call_l_list_beq_at_00lean_compiler_lcnf_instbeqsignature_beq_spec_0(a0: &lean_obj::Obj,
         a1: &lean_obj::Obj) -> u8 = "l_List_beq___at___00Lean_Compiler_LCNF_instBEqSignature_beq_spec__0";
     fn call_l_list_foldl_at_00array_appendlist_spec_0_redarg(a0: lean_obj::Obj,
@@ -9859,18 +9019,6 @@ lean_obj::import! {
     fn call_l_list_foldl_at_00std_format_joinsep_at_00prod_repr_at_00list_repr_at_00lean_meta_simp_arith_nat_instreprpolycnstr_lean_repr_spec_0_spec_0_spec_1_spec_2(
         a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00Std_Format_joinSep___at___00Prod_repr___at___00List_repr___at___00Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr_spec__0_spec__0_spec__1_spec__2";
-    fn call_l_list_maptr_loop_at_00lean_lsp_insttojsonleanileaninfoparams_tojson_spec_0(a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_mapTR_loop___at___00Lean_Lsp_instToJsonLeanIleanInfoParams_toJson_spec__0";
-    fn call_l_list_maptr_loop_at_00lean_lsp_insttojsonleanileaninfoparams_tojson_spec_5(a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_mapTR_loop___at___00Lean_Lsp_instToJsonLeanIleanInfoParams_toJson_spec__5";
-    fn call_l_list_maptr_loop_at_00lean_lsp_insttojsonleanileaninfoparams_tojson_spec_7(a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_mapTR_loop___at___00Lean_Lsp_instToJsonLeanIleanInfoParams_toJson_spec__7";
-    fn call_l_list_maptr_loop_at_00lean_server_insttojsonilean_tojson_spec_0(a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_mapTR_loop___at___00Lean_Server_instToJsonIlean_toJson_spec__0";
-    fn call_l_list_maptr_loop_at_00lean_server_insttojsonilean_tojson_spec_6(a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_mapTR_loop___at___00Lean_Server_instToJsonIlean_toJson_spec__6";
-    fn call_l_list_maptr_loop_at_00lean_server_insttojsonilean_tojson_spec_8(a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_mapTR_loop___at___00Lean_Server_instToJsonIlean_toJson_spec__8";
     fn call_l_list_reverseaux_redarg(a0: lean_obj::Obj,
         a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_reverseAux___redArg";
     fn call_l_nat_reprfast(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
@@ -9896,27 +9044,12 @@ lean_obj::import! {
     fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map(a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: usize, a6: usize,
         a7: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsonleanileaninfoparams_fromjson_spec_0_spec_0_spec_1_spec_3_spec_10(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_fromJson_x3f___at___00Lean_Array_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Lsp_instFromJsonLeanIleanInfoParams_fromJson_spec__0_spec__0_spec__1_spec__3_spec__10";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_server_instfromjsonilean_fromjson_spec_3_spec_4_spec_6_spec_8_spec_13(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_fromJson_x3f___at___00Lean_Array_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Server_instFromJsonIlean_fromJson_spec__3_spec__4_spec__6_spec__8_spec__13";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsonleanileaninfoparams_fromjson_spec_0_spec_0_spec_1_spec_4(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Lsp_instFromJsonLeanIleanInfoParams_fromJson_spec__0_spec__0_spec__1_spec__4";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_server_instfromjsonilean_fromjson_spec_3_spec_4_spec_6_spec_9(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Server_instFromJsonIlean_fromJson_spec__3_spec__4_spec__6_spec__9";
     fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsondidchangetextdocumentparams_fromjson_spec_1_spec_1_spec_4(
         a0: usize, a1: usize,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Lsp_instFromJsonDidChangeTextDocumentParams_fromJson_spec__1_spec__1_spec__4";
     fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsonresolvablecompletionlist_fromjson_spec_0_spec_0_spec_1(
         a0: usize, a1: usize,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Lsp_instFromJsonResolvableCompletionList_fromJson_spec__0_spec__0_spec__1";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_server_instfromjsonilean_fromjson_spec_2_spec_2_spec_3(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Server_instFromJsonIlean_fromJson_spec__2_spec__2_spec__3";
     fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_server_test_runner_instfromjsongetwidgetsresponse_fromjson_spec_0_spec_0_spec_2(
         a0: usize, a1: usize,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Server_Test_Runner_instFromJsonGetWidgetsResponse_fromJson_spec__0_spec__0_spec__2";
@@ -9950,45 +9083,18 @@ lean_obj::import! {
     fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_json_opt_at_00lean_lsp_insttojsoninitializeparams_tojson_spec_3_spec_3_spec_4(
         a0: usize, a1: usize,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Json_opt___at___00Lean_Lsp_instToJsonInitializeParams_toJson_spec__3_spec__3_spec__4";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_list_tojson_at_00lean_option_tojson_at_00lean_lsp_insttojsonleanileaninfoparams_tojson_spec_1_spec_1_spec_2_spec_9(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_List_toJson___at___00Lean_Option_toJson___at___00Lean_Lsp_instToJsonLeanIleanInfoParams_toJson_spec__1_spec__1_spec__2_spec__9";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_list_tojson_at_00lean_option_tojson_at_00lean_server_insttojsonilean_tojson_spec_1_spec_1_spec_2_spec_11(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_List_toJson___at___00Lean_Option_toJson___at___00Lean_Server_instToJsonIlean_toJson_spec__1_spec__1_spec__2_spec__11";
     fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_lsp_insttojsondidchangetextdocumentparams_tojson_spec_0_spec_0(
         a0: usize, a1: usize,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Lsp_instToJsonDidChangeTextDocumentParams_toJson_spec__0_spec__0";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_lsp_insttojsonleanileaninfoparams_tojson_spec_3_spec_4(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Lsp_instToJsonLeanIleanInfoParams_toJson_spec__3_spec__4";
     fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_lsp_insttojsonresolvablecompletionlist_tojson_spec_0_spec_0(
         a0: usize, a1: usize,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Lsp_instToJsonResolvableCompletionList_toJson_spec__0_spec__0";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_server_insttojsonilean_tojson_spec_3_spec_4(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Server_instToJsonIlean_toJson_spec__3_spec__4";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_server_insttojsonilean_tojson_spec_4_spec_6(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Server_instToJsonIlean_toJson_spec__4_spec__6";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsonleanileaninfoparams_fromjson_spec_0_spec_1(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Lsp_instFromJsonLeanIleanInfoParams_fromJson_spec__0_spec__1";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_json_getobjvalas_x3f_at_00lean_server_instfromjsonilean_fromjson_spec_3_spec_5(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Server_instFromJsonIlean_fromJson_spec__3_spec__5";
     fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_json_opt_at_00lean_lsp_insttojsonlogconfig_tojson_spec_1_spec_1(
         a0: usize, a1: usize,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Json_opt___at___00Lean_Lsp_instToJsonLogConfig_toJson_spec__1_spec__1";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_lsp_insttojsonleanileaninfoparams_tojson_spec_2(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Lsp_instToJsonLeanIleanInfoParams_toJson_spec__2";
     fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_option_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsonlogconfig_fromjson_spec_1_spec_2_spec_3(
         a0: usize, a1: usize,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Option_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Lsp_instFromJsonLogConfig_fromJson_spec__1_spec__2_spec__3";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_server_insttojsonilean_tojson_spec_2(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Server_instToJsonIlean_toJson_spec__2";
     fn call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00lean_lsp_insttojsonclientinfo_tojson_spec_1(
         a0: lean_obj::Obj,
         a1: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00Lean_Lsp_instToJsonClientInfo_toJson_spec__1";
@@ -10004,12 +9110,6 @@ lean_obj::import! {
     fn call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00lean_lsp_insttojsonleandidopentextdocumentparams_tojson_spec_1(
         a0: lean_obj::Obj,
         a1: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00Lean_Lsp_instToJsonLeanDidOpenTextDocumentParams_toJson_spec__1";
-    fn call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00lean_lsp_insttojsonleanileanheadersetupinfoparams_tojson_spec_1(
-        a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00Lean_Lsp_instToJsonLeanILeanHeaderSetupInfoParams_toJson_spec__1";
-    fn call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00lean_server_insttojsonilean_tojson_spec_9(
-        a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00Lean_Server_instToJsonIlean_toJson_spec__9";
     fn call_l_private_init_data_tostring_name_0_lean_name_tostringwithtoken_maybepseudosyntax(
         a0: &lean_obj::Obj) -> u8 = "l___private_Init_Data_ToString_Name_0__Lean_Name_toStringWithToken_maybePseudoSyntax";
     fn call_l_private_init_dynamic_0_dynamic_typenameimpl(
@@ -10078,43 +9178,9 @@ lean_obj::import! {
     fn call_l_std_dtreemap_internal_impl_const_get_x3f_at_00std_dtreemap_internal_impl_const_beq_at_00std_dtreemap_const_beq_at_00std_treemap_beq_at_00lean_compiler_lcnf_instbeqpostponedcompiledecls_beq_spec_1_spec_1_spec_2_spec_3_redarg(
         a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00Std_DTreeMap_Internal_Impl_Const_beq___at___00Std_DTreeMap_Const_beq___at___00Std_TreeMap_beq___at___00Lean_Compiler_LCNF_instBEqPostponedCompileDecls_beq_spec__1_spec__1_spec__2_spec__3___redArg";
-    fn call_l_std_dtreemap_internal_impl_foldlm_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsonleanileaninfoparams_fromjson_spec_0_spec_4(
-        a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_foldlM___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Lsp_instFromJsonLeanIleanInfoParams_fromJson_spec__0_spec__4";
-    fn call_l_std_dtreemap_internal_impl_foldlm_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsonleanileaninfoparams_fromjson_spec_1_spec_7(
-        a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_foldlM___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Lsp_instFromJsonLeanIleanInfoParams_fromJson_spec__1_spec__7";
-    fn call_l_std_dtreemap_internal_impl_foldlm_at_00lean_json_getobjvalas_x3f_at_00lean_server_instfromjsonilean_fromjson_spec_3_spec_7(
-        a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_foldlM___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Server_instFromJsonIlean_fromJson_spec__3_spec__7";
-    fn call_l_std_dtreemap_internal_impl_foldlm_at_00lean_json_getobjvalas_x3f_at_00lean_server_instfromjsonilean_fromjson_spec_4_spec_9(
-        a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_foldlM___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Server_instFromJsonIlean_fromJson_spec__4_spec__9";
-    fn call_l_std_dtreemap_internal_impl_foldrm_at_00lean_lsp_insttojsonleanileaninfoparams_tojson_spec_4(
-        a0: lean_obj::Obj,
-        a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_foldrM___at___00Lean_Lsp_instToJsonLeanIleanInfoParams_toJson_spec__4";
-    fn call_l_std_dtreemap_internal_impl_foldrm_at_00lean_lsp_insttojsonleanileaninfoparams_tojson_spec_6(
-        a0: lean_obj::Obj,
-        a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_foldrM___at___00Lean_Lsp_instToJsonLeanIleanInfoParams_toJson_spec__6";
-    fn call_l_std_dtreemap_internal_impl_foldrm_at_00lean_server_insttojsonilean_tojson_spec_5(a0: lean_obj::Obj,
-        a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_foldrM___at___00Lean_Server_instToJsonIlean_toJson_spec__5";
-    fn call_l_std_dtreemap_internal_impl_foldrm_at_00lean_server_insttojsonilean_tojson_spec_7(a0: lean_obj::Obj,
-        a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_foldrM___at___00Lean_Server_instToJsonIlean_toJson_spec__7";
     fn call_l_std_dtreemap_internal_impl_forinstep_at_00std_dtreemap_internal_impl_const_beq_at_00std_dtreemap_const_beq_at_00std_treemap_beq_at_00lean_compiler_lcnf_instbeqpostponedcompiledecls_beq_spec_1_spec_1_spec_2_spec_5_redarg(
         a0: &lean_obj::Obj, a1: &lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj,
         a5: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_forInStep___at___00Std_DTreeMap_Internal_Impl_Const_beq___at___00Std_DTreeMap_Const_beq___at___00Std_TreeMap_beq___at___00Lean_Compiler_LCNF_instBEqPostponedCompileDecls_beq_spec__1_spec__1_spec__2_spec__5___redArg";
-    fn call_l_std_dtreemap_internal_impl_insert_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsonleanileaninfoparams_fromjson_spec_0_spec_2_redarg(
-        a0: lean_obj::Obj, a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Lsp_instFromJsonLeanIleanInfoParams_fromJson_spec__0_spec__2___redArg";
-    fn call_l_std_dtreemap_internal_impl_insert_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsonleanileaninfoparams_fromjson_spec_1_spec_6_redarg(
-        a0: lean_obj::Obj, a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Lsp_instFromJsonLeanIleanInfoParams_fromJson_spec__1_spec__6___redArg";
-    fn call_l_std_dtreemap_internal_impl_insert_at_00lean_server_modulerefs_tolspmodulerefs_spec_0_redarg(
-        a0: lean_obj::Obj, a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lean_Server_ModuleRefs_toLspModuleRefs_spec__0___redArg";
-    fn call_l_std_dtreemap_internal_impl_insert_at_00lean_server_refinfo_tolsprefinfo_spec_0_redarg(a0: lean_obj::Obj,
-        a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lean_Server_RefInfo_toLspRefInfo_spec__0___redArg";
     fn call_l_std_format_fill(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Format_fill";
     fn call_l_std_format_joinsep_at_00array_repr_at_00array_repr_at_00lean_instreprimportartifacts_repr_spec_0_spec_0_spec_1(
         a0: lean_obj::Obj,
@@ -10287,7 +9353,6 @@ lean_obj::import! {
     pap fn pap_l_lean_lsp_instfromjsondocumentsymbolaux_fromjson_2(a0: lean_obj::Obj,
         a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDocumentSymbolAux_fromJson" / 3;
     pap fn pap_l_lean_lsp_instfromjsoninitializationoptions_fromjson_0() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonInitializationOptions_fromJson" / 1;
-    pap fn pap_l_lean_lsp_instfromjsonleanileaninfoparams_fromjson_0() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLeanIleanInfoParams_fromJson" / 1;
     pap fn pap_l_lean_lsp_instfromjsonlogconfig_fromjson_0() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLogConfig_fromJson" / 1;
     pap fn pap_l_lean_lsp_instfromjsonresolvablecompletionitem_fromjson_0() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonResolvableCompletionItem_fromJson" / 1;
     pap fn pap_l_lean_lsp_instfromjsonresolvablecompletionlist_fromjson_0() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonResolvableCompletionList_fromJson" / 1;
@@ -10298,7 +9363,6 @@ lean_obj::import! {
         a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDocumentSymbolAux_toJson" / 3;
     pap fn pap_l_lean_lsp_insttojsoninitializationoptions_tojson_0() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonInitializationOptions_toJson" / 1;
     pap fn pap_l_lean_lsp_insttojsoninitializeparams_tojson_0() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonInitializeParams_toJson" / 1;
-    pap fn pap_l_lean_lsp_insttojsonleanileaninfoparams_tojson_0() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonLeanIleanInfoParams_toJson" / 1;
     pap fn pap_l_lean_lsp_insttojsonlogconfig_tojson_0() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonLogConfig_toJson" / 1;
     pap fn pap_l_lean_lsp_insttojsonprogressparams_tojson_2(a0: lean_obj::Obj,
         a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonProgressParams_toJson" / 3;
@@ -10329,9 +9393,7 @@ lean_obj::import! {
         a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_ScopedEnvExtension_instInhabitedDescr___redArg___lam__1___boxed" / 2;
     pap fn pap_l_lean_scopedenvextension_instinhabiteddescr_redarg_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_ScopedEnvExtension_instInhabitedDescr___redArg___lam__2___boxed" / 2;
     pap fn pap_l_lean_scopedenvextension_instinhabiteddescr_redarg_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_ScopedEnvExtension_instInhabitedDescr___redArg___lam__3___boxed" / 2;
-    pap fn pap_l_lean_server_instfromjsonilean_fromjson_0() -> lean_obj::closure::Closure = "l_Lean_Server_instFromJsonIlean_fromJson" / 1;
     pap fn pap_l_lean_server_instinhabitedcodeactionprovider_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Server_instInhabitedCodeActionProvider___lam__0___boxed" / 4;
-    pap fn pap_l_lean_server_insttojsonilean_tojson_0() -> lean_obj::closure::Closure = "l_Lean_Server_instToJsonIlean_toJson" / 1;
     pap fn pap_l_lean_server_test_runner_client_instfromjsonstrictorlazy_fromjson_4(a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj,
         a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instFromJsonStrictOrLazy_fromJson" / 5;

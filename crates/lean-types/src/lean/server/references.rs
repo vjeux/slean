@@ -12,6 +12,13 @@ pub struct DirectImports {
 }
 
 #[lean_obj::lean_struct("Lean.Server.Ilean")]
+#[derive(LeanToJson, LeanFromJson)]
+#[lean(field = "version", get = version, ty = lean_obj::Nat)]
+#[lean(field = "module", get = module, ty = crate::init::prelude::Name)]
+#[lean(field = "directImports", get = direct_imports, ty = lean_obj::LArray<crate::lean::data::lsp::internal::ImportInfo>)]
+#[lean(field = "references", get = references, ty = crate::lean_std::data::tree_map::basic::TreeMap<crate::lean::data::lsp::internal::RefIdent, crate::lean::data::lsp::internal::RefInfo>, via = crate::lean::data::lsp::internal::ModuleRefsJson)]
+#[lean(field = "decls", get = decls, ty = crate::lean_std::data::tree_map::basic::TreeMap<lean_obj::LString, crate::lean::data::lsp::internal::DeclInfo>, via = crate::lean::data::lsp::internal::DeclsJson)]
+#[lean(mk = <Ilean as IleanApi>::mk(version, module, direct_imports, references, decls))]
 pub struct Ilean {
     version: lean_obj::Nat,
     module: crate::init::prelude::Name,

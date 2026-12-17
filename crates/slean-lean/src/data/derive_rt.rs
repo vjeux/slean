@@ -99,6 +99,18 @@ impl JsonRt for Rt {
     fn date_time_to_iso8601(dt: lean_obj::Obj) -> LString {
         date_time_to_iso(dt)
     }
+    fn module_refs_to_json(m: &lean_obj::Obj) -> Json {
+        crate::data::data::lsp::ilean_json::module_refs_to_json(m)
+    }
+    fn module_refs_from_json(j: &Json) -> Result<lean_obj::Obj, LString> {
+        crate::data::data::lsp::ilean_json::module_refs_from_json(j.clone())
+    }
+    fn decls_to_json(m: &lean_obj::Obj) -> Json {
+        crate::data::data::lsp::ilean_json::decls_to_json(m)
+    }
+    fn decls_from_json(j: &Json) -> Result<lean_obj::Obj, LString> {
+        crate::data::data::lsp::ilean_json::decls_from_json(j.clone())
+    }
     fn json_rpc_message_to_json(m: lean_obj::Obj) -> Json {
         crate::data::data::json_rpc::message_to_json(&lean_obj::Value::from_obj(m))
     }

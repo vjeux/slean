@@ -945,7 +945,7 @@ pub fn text_edit_batch_append(x: LArray<TextEdit>, y: &LArray<TextEdit>) -> LArr
 // ### The ilean instances (`Decls`, `RefInfo`, `ModuleRefs`): their instance constants are built
 // here whole, the compiler's lambdas they are split into are then unreachable.
 
-mod ilean_json {
+pub(crate) mod ilean_json {
     use super::*;
     use lean_obj::Obj;
     use lean_types::init::prelude::{Except, ExceptView};
@@ -953,7 +953,7 @@ mod ilean_json {
     use lean_types::lean::data::lsp::internal::{Location, RefIdentView, RefInfo};
     use std::cmp::Ordering;
 
-    pub(super) type R<T> = Result<T, LString>;
+    pub(crate) type R<T> = Result<T, LString>;
 
     pub(super) fn except(r: R<Obj>) -> Obj {
         match r {
@@ -1030,7 +1030,7 @@ mod ilean_json {
     }
 
     /// `ToJson Decls`: `Json.mkObj <| m.toList.map fun (declName, info) => (declName, toJson info)`.
-    pub(super) fn decls_to_json(m: &Obj) -> Json {
+    pub(crate) fn decls_to_json(m: &Obj) -> Json {
         entries(
             to_list(m)
                 .into_iter()
@@ -1044,7 +1044,7 @@ mod ilean_json {
         )
     }
     /// `FromJson Decls`.
-    pub(super) fn decls_from_json(j: Json) -> R<Obj> {
+    pub(crate) fn decls_from_json(j: Json) -> R<Obj> {
         let dummy = Obj::boxed(0);
         fold_obj(
             j,
@@ -1148,7 +1148,7 @@ mod ilean_json {
     }
 
     /// `ToJson ModuleRefs`: keyed by each identifier's compressed JSON.
-    pub(super) fn module_refs_to_json(m: &Obj) -> Json {
+    pub(crate) fn module_refs_to_json(m: &Obj) -> Json {
         entries(
             to_list(m)
                 .into_iter()
@@ -1162,7 +1162,7 @@ mod ilean_json {
         )
     }
     /// `FromJson ModuleRefs`: each key parsed back to its identifier.
-    pub(super) fn module_refs_from_json(j: Json) -> R<Obj> {
+    pub(crate) fn module_refs_from_json(j: Json) -> R<Obj> {
         fold_obj(
             j,
             &ref_ident_cmp,
