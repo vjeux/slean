@@ -8,24 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-lean_types::lean_elim! {
-    /// `_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.path.elim`: an eliminator (its IR's `case`).
-    #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.path.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn _private_lake_cli_check_0_lake_check_sandbox_location_path_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => k, 1 => (0), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.ctorElim`: an eliminator (its IR's `case`).
-    #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.ctorElim", erased = [0, 3], boxed, red_arg(x2, x4), types(x1 = "&lean_obj::Nat", x2 = "lean_obj::Obj", x4 = "lean_obj::Obj"))] pub fn _private_lake_cli_check_0_lake_check_sandbox_location_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => k, 1 => (0), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.noSandbox.elim`: an eliminator (its IR's `case`).
-    #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.noSandbox.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn _private_lake_cli_check_0_lake_check_sandbox_location_no_sandbox_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => k, 1 => (0), _ => unreachable
-}
 /// `_private.Lake.CLI.Check.0.Lake.Check.ModuleKind.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
     "_private.Lake.CLI.Check.0.Lake.Check.ModuleKind.ofNat",

@@ -15,24 +15,6 @@ lean_types::lean_elim! {
     1 => (0, 1), 2 => (0), _ => (0)
 }
 lean_types::lean_elim! {
-    /// `_private.Lake.Util.Version.0.Lake.VerComponent.nat.elim`: an eliminator (its IR's `case`).
-    #[lean_obj::lean_export("_private.Lake.Util.Version.0.Lake.VerComponent.nat.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn _private_lake_util_version_0_lake_ver_component_nat_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `_private.Lake.Util.Version.0.Lake.VerComponent.ctorElim`: an eliminator (its IR's `case`).
-    #[lean_obj::lean_export("_private.Lake.Util.Version.0.Lake.VerComponent.ctorElim", erased = [0, 3], boxed, red_arg(x2, x4), types(x1 = "&lean_obj::Nat", x2 = "lean_obj::Obj", x4 = "lean_obj::Obj"))] pub fn _private_lake_util_version_0_lake_ver_component_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    2 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `_private.Lake.Util.Version.0.Lake.VerComponent.none.elim`: an eliminator (its IR's `case`).
-    #[lean_obj::lean_export("_private.Lake.Util.Version.0.Lake.VerComponent.none.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn _private_lake_util_version_0_lake_ver_component_none_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => (0), _ => k
-}
-lean_types::lean_elim! {
     /// `Lake.ToolchainVer.ctorElim`: an eliminator (its IR's `case`).
     #[lean_obj::lean_export("Lake.ToolchainVer.ctorElim", erased = [0, 3], boxed, red_arg(x2, x4), types(x1 = "&lean_obj::Nat", x2 = "lean_obj::Obj", x4 = "lean_obj::Obj"))] pub fn lake_toolchain_ver_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
@@ -55,12 +37,6 @@ lean_types::lean_elim! {
     #[lean_obj::lean_export("Lake.ToolchainVer.nightly.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn lake_toolchain_ver_nightly_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     1 => (0, 1), 2 => (0), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `_private.Lake.Util.Version.0.Lake.VerComponent.wild.elim`: an eliminator (its IR's `case`).
-    #[lean_obj::lean_export("_private.Lake.Util.Version.0.Lake.VerComponent.wild.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn _private_lake_util_version_0_lake_ver_component_wild_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => (0), _ => k
 }
 /// `Lake.instDecidableEqSemVerCore`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(

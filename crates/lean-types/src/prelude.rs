@@ -339,6 +339,8 @@ pub use crate::lake::util::binder::BinderSyntaxViewApi as _;
 #[cfg(feature = "lake")]
 pub use crate::lake::util::date::DateApi as _;
 #[cfg(feature = "lake")]
+pub use crate::lake::util::e_state_t::EResultApi as _;
+#[cfg(feature = "lake")]
 pub use crate::lake::util::log::LogApi as _;
 #[cfg(feature = "lake")]
 pub use crate::lake::util::log::LogEntryApi as _;

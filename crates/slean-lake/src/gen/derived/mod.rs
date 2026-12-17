@@ -83,8 +83,6 @@ mod lake_util_binder;
 pub use lake_util_binder::*;
 mod lake_util_date;
 pub use lake_util_date::*;
-mod lake_util_estatet;
-pub use lake_util_estatet::*;
 mod lake_util_log;
 pub use lake_util_log::*;
 mod lake_util_orderedtagattribute;

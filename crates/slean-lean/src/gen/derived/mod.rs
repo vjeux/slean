@@ -5781,26 +5781,6 @@ static K_L_LEAN_ADDTRACE___AT___00__PRIVATE_LEAN_EXTRAMODUSES_0__LEAN_RECORDEXTR
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(""));
     x_1
 });
-/// `Lean.instImpl._closed_0._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTIMPL___CLOSED__0_00___X40_LEAN_DATA_HTML_BASIC_2686543190____HYGCTX___HYG_140_: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Lean"));
-    x_1
-});
-/// `Lean.instImpl._closed_1._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTIMPL___CLOSED__1_00___X40_LEAN_DATA_HTML_BASIC_2686543190____HYGCTX___HYG_140_: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Html"));
-    x_1
-});
-/// `Lean.instImpl._closed_2._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTIMPL___CLOSED__2_00___X40_LEAN_DATA_HTML_BASIC_2686543190____HYGCTX___HYG_140_: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_INSTIMPL___CLOSED__1_00___X40_LEAN_DATA_HTML_BASIC_2686543190____HYGCTX___HYG_140_.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTIMPL___CLOSED__0_00___X40_LEAN_DATA_HTML_BASIC_2686543190____HYGCTX___HYG_140_.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_name_mkstr2(x_2.clone(), x_1.clone());
-    x_3
-});
 /// `Lean.instInhabitedAttributeImpl.default._lam_0._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
@@ -6634,203 +6614,6 @@ static K_L_LEAN_INSTREPRPOSITION_REPR___REDARG___CLOSED__9: lean_obj::LeanLazy<l
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
     x_2
 });
-/// `Lean.instToExprHtml.toExpr._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("element"));
-    x_1
-});
-/// `Lean.instToExprHtml.toExpr._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTIMPL___CLOSED__1_00___X40_LEAN_DATA_HTML_BASIC_2686543190____HYGCTX___HYG_140_.get().clone();
-    let x_3: lean_obj::Obj = K_L_LEAN_INSTIMPL___CLOSED__0_00___X40_LEAN_DATA_HTML_BASIC_2686543190____HYGCTX___HYG_140_.get().clone();
-    let x_4: lean_obj::Obj = call_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone());
-    x_4
-});
-/// `Lean.instToExprHtml.toExpr._closed_10`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__10: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("nil"));
-    x_1
-});
-/// `Lean.instToExprHtml.toExpr._closed_11`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__11: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__10.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__6.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_name_mkstr2(x_2.clone(), x_1.clone());
-    x_3
-});
-/// `Lean.instToExprHtml.toExpr._closed_12`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__12: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__6.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__11.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_mkconst(x_2.clone(), x_1.clone());
-    x_3
-});
-/// `Lean.instToExprHtml.toExpr._closed_13`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__13: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__5.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__12.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_expr_app_override(x_2.clone(), x_1.clone());
-    x_3
-});
-/// `Lean.instToExprHtml.toExpr._closed_14`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__14: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("cons"));
-    x_1
-});
-/// `Lean.instToExprHtml.toExpr._closed_15`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__15: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__14.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__6.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_name_mkstr2(x_2.clone(), x_1.clone());
-    x_3
-});
-/// `Lean.instToExprHtml.toExpr._closed_16`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__16: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__6.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__15.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_mkconst(x_2.clone(), x_1.clone());
-    x_3
-});
-/// `Lean.instToExprHtml.toExpr._closed_17`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__17: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__5.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__16.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_expr_app_override(x_2.clone(), x_1.clone());
-    x_3
-});
-/// `Lean.instToExprHtml.toExpr._closed_18`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__18: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("text"));
-    x_1
-});
-/// `Lean.instToExprHtml.toExpr._closed_19`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__19: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__18.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTIMPL___CLOSED__1_00___X40_LEAN_DATA_HTML_BASIC_2686543190____HYGCTX___HYG_140_.get().clone();
-    let x_3: lean_obj::Obj = K_L_LEAN_INSTIMPL___CLOSED__0_00___X40_LEAN_DATA_HTML_BASIC_2686543190____HYGCTX___HYG_140_.get().clone();
-    let x_4: lean_obj::Obj = call_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone());
-    x_4
-});
-/// `Lean.instToExprHtml.toExpr._closed_2`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__1.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_expr_const_override(x_2.clone(), x_1.clone());
-    x_3
-});
-/// `Lean.instToExprHtml.toExpr._closed_20`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__20: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__19.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_expr_const_override(x_2.clone(), x_1.clone());
-    x_3
-});
-/// `Lean.instToExprHtml.toExpr._closed_21`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__21: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("raw"));
-    x_1
-});
-/// `Lean.instToExprHtml.toExpr._closed_22`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__22: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__21.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTIMPL___CLOSED__1_00___X40_LEAN_DATA_HTML_BASIC_2686543190____HYGCTX___HYG_140_.get().clone();
-    let x_3: lean_obj::Obj = K_L_LEAN_INSTIMPL___CLOSED__0_00___X40_LEAN_DATA_HTML_BASIC_2686543190____HYGCTX___HYG_140_.get().clone();
-    let x_4: lean_obj::Obj = call_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone());
-    x_4
-});
-/// `Lean.instToExprHtml.toExpr._closed_23`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__23: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__22.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_expr_const_override(x_2.clone(), x_1.clone());
-    x_3
-});
-/// `Lean.instToExprHtml.toExpr._closed_24`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__24: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTIMPL___CLOSED__2_00___X40_LEAN_DATA_HTML_BASIC_2686543190____HYGCTX___HYG_140_.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_expr_const_override(x_2.clone(), x_1.clone());
-    x_3
-});
-/// `Lean.instToExprHtml.toExpr._closed_25`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__25: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("seq"));
-    x_1
-});
-/// `Lean.instToExprHtml.toExpr._closed_26`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__26: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__25.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTIMPL___CLOSED__1_00___X40_LEAN_DATA_HTML_BASIC_2686543190____HYGCTX___HYG_140_.get().clone();
-    let x_3: lean_obj::Obj = K_L_LEAN_INSTIMPL___CLOSED__0_00___X40_LEAN_DATA_HTML_BASIC_2686543190____HYGCTX___HYG_140_.get().clone();
-    let x_4: lean_obj::Obj = call_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone());
-    x_4
-});
-/// `Lean.instToExprHtml.toExpr._closed_27`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__27: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__26.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_expr_const_override(x_2.clone(), x_1.clone());
-    x_3
-});
-/// `Lean.instToExprHtml.toExpr._closed_28`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__28: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__24.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__12.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_expr_app_override(x_2.clone(), x_1.clone());
-    x_3
-});
-/// `Lean.instToExprHtml.toExpr._closed_29`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__29: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__24.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__16.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_expr_app_override(x_2.clone(), x_1.clone());
-    x_3
-});
-/// `Lean.instToExprHtml.toExpr._closed_3`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__3.get().clone();
-    let x_2: lean_obj::Obj = call_l_lean_name_mkstr1(x_1.clone());
-    x_2
-});
-/// `Lean.instToExprHtml.toExpr._closed_4`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__7.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__3.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_mkconst(x_2.clone(), x_1.clone());
-    x_3
-});
-/// `Lean.instToExprHtml.toExpr._closed_5`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__2.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__4.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_mkappb(x_2.clone(), x_1.clone(), x_1.clone());
-    x_3
-});
-/// `Lean.instToExprHtml.toExpr._closed_6`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("List"));
-    x_1
-});
-/// `Lean.instToExprHtml.toExpr._closed_7`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("toArray"));
-    x_1
-});
-/// `Lean.instToExprHtml.toExpr._closed_8`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__7.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__6.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_name_mkstr2(x_2.clone(), x_1.clone());
-    x_3
-});
-/// `Lean.instToExprHtml.toExpr._closed_9`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__6.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTTOEXPRHTML_TOEXPR___CLOSED__8.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_mkconst(x_2.clone(), x_1.clone());
-    x_3
-});
 /// `Lean.mkErrorStringWithPos._closed_2`, a closed term the lambdas read, built once.
 static K_L_LEAN_MKERRORSTRINGWITHPOS___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(""));
@@ -7400,71 +7183,6 @@ static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVA
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
     x_2
 });
-/// `_private.Lean.ToExpr.0.Lean.List.toExprAux._at_.Lean.instToExprHtml.toExpr.spec_0._closed_0`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("String"));
-    x_1
-});
-/// `_private.Lean.ToExpr.0.Lean.List.toExprAux._at_.Lean.instToExprHtml.toExpr.spec_0._closed_1`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = call_l_lean_name_mkstr1(x_1.clone());
-    x_2
-});
-/// `_private.Lean.ToExpr.0.Lean.List.toExprAux._at_.Lean.instToExprHtml.toExpr.spec_0._closed_2`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_2: lean_obj::Obj = K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__1.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_mkconst(x_2.clone(), x_1.clone());
-    x_3
-});
-/// `_private.Lean.ToExpr.0.Lean.List.toExprAux._at_.Lean.instToExprHtml.toExpr.spec_0._closed_3`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Prod"));
-    x_1
-});
-/// `_private.Lean.ToExpr.0.Lean.List.toExprAux._at_.Lean.instToExprHtml.toExpr.spec_0._closed_4`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("mk"));
-    x_1
-});
-/// `_private.Lean.ToExpr.0.Lean.List.toExprAux._at_.Lean.instToExprHtml.toExpr.spec_0._closed_5`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__4.get().clone();
-    let x_2: lean_obj::Obj = K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__3.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_name_mkstr2(x_2.clone(), x_1.clone());
-    x_3
-});
-/// `_private.Lean.ToExpr.0.Lean.List.toExprAux._at_.Lean.instToExprHtml.toExpr.spec_0._closed_6`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `_private.Lean.ToExpr.0.Lean.List.toExprAux._at_.Lean.instToExprHtml.toExpr.spec_0._closed_7`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__6.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `_private.Lean.ToExpr.0.Lean.List.toExprAux._at_.Lean.instToExprHtml.toExpr.spec_0._closed_8`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__7.get().clone();
-    let x_2: lean_obj::Obj = K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPRHTML_TOEXPR_SPEC__0___CLOSED__5.get().clone();
-    let x_3: lean_obj::Obj = call_l_lean_mkconst(x_2.clone(), x_1.clone());
-    x_3
-});
 lean_obj::import! {
     fn call_l_array_iseqvaux_at_00_private_lean_compiler_lcnf_basic_0_lean_compiler_lcnf_eqalt_spec_4_redarg(
         a0: &lean_obj::Obj, a1: &lean_obj::Obj,
@@ -7552,8 +7270,6 @@ lean_obj::import! {
         a1: &lean_obj::Obj) -> u8 = "l_Lean_Elab_Tactic_Do_instDecidableEqFuel_decEq";
     fn call_l_lean_environment_setrecordingdeps(a0: lean_obj::Obj,
         a1: u8) -> lean_obj::Obj = "l_Lean_Environment_setRecordingDeps";
-    fn call_l_lean_expr_app_override(a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_app___override";
     fn call_l_lean_expr_const_override(a0: lean_obj::Obj,
         a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
     fn call_l_lean_expr_hash(a0: &lean_obj::Obj) -> u64 = "l_Lean_Expr_hash";
@@ -7583,7 +7299,6 @@ lean_obj::import! {
         a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instReprDataValue_repr";
     fn call_l_lean_instreprdeclarationrange_repr_redarg(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instReprDeclarationRange_repr___redArg";
-    fn call_l_lean_insttoexprhtml_toexpr(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instToExprHtml_toExpr";
     fn call_l_lean_json_getbool_x3f(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_getBool_x3f";
     fn call_l_lean_json_getnat_x3f(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_getNat_x3f";
     fn call_l_lean_json_getobjval_x3f(a0: lean_obj::Obj,
@@ -7656,16 +7371,10 @@ lean_obj::import! {
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Lsp_instToJsonWorkspaceFolder_toJson";
     fn call_l_lean_messagedata_ofname(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_MessageData_ofName";
     fn call_l_lean_meta_grind_origin_key(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Meta_Grind_Origin_key";
-    fn call_l_lean_mkapp4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj,
-        a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkApp4";
-    fn call_l_lean_mkappb(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAppB";
-    fn call_l_lean_mkconst(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkConst";
-    fn call_l_lean_mkstrlit(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkStrLit";
     fn call_l_lean_name_fromjson_x3f(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_fromJson_x3f";
     fn call_l_lean_name_hasmacroscopes(a0: &lean_obj::Obj) -> u8 = "l_Lean_Name_hasMacroScopes";
     fn call_l_lean_name_isinaccessibleusername(a0: lean_obj::Obj) -> u8 = "l_Lean_Name_isInaccessibleUserName";
     fn call_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
-    fn call_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
     fn call_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
     fn call_l_lean_name_reprprec(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_reprPrec";
@@ -7875,12 +7584,6 @@ lean_obj::import! {
         a1: &lean_obj::Obj) -> u8 = "l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_instDecidableEqLiteral_decEq";
     fn call_l_private_lean_meta_tactic_simp_builtinsimprocs_fin_0_fin_instdecidableeqvalue_deceq(a0: &lean_obj::Obj,
         a1: &lean_obj::Obj) -> u8 = "l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_instDecidableEqValue_decEq";
-    fn call_l_private_lean_toexpr_0_lean_list_toexpraux_at_00lean_insttoexprhtml_toexpr_spec_0(a0: &lean_obj::Obj,
-        a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_ToExpr_0__Lean_List_toExprAux___at___00Lean_instToExprHtml_toExpr_spec__0";
-    fn call_l_private_lean_toexpr_0_lean_list_toexpraux_at_00lean_insttoexprhtml_toexpr_spec_1(a0: &lean_obj::Obj,
-        a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_ToExpr_0__Lean_List_toExprAux___at___00Lean_instToExprHtml_toExpr_spec__1";
     fn call_l_private_std_data_dhashmap_internal_defs_0_std_dhashmap_internal_raw_u2080_expand_go_at_00std_dhashmap_internal_raw_u2080_expand_at_00std_dhashmap_internal_raw_u2080_insertifnew_at_00std_dhashmap_internal_raw_u2080_const_insertmanyifnewunit_at_00lean_option_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsonlogconfig_fromjson_spec_1_spec_2_spec_4_spec_5_spec_7_spec_8_redarg(
         a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Std_Data_DHashMap_Internal_Defs_0__Std_DHashMap_Internal_Raw_u2080_expand_go___at___00Std_DHashMap_Internal_Raw_u2080_expand___at___00Std_DHashMap_Internal_Raw_u2080_insertIfNew___at___00Std_DHashMap_Internal_Raw_u2080_Const_insertManyIfNewUnit___at___00Lean_Option_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Lsp_instFromJsonLogConfig_fromJson_spec__1_spec__2_spec__4_spec__5_spec__7_spec__8___redArg";

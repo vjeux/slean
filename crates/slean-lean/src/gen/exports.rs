@@ -3,7 +3,7 @@
 //! table: its globals, its initializers and forwarders to the original for its other required
 //! symbols, so the module swaps whole (spec 016), and the C entries its attributed functions
 //! define (`keep`, spec 016 FR67).
-//! ports.txt fingerprint: f9a742fbafe17b15
+//! ports.txt fingerprint: 15b54389cb1a84fc
 
 lean_obj::export! {
     module lean = "Lean";
@@ -2570,7 +2570,7 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [exported l_Lean_instToExprHtml] meta [];
-    keep [l_Lean_instToExprHtml_toExpr, l___private_Lean_ToExpr_0__Lean_List_toExprAux___at___00Lean_instToExprHtml_toExpr_spec__0, l___private_Lean_ToExpr_0__Lean_List_toExprAux___at___00Lean_instToExprHtml_toExpr_spec__0___boxed, l___private_Lean_ToExpr_0__Lean_List_toExprAux___at___00Lean_instToExprHtml_toExpr_spec__1, l___private_Lean_ToExpr_0__Lean_List_toExprAux___at___00Lean_instToExprHtml_toExpr_spec__1___boxed, l_Lean_Html_isEmpty, l_Lean_Html_isEmpty___boxed, l_Lean_Html_ofString, l_Lean_Html_ofString___boxed, l_Lean_Html_append, l_Lean_Html_ofArray, l_Lean_Html_ofArray___boxed, l_Lean_Html_ofList, l_Lean_Html_ofList___boxed, l_Lean_Html_ofOption, l_Lean_Html_ofOption___boxed, l_Lean_Html_instQuoteMkStr1_q, l_Lean_Html_rewritePost, l_Lean_Html_ofCollection, l_Lean_Html_ofCollection___redArg, l_Lean_Html_rewritePostM, l_Lean_Html_rewritePostM___redArg, l_Lean_Html_instToJson_to, l_Lean_Html_instFromJson_from_x3f, l_Lean_instBEqHtml_beq, l_Lean_instBEqHtml_beq___boxed, l_Lean_instHashableHtml_hash, l_Lean_instHashableHtml_hash___boxed, l_Lean_instReprHtml_repr, l_Lean_instReprHtml_repr___boxed, l_Lean_Html_element_elim, l_Lean_Html_element_elim___redArg, l_Lean_Html_text_elim, l_Lean_Html_text_elim___redArg, l_Lean_Html_raw_elim, l_Lean_Html_raw_elim___redArg, l_Lean_Html_seq_elim, l_Lean_Html_seq_elim___redArg, l_Lean_Html_ctorElim, l_Lean_Html_ctorElim___boxed, l_Lean_Html_ctorElim___redArg];
+    keep [l_Lean_Html_isEmpty, l_Lean_Html_isEmpty___boxed, l_Lean_Html_ofString, l_Lean_Html_ofString___boxed, l_Lean_Html_append, l_Lean_Html_ofArray, l_Lean_Html_ofArray___boxed, l_Lean_Html_ofList, l_Lean_Html_ofList___boxed, l_Lean_Html_ofOption, l_Lean_Html_ofOption___boxed, l_Lean_Html_instQuoteMkStr1_q, l_Lean_Html_rewritePost, l_Lean_Html_ofCollection, l_Lean_Html_ofCollection___redArg, l_Lean_Html_rewritePostM, l_Lean_Html_rewritePostM___redArg, l_Lean_Html_instToJson_to, l_Lean_Html_instFromJson_from_x3f, l_Lean_instBEqHtml_beq, l_Lean_instBEqHtml_beq___boxed, l_Lean_instHashableHtml_hash, l_Lean_instHashableHtml_hash___boxed, l_Lean_instReprHtml_repr, l_Lean_instReprHtml_repr___boxed, l_Lean_instToExprHtml_toExpr, l_Lean_Html_element_elim, l_Lean_Html_element_elim___redArg, l_Lean_Html_text_elim, l_Lean_Html_text_elim___redArg, l_Lean_Html_raw_elim, l_Lean_Html_raw_elim___redArg, l_Lean_Html_seq_elim, l_Lean_Html_seq_elim___redArg, l_Lean_Html_ctorElim, l_Lean_Html_ctorElim___boxed, l_Lean_Html_ctorElim___redArg];
 }
 
 lean_obj::export! {
