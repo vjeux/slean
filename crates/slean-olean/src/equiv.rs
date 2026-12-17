@@ -16,14 +16,19 @@ const THM_INFO: u8 = 2;
 /// The name of the extension whose entries are each theorem's axioms.
 const EXPORTED_AXIOMS: &str = "_private.Lean.Util.CollectAxioms.0.Lean.exportedAxiomsExt";
 
+/// The extension whose entries are the module's IR declarations (a module without the module system
+/// keeps its IR in its `.olean`).
+const IR_DECLS: &str = "Lean.IR.declMapExt";
+
 /// spec 001 DEC-9: the extensions whose entries are compiled declarations or their signatures, whose
 /// free variables are `_uniq.<N>` names from Lean's name generator (`Core.ngen`): compared entry by
 /// entry up to a consistent renaming of those names, each entry on its own (a declaration's free
 /// variables are its own: the compiler refreshes them when it reads a declaration back).
-const UNIQ_RENAMED: [&str; 3] = [
+const UNIQ_RENAMED: [&str; 4] = [
     "Lean.Compiler.LCNF.baseExt",
     "Lean.Compiler.LCNF.monoExt",
     "Lean.Compiler.LCNF.impureSigExt",
+    "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.specCacheExt",
 ];
 
 /// How two equivalent module files differ.
@@ -44,6 +49,17 @@ pub struct Equivalence {
 /// Whether the first image (the reference's module) and the second (slean's) hold the same
 /// module but for theorem proofs (see the module doc); `Err` names the first difference.
 pub fn equivalent(reference: &Image, slean: &Image) -> Result<Equivalence> {
+    equivalent_with(reference, slean, &|_, _| false)
+}
+
+/// [`equivalent`], with the modules' IR declarations (`Lean.IR.declMapExt`, entries this crate
+/// cannot decode) the reference's when they differ in bytes but `ir` says the two modules' IR is the
+/// same (spec 001 DEC-9: slean-oracle compares it up to the renumbering).
+pub fn equivalent_with(
+    reference: &Image,
+    slean: &Image,
+    ir: &dyn Fn(&Image, &Image) -> bool,
+) -> Result<Equivalence> {
     let a = ModuleData::read(reference, reference.root())?;
     let b = ModuleData::read(slean, slean.root())?;
     let mut cmp = Cmp {
@@ -156,9 +172,17 @@ pub fn equivalent(reference: &Image, slean: &Image) -> Result<Equivalence> {
         }
         let ext = reference.name_string(nx)?;
         if UNIQ_RENAMED.contains(&ext.as_str()) {
-            if !same_up_to_uniq(reference, slean, ex, ey, ext != UNIQ_RENAMED[2])? {
+            let (lcnf, wide) = (
+                UNIQ_RENAMED[..2].contains(&ext.as_str()),
+                ext == UNIQ_RENAMED[3],
+            );
+            if !same_up_to_uniq(reference, slean, ex, ey, lcnf, wide)? {
                 return Err(differ(format!("the entries of {ext}")));
             }
+            out.uniq_renamed.push(ext);
+            continue;
+        }
+        if ext == IR_DECLS && ir(reference, slean) {
             out.uniq_renamed.push(ext);
             continue;
         }
@@ -202,7 +226,7 @@ fn fewer_axioms(cmp: &mut Cmp<'_>, ex: Ptr, ey: Ptr, out: &mut Equivalence) -> R
 /// spec 001 DEC-9: [`UNIQ_RENAMED`]'s entries, the reference's and slean's, compared one by one, each up to
 /// its own consistent renaming of `_uniq.<N>` names (a renaming merging two names or splitting one
 /// is no renaming: the entries differ).
-fn same_up_to_uniq(a: &Image, b: &Image, ex: Ptr, ey: Ptr, lcnf: bool) -> Result<bool> {
+fn same_up_to_uniq(a: &Image, b: &Image, ex: Ptr, ey: Ptr, lcnf: bool, wide: bool) -> Result<bool> {
     let xs: Vec<Ptr> = a.array(ex)?.collect();
     let ys: Vec<Ptr> = b.array(ey)?.collect();
     if xs.len() != ys.len() {
@@ -213,7 +237,10 @@ fn same_up_to_uniq(a: &Image, b: &Image, ex: Ptr, ey: Ptr, lcnf: bool) -> Result
             a,
             b,
             equal: FxHashSet::default(),
-            uniq: Some(Uniq::default()),
+            uniq: Some(Uniq {
+                wide,
+                ..Uniq::default()
+            }),
         };
         let same = if lcnf {
             Lcnf {
@@ -445,16 +472,19 @@ impl<'a> Lcnf<'_, 'a> {
             return Ok(false);
         }
         if jp {
-            // A join point's parameters are named by position (`_y.3`, `_y.4`, …, as the compiler
-            // made them): the names compared in their order, each parameter's variable, type and
-            // borrow flag in the order taken.
-            for (&p, &q) in px.iter().zip(&py) {
-                if !self
-                    .cmp
-                    .same(self.cmp.a.obj(p)?.field(1)?, self.cmp.b.obj(q)?.field(1)?)?
-                {
-                    return Ok(false);
-                }
+            // A join point's fresh parameter names are given by position (`_y.3`, `_y.4`, …, made
+            // after the order was taken) while a variable's own name goes with it, so the names are
+            // compared as a set; each parameter's variable, type and borrow flag in the order taken.
+            let names = |img: &Image, ps: &[Ptr]| -> Result<Vec<String>> {
+                let mut v = ps
+                    .iter()
+                    .map(|&p| img.name_string(img.obj(p)?.field(1)?))
+                    .collect::<Result<Vec<_>>>()?;
+                v.sort();
+                Ok(v)
+            };
+            if names(self.cmp.a, &px)? != names(self.cmp.b, &py)? {
+                return Ok(false);
             }
             for (i, j) in order_x.into_iter().zip(order_y) {
                 let (op, oq) = (self.cmp.a.obj(px[i])?, self.cmp.b.obj(py[j])?);
@@ -629,6 +659,12 @@ impl<'a> Lcnf<'_, 'a> {
 /// variables are `_uniq.318.245`) at `p` in `img`, innermost last, else `None`: `Name.num` objects
 /// of small numbers down to `Name.str .anonymous "_uniq"`.
 fn uniq_number(img: &Image, p: Ptr) -> Result<Option<Vec<u64>>> {
+    Ok(generated(img, p, false)?.map(|(_, numbers)| numbers))
+}
+
+/// A generated name at `p` in `img`: its prefix and numbers. `_uniq.<N>…` ([`uniq_number`]), and
+/// with `wide` any `_<word>.<N>…` (the compiler's fresh binder names: `_jp.4137`, `_x.12`).
+fn generated(img: &Image, p: Ptr, wide: bool) -> Result<Option<(String, Vec<u64>)>> {
     let inside = |q: Ptr| !q.is_scalar() && img.part_of(q.0).is_some();
     let mut numbers = Vec::new();
     let mut q = p;
@@ -647,11 +683,12 @@ fn uniq_number(img: &Image, p: Ptr) -> Result<Option<Vec<u64>>> {
                 None => return Ok(None),
             },
             1 if !numbers.is_empty() && prefix == Ptr::boxed(0) && inside(last) => {
-                if img.str(last)? != "_uniq" {
+                let s = img.str(last)?;
+                if !(s == "_uniq" || wide && s.len() > 1 && s.starts_with('_')) {
                     return Ok(None);
                 }
                 numbers.reverse();
-                return Ok(Some(numbers));
+                return Ok(Some((s.to_string(), numbers)));
             }
             _ => return Ok(None),
         }
@@ -663,8 +700,11 @@ fn uniq_number(img: &Image, p: Ptr) -> Result<Option<Vec<u64>>> {
 /// name of the other).
 #[derive(Default)]
 struct Uniq {
-    ab: rustc_hash::FxHashMap<Vec<u64>, Vec<u64>>,
-    ba: rustc_hash::FxHashMap<Vec<u64>, Vec<u64>>,
+    /// Whether the compiler's fresh binder names (`_jp.<N>`, `_x.<N>`, …) are renamed too, each
+    /// prefix on its own (the specialization cache's keys hold them).
+    wide: bool,
+    ab: FxHashMap<(String, Vec<u64>), (String, Vec<u64>)>,
+    ba: FxHashMap<(String, Vec<u64>), (String, Vec<u64>)>,
 }
 
 /// Structural equality of objects across two images, each pair of objects compared once.
@@ -720,9 +760,13 @@ impl Cmp<'_> {
                 }
                 continue;
             }
-            if self.uniq.is_some()
-                && let (Some(i), Some(j)) = (uniq_number(self.a, x)?, uniq_number(self.b, y)?)
+            if let Some(wide) = self.uniq.as_ref().map(|u| u.wide)
+                && let (Some(i), Some(j)) =
+                    (generated(self.a, x, wide)?, generated(self.b, y, wide)?)
             {
+                if i.0 != j.0 {
+                    return Ok(false);
+                }
                 let u = self.uniq.as_mut().expect("a renaming");
                 match (u.ab.get(&i), u.ba.get(&j)) {
                     (None, None) => {
@@ -881,11 +925,23 @@ mod tests {
         out
     }
 
-    /// `pick`'s join point (Uniq.lean.txt) in each LCNF entry of `img`, its first two parameters'
-    /// roles swapped as a renumbering does: their variables, types and borrow flags exchanged
-    /// (names stay by position), its arrow type's first two domains exchanged, and every jump to
-    /// it passing its first two arguments the other way round; with `only_jumps`, the jumps alone.
-    fn jp_swapped(img: &Image, only_jumps: bool) -> Image {
+    /// How [`jp_swapped`] changes `pick`'s join point.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Swap {
+        /// Its first two parameters' roles: variables, types and borrow flags (names by position).
+        Roles,
+        /// The same with their names (a variable's own name goes with it).
+        RolesAndNames,
+        /// Its jumps' arguments alone.
+        JumpsOnly,
+        /// [`Swap::Roles`] with the first parameter renamed (its name made its variable's).
+        Renamed,
+    }
+
+    /// `pick`'s join point (Uniq.lean.txt) in each LCNF entry of `img`, changed as `how` says: a
+    /// renumbering swaps its first two parameters' roles, its arrow type's first two domains, and
+    /// every jump to it passes its first two arguments the other way round.
+    fn jp_swapped(img: &Image, how: Swap) -> Image {
         let part = &img.parts()[0];
         let mut bytes = part.bytes().to_vec();
         let at = |p: Ptr| (p.0 - part.base()) as usize;
@@ -930,9 +986,16 @@ mod tests {
                 let ps: Vec<Ptr> = img.array(fd.field(2).unwrap()).unwrap().collect();
                 assert!(ps.len() >= 2);
                 found += 1;
-                if !only_jumps {
+                if how != Swap::JumpsOnly {
                     let (p0, p1) = (at(ps[0]), at(ps[1]));
                     swap(&mut bytes, p0 + 8, p1 + 8, 8); // fvarId
+                    if how == Swap::RolesAndNames {
+                        swap(&mut bytes, p0 + 16, p1 + 16, 8); // binderName
+                    }
+                    if how == Swap::Renamed {
+                        let fvar = img.obj(ps[0]).unwrap().field(0).unwrap();
+                        bytes[p0 + 16..p0 + 24].copy_from_slice(&fvar.0.to_le_bytes());
+                    }
                     swap(&mut bytes, p0 + 24, p1 + 24, 8); // type
                     swap(&mut bytes, p0 + 32, p1 + 32, 8); // borrow and padding
                     let f0 = img.obj(fd.field(3).unwrap()).unwrap();
@@ -967,20 +1030,96 @@ mod tests {
 
     /// spec 001 DEC-9: a join point whose parameters' roles are permuted (as Lean orders them by
     /// their free variables' names, hash first, so that a renumbering reorders them), with its
-    /// type's domains and its jumps' arguments to match, is the same compiled declaration; the
-    /// jumps' arguments alone permuted are not (positive control).
+    /// type's domains and its jumps' arguments to match, is the same compiled declaration, its
+    /// fresh names by position or its variables' names going with them (tests/pkg/homo); the jumps'
+    /// arguments alone permuted are not, nor is a parameter renamed (positive controls).
     #[test]
     fn join_points_compare_up_to_their_parameters_order() {
         let stock = open("uniq.olean");
-        let e = equivalent(&stock, &jp_swapped(&stock, false)).unwrap();
+        for how in [Swap::Roles, Swap::RolesAndNames] {
+            let e = equivalent(&stock, &jp_swapped(&stock, how)).unwrap();
+            assert!(
+                e.uniq_renamed.iter().any(|x| x.ends_with("monoExt")),
+                "{e:?}"
+            );
+        }
+        for how in [Swap::JumpsOnly, Swap::Renamed] {
+            let err = equivalent(&stock, &jp_swapped(&stock, how))
+                .unwrap_err()
+                .to_string();
+            assert!(err.contains("the entries of Lean.Compiler.LCNF."), "{err}");
+        }
+    }
+
+    /// spec 001 DEC-9: the compiler's fresh binder names (`_y.<N>`, `_jp.<N>`) are generated names
+    /// only where the renaming is wide (the specialization cache's keys); `_uniq.<N>` always is.
+    #[test]
+    fn fresh_binder_names_are_renamed_only_where_wide() {
+        let stock = open("uniq.olean");
+        let objs = reachable(&stock, stock.root());
+        // A fresh binder name (`_x.3`, `_y.4`: one word after `_`, one number) and a `_uniq.<N>`.
+        let fresh = |s: &str| {
+            s.split_once('.').is_some_and(|(w, n)| {
+                w.len() > 1
+                    && w != "_uniq"
+                    && w.starts_with('_')
+                    && w[1..].bytes().all(|c| c.is_ascii_alphabetic())
+                    && !n.is_empty()
+                    && n.bytes().all(|c| c.is_ascii_digit())
+            })
+        };
+        let name = |want: &dyn Fn(&str) -> bool| {
+            objs.iter()
+                .copied()
+                .find(|&p| stock.name_string(p).is_ok_and(|s| want(&s)))
+                .expect("a name")
+        };
+        let (y, u) = (name(&fresh), name(&|s: &str| s.starts_with("_uniq.")));
+        let word = stock.name_string(y).unwrap();
+        let word = word.split('.').next().unwrap();
         assert!(
-            e.uniq_renamed.iter().any(|x| x.ends_with("monoExt")),
-            "{e:?}"
+            matches!(generated(&stock, y, true).unwrap(), Some((p, n)) if p == word && n.len() == 1)
         );
-        let err = equivalent(&stock, &jp_swapped(&stock, true))
-            .unwrap_err()
-            .to_string();
-        assert!(err.contains("the entries of Lean.Compiler.LCNF."), "{err}");
+        assert_eq!(generated(&stock, y, false).unwrap(), None);
+        assert!(generated(&stock, u, false).unwrap().is_some());
+    }
+
+    /// spec 001 DEC-9: IR declarations kept in an `.olean` (`Lean.IR.declMapExt`, Uniq.lean.txt
+    /// being without the module system) that differ are the reference's only when the caller's IR
+    /// comparison says so (slean-oracle's `ir_equiv`); without it they differ (positive control).
+    #[test]
+    fn ir_declarations_in_a_module_file_go_to_the_callers_comparison() {
+        let stock = open("uniq.olean");
+        let m = ModuleData::read(&stock, stock.root()).unwrap();
+        let (_, decls) = *m
+            .entries
+            .iter()
+            .find(|&&(n, _)| stock.name_string(n).unwrap() == IR_DECLS)
+            .expect("IR declarations");
+        // A boxed number in an IR declaration (a variable's index) changed.
+        let part = &stock.parts()[0];
+        let field = reachable(&stock, decls)
+            .into_iter()
+            .find_map(|p| {
+                let o = stock.obj(p).unwrap();
+                (0..o.num_objs()).find_map(|i| {
+                    let f = o.field(i).unwrap();
+                    f.unbox()
+                        .filter(|&n| n > 0)
+                        .map(|n| ((p.0 - part.base()) as usize + 8 + 8 * i, n))
+                })
+            })
+            .expect("a boxed number");
+        let mut bytes = part.bytes().to_vec();
+        bytes[field.0..field.0 + 8].copy_from_slice(&Ptr::boxed(field.1 + 100).0.to_le_bytes());
+        let changed = Image::from_parts(vec![
+            crate::image::Part::from_vec(PathBuf::from("ir.olean"), bytes).unwrap(),
+        ])
+        .unwrap();
+        let err = equivalent(&stock, &changed).unwrap_err().to_string();
+        assert!(err.contains("the entries of Lean.IR.declMapExt"), "{err}");
+        let e = equivalent_with(&stock, &changed, &|_, _| true).unwrap();
+        assert_eq!(e.uniq_renamed, vec![IR_DECLS.to_string()]);
     }
 
     /// spec 001 DEC-7: a module whose only difference is a theorem's proof is the reference's
