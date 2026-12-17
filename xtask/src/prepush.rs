@@ -947,4 +947,27 @@ mod tests {
         }
         assert!(root.join("tests/unit/main.rs").is_file());
     }
+
+    /// spec 004 FR37: slean-lean's library does not depend on slean-cadical (CaDiCaL's C++ build
+    /// would run before its compile; its integration tests may, as a dev-dependency); slean-driver,
+    /// which registers the in-process search, does (positive control).
+    #[test]
+    fn the_lean_crate_does_not_wait_for_cadical() {
+        let deps = |c: &str| {
+            let m = std::fs::read_to_string(
+                crate::util::repo_root().join(format!("crates/{c}/Cargo.toml")),
+            )
+            .unwrap();
+            let normal = m
+                .split("\n[")
+                .find(|s| s.starts_with("dependencies]"))
+                .unwrap_or("")
+                .to_string();
+            normal
+                .lines()
+                .any(|l| l.trim_start().starts_with("slean-cadical ="))
+        };
+        assert!(!deps("slean-lean"));
+        assert!(deps("slean-driver"));
+    }
 }

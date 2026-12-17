@@ -44,6 +44,7 @@ Ten agents land on one branch. These gates keep `main` building and compatible, 
 - **FR33 — Default-on flips cite a full Mathlib pass.** *(review)* A commit that turns a memo, a cache or a fast path on by default cites, in its message, a full `oracle mathlib-modules --strict` run on its own commit with no failure (spec 001 FR8): all 8,713 modules, not a sample.
 - **FR34 — The Lean crate is type-checked once.** slean-lean (1.08M lines, the pre-push's and the lander's longest crate) MUST have no unit-test, benchmark or doctest target (`[lib] test = false, bench = false, doctest = false`: `--all-targets` takes the library as a benchmark too): its tests are integration tests (`crates/slean-lean/tests/unit`, one module per source file), so `cargo check --workspace --all-targets` type-checks the crate once rather than a second time with `cfg(test)` beside the first, which doubled the check's peak memory (24.6 GiB against 12.4) for 50 tests. Those tests link the runtime as slean's binary does (`--features test-runtime`, and the frontend as a dev-dependency for the C entries the ports import from the crates above), and the gate runs them as `cargo test -p slean-lean --test unit --features test-runtime` in place of `--lib` (FR2).
 - **FR35 — Every build uses rustc's parallel front end.** The repository's cargo configuration (`.cargo/config.toml`) MUST give every build rustc's parallel front end (`build.rustflags`: `-Zthreads=8`, which rustc 1.100 also takes as `--jobs-frontend` and rustc 1.98 only as `-Zthreads`; unstable on stable rustc, so `[env] RUSTC_BOOTSTRAP = "1"`), with `-Zallow-features=` so that no crate turns on an unstable language feature; and a build xtask runs with its own `RUSTFLAGS`, which replace the configuration's, MUST start from the same flags (`util::base_rustflags`). slean-lean's check: 201–219 s on one front-end thread, 102.5 s on 8 (type check 88–95 s to 24 s, borrow check 47 s to 9.5 s), for 0.7 GiB more.
+- **FR37 — The Lean crate does not wait for CaDiCaL.** slean-lean's library MUST NOT depend on slean-cadical (its integration tests may, as a dev-dependency, for the C entries of Lean's CaDiCaL bindings), whose C++ build (CaDiCaL at -O3, up to 56 s at `--jobs 3`) would otherwise run before slean-lean's compile in every build: `bv_decide`'s in-process search (spec 028 FR5) is slean-driver's, registered into slean-lean's port at startup (`external_in_process::set_search`); a binary without it (a test) runs the bundled `cadical` binary as Lean does.
 
 ## Verification plan
 
@@ -83,6 +84,7 @@ Ten agents land on one branch. These gates keep `main` building and compatible, 
 | FR33 | `review: a commit turning a fast mode on by default cites a full mathlib-modules --strict run with no failure` | review |
 | FR34 | `the_lean_crate_has_no_unit_test_target` (xtask prepush), `the_lean_crate_s_unit_tests_run_as_its_unit_target` (xtask fast_gate) | unit |
 | FR35 | `every_build_gets_the_parallel_front_end` (xtask util) | unit |
+| FR37 | `the_lean_crate_does_not_wait_for_cadical` (xtask prepush), `the_in_process_search_runs_once_registered` (slean-lean tests/unit) | unit |
 
 ## Decision log
 

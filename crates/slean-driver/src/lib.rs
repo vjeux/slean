@@ -23,6 +23,9 @@
 mod aot;
 /// `slean build`, `slean setup-file`, `slean serve`: slean's `lake` and the AOT library.
 mod build_cli;
+/// spec 028 FR5, spec 004 FR37: `bv_decide`'s in-process CaDiCaL search, registered into
+/// slean-lean's port at startup.
+mod cadical_search;
 mod export;
 mod gc;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
@@ -177,6 +180,9 @@ pub fn main() {
     // spec 035 FR10: leanc's links planned for slean's toolchain (a program importing Lean or Lake
     // on slean's `libleanshared`, with its shim), before `run_as_tool` starts `leanc`.
     slean_leanc::set_link_planner(slean_ir::exe_link::plan_leanc);
+    // spec 004 FR37: `bv_decide`'s in-process CaDiCaL search (spec 028 FR5), which slean-lean's
+    // port calls through this registration rather than depending on CaDiCaL's C++ build.
+    slean_lean::sym::bv_decide::external_in_process::set_search(cadical_search::run);
     run_as_tool();
     slean_panic::install_hook();
     // `init!` steps compute some constants with the interpreter (spec 016 FR22); registered before

@@ -23,7 +23,6 @@ lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 rustc-hash = { workspace = true }
 serde_json = { workspace = true }
-slean-cadical = { path = "../slean-cadical" }
 slean-config = { path = "../slean-config" }
 slean-db = { path = "../slean-db" }
 slean-hash = { path = "../slean-hash" }
@@ -54,6 +53,9 @@ slean-rt-core = { path = "../slean-rt-core", features = ["abi"] }
 # (`lean_instantiate_expr_mvars`, `lean_eval_const`, `slean_import_image_*`, ...): the frontend
 # brings them all (its `cpp` ports, slean-ir's capi, slean-image).
 slean-frontend = { path = "../slean-frontend" }
+# The C entries of Lean's CaDiCaL bindings (`lean_cadical_solver_*`), which the binary links from
+# slean-driver's slean-cadical (spec 004 FR37: not a dependency of this crate's library).
+slean-cadical = { path = "../slean-cadical" }
 
 [features]
 # tests/unit (spec 004 FR34) links the runtime as slean's binary does (`lean_profileit` and the

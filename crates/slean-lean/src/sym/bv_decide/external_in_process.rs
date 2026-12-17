@@ -2,11 +2,12 @@
 //! `External.satQuery` with CaDiCaL in process.
 //!
 //! When the solver is the toolchain's bundled `cadical` (by resolved path, so a `sat.solver`
-//! setting still runs its own binary), slean-cadical drives the same CaDiCaL exactly as that
-//! binary's `main` does with these arguments (configuration, then each `--option` in order, the
-//! proof traced, `read_dimacs` on the DIMACS file `runExternal` wrote, `solve`), with the proof
-//! written to memory and then to `proofOutput`, as the binary would have. The search runs on a
-//! scoped thread while this one keeps `runInterruptible`'s watch: the same budget and sleep
+//! setting still runs its own binary), slean-driver's search (spec 004 FR37: registered at startup,
+//! over slean-cadical) drives the same CaDiCaL exactly as that binary's `main` does with these
+//! arguments (configuration, then each `--option` in order, the proof traced, `read_dimacs` on the
+//! DIMACS file `runExternal` wrote, `solve`), with the proof written to memory and then to
+//! `proofOutput`, as the binary would have. The search runs on a scoped thread while the caller's
+//! keeps `runInterruptible`'s watch: the same budget and sleep
 //! accounting, the timeout checked before the interrupt and both before the result, the same
 //! exceptions; it only wakes as soon as the search ends instead of at the end of a sleep. The
 //! verdicts map to the command line's: the witness is `val i` for `1..=vars`, as `print_witness`
@@ -25,10 +26,24 @@ use std::sync::OnceLock;
 
 type Res<T> = Result<T, Exception>;
 
-/// Whether in-process solving runs: on v4.36 (spec 036 FR4: slean-cadical's bindings are held on
-/// <= v4.35, where the binary runs).
+/// The in-process search: `args` (the solver's command line), the DIMACS problem, the time budget
+/// in milliseconds and whether the elaboration was cancelled, to the outcome and the LRAT proof;
+/// `None` when the binary has to run (an option or a problem only it reports exactly, or no
+/// thread). slean-driver's, over slean-cadical, registered at startup ([`set_search`]): this crate
+/// does not depend on CaDiCaL, whose C++ build would come before its compile (spec 004 FR37).
+pub type Search = fn(&[String], &[u8], u64, &mut dyn FnMut() -> bool) -> Option<(Outcome, Vec<u8>)>;
+
+static SEARCH: OnceLock<Search> = OnceLock::new();
+
+/// Registers the in-process search (spec 004 FR37; slean-driver's startup).
+pub fn set_search(search: Search) {
+    let _ = SEARCH.set(search);
+}
+
+/// Whether in-process solving runs: once a search is registered (a binary without one, such as a
+/// test, runs the bundled binary as Lean does).
 pub fn enabled() -> bool {
-    true
+    SEARCH.get().is_some()
 }
 
 /// Whether `solver` is the bundled `cadical`: `determineSolver`'s default, `IO.appPath`'s
@@ -43,111 +58,12 @@ pub fn is_bundled(solver: &str) -> bool {
 }
 
 /// How an in-process search ended.
-enum Outcome {
+pub enum Outcome {
     Unsat,
     Sat(Vec<(bool, u64)>),
     Unknown,
     Timeout,
     Interrupted,
-}
-
-/// Configures `s` as the command line `args` does (`App::main`'s loop): `None` when an argument is
-/// one the binary would reject, which only the binary reports exactly.
-fn configure(s: &mut slean_cadical::Solver, args: &[String]) -> Option<()> {
-    for a in args {
-        let configuration = a
-            .strip_prefix("--")
-            .filter(|c| matches!(*c, "default" | "plain" | "sat" | "unsat"));
-        let ok = match configuration {
-            Some(c) => s.configure(c),
-            None => s.set_long_option(a),
-        };
-        if !ok {
-            return None;
-        }
-    }
-    Some(())
-}
-
-/// The search, watched like `runInterruptible`'s process. Returns the outcome and the proof;
-/// `None` when the binary would have to report something itself (a rejected option or DIMACS
-/// file) or the search gets no thread.
-fn run(
-    args: &[String],
-    dimacs: &[u8],
-    budget_ms: u64,
-    cancelled: &mut dyn FnMut() -> bool,
-) -> Option<(Outcome, Vec<u8>)> {
-    let mut s = slean_cadical::Solver::new();
-    configure(&mut s, args)?;
-    if !s.trace_proof_to_memory() {
-        return None;
-    }
-    // `force_strict_parsing = 1`, the binary's default.
-    let vars = s.read_dimacs(dimacs, 1).ok()?;
-    let ended = std::thread::scope(|scope| {
-        let (tx, rx) = std::sync::mpsc::channel::<i32>();
-        let mut solving = s.solving();
-        let terminator = solving.terminator();
-        // The binary searches on its main thread (an 8 MiB stack, the usual limit); a search
-        // thread gets more than that, and Rust's 2 MiB default would be less.
-        std::thread::Builder::new()
-            .name("cadical".into())
-            .stack_size(64 << 20)
-            .spawn_scoped(scope, move || {
-                let _ = tx.send(solving.solve());
-            })
-            .map_err(|_| None)?;
-        // Stops the search and waits for it.
-        let stop = || {
-            terminator.terminate();
-            let _ = rx.recv();
-        };
-        // `runInterruptible.go (timeout * 1000) 1 64`: each round checks the budget, then the
-        // cancellation token, then whether the search ended; otherwise it sleeps and spends.
-        let (mut budget, mut sleep) = (budget_ms, 1u64);
-        loop {
-            if budget == 0 {
-                stop();
-                return Err(Some(Outcome::Timeout));
-            }
-            if cancelled() {
-                stop();
-                return Err(Some(Outcome::Interrupted));
-            }
-            match rx.recv_timeout(std::time::Duration::from_millis(sleep)) {
-                Ok(code) => {
-                    // The binary's exit is seen at the next round, after the sleep is spent and
-                    // after that round's budget and cancellation checks.
-                    budget = budget.saturating_sub(sleep);
-                    if budget == 0 {
-                        return Err(Some(Outcome::Timeout));
-                    }
-                    if cancelled() {
-                        return Err(Some(Outcome::Interrupted));
-                    }
-                    return Ok(code);
-                }
-                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                    budget = budget.saturating_sub(sleep);
-                    sleep = if sleep >= 64 { sleep } else { sleep * 2 };
-                }
-                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-                    return Err(Some(Outcome::Unknown));
-                }
-            }
-        }
-    });
-    let outcome = match ended {
-        Err(None) => return None,
-        Err(Some(o)) => o,
-        Ok(slean_cadical::UNSATISFIABLE) => Outcome::Unsat,
-        Ok(slean_cadical::SATISFIABLE) => {
-            Outcome::Sat((1..=vars).map(|i| (s.val(i) >= 0, i as u64)).collect())
-        }
-        Ok(_) => Outcome::Unknown,
-    };
-    Some((outcome, s.take_proof()))
 }
 
 /// The search's verdict as `satQuery` returns or throws it.
@@ -175,7 +91,8 @@ fn verdict(m: &mut CoreM<'_>, outcome: Outcome) -> Res<SolverResult> {
     }
 }
 
-/// `satQuery` in process: `None` when the binary has to run (see [`run`]).
+/// `satQuery` in process: `None` when the binary has to run (no registered search, or the search
+/// declines: see [`Search`]).
 pub fn sat_query(
     m: &mut CoreM<'_>,
     problem_path: &str,
@@ -209,7 +126,10 @@ pub fn sat_query(
             .clone()
             .is_some_and(slean_init::system::init::system::cancel_token::is_set_export)
     };
-    let Some((outcome, proof)) = run(args, dimacs, budget_ms, &mut cancelled) else {
+    let Some(search) = SEARCH.get() else {
+        return Ok(None);
+    };
+    let Some((outcome, proof)) = search(args, dimacs, budget_ms, &mut cancelled) else {
         return Ok(None);
     };
     // The binary writes its proof file, whatever the verdict.

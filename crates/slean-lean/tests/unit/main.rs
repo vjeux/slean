@@ -2,6 +2,7 @@
 //! --all-targets` type-checks the crate once (spec 004 FR34). One module per source file
 //! whose tests moved here.
 
+use slean_cadical as _;
 use slean_frontend as _;
 use slean_init as _;
 use slean_rt as _;
@@ -34,3 +35,4 @@ mod reuse_lean;
 mod server_snapshot_rpc_protocol;
 mod server_snapshot_rpc_store;
 mod session;
+mod sym_bv_decide_external_in_process;
