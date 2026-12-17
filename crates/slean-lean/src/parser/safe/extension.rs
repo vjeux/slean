@@ -1001,11 +1001,22 @@ pub fn crlf_to_lf(text: &str) -> String {
     text.replace("\r\n", "\n")
 }
 
-thread_local! {
-    /// The last input string [`file_map_of_string`] mapped, and its map (the string kept alive so
-    /// its address names it alone).
-    static LAST_FILE_MAP: std::cell::RefCell<Option<(LString, lean_types::lean::data::position::FileMap)>> =
-        const { std::cell::RefCell::new(None) };
+/// The last input string [`file_map_of_string`] mapped, and its map (the string kept alive so its
+/// address names it alone).
+const LAST_FILE_MAP: crate::session::Field<
+    std::cell::RefCell<Option<(LString, lean_types::lean::data::position::FileMap)>>,
+> = crate::session::Field(|s| &s.parser_extension.last_file_map);
+
+/// The parser's part of this thread's elaboration session ([`crate::session::ElabSession`]).
+#[derive(Default)]
+pub(crate) struct Session {
+    last_file_map: std::cell::RefCell<Option<(LString, lean_types::lean::data::position::FileMap)>>,
+}
+
+impl Session {
+    pub(crate) fn reset(&self) {
+        crate::session::clear(&self.last_file_map);
+    }
 }
 
 /// `FileMap.ofString input`, reused while the same string object comes back.

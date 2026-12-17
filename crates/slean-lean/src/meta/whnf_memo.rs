@@ -72,10 +72,9 @@ fn min_cost() -> u64 {
     *MIN.get_or_init(|| slean_config::tune::<u64>("whnf-memo-min-work").unwrap_or(8))
 }
 
-thread_local! {
-    /// The Meta core entries this thread made ([`tick`]).
-    static WORK: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-}
+/// The Meta core entries this thread made in its session ([`tick`]).
+const WORK: crate::session::Field<std::cell::Cell<u64>> =
+    crate::session::Field(|s| &s.whnf_memo.work);
 
 /// Counts an entry of `whnf` or `isExprDefEqAux` (the two memos' own entries; hooks on hotter
 /// functions cost more than they told, a thread-local access each): the memos' deterministic
@@ -96,23 +95,17 @@ const MIN_COST_SLOTS: usize = 1 << 10;
 const MAX_COST_SLOTS: usize = 1 << 16;
 
 /// The cost table and the evictions since it last grew.
+#[derive(Default)]
 struct Costs {
     slots: Vec<(u64, u64)>,
     evictions: usize,
 }
 
-thread_local! {
-    /// The Meta core entries each term (by `Expr.Data`, direct-mapped) made the last time it was
-    /// reduced: a term first seen, or last seen cheap, is reduced with no bookkeeping beyond
-    /// this, so that the memo costs nothing where it cannot pay (a call's bookkeeping holds its
-    /// term, which also costs the term's in-place updates).
-    static COSTS: RefCell<Costs> = const {
-        RefCell::new(Costs {
-            slots: Vec::new(),
-            evictions: 0,
-        })
-    };
-}
+/// The Meta core entries each term (by `Expr.Data`, direct-mapped) made the last time it was
+/// reduced: a term first seen, or last seen cheap, is reduced with no bookkeeping beyond this, so
+/// that the memo costs nothing where it cannot pay (a call's bookkeeping holds its term, which also
+/// costs the term's in-place updates).
+const COSTS: crate::session::Field<RefCell<Costs>> = crate::session::Field(|s| &s.whnf_memo.costs);
 
 fn cost_slot(data: u64, len: usize) -> usize {
     ((data ^ (data >> 29) ^ (data >> 47)) as usize) & (len - 1)
@@ -161,15 +154,17 @@ fn grow_costs(c: &mut Costs) {
     c.evictions = 0;
 }
 
-thread_local! {
-    /// `fvar_closure`'s sets and stack, kept between calls (a fresh set's growth cost more than
-    /// the walk).
-    static SCRATCH: RefCell<(
-        slean_leanobj::fx::FxHashSet<usize>,
-        slean_leanobj::fx::FxHashSet<usize>,
-        Vec<Expr>,
-    )> = RefCell::new(Default::default());
-}
+/// `fvar_closure`'s sets and stack.
+type Scratch = (
+    slean_leanobj::fx::FxHashSet<usize>,
+    slean_leanobj::fx::FxHashSet<usize>,
+    Vec<Expr>,
+);
+
+/// `fvar_closure`'s sets and stack, kept between calls (a fresh set's growth cost more than the
+/// walk).
+const SCRATCH: crate::session::Field<RefCell<Scratch>> =
+    crate::session::Field(|s| &s.whnf_memo.scratch);
 
 /// What a recorded call did with `Meta.Cache` (its field, by index), in order.
 #[derive(Clone)]
@@ -337,25 +332,18 @@ fn decls_match(lctx: &lean_types::lean::local_context::LocalContext, decls: &[(O
     })
 }
 
-thread_local! {
-    static MEMO: RefCell<Memo> = RefCell::new(Memo::default());
-    /// The calls being recorded, innermost last, the events they made in order, and the first
-    /// frame that has not overflowed (overflowing goes outside in: an outer frame holds more).
-    static LOG: RefCell<Log> = const {
-        RefCell::new(Log {
-            frames: Vec::new(),
-            buf: Vec::new(),
-            ok_from: 0,
-            logged: [0; 6],
-        })
-    };
-    /// Wholesale replacements of the Meta cache on this thread.
-    static REPLACED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-}
+const MEMO: crate::session::Field<RefCell<Memo>> = crate::session::Field(|s| &s.whnf_memo.memo);
+/// The calls being recorded, innermost last, the events they made in order, and the first frame
+/// that has not overflowed (overflowing goes outside in: an outer frame holds more).
+const LOG: crate::session::Field<RefCell<Log>> = crate::session::Field(|s| &s.whnf_memo.log);
+/// Wholesale replacements of the Meta cache on this thread, in its session.
+const REPLACED: crate::session::Field<std::cell::Cell<u64>> =
+    crate::session::Field(|s| &s.whnf_memo.replaced);
 
 /// The calls being recorded on a thread, innermost last, the events they made in order, the first
 /// frame that has not overflowed (overflowing goes outside in: an outer frame holds more), and
 /// the inserts and emptyings per field pushed so far.
+#[derive(Default)]
 struct Log {
     frames: Vec<Frame>,
     buf: Vec<Event>,
@@ -1131,8 +1119,31 @@ struct DefEqMemo {
     stats: Stats,
 }
 
-thread_local! {
-    static DEFEQ: RefCell<DefEqMemo> = RefCell::new(DefEqMemo::default());
+const DEFEQ: crate::session::Field<RefCell<DefEqMemo>> =
+    crate::session::Field(|s| &s.whnf_memo.defeq);
+
+/// The memos' part of this thread's elaboration session ([`crate::session::ElabSession`]).
+#[derive(Default)]
+pub(crate) struct Session {
+    work: std::cell::Cell<u64>,
+    costs: RefCell<Costs>,
+    scratch: RefCell<Scratch>,
+    memo: RefCell<Memo>,
+    log: RefCell<Log>,
+    replaced: std::cell::Cell<u64>,
+    defeq: RefCell<DefEqMemo>,
+}
+
+impl Session {
+    pub(crate) fn reset(&self) {
+        self.work.set(0);
+        crate::session::clear(&self.costs);
+        crate::session::clear(&self.scratch);
+        crate::session::clear(&self.memo);
+        crate::session::clear(&self.log);
+        self.replaced.set(0);
+        crate::session::clear(&self.defeq);
+    }
 }
 
 /// The cost-table key of a pair (apart from single terms').

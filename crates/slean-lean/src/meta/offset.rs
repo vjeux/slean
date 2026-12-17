@@ -199,14 +199,28 @@ struct EvalNatMemo {
 /// At most this many memoized evaluations per thread: the memo is emptied when it is full.
 const EVAL_NAT_MEMO_MAX: usize = 1 << 16;
 
-thread_local! {
-    /// This thread's memo. A [`Kept`](lean_containers::regions::Kept): its terms may lie in the
-    /// imports' regions, which `freeRegions` unmaps (spec 003 FR17).
-    static EVAL_NAT_MEMO: std::cell::RefCell<lean_containers::regions::Kept<EvalNatMemo>> =
-        const { std::cell::RefCell::new(lean_containers::regions::Kept::empty()) };
-    /// The exponent checks this thread made (`eval_pow`): an evaluation during which it grew is
-    /// not memoized.
-    static EXPONENT_CHECKS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+/// This thread's memo, in its session. A [`Kept`](lean_containers::regions::Kept): its terms may
+/// lie in the imports' regions, which `freeRegions` unmaps (spec 003 FR17).
+const EVAL_NAT_MEMO: crate::session::Field<
+    std::cell::RefCell<lean_containers::regions::Kept<EvalNatMemo>>,
+> = crate::session::Field(|s| &s.offset.eval_nat);
+/// The exponent checks this thread made in its session (`eval_pow`): an evaluation during which
+/// it grew is not memoized.
+const EXPONENT_CHECKS: crate::session::Field<std::cell::Cell<u64>> =
+    crate::session::Field(|s| &s.offset.exponent_checks);
+
+/// `evalNat`'s part of this thread's elaboration session ([`crate::session::ElabSession`]).
+#[derive(Default)]
+pub(crate) struct Session {
+    eval_nat: std::cell::RefCell<lean_containers::regions::Kept<EvalNatMemo>>,
+    exponent_checks: std::cell::Cell<u64>,
+}
+
+impl Session {
+    pub(crate) fn reset(&self) {
+        crate::session::clear(&self.eval_nat);
+        self.exponent_checks.set(0);
+    }
 }
 
 /// `evalNat` of an application: memoized when it holds no expression metavariable.

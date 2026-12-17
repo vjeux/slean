@@ -22,6 +22,7 @@ pub mod parser;
 pub mod pp;
 pub mod reuse;
 pub mod server;
+pub mod session;
 pub mod simp;
 pub mod sym;
 pub mod tactic;

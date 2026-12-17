@@ -834,8 +834,12 @@ impl Work {
                 return;
             };
             emit(&json!({"start": i}));
-            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.check(i, s)))
-                .unwrap_or_else(|_| failure(&s.id, "internal error (panic)", 0.0));
+            // spec 006 FR13: each file in its own elaboration session, so that it starts with none
+            // of the last file's memos on this thread.
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                slean_lean::session::ElabSession::run(|| self.check(i, s))
+            }))
+            .unwrap_or_else(|_| failure(&s.id, "internal error (panic)", 0.0));
             emit(&json!({"done": i, "result": r}));
             self.results.lock().expect("results")[i] = Some(r);
         }

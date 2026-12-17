@@ -62,11 +62,28 @@ pub fn read_only() -> bool {
     READ_ONLY.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// How many hits this thread had in its session ([`hits`]).
+const HITS: crate::session::Field<std::cell::Cell<u64>> =
+    crate::session::Field(|s| &s.proof_cache.hits);
+
 thread_local! {
-    /// How many hits this thread had ([`hits`]).
-    static HITS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// How many [`without_hits`] calls are running on this thread.
     static NO_HITS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// The proof-term cache's part of this thread's elaboration session
+/// ([`crate::session::ElabSession`]).
+#[derive(Default)]
+pub(crate) struct Session {
+    pub(crate) hits: std::cell::Cell<u64>,
+    pre_split: std::cell::Cell<(u128, u128)>,
+}
+
+impl Session {
+    pub(crate) fn reset(&self) {
+        self.hits.set(0);
+        self.pre_split.set((0, 0));
+    }
 }
 
 /// `f` with no hit on this thread: every body it reaches is elaborated (a deferred body's
@@ -1845,11 +1862,10 @@ pub struct Probe {
     body_key: Option<StxKey>,
 }
 
-thread_local! {
-    /// The last kernel pre-check's scratch-environment and check times (microseconds), for the
-    /// log's `hit-cost` line.
-    static PRE_SPLIT: std::cell::Cell<(u128, u128)> = const { std::cell::Cell::new((0, 0)) };
-}
+/// The last kernel pre-check's scratch-environment and check times (microseconds), for the log's
+/// `hit-cost` line.
+const PRE_SPLIT: crate::session::Field<std::cell::Cell<(u128, u128)>> =
+    crate::session::Field(|s| &s.proof_cache.pre_split);
 
 /// The shortest elaboration (in microseconds) an entry is stored for:
 /// `SLEAN_TUNE=proof-cache-min-ms` milliseconds (a decimal; default 5; 0 stores every body). A hit costs a lookup and the kernel's

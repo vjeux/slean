@@ -37,8 +37,19 @@ struct Table {
     entries: FxHashMap<Key, Vec<Entry>>,
 }
 
-thread_local! {
-    static TABLE: RefCell<Table> = RefCell::new(Table::default());
+const TABLE: crate::session::Field<RefCell<Table>> = crate::session::Field(|s| &s.delab_memo.table);
+
+/// The delaborator's memo, this thread's elaboration session's part
+/// ([`crate::session::ElabSession`]).
+#[derive(Default)]
+pub(crate) struct Session {
+    table: RefCell<Table>,
+}
+
+impl Session {
+    pub(crate) fn reset(&self) {
+        crate::session::clear(&self.table);
+    }
 }
 
 /// Keeps answers while it lives: one per `delabCore` call; the outermost one's drop forgets them.

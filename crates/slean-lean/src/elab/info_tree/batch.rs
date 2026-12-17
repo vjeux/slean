@@ -52,10 +52,24 @@ static BATCH_ELIDE_TACTIC_BEFORE: AtomicBool = AtomicBool::new(false);
 /// `first_par` inside `try?` inherit full `InfoTree` recording across worker threads.
 static FULL_INFO_DEPTH: AtomicU32 = AtomicU32::new(0);
 
+/// Whether the current command's `infoState.enabled` was automatically turned off by batch elision
+/// (distinguishing it from an explicit `withEnableInfoTree false`).
+const AUTO_ELIDED: crate::session::Field<Cell<bool>> =
+    crate::session::Field(|s| &s.info_tree_batch.auto_elided);
+
+/// Batch elision's part of this thread's elaboration session ([`crate::session::ElabSession`]).
+#[derive(Default)]
+pub(crate) struct Session {
+    auto_elided: Cell<bool>,
+}
+
+impl Session {
+    pub(crate) fn reset(&self) {
+        self.auto_elided.set(false);
+    }
+}
+
 thread_local! {
-    /// Whether the current command's `infoState.enabled` was automatically turned off by batch
-    /// elision (distinguishing it from an explicit `withEnableInfoTree false`).
-    static AUTO_ELIDED: Cell<bool> = const { Cell::new(false) };
     /// Monotonic per-thread epoch incremented on entry to `run_linters` so `slean-linter`'s
     /// single-pass `CommandInfoSummary` cache is keyed safely with zero ABA risk.
     static LINTER_EPOCH: Cell<u64> = const { Cell::new(0) };

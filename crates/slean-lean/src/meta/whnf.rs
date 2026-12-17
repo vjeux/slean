@@ -357,12 +357,17 @@ struct AuxDefMemo {
     slots: Vec<Option<(Name, bool)>>,
 }
 
-thread_local! {
-    static AUX_DEF: std::cell::RefCell<AuxDefMemo> = std::cell::RefCell::new(AuxDefMemo {
-        header: None,
-        slots: vec![None; AUX_DEF_SLOTS],
-    });
+impl Default for AuxDefMemo {
+    fn default() -> Self {
+        AuxDefMemo {
+            header: None,
+            slots: vec![None; AUX_DEF_SLOTS],
+        }
+    }
 }
+
+const AUX_DEF: crate::session::Field<std::cell::RefCell<AuxDefMemo>> =
+    crate::session::Field(|s| &s.whnf.aux_def);
 
 /// The environment's header (the imports it was built from), as an object.
 fn env_header(env: &lean_types::lean::environment::LeanEnvironment) -> lean_obj::Obj {
@@ -2036,11 +2041,24 @@ struct NoDiteMemo {
 /// At most this many terms per thread: the memo is emptied when it is full.
 const NO_DITE_MEMO_MAX: usize = 1 << 14;
 
-thread_local! {
-    /// This thread's memo. A [`Kept`](lean_containers::regions::Kept): its terms may lie in the
-    /// imports' regions, which `freeRegions` unmaps (spec 003 FR17).
-    static NO_DITE_MEMO: std::cell::RefCell<lean_containers::regions::Kept<NoDiteMemo>> =
-        const { std::cell::RefCell::new(lean_containers::regions::Kept::empty()) };
+/// This thread's memo, in its session. A [`Kept`](lean_containers::regions::Kept): its terms may
+/// lie in the imports' regions, which `freeRegions` unmaps (spec 003 FR17).
+const NO_DITE_MEMO: crate::session::Field<
+    std::cell::RefCell<lean_containers::regions::Kept<NoDiteMemo>>,
+> = crate::session::Field(|s| &s.whnf.no_dite);
+
+/// `whnf`'s part of this thread's elaboration session ([`crate::session::ElabSession`]).
+#[derive(Default)]
+pub(crate) struct Session {
+    aux_def: std::cell::RefCell<AuxDefMemo>,
+    no_dite: std::cell::RefCell<lean_containers::regions::Kept<NoDiteMemo>>,
+}
+
+impl Session {
+    pub(crate) fn reset(&self) {
+        crate::session::clear(&self.aux_def);
+        crate::session::clear(&self.no_dite);
+    }
 }
 
 /// Records that the term at `addr` (`e`) holds no `dite` application, found by a search that

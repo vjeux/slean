@@ -56,8 +56,20 @@ struct CachedSummary {
     summary: Rc<CommandInfoSummary>,
 }
 
-thread_local! {
-    static CACHE: RefCell<Option<CachedSummary>> = const { RefCell::new(None) };
+const CACHE: crate::session::Field<RefCell<Option<CachedSummary>>> =
+    crate::session::Field(|s| &s.info_summary.cache);
+
+/// The linters' summary cache, this thread's elaboration session's part
+/// ([`crate::session::ElabSession`]).
+#[derive(Default)]
+pub(crate) struct Session {
+    cache: RefCell<Option<CachedSummary>>,
+}
+
+impl Session {
+    pub(crate) fn reset(&self) {
+        crate::session::clear(&self.cache);
+    }
 }
 
 /// Return the cached [`CommandInfoSummary`] for `trees` during the current `run_linters` epoch,
