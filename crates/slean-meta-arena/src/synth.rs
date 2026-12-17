@@ -652,7 +652,7 @@ pub fn open_abstract_mvars_result<C: SynthHost>(
 
 /// `getInstances type`: the candidates, tried last first.
 pub fn get_instances<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Vec<Instance>> {
-    timed(0, || get_instances_impl(chk, ty))
+    grown(chk, 0, |chk| timed(0, || get_instances_impl(chk, ty)))
 }
 
 fn get_instances_impl<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Vec<Instance>> {
@@ -979,7 +979,9 @@ fn try_resolve<C: SynthHost>(
     mvar: ExprId,
     instance: &Instance,
 ) -> R<Option<(Snap, Vec<ExprId>)>> {
-    timed(1, || try_resolve_impl(chk, mvar, instance))
+    grown(chk, 1, |chk| {
+        timed(1, || try_resolve_impl(chk, mvar, instance))
+    })
 }
 
 fn try_resolve_impl<C: SynthHost>(
@@ -990,13 +992,17 @@ fn try_resolve_impl<C: SynthHost>(
     let mvar_type = crate::infer::infer_type(chk, mvar)?;
     let scope = C::scope(chk);
     forall_telescope_reducing(chk, mvar_type, false, |chk, xs, mvar_type_body| {
-        let (subgoals, inst_val, inst_type_body) =
-            timed(3, || get_subgoals(chk, &scope, xs, instance))?;
+        PHASE_NODES[12].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let (subgoals, inst_val, inst_type_body) = grown(chk, 3, |chk| {
+            timed(3, || get_subgoals(chk, &scope, xs, instance))
+        })?;
         for &g in &subgoals {
             mctx(chk).mark_instance_typed(g);
         }
-        if timed(8, || {
-            crate::defeq::is_def_eq(chk, mvar_type_body, inst_type_body)
+        if grown(chk, 8, |chk| {
+            timed(8, || {
+                crate::defeq::is_def_eq(chk, mvar_type_body, inst_type_body)
+            })
         })? {
             let inst_val = mk_lambda_fvars(chk, xs, inst_val, true)?;
             let t = inst(chk, mvar_type_body);
@@ -1007,6 +1013,8 @@ fn try_resolve_impl<C: SynthHost>(
             }
             return Ok(Some((snapshot(chk), subgoals)));
         }
+        PHASE_NODES[if xs.is_empty() { 10 } else { 11 }]
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         Ok(None)
     })
 }
@@ -1703,7 +1711,7 @@ fn apply_abstract_result<C: SynthHost>(
 
 /// `synthInstance? type` for a nested resolution.
 pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
-    timed(4, || synth_instance_impl(chk, ty))
+    grown(chk, 4, |chk| timed(4, || synth_instance_impl(chk, ty)))
 }
 
 fn synth_instance_impl<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
@@ -1821,6 +1829,25 @@ pub(crate) fn timed<T>(i: usize, f: impl FnOnce() -> T) -> T {
     let r = f();
     PHASE_NS[i].fetch_add(
         t0.elapsed().as_nanos() as u64,
+        std::sync::atomic::Ordering::Relaxed,
+    );
+    r
+}
+
+/// LOCAL: the overlay's new terms per engine phase (inclusive), as [`PHASE_NS`].
+pub static PHASE_NODES: [std::sync::atomic::AtomicU64; 14] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 14];
+
+fn grown<C: ArenaCtx, T>(
+    chk: &mut Checker<'_, C>,
+    i: usize,
+    f: impl FnOnce(&mut Checker<'_, C>) -> T,
+) -> T {
+    let n0 = chk.st.num_local_exprs();
+    let r = f(chk);
+    let n1 = chk.st.num_local_exprs();
+    PHASE_NODES[i].fetch_add(
+        n1.saturating_sub(n0) as u64,
         std::sync::atomic::Ordering::Relaxed,
     );
     r

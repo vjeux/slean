@@ -547,6 +547,17 @@ fn with_counts(f: impl FnOnce(&mut Counts)) {
                     "synth-shadow engine phases (inclusive): getInstances {:.1}, tryResolve {:.1}, mkTableKey {:.1}, nested synthInstance {:.1} ms; getInstances: telescope+isClass {:.1}, instances {:.1}, locals {:.1} ms; tryResolve: getSubgoals {:.1}, isDefEq {:.1} ms; snapshot+restore {:.1} ms",
                     ph(0), ph(1), ph(2), ph(4), ph(5), ph(6), ph(7), ph(3), ph(8), ph(9)
                 );
+                {
+                    let pn = |i: usize| slean_meta_arena::synth::PHASE_NODES[i].load(Relaxed);
+                    eprintln!(
+                        "synth-shadow new terms (inclusive): getInstances {}, tryResolve {}, getSubgoals {}, isDefEq {}, nested {}",
+                        pn(0), pn(1), pn(3), pn(8), pn(4)
+                    );
+                    eprintln!(
+                        "synth-shadow tries: {} (failed with no binders {}, failed under binders {})",
+                        pn(12), pn(10), pn(11)
+                    );
+                }
                 eprintln!(
                     "synth-shadow instances memo: {} hits, {} closed misses, {} goals with metavariables; reduceDT {:.1} ms",
                     slean_meta_arena::synth::PHASE_NS[10].load(Relaxed),
