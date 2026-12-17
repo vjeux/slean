@@ -352,25 +352,33 @@ pub fn find_env_decl(env: LeanEnvironment, decl_name: Name) -> LOption<Decl> {
     symbol = "lean_ir_find_env_decl"
 )]
 pub fn find_interp_decl(env: LeanEnvironment, decl_name: Name) -> LOption<Decl> {
-    LOption::from_option(
-        match crate::env::environment::get_module_idx_for_q(&env, &decl_name).get() {
-            Some(mod_idx) => {
-                let ir = module_ir_entries(&env, mod_idx);
-                match find_ir_entry(&ir, &decl_name) {
-                    Some(d) => Some(d.clone()),
-                    None => {
-                        find_at_sorted_q_ref(&module_entries(&env, mod_idx), &decl_name).cloned()
-                    }
-                }
+    let mod_idx = crate::env::environment::get_module_idx_for_q(&env, &decl_name);
+    LOption::from_option(find_interp_decl_at(&env, &decl_name, mod_idx.get()))
+}
+
+/// [`find_interp_decl`] with the module index of `decl_name` (`env.getModuleIdxFor? declName`)
+/// given: slean-ir looks it up once for each declaration it loads, and its native lookups use it
+/// too (spec 015 FR34: the interpreter's queries of one declaration looked it up four times).
+pub fn find_interp_decl_at(
+    env: &LeanEnvironment,
+    decl_name: &Name,
+    mod_idx: Option<&Nat>,
+) -> Option<Decl> {
+    match mod_idx {
+        Some(mod_idx) => {
+            let ir = module_ir_entries(env, mod_idx);
+            match find_ir_entry(&ir, decl_name) {
+                Some(d) => Some(d.clone()),
+                None => find_at_sorted_q_ref(&module_entries(env, mod_idx), decl_name).cloned(),
             }
-            None => {
-                read_decl_key(&decl_name);
-                slean_record::unrecorded(|| decl_map(env))
-                    .find(&decl_name)
-                    .cloned()
-            }
-        },
-    )
+        }
+        None => {
+            read_decl_key(decl_name);
+            slean_record::unrecorded(|| decl_map(env.clone()))
+                .find(decl_name)
+                .cloned()
+        }
+    }
 }
 
 /// `Lean.IR.findInterpDeclBoxed` (private, `@[export lean_ir_find_env_decl_boxed]`):
@@ -380,19 +388,28 @@ pub fn find_interp_decl(env: LeanEnvironment, decl_name: Name) -> LOption<Decl> 
     symbol = "lean_ir_find_env_decl_boxed"
 )]
 pub fn find_interp_decl_boxed(env: LeanEnvironment, decl_name: Name) -> LOption<Decl> {
+    let mod_idx = crate::env::environment::get_module_idx_for_q(&env, &decl_name);
+    LOption::from_option(find_interp_decl_boxed_at(&env, &decl_name, mod_idx.get()))
+}
+
+/// [`find_interp_decl_boxed`] with the module index of `decl_name` given, as
+/// [`find_interp_decl_at`].
+pub fn find_interp_decl_boxed_at(
+    env: &LeanEnvironment,
+    decl_name: &Name,
+    mod_idx: Option<&Nat>,
+) -> Option<Decl> {
     let boxed = Name::str(decl_name.clone(), LString::new("_boxed"));
-    LOption::from_option(
-        match crate::env::environment::get_module_idx_for_q(&env, &decl_name).get() {
-            Some(mod_idx) => {
-                let ir = module_ir_entries(&env, mod_idx);
-                match find_ir_entry(&ir, &boxed) {
-                    Some(d) => Some(d.clone()),
-                    None => find_at_sorted_q_ref(&module_entries(&env, mod_idx), &boxed).cloned(),
-                }
+    match mod_idx {
+        Some(mod_idx) => {
+            let ir = module_ir_entries(env, mod_idx);
+            match find_ir_entry(&ir, &boxed) {
+                Some(d) => Some(d.clone()),
+                None => find_at_sorted_q_ref(&module_entries(env, mod_idx), &boxed).cloned(),
             }
-            None => decl_map(env).find(&boxed).cloned(),
-        },
-    )
+        }
+        None => decl_map(env.clone()).find(&boxed).cloned(),
+    }
 }
 
 /// `Lean.IR.hasCompileError` (private, `@[export lean_has_compile_error]`).

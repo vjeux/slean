@@ -54,7 +54,8 @@ fn str_bytes(s: &LObj) -> &[u8] {
 /// Persistent Lean `Name` objects of function ids. A name is made from the object of its longest
 /// proper prefix when that was made already, one constructor for the last component (spec 015
 /// FR34: a constant's closed terms, `c._closed_<i>`, are named after it, and each one the
-/// interpreter loads is looked up by its name).
+/// interpreter loads is looked up by its name). They are slean's own objects: a name object of an
+/// imported module's region is released with the region (`CompactedRegion.free`).
 fn name_obj(f: FnId) -> LName {
     static C: OnceLock<RwLock<FxMap<FnId, Held<LName>>>> = OnceLock::new();
     let c = C.get_or_init(Default::default);
@@ -406,20 +407,28 @@ impl LeanEnv {
     }
 
     /// `find_ir_decl` / `find_ir_decl_boxed`: the `Option Decl` of `f`.
-    fn find_decl(&self, f: FnId, boxed: bool) -> lean_types::Option<IrDecl> {
-        let find = if boxed {
-            slean_lean::compiler_ir::compiler::ir::compiler_m::find_interp_decl_boxed
-        } else {
-            slean_lean::compiler_ir::compiler::ir::compiler_m::find_interp_decl
+    /// The IR declaration of `f` (or of `f._boxed`), found in the module the environment says
+    /// declares `f`: the module [`LeanEnv::imported_module`] looked up, which the native lookups
+    /// of the same declaration read from its memo (spec 015 FR34: `findInterpDecl`'s own lookup,
+    /// then theirs, looked the module up twice for every declaration the interpreter loads).
+    fn find_decl(&self, f: FnId, boxed: bool) -> Option<IrDecl> {
+        use slean_lean::compiler_ir::compiler::ir::compiler_m::{
+            find_interp_decl_at, find_interp_decl_boxed_at,
         };
-        find(self.env().clone(), name_obj(f))
+        let module = self.imported_module(&name_of(f));
+        let idx = module.as_ref().map(|(_, m)| &m.idx);
+        let find = if boxed {
+            find_interp_decl_boxed_at
+        } else {
+            find_interp_decl_at
+        };
+        find(self.env(), &name_obj(f), idx)
     }
 
     fn find(&self, f: FnId, boxed: bool) -> Option<Arc<Code>> {
-        let opt = self.find_decl(f, boxed);
+        let d = self.find_decl(f, boxed)?;
         // The declaration found for `f` is named `f`; `f._boxed`'s name is decoded.
-        opt.get()
-            .map(|d| decl_code(d.as_obj(), (!boxed).then_some(f)))
+        Some(decl_code(d.as_obj(), (!boxed).then_some(f)))
     }
 
     /// An `Option Name` query of `f`, decoded.
@@ -641,16 +650,13 @@ impl crate::jit::JitEnv for LeanEnv {
         // kernel-checked environment, which the running code may itself be producing (a
         // tactic's code, say): the compiler waits for none of them, leaving such a function to
         // the interpreter until that environment is ready.
-        let n = name_obj(intern(f));
-        if slean_lean::env::environment::get_module_idx_for_q(self.env(), &n)
-            .get()
-            .is_none()
+        if self.imported_module(f).is_none()
             && lean_types::externs::init::system::io::get_task_state(&self.env().checked()) != 2
         {
             return None;
         }
-        let opt = self.find_decl(intern(f), false);
-        opt.get().and_then(|d| decoded_decl(d.as_obj()))
+        self.find_decl(intern(f), false)
+            .and_then(|d| decoded_decl(d.as_obj()))
     }
 }
 
