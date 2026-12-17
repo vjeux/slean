@@ -718,7 +718,17 @@ pub(crate) fn shadow(
                 QUESTIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 let r = match r {
                     Ok(r) => r,
-                    Err(e) => return Out::Declined(e.msg.clone()),
+                    Err(e) => {
+                        if debug && std::env::var_os("PELAB_SYNTH_DEBUG_DECLINES").is_some() {
+                            eprintln!(
+                                "synth-declined: {} for {}\n    {}",
+                                e.msg,
+                                clip(chk.pp(tid)),
+                                steps
+                            );
+                        }
+                        return Out::Declined(e.msg.clone());
+                    }
                 };
                 if moved {
                     // The decoder's tables back before decoding Lean's answer.
@@ -900,9 +910,24 @@ pub(super) fn fun_info_cached(
     if chk.ctx.lean_caches.is_none() {
         return false;
     }
-    let realize = matches!(chk.st.expr_view(f), TExprView::Const(_, ls)
-        if !chk.st.levels(ls).iter().any(|&l| chk.st.level(l).has_mvar()));
-    let Some(e) = encode_head(chk, f) else {
+    // `realizeValue`: a constant without universe metavariables whose realizations are enabled
+    // (imported, or in `localRealizationCtxMap`) computes it in a context of its own.
+    let realize = match chk.st.expr_view(f) {
+        TExprView::Const(c, ls)
+            if !chk
+                .st
+                .levels(ls)
+                .iter()
+                .any(|&l| chk.st.level(l).has_mvar()) =>
+        {
+            let n = chk.ctx.name_obj(&chk.st, c);
+            let s = chk.ctx.lean_caches.as_ref().expect("checked above");
+            slean_env::environment::are_realizations_enabled_for_const(&s.env, &n)
+        }
+        _ => false,
+    };
+    // Meta's key is the function as it is (a projection, a free variable, ...).
+    let Some(e) = encode_expr(chk, f, &mut FxHashMap::default()) else {
         count_fresh(chk, true);
         return realize;
     };
@@ -1146,6 +1171,8 @@ pub(crate) struct LeanCaches {
         Expr,
     >,
     infer_key: u64,
+    /// The environment before the call (`areRealizationsEnabledForConst`).
+    env: lean_types::lean::environment::LeanEnvironment,
 }
 
 impl LeanCaches {
@@ -1161,6 +1188,7 @@ impl LeanCaches {
             config_key: m.context().keyed_config().key(),
             infer_cache,
             infer_key: infer_type_config_key(m),
+            env: m.env(),
         }
     }
 }
