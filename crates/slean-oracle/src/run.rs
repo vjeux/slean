@@ -56,6 +56,7 @@ fn make_sides(
         tree: ref_tree,
         bin: ref_tc.join("bin"),
         tools_bin: tools.bin.clone(),
+        shim_bin: None,
         id: ctx.reference_id,
         is_slean: false,
     };
@@ -70,6 +71,7 @@ fn make_sides(
                 tree: slean_tree,
                 bin: tc.join("bin"),
                 tools_bin: tools.bin.clone(),
+                shim_bin: Some(tools.slean_bin.clone()),
                 id: KeyBuilder::new("slean-side")
                     .hash(sl.id)
                     .hash(ctx.reference_id)

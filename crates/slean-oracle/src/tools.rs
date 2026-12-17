@@ -20,6 +20,9 @@ const CURL_SHA256: &str = "8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb97
 pub struct TestTools {
     /// Directory to put on `PATH` after the toolchain's.
     pub bin: PathBuf,
+    /// Directory to put before [`TestTools::bin`] on slean's side alone: its `diff`
+    /// ([`crate::diff_shim`]).
+    pub slean_bin: PathBuf,
     /// What was supplied, and why.
     pub notes: Vec<String>,
 }
@@ -163,5 +166,13 @@ pub fn prepare(ctx: &Ctx) -> Result<TestTools, String> {
     let mut notes = vec![];
     python(&bin, &mut notes)?;
     curl(ctx, &dir, &bin, &mut notes)?;
-    Ok(TestTools { bin, notes })
+    let slean_bin = dir.join("slean-bin");
+    std::fs::create_dir_all(&slean_bin).map_err(|e| format!("{}: {e}", slean_bin.display()))?;
+    let exe = process::self_exe().map_err(|e| format!("the oracle's executable: {e}"))?;
+    link(&exe, &slean_bin.join(crate::diff_shim::NAME))?;
+    Ok(TestTools {
+        bin,
+        slean_bin,
+        notes,
+    })
 }
