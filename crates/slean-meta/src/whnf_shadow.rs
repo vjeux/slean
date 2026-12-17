@@ -1648,7 +1648,26 @@ fn reduce_matcher(
     let Some(aux) = chk.unfold_head_definition(partial) else {
         return Ok(None);
     };
-    let mut ty = chk.infer(aux)?;
+    // `inferType auxApp`: the matcher's type (its value's), instantiated by the prefix (not
+    // its value inferred again).
+    let TExprView::Const(c, us) = chk.st.expr_view(f) else {
+        return Ok(None);
+    };
+    let Some(ci) = chk.find_or_load_const(c) else {
+        return Ok(None);
+    };
+    let (ps, cty) = (ci.cval().level_params.clone(), ci.cval().ty);
+    let us = chk.st.levels(us).to_vec();
+    let mut ty = chk.instantiate_level_params(cty, &ps, &us);
+    for &a in &args[..prefix] {
+        if !matches!(chk.st.expr_view(ty), TExprView::Pi(..)) {
+            ty = chk.whnf(ty)?;
+        }
+        let TExprView::Pi(_, _, body, _) = chk.st.expr_view(ty) else {
+            return Ok(None);
+        };
+        ty = chk.instantiate_body(body, a);
+    }
     let mut hs = Vec::with_capacity(num_alts);
     for _ in 0..num_alts {
         let t = chk.whnf(ty)?;
