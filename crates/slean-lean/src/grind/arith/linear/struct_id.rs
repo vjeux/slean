@@ -3,7 +3,7 @@
 //! `IntModule` (or a `NatModule`, through the int-module envelope `OfNatModule.Q`), recording the
 //! instances, the canonical operations and the facts `0 < 1`/`0 ≠ 1` when they hold.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::linear_m::{get_prime, modify_struct_with, modify_with, run};

@@ -1401,7 +1401,7 @@ fn su_go_match(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
 fn is_proj_inst(m: &MetaM<'_>, n: &Name) -> bool {
     // `(← getProjectionFnInfo? declName)` with `fromClass`: `projectionFnInfoExt.find? env
     // declName` at its default async mode and the exported level, read in place by slean-env
-    // (no lean-calls crossing, nothing cloned)
+    // (nothing cloned)
     use lean_types::lean::env_extension::MapDeclarationExtension;
     use lean_types::lean::proj_fns::{ProjectionFunctionInfo, ProjectionFunctionInfoApi as _};
     let ext = crate::lean_globals::lean::proj_fns::PROJECTION_FN_INFO_EXT.get();

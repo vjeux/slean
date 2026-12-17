@@ -4,7 +4,7 @@
 //! degree.
 //!
 //! `PolyM` (`ReaderT PolyConfig (OptionT SymM)`) is a `PolyConfig` argument and an `Option`
-//! result here. Safe code over lean-types handles, calling compiled Lean through lean-calls;
+//! result here. Safe code over lean-types handles;
 //! its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::sym::arith::eval_num::check_exp;

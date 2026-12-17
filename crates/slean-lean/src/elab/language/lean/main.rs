@@ -6,7 +6,7 @@
 //!
 //! `LeanProcessingM` (`ReaderT LeanProcessingContext BaseIO`) functions take the context
 //! borrowed; their `BaseIO` actions run directly. Tasks, promises and cancellation tokens are
-//! Lean's (lean-calls' `IO.Promise`, `IO.CancelToken`, `BaseIO.asTask`/`bindTask`/`chainTask`);
+//! Lean's (`IO.Promise`, `IO.CancelToken`, `BaseIO.asTask`/`bindTask`/`chainTask`);
 //! the continuations handed to them are closures over captured Lean values
 //! (`Closure::from_fn_with`, spec 003 FR13). Safe code over lean-types handles; its C entries are
 //! generated (`ports.txt`, `gen/exports.rs`).

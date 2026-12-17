@@ -3,8 +3,8 @@
 //! new variable brings: nonnegativity and nonlinear occurrences), and linear polynomials of
 //! `Int` terms (`toPoly`).
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and lean-containers;
+//! entries from export!.
 
 use super::nat::{assert_nat_cast, assert_nonneg, mk_nat_var};
 use super::util::{CUTSAT_EXT, at, elim_eqs, get, idx, modify, var_map, vars};

@@ -3,7 +3,7 @@
 //! interpreter: `lean_eval_const`, `lean_eval_main`, `lean_run_init` and `lean_run_mod_init_core`.
 //!
 //! [`LeanEnv`] answers the interpreter's questions about a Lean `Environment` object by calling
-//! the same `@[export]`ed Lean functions as the C++ interpreter, through lean-calls, with objects
+//! the same `@[export]`ed Lean functions as the C++ interpreter (their ports), with objects
 //! as lean-obj handles. Code compiled from persistent (imported) IR declarations is shared by all
 //! environments; code of the current module's declarations lives as long as its `LeanEnv`. The
 //! raw boundary with the interpreter core (the entry points' arguments and results, closure

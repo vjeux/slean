@@ -349,7 +349,7 @@ fn add_entry_core(ext: Ext, env: LeanEnvironment, entry: Entry<Obj>, b: &Obj) ->
 }
 
 /// `ScopedEnvExtension.addEntry ext env b`: a global entry.
-/// `addEntry` over any views of the extension's types (spec 016 FR54: lean-calls' item is generic,
+/// `addEntry` over any views of the extension's types (spec 016 FR54: callers hold typed views,
 /// the export glue instantiates `Obj`; the same objects).
 #[lean_obj::lean_export("Lean.ScopedEnvExtension.addEntry", erased = [0, 1, 2], red_arg(x3, x4, x5), types(x3 = "lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>", x5 = "lean_obj::Obj"))]
 pub fn add_entry<A: Value, B: Value, S: Value>(

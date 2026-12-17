@@ -2,7 +2,7 @@
 //! or its affiliates, Apache 2.0): the `Simproc` combinators `andThen`, `orElse` and
 //! `tryCatch`, over simprocs given as `SimpM` closures.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries
+//! Safe code over lean-types handles; its C entries
 //! are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::sym::simp::result::mk_eq_trans_result;

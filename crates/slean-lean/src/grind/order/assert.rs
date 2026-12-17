@@ -3,7 +3,7 @@
 //! (`u ≤ v + k`, strict for `<`), its all-pairs shortest-path closure, unsatisfiable cycles, and
 //! the truth values and equalities it propagates to the core.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::order_m::{

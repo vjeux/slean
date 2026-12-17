@@ -2,7 +2,7 @@
 //! affiliates, Apache 2.0): monomial and polynomial operations of the commutative ring solver
 //! (`Lean.Grind.CommRing`, whose types and core operations are in `Init.Grind.Ring.CommSolver`).
 //!
-//! On lean-types' handles (SAFETY.md), calling compiled Lean through lean-calls; the entry points
+//! On lean-types' handles (SAFETY.md); the entry points
 //! below still take raw pointers until IR's `export!`.
 
 use lean_obj::{Int, Nat};
@@ -388,7 +388,7 @@ pub fn entry_poly_to_expr(p: Poly) -> Expr {
     poly_to_expr(&p)
 }
 
-// ----- The `where` helpers' entries: their compiled symbols are lean-calls slots.
+// ----- The `where` helpers' entries.
 
 /// `Poly.numTerms.go p acc`: `acc` plus the number of monomials of `p`.
 #[lean_obj::lean_export(

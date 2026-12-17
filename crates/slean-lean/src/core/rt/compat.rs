@@ -76,7 +76,6 @@ pub fn register_tag_attribute(
     let _ = log_writes;
 
     crate::env::attributes::register_tag_attribute(
-        // lean-calls: spec 036 FR4 (multi-version compat)
         name,
         descr,
         validate,
@@ -100,7 +99,6 @@ pub fn env_ext_get_state_unsafe<T: Value>(
     let _ = gen_recorded;
 
     ::lean_obj::retype(crate::env::environment::get_state_unsafe_export(
-        // lean-calls: spec 036 FR4 (multi-version compat)
         ::lean_obj::retype_ref(inst),
         ::lean_obj::retype_ref(ext),
         env,
@@ -123,7 +121,6 @@ pub fn persistent_ext_get_state<A: Value, B: Value, S: Value>(
     let _ = gen_recorded;
 
     ::lean_obj::retype(crate::env::environment::persistent_get_state_export(
-        // lean-calls: spec 036 FR4 (multi-version compat)
         ::lean_obj::retype(inst),
         ::lean_obj::retype_ref(ext),
         env,
@@ -255,7 +252,6 @@ pub fn env_ext_modify_state<T: Value>(
     let _ = (bump_gen, &log);
 
     crate::env::environment::env_ext_modify_state_export(
-        // lean-calls: spec 036 FR4 (multi-version compat)
         ::lean_obj::retype(ext),
         env,
         f,
@@ -369,7 +365,6 @@ pub fn persistent_ext_modify_state<A: Value, B: Value, S: Value>(
     let _ = (bump_gen, &log);
 
     crate::env::environment::persistent_modify_state_export(
-        // lean-calls: spec 036 FR4 (multi-version compat)
         ::lean_obj::retype(ext),
         env,
         f,

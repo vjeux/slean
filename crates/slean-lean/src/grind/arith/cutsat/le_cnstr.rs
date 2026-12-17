@@ -3,8 +3,8 @@
 //! substitution of eliminated variables, equalities found from opposite bounds, refinement with
 //! disequalities, storage as bounds, and the inequalities the core propagates.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and lean-containers;
+//! entries from export!.
 
 use super::nat::nat_to_int;
 use super::norm::to_linear_expr;

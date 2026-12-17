@@ -6,8 +6,8 @@
 //! read back by Lean code), updated in Lean's layout. The closure-taking helpers (`tryRule`,
 //! `withCachedOp` and its kin, `mkLit`) are plain Rust here and stay Lean's in compiled code;
 //! `rewriteSimproc` (a `Simproc` closing over the cache's `ST.Ref`) stays Lean's and runs the
-//! Rust `rewriteSimproc.go`. Safe code over lean-types handles, calling compiled Lean through
-//! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! Rust `rewriteSimproc.go`. Safe code over lean-types handles;
+//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::sym::expr_match::safe::{app_of, spine};
 use crate::sym::lit_values::{get_bitvec_value, get_nat_value};

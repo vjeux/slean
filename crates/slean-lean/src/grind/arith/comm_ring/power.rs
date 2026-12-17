@@ -2,7 +2,7 @@
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the propagator splitting `a ^ (b₁ + b₂)` into
 //! `a ^ b₁ * a ^ b₂` for every sum in the exponent's equivalence class.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use crate::grind::handles::get_enode;

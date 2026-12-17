@@ -5,7 +5,7 @@
 //!
 //! The private `AbstractM` (`ReaderT offset (StateT … (OptionT GoalM))`) is local state here.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use crate::grind::core::process_to_do;

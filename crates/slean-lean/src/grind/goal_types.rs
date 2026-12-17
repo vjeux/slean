@@ -2,7 +2,7 @@
 //! accessors (`getENode?`, roots, next pointers, generations, equivalence tests), the queue of
 //! equalities and facts to process, parent sets, node creation and the inconsistency flag.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use crate::grind::handles::{

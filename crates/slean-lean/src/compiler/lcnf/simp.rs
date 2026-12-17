@@ -17,8 +17,7 @@ use crate::compiler::lcnf::compiler_m::{
     CompilerTrace, NormFVarResult, norm_args_imp, norm_expr_imp, norm_fun_decl, norm_fvar_imp,
     norm_let_decl, norm_params, rec_depth, throw_error, with_rec_depth,
 };
-// This crate's own ports, called in place: through `lean_calls` they would go through Lean's ABI
-// (an exported entry per call, its results boxed).
+// This crate's own ports, called in place.
 use crate::compiler::lcnf::compiler_m_ports::entries as compiler_m;
 use crate::compiler::lcnf::infer_type::entries as infer_type;
 use crate::compiler::lcnf::types::entries as types;

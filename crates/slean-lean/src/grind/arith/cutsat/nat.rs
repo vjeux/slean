@@ -3,8 +3,8 @@
 //! with proofs of `↑e = e'`), and the nonnegativity facts of `↑a` and of terms built from
 //! nonnegative parts.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and lean-containers;
+//! entries from export!.
 
 use super::util::{get, modify};
 use crate::grind::handles::{Res, meta, sym};

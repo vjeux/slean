@@ -5,7 +5,7 @@
 //! (`mkVarCore`, …), `getNext?` (the queue's order is a Lean instance) and `getOne` (its update
 //! goes through `MonadRing`) stay Lean's.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::types::{

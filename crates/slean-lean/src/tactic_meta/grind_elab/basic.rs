@@ -3,7 +3,7 @@
 //! the lifts of `GrindM`, `SymM`, `GoalM` and grind actions.
 //!
 //! Stay Lean's: the data types (derived instances), the attribute, `evalGrindTactic` (snapshots,
-//! macro expansion and the elaborator attribute, called through lean-calls), `mkInitialTacticInfo`
+//! macro expansion and the elaborator attribute), `mkInitialTacticInfo`
 //! and `adaptExpander` (they return actions), `mkEvalTactic'`/`mkEvalTactic` and
 //! `GrindTacticM.runAtGoal` (they build closures compiled `GrindM` code applies).
 //!

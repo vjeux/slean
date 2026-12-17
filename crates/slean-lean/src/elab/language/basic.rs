@@ -1009,7 +1009,7 @@ pub fn cancel_rec_lam_1(inst: Obj, _monad: Obj, _rec: Obj, snap: Obj) -> Obj {
     Obj::boxed(0)
 }
 
-/// [`get`] at the snapshot's view, as lean-calls' `SnapshotTask.get` is generic (spec 016 FR54:
+/// [`get`] at the snapshot's view, for Rust callers holding typed views (spec 016 FR54:
 /// Rust callers call it directly; the export keeps the `Obj` signature).
 pub fn get_as<T: Value>(t: SnapshotTask<T>) -> T {
     T::from_obj(get(lean_obj::retype(t)))

@@ -3,8 +3,8 @@
 //! It normalizes them, substitutes solved variables, asserts them (combining two constraints
 //! on the same variable), and propagates `∣` facts on `Int` and `Nat` from the core.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and lean-containers;
+//! entries from export!.
 
 use super::util::{
     at, dvd_is_trivial, dvd_pp, dvd_satisfied, dvd_throw_unexpected, eq_pp, get, get_var, idx,

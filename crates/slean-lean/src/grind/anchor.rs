@@ -3,8 +3,8 @@
 //! grind state, and `AnchorRef.matches`. `getNumDigitsForAnchors` (over a `HasAnchor` instance)
 //! and the anchor syntax builders stay Lean's.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and lean-containers;
+//! entries from export!.
 
 use crate::grind::handles::Res;
 use crate::meta::basic::MetaOps;

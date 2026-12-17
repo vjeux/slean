@@ -4,7 +4,7 @@
 //!
 //! Generic, as Lean's are, over the monad's classes ([`crate::sym::arith::monad::ArithM`]): the
 //! normalizer calls them at `NormM`, grind's ring solver at its own monads. Safe code over
-//! lean-types handles, calling compiled Lean through lean-calls.
+//! lean-types handles.
 
 use crate::name;
 use crate::sym::arith::functions::{

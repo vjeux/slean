@@ -2,7 +2,7 @@
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the ring and semiring ids `Sym.Arith.classify?`
 //! assigns, one class at a time.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries are
+//! Safe code over lean-types handles; its C entries are
 //! generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::grind::handles::sym;

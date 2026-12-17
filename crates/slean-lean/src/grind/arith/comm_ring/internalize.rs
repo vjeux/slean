@@ -6,7 +6,7 @@
 //! `Sym.Arith`'s generic `isNegInst`, `denoteNum`, `getInvFn` and `getMulFn` stay Lean's: the
 //! ports call the compiled specializations at `RingM` (calls-aux.txt).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::eq_cnstr::pre;

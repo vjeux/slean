@@ -7,8 +7,8 @@
 //! action from `MetaM`). Rust code runs the hash-consing actions directly
 //! ([`run_share_common`]); the other monadic combinators of the module are still compiled.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles and lean-containers;
+//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::names::{name as names, name_fresh};

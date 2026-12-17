@@ -2,7 +2,7 @@
 //! Inc. or its affiliates, Apache 2.0): the proof terms of the order solver, for plain
 //! preorders/partial/linear orders (`…Core`) and ordered rings with offsets (`…Offset`).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::order_m::{get_order, get_struct, is_ring, nodes};

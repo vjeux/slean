@@ -2,10 +2,10 @@
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's model search: variables assigned in
 //! order (rational first, then integer with Cooper case splits), conflicts resolved by
 //! backtracking the decision stack. `searchQLiaAssignment` and `searchLiaAssignment`, which run
-//! a fresh `SearchM`, stay Lean's and are called through lean-calls.
+//! a fresh `SearchM`, stay Lean's.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and lean-containers;
+//! entries from export!.
 
 use super::dvd_cnstr;
 use super::le_cnstr;

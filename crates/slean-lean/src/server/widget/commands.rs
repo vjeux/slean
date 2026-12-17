@@ -310,10 +310,10 @@ pub fn elab_widget_cmd(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     }
     let s = crate::elab::quot::arg(&stx, 1);
     let caps = lean_obj::Shared::new(lean_types::Prod::<Syntax, Syntax>::new(s, stx));
-    lean_calls_free_lift(m, caps)
+    elab_widget_cmd_in_term(m, caps)
 }
 
-fn lean_calls_free_lift(
+fn elab_widget_cmd_in_term(
     m: &mut CommandM<'_>,
     caps: lean_obj::Shared<lean_types::Prod<Syntax, Syntax>>,
 ) -> R<()> {

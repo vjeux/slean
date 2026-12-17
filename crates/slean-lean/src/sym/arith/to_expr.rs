@@ -2,7 +2,7 @@
 //! its affiliates, Apache 2.0): `ToExpr` instances for the commutative ring solver's `Power`,
 //! `Mon`, `Poly` and `Expr`. The instances themselves stay Lean's globals.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries are
+//! Safe code over lean-types handles; its C entries are
 //! generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::name;

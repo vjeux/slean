@@ -269,7 +269,7 @@ pub fn lt_entry(a: &Expr, b: &Expr, use_hash: bool) -> bool {
 }
 
 // The C entries' functions (slean-frontend's `native fn` lines name them, and Rust callers call
-// them directly instead of through lean-calls).
+// them directly).
 
 /// `Expr.quickLt` (`lean_expr_quick_lt`): hashes first.
 pub fn quick_lt(a: &Expr, b: &Expr) -> bool {

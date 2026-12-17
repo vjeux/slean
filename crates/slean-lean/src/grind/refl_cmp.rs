@@ -2,8 +2,8 @@
 //! (Copyright Lean FRO, LLC, Apache 2.0): the `Std.ReflCmp` and `Std.LawfulEqCmp` theorems of a
 //! comparison operator (cached in the grind state), and the equalities they propagate.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and lean-containers;
+//! entries from export!.
 
 use crate::grind::handles::{Res, sym};
 use crate::grind::meta_calls::get_level;

@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Injection.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0): grind's internal `injection?` on the latest hypothesis `c a = c b`.
 //!
-//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and slean-meta's `MetaOps`;
+//! entries from export!.
 
 use crate::grind::handles::Res;
 use crate::grind::meta_calls::infer_type;

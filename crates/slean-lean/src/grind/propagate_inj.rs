@@ -3,7 +3,7 @@
 //! left inverses (`Function.Injective f` true makes `leftInv f (f a) = a` for each `f a`), and
 //! the evaluation of `Char.toNat`, `Char.val` and `Char.ofNat` on literal classes.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use crate::grind::handles::{Res, get_goal, meta, sym, trace};

@@ -6155,8 +6155,7 @@ pub fn resolve_dotted_ident_fn_go(
     })
 }
 
-/// `Lean.throwError` specialized in `getElabElimExprInfo` (`MetaM`; the symbol hand-written Rust
-/// calls through lean-calls).
+/// `Lean.throwError` specialized in `getElabElimExprInfo` (`MetaM`).
 #[lean_obj::lean_export(
     "Lean.throwError._at_._private.Lean.Elab.BuiltinTerm.0.Lean.Elab.Term.getMVarFromUserName.spec_0._redArg",
     via = "Lean.Meta.MetaM",
@@ -6177,7 +6176,7 @@ pub fn throw_error_meta_spec(
     )
 }
 
-/// `Lean.throwNamedError` specialized in `mkProjAndCheck` (`MetaM`; called through lean-calls):
+/// `Lean.throwNamedError` specialized in `mkProjAndCheck` (`MetaM`):
 /// the message tagged with the error name, thrown with the full context.
 #[lean_obj::lean_export(
     "Lean.throwNamedError._at_._private.Lean.Elab.App.0.Lean.Elab.Term.mkProjAndCheck.spec_0._redArg",
@@ -6196,7 +6195,7 @@ pub fn throw_named_error_meta_spec(
     crate::elab::term::term_elab_m::meta_throw_error(m, msg)
 }
 
-/// `instantiateMVars` specialized in `ElabElim.mkMotive` (`MetaM`; called through lean-calls).
+/// `instantiateMVars` specialized in `ElabElim.mkMotive` (`MetaM`).
 #[lean_obj::lean_export(
     "Lean.instantiateMVars._at_._private.Lean.Elab.BuiltinTerm.0.Lean.Elab.Term.getMVarFromUserName.spec_1",
     via = "Lean.Meta.MetaM",
@@ -6221,8 +6220,7 @@ pub fn instantiate_mvars_meta_spec<E: lean_obj::Value>(
     ))
 }
 
-/// `addCompletionInfo info` specialized in `resolveDottedIdentFn` (`TermElabM`; called through
-/// lean-calls): `pushInfoLeaf (.ofCompletionInfo info)`.
+/// `addCompletionInfo info` specialized in `resolveDottedIdentFn` (`TermElabM`): `pushInfoLeaf (.ofCompletionInfo info)`.
 #[lean_obj::lean_export(
     "Lean.Elab.addCompletionInfo._at_.Lean.Elab.Term.elabCompletion.spec_0",
     via = "Lean.Elab.Term.TermElabM",
@@ -6245,7 +6243,7 @@ pub fn add_completion_info_term_spec(
     Ok(lean_obj::Obj::boxed(0))
 }
 
-/// [`without_exporting_term_spec`] with lean-calls' signature (spec 016 FR54: Rust callers call it
+/// [`without_exporting_term_spec`] with typed views (spec 016 FR54: Rust callers call it
 /// directly).
 pub fn without_exporting_typed(
     m: &mut lean_types::monad::TermM<'_>,
@@ -6255,15 +6253,14 @@ pub fn without_exporting_typed(
     without_exporting_term_spec(m, x, u8::from(when))
 }
 
-/// [`mk_fresh_binder_name_core_spec`] with lean-calls' signature (spec 016 FR54).
+/// [`mk_fresh_binder_name_core_spec`] with typed views (spec 016 FR54).
 pub fn mk_fresh_binder_name_typed(
     m: &mut lean_types::monad::CoreM<'_>,
 ) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> {
     mk_fresh_binder_name_core_spec(m).map(lean_obj::Value::from_obj)
 }
 
-/// `withoutExporting x when` specialized in `resolveLValAux` (`TermElabM`; called through
-/// lean-calls): `withExporting x (isExporting := false)` when `when`, else `x`.
+/// `withoutExporting x when` specialized in `resolveLValAux` (`TermElabM`): `withExporting x (isExporting := false)` when `when`, else `x`.
 #[lean_obj::lean_export(
     "Lean.withoutExporting._at_.Lean.Elab.Term.elabDoubleQuotedName.spec_1._redArg",
     via = "Lean.Elab.Term.TermElabM",
@@ -6286,8 +6283,7 @@ pub fn without_exporting_term_spec(
     }
 }
 
-/// `throwErrorAt ref msg` specialized in `throwInvalidNamedArg` (`TermElabM`; called through
-/// lean-calls): `withRef ref (throwError msg)`.
+/// `throwErrorAt ref msg` specialized in `throwInvalidNamedArg` (`TermElabM`): `withRef ref (throwError msg)`.
 #[lean_obj::lean_export(
     "Lean.throwErrorAt._at_.Lean.Elab.Term.throwInvalidNamedArg.spec_0._redArg",
     via = "Lean.Elab.Term.TermElabM",
@@ -6304,8 +6300,7 @@ pub fn throw_error_at_term_spec(
     })
 }
 
-/// `mkFreshBinderName` in `CoreM` (its specialization in `ElabElim.mkMotive`, called through
-/// lean-calls): `withFreshMacroScope (MonadQuotation.addMacroScope `x)`: a fresh macro scope taken
+/// `mkFreshBinderName` in `CoreM` (its specialization in `ElabElim.mkMotive`): `withFreshMacroScope (MonadQuotation.addMacroScope `x)`: a fresh macro scope taken
 /// from Core's counter, added to `x` in the context's quotation context.
 #[lean_obj::lean_export(
     "Lean.Elab.Term.mkFreshBinderName._at_.Lean.Elab.Term.ElabElim.mkMotive.spec_2._redArg",

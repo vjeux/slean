@@ -569,7 +569,7 @@ pub fn get_fixed_param_perms(
             use lean_types::init::prelude::InhabitedApi;
             lean_types::externs::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::mk(
-                    crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT // lean-calls: the PreDefinition default is Elab's global (a panic's value only)
+                    crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT // the PreDefinition default is Elab's global (a panic's value only)
                         .get()
                         .clone(),
                 ),
@@ -1473,7 +1473,7 @@ mod telescopes {
     }
 }
 
-/// [`perm_build_args`] over the caller's element type (lean-calls' signature, for Rust callers;
+/// [`perm_build_args`] over the caller's element type (typed, for Rust callers;
 /// spec 016 FR54).
 pub fn perm_build_args_as<T: lean_obj::Value>(
     perm: LArray<LOption<Nat>>,

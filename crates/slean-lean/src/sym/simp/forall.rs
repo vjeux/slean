@@ -4,8 +4,8 @@
 //! keeping proofs linear), and propositional domains of `∀` and `∃`.
 //!
 //! `simpArrowTelescope` and `simpForall'` take Rust closures; their compiled entries wrap the
-//! compiled ones they are given. Safe code over lean-types handles, calling compiled Lean
-//! through lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! compiled ones they are given. Safe code over lean-types handles;
+//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::meta::basic::MetaOps;
 use crate::name;

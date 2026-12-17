@@ -2,7 +2,7 @@
 //! or its affiliates, Apache 2.0): the `DSimproc` combinators `andThen`, `orElse` and
 //! `tryCatch`, over dsimprocs given as `DSimpM` closures.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries
+//! Safe code over lean-types handles; its C entries
 //! are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::sym::d_simp::d_simp_m::{Res, call_dsimproc};

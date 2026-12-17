@@ -2,7 +2,7 @@
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): `Int` terms converted inside cutsat to
 //! `Int.Internal.Linear.Expr` (terms of other types reach cutsat after the preprocessor ran).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from export!.
+//! Safe code over lean-types handles; entries from export!.
 
 use super::var::mk_var;
 use crate::grind::handles::{Res, meta, sym};

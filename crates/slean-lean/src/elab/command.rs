@@ -2874,8 +2874,7 @@ pub fn is_incremental_elab(m: &mut CommandM<'_>, decl: &Name) -> CommandResult<b
     ))
 }
 
-/// `Lean.throwError` specialized at `elabCommandUsing` (`CommandElabM`; the symbol hand-written
-/// Rust calls through lean-calls): [`throw_error`].
+/// `Lean.throwError` specialized at `elabCommandUsing` (`CommandElabM`): [`throw_error`].
 /// Over any view of the message (spec 016 FR54: callers hold a `MessageData`, the glue an `Obj`).
 #[lean_obj::lean_export("Lean.throwError._at_._private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommandUsing.spec_0", erased = [0], via = "Lean.Elab.Command.CommandElabM", boxed, types(x1 = "lean_obj::Obj"))]
 pub fn throw_error_spec<M: lean_obj::Value>(m: &mut CommandM<'_>, msg: M) -> CommandResult<Obj> {
@@ -2885,8 +2884,7 @@ pub fn throw_error_spec<M: lean_obj::Value>(m: &mut CommandM<'_>, msg: M) -> Com
     )
 }
 
-/// `logException` specialized at `runLinters` (`CommandElabM`; the symbol hand-written Rust calls
-/// through lean-calls): [`log_exception`].
+/// `logException` specialized at `runLinters` (`CommandElabM`): [`log_exception`].
 #[lean_obj::lean_export(
     "Lean.Elab.logException._at_.Lean.Elab.Command.runLinters.spec_4",
     via = "Lean.Elab.Command.CommandElabM",
@@ -3011,13 +3009,13 @@ impl crate::elab::util::MacroLiftM for lean_types::monad::CommandM<'_> {
     }
 }
 
-/// [`lift_core_m`] at the result's view, as lean-calls' `liftCoreM` is generic (spec 016 FR54:
+/// [`lift_core_m`] at the result's view, for Rust callers holding typed views (spec 016 FR54:
 /// Rust callers call it directly; the export keeps the `Obj` signature).
 pub fn lift_core_m_as<T: Value>(m: &mut CommandM<'_>, x: Obj) -> CommandResult<T> {
     lift_core_m(m, x).map(T::from_obj)
 }
 
-/// [`run_term_elab_m`] at the result's view, as lean-calls' `runTermElabM` is generic (spec 016
+/// [`run_term_elab_m`] at the result's view, for Rust callers holding typed views (spec 016
 /// FR54).
 pub fn run_term_elab_m_as<T: Value>(m: &mut CommandM<'_>, elab_fn: Obj) -> CommandResult<T> {
     run_term_elab_m(m, elab_fn).map(T::from_obj)

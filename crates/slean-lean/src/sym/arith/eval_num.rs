@@ -3,7 +3,7 @@
 //! classes (`evalNat?`, `evalInt?`) and splitting `Nat` offsets (`isOffset?`), with the
 //! structural instance tests (`Sym.Canon` has already run).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries
+//! Safe code over lean-types handles; its C entries
 //! are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::name;
@@ -347,7 +347,7 @@ pub fn entry_is_offset_q(s: &mut SymM<'_>, e: Expr) -> Res<LOption<lean_types::P
     ))
 }
 
-/// `evalNatCore e` (private, `OptionT SymM Nat`): its compiled symbol is a lean-calls slot.
+/// `evalNatCore e` (private, `OptionT SymM Nat`).
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Sym.Arith.EvalNum.0.Lean.Meta.Sym.Arith.evalNatCore",
     boxed

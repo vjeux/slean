@@ -3,7 +3,7 @@
 //! trimmed) and printing it back.
 //!
 //! `runExternal` writes the problem to a temporary DIMACS file for the solver.
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C
+//! Safe code over lean-types handles; its C
 //! entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::core::rt::core_m::CoreOps;

@@ -3,8 +3,8 @@
 //! instances, the rewrite steps, the certificates) and pure helpers.
 //!
 //! `normalize?`, `visit` and the other `VisitM m` functions are monad-generic and stay Lean's;
-//! they reach these through their `NormM` entries. Safe code over lean-types handles, calling
-//! compiled Lean through lean-calls; its C entries are generated (`ports.txt`,
+//! they reach these through their `NormM` entries. Safe code over lean-types handles;
+//! its C entries are generated (`ports.txt`,
 //! `gen/exports.rs`).
 
 use crate::sym::arith::types::{get_arith_state, modify_arith_state};

@@ -1,5 +1,5 @@
 //! Environment extension access shared by the ports: `EnvExtension.getState`/`modifyState` and
-//! `ScopedEnvExtension.getState`/`modifyState`, through Lean's compiled functions (lean-calls) on
+//! `ScopedEnvExtension.getState`/`modifyState`, through their ports on
 //! the extensions' global objects.
 
 use lean_obj::closure::Closure;

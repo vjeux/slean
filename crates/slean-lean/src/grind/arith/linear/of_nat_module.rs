@@ -3,7 +3,7 @@
 //! translation of their terms into the int-module envelope (`toQ`), with the congruence proofs.
 //! `normNatModuleDiseq` with its `ReifyM`.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::linear_m::{get_prime, get_struct, modify_with, run};

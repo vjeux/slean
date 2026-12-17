@@ -1,7 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/IsRelevant.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries are
+//! Safe code over lean-types handles; its C entries are
 //! generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::name;

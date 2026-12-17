@@ -8,7 +8,7 @@
 //! `RingM.run`, `RingM.modifyCommRingState` and `withCheckCoeffDvd` (abbreviations of RingM.lean
 //! and SemiringM.lean without compiled symbols of their own) are written here at their monads.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::ring_m::modify_with;

@@ -3,7 +3,7 @@
 //! (characteristic, power identity, no zero divisors, lawful `<`, preorder, partial order,
 //! linear order, linear preorder).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries
+//! Safe code over lean-types handles; its C entries
 //! are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::meta::basic::MetaOps;

@@ -1,7 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Sym/DSimp/Reduce.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): `Sym.Reduce`'s steps as `dsimp` procedures, and `unfold`.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries
+//! Safe code over lean-types handles; its C entries
 //! are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::core::rt::core_m::CoreOps;

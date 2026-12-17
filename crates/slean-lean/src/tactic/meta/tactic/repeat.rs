@@ -9,7 +9,7 @@
 //! direct-style form for Rust callers comes with the first of their ports.
 //!
 //! The three calls into compiled generic code (`MVarId.isAssigned`, `observing?`, `throwError`)
-//! go through lean-calls at the caller's dictionaries; the entries are generated `export!`
+//! run at the caller's dictionaries; the entries are generated `export!`
 //! (`ports.txt`, `(unchecked)`: dictionary forms are checked by the differential test instead,
 //! spec 022 DEC-1).
 

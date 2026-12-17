@@ -2,8 +2,8 @@
 //! Inc. or its affiliates, Apache 2.0): numeral and arithmetic-term recognizers, `gcdExt`,
 //! `PArray Rat` resizing, the `CollectDecVars` monad's operations and `split`.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles and lean-containers;
+//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, is_const_of, spine};

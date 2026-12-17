@@ -3,8 +3,7 @@
 //! `markSourceTerm`, `firePreds`, `maskOnesZeros?`, the `Nat` term builders and the two simprocs
 //! (`andMaskSimproc`, `mulLargeCoeffSimproc`), with `Structural.isInstHAndNat` and
 //! `isInstHModNat` (`NatInstTesters.lean`) as local helpers. `mkRewriter` and `applyHomo?` (which
-//! build the rewriting closures and run `Sym.Simp`) stay Lean's, reached through the skeleton
-//! lean-calls now has of this module.
+//! build the rewriting closures and run `Sym.Simp`) stay Lean's.
 //!
 //! Safe code over the `GoalM` / `SimpM` handles, lean-types views and lean-containers; entries
 //! from export!.

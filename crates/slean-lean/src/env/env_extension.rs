@@ -58,7 +58,7 @@ fn write_key<A: Value, B: Value, S: Value>(
 
 /// `ext.getState (asyncMode) (asyncDecl) env`, not recorded as a whole-extension read (the caller
 /// recorded its key): this crate's `PersistentEnvExtension.getState` called directly on the
-/// borrowed environment and name (no lean-calls crossing, no clones; `default` is built only on
+/// borrowed environment and name (no clones; `default` is built only on
 /// the original's panic path).
 fn get_state_unrecorded<A: Value, B: Value, S: Value>(
     default: impl FnOnce() -> S,
@@ -366,7 +366,7 @@ pub fn is_tagged(ext: &Obj, environment: LeanEnvironment, decl: Name, mode: &Asy
 }
 
 /// [`is_tagged`] for Rust callers, the environment and the name borrowed: no reference count of
-/// the shared environment is written and nothing crosses lean-calls (a local declaration reads the
+/// the shared environment is written (a local declaration reads the
 /// state through this crate's `getState`, an imported one its module's entries through
 /// `getModuleEntries`, both called directly).
 pub fn is_tagged_ref(
@@ -478,8 +478,8 @@ fn find_imported<'a>(
 }
 
 /// `MapDeclarationExtension.find? ext env declName asyncMode level`.
-/// `MapDeclarationExtension.find?` over any view of the value (spec 016 FR54: lean-calls' item is
-/// generic, the export glue instantiates `Obj`; the same objects).
+/// `MapDeclarationExtension.find?` over any view of the value (spec 016 FR54: callers hold typed views,
+/// the export glue instantiates `Obj`; the same objects).
 #[lean_obj::lean_export("Lean.MapDeclarationExtension.find?", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5 borrowed, x6), red_arg_boxed, repr(x6 = u8), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>", x2 = "&lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::Obj>"))]
 pub fn map_find<T: lean_obj::Value>(
     inst: impl std::borrow::Borrow<Inhabited<T>>,
@@ -559,7 +559,7 @@ pub fn map_contains(
 }
 
 /// [`map_contains`] for Rust callers, the environment and the name borrowed: no reference count
-/// of the shared environment is written and nothing crosses lean-calls (as [`is_tagged_ref`]).
+/// of the shared environment is written (as [`is_tagged_ref`]).
 pub fn map_contains_ref(
     ext: &MapDeclarationExtension<Obj>,
     environment: &LeanEnvironment,

@@ -2,7 +2,7 @@
 //! Inc. or its affiliates, Apache 2.0): the debugging and test helpers that build a `Sym.simp`
 //! simproc or method set from declaration names.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries
+//! Safe code over lean-types handles; its C entries
 //! are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::sym::simp::theorems::{mk_theorem_from_decl, theorems_insert};

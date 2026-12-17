@@ -2,7 +2,7 @@
 //! Apache 2.0): `T.ctorIdx a` propagated upward once `a`'s class holds a constructor
 //! application (cf. the `reduceCtorIdx` simproc).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from export!.
+//! Safe code over lean-types handles; entries from export!.
 
 use crate::grind::handles::{Res, core, meta, panic_m, sym};
 use crate::grind::meta_calls::infer_type;

@@ -3,7 +3,7 @@
 //! inequalities in ordered modules, else as elimination equations substituted into every bound
 //! and disequality mentioning the eliminated variable) and disequalities.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::ineq_cnstr::ineq_cnstr_assert;

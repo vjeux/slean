@@ -5,7 +5,7 @@
 //!
 //! Still compiled: the monad-generic `withLocalDeclS` and `withLetDeclS` (with a continuation).
 //! `normalizeLevels` runs the Rust `Core.transform`. Safe code over
-//! lean-types handles and lean-containers, calling compiled Lean through lean-calls; its C
+//! lean-types handles and lean-containers; its C
 //! entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::core::rt::core_m::CoreOps;

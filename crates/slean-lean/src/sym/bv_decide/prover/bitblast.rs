@@ -4,7 +4,7 @@
 //! `BVBit` instances, then the external solver).
 //!
 //! Safe code over
-//! lean-types handles, calling compiled Lean through lean-calls; its C entries are generated
+//! lean-types handles; its C entries are generated
 //! (`ports.txt`, `gen/exports.rs`).
 
 use crate::core::rt::message::{MessageData, indent_expr, of_str, of_text};

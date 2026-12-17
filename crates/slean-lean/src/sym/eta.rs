@@ -2,8 +2,8 @@
 //! affiliates, Apache 2.0): eta-reduction of `Sym` terms (`etaReduce`, and `etaReduceAll` over
 //! every subterm, with its address-keyed cache).
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles and lean-containers;
+//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use lean_obj::Nat;
 use lean_types::lean::expr::{Expr, ExprView};

@@ -1,5 +1,5 @@
-//! The calls of slean-tactic's ports into the rest of Lean: typed calls into compiled Lean
-//! (lean-calls, generated `import!` functions), adapted to the ports' Rust types, and a few
+//! The calls of slean-tactic's ports into the rest of Lean: the ports
+//! called directly, adapted to the ports' Rust types, and a few
 //! native helpers where Lean's definition is a traversal over views.
 
 use crate::meta::basic::{MetaM, MetaOps};

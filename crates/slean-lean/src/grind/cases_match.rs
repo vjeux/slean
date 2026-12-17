@@ -3,8 +3,8 @@
 //! application through its splitter, the alternatives' overlap conditions marked
 //! `Grind.PreMatchCond`.
 //!
-//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and slean-meta's `MetaOps`;
+//! entries from export!.
 
 use crate::grind::handles::Res;
 use crate::grind::meta_calls::get_level;

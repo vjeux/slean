@@ -2,7 +2,7 @@
 //! (anchors, cheap cases, the issue flag, symbol priorities, the generation bound) and the
 //! extension queries (`funCC` modifiers, split annotations, extensionality theorems).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use crate::grind::cases::{cases_types_is_eager_split, cases_types_is_split};

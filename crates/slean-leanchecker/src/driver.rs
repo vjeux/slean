@@ -5,8 +5,8 @@
 //! (`replayFromFresh`); `--from-export` replays a lean4export file instead (`checkExport`).
 //! slean's `leanchecker` binary calls [`main`] from its own Rust `main` (src/main.rs).
 //!
-//! Safe code over lean-types handles, calling compiled Lean (and its Rust ports) through
-//! lean-calls; the few declarations lean-calls does not cover are imported below.
+//! Safe code over lean-types handles, calling the Rust ports; the few declarations with no port
+//! are imported below.
 
 use lean_containers::hash_map::HashMapExt;
 use lean_obj::closure::Closure;

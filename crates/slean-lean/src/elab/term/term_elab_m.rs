@@ -5959,8 +5959,7 @@ pub fn get_const_val(
     }
 }
 
-/// `Lean.throwError` specialized in `elabTermAux` (`TermElabM`; the symbol hand-written Rust calls
-/// through lean-calls): [`throw_error`].
+/// `Lean.throwError` specialized in `elabTermAux` (`TermElabM`): [`throw_error`].
 /// Over any view of the message (spec 016 FR54: hand-written callers hold a `MessageData`, the
 /// export glue an `Obj`; the same object).
 #[lean_obj::lean_export("Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.Elab.liftMacroM._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux.spec_0.spec_3.spec_9", erased = [0], via = "Lean.Elab.Term.TermElabM", boxed, types(x1 = "lean_obj::Obj"))]
@@ -5974,8 +5973,7 @@ pub fn throw_error_spec<M: lean_obj::Value>(m: &mut TermM<'_>, msg: M) -> TermRe
     throw_error(m, MessageData::from_obj(msg.into_obj()))
 }
 
-/// `instantiateMVars e` in `TermElabM` (specialized in `MVarErrorInfo.logError`; the symbol
-/// hand-written Rust calls through lean-calls).
+/// `instantiateMVars e` in `TermElabM` (specialized in `MVarErrorInfo.logError`).
 /// Over any view of the expression (spec 016 FR54: hand-written callers hold an `Expr`, the export
 /// glue an `Obj`; the same object).
 #[lean_obj::lean_export(
@@ -5993,7 +5991,7 @@ pub fn instantiate_mvars_spec<E: lean_obj::Value>(m: &mut TermM<'_>, e: E) -> Te
     ))
 }
 
-/// [`mvar_id_is_assigned_spec`] with lean-calls' signature (spec 016 FR54: Rust callers call it directly).
+/// [`mvar_id_is_assigned_spec`] with typed views (spec 016 FR54: Rust callers call it directly).
 pub fn mvar_id_is_assigned_typed(
     m: &mut TermM<'_>,
     mvar_id: &lean_types::lean::expr::MVarId,
@@ -6001,8 +5999,7 @@ pub fn mvar_id_is_assigned_typed(
     Ok(mvar_id_is_assigned_spec(m, lean_obj::Value::as_obj(mvar_id))?.unbox() == Some(1))
 }
 
-/// `mvarId.isAssigned` in `TermElabM` (specialized in `synthesizeInstMVarCore`; the symbol
-/// hand-written Rust calls through lean-calls): whether the metavariable context assigns it.
+/// `mvarId.isAssigned` in `TermElabM` (specialized in `synthesizeInstMVarCore`): whether the metavariable context assigns it.
 #[lean_obj::lean_export(
     "Lean.MVarId.isAssigned._at_.Lean.Elab.Term.synthesizeInstMVarCore.spec_1",
     via = "Lean.Elab.Term.TermElabM",
@@ -6038,8 +6035,7 @@ pub fn meta_throw_error<T>(
     crate::meta::synth_instance::throw_error(m, msg)
 }
 
-/// `Lean.throwError` specialized in `throwTypeMismatchError` (`MetaM`; the symbol hand-written Rust
-/// calls through lean-calls): [`meta_throw_error`].
+/// `Lean.throwError` specialized in `throwTypeMismatchError` (`MetaM`): [`meta_throw_error`].
 #[lean_obj::lean_export("Lean.throwError._at_.Lean.Elab.Term.throwTypeMismatchError.spec_0", erased = [0], via = "Lean.Meta.MetaM", boxed)]
 pub fn meta_throw_error_spec(m: &mut lean_types::monad::MetaM<'_>, msg: Obj) -> TermResult<Obj> {
     meta_throw_error(m, MessageData::from_obj(msg))
@@ -6233,8 +6229,7 @@ impl crate::elab::util::MacroLiftM for lean_types::monad::TacticM<'_> {
     }
 }
 
-/// `liftMacroM x` specialized in `elabTermAux` (`TermElabM`; the symbol hand-written Rust calls
-/// through lean-calls): [`crate::elab::util::lift_macro_m`].
+/// `liftMacroM x` specialized in `elabTermAux` (`TermElabM`): [`crate::elab::util::lift_macro_m`].
 #[lean_obj::lean_export(
     "Lean.Elab.liftMacroM._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux.spec_0._redArg",
     via = "Lean.Elab.Term.TermElabM",
@@ -7490,8 +7485,7 @@ pub fn level_names_elem(n: &Obj, level_names: &Obj) -> u8 {
     List::<Name>::cast_ref(level_names).iter().any(|m| m == n) as u8
 }
 
-/// [`with_auto_bound_implicit`] at the result's view, as lean-calls' `withAutoBoundImplicit` is
-/// generic (spec 016 FR54: Rust callers call it directly; the export keeps the `Obj` signature).
+/// [`with_auto_bound_implicit`] at the result's view, for Rust callers holding typed views (spec 016 FR54: Rust callers call it directly; the export keeps the `Obj` signature).
 pub fn with_auto_bound_implicit_as<T: Value>(m: &mut TermM<'_>, k: Obj) -> TermResult<T> {
     with_auto_bound_implicit(m, k).map(T::from_obj)
 }

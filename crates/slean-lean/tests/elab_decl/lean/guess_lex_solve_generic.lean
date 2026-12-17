@@ -3,7 +3,7 @@ import Lean
 Differential test of `Lean.Elab.WF.GuessLex.solve`, monad-generic, ported as `entry_solve_generic`
 (crates/slean-sym/src/elab/pre_definition/wf/guess_lex.rs). Each `SleanElabDecl` declaration is a
 Rust entry point (crates/slean-sym/src/selftest.rs): the plain one runs the port on the caller's
-dictionary, the `Orig` one calls the generic compiled symbol through lean-calls (which reaches the
+dictionary, the `Orig` one calls the generic compiled symbol through an `import!` item (which reaches the
 port's generated entry: every port is on). A direct call would be specialized at its call site, so
 only these reach the generic code. Both search the same tables of relations (one row per call, one
 column per measure) in a `StateM` that logs every evaluated call, and must agree on the solution and

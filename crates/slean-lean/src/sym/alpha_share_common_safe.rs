@@ -2,8 +2,8 @@
 //! or its affiliates, Apache 2.0): hash-consing up to alpha-equivalence (`shareCommonAlpha`,
 //! `shareCommonAlphaInc`), with `AlphaKey`'s hash and equality on the children's pointers.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles and lean-containers;
+//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::sym::expr_ptr::{hash_ptr_expr, is_same_expr};
 use lean_containers::{HashMapExt, Key, PersistentHashSetExt};

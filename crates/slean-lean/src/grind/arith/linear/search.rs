@@ -7,7 +7,7 @@
 //! `resetDecisionStack`), `assignElimVars`, `searchAssignmentMain` and `searchAssignment`.
 //! `check` stays Lean's (under `profileitM "grind linarith"`; it calls `searchAssignment`).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::ineq_cnstr::ineq_cnstr_assert;

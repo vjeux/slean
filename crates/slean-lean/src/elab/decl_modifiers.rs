@@ -652,8 +652,7 @@ pub fn mk_decl_name_term(
     }
 }
 
-/// `mkDeclName` specialized at `expandDeclId` (`TermElabM`; the symbol hand-written Rust called
-/// through lean-calls): [`mk_decl_name_term`].
+/// `mkDeclName` specialized at `expandDeclId` (`TermElabM`): [`mk_decl_name_term`].
 #[lean_obj::lean_export(
     "Lean.Elab.mkDeclName._at_.Lean.Elab.expandDeclId.spec_2",
     via = "Lean.Elab.Term.TermElabM",

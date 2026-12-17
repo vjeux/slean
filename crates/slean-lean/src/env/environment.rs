@@ -4441,7 +4441,6 @@ impl RealizeParts {
     /// Lean's map of these keys and tasks, `NameMap (PHashMap α (Task Dynamic))`: what Lean's
     /// `realizeValue` would have put in the reference.
     fn lean_map(&self) -> Obj {
-        // lean-calls: port pending (perf)
         use lean_types::init::prelude::{BEq, Hashable};
         struct Of {
             type_name: Name,

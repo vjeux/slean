@@ -2,8 +2,8 @@
 //! 2025 Lean FRO, LLC, Apache 2.0): the CEGAR monad's context and state accessors, the
 //! counterexample maps, and certificates.
 //!
-//! The theory state's `{}` defaults are built here too. Safe code over lean-types handles,
-//! calling compiled Lean through lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! The theory state's `{}` defaults are built here too. Safe code over lean-types handles;
+//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use lean_containers::HashMapExt;
 use lean_obj::{LArray, LString, Nat};

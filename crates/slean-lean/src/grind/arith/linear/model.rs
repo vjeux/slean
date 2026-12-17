@@ -4,7 +4,7 @@
 //! classifiers of model-based theory combination. `mkModel` (`finalizeModel` takes a closure) and
 //! `mbtc` (a structure of closures) stay Lean's.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::linear_m::get_prime;

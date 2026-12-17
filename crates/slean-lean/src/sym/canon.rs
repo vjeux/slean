@@ -5,7 +5,7 @@
 //!
 //! `CanonM`'s context is one `Bool` (`insideType`), passed here as a plain argument: every
 //! `CanonM` function is ported and none escapes (PORT-DESIGN: data that never escapes). Safe
-//! code over lean-types handles, calling compiled Lean through lean-calls; its C entries are
+//! code over lean-types handles; its C entries are
 //! generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::name;

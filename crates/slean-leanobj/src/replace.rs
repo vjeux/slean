@@ -240,7 +240,7 @@ pub fn replace_lean(f: &Closure, e: &Expr) -> Expr {
 }
 
 // The C entries' functions (slean-frontend's `native fn` lines name them, and Rust callers call
-// them directly instead of through lean-calls).
+// them directly).
 
 /// `Expr.replaceImpl f e`.
 pub fn replace_expr(f: &Closure, e: &Expr) -> Expr {

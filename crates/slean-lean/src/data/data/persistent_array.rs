@@ -1121,7 +1121,7 @@ pub fn find_map_rev_ref<T: Value, R>(
     array_rev(t.tail(), f).or_else(|| node(t.root(), f))
 }
 
-// spec 016 FR54: the ports over any view of the elements, as lean-calls' items are (`<T0: Value>`),
+// spec 016 FR54: the ports over any view of the elements (`<T0: Value>`),
 // so callers holding typed arrays call them directly; the implementations above work on `Obj`, the
 // same objects (`lean_obj::retype` is no runtime work), and the export glue instantiates `Obj`.
 // `empty` keeps `PersistentArray<Obj>`: generic in its result only, the glue could not infer it.

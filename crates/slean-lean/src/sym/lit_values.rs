@@ -1,7 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Sym/LitValues.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): the values of literals in canonical form, with no reduction.
 //!
-//! On lean-types' handles (SAFETY.md), calling compiled Lean through lean-calls; the entry points
+//! On lean-types' handles (SAFETY.md); the entry points
 //! below still take raw pointers until IR's `export!`.
 
 use crate::name;

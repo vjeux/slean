@@ -2014,14 +2014,14 @@ pub mod exports {
         let _ = m;
         Ok(int::poly_denote_expr(&ctx_fn(ctx), &p))
     }
-    /// `Int.Internal.Linear.Poly.toExpr.go e? p` (private; a lean-calls slot).
+    /// `Int.Internal.Linear.Poly.toExpr.go e? p` (private).
     #[lean_obj::lean_export(
         "_private.Lean.Meta.Tactic.Simp.Arith.Int.Basic.0.Int.Internal.Linear.Poly.toExpr.go"
     )]
     pub fn int_poly_to_expr_go(e: lean_types::Option<IExpr>, p: IPoly) -> IExpr {
         int::poly_to_expr_go(e.get().cloned(), &p)
     }
-    /// `Int.Internal.Linear.Poly.denoteExpr.go ctx r p` (private; a lean-calls slot).
+    /// `Int.Internal.Linear.Poly.denoteExpr.go ctx r p` (private).
     #[lean_obj::lean_export(
         "_private.Lean.Meta.Tactic.Simp.Arith.Int.Basic.0.Int.Internal.Linear.Poly.denoteExpr.go",
         boxed,
@@ -2076,7 +2076,7 @@ pub fn entry_int_expr_apply_perm(
     int_expr_apply_perm(perm, &e)
 }
 
-/// The export of `Int.Internal.Linear.Expr.applyPerm.go` (private; a lean-calls slot): `go e`
+/// The export of `Int.Internal.Linear.Expr.applyPerm.go` (private): `go e`
 /// over `applyPerm`'s permutation.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Simp.Arith.Int.Basic.0.Int.Internal.Linear.Expr.applyPerm.go",

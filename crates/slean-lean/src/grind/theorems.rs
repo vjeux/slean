@@ -3,8 +3,8 @@
 //! indexed by symbol and by origin. The `MetaM` functions (getProofWithFreshMVarLevels,
 //! Theorems.eraseDecl, getProofForDecl) and the derived instances stay Lean's.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles and lean-containers;
+//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use lean_containers::{PersistentHashMapExt, PersistentHashSetExt};
 use lean_obj::closure::Closure;

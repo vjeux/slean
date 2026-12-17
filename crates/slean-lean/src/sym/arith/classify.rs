@@ -3,7 +3,7 @@
 //! non-commutative ring, commutative semiring through its envelope ring, non-commutative
 //! semiring) and its order structure, the results recorded in the arithmetic state.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries
+//! Safe code over lean-types handles; its C entries
 //! are generated (`ports.txt`, `gen/exports.rs`).
 
 // spec 036 FR4: held on v4.37 (Lean.Meta.Sym.Arith.Classify builds v4.37's new Ring/Semiring fields): Rust callers reach the compiled originals.
@@ -827,8 +827,7 @@ pub fn entry_classify_order_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
     Ok(lopt(classify_order_q(s, &ty)?))
 }
 
-/// The private helpers' entries: their compiled symbols are lean-calls slots, so the all-Rust
-/// link needs them from Rust.
+/// The private helpers' entries: the all-Rust link needs them from Rust.
 pub mod helper_entries {
     use super::*;
 

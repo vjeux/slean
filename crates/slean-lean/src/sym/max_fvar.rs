@@ -2,8 +2,8 @@
 //! affiliates, Apache 2.0): the maximal free variable of a term, cached by address in
 //! `Sym.State.maxFVar`.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles and lean-containers;
+//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use lean_containers::PersistentHashMapExt;
 use lean_obj::Value;

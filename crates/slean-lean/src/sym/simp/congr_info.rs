@@ -3,7 +3,7 @@
 //! (`CongrInfo`), cached by the function's address in `Sym.State.congrInfo`.
 //!
 //! Safe code over lean-types handles
-//! and lean-containers, calling compiled Lean through lean-calls; its C entries are generated
+//! and lean-containers; its C entries are generated
 //! (`ports.txt`, `gen/exports.rs`).
 
 use lean_containers::PersistentHashMapExt;

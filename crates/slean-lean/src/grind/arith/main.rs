@@ -3,7 +3,7 @@
 //! cutsat and linarith solvers. Their registrations stay Lean's initializers, which bind the
 //! ported functions.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use crate::grind::handles::Res;

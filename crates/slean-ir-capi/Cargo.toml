@@ -11,7 +11,7 @@ slean-ir = { path = "../slean-ir" }
 # The safe API the entry points are written on.
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
-# The ports the entry points call directly (spec 016 FR54, no lean-calls crossing): the
+# The ports the entry points call directly (spec 016 FR54): the
 # environment's module index, the IR declarations, options.
 slean-lean = { path = "../slean-lean" }
 # How many times regions were released (spec 003 FR17), which empties slean-ir's caches keyed by

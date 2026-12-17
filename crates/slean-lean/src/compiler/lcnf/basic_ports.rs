@@ -1823,7 +1823,7 @@ pub mod entries {
     /// (`getModuleEntries`' default level, `.exported`), else from the local state, which is
     /// always read (in `leanir` the current module has a module index). Each `<|>` evaluates its
     /// right side only when the left is `none`, as Lean's `OrElse Option` does.
-    /// [`find_ext_entry_q`] generic over the views of its types, as lean-calls' `findExtEntry?` is
+    /// [`find_ext_entry_q`] generic over the views of its types
     /// (spec 016 FR54: its Rust callers call it directly; the export keeps the `Obj` signature).
     pub fn find_ext_entry_q_as<
         T0: lean_obj::Value,

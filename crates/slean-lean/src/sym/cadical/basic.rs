@@ -1,6 +1,6 @@
 //! Port of Lean v4.36.0's `src/Lean/Cadical/Basic.lean` (Copyright (c) 2025 Lean FRO, LLC,
 //! Apache 2.0): the safe interface to the bundled CaDiCaL SAT solver, its states and statuses,
-//! over `Lean.Cadical.Internal`'s `@[extern]` bindings (called through lean-calls).
+//! over `Lean.Cadical.Internal`'s `@[extern]` bindings.
 //!
 //! The derived instances (`DecidableEq`, `Hashable`, `Repr`, the `ctorElim`s) stay Lean's.
 //! Safe code over lean-types handles; its C entries are generated (`ports.txt`,

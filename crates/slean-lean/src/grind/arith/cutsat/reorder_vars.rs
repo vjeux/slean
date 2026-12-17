@@ -3,8 +3,8 @@
 //! of the constraints' coefficients, applied by renaming every stored constraint and asserting
 //! it again.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and lean-containers;
+//! entries from export!.
 
 use super::dvd_cnstr;
 use super::eq_cnstr::{diseq_assert, diseq_norm, eq_norm};

@@ -6,8 +6,8 @@
 //! ported; the traversal keeps Lean's cache (`Std.HashMap ExprPtr Expr`, fresh per call) in a
 //! local map. The `M`-typed auxiliary definitions stay Lean's for their other callers.
 //!
-//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and slean-meta's `MetaOps`;
+//! entries from export!.
 
 use crate::grind::handles::Res;
 use crate::grind::meta_calls::infer_type;

@@ -1,7 +1,7 @@
 //! The monad runtime every port builds on ([`rt`], spec 021), Lean's small core modules
 //! (`src/Lean/*.lean` outside Meta, Elab and the environment: `Lean.PrivateName`, `Lean.Runtime`,
 //! `Lean.HeadIndex`, ...), and the entry points of the differential tests that run Rust twins
-//! (lean-containers', lean-calls' and export!'s) next to Lean's compiled code ([`selftest`],
+//! (lean-containers', `import!`'s and export!'s) next to Lean's compiled code ([`selftest`],
 //! [`abi_selftest`]).
 //!
 //! The core modules are ported to safe Rust over lean-types (SAFETY.md tier 3;

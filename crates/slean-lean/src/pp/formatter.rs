@@ -3,7 +3,7 @@
 //! operations and its combinator formatters. Formatters are Lean closures (`Formatter :=
 //! FormatterM Unit`), run with [`run`]. Traces go through slean-core's TraceM on the CoreM
 //! underneath; `checkKind`, `categoryFormatterCore`, `format` and `parseToken` stay compiled for
-//! now and are called through lean-calls.
+//! now.
 
 #![forbid(unsafe_code)]
 

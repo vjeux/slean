@@ -3,8 +3,8 @@
 //! validation, and grind's `cases` tactic (a `casesOn` application with one goal per minor
 //! premise, the major premise and its indices hidden as implementation details).
 //!
-//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and slean-meta's `MetaOps`;
+//! entries from export!.
 
 use crate::core::rt::message::indent_expr;
 use crate::grind::handles::Res;

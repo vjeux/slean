@@ -4,7 +4,7 @@ Differential test of `Lean.Elab.elabTerminationHints`, monad-generic, ported as
 `elab_termination_hints_generic` (crates/slean-elab/src/pre_definition/termination_hint.rs). Each
 `SleanElabDecl` declaration is a Rust entry point (crates/slean-elab-decl/src/selftest.rs): the
 plain one runs the port on the caller's dictionaries, the `Orig` one calls the generic compiled
-symbol through lean-calls (which reaches the port's generated entry: every port is on). A direct
+symbol through an `import!` item (which reaches the port's generated entry: every port is on). A direct
 call would be specialized at its call site, so only these reach the generic code. Both run from the
 same state, in `CommandElabM` and in a `StateT Nat CoreM`, on the suffixes of parsed definitions and
 on malformed ones built by hand, under a reference with a position and one without, and must agree

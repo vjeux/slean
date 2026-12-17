@@ -2,7 +2,7 @@
 //! `Nat`'s bitwise operations on numerals (`propagateNatBinOp` for `&&&`, `|||`, `^^^`, `<<<`,
 //! `>>>`) and of multiplication by `0` and `1` in semirings no solver handles (`propagateMul`).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use crate::grind::arith::comm_ring::ring_id::{

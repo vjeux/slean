@@ -2,7 +2,7 @@
 //! Inc. or its affiliates, Apache 2.0): simprocs for `ite`, `dite`, `cond` and `match`
 //! (conditions and discriminants simplified, branches taken when decided).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries
+//! Safe code over lean-types handles; its C entries
 //! are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::core::rt::core_m::CoreOps;

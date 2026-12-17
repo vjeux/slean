@@ -4,8 +4,8 @@
 //! arguments, or a congruence theorem), without inferring the type of any proof.
 //!
 //! `simpOverApplied` and `propagateOverApplied` take a Rust closure; their compiled entries wrap
-//! the compiled one they are given. Safe code over lean-types handles, calling compiled Lean
-//! through lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! the compiled one they are given. Safe code over lean-types handles;
+//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::core::rt::views::ExprExt;
 use crate::name;

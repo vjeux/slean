@@ -3,8 +3,8 @@
 //! (`Grind.MatchCond`): their congruence-friendly abstraction, when they are satisfied or
 //! contradicted by the E-graph, and their propagators.
 //!
-//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and slean-meta's `MetaOps`;
+//! entries from export!.
 
 use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{

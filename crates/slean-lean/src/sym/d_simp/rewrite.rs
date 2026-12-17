@@ -3,7 +3,7 @@
 //! each candidate matched by its pattern.
 //!
 //! The theorem set a call is given (`Decls`) is built and run here too. Safe code over
-//! lean-types handles, calling compiled Lean through lean-calls;
+//! lean-types handles;
 //! its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::core::rt::views::ExprExt;

@@ -73,7 +73,7 @@ pub fn reset_synth_instance_cache(m: &mut MetaM<'_>) {
     // `{}` of the cache's `synthInstance` field: an empty map up to v4.36, a `SynthInstanceCache`
     // structure (`raw`, `shared`) in v4.37, so it is read off the compiled `default : Cache`. An empty
     // map there crashed compiled `findCachedResult?` after `#eval`'s Repr-deriving retry.
-    let empty = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT // lean-calls: spec 036 FR4 (v4.37 empty cache)
+    let empty = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT // spec 036 FR4 (v4.37 empty cache)
         .get()
         .synth_instance()
         .clone();

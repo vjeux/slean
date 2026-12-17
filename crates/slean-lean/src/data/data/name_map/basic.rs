@@ -27,7 +27,7 @@ pub fn mk_name_map() -> Obj {
 pub fn name_map_insert(m: Obj, n: Name, a: Obj) -> NameMap {
     NameMap::from_obj(m).insert(quick_cmp, n, a)
 }
-/// [`name_map_insert`] at the value's view, as lean-calls' `NameMap.insert` is generic (spec 016 FR54:
+/// [`name_map_insert`] at the value's view, for Rust callers holding typed views (spec 016 FR54:
 /// Rust callers call it directly; the export keeps the `Obj` signature).
 pub fn name_map_insert_as<T: lean_obj::Value>(
     m: Obj,
@@ -46,7 +46,7 @@ pub fn name_map_contains(m: &Obj, n: &Name) -> bool {
 pub fn name_map_find_q(m: &Obj, n: &Name) -> LOption<Obj> {
     LOption::from_option(NameMap::cast_ref(m).get(quick_cmp, n).cloned())
 }
-/// [`name_map_find_q`] at the value's view, as lean-calls' `NameMap.find?` is generic (spec 016 FR54).
+/// [`name_map_find_q`] at the value's view, for Rust callers holding typed views (spec 016 FR54).
 pub fn name_map_find_q_as<T: lean_obj::Value>(m: &Obj, n: &Name) -> LOption<T> {
     lean_obj::retype(name_map_find_q(m, n))
 }

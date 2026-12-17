@@ -3,8 +3,8 @@
 //! `HEq`, `BEq.beq`, `EqMatch`, `ite`/`dite`, `decide` and the `Bool` connectives. Their
 //! registrations stay Lean's initializers, which bind the ported functions.
 //!
-//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and slean-meta's `MetaOps`;
+//! entries from export!.
 
 use crate::grind::handles::{Res, get_enode, meta, sym};
 use crate::grind::meta_calls::{mk_eq, mk_eq_refl};

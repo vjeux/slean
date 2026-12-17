@@ -2,8 +2,8 @@
 //! its affiliates, Apache 2.0): an extensionality theorem instantiated for a disequality
 //! `lhs = rhs` the goal knows to be `False`.
 //!
-//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and slean-meta's `MetaOps`;
+//! entries from export!.
 
 use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{

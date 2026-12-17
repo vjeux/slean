@@ -2,8 +2,8 @@
 //! Corporation, Apache 2.0): two equal constructor applications: the injectivity equalities of
 //! one constructor, or the contradiction of two.
 //!
-//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and slean-meta's `MetaOps`;
+//! entries from export!.
 
 use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{Res, core, meta, report_issue, sym};

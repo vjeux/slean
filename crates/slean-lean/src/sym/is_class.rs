@@ -1,7 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Sym/IsClass.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): `isClass?` without reduction or metavariable instantiation.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries are
+//! Safe code over lean-types handles; its C entries are
 //! generated (`ports.txt`, `gen/exports.rs`).
 
 use lean_types::Option as LOption;

@@ -2,8 +2,8 @@
 //! affiliates, Apache 2.0): `inferType` and `getLevel` cached by address in `Sym.State`, with
 //! maximally shared types, and `mkEqRefl`, over the uncached `inferTypeWithoutCache` and `getLevelWithoutCache`.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles and lean-containers;
+//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::name;
 use lean_containers::PersistentHashMapExt;

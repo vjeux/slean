@@ -1,7 +1,6 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/InfoTree/Main.lean` (Copyright Microsoft Corporation and
 //! Lean FRO, Apache 2.0): the info-tree API the elaborators and tactics call. The monad-generic
-//! pilot (spec 023 DEC-1), in safe Rust over lean-types (SAFETY.md tier 3); calls
-//! into compiled Lean go through lean-calls.
+//! pilot (spec 023 DEC-1), in safe Rust over lean-types (SAFETY.md tier 3).
 //!
 //! Lean's functions are generic over `[MonadInfoTree m]` (with `MonadFinally`, `MonadEnv`, ...).
 //! Here each is written once, generic over the Rust trait [`InfoTreeM`] (static dispatch, no

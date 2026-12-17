@@ -2,8 +2,8 @@
 //! LLC, Apache 2.0): the `bv_decide`, `bv_check` and `bv_normalize` tactics and their frontends.
 //!
 //! `bv_decide?` (`evalBvTraceTactic` with `BVTrace`) and `bv_check`'s tactic (`evalBvCheckTactic`)
-//! stay Lean's for now: their suggestions are syntax quotations. Calls into the `bv_decide`
-//! frontend (slean-sym) go through lean-calls. Safe code over lean-types handles; C entries from
+//! stay Lean's for now: their suggestions are syntax quotations. The `bv_decide`
+//! frontend (slean-sym) is called directly. Safe code over lean-types handles; C entries from
 //! the generated exports (`ports.txt`).
 
 use crate::tactic::runtime::TacticResult;

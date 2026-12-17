@@ -3,7 +3,7 @@
 //! goal results.
 //!
 //! `simpGoal` and `simpGoalIgnoringNoProgress` simplify a goal's target in a Rust `SimpM` run.
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries are
+//! Safe code over lean-types handles; its C entries are
 //! generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::core::rt::core_m::CoreOps;

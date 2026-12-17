@@ -3,8 +3,8 @@
 //! instances (`getBuiltinInstance?`) and the instances registered by satellite modules
 //! (`registerInstance`) taking precedence.
 //!
-//! `builtinInsts` is built here (a global, read through lean-calls). Safe code over lean-types
-//! handles and lean-containers, calling compiled Lean through lean-calls and slean-meta's
+//! `builtinInsts` is built here (a global, read through its `lean_globals` reader). Safe code over lean-types
+//! handles and lean-containers, calling slean-meta's
 //! `SynthInstance`; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::core::rt::core_m::CoreOps;

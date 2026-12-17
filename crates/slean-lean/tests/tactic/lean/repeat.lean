@@ -3,7 +3,7 @@ import Lean
 Differential test of the port of `Lean.Meta.Tactic.Repeat` (crates/slean-tactic/src/meta/tactic/
 repeat.rs). `repeatCore`, `repeat` and `repeat1` are Rust entry points (crates/slean-tactic/src/
 selftest.rs) running the port on the caller's dictionaries; the `Orig` ones call the
-generic symbols (`l_Lean_Meta_repeat_x27Core`, ..., through lean-calls), which are the generated
+generic symbols (`l_Lean_Meta_repeat_x27Core`, ..., through an `import!` item), which are the generated
 `export!` entries, so this also checks the entries' wiring. A direct call of `Lean.Meta.repeat'` would be specialized at
 its call site, so only these reach the generic code, which takes the instance dictionaries. Both
 run from the same state on the same goals, in `MetaM`, in `TacticM` and in a `StateT Nat MetaM`

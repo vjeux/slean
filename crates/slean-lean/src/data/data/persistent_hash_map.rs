@@ -939,7 +939,7 @@ pub fn inst_for_in_lam_0(inst: Obj, map: &Obj, init: Obj, f: Obj) -> Obj {
     )
 }
 
-// spec 016 FR54: the ports over any views of the keys and values, as lean-calls' items are
+// spec 016 FR54: the ports over any views of the keys and values
 // (`<T0: Value, T1: Value>`), so callers holding typed maps call them directly; the implementations
 // above work on `Obj`, the same objects (`lean_obj::retype` is no runtime work), and the export glue
 // instantiates `Obj`. `empty` keeps `PersistentHashMap<Obj, Obj>`: its value type is in its result

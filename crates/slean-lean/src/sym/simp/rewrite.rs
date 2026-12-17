@@ -2,7 +2,7 @@
 //! or its affiliates, Apache 2.0): rewriting with simp theorems in `Sym.simp`, each candidate
 //! matched by its pattern, the hypotheses it leaves discharged by the discharger.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries
+//! Safe code over lean-types handles; its C entries
 //! are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::core::rt::views::ExprExt;

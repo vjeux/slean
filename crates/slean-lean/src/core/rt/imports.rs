@@ -1,5 +1,5 @@
 //! The calls the monad runtime makes into compiled Lean, over lean-types and lean-obj's handles:
-//! thin forwarders to IR's generated `import!` glue (`lean-calls`, SAFETY.md tier 2), with the
+//! thin forwarders to IR's `import!` glue (SAFETY.md tier 2), with the
 //! conversions ported code wants (`()` for `PUnit`, `usize` for small `Nat`s). A call whose glue
 //! has not landed yet stops with `todo!` naming the Lean declaration.
 

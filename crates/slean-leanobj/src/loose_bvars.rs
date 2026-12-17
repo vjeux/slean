@@ -108,8 +108,7 @@ pub fn lift_loose_bvars(e: &Expr, s: u32, d: u32) -> Expr {
 }
 
 // The C entries' functions (slean-frontend's `native fn` lines name them, and Rust callers call
-// them directly instead of through lean-calls). C++ takes indices as `unsigned`, so a `Nat` index
-// past 32 bits is truncated.
+// them directly). C++ takes indices as `unsigned`, so a `Nat` index past 32 bits is truncated.
 
 /// `Expr.hasLooseBVar e i` (false for a big `i`).
 pub fn has_loose_bvar_at(e: &Expr, i: &Nat) -> bool {

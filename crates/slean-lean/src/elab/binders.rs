@@ -2883,7 +2883,7 @@ pub fn declare_tactic_syntax(
 }
 
 // ---------------------------------------------------------------------------------------------
-// This module's call-site specializations that Rust calls through lean-calls, ported as the
+// This module's call-site specializations that Rust calls, ported as the
 // symbols themselves (every caller then reaches Rust), with the `TermElabM` helpers behind them.
 
 /// `withLocalDecl n bi type k kind` at `TermElabM` (`map1MetaM` over `withLocalDeclImp`): `k`
@@ -2945,7 +2945,7 @@ pub(crate) fn term_mk_fresh_ident(m: &mut TermM<'_>, r: &Syntax, canonical: bool
     slean_init::core_data::init::meta::defs::mk_ident_from(r, n, canonical)
 }
 
-/// [`mk_fresh_ident_spec`] with lean-calls' signature (spec 016 FR54: Rust callers call it directly).
+/// [`mk_fresh_ident_spec`] with typed views (spec 016 FR54: Rust callers call it directly).
 pub fn mk_fresh_ident_typed(
     m: &mut TermM<'_>,
     r: &lean_types::init::prelude::Syntax,
@@ -2955,12 +2955,12 @@ pub fn mk_fresh_ident_typed(
         .map(lean_obj::Value::from_obj)
 }
 
-/// [`mk_fresh_fvar_id_spec`] with lean-calls' signature (spec 016 FR54).
+/// [`mk_fresh_fvar_id_spec`] with typed views (spec 016 FR54).
 pub fn mk_fresh_fvar_id_typed(m: &mut TermM<'_>) -> TermResult<lean_types::lean::expr::FVarId> {
     mk_fresh_fvar_id_spec(m).map(lean_obj::Value::from_obj)
 }
 
-/// [`with_let_decl_spec`] with lean-calls' signature (spec 016 FR54).
+/// [`with_let_decl_spec`] with typed views (spec 016 FR54).
 pub fn with_let_decl_typed(
     m: &mut TermM<'_>,
     name: lean_types::init::prelude::Name,
@@ -3251,7 +3251,7 @@ impl crate::elab::util::MacroLiftM for lean_types::monad::PrecheckM<'_> {
     }
 }
 
-/// [`elab_binders_ex`] at the result's view, as lean-calls' `elabBindersEx` is generic (spec 016
+/// [`elab_binders_ex`] at the result's view, for Rust callers holding typed views (spec 016
 /// FR54: Rust callers call it directly; the export keeps the `Obj` signature).
 pub fn elab_binders_ex_as<T: Value>(
     m: &mut TermM<'_>,

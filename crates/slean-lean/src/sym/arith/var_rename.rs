@@ -3,7 +3,7 @@
 //! solver's `Power`, `Mon`, `Poly` and `Expr` (`Lean.Meta.Tactic.Grind.VarRename`'s `VarRename`
 //! and `VarCollector`).
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through lean-calls;
+//! Safe code over lean-types handles and lean-containers;
 //! its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use lean_containers::HashMapExt;

@@ -231,7 +231,7 @@ pub fn shared<T: lean_obj::Value>(v: T) -> T {
 
 /// The same Lean object at another of its Rust types: a typed value passed to, or returned by, a
 /// Rust port that takes the `Obj`-parameterized form (`ParametricAttribute<Obj>` for a
-/// `ParametricAttribute<Name>`), as lean-calls' generic signatures did implicitly.
+/// `ParametricAttribute<Name>`).
 pub(crate) fn recast<A: lean_obj::Value, B: lean_obj::Value>(a: A) -> B {
     B::from_obj(a.into_obj())
 }

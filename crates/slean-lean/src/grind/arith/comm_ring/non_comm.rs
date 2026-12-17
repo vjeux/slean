@@ -3,7 +3,7 @@
 //! the non-commutative (semi)rings' records and solver states, and the (semi)ring of each term.
 //! The type-class instances stay Lean's.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::ring_m::{get_prime, modify_with};

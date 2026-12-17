@@ -1,8 +1,7 @@
 //! Lean's `Meta.Tactic` modules that the Meta crate's own callers need (Apply, Assert, Assumption,
 //! Clear, Delta, FVarSubst, Generalize, Induction, Injection, Intro, Refl, Replace, Revert, Subst,
 //! UnifyEq): moved down from slean-tactic, which re-exports them, so that slean-meta, slean-meta-match,
-//! slean-simp, slean-sym and slean-grind call them directly (spec 016 FR58; `direct-calls --move`:
-//! the longest chain unchanged).
+//! slean-simp, slean-sym and slean-grind call them directly (spec 016 FR54).
 
 pub(crate) mod calls;
 pub(crate) mod expr_util;

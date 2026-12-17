@@ -3,8 +3,8 @@
 //! E-matching theorems of a true `∀`. The `simpForall`/`simpExists` simprocs and
 //! `addForallSimproc` stay Lean's.
 //!
-//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and slean-meta's `MetaOps`;
+//! entries from export!.
 
 use crate::core::rt::message::indent_expr;
 use crate::grind::anchor::{anchor_ref_matches, get_anchor};

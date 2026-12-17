@@ -3,8 +3,8 @@
 //! occurrences, the partial model's evaluation, and the constraints' printing, denotation and
 //! triviality tests.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and lean-containers;
+//! entries from export!.
 
 use crate::core::rt::message::of_text;
 use crate::grind::arith::util::{is_int_type, is_nat_type, quote_if_arith_term, shrink};

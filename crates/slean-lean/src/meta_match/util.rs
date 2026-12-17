@@ -1,5 +1,5 @@
-//! The calls of the ports into the rest of Lean (typed calls into compiled Lean from lean-calls,
-//! adapted to the ports' Rust types), and the small helpers Lean's code gets from `Expr`,
+//! The calls of the ports into the rest of Lean (the other ports, called directly and adapted to
+//! these ports' Rust types), and the small helpers Lean's code gets from `Expr`,
 //! `Name` and the containers.
 
 use crate::core::rt::trace::TraceM;

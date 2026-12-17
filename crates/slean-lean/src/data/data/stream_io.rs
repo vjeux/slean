@@ -529,7 +529,7 @@ fn lsp_read<T>(
     let r = read_lsp_header_port(h.clone()).and_then(|n| read(h, &n));
     r.map_err(|e| user_error(format!("Cannot read LSP {what}: {}", err_string(&e))))
 }
-/// [`read_lsp_request_as`] at the parameters' view, as lean-calls' `readLspRequestAs` is generic (spec
+/// [`read_lsp_request_as`] at the parameters' view, for Rust callers holding typed views (spec
 /// 016 FR54: Rust callers call it directly; the export keeps the `Obj` signature).
 pub fn read_lsp_request_as_typed<T: Value>(
     h: Stream,

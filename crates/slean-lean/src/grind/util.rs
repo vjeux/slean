@@ -4,8 +4,8 @@
 //! `replacePreMatchCond` and the `reducePreMatchCond` dsimproc, and (tactic-meta track)
 //! `instantiateGoalMVars` and `abstractMVars`, and `addPreMatchCondSimproc`.
 //!
-//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and slean-meta's `MetaOps`;
+//! entries from export!.
 
 use crate::grind::handles::Res;
 use crate::m;

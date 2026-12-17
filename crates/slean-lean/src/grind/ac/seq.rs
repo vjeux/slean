@@ -3,7 +3,7 @@
 //! (`Lean.Grind.AC.Seq`): length, reversal, comparison, prefix/subsequence/subset tests,
 //! superposition, and membership queries.
 //!
-//! On lean-types' handles (SAFETY.md), calling compiled Lean through lean-calls; entries from
+//! On lean-types' handles (SAFETY.md); entries from
 //! export!.
 
 use lean_obj::Nat;

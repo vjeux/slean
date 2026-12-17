@@ -11,7 +11,7 @@
 //! for `trace_goal`): both are `doElem` macros, expanded before the do-notation lifts nested
 //! actions, so the actions land inside their `if (← isTracingEnabledFor cls)` branch.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::non_comm::{

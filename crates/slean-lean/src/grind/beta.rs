@@ -1,7 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Beta.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0): `f args = lam args` for the lambdas in `f`'s equivalence class.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use crate::grind::handles::{Res, get_enode, grind, meta, trace_goal};

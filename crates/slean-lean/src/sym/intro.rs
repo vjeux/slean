@@ -3,7 +3,7 @@
 //! with the new free variables in the hash-consing table and the hypotheses' types maximally
 //! shared.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls and slean-meta;
+//! Safe code over lean-types handles, calling slean-meta;
 //! its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::core::rt::core_m::CoreOps;

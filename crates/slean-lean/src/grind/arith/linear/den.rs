@@ -2,7 +2,7 @@
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): clearing the inverses of numerals from ring
 //! constraints of fields of characteristic zero before they become linarith constraints.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::linear_m::get_struct;

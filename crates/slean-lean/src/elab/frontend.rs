@@ -4,7 +4,7 @@
 //! `process`), the incremental snapshots saved and loaded by `--incr-save`/`--incr-load`, and
 //! `runFrontend`, the `lean` executable's driver.
 //!
-//! Safe code over lean-types handles; calls into compiled Lean go through lean-calls; its C
+//! Safe code over lean-types handles; its C
 //! entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use lean_obj::{LArray, LString, Nat, Obj, Value};

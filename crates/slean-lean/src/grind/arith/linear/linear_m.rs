@@ -5,7 +5,7 @@
 //! The type-class instances (`MonadCanon`/`MonadRing`/`MonadGetVar` for `LinearM`) and the
 //! generic getters (`getLtFn`, `getLeFn`) stay Lean's.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use crate::core::rt::message::indent_expr;

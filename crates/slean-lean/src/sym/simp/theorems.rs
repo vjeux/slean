@@ -4,7 +4,7 @@
 //! is a permutation, the right-hand side's variables), and their discrimination-tree lookups.
 //!
 //! Safe code over lean-types
-//! handles, calling compiled Lean through lean-calls; its C entries are generated
+//! handles; its C entries are generated
 //! (`ports.txt`, `gen/exports.rs`).
 
 use crate::core::rt::core_m::CoreOps;

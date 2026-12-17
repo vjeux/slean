@@ -10,8 +10,8 @@
 //! callers and the IR interpreter all bind to the Rust function (spec 002
 //! DEC-8). A module with a ported declaration swaps whole: its other required symbols forward to
 //! its compiled original, which the build keeps in `libInitStdOriginals.a` while anything forwards
-//! to it (spec 002 FR28, FR29). Callers in Rust then call the port directly
-//! (`cargo xtask direct-calls --write`), in the same batch.
+//! to it (spec 002 FR28, FR29). Callers in Rust then call the port directly, in the
+//! same batch.
 //!
 //! # Layout: one lane per module, disjoint files
 //!

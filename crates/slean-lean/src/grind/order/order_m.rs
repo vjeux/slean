@@ -3,7 +3,7 @@
 //! Inc. or its affiliates, Apache 2.0): the order solver's state, its per-structure graphs, and
 //! the `OrderM` reader (the structure id).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use crate::grind::handles::{Res, panic_m, sym, throw_error};

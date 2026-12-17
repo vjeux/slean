@@ -4,7 +4,7 @@
 //! helpers, `getCutsatAssignment?` reading the solver state from the goal), `mkModel` and the term
 //! classifiers of model-based theory combination. `mbtc` (a structure of closures) stays Lean's.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use crate::grind::arith::model_util::is_interpreted_term;

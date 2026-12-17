@@ -2,8 +2,8 @@
 //! Apache 2.0): `∀ x₁ … xₙ, a ∧ b` split into `(∀ x₁ … xₙ, a) ∧ (∀ x₁ … xₙ, b)` when some binder
 //! is dependent.
 //!
-//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and slean-meta's `MetaOps`;
+//! entries from export!.
 
 use crate::grind::handles::Res;
 use crate::grind::meta_calls::get_level;

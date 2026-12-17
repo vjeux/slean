@@ -6,7 +6,7 @@
 //! `DocM` handle. Its `MonadLift TermElabM DocM` instance runs every lifted `TermElabM` action with
 //! the docstring state's options and open declarations (Core context) and local context and
 //! instances (Meta context): [`lift`]. Lean's generic helpers at `DocM` (logging, errors) are the
-//! module's own compiled specializations, called through lean-calls, so they keep the instance
+//! module's own specializations' ports, so they keep the instance
 //! path the compiled code takes.
 
 use crate::core::rt::message as msg;

@@ -5,7 +5,7 @@
 //! polynomials included (`CommRing.Poly.denoteAsIntModuleExpr`/`toIntModuleExpr`, their monomials
 //! through `LinearM`'s instances, `LinearArith`, on slean-sym's `denoteMon`).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::linear_m::{get_one, get_struct, modify_struct_with, set_term_struct_id};

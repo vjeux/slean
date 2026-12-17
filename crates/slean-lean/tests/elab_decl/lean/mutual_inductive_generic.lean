@@ -5,7 +5,7 @@ Differential test of the monad-generic helpers of `Lean.Elab.MutualInductive`
 `checkValidInductiveModifier`, `checkValidCtorModifier`, `withCtorRef`, `InductiveView.withTypeRef`
 and `withViewTypeRef`. Each `SleanElabDecl` declaration is a Rust entry point
 (crates/slean-elab-decl/src/selftest.rs): the plain one runs the port on the caller's dictionaries,
-the `Orig` one calls the generic compiled symbol through lean-calls (which reaches the port's
+the `Orig` one calls the generic compiled symbol through an `import!` item (which reaches the port's
 generated entry: every port is on). A direct call would be specialized at its call site, so only
 these reach the generic code. Both run from the same state, in `CommandElabM` and in a `StateT Nat
 CoreM`, and must agree on the result or the exception.

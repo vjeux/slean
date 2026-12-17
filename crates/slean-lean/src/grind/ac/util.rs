@@ -3,7 +3,7 @@
 //! reads the operator id), variables, and the detection of associative operators (with their
 //! commutativity, idempotency and neutral element instances).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use crate::grind::handles::{Res, config, grind_ctx, meta, sym, throw_error, trace};

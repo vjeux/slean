@@ -3,7 +3,7 @@
 //! (`dischargeSimpSelf`, `dischargeNone`, `dischargeAssumption`).
 //!
 //! `mkDischargerFromSimproc` runs the compiled simproc it is given. Safe code over lean-types
-//! handles, calling compiled Lean through lean-calls; its C entries are generated (`ports.txt`,
+//! handles; its C entries are generated (`ports.txt`,
 //! `gen/exports.rs`).
 
 use crate::meta::basic::MetaOps;

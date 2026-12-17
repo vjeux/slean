@@ -3,7 +3,7 @@
 //! lower/upper bounds of their leading variable), and the propagation of decided `≤`/`<` atoms
 //! from ordered commutative rings, int modules and `Nat` modules.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::linear_m::{

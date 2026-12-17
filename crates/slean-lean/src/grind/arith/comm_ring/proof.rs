@@ -12,7 +12,7 @@
 //! monad a generic helper is used at. Every `(← …)` of a Lean `mkAppN` runs in source order: the
 //! declarations get fresh free variables in that order.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::arith_insts::{NcRingArith, NcSemiringArith, RingArith, SemiringArith};

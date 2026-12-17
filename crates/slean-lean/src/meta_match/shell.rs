@@ -2,7 +2,7 @@
 //! companion of the C++ shell (`src/util/shell.cpp`): the shell's options, their processing from
 //! the command line (`lean_shell_options_process`) and `lean`'s main (`lean_shell_main`).
 //!
-//! The `@[extern]` declarations are the C++ runtime's (lean-calls' `lean::shell`); the option
+//! The `@[extern]` declarations are the C++ runtime's (lean-types' `externs::lean::shell`); the option
 //! registrations (`maxMemory`, `timeout`, `verbose`) are startup code, and the module's computed
 //! constants (`shortVersionString`, `versionHeader`, `featuresString`, `defaultTrustLevel`,
 //! `defaultNumThreads`) are Rust globals at the end of this file.

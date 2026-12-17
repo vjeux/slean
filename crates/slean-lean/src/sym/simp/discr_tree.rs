@@ -3,8 +3,8 @@
 //! arguments and offset terms become wildcards) and retrieval that sees through assigned
 //! metavariables.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles and lean-containers;
+//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::sym::eta::eta_reduce;
 use crate::sym::offset::{is_offset2, is_quasi_offset};

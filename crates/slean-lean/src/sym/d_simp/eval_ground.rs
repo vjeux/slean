@@ -5,7 +5,7 @@
 //!
 //! The values and their operations follow the compiled code exactly: the fixed-width integers'
 //! operations are lean.h's (`lean_uint8_div`, `lean_int8_shift_right`, ...), the others call
-//! the compiled Lean functions through lean-calls (`Int.fdiv`, `Rat.add`, `Fin.add`,
+//! their ports (`Int.fdiv`, `Rat.add`, `Fin.add`,
 //! `BitVec.sdiv`, ...); results are built as Lean's `ToExpr` instances build them. The
 //! value layer is shared with `Simp/EvalGround.lean`'s port. Safe code over lean-types
 //! handles; its C entries are generated (`ports.txt`, `gen/exports.rs`).

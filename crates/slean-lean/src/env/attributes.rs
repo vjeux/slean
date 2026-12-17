@@ -166,8 +166,8 @@ fn param_from_ext_ref(
     }
 }
 /// `ParametricAttribute.getParam? attr env decl`.
-/// `ParametricAttribute.getParam?` over any view of the parameter (spec 016 FR54: lean-calls'
-/// item is generic, the export glue instantiates `Obj`; the same objects).
+/// `ParametricAttribute.getParam?` over any view of the parameter (spec 016 FR54: callers hold
+/// typed views, the export glue instantiates `Obj`; the same objects).
 #[lean_obj::lean_export("Lean.ParametricAttribute.getParam?", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4), red_arg_boxed, types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>", x2 = "&lean_types::lean::attributes::ParametricAttribute<lean_obj::Obj>"))]
 pub fn get_param_q<T: lean_obj::Value>(
     inst: Inhabited<T>,

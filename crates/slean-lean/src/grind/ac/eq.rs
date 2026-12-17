@@ -5,7 +5,7 @@
 //! `EqCnstr.compare`, and moved to the basis; `check` runs it per operator and propagates the
 //! equalities it finds. Also `src/Lean/Meta/Tactic/Grind/AC/DenoteExpr.lean`'s denotations, for the traces.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use crate::grind::ac::seq::{

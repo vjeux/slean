@@ -2,8 +2,8 @@
 //! Corporation, Apache 2.0): equality resolution, `∀ x y, f x = f (g y y) → g x y = y` to
 //! `∀ y, g (g y y) y = y`.
 //!
-//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and slean-meta's `MetaOps`;
+//! entries from export!.
 
 use crate::grind::handles::Res;
 use crate::grind::meta_calls::mk_eq_refl;

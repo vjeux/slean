@@ -3,8 +3,8 @@
 //! class, read off the E-graph's proof forest, with the congruence proofs its placeholder edges
 //! stand for.
 //!
-//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and slean-meta's `MetaOps`;
+//! entries from export!.
 
 use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{

@@ -1,9 +1,9 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Diseq.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0): disequality proofs from a congruent `c = d` known to be `False`.
 //! `getDiseqFor?`, which looks the equality up in the goal's congruence table (hashed through
-//! the E-graph), stays Lean's and is called through lean-calls.
+//! the E-graph), stays Lean's.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from export!.
+//! Safe code over lean-types handles; entries from export!.
 
 use crate::grind::handles::{Res, panic_m, throw_error};
 

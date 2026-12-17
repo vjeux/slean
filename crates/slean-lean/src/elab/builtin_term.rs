@@ -2074,8 +2074,7 @@ pub fn elab_include_str(
     elab_include_str_core(m, stx)
 }
 
-/// `withMacroExpansion before after k` specialized in `elabWithDeclName` (`TermElabM`; called
-/// through lean-calls).
+/// `withMacroExpansion before after k` specialized in `elabWithDeclName` (`TermElabM`).
 #[lean_obj::lean_export(
     "Lean.Elab.Term.withMacroExpansion._at_.Lean.Elab.Term.elabWithDeclName.spec_0._redArg",
     via = "Lean.Elab.Term.TermElabM",
@@ -2095,7 +2094,7 @@ pub fn with_macro_expansion_spec(
     )
 }
 
-/// `withSaveInfoContext x` specialized in `elabOpen` (`TermElabM`; called through lean-calls).
+/// `withSaveInfoContext x` specialized in `elabOpen` (`TermElabM`).
 #[lean_obj::lean_export(
     "Lean.Elab.withSaveInfoContext._at_.Lean.Elab.Term.elabOpen.spec_3._redArg",
     via = "Lean.Elab.Term.TermElabM",
@@ -2112,7 +2111,7 @@ pub fn with_save_info_context_spec(
     )
 }
 
-/// [`is_delayed_assigned_spec`] with lean-calls' signature (spec 016 FR54: Rust callers call it directly).
+/// [`is_delayed_assigned_spec`] with typed views (spec 016 FR54: Rust callers call it directly).
 pub fn is_delayed_assigned_typed(
     m: &mut lean_types::monad::TermM<'_>,
     mvar_id: &lean_types::lean::expr::MVarId,
@@ -2120,7 +2119,7 @@ pub fn is_delayed_assigned_typed(
     Ok(is_delayed_assigned_spec(m, lean_obj::Value::as_obj(mvar_id))?.unbox() == Some(1))
 }
 
-/// [`get_expr_mvar_assignment_spec`] with lean-calls' signature (spec 016 FR54).
+/// [`get_expr_mvar_assignment_spec`] with typed views (spec 016 FR54).
 pub fn get_expr_mvar_assignment_typed(
     m: &mut lean_types::monad::TermM<'_>,
     mvar_id: &lean_types::lean::expr::MVarId,
@@ -2132,8 +2131,7 @@ pub fn get_expr_mvar_assignment_typed(
         .map(lean_obj::Value::from_obj)
 }
 
-/// `mvarId.isDelayedAssigned` specialized in `elabSyntheticHole` (`TermElabM`; called through
-/// lean-calls): whether the metavariable context has a delayed assignment for it.
+/// `mvarId.isDelayedAssigned` specialized in `elabSyntheticHole` (`TermElabM`): whether the metavariable context has a delayed assignment for it.
 #[lean_obj::lean_export(
     "Lean.MVarId.isDelayedAssigned._at_.Lean.Elab.Term.elabSyntheticHole.spec_1",
     via = "Lean.Elab.Term.TermElabM",
@@ -2152,8 +2150,7 @@ pub fn is_delayed_assigned_spec(
     Ok(lean_obj::Obj::boxed(r as usize))
 }
 
-/// `getExprMVarAssignment? mvarId` specialized in `elabSyntheticHole` (`TermElabM`; called through
-/// lean-calls).
+/// `getExprMVarAssignment? mvarId` specialized in `elabSyntheticHole` (`TermElabM`).
 #[lean_obj::lean_export(
     "Lean.getExprMVarAssignment?._at_.Lean.Elab.Term.elabSyntheticHole.spec_0",
     via = "Lean.Elab.Term.TermElabM",
@@ -2174,7 +2171,7 @@ pub fn get_expr_mvar_assignment_spec(
     .into_obj())
 }
 
-/// `mvarId.assign val` specialized in `elabSyntheticHole` (`TermElabM`; called through lean-calls):
+/// `mvarId.assign val` specialized in `elabSyntheticHole` (`TermElabM`):
 /// the assignment inserted into the metavariable context.
 #[lean_obj::lean_export(
     "Lean.MVarId.assign._at_.Lean.Elab.Term.elabSyntheticHole.spec_2",
@@ -2204,7 +2201,7 @@ pub fn mvar_id_assign_spec<I: lean_obj::Value, V: lean_obj::Value>(
     Ok(lean_obj::Obj::boxed(0))
 }
 
-/// `panic msg` specialized in `elabValueOf` (`TermElabM`; called through lean-calls).
+/// `panic msg` specialized in `elabValueOf` (`TermElabM`).
 #[lean_obj::lean_export(
     "panic._at_.Lean.Elab.Term.elabValueOf.spec_1",
     via = "Lean.Elab.Term.TermElabM",

@@ -5,7 +5,7 @@
 //! `mkNonCommRingCnstr?`, `toOffsetTermCommRing?`, `toOffsetTermNonCommRing?`) stay Lean's and
 //! are reached through `RingM.run`/`NonCommRingM.run`.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::assert::{

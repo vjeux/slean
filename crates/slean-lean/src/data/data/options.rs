@@ -158,8 +158,8 @@ pub fn option_get_q(inst: Value_, opts: &Options, opt: &LeanOption<Obj>) -> LOpt
 pub fn option_get_obj(inst: Value_, opts: &Options, opt: &LeanOption<Obj>) -> Obj {
     options_get(inst, opts, opt.name(), opt.def_value())
 }
-/// `Option.get opts opt`, over any view of the value (spec 016 FR54: lean-calls' item is
-/// generic, the export glue instantiates `Obj`; the same objects).
+/// `Option.get opts opt`, over any view of the value (spec 016 FR54: callers hold typed views,
+/// the export glue instantiates `Obj`; the same objects).
 #[lean_obj::lean_export("Lean.Option.get", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed), red_arg_boxed, types(x1 = "lean_types::lean::data::kv_map::Value<lean_obj::Obj>", x3 = "&lean_types::lean::data::options::Option<lean_obj::Obj>"))]
 pub fn option_get<T: Value>(
     inst: lean_types::lean::data::kv_map::Value<T>,
@@ -173,7 +173,7 @@ pub fn option_get<T: Value>(
     ))
 }
 /// `Option.set opts opt val`.
-/// Over any view of the value (spec 016 FR54: lean-calls' item is generic, the export glue
+/// Over any view of the value (spec 016 FR54: callers hold typed views, the export glue
 /// instantiates `Obj`; the same objects).
 #[lean_obj::lean_export("Lean.Option.set", erased = [0], red_arg(x1, x2, x3, x4), types(x1 = "lean_types::lean::data::kv_map::Value<lean_obj::Obj>", x3 = "lean_types::lean::data::options::Option<lean_obj::Obj>", x4 = "lean_obj::Obj"))]
 pub fn option_set<T: Value>(

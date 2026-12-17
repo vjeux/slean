@@ -2,7 +2,7 @@
 //! `TacticM` (`getMainGoal`, `replaceMainGoal`, `focus`, ...), `admitGoal`, `done`, `tryTactic`,
 //! `tagUntaggedGoals` and `closeMainGoal`, over the `TacticM` layer ([`crate::tactic::runtime`]).
 //!
-//! Not ported yet, so the compiled originals run (through lean-calls, and as the module's
+//! Not ported yet, so the compiled originals run (as the module's
 //! forwarders once it swaps): `evalTactic` (snapshots, macro expansion, the elaborator
 //! attribute), `run`, the info-tree functions (`mkTacticInfo`, `withTacticInfoContext`,
 //! `saveTacticInfoForToken`), `closeUsingOrAdmit` and the message-log helpers, which need
@@ -1921,7 +1921,7 @@ pub mod exports {
         super::eval_tactic(t, stx)
     }
 
-    /// [`eval_tactic_export`] with lean-calls' signature (its unit result an object), for Rust callers
+    /// [`eval_tactic_export`] with its unit result an object, for Rust callers
     /// (spec 016 FR54).
     pub fn eval_tactic_obj(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<lean_obj::Obj> {
         eval_tactic_export(t, stx).map(|()| lean_obj::Obj::boxed(0))

@@ -4,7 +4,7 @@
 //! legacy normalizers (`legacySimpCore`, `legacyDSimpCore`, under `profileitM`) and the `Sym` ones
 //! (`symNorm`, `symSimpCore`, `symDSimpCore`, on slean-sym's `SimpM.run`/`DSimpM.run`).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use crate::grind::goal_types::push_new_fact_core;

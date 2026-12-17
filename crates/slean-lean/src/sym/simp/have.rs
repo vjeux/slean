@@ -4,8 +4,8 @@
 //! `simpLet`.
 //!
 //! `simpHave`, `simpHaveAndZetaUnused` and `simpLet'` take Rust closures; their compiled entries
-//! wrap the compiled ones they are given. Safe code over lean-types handles, calling compiled Lean
-//! through lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! wrap the compiled ones they are given. Safe code over lean-types handles;
+//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::core::rt::views::ExprExt;
 use crate::name;

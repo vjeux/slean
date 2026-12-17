@@ -3,7 +3,7 @@
 //! reification of int-module terms as linear expressions (other terms become variables), and its
 //! internalization hook.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::linear_m::{get_struct, run, set_term_struct_id};

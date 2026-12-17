@@ -3,7 +3,7 @@
 //! local-declaration cursor, the trace tag of the goal being worked on, and the queue of new raw
 //! facts.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use crate::core::rt::message::indent_expr;

@@ -3,7 +3,7 @@
 //! reading the default set.
 //!
 //! Safe code over
-//! lean-types handles, calling compiled Lean through lean-calls; its C entries are generated
+//! lean-types handles; its C entries are generated
 //! (`ports.txt`, `gen/exports.rs`).
 
 use crate::sym::simp::theorems::{get_simp_theorem_names_parts, mk_theorem_from_decl};

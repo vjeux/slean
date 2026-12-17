@@ -3,8 +3,8 @@
 //! (`ProofInstInfo`), for constants and local declarations, cached in `Sym.State`, and the
 //! preprocessing of types for pattern matching (`preprocessType`).
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls and slean-meta's telescopes; its C entries are generated (`ports.txt`,
+//! Safe code over lean-types handles and lean-containers, calling slean-meta's
+//! telescopes; its C entries are generated (`ports.txt`,
 //! `gen/exports.rs`).
 
 use crate::core::rt::views::ExprExt;

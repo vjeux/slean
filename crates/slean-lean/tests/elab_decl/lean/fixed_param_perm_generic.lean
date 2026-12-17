@@ -4,7 +4,7 @@ Differential test of `Lean.Elab.FixedParamPerm.forallTelescope`, generic over `[
 n] [Monad n]`, ported as `perm_forall_telescope_generic`
 (crates/slean-elab/src/pre_definition/fixed_params.rs). Each `SleanElabDecl` declaration is a Rust
 entry point (crates/slean-elab-decl/src/selftest.rs): the plain one runs the port on the caller's
-dictionaries, the `Orig` one calls the generic compiled symbol through lean-calls (which reaches the
+dictionaries, the `Orig` one calls the generic compiled symbol through an `import!` item (which reaches the
 port's generated entry: every port is on). A direct call would be specialized at its call site, so
 only these reach the generic code. Both run from the same state in `TermElabM` and in `StateRefT Nat
 MetaM`, bringing the fixed parameters of a function type into scope in the permutation's order, and

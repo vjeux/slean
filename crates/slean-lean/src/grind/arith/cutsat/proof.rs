@@ -9,8 +9,8 @@
 //! Every `(← …)` of a Lean `mkAppN` runs in source order here too: declarations get fresh free
 //! variables in that order.
 //!
-//! Safe code over IR's `CutsatProofM` handle, lean-types views and lean-containers, calling
-//! compiled Lean through lean-calls; entries from export!.
+//! Safe code over IR's `CutsatProofM` handle, lean-types views and lean-containers;
+//! entries from export!.
 
 use super::util::{
     at, denote_poly, dvd_throw_unexpected, eq_throw_unexpected, gcd_coeffs_prime, get, idx,
