@@ -585,10 +585,32 @@ fn walk(
                     (l, i, None)
                 } else {
                     let s = f.sig.ident.span().start();
+                    // Before the name's visibility when the invocation writes one
+                    // (`pub c_x "X" = …`): an attribute precedes it (a matcher's
+                    // `$(#[$m:meta])* $vis:vis $name:ident`).
+                    let col = cx.lines.get(s.line - 1).map_or(s.column, |l| {
+                        let before: String = l.chars().take(s.column).collect();
+                        let t = before.trim_end();
+                        let word_start = |b: usize| {
+                            t[..b]
+                                .chars()
+                                .last()
+                                .is_none_or(|c| !c.is_alphanumeric() && c != '_')
+                        };
+                        let vis = if t.ends_with(')') {
+                            t.rfind("pub(")
+                                .filter(|&b| word_start(b) && !t[b..t.len() - 1].contains(')'))
+                        } else {
+                            t.strip_suffix("pub")
+                                .map(str::len)
+                                .filter(|&b| word_start(b))
+                        };
+                        vis.map_or(s.column, |b| t[..b].chars().count())
+                    });
                     (
                         s.line,
                         String::new(),
-                        Some(inside(s).then_some((s.line, s.column))),
+                        Some(inside(s).then_some((s.line, col))),
                     )
                 };
                 // One site per `#[lean_export]` (a function may port several declarations: its
@@ -2860,6 +2882,46 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
+    /// spec 016 FR67: when the invocation writes the function's visibility before its name
+    /// (`lean_const! { pub c "X" = … }`), the attribute goes before the visibility, where a
+    /// matcher's `$(#[$m:meta])* $vis:vis $name:ident` reads it.
+    #[test]
+    fn an_attribute_goes_before_the_invocations_visibility() {
+        let root = std::env::temp_dir().join(format!("lean-vis-{}", std::process::id()));
+        let src = root.join("crates/c/src");
+        std::fs::create_dir_all(&src).unwrap();
+        let lib = src.join("lib.rs");
+        std::fs::write(
+            &lib,
+            "macro_rules! k {\n    ($(#[$m:meta])* $vis:vis $name:ident $lean:literal = $body:expr) => {\n        $(#[$m])* $vis fn $name() -> Obj { $body }\n    };\n}\n\nk! { pub c \"X.c\" = { todo!() } }\n",
+        )
+        .unwrap();
+        let dir = root.join("crates/c");
+        let c = scan(&dir).unwrap();
+        assert_eq!(c.fns[0].inline.as_ref().map(|i| i.at), Some(Some((7, 5))));
+        let edits = [(
+            c.fns[0].clone(),
+            ExportArgs {
+                lean: "X.c".into(),
+                ..Default::default()
+            },
+        )];
+        let texts = edited_texts(&edits, &[]).unwrap();
+        assert!(
+            texts[&lib]
+                .contains("k! { #[lean_obj::lean_export(\"X.c\")] pub c \"X.c\" = { todo!() } }"),
+            "{}",
+            texts[&lib]
+        );
+        let after = scan_overlay(&dir, &texts).unwrap();
+        let leans: Vec<(&str, &str)> = after
+            .exports()
+            .map(|f| (f.rust.as_str(), f.args().lean.as_str()))
+            .collect();
+        assert_eq!(leans, [("c", "X.c")]);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
     /// spec 016 FR69: a port list's `derived ::module` line reads as one port line per function that
     /// module's `#[derive(Lean..)]` items define, instantiated with the crate's runtime (an instance
     /// that is the closure over its method stays a generated derived function); a pending line's
@@ -2876,15 +2938,19 @@ mod tests {
         .unwrap();
         let rt = "crate::derive_rt::Rt";
         let text = "Lean.Foo = foo\n# --- derived ---\nderived ::lean_types::lean::message\n";
+        // The instance's method, then the enumeration's eliminators (stage 3b: `.elim` per
+        // constructor, generic in its motive and minor premise, and `ctorElim`).
+        let entries = "Lean.instBEqMessageSeverity.beq = ::lean_types::lean::message::lean_inst_beq_message_severity_beq::<crate::derive_rt::Rt>\nLean.MessageSeverity.information.elim = ::lean_types::lean::message::lean_message_severity_information_elim::<crate::derive_rt::Rt, _, _>\nLean.MessageSeverity.warning.elim = ::lean_types::lean::message::lean_message_severity_warning_elim::<crate::derive_rt::Rt, _, _>\nLean.MessageSeverity.error.elim = ::lean_types::lean::message::lean_message_severity_error_elim::<crate::derive_rt::Rt, _, _>\nLean.MessageSeverity.ctorElim = ::lean_types::lean::message::lean_message_severity_ctor_elim::<crate::derive_rt::Rt, _, _, _>\n";
         assert_eq!(
             expand_derived(&root, text, rt).unwrap(),
-            "Lean.Foo = foo\n# --- derived ---\nLean.instBEqMessageSeverity.beq = ::lean_types::lean::message::lean_inst_beq_message_severity_beq::<crate::derive_rt::Rt>\n"
+            format!("Lean.Foo = foo\n# --- derived ---\n{entries}")
         );
         let pending = "# pending (why): derived ::lean_types::lean::message\n";
-        assert_eq!(
-            expand_derived(&root, pending, rt).unwrap(),
-            "# pending (why): Lean.instBEqMessageSeverity.beq = ::lean_types::lean::message::lean_inst_beq_message_severity_beq::<crate::derive_rt::Rt>\n"
-        );
+        let pending_entries: String = entries
+            .lines()
+            .map(|l| format!("# pending (why): {l}\n"))
+            .collect();
+        assert_eq!(expand_derived(&root, pending, rt).unwrap(), pending_entries);
         std::fs::remove_dir_all(&root).unwrap();
     }
 

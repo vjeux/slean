@@ -39,10 +39,13 @@ pub fn boxed(n: usize) -> Obj {
 
 /// A generated constant (spec 016 FR70): `lean_const! { pub c_name "Lean.Name" = { ... } }`
 /// defines `pub fn c_name() -> Obj`, documented with the Lean name, whose value the block computes
-/// once, on first use, and keeps persistent (a [`LeanLazy`](crate::LeanLazy)).
+/// once, on first use, and keeps persistent (a [`LeanLazy`](crate::LeanLazy)). Attributes written
+/// before its visibility go on the function (an attributed crate's `#[lean_export]`, spec 016
+/// FR67).
 #[macro_export]
 macro_rules! lean_const {
-    ($vis:vis $name:ident $lean:literal = $body:expr) => {
+    ($(#[$m:meta])* $vis:vis $name:ident $lean:literal = $body:expr) => {
+        $(#[$m])*
         #[doc = concat!("`", $lean, "`")]
         $vis fn $name() -> $crate::Obj {
             static V: $crate::LeanLazy<$crate::Obj> = $crate::LeanLazy::new(|| $body);

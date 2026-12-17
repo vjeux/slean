@@ -380,6 +380,12 @@ pub(crate) fn forwarding_insertions(m: &Macro) -> Vec<((usize, usize), String)> 
                     while s > 0 {
                         let prev = &toks[s - 1];
                         let qualifier = match prev {
+                            // A metavariable (`$vis`): its tokens precede the item's `fn` too.
+                            TokenTree::Ident(_) if matches!(toks.get(s.wrapping_sub(2)), Some(TokenTree::Punct(d)) if d.as_char() == '$') =>
+                            {
+                                s -= 1;
+                                true
+                            }
                             TokenTree::Ident(q) => {
                                 matches!(
                                     q.to_string().as_str(),
@@ -431,12 +437,25 @@ pub(crate) fn forwarding_insertions(m: &Macro) -> Vec<((usize, usize), String)> 
                 {
                     // `$(#[$m:meta])*` right before: a `$`, a parenthesized group holding
                     // `#[…]`, and `*`.
-                    let forwarded = i >= 3
-                        && matches!(&toks[i - 1], TokenTree::Punct(s) if s.as_char() == '*')
-                        && matches!(&toks[i - 2], TokenTree::Group(g) if g.delimiter() == Delimiter::Parenthesis && g.stream().to_string().starts_with('#'))
-                        && matches!(&toks[i - 3], TokenTree::Punct(d) if d.as_char() == '$');
-                    let s = p.span().start();
-                    out.insert(n.to_string(), ((s.line, s.column), forwarded));
+                    let attrs_before = |j: usize| {
+                        j >= 3
+                            && matches!(&toks[j - 1], TokenTree::Punct(s) if s.as_char() == '*')
+                            && matches!(&toks[j - 2], TokenTree::Group(g) if g.delimiter() == Delimiter::Parenthesis && g.stream().to_string().starts_with('#'))
+                            && matches!(&toks[j - 3], TokenTree::Punct(d) if d.as_char() == '$')
+                    };
+                    // A visibility binding right before (`$vis:vis $name:ident`): attributes go
+                    // before it (nothing but an identifier, type or path may follow a `vis`).
+                    let vis = i >= 4
+                        && matches!(&toks[i - 1], TokenTree::Ident(v) if v == "vis")
+                        && matches!(&toks[i - 2], TokenTree::Punct(c) if c.as_char() == ':')
+                        && matches!(&toks[i - 3], TokenTree::Ident(_))
+                        && matches!(&toks[i - 4], TokenTree::Punct(d) if d.as_char() == '$');
+                    let (at, forwarded) = if vis {
+                        (toks[i - 4].span().start(), attrs_before(i - 4))
+                    } else {
+                        (p.span().start(), attrs_before(i))
+                    };
+                    out.insert(n.to_string(), ((at.line, at.column), forwarded));
                 }
             }
         }
@@ -556,5 +575,45 @@ mod tests {
             .collect();
         // `add1`: its doc and the forwarded attribute; `sub1`: none.
         assert_eq!(attrs, [2, 0]);
+    }
+
+    /// spec 016 FR67: a macro whose function's visibility is a binding (`$vis:vis $name:ident`,
+    /// as `lean_const!` was) learns to take the attributes before the visibility, in its matcher
+    /// and before `$vis fn` in its transcriber (nothing but an identifier, type or path may follow
+    /// a `vis`).
+    #[test]
+    fn a_visibility_binding_takes_the_attributes_before_it() {
+        let src = "macro_rules! k {\n    ($vis:vis $name:ident $lean:literal = $body:expr) => {\n        #[doc = $lean]\n        $vis fn $name() -> Obj { $body }\n    };\n}";
+        let ins = forwarding_insertions(&macro_of(src));
+        let mut text = src.to_string();
+        let starts: Vec<usize> = std::iter::once(0)
+            .chain(text.match_indices('\n').map(|(i, _)| i + 1))
+            .collect();
+        let mut at: Vec<(usize, String)> = ins
+            .iter()
+            .map(|((l, c), s)| (starts[l - 1] + c, s.clone()))
+            .collect();
+        at.sort_by_key(|(p, _)| std::cmp::Reverse(*p));
+        for (p, s) in at {
+            text.insert_str(p, &s);
+        }
+        assert!(
+            text.contains("($(#[$name_lean:meta])* $vis:vis $name:ident $lean:literal"),
+            "{text}"
+        );
+        assert!(
+            text.contains("#[doc = $lean]\n        $(#[$name_lean])* $vis fn $name()"),
+            "{text}"
+        );
+        let taught = macro_of(&text);
+        assert!(forwarding_insertions(&taught).is_empty());
+        let input: TokenStream =
+            syn::parse_str("#[lean_obj::lean_export(\"A.c\")] pub c \"A.c\" = { 1 }").unwrap();
+        let file: syn::File = syn::parse2(expand(&taught, &input).unwrap()).unwrap();
+        let syn::Item::Fn(f) = &file.items[0] else {
+            panic!("a function");
+        };
+        assert_eq!(f.attrs.len(), 2);
+        assert!(matches!(f.vis, syn::Visibility::Public(_)));
     }
 }
