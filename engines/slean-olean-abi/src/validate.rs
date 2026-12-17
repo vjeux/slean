@@ -16,8 +16,8 @@
 
 /// Lean's object tags and layouts (`lean.h`): slean-olean's.
 use slean_olean::image::{
-    TAG_CLOSURE as CLOSURE, TAG_MPZ as MPZ, TAG_PROMISE as PROMISE, TAG_REF as REF,
-    TAG_STRING as STRING, TAG_TASK as TASK, TAG_THUNK as THUNK,
+    TAG_CLOSURE as CLOSURE, TAG_MAX_CTOR as MAX_CTOR, TAG_MPZ as MPZ, TAG_PROMISE as PROMISE,
+    TAG_REF as REF, TAG_STRING as STRING, TAG_TASK as TASK, TAG_THUNK as THUNK,
 };
 use slean_olean::layout::{Layout, layout};
 
@@ -125,139 +125,254 @@ fn walk(
         &sorted[..]
     };
     let mut starts = Starts::with_len(len);
-    // A pointer word held by the object at `at`, which starts `at` bytes in: a scalar, or the
-    // start of an earlier object, or of a dependency's.
-    let pointer = |starts: &Starts, at: usize, v: u64, null_ok: bool| -> Result<(), String> {
-        if v & 1 == 1 {
-            return Ok(());
-        }
-        if v == 0 {
-            return if null_ok {
-                Ok(())
-            } else {
-                Err("a null pointer".into())
-            };
-        }
-        if let Some(off) = v.checked_sub(base).filter(|o| *o < len as u64) {
-            let off = off as usize;
-            return if off < at && starts.get(off) {
-                Ok(())
-            } else {
-                Err(format!(
-                    "a pointer to {v:#x}, not an earlier object of the region"
-                ))
-            };
-        }
-        // The dependency whose range holds `v` (sorted by base, disjoint).
-        let i = deps.partition_point(|d| d.base <= v);
-        if let Some(d) = i.checked_sub(1).map(|i| &deps[i])
-            && let Some(off) = v.checked_sub(d.base).filter(|o| *o < d.size)
-        {
-            let ok = match d.starts.as_deref() {
-                Some(s) => s.get(off as usize),
-                None => off % 8 == 0,
-            };
-            return if ok {
-                Ok(())
-            } else {
-                Err(format!(
-                    "a pointer to {v:#x}, not an object of a dependency region"
-                ))
-            };
-        }
-        Err(format!(
-            "a pointer to {v:#x}, outside the region and its dependencies"
-        ))
-    };
+    // The dependencies' ranges and object starts, for the check of a pointer into one (most of a
+    // `.olean.server` or `.olean.private` part's names and types are its `.olean`'s).
+    let views: Vec<(u64, u64, Option<&[u64]>)> = deps
+        .iter()
+        .map(|d| (d.base, d.size, d.starts.as_deref().map(|s| &s.words[..])))
+        .collect();
+    if check {
+        objects::<true>(data, base, deps, &views, policy, &mut starts)?;
+    } else {
+        objects::<false>(data, base, deps, &views, policy, &mut starts)?;
+    }
+    // The root, written last: any object of the region or of a dependency.
+    let root = u64_at(data, 0).expect("checked above");
+    if check && let Err(reason) = pointer(&starts, deps, base, len, len, root, false) {
+        return refuse(0, format!("the root: {reason}"));
+    }
+    Ok(starts)
+}
+
+/// Why the object at `offset` was refused (out of the walk's loop: it ends the walk).
+#[cold]
+#[inline(never)]
+fn refused(offset: usize, reason: String) -> Refused {
+    Refused { offset, reason }
+}
+
+/// The walk over a region's objects after its root slot (`CHECK`: their pointers checked too,
+/// against the region's earlier objects and its dependencies `deps`, whose ranges and object
+/// starts are `views`), recording where each starts in `starts`.
+fn objects<const CHECK: bool>(
+    data: &[u8],
+    base: u64,
+    deps: &[Dep],
+    views: &[(u64, u64, Option<&[u64]>)],
+    policy: Policy,
+    starts: &mut Starts,
+) -> Result<(), Refused> {
+    let len = data.len();
     let mut off = 8usize;
     while off < len {
         let Some(h) = data.get(off..off + 8) else {
-            return refuse(off, "a truncated object header".into());
+            return Err(refused(off, "a truncated object header".into()));
         };
-        let rc = i32::from_le_bytes(h[0..4].try_into().unwrap());
-        let tag = h[7];
+        let h = u64::from_le_bytes(h.try_into().unwrap());
         // Persistent objects only: a counted one would be freed into the region.
-        if rc != 0 {
-            return refuse(off, format!("an object with reference count {rc}"));
+        if h as u32 != 0 {
+            let rc = h as u32 as i32;
+            return Err(refused(off, format!("an object with reference count {rc}")));
         }
-        let field = |i: usize| u64_at(data, off + i);
-        // Code and mutable state only where the caller allows code.
-        if matches!(tag, CLOSURE | THUNK | TASK | REF | PROMISE) && !policy.allow_code {
-            return refuse(
-                off,
-                format!("an object with tag {tag} (code or mutable state) in a data region"),
-            );
-        }
-        // Its size and pointer words: Lean's layouts, slean-olean's (regions hold GMP bignums).
-        let Layout {
-            size: sz,
-            first,
-            count,
-            null_ok,
-        } = match layout(&data[off..], true) {
-            Ok(l) => l,
-            Err(reason) => return refuse(off, reason),
+        let tag = (h >> 56) as u8;
+        // Its size and pointer words. A constructor's, most of a region's objects, are its header's
+        // (as slean-olean's `layout` reads them); the others' are Lean's layouts, slean-olean's
+        // (regions hold GMP bignums), with their own invariants.
+        let (sz, first, count, null_ok) = if tag <= MAX_CTOR {
+            let cs_sz = (h >> 32) as u16 as usize;
+            let n = (h >> 48) as u8 as usize;
+            if cs_sz < 8 + 8 * n {
+                return Err(refused(
+                    off,
+                    format!("a constructor of size {cs_sz} with {n} fields"),
+                ));
+            }
+            (cs_sz, 8, n, false)
+        } else {
+            match other(data, off, tag, base, policy, CHECK) {
+                Ok(l) => (l.size, l.first, l.count, l.null_ok),
+                Err(reason) => return Err(refused(off, reason)),
+            }
         };
-        // Its own invariants beyond its layout.
-        match tag {
-            STRING => {
-                let (Some(n), Some(chars)) = (field(8), field(24)) else {
-                    return refuse(off, "a truncated string".into());
-                };
-                let Some(bytes) = data.get(off + 32..).and_then(|b| b.get(..n as usize)) else {
-                    return refuse(off, "a string past the end of the region".into());
-                };
-                let (text, nul) = bytes.split_at(bytes.len() - 1);
-                if nul != [0] {
-                    return refuse(off, "a string without its terminator".into());
-                }
-                let Ok(text) = std::str::from_utf8(text) else {
-                    return refuse(off, "a string that is not UTF-8".into());
-                };
-                // `m_length` counts characters: every byte that does not continue one.
-                let count = text.bytes().filter(|b| b & 0xC0 != 0x80).count() as u64;
-                if count != chars {
-                    return refuse(
-                        off,
-                        format!("a string of {count} characters claiming {chars}"),
-                    );
-                }
-            }
-            MPZ => {
-                let Some(digits) = field(16) else {
-                    return refuse(off, "a truncated bignum".into());
-                };
-                // The digits follow the object (its compacted layout).
-                if check && digits != base + off as u64 + 24 {
-                    return refuse(off, format!("a bignum whose digits are at {digits:#x}"));
-                }
-            }
-            _ => {}
-        }
         if sz < 8 || off.checked_add(sz).is_none_or(|e| e > len) {
-            return refuse(
+            return Err(refused(
                 off,
                 format!("an object of {sz} bytes past the end of the region"),
-            );
+            ));
         }
-        if check {
-            for i in 0..count {
-                let at = off + first + 8 * i;
-                let v = u64::from_le_bytes(data[at..at + 8].try_into().unwrap());
-                if let Err(reason) = pointer(&starts, off, v, null_ok) {
-                    return refuse(off, reason);
+        if CHECK && count > 0 {
+            // Inside the object: a layout's pointer words end by its size.
+            let Some(fields) = data.get(off + first..off + first + 8 * count) else {
+                return Err(refused(
+                    off,
+                    "pointer words past the end of the object".into(),
+                ));
+            };
+            // An earlier object's word index is below this one's.
+            let before = (off >> 3) as u64;
+            for w in fields.as_chunks::<8>().0 {
+                let v = u64::from_le_bytes(*w);
+                // A scalar, or the start of an earlier object of the region, or (outside the
+                // region) of a dependency's object: checked here, the others (null, or refused)
+                // by `pointer`, which says why.
+                let rel = v.wrapping_sub(base);
+                if v & 1 == 1
+                    || starts_at(&starts.words, rel, before)
+                    || (rel >= len as u64 && in_dependency(views, v))
+                {
+                    continue;
+                }
+                if let Err(reason) = pointer(starts, deps, base, len, off, v, null_ok) {
+                    return Err(refused(off, reason));
                 }
             }
         }
         starts.set(off);
         off += sz.next_multiple_of(8);
     }
-    // The root, written last: any object of the region or of a dependency.
-    let root = u64_at(data, 0).expect("checked above");
-    if check && let Err(reason) = pointer(&starts, len, root, false) {
-        return refuse(0, format!("the root: {reason}"));
+    Ok(())
+}
+
+/// The layout of the object with tag `tag` (not a constructor) at `off`, its own invariants checked
+/// ([`invariants`]): code and mutable state only where `policy` allows code.
+#[inline(never)]
+fn other(
+    data: &[u8],
+    off: usize,
+    tag: u8,
+    base: u64,
+    policy: Policy,
+    check: bool,
+) -> Result<Layout, String> {
+    if matches!(tag, CLOSURE | THUNK | TASK | REF | PROMISE) && !policy.allow_code {
+        return Err(format!(
+            "an object with tag {tag} (code or mutable state) in a data region"
+        ));
     }
-    Ok(starts)
+    let l = layout(&data[off..], true)?;
+    invariants(data, off, tag, base, check)?;
+    Ok(l)
+}
+
+/// Whether an object starts `rel` bytes into a region whose object starts are `words`, among its
+/// first `words_below` words: `rel` rotated right by 3 bits is the word index when `rel` is a
+/// multiple of 8 and is past every index when it is not, so that one comparison checks both.
+#[inline(always)]
+fn starts_at(words: &[u64], rel: u64, words_below: u64) -> bool {
+    let w = rel.rotate_right(3);
+    w < words_below
+        && words
+            .get((w >> 6) as usize)
+            .is_some_and(|x| x >> (w & 63) & 1 != 0)
+}
+
+/// Whether `v` is the start of an object of the dependency among `views` (base, size, object
+/// starts; none for a region vouched for without a walk, whose aligned addresses all count; sorted
+/// by base) whose range would hold it: the last one starting at or before it, as [`pointer`]
+/// picks it.
+#[inline(always)]
+fn in_dependency(views: &[(u64, u64, Option<&[u64]>)], v: u64) -> bool {
+    let Some(&(b, size, starts)) = views.iter().rev().find(|d| d.0 <= v) else {
+        return false;
+    };
+    let rel = v - b;
+    match starts {
+        Some(words) => starts_at(words, rel, size.div_ceil(8)),
+        None => rel < size && rel % 8 == 0,
+    }
+}
+
+/// A pointer word `v` held by the object at `at` (`at` bytes into the region's data section of
+/// `len` bytes written at `base`; `len` for the root): a scalar, or (`null_ok`) null, or the start
+/// of an earlier object of the region, or of an object of a dependency in `deps` (sorted by base).
+fn pointer(
+    starts: &Starts,
+    deps: &[Dep],
+    base: u64,
+    len: usize,
+    at: usize,
+    v: u64,
+    null_ok: bool,
+) -> Result<(), String> {
+    if v & 1 == 1 {
+        return Ok(());
+    }
+    if v == 0 {
+        return if null_ok {
+            Ok(())
+        } else {
+            Err("a null pointer".into())
+        };
+    }
+    if let Some(off) = v.checked_sub(base).filter(|o| *o < len as u64) {
+        let off = off as usize;
+        return if off < at && starts.get(off) {
+            Ok(())
+        } else {
+            Err(format!(
+                "a pointer to {v:#x}, not an earlier object of the region"
+            ))
+        };
+    }
+    // The dependency whose range holds `v` (sorted by base, disjoint).
+    let i = deps.partition_point(|d| d.base <= v);
+    if let Some(d) = i.checked_sub(1).map(|i| &deps[i])
+        && let Some(off) = v.checked_sub(d.base).filter(|o| *o < d.size)
+    {
+        let ok = match d.starts.as_deref() {
+            Some(s) => s.get(off as usize),
+            None => off % 8 == 0,
+        };
+        return if ok {
+            Ok(())
+        } else {
+            Err(format!(
+                "a pointer to {v:#x}, not an object of a dependency region"
+            ))
+        };
+    }
+    Err(format!(
+        "a pointer to {v:#x}, outside the region and its dependencies"
+    ))
+}
+
+/// The invariants of the object with tag `tag` at `off` beyond its layout: a string's terminator,
+/// UTF-8 and character count; a bignum's digits right after it (`check`: the region at its base).
+fn invariants(data: &[u8], off: usize, tag: u8, base: u64, check: bool) -> Result<(), String> {
+    let field = |i: usize| u64_at(data, off + i);
+    match tag {
+        STRING => {
+            let (Some(n), Some(chars)) = (field(8), field(24)) else {
+                return Err("a truncated string".into());
+            };
+            let Some(bytes) = data.get(off + 32..).and_then(|b| b.get(..n as usize)) else {
+                return Err("a string past the end of the region".into());
+            };
+            let (text, nul) = bytes.split_at(bytes.len() - 1);
+            if nul != [0] {
+                return Err("a string without its terminator".into());
+            }
+            let Ok(text) = std::str::from_utf8(text) else {
+                return Err("a string that is not UTF-8".into());
+            };
+            // `m_length` counts characters: every byte that does not continue one.
+            let count = text.bytes().filter(|b| b & 0xC0 != 0x80).count() as u64;
+            if count != chars {
+                return Err(format!("a string of {count} characters claiming {chars}"));
+            }
+        }
+        MPZ => {
+            let Some(digits) = field(16) else {
+                return Err("a truncated bignum".into());
+            };
+            // The digits follow the object (its compacted layout).
+            if check && digits != base + off as u64 + 24 {
+                return Err(format!("a bignum whose digits are at {digits:#x}"));
+            }
+        }
+        _ => {}
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -440,6 +555,79 @@ mod tests {
         r.word(1);
         r.word(1);
         assert!(check(&r.root(a)).unwrap_err().reason.contains("capacity"));
+    }
+
+    /// spec 017 FR22: a pointer must be a multiple of 8 bytes from its region's base: one 4 bytes
+    /// into an earlier object (whose 8-byte word starts an object), into a dependency's object or
+    /// into a dependency taken without its object starts is refused, as is an object pointing at
+    /// itself; the same pointers aligned are taken.
+    #[test]
+    fn misaligned_and_self_pointers_are_refused() {
+        let mut r = Region::new();
+        let s = r.string("abc");
+        let c = r.ctor(0, &[s + 4]);
+        assert!(check(&r.root(c)).is_err());
+        let mut r = Region::new();
+        let s = r.string("abc");
+        let c = r.ctor(0, &[s]);
+        assert!(check(&r.root(c)).is_ok());
+        let mut r = Region::new();
+        let c = r.addr();
+        r.header(8, 1, 0);
+        r.word(c);
+        assert!(check(&r.root(c)).is_err());
+        let mut dep = Region::new();
+        let ds = dep.string("dep");
+        let dep_data = dep.root(ds);
+        let dep_starts = check(&dep_data).unwrap();
+        let other = BASE + 0x100_0000;
+        let mk = |target: u64| {
+            let mut r = Region::new();
+            let _ = r.ctor(0, &[]);
+            let c = r.ctor(0, &[target]);
+            let mut data = r.root(c);
+            // The region at `other`: rebase its own pointers (only the root is one).
+            data[..8].copy_from_slice(&(c - BASE + other).to_le_bytes());
+            data
+        };
+        for starts in [Some(std::sync::Arc::new(dep_starts)), None] {
+            let deps = [Dep {
+                base: BASE,
+                size: dep_data.len() as u64,
+                starts,
+            }];
+            assert!(validate(&mk(ds), other, &deps, Policy::DATA).is_ok());
+            assert!(validate(&mk(ds + 4), other, &deps, Policy::DATA).is_err());
+            assert!(validate(&mk(ds + 2), other, &deps, Policy::DATA).is_err());
+        }
+    }
+
+    /// spec 017 FR22: a pointer into the region's own range must reach one of its earlier objects,
+    /// even where a dependency's range overlaps it and has an object there (a relocated region
+    /// moves every pointer into its range).
+    #[test]
+    fn a_pointer_into_the_region_is_checked_against_the_region_alone() {
+        let mut dep = Region::new();
+        let _ = dep.ctor(0, &[]);
+        let ds = dep.string("dep");
+        let dep_data = dep.root(ds);
+        let dep_starts = check(&dep_data).unwrap();
+        assert_eq!(ds, BASE + 16);
+        let deps = [Dep {
+            base: BASE,
+            size: dep_data.len() as u64,
+            starts: Some(std::sync::Arc::new(dep_starts)),
+        }];
+        // The region at the same base: an object over 8..24, then one pointing at 16.
+        let mut r = Region::new();
+        let a = r.addr();
+        r.header(16, 0, 0);
+        r.word(0);
+        let c = r.ctor(0, &[ds]);
+        let data = r.root(c);
+        let err = validate(&data, BASE, &deps, Policy::DATA).unwrap_err();
+        assert!(err.reason.contains("not an earlier object"), "{err:?}");
+        let _ = a;
     }
 
     /// spec 017 FR22: a pointer into a dependency region must reach one of its object starts; an
