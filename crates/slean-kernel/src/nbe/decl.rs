@@ -740,6 +740,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         &mut self.tc
     }
 
+    /// Counts the definitions the evaluation-based checker unfolds from now on, by constant
+    /// (Lean's `diagnostics`, spec 014 FR15).
+    pub fn count_unfolds(&mut self) {
+        self.vk.diag_unfolds = Some(Default::default());
+    }
+
+    /// The unfoldings counted since [`Worker::count_unfolds`], which stops counting, and the
+    /// evaluation-based checker's overlay of the store, which holds their names.
+    pub fn take_unfolds(&mut self) -> (Vec<(NameId, u64)>, &slean_term::Local<'a>) {
+        let counts = self.vk.diag_unfolds.take().unwrap_or_default();
+        (counts.into_iter().collect(), &self.vk.st)
+    }
+
     /// Lean's `add_inductive` for the inductive declaration `decode` writes into the reference
     /// port's overlay (spec 014 FR9, FR15): the port builds the constants the block generates,
     /// which it returns, and the evaluation-based checker decides on copies of the block's terms

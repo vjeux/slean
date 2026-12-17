@@ -1,8 +1,8 @@
 //! slean-kernel on `addDecl` and the kernel queries (spec 014 FR15, FR29): the slean-term kernel that
 //! decides definitional equality by evaluation checks a declaration the elaborator adds, and its
-//! port of Lean's type checker decides what that one declines or does not handle: an inductive block,
-//! the quotient package, a declaration under `diagnostics`, Lean's exception for a rejection (spec
-//! 014 FR31), `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check`, and on a Lean version whose
+//! port of Lean's type checker decides what that one declines or does not handle: an inductive block's
+//! generated terms, the quotient package, Lean's exception for a rejection (spec 014 FR31),
+//! `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check`, and on a Lean version whose
 //! kernel rules differ from the evaluation-based kernel's (v4.37) every declaration
 //! ([`add_checked`]). An accepted declaration is added without checking. With
 //! `SLEAN_LOG=fast-kernel-all[=<file>]`, every declaration decided gets a line ([`add_checked`]),
@@ -241,8 +241,8 @@ fn check_caught(env: &Environment, d: &LDecl) -> Verdict {
 /// slean-kernel decides every declaration, in a batch elaboration (`lean` on one file, spec 010
 /// FR17) as in a long-lived process (the language server's file workers, `--run`, the REPL,
 /// Lake): its evaluation-based kernel, and its port of Lean's type checker for an inductive
-/// block, the quotient package, `diagnostics`, Lean's exceptions and whatever the evaluation-based
-/// kernel declines. A declaration's own terms go with its check, loaded constants come without
+/// block's generated terms, the quotient package, Lean's exceptions and whatever the
+/// evaluation-based kernel declines. A declaration's own terms go with its check, loaded constants come without
 /// their values, and the stores are pooled across threads and bounded ([`with_known`]).
 ///
 /// spec 036 FR3: on a Lean version whose kernel rules differ from the evaluation-based kernel's,
@@ -307,40 +307,36 @@ fn decide(
             crate::exception::KernelError::DeterministicTimeout,
         ));
     }
-    // Under `diagnostics`, the port checks the declaration, counting its unfoldings as Lean's
-    // kernel counts them (spec 014 FR15).
-    if env.get_diag().is_enabled() {
-        if matches!(kind, DeclKind::Inductive | DeclKind::Quot) {
-            return inductive(env, d, true);
-        }
-        return match port_check(env, d, kind, true) {
-            Ok(Port::Accepts(counts)) => {
-                let diag = with_unfolds(env, &counts);
-                env.add_unchecked(d).map(|e| e.set_diag(&diag))
-            }
-            Ok(Port::Rejects(ex)) => Err(ex),
-            Err(why) => declined(env, d, &why),
-        };
-    }
+    // Under `diagnostics`, the check counts the definitions it unfolds (spec 014 FR15; their
+    // counts are the evaluation-based kernel's, spec 001 DEC-6).
+    let diag = env.get_diag().is_enabled();
     // A cancelled check stops as Lean's kernel stops one (spec 014 FR15).
     if crate::interrupt::cancel_requested() {
         return Err(Box::new(crate::exception::KernelError::Interrupted));
     }
-    // slean-kernel's own speculative check, valid for this environment.
-    if let Some(e) = speculated() {
+    // slean-kernel's own speculative check, valid for this environment (which counted nothing).
+    if !diag && let Some(e) = speculated() {
         return Ok(e);
     }
     if matches!(kind, DeclKind::Inductive | DeclKind::Quot) {
-        return inductive(env, d, false);
+        return inductive(env, d, diag);
     }
     if !evaluation_kernel_decides() {
         return by_port(env, d);
     }
     DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
+    UNFOLDS.with(|u| *u.borrow_mut() = diag.then(Vec::new));
     let v = check_caught(env, d);
+    let counts = UNFOLDS.with(|u| u.borrow_mut().take());
     DEPTH_LIMIT.with(|c| c.set(None));
     match v {
-        Verdict::Accept => env.add_unchecked(d),
+        Verdict::Accept => match counts {
+            Some(counts) => {
+                let diag = with_unfolds(env, &counts);
+                env.add_unchecked(d).map(|e| e.set_diag(&diag))
+            }
+            None => env.add_unchecked(d),
+        },
         // spec 014 FR31: the fast kernel's rejection is the verdict, reported from its check.
         Verdict::Reject(m) => Err(rejection(env, d, &m)),
         Verdict::Refused(m) => Err(crate::exception::other(env, &m)),
@@ -354,6 +350,14 @@ fn decide(
 /// kernel would stop at its first step.
 fn heartbeats_spent() -> bool {
     crate::interrupt::heartbeat_budget().is_some_and(|max| crate::interrupt::ticks() >= max)
+}
+
+/// Unfolding counts by constant of `st`, with Lean's names, in the order of the names.
+fn named_counts(st: &impl Terms, counts: &[(NameId, u64)]) -> Vec<(Name, u64)> {
+    let mut counts = counts.to_vec();
+    counts.sort_unstable();
+    let mut enc = Enc::new(st);
+    counts.into_iter().map(|(n, k)| (enc.name(n), k)).collect()
 }
 
 /// The diagnostics of `env` with `counts`, the unfoldings of a check, recorded.
@@ -478,8 +482,8 @@ fn info_cval(c: &LInfo) -> &LConstantVal {
 fn by_port(env: &Environment, d: &LDecl) -> R<Environment> {
     // The port's loads need no margin under the recursion limit.
     DEPTH_LIMIT.with(|c| c.set(None));
-    match port_check(env, d, decl_kind(d), false) {
-        Ok(Port::Accepts(_)) => env.add_unchecked(d),
+    match port_check(env, d, decl_kind(d)) {
+        Ok(Port::Accepts) => env.add_unchecked(d),
         Ok(Port::Rejects(ex)) => Err(ex),
         Err(why) => declined(env, d, &why),
     }
@@ -499,8 +503,8 @@ fn declined(env: &Environment, d: &LDecl, why: &str) -> R<Environment> {
     ))
 }
 
-/// An inductive block or the quotient package, checked by slean-kernel's port and its generated
-/// constants added (with `unfolds`, its unfoldings counted as Lean's kernel counts them).
+/// An inductive block or the quotient package, checked by slean-kernel and its generated constants
+/// added (with `unfolds`, the definitions its checks unfold counted).
 fn inductive(env: &Environment, d: &LDecl, unfolds: bool) -> R<Environment> {
     DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
     let r = nbe_inductive_caught(env, d, unfolds);
@@ -1464,6 +1468,9 @@ impl Drop for Known {
 }
 
 thread_local! {
+    /// Under Lean's `diagnostics`, the definitions the current check unfolded, by constant: `Some`
+    /// (empty) asks the check to count them (spec 014 FR15).
+    static UNFOLDS: std::cell::RefCell<Option<Vec<(Name, u64)>>> = const { std::cell::RefCell::new(None) };
     /// The last check's time decoding, setting up its worker and checking, in milliseconds (for
     /// `SLEAN_LOG=fast-kernel-all`).
     static PHASES: std::cell::Cell<[f64; 3]> = const { std::cell::Cell::new([0.0; 3]) };
@@ -1694,12 +1701,21 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                     setup.set(t1.elapsed());
                     // The declaration's constants, decoded into the worker's overlay at orders 1..
                     // (index 0 is never checked), and gone with the check.
+                    let count = UNFOLDS.with(|u| u.borrow().is_some());
+                    if count {
+                        w.count_unfolds();
+                    }
                     let r = w.check_decoded(|local| {
                         let (own, _) = decode_own_into(d, theorems, local, &depth);
                         let mut decls = vec![own[0].clone()];
                         decls.extend(own);
                         decls
                     });
+                    if count {
+                        let (counts, st) = w.take_unfolds();
+                        let named = named_counts(st, &counts);
+                        UNFOLDS.with(|u| *u.borrow_mut() = Some(named));
+                    }
                     (r, Some(w.into_buffers()), None)
     };
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
@@ -2592,10 +2608,9 @@ enum IndOutcome {
     Declined(String),
 }
 
-/// Checks the inductive declaration `d` (or the quotient package) with slean-kernel's port and adds the
+/// Checks the inductive declaration `d` (or the quotient package) with slean-kernel and adds the
 /// constants it generates (spec 014 FR15), on this thread: Lean objects are made here. With
-/// `unfolds`, the check's unfoldings go to the environment's diagnostics, counted as Lean's kernel
-/// counts them.
+/// `unfolds`, the definitions both its checkers unfold go to the environment's diagnostics.
 fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
     let kind = decl_kind(d);
     if kind == DeclKind::Quot && env.is_quot_initialized() {
@@ -2653,9 +2668,10 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                 Some(crate::interrupt::cancel_requested),
             );
             lean_limits(w.port());
+            // Under diagnostics, both checkers count the definitions they unfold (spec 014 FR15).
             if unfolds {
                 w.port().unfolds = Some(FxHashMap::default());
-                w.port().v4_36_rec_order = true;
+                w.count_unfolds();
             }
             // The block's metadata, for the generated constants that hold it (a constructor's type
             // with a `match`, its recursor's minor premise).
@@ -2674,12 +2690,14 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             };
             let r = if kind == DeclKind::Quot {
                 w.port().add_quot()
-            } else if unfolds {
-                // Diagnostics count the unfoldings as Lean's kernel makes them: the port's.
-                w.port().add_inductive_decoded(decode)
             } else {
                 w.add_inductive_decoded(decode)
             };
+            let mut counts: Option<Vec<(Name, u64)>> = None;
+            if unfolds {
+                let (c, st) = w.take_unfolds();
+                counts = Some(named_counts(st, &c));
+            }
             let tc = w.port();
             // Past one of Lean's kernel's limits, its exception (spec 014 FR31); the port counts its
             // recursion depth as Lean's kernel does.
@@ -2712,12 +2730,11 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                         if kind == DeclKind::Quot {
                             out.mark_quot_initialized_pub();
                         }
-                        if let Some(counts) = tc.unfolds.take() {
-                            let mut counts: Vec<(NameId, u64)> = counts.into_iter().collect();
-                            counts.sort_unstable();
-                            let counts: Vec<(Name, u64)> =
-                                counts.into_iter().map(|(n, k)| (enc.name(n), k)).collect();
-                            out = out.set_diag(&with_unfolds(env, &counts));
+                        if let Some(port) = tc.unfolds.take() {
+                            let port: Vec<(NameId, u64)> = port.into_iter().collect();
+                            let mut all = counts.take().unwrap_or_default();
+                            all.extend(named_counts(&tc.st, &port));
+                            out = out.set_diag(&with_unfolds(env, &all));
                         }
                         IndOutcome::Added(out)
                     }
@@ -2781,8 +2798,8 @@ fn nbe_inductive_caught(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutco
 /// `add(d, false)`, the addition without checking (`addDeclWithoutChecking`, and the elaborator's
 /// additions of what it already checked): a declaration is only added to the environment, except an
 /// inductive block and the quotient package, which Lean's kernel checks and generates the constants
-/// of either way (`add_inductive`, `add_quot`): slean-kernel's port does, as on `addDecl` (spec 014
-/// FR15), counting its unfoldings under `diagnostics`.
+/// of either way (`add_inductive`, `add_quot`): slean-kernel does, as on `addDecl` (spec 014 FR15),
+/// counting the definitions it unfolds under `diagnostics`.
 pub(crate) fn add_unchecked(env: &Environment, d: &LDecl) -> R<Environment> {
     if matches!(decl_kind(d), DeclKind::Inductive | DeclKind::Quot) {
         return inductive(env, d, env.get_diag().is_enabled());
@@ -3085,16 +3102,14 @@ fn out_of_stack(e: &slean_kernel::tc::KernelError) -> bool {
 
 /// What slean-kernel's reference port made of a declaration ([`port_check`]).
 enum Port {
-    /// Accepted, with the unfoldings Lean's kernel counts under `diagnostics` (by constant),
-    /// when asked for.
-    Accepts(Vec<(Name, u64)>),
+    /// Accepted.
+    Accepts,
     /// Rejected, with Lean's exception.
     Rejects(Box<crate::exception::KernelError>),
 }
 
-/// slean-kernel's reference port's check of `d`; with `unfolds`, its unfoldings counted as Lean's
-/// kernel counts them under `diagnostics` (its reductions in v4.36's order, as the counts are).
-fn port_check(env: &Environment, d: &LDecl, kind: DeclKind, unfolds: bool) -> Result<Port, String> {
+/// slean-kernel's reference port's check of `d`.
+fn port_check(env: &Environment, d: &LDecl, kind: DeclKind) -> Result<Port, String> {
     with_known(|known| {
         let skip = match prepare(known, env, d) {
             Ok(skip) => skip,
@@ -3128,10 +3143,6 @@ fn port_check(env: &Environment, d: &LDecl, kind: DeclKind, unfolds: bool) -> Re
             let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
             tc.set_stack_room(room);
             lean_limits(&mut tc);
-            if unfolds {
-                tc.unfolds = Some(FxHashMap::default());
-                tc.v4_36_rec_order = true;
-            }
             // The declaration's terms, their objects and metadata kept for the report.
             let mut by_id: FxHashMap<ExprId, Expr> = FxHashMap::default();
             let mut kvs: Vec<Obj> = Vec::new();
@@ -3165,14 +3176,7 @@ fn port_check(env: &Environment, d: &LDecl, kind: DeclKind, unfolds: bool) -> Re
                 return Ok(Port::Rejects(timeout));
             }
             let e = match r {
-                Ok(()) => {
-                    let mut counts: Vec<(NameId, u64)> =
-                        tc.unfolds.take().unwrap_or_default().into_iter().collect();
-                    counts.sort_unstable();
-                    let mut enc = Enc::new(&tc.st);
-                    let counts = counts.into_iter().map(|(n, k)| (enc.name(n), k)).collect();
-                    return Ok(Port::Accepts(counts));
-                }
+                Ok(()) => return Ok(Port::Accepts),
                 Err(e) => e,
             };
             if out_of_stack(&e) {

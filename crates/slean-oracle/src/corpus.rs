@@ -2539,6 +2539,19 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
             );
             Status::Fail
         }
+    } else if s.setup_error.is_none()
+        && r.setup_error.is_none()
+        && s.exit == r.exit
+        && crate::normalize::kernel_comparison(&r.output, &s.output)
+            == crate::normalize::KernelComparison::KernelWording
+    {
+        // spec 040 FR45 (spec 001 FR4, DEC-6): the kernel's error wording and its `diagnostics`
+        // counters don't fail a test, as they don't fail one of Lean's suite.
+        res.detail = format!(
+            "the kernel's error wording or its diagnostics counters differ (spec 040 FR45; - reference, + slean):\n{}",
+            crate::normalize::line_diff(&r.output, &s.output, 60)
+        );
+        Status::Pass
     } else {
         res.detail = if let Some(e) = &s.setup_error {
             format!("a setup step fails: {e}")
