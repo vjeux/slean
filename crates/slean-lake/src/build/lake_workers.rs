@@ -74,8 +74,13 @@ pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
     let cwd = std::env::current_dir().ok()?;
     let req = request(id, args, &cwd.to_string_lossy(), &env);
     match exchange(&mut worker, &req, id) {
-        Exchange::Ran(ran) => {
-            checkin(worker);
+        Exchange::Ran(ran, retire) => {
+            if retire {
+                drop(worker);
+                lost();
+            } else {
+                checkin(worker);
+            }
             Some(ran)
         }
         Exchange::Declined => {
@@ -172,7 +177,8 @@ pub fn request(id: u64, args: &[String], cwd: &str, env: &[(String, String)]) ->
 }
 
 enum Exchange {
-    Ran(Ran),
+    /// What the module's `lean` did, and whether the worker ends now.
+    Ran(Ran, bool),
     Declined,
     Broken,
 }
@@ -194,6 +200,7 @@ fn exchange(w: &mut Worker, req: &str, id: u64) -> Exchange {
             exit,
             stdout,
             stderr,
+            retire,
         }) => {
             let mut read = |len: usize| -> Option<Vec<u8>> {
                 let mut b = vec![0u8; len];
@@ -201,11 +208,14 @@ fn exchange(w: &mut Worker, req: &str, id: u64) -> Exchange {
                 Some(b)
             };
             match (read(stdout), read(stderr)) {
-                (Some(stdout), Some(stderr)) => Exchange::Ran(Ran {
-                    exit,
-                    stdout,
-                    stderr,
-                }),
+                (Some(stdout), Some(stderr)) => Exchange::Ran(
+                    Ran {
+                        exit,
+                        stdout,
+                        stderr,
+                    },
+                    retire,
+                ),
                 _ => Exchange::Broken,
             }
         }
@@ -216,11 +226,13 @@ fn exchange(w: &mut Worker, req: &str, id: u64) -> Exchange {
 /// An answer's line, for the request `id`.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Answer {
-    /// The exit code and the lengths of the outputs that follow.
+    /// The exit code, the lengths of the outputs that follow, and whether the worker ends after
+    /// this answer (its memory budget is spent).
     Ran {
         exit: u32,
         stdout: usize,
         stderr: usize,
+        retire: bool,
     },
     Declined,
 }
@@ -239,5 +251,6 @@ pub fn answer(line: &str, id: u64) -> Option<Answer> {
         exit: u32::try_from(v.get("exit")?.as_i64()?).ok()?,
         stdout: len("stdout")?,
         stderr: len("stderr")?,
+        retire: v.get("retire").and_then(serde_json::Value::as_bool) == Some(true),
     })
 }

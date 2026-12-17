@@ -354,6 +354,10 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The failures `slean check --olean` lists (default 50).",
     ),
     e(
+        "lake-worker-rss-mib",
+        "The anonymous memory (MiB) past which a `lake build` worker retires after its answer (spec 031 FR66; default 8192): every run's imported environment stays in it.",
+    ),
+    e(
         "lake-workers",
         "N: slean's `lake build` runs its modules' `lean` in N workers (`lean --lake-worker`) rather than one new process each (spec 031 FR66; an A/B switch until the corpus decides).",
     ),

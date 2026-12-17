@@ -8,7 +8,8 @@ mod lake_workers;
 use lake_workers::{Answer, answer, request};
 
 /// spec 031 FR66: a request carries the command line, the directory and the variables; an
-/// answer is the exit code and the outputs' lengths, or a decline, for its request only.
+/// answer is the exit code, the outputs' lengths and whether the worker retires, or a decline, for
+/// its request only.
 #[test]
 fn requests_and_answers_are_one_json_line_each() {
     let r = request(
@@ -27,7 +28,21 @@ fn requests_and_answers_are_one_json_line_each() {
         Some(Answer::Ran {
             exit: 1,
             stdout: 3,
-            stderr: 0
+            stderr: 0,
+            retire: false
+        })
+    );
+    // A worker past its memory budget ends after its answer.
+    assert_eq!(
+        answer(
+            r#"{"id": 7, "exit": 0, "stdout": 0, "stderr": 0, "retire": true}"#,
+            7
+        ),
+        Some(Answer::Ran {
+            exit: 0,
+            stdout: 0,
+            stderr: 0,
+            retire: true
         })
     );
     assert_eq!(

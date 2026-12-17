@@ -724,6 +724,16 @@ pub fn write_file_atomically(
     }
 }
 
+/// spec 031 FR66: whether [`shell_main`] returns its exit code at its end instead of ending the
+/// process there (`lean --lake-worker`, which runs one module's `lean` after another in one
+/// process). Set once, by the worker at its start.
+static RETURNS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// spec 031 FR66: from now on, [`shell_main`] returns its exit code at its end.
+pub fn return_at_the_end() {
+    RETURNS.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// `shellMain args opts` (`lean_shell_main`): `lean`'s main after option processing.
 pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResult<u32> {
     let lean_opts = crate::data::data::options::merge_by(
@@ -933,7 +943,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
     }
     lean_calls::lean::util::profile::display_cumulative_profiling_times();
     let code = if env_q.get().is_some() { 0 } else { 1 };
-    if sh::has_address_sanitizer(unit()) {
+    if sh::has_address_sanitizer(unit()) || RETURNS.load(std::sync::atomic::Ordering::Relaxed) {
         Ok(code)
     } else {
         // When not using the address/leak sanitizer, we interrupt execution without garbage
