@@ -429,7 +429,10 @@ pub fn inst_hashable_origin_lam(a: &Obj) -> u64 {
 }
 
 /// `instBEqOrigin`.
-#[lean_obj::lean_export("Lean.Meta.Grind.instBEqOrigin")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instBEqOrigin",
+    module = "Lean.Meta.Tactic.Grind.Theorems"
+)]
 pub fn inst_beq_origin() -> Obj {
     static V: lean_obj::LeanLazy<Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(origin_beq_closure()));
@@ -437,7 +440,10 @@ pub fn inst_beq_origin() -> Obj {
 }
 
 /// `instHashableOrigin`.
-#[lean_obj::lean_export("Lean.Meta.Grind.instHashableOrigin")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instHashableOrigin",
+    module = "Lean.Meta.Tactic.Grind.Theorems"
+)]
 pub fn inst_hashable_origin() -> Obj {
     static V: lean_obj::LeanLazy<Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(origin_hash_closure()));

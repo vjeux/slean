@@ -952,7 +952,7 @@ pub mod coe_constants {
         InlineView::text(TextView::from_obj(v)).into_obj()
     }
     /// `instCoeTextViewInlineView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeTextViewInlineView")]
+    #[lean_obj::lean_export("Lean.Doc.instCoeTextViewInlineView", module = "Lean.DocString.View")]
     pub fn inst_coe_text() -> Obj {
         paps::text().into_obj()
     }
@@ -963,7 +963,7 @@ pub mod coe_constants {
         InlineView::emph(EmphView::from_obj(v)).into_obj()
     }
     /// `instCoeEmphViewInlineView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeEmphViewInlineView")]
+    #[lean_obj::lean_export("Lean.Doc.instCoeEmphViewInlineView", module = "Lean.DocString.View")]
     pub fn inst_coe_emph() -> Obj {
         paps::emph().into_obj()
     }
@@ -974,7 +974,7 @@ pub mod coe_constants {
         InlineView::bold(BoldView::from_obj(v)).into_obj()
     }
     /// `instCoeBoldViewInlineView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeBoldViewInlineView")]
+    #[lean_obj::lean_export("Lean.Doc.instCoeBoldViewInlineView", module = "Lean.DocString.View")]
     pub fn inst_coe_bold() -> Obj {
         paps::bold().into_obj()
     }
@@ -985,7 +985,7 @@ pub mod coe_constants {
         InlineView::code(CodeView::from_obj(v)).into_obj()
     }
     /// `instCoeCodeViewInlineView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeCodeViewInlineView")]
+    #[lean_obj::lean_export("Lean.Doc.instCoeCodeViewInlineView", module = "Lean.DocString.View")]
     pub fn inst_coe_code() -> Obj {
         paps::code().into_obj()
     }
@@ -996,7 +996,7 @@ pub mod coe_constants {
         InlineView::math(MathView::from_obj(v)).into_obj()
     }
     /// `instCoeMathViewInlineView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeMathViewInlineView")]
+    #[lean_obj::lean_export("Lean.Doc.instCoeMathViewInlineView", module = "Lean.DocString.View")]
     pub fn inst_coe_math() -> Obj {
         paps::math().into_obj()
     }
@@ -1007,7 +1007,7 @@ pub mod coe_constants {
         InlineView::link(LinkView::from_obj(v)).into_obj()
     }
     /// `instCoeLinkViewInlineView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeLinkViewInlineView")]
+    #[lean_obj::lean_export("Lean.Doc.instCoeLinkViewInlineView", module = "Lean.DocString.View")]
     pub fn inst_coe_link() -> Obj {
         paps::link().into_obj()
     }
@@ -1018,7 +1018,7 @@ pub mod coe_constants {
         InlineView::image(ImageView::from_obj(v)).into_obj()
     }
     /// `instCoeImageViewInlineView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeImageViewInlineView")]
+    #[lean_obj::lean_export("Lean.Doc.instCoeImageViewInlineView", module = "Lean.DocString.View")]
     pub fn inst_coe_image() -> Obj {
         paps::image().into_obj()
     }
@@ -1029,7 +1029,10 @@ pub mod coe_constants {
         InlineView::footnote(FootnoteView::from_obj(v)).into_obj()
     }
     /// `instCoeFootnoteViewInlineView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeFootnoteViewInlineView")]
+    #[lean_obj::lean_export(
+        "Lean.Doc.instCoeFootnoteViewInlineView",
+        module = "Lean.DocString.View"
+    )]
     pub fn inst_coe_footnote() -> Obj {
         paps::footnote().into_obj()
     }
@@ -1040,7 +1043,10 @@ pub mod coe_constants {
         InlineView::linebreak(LinebreakView::from_obj(v)).into_obj()
     }
     /// `instCoeLinebreakViewInlineView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeLinebreakViewInlineView")]
+    #[lean_obj::lean_export(
+        "Lean.Doc.instCoeLinebreakViewInlineView",
+        module = "Lean.DocString.View"
+    )]
     pub fn inst_coe_linebreak() -> Obj {
         paps::linebreak().into_obj()
     }
@@ -1051,7 +1057,7 @@ pub mod coe_constants {
         InlineView::role(RoleView::from_obj(v)).into_obj()
     }
     /// `instCoeRoleViewInlineView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeRoleViewInlineView")]
+    #[lean_obj::lean_export("Lean.Doc.instCoeRoleViewInlineView", module = "Lean.DocString.View")]
     pub fn inst_coe_role() -> Obj {
         paps::role().into_obj()
     }
@@ -1062,7 +1068,7 @@ pub mod coe_constants {
         BlockView::para(ParaView::from_obj(v)).into_obj()
     }
     /// `instCoeParaViewBlockView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeParaViewBlockView")]
+    #[lean_obj::lean_export("Lean.Doc.instCoeParaViewBlockView", module = "Lean.DocString.View")]
     pub fn inst_coe_para() -> Obj {
         paps::para().into_obj()
     }
@@ -1073,7 +1079,10 @@ pub mod coe_constants {
         BlockView::ul(UnorderedListView::from_obj(v)).into_obj()
     }
     /// `instCoeUnorderedListViewBlockView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeUnorderedListViewBlockView")]
+    #[lean_obj::lean_export(
+        "Lean.Doc.instCoeUnorderedListViewBlockView",
+        module = "Lean.DocString.View"
+    )]
     pub fn inst_coe_unordered_list() -> Obj {
         paps::unordered_list().into_obj()
     }
@@ -1084,7 +1093,10 @@ pub mod coe_constants {
         BlockView::ol(OrderedListView::from_obj(v)).into_obj()
     }
     /// `instCoeOrderedListViewBlockView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeOrderedListViewBlockView")]
+    #[lean_obj::lean_export(
+        "Lean.Doc.instCoeOrderedListViewBlockView",
+        module = "Lean.DocString.View"
+    )]
     pub fn inst_coe_ordered_list() -> Obj {
         paps::ordered_list().into_obj()
     }
@@ -1095,7 +1107,10 @@ pub mod coe_constants {
         BlockView::dl(DescListView::from_obj(v)).into_obj()
     }
     /// `instCoeDescListViewBlockView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeDescListViewBlockView")]
+    #[lean_obj::lean_export(
+        "Lean.Doc.instCoeDescListViewBlockView",
+        module = "Lean.DocString.View"
+    )]
     pub fn inst_coe_desc_list() -> Obj {
         paps::desc_list().into_obj()
     }
@@ -1106,7 +1121,10 @@ pub mod coe_constants {
         BlockView::blockquote(BlockquoteView::from_obj(v)).into_obj()
     }
     /// `instCoeBlockquoteViewBlockView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeBlockquoteViewBlockView")]
+    #[lean_obj::lean_export(
+        "Lean.Doc.instCoeBlockquoteViewBlockView",
+        module = "Lean.DocString.View"
+    )]
     pub fn inst_coe_blockquote() -> Obj {
         paps::blockquote().into_obj()
     }
@@ -1117,7 +1135,10 @@ pub mod coe_constants {
         BlockView::codeblock(CodeBlockView::from_obj(v)).into_obj()
     }
     /// `instCoeCodeBlockViewBlockView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeCodeBlockViewBlockView")]
+    #[lean_obj::lean_export(
+        "Lean.Doc.instCoeCodeBlockViewBlockView",
+        module = "Lean.DocString.View"
+    )]
     pub fn inst_coe_code_block() -> Obj {
         paps::code_block().into_obj()
     }
@@ -1128,7 +1149,10 @@ pub mod coe_constants {
         BlockView::directive(DirectiveView::from_obj(v)).into_obj()
     }
     /// `instCoeDirectiveViewBlockView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeDirectiveViewBlockView")]
+    #[lean_obj::lean_export(
+        "Lean.Doc.instCoeDirectiveViewBlockView",
+        module = "Lean.DocString.View"
+    )]
     pub fn inst_coe_directive() -> Obj {
         paps::directive().into_obj()
     }
@@ -1139,7 +1163,7 @@ pub mod coe_constants {
         BlockView::command(CommandView::from_obj(v)).into_obj()
     }
     /// `instCoeCommandViewBlockView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeCommandViewBlockView")]
+    #[lean_obj::lean_export("Lean.Doc.instCoeCommandViewBlockView", module = "Lean.DocString.View")]
     pub fn inst_coe_command() -> Obj {
         paps::command().into_obj()
     }
@@ -1150,7 +1174,7 @@ pub mod coe_constants {
         BlockView::header(HeaderView::from_obj(v)).into_obj()
     }
     /// `instCoeHeaderViewBlockView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeHeaderViewBlockView")]
+    #[lean_obj::lean_export("Lean.Doc.instCoeHeaderViewBlockView", module = "Lean.DocString.View")]
     pub fn inst_coe_header() -> Obj {
         paps::header().into_obj()
     }
@@ -1161,7 +1185,7 @@ pub mod coe_constants {
         BlockView::link_ref(LinkRefView::from_obj(v)).into_obj()
     }
     /// `instCoeLinkRefViewBlockView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeLinkRefViewBlockView")]
+    #[lean_obj::lean_export("Lean.Doc.instCoeLinkRefViewBlockView", module = "Lean.DocString.View")]
     pub fn inst_coe_link_ref() -> Obj {
         paps::link_ref().into_obj()
     }
@@ -1172,7 +1196,10 @@ pub mod coe_constants {
         BlockView::footnote_ref(FootnoteRefView::from_obj(v)).into_obj()
     }
     /// `instCoeFootnoteRefViewBlockView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeFootnoteRefViewBlockView")]
+    #[lean_obj::lean_export(
+        "Lean.Doc.instCoeFootnoteRefViewBlockView",
+        module = "Lean.DocString.View"
+    )]
     pub fn inst_coe_footnote_ref() -> Obj {
         paps::footnote_ref().into_obj()
     }
@@ -1183,7 +1210,10 @@ pub mod coe_constants {
         BlockView::metadata(MetadataView::from_obj(v)).into_obj()
     }
     /// `instCoeMetadataViewBlockView`.
-    #[lean_obj::lean_export("Lean.Doc.instCoeMetadataViewBlockView")]
+    #[lean_obj::lean_export(
+        "Lean.Doc.instCoeMetadataViewBlockView",
+        module = "Lean.DocString.View"
+    )]
     pub fn inst_coe_metadata() -> Obj {
         paps::metadata().into_obj()
     }
@@ -1337,7 +1367,7 @@ pub mod getters {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.UnorderedListItemView.of._closed_5._boxed_const_1")] pub c_l_lean_doc_unorderedlistitemview_of_closed_5_boxed_const_1 "Lean.Doc.UnorderedListItemView.of._closed_5._boxed_const_1" = { let x_1 = 43u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.UnorderedListItemView.of._closed_6._boxed_const_1")] pub c_l_lean_doc_unorderedlistitemview_of_closed_6_boxed_const_1 "Lean.Doc.UnorderedListItemView.of._closed_6._boxed_const_1" = { let x_1 = 45u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.UnorderedListItemView.of._closed_7._boxed_const_1")] pub c_l_lean_doc_unorderedlistitemview_of_closed_7_boxed_const_1 "Lean.Doc.UnorderedListItemView.of._closed_7._boxed_const_1" = { let x_1 = 42u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.UnorderedListItemView.of._closed_5._boxed_const_1", module = "Lean.DocString.View")] pub c_l_lean_doc_unorderedlistitemview_of_closed_5_boxed_const_1 "Lean.Doc.UnorderedListItemView.of._closed_5._boxed_const_1" = { let x_1 = 43u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.UnorderedListItemView.of._closed_6._boxed_const_1", module = "Lean.DocString.View")] pub c_l_lean_doc_unorderedlistitemview_of_closed_6_boxed_const_1 "Lean.Doc.UnorderedListItemView.of._closed_6._boxed_const_1" = { let x_1 = 45u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.UnorderedListItemView.of._closed_7._boxed_const_1", module = "Lean.DocString.View")] pub c_l_lean_doc_unorderedlistitemview_of_closed_7_boxed_const_1 "Lean.Doc.UnorderedListItemView.of._closed_7._boxed_const_1" = { let x_1 = 42u32; boxed(x_1 as usize) } }
 }

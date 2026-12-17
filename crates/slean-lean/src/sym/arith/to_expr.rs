@@ -227,25 +227,37 @@ fn to_expr_inst(
 }
 
 /// `instance : ToExpr Power`: `ofPower`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.instToExprPower")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instToExprPower",
+    module = "Lean.Meta.Sym.Arith.ToExpr"
+)]
 pub fn inst_to_expr_power() -> lean_types::lean::to_expr::ToExpr<lean_obj::Obj> {
     to_expr_inst(inst_paps::of_power(), POWER.get())
 }
 
 /// `instance : ToExpr Mon`: `ofMon`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.instToExprMon")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instToExprMon",
+    module = "Lean.Meta.Sym.Arith.ToExpr"
+)]
 pub fn inst_to_expr_mon() -> lean_types::lean::to_expr::ToExpr<lean_obj::Obj> {
     to_expr_inst(inst_paps::of_mon(), MON.get())
 }
 
 /// `instance : ToExpr Poly`: `ofPoly`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.instToExprPoly")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instToExprPoly",
+    module = "Lean.Meta.Sym.Arith.ToExpr"
+)]
 pub fn inst_to_expr_poly() -> lean_types::lean::to_expr::ToExpr<lean_obj::Obj> {
     to_expr_inst(inst_paps::of_poly(), POLY.get())
 }
 
 /// `instance : ToExpr CommRing.Expr`: `ofRingExpr`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.instToExprExpr")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instToExprExpr",
+    module = "Lean.Meta.Sym.Arith.ToExpr"
+)]
 pub fn inst_to_expr_expr() -> lean_types::lean::to_expr::ToExpr<lean_obj::Obj> {
     to_expr_inst(inst_paps::of_ring_expr(), COMM_RING_EXPR.get())
 }

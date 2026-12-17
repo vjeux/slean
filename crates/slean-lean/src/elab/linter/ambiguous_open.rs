@@ -11,7 +11,10 @@ use lean_types::prelude::*;
 use crate::core::rt::names::name;
 
 /// `linter.ambiguousOpen : Option Bool` (`defValue := true`).
-#[lean_obj::lean_export("Lean.Linter.linter.ambiguousOpen")]
+#[lean_obj::lean_export(
+    "Lean.Linter.linter.ambiguousOpen",
+    module = "Lean.Linter.AmbiguousOpen"
+)]
 pub fn linter_ambiguous_open() -> LeanOption<Boxed<bool>> {
     LeanOption::mk(name(&["linter", "ambiguousOpen"]), Boxed::new(true))
 }

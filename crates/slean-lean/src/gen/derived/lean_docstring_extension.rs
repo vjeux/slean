@@ -9,7 +9,10 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.VersoModuleDocs.instReprSnippet`, from its IR.
-#[lean_obj::lean_export("Lean.VersoModuleDocs.instReprSnippet")]
+#[lean_obj::lean_export(
+    "Lean.VersoModuleDocs.instReprSnippet",
+    module = "Lean.DocString.Extension"
+)]
 pub fn lean_verso_module_docs_inst_repr_snippet() -> lean_obj::Obj {
     K_L_LEAN_VERSOMODULEDOCS_INSTREPRSNIPPET.get().clone()
 }

@@ -10,7 +10,8 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 lean_types::lean_items! {
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.1563348410._hygCtx._hyg.8`: `deriving TypeName`'s name of `Lean.Doc.Data.Tactic`.
 #[lean_obj::lean_export(
-    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.1563348410._hygCtx._hyg.8"
+    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.1563348410._hygCtx._hyg.8",
+    module = "Lean.Elab.DocString.Builtin"
 )]
 pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_1563348410_hyg_ctx_hyg_8() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -22,7 +23,8 @@ pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_1563348410_hyg_ctx_h
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.1741536020._hygCtx._hyg.10`: `deriving TypeName`'s name of `Lean.Doc.Data.Syntax`.
 #[lean_obj::lean_export(
-    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.1741536020._hygCtx._hyg.10"
+    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.1741536020._hygCtx._hyg.10",
+    module = "Lean.Elab.DocString.Builtin"
 )]
 pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_1741536020_hyg_ctx_hyg_10() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -34,7 +36,8 @@ pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_1741536020_hyg_ctx_h
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.2108039916._hygCtx._hyg.8`: `deriving TypeName`'s name of `Lean.Doc.Data.SyntaxCat`.
 #[lean_obj::lean_export(
-    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.2108039916._hygCtx._hyg.8"
+    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.2108039916._hygCtx._hyg.8",
+    module = "Lean.Elab.DocString.Builtin"
 )]
 pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_2108039916_hyg_ctx_hyg_8() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -46,7 +49,8 @@ pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_2108039916_hyg_ctx_h
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.264819094._hygCtx._hyg.15`: `deriving TypeName`'s name of `Lean.Doc.Data.LeanBlock`.
 #[lean_obj::lean_export(
-    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.264819094._hygCtx._hyg.15"
+    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.264819094._hygCtx._hyg.15",
+    module = "Lean.Elab.DocString.Builtin"
 )]
 pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_264819094_hyg_ctx_hyg_15() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -58,7 +62,8 @@ pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_264819094_hyg_ctx_hy
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3070054517._hygCtx._hyg.15`: `deriving TypeName`'s name of `Lean.Doc.Data.SetOption`.
 #[lean_obj::lean_export(
-    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3070054517._hygCtx._hyg.15"
+    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3070054517._hygCtx._hyg.15",
+    module = "Lean.Elab.DocString.Builtin"
 )]
 pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3070054517_hyg_ctx_hyg_15() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -70,7 +75,8 @@ pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3070054517_hyg_ctx_h
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3165776479._hygCtx._hyg.10`: `deriving TypeName`'s name of `Lean.Doc.Data.Option`.
 #[lean_obj::lean_export(
-    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3165776479._hygCtx._hyg.10"
+    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3165776479._hygCtx._hyg.10",
+    module = "Lean.Elab.DocString.Builtin"
 )]
 pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3165776479_hyg_ctx_hyg_10() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -82,7 +88,8 @@ pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3165776479_hyg_ctx_h
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3372342900._hygCtx._hyg.8`: `deriving TypeName`'s name of `Lean.Doc.Data.Attribute`.
 #[lean_obj::lean_export(
-    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3372342900._hygCtx._hyg.8"
+    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3372342900._hygCtx._hyg.8",
+    module = "Lean.Elab.DocString.Builtin"
 )]
 pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3372342900_hyg_ctx_hyg_8() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -94,7 +101,8 @@ pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3372342900_hyg_ctx_h
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3430689252._hygCtx._hyg.8`: `deriving TypeName`'s name of `Lean.Doc.Data.ConvTactic`.
 #[lean_obj::lean_export(
-    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3430689252._hygCtx._hyg.8"
+    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3430689252._hygCtx._hyg.8",
+    module = "Lean.Elab.DocString.Builtin"
 )]
 pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3430689252_hyg_ctx_hyg_8() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -106,7 +114,8 @@ pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3430689252_hyg_ctx_h
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3817989530._hygCtx._hyg.14`: `deriving TypeName`'s name of `Lean.Doc.Data.Local`.
 #[lean_obj::lean_export(
-    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3817989530._hygCtx._hyg.14"
+    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3817989530._hygCtx._hyg.14",
+    module = "Lean.Elab.DocString.Builtin"
 )]
 pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3817989530_hyg_ctx_hyg_14() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -118,7 +127,8 @@ pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3817989530_hyg_ctx_h
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3992687814._hygCtx._hyg.8`: `deriving TypeName`'s name of `Lean.Doc.Data.Attributes`.
 #[lean_obj::lean_export(
-    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3992687814._hygCtx._hyg.8"
+    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3992687814._hygCtx._hyg.8",
+    module = "Lean.Elab.DocString.Builtin"
 )]
 pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3992687814_hyg_ctx_hyg_8() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -130,7 +140,8 @@ pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3992687814_hyg_ctx_h
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.933202971._hygCtx._hyg.15`: `deriving TypeName`'s name of `Lean.Doc.Data.LeanTerm`.
 #[lean_obj::lean_export(
-    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.933202971._hygCtx._hyg.15"
+    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.933202971._hygCtx._hyg.15",
+    module = "Lean.Elab.DocString.Builtin"
 )]
 pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_933202971_hyg_ctx_hyg_15() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -142,7 +153,8 @@ pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_933202971_hyg_ctx_hy
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.975656928._hygCtx._hyg.8`: `deriving TypeName`'s name of `Lean.Doc.Data.ModuleName`.
 #[lean_obj::lean_export(
-    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.975656928._hygCtx._hyg.8"
+    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.975656928._hygCtx._hyg.8",
+    module = "Lean.Elab.DocString.Builtin"
 )]
 pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_975656928_hyg_ctx_hyg_8() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -154,7 +166,8 @@ pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_975656928_hyg_ctx_hy
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.984454940._hygCtx._hyg.8`: `deriving TypeName`'s name of `Lean.Doc.Data.Const`.
 #[lean_obj::lean_export(
-    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.984454940._hygCtx._hyg.8"
+    "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.984454940._hygCtx._hyg.8",
+    module = "Lean.Elab.DocString.Builtin"
 )]
 pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_984454940_hyg_ctx_hyg_8() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -166,7 +179,8 @@ pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_984454940_hyg_ctx_hy
 }
 /// `_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.805460910._hygCtx._hyg.7`: `deriving TypeName`'s name of `_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.NoInfo`.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.805460910._hygCtx._hyg.7"
+    "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.805460910._hygCtx._hyg.7",
+    module = "Lean.Elab.DocString.Builtin"
 )]
 pub fn _private_lean_elab_doc_string_builtin_0_lean_doc_inst_impl_lean_elab_doc_string_builtin_805460910_hyg_ctx_hyg_7() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -184,7 +198,10 @@ pub fn _private_lean_elab_doc_string_builtin_0_lean_doc_inst_impl_lean_elab_doc_
         lean_obj::LString::new("Doc")), lean_obj::LString::new("NoInfo"))
 }
 /// `_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.instTypeNameNoInfo`: `deriving TypeName`'s name of `_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.NoInfo`.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.instTypeNameNoInfo")]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.instTypeNameNoInfo",
+    module = "Lean.Elab.DocString.Builtin"
+)]
 pub fn _private_lean_elab_doc_string_builtin_0_lean_doc_inst_type_name_no_info() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(

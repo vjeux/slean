@@ -10,7 +10,8 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 lean_types::lean_items! {
 /// `Lean.Elab.Command.instImpl._@.Lean.Elab.Command.1415735107._hygCtx._hyg.22`: `deriving TypeName`'s name of `Lean.Elab.Command.MacroExpandedSnapshot`.
 #[lean_obj::lean_export(
-    "Lean.Elab.Command.instImpl._@.Lean.Elab.Command.1415735107._hygCtx._hyg.22"
+    "Lean.Elab.Command.instImpl._@.Lean.Elab.Command.1415735107._hygCtx._hyg.22",
+    module = "Lean.Elab.Command"
 )]
 pub fn lean_elab_command_inst_impl_lean_elab_command_1415735107_hyg_ctx_hyg_22() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(

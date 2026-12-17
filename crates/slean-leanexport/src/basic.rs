@@ -781,7 +781,10 @@ pub fn kv_map_to_json(kvs: lean_types::lean::data::kv_map::KVMap) -> Json {
 
 /// `exportMetadata`: the `meta` line (exporter `lean4export` 3.1.0, format 3.1.0, and Lean's
 /// version and githash).
-#[lean_obj::lean_export("_private.LeanExport.Basic.0.LeanExport.exportMetadata")]
+#[lean_obj::lean_export(
+    "_private.LeanExport.Basic.0.LeanExport.exportMetadata",
+    module = "LeanExport.Basic"
+)]
 pub fn export_metadata() -> Json {
     let s = |x: &str| Json::str(LString::new(x));
     let lean_meta = mk_obj(vec![

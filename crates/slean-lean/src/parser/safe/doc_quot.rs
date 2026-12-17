@@ -160,47 +160,47 @@ lean_obj::import! {
 // Token kinds
 
 /// `versoTextKind`.
-#[lean_obj::lean_export("Lean.Doc.versoTextKind")]
+#[lean_obj::lean_export("Lean.Doc.versoTextKind", module = "Lean.DocString.Syntax")]
 pub fn verso_text_kind() -> Name {
     dn("versoText")
 }
 /// `versoRefKind`.
-#[lean_obj::lean_export("Lean.Doc.versoRefKind")]
+#[lean_obj::lean_export("Lean.Doc.versoRefKind", module = "Lean.DocString.Syntax")]
 pub fn verso_ref_kind() -> Name {
     dn("versoRef")
 }
 /// `versoLinkUrlKind`.
-#[lean_obj::lean_export("Lean.Doc.versoLinkUrlKind")]
+#[lean_obj::lean_export("Lean.Doc.versoLinkUrlKind", module = "Lean.DocString.Syntax")]
 pub fn verso_link_url_kind() -> Name {
     dn("versoLinkUrl")
 }
 /// `versoLinkRefUrlKind`.
-#[lean_obj::lean_export("Lean.Doc.versoLinkRefUrlKind")]
+#[lean_obj::lean_export("Lean.Doc.versoLinkRefUrlKind", module = "Lean.DocString.Syntax")]
 pub fn verso_link_ref_url_kind() -> Name {
     dn("versoLinkRefUrl")
 }
 /// `versoImageAltKind`.
-#[lean_obj::lean_export("Lean.Doc.versoImageAltKind")]
+#[lean_obj::lean_export("Lean.Doc.versoImageAltKind", module = "Lean.DocString.Syntax")]
 pub fn verso_image_alt_kind() -> Name {
     dn("versoImageAlt")
 }
 /// `versoCodeKind`.
-#[lean_obj::lean_export("Lean.Doc.versoCodeKind")]
+#[lean_obj::lean_export("Lean.Doc.versoCodeKind", module = "Lean.DocString.Syntax")]
 pub fn verso_code_kind() -> Name {
     dn("versoCode")
 }
 /// `versoCodeLineKind`.
-#[lean_obj::lean_export("Lean.Doc.versoCodeLineKind")]
+#[lean_obj::lean_export("Lean.Doc.versoCodeLineKind", module = "Lean.DocString.Syntax")]
 pub fn verso_code_line_kind() -> Name {
     dn("versoCodeLine")
 }
 /// `versoCodeBlockKind`.
-#[lean_obj::lean_export("Lean.Doc.versoCodeBlockKind")]
+#[lean_obj::lean_export("Lean.Doc.versoCodeBlockKind", module = "Lean.DocString.Syntax")]
 pub fn verso_code_block_kind() -> Name {
     dn("versoCodeBlock")
 }
 /// `parseFailureKind`.
-#[lean_obj::lean_export("Lean.Doc.parseFailureKind")]
+#[lean_obj::lean_export("Lean.Doc.parseFailureKind", module = "Lean.DocString.Syntax")]
 pub fn parse_failure_kind() -> Name {
     dn("parseFailure")
 }
@@ -347,14 +347,20 @@ fn raw_token(scan: fn(&ParserContext, ParserState) -> ParserState) -> Parser {
 
 static BULLET_ATOM: LeanLazy<Parser> = LeanLazy::new(|| raw_token(bullet_scan));
 /// `bulletAtom`: an unordered list item's marker as one atom.
-#[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.bulletAtom")]
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.bulletAtom",
+    module = "Lean.DocString.Syntax"
+)]
 pub fn bullet_atom() -> Parser {
     on_first_use(&BULLET_ATOM)
 }
 
 static NUMBER_ATOM: LeanLazy<Parser> = LeanLazy::new(|| raw_token(number_scan));
 /// `numberAtom`: an ordered list item's marker as one atom.
-#[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.numberAtom")]
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.numberAtom",
+    module = "Lean.DocString.Syntax"
+)]
 pub fn number_atom() -> Parser {
     on_first_use(&NUMBER_ATOM)
 }
@@ -380,7 +386,10 @@ static METADATA_CONTENTS: LeanLazy<Parser> = LeanLazy::new(|| {
 
 /// `metadataContentsLit`: the fields of a structure instance, with `%%%` a token while they are
 /// read.
-#[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.metadataContentsLit")]
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.metadataContentsLit",
+    module = "Lean.DocString.Syntax"
+)]
 pub fn metadata_contents_lit() -> Parser {
     let add_token = Closure::from_fn_with(Vec::new(), 1, |_, mut args| {
         let core = ParserContextCore::from_obj(args.pop().expect("the parser context"));
@@ -421,7 +430,7 @@ static HEADER_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
     )
 });
 /// `headerMarker`.
-#[lean_obj::lean_export("Lean.Doc.Parser.headerMarker")]
+#[lean_obj::lean_export("Lean.Doc.Parser.headerMarker", module = "Lean.DocString.Syntax")]
 pub fn header_marker() -> Parser {
     on_first_use(&HEADER_MARKER)
 }
@@ -442,7 +451,7 @@ static LIST_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
     )
 });
 /// `listMarker`.
-#[lean_obj::lean_export("Lean.Doc.Parser.listMarker")]
+#[lean_obj::lean_export("Lean.Doc.Parser.listMarker", module = "Lean.DocString.Syntax")]
 pub fn list_marker() -> Parser {
     on_first_use(&LIST_MARKER)
 }
@@ -456,7 +465,10 @@ static UNORDERED_LIST_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
     )
 });
 /// `unorderedListMarker`.
-#[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.unorderedListMarker")]
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.unorderedListMarker",
+    module = "Lean.DocString.Syntax"
+)]
 pub fn unordered_list_marker() -> Parser {
     on_first_use(&UNORDERED_LIST_MARKER)
 }
@@ -470,7 +482,10 @@ static ORDERED_LIST_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
     )
 });
 /// `orderedListMarker`.
-#[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.orderedListMarker")]
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.orderedListMarker",
+    module = "Lean.DocString.Syntax"
+)]
 pub fn ordered_list_marker() -> Parser {
     on_first_use(&ORDERED_LIST_MARKER)
 }
@@ -483,7 +498,10 @@ static DESC_ITEM_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
     ))
 });
 /// `descItemMarker`: the `:` that introduces a description list item.
-#[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.descItemMarker")]
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.descItemMarker",
+    module = "Lean.DocString.Syntax"
+)]
 pub fn desc_item_marker() -> Parser {
     on_first_use(&DESC_ITEM_MARKER)
 }
@@ -495,28 +513,28 @@ fn run_node(name: &str, ch: char) -> Parser {
 
 static EMPH_DELIMITER: LeanLazy<Parser> = LeanLazy::new(|| run_node("emphDelimiter", '_'));
 /// `emphDelimiter`.
-#[lean_obj::lean_export("Lean.Doc.Parser.emphDelimiter")]
+#[lean_obj::lean_export("Lean.Doc.Parser.emphDelimiter", module = "Lean.DocString.Syntax")]
 pub fn emph_delimiter() -> Parser {
     on_first_use(&EMPH_DELIMITER)
 }
 
 static BOLD_DELIMITER: LeanLazy<Parser> = LeanLazy::new(|| run_node("boldDelimiter", '*'));
 /// `boldDelimiter`.
-#[lean_obj::lean_export("Lean.Doc.Parser.boldDelimiter")]
+#[lean_obj::lean_export("Lean.Doc.Parser.boldDelimiter", module = "Lean.DocString.Syntax")]
 pub fn bold_delimiter() -> Parser {
     on_first_use(&BOLD_DELIMITER)
 }
 
 static CODE_DELIMITER: LeanLazy<Parser> = LeanLazy::new(|| run_node("codeDelimiter", '`'));
 /// `codeDelimiter`.
-#[lean_obj::lean_export("Lean.Doc.Parser.codeDelimiter")]
+#[lean_obj::lean_export("Lean.Doc.Parser.codeDelimiter", module = "Lean.DocString.Syntax")]
 pub fn code_delimiter() -> Parser {
     on_first_use(&CODE_DELIMITER)
 }
 
 static CODE_BLOCK_FENCE: LeanLazy<Parser> = LeanLazy::new(|| run_node("codeBlockFence", '`'));
 /// `codeBlockFence`.
-#[lean_obj::lean_export("Lean.Doc.Parser.codeBlockFence")]
+#[lean_obj::lean_export("Lean.Doc.Parser.codeBlockFence", module = "Lean.DocString.Syntax")]
 pub fn code_block_fence() -> Parser {
     on_first_use(&CODE_BLOCK_FENCE)
 }
@@ -530,7 +548,7 @@ static INLINE_MATH_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
     )
 });
 /// `inlineMathMarker`.
-#[lean_obj::lean_export("Lean.Doc.Parser.inlineMathMarker")]
+#[lean_obj::lean_export("Lean.Doc.Parser.inlineMathMarker", module = "Lean.DocString.Syntax")]
 pub fn inline_math_marker() -> Parser {
     on_first_use(&INLINE_MATH_MARKER)
 }
@@ -544,7 +562,7 @@ static DISPLAY_MATH_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
     )
 });
 /// `displayMathMarker`.
-#[lean_obj::lean_export("Lean.Doc.Parser.displayMathMarker")]
+#[lean_obj::lean_export("Lean.Doc.Parser.displayMathMarker", module = "Lean.DocString.Syntax")]
 pub fn display_math_marker() -> Parser {
     on_first_use(&DISPLAY_MATH_MARKER)
 }
@@ -552,7 +570,7 @@ pub fn display_math_marker() -> Parser {
 static DIRECTIVE_DELIMITER: LeanLazy<Parser> =
     LeanLazy::new(|| run_node("directiveDelimiter", ':'));
 /// `directiveDelimiter`.
-#[lean_obj::lean_export("Lean.Doc.Parser.directiveDelimiter")]
+#[lean_obj::lean_export("Lean.Doc.Parser.directiveDelimiter", module = "Lean.DocString.Syntax")]
 pub fn directive_delimiter() -> Parser {
     on_first_use(&DIRECTIVE_DELIMITER)
 }
@@ -644,7 +662,10 @@ static INLINE_CODE: LeanLazy<Parser> = LeanLazy::new(|| {
     )
 });
 /// `inlineCode`: inline code, alone and as the content of mathematical notation.
-#[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.inlineCode")]
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.inlineCode",
+    module = "Lean.DocString.Syntax"
+)]
 pub fn inline_code() -> Parser {
     on_first_use(&INLINE_CODE)
 }
@@ -1204,7 +1225,7 @@ pub fn command_quot(c: &ParserContext, st: ParserState) -> ParserState {
 // The parsers
 
 /// `Inline.text`.
-#[lean_obj::lean_export("Lean.Doc.Parser.Inline.text")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Inline.text", module = "Lean.DocString.Syntax")]
 pub fn inline_text() -> Parser {
     quot_parser(text_quot_pap())
 }
@@ -1216,7 +1237,7 @@ pub fn inline_text() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:704",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Inline.emph")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Inline.emph", module = "Lean.DocString.Syntax")]
 pub fn inline_emph() -> Parser {
     quot_parser(emph_quot_pap())
 }
@@ -1230,7 +1251,7 @@ pub fn inline_emph() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:555",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Inline.bold")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Inline.bold", module = "Lean.DocString.Syntax")]
 pub fn inline_bold() -> Parser {
     quot_parser(bold_quot_pap())
 }
@@ -1248,7 +1269,7 @@ pub fn inline_bold() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:28",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Inline.code")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Inline.code", module = "Lean.DocString.Syntax")]
 pub fn inline_code_parser() -> Parser {
     crate::lean_globals::lean::doc_string::syntax::INLINE_CODE
         .get()
@@ -1260,7 +1281,7 @@ pub fn inline_code_parser() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:729",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Inline.inline_math")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Inline.inline_math", module = "Lean.DocString.Syntax")]
 pub fn inline_inline_math() -> Parser {
     quot_parser(inline_math_quot_pap())
 }
@@ -1270,7 +1291,10 @@ pub fn inline_inline_math() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:732",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Inline.display_math")]
+#[lean_obj::lean_export(
+    "Lean.Doc.Parser.Inline.display_math",
+    module = "Lean.DocString.Syntax"
+)]
 pub fn inline_display_math() -> Parser {
     quot_parser(display_math_quot_pap())
 }
@@ -1281,7 +1305,7 @@ pub fn inline_display_math() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:69",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Inline.link")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Inline.link", module = "Lean.DocString.Syntax")]
 pub fn inline_link() -> Parser {
     quot_parser(link_quot_pap())
 }
@@ -1296,7 +1320,7 @@ pub fn inline_link() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:151",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Inline.image")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Inline.image", module = "Lean.DocString.Syntax")]
 pub fn inline_image() -> Parser {
     quot_parser(image_quot_pap())
 }
@@ -1308,12 +1332,12 @@ pub fn inline_image() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:69",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Inline.footnote")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Inline.footnote", module = "Lean.DocString.Syntax")]
 pub fn inline_footnote() -> Parser {
     quot_parser(footnote_quot_pap())
 }
 /// `Inline.linebreak`.
-#[lean_obj::lean_export("Lean.Doc.Parser.Inline.linebreak")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Inline.linebreak", module = "Lean.DocString.Syntax")]
 pub fn inline_linebreak() -> Parser {
     quot_parser(linebreak_quot_pap())
 }
@@ -1335,12 +1359,12 @@ pub fn inline_linebreak() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:760",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Inline.role")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Inline.role", module = "Lean.DocString.Syntax")]
 pub fn inline_role() -> Parser {
     quot_parser(role_quot_pap())
 }
 /// `inline`.
-#[lean_obj::lean_export("Lean.Doc.Parser.inline")]
+#[lean_obj::lean_export("Lean.Doc.Parser.inline", module = "Lean.DocString.Syntax")]
 pub fn inline() -> Parser {
     quot_parser(inline_quot_pap())
 }
@@ -1350,7 +1374,7 @@ pub fn inline() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:533",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.ListItem.item")]
+#[lean_obj::lean_export("Lean.Doc.Parser.ListItem.item", module = "Lean.DocString.Syntax")]
 pub fn list_item_item() -> Parser {
     quot_parser(list_item_quot_pap(
         crate::lean_globals::lean::doc_string::syntax::LIST_MARKER
@@ -1364,7 +1388,7 @@ pub fn list_item_item() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:533",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.DescItem.item")]
+#[lean_obj::lean_export("Lean.Doc.Parser.DescItem.item", module = "Lean.DocString.Syntax")]
 pub fn desc_item_item() -> Parser {
     quot_parser(desc_item_quot_pap())
 }
@@ -1374,7 +1398,7 @@ pub fn desc_item_item() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:872",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Block.para")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Block.para", module = "Lean.DocString.Syntax")]
 pub fn block_para() -> Parser {
     quot_parser(para_quot_pap())
 }
@@ -1384,7 +1408,7 @@ pub fn block_para() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:875",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Block.ul")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Block.ul", module = "Lean.DocString.Syntax")]
 pub fn block_ul() -> Parser {
     quot_parser(ul_quot_pap())
 }
@@ -1394,7 +1418,7 @@ pub fn block_ul() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:878",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Block.ol")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Block.ol", module = "Lean.DocString.Syntax")]
 pub fn block_ol() -> Parser {
     quot_parser(ol_quot_pap())
 }
@@ -1404,7 +1428,7 @@ pub fn block_ol() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:881",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Block.dl")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Block.dl", module = "Lean.DocString.Syntax")]
 pub fn block_dl() -> Parser {
     quot_parser(dl_quot_pap())
 }
@@ -1414,7 +1438,7 @@ pub fn block_dl() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:886",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Block.blockquote")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Block.blockquote", module = "Lean.DocString.Syntax")]
 pub fn block_blockquote() -> Parser {
     quot_parser(blockquote_quot_pap())
 }
@@ -1450,7 +1474,7 @@ pub fn block_blockquote() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:917",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Block.codeblock")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Block.codeblock", module = "Lean.DocString.Syntax")]
 pub fn block_codeblock() -> Parser {
     quot_parser(codeblock_quot_pap())
 }
@@ -1486,7 +1510,7 @@ pub fn block_codeblock() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:921",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Block.directive")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Block.directive", module = "Lean.DocString.Syntax")]
 pub fn block_directive() -> Parser {
     quot_parser(directive_quot_pap())
 }
@@ -1499,7 +1523,7 @@ pub fn block_directive() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:952",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Block.header")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Block.header", module = "Lean.DocString.Syntax")]
 pub fn block_header() -> Parser {
     quot_parser(header_quot_pap())
 }
@@ -1509,7 +1533,7 @@ pub fn block_header() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:963",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Block.link_ref")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Block.link_ref", module = "Lean.DocString.Syntax")]
 pub fn block_link_ref() -> Parser {
     quot_parser(link_ref_quot_pap())
 }
@@ -1519,7 +1543,7 @@ pub fn block_link_ref() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:968",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Block.footnote_ref")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Block.footnote_ref", module = "Lean.DocString.Syntax")]
 pub fn block_footnote_ref() -> Parser {
     quot_parser(footnote_ref_quot_pap())
 }
@@ -1529,7 +1553,10 @@ pub fn block_footnote_ref() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:973",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Block.metadata_block")]
+#[lean_obj::lean_export(
+    "Lean.Doc.Parser.Block.metadata_block",
+    module = "Lean.DocString.Syntax"
+)]
 pub fn block_metadata_block() -> Parser {
     quot_parser(metadata_quot_pap())
 }
@@ -1545,12 +1572,12 @@ pub fn block_metadata_block() -> Parser {
     lean_src = "Lean/DocString/Syntax.lean:977",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Block.command")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Block.command", module = "Lean.DocString.Syntax")]
 pub fn block_command() -> Parser {
     quot_parser(command_quot_pap())
 }
 /// `block`.
-#[lean_obj::lean_export("Lean.Doc.Parser.block")]
+#[lean_obj::lean_export("Lean.Doc.Parser.block", module = "Lean.DocString.Syntax")]
 pub fn block() -> Parser {
     quot_parser(block_quot_pap())
 }
@@ -1568,7 +1595,7 @@ static DOCUMENT: LeanLazy<Parser> = LeanLazy::new(|| {
     )
 });
 /// `document`: a Verso document, a sequence of blocks.
-#[lean_obj::lean_export("Lean.Doc.Parser.document")]
+#[lean_obj::lean_export("Lean.Doc.Parser.document", module = "Lean.DocString.Syntax")]
 pub fn document() -> Parser {
     on_first_use(&DOCUMENT)
 }
@@ -1582,34 +1609,106 @@ static COE_ID: LeanLazy<Obj> = LeanLazy::new(|| {
     Closure::from_fn_with(Vec::new(), 1, |_, mut args| args.pop().expect("the syntax")).into_obj()
 });
 /// The `Coe (TSyntax k) (TSyntax ``inline)` and `Coe (TSyntax k) (TSyntax ``block)` instances.
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_22")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_21")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_20")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_19")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_18")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_17")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_16")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_15")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_14")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_13")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_12")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_11")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_10")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_9")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_8")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_7")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_6")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_5")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_4")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_3")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_2")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_1")]
-#[lean_obj::lean_export("Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean")]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_22",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_21",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_20",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_19",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_18",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_17",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_16",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_15",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_14",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_13",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_12",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_11",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_10",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_9",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_8",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_7",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_6",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_5",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_4",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_3",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_2",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean_1",
+    module = "Lean.DocString.Syntax"
+)]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeTSyntaxConsSyntaxNodeKindMkStr5NilMkStr4_lean",
+    module = "Lean.DocString.Syntax"
+)]
 pub fn inst_coe_t_syntax() -> Obj {
     COE_ID.get().clone()
 }
 /// `instance : Coe VersoDocument (TSyntaxArray ``Parser.block)`: `getVersoBlocks`.
-#[lean_obj::lean_export("Lean.Doc.instCoeVersoDocumentTSyntaxArrayConsSyntaxNodeKindMkStr4Nil")]
+#[lean_obj::lean_export(
+    "Lean.Doc.instCoeVersoDocumentTSyntaxArrayConsSyntaxNodeKindMkStr4Nil",
+    module = "Lean.DocString.Syntax"
+)]
 pub fn inst_coe_verso_document() -> Obj {
     get_verso_blocks_pap().into_obj()
 }
@@ -1730,17 +1829,17 @@ pub mod entries {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.escapeVersoImageAlt._closed_0._boxed_const_1")] pub c_l_lean_doc_escapeversoimagealt_closed_0_boxed_const_1 "Lean.Doc.escapeVersoImageAlt._closed_0._boxed_const_1" = { let x_1 = 93u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.escapeVersoLinkUrl._closed_0._boxed_const_1")] pub c_l_lean_doc_escapeversolinkurl_closed_0_boxed_const_1 "Lean.Doc.escapeVersoLinkUrl._closed_0._boxed_const_1" = { let x_1 = 41u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.boldQuot._boxed_const_1")] pub c_l_private_lean_docstring_syntax_0_lean_doc_parser_boldquot_boxed_const_1 "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.boldQuot._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.escapeVersoImageAlt._closed_0._boxed_const_1", module = "Lean.DocString.Syntax")] pub c_l_lean_doc_escapeversoimagealt_closed_0_boxed_const_1 "Lean.Doc.escapeVersoImageAlt._closed_0._boxed_const_1" = { let x_1 = 93u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.escapeVersoLinkUrl._closed_0._boxed_const_1", module = "Lean.DocString.Syntax")] pub c_l_lean_doc_escapeversolinkurl_closed_0_boxed_const_1 "Lean.Doc.escapeVersoLinkUrl._closed_0._boxed_const_1" = { let x_1 = 41u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.boldQuot._boxed_const_1", module = "Lean.DocString.Syntax")] pub c_l_private_lean_docstring_syntax_0_lean_doc_parser_boldquot_boxed_const_1 "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.boldQuot._boxed_const_1" = {
         let x_1 = 42u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.emphQuot._boxed_const_1")] pub c_l_private_lean_docstring_syntax_0_lean_doc_parser_emphquot_boxed_const_1 "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.emphQuot._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.emphQuot._boxed_const_1", module = "Lean.DocString.Syntax")] pub c_l_private_lean_docstring_syntax_0_lean_doc_parser_emphquot_boxed_const_1 "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.emphQuot._boxed_const_1" = {
         let x_1 = 95u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.inlineCode._lam_2._closed_3._boxed_const_1")] pub c_l_private_lean_docstring_syntax_0_lean_doc_parser_inlinecode_lam_2_closed_3_boxed_const_1 "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.inlineCode._lam_2._closed_3._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.inlineCode._lam_2._closed_3._boxed_const_1", module = "Lean.DocString.Syntax")] pub c_l_private_lean_docstring_syntax_0_lean_doc_parser_inlinecode_lam_2_closed_3_boxed_const_1 "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.inlineCode._lam_2._closed_3._boxed_const_1" = {
         let x_1 = 96u32;
         boxed(x_1 as usize)
     } }

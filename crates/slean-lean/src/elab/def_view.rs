@@ -558,7 +558,10 @@ lean_obj::import! {
 /// `instance : Language.ToSnapshotTree BodyProcessedSnapshot`: `toSnapshotTreeM s := return
 /// ⟨← s.toSnapshot.transform, ← s.moreSnaps.mapM (·.transform)⟩`, a function of the snapshot and
 /// the transformation context (its reader).
-#[lean_obj::lean_export("Lean.Elab.instToSnapshotTreeBodyProcessedSnapshot")]
+#[lean_obj::lean_export(
+    "Lean.Elab.instToSnapshotTreeBodyProcessedSnapshot",
+    module = "Lean.Elab.DefView"
+)]
 pub fn inst_to_snapshot_tree_body_processed_snapshot() -> lean_obj::Obj {
     use lean_obj::{LArray, Obj, Value};
     crate::elab::port_util::closure_fn(2, |args| {
@@ -716,7 +719,7 @@ pub mod lean_consts {
         pap fn p_l_lean_language_insttosnapshottreeoption_redarg_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Language_instToSnapshotTreeOption___redArg___lam__0___boxed" / 3;
         pap fn p_l_lean_language_snapshottree_transform_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Language_SnapshotTree_transform___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instImpl._@.Lean.Elab.DefView.2042677648._hygCtx._hyg.21")] pub c_l_lean_elab_instimpl_00_x40_lean_elab_defview_2042677648_hygctx_hyg_21 "Lean.Elab.instImpl._@.Lean.Elab.DefView.2042677648._hygCtx._hyg.21" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instImpl._@.Lean.Elab.DefView.2042677648._hygCtx._hyg.21", module = "Lean.Elab.DefView")] pub c_l_lean_elab_instimpl_00_x40_lean_elab_defview_2042677648_hygctx_hyg_21 "Lean.Elab.instImpl._@.Lean.Elab.DefView.2042677648._hygCtx._hyg.21" = {
         let v344_x_1 = s("DefsParsedSnapshot");
         let v344_x_2 = s("Elab");
         let v344_x_3 = s("Lean");
@@ -739,14 +742,14 @@ pub mod lean_consts {
         let x_1 = obj(p_l_lean_language_snapshottree_transform_boxed_0());
         obj(p_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_lam_0_boxed_1(x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instToSnapshotTreeDefsParsedSnapshot")] pub c_l_lean_elab_insttosnapshottreedefsparsedsnapshot "Lean.Elab.instToSnapshotTreeDefsParsedSnapshot" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instToSnapshotTreeDefsParsedSnapshot", module = "Lean.Elab.DefView")] pub c_l_lean_elab_insttosnapshottreedefsparsedsnapshot "Lean.Elab.instToSnapshotTreeDefsParsedSnapshot" = {
         let v361_x_1 = c_l_lean_elab_insttosnapshottreeheaderprocessedsnapshot();
         let v362_x_1 = obj(p_l_lean_language_insttosnapshottreeoption_redarg_lam_0_boxed_1(v361_x_1.clone()));
         let v363_x_1 = obj(p_l_lean_elab_insttosnapshottreedefsparsedsnapshot_lam_0_boxed_1(v362_x_1.clone()));
         let v363_x_2 = c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_10();
         obj(p_l_lean_elab_insttosnapshottreedefsparsedsnapshot_lam_1_boxed_2(v363_x_2.clone(), v363_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot")] pub c_l_lean_elab_insttosnapshottreeheaderprocessedsnapshot "Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot", module = "Lean.Elab.DefView")] pub c_l_lean_elab_insttosnapshottreeheaderprocessedsnapshot "Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot" = {
         let v367_x_1 = c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_12();
         let v352_x_1 = c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_12();
         let v352_x_2 = c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_10();
@@ -757,5 +760,5 @@ pub mod lean_consts {
         let v367_x_4 = c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_10();
         obj(p_l_lean_elab_insttosnapshottreeheaderprocessedsnapshot_lam_2_boxed_4(v367_x_4.clone(), v367_x_3.clone(), v367_x_2.clone(), v367_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instTypeNameDefsParsedSnapshot")] pub c_l_lean_elab_insttypenamedefsparsedsnapshot "Lean.Elab.instTypeNameDefsParsedSnapshot" = { c_l_lean_elab_instimpl_00_x40_lean_elab_defview_2042677648_hygctx_hyg_21() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instTypeNameDefsParsedSnapshot", module = "Lean.Elab.DefView")] pub c_l_lean_elab_insttypenamedefsparsedsnapshot "Lean.Elab.instTypeNameDefsParsedSnapshot" = { c_l_lean_elab_instimpl_00_x40_lean_elab_defview_2042677648_hygctx_hyg_21() } }
 }

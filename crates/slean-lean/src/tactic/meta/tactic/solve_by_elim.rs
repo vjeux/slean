@@ -1136,7 +1136,10 @@ pub fn repeat1_meta(
 
 /// `instance : Coe SolveByElimConfig BacktrackConfig := ⟨(·.toApplyRulesConfig.toBacktrackConfig)⟩`
 /// (`Coe` is represented by its only field, the function).
-#[lean_obj::lean_export("Lean.Meta.SolveByElim.SolveByElimConfig.instCoeBacktrackConfig")]
+#[lean_obj::lean_export(
+    "Lean.Meta.SolveByElim.SolveByElimConfig.instCoeBacktrackConfig",
+    module = "Lean.Meta.Tactic.SolveByElim"
+)]
 pub fn inst_coe_backtrack_config() -> Obj {
     Closure::from_fn(1, |mut args| {
         let cfg = SolveByElimConfig::from_obj(args.pop().expect("one argument"));

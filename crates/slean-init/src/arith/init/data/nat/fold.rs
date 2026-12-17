@@ -50,23 +50,23 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfold_add._auto_5")] pub c_l_nat_dfold_add_auto_5 "Nat.dfold_add._auto_5" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfold._auto_1")] pub c_l_nat_dfold_auto_1 "Nat.dfold._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfold_congr._auto_1")] pub c_l_nat_dfold_congr_auto_1 "Nat.dfold_congr._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfold_succ._auto_3")] pub c_l_nat_dfold_succ_auto_3 "Nat.dfold_succ._auto_3" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfold_zero._auto_1")] pub c_l_nat_dfold_zero_auto_1 "Nat.dfold_zero._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfoldRev_add._auto_5")] pub c_l_nat_dfoldrev_add_auto_5 "Nat.dfoldRev_add._auto_5" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfoldRev._auto_1")] pub c_l_nat_dfoldrev_auto_1 "Nat.dfoldRev._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfoldRev_congr._auto_1")] pub c_l_nat_dfoldrev_congr_auto_1 "Nat.dfoldRev_congr._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfoldRev_succ._auto_3")] pub c_l_nat_dfoldrev_succ_auto_3 "Nat.dfoldRev_succ._auto_3" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfoldRev_zero._auto_1")] pub c_l_nat_dfoldrev_zero_auto_1 "Nat.dfoldRev_zero._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Nat.Fold.0.Nat.apply_dfoldCast._auto_3")] pub c_l_private_init_data_nat_fold_0_nat_apply_dfoldcast_auto_3 "_private.Init.Data.Nat.Fold.0.Nat.apply_dfoldCast._auto_3" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfold_add._auto_5", module = "Init.Data.Nat.Fold")] pub c_l_nat_dfold_add_auto_5 "Nat.dfold_add._auto_5" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfold._auto_1", module = "Init.Data.Nat.Fold")] pub c_l_nat_dfold_auto_1 "Nat.dfold._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfold_congr._auto_1", module = "Init.Data.Nat.Fold")] pub c_l_nat_dfold_congr_auto_1 "Nat.dfold_congr._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfold_succ._auto_3", module = "Init.Data.Nat.Fold")] pub c_l_nat_dfold_succ_auto_3 "Nat.dfold_succ._auto_3" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfold_zero._auto_1", module = "Init.Data.Nat.Fold")] pub c_l_nat_dfold_zero_auto_1 "Nat.dfold_zero._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfoldRev_add._auto_5", module = "Init.Data.Nat.Fold")] pub c_l_nat_dfoldrev_add_auto_5 "Nat.dfoldRev_add._auto_5" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfoldRev._auto_1", module = "Init.Data.Nat.Fold")] pub c_l_nat_dfoldrev_auto_1 "Nat.dfoldRev._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfoldRev_congr._auto_1", module = "Init.Data.Nat.Fold")] pub c_l_nat_dfoldrev_congr_auto_1 "Nat.dfoldRev_congr._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfoldRev_succ._auto_3", module = "Init.Data.Nat.Fold")] pub c_l_nat_dfoldrev_succ_auto_3 "Nat.dfoldRev_succ._auto_3" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfoldRev_zero._auto_1", module = "Init.Data.Nat.Fold")] pub c_l_nat_dfoldrev_zero_auto_1 "Nat.dfoldRev_zero._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Nat.Fold.0.Nat.apply_dfoldCast._auto_3", module = "Init.Data.Nat.Fold")] pub c_l_private_init_data_nat_fold_0_nat_apply_dfoldcast_auto_3 "_private.Init.Data.Nat.Fold.0.Nat.apply_dfoldCast._auto_3" = {
         c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Nat.Fold.0.Nat.dfold_loop_succ._auto_5")] pub c_l_private_init_data_nat_fold_0_nat_dfold_loop_succ_auto_5 "_private.Init.Data.Nat.Fold.0.Nat.dfold_loop_succ._auto_5" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Nat.Fold.0.Nat.dfold_loop_succ._auto_5", module = "Init.Data.Nat.Fold")] pub c_l_private_init_data_nat_fold_0_nat_dfold_loop_succ_auto_5 "_private.Init.Data.Nat.Fold.0.Nat.dfold_loop_succ._auto_5" = {
         c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Nat.Fold.0.Nat.dfoldCast._auto_1")] pub c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1 "_private.Init.Data.Nat.Fold.0.Nat.dfoldCast._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Nat.Fold.0.Nat.dfoldCast._auto_1", module = "Init.Data.Nat.Fold")] pub c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1 "_private.Init.Data.Nat.Fold.0.Nat.dfoldCast._auto_1" = {
         c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26()
     } }
     lean_obj::lean_const! { pub(crate) c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_0 "_private.Init.Data.Nat.Fold.0.Nat.dfoldCast._auto_1._closed_0" = { s("Lean") } }
@@ -131,7 +131,7 @@ pub mod lean_consts {
         let x_1 = s("null");
         f_l_lean_name_mkstr1(x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Nat.Fold.0.Nat.dfoldCast_eq_dfoldCast_iff._auto_9")] pub c_l_private_init_data_nat_fold_0_nat_dfoldcast_eq_dfoldcast_iff_auto_9 "_private.Init.Data.Nat.Fold.0.Nat.dfoldCast_eq_dfoldCast_iff._auto_9" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Nat.Fold.0.Nat.dfoldCast_eq_dfoldCast_iff._auto_9", module = "Init.Data.Nat.Fold")] pub c_l_private_init_data_nat_fold_0_nat_dfoldcast_eq_dfoldcast_iff_auto_9 "_private.Init.Data.Nat.Fold.0.Nat.dfoldCast_eq_dfoldCast_iff._auto_9" = {
         c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26()
     } }
 }

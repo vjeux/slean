@@ -131,7 +131,10 @@ pub mod entries {
         })
     }
     /// `builtinRuntimeTypes`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.builtinRuntimeTypes")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.builtinRuntimeTypes",
+        module = "Lean.Compiler.LCNF.Util"
+    )]
     pub fn builtin_runtime_types() -> LArray<Name> {
         super::builtin_runtime_types()
     }

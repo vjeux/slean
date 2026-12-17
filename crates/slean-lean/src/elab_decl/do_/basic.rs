@@ -2625,13 +2625,19 @@ fn expand_nested_actions_aux_r(
 }
 
 /// `ContInfoRefPointed` (private): a `NonemptyType` witness, irrelevant at run time (`box 0`).
-#[lean_obj::lean_export("_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.ContInfoRefPointed")]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.ContInfoRefPointed",
+    module = "Lean.Elab.Do.Basic"
+)]
 pub fn cont_info_ref_pointed() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
 
 /// `DoOpsRefPointed` (private): a `NonemptyType` witness, irrelevant at run time (`box 0`).
-#[lean_obj::lean_export("_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.DoOpsRefPointed")]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.DoOpsRefPointed",
+    module = "Lean.Elab.Do.Basic"
+)]
 pub fn do_ops_ref_pointed() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
@@ -2692,13 +2698,16 @@ static INST_TO_MESSAGE_DATA_CODE_LIVENESS: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_to_message_data_code_liveness_pap()));
 
 /// `instToStringCodeLiveness`: its function as a closure.
-#[lean_obj::lean_export("Lean.Elab.Do.instToStringCodeLiveness")]
+#[lean_obj::lean_export("Lean.Elab.Do.instToStringCodeLiveness", module = "Lean.Elab.Do.Basic")]
 pub fn inst_to_string_code_liveness() -> lean_obj::Obj {
     INST_TO_STRING_CODE_LIVENESS.get().clone()
 }
 
 /// `instToMessageDataCodeLiveness`: its function as a closure.
-#[lean_obj::lean_export("Lean.Elab.Do.instToMessageDataCodeLiveness")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Do.instToMessageDataCodeLiveness",
+    module = "Lean.Elab.Do.Basic"
+)]
 pub fn inst_to_message_data_code_liveness() -> lean_obj::Obj {
     INST_TO_MESSAGE_DATA_CODE_LIVENESS.get().clone()
 }
@@ -2859,7 +2868,7 @@ static DO_OPS_DEFAULT: LeanLazy<DoOps> = LeanLazy::new(|| {
 });
 
 /// `DoOps.default`: `Pure.pure`/`Bind.bind` and the default monad matching.
-#[lean_obj::lean_export("Lean.Elab.Do.DoOps.default")]
+#[lean_obj::lean_export("Lean.Elab.Do.DoOps.default", module = "Lean.Elab.Do.Basic")]
 pub fn do_ops_default() -> DoOps {
     DO_OPS_DEFAULT.get().clone()
 }
@@ -2893,7 +2902,10 @@ static INST_MONAD_BACKTRACK: LeanLazy<Obj> = LeanLazy::new(|| {
 });
 
 /// `instMonadBacktrackSavedStateDoElabM`: `DoElabM.saveState` and `SavedState.restore`.
-#[lean_obj::lean_export("Lean.Elab.Do.instMonadBacktrackSavedStateDoElabM")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Do.instMonadBacktrackSavedStateDoElabM",
+    module = "Lean.Elab.Do.Basic"
+)]
 pub fn inst_monad_backtrack_saved_state_do_elab_m() -> Obj {
     INST_MONAD_BACKTRACK.get().clone()
 }
@@ -3133,14 +3145,14 @@ pub mod lean_consts {
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedContInfo")] pub c_l_lean_elab_do_instinhabitedcontinfo "Lean.Elab.Do.instInhabitedContInfo" = { c_l_lean_elab_do_instinhabitedcontinfo_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedContInfo.default")] pub c_l_lean_elab_do_instinhabitedcontinfo_default "Lean.Elab.Do.instInhabitedContInfo.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedContInfo", module = "Lean.Elab.Do.Basic")] pub c_l_lean_elab_do_instinhabitedcontinfo "Lean.Elab.Do.instInhabitedContInfo" = { c_l_lean_elab_do_instinhabitedcontinfo_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedContInfo.default", module = "Lean.Elab.Do.Basic")] pub c_l_lean_elab_do_instinhabitedcontinfo_default "Lean.Elab.Do.instInhabitedContInfo.default" = {
         let v315_x_1 = boxed(0);
         let v315_x_2 = c_l_lean_elab_do_instinhabitedreturncont_default();
         ctor(0, [v315_x_2.clone(), v315_x_1.clone(), v315_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoElemCont")] pub c_l_lean_elab_do_instinhabiteddoelemcont "Lean.Elab.Do.instInhabitedDoElemCont" = { c_l_lean_elab_do_instinhabiteddoelemcont_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoElemCont.default")] pub c_l_lean_elab_do_instinhabiteddoelemcont_default "Lean.Elab.Do.instInhabitedDoElemCont.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoElemCont", module = "Lean.Elab.Do.Basic")] pub c_l_lean_elab_do_instinhabiteddoelemcont "Lean.Elab.Do.instInhabitedDoElemCont" = { c_l_lean_elab_do_instinhabiteddoelemcont_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoElemCont.default", module = "Lean.Elab.Do.Basic")] pub c_l_lean_elab_do_instinhabiteddoelemcont_default "Lean.Elab.Do.instInhabitedDoElemCont.default" = {
         let v319_x_1 = 0u8;
         let v319_x_2 = obj(p_l_lean_elab_do_instinhabiteddoelemcont_default_lam_0_boxed_0());
         let v319_x_3 = c_l_lean_elab_do_instinhabiteddoelemcont_default_closed_3();
@@ -3153,8 +3165,8 @@ pub mod lean_consts {
         let x_2 = f_l_lean_name_mkstr1(v318_x_1.clone());
         f_l_lean_expr_const_override(x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoOps")] pub c_l_lean_elab_do_instinhabiteddoops "Lean.Elab.Do.instInhabitedDoOps" = { c_l_lean_elab_do_instinhabiteddoops_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoOps.default")] pub c_l_lean_elab_do_instinhabiteddoops_default "Lean.Elab.Do.instInhabitedDoOps.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoOps", module = "Lean.Elab.Do.Basic")] pub c_l_lean_elab_do_instinhabiteddoops "Lean.Elab.Do.instInhabitedDoOps" = { c_l_lean_elab_do_instinhabiteddoops_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoOps.default", module = "Lean.Elab.Do.Basic")] pub c_l_lean_elab_do_instinhabiteddoops_default "Lean.Elab.Do.instInhabitedDoOps.default" = {
         let v324_x_1 = c_l_lean_elab_do_instinhabiteddoops_default_closed_4();
         let v324_x_2 = obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_3_boxed_0());
         let v324_x_3 = obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_2_0());
@@ -3163,13 +3175,13 @@ pub mod lean_consts {
         ctor(0, [v324_x_5.clone(), v324_x_4.clone(), v324_x_3.clone(), v324_x_2.clone(), v324_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_do_instinhabiteddoops_default_closed_4 "Lean.Elab.Do.instInhabitedDoOps.default._closed_4" = { obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_4_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedReturnCont")] pub c_l_lean_elab_do_instinhabitedreturncont "Lean.Elab.Do.instInhabitedReturnCont" = { c_l_lean_elab_do_instinhabitedreturncont_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedReturnCont.default")] pub c_l_lean_elab_do_instinhabitedreturncont_default "Lean.Elab.Do.instInhabitedReturnCont.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedReturnCont", module = "Lean.Elab.Do.Basic")] pub c_l_lean_elab_do_instinhabitedreturncont "Lean.Elab.Do.instInhabitedReturnCont" = { c_l_lean_elab_do_instinhabitedreturncont_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedReturnCont.default", module = "Lean.Elab.Do.Basic")] pub c_l_lean_elab_do_instinhabitedreturncont_default "Lean.Elab.Do.instInhabitedReturnCont.default" = {
         let v325_x_1 = c_l_lean_elab_do_instinhabiteddoops_default_closed_4();
         let v325_x_2 = c_l_lean_elab_do_instinhabiteddoelemcont_default_closed_3();
         ctor(0, [v325_x_2.clone(), v325_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instToMessageDataMutVar")] pub c_l_lean_elab_do_insttomessagedatamutvar "Lean.Elab.Do.instToMessageDataMutVar" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instToMessageDataMutVar", module = "Lean.Elab.Do.Basic")] pub c_l_lean_elab_do_insttomessagedatamutvar "Lean.Elab.Do.instToMessageDataMutVar" = {
         let v327_x_1 = f_l_instmonadeio_redarg();
         let x_1 = f_l_statereft_x27_instmonad_redarg(v327_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();

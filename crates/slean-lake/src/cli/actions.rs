@@ -391,5 +391,5 @@ pub fn workspace_eval_lean_file(
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Package.test._boxed_const_1")] pub c_l_lake_package_test_boxed_const_1 "Lake.Package.test._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Package.test._boxed_const_1", module = "Lake.CLI.Actions")] pub c_l_lake_package_test_boxed_const_1 "Lake.Package.test._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
 }

@@ -541,13 +541,19 @@ pub fn entry_run(g: &mut GoalM<'_>, struct_id: Nat, x: lean_obj::Obj) -> Res<lea
 }
 
 /// `Order.instLEWeight` (`Order/Util.lean`): an instance of a `Prop`-valued class, erased.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.instLEWeight")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Order.instLEWeight",
+    module = "Lean.Meta.Tactic.Grind.Order.Util"
+)]
 pub fn inst_le_weight() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
 
 /// `Order.instLTWeight` (`Order/Util.lean`): erased like `instLEWeight`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.instLTWeight")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Order.instLTWeight",
+    module = "Lean.Meta.Tactic.Grind.Order.Util"
+)]
 pub fn inst_lt_weight() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
@@ -574,7 +580,10 @@ lean_obj::import! {
 }
 
 /// `instOrdWeight` (`compare := Weight.compare`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.instOrdWeight")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Order.instOrdWeight",
+    module = "Lean.Meta.Tactic.Grind.Order.Util"
+)]
 pub fn inst_ord_weight() -> Obj {
     static V: lean_obj::LeanLazy<Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(weight_compare_closure()));
@@ -582,7 +591,10 @@ pub fn inst_ord_weight() -> Obj {
 }
 
 /// `instAddWeight` (`add := Weight.add`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.instAddWeight")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Order.instAddWeight",
+    module = "Lean.Meta.Tactic.Grind.Order.Util"
+)]
 pub fn inst_add_weight() -> Obj {
     static V: lean_obj::LeanLazy<Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(weight_add_closure()));
@@ -596,7 +608,10 @@ pub fn inst_to_string_weight_lam(a: &Obj) -> lean_obj::LString {
 }
 
 /// `instToStringWeight`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.instToStringWeight")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Order.instToStringWeight",
+    module = "Lean.Meta.Tactic.Grind.Order.Util"
+)]
 pub fn inst_to_string_weight() -> Obj {
     static V: lean_obj::LeanLazy<Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(weight_to_string_closure()));

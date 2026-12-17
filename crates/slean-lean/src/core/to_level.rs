@@ -7,7 +7,7 @@ use lean_types::lean::to_level::ToLevel;
 use lean_types::prelude::*;
 
 /// `instance : ToLevel.{0} where toLevel := .zero`
-#[lean_obj::lean_export("Lean.instToLevel")]
+#[lean_obj::lean_export("Lean.instToLevel", module = "Lean.ToLevel")]
 pub fn inst_to_level() -> ToLevel {
     ToLevel::mk(Level::zero())
 }

@@ -740,7 +740,7 @@ pub mod lean_consts {
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM")] pub c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm "Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM", module = "Lean.Meta.Tactic.Grind.Arith.Linear.LinearM")] pub c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm "Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM" = {
         let v942_x_1 = f_l_instmonadeio_redarg();
         let x_1 = f_l_statereft_x27_instmonad_redarg(v942_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();

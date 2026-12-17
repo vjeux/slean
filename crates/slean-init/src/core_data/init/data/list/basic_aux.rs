@@ -42,7 +42,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("List.tacticSizeOf_list_dec")] pub c_l_list_tacticsizeof_list_dec "List.tacticSizeOf_list_dec" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("List.tacticSizeOf_list_dec", module = "Init.Data.List.BasicAux")] pub c_l_list_tacticsizeof_list_dec "List.tacticSizeOf_list_dec" = {
         let v5346_x_1 = 0u8;
         let v5346_x_2 = s("sizeOf_list_dec");
         let v5347_x_1 = ctor(6, [v5346_x_2.clone()], 1).u8(0, v5346_x_1).finish();

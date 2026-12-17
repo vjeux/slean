@@ -110,7 +110,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.Cache.empty._auto_1")] pub c_l_std_sat_aig_cache_empty_auto_1 "Std.Sat.AIG.Cache.empty._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.Cache.empty._auto_1", module = "Std.Sat.AIG.Basic")] pub c_l_std_sat_aig_cache_empty_auto_1 "Std.Sat.AIG.Cache.empty._auto_1" = {
         let v6941_x_1 = c_l_std_sat_aig_cache_empty_auto_1_closed_16();
         let v6940_x_1 = c_l_std_sat_aig_cache_empty_auto_1_closed_16();
         let v6939_x_1 = c_l_std_sat_aig_cache_empty_auto_1_closed_16();

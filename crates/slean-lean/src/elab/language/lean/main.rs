@@ -2220,7 +2220,10 @@ pub fn inst_monad_lift_lean_processing_m_lean_processing_t_io_lam_0(act: Obj, ct
 }
 
 /// `instMonadLiftLeanProcessingMLeanProcessingTIO`.
-#[lean_obj::lean_export("Lean.Language.Lean.instMonadLiftLeanProcessingMLeanProcessingTIO")]
+#[lean_obj::lean_export(
+    "Lean.Language.Lean.instMonadLiftLeanProcessingMLeanProcessingTIO",
+    module = "Lean.Language.Lean"
+)]
 pub fn inst_monad_lift_lean_processing_m_lean_processing_t_io()
 -> lean_types::init::prelude::MonadLift<Obj> {
     Value::from_obj(lift_io_paps::lam_0().into_obj())

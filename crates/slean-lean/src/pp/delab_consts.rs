@@ -27,18 +27,27 @@ lean_obj::import! {
 }
 
 /// `instMonadReaderOfSubExprDelabM`: `read := Context.subExpr <$> read`.
-#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.instMonadReaderOfSubExprDelabM")]
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Delaborator.instMonadReaderOfSubExprDelabM",
+    module = "Lean.PrettyPrinter.Delaborator.Basic"
+)]
 pub fn inst_monad_reader_of_sub_expr() -> Obj {
     reader_of_sub_expr_lam().into_obj()
 }
 /// `instMonadWithReaderOfSubExprDelabM`: `withReader f x := fun ctx => x { ctx with subExpr := f
 /// ctx.subExpr }`.
-#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.instMonadWithReaderOfSubExprDelabM")]
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Delaborator.instMonadWithReaderOfSubExprDelabM",
+    module = "Lean.PrettyPrinter.Delaborator.Basic"
+)]
 pub fn inst_monad_with_reader_of_sub_expr() -> Obj {
     with_reader_of_sub_expr_lam().into_obj()
 }
 /// `instMonadStateOfHoleIteratorDelabM`: `get`, `set` and `modifyGet` on the state's `holeIter`.
-#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.instMonadStateOfHoleIteratorDelabM")]
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Delaborator.instMonadStateOfHoleIteratorDelabM",
+    module = "Lean.PrettyPrinter.Delaborator.Basic"
+)]
 pub fn inst_monad_state_of_hole_iterator() -> Obj {
     use lean_types::init::prelude::{MonadStateOf, MonadStateOfApi};
     MonadStateOf::<Obj>::mk(
@@ -165,7 +174,10 @@ fn monad_state(get: Closure, set: Closure, modify_get: Closure) -> Obj {
 }
 
 /// `Formatter.instMonadTraverserFormatterM`.
-#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.instMonadTraverserFormatterM")]
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Formatter.instMonadTraverserFormatterM",
+    module = "Lean.PrettyPrinter.Formatter"
+)]
 pub fn inst_monad_traverser_formatter() -> Obj {
     monad_state(
         fmt_trav_get_lam(),
@@ -174,7 +186,10 @@ pub fn inst_monad_traverser_formatter() -> Obj {
     )
 }
 /// `Parenthesizer.instMonadTraverserParenthesizerM`.
-#[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.instMonadTraverserParenthesizerM")]
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Parenthesizer.instMonadTraverserParenthesizerM",
+    module = "Lean.PrettyPrinter.Parenthesizer"
+)]
 pub fn inst_monad_traverser_parenthesizer() -> Obj {
     monad_state(
         par_trav_get_lam(),

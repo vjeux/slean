@@ -849,7 +849,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr5";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.instTypeNameGuardMsgFailure")] pub c_l_lean_elab_tactic_guardmsgs_insttypenameguardmsgfailure "Lean.Elab.Tactic.GuardMsgs.instTypeNameGuardMsgFailure" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.instTypeNameGuardMsgFailure", module = "Lean.Elab.GuardMsgs")] pub c_l_lean_elab_tactic_guardmsgs_insttypenameguardmsgfailure "Lean.Elab.Tactic.GuardMsgs.instTypeNameGuardMsgFailure" = {
         let v492_x_1 = s("GuardMsgFailure");
         let v492_x_2 = s("GuardMsgs");
         let v492_x_3 = s("Tactic");

@@ -21,7 +21,7 @@ pub fn lean_html_syntax_inst_inhabited_interp_view<A1>(_x_1: A1) -> lean_obj::Ob
     x_2
 }
 /// `Lean.Html.Syntax.instBEqAttrValView`, from its IR.
-#[lean_obj::lean_export("Lean.Html.Syntax.instBEqAttrValView")]
+#[lean_obj::lean_export("Lean.Html.Syntax.instBEqAttrValView", module = "Lean.Data.Html.Syntax")]
 pub fn lean_html_syntax_inst_beq_attr_val_view() -> lean_obj::Obj {
     K_L_LEAN_HTML_SYNTAX_INSTBEQATTRVALVIEW.get().clone()
 }
@@ -47,7 +47,7 @@ pub fn lean_html_syntax_inst_beq_attr_val_view_beq<A1: lean_obj::Value, A2: lean
         x_10 } } } _ => unreachable!("a constructor the case lists") }) != 0
 }
 /// `Lean.Html.Syntax.instBEqAttrView`, from its IR.
-#[lean_obj::lean_export("Lean.Html.Syntax.instBEqAttrView")]
+#[lean_obj::lean_export("Lean.Html.Syntax.instBEqAttrView", module = "Lean.Data.Html.Syntax")]
 pub fn lean_html_syntax_inst_beq_attr_view() -> lean_obj::Obj {
     K_L_LEAN_HTML_SYNTAX_INSTBEQATTRVIEW.get().clone()
 }
@@ -84,7 +84,10 @@ pub fn lean_html_syntax_inst_beq_attr_view_beq<A1: lean_obj::Value, A2: lean_obj
         "a constructor the case lists") }) != 0
 }
 /// `Lean.Html.Syntax.instBEqContentItemView`, from its IR.
-#[lean_obj::lean_export("Lean.Html.Syntax.instBEqContentItemView")]
+#[lean_obj::lean_export(
+    "Lean.Html.Syntax.instBEqContentItemView",
+    module = "Lean.Data.Html.Syntax"
+)]
 pub fn lean_html_syntax_inst_beq_content_item_view() -> lean_obj::Obj {
     K_L_LEAN_HTML_SYNTAX_INSTBEQCONTENTITEMVIEW.get().clone()
 }
@@ -131,7 +134,7 @@ pub fn lean_html_syntax_inst_beq_interp_view<A1: lean_types::BoxedScalar>(x_1: A
     x_3
 }
 /// `Lean.Html.Syntax.instReprAttrValView`, from its IR.
-#[lean_obj::lean_export("Lean.Html.Syntax.instReprAttrValView")]
+#[lean_obj::lean_export("Lean.Html.Syntax.instReprAttrValView", module = "Lean.Data.Html.Syntax")]
 pub fn lean_html_syntax_inst_repr_attr_val_view() -> lean_obj::Obj {
     K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW.get().clone()
 }
@@ -208,7 +211,7 @@ pub fn lean_html_syntax_inst_repr_attr_val_view_repr<A1: lean_obj::Value, A2: le
         "a constructor the case lists") }
 }
 /// `Lean.Html.Syntax.instReprAttrView`, from its IR.
-#[lean_obj::lean_export("Lean.Html.Syntax.instReprAttrView")]
+#[lean_obj::lean_export("Lean.Html.Syntax.instReprAttrView", module = "Lean.Data.Html.Syntax")]
 pub fn lean_html_syntax_inst_repr_attr_view() -> lean_obj::Obj {
     K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW.get().clone()
 }
@@ -312,7 +315,10 @@ pub fn lean_html_syntax_inst_repr_attr_view_repr<A1: lean_obj::Value, A2: lean_o
         "a constructor the case lists") }
 }
 /// `Lean.Html.Syntax.instReprContentItemView`, from its IR.
-#[lean_obj::lean_export("Lean.Html.Syntax.instReprContentItemView")]
+#[lean_obj::lean_export(
+    "Lean.Html.Syntax.instReprContentItemView",
+    module = "Lean.Data.Html.Syntax"
+)]
 pub fn lean_html_syntax_inst_repr_content_item_view() -> lean_obj::Obj {
     K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW.get().clone()
 }

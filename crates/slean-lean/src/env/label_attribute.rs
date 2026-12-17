@@ -260,8 +260,8 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
         fn f_l_lean_name_mkstr6(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr6";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.mkLabelAttr._auto_1")] pub c_l_lean_mklabelattr_auto_1 "Lean.mkLabelAttr._auto_1" = { c_l_lean_mklabelext_auto_1_closed_28() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.mkLabelExt._auto_1")] pub c_l_lean_mklabelext_auto_1 "Lean.mkLabelExt._auto_1" = { c_l_lean_mklabelext_auto_1_closed_28() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.mkLabelAttr._auto_1", module = "Lean.LabelAttribute")] pub c_l_lean_mklabelattr_auto_1 "Lean.mkLabelAttr._auto_1" = { c_l_lean_mklabelext_auto_1_closed_28() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.mkLabelExt._auto_1", module = "Lean.LabelAttribute")] pub c_l_lean_mklabelext_auto_1 "Lean.mkLabelExt._auto_1" = { c_l_lean_mklabelext_auto_1_closed_28() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_mklabelext_auto_1_closed_0 "Lean.mkLabelExt._auto_1._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_mklabelext_auto_1_closed_1 "Lean.mkLabelExt._auto_1._closed_1" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_mklabelext_auto_1_closed_10 "Lean.mkLabelExt._auto_1._closed_10" = { s("exact") } }
@@ -316,7 +316,7 @@ pub mod lean_consts {
         ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_mklabelext_auto_1_closed_5 "Lean.mkLabelExt._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.registerLabelAttr")] pub c_l_lean_parser_command_registerlabelattr "Lean.Parser.Command.registerLabelAttr" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.registerLabelAttr", module = "Lean.LabelAttribute")] pub c_l_lean_parser_command_registerlabelattr "Lean.Parser.Command.registerLabelAttr" = {
         let v1345_x_1 = s("ident");
         let v1346_x_1 = f_l_lean_name_mkstr1(v1345_x_1.clone());
         let v1347_x_1 = ctor(0, [v1346_x_1.clone()], 0).finish();
@@ -342,5 +342,5 @@ pub mod lean_consts {
         ctor(3, [v1348_x_3.clone(), v1348_x_2.clone(), v1348_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_registerlabelattr_closed_5 "Lean.Parser.Command.registerLabelAttr._closed_5" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.registerLabelAttr._auto_1")] pub c_l_lean_registerlabelattr_auto_1 "Lean.registerLabelAttr._auto_1" = { c_l_lean_mklabelext_auto_1_closed_28() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.registerLabelAttr._auto_1", module = "Lean.LabelAttribute")] pub c_l_lean_registerlabelattr_auto_1 "Lean.registerLabelAttr._auto_1" = { c_l_lean_mklabelext_auto_1_closed_28() } }
 }

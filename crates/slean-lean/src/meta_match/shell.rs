@@ -1128,7 +1128,7 @@ fn init_string(o: &Obj) -> String {
 
 /// `shortVersionString` (Shell.lean:102): `versionStringCore`, with `-specialDesc` when there is
 /// one, else `-pre` unless a release.
-#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.shortVersionString")]
+#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.shortVersionString", module = "Lean.Shell")]
 pub fn short_version_string() -> LString {
     let core = init_string(VERSION_STRING_CORE.get());
     let special = init_string(VERSION_SPECIAL_DESC.get());
@@ -1143,7 +1143,7 @@ pub fn short_version_string() -> LString {
 
 /// `versionHeader` (Shell.lean:111): `Lean (version <short>[, <target>][, commit <githash>],
 /// <build type>)`.
-#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.versionHeader")]
+#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.versionHeader", module = "Lean.Shell")]
 pub fn version_header() -> LString {
     let mut ver = short_version_string().as_str().to_owned();
     let target = slean_init::system::init::system::platform::target()
@@ -1163,7 +1163,7 @@ pub fn version_header() -> LString {
 }
 
 /// `featuresString` (Shell.lean:124): `[LLVM]` with the LLVM backend, else `[]`.
-#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.featuresString")]
+#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.featuresString", module = "Lean.Shell")]
 pub fn features_string() -> LString {
     LString::new(
         if lean_types::externs::init::meta::defs::has_llvm_backend(unit()) {
@@ -1175,13 +1175,13 @@ pub fn features_string() -> LString {
 }
 
 /// `defaultTrustLevel` (Shell.lean:207), as the module's constant.
-#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.defaultTrustLevel")]
+#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.defaultTrustLevel", module = "Lean.Shell")]
 pub fn default_trust_level_const() -> u32 {
     default_trust_level()
 }
 
 /// `defaultNumThreads` (Shell.lean:211), as the module's constant.
-#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.defaultNumThreads")]
+#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.defaultNumThreads", module = "Lean.Shell")]
 pub fn default_num_threads_const() -> u32 {
     default_num_threads()
 }
@@ -1251,8 +1251,8 @@ pub fn init_fn_verbose() -> IoResult<lean_types::lean::data::options::Option<Obj
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Shell.0.Lean.ShellOptions.process._boxed_const_1")] pub c_l_private_lean_shell_0_lean_shelloptions_process_boxed_const_1 "_private.Lean.Shell.0.Lean.ShellOptions.process._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Shell.0.Lean.ShellOptions.process.liftIO._redArg._boxed_const_1")] pub c_l_private_lean_shell_0_lean_shelloptions_process_liftio_redarg_boxed_const_1 "_private.Lean.Shell.0.Lean.ShellOptions.process.liftIO._redArg._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Shell.0.Lean.ShellOptions.process._boxed_const_1", module = "Lean.Shell")] pub c_l_private_lean_shell_0_lean_shelloptions_process_boxed_const_1 "_private.Lean.Shell.0.Lean.ShellOptions.process._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Shell.0.Lean.ShellOptions.process.liftIO._redArg._boxed_const_1", module = "Lean.Shell")] pub c_l_private_lean_shell_0_lean_shelloptions_process_liftio_redarg_boxed_const_1 "_private.Lean.Shell.0.Lean.ShellOptions.process.liftIO._redArg._boxed_const_1" = {
         let x_1 = 1u32;
         boxed(x_1 as usize)
     } }

@@ -128,7 +128,10 @@ pub fn request_cancellation_token_was_cancelled(tk: &RequestCancellationToken) -
 }
 
 /// `Lean.Server.RequestCancellation.requestCancelled`: `{}`.
-#[lean_obj::lean_export("Lean.Server.RequestCancellation.requestCancelled")]
+#[lean_obj::lean_export(
+    "Lean.Server.RequestCancellation.requestCancelled",
+    module = "Lean.Server.RequestCancellation"
+)]
 pub fn request_cancellation_request_cancelled() -> Obj {
     Obj::boxed(0)
 }

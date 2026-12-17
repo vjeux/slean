@@ -309,15 +309,15 @@ pub mod insts {
     static TO_FORMAT: LeanLazy<Obj> = LeanLazy::new(|| to_format_lam_0_pap().into_obj());
     static TO_STRING: LeanLazy<Obj> = LeanLazy::new(|| to_string_lam_0_pap().into_obj());
 
-    #[lean_obj::lean_export("Lean.Position.instToExpr")]
+    #[lean_obj::lean_export("Lean.Position.instToExpr", module = "Lean.Data.Position")]
     pub fn inst_to_expr() -> Obj {
         TO_EXPR.get().clone()
     }
-    #[lean_obj::lean_export("Lean.Position.instToFormat")]
+    #[lean_obj::lean_export("Lean.Position.instToFormat", module = "Lean.Data.Position")]
     pub fn inst_to_format() -> Obj {
         TO_FORMAT.get().clone()
     }
-    #[lean_obj::lean_export("Lean.Position.instToString")]
+    #[lean_obj::lean_export("Lean.Position.instToString", module = "Lean.Data.Position")]
     pub fn inst_to_string() -> Obj {
         TO_STRING.get().clone()
     }

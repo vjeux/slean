@@ -527,5 +527,5 @@ mod tests {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::nat;
-    lean_obj::lean_const! { #[lean_obj::lean_export("Int.Internal.Linear.hugeFuel")] pub c_l_int_internal_linear_hugefuel "Int.Internal.Linear.hugeFuel" = { nat(100000000) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.Internal.Linear.hugeFuel", module = "Init.Data.Int.Linear")] pub c_l_int_internal_linear_hugefuel "Int.Internal.Linear.hugeFuel" = { nat(100000000) } }
 }

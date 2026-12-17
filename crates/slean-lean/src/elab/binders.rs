@@ -2495,7 +2495,10 @@ pub fn elab_fun(
 }
 
 /// `failedToInferBinderTypeErrorName`: `lean.inferBinderTypeFailed`.
-#[lean_obj::lean_export("Lean.Elab.Term.failedToInferBinderTypeErrorName")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.failedToInferBinderTypeErrorName",
+    module = "Lean.Elab.Binders"
+)]
 pub fn failed_to_infer_binder_type_error_name() -> Name {
     crate::elab::quot::name(&["lean", "inferBinderTypeFailed"])
 }

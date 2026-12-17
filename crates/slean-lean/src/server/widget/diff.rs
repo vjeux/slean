@@ -665,7 +665,10 @@ pub fn diff_interactive_goals(
 fn _unused(_: List<Obj>, _: NameView<'_>) {}
 
 /// `instToStringExprDiffTag`: `⟨ExprDiffTag.toString⟩`.
-#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.instToStringExprDiffTag")]
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.Diff.0.Lean.Widget.instToStringExprDiffTag",
+    module = "Lean.Widget.Diff"
+)]
 pub fn inst_to_string_expr_diff_tag() -> Obj {
     support::closure_fn(1, |mut a| {
         expr_diff_tag_to_string(Boxed::<ExprDiffTag>::from_obj(a.pop().expect("the tag")).get())
@@ -675,13 +678,19 @@ pub fn inst_to_string_expr_diff_tag() -> Obj {
 }
 
 /// `instEmptyCollectionExprDiff`: `⟨{}⟩`, both maps empty.
-#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.instEmptyCollectionExprDiff")]
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.Diff.0.Lean.Widget.instEmptyCollectionExprDiff",
+    module = "Lean.Widget.Diff"
+)]
 pub fn inst_empty_collection_expr_diff() -> Obj {
     empty_diff().into_obj()
 }
 
 /// `instAppendExprDiff`: `append a b`, both maps merged with `Std.TreeMap.mergeWith (fun _ _ b => b)`.
-#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.instAppendExprDiff")]
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.Diff.0.Lean.Widget.instAppendExprDiff",
+    module = "Lean.Widget.Diff"
+)]
 pub fn inst_append_expr_diff() -> Obj {
     support::closure_fn(2, |mut a| {
         let b = ExprDiff::from_obj(a.pop().expect("the second diff"));
@@ -692,7 +701,10 @@ pub fn inst_append_expr_diff() -> Obj {
 }
 
 /// `instToStringExprDiff`: `before: [(p:tag), …]\nafter: […]`, the positions in order.
-#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.instToStringExprDiff")]
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.Diff.0.Lean.Widget.instToStringExprDiff",
+    module = "Lean.Widget.Diff"
+)]
 pub fn inst_to_string_expr_diff() -> Obj {
     fn f(p: &PosMap) -> String {
         let mut entries = Vec::new();

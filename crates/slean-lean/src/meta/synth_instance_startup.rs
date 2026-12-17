@@ -141,7 +141,10 @@ pub fn init_fn_trace_classes() -> Result<Obj, IoError> {
 /// `private def synthInstanceConfig : Config := { isDefEqStuckEx := true, transparency :=
 /// .instances, foApprox := true, ctxApprox := true, constApprox := false, univApprox := false }`
 /// (own constant, spec 002 FR16): the other fields at `Meta.Config`'s defaults.
-#[lean_obj::lean_export("_private.Lean.Meta.SynthInstance.0.Lean.Meta.synthInstanceConfig")]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.SynthInstance.0.Lean.Meta.synthInstanceConfig",
+    module = "Lean.Meta.SynthInstance"
+)]
 pub fn synth_instance_config() -> lean_types::lean::meta::basic::Config {
     use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
     use lean_types::lean::meta::basic::{Config, ProjReductionKind};
@@ -175,7 +178,10 @@ pub fn synth_instance_config() -> lean_types::lean::meta::basic::Config {
 /// `Lean.Meta.Instances`' `private def warnClassDefReducibility : Lean.Option Bool := { defValue :=
 /// true, name := `warn.classDefReducibility }` (own constant, spec 002 FR16; the option is
 /// registered in `Lean.Elab.MutualDef`).
-#[lean_obj::lean_export("_private.Lean.Meta.Instances.0.Lean.Meta.warnClassDefReducibility")]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Instances.0.Lean.Meta.warnClassDefReducibility",
+    module = "Lean.Meta.Instances"
+)]
 pub fn warn_class_def_reducibility()
 -> lean_types::lean::data::options::Option<lean_types::Boxed<bool>> {
     use lean_types::BoxedApi as _;

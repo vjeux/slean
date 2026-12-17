@@ -1463,14 +1463,14 @@ pub mod lean_consts {
         pap fn p_l_lean_literal_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Literal_hash___boxed" / 1;
         pap fn p_l_lean_name_reprprec_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Name_reprPrec___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Expr.instHashable")] pub c_l_lean_expr_insthashable "Lean.Expr.instHashable" = { obj(p_l_lean_expr_hash_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeExprExprStructEq")] pub c_l_lean_instcoeexprexprstructeq "Lean.instCoeExprExprStructEq" = { obj(p_l_lean_instcoeexprexprstructeq_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHashableBinderInfo")] pub c_l_lean_insthashablebinderinfo "Lean.instHashableBinderInfo" = { obj(p_l_lean_binderinfo_hash_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHashableLiteral")] pub c_l_lean_insthashableliteral "Lean.instHashableLiteral" = { obj(p_l_lean_literal_hash_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instLTLiteral")] pub c_l_lean_instltliteral "Lean.instLTLiteral" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instReprData_1")] pub c_l_lean_instreprdata_1 "Lean.instReprData_1" = { obj(p_l_lean_instreprdata_1_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instReprFVarId")] pub c_l_lean_instreprfvarid "Lean.instReprFVarId" = { c_l_lean_instreprfvarid_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Expr.instHashable", module = "Lean.Expr")] pub c_l_lean_expr_insthashable "Lean.Expr.instHashable" = { obj(p_l_lean_expr_hash_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeExprExprStructEq", module = "Lean.Expr")] pub c_l_lean_instcoeexprexprstructeq "Lean.instCoeExprExprStructEq" = { obj(p_l_lean_instcoeexprexprstructeq_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHashableBinderInfo", module = "Lean.Expr")] pub c_l_lean_insthashablebinderinfo "Lean.instHashableBinderInfo" = { obj(p_l_lean_binderinfo_hash_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHashableLiteral", module = "Lean.Expr")] pub c_l_lean_insthashableliteral "Lean.instHashableLiteral" = { obj(p_l_lean_literal_hash_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instLTLiteral", module = "Lean.Expr")] pub c_l_lean_instltliteral "Lean.instLTLiteral" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instReprData_1", module = "Lean.Expr")] pub c_l_lean_instreprdata_1 "Lean.instReprData_1" = { obj(p_l_lean_instreprdata_1_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instReprFVarId", module = "Lean.Expr")] pub c_l_lean_instreprfvarid "Lean.instReprFVarId" = { c_l_lean_instreprfvarid_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_instreprfvarid_closed_0 "Lean.instReprFVarId._closed_0" = { obj(p_l_lean_name_reprprec_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instReprMVarId")] pub c_l_lean_instreprmvarid "Lean.instReprMVarId" = { c_l_lean_instreprfvarid_closed_0() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.MData.empty")] pub c_l_lean_mdata_empty "Lean.MData.empty" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instReprMVarId", module = "Lean.Expr")] pub c_l_lean_instreprmvarid "Lean.instReprMVarId" = { c_l_lean_instreprfvarid_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.MData.empty", module = "Lean.Expr")] pub c_l_lean_mdata_empty "Lean.MData.empty" = { boxed(0) } }
 }

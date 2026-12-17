@@ -612,5 +612,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_reducibilityhints_compare_boxed_0() -> lean_obj::closure::Closure = "l_Lean_ReducibilityHints_compare___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.ReducibilityHints.instOrd")] pub c_l_lean_reducibilityhints_instord "Lean.ReducibilityHints.instOrd" = { obj(p_l_lean_reducibilityhints_compare_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.ReducibilityHints.instOrd", module = "Lean.Declaration")] pub c_l_lean_reducibilityhints_instord "Lean.ReducibilityHints.instOrd" = { obj(p_l_lean_reducibilityhints_compare_boxed_0()) } }
 }

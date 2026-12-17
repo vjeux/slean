@@ -953,38 +953,101 @@ pub fn auto_kind(cs: &[&str]) -> lean_types::init::prelude::Name {
 /// The value of the 32 `_auto_N` constants of LCNF/Basic.lean: the tactic of its `(h : pu = …
 /// := by purity_tac)` constructor fields. `purity_tac` is `scoped macro "purity_tac" : tactic` in
 /// `Lean.Compiler.LCNF`, so its node kind is `Lean.Compiler.LCNF.tacticPurity_tac`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl._auto_15")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl._auto_13")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl._auto_11")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl._auto_9")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl._auto_7")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl._auto_5")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl._auto_3")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl._auto_1")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_19")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_17")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_15")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_13")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_11")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_9")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_7")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_5")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_3")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_1")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_25")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_23")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_21")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_19")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_17")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_15")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_13")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_11")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_9")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_7")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_5")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_3")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_1")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Arg._auto_1")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.CodeDecl._auto_15",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.CodeDecl._auto_13",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.CodeDecl._auto_11",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.CodeDecl._auto_9",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.CodeDecl._auto_7",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.CodeDecl._auto_5",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.CodeDecl._auto_3",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.CodeDecl._auto_1",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_19", module = "Lean.Compiler.LCNF.Basic")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_17", module = "Lean.Compiler.LCNF.Basic")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_15", module = "Lean.Compiler.LCNF.Basic")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_13", module = "Lean.Compiler.LCNF.Basic")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_11", module = "Lean.Compiler.LCNF.Basic")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_9", module = "Lean.Compiler.LCNF.Basic")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_7", module = "Lean.Compiler.LCNF.Basic")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_5", module = "Lean.Compiler.LCNF.Basic")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_3", module = "Lean.Compiler.LCNF.Basic")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_1", module = "Lean.Compiler.LCNF.Basic")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.LetValue._auto_25",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.LetValue._auto_23",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.LetValue._auto_21",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.LetValue._auto_19",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.LetValue._auto_17",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.LetValue._auto_15",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.LetValue._auto_13",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.LetValue._auto_11",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.LetValue._auto_9",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.LetValue._auto_7",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.LetValue._auto_5",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.LetValue._auto_3",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.LetValue._auto_1",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Arg._auto_1", module = "Lean.Compiler.LCNF.Basic")]
 pub fn purity_tac_auto() -> lean_types::init::prelude::Syntax {
     use lean_types::init::prelude::{SourceInfo, Syntax};
     let atom = Syntax::atom(SourceInfo::none(), lean_obj::LString::new("purity_tac"));
@@ -998,7 +1061,10 @@ pub fn purity_tac_auto() -> lean_types::init::prelude::Syntax {
 /// `tacticPurity_tac` (LCNF/Basic.lean), the parser descriptor that `scoped macro "purity_tac" :
 /// tactic` declares: `ParserDescr.node `Lean.Compiler.LCNF.tacticPurity_tac 1024
 /// (ParserDescr.nonReservedSymbol "purity_tac" false)`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.tacticPurity_tac")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.tacticPurity_tac",
+    module = "Lean.Compiler.LCNF.Basic"
+)]
 pub fn tactic_purity_tac() -> lean_types::init::prelude::ParserDescr {
     use lean_types::init::prelude::{ParserDescr, ParserDescrApi};
     ParserDescr::node(

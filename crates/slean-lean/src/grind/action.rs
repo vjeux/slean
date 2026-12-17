@@ -1106,7 +1106,10 @@ mod inst_imports {
 
 /// `Action.instAndThen` (`instance : AndThen Action`, a one-field class: its closure), built
 /// once.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.instAndThen")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Action.instAndThen",
+    module = "Lean.Meta.Tactic.Grind.Action"
+)]
 pub fn inst_and_then() -> Obj {
     static V: lean_obj::LeanLazy<Obj> =
         lean_obj::LeanLazy::new(|| inst_imports::inst_and_then_lam().into_obj());
@@ -1114,7 +1117,10 @@ pub fn inst_and_then() -> Obj {
 }
 
 /// `Action.instOrElse` (`instance : OrElse Action`), built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.instOrElse")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Action.instOrElse",
+    module = "Lean.Meta.Tactic.Grind.Action"
+)]
 pub fn inst_or_else() -> Obj {
     static V: lean_obj::LeanLazy<Obj> =
         lean_obj::LeanLazy::new(|| inst_imports::inst_or_else_lam().into_obj());
@@ -1122,7 +1128,10 @@ pub fn inst_or_else() -> Obj {
 }
 
 /// `instToMessageDataActionResult` (`⟨ActionResult.toMessageData⟩`), built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.instToMessageDataActionResult")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instToMessageDataActionResult",
+    module = "Lean.Meta.Tactic.Grind.Action"
+)]
 pub fn inst_to_message_data_action_result() -> Obj {
     static V: lean_obj::LeanLazy<Obj> =
         lean_obj::LeanLazy::new(|| inst_imports::action_result_to_message_data().into_obj());
@@ -1149,7 +1158,10 @@ mod backtrack_paps {
 
 /// `instMonadBacktrackSavedStateGrindM`: `{ saveState := Grind.saveState, restoreState s :=
 /// s.restore }`, built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.instMonadBacktrackSavedStateGrindM")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instMonadBacktrackSavedStateGrindM",
+    module = "Lean.Meta.Tactic.Grind.Types"
+)]
 pub fn inst_monad_backtrack_saved_state_grind_m() -> Obj {
     static V: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
         Obj::new_ctor(
@@ -1174,7 +1186,10 @@ mod inhabited_paps {
 
 /// `instInhabitedAction` (`Types.lean`: `default := Action.notApplicable`, a one-field class),
 /// built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedAction")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instInhabitedAction",
+    module = "Lean.Meta.Tactic.Grind.Types"
+)]
 pub fn inst_inhabited_action() -> Obj {
     static V: lean_obj::LeanLazy<Obj> =
         lean_obj::LeanLazy::new(|| inhabited_paps::not_applicable().into_obj());
@@ -1182,7 +1197,10 @@ pub fn inst_inhabited_action() -> Obj {
 }
 
 /// `instToStringAnchorRef` (`Types.lean`: `⟨AnchorRef.toString⟩`), built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.instToStringAnchorRef")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instToStringAnchorRef",
+    module = "Lean.Meta.Tactic.Grind.Types"
+)]
 pub fn inst_to_string_anchor_ref() -> Obj {
     static V: lean_obj::LeanLazy<Obj> =
         lean_obj::LeanLazy::new(|| inhabited_paps::anchor_ref_to_string().into_obj());

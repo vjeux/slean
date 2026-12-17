@@ -240,7 +240,10 @@ pub mod exports {
 
     /// `instance : Inhabited State where default := {}`: the one-field class is the empty state
     /// (both maps `∅`: `Std.HashMap.Raw.empty`, the key type immaterial for an empty map).
-    #[lean_obj::lean_export("Lean.Meta.Canonicalizer.instInhabitedState")]
+    #[lean_obj::lean_export(
+        "Lean.Meta.Canonicalizer.instInhabitedState",
+        module = "Lean.Meta.Canonicalizer"
+    )]
     pub fn inst_inhabited_state() -> State {
         use lean_containers::HashMapExt as _;
         let empty = || {
@@ -278,13 +281,19 @@ pub mod exports {
     }
 
     /// `instBEqExprVisited`: `⟨beq⟩`.
-    #[lean_obj::lean_export("Lean.Meta.Canonicalizer.instBEqExprVisited")]
+    #[lean_obj::lean_export(
+        "Lean.Meta.Canonicalizer.instBEqExprVisited",
+        module = "Lean.Meta.Canonicalizer"
+    )]
     pub fn inst_beq_expr_visited() -> lean_obj::Obj {
         lean_obj::Value::into_obj(expr_visited_beq_pap())
     }
 
     /// `instHashableExprVisited`: `⟨hash⟩`.
-    #[lean_obj::lean_export("Lean.Meta.Canonicalizer.instHashableExprVisited")]
+    #[lean_obj::lean_export(
+        "Lean.Meta.Canonicalizer.instHashableExprVisited",
+        module = "Lean.Meta.Canonicalizer"
+    )]
     pub fn inst_hashable_expr_visited() -> lean_obj::Obj {
         lean_obj::Value::into_obj(expr_visited_hash_pap())
     }

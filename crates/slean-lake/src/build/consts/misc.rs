@@ -25,55 +25,61 @@ lean_obj::import! {
 }
 
 /// `Lake.instFromJsonBuildMetadata`: `⟨BuildMetadata.fromJson?⟩`.
-#[lean_obj::lean_export("Lake.instFromJsonBuildMetadata")]
+#[lean_obj::lean_export("Lake.instFromJsonBuildMetadata", module = "Lake.Build.Common")]
 pub fn inst_from_json_build_metadata() -> Obj {
     build_metadata_from_json_pap().into_obj()
 }
 
 /// `Lake.instToJsonBuildMetadata`: `⟨BuildMetadata.toJson⟩`.
-#[lean_obj::lean_export("Lake.instToJsonBuildMetadata")]
+#[lean_obj::lean_export("Lake.instToJsonBuildMetadata", module = "Lake.Build.Common")]
 pub fn inst_to_json_build_metadata() -> Obj {
     build_metadata_to_json_pap().into_obj()
 }
 
 /// `Lake.instToOutputJsonArtifact`: an artifact's output is its description's JSON.
-#[lean_obj::lean_export("Lake.instToOutputJsonArtifact")]
+#[lean_obj::lean_export("Lake.instToOutputJsonArtifact", module = "Lake.Build.Common")]
 pub fn inst_to_output_json_artifact() -> Obj {
     to_output_json_artifact_lam_0_pap().into_obj()
 }
 
 /// `Lake.instToOutputJsonPUnit`: `null`.
-#[lean_obj::lean_export("Lake.instToOutputJsonPUnit")]
+#[lean_obj::lean_export("Lake.instToOutputJsonPUnit", module = "Lake.Build.Common")]
 pub fn inst_to_output_json_p_unit() -> Obj {
     to_output_json_p_unit_lam_0_pap().into_obj()
 }
 
 /// `Lake.instToStringBuildInfo`: the string of the info's key.
-#[lean_obj::lean_export("Lake.instToStringBuildInfo")]
+#[lean_obj::lean_export("Lake.instToStringBuildInfo", module = "Lake.Build.Info")]
 pub fn inst_to_string_build_info() -> Obj {
     to_string_build_info_lam_0_pap().into_obj()
 }
 
 /// `Lake.instFromJsonModuleOutputDescrs`: `⟨ModuleOutputDescrs.fromJson?⟩`.
-#[lean_obj::lean_export("Lake.instFromJsonModuleOutputDescrs")]
+#[lean_obj::lean_export(
+    "Lake.instFromJsonModuleOutputDescrs",
+    module = "Lake.Build.ModuleArtifacts"
+)]
 pub fn inst_from_json_module_output_descrs() -> Obj {
     module_output_descrs_from_json_pap().into_obj()
 }
 
 /// `Lake.instToJsonModuleOutputDescrs`: `⟨ModuleOutputDescrs.toJson⟩`.
-#[lean_obj::lean_export("Lake.instToJsonModuleOutputDescrs")]
+#[lean_obj::lean_export(
+    "Lake.instToJsonModuleOutputDescrs",
+    module = "Lake.Build.ModuleArtifacts"
+)]
 pub fn inst_to_json_module_output_descrs() -> Obj {
     module_output_descrs_to_json_pap().into_obj()
 }
 
 /// `Lake.instCheckExistsModule`: `⟨(·.checkExists)⟩` (`BaseIO`).
-#[lean_obj::lean_export("Lake.instCheckExistsModule")]
+#[lean_obj::lean_export("Lake.instCheckExistsModule", module = "Lake.Build.Module")]
 pub fn inst_check_exists_module() -> Obj {
     check_exists_module_lam_0_pap().into_obj()
 }
 
 /// `Lake.instGetMTimeModule`: `⟨(·.getMTime)⟩` (`IO`).
-#[lean_obj::lean_export("Lake.instGetMTimeModule")]
+#[lean_obj::lean_export("Lake.instGetMTimeModule", module = "Lake.Build.Module")]
 pub fn inst_get_mtime_module() -> Obj {
     get_mtime_module_lam_0_pap().into_obj()
 }

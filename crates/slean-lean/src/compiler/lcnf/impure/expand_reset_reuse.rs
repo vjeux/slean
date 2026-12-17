@@ -560,7 +560,10 @@ pub fn decl_expand_reset_reuse(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
 }
 
 /// `def expandResetReuse : Pass := Pass.mkPerDeclaration `expandResetReuse .impure Decl.expandResetReuse` (own constant, spec 002 FR16).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.expandResetReuse")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.expandResetReuse",
+    module = "Lean.Compiler.LCNF.ExpandResetReuse"
+)]
 pub fn expand_reset_reuse_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     static PASS: lean_obj::LeanLazy<lean_types::lean::compiler::lcnf::pass_manager::Pass> =
         lean_obj::LeanLazy::new(|| {

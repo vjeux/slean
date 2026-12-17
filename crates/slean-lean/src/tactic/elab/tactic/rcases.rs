@@ -1379,25 +1379,33 @@ lean_obj::import! {
 
 /// The four `Coe` instances (each its `coe` lambda; `Coe` has one field).
 #[lean_obj::lean_export(
-    "Lean.Elab.Tactic.RCases.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr1Nil_lean"
+    "Lean.Elab.Tactic.RCases.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr1Nil_lean",
+    module = "Lean.Elab.Tactic.RCases"
 )]
 pub fn inst_coe_ident() -> lean_obj::Obj {
     use lean_obj::Value;
     coe_ident_pap().into_obj()
 }
 #[lean_obj::lean_export(
-    "Lean.Elab.Tactic.RCases.instCoeTSyntaxConsSyntaxNodeKindMkStr1NilMkStr4_lean"
+    "Lean.Elab.Tactic.RCases.instCoeTSyntaxConsSyntaxNodeKindMkStr1NilMkStr4_lean",
+    module = "Lean.Elab.Tactic.RCases"
 )]
 pub fn inst_coe_med() -> lean_obj::Obj {
     use lean_obj::Value;
     coe_med_pap().into_obj()
 }
-#[lean_obj::lean_export("Lean.Elab.Tactic.RCases.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.RCases.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean",
+    module = "Lean.Elab.Tactic.RCases"
+)]
 pub fn inst_coe_lo() -> lean_obj::Obj {
     use lean_obj::Value;
     coe_lo_pap().into_obj()
 }
-#[lean_obj::lean_export("Lean.Elab.Tactic.RCases.instCoeTSyntaxConsSyntaxNodeKindMkStr1Nil_lean")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.RCases.instCoeTSyntaxConsSyntaxNodeKindMkStr1Nil_lean",
+    module = "Lean.Elab.Tactic.RCases"
+)]
 pub fn inst_coe_rintro() -> lean_obj::Obj {
     use lean_obj::Value;
     coe_rintro_pap().into_obj()

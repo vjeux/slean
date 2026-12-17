@@ -2778,7 +2778,10 @@ pub mod state_insts {
     });
 
     /// `instMonadMCtxStateMMetavarContext`.
-    #[lean_obj::lean_export("Lean.instMonadMCtxStateMMetavarContext")]
+    #[lean_obj::lean_export(
+        "Lean.instMonadMCtxStateMMetavarContext",
+        module = "Lean.MetavarContext"
+    )]
     pub fn inst_monad_mctx_state_m() -> MonadMCtx<Obj> {
         STATE_M.get().clone()
     }
@@ -2859,12 +2862,18 @@ pub mod level_mvar_to_param_insts {
     });
 
     /// `LevelMVarToParam.instMonadMCtxM`.
-    #[lean_obj::lean_export("Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM")]
+    #[lean_obj::lean_export(
+        "Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM",
+        module = "Lean.MetavarContext"
+    )]
     pub fn inst_monad_mctx_m() -> MonadMCtx<Obj> {
         INST_MONAD_MCTX.get().clone()
     }
     /// `LevelMVarToParam.instMonadCacheExprStructEqExprM`.
-    #[lean_obj::lean_export("Lean.MetavarContext.LevelMVarToParam.instMonadCacheExprStructEqExprM")]
+    #[lean_obj::lean_export(
+        "Lean.MetavarContext.LevelMVarToParam.instMonadCacheExprStructEqExprM",
+        module = "Lean.MetavarContext"
+    )]
     pub fn inst_monad_cache_m() -> Obj {
         INST_MONAD_CACHE.get().clone()
     }
@@ -3020,14 +3029,18 @@ pub mod mk_binding_insts {
     });
 
     /// `MkBinding.instMonadMCtxM`.
-    #[lean_obj::lean_export("Lean.MetavarContext.MkBinding.instMonadMCtxM")]
+    #[lean_obj::lean_export(
+        "Lean.MetavarContext.MkBinding.instMonadMCtxM",
+        module = "Lean.MetavarContext"
+    )]
     pub fn inst_monad_mctx_m() -> MonadMCtx<Obj> {
         INST_MONAD_MCTX.get().clone()
     }
     /// `MkBinding.instMonadHashMapCacheAdapterExprStructEqExprM` (`MonadHashMapCacheAdapter.mk
     /// getCache modifyCache`, a two-field constructor like `Prod.mk`).
     #[lean_obj::lean_export(
-        "Lean.MetavarContext.MkBinding.instMonadHashMapCacheAdapterExprStructEqExprM"
+        "Lean.MetavarContext.MkBinding.instMonadHashMapCacheAdapterExprStructEqExprM",
+        module = "Lean.MetavarContext"
     )]
     pub fn inst_cache_adapter_m() -> Obj {
         INST_CACHE_ADAPTER.get().clone()
@@ -3105,7 +3118,10 @@ pub mod mk_binding_exception {
         LeanLazy::new(|| lam_1_pap(to_string_string_pap().into_obj()).into_obj());
 
     /// `MkBinding.instToStringException`.
-    #[lean_obj::lean_export("Lean.MetavarContext.MkBinding.instToStringException")]
+    #[lean_obj::lean_export(
+        "Lean.MetavarContext.MkBinding.instToStringException",
+        module = "Lean.MetavarContext"
+    )]
     pub fn inst_to_string_exception() -> Obj {
         INST.get().clone()
     }
@@ -3517,9 +3533,9 @@ pub mod lean_consts {
         pap fn p_l_lean_instbeqlocalinstance_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instBEqLocalInstance___lam__0___boxed" / 2;
         pap fn p_l_lean_insthashablelocalinstance_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instHashableLocalInstance___lam__0___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instBEqLocalInstance")] pub c_l_lean_instbeqlocalinstance "Lean.instBEqLocalInstance" = { obj(p_l_lean_instbeqlocalinstance_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHashableLocalInstance")] pub c_l_lean_insthashablelocalinstance "Lean.instHashableLocalInstance" = { obj(p_l_lean_insthashablelocalinstance_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedMetavarContext")] pub c_l_lean_instinhabitedmetavarcontext "Lean.instInhabitedMetavarContext" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instBEqLocalInstance", module = "Lean.MetavarContext")] pub c_l_lean_instbeqlocalinstance "Lean.instBEqLocalInstance" = { obj(p_l_lean_instbeqlocalinstance_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHashableLocalInstance", module = "Lean.MetavarContext")] pub c_l_lean_insthashablelocalinstance "Lean.instHashableLocalInstance" = { obj(p_l_lean_insthashablelocalinstance_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedMetavarContext", module = "Lean.MetavarContext")] pub c_l_lean_instinhabitedmetavarcontext "Lean.instInhabitedMetavarContext" = {
         let v744_x_1 = boxed(0);
         let v743_x_1 = f_l_lean_persistenthashmap_mkemptyentriesarray_redarg();
         let v744_x_2 = ctor(0, [v743_x_1.clone()], 0).finish();

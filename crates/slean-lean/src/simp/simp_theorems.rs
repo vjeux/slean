@@ -1941,12 +1941,18 @@ pub mod exports {
             "l_Lean_Meta_instHashableOrigin___lam__0___boxed" / 1;
     }
     /// `instBEqOrigin`: `⟨beq⟩`, the closure of `instBEqOrigin._lam_0`.
-    #[lean_obj::lean_export("Lean.Meta.instBEqOrigin")]
+    #[lean_obj::lean_export(
+        "Lean.Meta.instBEqOrigin",
+        module = "Lean.Meta.Tactic.Simp.SimpTheorems"
+    )]
     pub fn inst_beq_origin() -> lean_obj::Obj {
         lean_obj::Value::into_obj(origin_beq_pap())
     }
     /// `instHashableOrigin`: `⟨hash⟩`, the closure of `instHashableOrigin._lam_0`.
-    #[lean_obj::lean_export("Lean.Meta.instHashableOrigin")]
+    #[lean_obj::lean_export(
+        "Lean.Meta.instHashableOrigin",
+        module = "Lean.Meta.Tactic.Simp.SimpTheorems"
+    )]
     pub fn inst_hashable_origin() -> lean_obj::Obj {
         lean_obj::Value::into_obj(origin_hash_pap())
     }
@@ -2213,8 +2219,8 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_logat_at_00lean_log_at_00lean_logwarning_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_mksimptheoremkeys_spec_1_spec_1_spec_3_lam_0_closed_1 "Lean.logAt._at_.Lean.log._at_.Lean.logWarning._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.mkSimpTheoremKeys.spec_1.spec_1.spec_3._lam_0._closed_1" = {
         s("Tactic")
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instBEqSimpTheorem")] pub c_l_lean_meta_instbeqsimptheorem "Lean.Meta.instBEqSimpTheorem" = { obj(p_l_lean_meta_instbeqsimptheorem_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.mkSimpExt._auto_1")] pub c_l_lean_meta_mksimpext_auto_1 "Lean.Meta.mkSimpExt._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instBEqSimpTheorem", module = "Lean.Meta.Tactic.Simp.SimpTheorems")] pub c_l_lean_meta_instbeqsimptheorem "Lean.Meta.instBEqSimpTheorem" = { obj(p_l_lean_meta_instbeqsimptheorem_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.mkSimpExt._auto_1", module = "Lean.Meta.Tactic.Simp.SimpTheorems")] pub c_l_lean_meta_mksimpext_auto_1 "Lean.Meta.mkSimpExt._auto_1" = {
         let v1031_x_1 = s("decl_name%");
         let v1032_x_1 = f_l_lean_mkatom(v1031_x_1.clone());
         let v1032_x_2 = c_l_lean_meta_mksimpext_auto_1_closed_3();
@@ -2266,7 +2272,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_mksimpext_auto_1_closed_0 "Lean.Meta.mkSimpExt._auto_1._closed_0" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_mksimpext_auto_1_closed_3 "Lean.Meta.mkSimpExt._auto_1._closed_3" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_mksimpext_auto_1_closed_8 "Lean.Meta.mkSimpExt._auto_1._closed_8" = { s("exact") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.simpGlobalConfig")] pub c_l_lean_meta_simpglobalconfig "Lean.Meta.simpGlobalConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.simpGlobalConfig", module = "Lean.Meta.Tactic.Simp.SimpTheorems")] pub c_l_lean_meta_simpglobalconfig "Lean.Meta.simpGlobalConfig" = {
         let v1093_x_1 = 0u8;
         let v1093_x_2 = 0u8;
         let v1093_x_3 = 2u8;

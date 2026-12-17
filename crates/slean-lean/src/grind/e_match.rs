@@ -53,7 +53,8 @@ pub(crate) fn delayed_eq_proof() -> Expr {
 /// `unassigned`'s value built in Rust (`mkConst (Name.mkSimple "[grind_unassigned]")`), for its
 /// global port.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.unassigned"
+    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.unassigned",
+    module = "Lean.Meta.Tactic.Grind.EMatch"
 )]
 pub fn unassigned_value() -> Expr {
     UNASSIGNED_EXPR.get().clone()
@@ -61,7 +62,8 @@ pub fn unassigned_value() -> Expr {
 
 /// `delayedEqProof`'s value built in Rust, for its global port.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.delayedEqProof"
+    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.delayedEqProof",
+    module = "Lean.Meta.Tactic.Grind.EMatch"
 )]
 pub fn delayed_eq_proof_value() -> Expr {
     DELAYED_EQ_PROOF_EXPR.get().clone()
@@ -1054,7 +1056,8 @@ static DELAYED_EQ_PROOF_EXPR: lean_obj::LeanLazy<Expr> =
 
 /// `thmInstanceKey` (private, `EMatch.lean`): `` `_grind_thm_instance ``, for its global port.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.thmInstanceKey"
+    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.thmInstanceKey",
+    module = "Lean.Meta.Tactic.Grind.EMatch"
 )]
 pub fn thm_instance_key() -> lean_types::init::prelude::Name {
     THM_INSTANCE_KEY.get().clone()

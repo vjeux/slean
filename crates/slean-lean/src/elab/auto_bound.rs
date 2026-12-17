@@ -112,7 +112,10 @@ pub fn push(ctx: AutoBoundImplicitContext, x: Expr) -> AutoBoundImplicitContext 
 
 /// `instEmptyCollectionAutoBoundImplicitContext`: `{}` is auto-implicits disabled and no bound
 /// variables.
-#[lean_obj::lean_export("Lean.Elab.instEmptyCollectionAutoBoundImplicitContext")]
+#[lean_obj::lean_export(
+    "Lean.Elab.instEmptyCollectionAutoBoundImplicitContext",
+    module = "Lean.Elab.AutoBound"
+)]
 pub fn inst_empty_collection_auto_bound_implicit_context()
 -> lean_types::lean::elab::auto_bound::AutoBoundImplicitContext {
     use lean_types::lean::elab::auto_bound::{

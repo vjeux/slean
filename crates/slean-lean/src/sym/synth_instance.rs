@@ -130,7 +130,10 @@ pub fn synth_instance_and_assign(s: &mut SymM<'_>, x: Expr, ty: Expr) -> Res<boo
 
 /// `builtinInsts` (private): core's instances of `Nat` and `Int` arithmetic and order, keyed by
 /// their class applications (`Std.HashMap.ofList`, inserted in order).
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.SynthInstance.0.Lean.Meta.Sym.builtinInsts")]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.SynthInstance.0.Lean.Meta.Sym.builtinInsts",
+    module = "Lean.Meta.Sym.SynthInstance"
+)]
 pub fn builtin_insts() -> lean_types::lean_std::data::hash_map::basic::HashMap<Expr, Expr> {
     use lean_types::lean::level::{Level, LevelApi};
     let nat = || crate::lean_globals::lean::expr::NAT_MK_TYPE.get().clone();

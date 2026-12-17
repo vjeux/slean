@@ -103,7 +103,7 @@ pub fn dho_mk_initial_l(init: Obj) -> Obj {
 /// `Lean.Kernel.Environment._private_1`: the kernel environment's `header` default, `{}`: an
 /// `EnvironmentHeader` of no modules (`moduleNames` and `importAllModules` computed from them,
 /// empty; `moduleName2Idx` the empty map `{}`, 16 buckets).
-#[lean_obj::lean_export("Lean.Kernel.Environment._private_1")]
+#[lean_obj::lean_export("Lean.Kernel.Environment._private_1", module = "Lean.Environment")]
 pub fn kernel_environment_header_default() -> lean_types::lean::environment::EnvironmentHeader {
     use lean_types::init::prelude::NameApi as _;
     use lean_types::lean::environment::{EnvironmentHeader, EnvironmentHeaderApi as _};

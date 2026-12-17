@@ -520,7 +520,10 @@ pub fn lift_builder<T>(
 
 /// `dummy` (private): the sentinel key `{ expr := mkConst `__dummy__ }` (`AlphaKey` is its one
 /// field, unboxed).
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.AlphaShareBuilder.0.Lean.Meta.Sym.Internal.dummy")]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.AlphaShareBuilder.0.Lean.Meta.Sym.Internal.dummy",
+    module = "Lean.Meta.Sym.AlphaShareBuilder"
+)]
 pub fn dummy() -> Expr {
     crate::data::vocab::expr::mk_const(
         slean_init::core_data::init::prelude::name_mk_str1(lean_obj::LString::new("__dummy__")),
@@ -538,7 +541,10 @@ lean_obj::import! {
 }
 
 /// `instMonadShareCommonSymM`: `⟨Sym.share1, Sym.assertShared, isDebugEnabled⟩`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Internal.instMonadShareCommonSymM")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Internal.instMonadShareCommonSymM",
+    module = "Lean.Meta.Sym.AlphaShareBuilder"
+)]
 pub fn inst_monad_share_common_sym_m() -> lean_obj::Obj {
     lean_obj::Obj::new_ctor(
         0,
@@ -554,7 +560,10 @@ pub fn inst_monad_share_common_sym_m() -> lean_obj::Obj {
 
 /// `instMonadShareCommonAlphaShareBuilderM`: `⟨Builder.share1, Builder.assertShared, read⟩`, the
 /// debug flag read from the `ReaderT Bool` layer (over `AlphaShareCommonM`'s monad, as compiled).
-#[lean_obj::lean_export("Lean.Meta.Sym.Internal.instMonadShareCommonAlphaShareBuilderM")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Internal.instMonadShareCommonAlphaShareBuilderM",
+    module = "Lean.Meta.Sym.AlphaShareBuilder"
+)]
 pub fn inst_monad_share_common_alpha_share_builder_m() -> lean_obj::Obj {
     let m = slean_init::core_data::init::prelude::reader_t_inst_monad(
         slean_init::core_data::init::prelude::e_state_m_inst_monad(),

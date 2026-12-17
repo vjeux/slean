@@ -28,11 +28,11 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.LinearOrderPackage.ofLE._auto_1")] pub c_l_std_linearorderpackage_ofle_auto_1 "Std.LinearOrderPackage.ofLE._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.LinearOrderPackage.ofOrd._auto_1")] pub c_l_std_linearorderpackage_oford_auto_1 "Std.LinearOrderPackage.ofOrd._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.LinearPreorderPackage.ofLE._auto_1")] pub c_l_std_linearpreorderpackage_ofle_auto_1 "Std.LinearPreorderPackage.ofLE._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.LinearPreorderPackage.ofOrd._auto_1")] pub c_l_std_linearpreorderpackage_oford_auto_1 "Std.LinearPreorderPackage.ofOrd._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfLEArgs.max._autoParam")] pub c_l_std_packages_linearorderofleargs_max_autoparam "Std.Packages.LinearOrderOfLEArgs.max._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.LinearOrderPackage.ofLE._auto_1", module = "Init.Data.Order.PackageFactories")] pub c_l_std_linearorderpackage_ofle_auto_1 "Std.LinearOrderPackage.ofLE._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.LinearOrderPackage.ofOrd._auto_1", module = "Init.Data.Order.PackageFactories")] pub c_l_std_linearorderpackage_oford_auto_1 "Std.LinearOrderPackage.ofOrd._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.LinearPreorderPackage.ofLE._auto_1", module = "Init.Data.Order.PackageFactories")] pub c_l_std_linearpreorderpackage_ofle_auto_1 "Std.LinearPreorderPackage.ofLE._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.LinearPreorderPackage.ofOrd._auto_1", module = "Init.Data.Order.PackageFactories")] pub c_l_std_linearpreorderpackage_oford_auto_1 "Std.LinearPreorderPackage.ofOrd._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfLEArgs.max._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearorderofleargs_max_autoparam "Std.Packages.LinearOrderOfLEArgs.max._autoParam" = {
         let v5606_x_1 = c_l_std_packages_linearorderofleargs_min_autoparam_closed_7();
         let v5604_x_1 = boxed(0);
         let v5603_x_1 = c_l_std_packages_linearorderofleargs_min_autoparam_closed_3();
@@ -102,7 +102,7 @@ pub mod lean_consts {
         let v5602_x_3 = boxed(2);
         ctor(1, [v5602_x_3.clone(), v5602_x_2.clone(), v5602_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfLEArgs.max_eq._autoParam")] pub c_l_std_packages_linearorderofleargs_max_eq_autoparam "Std.Packages.LinearOrderOfLEArgs.max_eq._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfLEArgs.max_eq._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearorderofleargs_max_eq_autoparam "Std.Packages.LinearOrderOfLEArgs.max_eq._autoParam" = {
         let v5642_x_1 = c_l_std_packages_linearorderofleargs_max_eq_autoparam_closed_38();
         let v5654_x_1 = c_l_std_packages_linearorderofleargs_min_eq_autoparam_closed_32();
         let v5643_x_1 = boxed(0);
@@ -223,7 +223,7 @@ pub mod lean_consts {
         let x_3 = boxed(2);
         ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfLEArgs.min._autoParam")] pub c_l_std_packages_linearorderofleargs_min_autoparam "Std.Packages.LinearOrderOfLEArgs.min._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfLEArgs.min._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearorderofleargs_min_autoparam "Std.Packages.LinearOrderOfLEArgs.min._autoParam" = {
         let v5684_x_1 = c_l_std_packages_linearorderofleargs_min_autoparam_closed_7();
         let v5682_x_1 = boxed(0);
         let v5681_x_1 = c_l_std_packages_linearorderofleargs_min_autoparam_closed_3();
@@ -300,7 +300,7 @@ pub mod lean_consts {
         let x_3 = boxed(2);
         ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfLEArgs.min_eq._autoParam")] pub c_l_std_packages_linearorderofleargs_min_eq_autoparam "Std.Packages.LinearOrderOfLEArgs.min_eq._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfLEArgs.min_eq._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearorderofleargs_min_eq_autoparam "Std.Packages.LinearOrderOfLEArgs.min_eq._autoParam" = {
         let v5743_x_1 = c_l_std_packages_linearorderofleargs_min_eq_autoparam_closed_65();
         let v5709_x_1 = c_l_std_packages_linearorderofleargs_min_eq_autoparam_closed_32();
         let v5694_x_1 = boxed(0);
@@ -493,7 +493,7 @@ pub mod lean_consts {
         let x_4 = boxed(2);
         ctor(3, [x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfOrdArgs.eq_of_compare._autoParam")] pub c_l_std_packages_linearorderofordargs_eq_of_compare_autoparam "Std.Packages.LinearOrderOfOrdArgs.eq_of_compare._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfOrdArgs.eq_of_compare._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearorderofordargs_eq_of_compare_autoparam "Std.Packages.LinearOrderOfOrdArgs.eq_of_compare._autoParam" = {
         let v5770_x_1 = s("\"Failed to derive a `LawfulEqOrd` instance. \\\n            Please make sure that it can be synthesized or \\\n            manually provide the field `eq_of_compare`.\"");
         let v5771_x_1 = f_l_lean_mkatom(v5770_x_1.clone());
         let v5771_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -605,7 +605,7 @@ pub mod lean_consts {
         let v5796_x_3 = boxed(2);
         ctor(1, [v5796_x_3.clone(), v5796_x_2.clone(), v5796_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfOrdArgs.max._autoParam")] pub c_l_std_packages_linearorderofordargs_max_autoparam "Std.Packages.LinearOrderOfOrdArgs.max._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfOrdArgs.max._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearorderofordargs_max_autoparam "Std.Packages.LinearOrderOfOrdArgs.max._autoParam" = {
         let v5821_x_1 = boxed(0);
         let v5820_x_1 = s("instMaxOfOrd");
         let v5820_x_2 = c_l_std_packages_preorderofleargs_beq_autoparam_closed_3();
@@ -669,7 +669,7 @@ pub mod lean_consts {
         let v5819_x_3 = boxed(2);
         ctor(1, [v5819_x_3.clone(), v5819_x_2.clone(), v5819_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfOrdArgs.max_eq._autoParam")] pub c_l_std_packages_linearorderofordargs_max_eq_autoparam "Std.Packages.LinearOrderOfOrdArgs.max_eq._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfOrdArgs.max_eq._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearorderofordargs_max_eq_autoparam "Std.Packages.LinearOrderOfOrdArgs.max_eq._autoParam" = {
         let v5843_x_1 = c_l_std_packages_linearorderofleargs_max_eq_autoparam_closed_38();
         let v5856_x_1 = c_l_std_packages_linearorderofleargs_min_eq_autoparam_closed_32();
         let v5854_x_1 = boxed(0);
@@ -751,7 +751,7 @@ pub mod lean_consts {
         let v5853_x_3 = boxed(2);
         ctor(1, [v5853_x_3.clone(), v5853_x_2.clone(), v5853_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfOrdArgs.min._autoParam")] pub c_l_std_packages_linearorderofordargs_min_autoparam "Std.Packages.LinearOrderOfOrdArgs.min._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfOrdArgs.min._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearorderofordargs_min_autoparam "Std.Packages.LinearOrderOfOrdArgs.min._autoParam" = {
         let v5879_x_1 = boxed(0);
         let v5878_x_1 = s("instMinOfOrd");
         let v5878_x_2 = c_l_std_packages_preorderofleargs_beq_autoparam_closed_3();
@@ -815,7 +815,7 @@ pub mod lean_consts {
         let v5877_x_3 = boxed(2);
         ctor(1, [v5877_x_3.clone(), v5877_x_2.clone(), v5877_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfOrdArgs.min_eq._autoParam")] pub c_l_std_packages_linearorderofordargs_min_eq_autoparam "Std.Packages.LinearOrderOfOrdArgs.min_eq._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfOrdArgs.min_eq._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearorderofordargs_min_eq_autoparam "Std.Packages.LinearOrderOfOrdArgs.min_eq._autoParam" = {
         let v5901_x_1 = c_l_std_packages_linearorderofleargs_min_eq_autoparam_closed_65();
         let v5914_x_1 = c_l_std_packages_linearorderofleargs_min_eq_autoparam_closed_32();
         let v5912_x_1 = boxed(0);
@@ -897,7 +897,7 @@ pub mod lean_consts {
         let v5911_x_3 = boxed(2);
         ctor(1, [v5911_x_3.clone(), v5911_x_2.clone(), v5911_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfLEArgs.isGE_compare._autoParam")] pub c_l_std_packages_linearpreorderofleargs_isge_compare_autoparam "Std.Packages.LinearPreorderOfLEArgs.isGE_compare._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfLEArgs.isGE_compare._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearpreorderofleargs_isge_compare_autoparam "Std.Packages.LinearPreorderOfLEArgs.isGE_compare._autoParam" = {
         let v5927_x_1 = s("\"Failed to automatically prove that `(compare a b).isGE` is equivalent to `b ≤ a`. \\\n            Please ensure that a `LawfulOrderOrd` instance can be synthesized or \\\n            manually provide the field `isGE_compare`.\"");
         let v5928_x_1 = f_l_lean_mkatom(v5927_x_1.clone());
         let v5928_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -999,7 +999,7 @@ pub mod lean_consts {
         let v5954_x_3 = boxed(2);
         ctor(1, [v5954_x_3.clone(), v5954_x_2.clone(), v5954_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfLEArgs.isLE_compare._autoParam")] pub c_l_std_packages_linearpreorderofleargs_isle_compare_autoparam "Std.Packages.LinearPreorderOfLEArgs.isLE_compare._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfLEArgs.isLE_compare._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearpreorderofleargs_isle_compare_autoparam "Std.Packages.LinearPreorderOfLEArgs.isLE_compare._autoParam" = {
         let v5970_x_1 = s("\"Failed to automatically prove that `(compare a b).isLE` is equivalent to `a ≤ b`. \\\n            Please ensure that a `LawfulOrderOrd` instance can be synthesized or \\\n            manually provide the field `isLE_compare`.\"");
         let v5971_x_1 = f_l_lean_mkatom(v5970_x_1.clone());
         let v5971_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -1102,7 +1102,7 @@ pub mod lean_consts {
         ctor(1, [v5996_x_3.clone(), v5996_x_2.clone(), v5996_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_std_packages_linearpreorderofleargs_isle_compare_autoparam_closed_2 "Std.Packages.LinearPreorderOfLEArgs.isLE_compare._autoParam._closed_2" = { s("LawfulOrderOrd") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfLEArgs.le_total._autoParam")] pub c_l_std_packages_linearpreorderofleargs_le_total_autoparam "Std.Packages.LinearPreorderOfLEArgs.le_total._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfLEArgs.le_total._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearpreorderofleargs_le_total_autoparam "Std.Packages.LinearPreorderOfLEArgs.le_total._autoParam" = {
         let v6012_x_1 = s("\"Failed to automatically prove that the `LE` instance is total. \\\n            Please ensure that a `Total` instance can be synthesized or \\\n            manually provide the field `le_total`.\"");
         let v6013_x_1 = f_l_lean_mkatom(v6012_x_1.clone());
         let v6013_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -1204,7 +1204,7 @@ pub mod lean_consts {
         let v6039_x_3 = boxed(2);
         ctor(1, [v6039_x_3.clone(), v6039_x_2.clone(), v6039_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfLEArgs.ord._autoParam")] pub c_l_std_packages_linearpreorderofleargs_ord_autoparam "Std.Packages.LinearPreorderOfLEArgs.ord._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfLEArgs.ord._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearpreorderofleargs_ord_autoparam "Std.Packages.LinearPreorderOfLEArgs.ord._autoParam" = {
         let v6064_x_1 = boxed(0);
         let v6063_x_1 = s("instOrdOfDecidableLE");
         let v6063_x_2 = c_l_std_packages_preorderofleargs_beq_autoparam_closed_3();
@@ -1268,7 +1268,7 @@ pub mod lean_consts {
         let v6062_x_3 = boxed(2);
         ctor(1, [v6062_x_3.clone(), v6062_x_2.clone(), v6062_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.beq._autoParam")] pub c_l_std_packages_linearpreorderofordargs_beq_autoparam "Std.Packages.LinearPreorderOfOrdArgs.beq._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.beq._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearpreorderofordargs_beq_autoparam "Std.Packages.LinearPreorderOfOrdArgs.beq._autoParam" = {
         let v6094_x_1 = c_l_std_packages_linearorderofleargs_min_autoparam_closed_7();
         let v6092_x_1 = boxed(0);
         let v6091_x_1 = c_l_std_packages_linearpreorderofordargs_le_autoparam_closed_3();
@@ -1338,7 +1338,7 @@ pub mod lean_consts {
         let v6090_x_3 = boxed(2);
         ctor(1, [v6090_x_3.clone(), v6090_x_2.clone(), v6090_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.beq_iff._autoParam")] pub c_l_std_packages_linearpreorderofordargs_beq_iff_autoparam "Std.Packages.LinearPreorderOfOrdArgs.beq_iff._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.beq_iff._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearpreorderofordargs_beq_iff_autoparam "Std.Packages.LinearPreorderOfOrdArgs.beq_iff._autoParam" = {
         let v6112_x_1 = s("\"Failed to automatically derive that `BEq` and `Ord` are compatible. \\\n            Please ensure that a `LawfulOrderBEq` instance can be synthesized or \\\n            manually provide the field `beq_iff`.\"");
         let v6113_x_1 = f_l_lean_mkatom(v6112_x_1.clone());
         let v6113_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -1449,7 +1449,7 @@ pub mod lean_consts {
         let v6138_x_3 = boxed(2);
         ctor(1, [v6138_x_3.clone(), v6138_x_2.clone(), v6138_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.decidableLE._autoParam")] pub c_l_std_packages_linearpreorderofordargs_decidablele_autoparam "Std.Packages.LinearPreorderOfOrdArgs.decidableLE._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.decidableLE._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearpreorderofordargs_decidablele_autoparam "Std.Packages.LinearPreorderOfOrdArgs.decidableLE._autoParam" = {
         let v6157_x_1 = s("\"Failed to automatically derive that `LE` is decidable.\\\n            Please ensure that a `DecidableLE` instance can be synthesized or \\\n            manually provide the field `decidableLE`.\"");
         let v6158_x_1 = f_l_lean_mkatom(v6157_x_1.clone());
         let v6158_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -1557,7 +1557,7 @@ pub mod lean_consts {
         let v6183_x_3 = boxed(2);
         ctor(1, [v6183_x_3.clone(), v6183_x_2.clone(), v6183_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.decidableLT._autoParam")] pub c_l_std_packages_linearpreorderofordargs_decidablelt_autoparam "Std.Packages.LinearPreorderOfOrdArgs.decidableLT._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.decidableLT._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearpreorderofordargs_decidablelt_autoparam "Std.Packages.LinearPreorderOfOrdArgs.decidableLT._autoParam" = {
         let v6200_x_1 = c_l_std_packages_preorderofleargs_decidablelt_autoparam_closed_169();
         let v6214_x_1 = c_l_std_packages_linearorderofleargs_min_autoparam_closed_7();
         let v6212_x_1 = boxed(0);
@@ -1628,7 +1628,7 @@ pub mod lean_consts {
         let v6210_x_3 = boxed(2);
         ctor(1, [v6210_x_3.clone(), v6210_x_2.clone(), v6210_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.lawfulOrderOrd._autoParam")] pub c_l_std_packages_linearpreorderofordargs_lawfulorderord_autoparam "Std.Packages.LinearPreorderOfOrdArgs.lawfulOrderOrd._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.lawfulOrderOrd._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearpreorderofordargs_lawfulorderord_autoparam "Std.Packages.LinearPreorderOfOrdArgs.lawfulOrderOrd._autoParam" = {
         let v6219_x_1 = s("\"Failed to automatically derive a `LawfulOrderOrd` instance. \\\n            Please ensure that the instance can be synthesized or \\\n            manually provide the field `lawfulOrderOrd`.\"");
         let v6230_x_1 = f_l_lean_mkatom(v6219_x_1.clone());
         let v6230_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -1692,7 +1692,7 @@ pub mod lean_consts {
         let v6236_x_3 = boxed(2);
         ctor(1, [v6236_x_3.clone(), v6236_x_2.clone(), v6236_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.le._autoParam")] pub c_l_std_packages_linearpreorderofordargs_le_autoparam "Std.Packages.LinearPreorderOfOrdArgs.le._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.le._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearpreorderofordargs_le_autoparam "Std.Packages.LinearPreorderOfOrdArgs.le._autoParam" = {
         let v6269_x_1 = c_l_std_packages_linearorderofleargs_min_autoparam_closed_7();
         let v6267_x_1 = boxed(0);
         let v6266_x_1 = c_l_std_packages_linearpreorderofordargs_le_autoparam_closed_3();
@@ -1763,7 +1763,7 @@ pub mod lean_consts {
         ctor(1, [v6265_x_3.clone(), v6265_x_2.clone(), v6265_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_std_packages_linearpreorderofordargs_le_autoparam_closed_3 "Std.Packages.LinearPreorderOfOrdArgs.le._autoParam._closed_3" = { s("ofOrd") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.lt._autoParam")] pub c_l_std_packages_linearpreorderofordargs_lt_autoparam "Std.Packages.LinearPreorderOfOrdArgs.lt._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.lt._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearpreorderofordargs_lt_autoparam "Std.Packages.LinearPreorderOfOrdArgs.lt._autoParam" = {
         let v6296_x_1 = c_l_std_packages_linearorderofleargs_min_autoparam_closed_7();
         let v6294_x_1 = boxed(0);
         let v6293_x_1 = c_l_std_packages_linearpreorderofordargs_le_autoparam_closed_3();
@@ -1832,7 +1832,7 @@ pub mod lean_consts {
         let v6292_x_3 = boxed(2);
         ctor(1, [v6292_x_3.clone(), v6292_x_2.clone(), v6292_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.lt_iff._autoParam")] pub c_l_std_packages_linearpreorderofordargs_lt_iff_autoparam "Std.Packages.LinearPreorderOfOrdArgs.lt_iff._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.lt_iff._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearpreorderofordargs_lt_iff_autoparam "Std.Packages.LinearPreorderOfOrdArgs.lt_iff._autoParam" = {
         let v6319_x_1 = s("\"Failed to automatically derive that `LT` and `Ord` are compatible. \\\n            Please ensure that a `LawfulOrderLT` instance can be synthesized or \\\n            manually provide the field `lt_iff`.\"");
         let v6320_x_1 = f_l_lean_mkatom(v6319_x_1.clone());
         let v6320_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -1957,11 +1957,11 @@ pub mod lean_consts {
         obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone()).push(x_1.clone()))
     } }
     lean_obj::lean_const! { pub(crate) c_l_std_packages_linearpreorderofordargs_lt_iff_autoparam_closed_7 "Std.Packages.LinearPreorderOfOrdArgs.lt_iff._autoParam._closed_7" = { s("symm") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.ord._autoParam")] pub c_l_std_packages_linearpreorderofordargs_ord_autoparam "Std.Packages.LinearPreorderOfOrdArgs.ord._autoParam" = { c_l_std_packages_preorderofleargs_le_autoparam_closed_21() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.transOrd._autoParam")] pub c_l_std_packages_linearpreorderofordargs_transord_autoparam "Std.Packages.LinearPreorderOfOrdArgs.transOrd._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.ord._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearpreorderofordargs_ord_autoparam "Std.Packages.LinearPreorderOfOrdArgs.ord._autoParam" = { c_l_std_packages_preorderofleargs_le_autoparam_closed_21() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.transOrd._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_linearpreorderofordargs_transord_autoparam "Std.Packages.LinearPreorderOfOrdArgs.transOrd._autoParam" = {
         c_l_std_packages_preorderofleargs_le_autoparam_closed_21()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PartialOrderOfLEArgs.le_antisymm._autoParam")] pub c_l_std_packages_partialorderofleargs_le_antisymm_autoparam "Std.Packages.PartialOrderOfLEArgs.le_antisymm._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PartialOrderOfLEArgs.le_antisymm._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_partialorderofleargs_le_antisymm_autoparam "Std.Packages.PartialOrderOfLEArgs.le_antisymm._autoParam" = {
         let v6359_x_1 = s("\"Failed to automatically prove that the `LE` instance is antisymmetric. \\\n            Please ensure that a `Antisymm` instance can be synthesized or \\\n            manually provide the field `le_antisymm`.\"");
         let v6360_x_1 = f_l_lean_mkatom(v6359_x_1.clone());
         let v6360_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -2063,7 +2063,7 @@ pub mod lean_consts {
         let v6386_x_3 = boxed(2);
         ctor(1, [v6386_x_3.clone(), v6386_x_2.clone(), v6386_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.beq._autoParam")] pub c_l_std_packages_preorderofleargs_beq_autoparam "Std.Packages.PreorderOfLEArgs.beq._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.beq._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_preorderofleargs_beq_autoparam "Std.Packages.PreorderOfLEArgs.beq._autoParam" = {
         let v6413_x_1 = boxed(0);
         let v6412_x_1 = s("beqOfDecidableLE");
         let v6412_x_2 = c_l_std_packages_preorderofleargs_beq_autoparam_closed_3();
@@ -2129,7 +2129,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_std_packages_preorderofleargs_beq_autoparam_closed_2 "Std.Packages.PreorderOfLEArgs.beq._autoParam._closed_2" = { s("Std") } }
     lean_obj::lean_const! { pub(crate) c_l_std_packages_preorderofleargs_beq_autoparam_closed_3 "Std.Packages.PreorderOfLEArgs.beq._autoParam._closed_3" = { s("FactoryInstances") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.beq_iff_le_and_ge._autoParam")] pub c_l_std_packages_preorderofleargs_beq_iff_le_and_ge_autoparam "Std.Packages.PreorderOfLEArgs.beq_iff_le_and_ge._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.beq_iff_le_and_ge._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_preorderofleargs_beq_iff_le_and_ge_autoparam "Std.Packages.PreorderOfLEArgs.beq_iff_le_and_ge._autoParam" = {
         let v6427_x_1 = s("\"Failed to automatically prove that the `LE` and `BEq` instances are compatible. \\\n              Please ensure that a `LawfulOrderBEq` instance can be synthesized or \\\n              manually provide the field `beq_iff_le_and_ge`.\"");
         let v6428_x_1 = f_l_lean_mkatom(v6427_x_1.clone());
         let v6428_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -2231,10 +2231,10 @@ pub mod lean_consts {
         let v6454_x_3 = boxed(2);
         ctor(1, [v6454_x_3.clone(), v6454_x_2.clone(), v6454_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.decidableLE._autoParam")] pub c_l_std_packages_preorderofleargs_decidablele_autoparam "Std.Packages.PreorderOfLEArgs.decidableLE._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.decidableLE._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_preorderofleargs_decidablele_autoparam "Std.Packages.PreorderOfLEArgs.decidableLE._autoParam" = {
         c_l_std_packages_preorderofleargs_le_autoparam_closed_21()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.decidableLT._autoParam")] pub c_l_std_packages_preorderofleargs_decidablelt_autoparam "Std.Packages.PreorderOfLEArgs.decidableLT._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.decidableLT._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_preorderofleargs_decidablelt_autoparam "Std.Packages.PreorderOfLEArgs.decidableLT._autoParam" = {
         let v6534_x_1 = c_l_std_packages_preorderofleargs_decidablelt_autoparam_closed_169();
         let v6505_x_1 = c_l_std_packages_preorderofleargs_decidablelt_autoparam_closed_78();
         let v6497_x_1 = c_l_std_packages_preorderofleargs_decidablelt_autoparam_closed_126();
@@ -2651,7 +2651,7 @@ pub mod lean_consts {
         let x_1 = s(")");
         f_l_lean_mkatom(x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.le._autoParam")] pub c_l_std_packages_preorderofleargs_le_autoparam "Std.Packages.PreorderOfLEArgs.le._autoParam" = { c_l_std_packages_preorderofleargs_le_autoparam_closed_21() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.le._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_preorderofleargs_le_autoparam "Std.Packages.PreorderOfLEArgs.le._autoParam" = { c_l_std_packages_preorderofleargs_le_autoparam_closed_21() } }
     lean_obj::lean_const! { pub(crate) c_l_std_packages_preorderofleargs_le_autoparam_closed_0 "Std.Packages.PreorderOfLEArgs.le._autoParam._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_std_packages_preorderofleargs_le_autoparam_closed_1 "Std.Packages.PreorderOfLEArgs.le._autoParam._closed_1" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_std_packages_preorderofleargs_le_autoparam_closed_15 "Std.Packages.PreorderOfLEArgs.le._autoParam._closed_15" = {
@@ -2705,7 +2705,7 @@ pub mod lean_consts {
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
     lean_obj::lean_const! { pub(crate) c_l_std_packages_preorderofleargs_le_autoparam_closed_9 "Std.Packages.PreorderOfLEArgs.le._autoParam._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.le_refl._autoParam")] pub c_l_std_packages_preorderofleargs_le_refl_autoparam "Std.Packages.PreorderOfLEArgs.le_refl._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.le_refl._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_preorderofleargs_le_refl_autoparam "Std.Packages.PreorderOfLEArgs.le_refl._autoParam" = {
         let v6689_x_1 = s("\"Failed to automatically prove that the `LE` instance is reflexive. \\\n            Please ensure that a `Refl` instance can be synthesized or \\\n            manually provide the field `le_refl`.\"");
         let v6690_x_1 = f_l_lean_mkatom(v6689_x_1.clone());
         let v6690_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -2893,7 +2893,7 @@ pub mod lean_consts {
         obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone()).push(x_1.clone()))
     } }
     lean_obj::lean_const! { pub(crate) c_l_std_packages_preorderofleargs_le_refl_autoparam_closed_7 "Std.Packages.PreorderOfLEArgs.le_refl._autoParam._closed_7" = { s("r") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.le_trans._autoParam")] pub c_l_std_packages_preorderofleargs_le_trans_autoparam "Std.Packages.PreorderOfLEArgs.le_trans._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.le_trans._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_preorderofleargs_le_trans_autoparam "Std.Packages.PreorderOfLEArgs.le_trans._autoParam" = {
         let v6784_x_1 = s("\"Failed to automatically prove that the `LE` instance is transitive. \\\n            Please ensure that a `Trans` instance can be synthesized or \\\n            manually provide the field `le_trans`.\"");
         let v6786_x_1 = f_l_lean_mkatom(v6784_x_1.clone());
         let v6786_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -3149,7 +3149,7 @@ pub mod lean_consts {
         let x_4 = c_l_std_packages_preorderofleargs_le_autoparam_closed_0();
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.lt._autoParam")] pub c_l_std_packages_preorderofleargs_lt_autoparam "Std.Packages.PreorderOfLEArgs.lt._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.lt._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_preorderofleargs_lt_autoparam "Std.Packages.PreorderOfLEArgs.lt._autoParam" = {
         let v6829_x_1 = boxed(0);
         let v6828_x_1 = s("instLT");
         let v6828_x_2 = s("Order");
@@ -3300,7 +3300,7 @@ pub mod lean_consts {
         let x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
         obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone()).push(x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.lt_iff._autoParam")] pub c_l_std_packages_preorderofleargs_lt_iff_autoparam "Std.Packages.PreorderOfLEArgs.lt_iff._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.lt_iff._autoParam", module = "Init.Data.Order.PackageFactories")] pub c_l_std_packages_preorderofleargs_lt_iff_autoparam "Std.Packages.PreorderOfLEArgs.lt_iff._autoParam" = {
         let v6866_x_1 = s("\"Failed to automatically prove that the `LE` and `LT` instances are compatible. \\\n            Please ensure that a `LawfulOrderLT` instance can be synthesized or \\\n            manually provide the field `lt_iff`.\"");
         let v6867_x_1 = f_l_lean_mkatom(v6866_x_1.clone());
         let v6867_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -3422,8 +3422,8 @@ pub mod lean_consts {
         f_l_lean_name_mkstr1(x_1.clone())
     } }
     lean_obj::lean_const! { pub(crate) c_l_std_packages_preorderofleargs_lt_iff_autoparam_closed_3 "Std.Packages.PreorderOfLEArgs.lt_iff._autoParam._closed_3" = { s("lt_iff") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.PartialOrderPackage.ofLE._auto_1")] pub c_l_std_partialorderpackage_ofle_auto_1 "Std.PartialOrderPackage.ofLE._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.PreorderPackage.ofLE._auto_1")] pub c_l_std_preorderpackage_ofle_auto_1 "Std.PreorderPackage.ofLE._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.PartialOrderPackage.ofLE._auto_1", module = "Init.Data.Order.PackageFactories")] pub c_l_std_partialorderpackage_ofle_auto_1 "Std.PartialOrderPackage.ofLE._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.PreorderPackage.ofLE._auto_1", module = "Init.Data.Order.PackageFactories")] pub c_l_std_preorderpackage_ofle_auto_1 "Std.PreorderPackage.ofLE._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
     lean_obj::lean_const! { pub(crate) c_l_std_preorderpackage_ofle_auto_1_closed_35 "Std.PreorderPackage.ofLE._auto_1._closed_35" = {
         let v6914_x_1 = c_l_std_preorderpackage_ofle_auto_1_closed_8();
         let v6913_x_1 = c_l_std_packages_preorderofleargs_lt_autoparam_closed_7();

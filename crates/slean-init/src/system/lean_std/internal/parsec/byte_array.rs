@@ -97,7 +97,7 @@ pub mod lean_consts {
         pap fn p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_4_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat___lam__4" / 2;
         pap fn p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_5_boxed_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat___lam__5___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Parsec.ByteArray.instInputIteratorUInt8Nat")] pub c_l_std_internal_parsec_bytearray_instinputiteratoruint8nat "Std.Internal.Parsec.ByteArray.instInputIteratorUInt8Nat" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Parsec.ByteArray.instInputIteratorUInt8Nat", module = "Std.Internal.Parsec.ByteArray")] pub c_l_std_internal_parsec_bytearray_instinputiteratoruint8nat "Std.Internal.Parsec.ByteArray.instInputIteratorUInt8Nat" = {
         let v5573_x_1 = obj(p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_5_boxed_0());
         let v5573_x_2 = obj(p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_4_0());
         let v5573_x_3 = obj(p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_3_boxed_0());

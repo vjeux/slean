@@ -60,22 +60,31 @@ fn nat_index(i: &Nat) -> usize {
 // ----- Constants and shifts -----
 
 /// `shift`.
-#[lean_obj::lean_export("Lean.PersistentHashMap.shift")]
+#[lean_obj::lean_export("Lean.PersistentHashMap.shift", module = "Lean.Data.PersistentHashMap")]
 pub fn shift() -> usize {
     raw::SHIFT as usize
 }
 /// `branching`.
-#[lean_obj::lean_export("Lean.PersistentHashMap.branching")]
+#[lean_obj::lean_export(
+    "Lean.PersistentHashMap.branching",
+    module = "Lean.Data.PersistentHashMap"
+)]
 pub fn branching() -> usize {
     raw::BRANCHING
 }
 /// `maxDepth`.
-#[lean_obj::lean_export("Lean.PersistentHashMap.maxDepth")]
+#[lean_obj::lean_export(
+    "Lean.PersistentHashMap.maxDepth",
+    module = "Lean.Data.PersistentHashMap"
+)]
 pub fn max_depth() -> usize {
     raw::MAX_DEPTH
 }
 /// `maxCollisions`.
-#[lean_obj::lean_export("Lean.PersistentHashMap.maxCollisions")]
+#[lean_obj::lean_export(
+    "Lean.PersistentHashMap.maxCollisions",
+    module = "Lean.Data.PersistentHashMap"
+)]
 pub fn max_collisions() -> Nat {
     Nat::from_u64(raw::MAX_COLLISIONS as u64)
 }
@@ -991,5 +1000,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_persistenthashmap_stats_tostring_0() -> lean_obj::closure::Closure = "l_Lean_PersistentHashMap_Stats_toString" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PersistentHashMap.instToStringStats")] pub c_l_lean_persistenthashmap_insttostringstats "Lean.PersistentHashMap.instToStringStats" = { obj(p_l_lean_persistenthashmap_stats_tostring_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PersistentHashMap.instToStringStats", module = "Lean.Data.PersistentHashMap")] pub c_l_lean_persistenthashmap_insttostringstats "Lean.PersistentHashMap.instToStringStats" = { obj(p_l_lean_persistenthashmap_stats_tostring_0()) } }
 }

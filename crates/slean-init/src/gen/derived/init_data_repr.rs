@@ -19,7 +19,7 @@ lean_obj::import! {
     pap fn inst_repr_source_info_closure() -> lean_obj::closure::Closure = "l_instReprSourceInfo_repr___boxed" / 2;
 }
 /// `instReprSourceInfo`: the closure over its one method.
-#[lean_obj::lean_export("instReprSourceInfo")]
+#[lean_obj::lean_export("instReprSourceInfo", module = "Init.Data.Repr")]
 pub fn inst_repr_source_info() -> lean_types::init::data::repr::Repr<lean_types::init::prelude::SourceInfo> {
     <lean_types::init::data::repr::Repr<lean_types::init::prelude::SourceInfo> as lean_types::init::data::repr::ReprApi<lean_types::init::prelude::SourceInfo>>::mk(
         lean_obj::Value::into_obj(inst_repr_source_info_closure()))

@@ -5679,7 +5679,7 @@ fn native_artifacts_in(
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, nat, obj};
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.Module.recParseImports.spec_1")] pub c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_module_recparseimports_spec_1 "Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.Module.recParseImports.spec_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.Module.recParseImports.spec_1", module = "Lake.Build.Module")] pub c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_module_recparseimports_spec_1 "Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.Module.recParseImports.spec_1" = {
         let _x_1 = nat(0);
         let v349_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
         let v346_x_1 = boxed(0);
@@ -5689,7 +5689,7 @@ pub mod lean_consts {
         let v349_x_2 = ctor(0, [v347_x_2.clone(), v347_x_1.clone()], 0).finish();
         ctor(0, [v349_x_2.clone(), v349_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.recComputeModuleLinkInfo.spec_11")] pub c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_reccomputemodulelinkinfo_spec_11 "Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.recComputeModuleLinkInfo.spec_11" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.recComputeModuleLinkInfo.spec_11", module = "Lake.Build.Module")] pub c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_reccomputemodulelinkinfo_spec_11 "Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.recComputeModuleLinkInfo.spec_11" = {
         let _x_1 = nat(0);
         let v353_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
         let v350_x_1 = boxed(0);

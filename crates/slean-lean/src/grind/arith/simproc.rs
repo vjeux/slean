@@ -768,7 +768,8 @@ static NOT_FIELD: lean_obj::LeanLazy<NameHashSet> = lean_obj::LeanLazy::new(|| {
 
 /// `notField` (private): the `foldl` insert of its names into `{}`, built once.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Simproc.0.Lean.Meta.Grind.Arith.notField"
+    "_private.Lean.Meta.Tactic.Grind.Arith.Simproc.0.Lean.Meta.Grind.Arith.notField",
+    module = "Lean.Meta.Tactic.Grind.Arith.Simproc"
 )]
 pub fn not_field() -> NameHashSet {
     NOT_FIELD.get().clone()

@@ -1224,7 +1224,10 @@ pub fn rpc_decode_highlighted_subexpr_info(
 }
 
 /// `Lean.Widget.instRpcEncodableHighlightedSubexprInfo`: `RpcEncodable.mk` of the two.
-#[lean_obj::lean_export("Lean.Widget.instRpcEncodableHighlightedSubexprInfo")]
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableHighlightedSubexprInfo",
+    module = "Lean.Server.FileWorker.WidgetRequests"
+)]
 pub fn inst_rpc_encodable_highlighted_subexpr_info() -> lean_obj::Obj {
     let enc = crate::server::support::closure_fn(2, |a| {
         rpc_encode_highlighted_subexpr_info(a[0].clone(), a[1].clone())
@@ -1251,27 +1254,27 @@ pub mod lean_consts {
         pap fn p_l_lean_widget_instrpcencodablemsgtointeractive_dec_00_x40_lean_server_fileworker_widgetrequests_1923616455_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableMsgToInteractive_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_1923616455____hygCtx___hyg_1____boxed" / 2;
         pap fn p_l_lean_widget_instrpcencodablemsgtointeractive_enc_00_x40_lean_server_fileworker_widgetrequests_1923616455_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableMsgToInteractive_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_1923616455____hygCtx___hyg_1_" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableGetGoToLocationParams")] pub c_l_lean_widget_instrpcencodablegetgotolocationparams "Lean.Widget.instRpcEncodableGetGoToLocationParams" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableGetGoToLocationParams", module = "Lean.Server.FileWorker.WidgetRequests")] pub c_l_lean_widget_instrpcencodablegetgotolocationparams "Lean.Widget.instRpcEncodableGetGoToLocationParams" = {
         let v1821_x_1 = obj(p_l_lean_widget_instrpcencodablegetgotolocationparams_dec_00_x40_lean_server_fileworker_widgetrequests_1564534894_hygctx_hyg_1_boxed_0());
         let v1821_x_2 = obj(p_l_lean_widget_instrpcencodablegetgotolocationparams_enc_00_x40_lean_server_fileworker_widgetrequests_1564534894_hygctx_hyg_1_boxed_0());
         ctor(0, [v1821_x_2.clone(), v1821_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableHighlightedMsgEmbed")] pub c_l_lean_widget_instrpcencodablehighlightedmsgembed "Lean.Widget.instRpcEncodableHighlightedMsgEmbed" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableHighlightedMsgEmbed", module = "Lean.Server.FileWorker.WidgetRequests")] pub c_l_lean_widget_instrpcencodablehighlightedmsgembed "Lean.Widget.instRpcEncodableHighlightedMsgEmbed" = {
         let v1827_x_1 = obj(p_l_lean_widget_instrpcencodablehighlightedmsgembed_dec_00_x40_lean_server_fileworker_widgetrequests_2377472685_hygctx_hyg_1_boxed_0());
         let v1827_x_2 = obj(p_l_lean_widget_instrpcencodablehighlightedmsgembed_enc_00_x40_lean_server_fileworker_widgetrequests_2377472685_hygctx_hyg_1_0());
         ctor(0, [v1827_x_2.clone(), v1827_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableHighlightMatchesParams")] pub c_l_lean_widget_instrpcencodablehighlightmatchesparams "Lean.Widget.instRpcEncodableHighlightMatchesParams" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableHighlightMatchesParams", module = "Lean.Server.FileWorker.WidgetRequests")] pub c_l_lean_widget_instrpcencodablehighlightmatchesparams "Lean.Widget.instRpcEncodableHighlightMatchesParams" = {
         let v1830_x_1 = obj(p_l_lean_widget_instrpcencodablehighlightmatchesparams_dec_00_x40_lean_server_fileworker_widgetrequests_4177755762_hygctx_hyg_1_boxed_0());
         let v1830_x_2 = obj(p_l_lean_widget_instrpcencodablehighlightmatchesparams_enc_00_x40_lean_server_fileworker_widgetrequests_4177755762_hygctx_hyg_1_0());
         ctor(0, [v1830_x_2.clone(), v1830_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableInfoPopup")] pub c_l_lean_widget_instrpcencodableinfopopup "Lean.Widget.instRpcEncodableInfoPopup" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableInfoPopup", module = "Lean.Server.FileWorker.WidgetRequests")] pub c_l_lean_widget_instrpcencodableinfopopup "Lean.Widget.instRpcEncodableInfoPopup" = {
         let v1833_x_1 = obj(p_l_lean_widget_instrpcencodableinfopopup_dec_00_x40_lean_server_fileworker_widgetrequests_2734021171_hygctx_hyg_1_boxed_0());
         let v1833_x_2 = obj(p_l_lean_widget_instrpcencodableinfopopup_enc_00_x40_lean_server_fileworker_widgetrequests_2734021171_hygctx_hyg_1_0());
         ctor(0, [v1833_x_2.clone(), v1833_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableMsgToInteractive")] pub c_l_lean_widget_instrpcencodablemsgtointeractive "Lean.Widget.instRpcEncodableMsgToInteractive" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableMsgToInteractive", module = "Lean.Server.FileWorker.WidgetRequests")] pub c_l_lean_widget_instrpcencodablemsgtointeractive "Lean.Widget.instRpcEncodableMsgToInteractive" = {
         let v1851_x_1 = obj(p_l_lean_widget_instrpcencodablemsgtointeractive_dec_00_x40_lean_server_fileworker_widgetrequests_1923616455_hygctx_hyg_1_boxed_0());
         let v1851_x_2 = obj(p_l_lean_widget_instrpcencodablemsgtointeractive_enc_00_x40_lean_server_fileworker_widgetrequests_1923616455_hygctx_hyg_1_0());
         ctor(0, [v1851_x_2.clone(), v1851_x_1.clone()], 0).finish()

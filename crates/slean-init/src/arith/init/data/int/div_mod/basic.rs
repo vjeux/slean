@@ -133,6 +133,6 @@ pub mod lean_consts {
         pap fn p_l_int_ediv_boxed_0() -> lean_obj::closure::Closure = "l_Int_ediv___boxed" / 2;
         pap fn p_l_int_emod_boxed_0() -> lean_obj::closure::Closure = "l_Int_emod___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instDiv")] pub c_l_int_instdiv "Int.instDiv" = { obj(p_l_int_ediv_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instMod")] pub c_l_int_instmod "Int.instMod" = { obj(p_l_int_emod_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instDiv", module = "Init.Data.Int.DivMod.Basic")] pub c_l_int_instdiv "Int.instDiv" = { obj(p_l_int_ediv_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instMod", module = "Init.Data.Int.DivMod.Basic")] pub c_l_int_instmod "Int.instMod" = { obj(p_l_int_emod_boxed_0()) } }
 }

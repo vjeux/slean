@@ -9,7 +9,7 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.instReprArtifact`, from its IR.
-#[lean_obj::lean_export("Lake.instReprArtifact")]
+#[lean_obj::lean_export("Lake.instReprArtifact", module = "Lake.Config.Artifact")]
 pub fn lake_inst_repr_artifact() -> lean_obj::Obj {
     K_L_LAKE_INSTREPRARTIFACT.get().clone()
 }
@@ -91,7 +91,7 @@ pub fn lake_inst_repr_artifact_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lea
     x_56
 }
 /// `Lake.instReprArtifactDescr`, from its IR.
-#[lean_obj::lean_export("Lake.instReprArtifactDescr")]
+#[lean_obj::lean_export("Lake.instReprArtifactDescr", module = "Lake.Config.Artifact")]
 pub fn lake_inst_repr_artifact_descr() -> lean_obj::Obj {
     K_L_LAKE_INSTREPRARTIFACTDESCR.get().clone()
 }

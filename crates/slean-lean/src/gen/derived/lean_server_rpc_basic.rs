@@ -9,12 +9,12 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Lsp.instInhabitedRpcRef.default`: a scalar constant.
-#[lean_obj::lean_export("Lean.Lsp.instInhabitedRpcRef.default")]
+#[lean_obj::lean_export("Lean.Lsp.instInhabitedRpcRef.default", module = "Lean.Server.Rpc.Basic")]
 pub fn lean_lsp_inst_inhabited_rpc_ref_default() -> usize {
     0usize
 }
 /// `Lean.Lsp.instInhabitedRpcRef`: its default (a one-field class is its field), a scalar constant.
-#[lean_obj::lean_export("Lean.Lsp.instInhabitedRpcRef")]
+#[lean_obj::lean_export("Lean.Lsp.instInhabitedRpcRef", module = "Lean.Server.Rpc.Basic")]
 pub fn lean_lsp_inst_inhabited_rpc_ref() -> usize {
     lean_lsp_inst_inhabited_rpc_ref_default()
 }
@@ -28,7 +28,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_beq_rpc_ref_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instBEqRpcRef_beq___boxed" / 2;
 }
 /// `Lean.Lsp.instBEqRpcRef`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Lsp.instBEqRpcRef")]
+#[lean_obj::lean_export("Lean.Lsp.instBEqRpcRef", module = "Lean.Server.Rpc.Basic")]
 pub fn lean_lsp_inst_beq_rpc_ref() -> lean_types::init::prelude::BEq<lean_types::Boxed<usize>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<usize>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<usize>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_beq_rpc_ref_closure()))
@@ -43,7 +43,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_hashable_rpc_ref_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instHashableRpcRef_hash___boxed" / 1;
 }
 /// `Lean.Lsp.instHashableRpcRef`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Lsp.instHashableRpcRef")]
+#[lean_obj::lean_export("Lean.Lsp.instHashableRpcRef", module = "Lean.Server.Rpc.Basic")]
 pub fn lean_lsp_inst_hashable_rpc_ref() -> lean_types::init::prelude::Hashable<lean_types::Boxed<usize>> {
     <lean_types::init::prelude::Hashable<lean_types::Boxed<usize>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<usize>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_hashable_rpc_ref_closure()))

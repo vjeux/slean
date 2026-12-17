@@ -216,7 +216,10 @@ mod anchor_paps {
 }
 
 /// `instHasAnchorExprWithAnchor` (a one-field class: its closure), built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.instHasAnchorExprWithAnchor")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instHasAnchorExprWithAnchor",
+    module = "Lean.Meta.Tactic.Grind.Anchor"
+)]
 pub fn inst_has_anchor_expr_with_anchor() -> lean_obj::Obj {
     use lean_obj::Value;
     static V: lean_obj::LeanLazy<lean_obj::Obj> =

@@ -244,7 +244,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr5";
         pap fn p_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_TryThis_instToJsonSuggestionStyle___lam__0___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instImpl._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12")] pub c_l_lean_meta_tactic_trythis_instimpl_00_x40_lean_meta_trythis_3141183573_hygctx_hyg_12 "Lean.Meta.Tactic.TryThis.instImpl._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instImpl._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12", module = "Lean.Meta.TryThis")] pub c_l_lean_meta_tactic_trythis_instimpl_00_x40_lean_meta_trythis_3141183573_hygctx_hyg_12 "Lean.Meta.Tactic.TryThis.instImpl._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12" = {
         let v1187_x_1 = s("TryThisInfo");
         let v1187_x_2 = s("TryThis");
         let v1187_x_3 = s("Tactic");
@@ -252,12 +252,12 @@ pub mod lean_consts {
         let v1187_x_5 = s("Lean");
         f_l_lean_name_mkstr5(v1187_x_5.clone(), v1187_x_4.clone(), v1187_x_3.clone(), v1187_x_2.clone(), v1187_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle")] pub c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle "Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle._aux_1")] pub c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle_aux_1 "Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle._aux_1" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle")] pub c_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle "Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle", module = "Lean.Meta.TryThis")] pub c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle "Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle._aux_1", module = "Lean.Meta.TryThis")] pub c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle_aux_1 "Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle._aux_1" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle", module = "Lean.Meta.TryThis")] pub c_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle "Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle" = {
         obj(p_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle_lam_0_boxed_0())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instTypeNameTryThisInfo")] pub c_l_lean_meta_tactic_trythis_insttypenametrythisinfo "Lean.Meta.Tactic.TryThis.instTypeNameTryThisInfo" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instTypeNameTryThisInfo", module = "Lean.Meta.TryThis")] pub c_l_lean_meta_tactic_trythis_insttypenametrythisinfo "Lean.Meta.Tactic.TryThis.instTypeNameTryThisInfo" = {
         c_l_lean_meta_tactic_trythis_instimpl_00_x40_lean_meta_trythis_3141183573_hygctx_hyg_12()
     } }
 }

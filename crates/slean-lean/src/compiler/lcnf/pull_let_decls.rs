@@ -252,7 +252,10 @@ pub fn decl_pull_instances(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
 
 /// `pullInstances : Pass`: `.mkPerDeclaration `pullInstances .base Decl.pullInstances` (a
 /// closed term).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.pullInstances")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.pullInstances",
+    module = "Lean.Compiler.LCNF.PullLetDecls"
+)]
 pub fn pull_instances() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     mod paps {
         lean_obj::import! {

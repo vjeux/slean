@@ -12,7 +12,7 @@ use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
 use lean_types::lean::data::json::basic::Json;
 
 /// `Lake.Reservoir.lakeHeaders`: the API versions Lake speaks.
-#[lean_obj::lean_export("Lake.Reservoir.lakeHeaders")]
+#[lean_obj::lean_export("Lake.Reservoir.lakeHeaders", module = "Lake.Util.Reservoir")]
 pub fn lake_headers() -> LArray<LString> {
     LArray::from_vec(vec![
         LString::new("X-Reservoir-Api-Version:1.0.0"),

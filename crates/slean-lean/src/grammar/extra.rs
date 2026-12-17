@@ -42,7 +42,7 @@ pub fn pp_real_fill_entry(p0: &Parser) -> Parser {
     lean_src = "Lean/Parser/Extra.lean:0",
     doc
 )]
-#[lean_obj::lean_export("Lean.Parser.ppLine")]
+#[lean_obj::lean_export("Lean.Parser.ppLine", module = "Lean.Parser.Extra")]
 pub fn pp_line() -> Parser {
     crate::lean_globals::lean::parser::basic::SKIP.get().clone()
 }
@@ -77,13 +77,13 @@ pub fn pp_group_entry(p: &Parser) -> Parser {
     lean_src = "Lean/Parser/Extra.lean:0",
     doc
 )]
-#[lean_obj::lean_export("Lean.Parser.ppAllowUngrouped")]
+#[lean_obj::lean_export("Lean.Parser.ppAllowUngrouped", module = "Lean.Parser.Extra")]
 pub fn pp_allow_ungrouped() -> Parser {
     crate::lean_globals::lean::parser::basic::SKIP.get().clone()
 }
 
 /// `Lean.Parser.identWithPartialTrailingDot`
-#[lean_obj::lean_export("Lean.Parser.identWithPartialTrailingDot")]
+#[lean_obj::lean_export("Lean.Parser.identWithPartialTrailingDot", module = "Lean.Parser.Extra")]
 pub fn ident_with_partial_trailing_dot() -> Parser {
     crate::parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::IDENT.get().clone(), optional(
         crate::parser::safe::entries::andthen(crate::parser::safe::entries::check_no_ws_before(LString::new(
@@ -129,7 +129,7 @@ pub fn pattern_ignore(p0: Parser) -> Parser {
     lean_src = "Lean/Parser/Extra.lean:0",
     doc
 )]
-#[lean_obj::lean_export("Lean.Parser.ppHardLineUnlessUngrouped")]
+#[lean_obj::lean_export("Lean.Parser.ppHardLineUnlessUngrouped", module = "Lean.Parser.Extra")]
 pub fn pp_hard_line_unless_ungrouped() -> Parser {
     crate::lean_globals::lean::parser::basic::SKIP.get().clone()
 }
@@ -160,7 +160,7 @@ pub fn sep_by1_indent(p: Parser, sep: LString, psep: Parser, allow_trailing_sep:
     lean_src = "Lean/Parser/Extra.lean:0",
     doc
 )]
-#[lean_obj::lean_export("Lean.Parser.charLit")]
+#[lean_obj::lean_export("Lean.Parser.charLit", module = "Lean.Parser.Extra")]
 pub fn char_lit() -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("char"),
         slean_init::lean_globals::init::prelude::CHAR_LIT_KIND.get().clone(), true, false),
@@ -193,7 +193,7 @@ pub fn pp_real_group_entry(p0: &Parser) -> Parser {
     lean_src = "Lean/Parser/Extra.lean:0",
     doc
 )]
-#[lean_obj::lean_export("Lean.Parser.scientificLit")]
+#[lean_obj::lean_export("Lean.Parser.scientificLit", module = "Lean.Parser.Extra")]
 pub fn scientific_lit() -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("scientific"),
         slean_init::lean_globals::init::prelude::SCIENTIFIC_LIT_KIND.get().clone(), true, false),
@@ -281,7 +281,7 @@ pub fn not_symbol(s: LString) -> Parser {
     lean_src = "Lean/Parser/Extra.lean:0",
     doc
 )]
-#[lean_obj::lean_export("Lean.Parser.hygieneInfo")]
+#[lean_obj::lean_export("Lean.Parser.hygieneInfo", module = "Lean.Parser.Extra")]
 pub fn hygiene_info() -> Parser {
     crate::parser::safe::entries::with_antiquot_accept_lhs(crate::parser::safe::entries::mk_antiquot(LString::new(
         "hygieneInfo"), slean_init::lean_globals::init::prelude::HYGIENE_INFO_KIND.get().clone(), false, false),
@@ -355,7 +355,7 @@ pub fn many_indent(p: Parser) -> Parser {
     lean_src = "Lean/Parser/Extra.lean:0",
     doc
 )]
-#[lean_obj::lean_export("Lean.Parser.nameLit")]
+#[lean_obj::lean_export("Lean.Parser.nameLit", module = "Lean.Parser.Extra")]
 pub fn name_lit() -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("name"),
         slean_init::lean_globals::init::prelude::NAME_LIT_KIND.get().clone(), true, false),
@@ -374,7 +374,7 @@ pub fn name_lit() -> Parser {
     lean_src = "Lean/Parser/Extra.lean:0",
     doc
 )]
-#[lean_obj::lean_export("Lean.Parser.hexnum")]
+#[lean_obj::lean_export("Lean.Parser.hexnum", module = "Lean.Parser.Extra")]
 pub fn hexnum() -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("hexnum"),
         slean_init::lean_globals::init::prelude::HEXNUM_KIND.get().clone(), true, false),
@@ -413,7 +413,7 @@ pub fn many1_indent(p: Parser) -> Parser {
     lean_src = "Lean/Parser/Extra.lean:0",
     doc
 )]
-#[lean_obj::lean_export("Lean.Parser.numLit")]
+#[lean_obj::lean_export("Lean.Parser.numLit", module = "Lean.Parser.Extra")]
 pub fn num_lit() -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("num"),
         slean_init::lean_globals::init::prelude::NUM_LIT_KIND.get().clone(), true, false),
@@ -436,7 +436,7 @@ pub fn num_lit() -> Parser {
     lean_src = "Lean/Parser/Extra.lean:0",
     doc
 )]
-#[lean_obj::lean_export("Lean.Parser.ident")]
+#[lean_obj::lean_export("Lean.Parser.ident", module = "Lean.Parser.Extra")]
 pub fn ident() -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("ident"),
         slean_init::lean_globals::init::prelude::IDENT_KIND.get().clone(), true, false),
@@ -449,7 +449,7 @@ pub fn ident() -> Parser {
     lean_src = "Lean/Parser/Extra.lean:0",
     doc
 )]
-#[lean_obj::lean_export("Lean.Parser.ppHardSpace")]
+#[lean_obj::lean_export("Lean.Parser.ppHardSpace", module = "Lean.Parser.Extra")]
 pub fn pp_hard_space() -> Parser {
     crate::lean_globals::lean::parser::basic::SKIP.get().clone()
 }
@@ -460,7 +460,7 @@ pub fn pp_hard_space() -> Parser {
     lean_src = "Lean/Parser/Extra.lean:0",
     doc
 )]
-#[lean_obj::lean_export("Lean.Parser.ppSpace")]
+#[lean_obj::lean_export("Lean.Parser.ppSpace", module = "Lean.Parser.Extra")]
 pub fn pp_space() -> Parser {
     crate::lean_globals::lean::parser::basic::SKIP.get().clone()
 }
@@ -482,7 +482,7 @@ pub fn pp_indent_entry(p0: &Parser) -> Parser {
 }
 
 /// `Lean.Parser.rawIdent`
-#[lean_obj::lean_export("Lean.Parser.rawIdent")]
+#[lean_obj::lean_export("Lean.Parser.rawIdent", module = "Lean.Parser.Extra")]
 pub fn raw_ident() -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("ident"),
         slean_init::lean_globals::init::prelude::IDENT_KIND.get().clone(), true, false),
@@ -514,7 +514,7 @@ pub fn sep_by_indent(p: Parser, sep: LString, psep: Parser, allow_trailing_sep: 
     lean_src = "Lean/Parser/Extra.lean:0",
     doc
 )]
-#[lean_obj::lean_export("Lean.Parser.strLit")]
+#[lean_obj::lean_export("Lean.Parser.strLit", module = "Lean.Parser.Extra")]
 pub fn str_lit() -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("str"),
         slean_init::lean_globals::init::prelude::STR_LIT_KIND.get().clone(), true, false),

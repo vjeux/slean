@@ -684,49 +684,49 @@ lean_obj::import! {
 }
 
 /// `Lake.Toml.Value.instDecodeTomlBool`: `⟨Value.decodeBool⟩`.
-#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlBool")]
+#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlBool", module = "Lake.Toml.Decode")]
 pub fn inst_decode_toml_bool() -> Obj {
     decode_bool_pap().into_obj()
 }
 
 /// `Lake.Toml.Value.instDecodeTomlDateTime`: `⟨Value.decodeDateTime⟩`.
-#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlDateTime")]
+#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlDateTime", module = "Lake.Toml.Decode")]
 pub fn inst_decode_toml_date_time() -> Obj {
     decode_date_time_pap().into_obj()
 }
 
 /// `Lake.Toml.Value.instDecodeTomlFilePath`: `⟨fun v => FilePath.mk <$> v.decodeString⟩`.
-#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlFilePath")]
+#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlFilePath", module = "Lake.Toml.Decode")]
 pub fn inst_decode_toml_file_path() -> Obj {
     decode_file_path_pap().into_obj()
 }
 
 /// `Lake.Toml.Value.instDecodeTomlFloat`: `⟨Value.decodeFloat⟩`.
-#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlFloat")]
+#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlFloat", module = "Lake.Toml.Decode")]
 pub fn inst_decode_toml_float() -> Obj {
     decode_float_pap().into_obj()
 }
 
 /// `Lake.Toml.Value.instDecodeTomlInt`: `⟨Value.decodeInt⟩`.
-#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlInt")]
+#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlInt", module = "Lake.Toml.Decode")]
 pub fn inst_decode_toml_int() -> Obj {
     decode_int_pap().into_obj()
 }
 
 /// `Lake.Toml.Value.instDecodeTomlName`: `⟨Value.decodeName⟩`.
-#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlName")]
+#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlName", module = "Lake.Toml.Decode")]
 pub fn inst_decode_toml_name() -> Obj {
     decode_name_pap().into_obj()
 }
 
 /// `Lake.Toml.Value.instDecodeTomlNat`: `⟨Value.decodeNat⟩`.
-#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlNat")]
+#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlNat", module = "Lake.Toml.Decode")]
 pub fn inst_decode_toml_nat() -> Obj {
     decode_nat_pap().into_obj()
 }
 
 /// `Lake.Toml.Value.instDecodeTomlString`: `⟨Value.decodeString⟩`.
-#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlString")]
+#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlString", module = "Lake.Toml.Decode")]
 pub fn inst_decode_toml_string() -> Obj {
     decode_string_pap().into_obj()
 }
@@ -750,13 +750,19 @@ lean_obj::import! {
 }
 
 /// `instance : DecodeToml Value := ⟨pure⟩` (private).
-#[lean_obj::lean_export("_private.Lake.Toml.Decode.0.Lake.Toml.instDecodeTomlValue")]
+#[lean_obj::lean_export(
+    "_private.Lake.Toml.Decode.0.Lake.Toml.instDecodeTomlValue",
+    module = "Lake.Toml.Decode"
+)]
 pub fn inst_decode_toml_value() -> Obj {
     estate_pure_pap(Obj::boxed(0), Obj::boxed(0), Obj::boxed(0)).into_obj()
 }
 
 /// `instance : DecodeToml Table := ⟨Value.decodeTable⟩` (private).
-#[lean_obj::lean_export("_private.Lake.Toml.Decode.0.Lake.Toml.Value.instDecodeTomlTable")]
+#[lean_obj::lean_export(
+    "_private.Lake.Toml.Decode.0.Lake.Toml.Value.instDecodeTomlTable",
+    module = "Lake.Toml.Decode"
+)]
 pub fn inst_decode_toml_table() -> Obj {
     decode_table_pap().into_obj()
 }

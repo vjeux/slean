@@ -583,7 +583,10 @@ pub fn add_hyp_info(
 }
 
 /// `emptyHypName`: `` `emptyHyp `` (a closed term, spec 002 FR16).
-#[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.emptyHypName")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Do.ProofMode.emptyHypName",
+    module = "Lean.Elab.Tactic.Do.ProofMode.MGoal"
+)]
 pub fn empty_hyp_name() -> Name {
     EMPTY_HYP_NAME.get().clone()
 }

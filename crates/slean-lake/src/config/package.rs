@@ -344,13 +344,13 @@ pub fn reservoir_name(pkg: Obj) -> LString {
 }
 
 /// `Lake.PackageSet.empty`: `∅`.
-#[lean_obj::lean_export("Lake.PackageSet.empty")]
+#[lean_obj::lean_export("Lake.PackageSet.empty", module = "Lake.Config.Package")]
 pub fn package_set_empty() -> Obj {
     crate::config::module::module_set_empty()
 }
 
 /// `Lake.OrdPackageSet.empty`: `OrdHashSet.empty`.
-#[lean_obj::lean_export("Lake.OrdPackageSet.empty")]
+#[lean_obj::lean_export("Lake.OrdPackageSet.empty", module = "Lake.Config.Package")]
 pub fn ord_package_set_empty() -> Obj {
     crate::config::module::ord_module_set_empty()
 }
@@ -481,25 +481,25 @@ lean_obj::import! {
 }
 
 /// `Lake.Package.instBEq`: `beq p1 p2 := p1.wsIdx == p2.wsIdx`.
-#[lean_obj::lean_export("Lake.Package.instBEq")]
+#[lean_obj::lean_export("Lake.Package.instBEq", module = "Lake.Config.Package")]
 pub fn package_inst_beq() -> Obj {
     beq_pap().into_obj()
 }
 
 /// `Lake.Package.instHashable`: `hash pkg := hash pkg.keyName`.
-#[lean_obj::lean_export("Lake.Package.instHashable")]
+#[lean_obj::lean_export("Lake.Package.instHashable", module = "Lake.Config.Package")]
 pub fn package_inst_hashable() -> Obj {
     hash_pap().into_obj()
 }
 
 /// `Lake.Package.instQueryJson`: `⟨(toJson ·.keyName)⟩`.
-#[lean_obj::lean_export("Lake.Package.instQueryJson")]
+#[lean_obj::lean_export("Lake.Package.instQueryJson", module = "Lake.Config.Package")]
 pub fn package_inst_query_json() -> Obj {
     query_json_pap().into_obj()
 }
 
 /// `Lake.Package.instQueryText`: `⟨(·.prettyName)⟩`.
-#[lean_obj::lean_export("Lake.Package.instQueryText")]
+#[lean_obj::lean_export("Lake.Package.instQueryText", module = "Lake.Config.Package")]
 pub fn package_inst_query_text() -> Obj {
     query_text_pap().into_obj()
 }
@@ -562,8 +562,11 @@ pub fn inst_inhabited_package() -> Obj {
 }
 
 /// `Lake.instTypeNamePostUpdateHookDecl` (`deriving TypeName`, and its hygienic `instImpl`).
-#[lean_obj::lean_export("Lake.instImpl._@.Lake.Config.Package.1275829001._hygCtx._hyg.12")]
-#[lean_obj::lean_export("Lake.instTypeNamePostUpdateHookDecl")]
+#[lean_obj::lean_export(
+    "Lake.instImpl._@.Lake.Config.Package.1275829001._hygCtx._hyg.12",
+    module = "Lake.Config.Package"
+)]
+#[lean_obj::lean_export("Lake.instTypeNamePostUpdateHookDecl", module = "Lake.Config.Package")]
 pub fn inst_type_name_post_update_hook_decl() -> Obj {
     crate::util::insts::dotted("Lake.PostUpdateHookDecl").into_obj()
 }
@@ -683,8 +686,8 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_SYSTEM_PLATFORM_TARGET: lean_obj::Obj = "l_System_Platform_target";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedPackage")] pub c_l_lake_instinhabitedpackage "Lake.instInhabitedPackage" = { c_l_lake_instinhabitedpackage_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedPackage.default")] pub c_l_lake_instinhabitedpackage_default "Lake.instInhabitedPackage.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedPackage", module = "Lake.Config.Package")] pub c_l_lake_instinhabitedpackage "Lake.instInhabitedPackage" = { c_l_lake_instinhabitedpackage_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedPackage.default", module = "Lake.Config.Package")] pub c_l_lake_instinhabitedpackage_default "Lake.instInhabitedPackage.default" = {
         let x_1 = nat(0);
         let x_2 = boxed(0);
         let x_3 = c_l_lake_instinhabitedpackage_default_closed_0();

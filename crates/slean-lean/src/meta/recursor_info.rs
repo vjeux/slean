@@ -653,7 +653,7 @@ pub mod lean_consts {
         pap fn p_l_lean_meta_recursorinfo_insttostring_lam_0_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_RecursorInfo_instToString___lam__0" / 5;
         pap fn p_l_nat_reprfast_0() -> lean_obj::closure::Closure = "l_Nat_reprFast" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.RecursorInfo.instToString")] pub c_l_lean_meta_recursorinfo_insttostring "Lean.Meta.RecursorInfo.instToString" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.RecursorInfo.instToString", module = "Lean.Meta.RecursorInfo")] pub c_l_lean_meta_recursorinfo_insttostring "Lean.Meta.RecursorInfo.instToString" = {
         let v1052_x_1 = obj(p_l_lean_meta_insttostringrecursorunivlevelpos_lam_0_0());
         let v1052_x_2 = obj(p_l_insttostringbool_lam_0_boxed_0());
         let v1052_x_3 = c_l_lean_meta_recursorinfo_insttostring_closed_1();

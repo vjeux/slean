@@ -1298,7 +1298,10 @@ pub mod exports {
 }
 
 /// `Lean.commandDeclare_sint_simprocs_`: the syntax of `declare_sint_simprocs typeName`.
-#[lean_obj::lean_export("Lean.commandDeclare_sint_simprocs_")]
+#[lean_obj::lean_export(
+    "Lean.commandDeclare_sint_simprocs_",
+    module = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt"
+)]
 pub fn command_declare_sint_simprocs() -> lean_types::init::prelude::ParserDescr {
     // The simprocs v4.36 added to the macro (`reduceAnd` … `reduceNot`) are registered under
     // `slean_version::if_ge_4_36!` (spec 036 FR5); the syntax is the same on every version.

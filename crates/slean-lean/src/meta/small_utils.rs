@@ -455,7 +455,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1")] pub c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1", module = "Lean.Meta.NatTable")] pub c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1" = {
         c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_26()
     } }
     lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_0 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1._closed_0" = { s("Lean") } }
@@ -520,7 +520,7 @@ pub mod lean_consts {
         let x_1 = s("null");
         f_l_lean_name_mkstr1(x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_3")] pub c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_3 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_3" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_3", module = "Lean.Meta.NatTable")] pub c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_3 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_3" = {
         c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_26()
     } }
 }

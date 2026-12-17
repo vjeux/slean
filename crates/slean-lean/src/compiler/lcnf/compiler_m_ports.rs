@@ -1088,7 +1088,10 @@ pub mod m_entries {
 
     /// `instMonadCompilerM`: `ReaderT CompilerM.Context (StateRefT CompilerM.State CoreM)`'s
     /// `Monad`, with its own `pure` and `bind`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadCompilerM")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.instMonadCompilerM",
+        module = "Lean.Compiler.LCNF.CompilerM"
+    )]
     pub fn inst_monad_compiler_m() -> Obj {
         let st = state_ref_t_inst_monad(CORE_INST_MONAD.get().clone());
         reader_monad(
@@ -1144,7 +1147,10 @@ pub mod m_entries {
     }
 
     /// `instAddMessageContextCompilerM`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.instAddMessageContextCompilerM")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.instAddMessageContextCompilerM",
+        module = "Lean.Compiler.LCNF.CompilerM"
+    )]
     pub fn inst_add_message_context_compiler_m() -> Obj {
         add_message_context_lam_0_pap().into_obj()
     }

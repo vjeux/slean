@@ -786,7 +786,8 @@ pub fn infer_borrow_lam_0(m: &mut CompilerM<'_>, start: &Obj, decls: Obj) -> Res
 /// `StateRefT'.instMonad instMonadCompilerM` (the closed term inlines `instMonadCompilerM`'s
 /// construction; the global holds the same value), `withScope` the exported `_lam_1`.
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.instMonadScopeInferM"
+    "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.instMonadScopeInferM",
+    module = "Lean.Compiler.LCNF.InferBorrow"
 )]
 pub fn inst_monad_scope_infer_m() -> Obj {
     use lean_types::lean::compiler::lcnf::monad_scope::{MonadScope, MonadScopeApi as _};
@@ -878,7 +879,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         pap fn p_l_lean_compiler_lcnf_inferborrow_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_inferBorrow___lam__0___boxed" / 7;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.inferBorrow")] pub c_l_lean_compiler_lcnf_inferborrow "Lean.Compiler.LCNF.inferBorrow" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.inferBorrow", module = "Lean.Compiler.LCNF.InferBorrow")] pub c_l_lean_compiler_lcnf_inferborrow "Lean.Compiler.LCNF.inferBorrow" = {
         let v30_x_1 = nat(0);
         let v32_x_1 = obj(p_l_lean_compiler_lcnf_inferborrow_lam_0_boxed_1(v30_x_1.clone()));
         let v31_x_1 = s("inferBorrow");

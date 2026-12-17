@@ -10,7 +10,8 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 lean_types::lean_items! {
 /// `Lean.Elab.Tactic.GuardMsgs.instImpl._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8`: `deriving TypeName`'s name of `Lean.Elab.Tactic.GuardMsgs.GuardMsgFailure`.
 #[lean_obj::lean_export(
-    "Lean.Elab.Tactic.GuardMsgs.instImpl._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8"
+    "Lean.Elab.Tactic.GuardMsgs.instImpl._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8",
+    module = "Lean.Elab.GuardMsgs"
 )]
 pub fn lean_elab_tactic_guard_msgs_inst_impl_lean_elab_guard_msgs_1707083452_hyg_ctx_hyg_8() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(

@@ -9,7 +9,10 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140`: `deriving TypeName`'s name of `Lean.Html`.
-#[lean_obj::lean_export("Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140")]
+#[lean_obj::lean_export(
+    "Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140",
+    module = "Lean.Data.Html.Basic"
+)]
 pub fn lean_inst_impl_lean_data_html_basic_2686543190_hyg_ctx_hyg_140() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(

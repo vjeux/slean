@@ -9,7 +9,10 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Server.instInhabitedCodeActionProvider`, from its IR.
-#[lean_obj::lean_export("Lean.Server.instInhabitedCodeActionProvider")]
+#[lean_obj::lean_export(
+    "Lean.Server.instInhabitedCodeActionProvider",
+    module = "Lean.Server.CodeActions.Basic"
+)]
 pub fn lean_server_inst_inhabited_code_action_provider() -> lean_obj::Obj {
     K_L_LEAN_SERVER_INSTINHABITEDCODEACTIONPROVIDER.get().clone()
 }

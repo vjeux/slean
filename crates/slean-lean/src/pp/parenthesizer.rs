@@ -1406,7 +1406,10 @@ pub mod entries_quotation {
     });
 
     /// `instMonadQuotationParenthesizerM`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.instMonadQuotationParenthesizerM")]
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Parenthesizer.instMonadQuotationParenthesizerM",
+        module = "Lean.PrettyPrinter.Parenthesizer"
+    )]
     pub fn inst_monad_quotation_parenthesizer_m() -> Obj {
         INSTANCE.get().clone()
     }

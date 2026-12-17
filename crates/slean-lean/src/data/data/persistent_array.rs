@@ -160,17 +160,17 @@ fn build(p: Parts) -> PArr {
 // ----- Constants -----
 
 /// `initShift`.
-#[lean_obj::lean_export("Lean.PersistentArray.initShift")]
+#[lean_obj::lean_export("Lean.PersistentArray.initShift", module = "Lean.Data.PersistentArray")]
 pub fn init_shift() -> usize {
     INIT_SHIFT
 }
 /// `branching`.
-#[lean_obj::lean_export("Lean.PersistentArray.branching")]
+#[lean_obj::lean_export("Lean.PersistentArray.branching", module = "Lean.Data.PersistentArray")]
 pub fn branching() -> usize {
     BRANCHING
 }
 /// `tooBig`: `USize.size / 8`.
-#[lean_obj::lean_export("Lean.PersistentArray.tooBig")]
+#[lean_obj::lean_export("Lean.PersistentArray.tooBig", module = "Lean.Data.PersistentArray")]
 pub fn too_big() -> Nat {
     Nat::from_u64(1u64 << 61)
 }
@@ -1062,7 +1062,10 @@ lean_obj::import! {
 }
 
 /// `instance : ToString Stats := ⟨Stats.toString⟩` (src/Lean/Data/PersistentArray.lean).
-#[lean_obj::lean_export("Lean.PersistentArray.instToStringStats")]
+#[lean_obj::lean_export(
+    "Lean.PersistentArray.instToStringStats",
+    module = "Lean.Data.PersistentArray"
+)]
 pub fn inst_to_string_stats() -> Obj {
     stats_to_string_pap().into_obj()
 }

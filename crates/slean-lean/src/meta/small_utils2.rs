@@ -199,5 +199,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_meta_transparencymode_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_TransparencyMode_hash___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.TransparencyMode.instHashable_lean")] pub c_l_lean_meta_transparencymode_insthashable_lean "Lean.Meta.TransparencyMode.instHashable_lean" = { obj(p_l_lean_meta_transparencymode_hash_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.TransparencyMode.instHashable_lean", module = "Lean.Meta.TransparencyMode")] pub c_l_lean_meta_transparencymode_insthashable_lean "Lean.Meta.TransparencyMode.instHashable_lean" = { obj(p_l_lean_meta_transparencymode_hash_boxed_0()) } }
 }

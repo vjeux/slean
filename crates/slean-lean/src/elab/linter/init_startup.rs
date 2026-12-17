@@ -309,8 +309,8 @@ pub fn init_fn_env_linter_snapshot_ext()
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Linter.instEmptyCollectionLinterSets")] pub c_l_lean_linter_instemptycollectionlintersets "Lean.Linter.instEmptyCollectionLinterSets" = { boxed(1) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Linter.instEmptyCollectionLinterSets._aux_1")] pub c_l_lean_linter_instemptycollectionlintersets_aux_1 "Lean.Linter.instEmptyCollectionLinterSets._aux_1" = { boxed(1) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Linter.instInhabitedLinterSets")] pub c_l_lean_linter_instinhabitedlintersets "Lean.Linter.instInhabitedLinterSets" = { boxed(1) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Linter.instInhabitedLinterSets._aux_1")] pub c_l_lean_linter_instinhabitedlintersets_aux_1 "Lean.Linter.instInhabitedLinterSets._aux_1" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Linter.instEmptyCollectionLinterSets", module = "Lean.Linter.Init")] pub c_l_lean_linter_instemptycollectionlintersets "Lean.Linter.instEmptyCollectionLinterSets" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Linter.instEmptyCollectionLinterSets._aux_1", module = "Lean.Linter.Init")] pub c_l_lean_linter_instemptycollectionlintersets_aux_1 "Lean.Linter.instEmptyCollectionLinterSets._aux_1" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Linter.instInhabitedLinterSets", module = "Lean.Linter.Init")] pub c_l_lean_linter_instinhabitedlintersets "Lean.Linter.instInhabitedLinterSets" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Linter.instInhabitedLinterSets._aux_1", module = "Lean.Linter.Init")] pub c_l_lean_linter_instinhabitedlintersets_aux_1 "Lean.Linter.instInhabitedLinterSets._aux_1" = { boxed(1) } }
 }

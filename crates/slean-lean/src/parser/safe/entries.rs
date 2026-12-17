@@ -2197,7 +2197,7 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_INSTINHABITEDFILEMAP_DEFAULT: lean_obj::Obj = "l_Lean_instInhabitedFileMap_default";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.InputContext.endPos_valid._autoParam")] pub c_l_lean_parser_inputcontext_endpos_valid_autoparam "Lean.Parser.InputContext.endPos_valid._autoParam" = { c_l_lean_parser_inputcontext_endpos_valid_autoparam_closed_30() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.InputContext.endPos_valid._autoParam", module = "Lean.Parser.Types")] pub c_l_lean_parser_inputcontext_endpos_valid_autoparam "Lean.Parser.InputContext.endPos_valid._autoParam" = { c_l_lean_parser_inputcontext_endpos_valid_autoparam_closed_30() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_inputcontext_endpos_valid_autoparam_closed_0 "Lean.Parser.InputContext.endPos_valid._autoParam._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_inputcontext_endpos_valid_autoparam_closed_1 "Lean.Parser.InputContext.endPos_valid._autoParam._closed_1" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_inputcontext_endpos_valid_autoparam_closed_10 "Lean.Parser.InputContext.endPos_valid._autoParam._closed_10" = { s("simp") } }
@@ -2271,38 +2271,38 @@ pub mod lean_consts {
         let x_1 = s("null");
         f_l_lean_name_mkstr1(x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.InputContext.mk._auto_1")] pub c_l_lean_parser_inputcontext_mk_auto_1 "Lean.Parser.InputContext.mk._auto_1" = { c_l_lean_parser_inputcontext_endpos_valid_autoparam_closed_30() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instBEqCacheableParserContext")] pub c_l_lean_parser_instbeqcacheableparsercontext "Lean.Parser.instBEqCacheableParserContext" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.InputContext.mk._auto_1", module = "Lean.Parser.Types")] pub c_l_lean_parser_inputcontext_mk_auto_1 "Lean.Parser.InputContext.mk._auto_1" = { c_l_lean_parser_inputcontext_endpos_valid_autoparam_closed_30() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instBEqCacheableParserContext", module = "Lean.Parser.Types")] pub c_l_lean_parser_instbeqcacheableparsercontext "Lean.Parser.instBEqCacheableParserContext" = {
         let v1433_x_1 = obj(p_l_string_deceq_boxed_0());
         obj(p_l_lean_parser_instbeqcacheableparsercontext_lam_0_boxed_1(v1433_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instInhabitedInputContext")] pub c_l_lean_parser_instinhabitedinputcontext "Lean.Parser.instInhabitedInputContext" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instInhabitedInputContext", module = "Lean.Parser.Types")] pub c_l_lean_parser_instinhabitedinputcontext "Lean.Parser.instInhabitedInputContext" = {
         let v1436_x_1 = nat(0);
         let v1436_x_2 = G_L_LEAN_INSTINHABITEDFILEMAP_DEFAULT.get().clone();
         let v1436_x_3 = s("");
         ctor(0, [v1436_x_3.clone(), v1436_x_3.clone(), v1436_x_2.clone(), v1436_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instInhabitedParser")] pub c_l_lean_parser_instinhabitedparser "Lean.Parser.instInhabitedParser" = { c_l_lean_parser_instinhabitedparser_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instInhabitedParser.default")] pub c_l_lean_parser_instinhabitedparser_default "Lean.Parser.instInhabitedParser.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instInhabitedParser", module = "Lean.Parser.Types")] pub c_l_lean_parser_instinhabitedparser "Lean.Parser.instInhabitedParser" = { c_l_lean_parser_instinhabitedparser_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instInhabitedParser.default", module = "Lean.Parser.Types")] pub c_l_lean_parser_instinhabitedparser_default "Lean.Parser.instInhabitedParser.default" = {
         let v1437_x_1 = obj(p_l_lean_parser_instinhabitedparserfn_lam_0_boxed_0());
         let v1437_x_2 = c_l_lean_parser_instinhabitedparserinfo_default_closed_2();
         ctor(0, [v1437_x_2.clone(), v1437_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instInhabitedParserInfo")] pub c_l_lean_parser_instinhabitedparserinfo "Lean.Parser.instInhabitedParserInfo" = { c_l_lean_parser_instinhabitedparserinfo_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instInhabitedParserInfo.default")] pub c_l_lean_parser_instinhabitedparserinfo_default "Lean.Parser.instInhabitedParserInfo.default" = { c_l_lean_parser_instinhabitedparserinfo_default_closed_2() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instInhabitedParserInfo", module = "Lean.Parser.Types")] pub c_l_lean_parser_instinhabitedparserinfo "Lean.Parser.instInhabitedParserInfo" = { c_l_lean_parser_instinhabitedparserinfo_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instInhabitedParserInfo.default", module = "Lean.Parser.Types")] pub c_l_lean_parser_instinhabitedparserinfo_default "Lean.Parser.instInhabitedParserInfo.default" = { c_l_lean_parser_instinhabitedparserinfo_default_closed_2() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_instinhabitedparserinfo_default_closed_2 "Lean.Parser.instInhabitedParserInfo.default._closed_2" = {
         let x_1 = boxed(1);
         let x_2 = obj(p_l_lean_parser_instinhabitedparserinfo_default_lam_1_boxed_0());
         let x_3 = obj(p_l_lean_parser_instinhabitedparserinfo_default_lam_0_boxed_0());
         ctor(0, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instInhabitedPrattParsingTables")] pub c_l_lean_parser_instinhabitedprattparsingtables "Lean.Parser.instInhabitedPrattParsingTables" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instInhabitedPrattParsingTables", module = "Lean.Parser.Basic")] pub c_l_lean_parser_instinhabitedprattparsingtables "Lean.Parser.instInhabitedPrattParsingTables" = {
         let v1441_x_1 = boxed(0);
         let v1441_x_2 = boxed(1);
         ctor(0, [v1441_x_2.clone(), v1441_x_1.clone(), v1441_x_2.clone(), v1441_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_optionalfn_closed_1 "Lean.Parser.optionalFn._closed_1" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.withForbiddens._auto_1")] pub c_l_lean_parser_withforbiddens_auto_1 "Lean.Parser.withForbiddens._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.withForbiddens._auto_1", module = "Lean.Parser.Basic")] pub c_l_lean_parser_withforbiddens_auto_1 "Lean.Parser.withForbiddens._auto_1" = {
         let v1501_x_1 = c_l_lean_parser_withforbiddens_auto_1_closed_3();
         let v1501_x_2 = c_l_lean_parser_optionalfn_closed_1();
         let v1501_x_3 = boxed(2);

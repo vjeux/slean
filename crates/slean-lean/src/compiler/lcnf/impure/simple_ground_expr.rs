@@ -1004,7 +1004,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         pap fn p_l_lean_compiler_lcnf_detectsimpleground_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_detectSimpleGround___lam__0___boxed" / 7;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.detectSimpleGround")] pub c_l_lean_compiler_lcnf_detectsimpleground "Lean.Compiler.LCNF.detectSimpleGround" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.detectSimpleGround", module = "Lean.Compiler.LCNF.SimpleGroundExpr")] pub c_l_lean_compiler_lcnf_detectsimpleground "Lean.Compiler.LCNF.detectSimpleGround" = {
         let v26_x_1 = nat(0);
         let v29_x_1 = obj(p_l_lean_compiler_lcnf_detectsimpleground_lam_0_boxed_1(v26_x_1.clone()));
         let v28_x_1 = s("detectSimpleGround");

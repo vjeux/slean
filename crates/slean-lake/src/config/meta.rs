@@ -34,7 +34,8 @@ lean_obj::import! {
 /// `Coe` of its `_lam_0` (one field: the structure is the function itself), as the compiled
 /// original's static closure `pap(_lam_0, 1)` is.
 #[lean_obj::lean_export(
-    "_private.Lake.Config.Meta.0.Lake.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil_lake"
+    "_private.Lake.Config.Meta.0.Lake.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil_lake",
+    module = "Lake.Config.Meta"
 )]
 pub fn inst_coe_ident_struct_inst_lval() -> Obj {
     coe_struct_inst_lval_pap().into_obj()
@@ -1145,7 +1146,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.configDecl")] pub c_l_lake_configdecl "Lake.configDecl" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.configDecl", module = "Lake.Config.Meta")] pub c_l_lake_configdecl "Lake.configDecl" = {
         let v72_x_1 = s("optDeriving");
         let v72_x_2 = c_l_lake_configdecl_closed_31();
         let v72_x_3 = c_l_lake_configdecl_closed_25();
@@ -1260,7 +1261,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lake_configdecl_closed_31 "Lake.configDecl._closed_31" = { s("Command") } }
     lean_obj::lean_const! { pub(crate) c_l_lake_configdecl_closed_41 "Lake.configDecl._closed_41" = { s("token") } }
     lean_obj::lean_const! { pub(crate) c_l_lake_configdecl_closed_44 "Lake.configDecl._closed_44" = { s(" where ") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.configField")] pub c_l_lake_configfield "Lake.configField" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.configField", module = "Lake.Config.Meta")] pub c_l_lake_configfield "Lake.configField" = {
         let v101_x_1 = nat(0);
         let v100_x_1 = s("term");
         let v101_x_2 = f_l_lean_name_mkstr1(v100_x_1.clone());

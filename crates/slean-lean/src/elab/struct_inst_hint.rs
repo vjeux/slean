@@ -520,5 +520,5 @@ fn map_fields(
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.StructInst.mkMissingFieldsHint._boxed_const_1")] pub c_l_lean_elab_term_structinst_mkmissingfieldshint_boxed_const_1 "Lean.Elab.Term.StructInst.mkMissingFieldsHint._boxed_const_1" = { let x_1 = 32u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.StructInst.mkMissingFieldsHint._boxed_const_1", module = "Lean.Elab.StructInstHint")] pub c_l_lean_elab_term_structinst_mkmissingfieldshint_boxed_const_1 "Lean.Elab.Term.StructInst.mkMissingFieldsHint._boxed_const_1" = { let x_1 = 32u32; boxed(x_1 as usize) } }
 }

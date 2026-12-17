@@ -10,7 +10,8 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 lean_types::lean_items! {
 /// `Lean.Elab.instImpl._@.Lean.Elab.InfoTree.InlayHints.1870855000._hygCtx._hyg.20`: `deriving TypeName`'s name of `Lean.Elab.InlayHint`.
 #[lean_obj::lean_export(
-    "Lean.Elab.instImpl._@.Lean.Elab.InfoTree.InlayHints.1870855000._hygCtx._hyg.20"
+    "Lean.Elab.instImpl._@.Lean.Elab.InfoTree.InlayHints.1870855000._hygCtx._hyg.20",
+    module = "Lean.Elab.InfoTree.InlayHints"
 )]
 pub fn lean_elab_inst_impl_lean_elab_info_tree_inlay_hints_1870855000_hyg_ctx_hyg_20() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(

@@ -9,7 +9,10 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Language.instImpl._@.Lean.Language.Basic.3470488393._hygCtx._hyg.30`: `deriving TypeName`'s name of `Lean.Language.SnapshotTree`.
-#[lean_obj::lean_export("Lean.Language.instImpl._@.Lean.Language.Basic.3470488393._hygCtx._hyg.30")]
+#[lean_obj::lean_export(
+    "Lean.Language.instImpl._@.Lean.Language.Basic.3470488393._hygCtx._hyg.30",
+    module = "Lean.Language.Basic"
+)]
 pub fn lean_language_inst_impl_lean_language_basic_3470488393_hyg_ctx_hyg_30() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(

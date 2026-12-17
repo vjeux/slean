@@ -132,7 +132,10 @@ fn push_args(
 const INIT_CAPACITY: usize = 8;
 
 /// `initCapacity`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.DiscrTree.0.Lean.Meta.Sym.initCapacity")]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.DiscrTree.0.Lean.Meta.Sym.initCapacity",
+    module = "Lean.Meta.Sym.Simp.DiscrTree"
+)]
 pub fn init_capacity() -> lean_obj::Nat {
     lean_obj::Nat::from_u64(INIT_CAPACITY as u64)
 }

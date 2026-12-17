@@ -950,7 +950,10 @@ lean_obj::import! {
 }
 
 /// `explicitRc : Pass`: `Pass.mkPerDeclaration `explicitRc .impure Decl.explicitRc`, built once.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.explicitRc")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.explicitRc",
+    module = "Lean.Compiler.LCNF.ExplicitRC"
+)]
 pub fn explicit_rc_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     static V: lean_obj::LeanLazy<lean_types::lean::compiler::lcnf::pass_manager::Pass> =
         lean_obj::LeanLazy::new(|| {

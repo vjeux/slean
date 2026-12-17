@@ -5,7 +5,7 @@
 use lean_obj::Obj;
 
 /// `registerSet`'s `(ref : Name := by exact decl_name%)` (Linter/Sets.lean).
-#[lean_obj::lean_export("Lean.Linter.registerSet._auto_1")]
+#[lean_obj::lean_export("Lean.Linter.registerSet._auto_1", module = "Lean.Linter.Sets")]
 pub fn register_set_auto_1() -> Obj {
     crate::env::globals::by_exact_decl_name()
 }

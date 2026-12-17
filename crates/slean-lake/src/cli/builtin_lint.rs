@@ -1440,6 +1440,6 @@ pub fn run_package_code_quality_checks_port(
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.BuiltinLint.run._boxed_const_1")] pub c_l_lake_builtinlint_run_boxed_const_1 "Lake.BuiltinLint.run._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.BuiltinLint.run._boxed_const_2")] pub c_l_lake_builtinlint_run_boxed_const_2 "Lake.BuiltinLint.run._boxed_const_2" = { let x_1 = 1u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.BuiltinLint.run._boxed_const_1", module = "Lake.CLI.BuiltinLint")] pub c_l_lake_builtinlint_run_boxed_const_1 "Lake.BuiltinLint.run._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.BuiltinLint.run._boxed_const_2", module = "Lake.CLI.BuiltinLint")] pub c_l_lake_builtinlint_run_boxed_const_2 "Lake.BuiltinLint.run._boxed_const_2" = { let x_1 = 1u32; boxed(x_1 as usize) } }
 }

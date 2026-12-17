@@ -698,7 +698,10 @@ pub fn inst_to_expr_bv_bin_op_lam_0(op: u8) -> Expr {
 }
 
 /// `instance : ToExpr BVBinOp`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBVBinOp")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.instToExprBVBinOp",
+    module = "Lean.Meta.Tactic.BVDecide.Reflect.Basic"
+)]
 pub fn inst_to_expr_bv_bin_op() -> ToExprInst {
     to_expr_inst(bin_op_lam_pap(), c(T_BIN_OP.get()))
 }
@@ -710,7 +713,10 @@ pub fn inst_to_expr_bv_un_op_lam_0(op: lean_obj::Obj) -> Expr {
 }
 
 /// `instance : ToExpr BVUnOp`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBVUnOp")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.instToExprBVUnOp",
+    module = "Lean.Meta.Tactic.BVDecide.Reflect.Basic"
+)]
 pub fn inst_to_expr_bv_un_op() -> ToExprInst {
     to_expr_inst(un_op_lam_pap(), c(T_UN_OP.get()))
 }
@@ -735,7 +741,10 @@ pub fn inst_to_expr_bv_bin_pred_lam_0(p: u8) -> Expr {
 }
 
 /// `instance : ToExpr BVBinPred`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBVBinPred")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.instToExprBVBinPred",
+    module = "Lean.Meta.Tactic.BVDecide.Reflect.Basic"
+)]
 pub fn inst_to_expr_bv_bin_pred() -> ToExprInst {
     to_expr_inst(bin_pred_lam_pap(), c(T_BIN_PRED.get()))
 }
@@ -747,13 +756,19 @@ pub fn inst_to_expr_gate_lam_0(g: u8) -> Expr {
 }
 
 /// `instance : ToExpr Gate`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprGate")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.instToExprGate",
+    module = "Lean.Meta.Tactic.BVDecide.Reflect.Basic"
+)]
 pub fn inst_to_expr_gate() -> ToExprInst {
     to_expr_inst(gate_lam_pap(), c(T_GATE.get()))
 }
 
 /// `instance : ToExpr BVPred`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBVPred")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.instToExprBVPred",
+    module = "Lean.Meta.Tactic.BVDecide.Reflect.Basic"
+)]
 pub fn inst_to_expr_bv_pred() -> ToExprInst {
     to_expr_inst(bv_pred_go_pap(), c(T_BV_PRED.get()))
 }

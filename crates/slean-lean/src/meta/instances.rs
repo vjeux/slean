@@ -861,5 +861,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_meta_instbeqinstanceentry_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqInstanceEntry___lam__0___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instBEqInstanceEntry")] pub c_l_lean_meta_instbeqinstanceentry "Lean.Meta.instBEqInstanceEntry" = { obj(p_l_lean_meta_instbeqinstanceentry_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instBEqInstanceEntry", module = "Lean.Meta.Instances")] pub c_l_lean_meta_instbeqinstanceentry "Lean.Meta.instBEqInstanceEntry" = { obj(p_l_lean_meta_instbeqinstanceentry_lam_0_boxed_0()) } }
 }

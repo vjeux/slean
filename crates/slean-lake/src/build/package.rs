@@ -878,7 +878,7 @@ pub fn package_after_build_cache_sync(
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, nat, obj};
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.OrdHashSet.empty._at_._private.Lake.Build.Package.0.Lake.Package.recComputeTransDeps.spec_2")] pub c_l_lake_ordhashset_empty_at_00_private_lake_build_package_0_lake_package_reccomputetransdeps_spec_2 "Lake.OrdHashSet.empty._at_._private.Lake.Build.Package.0.Lake.Package.recComputeTransDeps.spec_2" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.OrdHashSet.empty._at_._private.Lake.Build.Package.0.Lake.Package.recComputeTransDeps.spec_2", module = "Lake.Build.Package")] pub c_l_lake_ordhashset_empty_at_00_private_lake_build_package_0_lake_package_reccomputetransdeps_spec_2 "Lake.OrdHashSet.empty._at_._private.Lake.Build.Package.0.Lake.Package.recComputeTransDeps.spec_2" = {
         let _x_1 = nat(0);
         let v357_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
         let v354_x_1 = boxed(0);

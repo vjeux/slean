@@ -953,7 +953,7 @@ pub mod exports {
     }
 
     /// `backward.split : Option Bool` (`defValue := true`).
-    #[lean_obj::lean_export("Lean.Meta.backward.split")]
+    #[lean_obj::lean_export("Lean.Meta.backward.split", module = "Lean.Meta.Tactic.SplitIf")]
     pub fn backward_split() -> lean_types::lean::data::options::Option<lean_types::Boxed<bool>> {
         use lean_types::lean::data::options::OptionApi as _;
         lean_types::lean::data::options::Option::mk(

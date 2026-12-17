@@ -26,7 +26,7 @@ pub fn lake_inst_decidable_eq_hash_dec_eq<A1: lean_types::BoxedScalar, A2: lean_
     (x_3) != 0
 }
 /// `Lake.instReprBuildTrace`, from its IR.
-#[lean_obj::lean_export("Lake.instReprBuildTrace")]
+#[lean_obj::lean_export("Lake.instReprBuildTrace", module = "Lake.Build.Trace")]
 pub fn lake_inst_repr_build_trace() -> lean_obj::Obj {
     K_L_LAKE_INSTREPRBUILDTRACE.get().clone()
 }
@@ -121,7 +121,7 @@ pub fn lake_inst_repr_build_trace_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> 
     x_53
 }
 /// `Lake.instReprHash`, from its IR.
-#[lean_obj::lean_export("Lake.instReprHash")]
+#[lean_obj::lean_export("Lake.instReprHash", module = "Lake.Build.Trace")]
 pub fn lake_inst_repr_hash() -> lean_obj::Obj {
     K_L_LAKE_INSTREPRHASH.get().clone()
 }

@@ -41,7 +41,7 @@ pub mod lean_consts {
         pap fn p_l_std_instmonadliftbroadcastio_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_instMonadLiftBroadcastIO___lam__0___boxed" / 3;
         pap fn p_l_std_insttostringbroadcasterror_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_instToStringBroadcastError___lam__0___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Sync.Broadcast.0.Std.Bounded.new._auto_1")] pub c_l_private_std_sync_broadcast_0_std_bounded_new_auto_1 "_private.Std.Sync.Broadcast.0.Std.Bounded.new._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Sync.Broadcast.0.Std.Bounded.new._auto_1", module = "Std.Sync.Broadcast")] pub c_l_private_std_sync_broadcast_0_std_bounded_new_auto_1 "_private.Std.Sync.Broadcast.0.Std.Bounded.new._auto_1" = {
         c_l_private_std_sync_broadcast_0_std_bounded_new_auto_1_closed_26()
     } }
     lean_obj::lean_const! { pub(crate) c_l_private_std_sync_broadcast_0_std_bounded_new_auto_1_closed_0 "_private.Std.Sync.Broadcast.0.Std.Bounded.new._auto_1._closed_0" = { s("Lean") } }
@@ -106,8 +106,8 @@ pub mod lean_consts {
         let x_1 = s("null");
         f_l_lean_name_mkstr1(x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Broadcast.new._auto_1")] pub c_l_std_broadcast_new_auto_1 "Std.Broadcast.new._auto_1" = { c_l_private_std_sync_broadcast_0_std_bounded_new_auto_1_closed_26() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Broadcast.Sync.new._auto_3")] pub c_l_std_broadcast_sync_new_auto_3 "Std.Broadcast.Sync.new._auto_3" = { c_l_private_std_sync_broadcast_0_std_bounded_new_auto_1_closed_26() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.instMonadLiftBroadcastIO")] pub c_l_std_instmonadliftbroadcastio "Std.instMonadLiftBroadcastIO" = { obj(p_l_std_instmonadliftbroadcastio_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.instToStringBroadcastError")] pub c_l_std_insttostringbroadcasterror "Std.instToStringBroadcastError" = { obj(p_l_std_insttostringbroadcasterror_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Broadcast.new._auto_1", module = "Std.Sync.Broadcast")] pub c_l_std_broadcast_new_auto_1 "Std.Broadcast.new._auto_1" = { c_l_private_std_sync_broadcast_0_std_bounded_new_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Broadcast.Sync.new._auto_3", module = "Std.Sync.Broadcast")] pub c_l_std_broadcast_sync_new_auto_3 "Std.Broadcast.Sync.new._auto_3" = { c_l_private_std_sync_broadcast_0_std_bounded_new_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.instMonadLiftBroadcastIO", module = "Std.Sync.Broadcast")] pub c_l_std_instmonadliftbroadcastio "Std.instMonadLiftBroadcastIO" = { obj(p_l_std_instmonadliftbroadcastio_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.instToStringBroadcastError", module = "Std.Sync.Broadcast")] pub c_l_std_insttostringbroadcasterror "Std.instToStringBroadcastError" = { obj(p_l_std_insttostringbroadcasterror_lam_0_boxed_0()) } }
 }

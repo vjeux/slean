@@ -3833,7 +3833,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
         pap fn p_l_private_lean_elab_builtincommand_0_lean_elab_command_instevalexprreduceconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_instEvalExprReduceConfig_evalExpr___boxed" / 6;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.instEvalExprReduceConfig")] pub c_l_private_lean_elab_builtincommand_0_lean_elab_command_instevalexprreduceconfig "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.instEvalExprReduceConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.instEvalExprReduceConfig", module = "Lean.Elab.BuiltinCommand")] pub c_l_private_lean_elab_builtincommand_0_lean_elab_command_instevalexprreduceconfig "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.instEvalExprReduceConfig" = {
         let v1925_x_1 = boxed(0);
         let v1930_x_1 = s("ReduceConfig");
         let v1930_x_2 = s("Command");

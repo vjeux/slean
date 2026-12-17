@@ -192,7 +192,7 @@ pub mod tag_entries {
         super::add_env_linter_option(opt.into_obj())
     }
     /// `linterMessageTag`.
-    #[lean_obj::lean_export("Lean.Linter.linterMessageTag")]
+    #[lean_obj::lean_export("Lean.Linter.linterMessageTag", module = "Lean.Linter.Init")]
     pub fn linter_message_tag() -> Name {
         super::linter_message_tag()
     }

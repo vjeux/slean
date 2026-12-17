@@ -1367,7 +1367,8 @@ pub fn derive_instance(
 
 /// `matchAltTerm`: `Lean.Parser.Term.matchAlt (rhsParser := Lean.Parser.termParser)`.
 #[lean_obj::lean_export(
-    "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.matchAltTerm"
+    "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.matchAltTerm",
+    module = "Lean.Server.Rpc.Deriving"
 )]
 pub fn match_alt_term() -> lean_types::lean::parser::types::Parser {
     crate::grammar::term::term_match_alt(crate::parser::safe::entries::term_parser(
@@ -1387,7 +1388,8 @@ pub fn coe_match_alt_term(s: &lean_obj::Obj) -> lean_obj::Obj {
 
 /// The `Coe (TSyntax ``matchAltTerm) (TSyntax ``Parser.Term.matchAlt)` instance.
 #[lean_obj::lean_export(
-    "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4"
+    "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4",
+    module = "Lean.Server.Rpc.Deriving"
 )]
 pub fn inst_coe_match_alt_term() -> lean_obj::Obj {
     crate::server::support::closure_fn(1, |a| coe_match_alt_term(&a[0])).into_obj()

@@ -1754,19 +1754,19 @@ pub fn inst_monad_always_except_monad_cache_t(
 }
 
 /// `bombEmoji`.
-#[lean_obj::lean_export("Lean.bombEmoji")]
+#[lean_obj::lean_export("Lean.bombEmoji", module = "Lean.Util.Trace")]
 pub fn bomb_emoji() -> LString {
     LString::new("💥️")
 }
 
 /// `checkEmoji`.
-#[lean_obj::lean_export("Lean.checkEmoji")]
+#[lean_obj::lean_export("Lean.checkEmoji", module = "Lean.Util.Trace")]
 pub fn check_emoji() -> LString {
     LString::new("✅️")
 }
 
 /// `crossEmoji`.
-#[lean_obj::lean_export("Lean.crossEmoji")]
+#[lean_obj::lean_export("Lean.crossEmoji", module = "Lean.Util.Trace")]
 pub fn cross_emoji() -> LString {
     LString::new("❌️")
 }
@@ -2082,7 +2082,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.MonadTrace.getInheritedTraceOptions._autoParam")] pub c_l_lean_monadtrace_getinheritedtraceoptions_autoparam "Lean.MonadTrace.getInheritedTraceOptions._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.MonadTrace.getInheritedTraceOptions._autoParam", module = "Lean.Util.Trace")] pub c_l_lean_monadtrace_getinheritedtraceoptions_autoparam "Lean.MonadTrace.getInheritedTraceOptions._autoParam" = {
         let v1219_x_1 = boxed(0);
         let v1218_x_1 = s("get");
         let v1218_x_2 = s("inheritedTraceOptions");
@@ -2153,7 +2153,7 @@ pub mod lean_consts {
         let x_1 = s("null");
         f_l_lean_name_mkstr1(x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.registerTraceClass._auto_1")] pub c_l_lean_registertraceclass_auto_1 "Lean.registerTraceClass._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.registerTraceClass._auto_1", module = "Lean.Util.Trace")] pub c_l_lean_registertraceclass_auto_1 "Lean.registerTraceClass._auto_1" = {
         let v1653_x_1 = s("decl_name%");
         let v1654_x_1 = f_l_lean_mkatom(v1653_x_1.clone());
         let v1654_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5();

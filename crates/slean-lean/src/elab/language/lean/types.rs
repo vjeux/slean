@@ -213,13 +213,19 @@ mod paps {
 }
 
 /// `instToSnapshotTreeCommandResultSnapshot`.
-#[lean_obj::lean_export("Lean.Language.Lean.instToSnapshotTreeCommandResultSnapshot")]
+#[lean_obj::lean_export(
+    "Lean.Language.Lean.instToSnapshotTreeCommandResultSnapshot",
+    module = "Lean.Language.Lean.Types"
+)]
 pub fn inst_to_snapshot_tree_command_result_snapshot() -> Obj {
     paps::command_result().into_obj()
 }
 
 /// `instToSnapshotTreeCommandElaboratingSnapshot`.
-#[lean_obj::lean_export("Lean.Language.Lean.instToSnapshotTreeCommandElaboratingSnapshot")]
+#[lean_obj::lean_export(
+    "Lean.Language.Lean.instToSnapshotTreeCommandElaboratingSnapshot",
+    module = "Lean.Language.Lean.Types"
+)]
 pub fn inst_to_snapshot_tree_command_elaborating_snapshot() -> Obj {
     paps::command_elaborating(
         inst_to_snapshot_tree_dynamic_snapshot(),
@@ -231,13 +237,19 @@ pub fn inst_to_snapshot_tree_command_elaborating_snapshot() -> Obj {
 }
 
 /// `instToSnapshotTreeCommandParsedSnapshot`: `go`.
-#[lean_obj::lean_export("Lean.Language.Lean.instToSnapshotTreeCommandParsedSnapshot")]
+#[lean_obj::lean_export(
+    "Lean.Language.Lean.instToSnapshotTreeCommandParsedSnapshot",
+    module = "Lean.Language.Lean.Types"
+)]
 pub fn inst_to_snapshot_tree_command_parsed_snapshot() -> Obj {
     paps::command_parsed_go().into_obj()
 }
 
 /// `instToSnapshotTreeHeaderProcessedSnapshot`.
-#[lean_obj::lean_export("Lean.Language.Lean.instToSnapshotTreeHeaderProcessedSnapshot")]
+#[lean_obj::lean_export(
+    "Lean.Language.Lean.instToSnapshotTreeHeaderProcessedSnapshot",
+    module = "Lean.Language.Lean.Types"
+)]
 pub fn inst_to_snapshot_tree_header_processed_snapshot() -> Obj {
     paps::header_processed(
         inst_to_snapshot_tree_snapshot_leaf(),
@@ -247,7 +259,10 @@ pub fn inst_to_snapshot_tree_header_processed_snapshot() -> Obj {
 }
 
 /// `instToSnapshotTreeHeaderParsedSnapshot`.
-#[lean_obj::lean_export("Lean.Language.Lean.instToSnapshotTreeHeaderParsedSnapshot")]
+#[lean_obj::lean_export(
+    "Lean.Language.Lean.instToSnapshotTreeHeaderParsedSnapshot",
+    module = "Lean.Language.Lean.Types"
+)]
 pub fn inst_to_snapshot_tree_header_parsed_snapshot() -> Obj {
     paps::header_parsed(
         inst_to_snapshot_tree_snapshot_leaf(),

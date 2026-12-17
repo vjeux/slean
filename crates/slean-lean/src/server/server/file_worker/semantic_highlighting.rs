@@ -645,7 +645,10 @@ fn names(xs: &[&[&str]]) -> LArray<lean_types::init::prelude::Name> {
 }
 
 /// `Lean.Server.FileWorker.noHighlightKinds`.
-#[lean_obj::lean_export("Lean.Server.FileWorker.noHighlightKinds")]
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.noHighlightKinds",
+    module = "Lean.Server.FileWorker.SemanticHighlighting"
+)]
 pub fn no_highlight_kinds() -> LArray<lean_types::init::prelude::Name> {
     names(&[
         &["Lean", "Parser", "Term", "sorry"],
@@ -656,7 +659,10 @@ pub fn no_highlight_kinds() -> LArray<lean_types::init::prelude::Name> {
 }
 
 /// `Lean.Server.FileWorker.docKinds`.
-#[lean_obj::lean_export("Lean.Server.FileWorker.docKinds")]
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.docKinds",
+    module = "Lean.Server.FileWorker.SemanticHighlighting"
+)]
 pub fn doc_kinds() -> LArray<lean_types::init::prelude::Name> {
     names(&[
         &["Lean", "Parser", "Command", "plainDocComment"],
@@ -667,7 +673,10 @@ pub fn doc_kinds() -> LArray<lean_types::init::prelude::Name> {
 
 /// `Lean.Server.FileWorker.keywordSemanticTokenMap`: `sorry`, `admit`, `stop` and `#exit` as
 /// `leanSorryLike`, inserted in that order.
-#[lean_obj::lean_export("Lean.Server.FileWorker.keywordSemanticTokenMap")]
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.keywordSemanticTokenMap",
+    module = "Lean.Server.FileWorker.SemanticHighlighting"
+)]
 pub fn keyword_semantic_token_map() -> lean_types::lean_std::data::tree_map::basic::TreeMap<
     lean_obj::LString,
     lean_types::Boxed<SemanticTokenType>,
@@ -1235,7 +1244,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.FileWorker.instTypeNameSemanticTokensState")] pub c_l_lean_server_fileworker_insttypenamesemantictokensstate "Lean.Server.FileWorker.instTypeNameSemanticTokensState" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.FileWorker.instTypeNameSemanticTokensState", module = "Lean.Server.FileWorker.SemanticHighlighting")] pub c_l_lean_server_fileworker_insttypenamesemantictokensstate "Lean.Server.FileWorker.instTypeNameSemanticTokensState" = {
         let v1666_x_1 = s("SemanticTokensState");
         let v1666_x_2 = s("FileWorker");
         let v1666_x_3 = s("Server");

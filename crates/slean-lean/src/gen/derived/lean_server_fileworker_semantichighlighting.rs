@@ -10,7 +10,8 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 lean_types::lean_items! {
 /// `Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7`: `deriving TypeName`'s name of `Lean.Server.FileWorker.SemanticTokensState`.
 #[lean_obj::lean_export(
-    "Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7"
+    "Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7",
+    module = "Lean.Server.FileWorker.SemanticHighlighting"
 )]
 pub fn lean_server_file_worker_inst_impl_lean_server_file_worker_semantic_highlighting_607881837_hyg_ctx_hyg_7() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(

@@ -10,7 +10,8 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 lean_types::lean_items! {
 /// `_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2375967707._hygCtx._hyg.33`: `deriving TypeName`'s name of `_private.Lean.Environment.0.Lean.Environment.RealizeConstResult`.
 #[lean_obj::lean_export(
-    "_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2375967707._hygCtx._hyg.33"
+    "_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2375967707._hygCtx._hyg.33",
+    module = "Lean.Environment"
 )]
 pub fn _private_lean_environment_0_lean_environment_inst_impl_lean_environment_2375967707_hyg_ctx_hyg_33() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -27,7 +28,8 @@ pub fn _private_lean_environment_0_lean_environment_inst_impl_lean_environment_2
 }
 /// `_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2952203382._hygCtx._hyg.53`: `deriving TypeName`'s name of `_private.Lean.Environment.0.Lean.Environment.RealizeConstKey`.
 #[lean_obj::lean_export(
-    "_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2952203382._hygCtx._hyg.53"
+    "_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2952203382._hygCtx._hyg.53",
+    module = "Lean.Environment"
 )]
 pub fn _private_lean_environment_0_lean_environment_inst_impl_lean_environment_2952203382_hyg_ctx_hyg_53() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -43,7 +45,10 @@ pub fn _private_lean_environment_0_lean_environment_inst_impl_lean_environment_2
         "RealizeConstKey"))
 }
 /// `_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstKey`: `deriving TypeName`'s name of `_private.Lean.Environment.0.Lean.Environment.RealizeConstKey`.
-#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstKey")]
+#[lean_obj::lean_export(
+    "_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstKey",
+    module = "Lean.Environment"
+)]
 pub fn _private_lean_environment_0_lean_environment_inst_type_name_realize_const_key() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -59,7 +64,8 @@ pub fn _private_lean_environment_0_lean_environment_inst_type_name_realize_const
 }
 /// `_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstResult`: `deriving TypeName`'s name of `_private.Lean.Environment.0.Lean.Environment.RealizeConstResult`.
 #[lean_obj::lean_export(
-    "_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstResult"
+    "_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstResult",
+    module = "Lean.Environment"
 )]
 pub fn _private_lean_environment_0_lean_environment_inst_type_name_realize_const_result() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -76,7 +82,8 @@ pub fn _private_lean_environment_0_lean_environment_inst_type_name_realize_const
 }
 /// `_private.Lean.Environment.0.Lean.instImpl._@.Lean.Environment.1385329916._hygCtx._hyg.23`: `deriving TypeName`'s name of `_private.Lean.Environment.0.Lean.AsyncConsts`.
 #[lean_obj::lean_export(
-    "_private.Lean.Environment.0.Lean.instImpl._@.Lean.Environment.1385329916._hygCtx._hyg.23"
+    "_private.Lean.Environment.0.Lean.instImpl._@.Lean.Environment.1385329916._hygCtx._hyg.23",
+    module = "Lean.Environment"
 )]
 pub fn _private_lean_environment_0_lean_inst_impl_lean_environment_1385329916_hyg_ctx_hyg_23() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -90,7 +97,10 @@ pub fn _private_lean_environment_0_lean_inst_impl_lean_environment_1385329916_hy
         0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("AsyncConsts"))
 }
 /// `_private.Lean.Environment.0.Lean.instTypeNameAsyncConsts`: `deriving TypeName`'s name of `_private.Lean.Environment.0.Lean.AsyncConsts`.
-#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.instTypeNameAsyncConsts")]
+#[lean_obj::lean_export(
+    "_private.Lean.Environment.0.Lean.instTypeNameAsyncConsts",
+    module = "Lean.Environment"
+)]
 pub fn _private_lean_environment_0_lean_inst_type_name_async_consts() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(

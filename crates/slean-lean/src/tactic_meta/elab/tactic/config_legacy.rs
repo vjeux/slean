@@ -1053,7 +1053,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.commandConfigElab")] pub c_l_lean_elab_tactic_commandconfigelab "Lean.Elab.Tactic.commandConfigElab" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.commandConfigElab", module = "Lean.Elab.Tactic.Config")] pub c_l_lean_elab_tactic_commandconfigelab "Lean.Elab.Tactic.commandConfigElab" = {
         let v427_x_1 = c_l_lean_elab_tactic_configelab_closed_13();
         let v426_x_1 = c_l_lean_elab_tactic_configelab_closed_13();
         let v424_x_1 = s("declare_command_config_elab_legacy");
@@ -1073,7 +1073,7 @@ pub mod lean_consts {
         let v428_x_3 = f_l_lean_name_mkstr4(v422_x_4.clone(), v422_x_3.clone(), v422_x_2.clone(), v422_x_1.clone());
         ctor(3, [v428_x_3.clone(), v428_x_2.clone(), v428_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.configElab")] pub c_l_lean_elab_tactic_configelab "Lean.Elab.Tactic.configElab" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.configElab", module = "Lean.Elab.Tactic.Config")] pub c_l_lean_elab_tactic_configelab "Lean.Elab.Tactic.configElab" = {
         let v435_x_1 = c_l_lean_elab_tactic_configelab_closed_13();
         let v434_x_1 = c_l_lean_elab_tactic_configelab_closed_13();
         let v432_x_1 = s("declare_config_elab_legacy");

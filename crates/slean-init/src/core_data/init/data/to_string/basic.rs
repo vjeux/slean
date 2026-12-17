@@ -149,18 +149,18 @@ pub mod lean_consts {
         pap fn p_l_nat_reprfast_0() -> lean_obj::closure::Closure = "l_Nat_reprFast" / 1;
         pap fn p_l_substring_raw_internal_tostring_boxed_0() -> lean_obj::closure::Closure = "l_Substring_Raw_Internal_toString___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringBool")] pub c_l_insttostringbool "instToStringBool" = { obj(p_l_insttostringbool_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringChar")] pub c_l_insttostringchar "instToStringChar" = { obj(p_l_insttostringchar_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringFormat")] pub c_l_insttostringformat "instToStringFormat" = { obj(p_l_insttostringformat_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringNat")] pub c_l_insttostringnat "instToStringNat" = { c_l_insttostringnat_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringBool", module = "Init.Data.ToString.Basic")] pub c_l_insttostringbool "instToStringBool" = { obj(p_l_insttostringbool_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringChar", module = "Init.Data.ToString.Basic")] pub c_l_insttostringchar "instToStringChar" = { obj(p_l_insttostringchar_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringFormat", module = "Init.Data.ToString.Basic")] pub c_l_insttostringformat "instToStringFormat" = { obj(p_l_insttostringformat_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringNat", module = "Init.Data.ToString.Basic")] pub c_l_insttostringnat "instToStringNat" = { c_l_insttostringnat_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_insttostringnat_closed_0 "instToStringNat._closed_0" = { obj(p_l_nat_reprfast_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringPUnit")] pub c_l_insttostringpunit "instToStringPUnit" = { obj(p_l_insttostringpunit_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringRaw")] pub c_l_insttostringraw "instToStringRaw" = { obj(p_l_substring_raw_internal_tostring_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringRaw_1")] pub c_l_insttostringraw_1 "instToStringRaw_1" = { c_l_insttostringnat_closed_0() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringString")] pub c_l_insttostringstring "instToStringString" = { obj(p_l_insttostringstring_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt16")] pub c_l_insttostringuint16 "instToStringUInt16" = { obj(p_l_insttostringuint16_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt32")] pub c_l_insttostringuint32 "instToStringUInt32" = { obj(p_l_insttostringuint32_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt64")] pub c_l_insttostringuint64 "instToStringUInt64" = { obj(p_l_insttostringuint64_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt8")] pub c_l_insttostringuint8 "instToStringUInt8" = { obj(p_l_insttostringuint8_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUSize")] pub c_l_insttostringusize "instToStringUSize" = { obj(p_l_insttostringusize_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringPUnit", module = "Init.Data.ToString.Basic")] pub c_l_insttostringpunit "instToStringPUnit" = { obj(p_l_insttostringpunit_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringRaw", module = "Init.Data.ToString.Basic")] pub c_l_insttostringraw "instToStringRaw" = { obj(p_l_substring_raw_internal_tostring_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringRaw_1", module = "Init.Data.ToString.Basic")] pub c_l_insttostringraw_1 "instToStringRaw_1" = { c_l_insttostringnat_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringString", module = "Init.Data.ToString.Basic")] pub c_l_insttostringstring "instToStringString" = { obj(p_l_insttostringstring_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt16", module = "Init.Data.ToString.Basic")] pub c_l_insttostringuint16 "instToStringUInt16" = { obj(p_l_insttostringuint16_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt32", module = "Init.Data.ToString.Basic")] pub c_l_insttostringuint32 "instToStringUInt32" = { obj(p_l_insttostringuint32_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt64", module = "Init.Data.ToString.Basic")] pub c_l_insttostringuint64 "instToStringUInt64" = { obj(p_l_insttostringuint64_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt8", module = "Init.Data.ToString.Basic")] pub c_l_insttostringuint8 "instToStringUInt8" = { obj(p_l_insttostringuint8_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUSize", module = "Init.Data.ToString.Basic")] pub c_l_insttostringusize "instToStringUSize" = { obj(p_l_insttostringusize_lam_0_boxed_0()) } }
 }

@@ -71,7 +71,7 @@ pub mod lean_consts {
         pap fn p_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass___lam__0___boxed" / 11;
         pap fn p_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass_lam_1_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass___lam__1___boxed" / 13;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass")] pub c_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass "Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass", module = "Lean.Meta.Tactic.BVDecide.Normalize.ShortCircuit")] pub c_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass "Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass" = {
         let v1170_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass_lam_0_boxed_0());
         let v1173_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass_lam_1_boxed_1(v1170_x_1.clone()));
         let v1172_x_1 = s("shortCircuitPass");

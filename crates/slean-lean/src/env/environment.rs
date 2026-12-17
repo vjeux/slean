@@ -6529,8 +6529,8 @@ pub mod lean_consts {
         pap fn p_l_nat_reprfast_0() -> lean_obj::closure::Closure = "l_Nat_reprFast" / 1;
         pap fn p_l_uint64_ofnat_boxed_0() -> lean_obj::closure::Closure = "l_UInt64_ofNat___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.getMaxHeight._boxed_const_1")] pub c_l_lean_getmaxheight_boxed_const_1 "Lean.getMaxHeight._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instBEqModuleIdx")] pub c_l_lean_instbeqmoduleidx "Lean.instBEqModuleIdx" = { obj(p_l_nat_deceq_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHashableModuleIdx")] pub c_l_lean_insthashablemoduleidx "Lean.instHashableModuleIdx" = { obj(p_l_uint64_ofnat_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToStringModuleIdx")] pub c_l_lean_insttostringmoduleidx "Lean.instToStringModuleIdx" = { obj(p_l_nat_reprfast_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.getMaxHeight._boxed_const_1", module = "Lean.Environment")] pub c_l_lean_getmaxheight_boxed_const_1 "Lean.getMaxHeight._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instBEqModuleIdx", module = "Lean.Environment")] pub c_l_lean_instbeqmoduleidx "Lean.instBEqModuleIdx" = { obj(p_l_nat_deceq_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHashableModuleIdx", module = "Lean.Environment")] pub c_l_lean_insthashablemoduleidx "Lean.instHashableModuleIdx" = { obj(p_l_uint64_ofnat_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToStringModuleIdx", module = "Lean.Environment")] pub c_l_lean_insttostringmoduleidx "Lean.instToStringModuleIdx" = { obj(p_l_nat_reprfast_0()) } }
 }

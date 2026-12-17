@@ -205,7 +205,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         pap fn p_l_private_lean_compiler_lcnf_simpcase_0_lean_compiler_lcnf_decl_simpcase_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_SimpCase_0__Lean_Compiler_LCNF_Decl_simpCase___boxed" / 6;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.simpCase")] pub c_l_lean_compiler_lcnf_simpcase "Lean.Compiler.LCNF.simpCase" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.simpCase", module = "Lean.Compiler.LCNF.SimpCase")] pub c_l_lean_compiler_lcnf_simpcase "Lean.Compiler.LCNF.simpCase" = {
         let v92_x_1 = nat(0);
         let v92_x_2 = obj(p_l_private_lean_compiler_lcnf_simpcase_0_lean_compiler_lcnf_decl_simpcase_boxed_0());
         let v92_x_3 = 2u8;

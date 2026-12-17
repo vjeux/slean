@@ -823,35 +823,35 @@ pub mod lean_consts {
         pap fn p_l_lean_name_reprprec_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Name_reprPrec___boxed" / 2;
         pap fn p_l_uint64_deceq_boxed_0() -> lean_obj::closure::Closure = "l_UInt64_decEq___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instBEqData")] pub c_l_lean_instbeqdata "Lean.instBEqData" = { obj(p_l_uint64_deceq_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instEmptyCollectionLMVarIdSet")] pub c_l_lean_instemptycollectionlmvaridset "Lean.instEmptyCollectionLMVarIdSet" = { boxed(1) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instEmptyCollectionLMVarIdSet._aux_1")] pub c_l_lean_instemptycollectionlmvaridset_aux_1 "Lean.instEmptyCollectionLMVarIdSet._aux_1" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instBEqData", module = "Lean.Level")] pub c_l_lean_instbeqdata "Lean.instBEqData" = { obj(p_l_uint64_deceq_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instEmptyCollectionLMVarIdSet", module = "Lean.Level")] pub c_l_lean_instemptycollectionlmvaridset "Lean.instEmptyCollectionLMVarIdSet" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instEmptyCollectionLMVarIdSet._aux_1", module = "Lean.Level")] pub c_l_lean_instemptycollectionlmvaridset_aux_1 "Lean.instEmptyCollectionLMVarIdSet._aux_1" = { boxed(1) } }
     /// `Lean.instInhabitedData`
-    #[lean_obj::lean_export("Lean.instInhabitedData")]
+    #[lean_obj::lean_export("Lean.instInhabitedData", module = "Lean.Level")]
     pub fn c_l_lean_instinhabiteddata() -> u64 {
         0u64
     }
     /// `Lean.instInhabitedData._aux_1`
-    #[lean_obj::lean_export("Lean.instInhabitedData._aux_1")]
+    #[lean_obj::lean_export("Lean.instInhabitedData._aux_1", module = "Lean.Level")]
     pub fn c_l_lean_instinhabiteddata_aux_1() -> u64 {
         0u64
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedLMVarIdSet")] pub c_l_lean_instinhabitedlmvaridset "Lean.instInhabitedLMVarIdSet" = { boxed(1) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedLMVarIdSet._aux_1")] pub c_l_lean_instinhabitedlmvaridset_aux_1 "Lean.instInhabitedLMVarIdSet._aux_1" = { boxed(1) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instReprData")] pub c_l_lean_instreprdata "Lean.instReprData" = { obj(p_l_lean_instreprdata_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instReprLMVarId")] pub c_l_lean_instreprlmvarid "Lean.instReprLMVarId" = { obj(p_l_lean_name_reprprec_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.instBEq")] pub c_l_lean_level_instbeq "Lean.Level.instBEq" = { obj(p_l_lean_level_beq_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.instHashable")] pub c_l_lean_level_insthashable "Lean.Level.instHashable" = { obj(p_l_lean_level_hash_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.instQuoteMkStr1")] pub c_l_lean_level_instquotemkstr1 "Lean.Level.instQuoteMkStr1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedLMVarIdSet", module = "Lean.Level")] pub c_l_lean_instinhabitedlmvaridset "Lean.instInhabitedLMVarIdSet" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedLMVarIdSet._aux_1", module = "Lean.Level")] pub c_l_lean_instinhabitedlmvaridset_aux_1 "Lean.instInhabitedLMVarIdSet._aux_1" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instReprData", module = "Lean.Level")] pub c_l_lean_instreprdata "Lean.instReprData" = { obj(p_l_lean_instreprdata_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instReprLMVarId", module = "Lean.Level")] pub c_l_lean_instreprlmvarid "Lean.instReprLMVarId" = { obj(p_l_lean_name_reprprec_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.instBEq", module = "Lean.Level")] pub c_l_lean_level_instbeq "Lean.Level.instBEq" = { obj(p_l_lean_level_beq_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.instHashable", module = "Lean.Level")] pub c_l_lean_level_insthashable "Lean.Level.instHashable" = { obj(p_l_lean_level_hash_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.instQuoteMkStr1", module = "Lean.Level")] pub c_l_lean_level_instquotemkstr1 "Lean.Level.instQuoteMkStr1" = {
         let v902_x_1 = c_l_lean_level_insttoformat_closed_0();
         obj(p_l_lean_level_instquotemkstr1_lam_1_1(v902_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.instToFormat")] pub c_l_lean_level_insttoformat "Lean.Level.instToFormat" = { let v903_x_1 = c_l_lean_level_insttoformat_closed_0(); obj(p_l_lean_level_insttoformat_lam_1_1(v903_x_1.clone())) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.instToFormat", module = "Lean.Level")] pub c_l_lean_level_insttoformat "Lean.Level.instToFormat" = { let v903_x_1 = c_l_lean_level_insttoformat_closed_0(); obj(p_l_lean_level_insttoformat_lam_1_1(v903_x_1.clone())) } }
     lean_obj::lean_const! { pub(crate) c_l_lean_level_insttoformat_closed_0 "Lean.Level.instToFormat._closed_0" = { obj(p_l_lean_level_insttoformat_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.instToString")] pub c_l_lean_level_insttostring "Lean.Level.instToString" = { let v904_x_1 = c_l_lean_level_insttoformat_closed_0(); obj(p_l_lean_level_insttostring_lam_1_1(v904_x_1.clone())) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.one")] pub c_l_lean_level_one "Lean.Level.one" = { c_l_lean_level_one_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.instToString", module = "Lean.Level")] pub c_l_lean_level_insttostring "Lean.Level.instToString" = { let v904_x_1 = c_l_lean_level_insttoformat_closed_0(); obj(p_l_lean_level_insttostring_lam_1_1(v904_x_1.clone())) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.one", module = "Lean.Level")] pub c_l_lean_level_one "Lean.Level.one" = { c_l_lean_level_one_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_level_one_closed_0 "Lean.Level.one._closed_0" = { let x_1 = boxed(0); f_l_lean_level_succ_override(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.zero._override")] pub c_l_lean_level_zero_override "Lean.Level.zero._override" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.levelOne")] pub c_l_lean_levelone "Lean.levelOne" = { c_l_lean_level_one_closed_0() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.levelZero")] pub c_l_lean_levelzero "Lean.levelZero" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.zero._override", module = "Lean.Level")] pub c_l_lean_level_zero_override "Lean.Level.zero._override" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.levelOne", module = "Lean.Level")] pub c_l_lean_levelone "Lean.levelOne" = { c_l_lean_level_one_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.levelZero", module = "Lean.Level")] pub c_l_lean_levelzero "Lean.levelZero" = { boxed(0) } }
 }

@@ -295,7 +295,7 @@ fn with_macro_expansion(
 }
 
 /// `Lake.DSL.dummyDir`: the `opaque`'s default (`__dir__` outside a Lakefile elaboration).
-#[lean_obj::lean_export("Lake.DSL.dummyDir")]
+#[lean_obj::lean_export("Lake.DSL.dummyDir", module = "Lake.DSL.Config")]
 pub fn dummy_dir() -> lean_types::init::system::file_path::FilePath {
     use lean_types::init::system::file_path::FilePathApi;
     lean_types::init::system::file_path::FilePath::mk(LString::new(""))

@@ -338,7 +338,10 @@ pub mod consts {
     });
 
     /// `Extension.instInhabitedState`.
-    #[lean_obj::lean_export("Lean.Meta.Match.Extension.instInhabitedState")]
+    #[lean_obj::lean_export(
+        "Lean.Meta.Match.Extension.instInhabitedState",
+        module = "Lean.Meta.Match.MatcherInfo"
+    )]
     pub fn extension_inst_inhabited_state() -> Obj {
         STATE.get().clone()
     }

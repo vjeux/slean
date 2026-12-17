@@ -13,7 +13,7 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_PARSER_TACTIC_CONFIGITEM: lean_obj::Obj = "l_Lean_Parser_Tactic_configItem";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.grindLintCheck")] pub c_l_lean_grind_grindlintcheck "Lean.Grind.grindLintCheck" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.grindLintCheck", module = "Init.Grind.Lint")] pub c_l_lean_grind_grindlintcheck "Lean.Grind.grindLintCheck" = {
         let v1069_x_1 = c_l_lean_grind_grindlintcheck_closed_35();
         let v1059_x_1 = 0u8;
         let v1059_x_2 = s("module");
@@ -85,7 +85,7 @@ pub mod lean_consts {
         ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_grind_grindlintcheck_closed_5 "Lean.Grind.grindLintCheck._closed_5" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.grindLintInspect")] pub c_l_lean_grind_grindlintinspect "Lean.Grind.grindLintInspect" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.grindLintInspect", module = "Init.Grind.Lint")] pub c_l_lean_grind_grindlintinspect "Lean.Grind.grindLintInspect" = {
         let v1084_x_1 = c_l_lean_grind_grindlintcheck_closed_35();
         let v1083_x_1 = c_l_lean_grind_grindlintcheck_closed_18();
         let v1081_x_1 = 0u8;
@@ -105,7 +105,7 @@ pub mod lean_consts {
         let v1085_x_3 = f_l_lean_name_mkstr3(v1079_x_3.clone(), v1079_x_2.clone(), v1079_x_1.clone());
         ctor(3, [v1085_x_3.clone(), v1085_x_2.clone(), v1085_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.grindLintMute")] pub c_l_lean_grind_grindlintmute "Lean.Grind.grindLintMute" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.grindLintMute", module = "Init.Grind.Lint")] pub c_l_lean_grind_grindlintmute "Lean.Grind.grindLintMute" = {
         let v1091_x_1 = c_l_lean_grind_grindlintcheck_closed_35();
         let v1089_x_1 = 0u8;
         let v1089_x_2 = s("mute");
@@ -122,7 +122,7 @@ pub mod lean_consts {
         let v1092_x_3 = f_l_lean_name_mkstr3(v1087_x_3.clone(), v1087_x_2.clone(), v1087_x_1.clone());
         ctor(3, [v1092_x_3.clone(), v1092_x_2.clone(), v1092_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.grindLintSkip")] pub c_l_lean_grind_grindlintskip "Lean.Grind.grindLintSkip" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.grindLintSkip", module = "Init.Grind.Lint")] pub c_l_lean_grind_grindlintskip "Lean.Grind.grindLintSkip" = {
         let v1095_x_1 = c_l_lean_grind_grindlintcheck_closed_35();
         let v1101_x_1 = 0u8;
         let v1101_x_2 = s("suffix");

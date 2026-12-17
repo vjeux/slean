@@ -90,7 +90,10 @@ static INST_TO_MESSAGE_DATA_IND_GROUP_INST: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| ind_group_inst_to_message_data_pap().into_obj());
 
 /// `instToMessageDataIndGroupInst`: `IndGroupInst.toMessageData` as a closure.
-#[lean_obj::lean_export("Lean.Elab.Structural.instToMessageDataIndGroupInst")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Structural.instToMessageDataIndGroupInst",
+    module = "Lean.Elab.PreDefinition.Structural.IndGroupInfo"
+)]
 pub fn inst_to_message_data_ind_group_inst() -> lean_obj::Obj {
     INST_TO_MESSAGE_DATA_IND_GROUP_INST.get().clone()
 }

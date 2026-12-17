@@ -955,7 +955,10 @@ lean_obj::import! {
 }
 
 /// `instBEqFilePath_lake` (the local `BEq FilePath`: `a.normalize == b.normalize`).
-#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instBEqFilePath_lake")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.instBEqFilePath_lake",
+    module = "Lake.CLI.Translate.Lean"
+)]
 pub fn inst_beq_file_path() -> Obj {
     beq_file_path_lam().into_obj()
 }
@@ -967,43 +970,64 @@ pub fn inst_to_lean_array(inst: Obj) -> Obj {
 }
 
 /// `instToLeanBackendMkStr1` (`⟨Backend.toLean⟩`).
-#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBackendMkStr1")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBackendMkStr1",
+    module = "Lake.CLI.Translate.Lean"
+)]
 pub fn inst_to_lean_backend() -> Obj {
     backend_to_lean_pap().into_obj()
 }
 
 /// `instToLeanBoolMkStr1` (`mkIdent` of `true` or `false`).
-#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBoolMkStr1")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBoolMkStr1",
+    module = "Lake.CLI.Translate.Lean"
+)]
 pub fn inst_to_lean_bool() -> Obj {
     to_lean_bool_lam().into_obj()
 }
 
 /// `instToLeanBuildTypeMkStr1` (`⟨BuildType.toLean⟩`).
-#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBuildTypeMkStr1")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBuildTypeMkStr1",
+    module = "Lake.CLI.Translate.Lean"
+)]
 pub fn inst_to_lean_build_type() -> Obj {
     build_type_to_lean_pap().into_obj()
 }
 
 /// `instToLeanFilePathMkStr1` (`toLean path.toString`).
-#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanFilePathMkStr1")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanFilePathMkStr1",
+    module = "Lake.CLI.Translate.Lean"
+)]
 pub fn inst_to_lean_file_path() -> Obj {
     to_lean_file_path_lam().into_obj()
 }
 
 /// `instToLeanGlobMkStr1` (`⟨Glob.toLean⟩`).
-#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanGlobMkStr1")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanGlobMkStr1",
+    module = "Lake.CLI.Translate.Lean"
+)]
 pub fn inst_to_lean_glob() -> Obj {
     glob_to_lean_pap().into_obj()
 }
 
 /// `instToLeanLeanOptionMkStr1` (`⟨quoteLeanOption⟩`).
-#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanLeanOptionMkStr1")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanLeanOptionMkStr1",
+    module = "Lake.CLI.Translate.Lean"
+)]
 pub fn inst_to_lean_lean_option() -> Obj {
     quote_lean_option_pap().into_obj()
 }
 
 /// `instToLeanLeanVerMkStr1` (`⟨LeanVer.toLean⟩`).
-#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanLeanVerMkStr1")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanLeanVerMkStr1",
+    module = "Lake.CLI.Translate.Lean"
+)]
 pub fn inst_to_lean_lean_ver() -> Obj {
     lean_ver_to_lean_pap().into_obj()
 }
@@ -1015,13 +1039,19 @@ pub fn inst_to_lean_of_quote(_k: &Name, inst: &lean_types::init::meta::defs::Quo
 }
 
 /// `instToLeanPartialBuildKeyMkStr1` (`⟨PartialBuildKey.toLean⟩`).
-#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanPartialBuildKeyMkStr1")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanPartialBuildKeyMkStr1",
+    module = "Lake.CLI.Translate.Lean"
+)]
 pub fn inst_to_lean_partial_build_key() -> Obj {
     partial_build_key_to_lean_pap().into_obj()
 }
 
 /// `instToLeanStrPatDescrMkStr1` (`⟨StrPatDescr.toLean⟩`).
-#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanStrPatDescrMkStr1")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanStrPatDescrMkStr1",
+    module = "Lake.CLI.Translate.Lean"
+)]
 pub fn inst_to_lean_str_pat_descr() -> Obj {
     str_pat_descr_to_lean_pap().into_obj()
 }
@@ -1039,7 +1069,10 @@ pub fn inst_to_lean_q_of_to_lean(inst: Obj) -> Obj {
 }
 
 /// `instToLean?PathPatDescr` (`⟨PathPatDescr.toLean?⟩`).
-#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLean?PathPatDescr")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.instToLean?PathPatDescr",
+    module = "Lake.CLI.Translate.Lean"
+)]
 pub fn inst_to_lean_q_path_pat_descr() -> Obj {
     path_pat_descr_to_lean_q_pap().into_obj()
 }

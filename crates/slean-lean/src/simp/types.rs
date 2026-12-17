@@ -1891,8 +1891,8 @@ pub mod lean_consts {
         pap fn p_l_lean_meta_simp_instinhabitedmethods_default_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_instInhabitedMethods_default___lam__3___boxed" / 9;
         pap fn p_l_lean_meta_simp_instinhabitedmethods_default_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_instInhabitedMethods_default___lam__4___boxed" / 9;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedMethods")] pub c_l_lean_meta_simp_instinhabitedmethods "Lean.Meta.Simp.instInhabitedMethods" = { c_l_lean_meta_simp_instinhabitedmethods_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedMethods.default")] pub c_l_lean_meta_simp_instinhabitedmethods_default "Lean.Meta.Simp.instInhabitedMethods.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedMethods", module = "Lean.Meta.Tactic.Simp.Types")] pub c_l_lean_meta_simp_instinhabitedmethods "Lean.Meta.Simp.instInhabitedMethods" = { c_l_lean_meta_simp_instinhabitedmethods_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedMethods.default", module = "Lean.Meta.Tactic.Simp.Types")] pub c_l_lean_meta_simp_instinhabitedmethods_default "Lean.Meta.Simp.instInhabitedMethods.default" = {
         let v1065_x_1 = 1u8;
         let v1065_x_2 = obj(p_l_lean_meta_simp_instinhabitedmethods_default_lam_4_boxed_0());
         let v1065_x_3 = obj(p_l_lean_meta_simp_instinhabitedmethods_default_lam_3_boxed_0());
@@ -1901,5 +1901,5 @@ pub mod lean_consts {
         let v1065_x_6 = obj(p_l_lean_meta_simp_instinhabitedmethods_default_lam_0_boxed_0());
         ctor(0, [v1065_x_6.clone(), v1065_x_5.clone(), v1065_x_4.clone(), v1065_x_3.clone(), v1065_x_2.clone()], 1).u8(0, v1065_x_1).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.MethodsRefPointed")] pub c_l_private_lean_meta_tactic_simp_types_0_lean_meta_simp_methodsrefpointed "_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.MethodsRefPointed" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.MethodsRefPointed", module = "Lean.Meta.Tactic.Simp.Types")] pub c_l_private_lean_meta_tactic_simp_types_0_lean_meta_simp_methodsrefpointed "_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.MethodsRefPointed" = { boxed(0) } }
 }

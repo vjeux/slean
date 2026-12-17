@@ -63,7 +63,7 @@ lean_obj::import! {
 }
 
 /// `Lake.instToStringConfigLang`: `⟨ConfigLang.fileExtension⟩`.
-#[lean_obj::lean_export("Lake.instToStringConfigLang")]
+#[lean_obj::lean_export("Lake.instToStringConfigLang", module = "Lake.Config.Lang")]
 pub fn inst_to_string_config_lang() -> Obj {
     file_extension_pap().into_obj()
 }
@@ -77,12 +77,12 @@ pub fn inst_repr_config_lang() -> Obj {
 /// use, and kept persistent.
 pub mod lean_consts {
     /// `Lake.ConfigLang.default`
-    #[lean_obj::lean_export("Lake.ConfigLang.default")]
+    #[lean_obj::lean_export("Lake.ConfigLang.default", module = "Lake.Config.Lang")]
     pub fn c_l_lake_configlang_default() -> u8 {
         1u8
     }
     /// `Lake.instInhabitedConfigLang`
-    #[lean_obj::lean_export("Lake.instInhabitedConfigLang")]
+    #[lean_obj::lean_export("Lake.instInhabitedConfigLang", module = "Lake.Config.Lang")]
     pub fn c_l_lake_instinhabitedconfiglang() -> u8 {
         1u8
     }

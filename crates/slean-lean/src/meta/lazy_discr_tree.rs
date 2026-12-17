@@ -2393,5 +2393,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_meta_lazydiscrtree_key_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_LazyDiscrTree_Key_hash___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.Key.instHashable")] pub c_l_lean_meta_lazydiscrtree_key_insthashable "Lean.Meta.LazyDiscrTree.Key.instHashable" = { obj(p_l_lean_meta_lazydiscrtree_key_hash_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.Key.instHashable", module = "Lean.Meta.LazyDiscrTree")] pub c_l_lean_meta_lazydiscrtree_key_insthashable "Lean.Meta.LazyDiscrTree.Key.instHashable" = { obj(p_l_lean_meta_lazydiscrtree_key_hash_boxed_0()) } }
 }

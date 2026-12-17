@@ -5602,19 +5602,19 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_ELAB_INSTINHABITEDMODIFIERS_DEFAULT: lean_obj::Obj = "l_Lean_Elab_instInhabitedModifiers_default";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabDescr")] pub c_l_lean_elab_command_instinhabitedinductiveelabdescr "Lean.Elab.Command.instInhabitedInductiveElabDescr" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabDescr", module = "Lean.Elab.MutualInductive")] pub c_l_lean_elab_command_instinhabitedinductiveelabdescr "Lean.Elab.Command.instInhabitedInductiveElabDescr" = {
         c_l_lean_elab_command_instinhabitedinductiveelabdescr_default_closed_0()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabDescr.default")] pub c_l_lean_elab_command_instinhabitedinductiveelabdescr_default "Lean.Elab.Command.instInhabitedInductiveElabDescr.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabDescr.default", module = "Lean.Elab.MutualInductive")] pub c_l_lean_elab_command_instinhabitedinductiveelabdescr_default "Lean.Elab.Command.instInhabitedInductiveElabDescr.default" = {
         c_l_lean_elab_command_instinhabitedinductiveelabdescr_default_closed_0()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_instinhabitedinductiveelabdescr_default_closed_0 "Lean.Elab.Command.instInhabitedInductiveElabDescr.default._closed_0" = {
         obj(p_l_lean_elab_command_instinhabitedinductiveelabdescr_default_lam_0_boxed_0())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabStep1")] pub c_l_lean_elab_command_instinhabitedinductiveelabstep1 "Lean.Elab.Command.instInhabitedInductiveElabStep1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabStep1", module = "Lean.Elab.MutualInductive")] pub c_l_lean_elab_command_instinhabitedinductiveelabstep1 "Lean.Elab.Command.instInhabitedInductiveElabStep1" = {
         c_l_lean_elab_command_instinhabitedinductiveelabstep1_default()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabStep1.default")] pub c_l_lean_elab_command_instinhabitedinductiveelabstep1_default "Lean.Elab.Command.instInhabitedInductiveElabStep1.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabStep1.default", module = "Lean.Elab.MutualInductive")] pub c_l_lean_elab_command_instinhabitedinductiveelabstep1_default "Lean.Elab.Command.instInhabitedInductiveElabStep1.default" = {
         let v229_x_1 = obj(p_l_lean_elab_command_instinhabitedinductiveelabstep1_default_lam_0_boxed_0());
         let _x_1 = nat(0);
         let v236_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
@@ -5627,10 +5627,10 @@ pub mod lean_consts {
         let v229_x_2 = ctor(0, [v236_x_7.clone(), v236_x_7.clone(), v236_x_6.clone(), v236_x_4.clone(), v236_x_4.clone(), v236_x_3.clone(), v236_x_7.clone(), v236_x_2.clone(), v236_x_1.clone(), v236_x_1.clone(), v236_x_1.clone(), v236_x_2.clone(), v236_x_2.clone()], 4).u8(0, v236_x_5).u8(1, v236_x_5).u8(2, v236_x_5).u8(3, v236_x_5).finish();
         ctor(0, [v229_x_2.clone(), v229_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabStep2")] pub c_l_lean_elab_command_instinhabitedinductiveelabstep2 "Lean.Elab.Command.instInhabitedInductiveElabStep2" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabStep2", module = "Lean.Elab.MutualInductive")] pub c_l_lean_elab_command_instinhabitedinductiveelabstep2 "Lean.Elab.Command.instInhabitedInductiveElabStep2" = {
         c_l_lean_elab_command_instinhabitedinductiveelabstep2_default()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabStep2.default")] pub c_l_lean_elab_command_instinhabitedinductiveelabstep2_default "Lean.Elab.Command.instInhabitedInductiveElabStep2.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabStep2.default", module = "Lean.Elab.MutualInductive")] pub c_l_lean_elab_command_instinhabitedinductiveelabstep2_default "Lean.Elab.Command.instInhabitedInductiveElabStep2.default" = {
         let v230_x_1 = c_l_lean_elab_command_instinhabitedinductiveelabstep2_default_closed_0();
         let v233_x_1 = obj(p_l_lean_elab_command_instinhabitedinductiveelabstep2_default_lam_1_boxed_1(v230_x_1.clone()));
         let v233_x_2 = c_l_lean_elab_command_instinhabitedinductiveelabstep2_default_closed_0();

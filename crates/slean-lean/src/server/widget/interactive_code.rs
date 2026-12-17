@@ -194,7 +194,7 @@ pub mod lean_consts {
         pap fn p_l_lean_widget_instrpcencodablesubexprinfo_dec_00_x40_lean_widget_interactivecode_3233133395_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableSubexprInfo_dec_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1____boxed" / 2;
         pap fn p_l_lean_widget_instrpcencodablesubexprinfo_enc_00_x40_lean_widget_interactivecode_3233133395_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableSubexprInfo_enc_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1_" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableSubexprInfo")] pub c_l_lean_widget_instrpcencodablesubexprinfo "Lean.Widget.instRpcEncodableSubexprInfo" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableSubexprInfo", module = "Lean.Widget.InteractiveCode")] pub c_l_lean_widget_instrpcencodablesubexprinfo "Lean.Widget.instRpcEncodableSubexprInfo" = {
         let v1857_x_1 = obj(p_l_lean_widget_instrpcencodablesubexprinfo_dec_00_x40_lean_widget_interactivecode_3233133395_hygctx_hyg_1_boxed_0());
         let v1857_x_2 = obj(p_l_lean_widget_instrpcencodablesubexprinfo_enc_00_x40_lean_widget_interactivecode_3233133395_hygctx_hyg_1_0());
         ctor(0, [v1857_x_2.clone(), v1857_x_1.clone()], 0).finish()

@@ -119,7 +119,7 @@ pub fn inst_monad_aux_13(x: Obj, f: Obj) -> Result<Obj, Obj> {
 }
 
 /// `Lake.instMonadMainM`: `EIO ExitCode`'s `Monad`.
-#[lean_obj::lean_export("Lake.instMonadMainM")]
+#[lean_obj::lean_export("Lake.instMonadMainM", module = "Lake.Util.MainM")]
 pub fn inst_monad_main_m() -> Obj {
     let functor = Obj::new_ctor(0, [map_pap().into_obj(), map_const_pap().into_obj()], 0).finish();
     let applicative = Obj::new_ctor(
@@ -160,7 +160,7 @@ pub fn inst_monad_finally_aux_1(x: Obj, h: Obj) -> Result<lean_types::Prod<Obj, 
 }
 
 /// `Lake.instMonadFinallyMainM`.
-#[lean_obj::lean_export("Lake.instMonadFinallyMainM")]
+#[lean_obj::lean_export("Lake.instMonadFinallyMainM", module = "Lake.Util.MainM")]
 pub fn inst_monad_finally_main_m() -> Obj {
     try_finally_pap().into_obj()
 }
@@ -172,7 +172,7 @@ pub fn inst_monad_lift_base_io_aux_1(x: Obj) -> Result<Obj, Obj> {
 }
 
 /// `Lake.instMonadLiftBaseIOMainM`.
-#[lean_obj::lean_export("Lake.instMonadLiftBaseIOMainM")]
+#[lean_obj::lean_export("Lake.instMonadLiftBaseIOMainM", module = "Lake.Util.MainM")]
 pub fn inst_monad_lift_base_io_main_m() -> Obj {
     lift_base_io_pap().into_obj()
 }
@@ -217,7 +217,7 @@ pub fn exit(rc: u32) -> Result<Obj, Obj> {
 }
 
 /// `Lake.MainM.instMonadExit`: `⟨MainM.exit⟩`.
-#[lean_obj::lean_export("Lake.MainM.instMonadExit")]
+#[lean_obj::lean_export("Lake.MainM.instMonadExit", module = "Lake.Util.MainM")]
 pub fn inst_monad_exit() -> Obj {
     exit_pap().into_obj()
 }
@@ -259,7 +259,10 @@ pub fn or_else(x: Obj, other: Obj) -> Result<Obj, Obj> {
 
 /// `Lake.MainM.instAlternative` (private): `⟨MainM.failure, MainM.orElse⟩` over `MainM`'s
 /// applicative.
-#[lean_obj::lean_export("_private.Lake.Util.MainM.0.Lake.MainM.instAlternative")]
+#[lean_obj::lean_export(
+    "_private.Lake.Util.MainM.0.Lake.MainM.instAlternative",
+    module = "Lake.Util.MainM"
+)]
 pub fn inst_alternative() -> Obj {
     let applicative = inst_monad_main_m()
         .ctor()
@@ -286,7 +289,7 @@ pub fn inst_monad_log_lam_0(out: &Obj, min_lv: u8, ansi_mode: u8, e: &Obj) -> Ob
 }
 
 /// `Lake.MainM.instMonadLog`: `.stderr` (at `info`, ANSI `auto`).
-#[lean_obj::lean_export("Lake.MainM.instMonadLog")]
+#[lean_obj::lean_export("Lake.MainM.instMonadLog", module = "Lake.Util.MainM")]
 pub fn inst_monad_log() -> Obj {
     log_entry_pap(stderr_stream(), Obj::boxed(1), Obj::boxed(0)).into_obj()
 }
@@ -312,7 +315,7 @@ pub fn inst_monad_error_lam_0(msg: Obj) -> Obj {
 }
 
 /// `Lake.MainM.instMonadError`.
-#[lean_obj::lean_export("Lake.MainM.instMonadError")]
+#[lean_obj::lean_export("Lake.MainM.instMonadError", module = "Lake.Util.MainM")]
 pub fn inst_monad_error() -> Obj {
     error_pap().into_obj()
 }
@@ -335,7 +338,7 @@ pub fn inst_monad_lift_io_lam_0(x: Obj) -> Obj {
 }
 
 /// `Lake.MainM.instMonadLiftIO`.
-#[lean_obj::lean_export("Lake.MainM.instMonadLiftIO")]
+#[lean_obj::lean_export("Lake.MainM.instMonadLiftIO", module = "Lake.Util.MainM")]
 pub fn inst_monad_lift_io() -> Obj {
     lift_io_pap().into_obj()
 }
@@ -365,7 +368,7 @@ pub fn lift_log_io(x: Obj) -> Result<Obj, Obj> {
 }
 
 /// `Lake.MainM.instMonadLiftLogIO`.
-#[lean_obj::lean_export("Lake.MainM.instMonadLiftLogIO")]
+#[lean_obj::lean_export("Lake.MainM.instMonadLiftLogIO", module = "Lake.Util.MainM")]
 pub fn inst_monad_lift_log_io() -> Obj {
     lift_log_io_pap().into_obj()
 }
@@ -416,7 +419,7 @@ pub fn lift_logger_io(x: Obj) -> Result<Obj, Obj> {
 }
 
 /// `Lake.MainM.instMonadLiftLoggerIO`.
-#[lean_obj::lean_export("Lake.MainM.instMonadLiftLoggerIO")]
+#[lean_obj::lean_export("Lake.MainM.instMonadLiftLoggerIO", module = "Lake.Util.MainM")]
 pub fn inst_monad_lift_logger_io() -> Obj {
     lift_logger_io_pap().into_obj()
 }
@@ -425,6 +428,6 @@ pub fn inst_monad_lift_logger_io() -> Obj {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.MainM.failure._redArg._boxed_const_1")] pub c_l_lake_mainm_failure_redarg_boxed_const_1 "Lake.MainM.failure._redArg._boxed_const_1" = { let x_1 = 1u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.MainM.tryCatchError._redArg._boxed_const_1")] pub c_l_lake_mainm_trycatcherror_redarg_boxed_const_1 "Lake.MainM.tryCatchError._redArg._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.MainM.failure._redArg._boxed_const_1", module = "Lake.Util.MainM")] pub c_l_lake_mainm_failure_redarg_boxed_const_1 "Lake.MainM.failure._redArg._boxed_const_1" = { let x_1 = 1u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.MainM.tryCatchError._redArg._boxed_const_1", module = "Lake.Util.MainM")] pub c_l_lake_mainm_trycatcherror_redarg_boxed_const_1 "Lake.MainM.tryCatchError._redArg._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
 }

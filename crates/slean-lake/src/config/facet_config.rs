@@ -46,28 +46,46 @@ pub fn to_kind_q(_name: &Name, kind: &Name, cfg: Obj) -> LOption<Obj> {
 // ----- The module's closed terms, built in Rust (spec 002 FR16).
 
 /// `Lake.instTypeNameModuleFacetDecl` (and its `unsafe_1`): at run time the type's name.
-#[lean_obj::lean_export("Lake.instTypeNameModuleFacetDecl.unsafe_1")]
-#[lean_obj::lean_export("Lake.instTypeNameModuleFacetDecl")]
+#[lean_obj::lean_export(
+    "Lake.instTypeNameModuleFacetDecl.unsafe_1",
+    module = "Lake.Config.FacetConfig"
+)]
+#[lean_obj::lean_export("Lake.instTypeNameModuleFacetDecl", module = "Lake.Config.FacetConfig")]
 pub fn inst_type_name_module_facet_decl() -> lean_obj::Obj {
     lean_obj::Value::into_obj(crate::util::insts::dotted("Lake.ModuleFacetDecl"))
 }
 
 /// `Lake.instTypeNamePackageFacetDecl` (and its `unsafe_1`).
-#[lean_obj::lean_export("Lake.instTypeNamePackageFacetDecl.unsafe_1")]
-#[lean_obj::lean_export("Lake.instTypeNamePackageFacetDecl")]
+#[lean_obj::lean_export(
+    "Lake.instTypeNamePackageFacetDecl.unsafe_1",
+    module = "Lake.Config.FacetConfig"
+)]
+#[lean_obj::lean_export(
+    "Lake.instTypeNamePackageFacetDecl",
+    module = "Lake.Config.FacetConfig"
+)]
 pub fn inst_type_name_package_facet_decl() -> lean_obj::Obj {
     lean_obj::Value::into_obj(crate::util::insts::dotted("Lake.PackageFacetDecl"))
 }
 
 /// `Lake.instTypeNameLibraryFacetDecl` (and its `unsafe_1`).
-#[lean_obj::lean_export("Lake.instTypeNameLibraryFacetDecl.unsafe_1")]
-#[lean_obj::lean_export("Lake.instTypeNameLibraryFacetDecl")]
+#[lean_obj::lean_export(
+    "Lake.instTypeNameLibraryFacetDecl.unsafe_1",
+    module = "Lake.Config.FacetConfig"
+)]
+#[lean_obj::lean_export(
+    "Lake.instTypeNameLibraryFacetDecl",
+    module = "Lake.Config.FacetConfig"
+)]
 pub fn inst_type_name_library_facet_decl() -> lean_obj::Obj {
     lean_obj::Value::into_obj(crate::util::insts::dotted("Lake.LibraryFacetDecl"))
 }
 
 /// `Lake.KFacetConfig.kind_eq._autoParam`: the `by rfl` of the field.
-#[lean_obj::lean_export("Lake.KFacetConfig.kind_eq._autoParam")]
+#[lean_obj::lean_export(
+    "Lake.KFacetConfig.kind_eq._autoParam",
+    module = "Lake.Config.FacetConfig"
+)]
 pub fn by_rfl_auto_param() -> lean_obj::Obj {
     crate::util::insts::by_rfl_syntax()
 }

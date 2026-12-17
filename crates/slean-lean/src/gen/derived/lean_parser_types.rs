@@ -19,7 +19,7 @@ pub fn lean_parser_inst_inhabited_parser_info_default_lam_1(x_1: &lean_obj::Obj)
     x_1.clone()
 }
 /// `Lean.Parser.instBEqParserCacheKey`, from its IR.
-#[lean_obj::lean_export("Lean.Parser.instBEqParserCacheKey")]
+#[lean_obj::lean_export("Lean.Parser.instBEqParserCacheKey", module = "Lean.Parser.Types")]
 pub fn lean_parser_inst_beq_parser_cache_key() -> lean_obj::Obj {
     K_L_LEAN_PARSER_INSTBEQPARSERCACHEKEY.get().clone()
 }

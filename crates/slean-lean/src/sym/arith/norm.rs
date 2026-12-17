@@ -4314,12 +4314,12 @@ pub mod lean_consts {
         pub static G_L_LEAN_META_SYM_ARITH_INSTINHABITEDRING_DEFAULT: lean_obj::Obj = "l_Lean_Meta_Sym_Arith_instInhabitedRing_default";
         pub static G_L_LEAN_META_SYM_ARITH_INSTINHABITEDSEMIRING_DEFAULT: lean_obj::Obj = "l_Lean_Meta_Sym_Arith_instInhabitedSemiring_default";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadCanonNormM")] pub c_l_lean_meta_sym_arith_instmonadcanonnormm "Lean.Meta.Sym.Arith.instMonadCanonNormM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadCanonNormM", module = "Lean.Meta.Sym.Arith.Norm")] pub c_l_lean_meta_sym_arith_instmonadcanonnormm "Lean.Meta.Sym.Arith.instMonadCanonNormM" = {
         let v1097_x_1 = obj(p_l_lean_meta_sym_arith_instmonadcanonnormm_lam_1_boxed_0());
         let v1097_x_2 = obj(p_l_lean_meta_sym_arith_instmonadcanonnormm_lam_0_boxed_0());
         ctor(0, [v1097_x_2.clone(), v1097_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadCommRingNormM")] pub c_l_lean_meta_sym_arith_instmonadcommringnormm "Lean.Meta.Sym.Arith.instMonadCommRingNormM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadCommRingNormM", module = "Lean.Meta.Sym.Arith.Norm")] pub c_l_lean_meta_sym_arith_instmonadcommringnormm "Lean.Meta.Sym.Arith.instMonadCommRingNormM" = {
         let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_1();
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
         let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
@@ -4463,7 +4463,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_7 "Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_7" = {
         obj(p_l_statereft_x27_lift_boxed_3(boxed(0), boxed(0), boxed(0)))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadCommSemiringNormM")] pub c_l_lean_meta_sym_arith_instmonadcommsemiringnormm "Lean.Meta.Sym.Arith.instMonadCommSemiringNormM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadCommSemiringNormM", module = "Lean.Meta.Sym.Arith.Norm")] pub c_l_lean_meta_sym_arith_instmonadcommsemiringnormm "Lean.Meta.Sym.Arith.instMonadCommSemiringNormM" = {
         let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_1();
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
         let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
@@ -4517,16 +4517,16 @@ pub mod lean_consts {
         let x_51 = obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), x_39.clone(), boxed(0), boxed(0), x_50.clone(), x_48.clone()));
         ctor(0, [x_51.clone(), x_49.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadGetVarNormM")] pub c_l_lean_meta_sym_arith_instmonadgetvarnormm "Lean.Meta.Sym.Arith.instMonadGetVarNormM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadGetVarNormM", module = "Lean.Meta.Sym.Arith.Norm")] pub c_l_lean_meta_sym_arith_instmonadgetvarnormm "Lean.Meta.Sym.Arith.instMonadGetVarNormM" = {
         let v1119_x_1 = G_L_LEAN_INSTINHABITEDEXPR.get().clone();
         obj(p_l_lean_meta_sym_arith_instmonadgetvarnormm_lam_0_boxed_1(v1119_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadMkVarNormM")] pub c_l_lean_meta_sym_arith_instmonadmkvarnormm "Lean.Meta.Sym.Arith.instMonadMkVarNormM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadMkVarNormM", module = "Lean.Meta.Sym.Arith.Norm")] pub c_l_lean_meta_sym_arith_instmonadmkvarnormm "Lean.Meta.Sym.Arith.instMonadMkVarNormM" = {
         let v1122_x_1 = obj(p_l_lean_meta_sym_insthashableexprptr_lam_0_boxed_0());
         let v1122_x_2 = obj(p_l_lean_meta_sym_instbeqexprptr_lam_0_boxed_0());
         obj(p_l_lean_meta_sym_arith_instmonadmkvarnormm_lam_0_boxed_2(v1122_x_2.clone(), v1122_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadRingNormM")] pub c_l_lean_meta_sym_arith_instmonadringnormm "Lean.Meta.Sym.Arith.instMonadRingNormM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadRingNormM", module = "Lean.Meta.Sym.Arith.Norm")] pub c_l_lean_meta_sym_arith_instmonadringnormm "Lean.Meta.Sym.Arith.instMonadRingNormM" = {
         let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_1();
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
         let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
@@ -4581,7 +4581,7 @@ pub mod lean_consts {
         let x_52 = obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), x_39.clone(), boxed(0), boxed(0), x_51.clone(), x_49.clone()));
         ctor(0, [x_52.clone(), x_50.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadSemiringNormM")] pub c_l_lean_meta_sym_arith_instmonadsemiringnormm "Lean.Meta.Sym.Arith.instMonadSemiringNormM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadSemiringNormM", module = "Lean.Meta.Sym.Arith.Norm")] pub c_l_lean_meta_sym_arith_instmonadsemiringnormm "Lean.Meta.Sym.Arith.instMonadSemiringNormM" = {
         let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_1();
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
         let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();

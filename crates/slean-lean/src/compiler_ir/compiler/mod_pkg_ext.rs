@@ -194,7 +194,10 @@ pub fn init_fn_lam_0(v: Obj) -> Obj {
 
 /// `registerModuleEnvExtension`'s `name := by exact decl_name%`: the auto-parameter's tactic
 /// block, a compiled constant (own constant, spec 002 FR16).
-#[lean_obj::lean_export("Lean.registerModuleEnvExtension._auto_1")]
+#[lean_obj::lean_export(
+    "Lean.registerModuleEnvExtension._auto_1",
+    module = "Lean.Compiler.ModPkgExt"
+)]
 pub fn register_module_env_extension_auto_1() -> lean_types::init::prelude::Syntax {
     crate::compiler_ir::decl_name_auto_param()
 }

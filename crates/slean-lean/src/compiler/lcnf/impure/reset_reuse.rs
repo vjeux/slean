@@ -457,7 +457,10 @@ pub fn decl_insert_reset_reuse(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
 fn _unused(_: Nat) {}
 
 /// `def insertResetReuse : Pass := Pass.mkPerDeclaration `resetReuse .impure Decl.insertResetReuse 0` (own constant, spec 002 FR16).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.insertResetReuse")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.insertResetReuse",
+    module = "Lean.Compiler.LCNF.ResetReuse"
+)]
 pub fn insert_reset_reuse_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     static PASS: lean_obj::LeanLazy<lean_types::lean::compiler::lcnf::pass_manager::Pass> =
         lean_obj::LeanLazy::new(|| {

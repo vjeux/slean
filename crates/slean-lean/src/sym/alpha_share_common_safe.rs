@@ -644,20 +644,29 @@ lean_obj::import! {
 }
 
 /// `instHashableAlphaKey`: `⟨fun k => alphaHash k.expr⟩`.
-#[lean_obj::lean_export("Lean.Meta.Sym.instHashableAlphaKey")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.instHashableAlphaKey",
+    module = "Lean.Meta.Sym.AlphaShareCommon"
+)]
 pub fn inst_hashable_alpha_key() -> lean_obj::Obj {
     lean_obj::Value::into_obj(alpha_hash_pap())
 }
 
 /// `instBEqAlphaKey`: `⟨fun k₁ k₂ => alphaEq k₁.expr k₂.expr⟩`.
-#[lean_obj::lean_export("Lean.Meta.Sym.instBEqAlphaKey")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.instBEqAlphaKey",
+    module = "Lean.Meta.Sym.AlphaShareCommon"
+)]
 pub fn inst_beq_alpha_key() -> lean_obj::Obj {
     lean_obj::Value::into_obj(alpha_eq_pap())
 }
 
 /// `dummy` (private): the sentinel key `{ expr := mkConst `__dummy__ }` (`AlphaKey` is its one
 /// field, unboxed).
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.dummy")]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.dummy",
+    module = "Lean.Meta.Sym.AlphaShareCommon"
+)]
 pub fn dummy() -> Expr {
     crate::data::vocab::expr::mk_const(
         slean_init::core_data::init::prelude::name_mk_str1(lean_obj::LString::new("__dummy__")),

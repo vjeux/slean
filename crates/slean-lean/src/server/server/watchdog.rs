@@ -297,7 +297,7 @@ pub fn file_worker_kill_proc_and_wait(fw: FileWorker) -> Result<u32, IoError> {
 
 /// `workerCfg` (its value; the configuration is erased in the process calls).
 /// `Lean.Server.Watchdog.workerCfg`: piped stdin and stdout; the workers' stderr goes through to the editor.
-#[lean_obj::lean_export("Lean.Server.Watchdog.workerCfg")]
+#[lean_obj::lean_export("Lean.Server.Watchdog.workerCfg", module = "Lean.Server.Watchdog")]
 pub fn worker_cfg() -> lean_types::init::system::io::StdioConfig {
     use lean_types::init::system::io::{Stdio, StdioConfig};
     StdioConfig::mk(Stdio::Piped, Stdio::Piped, Stdio::Inherit)
@@ -3874,7 +3874,10 @@ pub fn run_message_logging_task(
 // The module's constants and instances, built here (spec 002 FR16).
 
 /// `Lean.Server.Watchdog.RequestData.empty`.
-#[lean_obj::lean_export("Lean.Server.Watchdog.RequestData.empty")]
+#[lean_obj::lean_export(
+    "Lean.Server.Watchdog.RequestData.empty",
+    module = "Lean.Server.Watchdog"
+)]
 pub fn request_data_empty() -> lean_types::lean::server::watchdog::RequestData {
     use lean_containers::tree_map::TreeMapExt as _;
     use lean_types::lean::server::watchdog::{RequestData, RequestDataApi as _};
@@ -3885,7 +3888,10 @@ pub fn request_data_empty() -> lean_types::lean::server::watchdog::RequestData {
 }
 
 /// `Lean.Server.Watchdog.RequestQueueMap.empty`: `⟨0, {}, {}⟩`.
-#[lean_obj::lean_export("Lean.Server.Watchdog.RequestQueueMap.empty")]
+#[lean_obj::lean_export(
+    "Lean.Server.Watchdog.RequestQueueMap.empty",
+    module = "Lean.Server.Watchdog"
+)]
 pub fn request_queue_map_empty() -> lean_types::lean::server::watchdog::RequestQueueMap {
     use lean_containers::tree_map::TreeMapExt as _;
     use lean_types::lean::server::watchdog::{RequestQueueMap, RequestQueueMapApi as _};
@@ -3897,7 +3903,10 @@ pub fn request_queue_map_empty() -> lean_types::lean::server::watchdog::RequestQ
 }
 
 /// `Lean.Server.Watchdog.RequestQueueMap.instEmptyCollection`.
-#[lean_obj::lean_export("Lean.Server.Watchdog.RequestQueueMap.instEmptyCollection")]
+#[lean_obj::lean_export(
+    "Lean.Server.Watchdog.RequestQueueMap.instEmptyCollection",
+    module = "Lean.Server.Watchdog"
+)]
 pub fn request_queue_map_inst_empty_collection()
 -> lean_types::init::core::EmptyCollection<lean_types::lean::server::watchdog::RequestQueueMap> {
     lean_types::init::core::EmptyCollection::from_obj(request_queue_map_empty().into_obj())
@@ -3905,7 +3914,10 @@ pub fn request_queue_map_inst_empty_collection()
 
 /// `Lean.Server.Watchdog.mkLeanServerCapabilities`: what the server announces in its
 /// `initialize` response.
-#[lean_obj::lean_export("Lean.Server.Watchdog.mkLeanServerCapabilities")]
+#[lean_obj::lean_export(
+    "Lean.Server.Watchdog.mkLeanServerCapabilities",
+    module = "Lean.Server.Watchdog"
+)]
 pub fn mk_lean_server_capabilities() -> lean_types::lean::data::lsp::capabilities::ServerCapabilities
 {
     use lean_types::Boxed;

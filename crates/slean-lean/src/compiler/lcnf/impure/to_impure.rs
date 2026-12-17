@@ -1099,7 +1099,8 @@ pub fn to_impure_lam_0(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
 /// holds the same value), `get` being `StateRefT'.get` through the closed terms' `MonadLiftT (ST
 /// IO.RealWorld) CompilerM` chain.
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue"
+    "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue",
+    module = "Lean.Compiler.LCNF.ToImpure"
 )]
 pub fn inst_monad_fvar_subst_to_impure_m_pure_true() -> Obj {
     use lean_obj::Value as _;
@@ -1174,7 +1175,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         pap fn p_l_lean_compiler_lcnf_toimpure_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_toImpure___lam__0___boxed" / 6;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.toImpure")] pub c_l_lean_compiler_lcnf_toimpure "Lean.Compiler.LCNF.toImpure" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.toImpure", module = "Lean.Compiler.LCNF.ToImpure")] pub c_l_lean_compiler_lcnf_toimpure "Lean.Compiler.LCNF.toImpure" = {
         let v96_x_1 = obj(p_l_lean_compiler_lcnf_toimpure_lam_0_boxed_0());
         let v95_x_1 = s("toImpure");
         let v96_x_2 = f_l_lean_name_mkstr1(v95_x_1.clone());

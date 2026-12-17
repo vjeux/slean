@@ -473,7 +473,10 @@ lean_obj::import! {
 }
 
 /// `reduceArity : Pass`: from and to the mono phase.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.reduceArity")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.reduceArity",
+    module = "Lean.Compiler.LCNF.ReduceArity"
+)]
 pub fn reduce_arity() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::lean::compiler::lcnf::compiler_m::Phase;
     use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};

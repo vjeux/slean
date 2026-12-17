@@ -67,7 +67,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PostprocessTraces.postprocessStoredTracesCmd")] pub c_l_lean_postprocesstraces_postprocessstoredtracescmd "Lean.PostprocessTraces.postprocessStoredTracesCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PostprocessTraces.postprocessStoredTracesCmd", module = "Lean.PostprocessTraces.StoredTraces")] pub c_l_lean_postprocesstraces_postprocessstoredtracescmd "Lean.PostprocessTraces.postprocessStoredTracesCmd" = {
         let v1559_x_1 = nat(0);
         let v1558_x_1 = s("term");
         let v1559_x_2 = f_l_lean_name_mkstr1(v1558_x_1.clone());
@@ -91,7 +91,7 @@ pub mod lean_consts {
         let v1561_x_3 = f_l_lean_name_mkstr3(v1557_x_3.clone(), v1557_x_2.clone(), v1557_x_1.clone());
         ctor(3, [v1561_x_3.clone(), v1561_x_2.clone(), v1561_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PostprocessTraces.storeTracesAsCmd")] pub c_l_lean_postprocesstraces_storetracesascmd "Lean.PostprocessTraces.storeTracesAsCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PostprocessTraces.storeTracesAsCmd", module = "Lean.PostprocessTraces.StoredTraces")] pub c_l_lean_postprocesstraces_storetracesascmd "Lean.PostprocessTraces.storeTracesAsCmd" = {
         let v1604_x_1 = nat(0);
         let v1603_x_1 = s("command");
         let v1604_x_2 = f_l_lean_name_mkstr1(v1603_x_1.clone());

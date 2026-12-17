@@ -13,116 +13,116 @@ fn kind(s: &str) -> Name {
 }
 
 /// `Lake.Package.keyword`: `` `package ``.
-#[lean_obj::lean_export("Lake.Package.keyword")]
+#[lean_obj::lean_export("Lake.Package.keyword", module = "Lake.Config.Kinds")]
 pub fn package_keyword() -> Name {
     kind("package")
 }
 
 /// `Lake.Package.facetKind`: the keyword.
-#[lean_obj::lean_export("Lake.Package.facetKind")]
+#[lean_obj::lean_export("Lake.Package.facetKind", module = "Lake.Config.Kinds")]
 pub fn package_facet_kind() -> Name {
     package_keyword()
 }
 
 /// `Lake.Module.keyword`: `` `module `` (no such declarations exist; it is the facet kind of
 /// modules).
-#[lean_obj::lean_export("Lake.Module.keyword")]
+#[lean_obj::lean_export("Lake.Module.keyword", module = "Lake.Config.Kinds")]
 pub fn module_keyword() -> Name {
     kind("module")
 }
 
 /// `Lake.Module.facetKind`: the keyword.
-#[lean_obj::lean_export("Lake.Module.facetKind")]
+#[lean_obj::lean_export("Lake.Module.facetKind", module = "Lake.Config.Kinds")]
 pub fn module_facet_kind() -> Name {
     module_keyword()
 }
 
 /// `Lake.LeanLib.keyword`: `` `lean_lib ``.
-#[lean_obj::lean_export("Lake.LeanLib.keyword")]
+#[lean_obj::lean_export("Lake.LeanLib.keyword", module = "Lake.Config.Kinds")]
 pub fn lean_lib_keyword() -> Name {
     kind("lean_lib")
 }
 
 /// `Lake.LeanLib.facetKind`: `` `lean_lib ``.
-#[lean_obj::lean_export("Lake.LeanLib.facetKind")]
+#[lean_obj::lean_export("Lake.LeanLib.facetKind", module = "Lake.Config.Kinds")]
 pub fn lean_lib_facet_kind() -> Name {
     kind("lean_lib")
 }
 
 /// `Lake.LeanLib.configKind`: the facet kind.
-#[lean_obj::lean_export("Lake.LeanLib.configKind")]
+#[lean_obj::lean_export("Lake.LeanLib.configKind", module = "Lake.Config.Kinds")]
 pub fn lean_lib_config_kind() -> Name {
     lean_lib_facet_kind()
 }
 
 /// `Lake.LeanExe.keyword`: `` `lean_exe ``.
-#[lean_obj::lean_export("Lake.LeanExe.keyword")]
+#[lean_obj::lean_export("Lake.LeanExe.keyword", module = "Lake.Config.Kinds")]
 pub fn lean_exe_keyword() -> Name {
     kind("lean_exe")
 }
 
 /// `Lake.LeanExe.facetKind`: the keyword.
-#[lean_obj::lean_export("Lake.LeanExe.facetKind")]
+#[lean_obj::lean_export("Lake.LeanExe.facetKind", module = "Lake.Config.Kinds")]
 pub fn lean_exe_facet_kind() -> Name {
     lean_exe_keyword()
 }
 
 /// `Lake.LeanExe.configKind`: the facet kind.
-#[lean_obj::lean_export("Lake.LeanExe.configKind")]
+#[lean_obj::lean_export("Lake.LeanExe.configKind", module = "Lake.Config.Kinds")]
 pub fn lean_exe_config_kind() -> Name {
     lean_exe_facet_kind()
 }
 
 /// `Lake.ExternLib.keyword`: `` `extern_lib ``.
-#[lean_obj::lean_export("Lake.ExternLib.keyword")]
+#[lean_obj::lean_export("Lake.ExternLib.keyword", module = "Lake.Config.Kinds")]
 pub fn extern_lib_keyword() -> Name {
     kind("extern_lib")
 }
 
 /// `Lake.ExternLib.facetKind`: the keyword.
-#[lean_obj::lean_export("Lake.ExternLib.facetKind")]
+#[lean_obj::lean_export("Lake.ExternLib.facetKind", module = "Lake.Config.Kinds")]
 pub fn extern_lib_facet_kind() -> Name {
     extern_lib_keyword()
 }
 
 /// `Lake.ExternLib.configKind`: the facet kind.
-#[lean_obj::lean_export("Lake.ExternLib.configKind")]
+#[lean_obj::lean_export("Lake.ExternLib.configKind", module = "Lake.Config.Kinds")]
 pub fn extern_lib_config_kind() -> Name {
     extern_lib_facet_kind()
 }
 
 /// `Lake.InputFile.keyword`: `` `input_file ``.
-#[lean_obj::lean_export("Lake.InputFile.keyword")]
+#[lean_obj::lean_export("Lake.InputFile.keyword", module = "Lake.Config.Kinds")]
 pub fn input_file_keyword() -> Name {
     kind("input_file")
 }
 
 /// `Lake.InputFile.facetKind`: the keyword.
-#[lean_obj::lean_export("Lake.InputFile.facetKind")]
+#[lean_obj::lean_export("Lake.InputFile.facetKind", module = "Lake.Config.Kinds")]
 pub fn input_file_facet_kind() -> Name {
     input_file_keyword()
 }
 
 /// `Lake.InputFile.configKind`: the facet kind.
-#[lean_obj::lean_export("Lake.InputFile.configKind")]
+#[lean_obj::lean_export("Lake.InputFile.configKind", module = "Lake.Config.Kinds")]
 pub fn input_file_config_kind() -> Name {
     input_file_facet_kind()
 }
 
 /// `Lake.InputDir.keyword`: `` `input_dir ``.
-#[lean_obj::lean_export("Lake.InputDir.keyword")]
+#[lean_obj::lean_export("Lake.InputDir.keyword", module = "Lake.Config.Kinds")]
 pub fn input_dir_keyword() -> Name {
     kind("input_dir")
 }
 
 /// `Lake.InputDir.facetKind`: the keyword.
-#[lean_obj::lean_export("Lake.InputDir.facetKind")]
+#[lean_obj::lean_export("Lake.InputDir.facetKind", module = "Lake.Config.Kinds")]
 pub fn input_dir_facet_kind() -> Name {
     input_dir_keyword()
 }
 
 /// `Lake.InputDir.configKind`: the facet kind.
-#[lean_obj::lean_export("Lake.InputDir.configKind")]
+#[lean_obj::lean_export("Lake.InputDir.configKind", module = "Lake.Config.Kinds")]
 pub fn input_dir_config_kind() -> Name {
     input_dir_facet_kind()
 }

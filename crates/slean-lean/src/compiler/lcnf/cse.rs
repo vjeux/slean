@@ -493,7 +493,7 @@ pub mod lean_consts {
         pap fn p_l_statereft_x27_get_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_get___boxed" / 5;
         pap fn p_l_statereft_x27_lift_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_lift___boxed" / 6;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse")] pub c_l_lean_compiler_lcnf_cse_instmonadfvarsubstmpurefalse "Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse", module = "Lean.Compiler.LCNF.CSE")] pub c_l_lean_compiler_lcnf_cse_instmonadfvarsubstmpurefalse "Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse" = {
         let v7_x_1 = f_l_instmonadeio_redarg();
         let x_1 = f_l_statereft_x27_instmonad_redarg(v7_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
@@ -546,7 +546,7 @@ pub mod lean_consts {
         let x_38 = obj(p_l_statereft_x27_get_boxed_4(boxed(0), boxed(0), boxed(0), v16_x_1.clone()));
         obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), x_37.clone(), boxed(0), boxed(0), x_38.clone(), x_27.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure")] pub c_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure "Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure", module = "Lean.Compiler.LCNF.CSE")] pub c_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure "Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure" = {
         obj(p_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure_lam_0_boxed_0())
     } }
 }

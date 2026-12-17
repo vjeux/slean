@@ -13,25 +13,25 @@ use lean_types::prelude::*;
 const EXPORTED: u8 = 0;
 
 /// `casesOnSuffix := "casesOn"`
-#[lean_obj::lean_export("Lean.casesOnSuffix")]
+#[lean_obj::lean_export("Lean.casesOnSuffix", module = "Lean.AuxRecursor")]
 pub fn cases_on_suffix() -> LString {
     LString::new("casesOn")
 }
 
 /// `recOnSuffix := "recOn"`
-#[lean_obj::lean_export("Lean.recOnSuffix")]
+#[lean_obj::lean_export("Lean.recOnSuffix", module = "Lean.AuxRecursor")]
 pub fn rec_on_suffix() -> LString {
     LString::new("recOn")
 }
 
 /// `brecOnSuffix := "brecOn"`
-#[lean_obj::lean_export("Lean.brecOnSuffix")]
+#[lean_obj::lean_export("Lean.brecOnSuffix", module = "Lean.AuxRecursor")]
 pub fn brec_on_suffix() -> LString {
     LString::new("brecOn")
 }
 
 /// `belowSuffix := "below"`
-#[lean_obj::lean_export("Lean.belowSuffix")]
+#[lean_obj::lean_export("Lean.belowSuffix", module = "Lean.AuxRecursor")]
 pub fn below_suffix() -> LString {
     LString::new("below")
 }

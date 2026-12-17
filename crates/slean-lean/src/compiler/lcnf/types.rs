@@ -944,72 +944,108 @@ pub mod const_entries {
     }
 
     /// `erasedExpr`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.erasedExpr")]
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.erasedExpr", module = "Lean.Compiler.LCNF.Types")]
     pub fn erased_expr() -> Expr {
         super::erased_expr()
     }
     /// `anyExpr`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.anyExpr")]
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.anyExpr", module = "Lean.Compiler.LCNF.Types")]
     pub fn any_expr() -> Expr {
         super::any_expr()
     }
     /// `ImpureType.float`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.float")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.ImpureType.float",
+        module = "Lean.Compiler.LCNF.Types"
+    )]
     pub fn impure_float() -> Expr {
         c(&["Float"])
     }
     /// `ImpureType.float32`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.float32")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.ImpureType.float32",
+        module = "Lean.Compiler.LCNF.Types"
+    )]
     pub fn impure_float32() -> Expr {
         c(&["Float32"])
     }
     /// `ImpureType.uint8`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.uint8")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.ImpureType.uint8",
+        module = "Lean.Compiler.LCNF.Types"
+    )]
     pub fn impure_uint8() -> Expr {
         c(&["UInt8"])
     }
     /// `ImpureType.uint16`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.uint16")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.ImpureType.uint16",
+        module = "Lean.Compiler.LCNF.Types"
+    )]
     pub fn impure_uint16() -> Expr {
         c(&["UInt16"])
     }
     /// `ImpureType.uint32`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.uint32")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.ImpureType.uint32",
+        module = "Lean.Compiler.LCNF.Types"
+    )]
     pub fn impure_uint32() -> Expr {
         c(&["UInt32"])
     }
     /// `ImpureType.uint64`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.uint64")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.ImpureType.uint64",
+        module = "Lean.Compiler.LCNF.Types"
+    )]
     pub fn impure_uint64() -> Expr {
         c(&["UInt64"])
     }
     /// `ImpureType.usize`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.usize")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.ImpureType.usize",
+        module = "Lean.Compiler.LCNF.Types"
+    )]
     pub fn impure_usize() -> Expr {
         c(&["USize"])
     }
     /// `ImpureType.erased`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.erased")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.ImpureType.erased",
+        module = "Lean.Compiler.LCNF.Types"
+    )]
     pub fn impure_erased() -> Expr {
         c(&["lcErased"])
     }
     /// `ImpureType.object`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.object")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.ImpureType.object",
+        module = "Lean.Compiler.LCNF.Types"
+    )]
     pub fn impure_object() -> Expr {
         c(&["obj"])
     }
     /// `ImpureType.tobject`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.tobject")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.ImpureType.tobject",
+        module = "Lean.Compiler.LCNF.Types"
+    )]
     pub fn impure_tobject() -> Expr {
         c(&["tobj"])
     }
     /// `ImpureType.tagged`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.tagged")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.ImpureType.tagged",
+        module = "Lean.Compiler.LCNF.Types"
+    )]
     pub fn impure_tagged() -> Expr {
         c(&["tagged"])
     }
     /// `ImpureType.void`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.void")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.ImpureType.void",
+        module = "Lean.Compiler.LCNF.Types"
+    )]
     pub fn impure_void() -> Expr {
         c(&["lcVoid"])
     }
@@ -1022,7 +1058,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.term◾")] pub c_l_lean_compiler_term_u25fe "Lean.Compiler.«term◾»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.term◾", module = "Lean.Compiler.LCNF.Types")] pub c_l_lean_compiler_term_u25fe "Lean.Compiler.«term◾»" = {
         let v107_x_1 = s("◾");
         let v108_x_1 = ctor(5, [v107_x_1.clone()], 0).finish();
         let v108_x_2 = nat(1024);

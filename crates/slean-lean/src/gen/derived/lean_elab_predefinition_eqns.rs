@@ -10,7 +10,8 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 lean_types::lean_items! {
 /// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.1132255812._hygCtx._hyg.9`: `deriving TypeName`'s name of `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypes`.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.1132255812._hygCtx._hyg.9"
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.1132255812._hygCtx._hyg.9",
+    module = "Lean.Elab.PreDefinition.Eqns"
 )]
 pub fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_impl_lean_elab_pre_definition_eqns_1132255812_hyg_ctx_hyg_9() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -30,7 +31,8 @@ pub fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_impl_lean_el
 }
 /// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.2651471495._hygCtx._hyg.59`: `deriving TypeName`'s name of `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypesKey`.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.2651471495._hygCtx._hyg.59"
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.2651471495._hygCtx._hyg.59",
+    module = "Lean.Elab.PreDefinition.Eqns"
 )]
 pub fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_impl_lean_elab_pre_definition_eqns_2651471495_hyg_ctx_hyg_59() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -50,7 +52,8 @@ pub fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_impl_lean_el
 }
 /// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypes`: `deriving TypeName`'s name of `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypes`.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypes"
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypes",
+    module = "Lean.Elab.PreDefinition.Eqns"
 )]
 pub fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_type_name_eqn_types() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -70,7 +73,8 @@ pub fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_type_name_eq
 }
 /// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypesKey`: `deriving TypeName`'s name of `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypesKey`.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypesKey"
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypesKey",
+    module = "Lean.Elab.PreDefinition.Eqns"
 )]
 pub fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_type_name_eqn_types_key() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(

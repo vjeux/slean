@@ -240,13 +240,13 @@ mod to_string_paps {
 }
 
 /// `instToStringVisibility : ToString Visibility`.
-#[lean_obj::lean_export("Lean.Elab.instToStringVisibility")]
+#[lean_obj::lean_export("Lean.Elab.instToStringVisibility", module = "Lean.Elab.DeclModifiers")]
 pub fn inst_to_string_visibility() -> lean_obj::Obj {
     to_string_paps::visibility().into_obj()
 }
 
 /// `instToStringModifiers := ⟨toString ∘ format⟩`.
-#[lean_obj::lean_export("Lean.Elab.instToStringModifiers")]
+#[lean_obj::lean_export("Lean.Elab.instToStringModifiers", module = "Lean.Elab.DeclModifiers")]
 pub fn inst_to_string_modifiers() -> lean_obj::Obj {
     let z = || lean_obj::Obj::boxed(0);
     let fmt = crate::lean_globals::lean::elab::decl_modifiers::INST_TO_FORMAT_MODIFIERS
@@ -382,7 +382,7 @@ mod to_format_paps {
 }
 
 /// `instToFormatModifiers : ToFormat Modifiers`.
-#[lean_obj::lean_export("Lean.Elab.instToFormatModifiers")]
+#[lean_obj::lean_export("Lean.Elab.instToFormatModifiers", module = "Lean.Elab.DeclModifiers")]
 pub fn inst_to_format_modifiers() -> lean_obj::Obj {
     to_format_paps::modifiers(
         to_format_paps::attr().into_obj(),

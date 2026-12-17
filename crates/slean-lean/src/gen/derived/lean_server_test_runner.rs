@@ -31,7 +31,10 @@ pub fn lean_server_test_runner_client_inst_to_json_strict_or_lazy<A3: lean_obj::
     x_5
 }
 /// `Lean.Server.Test.Runner.instFromJsonGetWidgetsResponse`, from its IR.
-#[lean_obj::lean_export("Lean.Server.Test.Runner.instFromJsonGetWidgetsResponse")]
+#[lean_obj::lean_export(
+    "Lean.Server.Test.Runner.instFromJsonGetWidgetsResponse",
+    module = "Lean.Server.Test.Runner"
+)]
 pub fn lean_server_test_runner_inst_from_json_get_widgets_response() -> lean_obj::Obj {
     K_L_LEAN_SERVER_TEST_RUNNER_INSTFROMJSONGETWIDGETSRESPONSE.get().clone()
 }

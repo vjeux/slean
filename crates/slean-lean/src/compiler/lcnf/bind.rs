@@ -420,7 +420,10 @@ pub mod entries {
 
     /// `instMonadCodeBindReaderT`: `codeBind c f ctx := c.bind fun fvarId => f fvarId ctx`.
     /// `instMonadCodeBindCompilerM`: `CompilerM.codeBind` (a closed term).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadCodeBindCompilerM")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.instMonadCodeBindCompilerM",
+        module = "Lean.Compiler.LCNF.Bind"
+    )]
     pub fn inst_monad_code_bind_compiler_m() -> MonadCodeBind<Obj> {
         MonadCodeBind::from_obj(compiler_m_code_bind_pap().into_obj())
     }

@@ -87,7 +87,7 @@ pub fn get_internal_linker_flags(lean_sysroot: &FilePath) -> LArray<LString> {
 
 /// `def getCFlags' : Array String := flagsStringToArray (getLeancExtraFlags ())` (own constant,
 /// spec 002 FR16).
-#[lean_obj::lean_export("Lean.Compiler.FFI.getCFlags'")]
+#[lean_obj::lean_export("Lean.Compiler.FFI.getCFlags'", module = "Lean.Compiler.FFI")]
 pub fn get_c_flags_prime() -> LArray<LString> {
     let extra =
         lean_types::externs::lean::compiler::ffi::get_leanc_extra_flags(lean_obj::Obj::boxed(0));

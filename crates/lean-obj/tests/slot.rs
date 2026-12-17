@@ -44,6 +44,7 @@ fn wide_entry(x: u16) -> u8 {
 static TABLE: [lean_obj::lean_export::ExportEntry; 1] = [lean_obj::lean_export::ExportEntry {
     symbol: "slean_slot_test_linked",
     slot: &(rust_entry as fn(u8) -> u8),
+    global: None,
 }];
 static TABLES: [&[lean_obj::lean_export::ExportEntry]; 1] = [&TABLE];
 
@@ -52,12 +53,14 @@ lean_obj::lean_export_entry!(
     REGISTERED = lean_obj::lean_export::ExportEntry {
         symbol: "slean_slot_test_registered",
         slot: &(rust_entry as fn(u8) -> u8),
+        global: None,
     }
 );
 lean_obj::lean_export_entry!(
     OTHER_SIGNATURE = lean_obj::lean_export::ExportEntry {
         symbol: "slean_slot_test_other_signature",
         slot: &(wide_entry as fn(u16) -> u8),
+        global: None,
     }
 );
 

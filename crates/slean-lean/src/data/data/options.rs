@@ -458,7 +458,7 @@ lean_obj::import! {
 
 /// `instance : ToFormat Name` (`instToFormatName_lean`; spec 016 FR16: the one-field class is the
 /// native closure of the exported `format`).
-#[lean_obj::lean_export("Lean.instToFormatName_lean")]
+#[lean_obj::lean_export("Lean.instToFormatName_lean", module = "Lean.Data.Format")]
 pub fn inst_to_format_name() -> lean_obj::Obj {
     lean_obj::Value::into_obj(inst_to_format_name_lam_0_pap())
 }
@@ -487,12 +487,12 @@ pub mod consts {
     });
 
     /// `Options.empty`.
-    #[lean_obj::lean_export("Lean.Options.empty")]
+    #[lean_obj::lean_export("Lean.Options.empty", module = "Lean.Data.Options")]
     pub fn options_empty() -> Options {
         EMPTY.get().clone()
     }
     /// `Options.instEmptyCollection := ⟨Options.empty⟩`.
-    #[lean_obj::lean_export("Lean.Options.instEmptyCollection")]
+    #[lean_obj::lean_export("Lean.Options.instEmptyCollection", module = "Lean.Data.Options")]
     pub fn options_inst_empty_collection() -> Options {
         EMPTY.get().clone()
     }
@@ -614,7 +614,7 @@ pub mod to_string_inst {
     }
 
     /// `Options.instToString`.
-    #[lean_obj::lean_export("Lean.Options.instToString")]
+    #[lean_obj::lean_export("Lean.Options.instToString", module = "Lean.Data.Options")]
     pub fn inst_to_string() -> Obj {
         INST.get().clone()
     }
@@ -1066,12 +1066,12 @@ pub mod lean_consts {
         pap fn p_l_lean_insttoformatprodnamedatavalue_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToFormatProdNameDataValue___lam__0" / 1;
         pap fn p_l_lean_options_instbeq_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Options_instBEq___lam__0___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedOptionDecls")] pub c_l_lean_instinhabitedoptiondecls "Lean.instInhabitedOptionDecls" = { boxed(1) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToFormatDataValue")] pub c_l_lean_insttoformatdatavalue "Lean.instToFormatDataValue" = { obj(p_l_lean_insttoformatdatavalue_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToFormatKVMap")] pub c_l_lean_insttoformatkvmap "Lean.instToFormatKVMap" = { obj(p_l_lean_formatkvmap_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToFormatProdNameDataValue")] pub c_l_lean_insttoformatprodnamedatavalue "Lean.instToFormatProdNameDataValue" = { obj(p_l_lean_insttoformatprodnamedatavalue_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Option.register._auto_1")] pub c_l_lean_option_register_auto_1 "Lean.Option.register._auto_1" = { c_l_lean_optiondecl_declname_autoparam_closed_28() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Option.registerBuiltinOption")] pub c_l_lean_option_registerbuiltinoption "Lean.Option.registerBuiltinOption" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedOptionDecls", module = "Lean.Data.Options")] pub c_l_lean_instinhabitedoptiondecls "Lean.instInhabitedOptionDecls" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToFormatDataValue", module = "Lean.Data.Format")] pub c_l_lean_insttoformatdatavalue "Lean.instToFormatDataValue" = { obj(p_l_lean_insttoformatdatavalue_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToFormatKVMap", module = "Lean.Data.Format")] pub c_l_lean_insttoformatkvmap "Lean.instToFormatKVMap" = { obj(p_l_lean_formatkvmap_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToFormatProdNameDataValue", module = "Lean.Data.Format")] pub c_l_lean_insttoformatprodnamedatavalue "Lean.instToFormatProdNameDataValue" = { obj(p_l_lean_insttoformatprodnamedatavalue_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Option.register._auto_1", module = "Lean.Data.Options")] pub c_l_lean_option_register_auto_1 "Lean.Option.register._auto_1" = { c_l_lean_optiondecl_declname_autoparam_closed_28() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Option.registerBuiltinOption", module = "Lean.Data.Options")] pub c_l_lean_option_registerbuiltinoption "Lean.Option.registerBuiltinOption" = {
         let v1257_x_1 = c_l_lean_option_registerbuiltinoption_closed_28();
         let v1256_x_1 = c_l_lean_option_registerbuiltinoption_closed_31();
         let v1253_x_1 = c_l_lean_option_registerbuiltinoption_closed_28();
@@ -1126,7 +1126,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_option_registerbuiltinoption_closed_31 "Lean.Option.registerBuiltinOption._closed_31" = { let x_1 = s(" := "); ctor(5, [x_1.clone()], 0).finish() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_option_registerbuiltinoption_closed_4 "Lean.Option.registerBuiltinOption._closed_4" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
     lean_obj::lean_const! { pub(crate) c_l_lean_option_registerbuiltinoption_closed_6 "Lean.Option.registerBuiltinOption._closed_6" = { let x_1 = s("optional"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Option.registerOption")] pub c_l_lean_option_registeroption "Lean.Option.registerOption" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Option.registerOption", module = "Lean.Data.Options")] pub c_l_lean_option_registeroption "Lean.Option.registerOption" = {
         let v1266_x_1 = c_l_lean_option_registerbuiltinoption_closed_28();
         let v1265_x_1 = c_l_lean_option_registerbuiltinoption_closed_31();
         let v1275_x_1 = c_l_lean_option_registerbuiltinoption_closed_28();
@@ -1156,7 +1156,7 @@ pub mod lean_consts {
         let v1267_x_3 = f_l_lean_name_mkstr3(v1264_x_3.clone(), v1264_x_2.clone(), v1264_x_1.clone());
         ctor(3, [v1267_x_3.clone(), v1267_x_2.clone(), v1267_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.OptionDecl.declName._autoParam")] pub c_l_lean_optiondecl_declname_autoparam "Lean.OptionDecl.declName._autoParam" = { c_l_lean_optiondecl_declname_autoparam_closed_28() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.OptionDecl.declName._autoParam", module = "Lean.Data.Options")] pub c_l_lean_optiondecl_declname_autoparam "Lean.OptionDecl.declName._autoParam" = { c_l_lean_optiondecl_declname_autoparam_closed_28() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_optiondecl_declname_autoparam_closed_0 "Lean.OptionDecl.declName._autoParam._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_optiondecl_declname_autoparam_closed_1 "Lean.OptionDecl.declName._autoParam._closed_1" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_optiondecl_declname_autoparam_closed_10 "Lean.OptionDecl.declName._autoParam._closed_10" = { s("exact") } }
@@ -1211,6 +1211,6 @@ pub mod lean_consts {
         ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_optiondecl_declname_autoparam_closed_5 "Lean.OptionDecl.declName._autoParam._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Options.instBEq")] pub c_l_lean_options_instbeq "Lean.Options.instBEq" = { obj(p_l_lean_options_instbeq_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Options.instInhabited")] pub c_l_lean_options_instinhabited "Lean.Options.instInhabited" = { let v1300_x_1 = 0u8; let v1300_x_2 = boxed(1); ctor(0, [v1300_x_2.clone()], 1).u8(0, v1300_x_1).finish() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Options.instBEq", module = "Lean.Data.Options")] pub c_l_lean_options_instbeq "Lean.Options.instBEq" = { obj(p_l_lean_options_instbeq_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Options.instInhabited", module = "Lean.Data.Options")] pub c_l_lean_options_instinhabited "Lean.Options.instInhabited" = { let v1300_x_1 = 0u8; let v1300_x_2 = boxed(1); ctor(0, [v1300_x_2.clone()], 1).u8(0, v1300_x_1).finish() } }
 }

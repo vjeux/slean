@@ -1296,13 +1296,19 @@ static INST_TO_FORMAT_GUESS_LEX_REL: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| inst_to_format_guess_lex_rel_pap().into_obj());
 
 /// `instToStringGuessLexRel`: its function as a closure.
-#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.instToStringGuessLexRel")]
+#[lean_obj::lean_export(
+    "Lean.Elab.WF.GuessLex.instToStringGuessLexRel",
+    module = "Lean.Elab.PreDefinition.WF.GuessLex"
+)]
 pub fn inst_to_string_guess_lex_rel() -> lean_obj::Obj {
     INST_TO_STRING_GUESS_LEX_REL.get().clone()
 }
 
 /// `instToFormatGuessLexRel`: its function as a closure.
-#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.instToFormatGuessLexRel")]
+#[lean_obj::lean_export(
+    "Lean.Elab.WF.GuessLex.instToFormatGuessLexRel",
+    module = "Lean.Elab.PreDefinition.WF.GuessLex"
+)]
 pub fn inst_to_format_guess_lex_rel() -> lean_obj::Obj {
     INST_TO_FORMAT_GUESS_LEX_REL.get().clone()
 }

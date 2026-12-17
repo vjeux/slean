@@ -162,7 +162,7 @@ pub fn bitblast(expr: BVLogicalExpr) -> Entrypoint<BVBit> {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, nat, obj};
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.empty._at_.Std.Tactic.BVDecide.BVLogicalExpr.bitblast.spec_0")] pub c_l_std_sat_aig_empty_at_00std_tactic_bvdecide_bvlogicalexpr_bitblast_spec_0 "Std.Sat.AIG.empty._at_.Std.Tactic.BVDecide.BVLogicalExpr.bitblast.spec_0" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.empty._at_.Std.Tactic.BVDecide.BVLogicalExpr.bitblast.spec_0", module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Substructure")] pub c_l_std_sat_aig_empty_at_00std_tactic_bvdecide_bvlogicalexpr_bitblast_spec_0 "Std.Sat.AIG.empty._at_.Std.Tactic.BVDecide.BVLogicalExpr.bitblast.spec_0" = {
         let v6955_x_1 = boxed(0);
         let v6955_x_2 = nat(16);
         let v6956_x_1 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v6955_x_2).to_u64().expect("a replicate count") as usize; obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![v6955_x_1.clone(); n])) };

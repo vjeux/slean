@@ -76,7 +76,7 @@ pub fn lake_inst_decidable_eq_build_type<A1: lean_types::BoxedScalar, A2: lean_t
     (x_7) != 0
 }
 /// `Lake.instReprLeanConfig`, from its IR.
-#[lean_obj::lean_export("Lake.instReprLeanConfig")]
+#[lean_obj::lean_export("Lake.instReprLeanConfig", module = "Lake.Config.LeanConfig")]
 pub fn lake_inst_repr_lean_config() -> lean_obj::Obj {
     K_L_LAKE_INSTREPRLEANCONFIG.get().clone()
 }

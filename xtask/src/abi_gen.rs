@@ -1823,6 +1823,17 @@ fn write_exports(
                 ));
             }
         }
+        // spec 016 FR22: the constants whose #[lean_export] defines their global (and whose
+        // module's initializer stores it): no `global` line and no init step of the module table.
+        let attributed_constants: std::collections::HashSet<String> = source
+            .iter()
+            .flat_map(|src| src.exports())
+            .filter(|f| {
+                let a = f.args();
+                f.sig.inputs.is_empty() && a.erased.is_empty() && !a.io && !a.world
+            })
+            .map(|f| f.args().symbol())
+            .collect();
         let mut check = crate::lean_export::Check::default();
         // spec 016 FR52: the declarations this crate records unreferenced keep no forward.
         let dead = unreferenced_symbols(&text);
@@ -2577,7 +2588,10 @@ fn write_exports(
                             .iter()
                             .filter(|s| s.meta() == meta)
                             .filter(|s| match s {
-                                Step::Constant { name, .. } => defined(c(name).as_str()),
+                                Step::Constant { name, .. } => {
+                                    let sym = c(name);
+                                    defined(sym.as_str()) || attributed_constants.contains(&sym)
+                                }
                                 Step::Init(_) => true,
                             })
                         {
@@ -2586,6 +2600,11 @@ fn write_exports(
                                     // Lean's own modules are compiled as builtin: every entry
                                     // runs (LCNF/EmitC.lean's emitDeclInit).
                                     match &e.init_fn {
+                                        // spec 016 FR22: a global whose #[lean_export] defines it
+                                        // has its entry run, then its own value stored there.
+                                        Some(f) if attributed_constants.contains(&c(&e.decl)) => {
+                                            format!("init {}, exported {}", c(f), c(&e.decl))
+                                        }
                                         Some(f) => {
                                             let g = c(&e.decl);
                                             match parts.scalars.iter().find(|(s, _)| *s == g) {
@@ -2616,6 +2635,13 @@ fn write_exports(
                                             _ => format!("init {}", c(&e.decl)),
                                         },
                                     }
+                                }
+                                // spec 016 FR22: a constant whose #[lean_export] defines its
+                                // global, stored at its place.
+                                Step::Constant { name, .. }
+                                    if attributed_constants.contains(&c(name)) =>
+                                {
+                                    format!("exported {}", c(name))
                                 }
                                 Step::Constant { name, .. } => {
                                     let sym = c(name);
@@ -2658,7 +2684,7 @@ fn write_exports(
                 }
             }
             out.push_str(&match &source {
-                Some(src) => crate::lean_export::check_items(&items, src, &mut check),
+                Some(src) => crate::lean_export::check_items(&items, src, module, &mut check),
                 None => items.clone(),
             });
             let _ = writeln!(out, "}}\n");
@@ -2702,7 +2728,7 @@ fn write_exports(
                 pending += pi.symbols.len();
                 // spec 016 FR67: a pending #[lean_export] type-checks its own glue.
                 if let Some(src) = &source {
-                    crate::lean_export::check_items(&pi.code, src, &mut check);
+                    crate::lean_export::check_items(&pi.code, src, module, &mut check);
                     continue;
                 }
                 let name = format!("{}_pending", module.replace('.', "_").to_lowercase());
@@ -2974,7 +3000,7 @@ fn write_calls(
                 if in_lean_calls {
                     lean_calls_items.push_str(&it.lean_calls());
                 }
-                if let Some((krate, module)) = storage.get(&it.symbol)
+                if let Some((krate, _)) = storage.get(&it.symbol)
                     && (in_lean_calls || globals_used.contains(&item))
                 {
                     // calls.txt may list a module twice (`Lean.Meta.Coe`): one reader each.
@@ -2983,11 +3009,7 @@ fn write_calls(
                         .or_default()
                         .entry(path.clone())
                         .or_default();
-                    let own = if is_default {
-                        it.own(module)
-                    } else {
-                        it.lean_calls()
-                    };
+                    let own = it.lean_calls();
                     if !v.contains(&own) {
                         v.push(own);
                     }
@@ -4529,9 +4551,10 @@ fn derived_exports(
     // The IR translation pass treats them as another generator's (it must not re-add them): the
     // functions and the instance objects, which the items' macros build too.
     other_gen.extend(covered.keys().cloned());
+    // Per crate, per (lean-types module path, Lean module of the declarations): the items.
     let mut derived_lines: std::collections::BTreeMap<
         &str,
-        std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+        std::collections::BTreeMap<(String, String), std::collections::BTreeSet<String>>,
     > = Default::default();
     // Each covered declaration's item is listed in the section of the crate that swaps its
     // declaration's module, whichever pass would have written it.
@@ -4552,9 +4575,38 @@ fn derived_exports(
         derived_lines
             .entry(c)
             .or_default()
-            .entry(format!("derived ::lean_types::{rel}"))
+            .entry((format!("derived ::lean_types::{rel}"), module.clone()))
             .or_default()
             .insert(ty.clone());
+    }
+    // An item instantiates all its declarations at once: they must share one module (its
+    // constants name it, spec 016 FR67).
+    {
+        let mut modules: std::collections::BTreeMap<&str, std::collections::BTreeSet<&str>> =
+            Default::default();
+        for lines in derived_lines.values() {
+            for ((_, m), items) in lines {
+                for t in items {
+                    modules.entry(t.as_str()).or_default().insert(m.as_str());
+                }
+            }
+        }
+        let split: Vec<String> = modules
+            .iter()
+            .filter(|(_, ms)| ms.len() > 1)
+            .map(|(t, ms)| {
+                format!(
+                    "{t} ({})",
+                    ms.iter().copied().collect::<Vec<_>>().join(", ")
+                )
+            })
+            .collect();
+        if !split.is_empty() {
+            return Err(format!(
+                "abi-gen --safe: these items' derived declarations are in several modules (spec 016 FR67): {}",
+                split.join("; ")
+            ));
+        }
     }
     for (i, decl, owner) in &plan {
         let (name, path, class, borrow) = &rows[*i];
@@ -6421,9 +6473,9 @@ fn derived_exports(
         let mut section = format!("{head}{BEGIN}\n");
         // A migrated module's line is always on: the derive always exports (a pending line would
         // define its symbols twice; the port-list reader rejects one, spec 016 FR69).
-        for (line, items) in derived_lines.get(c).into_iter().flatten() {
+        for ((line, module), items) in derived_lines.get(c).into_iter().flatten() {
             let items: Vec<String> = items.iter().map(|t| format!("{t:?}")).collect();
-            section.push_str(&format!("{line}::{{{}}}\n", items.join(", ")));
+            section.push_str(&format!("{line}::{{{}}} in {module:?}\n", items.join(", ")));
         }
         for e in &entries[c] {
             if active.contains(e.as_str()) {

@@ -113,10 +113,10 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.Format.binary32")] pub c_l_float_model_format_binary32 "Float.Model.Format.binary32" = { let v247_x_1 = nat(8); let v247_x_2 = nat(23); ctor(0, [v247_x_2.clone(), v247_x_1.clone()], 0).finish() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.Format.binary64")] pub c_l_float_model_format_binary64 "Float.Model.Format.binary64" = { let v248_x_1 = nat(11); let v248_x_2 = nat(52); ctor(0, [v248_x_2.clone(), v248_x_1.clone()], 0).finish() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.Format.he._autoParam")] pub c_l_float_model_format_he_autoparam "Float.Model.Format.he._autoParam" = { c_l_float_model_format_hm_autoparam_closed_26() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.Format.hm._autoParam")] pub c_l_float_model_format_hm_autoparam "Float.Model.Format.hm._autoParam" = { c_l_float_model_format_hm_autoparam_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.Format.binary32", module = "Init.Data.Float.Model.Format.Basic")] pub c_l_float_model_format_binary32 "Float.Model.Format.binary32" = { let v247_x_1 = nat(8); let v247_x_2 = nat(23); ctor(0, [v247_x_2.clone(), v247_x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.Format.binary64", module = "Init.Data.Float.Model.Format.Basic")] pub c_l_float_model_format_binary64 "Float.Model.Format.binary64" = { let v248_x_1 = nat(11); let v248_x_2 = nat(52); ctor(0, [v248_x_2.clone(), v248_x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.Format.he._autoParam", module = "Init.Data.Float.Model.Format.Basic")] pub c_l_float_model_format_he_autoparam "Float.Model.Format.he._autoParam" = { c_l_float_model_format_hm_autoparam_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.Format.hm._autoParam", module = "Init.Data.Float.Model.Format.Basic")] pub c_l_float_model_format_hm_autoparam "Float.Model.Format.hm._autoParam" = { c_l_float_model_format_hm_autoparam_closed_26() } }
     lean_obj::lean_const! { pub(crate) c_l_float_model_format_hm_autoparam_closed_0 "Float.Model.Format.hm._autoParam._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_float_model_format_hm_autoparam_closed_1 "Float.Model.Format.hm._autoParam._closed_1" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_float_model_format_hm_autoparam_closed_10 "Float.Model.Format.hm._autoParam._closed_10" = { s("decide") } }

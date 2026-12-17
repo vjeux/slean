@@ -28,7 +28,10 @@ lean_obj::import! {
     pap fn lean_elab_config_eval_inst_eval_expr_apply_new_goals_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprApplyNewGoals_evalExpr___boxed" / 6;
 }
 /// `Lean.Elab.ConfigEval.instEvalExprApplyNewGoals`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprApplyNewGoals")]
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalExprApplyNewGoals",
+    module = "Lean.Elab.ConfigEval.MetaInstances"
+)]
 pub fn lean_elab_config_eval_inst_eval_expr_apply_new_goals() -> lean_obj::Obj {
     lean_obj::Value::into_obj(lean_elab_config_eval_inst_eval_expr_apply_new_goals_closure())
 }
@@ -52,7 +55,10 @@ lean_obj::import! {
     pap fn lean_elab_config_eval_inst_eval_expr_eta_struct_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprEtaStructMode_evalExpr___boxed" / 6;
 }
 /// `Lean.Elab.ConfigEval.instEvalExprEtaStructMode`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprEtaStructMode")]
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalExprEtaStructMode",
+    module = "Lean.Elab.ConfigEval.MetaInstances"
+)]
 pub fn lean_elab_config_eval_inst_eval_expr_eta_struct_mode() -> lean_obj::Obj {
     lean_obj::Value::into_obj(lean_elab_config_eval_inst_eval_expr_eta_struct_mode_closure())
 }
@@ -74,7 +80,10 @@ lean_obj::import! {
     pap fn lean_elab_config_eval_inst_eval_expr_occurrences_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprOccurrences_evalExpr___boxed" / 6;
 }
 /// `Lean.Elab.ConfigEval.instEvalExprOccurrences`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprOccurrences")]
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalExprOccurrences",
+    module = "Lean.Elab.ConfigEval.MetaInstances"
+)]
 pub fn lean_elab_config_eval_inst_eval_expr_occurrences() -> lean_obj::Obj {
     lean_obj::Value::into_obj(lean_elab_config_eval_inst_eval_expr_occurrences_closure())
 }
@@ -98,7 +107,10 @@ lean_obj::import! {
     pap fn lean_elab_config_eval_inst_eval_expr_transparency_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprTransparencyMode_evalExpr___boxed" / 6;
 }
 /// `Lean.Elab.ConfigEval.instEvalExprTransparencyMode`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprTransparencyMode")]
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalExprTransparencyMode",
+    module = "Lean.Elab.ConfigEval.MetaInstances"
+)]
 pub fn lean_elab_config_eval_inst_eval_expr_transparency_mode() -> lean_obj::Obj {
     lean_obj::Value::into_obj(lean_elab_config_eval_inst_eval_expr_transparency_mode_closure())
 }

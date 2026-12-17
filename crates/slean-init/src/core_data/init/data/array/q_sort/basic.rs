@@ -77,7 +77,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Array.qpartition._auto_1")] pub c_l_array_qpartition_auto_1 "Array.qpartition._auto_1" = { c_l_array_qpartition_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Array.qpartition._auto_1", module = "Init.Data.Array.QSort.Basic")] pub c_l_array_qpartition_auto_1 "Array.qpartition._auto_1" = { c_l_array_qpartition_auto_1_closed_26() } }
     lean_obj::lean_const! { pub(crate) c_l_array_qpartition_auto_1_closed_0 "Array.qpartition._auto_1._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_array_qpartition_auto_1_closed_1 "Array.qpartition._auto_1._closed_1" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_array_qpartition_auto_1_closed_10 "Array.qpartition._auto_1._closed_10" = { s("omega") } }
@@ -140,9 +140,9 @@ pub mod lean_consts {
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
     lean_obj::lean_const! { pub(crate) c_l_array_qpartition_auto_1_closed_9 "Array.qpartition._auto_1._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Array.qpartition._auto_3")] pub c_l_array_qpartition_auto_3 "Array.qpartition._auto_3" = { c_l_array_qpartition_auto_1_closed_26() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Array.qpartition._auto_5")] pub c_l_array_qpartition_auto_5 "Array.qpartition._auto_5" = { c_l_array_qpartition_auto_1_closed_26() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Array.qsort._auto_1")] pub c_l_array_qsort_auto_1 "Array.qsort._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Array.qpartition._auto_3", module = "Init.Data.Array.QSort.Basic")] pub c_l_array_qpartition_auto_3 "Array.qpartition._auto_3" = { c_l_array_qpartition_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Array.qpartition._auto_5", module = "Init.Data.Array.QSort.Basic")] pub c_l_array_qpartition_auto_5 "Array.qpartition._auto_5" = { c_l_array_qpartition_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Array.qsort._auto_1", module = "Init.Data.Array.QSort.Basic")] pub c_l_array_qsort_auto_1 "Array.qsort._auto_1" = {
         let v52_x_1 = s(")");
         let v53_x_1 = f_l_lean_mkatom(v52_x_1.clone());
         let v48_x_1 = c_l_array_qsort_auto_1_closed_30();
@@ -242,16 +242,16 @@ pub mod lean_consts {
         ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_array_qsort_auto_1_closed_4 "Array.qsort._auto_1._closed_4" = { s("Term") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_2")] pub c_l_private_init_data_array_qsort_basic_0_array_qpartition_auto_2 "_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_2" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_2", module = "Init.Data.Array.QSort.Basic")] pub c_l_private_init_data_array_qsort_basic_0_array_qpartition_auto_2 "_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_2" = {
         c_l_array_qpartition_auto_1_closed_26()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_4")] pub c_l_private_init_data_array_qsort_basic_0_array_qpartition_auto_4 "_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_4" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_4", module = "Init.Data.Array.QSort.Basic")] pub c_l_private_init_data_array_qsort_basic_0_array_qpartition_auto_4 "_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_4" = {
         c_l_array_qpartition_auto_1_closed_26()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_6")] pub c_l_private_init_data_array_qsort_basic_0_array_qpartition_auto_6 "_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_6" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_6", module = "Init.Data.Array.QSort.Basic")] pub c_l_private_init_data_array_qsort_basic_0_array_qpartition_auto_6 "_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_6" = {
         c_l_array_qpartition_auto_1_closed_26()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_2")] pub c_l_private_init_data_array_qsort_basic_0_array_qsort_auto_2 "_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_2" = { c_l_array_qpartition_auto_1_closed_26() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_4")] pub c_l_private_init_data_array_qsort_basic_0_array_qsort_auto_4 "_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_4" = { c_l_array_qpartition_auto_1_closed_26() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_6")] pub c_l_private_init_data_array_qsort_basic_0_array_qsort_auto_6 "_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_6" = { c_l_array_qpartition_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_2", module = "Init.Data.Array.QSort.Basic")] pub c_l_private_init_data_array_qsort_basic_0_array_qsort_auto_2 "_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_2" = { c_l_array_qpartition_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_4", module = "Init.Data.Array.QSort.Basic")] pub c_l_private_init_data_array_qsort_basic_0_array_qsort_auto_4 "_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_4" = { c_l_array_qpartition_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_6", module = "Init.Data.Array.QSort.Basic")] pub c_l_private_init_data_array_qsort_basic_0_array_qsort_auto_6 "_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_6" = { c_l_array_qpartition_auto_1_closed_26() } }
 }

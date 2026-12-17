@@ -1178,7 +1178,8 @@ pub fn entry_mk_default_split_info(m: &mut GrindM<'_>, e: Expr) -> Res<SplitInfo
 
 /// `forbiddenSplitTypes` (private): ``[``Eq, ``HEq, ``True, ``False]``, built once.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.forbiddenSplitTypes"
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.forbiddenSplitTypes",
+    module = "Lean.Meta.Tactic.Grind.Internalize"
 )]
 pub fn forbidden_split_types() -> List<Name> {
     static V: lean_obj::LeanLazy<List<Name>> = lean_obj::LeanLazy::new(|| {

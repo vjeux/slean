@@ -4434,7 +4434,10 @@ fn deferred_run(
 }
 
 /// `failedToInferDefTypeErrorName := `lean.inferDefTypeFailed`.
-#[lean_obj::lean_export("Lean.Elab.Term.failedToInferDefTypeErrorName")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.failedToInferDefTypeErrorName",
+    module = "Lean.Elab.MutualDef"
+)]
 pub fn failed_to_infer_def_type_error_name() -> Name {
     name_of(&["lean", "inferDefTypeFailed"])
 }
@@ -4541,7 +4544,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instTypeNameAsyncBodyInfo")] pub c_l_lean_elab_term_insttypenameasyncbodyinfo "Lean.Elab.Term.instTypeNameAsyncBodyInfo" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instTypeNameAsyncBodyInfo", module = "Lean.Elab.MutualDef")] pub c_l_lean_elab_term_insttypenameasyncbodyinfo "Lean.Elab.Term.instTypeNameAsyncBodyInfo" = {
         let v562_x_1 = s("AsyncBodyInfo");
         let v562_x_2 = s("Term");
         let v562_x_3 = s("Elab");

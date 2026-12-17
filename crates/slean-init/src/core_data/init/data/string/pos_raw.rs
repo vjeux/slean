@@ -103,12 +103,12 @@ pub mod lean_consts {
         pap fn p_l_string_insthsubraw_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_String_instHSubRaw___lam__0___boxed" / 2;
         pap fn p_l_string_insthsubrawchar_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_String_instHSubRawChar___lam__0___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.instHAddCharRaw")] pub c_l_string_insthaddcharraw "String.instHAddCharRaw" = { obj(p_l_string_insthaddcharraw_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.instHAddRaw")] pub c_l_string_insthaddraw "String.instHAddRaw" = { obj(p_l_string_insthaddraw_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.instHAddRaw_1")] pub c_l_string_insthaddraw_1 "String.instHAddRaw_1" = { obj(p_l_string_insthaddraw_1_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.instHAddRawChar")] pub c_l_string_insthaddrawchar "String.instHAddRawChar" = { obj(p_l_string_insthaddrawchar_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.instHSubRaw")] pub c_l_string_insthsubraw "String.instHSubRaw" = { obj(p_l_string_insthsubraw_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.instHSubRawChar")] pub c_l_string_insthsubrawchar "String.instHSubRawChar" = { obj(p_l_string_insthsubrawchar_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.instLERaw")] pub c_l_string_instleraw "String.instLERaw" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.instLTRaw")] pub c_l_string_instltraw "String.instLTRaw" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instHAddCharRaw", module = "Init.Data.String.PosRaw")] pub c_l_string_insthaddcharraw "String.instHAddCharRaw" = { obj(p_l_string_insthaddcharraw_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instHAddRaw", module = "Init.Data.String.PosRaw")] pub c_l_string_insthaddraw "String.instHAddRaw" = { obj(p_l_string_insthaddraw_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instHAddRaw_1", module = "Init.Data.String.PosRaw")] pub c_l_string_insthaddraw_1 "String.instHAddRaw_1" = { obj(p_l_string_insthaddraw_1_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instHAddRawChar", module = "Init.Data.String.PosRaw")] pub c_l_string_insthaddrawchar "String.instHAddRawChar" = { obj(p_l_string_insthaddrawchar_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instHSubRaw", module = "Init.Data.String.PosRaw")] pub c_l_string_insthsubraw "String.instHSubRaw" = { obj(p_l_string_insthsubraw_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instHSubRawChar", module = "Init.Data.String.PosRaw")] pub c_l_string_insthsubrawchar "String.instHSubRawChar" = { obj(p_l_string_insthsubrawchar_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instLERaw", module = "Init.Data.String.PosRaw")] pub c_l_string_instleraw "String.instLERaw" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instLTRaw", module = "Init.Data.String.PosRaw")] pub c_l_string_instltraw "String.instLTRaw" = { boxed(0) } }
 }

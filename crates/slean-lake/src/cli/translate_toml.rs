@@ -455,7 +455,10 @@ lean_obj::import! {
 }
 
 /// `instBEqFilePath_lake` (the local `BEq FilePath`: `a.normalize == b.normalize`).
-#[lean_obj::lean_export("_private.Lake.CLI.Translate.Toml.0.Lake.instBEqFilePath_lake")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Toml.0.Lake.instBEqFilePath_lake",
+    module = "Lake.CLI.Translate.Toml"
+)]
 pub fn inst_beq_file_path() -> Obj {
     beq_file_path_lam().into_obj()
 }
@@ -479,13 +482,19 @@ pub fn inst_encode_field_of_to_toml(_name: &Name, inst: &Obj) -> Obj {
 }
 
 /// `instToTomlPartialBuildKey` (`toToml k := k.toString`).
-#[lean_obj::lean_export("_private.Lake.CLI.Translate.Toml.0.Lake.instToTomlPartialBuildKey")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Toml.0.Lake.instToTomlPartialBuildKey",
+    module = "Lake.CLI.Translate.Toml"
+)]
 pub fn inst_to_toml_partial_build_key() -> Obj {
     to_toml_partial_build_key_lam().into_obj()
 }
 
 /// `instToTomlStrPatDescr` (`⟨StrPatDescr.toToml⟩`).
-#[lean_obj::lean_export("_private.Lake.CLI.Translate.Toml.0.Lake.instToTomlStrPatDescr")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Toml.0.Lake.instToTomlStrPatDescr",
+    module = "Lake.CLI.Translate.Toml"
+)]
 pub fn inst_to_toml_str_pat_descr() -> Obj {
     str_pat_descr_to_toml_pap().into_obj()
 }
@@ -498,7 +507,10 @@ pub fn inst_to_toml_target() -> Obj {
 }
 
 /// `instToToml?PathPatDescr` (`⟨PathPatDescr.toToml?⟩`).
-#[lean_obj::lean_export("_private.Lake.CLI.Translate.Toml.0.Lake.instToToml?PathPatDescr")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Toml.0.Lake.instToToml?PathPatDescr",
+    module = "Lake.CLI.Translate.Toml"
+)]
 pub fn inst_to_toml_q_path_pat_descr() -> Obj {
     path_pat_descr_to_toml_q_pap().into_obj()
 }
@@ -585,12 +597,12 @@ pub mod lean_consts {
         pap fn p_l_lake_insttotomlleanver_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlLeanVer___lam__0" / 1;
         pap fn p_l_lake_toml_encodeleanoptionvalue_0() -> lean_obj::closure::Closure = "l_Lake_Toml_encodeLeanOptionValue" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instSmartInsertBackend")] pub c_l_lake_instsmartinsertbackend "Lake.instSmartInsertBackend" = { obj(p_l_lake_instsmartinsertbackend_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlArrayLeanOption")] pub c_l_lake_insttotomlarrayleanoption "Lake.instToTomlArrayLeanOption" = { obj(p_l_lake_insttotomlarrayleanoption_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlBackend")] pub c_l_lake_insttotomlbackend "Lake.instToTomlBackend" = { obj(p_l_lake_insttotomlbackend_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlBuildType")] pub c_l_lake_insttotomlbuildtype "Lake.instToTomlBuildType" = { obj(p_l_lake_insttotomlbuildtype_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlDependency")] pub c_l_lake_insttotomldependency "Lake.instToTomlDependency" = { obj(p_l_lake_insttotomldependency_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlGlob")] pub c_l_lake_insttotomlglob "Lake.instToTomlGlob" = { obj(p_l_lake_insttotomlglob_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlLeanOptionValue")] pub c_l_lake_insttotomlleanoptionvalue "Lake.instToTomlLeanOptionValue" = { obj(p_l_lake_toml_encodeleanoptionvalue_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlLeanVer")] pub c_l_lake_insttotomlleanver "Lake.instToTomlLeanVer" = { obj(p_l_lake_insttotomlleanver_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instSmartInsertBackend", module = "Lake.CLI.Translate.Toml")] pub c_l_lake_instsmartinsertbackend "Lake.instSmartInsertBackend" = { obj(p_l_lake_instsmartinsertbackend_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlArrayLeanOption", module = "Lake.CLI.Translate.Toml")] pub c_l_lake_insttotomlarrayleanoption "Lake.instToTomlArrayLeanOption" = { obj(p_l_lake_insttotomlarrayleanoption_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlBackend", module = "Lake.CLI.Translate.Toml")] pub c_l_lake_insttotomlbackend "Lake.instToTomlBackend" = { obj(p_l_lake_insttotomlbackend_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlBuildType", module = "Lake.CLI.Translate.Toml")] pub c_l_lake_insttotomlbuildtype "Lake.instToTomlBuildType" = { obj(p_l_lake_insttotomlbuildtype_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlDependency", module = "Lake.CLI.Translate.Toml")] pub c_l_lake_insttotomldependency "Lake.instToTomlDependency" = { obj(p_l_lake_insttotomldependency_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlGlob", module = "Lake.CLI.Translate.Toml")] pub c_l_lake_insttotomlglob "Lake.instToTomlGlob" = { obj(p_l_lake_insttotomlglob_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlLeanOptionValue", module = "Lake.CLI.Translate.Toml")] pub c_l_lake_insttotomlleanoptionvalue "Lake.instToTomlLeanOptionValue" = { obj(p_l_lake_toml_encodeleanoptionvalue_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlLeanVer", module = "Lake.CLI.Translate.Toml")] pub c_l_lake_insttotomlleanver "Lake.instToTomlLeanVer" = { obj(p_l_lake_insttotomlleanver_lam_0_0()) } }
 }

@@ -1459,34 +1459,50 @@ lean_obj::import! {
 
 /// `Formatter.instCoeFormatterAliasValue` (`src/Lean/PrettyPrinter/Formatter.lean`): `coe :=
 /// AliasValue.const`.
-#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.instCoeFormatterAliasValue")]
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Formatter.instCoeFormatterAliasValue",
+    module = "Lean.PrettyPrinter.Formatter"
+)]
 pub fn inst_coe_formatter_alias_value() -> lean_obj::Obj {
     lean_obj::Value::into_obj(coe_formatter_const_pap())
 }
 /// `Formatter.instCoeForallFormatterAliasValue`: `coe := AliasValue.unary`.
-#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.instCoeForallFormatterAliasValue")]
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Formatter.instCoeForallFormatterAliasValue",
+    module = "Lean.PrettyPrinter.Formatter"
+)]
 pub fn inst_coe_forall_formatter_alias_value() -> lean_obj::Obj {
     lean_obj::Value::into_obj(coe_formatter_unary_pap())
 }
 /// `Formatter.instCoeForallForallFormatterAliasValue`: `coe := AliasValue.binary`.
-#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.instCoeForallForallFormatterAliasValue")]
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Formatter.instCoeForallForallFormatterAliasValue",
+    module = "Lean.PrettyPrinter.Formatter"
+)]
 pub fn inst_coe_forall_forall_formatter_alias_value() -> lean_obj::Obj {
     lean_obj::Value::into_obj(coe_formatter_binary_pap())
 }
 /// `Parenthesizer.instCoeParenthesizerAliasValue` (`src/Lean/PrettyPrinter/Parenthesizer.lean`):
 /// `coe := AliasValue.const`.
-#[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.instCoeParenthesizerAliasValue")]
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Parenthesizer.instCoeParenthesizerAliasValue",
+    module = "Lean.PrettyPrinter.Parenthesizer"
+)]
 pub fn inst_coe_parenthesizer_alias_value() -> lean_obj::Obj {
     lean_obj::Value::into_obj(coe_parenthesizer_const_pap())
 }
 /// `Parenthesizer.instCoeForallParenthesizerAliasValue`: `coe := AliasValue.unary`.
-#[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.instCoeForallParenthesizerAliasValue")]
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Parenthesizer.instCoeForallParenthesizerAliasValue",
+    module = "Lean.PrettyPrinter.Parenthesizer"
+)]
 pub fn inst_coe_forall_parenthesizer_alias_value() -> lean_obj::Obj {
     lean_obj::Value::into_obj(coe_parenthesizer_unary_pap())
 }
 /// `Parenthesizer.instCoeForallForallParenthesizerAliasValue`: `coe := AliasValue.binary`.
 #[lean_obj::lean_export(
-    "Lean.PrettyPrinter.Parenthesizer.instCoeForallForallParenthesizerAliasValue"
+    "Lean.PrettyPrinter.Parenthesizer.instCoeForallForallParenthesizerAliasValue",
+    module = "Lean.PrettyPrinter.Parenthesizer"
 )]
 pub fn inst_coe_forall_forall_parenthesizer_alias_value() -> lean_obj::Obj {
     lean_obj::Value::into_obj(coe_parenthesizer_binary_pap())
@@ -1715,7 +1731,10 @@ pub mod entries_or_else {
         lean_obj::LeanLazy::new(|| LString::new(" [...]"));
 
     /// `OneLine.continuation`: `" [...]"`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.OneLine.continuation")]
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.OneLine.continuation",
+        module = "Lean.PrettyPrinter.Formatter"
+    )]
     pub fn one_line_continuation() -> LString {
         CONTINUATION.get().clone()
     }

@@ -1038,7 +1038,10 @@ pub fn mk_inductive_elab_descr(
     lean_src = "Lean/Elab/Inductive.lean:346",
     ordinal = "1"
 )]
-#[lean_obj::lean_export("Lean.Elab.Command.elabInductiveCommand")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Command.elabInductiveCommand",
+    module = "Lean.Elab.Inductive"
+)]
 pub fn elab_inductive_command() -> lean_types::lean::elab::mutual_inductive::InductiveElabDescr {
     mk_inductive_elab_descr(false)
 }
@@ -1049,7 +1052,10 @@ pub fn elab_inductive_command() -> lean_types::lean::elab::mutual_inductive::Ind
     decl = "Lean.Elab.Command.elabCoinductiveCommand",
     lean_src = "Lean/Elab/Inductive.lean:349"
 )]
-#[lean_obj::lean_export("Lean.Elab.Command.elabCoinductiveCommand")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Command.elabCoinductiveCommand",
+    module = "Lean.Elab.Inductive"
+)]
 pub fn elab_coinductive_command() -> lean_types::lean::elab::mutual_inductive::InductiveElabDescr {
     mk_inductive_elab_descr(true)
 }

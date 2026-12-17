@@ -228,7 +228,7 @@ pub fn lake_inst_repr_std_ver_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean
         x_34) } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lake.instReprToolchainVer`, from its IR.
-#[lean_obj::lean_export("Lake.instReprToolchainVer")]
+#[lean_obj::lean_export("Lake.instReprToolchainVer", module = "Lake.Util.Version")]
 pub fn lake_inst_repr_toolchain_ver() -> lean_obj::Obj {
     K_L_LAKE_INSTREPRTOOLCHAINVER.get().clone()
 }

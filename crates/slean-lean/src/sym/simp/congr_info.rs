@@ -205,7 +205,8 @@ lean_obj::import! {
 
 /// `instToMessageDataCongrInfo` (private): `⟨CongrInfo.toMessageData⟩`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.instToMessageDataCongrInfo"
+    "_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.instToMessageDataCongrInfo",
+    module = "Lean.Meta.Sym.Simp.CongrInfo"
 )]
 pub fn inst_to_message_data_congr_info() -> lean_obj::Obj {
     lean_obj::Value::into_obj(to_message_data_pap())

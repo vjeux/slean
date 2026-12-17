@@ -406,7 +406,10 @@ lean_obj::import! {
 }
 
 /// `instBEqTheorem`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.instBEqTheorem")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Simp.instBEqTheorem",
+    module = "Lean.Meta.Sym.Simp.Theorems"
+)]
 pub fn inst_beq_theorem() -> lean_obj::Obj {
     lean_obj::Value::into_obj(beq_theorem_pap())
 }

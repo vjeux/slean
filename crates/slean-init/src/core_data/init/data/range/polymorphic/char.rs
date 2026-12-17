@@ -34,12 +34,12 @@ pub mod lean_consts {
         pap fn p_l_char_succ_x3f_boxed_0() -> lean_obj::closure::Closure = "l_Char_succ_x3f___boxed" / 1;
         pap fn p_l_char_succmany_x3f_boxed_0() -> lean_obj::closure::Closure = "l_Char_succMany_x3f___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Char.instHasSize")] pub c_l_char_insthassize "Char.instHasSize" = { obj(p_l_char_insthassize_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Char.instHasSize_1")] pub c_l_char_insthassize_1 "Char.instHasSize_1" = { obj(p_l_char_insthassize_1_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Char.instHasSize_2")] pub c_l_char_insthassize_2 "Char.instHasSize_2" = { obj(p_l_char_insthassize_2_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Char.instLeast?")] pub c_l_char_instleast_x3f "Char.instLeast?" = { let v154_x_1 = c_l_char_instleast_x3f_closed_0_boxed_const_1(); ctor(1, [v154_x_1.clone()], 0).finish() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Char.instLeast?._closed_0._boxed_const_1")] pub c_l_char_instleast_x3f_closed_0_boxed_const_1 "Char.instLeast?._closed_0._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Char.instUpwardEnumerable")] pub c_l_char_instupwardenumerable "Char.instUpwardEnumerable" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.instHasSize", module = "Init.Data.Range.Polymorphic.Char")] pub c_l_char_insthassize "Char.instHasSize" = { obj(p_l_char_insthassize_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.instHasSize_1", module = "Init.Data.Range.Polymorphic.Char")] pub c_l_char_insthassize_1 "Char.instHasSize_1" = { obj(p_l_char_insthassize_1_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.instHasSize_2", module = "Init.Data.Range.Polymorphic.Char")] pub c_l_char_insthassize_2 "Char.instHasSize_2" = { obj(p_l_char_insthassize_2_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.instLeast?", module = "Init.Data.Range.Polymorphic.Char")] pub c_l_char_instleast_x3f "Char.instLeast?" = { let v154_x_1 = c_l_char_instleast_x3f_closed_0_boxed_const_1(); ctor(1, [v154_x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.instLeast?._closed_0._boxed_const_1", module = "Init.Data.Range.Polymorphic.Char")] pub c_l_char_instleast_x3f_closed_0_boxed_const_1 "Char.instLeast?._closed_0._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.instUpwardEnumerable", module = "Init.Data.Range.Polymorphic.Char")] pub c_l_char_instupwardenumerable "Char.instUpwardEnumerable" = {
         let v157_x_1 = obj(p_l_char_succmany_x3f_boxed_0());
         let v157_x_2 = obj(p_l_char_succ_x3f_boxed_0());
         ctor(0, [v157_x_2.clone(), v157_x_1.clone()], 0).finish()

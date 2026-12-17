@@ -512,7 +512,10 @@ pub mod entries {
     }
 
     /// `instMonadFVarSubstSimpMPureFalse`: its `getSubst` (a closed term; a one-method class).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.instMonadFVarSubstSimpMPureFalse")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.instMonadFVarSubstSimpMPureFalse",
+        module = "Lean.Compiler.LCNF.Simp.SimpM"
+    )]
     pub fn inst_monad_fvar_subst_simp_m_pure_false() -> lean_obj::Obj {
         inst_paps::get_subst().into_obj()
     }
@@ -528,7 +531,10 @@ pub mod entries {
     }
 
     /// `instMonadFVarSubstStateSimpMPure`: its `modifySubst` (a closed term; a one-method class).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.instMonadFVarSubstStateSimpMPure")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.instMonadFVarSubstStateSimpMPure",
+        module = "Lean.Compiler.LCNF.Simp.SimpM"
+    )]
     pub fn inst_monad_fvar_subst_state_simp_m_pure() -> lean_obj::Obj {
         inst_paps::modify_subst().into_obj()
     }
@@ -569,7 +575,7 @@ pub mod lean_consts {
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.instMonadSimpM")] pub c_l_lean_compiler_lcnf_simp_instmonadsimpm "Lean.Compiler.LCNF.Simp.instMonadSimpM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.instMonadSimpM", module = "Lean.Compiler.LCNF.Simp.SimpM")] pub c_l_lean_compiler_lcnf_simp_instmonadsimpm "Lean.Compiler.LCNF.Simp.instMonadSimpM" = {
         let v82_x_1 = f_l_instmonadeio_redarg();
         let x_1 = f_l_statereft_x27_instmonad_redarg(v82_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();

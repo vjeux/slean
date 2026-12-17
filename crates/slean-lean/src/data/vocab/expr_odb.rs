@@ -576,56 +576,56 @@ pub mod inst_entries {
         uint64_dec_eq_pap().into_obj()
     }
     /// `instance : BEq ExprStructEq := ⟨ExprStructEq.beq⟩`.
-    #[lean_obj::lean_export("Lean.ExprStructEq.instBEq")]
+    #[lean_obj::lean_export("Lean.ExprStructEq.instBEq", module = "Lean.Expr")]
     pub fn expr_struct_eq_inst_beq() -> lean_obj::Obj {
         expr_struct_eq_beq_pap().into_obj()
     }
     /// `instance : Hashable ExprStructEq := ⟨ExprStructEq.hash⟩`.
-    #[lean_obj::lean_export("Lean.ExprStructEq.instHashable")]
+    #[lean_obj::lean_export("Lean.ExprStructEq.instHashable", module = "Lean.Expr")]
     pub fn expr_struct_eq_inst_hashable() -> lean_obj::Obj {
         expr_struct_eq_hash_pap().into_obj()
     }
     /// `instance : ToString ExprStructEq := ⟨fun e => toString e.val⟩` (`Expr.dbgToString`).
-    #[lean_obj::lean_export("Lean.ExprStructEq.instToString")]
+    #[lean_obj::lean_export("Lean.ExprStructEq.instToString", module = "Lean.Expr")]
     pub fn expr_struct_eq_inst_to_string() -> lean_obj::Obj {
         expr_dbg_to_string_pap().into_obj()
     }
     /// `instance : BEq Expr where beq := Expr.eqv`.
-    #[lean_obj::lean_export("Lean.Expr.instBEq")]
+    #[lean_obj::lean_export("Lean.Expr.instBEq", module = "Lean.Expr")]
     pub fn expr_inst_beq() -> lean_obj::Obj {
         expr_eqv_pap().into_obj()
     }
     /// `instance : ToString Expr := ⟨Expr.dbgToString⟩`.
-    #[lean_obj::lean_export("Lean.Expr.instToString")]
+    #[lean_obj::lean_export("Lean.Expr.instToString", module = "Lean.Expr")]
     pub fn expr_inst_to_string() -> lean_obj::Obj {
         expr_dbg_to_string_pap().into_obj()
     }
 
     /// `instance : Singleton FVarId FVarIdSet`: its function's closure (the `_lam_0` vocab::expr ports).
-    #[lean_obj::lean_export("Lean.instSingletonFVarIdFVarIdSet")]
+    #[lean_obj::lean_export("Lean.instSingletonFVarIdFVarIdSet", module = "Lean.Expr")]
     pub fn inst_singleton_fvar_id_set() -> lean_obj::Obj {
         singleton_fvar_id_set_lam_0_pap().into_obj()
     }
 
     /// The empty `FVarIdSet`/`MVarIdSet` (`Std.TreeSet`'s `.leaf`, constructor 1), the value of
     /// their `EmptyCollection` and `Inhabited` instances and those instances' `_aux_1`.
-    #[lean_obj::lean_export("Lean.instInhabitedMVarIdSet._aux_1")]
-    #[lean_obj::lean_export("Lean.instInhabitedMVarIdSet")]
-    #[lean_obj::lean_export("Lean.instInhabitedFVarIdSet._aux_1")]
-    #[lean_obj::lean_export("Lean.instInhabitedFVarIdSet")]
-    #[lean_obj::lean_export("Lean.instEmptyCollectionMVarIdSet._aux_1")]
-    #[lean_obj::lean_export("Lean.instEmptyCollectionMVarIdSet")]
-    #[lean_obj::lean_export("Lean.instEmptyCollectionFVarIdSet._aux_1")]
-    #[lean_obj::lean_export("Lean.instEmptyCollectionFVarIdSet")]
+    #[lean_obj::lean_export("Lean.instInhabitedMVarIdSet._aux_1", module = "Lean.Expr")]
+    #[lean_obj::lean_export("Lean.instInhabitedMVarIdSet", module = "Lean.Expr")]
+    #[lean_obj::lean_export("Lean.instInhabitedFVarIdSet._aux_1", module = "Lean.Expr")]
+    #[lean_obj::lean_export("Lean.instInhabitedFVarIdSet", module = "Lean.Expr")]
+    #[lean_obj::lean_export("Lean.instEmptyCollectionMVarIdSet._aux_1", module = "Lean.Expr")]
+    #[lean_obj::lean_export("Lean.instEmptyCollectionMVarIdSet", module = "Lean.Expr")]
+    #[lean_obj::lean_export("Lean.instEmptyCollectionFVarIdSet._aux_1", module = "Lean.Expr")]
+    #[lean_obj::lean_export("Lean.instEmptyCollectionFVarIdSet", module = "Lean.Expr")]
     pub fn empty_id_set() -> lean_obj::Obj {
         lean_obj::Obj::boxed(1)
     }
     /// The empty `FVarIdHashSet` (`Std.HashSet.empty`: size 0, 16 empty buckets), the value of
     /// its `EmptyCollection` and `Inhabited` instances and their `_aux_1`.
-    #[lean_obj::lean_export("Lean.instInhabitedFVarIdHashSet._aux_1")]
-    #[lean_obj::lean_export("Lean.instInhabitedFVarIdHashSet")]
-    #[lean_obj::lean_export("Lean.instEmptyCollectionFVarIdHashSet._aux_1")]
-    #[lean_obj::lean_export("Lean.instEmptyCollectionFVarIdHashSet")]
+    #[lean_obj::lean_export("Lean.instInhabitedFVarIdHashSet._aux_1", module = "Lean.Expr")]
+    #[lean_obj::lean_export("Lean.instInhabitedFVarIdHashSet", module = "Lean.Expr")]
+    #[lean_obj::lean_export("Lean.instEmptyCollectionFVarIdHashSet._aux_1", module = "Lean.Expr")]
+    #[lean_obj::lean_export("Lean.instEmptyCollectionFVarIdHashSet", module = "Lean.Expr")]
     pub fn empty_fvar_id_hash_set() -> lean_obj::Obj {
         let buckets: lean_obj::LArray<lean_obj::Obj> =
             lean_obj::LArray::from_vec(vec![lean_obj::Obj::boxed(0); 16]);
@@ -641,13 +641,13 @@ pub mod inst_entries {
 /// Port entries of `Expr.Data`'s instances (src/Lean/Expr.lean).
 pub mod data_inst_entries {
     /// `instance : Inhabited Expr.Data := inferInstanceAs (Inhabited UInt64)` (and its `_aux_1`): 0.
-    #[lean_obj::lean_export("Lean.instInhabitedData_1._aux_1")]
-    #[lean_obj::lean_export("Lean.instInhabitedData_1")]
+    #[lean_obj::lean_export("Lean.instInhabitedData_1._aux_1", module = "Lean.Expr")]
+    #[lean_obj::lean_export("Lean.instInhabitedData_1", module = "Lean.Expr")]
     pub fn inst_inhabited_data() -> u64 {
         0
     }
     /// `instance : BEq Expr.Data where beq (a b : UInt64) := a == b`: `UInt64.decEq`'s closure.
-    #[lean_obj::lean_export("Lean.instBEqData_1")]
+    #[lean_obj::lean_export("Lean.instBEqData_1", module = "Lean.Expr")]
     pub fn inst_beq_data() -> lean_obj::Obj {
         super::inst_entries::uint64_dec_eq_closure()
     }

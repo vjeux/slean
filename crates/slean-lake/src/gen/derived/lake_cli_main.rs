@@ -9,7 +9,10 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig`, from its IR.
-#[lean_obj::lean_export("_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig",
+    module = "Lake.CLI.Main"
+)]
 pub fn _private_lake_cli_main_0_lake_lake_inst_to_json_reservoir_config() -> lean_obj::Obj {
     K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG.get().clone()
 }

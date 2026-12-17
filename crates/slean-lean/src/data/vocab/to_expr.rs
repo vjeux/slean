@@ -566,31 +566,31 @@ pub mod insts {
         };
     }
     instances! {
-        INST_BOOL, #[lean_obj::lean_export("Lean.instToExprBool")] inst_to_expr_bool = bool_lam_pap, T_BOOL;
-        INST_CHAR, #[lean_obj::lean_export("Lean.instToExprChar")] inst_to_expr_char = char_lam_pap, T_CHAR;
-        INST_UNIT, #[lean_obj::lean_export("Lean.instToExprUnit")] inst_to_expr_unit = unit_lam_pap, T_UNIT;
-        INST_NAT, #[lean_obj::lean_export("Lean.instToExprNat")] inst_to_expr_nat = mk_nat_lit_pap, T_NAT;
-        INST_STRING, #[lean_obj::lean_export("Lean.instToExprString")] inst_to_expr_string = mk_str_lit_pap, T_STRING;
-        INST_NAME, #[lean_obj::lean_export("Lean.instToExprName")] inst_to_expr_name = name_to_expr_pap, T_NAME;
-        INST_FVAR_ID, #[lean_obj::lean_export("Lean.instToExprFVarId")] inst_to_expr_fvar_id = fvar_id_lam_pap, T_FVAR_ID;
-        INST_LITERAL, #[lean_obj::lean_export("Lean.instToExprLiteral")] inst_to_expr_literal = literal_lam_pap, T_LITERAL;
-        INST_FILE_PATH, #[lean_obj::lean_export("Lean.instToExprFilePath")] inst_to_expr_file_path = file_path_lam_pap, T_FILE_PATH;
-        INST_UINT8, #[lean_obj::lean_export("Lean.instToExprUInt8")] inst_to_expr_uint8 = uint8_lam_pap, T_UINT8;
-        INST_UINT16, #[lean_obj::lean_export("Lean.instToExprUInt16")] inst_to_expr_uint16 = uint16_lam_pap, T_UINT16;
-        INST_UINT32, #[lean_obj::lean_export("Lean.instToExprUInt32")] inst_to_expr_uint32 = uint32_lam_pap, T_UINT32;
-        INST_UINT64, #[lean_obj::lean_export("Lean.instToExprUInt64")] inst_to_expr_uint64 = uint64_lam_pap, T_UINT64;
-        INST_USIZE, #[lean_obj::lean_export("Lean.instToExprUSize")] inst_to_expr_usize = usize_lam_pap, T_USIZE;
-        INST_INT, #[lean_obj::lean_export("Lean.instToExprInt")] inst_to_expr_int = int_lam_pap, T_INT;
-        INST_INT8, #[lean_obj::lean_export("Lean.instToExprInt8")] inst_to_expr_int8 = int8_lam_pap, T_INT8;
-        INST_INT16, #[lean_obj::lean_export("Lean.instToExprInt16")] inst_to_expr_int16 = int16_lam_pap, T_INT16;
-        INST_INT32, #[lean_obj::lean_export("Lean.instToExprInt32")] inst_to_expr_int32 = int32_lam_pap, T_INT32;
-        INST_INT64, #[lean_obj::lean_export("Lean.instToExprInt64")] inst_to_expr_int64 = int64_lam_pap, T_INT64;
-        INST_ISIZE, #[lean_obj::lean_export("Lean.instToExprISize")] inst_to_expr_isize = isize_lam_pap, T_ISIZE;
+        INST_BOOL, #[lean_obj::lean_export("Lean.instToExprBool", module = "Lean.ToExpr")] inst_to_expr_bool = bool_lam_pap, T_BOOL;
+        INST_CHAR, #[lean_obj::lean_export("Lean.instToExprChar", module = "Lean.ToExpr")] inst_to_expr_char = char_lam_pap, T_CHAR;
+        INST_UNIT, #[lean_obj::lean_export("Lean.instToExprUnit", module = "Lean.ToExpr")] inst_to_expr_unit = unit_lam_pap, T_UNIT;
+        INST_NAT, #[lean_obj::lean_export("Lean.instToExprNat", module = "Lean.ToExpr")] inst_to_expr_nat = mk_nat_lit_pap, T_NAT;
+        INST_STRING, #[lean_obj::lean_export("Lean.instToExprString", module = "Lean.ToExpr")] inst_to_expr_string = mk_str_lit_pap, T_STRING;
+        INST_NAME, #[lean_obj::lean_export("Lean.instToExprName", module = "Lean.ToExpr")] inst_to_expr_name = name_to_expr_pap, T_NAME;
+        INST_FVAR_ID, #[lean_obj::lean_export("Lean.instToExprFVarId", module = "Lean.ToExpr")] inst_to_expr_fvar_id = fvar_id_lam_pap, T_FVAR_ID;
+        INST_LITERAL, #[lean_obj::lean_export("Lean.instToExprLiteral", module = "Lean.ToExpr")] inst_to_expr_literal = literal_lam_pap, T_LITERAL;
+        INST_FILE_PATH, #[lean_obj::lean_export("Lean.instToExprFilePath", module = "Lean.ToExpr")] inst_to_expr_file_path = file_path_lam_pap, T_FILE_PATH;
+        INST_UINT8, #[lean_obj::lean_export("Lean.instToExprUInt8", module = "Lean.ToExpr")] inst_to_expr_uint8 = uint8_lam_pap, T_UINT8;
+        INST_UINT16, #[lean_obj::lean_export("Lean.instToExprUInt16", module = "Lean.ToExpr")] inst_to_expr_uint16 = uint16_lam_pap, T_UINT16;
+        INST_UINT32, #[lean_obj::lean_export("Lean.instToExprUInt32", module = "Lean.ToExpr")] inst_to_expr_uint32 = uint32_lam_pap, T_UINT32;
+        INST_UINT64, #[lean_obj::lean_export("Lean.instToExprUInt64", module = "Lean.ToExpr")] inst_to_expr_uint64 = uint64_lam_pap, T_UINT64;
+        INST_USIZE, #[lean_obj::lean_export("Lean.instToExprUSize", module = "Lean.ToExpr")] inst_to_expr_usize = usize_lam_pap, T_USIZE;
+        INST_INT, #[lean_obj::lean_export("Lean.instToExprInt", module = "Lean.ToExpr")] inst_to_expr_int = int_lam_pap, T_INT;
+        INST_INT8, #[lean_obj::lean_export("Lean.instToExprInt8", module = "Lean.ToExpr")] inst_to_expr_int8 = int8_lam_pap, T_INT8;
+        INST_INT16, #[lean_obj::lean_export("Lean.instToExprInt16", module = "Lean.ToExpr")] inst_to_expr_int16 = int16_lam_pap, T_INT16;
+        INST_INT32, #[lean_obj::lean_export("Lean.instToExprInt32", module = "Lean.ToExpr")] inst_to_expr_int32 = int32_lam_pap, T_INT32;
+        INST_INT64, #[lean_obj::lean_export("Lean.instToExprInt64", module = "Lean.ToExpr")] inst_to_expr_int64 = int64_lam_pap, T_INT64;
+        INST_ISIZE, #[lean_obj::lean_export("Lean.instToExprISize", module = "Lean.ToExpr")] inst_to_expr_isize = isize_lam_pap, T_ISIZE;
     }
     /// `instToExprPreresolved`: its lambda over `instToExprString`.
     static INST_PRERESOLVED: LeanLazy<Obj> =
         LeanLazy::new(|| inst(preresolved_lam_pap(inst_to_expr_string()), &T_PRERESOLVED));
-    #[lean_obj::lean_export("Lean.instToExprPreresolved")]
+    #[lean_obj::lean_export("Lean.instToExprPreresolved", module = "Lean.ToExpr")]
     pub fn inst_to_expr_preresolved() -> Obj {
         INST_PRERESOLVED.get().clone()
     }
@@ -915,7 +915,7 @@ pub mod rat_inst {
         LeanLazy::new(|| ToExpr::<Obj>::mk(lam_0_pap().into_obj(), C_RAT.get().clone()));
 
     /// `instToExprRat`.
-    #[lean_obj::lean_export("Lean.instToExprRat")]
+    #[lean_obj::lean_export("Lean.instToExprRat", module = "Lean.ToExpr")]
     pub fn inst_to_expr_rat() -> ToExpr<Obj> {
         INST.get().clone()
     }

@@ -2486,7 +2486,10 @@ pub mod consts {
     }
 
     /// `Client.instToJsonRpcRef`: `toJson r := Json.mkObj [("__rpcref", toJson r.p)]`.
-    #[lean_obj::lean_export("Lean.Server.Test.Runner.Client.instToJsonRpcRef")]
+    #[lean_obj::lean_export(
+        "Lean.Server.Test.Runner.Client.instToJsonRpcRef",
+        module = "Lean.Server.Test.Runner"
+    )]
     pub fn inst_to_json_rpc_ref() -> Obj {
         Closure::from_fn(1, |a| {
             // `RpcRef` is a structure of one `USize`: the argument is that `USize`, boxed.
@@ -2507,7 +2510,10 @@ pub mod consts {
     }
 
     /// `Client.instFromJsonRpcRef`: `fromJson? j := return ⟨← j.getObjValAs? USize "__rpcref"⟩`.
-    #[lean_obj::lean_export("Lean.Server.Test.Runner.Client.instFromJsonRpcRef")]
+    #[lean_obj::lean_export(
+        "Lean.Server.Test.Runner.Client.instFromJsonRpcRef",
+        module = "Lean.Server.Test.Runner"
+    )]
     pub fn inst_from_json_rpc_ref() -> Obj {
         Closure::from_fn(1, |a| {
             let j = Json::from_obj(a.into_iter().next().expect("the JSON"));
@@ -2546,7 +2552,10 @@ pub mod consts {
 
     /// `instFromJsonPanelWidgetInstance` (a test-only instance): the id, the hash, the props (as
     /// `pure props`) and the range.
-    #[lean_obj::lean_export("Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance")]
+    #[lean_obj::lean_export(
+        "Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance",
+        module = "Lean.Server.Test.Runner"
+    )]
     pub fn inst_from_json_panel_widget_instance() -> Obj {
         Closure::from_fn(1, |a| {
             let j = Json::from_obj(a.into_iter().next().expect("the JSON"));

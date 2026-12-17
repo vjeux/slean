@@ -35,33 +35,33 @@ macro_rules! kinds {
 // Closed terms (spec 002 FR16): the syntax node kinds.
 kinds! {
     /// `Lean.choiceKind`.
-    #[lean_obj::lean_export("Lean.choiceKind")] choice_kind, CHOICE_KIND = "choice";
+    #[lean_obj::lean_export("Lean.choiceKind", module = "Init.Prelude")] choice_kind, CHOICE_KIND = "choice";
     /// `Lean.nullKind`.
-    #[lean_obj::lean_export("Lean.nullKind")] null_kind, NULL_KIND = "null";
+    #[lean_obj::lean_export("Lean.nullKind", module = "Init.Prelude")] null_kind, NULL_KIND = "null";
     /// `Lean.groupKind`.
-    #[lean_obj::lean_export("Lean.groupKind")] group_kind, GROUP_KIND = "group";
+    #[lean_obj::lean_export("Lean.groupKind", module = "Init.Prelude")] group_kind, GROUP_KIND = "group";
     /// `Lean.identKind`.
-    #[lean_obj::lean_export("Lean.identKind")] ident_kind, IDENT_KIND = "ident";
+    #[lean_obj::lean_export("Lean.identKind", module = "Init.Prelude")] ident_kind, IDENT_KIND = "ident";
     /// `Lean.strLitKind`.
-    #[lean_obj::lean_export("Lean.strLitKind")] str_lit_kind, STR_LIT_KIND = "str";
+    #[lean_obj::lean_export("Lean.strLitKind", module = "Init.Prelude")] str_lit_kind, STR_LIT_KIND = "str";
     /// `Lean.charLitKind`.
-    #[lean_obj::lean_export("Lean.charLitKind")] char_lit_kind, CHAR_LIT_KIND = "char";
+    #[lean_obj::lean_export("Lean.charLitKind", module = "Init.Prelude")] char_lit_kind, CHAR_LIT_KIND = "char";
     /// `Lean.numLitKind`.
-    #[lean_obj::lean_export("Lean.numLitKind")] num_lit_kind, NUM_LIT_KIND = "num";
+    #[lean_obj::lean_export("Lean.numLitKind", module = "Init.Prelude")] num_lit_kind, NUM_LIT_KIND = "num";
     /// `Lean.hexnumKind`.
-    #[lean_obj::lean_export("Lean.hexnumKind")] hexnum_kind, HEXNUM_KIND = "hexnum";
+    #[lean_obj::lean_export("Lean.hexnumKind", module = "Init.Prelude")] hexnum_kind, HEXNUM_KIND = "hexnum";
     /// `Lean.scientificLitKind`.
-    #[lean_obj::lean_export("Lean.scientificLitKind")] scientific_lit_kind, SCIENTIFIC_LIT_KIND = "scientific";
+    #[lean_obj::lean_export("Lean.scientificLitKind", module = "Init.Prelude")] scientific_lit_kind, SCIENTIFIC_LIT_KIND = "scientific";
     /// `Lean.nameLitKind`.
-    #[lean_obj::lean_export("Lean.nameLitKind")] name_lit_kind, NAME_LIT_KIND = "name";
+    #[lean_obj::lean_export("Lean.nameLitKind", module = "Init.Prelude")] name_lit_kind, NAME_LIT_KIND = "name";
     /// `Lean.fieldIdxKind`.
-    #[lean_obj::lean_export("Lean.fieldIdxKind")] field_idx_kind, FIELD_IDX_KIND = "fieldIdx";
+    #[lean_obj::lean_export("Lean.fieldIdxKind", module = "Init.Prelude")] field_idx_kind, FIELD_IDX_KIND = "fieldIdx";
     /// `Lean.hygieneInfoKind`.
-    #[lean_obj::lean_export("Lean.hygieneInfoKind")] hygiene_info_kind, HYGIENE_INFO_KIND = "hygieneInfo";
+    #[lean_obj::lean_export("Lean.hygieneInfoKind", module = "Init.Prelude")] hygiene_info_kind, HYGIENE_INFO_KIND = "hygieneInfo";
     /// `Lean.interpolatedStrLitKind`.
-    #[lean_obj::lean_export("Lean.interpolatedStrLitKind")] interpolated_str_lit_kind, INTERPOLATED_STR_LIT_KIND = "interpolatedStrLitKind";
+    #[lean_obj::lean_export("Lean.interpolatedStrLitKind", module = "Init.Prelude")] interpolated_str_lit_kind, INTERPOLATED_STR_LIT_KIND = "interpolatedStrLitKind";
     /// `Lean.interpolatedStrKind`.
-    #[lean_obj::lean_export("Lean.interpolatedStrKind")] interpolated_str_kind, INTERPOLATED_STR_KIND = "interpolatedStrKind";
+    #[lean_obj::lean_export("Lean.interpolatedStrKind", module = "Init.Prelude")] interpolated_str_kind, INTERPOLATED_STR_KIND = "interpolatedStrKind";
 }
 
 /// `` `missing ``: `Syntax.getKind`'s pseudo kind of `Syntax.missing`.
@@ -77,19 +77,19 @@ static MAX_REC_DEPTH_ERROR_MESSAGE: LeanLazy<LString> = LeanLazy::new(|| {
 });
 
 /// `Lean.maxRecDepthErrorMessage`.
-#[lean_obj::lean_export("Lean.maxRecDepthErrorMessage")]
+#[lean_obj::lean_export("Lean.maxRecDepthErrorMessage", module = "Init.Prelude")]
 pub fn max_rec_depth_error_message() -> LString {
     MAX_REC_DEPTH_ERROR_MESSAGE.get().clone()
 }
 
 /// `Lean.firstFrontendMacroScope`: `reservedMacroScope + 1`, with `reservedMacroScope := 0`.
-#[lean_obj::lean_export("Lean.firstFrontendMacroScope")]
+#[lean_obj::lean_export("Lean.firstFrontendMacroScope", module = "Init.Prelude")]
 pub fn first_frontend_macro_scope() -> Nat {
     Nat::small(1)
 }
 
 /// `System.Platform.numBits`: the word size (`getNumBits ()`, `lean_system_platform_nbits`).
-#[lean_obj::lean_export("System.Platform.numBits")]
+#[lean_obj::lean_export("System.Platform.numBits", module = "Init.Prelude")]
 pub fn system_platform_num_bits() -> Nat {
     Nat::small(usize::BITS as usize)
 }
@@ -869,13 +869,13 @@ pub fn syntax_matches_ident(stx: &Syntax, id: &Name) -> bool {
 // ----- Instances -----
 
 /// `Lean.instInhabitedName`: `⟨Name.anonymous⟩`.
-#[lean_obj::lean_export("Lean.instInhabitedName")]
+#[lean_obj::lean_export("Lean.instInhabitedName", module = "Init.Prelude")]
 pub fn inst_inhabited_name() -> Inhabited<Name> {
     Inhabited::mk(Name::anonymous())
 }
 
 /// `Lean.instInhabitedSyntax`: `⟨Syntax.missing⟩`.
-#[lean_obj::lean_export("Lean.instInhabitedSyntax")]
+#[lean_obj::lean_export("Lean.instInhabitedSyntax", module = "Init.Prelude")]
 pub fn inst_inhabited_syntax() -> Inhabited<Syntax> {
     Inhabited::mk(Syntax::missing())
 }
@@ -890,7 +890,7 @@ static BYTE_ARRAY_EMPTY: LeanLazy<lean_types::ByteArray> =
     LeanLazy::new(|| lean_types::ByteArray::from_obj(lean_obj::LByteArray::new().into_obj()));
 
 /// `ByteArray.empty`: `ByteArray.emptyWithCapacity 0`.
-#[lean_obj::lean_export("ByteArray.empty")]
+#[lean_obj::lean_export("ByteArray.empty", module = "Init.Prelude")]
 pub fn byte_array_empty() -> lean_types::ByteArray {
     BYTE_ARRAY_EMPTY.get().clone()
 }
@@ -2124,40 +2124,40 @@ pub mod lean_consts {
         let x_2 = ctor(0, [v197_x_5.clone(), v197_x_4.clone(), v197_x_3.clone(), v197_x_2.clone(), v197_x_1.clone()], 0).finish();
         ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instAddNat")] pub c_l_instaddnat "instAddNat" = { obj(p_l_nat_add_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableString")] pub c_l_insthashablestring "instHashableString" = { obj(p_l_string_hash_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedNat")] pub c_l_instinhabitednat "instInhabitedNat" = { nat(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedNonemptyType")] pub c_l_instinhabitednonemptytype "instInhabitedNonemptyType" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedRaw")] pub c_l_instinhabitedraw "instInhabitedRaw" = { nat(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedRaw_1")] pub c_l_instinhabitedraw_1 "instInhabitedRaw_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAddNat", module = "Init.Prelude")] pub c_l_instaddnat "instAddNat" = { obj(p_l_nat_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableString", module = "Init.Prelude")] pub c_l_insthashablestring "instHashableString" = { obj(p_l_string_hash_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedNat", module = "Init.Prelude")] pub c_l_instinhabitednat "instInhabitedNat" = { nat(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedNonemptyType", module = "Init.Prelude")] pub c_l_instinhabitednonemptytype "instInhabitedNonemptyType" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedRaw", module = "Init.Prelude")] pub c_l_instinhabitedraw "instInhabitedRaw" = { nat(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedRaw_1", module = "Init.Prelude")] pub c_l_instinhabitedraw_1 "instInhabitedRaw_1" = {
         let v398_x_1 = nat(0);
         let v398_x_2 = c_l_instinhabitedraw_1_closed_0();
         ctor(0, [v398_x_2.clone(), v398_x_1.clone(), v398_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_instinhabitedraw_1_closed_0 "instInhabitedRaw_1._closed_0" = { s("") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedSort")] pub c_l_instinhabitedsort "instInhabitedSort" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedSort", module = "Init.Prelude")] pub c_l_instinhabitedsort "instInhabitedSort" = { boxed(0) } }
     /// `instInhabitedUInt16`
-    #[lean_obj::lean_export("instInhabitedUInt16")]
+    #[lean_obj::lean_export("instInhabitedUInt16", module = "Init.Prelude")]
     pub fn c_l_instinhabiteduint16() -> u16 {
         0u16
     }
     /// `instInhabitedUInt32`
-    #[lean_obj::lean_export("instInhabitedUInt32")]
+    #[lean_obj::lean_export("instInhabitedUInt32", module = "Init.Prelude")]
     pub fn c_l_instinhabiteduint32() -> u32 {
         0u32
     }
     /// `instInhabitedUInt64`
-    #[lean_obj::lean_export("instInhabitedUInt64")]
+    #[lean_obj::lean_export("instInhabitedUInt64", module = "Init.Prelude")]
     pub fn c_l_instinhabiteduint64() -> u64 {
         0u64
     }
     /// `instInhabitedUInt8`
-    #[lean_obj::lean_export("instInhabitedUInt8")]
+    #[lean_obj::lean_export("instInhabitedUInt8", module = "Init.Prelude")]
     pub fn c_l_instinhabiteduint8() -> u8 {
         0u8
     }
     /// `instInhabitedUSize`
-    #[lean_obj::lean_export("instInhabitedUSize")]
+    #[lean_obj::lean_export("instInhabitedUSize", module = "Init.Prelude")]
     pub fn c_l_instinhabitedusize() -> usize {
         let v400_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
         ({
@@ -2165,30 +2165,30 @@ pub mod lean_consts {
             n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
         }) as usize
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instLENat")] pub c_l_instlenat "instLENat" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instLEUInt32")] pub c_l_instleuint32 "instLEUInt32" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instLEUInt8")] pub c_l_instleuint8 "instLEUInt8" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instLTNat")] pub c_l_instltnat "instLTNat" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instLTUInt32")] pub c_l_instltuint32 "instLTUInt32" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instLTUInt8")] pub c_l_instltuint8 "instLTUInt8" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxUInt32")] pub c_l_instmaxuint32 "instMaxUInt32" = { obj(p_l_instmaxuint32_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMinNat")] pub c_l_instminnat "instMinNat" = { obj(p_l_instminnat_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMinUInt32")] pub c_l_instminuint32 "instMinUInt32" = { obj(p_l_instminuint32_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMulNat")] pub c_l_instmulnat "instMulNat" = { obj(p_l_nat_mul_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instNatPowNat")] pub c_l_instnatpownat "instNatPowNat" = { obj(p_l_nat_pow_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instSubNat")] pub c_l_instsubnat "instSubNat" = { obj(p_l_nat_sub_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.defaultMaxRecDepth")] pub c_l_lean_defaultmaxrecdepth "Lean.defaultMaxRecDepth" = { nat(512) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instAppendName")] pub c_l_lean_instappendname "Lean.instAppendName" = { obj(p_l_lean_name_append_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHashableName")] pub c_l_lean_insthashablename "Lean.instHashableName" = { obj(p_l_lean_name_hash_override_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedMacroScopesView")] pub c_l_lean_instinhabitedmacroscopesview "Lean.instInhabitedMacroScopesView" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLENat", module = "Init.Prelude")] pub c_l_instlenat "instLENat" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLEUInt32", module = "Init.Prelude")] pub c_l_instleuint32 "instLEUInt32" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLEUInt8", module = "Init.Prelude")] pub c_l_instleuint8 "instLEUInt8" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTNat", module = "Init.Prelude")] pub c_l_instltnat "instLTNat" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTUInt32", module = "Init.Prelude")] pub c_l_instltuint32 "instLTUInt32" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTUInt8", module = "Init.Prelude")] pub c_l_instltuint8 "instLTUInt8" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxUInt32", module = "Init.Prelude")] pub c_l_instmaxuint32 "instMaxUInt32" = { obj(p_l_instmaxuint32_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinNat", module = "Init.Prelude")] pub c_l_instminnat "instMinNat" = { obj(p_l_instminnat_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinUInt32", module = "Init.Prelude")] pub c_l_instminuint32 "instMinUInt32" = { obj(p_l_instminuint32_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMulNat", module = "Init.Prelude")] pub c_l_instmulnat "instMulNat" = { obj(p_l_nat_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instNatPowNat", module = "Init.Prelude")] pub c_l_instnatpownat "instNatPowNat" = { obj(p_l_nat_pow_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instSubNat", module = "Init.Prelude")] pub c_l_instsubnat "instSubNat" = { obj(p_l_nat_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.defaultMaxRecDepth", module = "Init.Prelude")] pub c_l_lean_defaultmaxrecdepth "Lean.defaultMaxRecDepth" = { nat(512) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instAppendName", module = "Init.Prelude")] pub c_l_lean_instappendname "Lean.instAppendName" = { obj(p_l_lean_name_append_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHashableName", module = "Init.Prelude")] pub c_l_lean_insthashablename "Lean.instHashableName" = { obj(p_l_lean_name_hash_override_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedMacroScopesView", module = "Init.Prelude")] pub c_l_lean_instinhabitedmacroscopesview "Lean.instInhabitedMacroScopesView" = {
         let v1287_x_1 = boxed(0);
         let v1287_x_2 = boxed(0);
         ctor(0, [v1287_x_2.clone(), v1287_x_2.clone(), v1287_x_2.clone(), v1287_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedParserDescr")] pub c_l_lean_instinhabitedparserdescr "Lean.instInhabitedParserDescr" = { let v1288_x_1 = c_l_instinhabitedraw_1_closed_0(); ctor(5, [v1288_x_1.clone()], 0).finish() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedSourceInfo")] pub c_l_lean_instinhabitedsourceinfo "Lean.instInhabitedSourceInfo" = { boxed(2) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instInhabitedMethods")] pub c_l_lean_macro_instinhabitedmethods "Lean.Macro.instInhabitedMethods" = { c_l_lean_macro_instinhabitedmethods_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instInhabitedMethods.default")] pub c_l_lean_macro_instinhabitedmethods_default "Lean.Macro.instInhabitedMethods.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedParserDescr", module = "Init.Prelude")] pub c_l_lean_instinhabitedparserdescr "Lean.instInhabitedParserDescr" = { let v1288_x_1 = c_l_instinhabitedraw_1_closed_0(); ctor(5, [v1288_x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedSourceInfo", module = "Init.Prelude")] pub c_l_lean_instinhabitedsourceinfo "Lean.instInhabitedSourceInfo" = { boxed(2) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instInhabitedMethods", module = "Init.Prelude")] pub c_l_lean_macro_instinhabitedmethods "Lean.Macro.instInhabitedMethods" = { c_l_lean_macro_instinhabitedmethods_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instInhabitedMethods.default", module = "Init.Prelude")] pub c_l_lean_macro_instinhabitedmethods_default "Lean.Macro.instInhabitedMethods.default" = {
         let v1301_x_1 = obj(p_l_lean_macro_instinhabitedmethods_default_lam_4_boxed_0());
         let v1301_x_2 = obj(p_l_lean_macro_instinhabitedmethods_default_lam_3_boxed_0());
         let v1301_x_3 = obj(p_l_lean_macro_instinhabitedmethods_default_lam_2_boxed_0());
@@ -2196,15 +2196,15 @@ pub mod lean_consts {
         let v1301_x_5 = obj(p_l_lean_macro_instinhabitedmethods_default_lam_0_boxed_0());
         ctor(0, [v1301_x_5.clone(), v1301_x_4.clone(), v1301_x_3.clone(), v1301_x_2.clone(), v1301_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instInhabitedMethodsRef")] pub c_l_lean_macro_instinhabitedmethodsref "Lean.Macro.instInhabitedMethodsRef" = { c_l_lean_macro_instinhabitedmethods_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instMonadQuotationMacroM")] pub c_l_lean_macro_instmonadquotationmacrom "Lean.Macro.instMonadQuotationMacroM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instInhabitedMethodsRef", module = "Init.Prelude")] pub c_l_lean_macro_instinhabitedmethodsref "Lean.Macro.instInhabitedMethodsRef" = { c_l_lean_macro_instinhabitedmethods_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instMonadQuotationMacroM", module = "Init.Prelude")] pub c_l_lean_macro_instmonadquotationmacrom "Lean.Macro.instMonadQuotationMacroM" = {
         let v1305_x_1 = obj(p_l_lean_macro_withfreshmacroscope_boxed_0());
         let v1305_x_2 = obj(p_l_lean_macro_instmonadquotationmacrom_lam_1_boxed_0());
         let v1305_x_3 = obj(p_l_lean_macro_instmonadquotationmacrom_lam_0_boxed_0());
         let v1305_x_4 = c_l_lean_macro_instmonadrefmacrom();
         ctor(0, [v1305_x_4.clone(), v1305_x_3.clone(), v1305_x_2.clone(), v1305_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instMonadRefMacroM")] pub c_l_lean_macro_instmonadrefmacrom "Lean.Macro.instMonadRefMacroM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instMonadRefMacroM", module = "Init.Prelude")] pub c_l_lean_macro_instmonadrefmacrom "Lean.Macro.instMonadRefMacroM" = {
         let v1310_x_1 = obj(p_l_lean_macro_instmonadrefmacrom_lam_1_boxed_0());
         let v1309_x_1 = obj(p_l_lean_macro_instmonadrefmacrom_lam_0_boxed_0());
         let v1308_x_1 = c_l_estatem_instmonad_redarg_closed_9();
@@ -2213,10 +2213,10 @@ pub mod lean_consts {
         let v1310_x_2 = obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), v1309_x_3.clone(), boxed(0), boxed(0), v1309_x_2.clone(), v1309_x_1.clone()));
         ctor(0, [v1310_x_2.clone(), v1310_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.MethodsRefPointed")] pub c_l_lean_macro_methodsrefpointed "Lean.Macro.MethodsRefPointed" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.anonymous._override")] pub c_l_lean_name_anonymous_override "Lean.Name.anonymous._override" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.instBEq")] pub c_l_lean_name_instbeq "Lean.Name.instBEq" = { obj(p_l_lean_name_beq_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.instMonadQuotationUnexpandM")] pub c_l_lean_prettyprinter_instmonadquotationunexpandm "Lean.PrettyPrinter.instMonadQuotationUnexpandM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.MethodsRefPointed", module = "Init.Prelude")] pub c_l_lean_macro_methodsrefpointed "Lean.Macro.MethodsRefPointed" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.anonymous._override", module = "Init.Prelude")] pub c_l_lean_name_anonymous_override "Lean.Name.anonymous._override" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.instBEq", module = "Init.Prelude")] pub c_l_lean_name_instbeq "Lean.Name.instBEq" = { obj(p_l_lean_name_beq_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.instMonadQuotationUnexpandM", module = "Init.Prelude")] pub c_l_lean_prettyprinter_instmonadquotationunexpandm "Lean.PrettyPrinter.instMonadQuotationUnexpandM" = {
         let v5143_x_1 = obj(p_l_lean_prettyprinter_instmonadquotationunexpandm_lam_1_boxed_0());
         let v5141_x_1 = s("_fakeMod");
         let v5142_x_1 = f_l_lean_name_mkstr1(v5141_x_1.clone());
@@ -2231,15 +2231,15 @@ pub mod lean_consts {
         let v5143_x_4 = ctor(0, [v5138_x_2.clone(), v5138_x_1.clone()], 0).finish();
         ctor(0, [v5143_x_4.clone(), v5143_x_3.clone(), v5143_x_2.clone(), v5143_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.reservedMacroScope")] pub c_l_lean_reservedmacroscope "Lean.reservedMacroScope" = { nat(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instDiv")] pub c_l_nat_instdiv "Nat.instDiv" = { obj(p_l_nat_div_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instMod")] pub c_l_nat_instmod "Nat.instMod" = { obj(p_l_nat_mod_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("UInt16.size")] pub c_l_uint16_size "UInt16.size" = { nat(65536) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("UInt32.size")] pub c_l_uint32_size "UInt32.size" = { nat(4294967296) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("UInt64.size")] pub c_l_uint64_size "UInt64.size" = { obj(lean_obj::Nat::from_limbs(&[0, 1])) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("UInt8.size")] pub c_l_uint8_size "UInt8.size" = { nat(256) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Unit.unit")] pub c_l_unit_unit "Unit.unit" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("USize.size")] pub c_l_usize_size "USize.size" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.reservedMacroScope", module = "Init.Prelude")] pub c_l_lean_reservedmacroscope "Lean.reservedMacroScope" = { nat(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instDiv", module = "Init.Prelude")] pub c_l_nat_instdiv "Nat.instDiv" = { obj(p_l_nat_div_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instMod", module = "Init.Prelude")] pub c_l_nat_instmod "Nat.instMod" = { obj(p_l_nat_mod_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("UInt16.size", module = "Init.Prelude")] pub c_l_uint16_size "UInt16.size" = { nat(65536) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("UInt32.size", module = "Init.Prelude")] pub c_l_uint32_size "UInt32.size" = { nat(4294967296) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("UInt64.size", module = "Init.Prelude")] pub c_l_uint64_size "UInt64.size" = { obj(lean_obj::Nat::from_limbs(&[0, 1])) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("UInt8.size", module = "Init.Prelude")] pub c_l_uint8_size "UInt8.size" = { nat(256) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Unit.unit", module = "Init.Prelude")] pub c_l_unit_unit "Unit.unit" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("USize.size", module = "Init.Prelude")] pub c_l_usize_size "USize.size" = {
         let v8052_x_1 = boxed(0);
         let v8258_x_1 = f_lean_system_platform_nbits(v8052_x_1.clone());
         let v8258_x_2 = nat(2);

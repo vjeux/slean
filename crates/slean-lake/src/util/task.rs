@@ -70,7 +70,7 @@ fn monad(fields: [Obj; 7]) -> Obj {
 
 /// `Lake.instMonadTask` (`map := Task.map`, `pure := Task.pure`, `bind := Task.bind`, the rest
 /// `Monad`'s defaults).
-#[lean_obj::lean_export("Lake.instMonadTask_lake")]
+#[lean_obj::lean_export("Lake.instMonadTask_lake", module = "Lake.Util.Task")]
 pub fn inst_monad_task() -> Obj {
     let m = || lam_0_pap().into_obj();
     monad([
@@ -158,7 +158,7 @@ pub fn lam_10(x: Obj, y: Obj) -> Obj {
 }
 
 /// `Lake.instMonadBaseIOTask` (`inferInstanceAs (Monad Task)`, its fields unfolded).
-#[lean_obj::lean_export("Lake.instMonadBaseIOTask")]
+#[lean_obj::lean_export("Lake.instMonadBaseIOTask", module = "Lake.Util.Task")]
 pub fn inst_monad_base_io_task() -> Obj {
     monad([
         aux_1_pap().into_obj(),

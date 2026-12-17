@@ -39,7 +39,7 @@ pub fn package_decl_name(decl: &Obj) -> Name {
 
 /// `Lake.PackageConfig._fields`: its own fields (aliases not canonical), then those of its
 /// parents `WorkspaceConfig` and `LeanConfig`, each followed by the parent projection.
-#[lean_obj::lean_export("Lake.PackageConfig._fields")]
+#[lean_obj::lean_export("Lake.PackageConfig._fields", module = "Lake.Config.PackageConfig")]
 pub fn package_config_fields() -> Obj {
     let own = [
         ("bootstrap", "bootstrap"),
@@ -107,14 +107,20 @@ pub fn package_config_fields() -> Obj {
 
 /// `Lake.PackageConfig.instConfigInfo`: the fields of the structure (of two parameters, the
 /// package's key and original names).
-#[lean_obj::lean_export("Lake.PackageConfig.instConfigInfo")]
+#[lean_obj::lean_export(
+    "Lake.PackageConfig.instConfigInfo",
+    module = "Lake.Config.PackageConfig"
+)]
 pub fn package_config_inst_config_info() -> Obj {
     config_info(package_config_fields(), 2)
 }
 
 /// `Lake.instTypeNamePackageDecl` (`deriving TypeName`, and its hygienic `instImpl`).
-#[lean_obj::lean_export("Lake.instImpl._@.Lake.Config.PackageConfig.1370621153._hygCtx._hyg.18")]
-#[lean_obj::lean_export("Lake.instTypeNamePackageDecl")]
+#[lean_obj::lean_export(
+    "Lake.instImpl._@.Lake.Config.PackageConfig.1370621153._hygCtx._hyg.18",
+    module = "Lake.Config.PackageConfig"
+)]
+#[lean_obj::lean_export("Lake.instTypeNamePackageDecl", module = "Lake.Config.PackageConfig")]
 pub fn inst_type_name_package_decl() -> Obj {
     crate::util::insts::dotted("Lake.PackageDecl").into_obj()
 }

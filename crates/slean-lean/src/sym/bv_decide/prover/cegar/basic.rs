@@ -286,7 +286,10 @@ pub fn entry_counter_example_of_array(
 }
 
 /// `CegarCert.solvedWithPreProcessing`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarCert.solvedWithPreProcessing")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.CegarCert.solvedWithPreProcessing",
+    module = "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic"
+)]
 pub fn entry_solved_with_pre_processing() -> CegarCert {
     solved_with_pre_processing()
 }
@@ -501,7 +504,7 @@ pub fn entry_cegar_m_run(
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, nat, obj};
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new.spec_0")] pub c_l_std_sat_aig_empty_at_00_private_lean_meta_tactic_bvdecide_prover_cegar_basic_0_lean_meta_tactic_bvdecide_cegarm_theorystate_new_spec_0 "Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new.spec_0" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new.spec_0", module = "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic")] pub c_l_std_sat_aig_empty_at_00_private_lean_meta_tactic_bvdecide_prover_cegar_basic_0_lean_meta_tactic_bvdecide_cegarm_theorystate_new_spec_0 "Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new.spec_0" = {
         let v2177_x_1 = boxed(0);
         let v2177_x_2 = nat(16);
         let v2178_x_1 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v2177_x_2).to_u64().expect("a replicate count") as usize; obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![v2177_x_1.clone(); n])) };

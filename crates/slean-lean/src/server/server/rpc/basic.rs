@@ -533,7 +533,7 @@ pub fn inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_decode(
 // The module's constants and instances, built here (spec 002 FR16).
 
 /// `Lean.Lsp.instToStringRpcRef`: `toString r.p` (the `USize` in decimal).
-#[lean_obj::lean_export("Lean.Lsp.instToStringRpcRef")]
+#[lean_obj::lean_export("Lean.Lsp.instToStringRpcRef", module = "Lean.Server.Rpc.Basic")]
 pub fn inst_to_string_rpc_ref()
 -> lean_types::init::data::to_string::basic::ToString<lean_types::Boxed<usize>> {
     let f = lean_obj::closure::Closure::from_fn_with(vec![], 1, |_, a| {
@@ -583,7 +583,10 @@ pub fn inst_rpc_encodable_with_rpc_ref_of_type_name(
 /// `rpcStoreRef._redArg._boxed_const_1`: `instInhabitedRpcRef.default` (`⟨USize.ofNatLT 0 _⟩`, a
 /// `USize`) boxed, a closed constant of the module's initializer (spec 016 FR37: the module's
 /// initializer runs in Rust once every computed constant has a port).
-#[lean_obj::lean_export("Lean.Server.rpcStoreRef._redArg._boxed_const_1")]
+#[lean_obj::lean_export(
+    "Lean.Server.rpcStoreRef._redArg._boxed_const_1",
+    module = "Lean.Server.Rpc.Basic"
+)]
 pub fn rpc_store_ref_boxed_const_1() -> Obj {
     use lean_types::containers::BoxedApi as _;
     lean_obj::Value::into_obj(lean_types::Boxed::<usize>::new(0))

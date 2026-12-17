@@ -55,7 +55,7 @@ lean_obj::import! {
 
 /// `instance : Repr ElabInline`: the exported `reprPrec` (a closure over native code, so the
 /// value can be persisted).
-#[lean_obj::lean_export("Lean.instReprElabInline")]
+#[lean_obj::lean_export("Lean.instReprElabInline", module = "Lean.DocString.Extension")]
 pub fn inst_repr_elab_inline() -> Obj {
     repr_elab_inline_pap().into_obj()
 }
@@ -72,7 +72,7 @@ pub fn repr_elab_inline(v: Obj, _prec: &Obj) -> Format {
 }
 
 /// `instance : Repr ElabBlock`.
-#[lean_obj::lean_export("Lean.instReprElabBlock")]
+#[lean_obj::lean_export("Lean.instReprElabBlock", module = "Lean.DocString.Extension")]
 pub fn inst_repr_elab_block() -> Obj {
     repr_elab_block_pap().into_obj()
 }
@@ -90,7 +90,7 @@ pub fn repr_elab_block(v: Obj, _prec: &Obj) -> Format {
 
 /// `instance : Repr VersoModuleDocs`: the snippets, twice under the same field name as Lean
 /// writes them.
-#[lean_obj::lean_export("Lean.instReprVersoModuleDocs")]
+#[lean_obj::lean_export("Lean.instReprVersoModuleDocs", module = "Lean.DocString.Extension")]
 pub fn inst_repr_verso_module_docs() -> Obj {
     let snippet = crate::lean_globals::lean::doc_string::extension::INST_REPR_SNIPPET
         .get()

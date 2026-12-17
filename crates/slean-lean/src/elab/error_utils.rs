@@ -81,7 +81,10 @@ pub fn plural_message_data(x: MessageData) -> MessageData {
 }
 
 /// `instance : HasOxfordStrings String`.
-#[lean_obj::lean_export("_private.Lean.Elab.ErrorUtils.0.Lean.instHasOxfordStringsString")]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.ErrorUtils.0.Lean.instHasOxfordStringsString",
+    module = "Lean.Elab.ErrorUtils"
+)]
 pub fn inst_has_oxford_strings_string() -> HasOxfordStrings<LString> {
     use lean_types::lean::elab::error_utils::HasOxfordStringsApi;
     HasOxfordStrings::mk(
@@ -93,7 +96,10 @@ pub fn inst_has_oxford_strings_string() -> HasOxfordStrings<LString> {
 }
 
 /// `instance : HasOxfordStrings MessageData`: each string as `MessageData.ofFormat (.text s)`.
-#[lean_obj::lean_export("_private.Lean.Elab.ErrorUtils.0.Lean.instHasOxfordStringsMessageData")]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.ErrorUtils.0.Lean.instHasOxfordStringsMessageData",
+    module = "Lean.Elab.ErrorUtils"
+)]
 pub fn inst_has_oxford_strings_message_data() -> HasOxfordStrings<MessageData> {
     use lean_types::lean::elab::error_utils::HasOxfordStringsApi;
     let m = |s: &str| {
@@ -105,7 +111,10 @@ pub fn inst_has_oxford_strings_message_data() -> HasOxfordStrings<MessageData> {
 }
 
 /// `instance : HasPluralDefaults String`: `singular := ""`, `plural := (· ++ "s")`.
-#[lean_obj::lean_export("_private.Lean.Elab.ErrorUtils.0.Lean.instHasPluralDefaultsString")]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.ErrorUtils.0.Lean.instHasPluralDefaultsString",
+    module = "Lean.Elab.ErrorUtils"
+)]
 pub fn inst_has_plural_defaults_string() -> HasPluralDefaults<LString> {
     use lean_types::lean::elab::error_utils::HasPluralDefaultsApi;
     let plural = Closure::from_fn(1, |mut args| {
@@ -115,7 +124,10 @@ pub fn inst_has_plural_defaults_string() -> HasPluralDefaults<LString> {
 }
 
 /// `instance : HasPluralDefaults MessageData`: `singular := .nil`, `plural := m!"{·}s"`.
-#[lean_obj::lean_export("_private.Lean.Elab.ErrorUtils.0.Lean.instHasPluralDefaultsMessageData")]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.ErrorUtils.0.Lean.instHasPluralDefaultsMessageData",
+    module = "Lean.Elab.ErrorUtils"
+)]
 pub fn inst_has_plural_defaults_message_data() -> HasPluralDefaults<MessageData> {
     use lean_types::lean::elab::error_utils::HasPluralDefaultsApi;
     let plural = Closure::from_fn(1, |mut args| {

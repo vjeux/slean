@@ -44,7 +44,10 @@ fn default_priority() -> Nat {
 }
 
 /// `Snapshot.Diagnostics.empty := { msgLog := .empty, interactiveDiagsRef? := none }`
-#[lean_obj::lean_export("Lean.Language.Snapshot.Diagnostics.empty")]
+#[lean_obj::lean_export(
+    "Lean.Language.Snapshot.Diagnostics.empty",
+    module = "Lean.Language.Basic"
+)]
 pub fn diagnostics_empty() -> Diagnostics {
     Diagnostics::mk(
         crate::lean_globals::lean::message::EMPTY.get().clone(),
@@ -617,25 +620,37 @@ mod snapshot_tree_paps {
 }
 
 /// `instToSnapshotTreeSnapshotLeaf`.
-#[lean_obj::lean_export("Lean.Language.instToSnapshotTreeSnapshotLeaf")]
+#[lean_obj::lean_export(
+    "Lean.Language.instToSnapshotTreeSnapshotLeaf",
+    module = "Lean.Language.Basic"
+)]
 pub fn inst_to_snapshot_tree_snapshot_leaf() -> Obj {
     snapshot_tree_paps::leaf().into_obj()
 }
 
 /// `instToSnapshotTreeDynamicSnapshot`.
-#[lean_obj::lean_export("Lean.Language.instToSnapshotTreeDynamicSnapshot")]
+#[lean_obj::lean_export(
+    "Lean.Language.instToSnapshotTreeDynamicSnapshot",
+    module = "Lean.Language.Basic"
+)]
 pub fn inst_to_snapshot_tree_dynamic_snapshot() -> Obj {
     snapshot_tree_paps::dynamic().into_obj()
 }
 
 /// `instToSnapshotTreeSnapshotTree`: `SnapshotTree.transform`.
-#[lean_obj::lean_export("Lean.Language.instToSnapshotTreeSnapshotTree")]
+#[lean_obj::lean_export(
+    "Lean.Language.instToSnapshotTreeSnapshotTree",
+    module = "Lean.Language.Basic"
+)]
 pub fn inst_to_snapshot_tree_snapshot_tree() -> Obj {
     snapshot_tree_paps::tree().into_obj()
 }
 
 /// `instMonadLiftProcessingMProcessingTIO`.
-#[lean_obj::lean_export("Lean.Language.instMonadLiftProcessingMProcessingTIO")]
+#[lean_obj::lean_export(
+    "Lean.Language.instMonadLiftProcessingMProcessingTIO",
+    module = "Lean.Language.Basic"
+)]
 pub fn inst_monad_lift_processing_m_processing_t_io() -> Obj {
     snapshot_tree_paps::monad_lift().into_obj()
 }
@@ -838,19 +853,25 @@ pub fn snapshot_tree_fold_m(inst: Obj, s: SnapshotTree, f: Obj, init: Obj) -> Ob
 // ----- The leftovers' entries
 
 /// `instInhabitedSnapshot`.
-#[lean_obj::lean_export("Lean.Language.instInhabitedSnapshot")]
+#[lean_obj::lean_export("Lean.Language.instInhabitedSnapshot", module = "Lean.Language.Basic")]
 pub fn entry_inst_inhabited_snapshot() -> Snapshot {
     inst_inhabited_snapshot()
 }
 
 /// `instInhabitedSnapshotLeaf`.
-#[lean_obj::lean_export("Lean.Language.instInhabitedSnapshotLeaf")]
+#[lean_obj::lean_export(
+    "Lean.Language.instInhabitedSnapshotLeaf",
+    module = "Lean.Language.Basic"
+)]
 pub fn entry_inst_inhabited_snapshot_leaf() -> Snapshot {
     inst_inhabited_snapshot_leaf()
 }
 
 /// `instInhabitedDynamicSnapshot`.
-#[lean_obj::lean_export("Lean.Language.instInhabitedDynamicSnapshot")]
+#[lean_obj::lean_export(
+    "Lean.Language.instInhabitedDynamicSnapshot",
+    module = "Lean.Language.Basic"
+)]
 pub fn entry_inst_inhabited_dynamic_snapshot() -> lean_types::lean::language::basic::DynamicSnapshot
 {
     inst_inhabited_dynamic_snapshot()
@@ -1029,7 +1050,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instImpl._@.Lean.Language.Basic.3093936625._hygCtx._hyg.8")] pub c_l_lean_language_instimpl_00_x40_lean_language_basic_3093936625_hygctx_hyg_8 "Lean.Language.instImpl._@.Lean.Language.Basic.3093936625._hygCtx._hyg.8" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instImpl._@.Lean.Language.Basic.3093936625._hygCtx._hyg.8", module = "Lean.Language.Basic")] pub c_l_lean_language_instimpl_00_x40_lean_language_basic_3093936625_hygctx_hyg_8 "Lean.Language.instImpl._@.Lean.Language.Basic.3093936625._hygCtx._hyg.8" = {
         let v861_x_1 = s("SnapshotLeaf");
         let v861_x_2 = c_l_lean_language_instimpl_closed_0_00_x40_lean_language_basic_3470488393_hygctx_hyg_30();
         let v861_x_3 = c_l_lean_language_snapshot_desc_autoparam_closed_0();
@@ -1038,20 +1059,20 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_language_instimpl_closed_0_00_x40_lean_language_basic_3470488393_hygctx_hyg_30 "Lean.Language.instImpl._closed_0._@.Lean.Language.Basic.3470488393._hygCtx._hyg.30" = {
         s("Language")
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instInhabitedSnapshotTreeTransform")] pub c_l_lean_language_instinhabitedsnapshottreetransform "Lean.Language.instInhabitedSnapshotTreeTransform" = { c_l_lean_language_instinhabitedsnapshottreetransform_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instInhabitedSnapshotTreeTransform.default")] pub c_l_lean_language_instinhabitedsnapshottreetransform_default "Lean.Language.instInhabitedSnapshotTreeTransform.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instInhabitedSnapshotTreeTransform", module = "Lean.Language.Basic")] pub c_l_lean_language_instinhabitedsnapshottreetransform "Lean.Language.instInhabitedSnapshotTreeTransform" = { c_l_lean_language_instinhabitedsnapshottreetransform_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instInhabitedSnapshotTreeTransform.default", module = "Lean.Language.Basic")] pub c_l_lean_language_instinhabitedsnapshottreetransform_default "Lean.Language.instInhabitedSnapshotTreeTransform.default" = {
         let v865_x_1 = nat(0);
         let v865_x_2 = s("");
         ctor(0, [v865_x_2.clone(), v865_x_1.clone(), v865_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instTypeNameSnapshotLeaf")] pub c_l_lean_language_insttypenamesnapshotleaf "Lean.Language.instTypeNameSnapshotLeaf" = { c_l_lean_language_instimpl_00_x40_lean_language_basic_3093936625_hygctx_hyg_8() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instTypeNameSnapshotTree")] pub c_l_lean_language_insttypenamesnapshottree "Lean.Language.instTypeNameSnapshotTree" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instTypeNameSnapshotLeaf", module = "Lean.Language.Basic")] pub c_l_lean_language_insttypenamesnapshotleaf "Lean.Language.instTypeNameSnapshotLeaf" = { c_l_lean_language_instimpl_00_x40_lean_language_basic_3093936625_hygctx_hyg_8() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instTypeNameSnapshotTree", module = "Lean.Language.Basic")] pub c_l_lean_language_insttypenamesnapshottree "Lean.Language.instTypeNameSnapshotTree" = {
         let v863_x_1 = s("SnapshotTree");
         let v863_x_2 = c_l_lean_language_instimpl_closed_0_00_x40_lean_language_basic_3470488393_hygctx_hyg_30();
         let v863_x_3 = c_l_lean_language_snapshot_desc_autoparam_closed_0();
         f_l_lean_name_mkstr3(v863_x_3.clone(), v863_x_2.clone(), v863_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.Snapshot.desc._autoParam")] pub c_l_lean_language_snapshot_desc_autoparam "Lean.Language.Snapshot.desc._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.Snapshot.desc._autoParam", module = "Lean.Language.Basic")] pub c_l_lean_language_snapshot_desc_autoparam "Lean.Language.Snapshot.desc._autoParam" = {
         let v884_x_1 = boxed(0);
         let v882_x_1 = c_l_lean_language_snapshot_desc_autoparam_closed_27();
         let v884_x_2 = f_l_lean_name_mkstr1(v882_x_1.clone());

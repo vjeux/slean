@@ -255,7 +255,7 @@ pub mod lean_consts {
         pap fn p_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_intToBitVecPass___lam__0___boxed" / 11;
         pap fn p_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass_lam_1_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_intToBitVecPass___lam__1___boxed" / 13;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.intToBitVecPass")] pub c_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass "Lean.Meta.Tactic.BVDecide.Normalize.intToBitVecPass" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.intToBitVecPass", module = "Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec")] pub c_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass "Lean.Meta.Tactic.BVDecide.Normalize.intToBitVecPass" = {
         let v1161_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass_lam_0_boxed_0());
         let v1164_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass_lam_1_boxed_1(v1161_x_1.clone()));
         let v1163_x_1 = s("intToBitVec");

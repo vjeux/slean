@@ -757,7 +757,7 @@ fn append_range(ands: &mut Vec<Obj>, min: Core, max: Core, descr: &str) {
 }
 
 /// `VerComparator.wild`: `≥ 0.0.0`.
-#[lean_obj::lean_export("Lake.VerComparator.wild")]
+#[lean_obj::lean_export("Lake.VerComparator.wild", module = "Lake.Util.Version")]
 pub fn wild() -> Obj {
     ver_comparator(
         of_sem_ver_core(sem_ver_core([zero(), zero(), zero()])),
@@ -970,19 +970,19 @@ pub fn ver_range_test(r: &Obj, ver: &Obj) -> bool {
 // ----- Toolchain constants and files, and the range helpers.
 
 /// `Lake.toolchainFileName`.
-#[lean_obj::lean_export("Lake.toolchainFileName")]
+#[lean_obj::lean_export("Lake.toolchainFileName", module = "Lake.Util.Version")]
 pub fn toolchain_file_name() -> FilePath {
     FilePath::mk(LString::new("lean-toolchain"))
 }
 
 /// `Lake.ToolchainVer.defaultOrigin`.
-#[lean_obj::lean_export("Lake.ToolchainVer.defaultOrigin")]
+#[lean_obj::lean_export("Lake.ToolchainVer.defaultOrigin", module = "Lake.Util.Version")]
 pub fn default_origin() -> LString {
     LString::new("leanprover/lean4")
 }
 
 /// `Lake.ToolchainVer.prOrigin`.
-#[lean_obj::lean_export("Lake.ToolchainVer.prOrigin")]
+#[lean_obj::lean_export("Lake.ToolchainVer.prOrigin", module = "Lake.Util.Version")]
 pub fn pr_origin() -> LString {
     LString::new("leanprover/lean4-pr-releases")
 }
@@ -1072,7 +1072,7 @@ lean_obj::import! {
 }
 
 /// `Lake.ComparatorOp.instToString`: `⟨ComparatorOp.toString⟩`.
-#[lean_obj::lean_export("Lake.ComparatorOp.instToString")]
+#[lean_obj::lean_export("Lake.ComparatorOp.instToString", module = "Lake.Util.Version")]
 pub fn comparator_op_inst_to_string() -> Obj {
     comparator_op_to_string_pap().into_obj()
 }
@@ -1083,31 +1083,31 @@ pub fn inst_repr_comparator_op() -> Obj {
 }
 
 /// `Lake.SemVerCore.instFromJson`: `⟨(do SemVerCore.parse <| ← fromJson? ·)⟩`.
-#[lean_obj::lean_export("Lake.SemVerCore.instFromJson")]
+#[lean_obj::lean_export("Lake.SemVerCore.instFromJson", module = "Lake.Util.Version")]
 pub fn sem_ver_core_inst_from_json() -> Obj {
     sem_ver_core_from_json_pap().into_obj()
 }
 
 /// `Lake.SemVerCore.instMax`: `maxOfLe`.
-#[lean_obj::lean_export("Lake.SemVerCore.instMax")]
+#[lean_obj::lean_export("Lake.SemVerCore.instMax", module = "Lake.Util.Version")]
 pub fn sem_ver_core_inst_max() -> Obj {
     sem_ver_core_max_pap().into_obj()
 }
 
 /// `Lake.SemVerCore.instMin`: `minOfLe`.
-#[lean_obj::lean_export("Lake.SemVerCore.instMin")]
+#[lean_obj::lean_export("Lake.SemVerCore.instMin", module = "Lake.Util.Version")]
 pub fn sem_ver_core_inst_min() -> Obj {
     sem_ver_core_min_pap().into_obj()
 }
 
 /// `Lake.SemVerCore.instToJson`: `⟨(·.toString)⟩`.
-#[lean_obj::lean_export("Lake.SemVerCore.instToJson")]
+#[lean_obj::lean_export("Lake.SemVerCore.instToJson", module = "Lake.Util.Version")]
 pub fn sem_ver_core_inst_to_json() -> Obj {
     sem_ver_core_to_json_pap().into_obj()
 }
 
 /// `Lake.SemVerCore.instToString`: `⟨SemVerCore.toString⟩`.
-#[lean_obj::lean_export("Lake.SemVerCore.instToString")]
+#[lean_obj::lean_export("Lake.SemVerCore.instToString", module = "Lake.Util.Version")]
 pub fn sem_ver_core_inst_to_string() -> Obj {
     sem_ver_core_to_string_pap().into_obj()
 }
@@ -1129,49 +1129,49 @@ pub fn inst_inhabited_sem_ver_core() -> Obj {
 }
 
 /// `Lake.StdVer.instCoeSemVerCore`: `⟨StdVer.toSemVerCore⟩`.
-#[lean_obj::lean_export("Lake.StdVer.instCoeSemVerCore")]
+#[lean_obj::lean_export("Lake.StdVer.instCoeSemVerCore", module = "Lake.Util.Version")]
 pub fn std_ver_inst_coe_sem_ver_core() -> Obj {
     std_ver_to_sem_ver_core_pap().into_obj()
 }
 
 /// `Lake.StdVer.instCoeSemVerCore_1`: `⟨StdVer.ofSemVerCore⟩`.
-#[lean_obj::lean_export("Lake.StdVer.instCoeSemVerCore_1")]
+#[lean_obj::lean_export("Lake.StdVer.instCoeSemVerCore_1", module = "Lake.Util.Version")]
 pub fn std_ver_inst_coe_sem_ver_core_1() -> Obj {
     std_ver_of_sem_ver_core_pap().into_obj()
 }
 
 /// `Lake.StdVer.instFromJson`: `⟨(do StdVer.parse <| ← fromJson? ·)⟩`.
-#[lean_obj::lean_export("Lake.StdVer.instFromJson")]
+#[lean_obj::lean_export("Lake.StdVer.instFromJson", module = "Lake.Util.Version")]
 pub fn std_ver_inst_from_json() -> Obj {
     std_ver_from_json_pap().into_obj()
 }
 
 /// `Lake.StdVer.instMax`: `maxOfLe`.
-#[lean_obj::lean_export("Lake.StdVer.instMax")]
+#[lean_obj::lean_export("Lake.StdVer.instMax", module = "Lake.Util.Version")]
 pub fn std_ver_inst_max() -> Obj {
     std_ver_max_pap().into_obj()
 }
 
 /// `Lake.StdVer.instMin`: `minOfLe`.
-#[lean_obj::lean_export("Lake.StdVer.instMin")]
+#[lean_obj::lean_export("Lake.StdVer.instMin", module = "Lake.Util.Version")]
 pub fn std_ver_inst_min() -> Obj {
     std_ver_min_pap().into_obj()
 }
 
 /// `Lake.StdVer.instOrd`: `⟨StdVer.compare⟩`.
-#[lean_obj::lean_export("Lake.StdVer.instOrd")]
+#[lean_obj::lean_export("Lake.StdVer.instOrd", module = "Lake.Util.Version")]
 pub fn std_ver_inst_ord() -> Obj {
     std_ver_compare_pap().into_obj()
 }
 
 /// `Lake.StdVer.instToJson`: `⟨(·.toString)⟩`.
-#[lean_obj::lean_export("Lake.StdVer.instToJson")]
+#[lean_obj::lean_export("Lake.StdVer.instToJson", module = "Lake.Util.Version")]
 pub fn std_ver_inst_to_json() -> Obj {
     std_ver_to_json_pap().into_obj()
 }
 
 /// `Lake.StdVer.instToString`: `⟨StdVer.toString⟩`.
-#[lean_obj::lean_export("Lake.StdVer.instToString")]
+#[lean_obj::lean_export("Lake.StdVer.instToString", module = "Lake.Util.Version")]
 pub fn std_ver_inst_to_string() -> Obj {
     std_ver_to_string_pap().into_obj()
 }
@@ -1192,25 +1192,25 @@ pub fn inst_inhabited_std_ver() -> Obj {
 }
 
 /// `Lake.ToolchainVer.instCoeLeanVer`: `⟨ToolchainVer.release⟩`.
-#[lean_obj::lean_export("Lake.ToolchainVer.instCoeLeanVer")]
+#[lean_obj::lean_export("Lake.ToolchainVer.instCoeLeanVer", module = "Lake.Util.Version")]
 pub fn toolchain_ver_inst_coe_lean_ver() -> Obj {
     toolchain_ver_release_pap().into_obj()
 }
 
 /// `Lake.ToolchainVer.instFromJson`: `⟨(ToolchainVer.ofString <$> fromJson? ·)⟩`.
-#[lean_obj::lean_export("Lake.ToolchainVer.instFromJson")]
+#[lean_obj::lean_export("Lake.ToolchainVer.instFromJson", module = "Lake.Util.Version")]
 pub fn toolchain_ver_inst_from_json() -> Obj {
     toolchain_ver_from_json_pap().into_obj()
 }
 
 /// `Lake.ToolchainVer.instToJson`: `⟨(·.toString)⟩`.
-#[lean_obj::lean_export("Lake.ToolchainVer.instToJson")]
+#[lean_obj::lean_export("Lake.ToolchainVer.instToJson", module = "Lake.Util.Version")]
 pub fn toolchain_ver_inst_to_json() -> Obj {
     toolchain_ver_to_json_pap().into_obj()
 }
 
 /// `Lake.ToolchainVer.instToString`: `⟨ToolchainVer.toString⟩` (the computed field).
-#[lean_obj::lean_export("Lake.ToolchainVer.instToString")]
+#[lean_obj::lean_export("Lake.ToolchainVer.instToString", module = "Lake.Util.Version")]
 pub fn toolchain_ver_inst_to_string() -> Obj {
     toolchain_ver_to_string_pap().into_obj()
 }
@@ -1221,31 +1221,31 @@ pub fn inst_repr_toolchain_ver() -> Obj {
 }
 
 /// `Lake.instDecodeVersionSemVerCore`: `⟨SemVerCore.parse⟩`.
-#[lean_obj::lean_export("Lake.instDecodeVersionSemVerCore")]
+#[lean_obj::lean_export("Lake.instDecodeVersionSemVerCore", module = "Lake.Util.Version")]
 pub fn inst_decode_version_sem_ver_core() -> Obj {
     sem_ver_core_parse_pap().into_obj()
 }
 
 /// `Lake.instDecodeVersionStdVer`: `⟨StdVer.parse⟩`.
-#[lean_obj::lean_export("Lake.instDecodeVersionStdVer")]
+#[lean_obj::lean_export("Lake.instDecodeVersionStdVer", module = "Lake.Util.Version")]
 pub fn inst_decode_version_std_ver() -> Obj {
     std_ver_parse_pap().into_obj()
 }
 
 /// `Lake.instDecodeVersionToolchainVer`: `⟨(pure <| ToolchainVer.ofString ·)⟩`.
-#[lean_obj::lean_export("Lake.instDecodeVersionToolchainVer")]
+#[lean_obj::lean_export("Lake.instDecodeVersionToolchainVer", module = "Lake.Util.Version")]
 pub fn inst_decode_version_toolchain_ver() -> Obj {
     toolchain_ver_decode_pap().into_obj()
 }
 
 /// `Lake.VerComparator.instInhabited`: `⟨.wild⟩`.
-#[lean_obj::lean_export("Lake.VerComparator.instInhabited")]
+#[lean_obj::lean_export("Lake.VerComparator.instInhabited", module = "Lake.Util.Version")]
 pub fn ver_comparator_inst_inhabited() -> Obj {
     wild()
 }
 
 /// `Lake.VerComparator.instToString`: `⟨VerComparator.toString⟩`.
-#[lean_obj::lean_export("Lake.VerComparator.instToString")]
+#[lean_obj::lean_export("Lake.VerComparator.instToString", module = "Lake.Util.Version")]
 pub fn ver_comparator_inst_to_string() -> Obj {
     ver_comparator_to_string_pap().into_obj()
 }
@@ -1256,13 +1256,13 @@ pub fn inst_repr_ver_comparator() -> Obj {
 }
 
 /// `Lake.VerRange.instDecodeVersion`: `⟨VerRange.parse⟩`.
-#[lean_obj::lean_export("Lake.VerRange.instDecodeVersion")]
+#[lean_obj::lean_export("Lake.VerRange.instDecodeVersion", module = "Lake.Util.Version")]
 pub fn ver_range_inst_decode_version() -> Obj {
     ver_range_parse_pap().into_obj()
 }
 
 /// `Lake.VerRange.instToString`: `⟨VerRange.toString⟩`.
-#[lean_obj::lean_export("Lake.VerRange.instToString")]
+#[lean_obj::lean_export("Lake.VerRange.instToString", module = "Lake.Util.Version")]
 pub fn ver_range_inst_to_string() -> Obj {
     ver_range_to_string_pap().into_obj()
 }
@@ -1284,18 +1284,21 @@ pub fn inst_inhabited_ver_range() -> Obj {
 
 /// `Lake.SemVerCore.instLE`, `instLT` and their `StdVer` and `ToolchainVer` counterparts: a
 /// structure of a proof (nothing at run time).
-#[lean_obj::lean_export("Lake.ToolchainVer.instLT")]
-#[lean_obj::lean_export("Lake.ToolchainVer.instLE")]
-#[lean_obj::lean_export("Lake.StdVer.instLT")]
-#[lean_obj::lean_export("Lake.StdVer.instLE")]
-#[lean_obj::lean_export("Lake.SemVerCore.instLT")]
-#[lean_obj::lean_export("Lake.SemVerCore.instLE")]
+#[lean_obj::lean_export("Lake.ToolchainVer.instLT", module = "Lake.Util.Version")]
+#[lean_obj::lean_export("Lake.ToolchainVer.instLE", module = "Lake.Util.Version")]
+#[lean_obj::lean_export("Lake.StdVer.instLT", module = "Lake.Util.Version")]
+#[lean_obj::lean_export("Lake.StdVer.instLE", module = "Lake.Util.Version")]
+#[lean_obj::lean_export("Lake.SemVerCore.instLT", module = "Lake.Util.Version")]
+#[lean_obj::lean_export("Lake.SemVerCore.instLE", module = "Lake.Util.Version")]
 pub fn inst_le() -> Obj {
     Obj::boxed(0)
 }
 
 /// `Lake.ComparatorOp.parseM.trie` (private): the operators by symbol, each with its symbol.
-#[lean_obj::lean_export("_private.Lake.Util.Version.0.Lake.ComparatorOp.parseM.trie")]
+#[lean_obj::lean_export(
+    "_private.Lake.Util.Version.0.Lake.ComparatorOp.parseM.trie",
+    module = "Lake.Util.Version"
+)]
 pub fn comparator_op_parse_m_trie() -> Obj {
     // `ComparatorOp`: 0 `lt`, 1 `le`, 2 `gt`, 3 `ge`, 4 `eq`, 5 `ne`
     let ops: [(&str, usize); 9] = [

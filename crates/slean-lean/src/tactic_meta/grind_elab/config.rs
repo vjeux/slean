@@ -288,7 +288,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_elabgrindconfigcore_evalconfigitem_lam_0_closed_1 "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.elabGrindConfigCore.evalConfigItem._lam_0._closed_1" = {
         s("Grind")
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig")] pub c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprconfig "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig", module = "Lean.Elab.Tactic.Grind.Config")] pub c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprconfig "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig" = {
         let v1980_x_1 = boxed(0);
         let v1978_x_1 = s("Config");
         let v1978_x_2 = c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_elabgrindconfigcore_evalconfigitem_lam_0_closed_1();
@@ -299,7 +299,7 @@ pub mod lean_consts {
         let v1982_x_2 = obj(p_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprconfig_evalexpr_boxed_0());
         ctor(0, [v1982_x_2.clone(), v1982_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive")] pub c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprconfiginteractive "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive", module = "Lean.Elab.Tactic.Grind.Config")] pub c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprconfiginteractive "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive" = {
         let v1984_x_1 = boxed(0);
         let v1988_x_1 = s("ConfigInteractive");
         let v1988_x_2 = c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_elabgrindconfigcore_evalconfigitem_lam_0_closed_1();
@@ -310,7 +310,7 @@ pub mod lean_consts {
         let v1986_x_2 = obj(p_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprconfiginteractive_evalexpr_boxed_0());
         ctor(0, [v1986_x_2.clone(), v1986_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig")] pub c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprcutsatconfig "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig", module = "Lean.Elab.Tactic.Grind.Config")] pub c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprcutsatconfig "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig" = {
         let v1990_x_1 = boxed(0);
         let v1994_x_1 = s("CutsatConfig");
         let v1994_x_2 = c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_elabgrindconfigcore_evalconfigitem_lam_0_closed_1();
@@ -321,7 +321,7 @@ pub mod lean_consts {
         let v1992_x_2 = obj(p_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprcutsatconfig_evalexpr_boxed_0());
         ctor(0, [v1992_x_2.clone(), v1992_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig")] pub c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprgrobnerconfig "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig", module = "Lean.Elab.Tactic.Grind.Config")] pub c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprgrobnerconfig "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig" = {
         let v1996_x_1 = boxed(0);
         let v2000_x_1 = s("GrobnerConfig");
         let v2000_x_2 = c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_elabgrindconfigcore_evalconfigitem_lam_0_closed_1();
@@ -332,7 +332,7 @@ pub mod lean_consts {
         let v1998_x_2 = obj(p_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprgrobnerconfig_evalexpr_boxed_0());
         ctor(0, [v1998_x_2.clone(), v1998_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig")] pub c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprlinarithconfig "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig", module = "Lean.Elab.Tactic.Grind.Config")] pub c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprlinarithconfig "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig" = {
         let v2002_x_1 = boxed(0);
         let v2006_x_1 = s("LinarithConfig");
         let v2006_x_2 = c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_elabgrindconfigcore_evalconfigitem_lam_0_closed_1();
@@ -343,7 +343,7 @@ pub mod lean_consts {
         let v2004_x_2 = obj(p_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprlinarithconfig_evalexpr_boxed_0());
         ctor(0, [v2004_x_2.clone(), v2004_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprNoopConfig")] pub c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprnoopconfig "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprNoopConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprNoopConfig", module = "Lean.Elab.Tactic.Grind.Config")] pub c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprnoopconfig "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprNoopConfig" = {
         let v2008_x_1 = boxed(0);
         let v2012_x_1 = s("NoopConfig");
         let v2012_x_2 = c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_elabgrindconfigcore_evalconfigitem_lam_0_closed_1();
@@ -354,7 +354,7 @@ pub mod lean_consts {
         let v2010_x_2 = obj(p_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprnoopconfig_evalexpr_boxed_0());
         ctor(0, [v2010_x_2.clone(), v2010_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig")] pub c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprorderconfig "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig", module = "Lean.Elab.Tactic.Grind.Config")] pub c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprorderconfig "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig" = {
         let v2014_x_1 = boxed(0);
         let v2018_x_1 = s("OrderConfig");
         let v2018_x_2 = c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_elabgrindconfigcore_evalconfigitem_lam_0_closed_1();

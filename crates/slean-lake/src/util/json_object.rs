@@ -47,7 +47,7 @@ fn str_cmp(a: &LString, b: &LString) -> Ordering {
 }
 
 /// `Lake.JsonObject.empty`.
-#[lean_obj::lean_export("Lake.JsonObject.empty")]
+#[lean_obj::lean_export("Lake.JsonObject.empty", module = "Lake.Util.JsonObject")]
 pub fn empty() -> Raw {
     use lean_containers::TreeMapExt;
     Raw::from_obj(Tree::empty().into_obj())
@@ -160,19 +160,19 @@ lean_obj::import! {
 }
 
 /// `Lake.JsonObject.instCoeJson`: `⟨Json.obj⟩`.
-#[lean_obj::lean_export("Lake.JsonObject.instCoeJson")]
+#[lean_obj::lean_export("Lake.JsonObject.instCoeJson", module = "Lake.Util.JsonObject")]
 pub fn json_object_inst_coe_json() -> Obj {
     coe_json_pap().into_obj()
 }
 
 /// `Lake.JsonObject.instFromJson`: `⟨JsonObject.fromJson?⟩`.
-#[lean_obj::lean_export("Lake.JsonObject.instFromJson")]
+#[lean_obj::lean_export("Lake.JsonObject.instFromJson", module = "Lake.Util.JsonObject")]
 pub fn json_object_inst_from_json() -> Obj {
     from_json_pap().into_obj()
 }
 
 /// `Lake.JsonObject.instToJson`: `⟨JsonObject.toJson⟩`.
-#[lean_obj::lean_export("Lake.JsonObject.instToJson")]
+#[lean_obj::lean_export("Lake.JsonObject.instToJson", module = "Lake.Util.JsonObject")]
 pub fn json_object_inst_to_json() -> Obj {
     to_json_pap().into_obj()
 }

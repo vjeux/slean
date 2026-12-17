@@ -516,13 +516,13 @@ lean_obj::import! {
 }
 
 /// `State.instToString`.
-#[lean_obj::lean_export("Lean.Cadical.State.instToString")]
+#[lean_obj::lean_export("Lean.Cadical.State.instToString", module = "Lean.Cadical.Basic")]
 pub fn state_inst_to_string() -> lean_obj::Obj {
     state_to_string_pap().into_obj()
 }
 
 /// `Status.instToString`.
-#[lean_obj::lean_export("Lean.Cadical.Status.instToString")]
+#[lean_obj::lean_export("Lean.Cadical.Status.instToString", module = "Lean.Cadical.Basic")]
 pub fn status_inst_to_string() -> lean_obj::Obj {
     status_to_string_pap().into_obj()
 }
@@ -541,7 +541,7 @@ pub fn entry_internal_status_to_int32(s: IStatus) -> u32 {
 }
 
 /// `Lean.Cadical.Internal.signature := getSignature ()`.
-#[lean_obj::lean_export("Lean.Cadical.Internal.signature")]
+#[lean_obj::lean_export("Lean.Cadical.Internal.signature", module = "Lean.Cadical.Internal")]
 pub fn entry_internal_signature() -> LString {
     lean_types::externs::lean::cadical::internal::get_signature(lean_obj::Obj::boxed(0))
 }
@@ -569,64 +569,73 @@ pub fn entry_internal_inst_repr_status_repr(
 pub mod lean_consts {
     use lean_obj::cst::boxed;
     /// `Lean.Cadical.State.adding`
-    #[lean_obj::lean_export("Lean.Cadical.State.adding")]
+    #[lean_obj::lean_export("Lean.Cadical.State.adding", module = "Lean.Cadical.Basic")]
     pub fn c_l_lean_cadical_state_adding() -> u16 {
         8u16
     }
     /// `Lean.Cadical.State.configuring`
-    #[lean_obj::lean_export("Lean.Cadical.State.configuring")]
+    #[lean_obj::lean_export("Lean.Cadical.State.configuring", module = "Lean.Cadical.Basic")]
     pub fn c_l_lean_cadical_state_configuring() -> u16 {
         2u16
     }
     /// `Lean.Cadical.State.deleting`
-    #[lean_obj::lean_export("Lean.Cadical.State.deleting")]
+    #[lean_obj::lean_export("Lean.Cadical.State.deleting", module = "Lean.Cadical.Basic")]
     pub fn c_l_lean_cadical_state_deleting() -> u16 {
         128u16
     }
     /// `Lean.Cadical.State.inconclusive`
-    #[lean_obj::lean_export("Lean.Cadical.State.inconclusive")]
+    #[lean_obj::lean_export("Lean.Cadical.State.inconclusive", module = "Lean.Cadical.Basic")]
     pub fn c_l_lean_cadical_state_inconclusive() -> u16 {
         256u16
     }
     /// `Lean.Cadical.State.initializing`
-    #[lean_obj::lean_export("Lean.Cadical.State.initializing")]
+    #[lean_obj::lean_export("Lean.Cadical.State.initializing", module = "Lean.Cadical.Basic")]
     pub fn c_l_lean_cadical_state_initializing() -> u16 {
         1u16
     }
     /// `Lean.Cadical.State.satisfied`
-    #[lean_obj::lean_export("Lean.Cadical.State.satisfied")]
+    #[lean_obj::lean_export("Lean.Cadical.State.satisfied", module = "Lean.Cadical.Basic")]
     pub fn c_l_lean_cadical_state_satisfied() -> u16 {
         32u16
     }
     /// `Lean.Cadical.State.solving`
-    #[lean_obj::lean_export("Lean.Cadical.State.solving")]
+    #[lean_obj::lean_export("Lean.Cadical.State.solving", module = "Lean.Cadical.Basic")]
     pub fn c_l_lean_cadical_state_solving() -> u16 {
         16u16
     }
     /// `Lean.Cadical.State.steady`
-    #[lean_obj::lean_export("Lean.Cadical.State.steady")]
+    #[lean_obj::lean_export("Lean.Cadical.State.steady", module = "Lean.Cadical.Basic")]
     pub fn c_l_lean_cadical_state_steady() -> u16 {
         4u16
     }
     /// `Lean.Cadical.State.unsatisfied`
-    #[lean_obj::lean_export("Lean.Cadical.State.unsatisfied")]
+    #[lean_obj::lean_export("Lean.Cadical.State.unsatisfied", module = "Lean.Cadical.Basic")]
     pub fn c_l_lean_cadical_state_unsatisfied() -> u16 {
         64u16
     }
     /// `_private.Lean.Cadical.Basic.0.Lean.Cadical.State.invalid`
-    #[lean_obj::lean_export("_private.Lean.Cadical.Basic.0.Lean.Cadical.State.invalid")]
+    #[lean_obj::lean_export(
+        "_private.Lean.Cadical.Basic.0.Lean.Cadical.State.invalid",
+        module = "Lean.Cadical.Basic"
+    )]
     pub fn c_l_private_lean_cadical_basic_0_lean_cadical_state_invalid() -> u16 {
         129u16
     }
     /// `_private.Lean.Cadical.Basic.0.Lean.Cadical.State.ready`
-    #[lean_obj::lean_export("_private.Lean.Cadical.Basic.0.Lean.Cadical.State.ready")]
+    #[lean_obj::lean_export(
+        "_private.Lean.Cadical.Basic.0.Lean.Cadical.State.ready",
+        module = "Lean.Cadical.Basic"
+    )]
     pub fn c_l_private_lean_cadical_basic_0_lean_cadical_state_ready() -> u16 {
         358u16
     }
     /// `_private.Lean.Cadical.Basic.0.Lean.Cadical.State.valid`
-    #[lean_obj::lean_export("_private.Lean.Cadical.Basic.0.Lean.Cadical.State.valid")]
+    #[lean_obj::lean_export(
+        "_private.Lean.Cadical.Basic.0.Lean.Cadical.State.valid",
+        module = "Lean.Cadical.Basic"
+    )]
     pub fn c_l_private_lean_cadical_basic_0_lean_cadical_state_valid() -> u16 {
         366u16
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Cadical.Internal.0.Lean.Cadical.Internal.SolverImpl")] pub c_l_private_lean_cadical_internal_0_lean_cadical_internal_solverimpl "_private.Lean.Cadical.Internal.0.Lean.Cadical.Internal.SolverImpl" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Cadical.Internal.0.Lean.Cadical.Internal.SolverImpl", module = "Lean.Cadical.Internal")] pub c_l_private_lean_cadical_internal_0_lean_cadical_internal_solverimpl "_private.Lean.Cadical.Internal.0.Lean.Cadical.Internal.SolverImpl" = { boxed(0) } }
 }

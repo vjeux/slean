@@ -393,7 +393,7 @@ pub fn action_to_string_lam_0(a: u8) -> LString {
 }
 
 /// `instance : ToString Action`: its `toString`'s closure.
-#[lean_obj::lean_export("Lean.Diff.instToStringAction")]
+#[lean_obj::lean_export("Lean.Diff.instToStringAction", module = "Lean.Util.Diff")]
 pub fn inst_to_string_action() -> Obj {
     action_to_string_lam_0_pap().into_obj()
 }

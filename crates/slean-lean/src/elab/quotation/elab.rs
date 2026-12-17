@@ -692,7 +692,10 @@ pub mod entries {
             cur = pre;
         }
     }
-    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.ArrayStxBuilder.empty")]
+    #[lean_obj::lean_export(
+        "Lean.Elab.Term.Quotation.ArrayStxBuilder.empty",
+        module = "Lean.Elab.Quotation"
+    )]
     pub fn array_stx_builder_empty() -> ArrayStxBuilder {
         super::array_stx_builder_empty()
     }
@@ -1770,7 +1773,10 @@ pub mod quote_preresolved_entries {
         super::quote_preresolved(&lean_types::init::prelude::Preresolved::from_obj(p)).into_obj()
     }
     /// The instance: `Quote.mk` of the quoting function.
-    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.instQuotePreresolvedMkStr1_lean")]
+    #[lean_obj::lean_export(
+        "Lean.Elab.Term.Quotation.instQuotePreresolvedMkStr1_lean",
+        module = "Lean.Elab.Quotation"
+    )]
     pub fn inst() -> lean_types::init::meta::defs::Quote<lean_types::init::prelude::Preresolved> {
         use lean_types::init::meta::defs::QuoteApi as _;
         lean_types::init::meta::defs::Quote::mk(
@@ -1851,7 +1857,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr5";
         pap fn p_l_lean_elab_term_quotation_instreprmatchresult_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_Quotation_instReprMatchResult___lam__0___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.Quotation.commandElab_stx_quot_")] pub c_l_lean_elab_term_quotation_commandelab_stx_quot "Lean.Elab.Term.Quotation.commandElab_stx_quot_" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.Quotation.commandElab_stx_quot_", module = "Lean.Elab.Quotation")] pub c_l_lean_elab_term_quotation_commandelab_stx_quot "Lean.Elab.Term.Quotation.commandElab_stx_quot_" = {
         let v574_x_1 = s("ident");
         let v574_x_2 = c_l_private_lean_elab_quotation_0_lean_elab_term_quotation_floatoutantiquotterms_lam_0_closed_2();
         let v574_x_3 = s("Parser");
@@ -1872,7 +1878,7 @@ pub mod lean_consts {
         let v577_x_3 = f_l_lean_name_mkstr5(v569_x_5.clone(), v569_x_4.clone(), v569_x_3.clone(), v569_x_2.clone(), v569_x_1.clone());
         ctor(3, [v577_x_3.clone(), v577_x_2.clone(), v577_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.Quotation.instReprMatchResult")] pub c_l_lean_elab_term_quotation_instreprmatchresult "Lean.Elab.Term.Quotation.instReprMatchResult" = { obj(p_l_lean_elab_term_quotation_instreprmatchresult_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.Quotation.instReprMatchResult", module = "Lean.Elab.Quotation")] pub c_l_lean_elab_term_quotation_instreprmatchresult "Lean.Elab.Term.Quotation.instReprMatchResult" = { obj(p_l_lean_elab_term_quotation_instreprmatchresult_lam_0_boxed_0()) } }
     lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_quotation_0_lean_elab_term_quotation_floatoutantiquotterms_lam_0_closed_0 "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.floatOutAntiquotTerms._lam_0._closed_0" = {
         s("Lean")
     } }

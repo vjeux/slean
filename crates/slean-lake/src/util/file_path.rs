@@ -243,14 +243,14 @@ lean_obj::import! {
 }
 
 /// `Lake.instDivFilePath_lake` and `Lake.instHDivFilePathString_lake`: `⟨joinRelative⟩`.
-#[lean_obj::lean_export("Lake.instHDivFilePathString_lake")]
-#[lean_obj::lean_export("Lake.instDivFilePath_lake")]
+#[lean_obj::lean_export("Lake.instHDivFilePathString_lake", module = "Lake.Util.FilePath")]
+#[lean_obj::lean_export("Lake.instDivFilePath_lake", module = "Lake.Util.FilePath")]
 pub fn inst_div_file_path() -> lean_obj::Obj {
     lean_obj::Value::into_obj(join_relative_pap())
 }
 
 /// `Lake.instToJsonFilePath_lake`: `⟨(toJson ·.toString)⟩`.
-#[lean_obj::lean_export("Lake.instToJsonFilePath_lake")]
+#[lean_obj::lean_export("Lake.instToJsonFilePath_lake", module = "Lake.Util.FilePath")]
 pub fn inst_to_json_file_path() -> lean_obj::Obj {
     lean_obj::Value::into_obj(to_json_pap())
 }

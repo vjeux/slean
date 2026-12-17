@@ -28,7 +28,7 @@ parser_fns! {
     range = "20:24-21:43",
     selection = "20:28-20:33"
 )]
-#[lean_obj::lean_export("Lean.Parser.Level.paren")]
+#[lean_obj::lean_export("Lean.Parser.Level.paren", module = "Lean.Parser.Level")]
 pub fn level_paren() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Level", "paren"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("paren"), name(
@@ -47,7 +47,7 @@ pub fn level_paren() -> Parser {
     range = "22:24-23:73",
     selection = "22:28-22:31"
 )]
-#[lean_obj::lean_export("Lean.Parser.Level.max")]
+#[lean_obj::lean_export("Lean.Parser.Level.max", module = "Lean.Parser.Level")]
 pub fn level_max() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Level", "max"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("max"), name(
@@ -66,7 +66,7 @@ pub fn level_max() -> Parser {
     range = "28:24-29:29",
     selection = "28:28-28:31"
 )]
-#[lean_obj::lean_export("Lean.Parser.Level.num")]
+#[lean_obj::lean_export("Lean.Parser.Level.num", module = "Lean.Parser.Level")]
 pub fn level_num() -> Parser {
     crate::parser::safe::entries::andthen(crate::parser::safe::entries::check_prec(
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()),
@@ -87,7 +87,7 @@ pub fn level_parser(rbp: Nat) -> Parser {
     range = "26:24-27:5",
     selection = "26:28-26:32"
 )]
-#[lean_obj::lean_export("Lean.Parser.Level.hole")]
+#[lean_obj::lean_export("Lean.Parser.Level.hole", module = "Lean.Parser.Level")]
 pub fn level_hole() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Level", "hole"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("hole"), name(
@@ -104,7 +104,7 @@ pub fn level_hole() -> Parser {
     range = "32:24-33:17",
     selection = "32:28-32:34"
 )]
-#[lean_obj::lean_export("Lean.Parser.Level.addLit")]
+#[lean_obj::lean_export("Lean.Parser.Level.addLit", module = "Lean.Parser.Level")]
 pub fn level_add_lit() -> Parser {
     crate::parser::safe::entries::trailing_node(name(&["Lean", "Parser", "Level", "addLit"]), Nat::small(65), Nat::small(
         0), crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(LString::new(" + ")),
@@ -119,7 +119,7 @@ pub fn level_add_lit() -> Parser {
     range = "30:24-31:35",
     selection = "30:28-30:33"
 )]
-#[lean_obj::lean_export("Lean.Parser.Level.ident")]
+#[lean_obj::lean_export("Lean.Parser.Level.ident", module = "Lean.Parser.Level")]
 pub fn level_ident() -> Parser {
     crate::parser::safe::entries::andthen(crate::parser::safe::entries::check_prec(
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()),
@@ -134,7 +134,7 @@ pub fn level_ident() -> Parser {
     range = "24:24-25:73",
     selection = "24:28-24:32"
 )]
-#[lean_obj::lean_export("Lean.Parser.Level.imax")]
+#[lean_obj::lean_export("Lean.Parser.Level.imax", module = "Lean.Parser.Level")]
 pub fn level_imax() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Level", "imax"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("imax"), name(

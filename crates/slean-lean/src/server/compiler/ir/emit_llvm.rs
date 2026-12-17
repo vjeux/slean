@@ -26,7 +26,7 @@ type LLVMModule = usize;
 type R<T> = Result<T, String>;
 
 /// `leanMainFn`.
-#[lean_obj::lean_export("Lean.IR.leanMainFn")]
+#[lean_obj::lean_export("Lean.IR.leanMainFn", module = "Lean.Compiler.IR.EmitLLVM")]
 pub fn lean_main_fn() -> LString {
     LString::new("_lean_main")
 }
@@ -3494,5 +3494,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_ir_emitllvm_insttostringrefcountkind_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_IR_EmitLLVM_instToStringRefcountKind___lam__0___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.IR.EmitLLVM.instToStringRefcountKind")] pub c_l_lean_ir_emitllvm_insttostringrefcountkind "Lean.IR.EmitLLVM.instToStringRefcountKind" = { obj(p_l_lean_ir_emitllvm_insttostringrefcountkind_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.IR.EmitLLVM.instToStringRefcountKind", module = "Lean.Compiler.IR.EmitLLVM")] pub c_l_lean_ir_emitllvm_insttostringrefcountkind "Lean.IR.EmitLLVM.instToStringRefcountKind" = { obj(p_l_lean_ir_emitllvm_insttostringrefcountkind_lam_0_boxed_0()) } }
 }

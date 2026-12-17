@@ -604,7 +604,8 @@ pub mod exports {
 
     /// `Nat.mkBEqNatInstance` (private), the module's global.
     #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat.0.Nat.mkBEqNatInstance"
+        "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat.0.Nat.mkBEqNatInstance",
+        module = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat"
     )]
     pub fn mk_beq_nat_instance() -> Expr {
         super::mk_beq_nat_instance()

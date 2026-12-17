@@ -1263,7 +1263,7 @@ mod custom_info_paps {
 }
 
 /// `instToFormatCustomInfo : ToFormat CustomInfo` (`CustomInfo.format`).
-#[lean_obj::lean_export("Lean.Elab.instToFormatCustomInfo")]
+#[lean_obj::lean_export("Lean.Elab.instToFormatCustomInfo", module = "Lean.Elab.InfoTree.Main")]
 pub fn inst_to_format_custom_info() -> lean_obj::Obj {
     use lean_obj::Value as _;
     custom_info_paps::format().into_obj()

@@ -2263,7 +2263,7 @@ use lean_obj::LArray;
 use lean_types::lean::data::html::basic::{Html, HtmlApi, HtmlView};
 
 /// `Html.empty`.
-#[lean_obj::lean_export("Lean.Html.empty")]
+#[lean_obj::lean_export("Lean.Html.empty", module = "Lean.Data.Html.Basic")]
 pub fn empty() -> Html {
     Html::seq(LArray::from_vec(Vec::new()))
 }
@@ -2875,7 +2875,7 @@ lean_obj::import! {
 }
 
 /// `instance : Coe String Html := ⟨.text⟩`.
-#[lean_obj::lean_export("Lean.Html.instCoeString")]
+#[lean_obj::lean_export("Lean.Html.instCoeString", module = "Lean.Data.Html.Basic")]
 pub fn inst_coe_string() -> lean_obj::Obj {
     use lean_obj::Value as _;
     crate::data::data::lsp::closure_fn(1, |mut a| {
@@ -2885,35 +2885,35 @@ pub fn inst_coe_string() -> lean_obj::Obj {
 }
 
 /// `instance : Append Html := ⟨.append⟩`.
-#[lean_obj::lean_export("Lean.Html.instAppend")]
+#[lean_obj::lean_export("Lean.Html.instAppend", module = "Lean.Data.Html.Basic")]
 pub fn inst_append() -> lean_obj::Obj {
     use lean_obj::Value as _;
     html_append_pap().into_obj()
 }
 
 /// `instance : Coe (Array Html) Html := ⟨ofArray⟩`.
-#[lean_obj::lean_export("Lean.Html.instCoeArray")]
+#[lean_obj::lean_export("Lean.Html.instCoeArray", module = "Lean.Data.Html.Basic")]
 pub fn inst_coe_array() -> lean_obj::Obj {
     use lean_obj::Value as _;
     html_of_array_pap().into_obj()
 }
 
 /// `instance : Coe (List Html) Html := ⟨ofList⟩`.
-#[lean_obj::lean_export("Lean.Html.instCoeList")]
+#[lean_obj::lean_export("Lean.Html.instCoeList", module = "Lean.Data.Html.Basic")]
 pub fn inst_coe_list() -> lean_obj::Obj {
     use lean_obj::Value as _;
     html_of_list_pap().into_obj()
 }
 
 /// `instance : Coe (Option Html) Html := ⟨ofOption⟩`.
-#[lean_obj::lean_export("Lean.Html.instCoeOption")]
+#[lean_obj::lean_export("Lean.Html.instCoeOption", module = "Lean.Data.Html.Basic")]
 pub fn inst_coe_option() -> lean_obj::Obj {
     use lean_obj::Value as _;
     html_of_option_pap().into_obj()
 }
 
 /// `instance : ToJson Html where toJson := to`.
-#[lean_obj::lean_export("Lean.Html.instToJson")]
+#[lean_obj::lean_export("Lean.Html.instToJson", module = "Lean.Data.Html.Basic")]
 pub fn inst_to_json() -> lean_obj::Obj {
     use lean_obj::Value as _;
     html_to_json_to_pap().into_obj()
@@ -2921,7 +2921,7 @@ pub fn inst_to_json() -> lean_obj::Obj {
 
 /// `instance : FromJson Html`: `from? j`, its error prefixed with `Failed to deserialize HTML
 /// from JSON {j.compress}: `.
-#[lean_obj::lean_export("Lean.Html.instFromJson")]
+#[lean_obj::lean_export("Lean.Html.instFromJson", module = "Lean.Data.Html.Basic")]
 pub fn inst_from_json() -> lean_obj::Obj {
     use lean_obj::Value as _;
     use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
@@ -2944,7 +2944,7 @@ pub fn inst_from_json() -> lean_obj::Obj {
 }
 
 /// `instance : Quote Html `term where quote := q`.
-#[lean_obj::lean_export("Lean.Html.instQuoteMkStr1")]
+#[lean_obj::lean_export("Lean.Html.instQuoteMkStr1", module = "Lean.Data.Html.Basic")]
 pub fn inst_quote_mk_str1() -> lean_obj::Obj {
     use lean_obj::Value as _;
     html_quote_q_pap().into_obj()
@@ -2952,7 +2952,10 @@ pub fn inst_quote_mk_str1() -> lean_obj::Obj {
 
 /// `namedCharacterReferences : Array (String × String)` (private, src/Lean/Data/Html/CharRef.lean):
 /// `parseNamedCharRefData namedCharRefData`, the global itself.
-#[lean_obj::lean_export("_private.Lean.Data.Html.CharRef.0.Lean.Html.namedCharacterReferences")]
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Html.CharRef.0.Lean.Html.namedCharacterReferences",
+    module = "Lean.Data.Html.CharRef"
+)]
 pub fn named_character_references() -> lean_obj::LArray<lean_types::Prod<LString, LString>> {
     let refs =
         NAMED_CHARACTER_REFERENCES.get_or_init(|| parse_named_char_ref_data(NAMED_CHAR_REF_DATA));
@@ -2982,12 +2985,12 @@ pub mod lean_consts {
         let x_2 = s("Lean");
         f_l_lean_name_mkstr2(x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToExprHtml")] pub c_l_lean_insttoexprhtml "Lean.instToExprHtml" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToExprHtml", module = "Lean.Data.Html.Basic")] pub c_l_lean_insttoexprhtml "Lean.instToExprHtml" = {
         let v773_x_1 = boxed(0);
         let v773_x_2 = c_l_lean_instimpl_closed_2_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140();
         let v772_x_1 = f_l_lean_expr_const_override(v773_x_2.clone(), v773_x_1.clone());
         let v772_x_2 = obj(p_l_lean_insttoexprhtml_toexpr_0());
         ctor(0, [v772_x_2.clone(), v772_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instTypeNameHtml")] pub c_l_lean_insttypenamehtml "Lean.instTypeNameHtml" = { c_l_lean_instimpl_closed_2_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instTypeNameHtml", module = "Lean.Data.Html.Basic")] pub c_l_lean_insttypenamehtml "Lean.instTypeNameHtml" = { c_l_lean_instimpl_closed_2_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140() } }
 }

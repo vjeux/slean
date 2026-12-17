@@ -23,7 +23,10 @@ static DEFAULT_EXPR: LeanLazy<Expr> = LeanLazy::new(|| {
 });
 
 /// `instance : Inhabited DiseqCnstr := ⟨{ p := .nil, h := .core default default .zero .zero }⟩`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instInhabitedDiseqCnstr")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Linear.instInhabitedDiseqCnstr",
+    module = "Lean.Meta.Tactic.Grind.Arith.Linear.Types"
+)]
 pub fn inst_inhabited_diseq_cnstr() -> Inhabited<DiseqCnstr> {
     let e = DEFAULT_EXPR.get().clone();
     let h = DiseqCnstrProof::core(e.clone(), e, LinExpr::zero(), LinExpr::zero());
@@ -31,7 +34,10 @@ pub fn inst_inhabited_diseq_cnstr() -> Inhabited<DiseqCnstr> {
 }
 
 /// `instance : Inhabited EqCnstr := ⟨{ p := .nil, h := .core default default .zero .zero }⟩`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instInhabitedEqCnstr")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Linear.instInhabitedEqCnstr",
+    module = "Lean.Meta.Tactic.Grind.Arith.Linear.Types"
+)]
 pub fn inst_inhabited_eq_cnstr() -> Inhabited<EqCnstr> {
     let e = DEFAULT_EXPR.get().clone();
     let h = EqCnstrProof::core(e.clone(), e, LinExpr::zero(), LinExpr::zero());

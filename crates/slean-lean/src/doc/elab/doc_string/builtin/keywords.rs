@@ -1669,7 +1669,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameAtom")] pub c_l_lean_doc_data_insttypenameatom "Lean.Doc.Data.instTypeNameAtom" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameAtom", module = "Lean.Elab.DocString.Builtin.Keywords")] pub c_l_lean_doc_data_insttypenameatom "Lean.Doc.Data.instTypeNameAtom" = {
         let v177_x_1 = s("Atom");
         let v177_x_2 = s("Data");
         let v177_x_3 = s("Doc");

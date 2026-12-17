@@ -822,8 +822,8 @@ pub mod lean_consts {
         pap fn p_l_lean_elab_tactic_do_instmonadliftsimpmvcgenm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_instMonadLiftSimpMVCGenM___lam__0___boxed" / 9;
         pap fn p_l_private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_instevalexprconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_instEvalExprConfig_evalExpr___boxed" / 6;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.Do.instMonadLiftSimpMVCGenM")] pub c_l_lean_elab_tactic_do_instmonadliftsimpmvcgenm "Lean.Elab.Tactic.Do.instMonadLiftSimpMVCGenM" = { obj(p_l_lean_elab_tactic_do_instmonadliftsimpmvcgenm_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.instEvalExprConfig")] pub c_l_private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_instevalexprconfig "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.instEvalExprConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.Do.instMonadLiftSimpMVCGenM", module = "Lean.Elab.Tactic.Do.VCGen.Basic")] pub c_l_lean_elab_tactic_do_instmonadliftsimpmvcgenm "Lean.Elab.Tactic.Do.instMonadLiftSimpMVCGenM" = { obj(p_l_lean_elab_tactic_do_instmonadliftsimpmvcgenm_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.instEvalExprConfig", module = "Lean.Elab.Tactic.Do.VCGen.Basic")] pub c_l_private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_instevalexprconfig "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.instEvalExprConfig" = {
         let v1960_x_1 = boxed(0);
         let v1964_x_1 = s("Config");
         let v1964_x_2 = s("VCGen");

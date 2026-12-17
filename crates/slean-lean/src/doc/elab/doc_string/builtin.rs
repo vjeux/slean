@@ -3814,13 +3814,16 @@ pub mod constants {
     }
 
     /// `instHAppendDocCodeString`.
-    #[lean_obj::lean_export("Lean.Doc.instHAppendDocCodeString")]
+    #[lean_obj::lean_export(
+        "Lean.Doc.instHAppendDocCodeString",
+        module = "Lean.Elab.DocString.Builtin"
+    )]
     pub fn inst_h_append_doc_code_string() -> Obj {
         paps::h_append().into_obj()
     }
 
     /// `instAppendDocCode`.
-    #[lean_obj::lean_export("Lean.Doc.instAppendDocCode")]
+    #[lean_obj::lean_export("Lean.Doc.instAppendDocCode", module = "Lean.Elab.DocString.Builtin")]
     pub fn inst_append_doc_code() -> Obj {
         paps::append().into_obj()
     }
@@ -4039,91 +4042,91 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8 "Lean.Doc.Data.instImpl._closed_2._@.Lean.Elab.DocString.Builtin.984454940._hygCtx._hyg.8" = {
         s("Data")
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameAttribute")] pub c_l_lean_doc_data_insttypenameattribute "Lean.Doc.Data.instTypeNameAttribute" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameAttribute", module = "Lean.Elab.DocString.Builtin")] pub c_l_lean_doc_data_insttypenameattribute "Lean.Doc.Data.instTypeNameAttribute" = {
         let v166_x_1 = s("Attribute");
         let v166_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v166_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v166_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v166_x_4.clone(), v166_x_3.clone(), v166_x_2.clone(), v166_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameAttributes")] pub c_l_lean_doc_data_insttypenameattributes "Lean.Doc.Data.instTypeNameAttributes" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameAttributes", module = "Lean.Elab.DocString.Builtin")] pub c_l_lean_doc_data_insttypenameattributes "Lean.Doc.Data.instTypeNameAttributes" = {
         let v169_x_1 = s("Attributes");
         let v169_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v169_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v169_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v169_x_4.clone(), v169_x_3.clone(), v169_x_2.clone(), v169_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameConst")] pub c_l_lean_doc_data_insttypenameconst "Lean.Doc.Data.instTypeNameConst" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameConst", module = "Lean.Elab.DocString.Builtin")] pub c_l_lean_doc_data_insttypenameconst "Lean.Doc.Data.instTypeNameConst" = {
         let v176_x_1 = s("Const");
         let v176_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v176_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v176_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v176_x_4.clone(), v176_x_3.clone(), v176_x_2.clone(), v176_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameConvTactic")] pub c_l_lean_doc_data_insttypenameconvtactic "Lean.Doc.Data.instTypeNameConvTactic" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameConvTactic", module = "Lean.Elab.DocString.Builtin")] pub c_l_lean_doc_data_insttypenameconvtactic "Lean.Doc.Data.instTypeNameConvTactic" = {
         let v167_x_1 = s("ConvTactic");
         let v167_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v167_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v167_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v167_x_4.clone(), v167_x_3.clone(), v167_x_2.clone(), v167_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameLeanBlock")] pub c_l_lean_doc_data_insttypenameleanblock "Lean.Doc.Data.instTypeNameLeanBlock" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameLeanBlock", module = "Lean.Elab.DocString.Builtin")] pub c_l_lean_doc_data_insttypenameleanblock "Lean.Doc.Data.instTypeNameLeanBlock" = {
         let v163_x_1 = s("LeanBlock");
         let v163_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v163_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v163_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v163_x_4.clone(), v163_x_3.clone(), v163_x_2.clone(), v163_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameLeanTerm")] pub c_l_lean_doc_data_insttypenameleanterm "Lean.Doc.Data.instTypeNameLeanTerm" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameLeanTerm", module = "Lean.Elab.DocString.Builtin")] pub c_l_lean_doc_data_insttypenameleanterm "Lean.Doc.Data.instTypeNameLeanTerm" = {
         let v170_x_1 = s("LeanTerm");
         let v170_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v170_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v170_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v170_x_4.clone(), v170_x_3.clone(), v170_x_2.clone(), v170_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameLocal")] pub c_l_lean_doc_data_insttypenamelocal "Lean.Doc.Data.instTypeNameLocal" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameLocal", module = "Lean.Elab.DocString.Builtin")] pub c_l_lean_doc_data_insttypenamelocal "Lean.Doc.Data.instTypeNameLocal" = {
         let v168_x_1 = s("Local");
         let v168_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v168_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v168_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v168_x_4.clone(), v168_x_3.clone(), v168_x_2.clone(), v168_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameModuleName")] pub c_l_lean_doc_data_insttypenamemodulename "Lean.Doc.Data.instTypeNameModuleName" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameModuleName", module = "Lean.Elab.DocString.Builtin")] pub c_l_lean_doc_data_insttypenamemodulename "Lean.Doc.Data.instTypeNameModuleName" = {
         let v171_x_1 = s("ModuleName");
         let v171_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v171_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v171_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v171_x_4.clone(), v171_x_3.clone(), v171_x_2.clone(), v171_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameOption")] pub c_l_lean_doc_data_insttypenameoption "Lean.Doc.Data.instTypeNameOption" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameOption", module = "Lean.Elab.DocString.Builtin")] pub c_l_lean_doc_data_insttypenameoption "Lean.Doc.Data.instTypeNameOption" = {
         let v165_x_1 = s("Option");
         let v165_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v165_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v165_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v165_x_4.clone(), v165_x_3.clone(), v165_x_2.clone(), v165_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameSetOption")] pub c_l_lean_doc_data_insttypenamesetoption "Lean.Doc.Data.instTypeNameSetOption" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameSetOption", module = "Lean.Elab.DocString.Builtin")] pub c_l_lean_doc_data_insttypenamesetoption "Lean.Doc.Data.instTypeNameSetOption" = {
         let v164_x_1 = s("SetOption");
         let v164_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v164_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v164_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v164_x_4.clone(), v164_x_3.clone(), v164_x_2.clone(), v164_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameSyntax")] pub c_l_lean_doc_data_insttypenamesyntax "Lean.Doc.Data.instTypeNameSyntax" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameSyntax", module = "Lean.Elab.DocString.Builtin")] pub c_l_lean_doc_data_insttypenamesyntax "Lean.Doc.Data.instTypeNameSyntax" = {
         let v161_x_1 = s("Syntax");
         let v161_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v161_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v161_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v161_x_4.clone(), v161_x_3.clone(), v161_x_2.clone(), v161_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameSyntaxCat")] pub c_l_lean_doc_data_insttypenamesyntaxcat "Lean.Doc.Data.instTypeNameSyntaxCat" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameSyntaxCat", module = "Lean.Elab.DocString.Builtin")] pub c_l_lean_doc_data_insttypenamesyntaxcat "Lean.Doc.Data.instTypeNameSyntaxCat" = {
         let v162_x_1 = s("SyntaxCat");
         let v162_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v162_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v162_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v162_x_4.clone(), v162_x_3.clone(), v162_x_2.clone(), v162_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameTactic")] pub c_l_lean_doc_data_insttypenametactic "Lean.Doc.Data.instTypeNameTactic" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameTactic", module = "Lean.Elab.DocString.Builtin")] pub c_l_lean_doc_data_insttypenametactic "Lean.Doc.Data.instTypeNameTactic" = {
         let v160_x_1 = s("Tactic");
         let v160_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v160_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();

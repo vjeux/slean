@@ -246,5 +246,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_insttoboolbool_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToBoolBool___lam__0___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instToBoolBool")] pub c_l_insttoboolbool "instToBoolBool" = { obj(p_l_insttoboolbool_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToBoolBool", module = "Init.Control.Basic")] pub c_l_insttoboolbool "instToBoolBool" = { obj(p_l_insttoboolbool_lam_0_boxed_0()) } }
 }

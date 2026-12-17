@@ -466,7 +466,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         pap fn p_l_lean_meta_tactic_bvdecide_normalize_structurespass_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_structuresPass___lam__1___boxed" / 12;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.structuresPass")] pub c_l_lean_meta_tactic_bvdecide_normalize_structurespass "Lean.Meta.Tactic.BVDecide.Normalize.structuresPass" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.structuresPass", module = "Lean.Meta.Tactic.BVDecide.Normalize.Structures")] pub c_l_lean_meta_tactic_bvdecide_normalize_structurespass "Lean.Meta.Tactic.BVDecide.Normalize.structuresPass" = {
         let v1177_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_structurespass_lam_1_boxed_0());
         let v1176_x_1 = s("structures");
         let v1177_x_2 = f_l_lean_name_mkstr1(v1176_x_1.clone());

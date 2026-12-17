@@ -192,7 +192,7 @@ pub fn code_block_lines(s: &str) -> Vec<String> {
 /// Port entries of `Lean.DocString.Markdown`, with abi-gen's signatures.
 pub mod entries {
     /// `mdRendererHeartbeats`: each element renderer's fresh heartbeat budget, 200000.
-    #[lean_obj::lean_export("Lean.Doc.mdRendererHeartbeats")]
+    #[lean_obj::lean_export("Lean.Doc.mdRendererHeartbeats", module = "Lean.DocString.Markdown")]
     pub fn md_renderer_heartbeats() -> lean_obj::Nat {
         lean_obj::Nat::small(200000)
     }
@@ -1795,7 +1795,7 @@ pub mod lean_consts {
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instMarkdownBlockElabInlineElabBlock")] pub c_l_lean_doc_instmarkdownblockelabinlineelabblock "Lean.Doc.instMarkdownBlockElabInlineElabBlock" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instMarkdownBlockElabInlineElabBlock", module = "Lean.DocString.Markdown")] pub c_l_lean_doc_instmarkdownblockelabinlineelabblock "Lean.Doc.instMarkdownBlockElabInlineElabBlock" = {
         let x_1 = c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_1();
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
         let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
@@ -1816,7 +1816,7 @@ pub mod lean_consts {
         let x_18 = f_l_statereft_x27_instmonad_redarg(x_17.clone());
         obj(p_l_lean_doc_instmarkdownblockelabinlineelabblock_lam_1_boxed_3(x_18.clone(), x_17.clone(), x_7.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instMarkdownInlineElabInline")] pub c_l_lean_doc_instmarkdowninlineelabinline "Lean.Doc.instMarkdownInlineElabInline" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instMarkdownInlineElabInline", module = "Lean.DocString.Markdown")] pub c_l_lean_doc_instmarkdowninlineelabinline "Lean.Doc.instMarkdownInlineElabInline" = {
         let x_1 = c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_1();
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
         let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
@@ -1837,8 +1837,8 @@ pub mod lean_consts {
         let x_18 = f_l_statereft_x27_instmonad_redarg(x_17.clone());
         obj(p_l_lean_doc_instmarkdowninlineelabinline_lam_1_boxed_3(x_18.clone(), x_17.clone(), x_7.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instMarkdownInlineEmpty")] pub c_l_lean_doc_instmarkdowninlineempty "Lean.Doc.instMarkdownInlineEmpty" = { obj(p_l_lean_doc_instmarkdowninlineempty_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instToMarkdownSnippet")] pub c_l_lean_doc_insttomarkdownsnippet "Lean.Doc.instToMarkdownSnippet" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instMarkdownInlineEmpty", module = "Lean.DocString.Markdown")] pub c_l_lean_doc_instmarkdowninlineempty "Lean.Doc.instMarkdownInlineEmpty" = { obj(p_l_lean_doc_instmarkdowninlineempty_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instToMarkdownSnippet", module = "Lean.DocString.Markdown")] pub c_l_lean_doc_insttomarkdownsnippet "Lean.Doc.instToMarkdownSnippet" = {
         let x_1 = c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_1();
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
         let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
@@ -1863,7 +1863,7 @@ pub mod lean_consts {
         let x_20 = obj(p_l_lean_doc_insttomarkdownsnippet_lam_0_boxed_2(v185_x_2.clone(), v185_x_1.clone()));
         obj(p_l_lean_doc_insttomarkdownsnippet_lam_1_boxed_4(x_18.clone(), x_19.clone(), x_17.clone(), x_20.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instToMarkdownVersoDocString")] pub c_l_lean_doc_insttomarkdownversodocstring "Lean.Doc.instToMarkdownVersoDocString" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instToMarkdownVersoDocString", module = "Lean.DocString.Markdown")] pub c_l_lean_doc_insttomarkdownversodocstring "Lean.Doc.instToMarkdownVersoDocString" = {
         let x_1 = c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_1();
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
         let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
@@ -1888,7 +1888,7 @@ pub mod lean_consts {
         let x_20 = obj(p_l_lean_doc_insttomarkdownversodocstring_lam_0_boxed_2(v186_x_2.clone(), v186_x_1.clone()));
         obj(p_l_lean_doc_insttomarkdownversodocstring_lam_1_boxed_4(x_18.clone(), x_19.clone(), x_17.clone(), x_20.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.partMarkdown._redArg._closed_0._boxed_const_1")] pub c_l_lean_doc_partmarkdown_redarg_closed_0_boxed_const_1 "Lean.Doc.partMarkdown._redArg._closed_0._boxed_const_1" = { let x_1 = 35u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.partMarkdown._redArg._closed_0._boxed_const_1", module = "Lean.DocString.Markdown")] pub c_l_lean_doc_partmarkdown_redarg_closed_0_boxed_const_1 "Lean.Doc.partMarkdown._redArg._closed_0._boxed_const_1" = { let x_1 = 35u32; boxed(x_1 as usize) } }
     lean_obj::lean_const! { pub(crate) c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_1 "_private.Lean.DocString.Markdown.0.Lean.Doc.inlineMarkdown._redArg._closed_1" = {
         let x_1 = f_l_instmonadeio_redarg();
         f_l_statereft_x27_instmonad_redarg(x_1.clone())
@@ -1899,11 +1899,11 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_3 "_private.Lean.DocString.Markdown.0.Lean.Doc.inlineMarkdown._redArg._closed_3" = {
         obj(p_l_lean_core_instmonadcorem_lam_1_boxed_0())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Markdown.0.Lean.Doc.markerPrefixSpecial._closed_0._boxed_const_1")] pub c_l_private_lean_docstring_markdown_0_lean_doc_markerprefixspecial_closed_0_boxed_const_1 "_private.Lean.DocString.Markdown.0.Lean.Doc.markerPrefixSpecial._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Markdown.0.Lean.Doc.markerPrefixSpecial._closed_0._boxed_const_1", module = "Lean.DocString.Markdown")] pub c_l_private_lean_docstring_markdown_0_lean_doc_markerprefixspecial_closed_0_boxed_const_1 "_private.Lean.DocString.Markdown.0.Lean.Doc.markerPrefixSpecial._closed_0._boxed_const_1" = {
         let x_1 = 32u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Markdown.0.Lean.Doc.midLineSpecial._closed_2._boxed_const_1")] pub c_l_private_lean_docstring_markdown_0_lean_doc_midlinespecial_closed_2_boxed_const_1 "_private.Lean.DocString.Markdown.0.Lean.Doc.midLineSpecial._closed_2._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Markdown.0.Lean.Doc.midLineSpecial._closed_2._boxed_const_1", module = "Lean.DocString.Markdown")] pub c_l_private_lean_docstring_markdown_0_lean_doc_midlinespecial_closed_2_boxed_const_1 "_private.Lean.DocString.Markdown.0.Lean.Doc.midLineSpecial._closed_2._boxed_const_1" = {
         let x_1 = 91u32;
         boxed(x_1 as usize)
     } }

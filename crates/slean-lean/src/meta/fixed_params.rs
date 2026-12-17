@@ -1237,7 +1237,10 @@ static INST_TO_FORMAT_INFO: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(info_format_pap()));
 
 /// `instToFormatInfo`: `Info.format` as a closure.
-#[lean_obj::lean_export("Lean.Elab.FixedParams.instToFormatInfo")]
+#[lean_obj::lean_export(
+    "Lean.Elab.FixedParams.instToFormatInfo",
+    module = "Lean.Elab.PreDefinition.FixedParams"
+)]
 pub fn inst_to_format_info() -> lean_obj::Obj {
     INST_TO_FORMAT_INFO.get().clone()
 }

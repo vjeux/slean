@@ -51,9 +51,9 @@ pub mod lean_consts {
         pap fn p_l_uint8_instord_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_UInt8_instOrd___lam__0___boxed" / 2;
         pap fn p_l_usize_instord_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_USize_instOrd___lam__0___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("UInt16.instOrd")] pub c_l_uint16_instord "UInt16.instOrd" = { obj(p_l_uint16_instord_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("UInt32.instOrd")] pub c_l_uint32_instord "UInt32.instOrd" = { obj(p_l_uint32_instord_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("UInt64.instOrd")] pub c_l_uint64_instord "UInt64.instOrd" = { obj(p_l_uint64_instord_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("UInt8.instOrd")] pub c_l_uint8_instord "UInt8.instOrd" = { obj(p_l_uint8_instord_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("USize.instOrd")] pub c_l_usize_instord "USize.instOrd" = { obj(p_l_usize_instord_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("UInt16.instOrd", module = "Init.Data.Ord.UInt")] pub c_l_uint16_instord "UInt16.instOrd" = { obj(p_l_uint16_instord_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("UInt32.instOrd", module = "Init.Data.Ord.UInt")] pub c_l_uint32_instord "UInt32.instOrd" = { obj(p_l_uint32_instord_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("UInt64.instOrd", module = "Init.Data.Ord.UInt")] pub c_l_uint64_instord "UInt64.instOrd" = { obj(p_l_uint64_instord_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("UInt8.instOrd", module = "Init.Data.Ord.UInt")] pub c_l_uint8_instord "UInt8.instOrd" = { obj(p_l_uint8_instord_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("USize.instOrd", module = "Init.Data.Ord.UInt")] pub c_l_usize_instord "USize.instOrd" = { obj(p_l_usize_instord_lam_0_boxed_0()) } }
 }

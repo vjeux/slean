@@ -47,23 +47,23 @@ macro_rules! instances {
 
 instances! {
     /// `instMonadCommRingRingM`: `⟨RingM.getCommRing, RingM.modifyCommRing⟩`.
-    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCommRingRingM")] inst_monad_comm_ring_ring_m = (ring_get_comm_ring, ring_modify_comm_ring);
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCommRingRingM", module = "Lean.Meta.Tactic.Grind.Arith.CommRing.RingM")] inst_monad_comm_ring_ring_m = (ring_get_comm_ring, ring_modify_comm_ring);
     /// `instMonadCommRingStateRingM`: `⟨RingM.getCommRingState, RingM.modifyCommRingState⟩`.
-    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCommRingStateRingM")] inst_monad_comm_ring_state_ring_m = (ring_get_comm_ring_state, ring_modify_comm_ring_state);
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCommRingStateRingM", module = "Lean.Meta.Tactic.Grind.Arith.CommRing.RingM")] inst_monad_comm_ring_state_ring_m = (ring_get_comm_ring_state, ring_modify_comm_ring_state);
     /// `instMonadCommSemiringSemiringM`.
-    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCommSemiringSemiringM")] inst_monad_comm_semiring_semiring_m = (semiring_get_comm_semiring, semiring_modify_comm_semiring);
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCommSemiringSemiringM", module = "Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM")] inst_monad_comm_semiring_semiring_m = (semiring_get_comm_semiring, semiring_modify_comm_semiring);
     /// `instMonadCommRingSemiringM`.
-    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCommRingSemiringM")] inst_monad_comm_ring_semiring_m = (semiring_get_comm_ring, semiring_modify_comm_ring);
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCommRingSemiringM", module = "Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM")] inst_monad_comm_ring_semiring_m = (semiring_get_comm_ring, semiring_modify_comm_ring);
     /// `instMonadSemiringStateSemiringM`.
-    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSemiringStateSemiringM")] inst_monad_semiring_state_semiring_m = (semiring_get_semiring_state, semiring_modify_semiring_state);
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSemiringStateSemiringM", module = "Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM")] inst_monad_semiring_state_semiring_m = (semiring_get_semiring_state, semiring_modify_semiring_state);
     /// `instMonadRingNonCommRingM`.
-    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadRingNonCommRingM")] inst_monad_ring_non_comm_ring_m = (nc_ring_get_ring, nc_ring_modify_ring);
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadRingNonCommRingM", module = "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommRingM")] inst_monad_ring_non_comm_ring_m = (nc_ring_get_ring, nc_ring_modify_ring);
     /// `instMonadRingStateNonCommRingM`.
-    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadRingStateNonCommRingM")] inst_monad_ring_state_non_comm_ring_m = (nc_ring_get_ring_state, nc_ring_modify_ring_state);
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadRingStateNonCommRingM", module = "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommRingM")] inst_monad_ring_state_non_comm_ring_m = (nc_ring_get_ring_state, nc_ring_modify_ring_state);
     /// `instMonadSemiringNonCommSemiringM`.
-    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSemiringNonCommSemiringM")] inst_monad_semiring_non_comm_semiring_m = (nc_semiring_get_semiring, nc_semiring_modify_semiring);
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSemiringNonCommSemiringM", module = "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommSemiringM")] inst_monad_semiring_non_comm_semiring_m = (nc_semiring_get_semiring, nc_semiring_modify_semiring);
     /// `instMonadSemiringStateNonCommSemiringM`.
-    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSemiringStateNonCommSemiringM")] inst_monad_semiring_state_non_comm_semiring_m = (nc_semiring_get_semiring_state, nc_semiring_modify_semiring_state);
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSemiringStateNonCommSemiringM", module = "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommSemiringM")] inst_monad_semiring_state_non_comm_semiring_m = (nc_semiring_get_semiring_state, nc_semiring_modify_semiring_state);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -80,14 +80,20 @@ mod get_struct_paps {
 }
 
 /// `AC.instMonadGetStructACM` (`AC/Util.lean`): `⟨ACM.getStruct⟩`, built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.instMonadGetStructACM")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.AC.instMonadGetStructACM",
+    module = "Lean.Meta.Tactic.Grind.AC.Util"
+)]
 pub fn inst_monad_get_struct_acm() -> Obj {
     static V: LeanLazy<Obj> = LeanLazy::new(|| get_struct_paps::acm_get_struct().into_obj());
     V.get().clone()
 }
 
 /// `Linear.instMonadGetStructLinearM` (`Linear/LinearM.lean`): `⟨LinearM.getStruct⟩`, built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instMonadGetStructLinearM")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Linear.instMonadGetStructLinearM",
+    module = "Lean.Meta.Tactic.Grind.Arith.Linear.LinearM"
+)]
 pub fn inst_monad_get_struct_linear_m() -> Obj {
     static V: LeanLazy<Obj> = LeanLazy::new(|| get_struct_paps::linear_m_get_struct().into_obj());
     V.get().clone()
@@ -95,7 +101,10 @@ pub fn inst_monad_get_struct_linear_m() -> Obj {
 
 /// `Linear.instMonadGetStructOfNatModuleM` (`Linear/OfNatModule.lean`): `⟨OfNatModuleM.getStruct⟩`,
 /// built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instMonadGetStructOfNatModuleM")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Linear.instMonadGetStructOfNatModuleM",
+    module = "Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule"
+)]
 pub fn inst_monad_get_struct_of_nat_module_m() -> Obj {
     static V: LeanLazy<Obj> =
         LeanLazy::new(|| get_struct_paps::of_nat_module_m_get_struct().into_obj());
@@ -154,23 +163,23 @@ macro_rules! canon_instances {
 
 canon_instances! {
     /// `instMonadCanonRingM`, built once.
-    lean_types::monad::RingM<'_> => #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonRingM._lam_0", via = "Lean.Meta.Grind.Arith.CommRing.RingM", boxed)] entry_canon_ring_lam0, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonRingM._lam_1", via = "Lean.Meta.Grind.Arith.CommRing.RingM", boxed)] entry_canon_ring_lam1, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonRingM")] inst_monad_canon_ring_m,
+    lean_types::monad::RingM<'_> => #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonRingM._lam_0", via = "Lean.Meta.Grind.Arith.CommRing.RingM", boxed)] entry_canon_ring_lam0, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonRingM._lam_1", via = "Lean.Meta.Grind.Arith.CommRing.RingM", boxed)] entry_canon_ring_lam1, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonRingM", module = "Lean.Meta.Tactic.Grind.Arith.CommRing.RingM")] inst_monad_canon_ring_m,
         "l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonRingM___lam__0___boxed",
         "l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonRingM___lam__1___boxed";
     /// `instMonadCanonSemiringM`, built once.
-    lean_types::monad::SemiringM<'_> => #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonSemiringM._lam_0", via = "Lean.Meta.Grind.Arith.CommRing.SemiringM", boxed)] entry_canon_semiring_lam0, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonSemiringM._lam_1", via = "Lean.Meta.Grind.Arith.CommRing.SemiringM", boxed)] entry_canon_semiring_lam1, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonSemiringM")] inst_monad_canon_semiring_m,
+    lean_types::monad::SemiringM<'_> => #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonSemiringM._lam_0", via = "Lean.Meta.Grind.Arith.CommRing.SemiringM", boxed)] entry_canon_semiring_lam0, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonSemiringM._lam_1", via = "Lean.Meta.Grind.Arith.CommRing.SemiringM", boxed)] entry_canon_semiring_lam1, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonSemiringM", module = "Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM")] inst_monad_canon_semiring_m,
         "l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonSemiringM___lam__0___boxed",
         "l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonSemiringM___lam__1___boxed";
     /// `instMonadCanonNonCommRingM`, built once.
-    lean_types::monad::NonCommRingM<'_> => #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonNonCommRingM._lam_0", via = "Lean.Meta.Grind.Arith.CommRing.NonCommRingM", boxed)] entry_canon_nc_ring_lam0, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonNonCommRingM._lam_1", via = "Lean.Meta.Grind.Arith.CommRing.NonCommRingM", boxed)] entry_canon_nc_ring_lam1, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonNonCommRingM")] inst_monad_canon_non_comm_ring_m,
+    lean_types::monad::NonCommRingM<'_> => #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonNonCommRingM._lam_0", via = "Lean.Meta.Grind.Arith.CommRing.NonCommRingM", boxed)] entry_canon_nc_ring_lam0, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonNonCommRingM._lam_1", via = "Lean.Meta.Grind.Arith.CommRing.NonCommRingM", boxed)] entry_canon_nc_ring_lam1, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonNonCommRingM", module = "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommRingM")] inst_monad_canon_non_comm_ring_m,
         "l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonNonCommRingM___lam__0___boxed",
         "l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonNonCommRingM___lam__1___boxed";
     /// `instMonadCanonNonCommSemiringM`, built once.
-    lean_types::monad::NonCommSemiringM<'_> => #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonNonCommSemiringM._lam_0", via = "Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM", boxed)] entry_canon_nc_semiring_lam0, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonNonCommSemiringM._lam_1", via = "Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM", boxed)] entry_canon_nc_semiring_lam1, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonNonCommSemiringM")] inst_monad_canon_non_comm_semiring_m,
+    lean_types::monad::NonCommSemiringM<'_> => #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonNonCommSemiringM._lam_0", via = "Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM", boxed)] entry_canon_nc_semiring_lam0, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonNonCommSemiringM._lam_1", via = "Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM", boxed)] entry_canon_nc_semiring_lam1, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadCanonNonCommSemiringM", module = "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommSemiringM")] inst_monad_canon_non_comm_semiring_m,
         "l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonNonCommSemiringM___lam__0___boxed",
         "l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonNonCommSemiringM___lam__1___boxed";
     /// `Linear.instMonadCanonLinearM`, built once.
-    lean_types::monad::LinearM<'_> => #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instMonadCanonLinearM._lam_0", via = "Lean.Meta.Grind.Arith.Linear.LinearM", boxed)] entry_canon_linear_lam0, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instMonadCanonLinearM._lam_1", via = "Lean.Meta.Grind.Arith.Linear.LinearM", boxed)] entry_canon_linear_lam1, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instMonadCanonLinearM")] inst_monad_canon_linear_m,
+    lean_types::monad::LinearM<'_> => #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instMonadCanonLinearM._lam_0", via = "Lean.Meta.Grind.Arith.Linear.LinearM", boxed)] entry_canon_linear_lam0, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instMonadCanonLinearM._lam_1", via = "Lean.Meta.Grind.Arith.Linear.LinearM", boxed)] entry_canon_linear_lam1, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instMonadCanonLinearM", module = "Lean.Meta.Tactic.Grind.Arith.Linear.LinearM")] inst_monad_canon_linear_m,
         "l_Lean_Meta_Grind_Arith_Linear_instMonadCanonLinearM___lam__0___boxed",
         "l_Lean_Meta_Grind_Arith_Linear_instMonadCanonLinearM___lam__1___boxed";
 }
@@ -202,19 +211,19 @@ macro_rules! set_term_id_instances {
 
 set_term_id_instances! {
     /// `instMonadSetTermIdRingM`, built once.
-    lean_types::monad::RingM<'_> => #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdRingM._lam_0", via = "Lean.Meta.Grind.Arith.CommRing.RingM", boxed)] entry_set_term_id_ring_lam, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdRingM")] inst_monad_set_term_id_ring_m,
+    lean_types::monad::RingM<'_> => #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdRingM._lam_0", via = "Lean.Meta.Grind.Arith.CommRing.RingM", boxed)] entry_set_term_id_ring_lam, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdRingM", module = "Lean.Meta.Tactic.Grind.Arith.CommRing.RingM")] inst_monad_set_term_id_ring_m,
         crate::grind::arith::comm_ring::ring_m::set_term_ring_id,
         "l_Lean_Meta_Grind_Arith_CommRing_instMonadSetTermIdRingM___lam__0___boxed";
     /// `instMonadSetTermIdSemiringM`, built once.
-    lean_types::monad::SemiringM<'_> => #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdSemiringM._lam_0", via = "Lean.Meta.Grind.Arith.CommRing.SemiringM", boxed)] entry_set_term_id_semiring_lam, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdSemiringM")] inst_monad_set_term_id_semiring_m,
+    lean_types::monad::SemiringM<'_> => #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdSemiringM._lam_0", via = "Lean.Meta.Grind.Arith.CommRing.SemiringM", boxed)] entry_set_term_id_semiring_lam, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdSemiringM", module = "Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM")] inst_monad_set_term_id_semiring_m,
         crate::grind::arith::comm_ring::semiring_m::set_term_semiring_id,
         "l_Lean_Meta_Grind_Arith_CommRing_instMonadSetTermIdSemiringM___lam__0___boxed";
     /// `instMonadSetTermIdNonCommRingM`, built once.
-    lean_types::monad::NonCommRingM<'_> => #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdNonCommRingM._lam_0", via = "Lean.Meta.Grind.Arith.CommRing.NonCommRingM", boxed)] entry_set_term_id_nc_ring_lam, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdNonCommRingM")] inst_monad_set_term_id_non_comm_ring_m,
+    lean_types::monad::NonCommRingM<'_> => #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdNonCommRingM._lam_0", via = "Lean.Meta.Grind.Arith.CommRing.NonCommRingM", boxed)] entry_set_term_id_nc_ring_lam, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdNonCommRingM", module = "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommRingM")] inst_monad_set_term_id_non_comm_ring_m,
         crate::grind::arith::comm_ring::non_comm::set_term_non_comm_ring_id,
         "l_Lean_Meta_Grind_Arith_CommRing_instMonadSetTermIdNonCommRingM___lam__0___boxed";
     /// `instMonadSetTermIdNonCommSemiringM`, built once.
-    lean_types::monad::NonCommSemiringM<'_> => #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdNonCommSemiringM._lam_0", via = "Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM", boxed)] entry_set_term_id_nc_semiring_lam, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdNonCommSemiringM")] inst_monad_set_term_id_non_comm_semiring_m,
+    lean_types::monad::NonCommSemiringM<'_> => #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdNonCommSemiringM._lam_0", via = "Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM", boxed)] entry_set_term_id_nc_semiring_lam, #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdNonCommSemiringM", module = "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommSemiringM")] inst_monad_set_term_id_non_comm_semiring_m,
         crate::grind::arith::comm_ring::non_comm::set_term_non_comm_semiring_id,
         "l_Lean_Meta_Grind_Arith_CommRing_instMonadSetTermIdNonCommSemiringM___lam__0___boxed";
 }
@@ -257,7 +266,10 @@ mod monad_ring_linear_paps {
 }
 
 /// `Linear.instMonadRingLinearM`, built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instMonadRingLinearM")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Linear.instMonadRingLinearM",
+    module = "Lean.Meta.Tactic.Grind.Arith.Linear.LinearM"
+)]
 pub fn inst_monad_ring_linear_m() -> Obj {
     static V: LeanLazy<Obj> = LeanLazy::new(|| {
         dict2(
@@ -387,7 +399,10 @@ fn inst_inhabited_expr() -> Obj {
 }
 
 /// `instMonadGetVarRingM` (a one-field class: the closure), built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadGetVarRingM")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.CommRing.instMonadGetVarRingM",
+    module = "Lean.Meta.Tactic.Grind.Arith.CommRing.RingM"
+)]
 pub fn inst_monad_get_var_ring_m() -> Obj {
     static V: LeanLazy<Obj> =
         LeanLazy::new(|| get_var_paps::ring_lam(inst_inhabited_expr()).into_obj());
@@ -395,7 +410,10 @@ pub fn inst_monad_get_var_ring_m() -> Obj {
 }
 
 /// `instMonadGetVarNonCommRingM`, built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadGetVarNonCommRingM")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.CommRing.instMonadGetVarNonCommRingM",
+    module = "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommRingM"
+)]
 pub fn inst_monad_get_var_non_comm_ring_m() -> Obj {
     static V: LeanLazy<Obj> =
         LeanLazy::new(|| get_var_paps::nc_ring_lam(inst_inhabited_expr()).into_obj());
@@ -435,7 +453,10 @@ mod get_var_linear_paps {
 
 /// `Linear.instMonadGetVarLinearM`, built once (the lambda's unused closure parameter fixed to a
 /// unit placeholder).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instMonadGetVarLinearM")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Linear.instMonadGetVarLinearM",
+    module = "Lean.Meta.Tactic.Grind.Arith.Linear.LinearM"
+)]
 pub fn inst_monad_get_var_linear_m() -> Obj {
     static V: LeanLazy<Obj> =
         LeanLazy::new(|| get_var_linear_paps::lam(Obj::boxed(0), inst_inhabited_expr()).into_obj());
@@ -533,7 +554,10 @@ mod mk_var_paps {
 
 /// `instMonadMkVarRingM` (a one-field class: the closure), built once; the lambda's five
 /// dictionary parameters are unit placeholders.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadMkVarRingM")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.CommRing.instMonadMkVarRingM",
+    module = "Lean.Meta.Tactic.Grind.Arith.CommRing.RingM"
+)]
 pub fn inst_monad_mk_var_ring_m() -> Obj {
     static V: LeanLazy<Obj> = LeanLazy::new(|| {
         let u = || Obj::boxed(0);
@@ -747,7 +771,10 @@ mod mk_var_paps2 {
 }
 
 /// `instMonadMkVarSemiringM`, built once (dictionary parameters as unit placeholders).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadMkVarSemiringM")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.CommRing.instMonadMkVarSemiringM",
+    module = "Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM"
+)]
 pub fn inst_monad_mk_var_semiring_m() -> Obj {
     static V: LeanLazy<Obj> = LeanLazy::new(|| {
         let u = || Obj::boxed(0);
@@ -757,7 +784,10 @@ pub fn inst_monad_mk_var_semiring_m() -> Obj {
 }
 
 /// `instMonadMkVarNonCommRingM`, built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM",
+    module = "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommRingM"
+)]
 pub fn inst_monad_mk_var_non_comm_ring_m() -> Obj {
     static V: LeanLazy<Obj> = LeanLazy::new(|| {
         let u = || Obj::boxed(0);
@@ -767,7 +797,10 @@ pub fn inst_monad_mk_var_non_comm_ring_m() -> Obj {
 }
 
 /// `instMonadMkVarNonCommSemiringM`, built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommSemiringM")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommSemiringM",
+    module = "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommSemiringM"
+)]
 pub fn inst_monad_mk_var_non_comm_semiring_m() -> Obj {
     static V: LeanLazy<Obj> = LeanLazy::new(|| {
         let u = || Obj::boxed(0);

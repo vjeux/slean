@@ -741,7 +741,10 @@ lean_obj::import! {
 
 /// `instContextInformationProdPreContextArrayBool`: `isNeutral ctx x := ctx.2[x]!` (over
 /// `Inhabited Bool`), `isComm ctx := ctx.1.comm.isSome`, `isIdem ctx := ctx.1.idem.isSome`.
-#[lean_obj::lean_export("Lean.Meta.AC.instContextInformationProdPreContextArrayBool")]
+#[lean_obj::lean_export(
+    "Lean.Meta.AC.instContextInformationProdPreContextArrayBool",
+    module = "Lean.Meta.Tactic.AC.Main"
+)]
 pub fn inst_context_information() -> CtxInfo {
     use lean_types::init::data::ac::ContextInformationApi;
     CtxInfo::mk(
@@ -753,7 +756,10 @@ pub fn inst_context_information() -> CtxInfo {
 
 /// `instEvalInformationPreContextACExpr`: `arbitrary _ := .var 0`, `evalOp _ := .op`,
 /// `evalVar _ x := .var x`.
-#[lean_obj::lean_export("Lean.Meta.AC.instEvalInformationPreContextACExpr")]
+#[lean_obj::lean_export(
+    "Lean.Meta.AC.instEvalInformationPreContextACExpr",
+    module = "Lean.Meta.Tactic.AC.Main"
+)]
 pub fn inst_eval_information() -> EvalInfo {
     use lean_types::init::data::ac::EvalInformationApi;
     EvalInfo::mk(

@@ -204,13 +204,19 @@ pub fn entry_elab_bv_decide_types(
 }
 
 /// `symIntToBitVecName`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.symIntToBitVecName")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.symIntToBitVecName",
+    module = "Lean.Meta.Tactic.BVDecide.Attr"
+)]
 pub fn entry_sym_int_to_bit_vec_name() -> Name {
     sym_int_to_bit_vec_name()
 }
 
 /// `metaIntToBitVecName`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.metaIntToBitVecName")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.metaIntToBitVecName",
+    module = "Lean.Meta.Tactic.BVDecide.Attr"
+)]
 pub fn entry_meta_int_to_bit_vec_name() -> Name {
     meta_int_to_bit_vec_name()
 }

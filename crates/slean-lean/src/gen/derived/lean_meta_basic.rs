@@ -9,18 +9,25 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Meta.instInhabitedCanUnfoldPredicateConfig.default`: a scalar constant.
-#[lean_obj::lean_export("Lean.Meta.instInhabitedCanUnfoldPredicateConfig.default")]
+#[lean_obj::lean_export(
+    "Lean.Meta.instInhabitedCanUnfoldPredicateConfig.default",
+    module = "Lean.Meta.Basic"
+)]
 pub fn lean_meta_inst_inhabited_can_unfold_predicate_config_default() -> u8 {
     false as u8
 }
 /// `Lean.Meta.instInhabitedCanUnfoldPredicateConfig`: its default (a one-field class is its field), a scalar constant.
-#[lean_obj::lean_export("Lean.Meta.instInhabitedCanUnfoldPredicateConfig")]
+#[lean_obj::lean_export(
+    "Lean.Meta.instInhabitedCanUnfoldPredicateConfig",
+    module = "Lean.Meta.Basic"
+)]
 pub fn lean_meta_inst_inhabited_can_unfold_predicate_config() -> u8 {
     lean_meta_inst_inhabited_can_unfold_predicate_config_default()
 }
 /// `_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.819381015._hygCtx._hyg.12`: `deriving TypeName`'s name of `_private.Lean.Meta.Basic.0.Lean.Meta.RealizeConstantResult`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.819381015._hygCtx._hyg.12"
+    "_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.819381015._hygCtx._hyg.12",
+    module = "Lean.Meta.Basic"
 )]
 pub fn _private_lean_meta_basic_0_lean_meta_inst_impl_lean_meta_basic_819381015_hyg_ctx_hyg_12() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -37,7 +44,10 @@ pub fn _private_lean_meta_basic_0_lean_meta_inst_impl_lean_meta_basic_819381015_
         lean_obj::LString::new("RealizeConstantResult"))
 }
 /// `_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeConstantResult`: `deriving TypeName`'s name of `_private.Lean.Meta.Basic.0.Lean.Meta.RealizeConstantResult`.
-#[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeConstantResult")]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeConstantResult",
+    module = "Lean.Meta.Basic"
+)]
 pub fn _private_lean_meta_basic_0_lean_meta_inst_type_name_realize_constant_result() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -53,7 +63,10 @@ pub fn _private_lean_meta_basic_0_lean_meta_inst_type_name_realize_constant_resu
         lean_obj::LString::new("RealizeConstantResult"))
 }
 /// `_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeValueResult`: `deriving TypeName`'s name of `_private.Lean.Meta.Basic.0.Lean.Meta.RealizeValueResult`.
-#[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeValueResult")]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeValueResult",
+    module = "Lean.Meta.Basic"
+)]
 pub fn _private_lean_meta_basic_0_lean_meta_inst_type_name_realize_value_result() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -86,7 +99,7 @@ pub fn lean_meta_proj_reduction_kind_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Meta.instBEqSynthInstanceCacheKey`, from its IR.
-#[lean_obj::lean_export("Lean.Meta.instBEqSynthInstanceCacheKey")]
+#[lean_obj::lean_export("Lean.Meta.instBEqSynthInstanceCacheKey", module = "Lean.Meta.Basic")]
 pub fn lean_meta_inst_beq_synth_instance_cache_key() -> lean_obj::Obj {
     K_L_LEAN_META_INSTBEQSYNTHINSTANCECACHEKEY.get().clone()
 }
@@ -175,7 +188,7 @@ pub fn lean_meta_inst_decidable_eq_proj_reduction_kind<A1: lean_types::BoxedScal
     (x_7) != 0
 }
 /// `Lean.Meta.instHashableSynthInstanceCacheKey`, from its IR.
-#[lean_obj::lean_export("Lean.Meta.instHashableSynthInstanceCacheKey")]
+#[lean_obj::lean_export("Lean.Meta.instHashableSynthInstanceCacheKey", module = "Lean.Meta.Basic")]
 pub fn lean_meta_inst_hashable_synth_instance_cache_key() -> lean_obj::Obj {
     K_L_LEAN_META_INSTHASHABLESYNTHINSTANCECACHEKEY.get().clone()
 }
@@ -274,7 +287,7 @@ pub fn lean_meta_inst_hashable_synth_instance_cache_key_hash<A1: lean_obj::Value
         "a constructor the case lists") }
 }
 /// `Lean.Meta.instReprCanUnfoldPredicateConfig`, from its IR.
-#[lean_obj::lean_export("Lean.Meta.instReprCanUnfoldPredicateConfig")]
+#[lean_obj::lean_export("Lean.Meta.instReprCanUnfoldPredicateConfig", module = "Lean.Meta.Basic")]
 pub fn lean_meta_inst_repr_can_unfold_predicate_config() -> lean_obj::Obj {
     K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG.get().clone()
 }
@@ -311,7 +324,7 @@ pub fn lean_meta_inst_repr_can_unfold_predicate_config_repr<A1: lean_types::Boxe
     x_3
 }
 /// `Lean.Meta.instReprConfig_2`, from its IR.
-#[lean_obj::lean_export("Lean.Meta.instReprConfig_2")]
+#[lean_obj::lean_export("Lean.Meta.instReprConfig_2", module = "Lean.Meta.Basic")]
 pub fn lean_meta_inst_repr_config_2() -> lean_obj::Obj {
     K_L_LEAN_META_INSTREPRCONFIG__2.get().clone()
 }

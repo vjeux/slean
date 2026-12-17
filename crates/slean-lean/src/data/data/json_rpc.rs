@@ -784,7 +784,10 @@ lean_obj::import! {
     pap fn inst_coe_json_number_request_id_pap() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instCoeJsonNumberRequestID___lam__0" / 1;
 }
 /// `Lean.JsonRpc.instCoeJsonNumberRequestID`: its function's closure.
-#[lean_obj::lean_export("Lean.JsonRpc.instCoeJsonNumberRequestID")]
+#[lean_obj::lean_export(
+    "Lean.JsonRpc.instCoeJsonNumberRequestID",
+    module = "Lean.Data.JsonRpc"
+)]
 pub fn inst_coe_json_number_request_id() -> lean_obj::Obj {
     inst_coe_json_number_request_id_pap().into_obj()
 }
@@ -793,7 +796,10 @@ lean_obj::import! {
     pap fn inst_coe_out_response_error_unit_message_pap() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instCoeOutResponseErrorUnitMessage___lam__0" / 1;
 }
 /// `Lean.JsonRpc.instCoeOutResponseErrorUnitMessage`: its function's closure.
-#[lean_obj::lean_export("Lean.JsonRpc.instCoeOutResponseErrorUnitMessage")]
+#[lean_obj::lean_export(
+    "Lean.JsonRpc.instCoeOutResponseErrorUnitMessage",
+    module = "Lean.Data.JsonRpc"
+)]
 pub fn inst_coe_out_response_error_unit_message() -> lean_obj::Obj {
     inst_coe_out_response_error_unit_message_pap().into_obj()
 }
@@ -802,7 +808,7 @@ lean_obj::import! {
     pap fn inst_coe_string_request_id_pap() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instCoeStringRequestID___lam__0" / 1;
 }
 /// `Lean.JsonRpc.instCoeStringRequestID`: its function's closure.
-#[lean_obj::lean_export("Lean.JsonRpc.instCoeStringRequestID")]
+#[lean_obj::lean_export("Lean.JsonRpc.instCoeStringRequestID", module = "Lean.Data.JsonRpc")]
 pub fn inst_coe_string_request_id() -> lean_obj::Obj {
     inst_coe_string_request_id_pap().into_obj()
 }
@@ -811,7 +817,7 @@ lean_obj::import! {
     pap fn inst_from_json_error_code_pap() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instFromJsonErrorCode___lam__0___boxed" / 1;
 }
 /// `Lean.JsonRpc.instFromJsonErrorCode`: its function's closure.
-#[lean_obj::lean_export("Lean.JsonRpc.instFromJsonErrorCode")]
+#[lean_obj::lean_export("Lean.JsonRpc.instFromJsonErrorCode", module = "Lean.Data.JsonRpc")]
 pub fn inst_from_json_error_code() -> lean_obj::Obj {
     inst_from_json_error_code_pap().into_obj()
 }
@@ -820,7 +826,7 @@ lean_obj::import! {
     pap fn inst_from_json_request_id_pap() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instFromJsonRequestID___lam__0" / 1;
 }
 /// `Lean.JsonRpc.instFromJsonRequestID`: its function's closure.
-#[lean_obj::lean_export("Lean.JsonRpc.instFromJsonRequestID")]
+#[lean_obj::lean_export("Lean.JsonRpc.instFromJsonRequestID", module = "Lean.Data.JsonRpc")]
 pub fn inst_from_json_request_id() -> lean_obj::Obj {
     inst_from_json_request_id_pap().into_obj()
 }
@@ -829,7 +835,7 @@ lean_obj::import! {
     pap fn inst_to_json_error_code_pap() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instToJsonErrorCode___lam__0___boxed" / 1;
 }
 /// `Lean.JsonRpc.instToJsonErrorCode`: its function's closure.
-#[lean_obj::lean_export("Lean.JsonRpc.instToJsonErrorCode")]
+#[lean_obj::lean_export("Lean.JsonRpc.instToJsonErrorCode", module = "Lean.Data.JsonRpc")]
 pub fn inst_to_json_error_code() -> lean_obj::Obj {
     inst_to_json_error_code_pap().into_obj()
 }
@@ -838,7 +844,7 @@ lean_obj::import! {
     pap fn inst_to_json_request_id_pap() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instToJsonRequestID___lam__0" / 1;
 }
 /// `Lean.JsonRpc.instToJsonRequestID`: its function's closure.
-#[lean_obj::lean_export("Lean.JsonRpc.instToJsonRequestID")]
+#[lean_obj::lean_export("Lean.JsonRpc.instToJsonRequestID", module = "Lean.Data.JsonRpc")]
 pub fn inst_to_json_request_id() -> lean_obj::Obj {
     inst_to_json_request_id_pap().into_obj()
 }
@@ -847,14 +853,14 @@ lean_obj::import! {
     pap fn inst_to_string_request_id_pap() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instToStringRequestID___lam__0" / 1;
 }
 /// `Lean.JsonRpc.instToStringRequestID`: its function's closure.
-#[lean_obj::lean_export("Lean.JsonRpc.instToStringRequestID")]
+#[lean_obj::lean_export("Lean.JsonRpc.instToStringRequestID", module = "Lean.Data.JsonRpc")]
 pub fn inst_to_string_request_id() -> lean_obj::Obj {
     inst_to_string_request_id_pap().into_obj()
 }
 
 /// `Lean.JsonRpc.instToJsonMessage`: its function's closure (the instances it is closed over are
 /// `Structured`'s and `Json`'s, which the function inlines).
-#[lean_obj::lean_export("Lean.JsonRpc.instToJsonMessage")]
+#[lean_obj::lean_export("Lean.JsonRpc.instToJsonMessage", module = "Lean.Data.JsonRpc")]
 pub fn inst_to_json_message() -> lean_obj::Obj {
     crate::data::data::lsp::closure_fn(1, |a| {
         message_to_json(&Message::from_obj(a[0].clone())).into_obj()
@@ -863,7 +869,7 @@ pub fn inst_to_json_message() -> lean_obj::Obj {
 }
 
 /// `Lean.JsonRpc.instFromJsonMessage`: its function's closure.
-#[lean_obj::lean_export("Lean.JsonRpc.instFromJsonMessage")]
+#[lean_obj::lean_export("Lean.JsonRpc.instFromJsonMessage", module = "Lean.Data.JsonRpc")]
 pub fn inst_from_json_message() -> lean_obj::Obj {
     crate::data::data::lsp::closure_fn(1, |a| {
         str_except(message_from_json(&Json::from_obj(a[0].clone())).map(Value::into_obj))
@@ -872,12 +878,12 @@ pub fn inst_from_json_message() -> lean_obj::Obj {
 }
 
 /// `Lean.JsonRpc.RequestID.ltProp`: `⟨fun a b => RequestID.lt a b = true⟩` (a proposition: erased).
-#[lean_obj::lean_export("Lean.JsonRpc.RequestID.ltProp")]
+#[lean_obj::lean_export("Lean.JsonRpc.RequestID.ltProp", module = "Lean.Data.JsonRpc")]
 pub fn request_id_lt_prop() -> lean_obj::Obj {
     Obj::boxed(0)
 }
 /// `Lean.JsonRpc.instLTRequestID`: `RequestID.ltProp` (erased).
-#[lean_obj::lean_export("Lean.JsonRpc.instLTRequestID")]
+#[lean_obj::lean_export("Lean.JsonRpc.instLTRequestID", module = "Lean.Data.JsonRpc")]
 pub fn inst_lt_request_id() -> lean_obj::Obj {
     Obj::boxed(0)
 }

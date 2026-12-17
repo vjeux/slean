@@ -3110,7 +3110,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.FileWorker.instTypeNameMemorizedInteractiveDiagnostics")] pub c_l_lean_server_fileworker_insttypenamememorizedinteractivediagnostics "Lean.Server.FileWorker.instTypeNameMemorizedInteractiveDiagnostics" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.FileWorker.instTypeNameMemorizedInteractiveDiagnostics", module = "Lean.Server.FileWorker")] pub c_l_lean_server_fileworker_insttypenamememorizedinteractivediagnostics "Lean.Server.FileWorker.instTypeNameMemorizedInteractiveDiagnostics" = {
         let v1665_x_1 = s("MemorizedInteractiveDiagnostics");
         let v1665_x_2 = s("FileWorker");
         let v1665_x_3 = s("Server");

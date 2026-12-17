@@ -1722,7 +1722,7 @@ pub mod lean_consts {
         pap fn p_l_lean_insttoformatname_lean_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToFormatName__lean___lam__0" / 1;
         pap fn p_l_lean_meta_insttoformatunificationhints_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_instToFormatUnificationHints___lam__0" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instToFormatUnificationHints")] pub c_l_lean_meta_insttoformatunificationhints "Lean.Meta.instToFormatUnificationHints" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instToFormatUnificationHints", module = "Lean.Meta.UnificationHint")] pub c_l_lean_meta_insttoformatunificationhints "Lean.Meta.instToFormatUnificationHints" = {
         let v990_x_1 = obj(p_l_lean_insttoformatname_lean_lam_0_0());
         obj(p_l_lean_meta_insttoformatunificationhints_lam_0_1(v990_x_1.clone()))
     } }

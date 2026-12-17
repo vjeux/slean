@@ -945,10 +945,10 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT: lean_obj::Obj = "l_Lean_instInhabitedAttributeImpl_default";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.ParserCompiler.instInhabitedCombinatorAttribute")] pub c_l_lean_parsercompiler_instinhabitedcombinatorattribute "Lean.ParserCompiler.instInhabitedCombinatorAttribute" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.ParserCompiler.instInhabitedCombinatorAttribute", module = "Lean.ParserCompiler.Attribute")] pub c_l_lean_parsercompiler_instinhabitedcombinatorattribute "Lean.ParserCompiler.instInhabitedCombinatorAttribute" = {
         c_l_lean_parsercompiler_instinhabitedcombinatorattribute_default()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.ParserCompiler.instInhabitedCombinatorAttribute.default")] pub c_l_lean_parsercompiler_instinhabitedcombinatorattribute_default "Lean.ParserCompiler.instInhabitedCombinatorAttribute.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.ParserCompiler.instInhabitedCombinatorAttribute.default", module = "Lean.ParserCompiler.Attribute")] pub c_l_lean_parsercompiler_instinhabitedcombinatorattribute_default "Lean.ParserCompiler.instInhabitedCombinatorAttribute.default" = {
         let v1523_x_1 = obj(p_l_lean_parsercompiler_instinhabitedcombinatorattribute_default_lam_3_boxed_0());
         let v1523_x_2 = obj(p_l_lean_parsercompiler_instinhabitedcombinatorattribute_default_lam_2_boxed_0());
         let v1523_x_3 = obj(p_l_lean_parsercompiler_instinhabitedcombinatorattribute_default_lam_1_boxed_0());
@@ -959,7 +959,7 @@ pub mod lean_consts {
         let v1524_x_2 = G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT.get().clone();
         ctor(0, [v1524_x_2.clone(), v1524_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.ParserCompiler.registerCombinatorAttribute._auto_1")] pub c_l_lean_parsercompiler_registercombinatorattribute_auto_1 "Lean.ParserCompiler.registerCombinatorAttribute._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.ParserCompiler.registerCombinatorAttribute._auto_1", module = "Lean.ParserCompiler.Attribute")] pub c_l_lean_parsercompiler_registercombinatorattribute_auto_1 "Lean.ParserCompiler.registerCombinatorAttribute._auto_1" = {
         let v1532_x_1 = s("decl_name%");
         let v1533_x_1 = f_l_lean_mkatom(v1532_x_1.clone());
         let v1533_x_2 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_5();

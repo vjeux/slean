@@ -19,7 +19,10 @@ lean_obj::import! {
     pap fn lean_meta_grind_arith_linear_inst_hashable_expr_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_instHashableExpr__lean_hash___boxed" / 1;
 }
 /// `Lean.Meta.Grind.Arith.Linear.instHashableExpr_lean`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instHashableExpr_lean")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Linear.instHashableExpr_lean",
+    module = "Lean.Meta.Tactic.Grind.Arith.Linear.Types"
+)]
 pub fn lean_meta_grind_arith_linear_inst_hashable_expr_lean() -> lean_types::init::prelude::Hashable<lean_types::init::grind::ordered::linarith::Expr> {
     <lean_types::init::prelude::Hashable<lean_types::init::grind::ordered::linarith::Expr> as lean_types::init::prelude::HashableApi<lean_types::init::grind::ordered::linarith::Expr>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_arith_linear_inst_hashable_expr_lean_closure()))
@@ -35,7 +38,10 @@ lean_obj::import! {
     pap fn lean_meta_grind_arith_linear_inst_hashable_poly_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_instHashablePoly__lean_hash___boxed" / 1;
 }
 /// `Lean.Meta.Grind.Arith.Linear.instHashablePoly_lean`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instHashablePoly_lean")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Linear.instHashablePoly_lean",
+    module = "Lean.Meta.Tactic.Grind.Arith.Linear.Types"
+)]
 pub fn lean_meta_grind_arith_linear_inst_hashable_poly_lean() -> lean_types::init::prelude::Hashable<lean_types::init::grind::ordered::linarith::Poly> {
     <lean_types::init::prelude::Hashable<lean_types::init::grind::ordered::linarith::Poly> as lean_types::init::prelude::HashableApi<lean_types::init::grind::ordered::linarith::Poly>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_arith_linear_inst_hashable_poly_lean_closure()))

@@ -244,7 +244,7 @@ pub fn parser_cache_key_hash(k: &Obj) -> u64 {
 }
 
 /// `instHashableParserCacheKey` (spec 016 FR16: the native closure of the exported `hash`).
-#[lean_obj::lean_export("Lean.Parser.instHashableParserCacheKey")]
+#[lean_obj::lean_export("Lean.Parser.instHashableParserCacheKey", module = "Lean.Parser.Types")]
 pub fn inst_hashable_parser_cache_key() -> lean_types::init::prelude::Hashable<ParserCacheKey> {
     lean_types::init::prelude::Hashable::from_obj(parser_cache_key_hash_pap().into_obj())
 }
@@ -258,7 +258,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.mkInputContext._auto_1")] pub c_l_lean_parser_mkinputcontext_auto_1 "Lean.Parser.mkInputContext._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.mkInputContext._auto_1", module = "Lean.Parser.Extension")] pub c_l_lean_parser_mkinputcontext_auto_1 "Lean.Parser.mkInputContext._auto_1" = {
         let v1453_x_1 = c_l_lean_parser_mkinputcontext_auto_1_closed_14();
         let v1452_x_1 = c_l_lean_parser_mkinputcontext_auto_1_closed_14();
         let v1451_x_1 = c_l_lean_parser_mkinputcontext_auto_1_closed_14();
@@ -329,13 +329,13 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_mkinputcontext_auto_1_closed_7 "Lean.Parser.mkInputContext._auto_1._closed_7" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_mkinputcontext_auto_1_closed_8 "Lean.Parser.mkInputContext._auto_1._closed_8" = { s("simp") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.mkParserAttributeImpl._auto_1")] pub c_l_lean_parser_mkparserattributeimpl_auto_1 "Lean.Parser.mkParserAttributeImpl._auto_1" = { c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_18() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.mkParserAttributeImpl._auto_1", module = "Lean.Parser.Extension")] pub c_l_lean_parser_mkparserattributeimpl_auto_1 "Lean.Parser.mkParserAttributeImpl._auto_1" = { c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_18() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_mkparserofconstantunsafe_closed_3 "Lean.Parser.mkParserOfConstantUnsafe._closed_3" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_mkparserofconstantunsafe_closed_4 "Lean.Parser.mkParserOfConstantUnsafe._closed_4" = { s("Parser") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.registerBuiltinDynamicParserAttribute._auto_1")] pub c_l_lean_parser_registerbuiltindynamicparserattribute_auto_1 "Lean.Parser.registerBuiltinDynamicParserAttribute._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.registerBuiltinDynamicParserAttribute._auto_1", module = "Lean.Parser.Extension")] pub c_l_lean_parser_registerbuiltindynamicparserattribute_auto_1 "Lean.Parser.registerBuiltinDynamicParserAttribute._auto_1" = {
         c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_18()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.registerBuiltinParserAttribute._auto_1")] pub c_l_lean_parser_registerbuiltinparserattribute_auto_1 "Lean.Parser.registerBuiltinParserAttribute._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.registerBuiltinParserAttribute._auto_1", module = "Lean.Parser.Extension")] pub c_l_lean_parser_registerbuiltinparserattribute_auto_1 "Lean.Parser.registerBuiltinParserAttribute._auto_1" = {
         c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_18()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_0 "Lean.Parser.registerBuiltinParserAttribute._auto_1._closed_0" = { s("exact") } }
@@ -379,5 +379,5 @@ pub mod lean_consts {
         let x_3 = boxed(2);
         ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.registerParserCategory._auto_1")] pub c_l_lean_parser_registerparsercategory_auto_1 "Lean.Parser.registerParserCategory._auto_1" = { c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_18() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.registerParserCategory._auto_1", module = "Lean.Parser.Extension")] pub c_l_lean_parser_registerparsercategory_auto_1 "Lean.Parser.registerParserCategory._auto_1" = { c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_18() } }
 }

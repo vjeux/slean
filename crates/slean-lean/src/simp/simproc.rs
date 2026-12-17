@@ -1663,7 +1663,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.mkSimprocExt._auto_1")] pub c_l_lean_meta_simp_mksimprocext_auto_1 "Lean.Meta.Simp.mkSimprocExt._auto_1" = { c_l_lean_meta_simp_mksimprocext_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.mkSimprocExt._auto_1", module = "Lean.Meta.Tactic.Simp.Simproc")] pub c_l_lean_meta_simp_mksimprocext_auto_1 "Lean.Meta.Simp.mkSimprocExt._auto_1" = { c_l_lean_meta_simp_mksimprocext_auto_1_closed_26() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_simp_mksimprocext_auto_1_closed_0 "Lean.Meta.Simp.mkSimprocExt._auto_1._closed_0" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_simp_mksimprocext_auto_1_closed_26 "Lean.Meta.Simp.mkSimprocExt._auto_1._closed_26" = {
         let v1077_x_1 = s("decl_name%");
@@ -1716,7 +1716,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_simp_mksimprocext_auto_1_closed_3 "Lean.Meta.Simp.mkSimprocExt._auto_1._closed_3" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_simp_mksimprocext_auto_1_closed_8 "Lean.Meta.Simp.mkSimprocExt._auto_1._closed_8" = { s("exact") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.registerSimprocAttr._auto_1")] pub c_l_lean_meta_simp_registersimprocattr_auto_1 "Lean.Meta.Simp.registerSimprocAttr._auto_1" = { c_l_lean_meta_simp_mksimprocext_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.registerSimprocAttr._auto_1", module = "Lean.Meta.Tactic.Simp.Simproc")] pub c_l_lean_meta_simp_registersimprocattr_auto_1 "Lean.Meta.Simp.registerSimprocAttr._auto_1" = { c_l_lean_meta_simp_mksimprocext_auto_1_closed_26() } }
     lean_obj::lean_const! { pub(crate) c_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_meta_simp_simproccore_spec_1_closed_2 "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.Meta.Simp.simprocCore.spec_1._closed_2" = {
         s("Tactic")
     } }

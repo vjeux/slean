@@ -44,5 +44,5 @@ pub fn prim_ref_modify_get_unsafe(r: &Ref<Obj, Obj>, f: Obj) -> Obj {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("ST.RefPointed")] pub c_l_st_refpointed "ST.RefPointed" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("ST.RefPointed", module = "Init.System.ST")] pub c_l_st_refpointed "ST.RefPointed" = { boxed(0) } }
 }

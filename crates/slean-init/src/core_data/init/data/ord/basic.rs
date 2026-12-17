@@ -120,12 +120,12 @@ pub mod lean_consts {
         pap fn p_l_instordnat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instOrdNat___lam__0___boxed" / 2;
         pap fn p_l_instordordering_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instOrdOrdering___lam__0___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdBool")] pub c_l_instordbool "instOrdBool" = { obj(p_l_instordbool_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdChar")] pub c_l_instordchar "instOrdChar" = { obj(p_l_instordchar_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdInt")] pub c_l_instordint "instOrdInt" = { obj(p_l_instordint_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdNat")] pub c_l_instordnat "instOrdNat" = { c_l_instordnat_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdBool", module = "Init.Data.Ord.Basic")] pub c_l_instordbool "instOrdBool" = { obj(p_l_instordbool_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdChar", module = "Init.Data.Ord.Basic")] pub c_l_instordchar "instOrdChar" = { obj(p_l_instordchar_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdInt", module = "Init.Data.Ord.Basic")] pub c_l_instordint "instOrdInt" = { obj(p_l_instordint_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdNat", module = "Init.Data.Ord.Basic")] pub c_l_instordnat "instOrdNat" = { c_l_instordnat_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_instordnat_closed_0 "instOrdNat._closed_0" = { obj(p_l_instordnat_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdOrdering")] pub c_l_instordordering "instOrdOrdering" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdOrdering", module = "Init.Data.Ord.Basic")] pub c_l_instordordering "instOrdOrdering" = {
         let v485_x_1 = obj(p_l_instordordering_lam_0_boxed_0());
         let v485_x_2 = c_l_instordnat_closed_0();
         obj(p_l_compareon_boxed_4(boxed(0), boxed(0), v485_x_2.clone(), v485_x_1.clone()))

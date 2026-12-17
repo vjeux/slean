@@ -2583,7 +2583,8 @@ static_names! {
 
 /// `defaultCtorName`: a structure's constructor name when it names none, `mk`.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.defaultCtorName"
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.defaultCtorName",
+    module = "Lean.Elab.Structure"
 )]
 pub fn default_ctor_name() -> Name {
     DEFAULT_CTOR_NAME.get().clone()
@@ -5037,7 +5038,10 @@ lean_obj::import! {
     decl = "Lean.Elab.Command.Structure.elabStructureCommand",
     lean_src = "Lean/Elab/Structure.lean:1520"
 )]
-#[lean_obj::lean_export("Lean.Elab.Command.Structure.elabStructureCommand")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Command.Structure.elabStructureCommand",
+    module = "Lean.Elab.Structure"
+)]
 pub fn elab_structure_command() -> lean_types::lean::elab::mutual_inductive::InductiveElabDescr {
     // version-diff 4.34..4.35 (V4_35): the fields docstrings and term info leave `withoutExporting` out
     // before v4.35 (`if_else_ge_4_35!` in the field loops).

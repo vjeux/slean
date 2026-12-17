@@ -37,7 +37,7 @@ pub mod lean_consts {
         pap fn p_l_string_pos_raw_instlinearorderpackage_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_String_Pos_Raw_instLinearOrderPackage___lam__0___boxed" / 2;
         pap fn p_l_string_pos_raw_instlinearorderpackage_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_String_Pos_Raw_instLinearOrderPackage___lam__1___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Internal.tacticOrder")] pub c_l_string_internal_tacticorder "String.Internal.tacticOrder" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Internal.tacticOrder", module = "Init.Data.String.OrderInstances")] pub c_l_string_internal_tacticorder "String.Internal.tacticOrder" = {
         let v8019_x_1 = 0u8;
         let v8019_x_2 = s("order");
         let v8020_x_1 = ctor(6, [v8019_x_2.clone()], 1).u8(0, v8019_x_1).finish();
@@ -48,7 +48,7 @@ pub mod lean_consts {
         let v8020_x_3 = f_l_lean_name_mkstr3(v8017_x_3.clone(), v8017_x_2.clone(), v8017_x_1.clone());
         ctor(3, [v8020_x_3.clone(), v8020_x_2.clone(), v8020_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Pos.Raw.instLinearOrderPackage")] pub c_l_string_pos_raw_instlinearorderpackage "String.Pos.Raw.instLinearOrderPackage" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Pos.Raw.instLinearOrderPackage", module = "Init.Data.String.OrderInstances")] pub c_l_string_pos_raw_instlinearorderpackage "String.Pos.Raw.instLinearOrderPackage" = {
         let v8029_x_1 = obj(p_l_string_pos_raw_instlinearorderpackage_lam_1_boxed_0());
         let v8029_x_2 = obj(p_l_string_pos_raw_instlinearorderpackage_lam_0_boxed_0());
         let v8026_x_1 = c_l_string_pos_raw_instlinearorderpackage_closed_2();
@@ -64,5 +64,5 @@ pub mod lean_consts {
         ctor(0, [v8029_x_3.clone(), v8029_x_2.clone(), v8029_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_string_pos_raw_instlinearorderpackage_closed_2 "String.Pos.Raw.instLinearOrderPackage._closed_2" = { obj(p_l_string_instdecidableleraw_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Pos.Raw.instTransLe")] pub c_l_string_pos_raw_insttransle "String.Pos.Raw.instTransLe" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Pos.Raw.instTransLe", module = "Init.Data.String.OrderInstances")] pub c_l_string_pos_raw_insttransle "String.Pos.Raw.instTransLe" = { boxed(0) } }
 }

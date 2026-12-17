@@ -171,7 +171,7 @@ pub mod lean_consts {
         pap fn p_l_lean_insttoexprdeclarationrange_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToExprDeclarationRange___lam__0" / 1;
         pap fn p_l_lean_insttoexprdeclarationranges_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToExprDeclarationRanges___lam__0" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToExprDeclarationRange")] pub c_l_lean_insttoexprdeclarationrange "Lean.instToExprDeclarationRange" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToExprDeclarationRange", module = "Lean.Data.DeclarationRange")] pub c_l_lean_insttoexprdeclarationrange "Lean.instToExprDeclarationRange" = {
         let v763_x_1 = boxed(0);
         let v762_x_1 = s("DeclarationRange");
         let v762_x_2 = c_l_lean_insttoexprdeclarationrange_lam_0_closed_0();
@@ -181,7 +181,7 @@ pub mod lean_consts {
         ctor(0, [v764_x_2.clone(), v764_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_insttoexprdeclarationrange_lam_0_closed_0 "Lean.instToExprDeclarationRange._lam_0._closed_0" = { s("Lean") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToExprDeclarationRanges")] pub c_l_lean_insttoexprdeclarationranges "Lean.instToExprDeclarationRanges" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToExprDeclarationRanges", module = "Lean.Data.DeclarationRange")] pub c_l_lean_insttoexprdeclarationranges "Lean.instToExprDeclarationRanges" = {
         let v768_x_1 = boxed(0);
         let v767_x_1 = s("DeclarationRanges");
         let v767_x_2 = c_l_lean_insttoexprdeclarationrange_lam_0_closed_0();

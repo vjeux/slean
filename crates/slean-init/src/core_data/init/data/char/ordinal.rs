@@ -48,7 +48,7 @@ pub fn char_succ_many_q(m: &lean_obj::Nat, c: char) -> LOption<Boxed<u32>> {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::{boxed, nat};
-    lean_obj::lean_const! { #[lean_obj::lean_export("Char.numCodePoints")] pub c_l_char_numcodepoints "Char.numCodePoints" = { nat(1112064) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Char.numSurrogates")] pub c_l_char_numsurrogates "Char.numSurrogates" = { nat(2048) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Char.succ?._closed_0._boxed_const_1")] pub c_l_char_succ_x3f_closed_0_boxed_const_1 "Char.succ?._closed_0._boxed_const_1" = { let x_1 = 57344u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.numCodePoints", module = "Init.Data.Char.Ordinal")] pub c_l_char_numcodepoints "Char.numCodePoints" = { nat(1112064) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.numSurrogates", module = "Init.Data.Char.Ordinal")] pub c_l_char_numsurrogates "Char.numSurrogates" = { nat(2048) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.succ?._closed_0._boxed_const_1", module = "Init.Data.Char.Ordinal")] pub c_l_char_succ_x3f_closed_0_boxed_const_1 "Char.succ?._closed_0._boxed_const_1" = { let x_1 = 57344u32; boxed(x_1 as usize) } }
 }

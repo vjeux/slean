@@ -373,15 +373,15 @@ pub mod lean_consts {
         pap fn p_l_rat_sub_0() -> lean_obj::closure::Closure = "l_Rat_sub" / 2;
         pap fn p_l_rat_zpow_boxed_0() -> lean_obj::closure::Closure = "l_Rat_zpow___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedRat")] pub c_l_instinhabitedrat "instInhabitedRat" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedRat", module = "Init.Data.Rat.Basic")] pub c_l_instinhabitedrat "instInhabitedRat" = {
         let v397_x_1 = nat(1);
         let v377_x_1 = nat(0);
         let v397_x_2 = f_lean_nat_to_int(v377_x_1.clone());
         ctor(0, [v397_x_2.clone(), v397_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instReprRat")] pub c_l_instreprrat "instReprRat" = { obj(p_l_instreprrat_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringRat")] pub c_l_insttostringrat "instToStringRat" = { obj(p_l_insttostringrat_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.den_nz._autoParam")] pub c_l_rat_den_nz_autoparam "Rat.den_nz._autoParam" = { c_l_rat_den_nz_autoparam_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprRat", module = "Init.Data.Rat.Basic")] pub c_l_instreprrat "instReprRat" = { obj(p_l_instreprrat_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringRat", module = "Init.Data.Rat.Basic")] pub c_l_insttostringrat "instToStringRat" = { obj(p_l_insttostringrat_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.den_nz._autoParam", module = "Init.Data.Rat.Basic")] pub c_l_rat_den_nz_autoparam "Rat.den_nz._autoParam" = { c_l_rat_den_nz_autoparam_closed_26() } }
     lean_obj::lean_const! { pub(crate) c_l_rat_den_nz_autoparam_closed_0 "Rat.den_nz._autoParam._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_rat_den_nz_autoparam_closed_1 "Rat.den_nz._autoParam._closed_1" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_rat_den_nz_autoparam_closed_10 "Rat.den_nz._autoParam._closed_10" = { s("decide") } }
@@ -438,21 +438,21 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_rat_den_nz_autoparam_closed_5 "Rat.den_nz._autoParam._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
     lean_obj::lean_const! { pub(crate) c_l_rat_den_nz_autoparam_closed_9 "Rat.den_nz._autoParam._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instAdd")] pub c_l_rat_instadd "Rat.instAdd" = { obj(p_l_rat_add_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instDiv")] pub c_l_rat_instdiv "Rat.instDiv" = { obj(p_l_rat_div_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instIntCast")] pub c_l_rat_instintcast "Rat.instIntCast" = { obj(p_l_rat_ofint_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instInv")] pub c_l_rat_instinv "Rat.instInv" = { obj(p_l_rat_inv_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instLE")] pub c_l_rat_instle "Rat.instLE" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instLT")] pub c_l_rat_instlt "Rat.instLT" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instMax")] pub c_l_rat_instmax "Rat.instMax" = { obj(p_l_rat_instmax_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instMin")] pub c_l_rat_instmin "Rat.instMin" = { obj(p_l_rat_instmin_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instMul")] pub c_l_rat_instmul "Rat.instMul" = { obj(p_l_rat_mul_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instNatCast")] pub c_l_rat_instnatcast "Rat.instNatCast" = { obj(p_l_rat_instnatcast_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instNeg")] pub c_l_rat_instneg "Rat.instNeg" = { obj(p_l_rat_neg_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instOfScientific")] pub c_l_rat_instofscientific "Rat.instOfScientific" = { obj(p_l_rat_ofscientific_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instPowInt")] pub c_l_rat_instpowint "Rat.instPowInt" = { obj(p_l_rat_zpow_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instPowNat")] pub c_l_rat_instpownat "Rat.instPowNat" = { obj(p_l_rat_pow_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instSub")] pub c_l_rat_instsub "Rat.instSub" = { obj(p_l_rat_sub_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.normalize._auto_1")] pub c_l_rat_normalize_auto_1 "Rat.normalize._auto_1" = { c_l_rat_den_nz_autoparam_closed_26() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.reduced._autoParam")] pub c_l_rat_reduced_autoparam "Rat.reduced._autoParam" = { c_l_rat_den_nz_autoparam_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instAdd", module = "Init.Data.Rat.Basic")] pub c_l_rat_instadd "Rat.instAdd" = { obj(p_l_rat_add_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instDiv", module = "Init.Data.Rat.Basic")] pub c_l_rat_instdiv "Rat.instDiv" = { obj(p_l_rat_div_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instIntCast", module = "Init.Data.Rat.Basic")] pub c_l_rat_instintcast "Rat.instIntCast" = { obj(p_l_rat_ofint_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instInv", module = "Init.Data.Rat.Basic")] pub c_l_rat_instinv "Rat.instInv" = { obj(p_l_rat_inv_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instLE", module = "Init.Data.Rat.Basic")] pub c_l_rat_instle "Rat.instLE" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instLT", module = "Init.Data.Rat.Basic")] pub c_l_rat_instlt "Rat.instLT" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instMax", module = "Init.Data.Rat.Basic")] pub c_l_rat_instmax "Rat.instMax" = { obj(p_l_rat_instmax_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instMin", module = "Init.Data.Rat.Basic")] pub c_l_rat_instmin "Rat.instMin" = { obj(p_l_rat_instmin_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instMul", module = "Init.Data.Rat.Basic")] pub c_l_rat_instmul "Rat.instMul" = { obj(p_l_rat_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instNatCast", module = "Init.Data.Rat.Basic")] pub c_l_rat_instnatcast "Rat.instNatCast" = { obj(p_l_rat_instnatcast_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instNeg", module = "Init.Data.Rat.Basic")] pub c_l_rat_instneg "Rat.instNeg" = { obj(p_l_rat_neg_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instOfScientific", module = "Init.Data.Rat.Basic")] pub c_l_rat_instofscientific "Rat.instOfScientific" = { obj(p_l_rat_ofscientific_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instPowInt", module = "Init.Data.Rat.Basic")] pub c_l_rat_instpowint "Rat.instPowInt" = { obj(p_l_rat_zpow_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instPowNat", module = "Init.Data.Rat.Basic")] pub c_l_rat_instpownat "Rat.instPowNat" = { obj(p_l_rat_pow_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instSub", module = "Init.Data.Rat.Basic")] pub c_l_rat_instsub "Rat.instSub" = { obj(p_l_rat_sub_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.normalize._auto_1", module = "Init.Data.Rat.Basic")] pub c_l_rat_normalize_auto_1 "Rat.normalize._auto_1" = { c_l_rat_den_nz_autoparam_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Rat.reduced._autoParam", module = "Init.Data.Rat.Basic")] pub c_l_rat_reduced_autoparam "Rat.reduced._autoParam" = { c_l_rat_den_nz_autoparam_closed_26() } }
 }

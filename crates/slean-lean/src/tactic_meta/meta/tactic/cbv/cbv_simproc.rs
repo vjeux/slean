@@ -767,7 +767,10 @@ pub fn cbv_simproc_phase_to_expr(phase: CbvSimprocPhase) -> Expr {
 }
 
 /// `instance : ToExpr CbvSimprocPhase`: each phase as its constructor's constant.
-#[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.instToExprCbvSimprocPhase")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.Cbv.instToExprCbvSimprocPhase",
+    module = "Lean.Meta.Tactic.Cbv.CbvSimproc"
+)]
 pub fn inst_to_expr_cbv_simproc_phase() -> lean_types::lean::to_expr::ToExpr<Obj> {
     use lean_types::lean::to_expr::{ToExpr, ToExprApi as _};
     let to_expr = lean_obj::closure::Closure::from_fn(1, |mut args| {
@@ -783,7 +786,10 @@ pub fn inst_to_expr_cbv_simproc_phase() -> lean_types::lean::to_expr::ToExpr<Obj
 }
 
 /// `instance : BEq CbvSimprocEntry where beq e₁ e₂ := e₁.declName == e₂.declName`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.instBEqCbvSimprocEntry")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.Cbv.instBEqCbvSimprocEntry",
+    module = "Lean.Meta.Tactic.Cbv.CbvSimproc"
+)]
 pub fn inst_beq_cbv_simproc_entry() -> Obj {
     use lean_types::lean::meta::tactic::cbv::cbv_simproc::{
         CbvSimprocEntry, CbvSimprocEntryApi as _, CbvSimprocOLeanEntryApi as _,
@@ -801,7 +807,10 @@ pub fn inst_beq_cbv_simproc_entry() -> Obj {
 }
 
 /// `instance : ToFormat CbvSimprocEntry where format e := format e.declName`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.instToFormatCbvSimprocEntry")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.Cbv.instToFormatCbvSimprocEntry",
+    module = "Lean.Meta.Tactic.Cbv.CbvSimproc"
+)]
 pub fn inst_to_format_cbv_simproc_entry() -> Obj {
     use lean_types::lean::meta::tactic::cbv::cbv_simproc::{
         CbvSimprocEntry, CbvSimprocEntryApi as _, CbvSimprocOLeanEntryApi as _,

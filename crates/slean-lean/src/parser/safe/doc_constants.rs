@@ -90,7 +90,7 @@ pub(crate) fn default_info() -> ParserInfo {
 static VERSO_TEXT: LeanLazy<Parser> =
     LeanLazy::new(|| mk_antiquot(&s("versoText"), &n("versoText"), true, false));
 /// `versoText`.
-#[lean_obj::lean_export("Lean.Doc.Parser.versoText")]
+#[lean_obj::lean_export("Lean.Doc.Parser.versoText", module = "Lean.DocString.Syntax")]
 pub fn verso_text() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), verso_text_lam())
 }
@@ -98,7 +98,7 @@ pub fn verso_text() -> Parser {
 static VERSO_REF: LeanLazy<Parser> =
     LeanLazy::new(|| mk_antiquot(&s("versoRef"), &n("versoRef"), true, false));
 /// `versoRef`.
-#[lean_obj::lean_export("Lean.Doc.Parser.versoRef")]
+#[lean_obj::lean_export("Lean.Doc.Parser.versoRef", module = "Lean.DocString.Syntax")]
 pub fn verso_ref() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), verso_ref_lam())
 }
@@ -106,7 +106,7 @@ pub fn verso_ref() -> Parser {
 static VERSO_LINK_URL: LeanLazy<Parser> =
     LeanLazy::new(|| mk_antiquot(&s("versoLinkUrl"), &n("versoLinkUrl"), true, false));
 /// `versoLinkUrl`.
-#[lean_obj::lean_export("Lean.Doc.Parser.versoLinkUrl")]
+#[lean_obj::lean_export("Lean.Doc.Parser.versoLinkUrl", module = "Lean.DocString.Syntax")]
 pub fn verso_link_url() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), verso_link_url_lam())
 }
@@ -114,7 +114,7 @@ pub fn verso_link_url() -> Parser {
 static VERSO_LINK_REF_URL: LeanLazy<Parser> =
     LeanLazy::new(|| mk_antiquot(&s("versoLinkRefUrl"), &n("versoLinkRefUrl"), true, false));
 /// `versoLinkRefUrl`.
-#[lean_obj::lean_export("Lean.Doc.Parser.versoLinkRefUrl")]
+#[lean_obj::lean_export("Lean.Doc.Parser.versoLinkRefUrl", module = "Lean.DocString.Syntax")]
 pub fn verso_link_ref_url() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), verso_link_ref_url_lam())
 }
@@ -122,7 +122,7 @@ pub fn verso_link_ref_url() -> Parser {
 static VERSO_IMAGE_ALT: LeanLazy<Parser> =
     LeanLazy::new(|| mk_antiquot(&s("versoImageAlt"), &n("versoImageAlt"), true, false));
 /// `versoImageAlt`.
-#[lean_obj::lean_export("Lean.Doc.Parser.versoImageAlt")]
+#[lean_obj::lean_export("Lean.Doc.Parser.versoImageAlt", module = "Lean.DocString.Syntax")]
 pub fn verso_image_alt() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), verso_image_alt_lam())
 }
@@ -130,7 +130,7 @@ pub fn verso_image_alt() -> Parser {
 static VERSO_CODE: LeanLazy<Parser> =
     LeanLazy::new(|| mk_antiquot(&s("versoCode"), &n("versoCode"), true, false));
 /// `versoCode`.
-#[lean_obj::lean_export("Lean.Doc.Parser.versoCode")]
+#[lean_obj::lean_export("Lean.Doc.Parser.versoCode", module = "Lean.DocString.Syntax")]
 pub fn verso_code() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), verso_code_lam())
 }
@@ -138,7 +138,7 @@ pub fn verso_code() -> Parser {
 static VERSO_CODE_LINE: LeanLazy<Parser> =
     LeanLazy::new(|| mk_antiquot(&s("versoCodeLine"), &n("versoCodeLine"), true, false));
 /// `versoCodeLine`.
-#[lean_obj::lean_export("Lean.Doc.Parser.versoCodeLine")]
+#[lean_obj::lean_export("Lean.Doc.Parser.versoCodeLine", module = "Lean.DocString.Syntax")]
 pub fn verso_code_line() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), verso_code_line_lam())
 }
@@ -146,7 +146,7 @@ pub fn verso_code_line() -> Parser {
 static VERSO_CODE_BLOCK: LeanLazy<Parser> =
     LeanLazy::new(|| mk_antiquot(&s("versoCodeBlock"), &n("versoCodeBlock"), true, false));
 /// `versoCodeBlock`.
-#[lean_obj::lean_export("Lean.Doc.Parser.versoCodeBlock")]
+#[lean_obj::lean_export("Lean.Doc.Parser.versoCodeBlock", module = "Lean.DocString.Syntax")]
 pub fn verso_code_block() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), verso_code_block_lam())
 }
@@ -160,7 +160,7 @@ static ARG_VAL_STR: LeanLazy<Parser> = LeanLazy::new(|| {
     )
 });
 /// `ArgVal.str`.
-#[lean_obj::lean_export("Lean.Doc.Parser.ArgVal.str")]
+#[lean_obj::lean_export("Lean.Doc.Parser.ArgVal.str", module = "Lean.DocString.Syntax")]
 pub fn arg_val_str() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), arg_val_str_lam())
 }
@@ -174,7 +174,7 @@ static ARG_VAL_IDENT: LeanLazy<Parser> = LeanLazy::new(|| {
     )
 });
 /// `ArgVal.ident`.
-#[lean_obj::lean_export("Lean.Doc.Parser.ArgVal.ident")]
+#[lean_obj::lean_export("Lean.Doc.Parser.ArgVal.ident", module = "Lean.DocString.Syntax")]
 pub fn arg_val_ident() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), arg_val_ident_lam())
 }
@@ -188,7 +188,7 @@ static ARG_VAL_NUM: LeanLazy<Parser> = LeanLazy::new(|| {
     )
 });
 /// `ArgVal.num`.
-#[lean_obj::lean_export("Lean.Doc.Parser.ArgVal.num")]
+#[lean_obj::lean_export("Lean.Doc.Parser.ArgVal.num", module = "Lean.DocString.Syntax")]
 pub fn arg_val_num() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), arg_val_num_lam())
 }
@@ -206,7 +206,7 @@ static ARG_VAL: LeanLazy<Parser> = LeanLazy::new(|| {
     )
 });
 /// `argVal`.
-#[lean_obj::lean_export("Lean.Doc.Parser.argVal")]
+#[lean_obj::lean_export("Lean.Doc.Parser.argVal", module = "Lean.DocString.Syntax")]
 pub fn arg_val() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), arg_val_lam())
 }
@@ -225,7 +225,7 @@ static ARG_ANON: LeanLazy<Parser> = LeanLazy::new(|| {
     lean_src = "Lean/DocString/Syntax.lean:404",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Arg.anon")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Arg.anon", module = "Lean.DocString.Syntax")]
 pub fn arg_anon() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), arg_anon_lam())
 }
@@ -254,7 +254,7 @@ static ARG_NAMED: LeanLazy<Parser> = LeanLazy::new(|| {
     lean_src = "Lean/DocString/Syntax.lean:408",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Arg.named")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Arg.named", module = "Lean.DocString.Syntax")]
 pub fn arg_named() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), arg_named_lam())
 }
@@ -281,7 +281,7 @@ static ARG_NAMED_NO_PAREN: LeanLazy<Parser> = LeanLazy::new(|| {
     lean_src = "Lean/DocString/Syntax.lean:412",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Arg.named_no_paren")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Arg.named_no_paren", module = "Lean.DocString.Syntax")]
 pub fn arg_named_no_paren() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), arg_named_no_paren_lam())
 }
@@ -305,7 +305,7 @@ static ARG_FLAG_ON: LeanLazy<Parser> = LeanLazy::new(|| {
     lean_src = "Lean/DocString/Syntax.lean:417",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Arg.flag_on")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Arg.flag_on", module = "Lean.DocString.Syntax")]
 pub fn arg_flag_on() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), arg_flag_on_lam())
 }
@@ -329,7 +329,7 @@ static ARG_FLAG_OFF: LeanLazy<Parser> = LeanLazy::new(|| {
     lean_src = "Lean/DocString/Syntax.lean:422",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.Arg.flag_off")]
+#[lean_obj::lean_export("Lean.Doc.Parser.Arg.flag_off", module = "Lean.DocString.Syntax")]
 pub fn arg_flag_off() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), arg_flag_off_lam())
 }
@@ -359,7 +359,7 @@ static ARG: LeanLazy<Parser> = LeanLazy::new(|| {
     )
 });
 /// `arg`.
-#[lean_obj::lean_export("Lean.Doc.Parser.arg")]
+#[lean_obj::lean_export("Lean.Doc.Parser.arg", module = "Lean.DocString.Syntax")]
 pub fn arg() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), arg_lam())
 }
@@ -384,7 +384,7 @@ static LINK_TARGET_URL: LeanLazy<Parser> = LeanLazy::new(|| {
     lean_src = "Lean/DocString/Syntax.lean:441",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.LinkTarget.url")]
+#[lean_obj::lean_export("Lean.Doc.Parser.LinkTarget.url", module = "Lean.DocString.Syntax")]
 pub fn link_target_url() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), link_target_url_lam())
 }
@@ -409,7 +409,7 @@ static LINK_TARGET_REF: LeanLazy<Parser> = LeanLazy::new(|| {
     lean_src = "Lean/DocString/Syntax.lean:446",
     doc
 )]
-#[lean_obj::lean_export("Lean.Doc.Parser.LinkTarget.ref")]
+#[lean_obj::lean_export("Lean.Doc.Parser.LinkTarget.ref", module = "Lean.DocString.Syntax")]
 pub fn link_target_ref() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), link_target_ref_lam())
 }
@@ -546,7 +546,7 @@ static LINK_TARGET: LeanLazy<Parser> = LeanLazy::new(|| {
 });
 /// `linkTarget`: `withAntiquot (mkAntiquot "linkTarget" decl_name% (isPseudoKind := true)) <|
 /// LinkTarget.url <|> LinkTarget.ref`.
-#[lean_obj::lean_export("Lean.Doc.Parser.linkTarget")]
+#[lean_obj::lean_export("Lean.Doc.Parser.linkTarget", module = "Lean.DocString.Syntax")]
 pub fn link_target() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), link_target_lam())
 }

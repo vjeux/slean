@@ -1120,16 +1120,16 @@ pub mod lean_consts {
         pap fn p_l_lean_meta_grind_evaltactic_skip_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_EvalTactic_skip___boxed" / 12;
         pap fn p_l_lean_meta_grind_instinhabitedmethods_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instInhabitedMethods_default___lam__0___boxed" / 12;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.anchorPrefixToString._boxed_const_1")] pub c_l_lean_meta_grind_anchorprefixtostring_boxed_const_1 "Lean.Meta.Grind.anchorPrefixToString._boxed_const_1" = { let x_1 = 48u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedMethods")] pub c_l_lean_meta_grind_instinhabitedmethods "Lean.Meta.Grind.instInhabitedMethods" = { c_l_lean_meta_grind_instinhabitedmethods_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedMethods.default")] pub c_l_lean_meta_grind_instinhabitedmethods_default "Lean.Meta.Grind.instInhabitedMethods.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.anchorPrefixToString._boxed_const_1", module = "Lean.Meta.Tactic.Grind.Types")] pub c_l_lean_meta_grind_anchorprefixtostring_boxed_const_1 "Lean.Meta.Grind.anchorPrefixToString._boxed_const_1" = { let x_1 = 48u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedMethods", module = "Lean.Meta.Tactic.Grind.Types")] pub c_l_lean_meta_grind_instinhabitedmethods "Lean.Meta.Grind.instInhabitedMethods" = { c_l_lean_meta_grind_instinhabitedmethods_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedMethods.default", module = "Lean.Meta.Tactic.Grind.Types")] pub c_l_lean_meta_grind_instinhabitedmethods_default "Lean.Meta.Grind.instInhabitedMethods.default" = {
         let v954_x_1 = obj(p_l_lean_meta_grind_evaltactic_skip_boxed_0());
         let v954_x_2 = obj(p_l_lean_meta_grind_instinhabitedmethods_default_lam_0_boxed_0());
         ctor(0, [v954_x_2.clone(), v954_x_2.clone(), v954_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedSolverExtensionState")] pub c_l_lean_meta_grind_instinhabitedsolverextensionstate "Lean.Meta.Grind.instInhabitedSolverExtensionState" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedSolverExtensionState", module = "Lean.Meta.Tactic.Grind.Types")] pub c_l_lean_meta_grind_instinhabitedsolverextensionstate "Lean.Meta.Grind.instInhabitedSolverExtensionState" = {
         let x_1 = c_l_lean_meta_grind_solverextensionstatespec();
         x_1.ctor().expect("a constructor object").field(1).clone()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.SolverExtensionStateSpec")] pub c_l_lean_meta_grind_solverextensionstatespec "Lean.Meta.Grind.SolverExtensionStateSpec" = { let v979_x_1 = boxed(0); ctor(0, [boxed(0), v979_x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.SolverExtensionStateSpec", module = "Lean.Meta.Tactic.Grind.Types")] pub c_l_lean_meta_grind_solverextensionstatespec "Lean.Meta.Grind.SolverExtensionStateSpec" = { let v979_x_1 = boxed(0); ctor(0, [boxed(0), v979_x_1.clone()], 0).finish() } }
 }

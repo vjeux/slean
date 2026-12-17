@@ -10,13 +10,16 @@ use lean_types::monad::CommandFamily;
 use lean_types::prelude::*;
 
 /// `LinterStateSpec := ⟨Unit, ⟨()⟩⟩` (the type erased).
-#[lean_obj::lean_export("Lean.Elab.Command.LinterStateSpec")]
+#[lean_obj::lean_export("Lean.Elab.Command.LinterStateSpec", module = "Lean.Elab.Command")]
 pub fn linter_state_spec() -> Obj {
     lean_types::Prod::<Obj, Obj>::new(Obj::boxed(0), Obj::boxed(0)).into_obj()
 }
 
 /// `instInhabitedLinterState := LinterStateSpec.2`.
-#[lean_obj::lean_export("Lean.Elab.Command.instInhabitedLinterState")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Command.instInhabitedLinterState",
+    module = "Lean.Elab.Command"
+)]
 pub fn inst_inhabited_linter_state() -> Inhabited<Obj> {
     Inhabited::from_obj(
         lean_types::Prod::<Obj, Obj>::from_obj(linter_state_spec())
@@ -47,7 +50,10 @@ pub fn inst_inhabited_command_elab_m() -> Inhabited<Obj> {
 }
 
 /// `instTypeNameMacroExpandedSnapshot`: the type's name (`TypeName` is a structure of one field).
-#[lean_obj::lean_export("Lean.Elab.Command.instTypeNameMacroExpandedSnapshot")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Command.instTypeNameMacroExpandedSnapshot",
+    module = "Lean.Elab.Command"
+)]
 pub fn inst_type_name_macro_expanded_snapshot() -> Name {
     slean_init::core_data::init::prelude::name_mk_str4(
         lean_obj::LString::new("Lean"),
@@ -65,7 +71,10 @@ mod paps {
 
 /// `instMonadEvalTermElabMCommandElabM := ⟨liftTermElabM⟩` (`MonadEval` is a structure of one
 /// field).
-#[lean_obj::lean_export("Lean.Elab.Command.instMonadEvalTermElabMCommandElabM")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Command.instMonadEvalTermElabMCommandElabM",
+    module = "Lean.Elab.Command"
+)]
 pub fn inst_monad_eval_term_elab_m_command_elab_m() -> Obj {
     paps::lift_term_elab_m().into_obj()
 }
@@ -107,7 +116,10 @@ static BASE_MONAD: LeanLazy<Obj> =
 /// `instMonadCommandElabM := let i := inferInstanceAs (Monad CommandElabM); { pure := i.pure,
 /// bind := i.bind }`: `ReaderT`'s functor and applicative operations over the base monad, with
 /// `pure` and `bind` of their own (as the compiled instance has them).
-#[lean_obj::lean_export("Lean.Elab.Command.instMonadCommandElabM")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Command.instMonadCommandElabM",
+    module = "Lean.Elab.Command"
+)]
 pub fn inst_monad_command_elab_m() -> lean_types::init::prelude::Monad<Obj> {
     use lean_types::init::prelude::{
         Applicative, ApplicativeApi, Functor, FunctorApi, Monad, MonadApi,
@@ -148,7 +160,10 @@ pub fn inst_monad_command_elab_m() -> lean_types::init::prelude::Monad<Obj> {
 }
 
 /// `instAddMessageContextCommandElabM := ⟨addMessageContextPartial⟩`.
-#[lean_obj::lean_export("Lean.Elab.Command.instAddMessageContextCommandElabM")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Command.instAddMessageContextCommandElabM",
+    module = "Lean.Elab.Command"
+)]
 pub fn inst_add_message_context_command_elab_m() -> Obj {
     use crate::core::rt::log::LogM as _;
     Closure::from_monadic_fn_with::<CommandFamily>(vec![], 1, |m, _, mut args| {
@@ -163,7 +178,10 @@ pub fn inst_add_message_context_command_elab_m() -> Obj {
 
 /// `instAddErrorMessageContextCommandElabM`'s `add ref msg`: the reference improved by the macro
 /// stack, the message in its context and with the macro stack.
-#[lean_obj::lean_export("Lean.Elab.Command.instAddErrorMessageContextCommandElabM")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Command.instAddErrorMessageContextCommandElabM",
+    module = "Lean.Elab.Command"
+)]
 pub fn inst_add_error_message_context_command_elab_m() -> Obj {
     use crate::core::rt::log::LogM as _;
     use lean_types::lean::elab::command::ContextApi as _;
@@ -192,7 +210,10 @@ pub fn inst_add_error_message_context_command_elab_m() -> Obj {
 /// `instMonadQuotationCommandElabM`: `getCurrMacroScope := Command.getCurrMacroScope`,
 /// `getContext := do (← read).quotContext?.getDM getMainModule` and `withFreshMacroScope :=
 /// Command.withFreshMacroScope`, over `MonadRef CommandElabM`.
-#[lean_obj::lean_export("Lean.Elab.Command.instMonadQuotationCommandElabM")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Command.instMonadQuotationCommandElabM",
+    module = "Lean.Elab.Command"
+)]
 pub fn inst_monad_quotation_command_elab_m() -> lean_types::init::prelude::MonadQuotation<Obj> {
     use lean_types::init::prelude::{MonadQuotation, MonadQuotationApi};
     use lean_types::lean::elab::command::ContextApi as _;
@@ -215,7 +236,10 @@ pub fn inst_monad_quotation_command_elab_m() -> lean_types::init::prelude::Monad
 
 /// `instToSnapshotTreeMacroExpandedSnapshot`'s `toSnapshotTreeM s := return ⟨← s.toSnapshot.transform,
 /// ← s.next.mapM (·.transform)⟩` (`ToSnapshotTreeM` reads the transformation).
-#[lean_obj::lean_export("Lean.Elab.Command.instToSnapshotTreeMacroExpandedSnapshot")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Command.instToSnapshotTreeMacroExpandedSnapshot",
+    module = "Lean.Elab.Command"
+)]
 pub fn inst_to_snapshot_tree_macro_expanded_snapshot() -> Obj {
     Closure::from_fn_with(vec![], 2, |_, mut args| {
         use lean_types::lean::elab::command::{MacroExpandedSnapshot, MacroExpandedSnapshotApi};

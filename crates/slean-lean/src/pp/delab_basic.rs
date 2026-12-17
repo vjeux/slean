@@ -1704,7 +1704,7 @@ pub mod lean_consts {
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
         pap fn p_l_readert_pure_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_pure___boxed" / 6;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.attrApp_delab_")] pub c_l_lean_prettyprinter_delaborator_attrapp_delab "Lean.PrettyPrinter.Delaborator.attrApp_delab_" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.attrApp_delab_", module = "Lean.PrettyPrinter.Delaborator.Basic")] pub c_l_lean_prettyprinter_delaborator_attrapp_delab "Lean.PrettyPrinter.Delaborator.attrApp_delab_" = {
         let v1621_x_1 = s("ident");
         let v1622_x_1 = f_l_lean_name_mkstr1(v1621_x_1.clone());
         let v1623_x_1 = ctor(0, [v1622_x_1.clone()], 0).finish();
@@ -1722,7 +1722,7 @@ pub mod lean_consts {
         let v1615_x_3 = f_l_lean_name_mkstr4(v1614_x_4.clone(), v1614_x_3.clone(), v1614_x_2.clone(), v1614_x_1.clone());
         ctor(3, [v1615_x_3.clone(), v1615_x_2.clone(), v1615_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.instAlternativeDelabM")] pub c_l_lean_prettyprinter_delaborator_instalternativedelabm "Lean.PrettyPrinter.Delaborator.instAlternativeDelabM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.instAlternativeDelabM", module = "Lean.PrettyPrinter.Delaborator.Basic")] pub c_l_lean_prettyprinter_delaborator_instalternativedelabm "Lean.PrettyPrinter.Delaborator.instAlternativeDelabM" = {
         let v1634_x_1 = f_l_instmonadeio_redarg();
         let x_1 = f_l_statereft_x27_instmonad_redarg(v1634_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();

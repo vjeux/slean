@@ -978,7 +978,7 @@ lean_obj::import! {
 }
 
 /// `toMono : Pass`: from the base phase to the mono phase, always checked after.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.toMono")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.toMono", module = "Lean.Compiler.LCNF.ToMono")]
 pub fn to_mono() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::lean::compiler::lcnf::compiler_m::Phase;
     use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};

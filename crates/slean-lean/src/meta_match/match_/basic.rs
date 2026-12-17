@@ -673,19 +673,25 @@ pub mod consts {
         LeanLazy::new(|| LString::new(&format!("{}1", SUFFIX_BASE_PREFIX.get().as_str())));
 
     /// `congrEqnThmSuffixBase := "congr_eq"`.
-    #[lean_obj::lean_export("Lean.Meta.Match.congrEqnThmSuffixBase")]
+    #[lean_obj::lean_export(
+        "Lean.Meta.Match.congrEqnThmSuffixBase",
+        module = "Lean.Meta.Match.Basic"
+    )]
     pub fn congr_eqn_thm_suffix_base() -> LString {
         SUFFIX_BASE.get().clone()
     }
 
     /// `congrEqnThmSuffixBasePrefix := congrEqnThmSuffixBase ++ "_"`.
-    #[lean_obj::lean_export("Lean.Meta.Match.congrEqnThmSuffixBasePrefix")]
+    #[lean_obj::lean_export(
+        "Lean.Meta.Match.congrEqnThmSuffixBasePrefix",
+        module = "Lean.Meta.Match.Basic"
+    )]
     pub fn congr_eqn_thm_suffix_base_prefix() -> LString {
         SUFFIX_BASE_PREFIX.get().clone()
     }
 
     /// `congrEqn1ThmSuffix := congrEqnThmSuffixBasePrefix ++ "1"`.
-    #[lean_obj::lean_export("Lean.Meta.Match.congrEqn1ThmSuffix")]
+    #[lean_obj::lean_export("Lean.Meta.Match.congrEqn1ThmSuffix", module = "Lean.Meta.Match.Basic")]
     pub fn congr_eqn1_thm_suffix() -> LString {
         SUFFIX_1.get().clone()
     }

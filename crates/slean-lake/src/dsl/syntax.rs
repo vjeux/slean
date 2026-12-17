@@ -11,7 +11,7 @@ use super::decl_util::{decl_val_do, ident_or_str, opt_config, simple_binder};
 use lean_types::init::prelude::ParserDescr;
 
 /// `Lake.DSL.depSpec`.
-#[lean_obj::lean_export("Lake.DSL.depSpec")]
+#[lean_obj::lean_export("Lake.DSL.depSpec", module = "Lake.DSL.Syntax")]
 pub fn dep_spec() -> ParserDescr {
     pd::node_aq(
         "depSpec",
@@ -98,7 +98,7 @@ pub fn dep_spec() -> ParserDescr {
 }
 
 /// `Lake.DSL.fromClause`.
-#[lean_obj::lean_export("Lake.DSL.fromClause")]
+#[lean_obj::lean_export("Lake.DSL.fromClause", module = "Lake.DSL.Syntax")]
 pub fn from_clause() -> ParserDescr {
     pd::node_aq(
         "fromClause",
@@ -138,7 +138,7 @@ pub fn from_clause() -> ParserDescr {
 }
 
 /// `Lake.DSL.runIO`.
-#[lean_obj::lean_export("Lake.DSL.runIO")]
+#[lean_obj::lean_export("Lake.DSL.runIO", module = "Lake.DSL.Syntax")]
 pub fn run_io() -> ParserDescr {
     pd::node(
         "Lake.DSL.runIO",
@@ -148,7 +148,7 @@ pub fn run_io() -> ParserDescr {
 }
 
 /// `Lake.DSL.leanExeCommand`.
-#[lean_obj::lean_export("Lake.DSL.leanExeCommand")]
+#[lean_obj::lean_export("Lake.DSL.leanExeCommand", module = "Lake.DSL.Syntax")]
 pub fn lean_exe_command() -> ParserDescr {
     pd::node(
         "Lake.DSL.leanExeCommand",
@@ -170,7 +170,7 @@ pub fn lean_exe_command() -> ParserDescr {
 }
 
 /// `Lake.DSL.requireDecl`.
-#[lean_obj::lean_export("Lake.DSL.requireDecl")]
+#[lean_obj::lean_export("Lake.DSL.requireDecl", module = "Lake.DSL.Syntax")]
 pub fn require_decl() -> ParserDescr {
     pd::node(
         "Lake.DSL.requireDecl",
@@ -269,7 +269,7 @@ pub fn require_decl() -> ParserDescr {
 }
 
 /// `Lake.DSL.verSpec`.
-#[lean_obj::lean_export("Lake.DSL.verSpec")]
+#[lean_obj::lean_export("Lake.DSL.verSpec", module = "Lake.DSL.Syntax")]
 pub fn ver_spec() -> ParserDescr {
     pd::node_aq(
         "verSpec",
@@ -282,7 +282,7 @@ pub fn ver_spec() -> ParserDescr {
 }
 
 /// `Lake.DSL.packageCommand`.
-#[lean_obj::lean_export("Lake.DSL.packageCommand")]
+#[lean_obj::lean_export("Lake.DSL.packageCommand", module = "Lake.DSL.Syntax")]
 pub fn package_command() -> ParserDescr {
     pd::node(
         "Lake.DSL.packageCommand",
@@ -304,7 +304,7 @@ pub fn package_command() -> ParserDescr {
 }
 
 /// `Lake.DSL.moduleTargetKeyLit`.
-#[lean_obj::lean_export("Lake.DSL.moduleTargetKeyLit")]
+#[lean_obj::lean_export("Lake.DSL.moduleTargetKeyLit", module = "Lake.DSL.Syntax")]
 pub fn module_target_key_lit() -> ParserDescr {
     pd::node(
         "Lake.DSL.moduleTargetKeyLit",
@@ -333,7 +333,7 @@ pub fn module_target_key_lit() -> ParserDescr {
 }
 
 /// `Lake.DSL.cmdDo`.
-#[lean_obj::lean_export("Lake.DSL.cmdDo")]
+#[lean_obj::lean_export("Lake.DSL.cmdDo", module = "Lake.DSL.Syntax")]
 pub fn cmd_do() -> ParserDescr {
     pd::node_aq(
         "cmdDo",
@@ -352,7 +352,7 @@ pub fn cmd_do() -> ParserDescr {
 }
 
 /// `Lake.DSL.packageTargetLit`.
-#[lean_obj::lean_export("Lake.DSL.packageTargetLit")]
+#[lean_obj::lean_export("Lake.DSL.packageTargetLit", module = "Lake.DSL.Syntax")]
 pub fn package_target_lit() -> ParserDescr {
     pd::node_aq(
         "packageTargetLit",
@@ -368,7 +368,7 @@ pub fn package_target_lit() -> ParserDescr {
 }
 
 /// `Lake.DSL.getConfig`.
-#[lean_obj::lean_export("Lake.DSL.getConfig")]
+#[lean_obj::lean_export("Lake.DSL.getConfig", module = "Lake.DSL.Syntax")]
 pub fn get_config() -> ParserDescr {
     pd::node(
         "Lake.DSL.getConfig",
@@ -378,7 +378,7 @@ pub fn get_config() -> ParserDescr {
 }
 
 /// `Lake.DSL.packageFacetDecl`.
-#[lean_obj::lean_export("Lake.DSL.packageFacetDecl")]
+#[lean_obj::lean_export("Lake.DSL.packageFacetDecl", module = "Lake.DSL.Syntax")]
 pub fn package_facet_decl() -> ParserDescr {
     pd::node(
         "Lake.DSL.packageFacetDecl",
@@ -410,7 +410,7 @@ pub fn package_facet_decl() -> ParserDescr {
 }
 
 /// `Lake.DSL.postUpdateDecl`.
-#[lean_obj::lean_export("Lake.DSL.postUpdateDecl")]
+#[lean_obj::lean_export("Lake.DSL.postUpdateDecl", module = "Lake.DSL.Syntax")]
 pub fn post_update_decl() -> ParserDescr {
     pd::node(
         "Lake.DSL.postUpdateDecl",
@@ -435,7 +435,7 @@ pub fn post_update_decl() -> ParserDescr {
 }
 
 /// `Lake.DSL.facetSuffix`.
-#[lean_obj::lean_export("Lake.DSL.facetSuffix")]
+#[lean_obj::lean_export("Lake.DSL.facetSuffix", module = "Lake.DSL.Syntax")]
 pub fn facet_suffix() -> ParserDescr {
     pd::node_aq(
         "facetSuffix",
@@ -451,7 +451,7 @@ pub fn facet_suffix() -> ParserDescr {
 }
 
 /// `Lake.DSL.scriptDeclSpec`.
-#[lean_obj::lean_export("Lake.DSL.scriptDeclSpec")]
+#[lean_obj::lean_export("Lake.DSL.scriptDeclSpec", module = "Lake.DSL.Syntax")]
 pub fn script_decl_spec() -> ParserDescr {
     pd::node_aq(
         "scriptDeclSpec",
@@ -470,7 +470,7 @@ pub fn script_decl_spec() -> ParserDescr {
 }
 
 /// `Lake.DSL.inputDirCommand`.
-#[lean_obj::lean_export("Lake.DSL.inputDirCommand")]
+#[lean_obj::lean_export("Lake.DSL.inputDirCommand", module = "Lake.DSL.Syntax")]
 pub fn input_dir_command() -> ParserDescr {
     pd::node(
         "Lake.DSL.inputDirCommand",
@@ -492,7 +492,7 @@ pub fn input_dir_command() -> ParserDescr {
 }
 
 /// `Lake.DSL.fromGit`.
-#[lean_obj::lean_export("Lake.DSL.fromGit")]
+#[lean_obj::lean_export("Lake.DSL.fromGit", module = "Lake.DSL.Syntax")]
 pub fn from_git() -> ParserDescr {
     pd::node_aq(
         "fromGit",
@@ -511,7 +511,7 @@ pub fn from_git() -> ParserDescr {
 }
 
 /// `Lake.DSL.externLibCommand`.
-#[lean_obj::lean_export("Lake.DSL.externLibCommand")]
+#[lean_obj::lean_export("Lake.DSL.externLibCommand", module = "Lake.DSL.Syntax")]
 pub fn extern_lib_command() -> ParserDescr {
     pd::node(
         "Lake.DSL.externLibCommand",
@@ -540,7 +540,7 @@ pub fn extern_lib_command() -> ParserDescr {
 }
 
 /// `Lake.DSL.verLit`.
-#[lean_obj::lean_export("Lake.DSL.verLit")]
+#[lean_obj::lean_export("Lake.DSL.verLit", module = "Lake.DSL.Syntax")]
 pub fn ver_lit() -> ParserDescr {
     pd::node(
         "Lake.DSL.verLit",
@@ -553,7 +553,7 @@ pub fn ver_lit() -> ParserDescr {
 }
 
 /// `Lake.DSL.inputFileCommand`.
-#[lean_obj::lean_export("Lake.DSL.inputFileCommand")]
+#[lean_obj::lean_export("Lake.DSL.inputFileCommand", module = "Lake.DSL.Syntax")]
 pub fn input_file_command() -> ParserDescr {
     pd::node(
         "Lake.DSL.inputFileCommand",
@@ -575,7 +575,7 @@ pub fn input_file_command() -> ParserDescr {
 }
 
 /// `Lake.DSL.fromSource`.
-#[lean_obj::lean_export("Lake.DSL.fromSource")]
+#[lean_obj::lean_export("Lake.DSL.fromSource", module = "Lake.DSL.Syntax")]
 pub fn from_source() -> ParserDescr {
     pd::node_aq(
         "fromSource",
@@ -608,7 +608,7 @@ pub fn from_source() -> ParserDescr {
 }
 
 /// `Lake.DSL.fromPath`.
-#[lean_obj::lean_export("Lake.DSL.fromPath")]
+#[lean_obj::lean_export("Lake.DSL.fromPath", module = "Lake.DSL.Syntax")]
 pub fn from_path() -> ParserDescr {
     pd::node_aq(
         "fromPath",
@@ -621,7 +621,7 @@ pub fn from_path() -> ParserDescr {
 }
 
 /// `Lake.DSL.moduleFacetDecl`.
-#[lean_obj::lean_export("Lake.DSL.moduleFacetDecl")]
+#[lean_obj::lean_export("Lake.DSL.moduleFacetDecl", module = "Lake.DSL.Syntax")]
 pub fn module_facet_decl() -> ParserDescr {
     pd::node(
         "Lake.DSL.moduleFacetDecl",
@@ -653,7 +653,7 @@ pub fn module_facet_decl() -> ParserDescr {
 }
 
 /// `Lake.DSL.scriptDecl`.
-#[lean_obj::lean_export("Lake.DSL.scriptDecl")]
+#[lean_obj::lean_export("Lake.DSL.scriptDecl", module = "Lake.DSL.Syntax")]
 pub fn script_decl() -> ParserDescr {
     pd::node(
         "Lake.DSL.scriptDecl",
@@ -685,7 +685,7 @@ pub fn script_decl() -> ParserDescr {
 }
 
 /// `Lake.DSL.leanLibCommand`.
-#[lean_obj::lean_export("Lake.DSL.leanLibCommand")]
+#[lean_obj::lean_export("Lake.DSL.leanLibCommand", module = "Lake.DSL.Syntax")]
 pub fn lean_lib_command() -> ParserDescr {
     pd::node(
         "Lake.DSL.leanLibCommand",
@@ -707,13 +707,13 @@ pub fn lean_lib_command() -> ParserDescr {
 }
 
 /// `Lake.DSL.nameConst`.
-#[lean_obj::lean_export("Lake.DSL.nameConst")]
+#[lean_obj::lean_export("Lake.DSL.nameConst", module = "Lake.DSL.Syntax")]
 pub fn name_const() -> ParserDescr {
     pd::node("Lake.DSL.nameConst", 1024, pd::symbol("__name__"))
 }
 
 /// `Lake.DSL.libraryFacetDecl`.
-#[lean_obj::lean_export("Lake.DSL.libraryFacetDecl")]
+#[lean_obj::lean_export("Lake.DSL.libraryFacetDecl", module = "Lake.DSL.Syntax")]
 pub fn library_facet_decl() -> ParserDescr {
     pd::node(
         "Lake.DSL.libraryFacetDecl",
@@ -745,7 +745,7 @@ pub fn library_facet_decl() -> ParserDescr {
 }
 
 /// `Lake.DSL.externLibDeclSpec`.
-#[lean_obj::lean_export("Lake.DSL.externLibDeclSpec")]
+#[lean_obj::lean_export("Lake.DSL.externLibDeclSpec", module = "Lake.DSL.Syntax")]
 pub fn extern_lib_decl_spec() -> ParserDescr {
     pd::node_aq(
         "externLibDeclSpec",
@@ -761,7 +761,7 @@ pub fn extern_lib_decl_spec() -> ParserDescr {
 }
 
 /// `Lake.DSL.targetCommand`.
-#[lean_obj::lean_export("Lake.DSL.targetCommand")]
+#[lean_obj::lean_export("Lake.DSL.targetCommand", module = "Lake.DSL.Syntax")]
 pub fn target_command() -> ParserDescr {
     pd::node(
         "Lake.DSL.targetCommand",
@@ -793,7 +793,7 @@ pub fn target_command() -> ParserDescr {
 }
 
 /// `Lake.DSL.depName`.
-#[lean_obj::lean_export("Lake.DSL.depName")]
+#[lean_obj::lean_export("Lake.DSL.depName", module = "Lake.DSL.Syntax")]
 pub fn dep_name() -> ParserDescr {
     pd::node_aq(
         "depName",
@@ -809,7 +809,7 @@ pub fn dep_name() -> ParserDescr {
 }
 
 /// `Lake.DSL.evalVer`.
-#[lean_obj::lean_export("Lake.DSL.evalVer")]
+#[lean_obj::lean_export("Lake.DSL.evalVer", module = "Lake.DSL.Syntax")]
 pub fn eval_ver() -> ParserDescr {
     pd::node(
         "Lake.DSL.evalVer",
@@ -819,7 +819,7 @@ pub fn eval_ver() -> ParserDescr {
 }
 
 /// `Lake.DSL.buildDeclSig`.
-#[lean_obj::lean_export("Lake.DSL.buildDeclSig")]
+#[lean_obj::lean_export("Lake.DSL.buildDeclSig", module = "Lake.DSL.Syntax")]
 pub fn build_decl_sig() -> ParserDescr {
     pd::node_aq(
         "buildDeclSig",
@@ -838,7 +838,7 @@ pub fn build_decl_sig() -> ParserDescr {
 }
 
 /// `Lake.DSL.metaIf`.
-#[lean_obj::lean_export("Lake.DSL.metaIf")]
+#[lean_obj::lean_export("Lake.DSL.metaIf", module = "Lake.DSL.Syntax")]
 pub fn meta_if() -> ParserDescr {
     pd::node(
         "Lake.DSL.metaIf",
@@ -889,13 +889,13 @@ pub fn meta_if() -> ParserDescr {
 }
 
 /// `Lake.DSL.dirConst`.
-#[lean_obj::lean_export("Lake.DSL.dirConst")]
+#[lean_obj::lean_export("Lake.DSL.dirConst", module = "Lake.DSL.Syntax")]
 pub fn dir_const() -> ParserDescr {
     pd::node("Lake.DSL.dirConst", 1024, pd::symbol("__dir__"))
 }
 
 /// `Lake.DSL.withClause`.
-#[lean_obj::lean_export("Lake.DSL.withClause")]
+#[lean_obj::lean_export("Lake.DSL.withClause", module = "Lake.DSL.Syntax")]
 pub fn with_clause() -> ParserDescr {
     pd::node_aq(
         "withClause",
@@ -905,7 +905,7 @@ pub fn with_clause() -> ParserDescr {
 }
 
 /// `Lake.DSL.verClause`.
-#[lean_obj::lean_export("Lake.DSL.verClause")]
+#[lean_obj::lean_export("Lake.DSL.verClause", module = "Lake.DSL.Syntax")]
 pub fn ver_clause() -> ParserDescr {
     pd::node_aq(
         "verClause",
@@ -925,7 +925,7 @@ pub fn ver_clause() -> ParserDescr {
 }
 
 /// `Lake.DSL.packageTargetKeyLit`.
-#[lean_obj::lean_export("Lake.DSL.packageTargetKeyLit")]
+#[lean_obj::lean_export("Lake.DSL.packageTargetKeyLit", module = "Lake.DSL.Syntax")]
 pub fn package_target_key_lit() -> ParserDescr {
     pd::node(
         "Lake.DSL.packageTargetKeyLit",
@@ -985,11 +985,11 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lake_dsl_instcoepackagecommandcommand_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_DSL_instCoePackageCommandCommand___lam__0___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instCoeInputDirCommandCommand")] pub c_l_lake_dsl_instcoeinputdircommandcommand "Lake.DSL.instCoeInputDirCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instCoeInputFileCommandCommand")] pub c_l_lake_dsl_instcoeinputfilecommandcommand "Lake.DSL.instCoeInputFileCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instCoeLeanExeCommandCommand")] pub c_l_lake_dsl_instcoeleanexecommandcommand "Lake.DSL.instCoeLeanExeCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instCoeLeanLibCommandCommand")] pub c_l_lake_dsl_instcoeleanlibcommandcommand "Lake.DSL.instCoeLeanLibCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instCoePackageCommandCommand")] pub c_l_lake_dsl_instcoepackagecommandcommand "Lake.DSL.instCoePackageCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instCoeInputDirCommandCommand", module = "Lake.DSL.Syntax")] pub c_l_lake_dsl_instcoeinputdircommandcommand "Lake.DSL.instCoeInputDirCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instCoeInputFileCommandCommand", module = "Lake.DSL.Syntax")] pub c_l_lake_dsl_instcoeinputfilecommandcommand "Lake.DSL.instCoeInputFileCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instCoeLeanExeCommandCommand", module = "Lake.DSL.Syntax")] pub c_l_lake_dsl_instcoeleanexecommandcommand "Lake.DSL.instCoeLeanExeCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instCoeLeanLibCommandCommand", module = "Lake.DSL.Syntax")] pub c_l_lake_dsl_instcoeleanlibcommandcommand "Lake.DSL.instCoeLeanLibCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instCoePackageCommandCommand", module = "Lake.DSL.Syntax")] pub c_l_lake_dsl_instcoepackagecommandcommand "Lake.DSL.instCoePackageCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_lake_dsl_instcoepackagecommandcommand_closed_0 "Lake.DSL.instCoePackageCommandCommand._closed_0" = { obj(p_l_lake_dsl_instcoepackagecommandcommand_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instCoeRequireDeclCommand")] pub c_l_lake_dsl_instcoerequiredeclcommand "Lake.DSL.instCoeRequireDeclCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instCoeRequireDeclCommand", module = "Lake.DSL.Syntax")] pub c_l_lake_dsl_instcoerequiredeclcommand "Lake.DSL.instCoeRequireDeclCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
 }

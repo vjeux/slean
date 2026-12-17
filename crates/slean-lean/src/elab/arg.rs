@@ -208,25 +208,25 @@ mod inst_paps {
 }
 
 /// `instToStringArg : ToString Arg` (a one-method class: the instance is its function).
-#[lean_obj::lean_export("Lean.Elab.Term.instToStringArg")]
+#[lean_obj::lean_export("Lean.Elab.Term.instToStringArg", module = "Lean.Elab.Arg")]
 pub fn inst_to_string_arg() -> lean_obj::Obj {
     inst_paps::to_string_arg().into_obj()
 }
 
 /// `instToMessageDataArg : ToMessageData Arg`.
-#[lean_obj::lean_export("Lean.Elab.Term.instToMessageDataArg")]
+#[lean_obj::lean_export("Lean.Elab.Term.instToMessageDataArg", module = "Lean.Elab.Arg")]
 pub fn inst_to_message_data_arg() -> lean_obj::Obj {
     inst_paps::to_message_data_arg().into_obj()
 }
 
 /// `instToStringNamedArg : ToString NamedArg`.
-#[lean_obj::lean_export("Lean.Elab.Term.instToStringNamedArg")]
+#[lean_obj::lean_export("Lean.Elab.Term.instToStringNamedArg", module = "Lean.Elab.Arg")]
 pub fn inst_to_string_named_arg() -> lean_obj::Obj {
     inst_paps::to_string_named_arg().into_obj()
 }
 
 /// `instToMessageDataNamedArg : ToMessageData NamedArg`.
-#[lean_obj::lean_export("Lean.Elab.Term.instToMessageDataNamedArg")]
+#[lean_obj::lean_export("Lean.Elab.Term.instToMessageDataNamedArg", module = "Lean.Elab.Arg")]
 pub fn inst_to_message_data_named_arg() -> lean_obj::Obj {
     inst_paps::to_message_data_named_arg().into_obj()
 }

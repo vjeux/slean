@@ -1311,7 +1311,7 @@ pub fn lctx_mk_binding(
 }
 
 /// `LocalContext.empty : LocalContext := {}` (src/Lean/LocalContext.lean).
-#[lean_obj::lean_export("Lean.LocalContext.empty")]
+#[lean_obj::lean_export("Lean.LocalContext.empty", module = "Lean.LocalContext")]
 pub fn lctx_empty() -> LocalContext {
     mk_empty(Obj::boxed(0))
 }

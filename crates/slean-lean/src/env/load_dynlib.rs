@@ -107,5 +107,5 @@ pub fn load_plugin(path: FilePath, init_fn: lean_types::Option<LString>) -> Resu
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.LoadDynlib.0.Lean.DynlibImpl")] pub c_l_private_lean_loaddynlib_0_lean_dynlibimpl "_private.Lean.LoadDynlib.0.Lean.DynlibImpl" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.LoadDynlib.0.Lean.DynlibImpl", module = "Lean.LoadDynlib")] pub c_l_private_lean_loaddynlib_0_lean_dynlibimpl "_private.Lean.LoadDynlib.0.Lean.DynlibImpl" = { boxed(0) } }
 }

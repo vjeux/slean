@@ -203,19 +203,19 @@ fn pattern(filter: Obj, name: Obj) -> Obj {
 }
 
 /// `Lake.StrPat.verLike`: `.ofFn isVerLike `verLike`.
-#[lean_obj::lean_export("Lake.StrPat.verLike")]
+#[lean_obj::lean_export("Lake.StrPat.verLike", module = "Lake.Config.Pattern")]
 pub fn str_pat_ver_like() -> Obj {
     pattern(is_ver_like_pap().into_obj(), name1("verLike"))
 }
 
 /// `Lake.defaultVersionTags`: `.ofFn isVerLike `default`.
-#[lean_obj::lean_export("Lake.defaultVersionTags")]
+#[lean_obj::lean_export("Lake.defaultVersionTags", module = "Lake.Config.Pattern")]
 pub fn default_version_tags() -> Obj {
     pattern(is_ver_like_pap().into_obj(), name1("default"))
 }
 
 /// `Lake.versionTagPresets`: `verLike` and `default` by name.
-#[lean_obj::lean_export("Lake.versionTagPresets")]
+#[lean_obj::lean_export("Lake.versionTagPresets", module = "Lake.Config.Pattern")]
 pub fn version_tag_presets() -> Obj {
     let m = slean_lean::data::data::name_map::basic::name_map_insert(
         Obj::boxed(1),
@@ -231,38 +231,41 @@ pub fn version_tag_presets() -> Obj {
 }
 
 /// `Lake.instCoeArrayStringStrPat`: `⟨.mem⟩`.
-#[lean_obj::lean_export("Lake.instCoeArrayStringStrPat")]
+#[lean_obj::lean_export("Lake.instCoeArrayStringStrPat", module = "Lake.Config.Pattern")]
 pub fn inst_coe_array_string_str_pat() -> Obj {
     str_pat_mem_pap().into_obj()
 }
 
 /// `Lake.instCoeArrayStringStrPatDescr`: `⟨.mem⟩`.
-#[lean_obj::lean_export("Lake.instCoeArrayStringStrPatDescr")]
+#[lean_obj::lean_export("Lake.instCoeArrayStringStrPatDescr", module = "Lake.Config.Pattern")]
 pub fn inst_coe_array_string_str_pat_descr() -> Obj {
     coe_array_string_descr_pap().into_obj()
 }
 
 /// `Lake.instCoeStringStrPat`: `⟨.beq⟩`.
-#[lean_obj::lean_export("Lake.instCoeStringStrPat")]
+#[lean_obj::lean_export("Lake.instCoeStringStrPat", module = "Lake.Config.Pattern")]
 pub fn inst_coe_string_str_pat() -> Obj {
     str_pat_beq_pap().into_obj()
 }
 
 /// `Lake.instCoeStringStrPatDescr`: `⟨.beq⟩`.
-#[lean_obj::lean_export("Lake.instCoeStringStrPatDescr")]
+#[lean_obj::lean_export("Lake.instCoeStringStrPatDescr", module = "Lake.Config.Pattern")]
 pub fn inst_coe_string_str_pat_descr() -> Obj {
     str_pat_descr_beq_pap().into_obj()
 }
 
 /// `Lake.instIsPatternPathPatDescrFilePath`: `⟨flip PathPatDescr.matches⟩`.
-#[lean_obj::lean_export("Lake.instIsPatternPathPatDescrFilePath")]
+#[lean_obj::lean_export(
+    "Lake.instIsPatternPathPatDescrFilePath",
+    module = "Lake.Config.Pattern"
+)]
 pub fn inst_is_pattern_path_pat_descr_file_path() -> Obj {
     let e = || Obj::boxed(0);
     flip_pap(e(), e(), e(), path_pat_descr_matches_pap().into_obj()).into_obj()
 }
 
 /// `Lake.instIsPatternStrPatDescrString`: `⟨flip StrPatDescr.matches⟩`.
-#[lean_obj::lean_export("Lake.instIsPatternStrPatDescrString")]
+#[lean_obj::lean_export("Lake.instIsPatternStrPatDescrString", module = "Lake.Config.Pattern")]
 pub fn inst_is_pattern_str_pat_descr_string() -> Obj {
     let e = || Obj::boxed(0);
     flip_pap(e(), e(), e(), str_pat_descr_matches_pap().into_obj()).into_obj()
@@ -387,8 +390,8 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lake_instinhabitedpattern_default_1_redarg() -> lean_obj::Obj = "l_Lake_instInhabitedPattern_default__1___redArg";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedPathPatDescr")] pub c_l_lake_instinhabitedpathpatdescr "Lake.instInhabitedPathPatDescr" = { c_l_lake_instinhabitedpathpatdescr_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedPathPatDescr.default")] pub c_l_lake_instinhabitedpathpatdescr_default "Lake.instInhabitedPathPatDescr.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedPathPatDescr", module = "Lake.Config.Pattern")] pub c_l_lake_instinhabitedpathpatdescr "Lake.instInhabitedPathPatDescr" = { c_l_lake_instinhabitedpathpatdescr_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedPathPatDescr.default", module = "Lake.Config.Pattern")] pub c_l_lake_instinhabitedpathpatdescr_default "Lake.instInhabitedPathPatDescr.default" = {
         let v248_x_1 = f_l_lake_instinhabitedpattern_default_1_redarg();
         ctor(0, [v248_x_1.clone()], 0).finish()
     } }

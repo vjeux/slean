@@ -110,7 +110,10 @@ pub fn collect_mvars(s: State, e: Expr) -> State {
 
 /// `instance : Inhabited State := ⟨{}⟩`: an empty visited set (`Std.HashSet.empty`, 16 buckets),
 /// in v4.37 an empty `mvarSet` (a `TreeSet`'s leaf), and no result.
-#[lean_obj::lean_export("Lean.CollectMVars.instInhabitedState")]
+#[lean_obj::lean_export(
+    "Lean.CollectMVars.instInhabitedState",
+    module = "Lean.Util.CollectMVars"
+)]
 pub fn inst_inhabited_state() -> lean_obj::Obj {
     let buckets: LArray<lean_obj::Obj> = LArray::from_vec(vec![lean_obj::Obj::boxed(0); 16]);
     let set = lean_obj::Obj::new_ctor(

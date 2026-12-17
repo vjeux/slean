@@ -30,14 +30,14 @@ lean_obj::import! {
 
 /// `Lake.Dynlib.instToString`: `⟨(·.path.toString)⟩`; also `Lake.Dynlib.instCoeFilePath`'s
 /// `⟨(·.path)⟩` (a path is its string: the same closure).
-#[lean_obj::lean_export("Lake.Dynlib.instCoeFilePath")]
-#[lean_obj::lean_export("Lake.Dynlib.instToString")]
+#[lean_obj::lean_export("Lake.Dynlib.instCoeFilePath", module = "Lake.Config.Dynlib")]
+#[lean_obj::lean_export("Lake.Dynlib.instToString", module = "Lake.Config.Dynlib")]
 pub fn dynlib_inst_to_string() -> Obj {
     path_string_pap().into_obj()
 }
 
 /// `Lake.Dynlib.instToJson`: `⟨(·.path.toString)⟩`.
-#[lean_obj::lean_export("Lake.Dynlib.instToJson")]
+#[lean_obj::lean_export("Lake.Dynlib.instToJson", module = "Lake.Config.Dynlib")]
 pub fn dynlib_inst_to_json() -> Obj {
     to_json_pap().into_obj()
 }

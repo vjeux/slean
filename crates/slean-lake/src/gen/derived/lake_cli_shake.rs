@@ -9,7 +9,7 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.Shake.instInhabitedBitset.default`.
-#[lean_obj::lean_export("Lake.Shake.instInhabitedBitset.default")]
+#[lean_obj::lean_export("Lake.Shake.instInhabitedBitset.default", module = "Lake.CLI.Shake")]
 pub fn lake_shake_inst_inhabited_bitset_default() -> lean_types::lake::cli::shake::Bitset {
     <lean_types::lake::cli::shake::Bitset as Inhabited>::default_value()
 }

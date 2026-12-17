@@ -746,8 +746,14 @@ pub fn msg_to_interactive_aux_with_ignore_tags(
 
 /// `instTypeNameInteractiveMessage` (and its `unsafe_1`): `unsafe (TypeName.mk _
 /// ``InteractiveMessage)`, at run time the type's name.
-#[lean_obj::lean_export("Lean.Widget.instTypeNameInteractiveMessage.unsafe_1")]
-#[lean_obj::lean_export("Lean.Widget.instTypeNameInteractiveMessage")]
+#[lean_obj::lean_export(
+    "Lean.Widget.instTypeNameInteractiveMessage.unsafe_1",
+    module = "Lean.Widget.InteractiveDiagnostic"
+)]
+#[lean_obj::lean_export(
+    "Lean.Widget.instTypeNameInteractiveMessage",
+    module = "Lean.Widget.InteractiveDiagnostic"
+)]
 pub fn inst_type_name_interactive_message() -> Obj {
     ["Lean", "Widget", "InteractiveMessage"]
         .iter()

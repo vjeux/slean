@@ -554,7 +554,10 @@ pub mod consts {
         LeanLazy::new(|| InlayHintState::mk(LArray::new(), Nat::small(0), LOption::none(), false));
 
     /// `InlayHintState.init`.
-    #[lean_obj::lean_export("Lean.Server.FileWorker.InlayHintState.init")]
+    #[lean_obj::lean_export(
+        "Lean.Server.FileWorker.InlayHintState.init",
+        module = "Lean.Server.FileWorker.InlayHints"
+    )]
     pub fn inlay_hint_state_init() -> InlayHintState {
         INIT.get().clone()
     }
@@ -572,7 +575,10 @@ static TYPE_NAME_INLAY_HINT_STATE: lean_obj::LeanLazy<lean_types::init::prelude:
         )
     });
 /// `instTypeNameInlayHintState`.
-#[lean_obj::lean_export("Lean.Server.FileWorker.instTypeNameInlayHintState")]
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.instTypeNameInlayHintState",
+    module = "Lean.Server.FileWorker.InlayHints"
+)]
 pub fn inst_type_name_inlay_hint_state() -> lean_types::init::prelude::Name {
     TYPE_NAME_INLAY_HINT_STATE.get().clone()
 }

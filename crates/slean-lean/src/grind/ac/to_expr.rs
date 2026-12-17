@@ -74,7 +74,10 @@ fn to_expr_dict(f: lean_obj::closure::Closure, ty: &[&str]) -> lean_obj::Obj {
 }
 
 /// `AC.instToExprSeq`: `{ toExpr := ofSeq, toTypeExpr := mkConst ``AC.Seq }`, built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.instToExprSeq")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.AC.instToExprSeq",
+    module = "Lean.Meta.Tactic.Grind.AC.ToExpr"
+)]
 pub fn inst_to_expr_seq() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         to_expr_dict(to_expr_paps::of_seq(), &["Lean", "Grind", "AC", "Seq"])
@@ -83,7 +86,10 @@ pub fn inst_to_expr_seq() -> lean_obj::Obj {
 }
 
 /// `AC.instToExprExpr`: `{ toExpr := ofExpr, toTypeExpr := mkConst ``AC.Expr }`, built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.instToExprExpr")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.AC.instToExprExpr",
+    module = "Lean.Meta.Tactic.Grind.AC.ToExpr"
+)]
 pub fn inst_to_expr_expr() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         to_expr_dict(to_expr_paps::of_expr(), &["Lean", "Grind", "AC", "Expr"])

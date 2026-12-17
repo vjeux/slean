@@ -305,7 +305,7 @@ pub fn out_stream_log_entry(o: &Obj, e: &Obj, min_lv: u8, ansi_mode: u8) {
 }
 
 /// `Lake.Log.empty`.
-#[lean_obj::lean_export("Lake.Log.empty")]
+#[lean_obj::lean_export("Lake.Log.empty", module = "Lake.Util.Log")]
 pub fn log_empty() -> Obj {
     LArray::<Obj>::new().into_obj()
 }
@@ -449,26 +449,26 @@ lean_obj::import! {
 }
 
 /// `Lake.LogIO.instMonadLiftIO`: `⟨MonadError.runIO⟩`.
-#[lean_obj::lean_export("Lake.LogIO.instMonadLiftIO")]
+#[lean_obj::lean_export("Lake.LogIO.instMonadLiftIO", module = "Lake.Util.Log")]
 pub fn log_io_inst_monad_lift_io() -> Obj {
     log_io_lift_io_pap().into_obj()
 }
 
 /// `Lake.LoggerIO.instMonadError`: `⟨MonadLog.error⟩`.
-#[lean_obj::lean_export("Lake.LoggerIO.instMonadError")]
+#[lean_obj::lean_export("Lake.LoggerIO.instMonadError", module = "Lake.Util.Log")]
 pub fn logger_io_inst_monad_error() -> Obj {
     logger_io_error_pap().into_obj()
 }
 
 /// `Lake.LoggerIO.instMonadLiftIO`: `⟨MonadError.runIO⟩`.
-#[lean_obj::lean_export("Lake.LoggerIO.instMonadLiftIO")]
+#[lean_obj::lean_export("Lake.LoggerIO.instMonadLiftIO", module = "Lake.Util.Log")]
 pub fn logger_io_inst_monad_lift_io() -> Obj {
     logger_io_lift_io_pap().into_obj()
 }
 
 /// `Lake.LoggerIO.instMonadLiftLogIO`: `⟨ELogT.replayLog⟩`, over `LoggerIO`'s monad
 /// (`ReaderT _ (EIO Unit)`) and its logger's lifted `logEntry`.
-#[lean_obj::lean_export("Lake.LoggerIO.instMonadLiftLogIO")]
+#[lean_obj::lean_export("Lake.LoggerIO.instMonadLiftLogIO", module = "Lake.Util.Log")]
 pub fn logger_io_inst_monad_lift_log_io() -> Obj {
     let m = slean_init::core_data::init::prelude::reader_t_inst_monad(
         slean_init::system::init::system::io::inst_monad_eio(),
@@ -483,31 +483,31 @@ pub fn logger_io_inst_monad_lift_log_io() -> Obj {
 }
 
 /// `Lake.Log.instAppend`: `⟨Log.append⟩`.
-#[lean_obj::lean_export("Lake.Log.instAppend")]
+#[lean_obj::lean_export("Lake.Log.instAppend", module = "Lake.Util.Log")]
 pub fn log_inst_append() -> Obj {
     log_append_pap().into_obj()
 }
 
 /// `Lake.Log.instEmptyCollection`: `⟨Log.empty⟩`.
-#[lean_obj::lean_export("Lake.Log.instEmptyCollection")]
+#[lean_obj::lean_export("Lake.Log.instEmptyCollection", module = "Lake.Util.Log")]
 pub fn log_inst_empty_collection() -> Obj {
     log_empty()
 }
 
 /// `Lake.Log.instToString`: `⟨Log.toString⟩`.
-#[lean_obj::lean_export("Lake.Log.instToString")]
+#[lean_obj::lean_export("Lake.Log.instToString", module = "Lake.Util.Log")]
 pub fn log_inst_to_string() -> Obj {
     log_to_string_pap().into_obj()
 }
 
 /// `Lake.instCoeHandleOutStream`: `⟨fun h => .stream (.ofHandle h)⟩`.
-#[lean_obj::lean_export("Lake.instCoeHandleOutStream")]
+#[lean_obj::lean_export("Lake.instCoeHandleOutStream", module = "Lake.Util.Log")]
 pub fn inst_coe_handle_out_stream() -> Obj {
     coe_handle_pap().into_obj()
 }
 
 /// `Lake.instCoeStreamOutStream`: `⟨.stream⟩`.
-#[lean_obj::lean_export("Lake.instCoeStreamOutStream")]
+#[lean_obj::lean_export("Lake.instCoeStreamOutStream", module = "Lake.Util.Log")]
 pub fn inst_coe_stream_out_stream() -> Obj {
     coe_stream_pap().into_obj()
 }
@@ -518,7 +518,7 @@ pub fn inst_from_json_log_entry() -> Obj {
 }
 
 /// `Lake.instFromJsonLog`: `⟨(Log.mk <$> fromJson? ·)⟩`, over the entries' instance.
-#[lean_obj::lean_export("Lake.instFromJsonLog")]
+#[lean_obj::lean_export("Lake.instFromJsonLog", module = "Lake.Util.Log")]
 pub fn inst_from_json_log() -> Obj {
     from_json_log_pap(from_json_log_entry_pap().into_obj()).into_obj()
 }
@@ -534,7 +534,7 @@ pub fn inst_to_json_log_entry() -> Obj {
 }
 
 /// `Lake.instToJsonLog`: `⟨(toJson ·.entries)⟩`, over the entries' instance.
-#[lean_obj::lean_export("Lake.instToJsonLog")]
+#[lean_obj::lean_export("Lake.instToJsonLog", module = "Lake.Util.Log")]
 pub fn inst_to_json_log() -> Obj {
     to_json_log_pap(to_json_log_entry_pap().into_obj()).into_obj()
 }
@@ -545,7 +545,7 @@ pub fn inst_to_json_log_level() -> Obj {
 }
 
 /// `Lake.instToStringLogEntry`: `⟨LogEntry.toString⟩` (no ANSI).
-#[lean_obj::lean_export("Lake.instToStringLogEntry")]
+#[lean_obj::lean_export("Lake.instToStringLogEntry", module = "Lake.Util.Log")]
 pub fn inst_to_string_log_entry() -> Obj {
     to_string_log_entry_pap().into_obj()
 }
@@ -573,43 +573,43 @@ pub fn inst_ord_verbosity() -> Obj {
 }
 
 /// `Lake.instOrdPos`: `⟨(compare ·.val ·.val)⟩`.
-#[lean_obj::lean_export("Lake.instOrdPos")]
+#[lean_obj::lean_export("Lake.instOrdPos", module = "Lake.Util.Log")]
 pub fn inst_ord_pos() -> Obj {
     ord_pos_pap().into_obj()
 }
 
 /// `Lake.instMaxLogLevel`: `maxOfLe`.
-#[lean_obj::lean_export("Lake.instMaxLogLevel")]
+#[lean_obj::lean_export("Lake.instMaxLogLevel", module = "Lake.Util.Log")]
 pub fn inst_max_log_level() -> Obj {
     max_log_level_pap().into_obj()
 }
 
 /// `Lake.instMaxVerbosity`: `maxOfLe`.
-#[lean_obj::lean_export("Lake.instMaxVerbosity")]
+#[lean_obj::lean_export("Lake.instMaxVerbosity", module = "Lake.Util.Log")]
 pub fn inst_max_verbosity() -> Obj {
     max_verbosity_pap().into_obj()
 }
 
 /// `Lake.instMinLogLevel`: `minOfLe`.
-#[lean_obj::lean_export("Lake.instMinLogLevel")]
+#[lean_obj::lean_export("Lake.instMinLogLevel", module = "Lake.Util.Log")]
 pub fn inst_min_log_level() -> Obj {
     min_log_level_pap().into_obj()
 }
 
 /// `Lake.instMinVerbosity`: `minOfLe`.
-#[lean_obj::lean_export("Lake.instMinVerbosity")]
+#[lean_obj::lean_export("Lake.instMinVerbosity", module = "Lake.Util.Log")]
 pub fn inst_min_verbosity() -> Obj {
     min_verbosity_pap().into_obj()
 }
 
 /// `Lake.instMaxPos`: `maxOfLe`.
-#[lean_obj::lean_export("Lake.instMaxPos")]
+#[lean_obj::lean_export("Lake.instMaxPos", module = "Lake.Util.Log")]
 pub fn inst_max_pos() -> Obj {
     max_pos_pap().into_obj()
 }
 
 /// `Lake.instMinPos`: `minOfLe`.
-#[lean_obj::lean_export("Lake.instMinPos")]
+#[lean_obj::lean_export("Lake.instMinPos", module = "Lake.Util.Log")]
 pub fn inst_min_pos() -> Obj {
     min_pos_pap().into_obj()
 }
@@ -631,19 +631,19 @@ pub fn inst_repr_verbosity() -> Obj {
 
 /// `Lake.Log.instInhabitedPos.default`, `Lake.Log.instInhabitedPos` and `Lake.instOfNatPos`:
 /// position 0.
-#[lean_obj::lean_export("Lake.instOfNatPos")]
+#[lean_obj::lean_export("Lake.instOfNatPos", module = "Lake.Util.Log")]
 pub fn inst_pos_zero() -> Obj {
     Nat::from_u64(0).into_obj()
 }
 
 /// `Lake.instLELogLevel` and the other `LE`/`LT` instances of the module: a structure of a
 /// proof (nothing at run time).
-#[lean_obj::lean_export("Lake.instLTVerbosity")]
-#[lean_obj::lean_export("Lake.instLTPos")]
-#[lean_obj::lean_export("Lake.instLTLogLevel")]
-#[lean_obj::lean_export("Lake.instLEVerbosity")]
-#[lean_obj::lean_export("Lake.instLEPos")]
-#[lean_obj::lean_export("Lake.instLELogLevel")]
+#[lean_obj::lean_export("Lake.instLTVerbosity", module = "Lake.Util.Log")]
+#[lean_obj::lean_export("Lake.instLTPos", module = "Lake.Util.Log")]
+#[lean_obj::lean_export("Lake.instLTLogLevel", module = "Lake.Util.Log")]
+#[lean_obj::lean_export("Lake.instLEVerbosity", module = "Lake.Util.Log")]
+#[lean_obj::lean_export("Lake.instLEPos", module = "Lake.Util.Log")]
+#[lean_obj::lean_export("Lake.instLELogLevel", module = "Lake.Util.Log")]
 pub fn inst_le() -> Obj {
     Obj::boxed(0)
 }
@@ -2454,7 +2454,10 @@ lean_obj::import! {
 }
 
 /// `Lake.instToStringLogLevel` (private): `⟨LogLevel.toString⟩`.
-#[lean_obj::lean_export("_private.Lake.Util.Log.0.Lake.instToStringLogLevel")]
+#[lean_obj::lean_export(
+    "_private.Lake.Util.Log.0.Lake.instToStringLogLevel",
+    module = "Lake.Util.Log"
+)]
 pub fn inst_to_string_log_level() -> Obj {
     log_level_to_string_pap().into_obj()
 }
@@ -2732,7 +2735,7 @@ pub fn with_logged_io_lam_9(
 /// use, and kept persistent.
 pub mod lean_consts {
     /// `Lake.instInhabitedVerbosity`
-    #[lean_obj::lean_export("Lake.instInhabitedVerbosity")]
+    #[lean_obj::lean_export("Lake.instInhabitedVerbosity", module = "Lake.Util.Log")]
     pub fn c_l_lake_instinhabitedverbosity() -> u8 {
         1u8
     }

@@ -115,139 +115,187 @@ pub fn const_int_unsigned(ctx: usize, value: u64, sign_extend: bool) -> usize {
 // represented by the value itself.
 
 /// `Visibility.default` (`{ val := 0 }`).
-#[lean_obj::lean_export("Lean.LLVM.Visibility.default")]
+#[lean_obj::lean_export(
+    "Lean.LLVM.Visibility.default",
+    module = "Lean.Compiler.IR.LLVMBindings"
+)]
 pub fn visibility_default() -> u64 {
     0
 }
 
 /// `Visibility.hidden` (`{ val := 1 }`).
-#[lean_obj::lean_export("Lean.LLVM.Visibility.hidden")]
+#[lean_obj::lean_export(
+    "Lean.LLVM.Visibility.hidden",
+    module = "Lean.Compiler.IR.LLVMBindings"
+)]
 pub fn visibility_hidden() -> u64 {
     1
 }
 
 /// `Visibility.protected` (`{ val := 2 }`).
-#[lean_obj::lean_export("Lean.LLVM.Visibility.protected")]
+#[lean_obj::lean_export(
+    "Lean.LLVM.Visibility.protected",
+    module = "Lean.Compiler.IR.LLVMBindings"
+)]
 pub fn visibility_protected() -> u64 {
     2
 }
 
 /// `DLLStorageClass.default` (`{ val := 0 }`).
-#[lean_obj::lean_export("Lean.LLVM.DLLStorageClass.default")]
+#[lean_obj::lean_export(
+    "Lean.LLVM.DLLStorageClass.default",
+    module = "Lean.Compiler.IR.LLVMBindings"
+)]
 pub fn dll_storage_class_default() -> u64 {
     0
 }
 
 /// `DLLStorageClass.import` (`{ val := 1 }`).
-#[lean_obj::lean_export("Lean.LLVM.DLLStorageClass.import")]
+#[lean_obj::lean_export(
+    "Lean.LLVM.DLLStorageClass.import",
+    module = "Lean.Compiler.IR.LLVMBindings"
+)]
 pub fn dll_storage_class_import() -> u64 {
     1
 }
 
 /// `DLLStorageClass.export` (`{ val := 2 }`).
-#[lean_obj::lean_export("Lean.LLVM.DLLStorageClass.export")]
+#[lean_obj::lean_export(
+    "Lean.LLVM.DLLStorageClass.export",
+    module = "Lean.Compiler.IR.LLVMBindings"
+)]
 pub fn dll_storage_class_export() -> u64 {
     2
 }
 
 /// `Linkage.external` (`{ val := 0 }`).
-#[lean_obj::lean_export("Lean.LLVM.Linkage.external")]
+#[lean_obj::lean_export("Lean.LLVM.Linkage.external", module = "Lean.Compiler.IR.LLVMBindings")]
 pub fn linkage_external() -> u64 {
     0
 }
 
 /// `Linkage.availableExternally` (`{ val := 1 }`).
-#[lean_obj::lean_export("Lean.LLVM.Linkage.availableExternally")]
+#[lean_obj::lean_export(
+    "Lean.LLVM.Linkage.availableExternally",
+    module = "Lean.Compiler.IR.LLVMBindings"
+)]
 pub fn linkage_available_externally() -> u64 {
     1
 }
 
 /// `Linkage.linkOnceAny` (`{ val := 2 }`).
-#[lean_obj::lean_export("Lean.LLVM.Linkage.linkOnceAny")]
+#[lean_obj::lean_export(
+    "Lean.LLVM.Linkage.linkOnceAny",
+    module = "Lean.Compiler.IR.LLVMBindings"
+)]
 pub fn linkage_link_once_any() -> u64 {
     2
 }
 
 /// `Linkage.linkOnceODR` (`{ val := 3 }`).
-#[lean_obj::lean_export("Lean.LLVM.Linkage.linkOnceODR")]
+#[lean_obj::lean_export(
+    "Lean.LLVM.Linkage.linkOnceODR",
+    module = "Lean.Compiler.IR.LLVMBindings"
+)]
 pub fn linkage_link_once_odr() -> u64 {
     3
 }
 
 /// `Linkage.linkOnceODRAutoHide` (`{ val := 4 }`).
-#[lean_obj::lean_export("Lean.LLVM.Linkage.linkOnceODRAutoHide")]
+#[lean_obj::lean_export(
+    "Lean.LLVM.Linkage.linkOnceODRAutoHide",
+    module = "Lean.Compiler.IR.LLVMBindings"
+)]
 pub fn linkage_link_once_odr_auto_hide() -> u64 {
     4
 }
 
 /// `Linkage.weakAny` (`{ val := 5 }`).
-#[lean_obj::lean_export("Lean.LLVM.Linkage.weakAny")]
+#[lean_obj::lean_export("Lean.LLVM.Linkage.weakAny", module = "Lean.Compiler.IR.LLVMBindings")]
 pub fn linkage_weak_any() -> u64 {
     5
 }
 
 /// `Linkage.weakODR` (`{ val := 6 }`).
-#[lean_obj::lean_export("Lean.LLVM.Linkage.weakODR")]
+#[lean_obj::lean_export("Lean.LLVM.Linkage.weakODR", module = "Lean.Compiler.IR.LLVMBindings")]
 pub fn linkage_weak_odr() -> u64 {
     6
 }
 
 /// `Linkage.appending` (`{ val := 7 }`).
-#[lean_obj::lean_export("Lean.LLVM.Linkage.appending")]
+#[lean_obj::lean_export(
+    "Lean.LLVM.Linkage.appending",
+    module = "Lean.Compiler.IR.LLVMBindings"
+)]
 pub fn linkage_appending() -> u64 {
     7
 }
 
 /// `Linkage.internal` (`{ val := 8 }`).
-#[lean_obj::lean_export("Lean.LLVM.Linkage.internal")]
+#[lean_obj::lean_export("Lean.LLVM.Linkage.internal", module = "Lean.Compiler.IR.LLVMBindings")]
 pub fn linkage_internal() -> u64 {
     8
 }
 
 /// `Linkage.private` (`{ val := 9 }`).
-#[lean_obj::lean_export("Lean.LLVM.Linkage.private")]
+#[lean_obj::lean_export("Lean.LLVM.Linkage.private", module = "Lean.Compiler.IR.LLVMBindings")]
 pub fn linkage_private() -> u64 {
     9
 }
 
 /// `Linkage.dllImport` (`{ val := 10 }`).
-#[lean_obj::lean_export("Lean.LLVM.Linkage.dllImport")]
+#[lean_obj::lean_export(
+    "Lean.LLVM.Linkage.dllImport",
+    module = "Lean.Compiler.IR.LLVMBindings"
+)]
 pub fn linkage_dll_import() -> u64 {
     10
 }
 
 /// `Linkage.dllExport` (`{ val := 11 }`).
-#[lean_obj::lean_export("Lean.LLVM.Linkage.dllExport")]
+#[lean_obj::lean_export(
+    "Lean.LLVM.Linkage.dllExport",
+    module = "Lean.Compiler.IR.LLVMBindings"
+)]
 pub fn linkage_dll_export() -> u64 {
     11
 }
 
 /// `Linkage.externalWeak` (`{ val := 12 }`).
-#[lean_obj::lean_export("Lean.LLVM.Linkage.externalWeak")]
+#[lean_obj::lean_export(
+    "Lean.LLVM.Linkage.externalWeak",
+    module = "Lean.Compiler.IR.LLVMBindings"
+)]
 pub fn linkage_external_weak() -> u64 {
     12
 }
 
 /// `Linkage.ghost` (`{ val := 13 }`).
-#[lean_obj::lean_export("Lean.LLVM.Linkage.ghost")]
+#[lean_obj::lean_export("Lean.LLVM.Linkage.ghost", module = "Lean.Compiler.IR.LLVMBindings")]
 pub fn linkage_ghost() -> u64 {
     13
 }
 
 /// `Linkage.common` (`{ val := 14 }`).
-#[lean_obj::lean_export("Lean.LLVM.Linkage.common")]
+#[lean_obj::lean_export("Lean.LLVM.Linkage.common", module = "Lean.Compiler.IR.LLVMBindings")]
 pub fn linkage_common() -> u64 {
     14
 }
 
 /// `Linkage.linkerPrivate` (`{ val := 15 }`).
-#[lean_obj::lean_export("Lean.LLVM.Linkage.linkerPrivate")]
+#[lean_obj::lean_export(
+    "Lean.LLVM.Linkage.linkerPrivate",
+    module = "Lean.Compiler.IR.LLVMBindings"
+)]
 pub fn linkage_linker_private() -> u64 {
     15
 }
 
 /// `Linkage.linkerPrivateWeak` (`{ val := 16 }`).
-#[lean_obj::lean_export("Lean.LLVM.Linkage.linkerPrivateWeak")]
+#[lean_obj::lean_export(
+    "Lean.LLVM.Linkage.linkerPrivateWeak",
+    module = "Lean.Compiler.IR.LLVMBindings"
+)]
 pub fn linkage_linker_private_weak() -> u64 {
     16
 }

@@ -467,7 +467,10 @@ pub fn cache_result_red_arg(
 // a `Methods` behind an opaque type, converted by `unsafeCast` both ways.
 
 /// `MethodsRefPointed` (private): the opaque type's witness, `box 0` as compiled.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.SimpM.0.Lean.Meta.Sym.Simp.MethodsRefPointed")]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.SimpM.0.Lean.Meta.Sym.Simp.MethodsRefPointed",
+    module = "Lean.Meta.Sym.Simp.SimpM"
+)]
 pub fn methods_ref_pointed() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
@@ -626,8 +629,8 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_meta_sym_simp_instinhabitedmethods_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_instInhabitedMethods_default___lam__0___boxed" / 11;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Simp.instInhabitedMethods")] pub c_l_lean_meta_sym_simp_instinhabitedmethods "Lean.Meta.Sym.Simp.instInhabitedMethods" = { c_l_lean_meta_sym_simp_instinhabitedmethods_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Simp.instInhabitedMethods.default")] pub c_l_lean_meta_sym_simp_instinhabitedmethods_default "Lean.Meta.Sym.Simp.instInhabitedMethods.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Simp.instInhabitedMethods", module = "Lean.Meta.Sym.Simp.SimpM")] pub c_l_lean_meta_sym_simp_instinhabitedmethods "Lean.Meta.Sym.Simp.instInhabitedMethods" = { c_l_lean_meta_sym_simp_instinhabitedmethods_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Simp.instInhabitedMethods.default", module = "Lean.Meta.Sym.Simp.SimpM")] pub c_l_lean_meta_sym_simp_instinhabitedmethods_default "Lean.Meta.Sym.Simp.instInhabitedMethods.default" = {
         let v1126_x_1 = obj(p_l_lean_meta_sym_simp_instinhabitedmethods_default_lam_0_boxed_0());
         ctor(0, [v1126_x_1.clone(), v1126_x_1.clone()], 0).finish()
     } }

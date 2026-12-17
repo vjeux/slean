@@ -204,7 +204,7 @@ pub fn coe_format_with_infos_lam_0(fmt: Obj) -> Obj {
 }
 
 /// `instance : Coe Format FormatWithInfos`: its function's closure.
-#[lean_obj::lean_export("Lean.instCoeFormatFormatWithInfos")]
+#[lean_obj::lean_export("Lean.instCoeFormatFormatWithInfos", module = "Lean.Util.PPExt")]
 pub fn inst_coe_format_with_infos() -> Obj {
     coe_format_with_infos_lam_0_pap().into_obj()
 }

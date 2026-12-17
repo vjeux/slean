@@ -54,7 +54,7 @@ static NEUTRAL_CONFIG: LeanLazy<SimpConfig> = LeanLazy::new(|| {
 
 /// `Lean.Meta.Simp.neutralConfig`: zeta, beta, eta, iota, proj, decide, arith, autoUnfold,
 /// ground, zetaDelta, zetaUnused and letToHave off.
-#[lean_obj::lean_export("Lean.Meta.Simp.neutralConfig")]
+#[lean_obj::lean_export("Lean.Meta.Simp.neutralConfig", module = "Init.MetaTypes")]
 pub fn simp_neutral_config() -> SimpConfig {
     NEUTRAL_CONFIG.get().clone()
 }
@@ -73,6 +73,6 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_meta_instcoelistnatoccurrences_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instCoeListNatOccurrences___lam__0" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instCoeListNatOccurrences")] pub c_l_lean_meta_instcoelistnatoccurrences "Lean.Meta.instCoeListNatOccurrences" = { obj(p_l_lean_meta_instcoelistnatoccurrences_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.defaultMaxSteps")] pub c_l_lean_meta_simp_defaultmaxsteps "Lean.Meta.Simp.defaultMaxSteps" = { nat(100000) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instCoeListNatOccurrences", module = "Init.MetaTypes")] pub c_l_lean_meta_instcoelistnatoccurrences "Lean.Meta.instCoeListNatOccurrences" = { obj(p_l_lean_meta_instcoelistnatoccurrences_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.defaultMaxSteps", module = "Init.MetaTypes")] pub c_l_lean_meta_simp_defaultmaxsteps "Lean.Meta.Simp.defaultMaxSteps" = { nat(100000) } }
 }

@@ -503,7 +503,10 @@ lean_obj::import! {
     pap fn inst_from_json_completion_identifier_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCompletionIdentifier___lam__0" / 1;
 }
 /// `Lean.Lsp.instFromJsonCompletionIdentifier`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonCompletionIdentifier")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonCompletionIdentifier",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_from_json_completion_identifier() -> lean_obj::Obj {
     inst_from_json_completion_identifier_pap().into_obj()
 }
@@ -512,7 +515,10 @@ lean_obj::import! {
     pap fn inst_from_json_completion_item_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCompletionItemKind___lam__0" / 1;
 }
 /// `Lean.Lsp.instFromJsonCompletionItemKind`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonCompletionItemKind")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonCompletionItemKind",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_from_json_completion_item_kind() -> lean_obj::Obj {
     inst_from_json_completion_item_kind_pap().into_obj()
 }
@@ -521,7 +527,10 @@ lean_obj::import! {
     pap fn inst_from_json_completion_item_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCompletionItemTag___lam__0" / 1;
 }
 /// `Lean.Lsp.instFromJsonCompletionItemTag`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonCompletionItemTag")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonCompletionItemTag",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_from_json_completion_item_tag() -> lean_obj::Obj {
     inst_from_json_completion_item_tag_pap().into_obj()
 }
@@ -530,7 +539,10 @@ lean_obj::import! {
     pap fn inst_from_json_inlay_hint_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonInlayHintKind___lam__0" / 1;
 }
 /// `Lean.Lsp.instFromJsonInlayHintKind`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonInlayHintKind")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonInlayHintKind",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_from_json_inlay_hint_kind() -> lean_obj::Obj {
     inst_from_json_inlay_hint_kind_pap().into_obj()
 }
@@ -539,7 +551,10 @@ lean_obj::import! {
     pap fn inst_from_json_inlay_hint_tooltip_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonInlayHintTooltip___lam__0" / 1;
 }
 /// `Lean.Lsp.instFromJsonInlayHintTooltip`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonInlayHintTooltip")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonInlayHintTooltip",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_from_json_inlay_hint_tooltip() -> lean_obj::Obj {
     inst_from_json_inlay_hint_tooltip_pap().into_obj()
 }
@@ -548,7 +563,10 @@ lean_obj::import! {
     pap fn inst_from_json_parameter_information_label_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonParameterInformationLabel___lam__0" / 1;
 }
 /// `Lean.Lsp.instFromJsonParameterInformationLabel`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonParameterInformationLabel")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonParameterInformationLabel",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_from_json_parameter_information_label() -> lean_obj::Obj {
     inst_from_json_parameter_information_label_pap().into_obj()
 }
@@ -557,7 +575,10 @@ lean_obj::import! {
     pap fn inst_from_json_signature_help_trigger_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonSignatureHelpTriggerKind___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instFromJsonSignatureHelpTriggerKind`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonSignatureHelpTriggerKind")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonSignatureHelpTriggerKind",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_from_json_signature_help_trigger_kind() -> lean_obj::Obj {
     inst_from_json_signature_help_trigger_kind_pap().into_obj()
 }
@@ -566,7 +587,10 @@ lean_obj::import! {
     pap fn inst_from_json_symbol_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonSymbolKind___lam__0" / 1;
 }
 /// `Lean.Lsp.instFromJsonSymbolKind`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonSymbolKind")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonSymbolKind",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_from_json_symbol_kind() -> lean_obj::Obj {
     inst_from_json_symbol_kind_pap().into_obj()
 }
@@ -575,7 +599,10 @@ lean_obj::import! {
     pap fn inst_from_json_symbol_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonSymbolTag___lam__0" / 1;
 }
 /// `Lean.Lsp.instFromJsonSymbolTag`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonSymbolTag")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonSymbolTag",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_from_json_symbol_tag() -> lean_obj::Obj {
     inst_from_json_symbol_tag_pap().into_obj()
 }
@@ -584,7 +611,10 @@ lean_obj::import! {
     pap fn inst_to_json_completion_identifier_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonCompletionIdentifier___lam__0" / 1;
 }
 /// `Lean.Lsp.instToJsonCompletionIdentifier`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonCompletionIdentifier")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonCompletionIdentifier",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_to_json_completion_identifier() -> lean_obj::Obj {
     inst_to_json_completion_identifier_pap().into_obj()
 }
@@ -593,7 +623,10 @@ lean_obj::import! {
     pap fn inst_to_json_completion_item_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonCompletionItemKind___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonCompletionItemKind`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonCompletionItemKind")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonCompletionItemKind",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_to_json_completion_item_kind() -> lean_obj::Obj {
     inst_to_json_completion_item_kind_pap().into_obj()
 }
@@ -602,7 +635,10 @@ lean_obj::import! {
     pap fn inst_to_json_completion_item_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonCompletionItemTag___lam__0" / 1;
 }
 /// `Lean.Lsp.instToJsonCompletionItemTag`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonCompletionItemTag")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonCompletionItemTag",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_to_json_completion_item_tag() -> lean_obj::Obj {
     inst_to_json_completion_item_tag_pap().into_obj()
 }
@@ -611,7 +647,10 @@ lean_obj::import! {
     pap fn inst_to_json_document_highlight_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDocumentHighlightKind___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonDocumentHighlightKind`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonDocumentHighlightKind")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonDocumentHighlightKind",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_to_json_document_highlight_kind() -> lean_obj::Obj {
     inst_to_json_document_highlight_kind_pap().into_obj()
 }
@@ -620,7 +659,10 @@ lean_obj::import! {
     pap fn inst_to_json_folding_range_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonFoldingRangeKind___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonFoldingRangeKind`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonFoldingRangeKind")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonFoldingRangeKind",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_to_json_folding_range_kind() -> lean_obj::Obj {
     inst_to_json_folding_range_kind_pap().into_obj()
 }
@@ -629,7 +671,10 @@ lean_obj::import! {
     pap fn inst_to_json_inlay_hint_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonInlayHintKind___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonInlayHintKind`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonInlayHintKind")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonInlayHintKind",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_to_json_inlay_hint_kind() -> lean_obj::Obj {
     inst_to_json_inlay_hint_kind_pap().into_obj()
 }
@@ -638,7 +683,10 @@ lean_obj::import! {
     pap fn inst_to_json_inlay_hint_tooltip_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonInlayHintTooltip___lam__0" / 1;
 }
 /// `Lean.Lsp.instToJsonInlayHintTooltip`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonInlayHintTooltip")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonInlayHintTooltip",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_to_json_inlay_hint_tooltip() -> lean_obj::Obj {
     inst_to_json_inlay_hint_tooltip_pap().into_obj()
 }
@@ -647,7 +695,10 @@ lean_obj::import! {
     pap fn inst_to_json_parameter_information_label_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonParameterInformationLabel___lam__0" / 1;
 }
 /// `Lean.Lsp.instToJsonParameterInformationLabel`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonParameterInformationLabel")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonParameterInformationLabel",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_to_json_parameter_information_label() -> lean_obj::Obj {
     inst_to_json_parameter_information_label_pap().into_obj()
 }
@@ -656,7 +707,10 @@ lean_obj::import! {
     pap fn inst_to_json_resolvable_completion_item_data_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonResolvableCompletionItemData___lam__0" / 1;
 }
 /// `Lean.Lsp.instToJsonResolvableCompletionItemData`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonResolvableCompletionItemData")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonResolvableCompletionItemData",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_to_json_resolvable_completion_item_data() -> lean_obj::Obj {
     inst_to_json_resolvable_completion_item_data_pap().into_obj()
 }
@@ -665,7 +719,10 @@ lean_obj::import! {
     pap fn inst_to_json_signature_help_trigger_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonSignatureHelpTriggerKind___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonSignatureHelpTriggerKind`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonSignatureHelpTriggerKind")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonSignatureHelpTriggerKind",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_to_json_signature_help_trigger_kind() -> lean_obj::Obj {
     inst_to_json_signature_help_trigger_kind_pap().into_obj()
 }
@@ -674,7 +731,10 @@ lean_obj::import! {
     pap fn inst_to_json_symbol_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonSymbolKind___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonSymbolKind`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonSymbolKind")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonSymbolKind",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_to_json_symbol_kind() -> lean_obj::Obj {
     inst_to_json_symbol_kind_pap().into_obj()
 }
@@ -683,7 +743,10 @@ lean_obj::import! {
     pap fn inst_to_json_symbol_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonSymbolTag___lam__0" / 1;
 }
 /// `Lean.Lsp.instToJsonSymbolTag`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonSymbolTag")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonSymbolTag",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_to_json_symbol_tag() -> lean_obj::Obj {
     inst_to_json_symbol_tag_pap().into_obj()
 }
@@ -696,26 +759,38 @@ fn closure1(f: impl Fn(Obj) -> Obj + Send + Sync + 'static) -> Obj {
 
 /// `Lean.Lsp.instFromJsonResolvableCompletionItemData`: its function's closure (the `Inhabited
 /// Json` default it is closed over is only for `xs[i]!`).
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonResolvableCompletionItemData")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonResolvableCompletionItemData",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_from_json_resolvable_completion_item_data() -> Obj {
     closure1(|j| from_json_resolvable_completion_item_data(&Json::null().into_obj(), j))
 }
 
 /// `Lean.Lsp.instToJsonDocumentSymbol`: `⟨go⟩`.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonDocumentSymbol")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonDocumentSymbol",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_to_json_document_symbol() -> Obj {
     closure1(|s| to_json_document_symbol_go(Value::from_obj(s)).into_obj())
 }
 
 /// `Lean.Lsp.instToJsonDocumentSymbolResult`: its function closed over `ToJson DocumentSymbol`.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonDocumentSymbolResult")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonDocumentSymbolResult",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_to_json_document_symbol_result() -> Obj {
     let inst = lean_obj::Shared::new(inst_to_json_document_symbol());
     closure1(move |dsr| to_json_document_symbol_result(inst.get().clone(), dsr))
 }
 
 /// `Lean.Lsp.instFromJsonInlayHintLabel`: its function closed over `FromJson InlayHintLabelPart`.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonInlayHintLabel")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonInlayHintLabel",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_from_json_inlay_hint_label() -> Obj {
     let inst = crate::lean_globals::lean::data::lsp::language_features::INST_FROM_JSON_INLAY_HINT_LABEL_PART
         .get()
@@ -726,7 +801,10 @@ pub fn inst_from_json_inlay_hint_label() -> Obj {
 }
 
 /// `Lean.Lsp.instToJsonInlayHintLabel`: its function closed over `ToJson InlayHintLabelPart`.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonInlayHintLabel")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonInlayHintLabel",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn inst_to_json_inlay_hint_label() -> Obj {
     let inst =
         crate::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_INLAY_HINT_LABEL_PART
@@ -738,7 +816,10 @@ pub fn inst_to_json_inlay_hint_label() -> Obj {
 }
 
 /// `Lean.Lsp.SemanticTokenType.names`.
-#[lean_obj::lean_export("Lean.Lsp.SemanticTokenType.names")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.SemanticTokenType.names",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn semantic_token_type_names() -> LArray<LString> {
     LArray::from_vec(
         [
@@ -774,7 +855,10 @@ pub fn semantic_token_type_names() -> LArray<LString> {
 }
 
 /// `Lean.Lsp.SemanticTokenModifier.names`.
-#[lean_obj::lean_export("Lean.Lsp.SemanticTokenModifier.names")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.SemanticTokenModifier.names",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn semantic_token_modifier_names() -> LArray<LString> {
     LArray::from_vec(
         [

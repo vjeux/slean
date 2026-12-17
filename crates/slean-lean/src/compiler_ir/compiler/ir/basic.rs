@@ -1169,23 +1169,23 @@ macro_rules! instance_globals {
 
 instance_globals! {
     /// `instToStringVarId`: its function as a closure.
-    #[lean_obj::lean_export("Lean.IR.instToStringVarId")] inst_to_string_var_id = INST_TO_STRING_VAR_ID(inst_to_string_var_id_pap);
+    #[lean_obj::lean_export("Lean.IR.instToStringVarId", module = "Lean.Compiler.IR.Basic")] inst_to_string_var_id = INST_TO_STRING_VAR_ID(inst_to_string_var_id_pap);
     /// `instToStringJoinPointId`: its function as a closure.
-    #[lean_obj::lean_export("Lean.IR.instToStringJoinPointId")] inst_to_string_join_point_id = INST_TO_STRING_JOIN_POINT_ID(inst_to_string_join_point_id_pap);
+    #[lean_obj::lean_export("Lean.IR.instToStringJoinPointId", module = "Lean.Compiler.IR.Basic")] inst_to_string_join_point_id = INST_TO_STRING_JOIN_POINT_ID(inst_to_string_join_point_id_pap);
     /// `instance : AlphaEqv VarId := ⟨VarId.alphaEqv⟩`.
-    #[lean_obj::lean_export("Lean.IR.instAlphaEqvVarId")] inst_alpha_eqv_var_id = INST_ALPHA_EQV_VAR_ID(inst_alpha_eqv_var_id_pap);
+    #[lean_obj::lean_export("Lean.IR.instAlphaEqvVarId", module = "Lean.Compiler.IR.Basic")] inst_alpha_eqv_var_id = INST_ALPHA_EQV_VAR_ID(inst_alpha_eqv_var_id_pap);
     /// `instance : AlphaEqv Arg := ⟨Arg.alphaEqv⟩`.
-    #[lean_obj::lean_export("Lean.IR.instAlphaEqvArg")] inst_alpha_eqv_arg = INST_ALPHA_EQV_ARG(inst_alpha_eqv_arg_pap);
+    #[lean_obj::lean_export("Lean.IR.instAlphaEqvArg", module = "Lean.Compiler.IR.Basic")] inst_alpha_eqv_arg = INST_ALPHA_EQV_ARG(inst_alpha_eqv_arg_pap);
     /// `instance : AlphaEqv (Array Arg) := ⟨args.alphaEqv⟩`.
-    #[lean_obj::lean_export("Lean.IR.instAlphaEqvArrayArg")] inst_alpha_eqv_array_arg = INST_ALPHA_EQV_ARRAY_ARG(inst_alpha_eqv_array_arg_pap);
+    #[lean_obj::lean_export("Lean.IR.instAlphaEqvArrayArg", module = "Lean.Compiler.IR.Basic")] inst_alpha_eqv_array_arg = INST_ALPHA_EQV_ARRAY_ARG(inst_alpha_eqv_array_arg_pap);
     /// `instance : AlphaEqv Expr := ⟨Expr.alphaEqv⟩`.
-    #[lean_obj::lean_export("Lean.IR.instAlphaEqvExpr")] inst_alpha_eqv_expr = INST_ALPHA_EQV_EXPR(inst_alpha_eqv_expr_pap);
+    #[lean_obj::lean_export("Lean.IR.instAlphaEqvExpr", module = "Lean.Compiler.IR.Basic")] inst_alpha_eqv_expr = INST_ALPHA_EQV_EXPR(inst_alpha_eqv_expr_pap);
     /// `instance : BEq FnBody := ⟨FnBody.beq⟩`.
-    #[lean_obj::lean_export("Lean.IR.instBEqFnBody")] inst_beq_fn_body = INST_BEQ_FN_BODY(inst_beq_fn_body_pap);
+    #[lean_obj::lean_export("Lean.IR.instBEqFnBody", module = "Lean.Compiler.IR.Basic")] inst_beq_fn_body = INST_BEQ_FN_BODY(inst_beq_fn_body_pap);
 }
 
 /// `abbrev FnBody.nil := FnBody.unreachable`.
-#[lean_obj::lean_export("Lean.IR.FnBody.nil")]
+#[lean_obj::lean_export("Lean.IR.FnBody.nil", module = "Lean.Compiler.IR.Basic")]
 pub fn fn_body_nil() -> FnBody {
     use lean_types::lean::compiler::ir::basic::FnBodyApi as _;
     FnBody::unreachable()

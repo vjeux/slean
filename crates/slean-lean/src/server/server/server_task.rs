@@ -312,7 +312,10 @@ pub fn tasks_of(ts: &List<ServerTask<Obj>>) -> List<Task<Obj>> {
 
 /// `Lean.Server.ServerTask.waitAny._auto_1`: the auto-parameter tactic `by exact Nat.zero_lt_succ
 /// _` as `waitAny`'s signature elaborates it (syntax without source information).
-#[lean_obj::lean_export("Lean.Server.ServerTask.waitAny._auto_1")]
+#[lean_obj::lean_export(
+    "Lean.Server.ServerTask.waitAny._auto_1",
+    module = "Lean.Server.ServerTask"
+)]
 pub fn wait_any_auto_1() -> lean_types::init::prelude::Syntax {
     use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _};
     use lean_types::prelude::*;

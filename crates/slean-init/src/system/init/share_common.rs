@@ -101,5 +101,5 @@ pub fn with_share_common(self_: Obj, a: Obj) -> Obj {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("ShareCommon.StateFactoryPointed")] pub c_l_sharecommon_statefactorypointed "ShareCommon.StateFactoryPointed" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("ShareCommon.StateFactoryPointed", module = "Init.ShareCommon")] pub c_l_sharecommon_statefactorypointed "ShareCommon.StateFactoryPointed" = { boxed(0) } }
 }

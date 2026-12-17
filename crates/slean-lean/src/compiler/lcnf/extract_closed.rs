@@ -896,7 +896,10 @@ lean_obj::import! {
 }
 
 /// `extractClosed : Pass`: in the mono phase.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.extractClosed")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.extractClosed",
+    module = "Lean.Compiler.LCNF.ExtractClosed"
+)]
 pub fn extract_closed() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::lean::compiler::lcnf::compiler_m::Phase;
     use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};
