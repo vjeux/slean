@@ -321,14 +321,42 @@ pub fn is_stuck(e: &KernelError) -> bool {
 /// A traversal's record of the terms it visited, made only after its first visits: most
 /// traversals are small, and a node visited twice before the record exists is visited again,
 /// which a check that only reads the term may afford.
-pub(crate) struct LazySeen<K> {
+pub(crate) struct LazySeen<K: Pooled> {
     visits: u32,
     seen: Option<FxHashSet<K>>,
 }
 
-impl<K: std::hash::Hash + Eq> LazySeen<K> {
+/// A key of [`LazySeen`]: its records come from a pool of the thread's emptied ones, whose room
+/// a large traversal grew (no allocation and rehashing again at each traversal).
+pub(crate) trait Pooled: std::hash::Hash + Eq + Sized + 'static {
+    fn with_pool<R>(f: impl FnOnce(&mut Vec<FxHashSet<Self>>) -> R) -> R;
+}
+
+thread_local! {
+    static SEEN_POOL: std::cell::RefCell<Vec<FxHashSet<ExprId>>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    static SEEN_PAIR_POOL: std::cell::RefCell<Vec<FxHashSet<(ExprId, ExprId)>>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+impl Pooled for ExprId {
+    fn with_pool<R>(f: impl FnOnce(&mut Vec<FxHashSet<Self>>) -> R) -> R {
+        SEEN_POOL.with(|p| f(&mut p.borrow_mut()))
+    }
+}
+
+impl Pooled for (ExprId, ExprId) {
+    fn with_pool<R>(f: impl FnOnce(&mut Vec<FxHashSet<Self>>) -> R) -> R {
+        SEEN_PAIR_POOL.with(|p| f(&mut p.borrow_mut()))
+    }
+}
+
+impl<K: Pooled> LazySeen<K> {
     /// Visits made before the record exists.
     const UNRECORDED: u32 = 64;
+    /// The most records a pool keeps, and the largest room a kept one may have.
+    const POOLED: usize = 4;
+    const POOLED_ROOM: usize = 1 << 16;
 
     pub(crate) fn new() -> Self {
         LazySeen {
@@ -343,7 +371,24 @@ impl<K: std::hash::Hash + Eq> LazySeen<K> {
         if self.visits <= Self::UNRECORDED {
             return true;
         }
-        self.seen.get_or_insert_with(FxHashSet::default).insert(k)
+        self.seen
+            .get_or_insert_with(|| K::with_pool(|p| p.pop()).unwrap_or_default())
+            .insert(k)
+    }
+}
+
+impl<K: Pooled> Drop for LazySeen<K> {
+    fn drop(&mut self) {
+        if let Some(mut s) = self.seen.take()
+            && s.capacity() <= Self::POOLED_ROOM
+        {
+            s.clear();
+            K::with_pool(|p| {
+                if p.len() < Self::POOLED {
+                    p.push(s);
+                }
+            });
+        }
     }
 }
 
