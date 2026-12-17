@@ -80,7 +80,7 @@ enum Class {
 enum Want<'a> {
     Term(&'a Expr),
     Bool(&'a Expr, bool),
-    /// The native engine answers `isDefEq input other` for Meta ([`native_def_eq_on`]).
+    /// The native engine answers `isDefEq input other` for Meta ([`is_def_eq`]).
     Native(&'a Expr),
 }
 
@@ -88,13 +88,6 @@ enum Want<'a> {
 fn native_stats_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| slean_config::debug("defeq-native-stats"))
-}
-
-/// Whether the native engine answers Meta's outermost `isDefEq` (`SLEAN_DEFEQ_NATIVE`), read
-/// once.
-fn native_def_eq_on() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("SLEAN_DEFEQ_NATIVE").is_some())
 }
 
 /// A promoted question's native outcome.
@@ -2471,18 +2464,17 @@ fn shadowed(
     r
 }
 
-/// `isExprDefEq t s`, shadowed (Step 3 Phase 3.1.d): `f` is the real call. The outermost call
-/// on terms without metavariables is redone on the checker's `is_def_eq` and its verdict
-/// compared; with metavariables (assignments, postponement) it is not shadowed yet.
+/// `isExprDefEq t s` (spec 027 FR17): `f` is Meta's call. The native engine answers the
+/// outermost call and its effects are written into Meta's state; Meta answers a small question
+/// ([`small_question`]), one under a trace option or diagnostics ([`obj_only`]) and one the
+/// engine declines. Under `SLEAN_DEBUG=defeq-shadow` Meta answers every question and the
+/// engine's answer is compared with its own.
 pub fn is_def_eq(
     m: &mut MetaM<'_>,
     t: Expr,
     s: Expr,
     f: impl FnOnce(&mut MetaM<'_>, Expr, Expr) -> crate::meta::imports::MetaResult<bool>,
 ) -> crate::meta::imports::MetaResult<bool> {
-    if !defeq_enabled() && !native_def_eq_on() {
-        return f(m, t, s);
-    }
     let d = DEPTH.with(|d| {
         let v = d.get();
         d.set(v + 1);
@@ -2506,13 +2498,14 @@ pub fn is_def_eq(
     } else {
         Class::DefEq
     };
-    if native_def_eq_on() && !obj_only(m) {
+    let shadow = defeq_enabled();
+    if !shadow && !obj_only(m) {
         // `isDefEqQuick`'s `t == s` (`isDefEqQuickOther`, `Expr.eqv`): true, with no effect.
         if t.as_obj().addr() == s.as_obj().addr() || slean_leanobj::expr_eq::expr_eqv(&t, &s) {
             return Ok(true);
         }
     }
-    if native_def_eq_on() && !obj_only(m) && !small_question(&t, &s) {
+    if !shadow && !obj_only(m) && !small_question(&t, &s) {
         NATIVE_READS.with(|r| r.set(0));
         let p = shadow_at(
             m,
@@ -2540,7 +2533,7 @@ pub fn is_def_eq(
         }
     }
     // Meta answers; the shadow compares only when asked.
-    if !defeq_enabled() {
+    if !shadow {
         return f(m, t, s);
     }
     let before = mvars.then(|| m.mctx());
