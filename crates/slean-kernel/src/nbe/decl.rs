@@ -557,6 +557,10 @@ pub struct Worker<
 /// Local terms the reference port keeps before starting a new session, at most.
 const REF_SESSION_EXPRS: usize = 1 << 22;
 
+/// How many times [`Worker::check_decoded`] checks a declaration again after loading the constants
+/// its check looked up unloaded: each time loads at least one more.
+const MISSED_RETRIES: u32 = 8;
+
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Worker<'a, OVERLAY, FLAT, L>
 {
@@ -817,7 +821,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if self.vk.session_full() {
             self.vk.reset_session();
         }
-        for k in 1.. {
+        let (mut k, mut retries) = (1, 0);
+        loop {
             // Decoded terms last until the session ends (a declined declaration ends it).
             if vk_epoch != Some(self.vk.epoch) {
                 decls = decode(&mut self.vk.st);
@@ -829,8 +834,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             r = self.check_decoded_one(&decls, k, &mut port, &mut decode);
             if r.is_err() {
+                // A decline that followed lookups the loader had not answered (spec 014 FR15):
+                // the declaration is checked again, on a new session, with those constants
+                // loaded (no second checker takes it, vjeux, Dec 17, 2026).
+                if retries < MISSED_RETRIES && self.load_missed()? {
+                    retries += 1;
+                    continue;
+                }
                 break;
             }
+            k += 1;
         }
         // The closed constants' values the check noted, for the checks after it (spec 014 FR23).
         if r.is_ok() {
@@ -839,6 +852,22 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.vk.clear_own();
         self.tc.clear_own();
         r
+    }
+
+    /// Starts a new session with the constants the last check looked up without asking the
+    /// loader for them loaded: whether there was one to load.
+    fn load_missed(&mut self) -> R<bool> {
+        let names = std::mem::take(&mut *self.vk.missed_names.borrow_mut());
+        if names.is_empty() {
+            return Ok(false);
+        }
+        self.vk.reset_session();
+        let mut loaded = false;
+        for n in names {
+            self.vk.ensure_const(n)?;
+            loaded |= self.vk.decl_any(n).is_some();
+        }
+        Ok(loaded)
     }
 
     /// [`Worker::check_decoded`] of declaration `k` of `decls` (the evaluation-based checker's
@@ -857,6 +886,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 unreachable!()
             };
             self.vk.missed.set(false);
+            self.vk.missed_names.borrow_mut().clear();
             let r = match self.vk.check_constant(c) {
                 Err(mut e) if e.failure != Failure::Decline && self.vk.missed.get() => {
                     e.failure = Failure::Decline;
