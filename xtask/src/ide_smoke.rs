@@ -780,30 +780,36 @@ run_cmd Elab.Command.liftCoreM <| modifyEnv fun env => regA.addEntry env `a
 run_cmd Elab.Command.liftCoreM <| modifyEnv fun env => regB.addEntry env `b
 ";
 
-/// spec 011 FR32: a module whose initializers register an equation getter for `Nat.pred` and an
-/// attribute (process-wide registries).
+/// spec 011 FR32: a module whose initializers register an equation getter for `Nat.pred`, an
+/// attribute and a simp set (process-wide registries).
 const EQNS_MODULE: &str = "import Lean.Meta.Eqns
+import Lean.Meta.Tactic.Simp.Attr
 open Lean Meta
 initialize registerGetEqnsFn fun declName => do
   if declName == ``Nat.pred then return some #[``Nat.le_refl] else return none
 initialize registerBuiltinAttribute { name := `smoke_attr, descr := \"smoke\", add := fun _ _ _ => pure () }
+initialize smokeSimpExt : SimpExtension ← registerSimpAttr `smoke_simp \"a smoke simp set\"
 ";
 
 /// spec 011 FR32: a program importing [`EQNS_MODULE`]'s module, then another closure, in one
-/// process: each environment's equations of `Nat.pred` and whether it has the attribute, what
-/// the module registered only seen by its importers.
+/// process: each environment's equations of `Nat.pred`, whether it has the attribute and the simp set,
+/// what the module registered only seen by its importers.
 const EQNS_MAIN: &str = "import Lean.Meta.Eqns
+import Lean.Meta.Tactic.Simp.SimpTheorems
 open Lean Meta
 unsafe def main (args : List String) : IO Unit := do
   initSearchPath (args.headD \"\") [args.getD 1 \"\"]
   let eqns (env : Environment) : IO String := do
     let (r, _, _) ← (getEqnsFor? ``Nat.pred).toIO {fileName := \"\", fileMap := default} {env}
     return toString (r.getD #[])
+  let simpSet (env : Environment) : IO Bool := do
+    let (r, _) ← (getSimpExtension? `smoke_simp).toIO {fileName := \"\", fileMap := default} {env}
+    return r.isSome
   enableInitializersExecution
   let a ← importModules #[{module := `SmokeEqns}] {} (loadExts := true) (leakEnv := true)
   enableInitializersExecution
   let b ← importModules #[{module := `Lean.Meta.Eqns}] {} (loadExts := true) (leakEnv := true)
-  IO.println s!\"{← eqns a}|{← eqns b}|{isAttribute a `smoke_attr}|{isAttribute b `smoke_attr}\"
+  IO.println s!\"{← eqns a}|{← eqns b}|{isAttribute a `smoke_attr}|{isAttribute b `smoke_attr}|{← simpSet a}|{← simpSet b}\"
 ";
 
 /// spec 011 FR32: a module whose initializer registers an option (a process-wide registry).
@@ -993,17 +999,19 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
         ])?;
         // the two arrays of equations, then whether each sees the attribute
         let parts: Vec<&str> = text.trim().split('|').collect();
-        let ok = parts.len() == 4
+        let ok = parts.len() == 6
             && parts[0] == "#[Nat.le_refl]"
             && !parts[1].contains("Nat.le_refl")
-            && parts[2] == "true"
-            && parts[3] == "false";
+            && parts[2..] == ["true", "false", "true", "false"];
         if !ok {
             return Err(format!(
-                "expected the getter's `#[Nat.le_refl]`, another closure's equations, `true` and `false`, got:\n{text}"
+                "expected the getter's `#[Nat.le_refl]`, another closure's equations, then `true` and `false` for the attribute and for the simp set, got:\n{text}"
             ));
         }
-        Ok("the module's equation getter and attribute, seen by its importer only".into())
+        Ok(
+            "the module's equation getter, attribute and simp set, seen by its importer only"
+                .into(),
+        )
     });
     // spec 011 FR32: a keyed registry an initializer fills (the options) as each environment's
     // imports registered it

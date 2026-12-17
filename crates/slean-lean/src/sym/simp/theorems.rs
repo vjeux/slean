@@ -596,6 +596,13 @@ pub fn get_sym_simp_extension_q(
     let Some(ext) = map.get(attr_name).cloned() else {
         return Ok(None);
     };
+    // spec 011 FR32: the simp sets of `env`'s imports only
+    {
+        use crate::core::rt::core_m::CoreOps as _;
+        if !crate::env::attributes::attribute_of_env(&m.env(), attr_name) {
+            return Ok(None);
+        }
+    }
     let scoped =
         lean_types::lean::scoped_env_extension::ScopedEnvExtension::<Obj, Obj, Obj>::cast_ref(&ext);
     let name = scoped.ext().name().clone();

@@ -214,7 +214,13 @@ pub fn labelled(m: &mut CoreM<'_>, attr_name: Name) -> Result<LArray<Name>, Exce
     )
     .expect("labelExtensionMapRef: an IO.Ref")
     .get();
-    let Some(ext) = LabelExtensionMap::from_obj(map).get(&attr_name).cloned() else {
+    // spec 011 FR32: the labels of `env`'s imports only
+    let env = m.with_state(|s| s.env().clone());
+    let ext = LabelExtensionMap::from_obj(map)
+        .get(&attr_name)
+        .cloned()
+        .filter(|_| crate::env::attributes::attribute_of_env(&env, &attr_name));
+    let Some(ext) = ext else {
         let msg = lean_types::lean::message::MessageData::compose(
             crate::data::vocab::message_format::string_to_message_data_port(LString::new(
                 "No extension named ",
@@ -224,7 +230,6 @@ pub fn labelled(m: &mut CoreM<'_>, attr_name: Name) -> Result<LArray<Name>, Exce
         return crate::core::rt::monad_env::throw_error(m, msg);
     };
     let ext = ScopedExt::from_obj(ext);
-    let env = m.with_state(|s| s.env().clone());
     let mode = async_mode(&ext);
     Ok(LArray::from_obj(sx::get_state(
         &inhabited_array(),

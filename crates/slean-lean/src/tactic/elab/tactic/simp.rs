@@ -696,35 +696,48 @@ fn resolve_simp_id_theorem_q(
     // original.
 
     use lean_types::lean::elab::tactic::simp::{ResolveSimpIdResult, ResolveSimpIdResultApi as _};
-    let resolve_ext =
-        |m: &mut lean_types::monad::TermM<'_>, n: Name| -> TacticResult<ResolveSimpIdResult> {
-            let ext1 = crate::simp::simp_theorems::exports::get_simp_extension_q(
-                m.inner_mut().inner_mut(),
-                &n,
-            )?;
-            let ext2 = match crate::simp::simproc::entry_get_simproc_extension_q(n) {
-                Ok(v) => v,
-                Err(err) => {
-                    // `liftIOCore`: the error at the current ref.
-                    use crate::core::rt::core_m::CoreOps as _;
-                    use lean_types::lean::exception::{Exception, ExceptionApi as _};
-                    let r#ref = m.inner().inner().ref_();
-                    let s = slean_init::system::init::system::io_error::to_string(err);
-                    return Err(Exception::error(
-                        r#ref,
-                        crate::core::rt::message::of_str(s.as_str()),
-                    ));
-                }
-            };
-            if ext1.get().is_some() || ext2.get().is_some() {
-                Ok(ResolveSimpIdResult::ext(
-                    ext1,
-                    lean_types::Option::from_obj(ext2.into_obj()),
-                ))
-            } else {
-                Ok(ResolveSimpIdResult::none())
+    let resolve_ext = |m: &mut lean_types::monad::TermM<'_>,
+                       n: Name|
+     -> TacticResult<ResolveSimpIdResult> {
+        let ext1 = crate::simp::simp_theorems::exports::get_simp_extension_q(
+            m.inner_mut().inner_mut(),
+            &n,
+        )?;
+        // spec 011 FR32: the simproc sets of the environment's imports only (the attribute
+        // registered with each, `n` or the simproc attribute a simp attribute implies)
+        let of_env = {
+            use crate::core::rt::core_m::CoreOps as _;
+            let env = m.inner().inner().env();
+            crate::env::attributes::attribute_of_env(&env, &n)
+                || crate::env::attributes::attribute_of_env(
+                    &env,
+                    &crate::simp::simproc::exports::simp_attr_name_to_simproc_attr_name(n.clone()),
+                )
+        };
+        let ext2 = match crate::simp::simproc::entry_get_simproc_extension_q(n) {
+            Ok(_) if !of_env => lean_types::Option::none(),
+            Ok(v) => v,
+            Err(err) => {
+                // `liftIOCore`: the error at the current ref.
+                use crate::core::rt::core_m::CoreOps as _;
+                use lean_types::lean::exception::{Exception, ExceptionApi as _};
+                let r#ref = m.inner().inner().ref_();
+                let s = slean_init::system::init::system::io_error::to_string(err);
+                return Err(Exception::error(
+                    r#ref,
+                    crate::core::rt::message::of_str(s.as_str()),
+                ));
             }
         };
+        if ext1.get().is_some() || ext2.get().is_some() {
+            Ok(ResolveSimpIdResult::ext(
+                ext1,
+                lean_types::Option::from_obj(ext2.into_obj()),
+            ))
+        } else {
+            Ok(ResolveSimpIdResult::none())
+        }
+    };
     if syntax::is_ident(simp_arg_term) {
         // `try ... catch _ =>` at `TermElabM`: no backtracking; runtime exceptions propagate.
         let r = (|m: &mut lean_types::monad::TermM<'_>| -> TacticResult<ResolveSimpIdResult> {

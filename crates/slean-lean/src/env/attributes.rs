@@ -528,6 +528,14 @@ crate::env::environment::keyed_tags! {
     static ATTRIBUTE_TAGS = "attribute-modules";
 }
 
+/// spec 011 FR32: whether the attribute `name`, if an initializer registered it, is `env`'s: a
+/// builtin one, or one a module of `env`'s imports registered. The registries keyed by an
+/// attribute's name (the simp, simproc, `sym` simp and label extensions' maps, which the
+/// initializer registering the attribute fills) are each environment's by it.
+pub fn attribute_of_env(env: &LeanEnvironment, name: &Name) -> bool {
+    ATTRIBUTE_TAGS.visible(env, name)
+}
+
 /// `updateEnvAttributesImpl env` (`@[export lean_update_env_attributes]`): every builtin
 /// attribute of `attributeMapRef` the environment's table lacks, added in the ref's fold order;
 /// of those a module's initializers registered, only its importers' (spec 011 FR32: a process
