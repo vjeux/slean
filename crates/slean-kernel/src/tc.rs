@@ -967,7 +967,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     .map_or_else(|| "?".into(), |d| self.st.name_to_string(d.name));
                 let _ = write!(out, "{n}@{i}");
             }
-            ExprView::MVar(_) => out.push_str("?m"),
+            ExprView::MVar(n) => {
+                let _ = write!(out, "?{}", self.st.name_to_string(n));
+            }
             ExprView::Sort(l) => {
                 let _ = write!(out, "Sort({})", self.pp_level(l));
             }
