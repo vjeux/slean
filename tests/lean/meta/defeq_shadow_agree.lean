@@ -4,9 +4,10 @@ process with `SLEAN_DEBUG=defeq-shadow` reports no differing `isDefEq`: `have` v
 alone by the pattern assignment (`simpAssignmentArg`'s `getValue?`), a pair's `casesOn` reduced
 with its fields in declaration order (`toCtorWhenStructure`'s `mkProjFn`), and a smart-unfolded
 `Nat.add` whose match is stuck on a pending instance (`smartUnfoldingReduce?`'s `goMatch`:
-`synthPending`, then the match again), and two matchers with the same value compared
-(`unfoldDefinition?`'s `.const` case unfolds a matcher alone). (The reference prints no shadow
-counts.)
+`synthPending`, then the match again), two matchers with the same value compared
+(`unfoldDefinition?`'s `.const` case unfolds a matcher alone), and an inaccessible pattern's
+`succ _` under an index `n + 1` (a constant under metadata, applied: `isOffset?`'s `match_expr`
+sees through it, `appFnCleanup`). (The reference prints no shadow counts.)
 -/
 
 def dir : System.FilePath := "defeq_shadow_agree_dir"
@@ -35,6 +36,20 @@ example {C : Type} (h : Fin 2 → C) : h (@OfNat.ofNat (Fin (1 + 1)) 0 Fin.instO
 theorem filter_singleton' {α : Type} {p : α → Bool} {a : α} :
     [a].filter p = bif p a then [a] else [] :=
   rfl
+
+inductive Fin2' : Nat → Type where
+  | fz {n} : Fin2' (n + 1)
+  | fs {n} : Fin2' n → Fin2' (n + 1)
+
+open Nat in
+def Fin2'.insertPerm : ∀ {n}, Fin2' n → Fin2' n → Fin2' n
+  | _, @Fin2'.fz _, @Fin2'.fz _ => .fz
+  | _, @Fin2'.fz _, @Fin2'.fs _ j => .fs j
+  | _, @Fin2'.fs (succ _) _, @Fin2'.fz _ => .fs .fz
+  | _, @Fin2'.fs (succ _) i, @Fin2'.fs _ j =>
+    match insertPerm i j with
+    | .fz => .fz
+    | .fs k => .fs (.fs k)
 
 #check @zip_hint
 "

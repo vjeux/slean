@@ -20,12 +20,34 @@ fn strip_mdata<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
     e
 }
 
+/// The head and arguments of `e` as `match_expr` sees them: `Expr.cleanupAnnotations` of the
+/// term, then of each function part (`appFnCleanup`: a pattern's `succ` is a constant under
+/// metadata, applied).
+fn clean_spine<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, args: &mut Vec<ExprId>) -> ExprId {
+    let mut e = strip_mdata(chk, e);
+    while let ExprView::App(f, a) = chk.st.expr_view(e) {
+        args.push(a);
+        e = strip_mdata(chk, f);
+    }
+    args.reverse();
+    e
+}
+
+/// The head of `e` as `match_expr` sees it ([`clean_spine`]).
+fn clean_head<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> ExprId {
+    let mut e = strip_mdata(chk, e);
+    while let ExprView::App(f, _) = chk.st.expr_view(e) {
+        e = strip_mdata(chk, f);
+    }
+    e
+}
+
 /// What `match_expr`/`let_expr` look at (`meta := true`: assigned metavariables instantiated,
 /// metadata dropped): only the head matters to the match, so `e` is instantiated when its head
 /// is an assigned metavariable (the arguments are, when matched in turn).
 fn matched<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     let e = strip_mdata(chk, e);
-    let h = chk.st.app_head(e);
+    let h = clean_head(chk, e);
     if matches!(chk.st.expr_view(h), ExprView::MVar(_)) && chk.ctx.mctx().value(h).is_some() {
         let e = inst(chk, e);
         return strip_mdata(chk, e);
@@ -36,7 +58,7 @@ fn matched<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
 /// The head constant's name and the arguments when `e` is an application of a constant.
 fn const_app<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<(NameId, Vec<ExprId>)> {
     let mut args = Vec::new();
-    let f = chk.st.app_spine(e, &mut args);
+    let f = clean_spine(chk, e, &mut args);
     match chk.st.expr_view(f) {
         ExprView::Const(c, _) => Some((c, args)),
         _ => None,
@@ -79,7 +101,7 @@ const NAT_HEADS: [&str; 29] = [
 /// Whether `e`'s head is one of [`NAT_HEADS`]: no other head is looked at (its name is not
 /// spelled out).
 fn nat_head<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<&'static str> {
-    let ExprView::Const(c, _) = chk.st.expr_view(chk.st.app_head(e)) else {
+    let ExprView::Const(c, _) = chk.st.expr_view(clean_head(chk, e)) else {
         return None;
     };
     let heads = match C::nat_heads(chk) {
