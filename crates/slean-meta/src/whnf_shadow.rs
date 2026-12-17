@@ -2219,6 +2219,12 @@ pub fn is_def_eq(
 /// the arena's own entering and leaving).
 const NATIVE_MIN_DEPTH: u8 = 4;
 
+/// The most terms a promoted question's two sides may decode afresh (objects no earlier question
+/// on the arena decoded) before Meta answers it instead: on RecursionMatch's questions over its
+/// 324-alternative matcher (approxDepth 10 and more) decoding alone cost 1.37 s, Meta's whole
+/// answers 1.34 s.
+const NATIVE_FRESH_MAX: usize = 4096;
+
 /// Whether Meta answers `t =?= s` itself, both sides being small ([`NATIVE_MIN_DEPTH`]).
 fn small_question(t: &Expr, s: &Expr) -> bool {
     use lean_types::expr_data::ExprDataApi as _;
@@ -3119,13 +3125,19 @@ fn shadow_question_on(
     let mut t = t0;
     dec.begin(lctx.clone(), Some(mctx.clone()));
     lap(0, &mut t);
-    let Some(id) = dec.expr(&mut chk.st, input.as_obj()) else {
-        return Outcome::Skipped;
-    };
+    // A promoted question whose sides are mostly new to the arena costs more to decode than Meta
+    // takes to answer it ([`NATIVE_FRESH_MAX`]): Meta answers.
+    if let Want::Native(_) = want {
+        dec.fresh_limit = Some(NATIVE_FRESH_MAX);
+    }
     let other = match &want {
         Want::Term(out) | Want::Bool(out, _) | Want::Native(out) => out,
     };
-    let Some(rid) = dec.expr(&mut chk.st, other.as_obj()) else {
+    let sides = dec
+        .expr(&mut chk.st, input.as_obj())
+        .and_then(|id| dec.expr(&mut chk.st, other.as_obj()).map(|rid| (id, rid)));
+    dec.fresh_limit = None;
+    let Some((id, rid)) = sides else {
         return Outcome::Skipped;
     };
     lap(1, &mut t);
