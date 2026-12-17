@@ -1539,182 +1539,6 @@ static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___AT___00ARRAY_REPR___AT___00LEAN_VERSOMO
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Lean.Doc.Block.ol"));
     x_1
 });
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Lean.Doc.Block.para"));
-    x_1
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_10`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__10: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__9.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_11`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__11: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
-    let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__10.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_12`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__12: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_13`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__13: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Lean.Doc.Block.dl"));
-    x_1
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_14`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__14: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__13.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_15`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__15: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
-    let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__14.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_16`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__16: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Lean.Doc.Block.blockquote"));
-    x_1
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_17`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__17: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__16.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_18`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__18: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
-    let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__17.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_19`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__19: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Lean.Doc.Block.concat"));
-    x_1
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_2`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
-    let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__1.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_20`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__20: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__19.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_21`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__21: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
-    let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__20.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_22`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__22: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Lean.Doc.Block.other"));
-    x_1
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_23`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__23: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__22.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_24`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__24: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
-    let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__23.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_3`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Lean.Doc.Block.code"));
-    x_1
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_4`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__3.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_5`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
-    let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__4.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_6`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Lean.Doc.Block.ul"));
-    x_1
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_7`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__6.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_8`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
-    let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__7.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `Lean.Doc.instReprBlock.repr._redArg._closed_9`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRBLOCK_REPR___REDARG___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Lean.Doc.Block.ol"));
-    x_1
-});
 /// `Lean.Doc.instReprDescItem.repr._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_4.spec_10._redArg._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_DOC_INSTREPRDESCITEM_REPR___AT___00ARRAY_REPR___AT___00LEAN_DOC_INSTREPRBLOCK_REPR___AT___00ARRAY_REPR___AT___00LEAN_VERSOMODULEDOCS_INSTREPRSNIPPET_REPR_SPEC__0_SPEC__0_SPEC__4_SPEC__10___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
@@ -1762,19 +1586,6 @@ static K_L_LEAN_DOC_INSTREPRDESCITEM_REPR___AT___00ARRAY_REPR___AT___00LEAN_DOC_
 static K_L_LEAN_DOC_INSTREPRDESCITEM_REPR___AT___00ARRAY_REPR___AT___00LEAN_DOC_INSTREPRBLOCK_REPR___AT___00ARRAY_REPR___AT___00LEAN_VERSOMODULEDOCS_INSTREPRSNIPPET_REPR_SPEC__0_SPEC__0_SPEC__4_SPEC__10___REDARG___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRDESCITEM_REPR___AT___00ARRAY_REPR___AT___00LEAN_DOC_INSTREPRBLOCK_REPR___AT___00ARRAY_REPR___AT___00LEAN_VERSOMODULEDOCS_INSTREPRSNIPPET_REPR_SPEC__0_SPEC__0_SPEC__4_SPEC__10___REDARG___CLOSED__5.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Doc.instReprDescItem.repr._redArg._closed_5`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRDESCITEM_REPR___REDARG___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(","));
-    x_1
-});
-/// `Lean.Doc.instReprDescItem.repr._redArg._closed_6`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRDESCITEM_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRDESCITEM_REPR___REDARG___CLOSED__5.get().clone();
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
     x_2
 });
@@ -2118,113 +1929,6 @@ static K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___AT___00ARRAY_REPR___AT___00LEAN_DOC_
         &x_1)).as_str().chars().count() as u64));
     x_2
 });
-/// `Lean.Doc.instReprListItem.repr._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("{ "));
-    x_1
-});
-/// `Lean.Doc.instReprListItem.repr._redArg._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("contents"));
-    x_1
-});
-/// `Lean.Doc.instReprListItem.repr._redArg._closed_10`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__10: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__9.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `Lean.Doc.instReprListItem.repr._redArg._closed_11`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__11: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Doc.instReprListItem.repr._redArg._closed_12`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__12: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__8.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Doc.instReprListItem.repr._redArg._closed_2`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__1.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Doc.instReprListItem.repr._redArg._closed_3`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__2.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `Lean.Doc.instReprListItem.repr._redArg._closed_4`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" := "));
-    x_1
-});
-/// `Lean.Doc.instReprListItem.repr._redArg._closed_5`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__4.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Doc.instReprListItem.repr._redArg._closed_6`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__5.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__3.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `Lean.Doc.instReprListItem.repr._redArg._closed_7`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(12);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `Lean.Doc.instReprListItem.repr._redArg._closed_8`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" }"));
-    x_1
-});
-/// `Lean.Doc.instReprListItem.repr._redArg._closed_9`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str().chars().count() as u64));
-    x_2
-});
-/// `Lean.Doc.instReprMathMode.repr._closed_4`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRMATHMODE_REPR___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(2);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `Lean.Doc.instReprMathMode.repr._closed_5`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRMATHMODE_REPR___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
 /// `Lean.Doc.instReprPart.repr._at_.Prod.reprTuple._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_10.spec_18._redArg._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_DOC_INSTREPRPART_REPR___AT___00PROD_REPRTUPLE___AT___00PROD_REPR___AT___00ARRAY_REPR___AT___00LEAN_VERSOMODULEDOCS_INSTREPRSNIPPET_REPR_SPEC__1_SPEC__3_SPEC__10_SPEC__18___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
@@ -2327,111 +2031,6 @@ static K_L_LEAN_DOC_INSTREPRPART_REPR___AT___00PROD_REPRTUPLE___AT___00PROD_REPR
 static K_L_LEAN_DOC_INSTREPRPART_REPR___AT___00PROD_REPRTUPLE___AT___00PROD_REPR___AT___00ARRAY_REPR___AT___00LEAN_VERSOMODULEDOCS_INSTREPRSNIPPET_REPR_SPEC__1_SPEC__3_SPEC__10_SPEC__18___REDARG___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRPART_REPR___AT___00PROD_REPRTUPLE___AT___00PROD_REPR___AT___00ARRAY_REPR___AT___00LEAN_VERSOMODULEDOCS_INSTREPRSNIPPET_REPR_SPEC__1_SPEC__3_SPEC__10_SPEC__18___REDARG___CLOSED__8.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Doc.instReprPart.repr._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("title"));
-    x_1
-});
-/// `Lean.Doc.instReprPart.repr._redArg._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Doc.instReprPart.repr._redArg._closed_10`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__10: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("content"));
-    x_1
-});
-/// `Lean.Doc.instReprPart.repr._redArg._closed_11`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__11: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__10.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Doc.instReprPart.repr._redArg._closed_12`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__12: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(11);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `Lean.Doc.instReprPart.repr._redArg._closed_13`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__13: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("subParts"));
-    x_1
-});
-/// `Lean.Doc.instReprPart.repr._redArg._closed_14`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__14: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__13.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Doc.instReprPart.repr._redArg._closed_2`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__1.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `Lean.Doc.instReprPart.repr._redArg._closed_3`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRLISTITEM_REPR___REDARG___CLOSED__5.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__2.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `Lean.Doc.instReprPart.repr._redArg._closed_4`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(9);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `Lean.Doc.instReprPart.repr._redArg._closed_5`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("titleString"));
-    x_1
-});
-/// `Lean.Doc.instReprPart.repr._redArg._closed_6`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__5.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Doc.instReprPart.repr._redArg._closed_7`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(15);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `Lean.Doc.instReprPart.repr._redArg._closed_8`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("metadata"));
-    x_1
-});
-/// `Lean.Doc.instReprPart.repr._redArg._closed_9`, a closed term the lambdas read, built once.
-static K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTREPRPART_REPR___REDARG___CLOSED__8.get().clone();
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
     x_2
 });
@@ -8862,28 +8461,6 @@ static K_L_OPTION_REPR___AT___00LEAN_DOC_INSTREPRPART_REPR___AT___00PROD_REPRTUP
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
     x_2
 });
-/// `Option.repr._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_OPTION_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("none"));
-    x_1
-});
-/// `Option.repr._redArg._closed_1`, a closed term the lambdas read, built once.
-static K_L_OPTION_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_OPTION_REPR___REDARG___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Option.repr._redArg._closed_2`, a closed term the lambdas read, built once.
-static K_L_OPTION_REPR___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("some "));
-    x_1
-});
-/// `Option.repr._redArg._closed_3`, a closed term the lambdas read, built once.
-static K_L_OPTION_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_OPTION_REPR___REDARG___CLOSED__2.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
 /// `Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3._redArg._closed_0`, a closed term the lambdas read, built once.
 static K_L_PROD_REPR___AT___00ARRAY_REPR___AT___00LEAN_VERSOMODULEDOCS_INSTREPRSNIPPET_REPR_SPEC__1_SPEC__3___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
@@ -9858,8 +9435,6 @@ static K_L___PRIVATE_LEAN_TOEXPR_0__LEAN_LIST_TOEXPRAUX___AT___00LEAN_INSTTOEXPR
     x_3
 });
 lean_obj::import! {
-    fn call_l_array_comparelex_go_redarg(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj,
-        a3: lean_obj::Obj) -> u8 = "l_Array_compareLex_go___redArg";
     fn call_l_array_iseqvaux_at_00_private_lean_compiler_lcnf_basic_0_lean_compiler_lcnf_eqalt_spec_4_redarg(
         a0: &lean_obj::Obj, a1: &lean_obj::Obj,
         a2: lean_obj::Obj) -> u8 = "l_Array_isEqvAux___at___00__private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_eqAlt_spec__4___redArg";
@@ -9886,8 +9461,6 @@ lean_obj::import! {
     fn call_l_array_iseqvaux_at_00lean_parser_instbeqparsercachekey_beq_spec_1_redarg(a0: &lean_obj::Obj,
         a1: &lean_obj::Obj,
         a2: lean_obj::Obj) -> u8 = "l_Array_isEqvAux___at___00Lean_Parser_instBEqParserCacheKey_beq_spec__1___redArg";
-    fn call_l_array_iseqvaux_redarg(a0: &lean_obj::Obj, a1: &lean_obj::Obj, a2: lean_obj::Obj,
-        a3: lean_obj::Obj) -> u8 = "l_Array_isEqvAux___redArg";
     fn call_l_array_repr_at_00array_repr_at_00lean_instreprimportartifacts_repr_spec_0_spec_0(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Array_repr___at___00Array_repr___at___00Lean_instReprImportArtifacts_repr_spec__0_spec__0";
     fn call_l_array_repr_at_00lean_doc_instreprblock_repr_at_00array_repr_at_00lean_versomoduledocs_instreprsnippet_repr_spec_0_spec_0_spec_2(
@@ -9906,7 +9479,6 @@ lean_obj::import! {
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0";
     fn call_l_array_repr_at_00lean_versomoduledocs_instreprsnippet_repr_spec_1(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__1";
-    fn call_l_array_repr_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Array_repr___redArg";
     fn call_l_bitvec_repr(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_BitVec_repr";
     fn call_l_int_repr(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Int_repr";
     fn call_l_lean_array_fromjson_x3f_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsonleanileaninfoparams_fromjson_spec_0_spec_0_spec_1_spec_3(
@@ -9947,19 +9519,9 @@ lean_obj::import! {
         a0: &lean_obj::Obj) -> u64 = "l_Lean_Compiler_LCNF_instHashableSignature_hash___redArg";
     fn call_l_lean_compiler_lcnf_letvalue_ctorelim_redarg(a0: lean_obj::Obj,
         a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Compiler_LCNF_LetValue_ctorElim___redArg";
-    fn call_l_lean_doc_instbeqblock_beq_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj,
-        a3: lean_obj::Obj) -> u8 = "l_Lean_Doc_instBEqBlock_beq___redArg";
-    fn call_l_lean_doc_instbeqlistitem_beq_redarg(a0: lean_obj::Obj, a1: &lean_obj::Obj,
-        a2: &lean_obj::Obj) -> u8 = "l_Lean_Doc_instBEqListItem_beq___redArg";
-    fn call_l_lean_doc_instbeqpart_beq_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj,
-        a4: lean_obj::Obj) -> u8 = "l_Lean_Doc_instBEqPart_beq___redArg";
-    fn call_l_lean_doc_instordblock_ord_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj,
-        a3: lean_obj::Obj) -> u8 = "l_Lean_Doc_instOrdBlock_ord___redArg";
     fn call_l_lean_doc_instreprblock_repr_at_00array_repr_at_00lean_versomoduledocs_instreprsnippet_repr_spec_0_spec_0(
         a0: lean_obj::Obj,
         a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0";
-    fn call_l_lean_doc_instreprblock_repr_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj,
-        a3: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Doc_instReprBlock_repr___redArg";
     fn call_l_lean_doc_instreprdescitem_repr_at_00array_repr_at_00lean_doc_instreprblock_repr_at_00array_repr_at_00lean_versomoduledocs_instreprsnippet_repr_spec_0_spec_0_spec_4_spec_10_redarg(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Doc_instReprDescItem_repr___at___00Array_repr___at___00Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0_spec__4_spec__10___redArg";
     fn call_l_lean_doc_instreprinline_repr_at_00array_repr_at_00lean_doc_instreprblock_repr_at_00array_repr_at_00lean_versomoduledocs_instreprsnippet_repr_spec_0_spec_0_spec_2_spec_4(
@@ -9969,8 +9531,6 @@ lean_obj::import! {
         a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Doc_instReprMathMode_repr";
     fn call_l_lean_doc_instreprpart_repr_at_00prod_reprtuple_at_00prod_repr_at_00array_repr_at_00lean_versomoduledocs_instreprsnippet_repr_spec_1_spec_3_spec_10_spec_18_redarg(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Doc_instReprPart_repr___at___00Prod_reprTuple___at___00Prod_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__1_spec__3_spec__10_spec__18___redArg";
-    fn call_l_lean_doc_instreprpart_repr_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj,
-        a3: lean_obj::Obj, a4: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Doc_instReprPart_repr___redArg";
     fn call_l_lean_elab_command_structure_instdecidableeqstructfieldkind_deceq(a0: &lean_obj::Obj,
         a1: &lean_obj::Obj) -> u8 = "l_Lean_Elab_Command_Structure_instDecidableEqStructFieldKind_decEq";
     fn call_l_lean_elab_configeval_evalconfigitem_defaultonerr_redarg(a0: lean_obj::Obj, a1: &lean_obj::Obj,
@@ -10640,8 +10200,6 @@ lean_obj::import! {
     pap fn pap_l_lean_compiler_lcnf_instinhabitedsigext_aux_1_redarg_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedSigExt___aux__1___redArg___lam__3___boxed" / 1;
     pap fn pap_l_lean_doc_instbeqblock_beq_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj,
         a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instBEqBlock_beq___boxed" / 6;
-    pap fn pap_l_lean_doc_instbeqblock_beq_redarg_boxed_2(a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instBEqBlock_beq___redArg___boxed" / 4;
     pap fn pap_l_lean_doc_instbeqdescitem_beq_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj,
         a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instBEqDescItem_beq___boxed" / 6;
     pap fn pap_l_lean_doc_instbeqinline_beq_boxed_2(a0: lean_obj::Obj,
@@ -10651,12 +10209,8 @@ lean_obj::import! {
     pap fn pap_l_lean_doc_instbeqpart_beq_boxed_6(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj,
         a3: lean_obj::Obj, a4: lean_obj::Obj,
         a5: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instBEqPart_beq___boxed" / 8;
-    pap fn pap_l_lean_doc_instbeqpart_beq_redarg_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instBEqPart_beq___redArg___boxed" / 5;
     pap fn pap_l_lean_doc_instordblock_ord_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj,
         a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instOrdBlock_ord___boxed" / 6;
-    pap fn pap_l_lean_doc_instordblock_ord_redarg_boxed_2(a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instOrdBlock_ord___redArg___boxed" / 4;
     pap fn pap_l_lean_doc_instorddescitem_ord_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj,
         a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instOrdDescItem_ord___boxed" / 6;
     pap fn pap_l_lean_doc_instordinline_ord_boxed_2(a0: lean_obj::Obj,
@@ -10666,12 +10220,8 @@ lean_obj::import! {
     pap fn pap_l_lean_doc_instordpart_ord_boxed_6(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj,
         a3: lean_obj::Obj, a4: lean_obj::Obj,
         a5: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instOrdPart_ord___boxed" / 8;
-    pap fn pap_l_lean_doc_instordpart_ord_redarg_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instOrdPart_ord___redArg___boxed" / 5;
     pap fn pap_l_lean_doc_instreprblock_repr_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj,
         a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instReprBlock_repr___boxed" / 6;
-    pap fn pap_l_lean_doc_instreprblock_repr_redarg_boxed_2(a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instReprBlock_repr___redArg___boxed" / 4;
     pap fn pap_l_lean_doc_instreprdescitem_repr_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj,
         a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instReprDescItem_repr___boxed" / 6;
     pap fn pap_l_lean_doc_instreprinline_repr_boxed_2(a0: lean_obj::Obj,
@@ -10681,8 +10231,6 @@ lean_obj::import! {
     pap fn pap_l_lean_doc_instreprpart_repr_boxed_6(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj,
         a3: lean_obj::Obj, a4: lean_obj::Obj,
         a5: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instReprPart_repr___boxed" / 8;
-    pap fn pap_l_lean_doc_instreprpart_repr_redarg_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instReprPart_repr___redArg___boxed" / 5;
     pap fn pap_l_lean_elab_configeval_evalterm_evalnatstx_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_EvalTerm_evalNatStx___boxed" / 8;
     pap fn pap_l_lean_elab_configeval_foldconfigm_at_00lean_elab_configeval_evalconfigitem_setconfig_spec_0_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_foldConfigM___at___00Lean_Elab_ConfigEval_EvalConfigItem_setConfig_spec__0___redArg___lam__0" / 2;
     pap fn pap_l_lean_html_syntax_instbeqattrvalview_beq_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instBEqAttrValView_beq___boxed" / 2;

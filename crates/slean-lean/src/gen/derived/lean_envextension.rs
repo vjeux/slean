@@ -20,57 +20,42 @@ pub fn lean_inst_inhabited_map_declaration_extension_default() -> lean_obj::Obj 
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDMAPDECLARATIONEXTENSION_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
+/// `Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_1`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_1", boxed)]
+pub fn lean_inst_inhabited_map_declaration_extension_default_red_arg_lam_1(x_1: &lean_obj::Obj,
+        _x_2: &lean_obj::Obj) -> lean_obj::Obj {
+    x_1.clone()
+}
+/// `Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_2`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_2", boxed)]
+pub fn lean_inst_inhabited_map_declaration_extension_default_red_arg_lam_2(_x_1: &lean_obj::Obj,
+        _x_2: &lean_obj::Obj) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = K_L_LEAN_INSTINHABITEDMAPDECLARATIONEXTENSION_DEFAULT___REDARG___LAM__2___CLOSED__1.get().clone();
+    x_3
+}
+/// `Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_0`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_0",
+    world,
+    boxed
+)]
+pub fn lean_inst_inhabited_map_declaration_extension_default_red_arg_lam_0(_x_1: &lean_obj::Obj,
+        _x_2: &lean_obj::Obj) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LEAN_SIMPLEPERSISTENTENVEXTENSION_INSTINHABITED___AUX__1___REDARG___LAM__0___CLOSED__1.get().clone();
+    let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_4.clone()], 0).finish();
+    x_5
+}
+/// `Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_3`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_3", boxed)]
+pub fn lean_inst_inhabited_map_declaration_extension_default_red_arg_lam_3(_x_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    x_2
+}
 /// `Lean.SimplePersistentEnvExtension.instInhabited`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export("Lean.SimplePersistentEnvExtension.instInhabited", erased = [0, 1], boxed, red_arg(void), red_arg_boxed, types(x2 = "&lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_simple_persistent_env_extension_inst_inhabited<A3: lean_obj::Value>(_x_3: &A3) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = K_L_LEAN_SIMPLEPERSISTENTENVEXTENSION_INSTINHABITED___CLOSED__0.get().clone();
     x_4
-}
-/// `Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_0`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export(
-    "Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_0",
-    world,
-    boxed,
-    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
-)]
-pub fn lean_inst_inhabited_map_declaration_extension_default_red_arg_lam_0<A1: lean_obj::Value, A2: lean_obj::Value>(
-        _x_1: &A1, _x_2: &A2) -> lean_obj::Obj {
-    let x_4: lean_obj::Obj = K_L_LEAN_SIMPLEPERSISTENTENVEXTENSION_INSTINHABITED___AUX__1___REDARG___LAM__0___CLOSED__1.get().clone();
-    let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_4.clone()], 0).finish();
-    x_5
-}
-/// `Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_1`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export(
-    "Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_1",
-    boxed,
-    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
-)]
-pub fn lean_inst_inhabited_map_declaration_extension_default_red_arg_lam_1<A1: lean_obj::Value, A2: lean_obj::Value>(
-        x_1: &A1, _x_2: &A2) -> lean_obj::Obj {
-    let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
-    x_1.clone()
-}
-/// `Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_2`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export(
-    "Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_2",
-    boxed,
-    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
-)]
-pub fn lean_inst_inhabited_map_declaration_extension_default_red_arg_lam_2<A1: lean_obj::Value, A2: lean_obj::Value>(
-        _x_1: &A1, _x_2: &A2) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = K_L_LEAN_INSTINHABITEDMAPDECLARATIONEXTENSION_DEFAULT___REDARG___LAM__2___CLOSED__1.get().clone();
-    x_3
-}
-/// `Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_3`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export(
-    "Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_3",
-    boxed,
-    types(x0 = "&lean_obj::Obj")
-)]
-pub fn lean_inst_inhabited_map_declaration_extension_default_red_arg_lam_3<A1: lean_obj::Value>(
-        _x_1: &A1) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    x_2
 }
 /// `Lean.SimplePersistentEnvExtension.instInhabited._aux_1._redArg._lam_0`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(

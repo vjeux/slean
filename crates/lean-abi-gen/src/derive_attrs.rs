@@ -92,6 +92,9 @@ const HAND_BASE: &[(&str, &[&str])] = &[
         "lean::data::lsp::internal::ImportInfo",
         &["ToJson", "FromJson"],
     ),
+    // Their `Dynamic`'s type name (Lean/DocString/Extension.lean).
+    ("lean::doc_string::extension::ElabInline", &["Repr"]),
+    ("lean::doc_string::extension::ElabBlock", &["Repr"]),
     ("lean::setup::Plugin", &["FromJson"]),
     (
         "lean_std::time::date_time::DateTime",
@@ -817,6 +820,13 @@ impl TypeDb {
     /// over a scalar has none: its view is the scalar's Rust type.
     fn trivial_shape(&self, ind: &Inductive) -> Option<Shape> {
         let tr = self.trivial.get(&ind.name)?;
+        // A generic one-field structure (`ListItem α`): its constructor's one field over the
+        // type parameters, as a generic structure's.
+        let g = self.type_params(ind);
+        if !g.is_empty() {
+            let cv = self.ctor_view(ind, &tr.ctor, &g);
+            return (cv.fields.len() == 1).then_some(Shape::Structure(cv));
+        }
         let (fname, ty, getter) = self.trivial_field(ind)?;
         getter.as_ref()?;
         let mut cv = self.ctor_view(ind, &tr.ctor, &[]);
@@ -1507,9 +1517,10 @@ impl TypeDb {
                 args,
                 trivial: true,
             } => {
-                // A hand-written base's generic type (`Std.HashMap α β`): its arguments too.
+                // A generic type's application (`ListItem (Block i b)`, a hand-written base's
+                // `Std.HashMap α β`): its arguments too.
                 (args.is_empty()
-                    || (hand_base(class, path)
+                    || ((ok.contains(path) || hand_base(class, path))
                         && args
                             .iter()
                             .enumerate()

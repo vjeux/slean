@@ -570,6 +570,7 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
                     borrowed: o.borrowed.iter().any(|c| c == class),
                     inst_fn: !o.no_inst.iter().any(|c| c == class),
                     structure: (matches!(item, syn::Item::Struct(_)) || head.structure)
+                        && !recursive(item)
                         && !o.no_red.iter().any(|c| c == class),
                     no_red: o.no_red.iter().any(|c| c == class),
                 },
@@ -600,6 +601,7 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
                 .map_or(0, |(_, n)| *n),
             raw: is_raw(&head.lean),
             structure: (matches!(item, syn::Item::Struct(_)) || head.structure)
+                && !recursive(item)
                 && !o.no_red.iter().any(|c| c == class),
             // An empty structure is an enumeration of one variant in Rust.
             fieldless: match item {
@@ -1207,6 +1209,47 @@ struct Cx<'a> {
     /// Each leading `extra` parameter's representation when an enumeration passed as its index,
     /// whether it is a scalar, and whether it is borrowed (`extra(C = [..])`).
     extra_abi: Vec<(Option<&'static str>, bool, bool)>,
+}
+
+/// Whether a field of `item` holds `item`'s own type (a recursive type: Lean's deriving handler
+/// writes its `Repr` as an auxiliary function that hands the precedence down).
+fn recursive(item: &syn::Item) -> bool {
+    let (ident, fields): (&Ident, Vec<&syn::Field>) = match item {
+        syn::Item::Struct(s) => (&s.ident, s.fields.iter().collect()),
+        syn::Item::Enum(e) => (
+            &e.ident,
+            e.variants.iter().flat_map(|v| v.fields.iter()).collect(),
+        ),
+        _ => return false,
+    };
+    // The type named unqualified (`Part<T0, T1, T2>`): another module's type of the same name is
+    // a path (`crate::init::prelude::Syntax`).
+    fn mentions(t: TokenStream, ident: &Ident) -> bool {
+        let mut after_colon = false;
+        for tt in t {
+            match tt {
+                proc_macro2::TokenTree::Ident(i) => {
+                    if i == *ident && !after_colon {
+                        return true;
+                    }
+                    after_colon = false;
+                }
+                proc_macro2::TokenTree::Group(g) => {
+                    if mentions(g.stream(), ident) {
+                        return true;
+                    }
+                    after_colon = false;
+                }
+                proc_macro2::TokenTree::Punct(p) => after_colon = p.as_char() == ':',
+                proc_macro2::TokenTree::Literal(_) => after_colon = false,
+            }
+        }
+        false
+    }
+    fields.iter().any(|f| {
+        let ty = &f.ty;
+        mentions(quote!(#ty), ident)
+    })
 }
 
 /// A representation's name as a static string (`u8`), as [`Param`] keeps it.

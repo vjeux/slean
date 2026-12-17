@@ -2566,7 +2566,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::doc_string::formatter::{"_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind"};
     derived ::lean_types::lean::doc_string::markdown::{"Lean.Doc.MarkdownM.InlineCtx", "Lean.Doc.MdRendererState"};
     derived ::lean_types::lean::doc_string::parser::{"Lean.Doc.Parser.BlockCtxt", "Lean.Doc.Parser.ListStyle", "Lean.Doc.Parser.OrderedListType", "Lean.Doc.Parser.UnorderedListType"};
-    derived ::lean_types::lean::doc_string::types::{"Lean.Doc.Block", "Lean.Doc.DescItem", "Lean.Doc.Inline", "Lean.Doc.MathMode"};
+    derived ::lean_types::lean::doc_string::types::{"Lean.Doc.Block", "Lean.Doc.DescItem", "Lean.Doc.Inline", "Lean.Doc.ListItem", "Lean.Doc.MathMode", "Lean.Doc.Part"};
     derived ::lean_types::lean::doc_string::view::{"Lean.Doc.ArgValView", "Lean.Doc.ArgView", "Lean.Doc.BlockView", "Lean.Doc.InlineView", "Lean.Doc.LinkTargetView", "Lean.Doc.ParaView", "Lean.Doc.TextView"};
     derived ::lean_types::lean::elab::app::{"Lean.Elab.Term.ElabElimInfo", "Lean.Elab.Term.LValResolution"};
     derived ::lean_types::lean::elab::arg::{"Lean.Elab.Term.Arg", "Lean.Elab.Term.NamedArg"};

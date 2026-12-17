@@ -565,6 +565,7 @@ pub struct OrElse<T0> {
 }
 
 #[lean_obj::lean_struct("PLift", ctor = "PLift.up", trivial)]
+#[derive(LeanDecidableEq)]
 pub struct PLift<T0> {
     down: T0,
 }
@@ -614,6 +615,7 @@ pub struct Subtype<T0, T1> {
 }
 
 #[lean_obj::lean_struct("ULift", ctor = "ULift.up", trivial)]
+#[derive(LeanDecidableEq)]
 pub struct ULift<T0> {
     down: T0,
 }

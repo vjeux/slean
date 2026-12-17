@@ -672,6 +672,57 @@ impl ToJson for ParameterInformationLabel {
         }
     }
 }
+use crate::lean::doc_string::extension::{ElabBlock, ElabBlockView, ElabInline, ElabInlineView};
+/// `instance : Repr ElabInline`/`ElabBlock` (Lean/DocString/Extension.lean), the precedence
+/// unread: `.custom val` as `"<T>.custom" ++ .line ++ "(.mk " ++ repr val.typeName ++ " _)"`
+/// (a `Dynamic`'s type name, the first of its pair: Init/Dynamic.lean), `.deferred index` as
+/// `"<T>.deferred" ++ .line ++ repr index`, each grouped.
+fn repr_elab<R: ReprRt>(
+    ty: &str,
+    custom: Option<&lean_obj::Obj>,
+    deferred: Option<&Nat>,
+) -> Format {
+    use crate::derive::group;
+    use crate::init::data::format::basic::FormatApi as _;
+    match (custom, deferred) {
+        (Some(val), _) => {
+            let name = <crate::Prod<Name, lean_obj::Obj> as lean_obj::Value>::cast_ref(val)
+                .fst()
+                .clone();
+            group(app(
+                app(
+                    app(
+                        app(text(&format!("{ty}.custom")), Format::line()),
+                        text("(.mk "),
+                    ),
+                    name.repr_prec::<R>(0),
+                ),
+                text(" _)"),
+            ))
+        }
+        (None, Some(index)) => group(app(
+            app(text(&format!("{ty}.deferred")), Format::line()),
+            index.repr_prec::<R>(0),
+        )),
+        (None, None) => unreachable!("a constructor"),
+    }
+}
+impl Repr for ElabInline {
+    fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
+        match self.view() {
+            ElabInlineView::Custom { val } => repr_elab::<R>("ElabInline", Some(&val), None),
+            ElabInlineView::Deferred { index } => repr_elab::<R>("ElabInline", None, Some(&index)),
+        }
+    }
+}
+impl Repr for ElabBlock {
+    fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
+        match self.view() {
+            ElabBlockView::Custom { val } => repr_elab::<R>("ElabBlock", Some(&val), None),
+            ElabBlockView::Deferred { index } => repr_elab::<R>("ElabBlock", None, Some(&index)),
+        }
+    }
+}
 use crate::lean::data::lsp::internal::{ImportInfo, ImportInfoApi};
 /// `instance : ToJson ImportInfo` (Lean/Data/Lsp/Internal.lean): the array
 /// `#[module, isPrivate, isAll, isMeta]`.

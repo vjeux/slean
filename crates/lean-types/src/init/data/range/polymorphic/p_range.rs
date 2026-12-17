@@ -11,6 +11,7 @@ pub struct Rcc<T0> {
 }
 
 #[lean_obj::lean_struct("Std.Rci", trivial)]
+#[derive(LeanDecidableEq)]
 pub struct Rci<T0> {
     lower: T0,
 }
@@ -24,6 +25,7 @@ pub struct Rco<T0> {
 }
 
 #[lean_obj::lean_struct("Std.Ric", trivial)]
+#[derive(LeanDecidableEq)]
 pub struct Ric<T0> {
     upper: T0,
 }
@@ -37,6 +39,7 @@ pub enum Rii<T0> {
 }
 
 #[lean_obj::lean_struct("Std.Rio", trivial)]
+#[derive(LeanDecidableEq)]
 pub struct Rio<T0> {
     upper: T0,
 }
@@ -50,6 +53,7 @@ pub struct Roc<T0> {
 }
 
 #[lean_obj::lean_struct("Std.Roi", trivial)]
+#[derive(LeanDecidableEq)]
 pub struct Roi<T0> {
     lower: T0,
 }
