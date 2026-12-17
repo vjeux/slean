@@ -1893,7 +1893,9 @@ pub(crate) fn write_section(
             l.trim()
         ));
     }
-    if derived != old.table.derived {
+    // Only the derived section names them: another generator's section (the generated
+    // constants') leaves the table's `derived` entries as they are.
+    if begin == crate::abi_gen::DERIVED_SECTION.begin && derived != old.table.derived {
         edit_table(dir, |t| t.derived = derived)?;
     }
     let body: String = body
@@ -2945,7 +2947,7 @@ mod tests {
 
     /// spec 016 FR69: an attributed crate's derived section, as abi-gen's derived writer renders
     /// it, gives its `derived ::module` lines to the crate's lean_ports! table (created when it has
-    /// none), and a stale one leaves it.
+    /// none), another generator's section (the constants') leaves them, and a stale one leaves it.
     #[test]
     fn a_derived_line_goes_to_the_table() {
         let root = std::env::temp_dir().join(format!("lean-dsec-{}", std::process::id()));
@@ -2971,6 +2973,22 @@ mod tests {
             lib.contains("lean_obj::lean_ports! {\n    derived ::lean_types::lean::message;\n}\n"),
             "{lib}"
         );
+        let old = scan(&dir).unwrap();
+        assert_eq!(old.table.derived, ["::lean_types::lean::message"]);
+        // The constants' section names no derived module, and keeps the table's.
+        let constants = format!(
+            "{}\n{}\n",
+            crate::abi_gen::CONSTANTS_BEGIN,
+            crate::abi_gen::CONSTANTS_END
+        );
+        write_section(
+            &dir,
+            &constants,
+            crate::abi_gen::CONSTANTS_BEGIN,
+            crate::abi_gen::CONSTANTS_END,
+            &old,
+        )
+        .unwrap();
         let old = scan(&dir).unwrap();
         assert_eq!(old.table.derived, ["::lean_types::lean::message"]);
         write_section(&dir, &section(""), sec.begin, sec.end, &old).unwrap();
