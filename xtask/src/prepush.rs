@@ -931,4 +931,20 @@ mod tests {
         assert!(clean_index("R  crates/a/src/x.rs -> crates/b/src/x.rs\n").is_err());
         assert!(clean_index(" M Cargo.lock\n").is_err());
     }
+
+    /// spec 004 FR34: slean-lean's library has no unit-test, benchmark or doctest target, so the
+    /// build's `cargo check --all-targets` type-checks it once; its tests are integration tests.
+    #[test]
+    fn the_lean_crate_has_no_unit_test_target() {
+        let root = crate::util::repo_root().join("crates/slean-lean");
+        let manifest = std::fs::read_to_string(root.join("Cargo.toml")).unwrap();
+        let lib = manifest
+            .split("\n[")
+            .find(|s| s.starts_with("lib]"))
+            .expect("a [lib] section");
+        for key in ["test = false", "bench = false", "doctest = false"] {
+            assert!(lib.lines().any(|l| l.trim() == key), "[lib] lacks {key}");
+        }
+        assert!(root.join("tests/unit/main.rs").is_file());
+    }
 }

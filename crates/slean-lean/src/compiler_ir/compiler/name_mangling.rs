@@ -25,7 +25,7 @@ fn push_hex(n: u32, val: u32, s: &mut String) {
 
 /// `String.mangleAux`: appends the mangled characters of `s` to `r`, a run of letters and digits
 /// copied at once (spec 015 FR34: module initializers' names are mangled at every import).
-fn mangle_aux(s: &str, r: &mut String) {
+pub fn mangle_aux(s: &str, r: &mut String) {
     let mut run = 0;
     for (i, c) in s.char_indices() {
         if c.is_ascii_alphabetic() || c.is_ascii_digit() {
@@ -396,53 +396,6 @@ pub fn demangle_q_str(s: &str) -> Option<Name> {
 #[lean_obj::lean_export("Lean.Name.demangle?", boxed)]
 pub fn name_demangle_q(s: &LString) -> LOption<Name> {
     LOption::from_option(demangle_q_str(s.as_str()))
-}
-
-#[cfg(test)]
-mod tests {
-    /// `String.mangleAux` as Lean writes it, a character at a time.
-    fn reference(s: &str) -> String {
-        let mut r = String::new();
-        for c in s.chars() {
-            if c.is_ascii_alphanumeric() {
-                r.push(c);
-            } else if c == '_' {
-                r.push_str("__");
-            } else if (c as u32) < 0x100 {
-                r.push_str(&format!("_x{:02x}", c as u32));
-            } else if (c as u32) < 0x10000 {
-                r.push_str(&format!("_u{:04x}", c as u32));
-            } else {
-                r.push_str(&format!("_U{:08x}", c as u32));
-            }
-        }
-        r
-    }
-
-    /// spec 015 FR34: mangling a string a run of letters and digits at a time gives what Lean's
-    /// `String.mangleAux` gives a character at a time: underscores, escapes of every width, and
-    /// runs at either end.
-    #[test]
-    fn mangling_by_runs_matches_lean() {
-        for s in [
-            "Lean",
-            "_closed_3",
-            "a_b__c_",
-            "x\u{ab}y",
-            "\u{3b1}\u{2081}",
-            "a\u{271d}",
-            "b'",
-            "",
-            "_",
-            "\u{1f600}z",
-            "\u{7f}\u{100}\u{ffff}\u{10000}",
-            "a.b c",
-        ] {
-            let mut r = String::from("pre");
-            super::mangle_aux(s, &mut r);
-            assert_eq!(r, format!("pre{}", reference(s)), "{s:?}");
-        }
-    }
 }
 
 /// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first

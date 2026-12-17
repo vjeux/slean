@@ -7,14 +7,6 @@ use lean_types::lean::elab::error_utils::HasOxfordStrings;
 use lean_types::prelude::*;
 use slean_lean::elab::error_utils::*;
 
-// Init is not linked: the runtime's panic path needs this symbol.
-#[unsafe(no_mangle)]
-pub extern "C" fn lean_io_eprintln(
-    _s: *mut slean_rt::lean::lean_object,
-) -> *mut slean_rt::lean::lean_object {
-    slean_rt::lean::lean_box(0)
-}
-
 /// spec 023 FR1: Nat.toOrdinal on its docstring's examples and the suffix rules.
 #[test]
 fn ordinals() {

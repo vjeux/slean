@@ -6,11 +6,6 @@
 
 #![forbid(unsafe_code)]
 
-// The unit-test binary links the runtime without Lean's compiled Init: slean-init defines the Init
-// functions the runtime calls (spec 010 FR20).
-#[cfg(test)]
-use slean_init as _;
-
 pub mod lcnf {
     pub mod alpha_eqv;
     pub mod aux_decl_cache;

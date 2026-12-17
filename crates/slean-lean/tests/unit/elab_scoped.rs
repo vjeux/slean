@@ -4,14 +4,6 @@ use lean_obj::closure::Closure;
 use lean_obj::{LString, Obj, Value};
 use slean_lean::elab::scoped::scoped_fn;
 
-// Init is not linked: the runtime's panic path needs this symbol.
-#[unsafe(no_mangle)]
-pub extern "C" fn lean_io_eprintln(
-    _s: *mut slean_rt::lean::lean_object,
-) -> *mut slean_rt::lean::lean_object {
-    slean_rt::lean::lean_box(0)
-}
-
 /// spec 003 FR13: a scoped closure runs its Rust closure (Lean values and all) while its guard
 /// lives, and may build and run scoped closures of its own.
 #[test]
@@ -38,12 +30,13 @@ fn scoped_closure_runs_while_its_guard_lives() {
     assert_eq!(LString::cast_ref(&r).as_str(), "cc!");
 }
 
-/// Runs the ignored test `child` of this binary in a child process: it must abort (a panic inside a
-/// closure Lean calls cannot unwind through the C ABI) with `message` on its standard error.
+/// Runs the ignored test `child` of this module in a child process of the test binary (tests/unit,
+/// where this file is the module `elab_scoped`): it must abort (a panic inside a closure Lean calls
+/// cannot unwind through the C ABI) with `message` on its standard error.
 fn child_aborts_with(child: &str, message: &str) {
     let out = std::process::Command::new(std::env::current_exe().expect("the test binary"))
         .args([
-            child,
+            &format!("elab_scoped::{child}"),
             "--exact",
             "--ignored",
             "--nocapture",

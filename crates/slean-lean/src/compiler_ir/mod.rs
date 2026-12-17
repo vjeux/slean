@@ -9,11 +9,6 @@
 
 #![forbid(unsafe_code)]
 
-// The unit-test binary links the runtime without Lean's compiled Init: slean-init defines the Init
-// functions the runtime calls (spec 010 FR20).
-#[cfg(test)]
-use slean_init as _;
-
 pub mod compiler {
     pub mod borrowed_annotation;
     pub mod c_simp_attr;

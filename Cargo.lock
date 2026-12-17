@@ -1411,6 +1411,7 @@ dependencies = [
  "slean-cadical",
  "slean-config",
  "slean-db",
+ "slean-frontend",
  "slean-hash",
  "slean-init",
  "slean-kernel",

@@ -1117,24 +1117,3 @@ pub fn parse_logged(cmd: &CommandParsedSnapshot) -> bool {
     let log = cmd.to_snapshot().diagnostics().msg_log();
     log.reported().view().size != &Nat::small(0) || log.unreported().view().size != &Nat::small(0)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// spec 030 FR24: a later message showing the file's number of lines (or one off) declines an
-    /// edit that moves lines; other numbers do not.
-    #[test]
-    fn messages_counting_the_files_lines_are_seen() {
-        let text = "a\nb\nc\nd\n";
-        assert!(shows_line_count("This file is 4 lines long", text));
-        assert!(shows_line_count("5 lines", text));
-        assert!(shows_line_count("f.lean:9:0: info: 3", text));
-        // `FileMap.positions.size`: the 4 line breaks, the start and the end.
-        assert!(shows_line_count("6 lines", text));
-        assert!(!shows_line_count("7 lines", text));
-        assert!(!shows_line_count("This file is 40 lines long", text));
-        assert!(!shows_line_count("x14 lines", text));
-        assert!(!shows_line_count("no numbers here", text));
-    }
-}

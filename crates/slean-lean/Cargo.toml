@@ -6,6 +6,14 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+# spec 004 FR34: no unit-test, benchmark or doctest target: `cargo check --all-targets` (pre-push, the
+# lander) type-checks this crate once, not a second time with `cfg(test)` (as a test or a benchmark)
+# for its unit tests, which are integration tests in tests/unit.
+[lib]
+test = false
+doctest = false
+bench = false
+
 [dependencies]
 blake3 = { workspace = true }
 lean-calls = { path = "../lean-calls" }
@@ -43,3 +51,12 @@ nix = { workspace = true, features = ["signal"] }
 [dev-dependencies]
 slean-rt = { path = "../slean-rt", features = ["abi"] }
 slean-rt-core = { path = "../slean-rt-core", features = ["abi"] }
+# The C entries the crate's ports import and the binary links from the crates above this one
+# (`lean_instantiate_expr_mvars`, `lean_eval_const`, `slean_import_image_*`, ...): the frontend
+# brings them all (its `cpp` ports, slean-ir's capi, slean-image).
+slean-frontend = { path = "../slean-frontend" }
+
+[features]
+# tests/unit (spec 004 FR34) links the runtime as slean's binary does (`lean_profileit` and the
+# executable's other entries): `cargo test -p slean-lean --features test-runtime`.
+test-runtime = ["slean-rt/lean-lib"]

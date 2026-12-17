@@ -59,7 +59,7 @@ pub fn mode() -> Mode {
 }
 
 /// [`mode`] on the default Lean version or not, with `SLEAN_DEBUG=lazy-import-check` or not.
-fn mode_of(default_version: bool, check: bool) -> Mode {
+pub fn mode_of(default_version: bool, check: bool) -> Mode {
     if !default_version {
         Mode::Off
     } else if check {
@@ -72,17 +72,17 @@ fn mode_of(default_version: bool, check: bool) -> Mode {
 /// Extension indices that may hold a lazy state, one bit each (extensions past the last word are
 /// never made lazy).
 const WORDS: usize = 64;
-static LAZY: [AtomicU64; WORDS] = [const { AtomicU64::new(0) }; WORDS];
+pub static LAZY: [AtomicU64; WORDS] = [const { AtomicU64::new(0) }; WORDS];
 
 /// Extension indices whose `exportEntriesFn` reads only the state's local entries (both
 /// constructors' default: the entries added since the import), one bit each.
-static EXPORT_LOCAL: [AtomicU64; WORDS] = [const { AtomicU64::new(0) }; WORDS];
+pub static EXPORT_LOCAL: [AtomicU64; WORDS] = [const { AtomicU64::new(0) }; WORDS];
 
-fn bit(bits: &[AtomicU64; WORDS], idx: usize) -> bool {
+pub fn bit(bits: &[AtomicU64; WORDS], idx: usize) -> bool {
     idx < WORDS * 64 && bits[idx / 64].load(Ordering::Relaxed) & (1 << (idx % 64)) != 0
 }
 
-fn set_bit(bits: &[AtomicU64; WORDS], idx: usize) -> bool {
+pub fn set_bit(bits: &[AtomicU64; WORDS], idx: usize) -> bool {
     if idx >= WORDS * 64 {
         return false;
     }
@@ -241,13 +241,13 @@ pub fn unmodified_export_state(idx: usize, s: &Obj, mk_initial: &Obj) -> Option<
 // `activateScoped`, `modifyState`; nothing else in Lean reads it), and each forces it first.
 
 /// Extension indices of the pure scoped extensions, whose top state's `state` may be a thunk.
-static LAZY_SCOPED: [AtomicU64; WORDS] = [const { AtomicU64::new(0) }; WORDS];
+pub static LAZY_SCOPED: [AtomicU64; WORDS] = [const { AtomicU64::new(0) }; WORDS];
 
 /// The names of the pure scoped extensions (unique: registration refuses a name used twice): the
 /// writes that see only a descriptor check its name. Not its address: a descriptor an import image
 /// holds (the closures of an extension registered by an `[init]` declaration) is another object
 /// than the one this process registered.
-fn lazy_descrs() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
+pub fn lazy_descrs() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
     static D: OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> = OnceLock::new();
     D.get_or_init(Default::default)
 }
@@ -405,20 +405,6 @@ pub fn force_all(
     n
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{Mode, mode_of};
-
-    /// spec 017 FR23: the lazy imported states are on for the default Lean version, checked with
-    /// `SLEAN_DEBUG=lazy-import-check`, and off on another version.
-    #[test]
-    fn lazy_import_mode() {
-        assert_eq!(mode_of(true, false), Mode::On);
-        assert_eq!(mode_of(true, true), Mode::Check);
-        assert_eq!(mode_of(false, true), Mode::Off);
-    }
-}
-
 // ----- spec 011 FR19: this registry in an import image's initializers' state -----
 //
 // The registration ports of the pure constructors write the bitsets and names above when an
@@ -445,7 +431,7 @@ fn participate() {
 
 /// The three bitsets' words (`LAZY`, `EXPORT_LOCAL`, `LAZY_SCOPED`, little-endian), then the pure
 /// scoped extensions' names, sorted (a count, then each name's length and bytes).
-fn save_state() -> Vec<u8> {
+pub fn save_state() -> Vec<u8> {
     let mut out = Vec::with_capacity(3 * WORDS * 8 + 256);
     for bits in [&LAZY, &EXPORT_LOCAL, &LAZY_SCOPED] {
         for w in bits {
@@ -469,7 +455,7 @@ fn save_state() -> Vec<u8> {
 
 /// [`save_state`]'s bytes put back, added to what this process's builtin registrations set; false
 /// (nothing changed) for bytes it did not write.
-fn restore_state(b: &[u8]) -> bool {
+pub fn restore_state(b: &[u8]) -> bool {
     let Some((bits, mut rest)) = b.split_at_checked(3 * WORDS * 8) else {
         return false;
     };
@@ -518,35 +504,4 @@ pub(crate) fn take_u32(b: &mut &[u8]) -> Option<usize> {
     let mut w = [0u8; 4];
     w.copy_from_slice(n);
     Some(u32::from_le_bytes(w) as usize)
-}
-
-#[cfg(test)]
-mod participant_tests {
-    use super::*;
-
-    /// spec 011 FR19: the registry's saved state puts back what it held (bits and names), and
-    /// bytes it did not write are refused, nothing changed.
-    #[test]
-    fn the_lazy_import_registry_round_trips_through_its_saved_state() {
-        set_bit(&LAZY, 3);
-        set_bit(&EXPORT_LOCAL, 70);
-        set_bit(&LAZY_SCOPED, 4095);
-        lazy_descrs()
-            .lock()
-            .unwrap()
-            .insert("participantTest".to_owned());
-        let saved = save_state();
-        LAZY[0].fetch_and(!(1 << 3), Ordering::Relaxed);
-        EXPORT_LOCAL[1].fetch_and(!(1 << 6), Ordering::Relaxed);
-        LAZY_SCOPED[63].fetch_and(!(1 << 63), Ordering::Relaxed);
-        lazy_descrs().lock().unwrap().remove("participantTest");
-        assert!(!restore_state(&saved[..saved.len() - 1]), "a cut state");
-        assert!(!bit(&LAZY, 3), "a refused state changes nothing");
-        let mut longer = saved.clone();
-        longer.push(0);
-        assert!(!restore_state(&longer), "trailing bytes");
-        assert!(restore_state(&saved));
-        assert!(bit(&LAZY, 3) && bit(&EXPORT_LOCAL, 70) && bit(&LAZY_SCOPED, 4095));
-        assert!(lazy_descrs().lock().unwrap().contains("participantTest"));
-    }
 }

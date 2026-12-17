@@ -75,8 +75,8 @@ thread_local! {
 /// The proof-term cache's part of this thread's elaboration session
 /// ([`crate::session::ElabSession`]).
 #[derive(Default)]
-pub(crate) struct Session {
-    pub(crate) hits: std::cell::Cell<u64>,
+pub struct Session {
+    pub hits: std::cell::Cell<u64>,
     pre_split: std::cell::Cell<(u128, u128)>,
 }
 

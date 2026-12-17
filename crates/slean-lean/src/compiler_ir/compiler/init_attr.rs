@@ -23,7 +23,7 @@ fn is_name1(n: &Name, c: &str) -> bool {
 }
 
 /// The module names of `SLEAN_INTERNAL_NATIVE_IMPORTS`' file, one per line (spec 015 FR21).
-fn parse_native_imports(text: &str) -> std::collections::HashSet<String> {
+pub fn parse_native_imports(text: &str) -> std::collections::HashSet<String> {
     text.lines()
         .map(str::trim)
         .filter(|l| !l.is_empty())
@@ -804,18 +804,4 @@ pub fn run_init_attrs(
 lean_obj::global! {
     /// `interpretedModInits : IO.Ref NameSet` (this module's own; its initFn is ported above).
     pub static INTERPRETED_MOD_INITS: Obj = "l_Lean_interpretedModInits";
-}
-
-#[cfg(test)]
-mod native_import_tests {
-    /// spec 015 FR21: `SLEAN_INTERNAL_NATIVE_IMPORTS`' file lists module names one per line, blank lines and
-    /// surrounding spaces ignored.
-    #[test]
-    fn native_imports_are_read_one_module_per_line() {
-        let s = super::parse_native_imports("Foo.Baz\n\n  Lib.Base \nLib\n");
-        let mut v: Vec<&str> = s.iter().map(String::as_str).collect();
-        v.sort_unstable();
-        assert_eq!(v, ["Foo.Baz", "Lib", "Lib.Base"]);
-        assert!(super::parse_native_imports("").is_empty());
-    }
 }

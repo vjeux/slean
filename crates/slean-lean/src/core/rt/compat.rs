@@ -285,7 +285,7 @@ pub fn pp_context_run_meta_m<T: Value>(
 /// `Name.isImplementationDetail`, checking `"__"` prefix, not hygienic `inst._@._hyg.N`;
 /// spec 036 FR4).
 #[inline]
-pub(crate) fn v435_root_segment_is_impl_detail(root: &str) -> bool {
+pub fn v435_root_segment_is_impl_detail(root: &str) -> bool {
     root.starts_with("__")
 }
 
@@ -373,20 +373,4 @@ pub fn file_uri_to_path_q(
     uri: &lean_obj::LString,
 ) -> lean_types::Option<lean_types::init::system::file_path::FilePath> {
     lean_calls::init::system::uri::file_uri_to_path_q(uri.clone()) // lean-calls: spec 036 FR4 (multi-version compat)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::v435_root_segment_is_impl_detail;
-
-    /// spec 036 FR4: `LocalDeclKind.ofBinderName` on <= v4.35 treats root `"__"` names as
-    /// `implDetail` while keeping hygienic `inst` / `_x` binders as `default`.
-    #[test]
-    fn local_decl_kind_distinguishes_impl_detail_from_hygienic() {
-        assert!(v435_root_segment_is_impl_detail("__do_lift"));
-        assert!(v435_root_segment_is_impl_detail("__x"));
-        assert!(!v435_root_segment_is_impl_detail("inst"));
-        assert!(!v435_root_segment_is_impl_detail("_x"));
-        assert!(!v435_root_segment_is_impl_detail(""));
-    }
 }

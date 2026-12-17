@@ -245,7 +245,13 @@ pub const UNIT_TEST_FEATURES: &[(&str, &str)] = &[
     ("slean-rt-core", "abi"),
     // its lib tests (the AOT library's among them) link Lean's runtime
     ("slean-driver", "slean-runtime"),
+    // tests/unit links the runtime as slean's binary does
+    ("slean-lean", "test-runtime"),
 ];
+
+/// spec 004 FR34: crates whose library has no unit-test target, and the integration test that holds
+/// their unit tests, which the gate runs instead of `--lib`.
+pub const UNIT_TEST_TARGETS: &[(&str, &str)] = &[("slean-lean", "unit")];
 
 /// spec 004 FR2: the unit tests of the touched crates (`cargo test -p … --lib`; xtask with its own
 /// profile).
@@ -260,7 +266,16 @@ pub fn lib_test_runs(crates: &[&String]) -> Vec<Vec<String>> {
         .iter()
         .filter(|c| !UNIT_TESTS_UNLINKED.iter().any(|(n, _)| *n == c.as_str()))
         .map(|c| {
-            let mut run = vec!["test".into(), "--lib".into(), "-p".into(), c.to_string()];
+            let mut run = match UNIT_TEST_TARGETS.iter().find(|(n, _)| *n == c.as_str()) {
+                Some((_, t)) => vec![
+                    "test".into(),
+                    "-p".into(),
+                    c.to_string(),
+                    "--test".into(),
+                    t.to_string(),
+                ],
+                None => vec!["test".into(), "--lib".into(), "-p".into(), c.to_string()],
+            };
             if let Some((_, f)) = UNIT_TEST_FEATURES.iter().find(|(n, _)| *n == c.as_str()) {
                 run.extend(["--features".into(), f.to_string()]);
             }
@@ -558,6 +573,25 @@ mod tests {
                 "slean-rt-core",
                 "--features",
                 "abi"
+            ])]
+        );
+    }
+
+    /// spec 004 FR34: slean-lean's unit tests are its integration test `unit` (its library has
+    /// no unit-test target), run with the runtime feature they link with.
+    #[test]
+    fn the_lean_crate_s_unit_tests_run_as_its_unit_target() {
+        let lean = "slean-lean".to_string();
+        assert_eq!(
+            lib_test_runs(&[&lean]),
+            [v(&[
+                "test",
+                "-p",
+                "slean-lean",
+                "--test",
+                "unit",
+                "--features",
+                "test-runtime"
             ])]
         );
     }

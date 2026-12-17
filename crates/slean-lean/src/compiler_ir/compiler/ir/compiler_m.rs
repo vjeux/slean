@@ -193,7 +193,7 @@ fn find_ir_entry<'a>(ir: &'a LArray<Decl>, decl_name: &Name) -> Option<&'a Decl>
 /// spec 019 FR9: the declaration named `decl_name` in `decls` (sorted by `Name.quickLt`, so by name
 /// hash first), `hashes` holding each one's name hash in order: the run of equal hash holds it if
 /// any, and only its names are compared (`Name.beq`), as `findAtSorted?` finds it.
-fn find_by_hashes<'a>(
+pub fn find_by_hashes<'a>(
     hashes: &[u64],
     decls: &'a LArray<Decl>,
     decl_name: &Name,
@@ -781,84 +781,4 @@ lean_obj::import! {
 /// ports above this crate.
 fn is_boxed_name(name: &Name) -> bool {
     matches!(name.view(), NameView::Str { str, .. } if str.as_str() == "_boxed")
-}
-
-#[cfg(test)]
-mod find_by_hashes_tests {
-    use super::{find_at_sorted_q_ref, find_by_hashes};
-    use crate::compiler_ir::compiler::ir::basic::decl_name_ref;
-    use lean_containers::Key as _;
-    use lean_containers::name::quick_cmp;
-    use lean_obj::{LArray, LString, Nat, Obj, Value};
-    use lean_types::init::prelude::Name;
-    use lean_types::lean::compiler::ir::basic::{
-        Decl, DeclApi, DeclInfo, DeclInfoApi, FnBody, FnBodyApi, IRType, IRTypeApi,
-    };
-    use lean_types::{Option as LOption, OptionApi};
-
-    /// `Name.anonymous` (`lean_box(0)`), without Init's compiled `Name.anonymous`, which a unit test
-    /// binary doesn't link.
-    fn anon() -> Name {
-        Name::from_obj(Obj::boxed(0))
-    }
-
-    fn decl(n: &Name) -> Decl {
-        let info = DeclInfo::mk(LOption::none(), Nat::from_u64(0), Nat::from_u64(0));
-        Decl::fdecl(
-            n.clone(),
-            LArray::new(),
-            IRType::object(),
-            FnBody::unreachable(),
-            info,
-        )
-    }
-
-    fn name(s: &str) -> Name {
-        lean_types::computed::name_str(anon(), LString::new(s))
-    }
-
-    /// A `Name.str` whose cached hash is `h`, not its own: distinct names of one hash.
-    fn name_with_hash(s: &str, h: u64) -> Name {
-        Name::from_obj(
-            Obj::new_ctor(1, [anon().into_obj(), LString::new(s).into_obj()], 8)
-                .u64(0, h)
-                .finish(),
-        )
-    }
-
-    /// The declarations sorted as Lean stores a module's IR entries (`declLt`: `Name.quickLt`),
-    /// and the column of their names' hashes.
-    fn sorted(names: &[Name]) -> (LArray<Decl>, Vec<u64>) {
-        let mut ds: Vec<Decl> = names.iter().map(decl).collect();
-        ds.sort_by(|a, b| quick_cmp(decl_name_ref(a), decl_name_ref(b)));
-        let hashes = ds.iter().map(|d| decl_name_ref(d).key_hash()).collect();
-        (LArray::from_vec(ds), hashes)
-    }
-
-    fn same(a: Option<&Decl>, b: Option<&Decl>) -> bool {
-        match (a, b) {
-            (Some(a), Some(b)) => a.as_obj().ptr_eq(b.as_obj()),
-            (None, None) => true,
-            _ => false,
-        }
-    }
-
-    /// spec 019 FR9: the search by hashes finds what `findAtSorted?` finds: every declaration,
-    /// none for an absent name, and in a run of names of one hash the one of that name.
-    #[test]
-    fn a_search_by_hashes_finds_what_find_at_sorted_finds() {
-        let mut names: Vec<Name> = (0..300).map(|i| name(&format!("decl{i}"))).collect();
-        let h = name("decl7").key_hash();
-        names.extend((0..3).map(|i| name_with_hash(&format!("twin{i}"), h)));
-        let (decls, hashes) = sorted(&names);
-        for n in &names {
-            let found = find_by_hashes(&hashes, &decls, n);
-            assert!(found.is_some(), "{n:?}");
-            assert!(same(found, find_at_sorted_q_ref(&decls, n)), "{n:?}");
-        }
-        for n in [name("absent"), name("decl300"), name_with_hash("twin3", h)] {
-            assert!(find_by_hashes(&hashes, &decls, &n).is_none());
-            assert!(find_at_sorted_q_ref(&decls, &n).is_none());
-        }
-    }
 }

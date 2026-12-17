@@ -90,13 +90,13 @@ fn work() -> u64 {
 /// and doubles while terms keep evicting each other, up to 1 MiB. A thread's table was 1 MiB from
 /// its first use, whose pages faulting in as terms landed all over it were 3-5% of a Mathlib
 /// build's page faults (kernel-perf, Dec 16).
-const MIN_COST_SLOTS: usize = 1 << 10;
-const MAX_COST_SLOTS: usize = 1 << 16;
+pub const MIN_COST_SLOTS: usize = 1 << 10;
+pub const MAX_COST_SLOTS: usize = 1 << 16;
 
 /// The cost table and the evictions since it last grew.
 #[derive(Default)]
-struct Costs {
-    slots: Vec<(u64, u64)>,
+pub struct Costs {
+    pub slots: Vec<(u64, u64)>,
     evictions: usize,
 }
 
@@ -104,14 +104,15 @@ struct Costs {
 /// reduced: a term first seen, or last seen cheap, is reduced with no bookkeeping beyond this, so
 /// that the memo costs nothing where it cannot pay (a call's bookkeeping holds its term, which also
 /// costs the term's in-place updates).
-const COSTS: crate::session::Field<RefCell<Costs>> = crate::session::Field(|s| &s.whnf_memo.costs);
+pub const COSTS: crate::session::Field<RefCell<Costs>> =
+    crate::session::Field(|s| &s.whnf_memo.costs);
 
-fn cost_slot(data: u64, len: usize) -> usize {
+pub fn cost_slot(data: u64, len: usize) -> usize {
     ((data ^ (data >> 29) ^ (data >> 47)) as usize) & (len - 1)
 }
 
 /// The heartbeats `data`'s term took last, if this thread saw it.
-fn known_cost(data: u64) -> Option<u64> {
+pub fn known_cost(data: u64) -> Option<u64> {
     COSTS.with(|c| {
         let c = c.borrow();
         if c.slots.is_empty() {
@@ -122,7 +123,7 @@ fn known_cost(data: u64) -> Option<u64> {
     })
 }
 
-fn note_cost(data: u64, cost: u64) {
+pub fn note_cost(data: u64, cost: u64) {
     COSTS.with(|c| {
         let mut c = c.borrow_mut();
         if c.slots.is_empty() {
@@ -1337,37 +1338,4 @@ pub fn is_def_eq(
     }
     dump();
     r
-}
-
-#[cfg(test)]
-mod cost_table_tests {
-    use super::*;
-
-    /// spec 027 FR12: the cost table starts small, keeps what it was told while terms do not evict
-    /// each other, and doubles (keeping its entries) once evictions pass half its slots, up to its
-    /// largest size.
-    #[test]
-    fn the_cost_table_grows_with_evictions() {
-        let len = || COSTS.with(|c| c.borrow().slots.len());
-        assert_eq!(known_cost(7), None);
-        note_cost(7, 70);
-        assert_eq!(len(), MIN_COST_SLOTS);
-        assert_eq!(known_cost(7), Some(70));
-        // Terms landing on 7's slot evict each other: past half the slots, the table doubles.
-        let colliding: Vec<u64> = (1..u64::MAX)
-            .map(|k| 7 + k * MIN_COST_SLOTS as u64 * 64)
-            .filter(|&d| cost_slot(d, MIN_COST_SLOTS) == cost_slot(7, MIN_COST_SLOTS))
-            .take(MIN_COST_SLOTS / 2 + 2)
-            .collect();
-        for &d in &colliding {
-            note_cost(d, 1);
-        }
-        assert!(len() > MIN_COST_SLOTS, "the table grew");
-        let last = *colliding.last().unwrap();
-        assert_eq!(known_cost(last), Some(1), "an entry kept across growth");
-        for d in 0..(4 * MAX_COST_SLOTS as u64) {
-            note_cost(d.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1, 2);
-        }
-        assert_eq!(len(), MAX_COST_SLOTS, "never past the largest size");
-    }
 }

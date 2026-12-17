@@ -1497,7 +1497,7 @@ fn pack_import_args(
 }
 
 /// A key of an import's arguments: equal arguments give equal keys (a hash of their values).
-fn import_key(
+pub fn import_key(
     imports: &LArray<Import>,
     opts: &Options,
     trust_level: u32,
@@ -1587,7 +1587,7 @@ fn module_files(env: &LeanEnvironment) -> Vec<(Box<[u8]>, Option<slean_olean::ar
 
 /// The frozen import of these arguments, unless a module's file changed since (then dropped):
 /// with a fresh map of realized constants, the one mutable part an import makes.
-fn frozen_get(key: u64) -> Option<LeanEnvironment> {
+pub fn frozen_get(key: u64) -> Option<LeanEnvironment> {
     let mut frozen = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
     let k = frozen.iter().position(|f| f.key == key)?;
     // every region's file is the one the import read (a changed file is another)
@@ -1722,60 +1722,6 @@ pub fn preload_import(args: Obj) -> Result<bool, IoError> {
     // of Mathlib's here would hold gigabytes no worker reads). Kept by the import (Tier 1).
     env.as_obj().freeze_persistent();
     Ok(true)
-}
-
-#[cfg(test)]
-mod frozen_import_tests {
-    use super::*;
-
-    fn imports(module: &str) -> LArray<Import> {
-        use lean_types::lean::setup::ImportApi as _;
-        LArray::from_vec(vec![Import::mk(
-            Name::str(Name::anonymous(), LString::new(module)),
-            false,
-            true,
-            false,
-        )])
-    }
-
-    /// `Options` (a `KVMap`) is its list of entries: no entry, or `pp := "x"`
-    /// (`DataValue.ofString`, constructor 0).
-    fn opts(set: bool) -> Options {
-        if !set {
-            return Options::from_obj(Obj::boxed(0));
-        }
-        let v = Obj::new_ctor(0, [LString::new("x").into_obj()], 0).finish();
-        let entry = Prod::<Name, Obj>::new(Name::str(Name::anonymous(), LString::new("pp")), v);
-        Options::from_obj(lean_types::List::from_vec(vec![entry.into_obj()]).into_obj())
-    }
-
-    /// spec 042 FR2: the key of an import is its arguments' values: equal arguments built apart
-    /// give the same key (a worker's import and the zygote's of the same header meet), and another
-    /// module, option, trust level, import level or search path another key.
-    #[test]
-    fn frozen_imports_are_keyed_by_the_arguments_values() {
-        let key = |m: &str, set: bool, trust: u32, level: u8, sp: &[String]| {
-            import_key(
-                &imports(m),
-                &opts(set),
-                trust,
-                &LArray::new(),
-                true,
-                level,
-                &Obj::boxed(0),
-                sp,
-            )
-        };
-        let k = key("Mathlib", true, 0, 2, &[]);
-        assert_eq!(k, key("Mathlib", true, 0, 2, &[]));
-        assert_ne!(k, key("Lean", true, 0, 2, &[]));
-        assert_ne!(k, key("Mathlib", false, 0, 2, &[]));
-        assert_ne!(k, key("Mathlib", true, 1024, 2, &[]));
-        assert_ne!(k, key("Mathlib", true, 0, 1, &[]));
-        assert_ne!(k, key("Mathlib", true, 0, 2, &["/lib".to_string()]));
-        // Nothing frozen in this process: no import is taken from the cache.
-        assert!(frozen_get(k).is_none());
-    }
 }
 
 /// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first

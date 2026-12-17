@@ -27,7 +27,7 @@ pub struct ElabSession {
     pub(crate) whnf_memo: crate::meta::whnf_memo::Session,
     pub(crate) whnf: crate::meta::whnf::Session,
     pub(crate) offset: crate::meta::offset::Session,
-    pub(crate) proof_cache: crate::elab::proof_cache::Session,
+    pub proof_cache: crate::elab::proof_cache::Session,
     pub(crate) info_tree_batch: crate::elab::info_tree::batch::Session,
     pub(crate) info_summary: crate::elab::linter::info_summary::Session,
     pub(crate) delab_memo: crate::pp::delab_memo::Session,
@@ -37,17 +37,17 @@ pub struct ElabSession {
 thread_local! {
     static SESSION: ElabSession = ElabSession::default();
     /// How many [`ElabSession::run`] calls are running on this thread: only the outermost resets.
-    static DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    pub static DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 /// One part of this thread's session, read like the thread-local it replaces
 /// (`FIELD.with(|x| …)`): a constant that names where the part lies in the session.
-pub(crate) struct Field<T: 'static>(pub(crate) fn(&ElabSession) -> &T);
+pub struct Field<T: 'static>(pub fn(&ElabSession) -> &T);
 
 impl<T: 'static> Field<T> {
     /// `f` on this thread's part.
     #[inline]
-    pub(crate) fn with<R>(&self, f: impl FnOnce(&T) -> R) -> R {
+    pub fn with<R>(&self, f: impl FnOnce(&T) -> R) -> R {
         SESSION.with(|s| f((self.0)(s)))
     }
 }
@@ -98,37 +98,4 @@ fn reset() {
 /// Replaces a cell's value with its default (the part's reset).
 pub(crate) fn clear<T: Default>(c: &RefCell<T>) {
     drop(c.replace(T::default()));
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// spec 006 FR13: a session's state is reset when the outermost `run` begins and ends, and a
-    /// nested `run` keeps the enclosing session's.
-    #[test]
-    fn sessions_start_and_end_clean() {
-        const HITS: Field<std::cell::Cell<u64>> = Field(|s| &s.proof_cache.hits);
-        HITS.with(|h| h.set(5));
-        ElabSession::run(|| {
-            assert_eq!(HITS.with(|h| h.get()), 0, "a session starts clean");
-            HITS.with(|h| h.set(7));
-            ElabSession::run(|| assert_eq!(HITS.with(|h| h.get()), 7, "nested: the same session"));
-            assert_eq!(HITS.with(|h| h.get()), 7);
-        });
-        assert_eq!(HITS.with(|h| h.get()), 0, "and ends clean");
-        let r = std::panic::catch_unwind(|| {
-            ElabSession::run(|| {
-                HITS.with(|h| h.set(9));
-                panic!("unwinding");
-            })
-        });
-        assert!(r.is_err());
-        assert_eq!(
-            HITS.with(|h| h.get()),
-            0,
-            "an unwinding session ends clean too"
-        );
-        assert_eq!(DEPTH.with(|d| d.get()), 0);
-    }
 }
