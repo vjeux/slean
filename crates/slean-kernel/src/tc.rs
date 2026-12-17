@@ -1581,7 +1581,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let r = self.infer_uncached(e, node, infer_only);
         self.depth -= 1;
         let r = r?;
-        if cacheable {
+        if cacheable && self.ctx.caches_reliable() {
             self.infer_cache[infer_only as usize].insert(e.raw(), r);
         }
         Ok(r)
@@ -1955,7 +1955,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let r = self.whnf_core_uncached(e, cheap_rec, cheap_proj);
         self.depth -= 1;
         let (r, cache) = r?;
-        if cacheable && cache && !cheap_rec && !cheap_proj {
+        if cacheable && cache && !cheap_rec && !cheap_proj && self.ctx.caches_reliable() {
             self.whnf_core_cache.insert(e.raw(), r);
         }
         Ok(r)
@@ -2075,7 +2075,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let r = self.whnf_loop(e);
         self.depth -= 1;
         let r = r?;
-        if cacheable {
+        if cacheable && self.ctx.caches_reliable() {
             self.whnf_cache.insert(e.raw(), r);
         }
         Ok(r)
@@ -3246,7 +3246,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                         if self.levels_def_eq(lt, ls) && self.is_def_eq_args(*t_n, *s_n)? {
                             return Ok(Status::Equal);
                         }
-                        if self.cacheable_pair(*t_n, *s_n) {
+                        if self.cacheable_pair(*t_n, *s_n) && self.ctx.caches_reliable() {
                             self.failure.insert(pair_key(*t_n, *s_n));
                         }
                     }
@@ -3457,7 +3457,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let r = self.is_def_eq_core(t, s);
         self.depth -= 1;
         let r = r?;
-        if r && self.cacheable_pair(t, s) {
+        if r && self.cacheable_pair(t, s) && self.ctx.caches_reliable() {
             self.success.insert(pair_key(t, s));
         }
         Ok(r)

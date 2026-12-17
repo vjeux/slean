@@ -119,6 +119,14 @@ pub trait ReduceCtx: Sized {
         self.zeta_delta()
     }
 
+    /// Whether a reduction, type or definitional equality fact may be cached now: a context
+    /// whose `let` variables' values have metavariables answers `false` once one was unfolded
+    /// (what it reduced to depends on their assignments, which change).
+    #[inline(always)]
+    fn caches_reliable(&self) -> bool {
+        true
+    }
+
     /// A reduction of the application `e`, whose head `whnf_core` left unchanged and is no
     /// `fun`, that the context knows and the kernel does not (Meta's matchers, auxiliary
     /// definitions, delayed assignments), tried before the recursor and quotient rules.

@@ -363,8 +363,12 @@ struct MetaCtx {
     zeta_delta_set:
         lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>,
     /// Whether a variable of Meta's local context reduces to its value
-    /// ([`slean_kernel::ctx::ReduceCtx::zeta_delta_fvar`]), by number.
-    zeta_fvars: RefCell<FxHashMap<u32, bool>>,
+    /// ([`slean_kernel::ctx::ReduceCtx::zeta_delta_fvar`]), and whether that value has
+    /// metavariables, by number.
+    zeta_fvars: RefCell<FxHashMap<u32, (bool, bool)>>,
+    /// A `let` variable whose value has metavariables was unfolded: no reduction fact is cached
+    /// for the rest of the question ([`slean_kernel::ctx::ReduceCtx::caches_reliable`]).
+    mvar_lets: Cell<bool>,
     /// `_sunfold` bodies at universe levels, decoded ([`MetaCtx`]'s `delta`).
     sunfold_values: RefCell<FxHashMap<(NameId, slean_term::LevelsId), ExprId>>,
     /// This file's constants the session loaded, with the objects they were decoded from
@@ -952,28 +956,51 @@ impl ReduceCtx for MetaCtx {
             return self.zeta_delta;
         }
         let k = fv.0 & !FOREIGN_FVAR;
-        if let Some(&b) = self.zeta_fvars.borrow().get(&k) {
-            return b;
-        }
-        let b = match self.fvar_objs.get(k as usize) {
-            Some(o) => {
-                let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(o);
-                match self.lctx.fvar_id_to_decl().find(id) {
-                    Some(d) => match d.view() {
-                        LocalDeclView::Ldecl { nondep: false, .. } => {
-                            self.zeta_delta
-                                || slean_data::vocab::local_context::is_implementation_detail(d)
-                                || crate::imports::fvar_id_set_contains(&self.zeta_delta_set, id)
+        let known = self.zeta_fvars.borrow().get(&k).copied();
+        let (b, mvars) = match known {
+            Some(x) => x,
+            None => {
+                let x = match self.fvar_objs.get(k as usize) {
+                    Some(o) => {
+                        let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(o);
+                        match self.lctx.fvar_id_to_decl().find(id) {
+                            Some(d) => match d.view() {
+                                LocalDeclView::Ldecl {
+                                    nondep: false,
+                                    value,
+                                    ..
+                                } => (
+                                    self.zeta_delta
+                                        || slean_data::vocab::local_context::is_implementation_detail(
+                                            d,
+                                        )
+                                        || crate::imports::fvar_id_set_contains(
+                                            &self.zeta_delta_set,
+                                            id,
+                                        ),
+                                    value.has_expr_mvar(),
+                                ),
+                                _ => (false, false),
+                            },
+                            None => (self.zeta_delta, true),
                         }
-                        _ => false,
-                    },
-                    None => self.zeta_delta,
-                }
+                    }
+                    None => (self.zeta_delta, true),
+                };
+                self.zeta_fvars.borrow_mut().insert(k, x);
+                x
             }
-            None => self.zeta_delta,
         };
-        self.zeta_fvars.borrow_mut().insert(k, b);
+        // Its value's metavariables may be assigned later in the question: what it reduces to
+        // is cached no more ([`slean_kernel::ctx::ReduceCtx::caches_reliable`]).
+        if b && mvars {
+            self.mvar_lets.set(true);
+        }
         b
+    }
+
+    fn caches_reliable(&self) -> bool {
+        !self.mvar_lets.get()
     }
 
     fn foreign_local_decl(&self, fv: FVarId) -> Option<LocalDecl> {
@@ -2565,6 +2592,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         imported: RefCell::new(ImportedMemo::default()),
         zeta_delta_set: m.context().zeta_delta_set().clone(),
         zeta_fvars: RefCell::new(FxHashMap::default()),
+        mvar_lets: Cell::new(false),
         session_locals: RefCell::new(FxHashMap::default()),
         cache_sets: Vec::new(),
         synth: None,
