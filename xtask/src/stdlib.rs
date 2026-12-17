@@ -1170,8 +1170,8 @@ fn pure_rust_link_flags(linker: Linker) -> Vec<String> {
     tail
 }
 
-/// spec 004 FR31, spec 035 DEC-9: writes `out/link-args.txt` and `out/ported.txt` for a pure-Rust
-/// (`--no-stock`) link of `slean` with zero stock Lean archives, zero C, and zero `.ir`.
+/// spec 004 FR31, spec 035 DEC-9: writes `out/link-args.txt` for a pure-Rust (`--no-stock`) link of
+/// `slean` with zero stock Lean archives, zero C, and zero `.ir`.
 fn write_pure_rust_link_args(
     args: &Args,
     out: &Path,
@@ -1208,7 +1208,6 @@ fn write_pure_rust_link_args(
     lines.extend(noop_initializer_args(Linker::host(), &syms, out)?);
     let link_file = out.join("link-args.txt");
     write_if_changed(&link_file, &(lines.join("\n") + "\n"))?;
-    write_if_changed(&out.join("ported.txt"), "")?;
     Ok(link_file)
 }
 
@@ -2277,7 +2276,6 @@ mod tests {
         let args = Args::parse(std::iter::empty(), &[]).unwrap();
         let link = write_pure_rust_link_args(&args, &tmp, &BTreeSet::new()).unwrap();
         assert_eq!(link, tmp.join("link-args.txt"));
-        assert!(tmp.join("ported.txt").is_file());
         let text = std::fs::read_to_string(&link).unwrap();
         assert!(
             !text.contains(".a"),

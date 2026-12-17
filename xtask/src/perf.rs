@@ -72,10 +72,6 @@ struct PerfArgs {
     /// The oracle's work directory (default: $SLEAN_ORACLE_DIR, or ~/.cache/slean-oracle).
     #[arg(long)]
     work_dir: Option<PathBuf>,
-    /// Don't compute the measured slean's port progress (it reads the git history of every
-    /// ported module).
-    #[arg(long)]
-    no_port_progress: bool,
 }
 
 fn git(args: &[&str]) -> String {
@@ -201,7 +197,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if !git(&["status", "--porcelain", "--untracked-files=no"]).is_empty() {
         commit.push_str("-dirty");
     }
-    let mut report = perf::measure_sides(
+    let report = perf::measure_sides(
         &ctx,
         &items,
         a.runs,
@@ -209,42 +205,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         perf::describe_machine(a.machine_id),
         !a.slean_only,
     )?;
-    // Port progress of the measured slean (the share of Lean's implementation in Rust).
-    // (`--no-port-progress`: skipped; it reads the git history of every ported module.)
-    if let Some(sl) = ctx.slean.as_ref().filter(|_| !a.no_port_progress) {
-        let src = work.join("src").join("lean4");
-        slean_oracle::fetch::git_checkout(
-            corpora::lean_tests::URL,
-            corpora::lean_tests::REV,
-            &src,
-            &work.join("logs"),
-        )?;
-        let sizes = slean_oracle::porting::implementation_modules(&src.join("src"))?;
-        let mut p = slean_oracle::porting::progress_of(&sizes, &sl.bin)?;
-        // The porting rate per agent over the last 24 hours.
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs() as i64)
-            .unwrap_or(0);
-        let since = now - 24 * 3600;
-        let entries = slean_oracle::porting::port_entries(&sl.bin)?;
-        let modules: Vec<String> = entries
-            .iter()
-            .filter(|e| e.switchable())
-            .map(|e| e.module.clone())
-            .collect();
-        let starts = slean_oracle::porting::port_start_times(&repo_root(), &modules);
-        p.rates = slean_oracle::porting::owner_rates(
-            &sizes,
-            &entries,
-            &starts,
-            &|m| crate::owners::owner(m).to_string(),
-            since,
-            now,
-        );
-        p.rate_hours = 24.0;
-        report.port = Some(p);
-    }
     ctx.save_file_hashes()?;
     let dir = repo_root().join("perf");
     let results = dir.join("results");

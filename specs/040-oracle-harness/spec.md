@@ -29,7 +29,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 - **FR10 — Parallel, reported in order.** Items MUST run in parallel and be reported in the corpus's order, whatever order they finish in.
 - **FR11 — Reproducible edit sequences.** The edit corpus MUST generate the same edit sequences from the same seed and compare messages independently of progress output and of the order of concurrent messages.
 - **FR12 — Coverage selection (retired Dec 16 2026).** *(review)* The coverage build that recorded which compiled Lean functions each test enters is deleted with Lean's compiled C (vjeux, Dec 16: "Delete everything that's not live"), and with it `cargo xtask oracle coverage`, its index and `--affected`/`--affected-by`.
-- **FR13 — Port progress from code.** The share of Lean's implementation ported MUST be computed from the code lines (no comments or blank lines) of the modules slean reports as ported, partial ports by their share of entry points.
+- **FR13 — Port progress from code (retired Dec 16 2026).** *(review)* The port-progress scoreboard (`cargo xtask oracle port-progress`, `cargo xtask perf`'s port section, `slean --slean-ported`) is deleted: since spec 002 FR28/FR29 the binary links no compiled Lean code, so `slean --slean-ported` reported nothing.
 - **FR14 — Module items replay Lake.** Module items MUST recompile each module with the command line and setup file Lake used for it, read from Lake's own trace.
 - **FR15 — lean-bench items.** Each lean-bench program MUST become items named after the program, with its theorems listed for the kernel's re-check.
 - **FR16 — Performance reports.** Reported ratios MUST be geometric means over the items both sides were measured on, with dates in UTC.
@@ -88,7 +88,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR10 | `results_keep_the_input_order` | unit |
 | FR11 | `sequences_are_reproducible`; `messages_ignore_progress_and_order`; `oracle edits` | unit, integration |
 | FR12 | `review: retired with the coverage build (Dec 16 2026)` | review |
-| FR13 | `counts_code_lines`; `areas_and_shares`; `oracle port-progress` | unit |
+| FR13 | `review: retired with the port-progress scoreboard (Dec 16 2026)` | review |
 | FR14 | `trace_commands_are_parsed`; `oracle mathlib-modules` | unit, corpus |
 | FR15 | `examples_get_names`; `kernel_recheck_lists_theorems`; `oracle lean-bench` | unit, integration |
 | FR16 | `geometric_means`; `dates`; `xtask perf` | unit |

@@ -130,9 +130,3 @@ pub mod types_startup;
 pub mod util;
 pub mod var_rename;
 pub mod var_rename_insts;
-
-/// The ports that still forward some entry points to the original: (module, real Rust entry
-/// points, required ones), for `slean --slean-ported`.
-pub fn port_status() -> Vec<(&'static str, usize, usize)> {
-    Vec::new()
-}

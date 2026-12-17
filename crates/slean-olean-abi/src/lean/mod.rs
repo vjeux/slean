@@ -2,12 +2,6 @@
 //! slean-env) and of slean-core's test entry points, referenced from the binary so the linker
 //! keeps them.
 
-/// Per old-style ported module: (module, real Rust entry points, required entry points). Every
-/// port of this track is on `export!` (slean-env), whose coverage the scoreboard reads.
-pub fn port_status() -> Vec<(&'static str, usize, usize)> {
-    Vec::new()
-}
-
 /// Every entry point of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
     let mut v = Vec::new();

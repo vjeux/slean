@@ -776,7 +776,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .iter()
         .map(|c| c.name().to_string())
         .chain(
-            ["coverage", "port-progress", "list", "diff", "diff-builds"]
+            ["coverage", "list", "diff", "diff-builds"]
                 .into_iter()
                 .map(String::from),
         )

@@ -7,7 +7,7 @@ use slean_oracle::corpus::{Ctx, Mode, Status};
 use slean_oracle::report::Report;
 use slean_oracle::slean::Slean;
 use slean_oracle::toolchain::Reference;
-use slean_oracle::{fetch, process, run};
+use slean_oracle::{process, run};
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str =
@@ -107,10 +107,6 @@ struct OracleArgs {
     /// libraries), so a variant that silently did nothing cannot pass.
     #[arg(long)]
     variant_log: Option<String>,
-    /// `port-progress`: count ports begun at or after this time (unix seconds) in the
-    /// per-agent porting rate (default: 24 hours ago).
-    #[arg(long)]
-    rate_since: Option<i64>,
     /// Only run the reference (and check it against the corpus's own expectations).
     #[arg(long)]
     reference_only: bool,
@@ -430,50 +426,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         } else {
             Err("the builds differ".into())
         };
-    }
-    if a.corpus == "port-progress" {
-        // The share of Lean's implementation that slean replaced with Rust.
-        let src = work.join("src").join("lean4");
-        fetch::git_checkout(
-            corpora::lean_tests::URL,
-            corpora::lean_tests::REV,
-            &src,
-            &work.join("logs"),
-        )?;
-        let sizes = slean_oracle::porting::implementation_modules(&src.join("src"))?;
-        let bin = match a.slean.clone() {
-            Some(p) => p,
-            None => build_slean()?,
-        };
-        let p = slean_oracle::porting::progress_of(&sizes, &bin)?;
-        println!("{}", slean_oracle::porting::table(&p));
-        // The porting rate per agent: ports begun since `--rate-since` (default: 24 hours ago).
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs() as i64)
-            .unwrap_or(0);
-        let since = a.rate_since.unwrap_or(now - 24 * 3600);
-        let entries = slean_oracle::porting::port_entries(&bin)?;
-        let modules: Vec<String> = entries
-            .iter()
-            .filter(|e| e.switchable())
-            .map(|e| e.module.clone())
-            .collect();
-        let starts = slean_oracle::porting::port_start_times(&repo_root(), &modules);
-        let rates = slean_oracle::porting::owner_rates(
-            &sizes,
-            &entries,
-            &starts,
-            &|m| crate::owners::owner(m).to_string(),
-            since,
-            now,
-        );
-        println!(
-            "Porting rate by agent (a port counts from the first commit naming its module; partial ports by their share of real entry points; {:.1} hours):\n\n{}",
-            (now - since) as f64 / 3600.0,
-            slean_oracle::porting::rate_table(&rates, &format!("unix {since}"))
-        );
-        return Ok(());
     }
     let corpus_name = a.corpus.as_str();
     let corpus = corpora::by_name(corpus_name).ok_or_else(|| {

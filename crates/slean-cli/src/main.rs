@@ -1,16 +1,12 @@
 //! The `slean` binary: the toolchain's `bin/lean` and, through links to it, its other tools
 //! (spec 004 FR26). Everything it does is the driver's ([`slean_driver::main`]); this package
-//! holds only what a binary must, its global allocator, and reads the link arguments (its build
-//! script), so a relink compiles nothing but this file.
+//! holds only what a binary must, its global allocator, and its link (its build script), so a
+//! relink compiles nothing but this file.
 
 #![forbid(unsafe_code)]
 
-/// The modules of Lean's implementation and whether a Rust port replaces each, written beside
-/// the link arguments (`slean --slean-ported`).
-const PORTED: &str = include_str!(concat!(env!("OUT_DIR"), "/ported.txt"));
-
 fn main() {
-    slean_driver::main(PORTED)
+    slean_driver::main()
 }
 
 /// spec 035 FR10: the setup a program linked against slean's `libleanshared` (this binary's link as

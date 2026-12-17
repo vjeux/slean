@@ -112,15 +112,6 @@ fn started_as_repl(args: &[std::ffi::OsString]) -> bool {
         .is_some_and(|p| slean_rt::io::tool_named(p, &["repl"]).is_some())
 }
 
-/// The modules of Lean's implementation and whether a Rust port replaces each (`module\tported`
-/// lines), as the binary's link arguments recorded them: [`main`]'s argument.
-static PORTED: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
-
-/// [`PORTED`], empty before [`main`] sets it.
-fn ported_txt() -> &'static str {
-    PORTED.get().copied().unwrap_or("")
-}
-
 /// spec 035 FR10: what a program linked against slean's `libleanshared` needs of [`main`]'s setup
 /// before Lean runs in it (slean's `lean_initialize` calls it through the binary's export
 /// `slean_library_setup`): the Lean core in place, the module lookups of a store-held core, the
@@ -171,10 +162,8 @@ fn shim_objects(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// The `slean` binary's `main` (the multi-call `lean`, spec 004 FR26): `ported` is the binary's
-/// `ported.txt`.
-pub fn main(ported: &'static str) {
-    let _ = PORTED.set(ported);
+/// The `slean` binary's `main` (the multi-call `lean`, spec 004 FR26).
+pub fn main() {
     // spec 010 FR38: glibc's heap tuned before anything allocates much
     slean_rt::alloc::tune_system_heap();
     // spec 035 FR8: a release whose Lean core is a store writes it into lib/lean on its first run,
@@ -268,33 +257,6 @@ pub fn main(ported: &'static str) {
                     1
                 }
             });
-        }
-        Some("--slean-ported") => {
-            // One JSON line per module of Lean's implementation (not `Init`/`Std`): whether a
-            // Rust port replaces its compiled code (written by `cargo xtask slean`). A port that
-            // still forwards some entry points to the original is not `ported`; its line counts
-            // the real Rust entry points and the required ones.
-            let status: std::collections::HashMap<&str, (usize, usize)> =
-                slean_olean_abi::lean::port_status()
-                    .into_iter()
-                    .chain(slean_lean::grind::port_status())
-                    .map(|(m, real, required)| (m, (real, required)))
-                    .collect();
-            for line in ported_txt().lines() {
-                if let Some((module, ported)) = line.split_once('\t') {
-                    match status.get(module) {
-                        Some(&(real, required)) => println!(
-                            "{{\"module\": \"{module}\", \"ported\": {}, \"real\": {real}, \"required\": {required}}}",
-                            ported == "1" && real == required
-                        ),
-                        None => println!(
-                            "{{\"module\": \"{module}\", \"ported\": {}}}",
-                            ported == "1"
-                        ),
-                    }
-                }
-            }
-            return;
         }
         Some("check") => {
             let rest: Vec<String> = args[2..]

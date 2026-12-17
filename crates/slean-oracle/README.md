@@ -119,15 +119,11 @@ core programs, the runtime track's `#hb` probe, and test files for ported code i
   (each item's slean processes log to a `SLEAN_LOG=image` file of their own: an item that saved an
   image must hit it when run again), each compared with the reference and with
   images off.
-- `port-progress --rate-since <unix>`: the share of Lean's implementation ported, and per agent
-  the ports, Lean code lines ported and lines per hour since that time (a port counts from the
-  first commit naming its module; partial ports by their share of real entry points). The perf
-  README's port section shows the last 24 hours.
 
 ## Rust ports of Lean's implementation
 
 slean replaces Lean's Lean-written implementation module by module. The oracle
-checks each port on its own and counts what is ported:
+checks each port on its own:
 - `--rust <all|none|modules>` runs slean with exactly those ports switched in
   (`SLEAN_RUST`); `--rust each` runs the corpus once with every port off, then once per port
   alone, and lists each port's regressions against the run with every port off (any
@@ -135,11 +131,7 @@ checks each port on its own and counts what is ported:
 - `--rust-check <all|modules>` runs the Lean original and the Rust port side by side at
   every call (`SLEAN_RUST_CHECK`) and reports the mismatches by module and function (any
   mismatch fails); `--crosscheck` does the same for the C++ replacements
-  (`SLEAN_CROSSCHECK`, which aborts on the first difference);
-- `cargo xtask oracle port-progress` prints the share of Lean's implementation (the lean4
-  sources outside `Init` and `Std`, 210,446 code lines in 1,424 modules at v4.36.0) that
-  `slean --slean-ported` reports as replaced, by area; `cargo xtask perf` records it with each
-  run in [`perf/`](../../perf).
+  (`SLEAN_CROSSCHECK`, which aborts on the first difference).
 
 ## What slean must do for the oracle
 

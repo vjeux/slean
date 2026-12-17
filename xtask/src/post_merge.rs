@@ -1425,7 +1425,6 @@ fn perf_measure(root: &Path, items: &[String]) -> Result<PerfMeasure, String> {
         PERF_RUNS,
         "--busy-ok",
         "--no-write",
-        "--no-port-progress",
         "--mode",
         "elab",
         "--out",
