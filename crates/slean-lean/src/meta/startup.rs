@@ -268,17 +268,13 @@ pub fn register_reserved_name_predicate(
     )
 }
 
-/// [`register_reserved_name_predicate`], with `fast` the predicate's form over borrowed arguments
-/// (`crate::env::resolve_name::register_fast_reserved_name_predicate`), which `isReservedName`
-/// calls instead of applying the closure.
-pub fn register_reserved_name_predicate_fast(
+/// [`register_reserved_name_predicate`] for one of Lean's own predicates, ported: marked builtin
+/// (`crate::env::resolve_name::register_builtin_reserved_name_predicate`), so that name
+/// resolution's memo stays on.
+pub fn register_builtin_reserved_name_predicate(
     p: lean_obj::closure::Closure,
-    fast: crate::env::resolve_name::FastReservedNamePredicate,
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    crate::env::resolve_name::register_fast_reserved_name_predicate(
-        lean_obj::Value::as_obj(&p),
-        fast,
-    );
+    crate::env::resolve_name::register_builtin_reserved_name_predicate(lean_obj::Value::as_obj(&p));
     register_reserved_name_predicate(p)
 }
 

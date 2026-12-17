@@ -60,88 +60,70 @@ fn reserved_name_predicates(env: &LeanEnvironment) -> Obj {
 }
 pub(crate) fn reserved(env: &LeanEnvironment, n: &Name) -> bool {
     let ps = reserved_name_predicates(env);
-    let ps = LArray::<Obj>::cast_ref(&ps);
-    let plan = predicate_plan(ps);
-    ps.iter().zip(plan.iter()).any(|(p, fast)| match fast {
-        Some(f) => f(env, n),
-        None => {
-            Closure::cast_ref(p)
-                .apply2(env.clone().into_obj(), n.clone().into_obj())
-                .unbox()
-                == Some(1)
-        }
+    LArray::<Obj>::cast_ref(&ps).iter().any(|p| {
+        Closure::cast_ref(p)
+            .apply2(env.clone().into_obj(), n.clone().into_obj())
+            .unbox()
+            == Some(1)
     })
 }
 
-/// Whether every registered reserved-name predicate has a borrowed form (the builtin ones, whose
-/// reads are the environment's constants and extension states).
+/// Whether every registered reserved-name predicate is a builtin one
+/// ([`register_builtin_reserved_name_predicate`]), whose reads are the environment's constants and
+/// extension states, so that resolution answers may be memoized by scope.
 fn builtin_predicates_only(env: &LeanEnvironment) -> bool {
     let ps = reserved_name_predicates(env);
-    predicate_plan(LArray::<Obj>::cast_ref(&ps))
-        .iter()
-        .all(Option::is_some)
+    let ps = LArray::<Obj>::cast_ref(&ps);
+    BUILTIN_ONLY.with(|c| {
+        if let Some((arr, all)) = &*c.borrow() {
+            if arr.ptr_eq(ps.as_obj()) {
+                return *all;
+            }
+        }
+        let builtin = BUILTIN_PREDICATES.lock().unwrap_or_else(|e| e.into_inner());
+        let all = ps.iter().all(|p| match lean_obj::graph::node(p) {
+            lean_obj::graph::Node::Closure {
+                fun,
+                arity: 2,
+                fixed: [],
+            } => builtin.contains(&fun),
+            _ => false,
+        });
+        *c.borrow_mut() = Some((ps.as_obj().clone(), all));
+        all
+    })
 }
 
-/// A reserved-name predicate's borrowed-argument form: what its registered closure answers for
-/// `p env n`, without the closure call's owned arguments (an increment and decrement of the
-/// environment, atomic once it is shared with tasks, and of the name) and boxed result.
-/// `isReservedName` runs every predicate on every candidate name resolution tries, and most
-/// predicates only compare the last component with a fixed suffix (5.8% of lean-bench
-/// core/ParserMacro went to these calls).
-pub type FastReservedNamePredicate = fn(&LeanEnvironment, &Name) -> bool;
+/// The functions of the builtin reserved-name predicates' closures (Lean's own predicates, ported:
+/// each answers from the environment's constants and extension states alone). A predicate
+/// registered by a library is Lean code that may read anything, and turns the resolution memo off
+/// while registered. Builtin or not, a predicate is called through Lean's registry (spec 006 FR13):
+/// the borrowed forms once called in their place no longer paid (lean-bench core/ParserMacro,
+/// Dec 16: 74.60 G instructions with them, 74.63 G without them or the memo).
+static BUILTIN_PREDICATES: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new());
 
-/// The registered borrowed forms, by the function of the closure they stand for.
-static FAST_PREDICATES: std::sync::Mutex<Vec<(usize, FastReservedNamePredicate)>> =
-    std::sync::Mutex::new(Vec::new());
-
-/// Registers `f` as the borrowed form of `p`, a closure capturing nothing that is (or will be)
-/// passed to `registerReservedNamePredicate`: `isReservedName` then calls `f` for every closure
-/// over `p`'s function instead of applying it. Same predicates, same order, same answers.
-pub fn register_fast_reserved_name_predicate(p: &Obj, f: FastReservedNamePredicate) {
+/// Marks `p`, a closure capturing nothing that is (or will be) passed to
+/// `registerReservedNamePredicate`, as a builtin predicate ([`BUILTIN_PREDICATES`]).
+pub fn register_builtin_reserved_name_predicate(p: &Obj) {
     if let lean_obj::graph::Node::Closure {
         fun,
         arity: 2,
         fixed: [],
     } = lean_obj::graph::node(p)
     {
-        FAST_PREDICATES
+        BUILTIN_PREDICATES
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .push((fun, f));
+            .push(fun);
     }
 }
 
 thread_local! {
-    /// The plan of the predicate array last seen (kept alive here, so its address stays its own):
-    /// each predicate's borrowed form, if registered.
-    static PREDICATE_PLAN: std::cell::RefCell<Option<(Obj, std::rc::Rc<[Option<FastReservedNamePredicate>]>)>> =
+    /// Whether the predicate array last seen (kept alive here, so its address stays its own) holds
+    /// builtin predicates only. The array is the one `reservedNamePredicatesRef` held at
+    /// initialization, the same object for a whole run.
+    static BUILTIN_ONLY: std::cell::RefCell<Option<(Obj, bool)>> =
         const { std::cell::RefCell::new(None) };
-}
-
-/// Each predicate of `ps`'s borrowed form, if one is registered for its function. The array is
-/// the one `reservedNamePredicatesRef` held at initialization, the same object for a whole run.
-fn predicate_plan(ps: &LArray<Obj>) -> std::rc::Rc<[Option<FastReservedNamePredicate>]> {
-    PREDICATE_PLAN.with(|c| {
-        if let Some((arr, plan)) = &*c.borrow() {
-            if arr.ptr_eq(ps.as_obj()) {
-                return plan.clone();
-            }
-        }
-        let fast = FAST_PREDICATES.lock().unwrap_or_else(|e| e.into_inner());
-        let plan: std::rc::Rc<[Option<FastReservedNamePredicate>]> = ps
-            .iter()
-            .map(|p| match lean_obj::graph::node(p) {
-                lean_obj::graph::Node::Closure {
-                    fun,
-                    arity: 2,
-                    fixed: [],
-                } => fast.iter().find(|(e, _)| *e == fun).map(|(_, f)| *f),
-                _ => None,
-            })
-            .collect();
-        *c.borrow_mut() = Some((ps.as_obj().clone(), plan.clone()));
-        plan
-    })
 }
 
 /// `addAliasEntry s e`: `e.2` joins the aliases of `e.1` unless already there.

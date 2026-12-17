@@ -257,7 +257,7 @@ fn congr_theorems_reserved_name_predicate_core(env: lean_obj::Obj, n: lean_obj::
     )
 }
 
-/// [`congr_theorems_reserved_name_predicate`] over borrowed arguments (its registered fast form).
+/// [`congr_theorems_reserved_name_predicate`] over borrowed arguments.
 fn congr_theorems_reserved_name_predicate_ref(
     env: &lean_types::lean::environment::LeanEnvironment,
     n: &lean_types::init::prelude::Name,
@@ -281,7 +281,7 @@ fn ctor_idx_hinj_reserved_name_predicate_core(env: lean_obj::Obj, n: lean_obj::O
     )
 }
 
-/// [`ctor_idx_hinj_reserved_name_predicate`] over borrowed arguments (its registered fast form).
+/// [`ctor_idx_hinj_reserved_name_predicate`] over borrowed arguments.
 fn ctor_idx_hinj_reserved_name_predicate_ref(
     env: &lean_types::lean::environment::LeanEnvironment,
     n: &lean_types::init::prelude::Name,
@@ -313,7 +313,7 @@ fn eqns_reserved_name_predicate_core(env: lean_obj::Obj, n: lean_obj::Obj) -> bo
     )
 }
 
-/// [`eqns_reserved_name_predicate`] over borrowed arguments (its registered fast form).
+/// [`eqns_reserved_name_predicate`] over borrowed arguments.
 fn eqns_reserved_name_predicate_ref(
     env: &lean_types::lean::environment::LeanEnvironment,
     n: &lean_types::init::prelude::Name,
@@ -339,7 +339,7 @@ fn injective_reserved_name_predicate_core(env: lean_obj::Obj, n: lean_obj::Obj) 
     )
 }
 
-/// [`injective_reserved_name_predicate`] over borrowed arguments (its registered fast form).
+/// [`injective_reserved_name_predicate`] over borrowed arguments.
 fn injective_reserved_name_predicate_ref(
     env: &lean_types::lean::environment::LeanEnvironment,
     n: &lean_types::init::prelude::Name,
@@ -368,7 +368,7 @@ fn method_specs_reserved_name_predicate_core(env: lean_obj::Obj, n: lean_obj::Ob
     )
 }
 
-/// [`method_specs_reserved_name_predicate`] over borrowed arguments (its registered fast form).
+/// [`method_specs_reserved_name_predicate`] over borrowed arguments.
 fn method_specs_reserved_name_predicate_ref(
     env: &lean_types::lean::environment::LeanEnvironment,
     n: &lean_types::init::prelude::Name,
@@ -382,34 +382,25 @@ fn method_specs_reserved_name_predicate_ref(
 /// CongrTheorems' `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
 pub fn init_fn_congr_theorems_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_reserved_name_predicate_fast(
-        congr_theorems_predicate_pap(),
-        congr_theorems_reserved_name_predicate_ref,
-    )
+    register_builtin_reserved_name_predicate(congr_theorems_predicate_pap())
 }
 
 /// CtorIdxHInj's `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
 pub fn init_fn_ctor_idx_hinj_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_reserved_name_predicate_fast(
-        ctor_idx_hinj_predicate_pap(),
-        ctor_idx_hinj_reserved_name_predicate_ref,
-    )
+    register_builtin_reserved_name_predicate(ctor_idx_hinj_predicate_pap())
 }
 
 /// Eqns' `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
 pub fn init_fn_eqns_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_reserved_name_predicate_fast(eqns_predicate_pap(), eqns_reserved_name_predicate_ref)
+    register_builtin_reserved_name_predicate(eqns_predicate_pap())
 }
 
 /// Injective's `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
 pub fn init_fn_injective_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_reserved_name_predicate_fast(
-        injective_predicate_pap(),
-        injective_reserved_name_predicate_ref,
-    )
+    register_builtin_reserved_name_predicate(injective_predicate_pap())
 }
 
 lean_obj::import! {
@@ -532,10 +523,7 @@ pub fn init_fn_ctor_idx_hinj_reserved_name_action()
 /// MethodSpecs' `builtin_initialize` of its reserved-name predicate and action: its `initFn`.
 pub fn init_fn_method_specs_reserved_names()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_reserved_name_predicate_fast(
-        method_specs_predicate_pap(),
-        method_specs_reserved_name_predicate_ref,
-    )?;
+    register_builtin_reserved_name_predicate(method_specs_predicate_pap())?;
     register_reserved_name_action(|c, name| {
         let env = crate::core::rt::core_m::CoreOps::env(c);
         match crate::meta::method_specs::is_spec_thm_name_for(&env, &name) {

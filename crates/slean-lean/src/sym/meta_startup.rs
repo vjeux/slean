@@ -57,7 +57,7 @@ pub fn bv_enums_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) ->
 
 // spec 036 FR4: BVDecide is v4.33/v4.34's compiled one there (its modules skipped by abi-gen): its Rust is left out.
 
-/// [`bv_enums_reserved_name_predicate`] over borrowed arguments (its registered fast form).
+/// [`bv_enums_reserved_name_predicate`] over borrowed arguments.
 fn bv_enums_reserved_name_predicate_ref(
     env: &lean_types::lean::environment::LeanEnvironment,
     n: &lean_types::init::prelude::Name,
@@ -127,10 +127,7 @@ fn is_enum_type_core(
 pub fn init_fn_bv_enums_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let p = bv_enums_predicate_pap();
-    crate::env::resolve_name::register_fast_reserved_name_predicate(
-        lean_obj::Value::as_obj(&p),
-        bv_enums_reserved_name_predicate_ref,
-    );
+    crate::env::resolve_name::register_builtin_reserved_name_predicate(lean_obj::Value::as_obj(&p));
     crate::env::resolve_name::register_reserved_name_predicate(
         lean_obj::Shared::new(lean_obj::Value::into_obj(p)).into_inner(),
     )
