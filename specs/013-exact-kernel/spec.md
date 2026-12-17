@@ -30,7 +30,7 @@ When slean elaborates a file, every declaration goes through a kernel check (`ad
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `review: retired with the reference kernel (DEC-6)` | review |
-| FR2 | `timeout_fires_on_the_first_tick_past_the_limit`; `oracle heartbeats`; `oracle lean-tests` | unit, integration |
+| FR2 | `a_report_past_the_heartbeat_limit_is_a_deterministic_timeout` (slean-kernel-lean: an inductive block past the limit, which the port checks counting heartbeats as Lean's kernel does); `oracle heartbeats`; `oracle lean-tests` | integration |
 | FR3 | `oracle lean-tests`; `oracle heartbeats`; `a_threads_stack_low_end_is_below_its_locals` (slean-rt-core) | integration |
 | FR4 | `oracle lean-tests` (no item held to a kernel heartbeat boundary: slean's kernel_speculation test times out far past its limit) | integration |
 | FR5 | `runtime_reset_restarts_the_tick_count`; `oracle heartbeats` | unit, integration |

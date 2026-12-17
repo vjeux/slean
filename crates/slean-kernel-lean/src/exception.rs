@@ -9,7 +9,7 @@ use lean_types::init::prelude::{Except, ExceptApi as _};
 use lean_types::lean::environment::{Exception, ExceptionApi as _};
 
 /// A C++ kernel exception. The variants hold the same objects the C++ classes copy.
-pub enum KernelError {
+pub(crate) enum KernelError {
     UnknownConstant {
         env: Obj,
         name: Obj,
@@ -76,38 +76,37 @@ pub enum KernelError {
     /// A C++ `exception` (including a plain `kernel_exception(env, msg)`).
     Other(String),
     DeterministicTimeout,
-    ExcessiveMemory,
     DeepRecursion,
     Interrupted,
 }
 
 /// Results of kernel operations.
-pub type R<T> = Result<T, Box<KernelError>>;
+pub(crate) type R<T> = Result<T, Box<KernelError>>;
 
 /// `kernel_exception(env, msg)`: reported as `Kernel.Exception.other msg`.
-pub fn other(_env: &Environment, msg: &str) -> Box<KernelError> {
+pub(crate) fn other(_env: &Environment, msg: &str) -> Box<KernelError> {
     Box::new(KernelError::Other(msg.to_string()))
 }
 
 /// A plain C++ `exception(msg)`.
-pub fn exception(msg: &str) -> Box<KernelError> {
+pub(crate) fn exception(msg: &str) -> Box<KernelError> {
     Box::new(KernelError::Other(msg.to_string()))
 }
 
 impl KernelError {
-    pub fn unknown_constant(env: &Environment, n: &Obj) -> Box<KernelError> {
+    pub(crate) fn unknown_constant(env: &Environment, n: &Obj) -> Box<KernelError> {
         Box::new(KernelError::UnknownConstant {
             env: env.obj().clone(),
             name: n.clone(),
         })
     }
-    pub fn already_declared(env: &Environment, n: &Obj) -> Box<KernelError> {
+    pub(crate) fn already_declared(env: &Environment, n: &Obj) -> Box<KernelError> {
         Box::new(KernelError::AlreadyDeclared {
             env: env.obj().clone(),
             name: n.clone(),
         })
     }
-    pub fn definition_type_mismatch(
+    pub(crate) fn definition_type_mismatch(
         env: &Environment,
         decl: &Obj,
         given_type: &Obj,
@@ -118,35 +117,47 @@ impl KernelError {
             given_type: given_type.clone(),
         })
     }
-    pub fn declaration_has_metavars(env: &Environment, n: &Obj, e: &Obj) -> Box<KernelError> {
+    pub(crate) fn declaration_has_metavars(
+        env: &Environment,
+        n: &Obj,
+        e: &Obj,
+    ) -> Box<KernelError> {
         Box::new(KernelError::DeclHasMVars {
             env: env.obj().clone(),
             name: n.clone(),
             expr: e.clone(),
         })
     }
-    pub fn declaration_has_free_vars(env: &Environment, n: &Obj, e: &Obj) -> Box<KernelError> {
+    pub(crate) fn declaration_has_free_vars(
+        env: &Environment,
+        n: &Obj,
+        e: &Obj,
+    ) -> Box<KernelError> {
         Box::new(KernelError::DeclHasFVars {
             env: env.obj().clone(),
             name: n.clone(),
             expr: e.clone(),
         })
     }
-    pub fn function_expected(env: &Environment, lctx: &LocalCtx, e: &Obj) -> Box<KernelError> {
+    pub(crate) fn function_expected(
+        env: &Environment,
+        lctx: &LocalCtx,
+        e: &Obj,
+    ) -> Box<KernelError> {
         Box::new(KernelError::FunExpected {
             env: env.obj().clone(),
             lctx: lctx.obj().clone(),
             expr: e.clone(),
         })
     }
-    pub fn type_expected(env: &Environment, lctx: &LocalCtx, e: &Obj) -> Box<KernelError> {
+    pub(crate) fn type_expected(env: &Environment, lctx: &LocalCtx, e: &Obj) -> Box<KernelError> {
         Box::new(KernelError::TypeExpected {
             env: env.obj().clone(),
             lctx: lctx.obj().clone(),
             expr: e.clone(),
         })
     }
-    pub fn def_type_mismatch(
+    pub(crate) fn def_type_mismatch(
         env: &Environment,
         lctx: &LocalCtx,
         n: &Obj,
@@ -161,7 +172,7 @@ impl KernelError {
             expected_type: expected.clone(),
         })
     }
-    pub fn expr_type_mismatch(
+    pub(crate) fn expr_type_mismatch(
         env: &Environment,
         lctx: &LocalCtx,
         e: &Obj,
@@ -174,7 +185,7 @@ impl KernelError {
             expected_type: expected.clone(),
         })
     }
-    pub fn app_type_mismatch(
+    pub(crate) fn app_type_mismatch(
         env: &Environment,
         lctx: &LocalCtx,
         app: &Obj,
@@ -189,14 +200,18 @@ impl KernelError {
             arg_type: arg_type.clone(),
         })
     }
-    pub fn invalid_proj(env: &Environment, lctx: &LocalCtx, proj: &Obj) -> Box<KernelError> {
+    pub(crate) fn invalid_proj(env: &Environment, lctx: &LocalCtx, proj: &Obj) -> Box<KernelError> {
         Box::new(KernelError::InvalidProj {
             env: env.obj().clone(),
             lctx: lctx.obj().clone(),
             proj: proj.clone(),
         })
     }
-    pub fn theorem_type_is_not_prop(env: &Environment, n: &Obj, ty: &Obj) -> Box<KernelError> {
+    pub(crate) fn theorem_type_is_not_prop(
+        env: &Environment,
+        n: &Obj,
+        ty: &Obj,
+    ) -> Box<KernelError> {
         Box::new(KernelError::ThmTypeIsNotProp {
             env: env.obj().clone(),
             name: n.clone(),
@@ -206,7 +221,7 @@ impl KernelError {
 
     /// The `Except.error (Kernel.Exception ...)` object (`catch_kernel_exceptions`): the
     /// exception constructor is allocated first, then the `Except.error` cell.
-    pub fn into_except(self) -> Obj {
+    pub(crate) fn into_except(self) -> Obj {
         use KernelError::*;
         fn t<T: Value>(o: Obj) -> T {
             T::from_obj(o)
@@ -259,7 +274,6 @@ impl KernelError {
             }
             Other(msg) => Exception::other(LString::new(&msg)),
             DeterministicTimeout => Exception::deterministic_timeout(),
-            ExcessiveMemory => Exception::excessive_memory(),
             DeepRecursion => Exception::deep_recursion(),
             Interrupted => Exception::interrupted(),
         };
@@ -268,6 +282,6 @@ impl KernelError {
 }
 
 /// `Except.ok a`.
-pub fn except_ok(a: &Obj) -> Obj {
+pub(crate) fn except_ok(a: &Obj) -> Obj {
     Except::<Exception, Obj>::ok(a.clone()).into_obj()
 }

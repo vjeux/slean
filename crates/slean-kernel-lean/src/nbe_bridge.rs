@@ -71,7 +71,7 @@ fn evaluation_kernel_decides() -> bool {
 
 /// The fast kernel's verdict on a declaration.
 #[derive(Clone, Debug)]
-pub enum Verdict {
+pub(crate) enum Verdict {
     Accept,
     /// Rejected by the kernel's check, with its message.
     Reject(String),
@@ -1493,7 +1493,7 @@ impl Known {
 }
 
 /// The fast kernel's verdict on adding `d` to `env`.
-pub fn check(env: &Environment, d: &Obj) -> Verdict {
+pub(crate) fn check(env: &Environment, d: &Obj) -> Verdict {
     let kind = decl_kind(d);
     if kind == DeclKind::Quot && env.is_quot_initialized() {
         return Verdict::Accept;

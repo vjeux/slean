@@ -7,11 +7,11 @@ use lean_obj::Value;
 
 /// A borrowed view of a `Nat` object.
 #[derive(Clone, Copy)]
-pub struct Nat<'a>(&'a Obj);
+pub(crate) struct Nat<'a>(&'a Obj);
 
 impl<'a> Nat<'a> {
     /// Views `o` as a `Nat`.
-    pub fn view(o: &'a Obj) -> Nat<'a> {
+    pub(crate) fn view(o: &'a Obj) -> Nat<'a> {
         Nat(o)
     }
 
@@ -20,28 +20,23 @@ impl<'a> Nat<'a> {
     }
 
     /// `is_small`.
-    pub fn is_small(self) -> bool {
+    pub(crate) fn is_small(self) -> bool {
         self.0.is_scalar()
     }
 
     /// `get_small_value` (the low 64 bits are not meaningful for big values).
-    pub fn get_small_value(self) -> usize {
+    pub(crate) fn get_small_value(self) -> usize {
         self.0.unbox().unwrap_or(0)
     }
 
-    /// `is_zero`.
-    pub fn is_zero(self) -> bool {
-        self.is_small() && self.get_small_value() == 0
-    }
-
     /// The little-endian 64-bit limbs of a big number (no leading zeros); `None` for a small one.
-    pub fn limbs(self) -> Option<&'a [u64]> {
+    pub(crate) fn limbs(self) -> Option<&'a [u64]> {
         self.nat().limbs()
     }
 
     /// Whether this is a big number object holding a negative number (an `Int` cast to `Nat`:
     /// no natural number, which the runtime's operations still compute with by its sign).
-    pub fn is_negative(self) -> bool {
+    pub(crate) fn is_negative(self) -> bool {
         lean_obj::Int::cast_ref(self.0)
             .parts()
             .is_some_and(|(neg, _)| neg)
@@ -74,7 +69,7 @@ impl std::fmt::Display for Nat<'_> {
 macro_rules! binop {
     ($name:ident) => {
         /// The runtime operation of the same name (borrowed arguments, owned result).
-        pub fn $name(a: &Obj, b: &Obj) -> Obj {
+        pub(crate) fn $name(a: &Obj, b: &Obj) -> Obj {
             lean_obj::Nat::cast_ref(a)
                 .$name(lean_obj::Nat::cast_ref(b))
                 .into_obj()
@@ -84,20 +79,10 @@ macro_rules! binop {
 
 impl Nat<'_> {
     /// `nat(v)` (`lean_uint64_to_nat`).
-    pub fn from_u64(v: u64) -> Obj {
+    pub(crate) fn from_u64(v: u64) -> Obj {
         lean_obj::Nat::from_u64(v).into_obj()
     }
 
-    binop!(add);
-    binop!(sub);
-    binop!(mul);
     binop!(div);
     binop!(modulo);
-    binop!(gcd);
-    binop!(land);
-    binop!(lor);
-    binop!(lxor);
-    binop!(shiftl);
-    binop!(shiftr);
-    binop!(pow);
 }

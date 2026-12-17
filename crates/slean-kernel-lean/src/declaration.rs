@@ -34,7 +34,7 @@ fn constant_val(n: &Obj, lparams: &Obj, ty: &Obj) -> decl::ConstantVal {
 /// `definition_safety`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
-pub enum DefinitionSafety {
+pub(crate) enum DefinitionSafety {
     Unsafe = 0,
     Safe = 1,
     Partial = 2,
@@ -52,14 +52,14 @@ impl DefinitionSafety {
 
 /// `reducibility_hints_kind`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum HintsKind {
+pub(crate) enum HintsKind {
     Opaque,
     Abbreviation,
     Regular,
 }
 
 /// The kind of a `ReducibilityHints` object (`opaque` and `abbrev` are scalars).
-pub fn hints_kind(h: &Obj) -> HintsKind {
+pub(crate) fn hints_kind(h: &Obj) -> HintsKind {
     match h.obj_tag() {
         0 => HintsKind::Opaque,
         1 => HintsKind::Abbreviation,
@@ -68,7 +68,7 @@ pub fn hints_kind(h: &Obj) -> HintsKind {
 }
 
 /// `get_height`.
-pub fn hints_height(h: &Obj) -> u32 {
+pub(crate) fn hints_height(h: &Obj) -> u32 {
     match decl::ReducibilityHints::cast_ref(h).view() {
         decl::ReducibilityHintsView::Regular { a0 } => a0,
         _ => 0,
@@ -79,146 +79,142 @@ pub fn hints_height(h: &Obj) -> u32 {
 static OPAQUE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| Obj::boxed(0));
 
 /// `initialize_declaration`.
-pub fn initialize_declaration() {
+pub(crate) fn initialize_declaration() {
     OPAQUE.get();
 }
 
-fn g_opaque() -> &'static Obj {
-    OPAQUE.get()
-}
-
 /// `constant_val` accessors (`ConstantVal`: name, levelParams, type).
-pub struct ConstantVal<'a>(pub &'a Obj);
+pub(crate) struct ConstantVal<'a>(pub &'a Obj);
 impl<'a> ConstantVal<'a> {
-    pub fn get_name(&self) -> &'a Obj {
+    pub(crate) fn get_name(&self) -> &'a Obj {
         self.0.field(0)
     }
-    pub fn get_lparams(&self) -> &'a Obj {
+    pub(crate) fn get_lparams(&self) -> &'a Obj {
         self.0.field(1)
     }
-    pub fn get_type(&self) -> &'a Obj {
+    pub(crate) fn get_type(&self) -> &'a Obj {
         self.0.field(2)
     }
 }
 
 /// A `*Val` structure whose first field is its `ConstantVal`.
 #[derive(Clone, Copy)]
-pub struct Val<'a>(pub &'a Obj);
+pub(crate) struct Val<'a>(pub &'a Obj);
 
 impl<'a> Val<'a> {
-    pub fn obj(&self) -> &'a Obj {
+    pub(crate) fn obj(&self) -> &'a Obj {
         self.0
     }
-    pub fn to_constant_val(&self) -> ConstantVal<'a> {
+    pub(crate) fn to_constant_val(&self) -> ConstantVal<'a> {
         ConstantVal(self.0.field(0))
     }
-    pub fn get_name(&self) -> &'a Obj {
+    pub(crate) fn get_name(&self) -> &'a Obj {
         self.to_constant_val().get_name()
     }
-    pub fn get_lparams(&self) -> &'a Obj {
+    pub(crate) fn get_lparams(&self) -> &'a Obj {
         self.to_constant_val().get_lparams()
     }
-    pub fn get_type(&self) -> &'a Obj {
+    pub(crate) fn get_type(&self) -> &'a Obj {
         self.to_constant_val().get_type()
     }
     // DefinitionVal: value (1), hints (2), safety scalar, all.
-    pub fn get_value(&self) -> &'a Obj {
+    pub(crate) fn get_value(&self) -> &'a Obj {
         self.0.field(1)
     }
-    pub fn get_hints(&self) -> &'a Obj {
+    pub(crate) fn get_hints(&self) -> &'a Obj {
         self.0.field(2)
     }
-    pub fn get_safety(&self) -> DefinitionSafety {
+    pub(crate) fn get_safety(&self) -> DefinitionSafety {
         DefinitionSafety::from_u8(decl::DefinitionVal::cast_ref(self.0).safety() as u8)
     }
     // InductiveVal: nparams (1), nindices (2), all (3), ctors (4), nnested (5).
-    pub fn ind_nparams(&self) -> usize {
+    pub(crate) fn ind_nparams(&self) -> usize {
         nat_small(self.0.field(1))
     }
-    pub fn ind_nindices(&self) -> usize {
+    pub(crate) fn ind_nindices(&self) -> usize {
         nat_small(self.0.field(2))
     }
-    pub fn ind_all(&self) -> &'a Obj {
+    pub(crate) fn ind_all(&self) -> &'a Obj {
         self.0.field(3)
     }
-    pub fn ind_cnstrs(&self) -> &'a Obj {
+    pub(crate) fn ind_cnstrs(&self) -> &'a Obj {
         self.0.field(4)
     }
-    pub fn ind_nnested(&self) -> usize {
+    pub(crate) fn ind_nnested(&self) -> usize {
         nat_small(self.0.field(5))
     }
-    pub fn inductive_is_rec(&self) -> bool {
+    pub(crate) fn inductive_is_rec(&self) -> bool {
         decl::InductiveVal::cast_ref(self.0).is_rec()
     }
-    pub fn inductive_is_unsafe(&self) -> bool {
+    pub(crate) fn inductive_is_unsafe(&self) -> bool {
         decl::InductiveVal::cast_ref(self.0).is_unsafe()
     }
-    pub fn inductive_is_reflexive(&self) -> bool {
+    pub(crate) fn inductive_is_reflexive(&self) -> bool {
         decl::InductiveVal::cast_ref(self.0).is_reflexive()
     }
     // ConstructorVal: induct (1), cidx (2), nparams (3), nfields (4).
-    pub fn ctor_induct(&self) -> &'a Obj {
+    pub(crate) fn ctor_induct(&self) -> &'a Obj {
         self.0.field(1)
     }
-    pub fn ctor_cidx(&self) -> usize {
+    pub(crate) fn ctor_cidx(&self) -> usize {
         nat_small(self.0.field(2))
     }
-    pub fn ctor_nparams(&self) -> usize {
+    pub(crate) fn ctor_nparams(&self) -> usize {
         nat_small(self.0.field(3))
     }
-    pub fn ctor_nfields(&self) -> usize {
+    pub(crate) fn ctor_nfields(&self) -> usize {
         nat_small(self.0.field(4))
     }
-    pub fn constructor_is_unsafe(&self) -> bool {
+    pub(crate) fn constructor_is_unsafe(&self) -> bool {
         decl::ConstructorVal::cast_ref(self.0).is_unsafe()
     }
     // RecursorVal: all (1), nparams (2), nindices (3), nmotives (4), nminors (5), rules (6).
-    pub fn rec_all(&self) -> &'a Obj {
+    pub(crate) fn rec_all(&self) -> &'a Obj {
         self.0.field(1)
     }
-    pub fn rec_nparams(&self) -> usize {
+    pub(crate) fn rec_nparams(&self) -> usize {
         nat_small(self.0.field(2))
     }
-    pub fn rec_nindices(&self) -> usize {
+    pub(crate) fn rec_nindices(&self) -> usize {
         nat_small(self.0.field(3))
     }
-    pub fn rec_nmotives(&self) -> usize {
+    pub(crate) fn rec_nmotives(&self) -> usize {
         nat_small(self.0.field(4))
     }
-    pub fn rec_nminors(&self) -> usize {
+    pub(crate) fn rec_nminors(&self) -> usize {
         nat_small(self.0.field(5))
     }
-    pub fn rec_rules(&self) -> &'a Obj {
+    pub(crate) fn rec_rules(&self) -> &'a Obj {
         self.0.field(6)
     }
-    pub fn rec_is_k(&self) -> bool {
+    pub(crate) fn rec_is_k(&self) -> bool {
         decl::RecursorVal::cast_ref(self.0).k()
     }
-    pub fn recursor_is_unsafe(&self) -> bool {
+    pub(crate) fn recursor_is_unsafe(&self) -> bool {
         decl::RecursorVal::cast_ref(self.0).is_unsafe()
     }
-    pub fn axiom_is_unsafe(&self) -> bool {
+    pub(crate) fn axiom_is_unsafe(&self) -> bool {
         decl::AxiomVal::cast_ref(self.0).is_unsafe()
     }
-    pub fn opaque_is_unsafe(&self) -> bool {
+    pub(crate) fn opaque_is_unsafe(&self) -> bool {
         decl::OpaqueVal::cast_ref(self.0).is_unsafe()
     }
 }
 
 /// `recursor_rule` accessors: ctor (0), nfields (1), rhs (2).
-pub fn rule_cnstr(r: &Obj) -> &Obj {
+pub(crate) fn rule_cnstr(r: &Obj) -> &Obj {
     r.field(0)
 }
-pub fn rule_nfields(r: &Obj) -> usize {
+pub(crate) fn rule_nfields(r: &Obj) -> usize {
     nat_small(r.field(1))
 }
-pub fn rule_rhs(r: &Obj) -> &Obj {
+pub(crate) fn rule_rhs(r: &Obj) -> &Obj {
     r.field(2)
 }
 
 /// `constant_info_kind`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ConstantInfoKind {
+pub(crate) enum ConstantInfoKind {
     Axiom,
     Definition,
     Theorem,
@@ -231,10 +227,10 @@ pub enum ConstantInfoKind {
 
 /// `constant_info`.
 #[derive(Clone)]
-pub struct ConstantInfo(pub Obj);
+pub(crate) struct ConstantInfo(pub Obj);
 
 impl ConstantInfo {
-    pub fn kind(&self) -> ConstantInfoKind {
+    pub(crate) fn kind(&self) -> ConstantInfoKind {
         match self.0.obj_tag() {
             0 => ConstantInfoKind::Axiom,
             1 => ConstantInfoKind::Definition,
@@ -249,54 +245,26 @@ impl ConstantInfo {
     fn to_val(&self) -> Val<'_> {
         Val(self.0.field(0))
     }
-    pub fn is_eqp(&self, o: &ConstantInfo) -> bool {
-        self.0.ptr_eq(&o.0)
-    }
-    pub fn is_definition(&self) -> bool {
-        self.kind() == ConstantInfoKind::Definition
-    }
-    pub fn is_theorem(&self) -> bool {
-        self.kind() == ConstantInfoKind::Theorem
-    }
-    pub fn is_inductive(&self) -> bool {
+    pub(crate) fn is_inductive(&self) -> bool {
         self.kind() == ConstantInfoKind::Inductive
     }
-    pub fn get_name(&self) -> &Obj {
-        self.to_val().get_name()
-    }
-    pub fn get_lparams(&self) -> &Obj {
+    pub(crate) fn get_lparams(&self) -> &Obj {
         self.to_val().get_lparams()
     }
-    pub fn get_num_lparams(&self) -> usize {
+    pub(crate) fn get_num_lparams(&self) -> usize {
         list_length(self.get_lparams())
     }
-    pub fn get_type(&self) -> &Obj {
+    pub(crate) fn get_type(&self) -> &Obj {
         self.to_val().get_type()
     }
-    /// `has_value` (theorems and definitions).
-    pub fn has_value(&self) -> bool {
-        self.is_theorem() || self.is_definition()
-    }
-    /// `get_value` (a copy, as in C++).
-    pub fn get_value(&self) -> Obj {
-        self.to_val().get_value().clone()
-    }
-    /// `get_hints`.
-    pub fn get_hints(&self) -> &Obj {
-        if self.is_definition() {
-            self.to_val().get_hints()
-        } else {
-            g_opaque()
-        }
-    }
-    pub fn to_inductive_val(&self) -> Val<'_> {
+    pub(crate) fn to_inductive_val(&self) -> Val<'_> {
         self.to_val()
     }
-    pub fn to_recursor_val(&self) -> Val<'_> {
+    pub(crate) fn to_recursor_val(&self) -> Val<'_> {
         self.to_val()
     }
     /// `is_unsafe`.
-    pub fn is_unsafe(&self) -> bool {
+    pub(crate) fn is_unsafe(&self) -> bool {
         let v = self.to_val();
         match self.kind() {
             ConstantInfoKind::Axiom => v.axiom_is_unsafe(),
@@ -311,33 +279,33 @@ impl ConstantInfo {
 
     /// `constant_info(declaration)` for axioms, definitions, theorems and opaques: the same
     /// object (the constructor tags agree).
-    pub fn of_declaration(d: &Obj) -> ConstantInfo {
+    pub(crate) fn of_declaration(d: &Obj) -> ConstantInfo {
         ConstantInfo(d.clone())
     }
     /// `constant_info(definition_val)` (tag 1).
-    pub fn of_definition_val(v: &Obj) -> ConstantInfo {
+    pub(crate) fn of_definition_val(v: &Obj) -> ConstantInfo {
         ConstantInfo(Obj::mk_cnstr(1, &[v]))
     }
     /// `constant_info(quot_val)` (tag 4).
-    pub fn of_quot_val(v: &Obj) -> ConstantInfo {
+    pub(crate) fn of_quot_val(v: &Obj) -> ConstantInfo {
         ConstantInfo(Obj::mk_cnstr(4, &[v]))
     }
     /// `constant_info(inductive_val)` (tag 5).
-    pub fn of_inductive_val(v: &Obj) -> ConstantInfo {
+    pub(crate) fn of_inductive_val(v: &Obj) -> ConstantInfo {
         ConstantInfo(Obj::mk_cnstr(5, &[v]))
     }
     /// `constant_info(constructor_val)` (tag 6).
-    pub fn of_constructor_val(v: &Obj) -> ConstantInfo {
+    pub(crate) fn of_constructor_val(v: &Obj) -> ConstantInfo {
         ConstantInfo(Obj::mk_cnstr(6, &[v]))
     }
     /// `constant_info(recursor_val)` (tag 7).
-    pub fn of_recursor_val(v: &Obj) -> ConstantInfo {
+    pub(crate) fn of_recursor_val(v: &Obj) -> ConstantInfo {
         ConstantInfo(Obj::mk_cnstr(7, &[v]))
     }
 }
 
 /// `definition_val(...)`.
-pub fn mk_definition_val(
+pub(crate) fn mk_definition_val(
     n: &Obj,
     lparams: &Obj,
     ty: &Obj,
@@ -359,7 +327,7 @@ pub fn mk_definition_val(
 /// `quot_kind`.
 #[derive(Clone, Copy)]
 #[repr(u8)]
-pub enum QuotKind {
+pub(crate) enum QuotKind {
     Type = 0,
     Mk,
     Lift,
@@ -367,7 +335,7 @@ pub enum QuotKind {
 }
 
 /// `quot_val(...)`.
-pub fn mk_quot_val(n: &Obj, lparams: &Obj, ty: &Obj, k: QuotKind) -> Obj {
+pub(crate) fn mk_quot_val(n: &Obj, lparams: &Obj, ty: &Obj, k: QuotKind) -> Obj {
     decl::QuotVal::mk(
         constant_val(n, lparams, ty),
         decl::QuotKind::from_repr(k as u8),
@@ -376,7 +344,7 @@ pub fn mk_quot_val(n: &Obj, lparams: &Obj, ty: &Obj, k: QuotKind) -> Obj {
 }
 
 /// `recursor_rule(cnstr, nfields, rhs)`.
-pub fn mk_recursor_rule(cnstr: &Obj, nfields: usize, rhs: &Obj) -> Obj {
+pub(crate) fn mk_recursor_rule(cnstr: &Obj, nfields: usize, rhs: &Obj) -> Obj {
     decl::RecursorRule::mk(
         Name::cast_ref(cnstr).clone(),
         mk_nat(nfields),
@@ -387,7 +355,7 @@ pub fn mk_recursor_rule(cnstr: &Obj, nfields: usize, rhs: &Obj) -> Obj {
 
 /// `inductive_val(...)`.
 #[allow(clippy::too_many_arguments)]
-pub fn mk_inductive_val(
+pub(crate) fn mk_inductive_val(
     n: &Obj,
     lparams: &Obj,
     ty: &Obj,
@@ -416,7 +384,7 @@ pub fn mk_inductive_val(
 
 /// `constructor_val(...)`.
 #[allow(clippy::too_many_arguments)]
-pub fn mk_constructor_val(
+pub(crate) fn mk_constructor_val(
     n: &Obj,
     lparams: &Obj,
     ty: &Obj,
@@ -439,7 +407,7 @@ pub fn mk_constructor_val(
 
 /// `recursor_val(...)`.
 #[allow(clippy::too_many_arguments)]
-pub fn mk_recursor_val(
+pub(crate) fn mk_recursor_val(
     n: &Obj,
     lparams: &Obj,
     ty: &Obj,
@@ -468,7 +436,7 @@ pub fn mk_recursor_val(
 
 /// `declaration_kind`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum DeclKind {
+pub(crate) enum DeclKind {
     Axiom,
     Definition,
     Theorem,
@@ -479,7 +447,7 @@ pub enum DeclKind {
 }
 
 /// `declaration::kind` (`quotDecl` is a scalar).
-pub fn decl_kind(d: &Obj) -> DeclKind {
+pub(crate) fn decl_kind(d: &Obj) -> DeclKind {
     match d.obj_tag() {
         0 => DeclKind::Axiom,
         1 => DeclKind::Definition,
@@ -492,12 +460,12 @@ pub fn decl_kind(d: &Obj) -> DeclKind {
 }
 
 /// `declaration::to_*_val` (field 0 of the declaration).
-pub fn decl_val(d: &Obj) -> Val<'_> {
+pub(crate) fn decl_val(d: &Obj) -> Val<'_> {
     Val(d.field(0))
 }
 
 /// `declaration::is_unsafe`.
-pub fn decl_is_unsafe(d: &Obj) -> bool {
+pub(crate) fn decl_is_unsafe(d: &Obj) -> bool {
     match decl_kind(d) {
         DeclKind::Definition => decl_val(d).get_safety() == DefinitionSafety::Unsafe,
         DeclKind::Axiom => decl_val(d).axiom_is_unsafe(),
@@ -515,31 +483,31 @@ pub fn decl_is_unsafe(d: &Obj) -> bool {
 }
 
 /// `inductive_decl` accessors: lparams (0), nparams (1), types (2).
-pub fn ind_decl_lparams(d: &Obj) -> &Obj {
+pub(crate) fn ind_decl_lparams(d: &Obj) -> &Obj {
     d.field(0)
 }
-pub fn ind_decl_nparams(d: &Obj) -> &Obj {
+pub(crate) fn ind_decl_nparams(d: &Obj) -> &Obj {
     d.field(1)
 }
-pub fn ind_decl_types(d: &Obj) -> &Obj {
+pub(crate) fn ind_decl_types(d: &Obj) -> &Obj {
     d.field(2)
 }
 
 /// `inductive_type` accessors: name (0), type (1), ctors (2).
-pub fn ind_type_name(t: &Obj) -> &Obj {
+pub(crate) fn ind_type_name(t: &Obj) -> &Obj {
     t.field(0)
 }
-pub fn ind_type_type(t: &Obj) -> &Obj {
+pub(crate) fn ind_type_type(t: &Obj) -> &Obj {
     t.field(1)
 }
-pub fn ind_type_cnstrs(t: &Obj) -> &Obj {
+pub(crate) fn ind_type_cnstrs(t: &Obj) -> &Obj {
     t.field(2)
 }
 
 /// `constructor` (a `Prod Name Expr`) accessors.
-pub fn constructor_name(c: &Obj) -> &Obj {
+pub(crate) fn constructor_name(c: &Obj) -> &Obj {
     c.field(0)
 }
-pub fn constructor_type(c: &Obj) -> &Obj {
+pub(crate) fn constructor_type(c: &Obj) -> &Obj {
     c.field(1)
 }

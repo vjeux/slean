@@ -13,7 +13,6 @@
 //! asynchronous check (its own task) a fresh token, so the counts match there, but not after
 //! a synchronous task ran between two checks that share a token.
 
-use crate::exception::{KernelError, R};
 use crate::obj::{Obj, ObjExt as _};
 use std::cell::{Cell, RefCell};
 use std::sync::OnceLock;
@@ -33,18 +32,6 @@ thread_local! {
 /// `g_kernel_rec_depth_factor`.
 const KERNEL_REC_DEPTH_FACTOR: usize = 16;
 
-/// Whether recursion depth `d` exceeds the kernel's limit for `maxRecDepth` `max`
-/// (src/runtime/interrupt.cpp's `scope_rec_depth`): `max * g_kernel_rec_depth_factor`, `max = 0`
-/// meaning no limit. Up to v4.36 the product is the `size_t` one, which wraps around for a huge
-/// `max`. From v4.37 (`kernel_rec_depth_limit`, lean4#15973) a limit too large to scale is no limit.
-fn exceeds_rec_depth(d: usize, max: usize) -> bool {
-    if slean_version::TARGET.minor() >= 37 {
-        max.checked_mul(KERNEL_REC_DEPTH_FACTOR)
-            .is_some_and(|limit| limit > 0 && d > limit)
-    } else {
-        max > 0 && d > max.wrapping_mul(KERNEL_REC_DEPTH_FACTOR)
-    }
-}
 /// Stack kept free below the stack-space check (C++ `LEAN_STACK_BUFFER_SPACE`).
 const STACK_BUFFER_SPACE: usize = 128 * 1024;
 
@@ -57,27 +44,13 @@ fn runtime_resets() -> bool {
 }
 
 /// `reset_heartbeat`.
-pub fn reset_heartbeat() {
+pub(crate) fn reset_heartbeat() {
     HEARTBEAT.with(|h| h.set(0));
 }
 
 /// A token's identity: its address (0 for none).
 fn token_addr(tk: Option<&Obj>) -> usize {
     tk.map_or(0, Obj::addr)
-}
-
-/// `check_heartbeat`.
-fn check_heartbeat() -> R<()> {
-    let hb = HEARTBEAT.with(|h| {
-        let v = h.get() + 1;
-        h.set(v);
-        v
-    });
-    let max = MAX_HEARTBEAT.with(|m| m.get());
-    if max > 0 && hb > max {
-        return Err(Box::new(KernelError::DeterministicTimeout));
-    }
-    Ok(())
 }
 
 fn cancel_tk_is_set(tk: &Obj) -> bool {
@@ -91,16 +64,8 @@ lean_obj::import! {
 }
 
 /// Whether the cancellation token `tk` (an `IO.CancelToken` object, or none) is set.
-pub fn token_is_set(tk: Option<&Obj>) -> bool {
+pub(crate) fn token_is_set(tk: Option<&Obj>) -> bool {
     tk.is_some_and(cancel_tk_is_set)
-}
-
-/// `check_interrupted`.
-fn check_interrupted() -> R<()> {
-    if cancel_requested() {
-        return Err(Box::new(KernelError::Interrupted));
-    }
-    Ok(())
 }
 
 fn stack_pointer() -> usize {
@@ -120,96 +85,52 @@ fn stack_threshold() -> usize {
     })
 }
 
-/// `check_stack`.
-fn check_stack() -> R<()> {
-    if stack_pointer() < stack_threshold() {
-        return Err(Box::new(KernelError::DeepRecursion));
-    }
-    Ok(())
-}
-
 /// The stack left above this thread's stack-check threshold: how deep a check starting here may
 /// go before `check_stack` raises `deepRecursion`.
-pub fn stack_available() -> usize {
+pub(crate) fn stack_available() -> usize {
     stack_pointer().saturating_sub(stack_threshold())
 }
 
 /// Raises this thread's stack-check threshold by `bytes`, so its checks raise `deepRecursion`
 /// that much earlier (spec 013 FR9: a speculation worker, whose accepted checks must also fit
 /// in the stack of the thread that uses them).
-pub fn set_stack_handicap(bytes: usize) {
+pub(crate) fn set_stack_handicap(bytes: usize) {
     let t = stack_threshold();
     STACK_THRESHOLD.with(|s| s.set(t.saturating_add(bytes)));
 }
 
 /// The ticks counted on this thread since the last reset.
-pub fn ticks() -> usize {
+pub(crate) fn ticks() -> usize {
     HEARTBEAT.with(|h| h.get())
 }
 
 /// Sets this thread's tick count, to where a check that a speculation stands in for would have
 /// left it (spec 013 FR9).
-pub fn set_ticks(n: usize) {
+pub(crate) fn set_ticks(n: usize) {
     HEARTBEAT.with(|h| h.set(n));
 }
 
 /// The recursion depth past which the current scope's checks raise `deepRecursion`
 /// (`maxRecDepth` times the kernel's factor), if the scope bounds it.
-pub fn rec_depth_budget() -> Option<usize> {
+pub(crate) fn rec_depth_budget() -> Option<usize> {
     let max = MAX_REC_DEPTH.with(|m| m.get());
     (max > 0).then(|| max.saturating_mul(KERNEL_REC_DEPTH_FACTOR))
 }
 
 /// The current scope's heartbeat limit (`maxHeartbeats` as the kernel gets it), if it sets one.
-pub fn heartbeat_budget() -> Option<usize> {
+pub(crate) fn heartbeat_budget() -> Option<usize> {
     let max = MAX_HEARTBEAT.with(|m| m.get());
     (max > 0).then_some(max)
 }
 
 /// Whether the cancellation token of the current entry point's scope is set.
-pub fn cancel_requested() -> bool {
+pub(crate) fn cancel_requested() -> bool {
     CANCEL_TK.with(|c| c.borrow().as_ref().is_some_and(cancel_tk_is_set))
-}
-
-/// `check_system(component, do_check_interrupted)`. The memory limit (`-M`) is not
-/// checked: it is unset by default.
-pub fn check_system(_component: &str, do_check_interrupted: bool) -> R<()> {
-    check_stack()?;
-    if do_check_interrupted {
-        check_interrupted()?;
-        check_heartbeat()?;
-    }
-    Ok(())
-}
-
-/// `scope_rec_depth`.
-pub struct RecDepthGuard(());
-
-impl RecDepthGuard {
-    pub fn new() -> R<RecDepthGuard> {
-        let d = REC_DEPTH.with(|d| {
-            let v = d.get() + 1;
-            d.set(v);
-            v
-        });
-        let max = MAX_REC_DEPTH.with(|m| m.get());
-        if exceeds_rec_depth(d, max) {
-            REC_DEPTH.with(|d| d.set(d.get() - 1));
-            return Err(Box::new(KernelError::DeepRecursion));
-        }
-        Ok(RecDepthGuard(()))
-    }
-}
-
-impl Drop for RecDepthGuard {
-    fn drop(&mut self) {
-        REC_DEPTH.with(|d| d.set(d.get() - 1));
-    }
 }
 
 /// `scope_max_heartbeat`, `scope_max_rec_depth` and `scope_cancel_tk` together, as the
 /// kernel entry points set them up.
-pub struct Scopes {
+pub(crate) struct Scopes {
     max_heartbeat: usize,
     max_rec_depth: usize,
     rec_depth: usize,
@@ -218,7 +139,11 @@ pub struct Scopes {
 
 impl Scopes {
     /// Sets the limits and the cancellation token for the scope's duration.
-    pub fn new(max_heartbeat: usize, max_rec_depth: usize, cancel_tk: Option<&Obj>) -> Scopes {
+    pub(crate) fn new(
+        max_heartbeat: usize,
+        max_rec_depth: usize,
+        cancel_tk: Option<&Obj>,
+    ) -> Scopes {
         if !runtime_resets() {
             LAST_TK.with(|last| {
                 if token_addr(last.borrow().as_ref()) != token_addr(cancel_tk) {
@@ -251,64 +176,15 @@ impl Drop for Scopes {
 mod tests {
     use super::*;
 
-    fn ticks() -> usize {
-        HEARTBEAT.with(|h| h.get())
-    }
-
     /// spec 013 FR5: the tick counter restarts at zero whenever Lean's runtime resets its own
     /// (the lean-patches/0060 hook, called where the task manager starts a task), so a check that
     /// follows a synchronous task counts from zero, as the C++ kernel does.
     #[test]
     fn runtime_reset_restarts_the_tick_count() {
-        MAX_HEARTBEAT.with(|m| m.set(0));
-        reset_heartbeat();
-        for _ in 0..5 {
-            assert!(check_heartbeat().is_ok());
-        }
+        set_ticks(5);
         assert_eq!(ticks(), 5);
         slean_rt::init::set_kernel_reset_hook(reset_heartbeat);
         slean_rt::init::reset_heartbeat();
         assert_eq!(ticks(), 0);
-    }
-
-    /// spec 013 FR2: the deterministic timeout fires on the first tick past the limit, counted
-    /// from the last reset, and never without a limit.
-    #[test]
-    fn timeout_fires_on_the_first_tick_past_the_limit() {
-        reset_heartbeat();
-        MAX_HEARTBEAT.with(|m| m.set(3));
-        for _ in 0..3 {
-            assert!(check_heartbeat().is_ok());
-        }
-        let timed_out = match check_heartbeat() {
-            Err(e) => matches!(*e, KernelError::DeterministicTimeout),
-            Ok(()) => false,
-        };
-        assert!(timed_out);
-        MAX_HEARTBEAT.with(|m| m.set(0));
-        reset_heartbeat();
-        for _ in 0..10 {
-            assert!(check_heartbeat().is_ok());
-        }
-        reset_heartbeat();
-    }
-}
-
-#[cfg(test)]
-mod rec_depth_tests {
-    /// spec 036 FR2: the kernel's recursion limit is `maxRecDepth × 16`. From v4.37 a
-    /// `maxRecDepth` whose scaled limit overflows is no limit (lean4#15973), where v4.36's product
-    /// wrapped around (Lean's tests/elab/kernelMaxRecDepth.lean).
-    #[test]
-    fn rec_depth_limit_follows_the_version() {
-        assert!(!super::exceeds_rec_depth(1000, 0));
-        assert!(!super::exceeds_rec_depth(16 * 256, 256));
-        assert!(super::exceeds_rec_depth(16 * 256 + 1, 256));
-        // The smallest `maxRecDepth` whose scaled limit overflows: v4.36's product wraps to 0.
-        let huge = usize::MAX / 16 + 1;
-        assert_eq!(
-            super::exceeds_rec_depth(1, huge),
-            slean_version::TARGET.minor() < 37
-        );
     }
 }

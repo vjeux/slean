@@ -31,7 +31,7 @@ fn binder_info(bi: BinderInfo) -> lean_types::lean::expr::BinderInfo {
 /// `expr_kind`, the constructor tags of `Expr`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
-pub enum ExprKind {
+pub(crate) enum ExprKind {
     BVar = 0,
     FVar,
     MVar,
@@ -49,7 +49,7 @@ pub enum ExprKind {
 /// `binder_info`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
-pub enum BinderInfo {
+pub(crate) enum BinderInfo {
     Default = 0,
     Implicit,
     StrictImplicit,
@@ -57,7 +57,7 @@ pub enum BinderInfo {
 }
 
 impl BinderInfo {
-    pub fn from_u8(b: u8) -> BinderInfo {
+    pub(crate) fn from_u8(b: u8) -> BinderInfo {
         match b {
             1 => BinderInfo::Implicit,
             2 => BinderInfo::StrictImplicit,
@@ -65,19 +65,11 @@ impl BinderInfo {
             _ => BinderInfo::Default,
         }
     }
-    /// `is_explicit`.
-    pub fn is_explicit(self) -> bool {
-        self == BinderInfo::Default
-    }
-    /// `is_inst_implicit`.
-    pub fn is_inst_implicit(self) -> bool {
-        self == BinderInfo::InstImplicit
-    }
 }
 
 /// The kind of `e`.
 #[inline]
-pub fn expr_kind(e: &Obj) -> ExprKind {
+pub(crate) fn expr_kind(e: &Obj) -> ExprKind {
     match e.obj_tag() {
         0 => ExprKind::BVar,
         1 => ExprKind::FVar,
@@ -97,261 +89,200 @@ pub fn expr_kind(e: &Obj) -> ExprKind {
 
 /// `get_data`.
 #[inline]
-pub fn expr_data(e: &Obj) -> u64 {
+pub(crate) fn expr_data(e: &Obj) -> u64 {
     e.get_u64(e.num_objs() * 8)
 }
 
 /// `has_fvar`.
 #[inline]
-pub fn has_fvar(e: &Obj) -> bool {
+pub(crate) fn has_fvar(e: &Obj) -> bool {
     (expr_data(e) >> 40) & 1 == 1
 }
 
 /// `has_expr_mvar`.
 #[inline]
-pub fn has_expr_mvar(e: &Obj) -> bool {
+pub(crate) fn has_expr_mvar(e: &Obj) -> bool {
     (expr_data(e) >> 41) & 1 == 1
 }
 
 /// `has_univ_mvar`.
 #[inline]
-pub fn has_univ_mvar(e: &Obj) -> bool {
+pub(crate) fn has_univ_mvar(e: &Obj) -> bool {
     (expr_data(e) >> 42) & 1 == 1
 }
 
 /// `has_mvar`.
 #[inline]
-pub fn has_mvar(e: &Obj) -> bool {
+pub(crate) fn has_mvar(e: &Obj) -> bool {
     has_expr_mvar(e) || has_univ_mvar(e)
-}
-
-/// `has_univ_param`.
-#[inline]
-pub fn has_univ_param(e: &Obj) -> bool {
-    (expr_data(e) >> 43) & 1 == 1
-}
-
-/// `get_loose_bvar_range`.
-#[inline]
-pub fn get_loose_bvar_range(e: &Obj) -> u32 {
-    (expr_data(e) >> 44) as u32
-}
-
-/// `has_loose_bvars`.
-#[inline]
-pub fn has_loose_bvars(e: &Obj) -> bool {
-    get_loose_bvar_range(e) > 0
 }
 
 macro_rules! is_kind {
     ($f:ident, $k:ident) => {
         #[inline]
-        pub fn $f(e: &Obj) -> bool {
+        pub(crate) fn $f(e: &Obj) -> bool {
             expr_kind(e) == ExprKind::$k
         }
     };
 }
-is_kind!(is_bvar, BVar);
 is_kind!(is_fvar, FVar);
-is_kind!(is_mvar, MVar);
-is_kind!(is_sort, Sort);
-is_kind!(is_const, Const);
 is_kind!(is_app, App);
-is_kind!(is_lambda, Lambda);
-is_kind!(is_pi, Pi);
-is_kind!(is_let, Let);
-is_kind!(is_lit, Lit);
-is_kind!(is_mdata, MData);
-is_kind!(is_proj, Proj);
-
-/// `is_binding`.
-#[inline]
-pub fn is_binding(e: &Obj) -> bool {
-    is_lambda(e) || is_pi(e)
-}
-
 // Accessors (borrowed fields, like the C++ `const &` accessors).
 #[inline]
-pub fn lit_value(e: &Obj) -> &Obj {
+pub(crate) fn lit_value(e: &Obj) -> &Obj {
     e.field(0)
 }
 #[inline]
-pub fn mdata_data(e: &Obj) -> &Obj {
+pub(crate) fn mdata_data(e: &Obj) -> &Obj {
     e.field(0)
 }
 #[inline]
-pub fn mdata_expr(e: &Obj) -> &Obj {
+pub(crate) fn mdata_expr(e: &Obj) -> &Obj {
     e.field(1)
 }
 #[inline]
-pub fn proj_sname(e: &Obj) -> &Obj {
+pub(crate) fn proj_sname(e: &Obj) -> &Obj {
     e.field(0)
 }
 #[inline]
-pub fn proj_idx(e: &Obj) -> &Obj {
+pub(crate) fn proj_idx(e: &Obj) -> &Obj {
     e.field(1)
 }
 #[inline]
-pub fn proj_expr(e: &Obj) -> &Obj {
+pub(crate) fn proj_expr(e: &Obj) -> &Obj {
     e.field(2)
 }
 #[inline]
-pub fn bvar_idx(e: &Obj) -> &Obj {
+pub(crate) fn bvar_idx(e: &Obj) -> &Obj {
     e.field(0)
 }
 #[inline]
-pub fn fvar_name(e: &Obj) -> &Obj {
+pub(crate) fn fvar_name(e: &Obj) -> &Obj {
     e.field(0)
 }
 #[inline]
-pub fn mvar_name(e: &Obj) -> &Obj {
+pub(crate) fn mvar_name(e: &Obj) -> &Obj {
     e.field(0)
 }
 #[inline]
-pub fn sort_level(e: &Obj) -> &Obj {
+pub(crate) fn sort_level(e: &Obj) -> &Obj {
     e.field(0)
 }
 #[inline]
-pub fn const_name(e: &Obj) -> &Obj {
+pub(crate) fn const_name(e: &Obj) -> &Obj {
     e.field(0)
 }
 #[inline]
-pub fn const_levels(e: &Obj) -> &Obj {
+pub(crate) fn const_levels(e: &Obj) -> &Obj {
     e.field(1)
 }
 #[inline]
-pub fn app_fn(e: &Obj) -> &Obj {
+pub(crate) fn app_fn(e: &Obj) -> &Obj {
     e.field(0)
 }
 #[inline]
-pub fn app_arg(e: &Obj) -> &Obj {
+pub(crate) fn app_arg(e: &Obj) -> &Obj {
     e.field(1)
 }
 #[inline]
-pub fn binding_name(e: &Obj) -> &Obj {
+pub(crate) fn binding_name(e: &Obj) -> &Obj {
     e.field(0)
 }
 #[inline]
-pub fn binding_domain(e: &Obj) -> &Obj {
+pub(crate) fn binding_domain(e: &Obj) -> &Obj {
     e.field(1)
 }
 #[inline]
-pub fn binding_body(e: &Obj) -> &Obj {
+pub(crate) fn binding_body(e: &Obj) -> &Obj {
     e.field(2)
 }
 /// `binding_info`: the scalar after the three object fields and the data.
 #[inline]
-pub fn binding_info(e: &Obj) -> BinderInfo {
+pub(crate) fn binding_info(e: &Obj) -> BinderInfo {
     BinderInfo::from_u8(e.get_u8(3 * 8 + 8))
 }
 #[inline]
-pub fn let_name(e: &Obj) -> &Obj {
+pub(crate) fn let_name(e: &Obj) -> &Obj {
     e.field(0)
 }
 #[inline]
-pub fn let_type(e: &Obj) -> &Obj {
+pub(crate) fn let_type(e: &Obj) -> &Obj {
     e.field(1)
 }
 #[inline]
-pub fn let_value(e: &Obj) -> &Obj {
+pub(crate) fn let_value(e: &Obj) -> &Obj {
     e.field(2)
 }
 #[inline]
-pub fn let_body(e: &Obj) -> &Obj {
+pub(crate) fn let_body(e: &Obj) -> &Obj {
     e.field(3)
 }
 /// `let_nondep`.
 #[inline]
-pub fn let_nondep(e: &Obj) -> bool {
+pub(crate) fn let_nondep(e: &Obj) -> bool {
     e.get_u8(4 * 8 + 8) != 0
-}
-
-/// `is_eqp`.
-#[inline]
-pub fn is_eqp(a: &Obj, b: &Obj) -> bool {
-    a.ptr_eq(b)
 }
 
 // Literals: `Literal.natVal n` (tag 0) and `Literal.strVal s` (tag 1).
 
 /// `literal::kind() == Nat`.
-pub fn literal_is_nat(l: &Obj) -> bool {
+pub(crate) fn literal_is_nat(l: &Obj) -> bool {
     l.obj_tag() == 0
 }
 /// `literal::get_nat`.
-pub fn lit_value_nat(l: &Obj) -> &Obj {
+pub(crate) fn lit_value_nat(l: &Obj) -> &Obj {
     l.field(0)
 }
 /// `literal::get_string`.
-pub fn lit_value_string(l: &Obj) -> &Obj {
+pub(crate) fn lit_value_string(l: &Obj) -> &Obj {
     l.field(0)
 }
 /// `literal(nat)`.
-pub fn mk_literal_nat(v: Obj) -> Obj {
+pub(crate) fn mk_literal_nat(v: Obj) -> Obj {
     Obj::mk_cnstr(0, &[&v])
 }
-/// `is_nat_lit`.
-pub fn is_nat_lit(e: &Obj) -> bool {
-    is_lit(e) && literal_is_nat(lit_value(e))
-}
-/// `is_string_lit`.
-pub fn is_string_lit(e: &Obj) -> bool {
-    is_lit(e) && !literal_is_nat(lit_value(e))
-}
-/// `lit_type`.
-pub fn lit_type(l: &Obj) -> Obj {
-    lean_lit_type(l.clone())
-}
-
 // Constructors.
 
-pub fn mk_lit(l: &Obj) -> Obj {
+pub(crate) fn mk_lit(l: &Obj) -> Obj {
     Expr::lit(Literal::cast_ref(l).clone()).into_obj()
 }
-pub fn mk_mdata(m: &Obj, e: &Obj) -> Obj {
+pub(crate) fn mk_mdata(m: &Obj, e: &Obj) -> Obj {
     Expr::mdata(
         lean_types::lean::data::kv_map::KVMap::cast_ref(m).clone(),
         expr(e),
     )
     .into_obj()
 }
-pub fn mk_proj(s: &Obj, idx: &Obj, e: &Obj) -> Obj {
+pub(crate) fn mk_proj(s: &Obj, idx: &Obj, e: &Obj) -> Obj {
     Expr::proj(name(s), lean_obj::Nat::cast_ref(idx).clone(), expr(e)).into_obj()
 }
-pub fn mk_bvar(idx: &Obj) -> Obj {
+pub(crate) fn mk_bvar(idx: &Obj) -> Obj {
     Expr::bvar(lean_obj::Nat::cast_ref(idx).clone()).into_obj()
 }
-pub fn mk_fvar(n: &Obj) -> Obj {
+pub(crate) fn mk_fvar(n: &Obj) -> Obj {
     Expr::fvar(lean_types::lean::expr::FVarId::cast_ref(n).clone()).into_obj()
 }
-pub fn mk_const(n: &Obj, ls: &Obj) -> Obj {
+pub(crate) fn mk_const(n: &Obj, ls: &Obj) -> Obj {
     Expr::r#const(name(n), List::<Level>::cast_ref(ls).clone()).into_obj()
 }
-pub fn mk_app(f: &Obj, a: &Obj) -> Obj {
+pub(crate) fn mk_app(f: &Obj, a: &Obj) -> Obj {
     Expr::app(expr(f), expr(a)).into_obj()
 }
-pub fn mk_sort(l: &Obj) -> Obj {
+pub(crate) fn mk_sort(l: &Obj) -> Obj {
     Expr::sort(Level::cast_ref(l).clone()).into_obj()
 }
-pub fn mk_lambda(n: &Obj, t: &Obj, e: &Obj, bi: BinderInfo) -> Obj {
+pub(crate) fn mk_lambda(n: &Obj, t: &Obj, e: &Obj, bi: BinderInfo) -> Obj {
     Expr::lam(name(n), expr(t), expr(e), binder_info(bi)).into_obj()
 }
-pub fn mk_pi(n: &Obj, t: &Obj, e: &Obj, bi: BinderInfo) -> Obj {
+pub(crate) fn mk_pi(n: &Obj, t: &Obj, e: &Obj, bi: BinderInfo) -> Obj {
     Expr::forall_e(name(n), expr(t), expr(e), binder_info(bi)).into_obj()
 }
-pub fn mk_binding(k: ExprKind, n: &Obj, t: &Obj, e: &Obj, bi: BinderInfo) -> Obj {
-    if k == ExprKind::Pi {
-        mk_pi(n, t, e, bi)
-    } else {
-        mk_lambda(n, t, e, bi)
-    }
-}
-pub fn mk_let(n: &Obj, t: &Obj, v: &Obj, b: &Obj, nondep: bool) -> Obj {
+pub(crate) fn mk_let(n: &Obj, t: &Obj, v: &Obj, b: &Obj, nondep: bool) -> Obj {
     Expr::let_e(name(n), expr(t), expr(v), expr(b), nondep).into_obj()
 }
 
 /// `mk_app(f, num_args, args)`.
-pub fn mk_app_n(f: &Obj, args: &[Obj]) -> Obj {
+pub(crate) fn mk_app_n(f: &Obj, args: &[Obj]) -> Obj {
     let mut r = f.clone();
     for a in args {
         r = mk_app(&r, a);
@@ -359,132 +290,16 @@ pub fn mk_app_n(f: &Obj, args: &[Obj]) -> Obj {
     r
 }
 
-/// `mk_rev_app(f, num_args, args)`.
-pub fn mk_rev_app(f: &Obj, args: &[Obj]) -> Obj {
-    let mut r = f.clone();
-    for a in args.iter().rev() {
-        r = mk_app(&r, a);
-    }
-    r
-}
-
-/// The C++ kernel's `buffer<expr>`: up to 16 elements inline, so collecting the arguments of an
-/// application allocates nothing in the common case.
-pub type Args = smallvec::SmallVec<[Obj; 16]>;
-
-/// A buffer `get_app_args` and `get_app_rev_args` append to.
-pub trait ArgBuf {
-    fn push_arg(&mut self, a: Obj);
-    fn args_mut(&mut self) -> &mut [Obj];
-}
-
-impl ArgBuf for Vec<Obj> {
-    #[inline]
-    fn push_arg(&mut self, a: Obj) {
-        self.push(a);
-    }
-    #[inline]
-    fn args_mut(&mut self) -> &mut [Obj] {
-        self
-    }
-}
-
-impl ArgBuf for Args {
-    #[inline]
-    fn push_arg(&mut self, a: Obj) {
-        self.push(a);
-    }
-    #[inline]
-    fn args_mut(&mut self) -> &mut [Obj] {
-        self
-    }
-}
-
-/// `get_app_args`: appends copies of the arguments, returns the head (borrowed).
-pub fn get_app_args<'a>(e: &'a Obj, args: &mut impl ArgBuf) -> &'a Obj {
-    let sz = args.args_mut().len();
-    let mut it = e;
-    while is_app(it) {
-        args.push_arg(app_arg(it).clone());
-        it = app_fn(it);
-    }
-    args.args_mut()[sz..].reverse();
-    it
-}
-
-/// `get_app_rev_args`.
-pub fn get_app_rev_args<'a>(e: &'a Obj, args: &mut impl ArgBuf) -> &'a Obj {
-    let mut it = e;
-    while is_app(it) {
-        args.push_arg(app_arg(it).clone());
-        it = app_fn(it);
-    }
-    it
-}
-
 /// `get_app_fn`.
-pub fn get_app_fn(e: &Obj) -> &Obj {
+pub(crate) fn get_app_fn(e: &Obj) -> &Obj {
     let mut it = e;
     while is_app(it) {
         it = app_fn(it);
     }
     it
-}
-
-/// `get_app_num_args`.
-pub fn get_app_num_args(e: &Obj) -> usize {
-    let mut it = e;
-    let mut n = 0;
-    while is_app(it) {
-        it = app_fn(it);
-        n += 1;
-    }
-    n
 }
 
 // Updates (return `e` itself, copied, when the children are pointer-equal).
-pub fn update_binding(e: &Obj, new_domain: &Obj, new_body: &Obj) -> Obj {
-    if !is_eqp(binding_domain(e), new_domain) || !is_eqp(binding_body(e), new_body) {
-        mk_binding(
-            expr_kind(e),
-            binding_name(e),
-            new_domain,
-            new_body,
-            binding_info(e),
-        )
-    } else {
-        e.clone()
-    }
-}
-pub fn update_binding_bi(e: &Obj, new_domain: &Obj, new_body: &Obj, bi: BinderInfo) -> Obj {
-    if !is_eqp(binding_domain(e), new_domain)
-        || !is_eqp(binding_body(e), new_body)
-        || bi != binding_info(e)
-    {
-        mk_binding(expr_kind(e), binding_name(e), new_domain, new_body, bi)
-    } else {
-        e.clone()
-    }
-}
-pub fn update_sort(e: &Obj, new_level: &Obj) -> Obj {
-    if !is_eqp(sort_level(e), new_level) {
-        mk_sort(new_level)
-    } else {
-        e.clone()
-    }
-}
-pub fn update_const(e: &Obj, new_levels: &Obj) -> Obj {
-    if !is_eqp(const_levels(e), new_levels) {
-        mk_const(const_name(e), new_levels)
-    } else {
-        e.clone()
-    }
-}
-/// `consume_type_annotations`.
-pub fn consume_type_annotations(e: &Obj) -> Obj {
-    lean_expr_consume_type_annotations(e.clone())
-}
-
 // `initialize_expr`'s persistent objects (C++ builds them at initialization, outside any
 // heartbeat budget; `LeanLazy` builds them on first use under a heartbeat save/restore).
 static DEFAULT_NAME: lean_obj::LeanLazy<Obj> =
@@ -493,12 +308,7 @@ static PROP: lean_obj::LeanLazy<Obj> =
     lean_obj::LeanLazy::new(|| mk_sort(crate::level::mk_level_zero()));
 
 /// `initialize_expr`.
-pub fn initialize_expr() {
+pub(crate) fn initialize_expr() {
     DEFAULT_NAME.get();
     PROP.get();
-}
-
-/// `mk_arrow(t, e)`.
-pub fn mk_arrow(t: &Obj, e: &Obj) -> Obj {
-    mk_pi(DEFAULT_NAME.get(), t, e, BinderInfo::Default)
 }

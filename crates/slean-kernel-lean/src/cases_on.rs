@@ -36,7 +36,7 @@ static PUNIT_UNIT: lean_obj::LeanLazy<Obj> =
     lean_obj::LeanLazy::new(|| mk_name(&["PUnit", "unit"]));
 
 /// The persistent names `initialize_constructions_util` and `initialize_constants` create.
-pub fn initialize_cases_on() {
+pub(crate) fn initialize_cases_on() {
     CNSTR_FRESH.get();
     PUNIT.get();
     PUNIT_UNIT.get();
@@ -143,7 +143,7 @@ fn mk_abbreviation() -> Obj {
 }
 
 /// `mk_cases_on(env, n)`.
-pub fn mk_cases_on(env: &Environment, n: &Obj) -> R<Obj> {
+pub(crate) fn mk_cases_on(env: &Environment, n: &Obj) -> R<Obj> {
     let ind_info: ConstantInfo = env.get(n)?;
     if !ind_info.is_inductive() {
         return Err(exception(&format!(

@@ -45,7 +45,7 @@ use std::sync::{Arc, Condvar, Mutex, OnceLock};
 
 /// The cap on speculation workers: `SLEAN_TUNE=par-kernel-workers=N` (0: none, no speculation),
 /// else [`default_workers`].
-pub fn workers() -> usize {
+pub(crate) fn workers() -> usize {
     static N: OnceLock<usize> = OnceLock::new();
     *N.get_or_init(|| parse_workers(slean_config::tune("par-kernel-workers"), default_workers()))
 }
@@ -55,7 +55,7 @@ fn parse_workers(tuned: Option<usize>, default: usize) -> usize {
 }
 
 /// Whether speculation is on.
-pub fn enabled() -> bool {
+pub(crate) fn enabled() -> bool {
     workers() > 0
 }
 
@@ -98,7 +98,7 @@ pub fn kernel_check_hook() -> Option<KernelCheckHook> {
 }
 
 /// Registers [`hook`] with `addDecl` when speculation is on.
-pub fn install() {
+pub(crate) fn install() {
     if enabled() {
         let _ = KERNEL_CHECK_HOOK.set(hook);
     }
@@ -345,7 +345,7 @@ fn speculable(d: &Obj) -> bool {
 /// speculative check. `checked` is the kernel environment the task waits for, when already
 /// computed; `cancel_tk` is the check's cancellation token. Allocates no Lean object on this
 /// thread.
-pub fn submit(
+pub(crate) fn submit(
     decl: &Obj,
     checked: Option<&Obj>,
     cancel_tk: Option<&Obj>,

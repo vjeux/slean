@@ -9,12 +9,12 @@ use lean_obj::{LString, Value as _};
 use lean_types::init::prelude::{Name, NameApi as _};
 
 /// `name(prefix, s)` (C++ `name(name const &, char const *)`).
-pub fn name_mk_str(prefix: &Obj, s: &str) -> Obj {
+pub(crate) fn name_mk_str(prefix: &Obj, s: &str) -> Obj {
     Name::str(Name::cast_ref(prefix).clone(), LString::new(s)).into_obj()
 }
 
 /// `name(prefix, unsigned k)`.
-pub fn name_mk_num(prefix: &Obj, k: u32) -> Obj {
+pub(crate) fn name_mk_num(prefix: &Obj, k: u32) -> Obj {
     Name::num(
         Name::cast_ref(prefix).clone(),
         lean_obj::Nat::from_u64(u64::from(k)),
@@ -23,7 +23,7 @@ pub fn name_mk_num(prefix: &Obj, k: u32) -> Obj {
 }
 
 /// `name(prefix, nat const & k)`.
-pub fn name_mk_num_obj(prefix: &Obj, k: &Obj) -> Obj {
+pub(crate) fn name_mk_num_obj(prefix: &Obj, k: &Obj) -> Obj {
     Name::num(
         Name::cast_ref(prefix).clone(),
         lean_obj::Nat::cast_ref(k).clone(),
@@ -32,7 +32,7 @@ pub fn name_mk_num_obj(prefix: &Obj, k: &Obj) -> Obj {
 }
 
 /// `name{"A", "B", ...}`.
-pub fn mk_name(parts: &[&str]) -> Obj {
+pub(crate) fn mk_name(parts: &[&str]) -> Obj {
     let mut n = Obj::nil();
     for p in parts {
         n = name_mk_str(&n, p);
@@ -42,7 +42,7 @@ pub fn mk_name(parts: &[&str]) -> Obj {
 
 /// `operator==` on names (`lean_name_eq`).
 #[inline]
-pub fn name_eq(a: &Obj, b: &Obj) -> bool {
+pub(crate) fn name_eq(a: &Obj, b: &Obj) -> bool {
     lean_name_eq(a, b)
 }
 
@@ -53,43 +53,43 @@ lean_obj::import! {
 
 /// `is_anonymous`.
 #[inline]
-pub fn name_is_anonymous(n: &Obj) -> bool {
+pub(crate) fn name_is_anonymous(n: &Obj) -> bool {
     n.is_scalar()
 }
 
 /// `is_string`.
 #[inline]
-pub fn name_is_string(n: &Obj) -> bool {
+pub(crate) fn name_is_string(n: &Obj) -> bool {
     !n.is_scalar() && n.obj_tag() == 1
 }
 
 /// `get_prefix`.
 #[inline]
-pub fn name_prefix(n: &Obj) -> &Obj {
+pub(crate) fn name_prefix(n: &Obj) -> &Obj {
     n.field(0)
 }
 
 /// `get_string` (a `String` object).
 #[inline]
-pub fn name_string(n: &Obj) -> &Obj {
+pub(crate) fn name_string(n: &Obj) -> &Obj {
     n.field(1)
 }
 
 /// `get_numeral` (a `Nat` object).
 #[inline]
-pub fn name_numeral(n: &Obj) -> &Obj {
+pub(crate) fn name_numeral(n: &Obj) -> &Obj {
     n.field(1)
 }
 
 /// `hash`.
 #[inline]
-pub fn name_hash(n: &Obj) -> u64 {
+pub(crate) fn name_hash(n: &Obj) -> u64 {
     // `lean_name_hash`: the stored hash of a `str`/`num`, 1723 for `anonymous`.
     n.ctor().map_or(1723, |c| c.u64(0))
 }
 
 /// The C++ `operator<<` rendering of a name (`display_name`).
-pub fn name_to_string(n: &Obj) -> String {
+pub(crate) fn name_to_string(n: &Obj) -> String {
     if name_is_anonymous(n) {
         return "[anonymous]".into();
     }
@@ -117,14 +117,14 @@ fn display_name_core(out: &mut String, n: &Obj) {
 }
 
 /// `name_generator`.
-pub struct NameGenerator {
+pub(crate) struct NameGenerator {
     prefix: Obj,
     next_idx: u32,
 }
 
 impl NameGenerator {
     /// `name_generator(prefix)`.
-    pub fn new(prefix: &Obj) -> NameGenerator {
+    pub(crate) fn new(prefix: &Obj) -> NameGenerator {
         NameGenerator {
             prefix: prefix.clone(),
             next_idx: 0,
@@ -132,7 +132,7 @@ impl NameGenerator {
     }
 
     /// `next`.
-    pub fn next(&mut self) -> Obj {
+    pub(crate) fn next(&mut self) -> Obj {
         if self.next_idx == u32::MAX {
             self.prefix = name_mk_num(&self.prefix, self.next_idx);
             self.next_idx = 0;

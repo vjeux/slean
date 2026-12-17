@@ -6,7 +6,7 @@ pub use lean_obj::Obj;
 use lean_obj::{LString, Value};
 
 /// The C++ `object_ref` operations the kernel uses that lean-obj's [`Obj`] spells differently.
-pub trait ObjExt {
+pub(crate) trait ObjExt {
     /// `List.nil`, `Option.none`, `Name.anonymous`, ... (`box(0)`).
     fn nil() -> Obj;
     /// The constructor tag (`obj_tag`: the unboxed value for scalars).
@@ -67,12 +67,12 @@ impl ObjExt for Obj {
 }
 
 /// A Lean `String` object from a Rust string.
-pub fn mk_string(s: &str) -> Obj {
+pub(crate) fn mk_string(s: &str) -> Obj {
     LString::new(s).into_obj()
 }
 
 /// The contents of a Lean `String` object.
-pub fn string_to_str(o: &Obj) -> &str {
+pub(crate) fn string_to_str(o: &Obj) -> &str {
     LString::cast_ref(o).as_str()
 }
 
@@ -82,24 +82,24 @@ pub fn string_to_str(o: &Obj) -> &str {
 
 /// `is_nil`.
 #[inline]
-pub fn list_is_nil(l: &Obj) -> bool {
+pub(crate) fn list_is_nil(l: &Obj) -> bool {
     l.is_scalar()
 }
 
 /// `head`.
 #[inline]
-pub fn list_head(l: &Obj) -> &Obj {
+pub(crate) fn list_head(l: &Obj) -> &Obj {
     l.field(0)
 }
 
 /// `tail`.
 #[inline]
-pub fn list_tail(l: &Obj) -> &Obj {
+pub(crate) fn list_tail(l: &Obj) -> &Obj {
     l.field(1)
 }
 
 /// `length`.
-pub fn list_length(l: &Obj) -> usize {
+pub(crate) fn list_length(l: &Obj) -> usize {
     let mut n = 0;
     let mut c = l;
     while !list_is_nil(c) {
@@ -110,7 +110,7 @@ pub fn list_length(l: &Obj) -> usize {
 }
 
 /// Iterates over the elements of a list, borrowed.
-pub fn list_iter(l: &Obj) -> impl Iterator<Item = &Obj> {
+pub(crate) fn list_iter(l: &Obj) -> impl Iterator<Item = &Obj> {
     let mut c = l;
     std::iter::from_fn(move || {
         if list_is_nil(c) {
@@ -124,12 +124,12 @@ pub fn list_iter(l: &Obj) -> impl Iterator<Item = &Obj> {
 }
 
 /// `List.cons h t` (C++ `list_ref(h, t)`: copies both).
-pub fn list_cons(h: &Obj, t: &Obj) -> Obj {
+pub(crate) fn list_cons(h: &Obj, t: &Obj) -> Obj {
     Obj::mk_cnstr(1, &[h, t])
 }
 
 /// A list of the given elements, built from the back like C++ `list_ref(buffer)`.
-pub fn list_of(xs: &[Obj]) -> Obj {
+pub(crate) fn list_of(xs: &[Obj]) -> Obj {
     let mut r = Obj::nil();
     for x in xs.iter().rev() {
         r = list_cons(x, &r);

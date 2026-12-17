@@ -160,7 +160,7 @@ pub fn add_decl_without_checking(env: Obj, decl: &Obj) -> Obj {
 }
 
 /// `Environment.addDeclCore` on an elaboration environment.
-pub fn elab_add_decl_checked(
+pub(crate) fn elab_add_decl_checked(
     env: Obj,
     max_heartbeat: usize,
     max_rec_depth: usize,
@@ -172,7 +172,7 @@ pub fn elab_add_decl_checked(
 }
 
 /// `Environment.addDeclWithoutChecking` on an elaboration environment.
-pub fn elab_add_decl_without_checking(env: Obj, decl: &Obj) -> Obj {
+pub(crate) fn elab_add_decl_without_checking(env: Obj, decl: &Obj) -> Obj {
     crate::initialize();
     elab_add_decl(env, 0, 0, decl, &Obj::boxed(0), false)
 }
@@ -202,28 +202,28 @@ fn answer(elab_env: &Obj, lctx: &Obj, q: Query, args: &[&Obj]) -> Obj {
 
 /// `Kernel.isDefEq (env : Environment) (lctx : LocalContext) (a b : Expr) : Except
 /// Kernel.Exception Bool` (all arguments owned).
-pub fn kernel_is_def_eq(obj_env: Obj, lctx: Obj, a: Obj, b: Obj) -> Obj {
+pub(crate) fn kernel_is_def_eq(obj_env: Obj, lctx: Obj, a: Obj, b: Obj) -> Obj {
     crate::initialize();
     answer(&obj_env, &lctx, Query::IsDefEq, &[&a, &b])
 }
 
 /// `Kernel.whnf (env : Environment) (lctx : LocalContext) (e : Expr) : Except Kernel.Exception
 /// Expr` (all arguments owned).
-pub fn kernel_whnf(obj_env: Obj, lctx: Obj, a: Obj) -> Obj {
+pub(crate) fn kernel_whnf(obj_env: Obj, lctx: Obj, a: Obj) -> Obj {
     crate::initialize();
     answer(&obj_env, &lctx, Query::Whnf, &[&a])
 }
 
 /// `Kernel.check (env : Environment) (lctx : LocalContext) (e : Expr) : Except Kernel.Exception
 /// Expr` (all arguments owned).
-pub fn kernel_check(obj_env: Obj, lctx: Obj, a: Obj) -> Obj {
+pub(crate) fn kernel_check(obj_env: Obj, lctx: Obj, a: Obj) -> Obj {
     crate::initialize();
     answer(&obj_env, &lctx, Query::Check, &[&a])
 }
 
 /// `mkCasesOnImp (env : Kernel.Environment) (declName : @& Name) : Except Kernel.Exception
 /// Declaration` (`library/constructions/cases_on.cpp`).
-pub fn mk_cases_on(env: Obj, n: &Obj) -> Obj {
+pub(crate) fn mk_cases_on(env: Obj, n: &Obj) -> Obj {
     crate::initialize();
     let env = Environment::from_obj(env);
     // `name(n, true)`.
@@ -232,6 +232,6 @@ pub fn mk_cases_on(env: Obj, n: &Obj) -> Obj {
 }
 
 /// `getBelieverTrustLevel (_ : Unit) : UInt32`.
-pub fn believer_trust_level(_u: Obj) -> u32 {
+pub(crate) fn believer_trust_level(_u: Obj) -> u32 {
     BELIEVER_TRUST_LEVEL
 }

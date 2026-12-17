@@ -34,7 +34,7 @@ lean_obj::import! {
 }
 
 /// `local_decl`: `LocalDecl.cdecl` (tag 0) or `LocalDecl.ldecl` (tag 1).
-pub struct LocalDecl(pub Obj);
+pub(crate) struct LocalDecl(pub Obj);
 
 impl LocalDecl {
     fn new_let(idx: u32, n: &Obj, un: &Obj, t: &Obj, v: &Obj) -> LocalDecl {
@@ -67,7 +67,7 @@ impl LocalDecl {
     fn view(&self) -> LocalDeclView<'_> {
         LDecl::cast_ref(&self.0).view()
     }
-    pub fn get_name(&self) -> &Obj {
+    pub(crate) fn get_name(&self) -> &Obj {
         match self.view() {
             LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
                 fvar_id.as_obj()
@@ -75,7 +75,7 @@ impl LocalDecl {
             _ => unreachable!(),
         }
     }
-    pub fn get_user_name(&self) -> &Obj {
+    pub(crate) fn get_user_name(&self) -> &Obj {
         match self.view() {
             LocalDeclView::Cdecl { user_name, .. } | LocalDeclView::Ldecl { user_name, .. } => {
                 user_name.as_obj()
@@ -83,7 +83,7 @@ impl LocalDecl {
             _ => unreachable!(),
         }
     }
-    pub fn get_type(&self) -> &Obj {
+    pub(crate) fn get_type(&self) -> &Obj {
         match self.view() {
             LocalDeclView::Cdecl { r#type, .. } | LocalDeclView::Ldecl { r#type, .. } => {
                 r#type.as_obj()
@@ -92,28 +92,28 @@ impl LocalDecl {
         }
     }
     /// `get_value`: a copy, like the C++ `optional<expr>` it returns.
-    pub fn get_value(&self) -> Option<Obj> {
+    pub(crate) fn get_value(&self) -> Option<Obj> {
         match self.view() {
             LocalDeclView::Ldecl { value, .. } => Some(value.as_obj().clone()),
             _ => None,
         }
     }
     /// `LocalDecl.binderInfo`: a `let` variable's is `default`.
-    pub fn get_info(&self) -> BinderInfo {
+    pub(crate) fn get_info(&self) -> BinderInfo {
         match self.view() {
             LocalDeclView::Cdecl { bi, .. } => BinderInfo::from_u8(bi as u8),
             _ => BinderInfo::Default,
         }
     }
     /// `mk_ref`.
-    pub fn mk_ref(&self) -> Obj {
+    pub(crate) fn mk_ref(&self) -> Obj {
         mk_fvar(self.get_name())
     }
 }
 
 /// `local_ctx`.
 #[derive(Clone)]
-pub struct LocalCtx(Obj);
+pub(crate) struct LocalCtx(Obj);
 
 impl Default for LocalCtx {
     fn default() -> Self {
@@ -123,16 +123,16 @@ impl Default for LocalCtx {
 
 impl LocalCtx {
     /// `local_ctx()`.
-    pub fn new() -> LocalCtx {
+    pub(crate) fn new() -> LocalCtx {
         LocalCtx(lean_mk_empty_local_ctx(Obj::boxed(0)))
     }
 
     /// Wraps a `LocalContext` object.
-    pub fn from_obj(o: Obj) -> LocalCtx {
+    pub(crate) fn from_obj(o: Obj) -> LocalCtx {
         LocalCtx(o)
     }
 
-    pub fn obj(&self) -> &Obj {
+    pub(crate) fn obj(&self) -> &Obj {
         &self.0
     }
 
@@ -146,7 +146,13 @@ impl LocalCtx {
     }
 
     /// The low-level `mk_local_decl(n, un, type, value)`.
-    pub fn mk_let_decl_core(&mut self, n: &Obj, un: &Obj, ty: &Obj, value: &Obj) -> LocalDecl {
+    pub(crate) fn mk_let_decl_core(
+        &mut self,
+        n: &Obj,
+        un: &Obj,
+        ty: &Obj,
+        value: &Obj,
+    ) -> LocalDecl {
         let idx = self.num_indices();
         let old = std::mem::replace(&mut self.0, Obj::boxed(0));
         self.0 =
@@ -155,7 +161,13 @@ impl LocalCtx {
     }
 
     /// The low-level `mk_local_decl(n, un, type, bi)`.
-    pub fn mk_local_decl_core(&mut self, n: &Obj, un: &Obj, ty: &Obj, bi: BinderInfo) -> LocalDecl {
+    pub(crate) fn mk_local_decl_core(
+        &mut self,
+        n: &Obj,
+        un: &Obj,
+        ty: &Obj,
+        bi: BinderInfo,
+    ) -> LocalDecl {
         let idx = self.num_indices();
         let old = std::mem::replace(&mut self.0, Obj::boxed(0));
         self.0 = lean_local_ctx_mk_local_decl(old, n.clone(), un.clone(), ty.clone(), bi as u8);
@@ -164,7 +176,7 @@ impl LocalCtx {
 
     /// `mk_local_decl(g, un, type, bi)`: a fresh free variable. The temporaries (the name, then
     /// the declaration) are released after `mk_ref`, in C++ destruction order.
-    pub fn mk_local_decl(
+    pub(crate) fn mk_local_decl(
         &mut self,
         g: &mut NameGenerator,
         un: &Obj,
@@ -179,18 +191,8 @@ impl LocalCtx {
         r
     }
 
-    /// `mk_local_decl(g, un, type, value)`: a fresh `let` variable.
-    pub fn mk_let_decl(&mut self, g: &mut NameGenerator, un: &Obj, ty: &Obj, value: &Obj) -> Obj {
-        let n = g.next();
-        let d = self.mk_let_decl_core(&n, un, ty, value);
-        let r = d.mk_ref();
-        drop(d);
-        drop(n);
-        r
-    }
-
     /// `find_local_decl(n)`.
-    pub fn find_local_decl(&self, n: &Obj) -> Option<LocalDecl> {
+    pub(crate) fn find_local_decl(&self, n: &Obj) -> Option<LocalDecl> {
         // `to_optional`: copy the payload, release the `some` cell.
         let o = lean_local_ctx_find(self.0.clone(), n.clone());
         lean_types::Option::<LDecl>::cast_ref(&o)
@@ -199,7 +201,7 @@ impl LocalCtx {
     }
 
     /// `get_local_decl(n)`.
-    pub fn get_local_decl(&self, n: &Obj) -> crate::exception::R<LocalDecl> {
+    pub(crate) fn get_local_decl(&self, n: &Obj) -> crate::exception::R<LocalDecl> {
         match self.find_local_decl(n) {
             Some(d) => Ok(d),
             None => Err(crate::exception::exception(&format!(
@@ -237,12 +239,12 @@ impl LocalCtx {
     }
 
     /// `mk_lambda(fvars, e, remove_dead_let)`.
-    pub fn mk_lambda(&self, fvars: &[Obj], e: &Obj, remove_dead_let: bool) -> Obj {
+    pub(crate) fn mk_lambda(&self, fvars: &[Obj], e: &Obj, remove_dead_let: bool) -> Obj {
         self.mk_binding(true, fvars, e, remove_dead_let)
     }
 
     /// `mk_pi(fvars, e, remove_dead_let)`.
-    pub fn mk_pi(&self, fvars: &[Obj], e: &Obj, remove_dead_let: bool) -> Obj {
+    pub(crate) fn mk_pi(&self, fvars: &[Obj], e: &Obj, remove_dead_let: bool) -> Obj {
         self.mk_binding(false, fvars, e, remove_dead_let)
     }
 }
