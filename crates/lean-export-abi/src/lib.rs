@@ -61,6 +61,9 @@ pub struct ExportArgs {
     pub reprs: Vec<(usize, String)>,
     /// `ret_repr = u8`: the result is an enumeration returned as its representation.
     pub ret_repr: Option<String>,
+    /// `types(x0 = "&lean_types::List<Name>")`: the C type of an argument the function takes
+    /// generically (`P0`): the instance its glue calls it at.
+    pub types: Vec<(usize, String)>,
     /// `pending = "reason"`: the glue is type-checked only, neither exported nor swapped in (spec
     /// 016 FR27).
     pub pending: Option<String>,
@@ -165,6 +168,24 @@ impl Parse for ExportArgs {
                     input.parse::<Token![=]>()?;
                     a.ret_repr = Some(input.parse::<Ident>()?.to_string());
                 }
+                "types" => {
+                    let inner;
+                    syn::parenthesized!(inner in input);
+                    while !inner.is_empty() {
+                        let x: Ident = inner.parse()?;
+                        let i = x
+                            .to_string()
+                            .strip_prefix('x')
+                            .and_then(|n| n.parse::<usize>().ok())
+                            .ok_or_else(|| syn::Error::new(x.span(), "expected `x<n>`"))?;
+                        inner.parse::<Token![=]>()?;
+                        let t: LitStr = inner.parse()?;
+                        a.types.push((i, t.value()));
+                        if !inner.is_empty() {
+                            inner.parse::<Token![,]>()?;
+                        }
+                    }
+                }
                 "pending" => {
                     input.parse::<Token![=]>()?;
                     a.pending = Some(input.parse::<LitStr>()?.value());
@@ -242,6 +263,14 @@ impl ExportArgs {
         }
         if let Some(r) = &self.ret_repr {
             let _ = write!(s, ", ret_repr = {r}");
+        }
+        if !self.types.is_empty() {
+            let ts: Vec<String> = self
+                .types
+                .iter()
+                .map(|(i, t)| format!("x{i} = {t:?}"))
+                .collect();
+            let _ = write!(s, ", types({})", ts.join(", "));
         }
         if let Some(p) = &self.pending {
             let _ = write!(s, ", pending = {p:?}");
@@ -637,7 +666,14 @@ pub fn port_block(
             params.push(quote!(#x: _ O));
             continue;
         }
-        let ty = objectify(it.next().expect("counted"), &generics);
+        let rust_ty = it.next().expect("counted");
+        // A generic argument's C type is the attribute's (`types(xi = "…")`).
+        let ty = match args.types.iter().find(|(j, _)| *j == i) {
+            Some((_, t)) => {
+                syn::parse_str::<Type>(t).map_err(|e| format!("types(x{i} = {t:?}): {e}"))?
+            }
+            None => objectify(rust_ty, &generics),
+        };
         if let Type::Reference(r) = &ty
             && r.mutability.is_some()
         {
@@ -755,6 +791,9 @@ pub struct Skeleton {
     pub lean: String,
     pub symbol: String,
     pub params: Vec<String>,
+    /// Each argument's type as the block writes it (`None` for an erased argument, the world, a
+    /// slot, or an enumeration passed as its representation).
+    pub tys: Vec<Option<String>>,
     pub ret: String,
     pub via: Option<String>,
     pub boxed: Option<String>,
@@ -952,6 +991,10 @@ impl Skeleton {
                 }
             }
             let mut reprs = Vec::new();
+            let tys: Vec<Option<String>> = raw
+                .iter()
+                .map(|SkParam(s)| s.strip_prefix('\u{0}').map(String::from))
+                .collect();
             let params = raw
                 .into_iter()
                 .enumerate()
@@ -973,6 +1016,7 @@ impl Skeleton {
                 lean: lean.value(),
                 symbol: symbol.to_string(),
                 params,
+                tys,
                 ret,
                 via,
                 boxed,

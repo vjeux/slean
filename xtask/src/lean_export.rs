@@ -1326,6 +1326,63 @@ pub(crate) fn args_from_block(
     let world = sk.params.iter().any(|p| p == "void") && sk.via.is_none();
     a.io = world && sk.ret.starts_with("eio ");
     a.world = world && !sk.ret.starts_with("eio ");
+    // An argument the function takes generically (`P0`, `&A2`) has the block's C type
+    // (`types`): the instance the glue calls it at.
+    let generics: Vec<String> = f
+        .sig
+        .generics
+        .type_params()
+        .map(|t| t.ident.to_string())
+        .collect();
+    if !generics.is_empty() {
+        let rust: Vec<&syn::Type> = f
+            .sig
+            .inputs
+            .iter()
+            .filter_map(|x| match x {
+                syn::FnArg::Typed(t) => Some(&*t.ty),
+                syn::FnArg::Receiver(_) => None,
+            })
+            .collect();
+        let rust = if first_handle(&f.sig).is_some() {
+            &rust[1..]
+        } else {
+            &rust[..]
+        };
+        let mentions_generic = |t: &syn::Type| {
+            quote::quote!(#t)
+                .to_string()
+                .split(|c: char| !c.is_alphanumeric() && c != '_')
+                .any(|w| generics.iter().any(|g| g == w))
+        };
+        let mut j = 0;
+        for (i, p) in sk.params.iter().enumerate() {
+            if p == "_ O" {
+                continue;
+            }
+            if p == "void" || p.starts_with("slot") {
+                break;
+            }
+            let Some(t) = rust.get(j) else {
+                break;
+            };
+            j += 1;
+            if mentions_generic(t)
+                && let Some(Some(raw)) = sk.tys.get(i)
+            {
+                // As written (`&lean_types::List<…>`), not as tokens print.
+                let t = raw
+                    .replace(" :: ", "::")
+                    .replace(":: ", "::")
+                    .replace("< ", "<")
+                    .replace(" >", ">")
+                    .replace(" <", "<")
+                    .replace("& ", "&")
+                    .replace(" ,", ",");
+                a.types.push((i, t));
+            }
+        }
+    }
     if let Some(h) = &sk.via {
         let implied = a
             .via
@@ -2586,6 +2643,32 @@ mod tests {
             a.render(),
             "\"X.f\", io, boxed, red_arg(x1 borrowed, x2, void), red_arg_boxed, repr(x0 = u8)"
         );
+    }
+
+    /// spec 016 FR67: an argument a function takes generically (`P0`) gets the block's C type
+    /// (`types(x0 = "…")`), so its attribute expands to the IR's block — a borrowed list here.
+    #[test]
+    fn a_generic_argument_takes_the_irs_type() {
+        let block = "    port \"Lean.Syntax.instReprTSyntax.repr\" = crate::m::r {\n        fn l_Lean_Syntax_instReprTSyntax_repr(x0: &lean_types::List<lean_types::init::prelude::Name>, x1: lean_types::init::prelude::TSyntax, x2: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;\n        boxed l_Lean_Syntax_instReprTSyntax_repr___boxed;\n    }\n";
+        let f = site("fn r<P0>(_p0: P0, x: TSyntax, prec: &Nat) -> Format { todo!() }");
+        let base = ExportArgs {
+            lean: "Lean.Syntax.instReprTSyntax.repr".into(),
+            ..Default::default()
+        };
+        let a = args_from_block(block, &f, &base).unwrap();
+        assert_eq!(
+            a.types,
+            [(
+                0,
+                "&lean_types::List<lean_types::init::prelude::Name>".to_string()
+            )]
+        );
+        assert_eq!(
+            a.render(),
+            "\"Lean.Syntax.instReprTSyntax.repr\", boxed, types(x0 = \"&lean_types::List<lean_types::init::prelude::Name>\")"
+        );
+        let back: ExportArgs = syn::parse_str(&a.render()).unwrap();
+        assert_eq!(back, a);
     }
 
     /// spec 016 FR70: an attribute whose function takes an argument borrowed that the IR passes
