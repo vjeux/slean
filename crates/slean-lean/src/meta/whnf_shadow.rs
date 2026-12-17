@@ -991,6 +991,7 @@ impl ReduceCtx for MetaCtx {
     const FOREIGN_FVARS: bool = true;
     const KERNEL_RECURSORS: bool = false;
     const MVARS: bool = true;
+    const META_LEVELS: bool = true;
 
     /// Metavariables Meta had assigned were decoded as their values: a value here is one the
     /// shadow assigned.

@@ -1718,7 +1718,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
         }
         let (ty, ps) = (cv.ty, cv.level_params.clone());
-        Ok(instantiate_lparams(&mut self.st, ty, &ps, &ls))
+        Ok(instantiate_lparams(
+            &mut self.st,
+            ty,
+            &ps,
+            &ls,
+            C::META_LEVELS,
+        ))
     }
 
     fn infer_lambda(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
@@ -1917,7 +1923,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let c_info = self.get_const(i_val.ctors[0])?;
         let ls: Vec<LevelId> = self.st.levels(i_levels).to_vec();
         let (cty, cps) = (c_info.cval().ty, c_info.cval().level_params.clone());
-        let mut r = instantiate_lparams(&mut self.st, cty, &cps, &ls);
+        let mut r = instantiate_lparams(&mut self.st, cty, &cps, &ls, C::META_LEVELS);
         for &arg in args.iter().take(nparams) {
             r = self.whnf(r)?;
             let ExprView::Pi(_, _, b, _) = self.view(r) else {
@@ -2554,7 +2560,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Ok(None);
         }
         let ps = rec_val.cval.level_params.clone();
-        let mut rhs = instantiate_lparams(&mut self.st, rule.rhs, &ps, &ls);
+        let mut rhs = instantiate_lparams(&mut self.st, rule.rhs, &ps, &ls, C::META_LEVELS);
         let nprefix = (rec_val.num_params + rec_val.num_motives + rec_val.num_minors) as usize;
         rhs = self.st.mk_apps(rhs, &rec_args[..nprefix]);
         let nparams = major_args.len() - nfields;
@@ -2677,7 +2683,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Some(r);
         }
         let ps = d.cval().level_params.clone();
-        let r = instantiate_lparams(&mut self.st, value, &ps, &ls);
+        let r = instantiate_lparams(&mut self.st, value, &ps, &ls, C::META_LEVELS);
         self.unfold_cache.insert(e.raw(), r);
         Some(r)
     }
@@ -2708,7 +2714,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             r
         } else {
             let ps = d.cval().level_params.clone();
-            let r = instantiate_lparams(&mut self.st, value, &ps, &ls);
+            let r = instantiate_lparams(&mut self.st, value, &ps, &ls, C::META_LEVELS);
             self.unfold_cache.insert(f0.raw(), r);
             r
         };
@@ -2722,12 +2728,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.find_const(n)
     }
 
-    /// `e` with the universe parameters `ps` replaced by the levels `ls`.
+    /// `e` with the universe parameters `ps` replaced by the levels `ls` (as Meta's
+    /// `instantiateLevelParams` in a context with [`ReduceCtx::META_LEVELS`]).
     pub fn instantiate_level_params(&mut self, e: ExprId, ps: &[NameId], ls: &[LevelId]) -> ExprId {
         if ps.is_empty() {
             return e;
         }
-        instantiate_lparams(&mut self.st, e, ps, ls)
+        instantiate_lparams(&mut self.st, e, ps, ls, C::META_LEVELS)
     }
 
     /// `body` (a binder's body) with its loose bound variable 0 replaced by `x`.
@@ -3451,7 +3458,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let c_info = self.get_const(ctor)?;
         let (cty, cps) = (c_info.cval().ty, c_info.cval().level_params.clone());
         let lvls: Vec<LevelId> = self.st.levels(ls).to_vec();
-        let mut ct = instantiate_lparams(&mut self.st, cty, &cps, &lvls);
+        let mut ct = instantiate_lparams(&mut self.st, cty, &cps, &lvls, C::META_LEVELS);
         // A structure has no indices, and `I As` is a type: `args` are its parameters.
         for _ in 0..args.len() {
             let ExprView::Pi(_, _, b, _) = self.view(ct) else {

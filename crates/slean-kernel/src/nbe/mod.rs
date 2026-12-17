@@ -2745,7 +2745,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return r;
         }
         let (ps, vs) = self.sub_args[sub.0 as usize].clone();
-        let r = crate::level::LevelOps::instantiate_level(&mut self.st, l, &ps, &vs);
+        let r = crate::level::LevelOps::instantiate_level(&mut self.st, l, &ps, &vs, false);
         self.sub_level.insert((sub.0, l), r);
         r
     }

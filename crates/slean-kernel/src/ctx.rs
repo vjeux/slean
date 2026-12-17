@@ -120,6 +120,10 @@ pub trait ReduceCtx: Sized {
         self.zeta_delta()
     }
 
+    /// Whether universe parameters are instantiated as Meta does (`instantiateTypeLevelParams`,
+    /// `instantiateValueLevelParams`: `mkLevelMax'`) rather than as the kernel does.
+    const META_LEVELS: bool = false;
+
     /// The `Nat` literal reduction of `whnf` (`reduceNat?`), `None` for the kernel's: Meta's
     /// leaves an operation alone whose argument has free variables and no metavariables
     /// (`withNatValue`), where the kernel reduces the argument first.

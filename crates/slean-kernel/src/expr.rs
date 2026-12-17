@@ -269,12 +269,15 @@ pub(crate) fn has_loose_bvar<T: Terms>(st: &T, e: ExprId, i: u32) -> bool {
     go(st, e, i, &mut FxHashMap::default())
 }
 
-/// Replaces universe parameters `ps[i]` by `ls[i]` everywhere in `e`.
+/// Replaces universe parameters `ps[i]` by `ls[i]` everywhere in `e`, rebuilding universes as
+/// the kernel does or, with `meta`, as Meta's `Expr.instantiateLevelParams` does
+/// ([`crate::level::LevelOps::instantiate_level`]).
 pub(crate) fn instantiate_lparams<T: TermsMut>(
     st: &mut T,
     e: ExprId,
     ps: &[NameId],
     ls: &[LevelId],
+    meta: bool,
 ) -> ExprId {
     if ps.is_empty() || !st.expr(e).has_level_param() {
         return e;
@@ -287,7 +290,7 @@ pub(crate) fn instantiate_lparams<T: TermsMut>(
         }
         match node.view() {
             ExprView::Sort(l) => {
-                let l2 = st.instantiate_level(l, ps, ls);
+                let l2 = st.instantiate_level(l, ps, ls, meta);
                 Some(st.mk_sort(l2))
             }
             ExprView::Const(c, us) => {
@@ -297,7 +300,7 @@ pub(crate) fn instantiate_lparams<T: TermsMut>(
                     let old: Vec<LevelId> = st.levels(us).to_vec();
                     let new: Vec<LevelId> = old
                         .iter()
-                        .map(|&l| st.instantiate_level(l, ps, ls))
+                        .map(|&l| st.instantiate_level(l, ps, ls, meta))
                         .collect();
                     let r = st.intern_levels(&new);
                     lcache.insert(us.raw(), r);
