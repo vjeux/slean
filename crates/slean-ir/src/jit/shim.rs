@@ -146,39 +146,49 @@ pub fn shim_decls(
     Ok(set.into_iter().collect())
 }
 
-/// The modules of `infos` (in import order) to compile whole: those whose initializers
-/// `inits` names, with every import whose initializer this process (`has`) lacks.
-fn whole_modules<'a>(
-    infos: &'a [ModuleInfo],
+/// The infos of the modules whose initializers the shim defines (spec 015 FR18, spec 035 FR10),
+/// in import order: those whose initializers `inits` names and, closed over their imports, every
+/// one whose initializer this process (`has`) lacks too. A module with `[init]` or
+/// `[builtin_init]` declarations is compiled whole, its initializer running them; another's
+/// initializer only initializes its imports, so it lists only its `@[export]` declarations (a
+/// function of it the program calls is compiled with the shim's own, its constants with it).
+/// Compiling every such module whole, 136 of `Init` and `Std` for a program that imports
+/// `Std.Data.HashMap`, decoded every name of `Lean`'s 180,000 declarations and compiled 4,300
+/// functions per executable: seconds and gigabytes of each link.
+fn initialized_modules(
+    env: &FileEnv,
     inits: &BTreeSet<String>,
     has: &dyn Fn(&str) -> bool,
-) -> Result<Vec<&'a ModuleInfo>, String> {
-    let init_of = |m: &ModuleInfo| {
-        crate::name::module_init_fn_name(&m.name, m.package.as_deref(), IrPhases::All)
-    };
-    let by_name: HashMap<&Name, &ModuleInfo> = infos.iter().map(|m| (&m.name, m)).collect();
+) -> Result<Vec<ModuleInfo>, String> {
+    let init_of =
+        |m: &Name, pkg: Option<&str>| crate::name::module_init_fn_name(m, pkg, IrPhases::All);
+    let headers: HashMap<&Name, (Option<&str>, &[(Name, bool)])> = env
+        .module_headers()
+        .map(|(m, pkg, imports)| (m, (pkg, imports)))
+        .collect();
     let mut work: Vec<&Name> = vec![];
     for s in inits {
-        let m = infos
+        let m = headers
             .iter()
-            .find(|m| init_of(m) == *s)
+            .find(|(m, (pkg, _))| init_of(m, *pkg) == *s)
+            .map(|(m, _)| *m)
             .ok_or_else(|| format!("{s}: the initializer of no module the search path has"))?;
-        work.push(&m.name);
+        work.push(m);
     }
-    let mut names: HashSet<&Name> = HashSet::new();
+    let mut names: HashSet<Name> = HashSet::new();
     while let Some(m) = work.pop() {
-        if !names.insert(m) {
+        if !names.insert(m.clone()) {
             continue;
         }
-        for (i, _, _) in &by_name[m].imports {
-            if let Some(im) = by_name.get(i)
-                && !has(&init_of(im))
+        for (i, _) in headers[m].1 {
+            if let Some((im, (pkg, _))) = headers.get_key_value(i)
+                && !has(&init_of(im, *pkg))
             {
-                work.push(&im.name);
+                work.push(im);
             }
         }
     }
-    Ok(infos.iter().filter(|m| names.contains(&m.name)).collect())
+    env.module_infos_of(&names, &|m| !m.inits.is_empty())
 }
 
 /// The shim's cache key: the first 16 bytes of BLAKE3 over `parts`, each followed by a NUL, in
@@ -385,17 +395,18 @@ pub fn compile_objects(
         ));
     }
     let env = FileEnv::open_modules(&roots, search_path)?;
-    // The modules compiled whole: only for module initializers the process lacks (their infos read
-    // every declaration's name, which the functions alone do not need).
-    let infos = if inits.is_empty() {
+    // The modules whose initializers the process lacks, with the declarations they compile.
+    let initialized = if inits.is_empty() {
         Vec::new()
     } else {
-        env.module_infos()?
+        initialized_modules(&env, &inits, has)?
     };
-    let whole = whole_modules(&infos, &inits, has)?;
-    let whole_decls: BTreeSet<Name> = whole.iter().flat_map(|m| m.decls.iter().cloned()).collect();
+    let whole_decls: BTreeSet<Name> = initialized
+        .iter()
+        .flat_map(|m| m.decls.iter().cloned())
+        .collect();
     let decls = shim_decls(&env, &wanted, &whole_decls, has)?;
-    let mut mods: Vec<Arc<ModuleInfo>> = whole.into_iter().cloned().map(Arc::new).collect();
+    let mut mods: Vec<Arc<ModuleInfo>> = initialized.into_iter().map(Arc::new).collect();
     mods.push(Arc::new(ModuleInfo {
         name: name.clone(),
         package: None,
@@ -740,6 +751,52 @@ mod tests {
         assert_ne!(shim_key(&["ab", "c"]), shim_key(&["a", "bc"]));
         assert_eq!(shim_key(&["x"]), shim_key(&["x"]));
         assert_eq!(shim_key(&["x"]).len(), 32);
+    }
+
+    /// spec 035 FR10: the shim defines each module initializer the process lacks, closed over the
+    /// imports whose initializers it lacks too; a module with `[init]` declarations
+    /// (`Init.Data.Random`'s `IO.stdGenRef`) is compiled whole, another (`Std.Data.HashMap` and
+    /// the hash-map modules under it) only initializes its imports and lists no declaration but
+    /// its `@[export]` ones.
+    #[test]
+    fn only_modules_with_initializers_are_compiled_whole() {
+        let Ok(sysroot) = crate::abi::toolchain_dir() else {
+            return;
+        };
+        let search = vec![sysroot.join("lib").join("lean")];
+        let hash_map = Name::from_dotted("Std.Data.HashMap");
+        let random = Name::from_dotted("Init.Data.Random");
+        let lacked = |s: &str| {
+            [
+                "initialize_Std_Data_HashMap",
+                "initialize_Std_Data_DHashMap",
+            ]
+            .iter()
+            .any(|p| s.starts_with(p))
+                || s == "initialize_Init_Data_Random"
+        };
+        let has = |s: &str| !lacked(s);
+        let env = FileEnv::open_modules(&[hash_map.clone(), random.clone()], &search)
+            .expect("the toolchain's modules");
+        let inits: BTreeSet<String> =
+            ["initialize_Std_Data_HashMap", "initialize_Init_Data_Random"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
+        let mods = initialized_modules(&env, &inits, &has).unwrap();
+        let init_of = |m: &ModuleInfo| {
+            crate::name::module_init_fn_name(&m.name, m.package.as_deref(), IrPhases::All)
+        };
+        assert!(mods.iter().all(|m| lacked(&init_of(m))));
+        let by = |n: &Name| mods.iter().find(|m| m.name == *n).expect("listed");
+        assert!(!by(&random).inits.is_empty());
+        assert!(by(&random).decls.len() > 10, "{:?}", by(&random).decls);
+        // Std.Data.HashMap's hash-map imports, whose initializers are lacked too.
+        assert!(mods.len() > 5, "{} modules", mods.len());
+        for m in mods.iter().filter(|m| m.name != random) {
+            assert!(m.inits.is_empty(), "{}", m.name);
+            assert!(m.decls.is_empty(), "{}: {:?}", m.name, m.decls);
+        }
     }
 }
 
