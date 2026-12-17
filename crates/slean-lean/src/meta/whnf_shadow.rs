@@ -313,6 +313,10 @@ fn report(s: &Stats) {
 /// to the checker, [`FOREIGN_FVAR`]) with their declarations, and Meta's `zeta` switches.
 struct MetaCtx {
     fvars: Vec<Option<LocalDecl>>,
+    /// The variables among them whose declarations the question registered ([`Dec::collect`]):
+    /// a declaration decoded for an earlier question may mention metavariables this one did
+    /// not read (a local instance's universe metavariable, assigned in Meta's context).
+    pub(crate) collected_fvars: FxHashSet<u32>,
     zeta: bool,
     zeta_delta: bool,
     /// What decides delta: Meta's transparency over the environment's reducibility statuses
@@ -1074,6 +1078,9 @@ impl ReduceCtx for MetaCtx {
         let k = fv.0 & !FOREIGN_FVAR;
         if k >= PLACEHOLDER_FVAR {
             return self.imported.borrow().placeholder_decl;
+        }
+        if !self.collected_fvars.contains(&k) {
+            return None;
         }
         self.fvars.get(k as usize).copied().flatten()
     }
@@ -2998,6 +3005,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
     acfg.max_synth_pending_depth = ov.max_synth_pending_depth;
     MetaCtx {
         fvars: Vec::new(),
+        collected_fvars: FxHashSet::default(),
         zeta: acfg.zeta,
         zeta_delta: acfg.zeta_delta,
         env: m.with_env_ref(|e| e.clone()),
@@ -3098,6 +3106,15 @@ fn shadow_at(
         }
     }
     let lctx = m.lctx().clone();
+    // The local instances, which a type class resolution under `synthPending` reads: their
+    // declarations are registered with the question's ([`Dec::collect`]).
+    let local_insts: Vec<Expr> = {
+        use lean_types::lean::metavar_context::LocalInstanceApi as _;
+        m.local_instances()
+            .iter()
+            .map(|li| li.fvar().clone())
+            .collect()
+    };
     // The context after the call: what Meta assigned.
     let after = m.mctx();
     let mctx = mctx.unwrap_or_else(|| after.clone());
@@ -3162,8 +3179,19 @@ fn shadow_at(
                 chk.ctx.spare_caches = std::mem::take(spare);
                 take_kept_caches(chk, kept_caches.take().filter(|_| kept));
                 let out = shadow_question(
-                    chk, dec, session, class, input, want, &lctx, &mctx, &after, ngen, samples,
-                    obj_ns, timed,
+                    chk,
+                    dec,
+                    session,
+                    class,
+                    input,
+                    want,
+                    (&lctx, &local_insts),
+                    &mctx,
+                    &after,
+                    ngen,
+                    samples,
+                    obj_ns,
+                    timed,
                 );
                 *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
                 session_kept = chk.ctx.session_kept;
@@ -3454,7 +3482,7 @@ fn shadow_question(
     class: Class,
     input: &Expr,
     want: Want<'_>,
-    lctx: &lean_types::lean::local_context::LocalContext,
+    lctx: (&lean_types::lean::local_context::LocalContext, &[Expr]),
     mctx: &lean_types::lean::metavar_context::MetavarContext,
     after: &lean_types::lean::metavar_context::MetavarContext,
     ngen: Option<(Name, u64)>,
@@ -3480,7 +3508,7 @@ fn shadow_question_on(
     class: Class,
     input: &Expr,
     want: Want<'_>,
-    lctx: &lean_types::lean::local_context::LocalContext,
+    (lctx, local_insts): (&lean_types::lean::local_context::LocalContext, &[Expr]),
     mctx: &lean_types::lean::metavar_context::MetavarContext,
     after: &lean_types::lean::metavar_context::MetavarContext,
     ngen: Option<(Name, u64)>,
@@ -3518,7 +3546,13 @@ fn shadow_question_on(
         return Outcome::Skipped;
     };
     lap(1, &mut t);
-    if dec.collect(&mut chk.st, &[id, rid]).is_none() {
+    let mut roots = vec![id, rid];
+    roots.extend(
+        local_insts
+            .iter()
+            .filter_map(|li| dec.expr(&mut chk.st, li.as_obj())),
+    );
+    if dec.collect(&mut chk.st, &roots).is_none() {
         return Outcome::Skipped;
     }
     lap(2, &mut t);
@@ -3780,6 +3814,7 @@ fn lend_fvars(chk: &mut slean_kernel::Checker<'_, MetaCtx>, dec: &mut Dec) {
     dec.fvar_decls.resize(dec.fvar_objs.len(), None);
     chk.ctx.fvars = std::mem::take(&mut dec.fvar_decls);
     chk.ctx.fvar_objs = std::mem::take(&mut dec.fvar_objs);
+    chk.ctx.collected_fvars = std::mem::take(&mut dec.collected_fvars);
 }
 
 /// The free variables lent to the context for a question, back to the decoder (the matcher's
@@ -4194,6 +4229,10 @@ struct Dec {
     rev: FxHashMap<ExprId, Obj>,
     /// The terms and levels [`Dec::collect`] visited for the question.
     seen: FxHashSet<ExprId>,
+    /// The question's free variables whose declarations' metavariables [`Dec::collect`]
+    /// registered: the only ones the engine may read the declaration of
+    /// ([`MetaCtx::foreign_local_decl`]).
+    pub(crate) collected_fvars: FxHashSet<u32>,
     seen_levels: FxHashSet<LevelId>,
     /// What each free variable's declaration reaches, transitively through the declarations of
     /// the variables it names: its metavariables and universe-metavariable levels, for the local
@@ -4209,6 +4248,8 @@ struct Dec {
 struct FVarClosure {
     mvars: Vec<ExprId>,
     levels: Vec<LevelId>,
+    /// The variable and the free variables its declaration reaches.
+    fvars: Vec<u32>,
 }
 
 /// An unassigned expression metavariable the shadow decoded.
@@ -4258,6 +4299,7 @@ impl Dec {
             lassigned: FxHashMap::default(),
             rev: FxHashMap::default(),
             seen: FxHashSet::default(),
+            collected_fvars: FxHashSet::default(),
             seen_levels: FxHashSet::default(),
             fvar_closures: FxHashMap::default(),
             kv_slots: FxHashMap::default(),
@@ -4280,6 +4322,7 @@ impl Dec {
         self.lassigned.clear();
         self.seen.clear();
         self.seen_levels.clear();
+        self.collected_fvars.clear();
     }
 
     /// Registers for the question what the decoded terms `roots` mention, reading the question's
@@ -4303,6 +4346,7 @@ impl Dec {
                     for &l in &c.levels {
                         self.collect_level(st, l);
                     }
+                    self.collected_fvars.extend(c.fvars.iter().copied());
                 }
                 TExprView::Sort(l) => self.collect_level(st, l),
                 TExprView::Const(_, ls) => {
@@ -4347,6 +4391,7 @@ impl Dec {
         let d = self.fvar_decl(st, k)?;
         let mut mvars = Vec::new();
         let mut levels = Vec::new();
+        let mut fvars = vec![k as u32];
         let mut seen = FxHashSet::default();
         let mut stack = vec![d.ty];
         stack.extend(d.value);
@@ -4361,6 +4406,7 @@ impl Dec {
                     let c = self.fvar_closure(st, (k2 & !FOREIGN_FVAR) as usize)?;
                     mvars.extend(c.mvars.iter().copied());
                     levels.extend(c.levels.iter().copied());
+                    fvars.extend(c.fvars.iter().copied());
                 }
                 TExprView::Sort(l) => {
                     if st.level(l).has_mvar() {
@@ -4395,7 +4441,13 @@ impl Dec {
         mvars.dedup();
         levels.sort_unstable();
         levels.dedup();
-        let c = std::rc::Rc::new(FVarClosure { mvars, levels });
+        fvars.sort_unstable();
+        fvars.dedup();
+        let c = std::rc::Rc::new(FVarClosure {
+            mvars,
+            levels,
+            fvars,
+        });
         self.fvar_closures.insert(k, c.clone());
         Some(c)
     }

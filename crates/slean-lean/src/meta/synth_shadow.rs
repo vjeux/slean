@@ -889,6 +889,7 @@ pub(crate) fn native_main(
                 dec.fvar_decls.resize(dec.fvar_objs.len(), None);
                 chk.ctx.fvars = std::mem::take(&mut dec.fvar_decls);
                 chk.ctx.fvar_objs = std::mem::take(&mut dec.fvar_objs);
+                chk.ctx.collected_fvars = std::mem::take(&mut dec.collected_fvars);
                 moved = true;
                 ran = true;
                 // The previous question's session (the loader's constants, the names, closed
