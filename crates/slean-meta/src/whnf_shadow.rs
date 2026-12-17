@@ -1641,13 +1641,16 @@ fn reduce_matcher(
     let Some(aux) = chk.unfold_head_definition(partial) else {
         return Ok(None);
     };
-    let mut ty = chk.infer(aux)?;
+    // `inferType auxApp` (Meta's, with its cache and the names it takes), then
+    // `forallBoundedTelescope auxAppType numAlts` (a fresh variable per alternative).
+    let mut ty = slean_meta_arena::infer::infer_type(chk, aux)?;
     let mut hs = Vec::with_capacity(num_alts);
     for _ in 0..num_alts {
         let t = chk.whnf(ty)?;
         let TExprView::Pi(n, dom, body, bi) = chk.st.expr_view(t) else {
             return Ok(None);
         };
+        chk.ctx.arena.bump_fresh();
         let k = chk.ctx.fvars.len() as u32;
         chk.ctx.fvars.push(Some(LocalDecl {
             name: n,
