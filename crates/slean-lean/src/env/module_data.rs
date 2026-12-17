@@ -1641,9 +1641,7 @@ fn finalize_import_v436(
 /// `finalizeImport` of `s` makes. `base`'s constant maps are extended with the other modules'
 /// constants (each map's bucket array copied once, every entry of `base`'s shared); the extensions
 /// are finalized over all of `s`'s modules' entries, the initializers of `base`'s modules having run
-/// already (`interpretedModInits`). `None` when `base` cannot be extended so: its modules are not a
-/// prefix of `s`'s, it holds local constants, or another module's constant is in it already (the
-/// cold path then decides between the two definitions, or reports the conflict).
+/// already (`interpretedModInits`). `None` when `base` cannot be extended so ([`plan_extend`]).
 #[allow(clippy::too_many_arguments)]
 pub fn extend_import(
     base: &LeanEnvironment,
@@ -1657,6 +1655,46 @@ pub fn extend_import(
     is_module: bool,
     load_ir_sig: bool,
 ) -> Result<Option<LeanEnvironment>, IoError> {
+    match plan_extend(base, s, is_module, load_ir_sig)? {
+        Some(plan) => extend_planned(
+            plan,
+            imports,
+            opts,
+            trust_level,
+            leak_env,
+            load_exts,
+            level,
+            is_module,
+        )
+        .map(Some),
+        None => Ok(None),
+    }
+}
+
+/// spec 011 FR31: an extension of a base to an import, decided ([`plan_extend`]) before anything
+/// of it runs: the import's parts and its constant maps, extended from the base's.
+pub struct ExtendPlan {
+    parts: ImportParts,
+    maps: ConstMaps,
+    from: ExtendBase,
+}
+
+/// spec 011 FR31: what extending `base` to the import `s` takes ([`extend_import`]), decided before
+/// the base's modules' initializers run (an image's base restores or runs them, [`extend_planned`]
+/// then runs the other modules'): `None` when `base` cannot be extended so: its modules are not
+/// the first of `s`'s, in its order and imported as `s` imports them, it holds local constants, or
+/// another module's constant is in it already (the cold path then decides between the two
+/// definitions, or reports the conflict). A base declined so has run nothing in the process: its
+/// initializers would have registered their persistent extensions before the import's own, in the
+/// base's order, which a module's `.olean` writes its extensions' entries in (the oracle, 23
+/// Mathlib modules, when a base that another import saved was declined and the import fell back to
+/// a cold one).
+pub fn plan_extend(
+    base: &LeanEnvironment,
+    s: &ImportState,
+    is_module: bool,
+    load_ir_sig: bool,
+) -> Result<Option<ExtendPlan>, IoError> {
     slean_leanobj::port::frontend_needed();
     let parts = import_parts(s, is_module, load_ir_sig)?;
     let Some(maps) = extended_const_maps(base, &parts, is_module) else {
@@ -1670,9 +1708,25 @@ pub fn extend_import(
         exts: base.base().private().extensions().clone(),
         modules: crate::env::environment::header(base).modules().len(),
     };
+    Ok(Some(ExtendPlan { parts, maps, from }))
+}
+
+/// spec 011 FR31: the extension [`plan_extend`] decided, once the base's modules' initializers have
+/// run (or their state was restored): the other modules' run in the extensions' finalization.
+#[allow(clippy::too_many_arguments)]
+pub fn extend_planned(
+    plan: ExtendPlan,
+    imports: LArray<Import>,
+    opts: lean_types::lean::data::options::Options,
+    trust_level: u32,
+    leak_env: bool,
+    load_exts: bool,
+    level: OLeanLevel,
+    is_module: bool,
+) -> Result<LeanEnvironment, IoError> {
     assemble_import(
-        &parts,
-        maps,
+        &plan.parts,
+        plan.maps,
         imports,
         opts,
         trust_level,
@@ -1680,9 +1734,8 @@ pub fn extend_import(
         load_exts,
         level,
         is_module,
-        Some(&from),
+        Some(&plan.from),
     )
-    .map(Some)
 }
 
 /// spec 011 FR32: no extension of a base, logged with `why` (`SLEAN_LOG=env-loader`).

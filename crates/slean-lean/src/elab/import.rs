@@ -310,36 +310,16 @@ pub(crate) fn import_modules_with_image(
                 let (base_env, rest) = (fx.fst().clone(), fx.snd().clone());
                 let (shape, regions) = (rest.snd().fst().clone(), rest.snd().snd().clone());
                 if let Some(s) = import_state_of(shape.as_slice(), &regions) {
-                    hit_inits(&base_env)?;
-                    crate::env::keyed_decls_attribute::flush_all_pending();
                     let level_ = lean_types::lean::environment::OLeanLevel::from_repr(level);
-                    let extended = crate::env::module_data::extend_import(
-                        &base_env,
-                        &s,
-                        imports.clone(),
-                        opts.clone(),
-                        trust_level,
-                        true,
-                        true,
-                        level_,
-                        level != 2,
-                        false,
-                    )?;
-                    // the import's state is the walk's: the cold finalization's when the base
-                    // cannot be extended
-                    let n = s.module_names().len();
-                    match &extended {
-                        Some(_) => slean_config::logln!(
-                            "env-loader",
-                            "extend {} {n} manifest",
-                            modules_of(&base_env)
-                        ),
-                        None => slean_config::logln!("env-loader", "cold {n} manifest declined"),
-                    }
-                    let env = match extended {
-                        Some(env) => env,
-                        None => crate::env::module_data::finalize_import(
-                            &s,
+                    // decided before the base's initializers run: a base it declines leaves none
+                    // of their effects in the process (`plan_extend`), and the import walks
+                    let plan =
+                        crate::env::module_data::plan_extend(&base_env, &s, level != 2, false)?;
+                    if let Some(plan) = plan {
+                        hit_inits(&base_env)?;
+                        crate::env::keyed_decls_attribute::flush_all_pending();
+                        let env = crate::env::module_data::extend_planned(
+                            plan,
                             imports.clone(),
                             opts.clone(),
                             trust_level,
@@ -347,15 +327,21 @@ pub(crate) fn import_modules_with_image(
                             true,
                             level_,
                             level != 2,
-                            false,
-                        )?,
-                    };
-                    crate::env::keyed_decls_attribute::flush_all_pending();
-                    std::mem::forget(s);
-                    if let (Some(hook), Some(args)) = (PRELOAD_HOOK.get(), hook_args.clone()) {
-                        hook(args);
+                        )?;
+                        crate::env::keyed_decls_attribute::flush_all_pending();
+                        slean_config::logln!(
+                            "env-loader",
+                            "extend {} {} manifest",
+                            modules_of(&base_env),
+                            s.module_names().len()
+                        );
+                        std::mem::forget(s);
+                        if let (Some(hook), Some(args)) = (PRELOAD_HOOK.get(), hook_args.clone()) {
+                            hook(args);
+                        }
+                        return Ok(env);
                     }
-                    return Ok(env);
+                    std::mem::forget(s);
                 }
             }
 
@@ -473,27 +459,29 @@ pub(crate) fn import_modules_with_image(
                     why.push("the saved base did not load");
                 }
                 if let Some(base_env) = loaded.get().cloned() {
-                    // its modules' initializers' state restored, or they run (as a hit's), then
-                    // the other modules' run in the extension's finalization
-                    hit_inits(&base_env)?;
-                    crate::env::keyed_decls_attribute::flush_all_pending();
-                    let extended = crate::env::module_data::extend_import(
-                        &base_env,
-                        &s,
-                        imports.clone(),
-                        opts.clone(),
-                        trust_level,
-                        true,
-                        true,
-                        lean_types::lean::environment::OLeanLevel::from_repr(level),
-                        level != 2,
-                        false,
-                    )?;
-                    crate::env::keyed_decls_attribute::flush_all_pending();
-                    if extended.is_none() {
+                    // decided before the base's initializers run: a base it declines leaves none
+                    // of their effects in the process (`plan_extend`)
+                    let plan =
+                        crate::env::module_data::plan_extend(&base_env, &s, level != 2, false)?;
+                    if plan.is_none() {
                         why.push("the saved base declined");
                     }
-                    if let Some(env) = extended {
+                    if let Some(plan) = plan {
+                        // its modules' initializers' state restored, or they run (as a hit's),
+                        // then the other modules' run in the extension's finalization
+                        hit_inits(&base_env)?;
+                        crate::env::keyed_decls_attribute::flush_all_pending();
+                        let env = crate::env::module_data::extend_planned(
+                            plan,
+                            imports.clone(),
+                            opts.clone(),
+                            trust_level,
+                            true,
+                            true,
+                            lean_types::lean::environment::OLeanLevel::from_repr(level),
+                            level != 2,
+                        )?;
+                        crate::env::keyed_decls_attribute::flush_all_pending();
                         // the key's sighting (FR12: its marker, so that its recurrence saves its
                         // own image), then the manifest of a run without the walk
                         import_image_save(

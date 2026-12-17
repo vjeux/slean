@@ -757,6 +757,29 @@ unsafe def main (args : List String) : IO Unit := do
   IO.println s!\"{env1.header.moduleNames.size} {data.constNames.size} {env3.header.moduleNames.size} {decide (env2.header.moduleNames.size > 1)}\"
 ";
 
+/// spec 011 FR31: a module whose initializer registers a persistent extension (`EXT` is replaced
+/// by its name).
+const REG_MODULE: &str = "import Lean.Elab.Command
+open Lean
+initialize EXT : SimplePersistentEnvExtension Name NameSet ←
+  registerSimplePersistentEnvExtension { addEntryFn := fun s n => s.insert n, addImportedFn := fun _ => {} }
+";
+
+/// spec 011 FR31: an import of [`REG_MODULE`]'s two modules in the other order than
+/// [`REG_USER`]'s, whose image becomes a base [`REG_USER`]'s import declines.
+const REG_BASE: &str = "import SmokeRegB
+import SmokeRegA
+";
+
+/// spec 011 FR31: a module adding entries to both extensions: its `.olean` writes them in the
+/// order its imports registered the extensions.
+const REG_USER: &str = "import SmokeRegA
+import SmokeRegB
+open Lean
+run_cmd Elab.Command.liftCoreM <| modifyEnv fun env => regA.addEntry env `a
+run_cmd Elab.Command.liftCoreM <| modifyEnv fun env => regB.addEntry env `b
+";
+
 /// spec 011 FR32: a module whose initializer registers an equation getter (a process-wide
 /// registry) for `Nat.pred`.
 const EQNS_MODULE: &str = "import Lean.Meta.Eqns
@@ -1009,6 +1032,62 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             return Err(out);
         }
         Ok("a public import of a module of a saved private import's modules".into())
+    });
+    // spec 011 FR31: a base declined (its modules in another order) runs none of its initializers:
+    // the `.olean` a module compiles writes its extensions in its own imports' order, as a cold
+    // import does
+    step(&mut steps, "env: a declined base", || {
+        for (m, ext) in [("SmokeRegA", "regA"), ("SmokeRegB", "regB")] {
+            std::fs::write(
+                dir.join(format!("{m}.lean")),
+                REG_MODULE.replace("EXT", ext),
+            )
+            .map_err(|e| e.to_string())?;
+            lean(&["-o", &format!("out/{m}.olean"), &format!("{m}.lean")])?;
+        }
+        std::fs::write(dir.join("RegBase.lean"), REG_BASE).map_err(|e| e.to_string())?;
+        std::fs::write(dir.join("RegUser.lean"), REG_USER).map_err(|e| e.to_string())?;
+        let lean_out =
+            |file: &str, olean: &str, env: &[(&str, String)]| -> Result<Vec<u8>, String> {
+                let mut cmd = Command::new(bin);
+                cmd.args(["-o", olean, file])
+                    .current_dir(dir)
+                    .env("LEAN_PATH", &out)
+                    .env_remove("LEAN_SYSROOT");
+                for (k, v) in env {
+                    cmd.env(k, v);
+                }
+                let o = output_within(cmd, timeout).map_err(|e| format!("lean {file}: {e}"))?;
+                if !o.status.success() {
+                    return Err(format!(
+                        "lean {file}: {}\n{}",
+                        o.status,
+                        String::from_utf8_lossy(&o.stderr)
+                    ));
+                }
+                std::fs::read(dir.join(olean)).map_err(|e| e.to_string())
+            };
+        let xdg = dir.join("xdg-reg").display().to_string();
+        let images = [
+            ("XDG_CACHE_HOME", xdg.clone()),
+            ("SLEAN_DEBUG", "image-sync".to_string()),
+        ];
+        // the base's image: a marker, then the image
+        for _ in 0..2 {
+            lean_out("RegBase.lean", "out/RegBase.olean", &images)?;
+        }
+        let with_base = lean_out("RegUser.lean", "out/RegUser.olean", &images)?;
+        let cold = lean_out(
+            "RegUser.lean",
+            "out/RegUserCold.olean",
+            &[("XDG_CACHE_HOME", xdg), ("SLEAN_IMAGES", "0".to_string())],
+        )?;
+        if with_base != cold {
+            return Err(
+                "the module's .olean after a declined base differs from the cold import's".into(),
+            );
+        }
+        Ok("the .olean a cold import writes, after a base of the modules in another order".into())
     });
     // spec 011 FR32 Tier 1: a REPL session's imports kept in its process: the same header again,
     // then one importing 43 more modules (an extension of the first in memory), answer as the
