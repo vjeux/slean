@@ -20,16 +20,12 @@ use crate::expr::*;
 use crate::level::LevelOps;
 use crate::names::Names;
 
-/// What a checker's session computed that a later session on the same overlay and environment
-/// may keep ([`Checker::take_session`], [`Checker::put_session`]): its caches, the free
-/// variables it made (whose numbers stay taken, so that the cached terms keep their meaning),
-/// and the constants and values its loader decoded into the overlay.
+/// What a checker's session loaded that a later session on the same overlay and environment may
+/// keep ([`Checker::take_session`], [`Checker::put_session`]): the constants and values its
+/// loader decoded into the overlay. Its caches are not kept: a fact about a term with a free
+/// variable may have read a metavariable's value through a `let` variable's.
 #[derive(Default)]
 pub struct Session {
-    caches: Caches,
-    lctx: Vec<LocalDecl>,
-    fvar_exprs: Vec<(ExprId, bool)>,
-    fvar_cache: FxHashMap<(u32, u32), u32>,
     loaded: FxHashMap<NameId, ExprId>,
     loaded_consts: FxHashMap<NameId, Option<Rc<ConstantInfo>>>,
     related_done: FxHashSet<NameId>,
@@ -680,31 +676,17 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         vec(&mut self.fvar_exprs, keep);
     }
 
-    /// The session's caches and free variables, for a later session ([`Checker::put_session`]):
-    /// no binder may be open.
+    /// What the session loaded, for a later session ([`Checker::put_session`]).
     pub fn take_session(&mut self) -> Session {
-        debug_assert!(self.open.is_empty());
-        let mut caches = Caches::default();
-        self.swap_caches(&mut caches);
         Session {
-            caches,
-            lctx: std::mem::take(&mut self.lctx),
-            fvar_exprs: std::mem::take(&mut self.fvar_exprs),
-            fvar_cache: std::mem::take(&mut self.fvar_cache),
             loaded: std::mem::take(&mut self.loaded),
             loaded_consts: std::mem::take(&mut self.loaded_consts),
             related_done: std::mem::take(&mut self.related_done),
         }
     }
 
-    /// Continues `s` ([`Checker::take_session`]) on a checker that has made no free variable
-    /// yet.
-    pub fn put_session(&mut self, mut s: Session) {
-        debug_assert!(self.lctx.is_empty() && self.open.is_empty());
-        self.swap_caches(&mut s.caches);
-        self.lctx = s.lctx;
-        self.fvar_exprs = s.fvar_exprs;
-        self.fvar_cache = s.fvar_cache;
+    /// Continues with what `s` loaded ([`Checker::take_session`]).
+    pub fn put_session(&mut self, s: Session) {
         self.loaded = s.loaded;
         self.loaded_consts = s.loaded_consts;
         self.related_done = s.related_done;

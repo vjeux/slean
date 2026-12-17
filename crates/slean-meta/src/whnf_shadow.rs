@@ -2003,15 +2003,11 @@ fn switch_caches(chk: &mut slean_kernel::Checker<'_, MetaCtx>, from: u32, to: u3
     chk.ctx.cache_sets.insert(from, (caches, parked));
 }
 
-/// What the checker and the context computed in one question that the next one may keep while
-/// the arena and Meta's environment stay the same and no free variable's declaration changed:
-/// the caches of every reduction setting, the checker's free variables (their numbers stay
-/// taken), the names of the checker's constants.
+/// What the checker and the context loaded in one question that the next one may keep while the
+/// arena and Meta's environment stay the same: the constants the loader decoded, the names of
+/// the checker's constants. Reduction caches are not kept ([`slean_kernel::Session`]).
 struct GlueSession {
     kernel: slean_kernel::Session,
-    key: u32,
-    cache_sets: FxHashMap<u32, (slean_kernel::Caches, FxHashMap<NameId, bool>)>,
-    unfold: FxHashMap<NameId, bool>,
     names: FxHashMap<NameId, Name>,
     env: usize,
 }
@@ -2021,23 +2017,15 @@ impl GlueSession {
     fn take(chk: &mut slean_kernel::Checker<'_, MetaCtx>) -> GlueSession {
         GlueSession {
             kernel: chk.take_session(),
-            key: cache_key(&chk.ctx),
-            cache_sets: std::mem::take(&mut chk.ctx.cache_sets),
-            unfold: std::mem::take(&mut *chk.ctx.unfold.borrow_mut()),
             names: std::mem::take(&mut *chk.ctx.names.borrow_mut()),
             env: chk.ctx.env.as_obj().addr(),
         }
     }
 
-    /// Continues the session on the question's checker (its caches for the question's settings
-    /// in place).
+    /// Continues the session on the question's checker.
     fn put(self, chk: &mut slean_kernel::Checker<'_, MetaCtx>) {
         chk.put_session(self.kernel);
-        chk.ctx.cache_sets = self.cache_sets;
-        *chk.ctx.unfold.borrow_mut() = self.unfold;
         *chk.ctx.names.borrow_mut() = self.names;
-        let k = cache_key(&chk.ctx);
-        switch_caches(chk, self.key, k);
     }
 }
 
@@ -2147,11 +2135,9 @@ fn shadow_question_on(
     // The free variables' declarations and objects, lent to the context for the question
     // (as many entries as numbers: the matcher's own variables come after them).
     lend_fvars(chk, dec);
-    // The previous question's session continues while Meta's environment is the same and no
-    // free variable's declaration changed (its cached facts would be stale).
+    // The previous question's session continues while Meta's environment is the same.
     if let Some(prev) = session.take()
         && prev.env == chk.ctx.env.as_obj().addr()
-        && !dec.decls_changed
     {
         prev.put(chk);
         chk.ctx.session_kept = true;
@@ -2726,9 +2712,6 @@ struct Dec {
     lmvars: Vec<LMVarInfo>,
     eassigned: FxHashMap<ExprId, ExprId>,
     lassigned: FxHashMap<LevelId, LevelId>,
-    /// Whether a free variable's declaration was decoded again for the question (another object
-    /// than before).
-    decls_changed: bool,
     /// The terms and levels [`Dec::collect`] visited for the question.
     seen: FxHashSet<ExprId>,
     seen_levels: FxHashSet<LevelId>,
@@ -2776,7 +2759,6 @@ impl Dec {
             lmvars: Vec::new(),
             eassigned: FxHashMap::default(),
             lassigned: FxHashMap::default(),
-            decls_changed: false,
             seen: FxHashSet::default(),
             seen_levels: FxHashSet::default(),
         }
@@ -2796,7 +2778,6 @@ impl Dec {
         self.lassigned.clear();
         self.seen.clear();
         self.seen_levels.clear();
-        self.decls_changed = false;
     }
 
     /// Registers for the question what the decoded terms `roots` mention, reading the question's
@@ -3217,11 +3198,10 @@ impl Dec {
         let Some(d) = self.lctx.fvar_id_to_decl().find(id).cloned() else {
             return self.fvar_decls[k];
         };
-        if let (Some(old), Some(o)) = (self.fvar_decls[k], &self.fvar_decl_objs[k]) {
-            if o.ptr_eq(d.as_obj()) {
-                return Some(old);
-            }
-            self.decls_changed = true;
+        if let (Some(old), Some(o)) = (self.fvar_decls[k], &self.fvar_decl_objs[k])
+            && o.ptr_eq(d.as_obj())
+        {
+            return Some(old);
         }
         // Kept: its user name is recorded by address.
         self.roots.push(d.as_obj().clone());
