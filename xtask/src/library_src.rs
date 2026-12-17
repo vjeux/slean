@@ -117,13 +117,25 @@ fn run_logged(
             (size, grew) = (len, now);
         }
         if now.duration_since(grew) >= stall {
+            // The processes still running under it (a compile that never exited names its module),
+            // listed, then stopped with it.
+            let running = descendants(child.id());
+            for (pid, _) in running.iter().rev() {
+                kill_pid(*pid);
+            }
             let _ = child.kill();
             let _ = child.wait();
+            let shown: Vec<String> = running
+                .iter()
+                .map(|(pid, cmd)| format!("  {pid}: {}", cmd.chars().take(240).collect::<String>()))
+                .collect();
             return Err(format!(
-                "spec 004 FR31: `{label}` wrote nothing to {} for {} s, stopped as stuck; its last line: {}",
+                "spec 004 FR31: `{label}` wrote nothing to {} for {} s, stopped as stuck; its last line: {}; the processes still running under it ({}):\n{}",
                 log.display(),
                 stall.as_secs(),
-                last_line(log)
+                last_line(log),
+                running.len(),
+                shown.join("\n")
             ));
         }
         if now.duration_since(reported) >= every {
@@ -135,6 +147,110 @@ fn run_logged(
             );
         }
     }
+}
+
+/// The processes descended from `root` (its children, theirs, ...), each with its command line, parents
+/// first: read from `/proc` on Linux, `ps` on macOS, PowerShell's `Win32_Process` on Windows. Empty when
+/// they cannot be read.
+fn descendants(root: u32) -> Vec<(u32, String)> {
+    let table = process_table();
+    let mut out: Vec<(u32, String)> = Vec::new();
+    let mut frontier = vec![root];
+    while let Some(p) = frontier.pop() {
+        for (pid, ppid, cmd) in &table {
+            if *ppid == p && *pid != p && !out.iter().any(|(q, _)| q == pid) {
+                out.push((*pid, cmd.clone()));
+                frontier.push(*pid);
+            }
+        }
+    }
+    out
+}
+
+/// Every process of the machine: its id, its parent's and its command line.
+fn process_table() -> Vec<(u32, u32, String)> {
+    let mut out = Vec::new();
+    if cfg!(target_os = "linux") {
+        for e in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
+            let Ok(pid) = e.file_name().to_string_lossy().parse::<u32>() else {
+                continue;
+            };
+            let Ok(stat) = std::fs::read_to_string(e.path().join("stat")) else {
+                continue;
+            };
+            // `pid (comm) state ppid ...`: the command may hold spaces and parentheses.
+            let Some(ppid) = stat
+                .rsplit_once(')')
+                .and_then(|(_, rest)| rest.split_whitespace().nth(1))
+                .and_then(|p| p.parse().ok())
+            else {
+                continue;
+            };
+            let cmd = std::fs::read(e.path().join("cmdline"))
+                .map(|b| {
+                    String::from_utf8_lossy(&b)
+                        .replace('\0', " ")
+                        .trim()
+                        .to_string()
+                })
+                .unwrap_or_default();
+            out.push((pid, ppid, cmd));
+        }
+        return out;
+    }
+    let listing = if cfg!(windows) {
+        Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId)`t$($_.ParentProcessId)`t$($_.CommandLine)\" }",
+            ])
+            .output()
+    } else {
+        Command::new("ps")
+            .args(["-A", "-o", "pid=,ppid=,command="])
+            .output()
+    };
+    let Ok(listing) = listing else {
+        return out;
+    };
+    for line in String::from_utf8_lossy(&listing.stdout).lines() {
+        let fields: Vec<&str> = if cfg!(windows) {
+            line.splitn(3, '\t').collect()
+        } else {
+            let mut f = Vec::new();
+            let mut rest = line.trim_start();
+            for _ in 0..2 {
+                let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
+                f.push(&rest[..end]);
+                rest = rest[end..].trim_start();
+            }
+            f.push(rest);
+            f
+        };
+        let (Some(pid), Some(ppid)) = (
+            fields.first().and_then(|p| p.trim().parse().ok()),
+            fields.get(1).and_then(|p| p.trim().parse().ok()),
+        ) else {
+            continue;
+        };
+        out.push((pid, ppid, fields.get(2).unwrap_or(&"").trim().to_string()));
+    }
+    out
+}
+
+/// Stops the process `pid` (one this build started, found under its own child).
+fn kill_pid(pid: u32) {
+    let _ = if cfg!(windows) {
+        Command::new("taskkill")
+            .args(["/F", "/PID", &pid.to_string()])
+            .output()
+    } else {
+        Command::new("kill")
+            .args(["-KILL", &pid.to_string()])
+            .output()
+    };
 }
 
 /// The last line of `log` with text, at most 200 characters.
@@ -533,6 +649,21 @@ mod tests {
             t.elapsed() < Duration::from_secs(20),
             "stopped, not waited for"
         );
+        // The processes running under a stuck one are listed (a compile that never exited names its
+        // module) and stopped with it: here `xtask`'s own child, found under this test's process.
+        let mut child = std::process::Command::new("sleep")
+            .arg("37")
+            .spawn()
+            .unwrap();
+        let under = super::descendants(std::process::id());
+        assert!(
+            under
+                .iter()
+                .any(|(pid, cmd)| *pid == child.id() && cmd.contains("sleep 37")),
+            "{under:?}"
+        );
+        super::kill_pid(child.id());
+        assert!(!child.wait().unwrap().success(), "stopped");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
