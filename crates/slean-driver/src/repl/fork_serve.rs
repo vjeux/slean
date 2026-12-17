@@ -1,6 +1,6 @@
 //! `slean repl --serve`'s sessions in forked children (spec 034 FR13, DEC-7). The server process
 //! runs no session itself: for each connection it reads the client's first lines (its directory
-//! and first request), imports that request's header into the header cache unless it is there
+//! and first request), imports that request's header through the environment loader (spec 011 FR32)
 //! (computing the imported states and freezing the environment, spec 010 FR26, so that no child's
 //! reference counts write to its pages), then forks a child (spec 010 FR27) that serves the whole
 //! session from that state and exits. The children share the imported environment copy-on-write,

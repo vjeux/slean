@@ -1302,7 +1302,7 @@ fn crash_rows(sides: &Sides, dir: &Path, timeout_s: u64) -> Result<Vec<Row>, Str
 }
 
 /// spec 034 FR6: the generated inputs through clients of one `slean repl --serve` (each a session
-/// of the same process, sharing its header cache), against the reference's processes. The input
+/// of the same process, sharing its imports), against the reference's processes. The input
 /// that exits the process (`process-exit`) is left out: in a shared server it ends every session.
 fn served_suite(sides: &Sides, out: &Path, timeout_s: u64) -> Result<Vec<Row>, String> {
     let (cs, cc) = &sides.candidate;
