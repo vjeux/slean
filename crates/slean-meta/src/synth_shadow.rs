@@ -587,6 +587,7 @@ pub(crate) fn shadow(
             }
             let dec = &mut *pdec;
             let mut moved = false;
+            let mut ran = false;
             let out = (|| {
                 STEP_NS[1].fetch_add(t.elapsed().as_nanos() as u64, Relaxed);
                 let t = std::time::Instant::now();
@@ -665,6 +666,14 @@ pub(crate) fn shadow(
                 chk.ctx.fvars = std::mem::take(&mut dec.fvar_decls);
                 chk.ctx.fvar_objs = std::mem::take(&mut dec.fvar_objs);
                 moved = true;
+                ran = true;
+                // The previous question's session (the loader's constants, the names, closed
+                // FunInfos) continues while Meta's environment is the same.
+                if let Some(prev) = session.take()
+                    && prev.env == chk.ctx.env.as_obj().addr()
+                {
+                    prev.put(chk);
+                }
                 chk.ctx.arena = slean_meta_arena::MCtx::new(
                     depth,
                     level_assign_depth,
@@ -811,6 +820,9 @@ pub(crate) fn shadow(
                 dec.fvar_objs = std::mem::take(&mut chk.ctx.fvar_objs);
                 dec.fvar_decls = std::mem::take(&mut chk.ctx.fvars);
                 dec.fvar_decls.truncate(dec.fvar_objs.len());
+            }
+            if ran {
+                *session = Some(GlueSession::take(chk));
             }
             too_big =
                 chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
@@ -1259,4 +1271,35 @@ pub(crate) fn step_log_pop() {
 
 fn step_log_take() -> Vec<String> {
     STEP_LAST.with(|l| std::mem::take(&mut *l.borrow_mut()))
+}
+
+/// LOCAL debugging: a name Lean's search takes, with its Rust call sites, in the step log.
+pub(crate) fn lean_name_site(idx: &lean_obj::Nat) {
+    if !step_log_on() || STEP_LOG.with(|l| l.borrow().is_empty()) {
+        return;
+    }
+    let bt = std::backtrace::Backtrace::force_capture().to_string();
+    let frames: Vec<String> = bt
+        .lines()
+        .filter_map(|l| {
+            let l = l.trim();
+            let f = l.split_once(": ").map(|(_, f)| f)?;
+            (f.starts_with("slean_meta::")
+                && !f.contains("lean_name_site")
+                && !f.contains("mk_fresh")
+                && !f.contains("::basic::"))
+            .then(|| {
+                f.split("::<")
+                    .next()
+                    .unwrap_or(f)
+                    .replace("slean_meta::", "")
+            })
+        })
+        .take(14)
+        .collect();
+    step_log(format!(
+        "  NAME {} at {}",
+        idx.to_u64().unwrap_or(0),
+        frames.join(" < ")
+    ));
 }

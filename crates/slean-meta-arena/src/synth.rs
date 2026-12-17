@@ -1629,11 +1629,20 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
     if is_class(chk, ty)?.is_none() {
         return Ok(false);
     }
-    let mut cfg = chk.ctx.config();
-    if cfg.synth_pending_depth > cfg.max_synth_pending_depth {
+    let outer = chk.ctx.config();
+    if outer.synth_pending_depth > outer.max_synth_pending_depth {
         // `recordSynthPendingFailure`: only an error message's detail.
         return Ok(false);
     }
+    // `withIncSynthPending`, then `synthInstance?` under `synthInstanceConfig` (the whole
+    // configuration replaced) and `withInTypeClassResolution`.
+    let mut cfg = outer.with_meta_defaults();
+    cfg.is_def_eq_stuck_ex = true;
+    cfg.transparency = Transparency::Instances;
+    cfg.fo_approx = true;
+    cfg.ctx_approx = true;
+    cfg.const_approx = false;
+    cfg.in_type_class_resolution = true;
     cfg.synth_pending_depth += 1;
     // `catchInternalId isDefEqStuckExceptionId (synthInstance? ..) (fun _ => pure none)`
     let r = match C::with_config(chk, cfg, |chk| synth_instance(chk, ty)) {
