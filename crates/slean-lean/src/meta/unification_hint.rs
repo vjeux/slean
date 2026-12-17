@@ -457,7 +457,12 @@ pub(crate) fn recorded_hints_tree(
 /// `getRecordedHints` records it (for a search that read the hints without it: the native
 /// resolution, spec 020 FR10).
 pub(crate) fn record_hints_access(m: &mut crate::core::rt::core_m::CoreM<'_>) -> MetaResult<()> {
-    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    crate::meta::imports::record_ext_gen_access(m, hints_env_extension())
+}
+
+/// `unificationHintExtension.ext.toEnvExtension`.
+pub(crate) fn hints_env_extension() -> lean_types::lean::environment::EnvExtension<lean_obj::Obj> {
+    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
     use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
     let ext: ScopedEnvExtension<
         lean_obj::Obj,
@@ -469,10 +474,7 @@ pub(crate) fn record_hints_access(m: &mut crate::core::rt::core_m::CoreM<'_>) ->
             .clone(),
     );
     let env_ext = ext.ext().to_env_extension().clone();
-    crate::meta::imports::record_ext_gen_access(
-        m,
-        lean_types::lean::environment::EnvExtension::from_obj(lean_obj::Value::into_obj(env_ext)),
-    )
+    lean_types::lean::environment::EnvExtension::from_obj(lean_obj::Value::into_obj(env_ext))
 }
 
 fn get_recorded_hints(

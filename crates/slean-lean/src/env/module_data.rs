@@ -42,7 +42,7 @@ pub fn persistent_env_extension_named(name: &Name) -> Option<Ext> {
         .iter()
         .find(|e| {
             use lean_types::lean::environment::PersistentEnvExtensionApi as _;
-            lean_calls::init::prelude::name_beq(e.name(), name)
+            lean_types::externs::init::prelude::name_beq(e.name(), name)
         })
         .cloned()
 }

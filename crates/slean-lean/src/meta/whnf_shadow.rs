@@ -2583,6 +2583,7 @@ pub fn is_def_eq(
         match p {
             Some(Promotion::Answer(b, wb)) => {
                 synth_shadow::record_search_deps(m.inner_mut(), reads)?;
+                synth_shadow::LeanTiers::flush_kept(m)?;
                 if let Some(wb) = wb {
                     apply_write_back(m, wb);
                 }
@@ -2590,6 +2591,7 @@ pub fn is_def_eq(
             }
             Some(Promotion::Stuck) => {
                 synth_shadow::record_search_deps(m.inner_mut(), reads)?;
+                synth_shadow::LeanTiers::flush_kept(m)?;
                 return crate::meta::basic_misc::throw_is_def_eq_stuck();
             }
             Some(Promotion::Fallback(_)) | None => {}
@@ -3178,6 +3180,10 @@ fn shadow_at(
     ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
         mctx: mctx.clone(),
         opts: synth_shadow::synth_options(&m.inner().options()),
+        lean: Some(synth_shadow::LeanTiers::of(
+            m,
+            crate::meta::synth_instance::nested_key_template(m),
+        )),
     }));
     let samples = samples_enabled();
     // A constant Meta's environment has that its kernel environment lacks (this file's, not
@@ -3195,6 +3201,8 @@ fn shadow_at(
     let timed = !matches!(want, Want::Native(_)) || native_stats_on();
     let t_enter = timed.then(std::time::Instant::now);
     let mut enter_ns = 0;
+    // What the question's resolutions leave in Meta's resolution cache.
+    let mut lean_out: Option<Box<synth_shadow::LeanTiers>> = None;
     let mut t_exit = None;
     // The arena and the decoder's records, kept between questions on one store, used in place
     // (a question never starts another on its thread: one that would is skipped).
@@ -3249,6 +3257,7 @@ fn shadow_at(
                     obj_ns,
                     timed,
                 );
+                lean_out = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take());
                 *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
                 session_kept = chk.ctx.session_kept;
                 *kept_caches = Some(keep_caches(chk));
@@ -3264,6 +3273,19 @@ fn shadow_at(
         }
         out
     });
+    // The native answer stands for Meta's (or its search ends stuck, keeping what it cached): the
+    // entries its resolutions' nested queries made go to Meta's cache, as Meta's own would.
+    if let Some(l) = lean_out
+        && matches!(
+            &outcome,
+            Outcome::Native {
+                promotion: Promotion::Answer(..) | Promotion::Stuck,
+                ..
+            }
+        )
+    {
+        l.keep();
+    }
     let exit_ns = t_exit.map_or(0, |t| t.elapsed().as_nanos() as u64);
     let (outcome, promotion) = match outcome {
         // Promoted questions are counted only when asked (`SLEAN_DEBUG=defeq-native-stats`).
@@ -3711,8 +3733,21 @@ fn shadow_question_on(
     let decode_ns = t0.map_or(0, |t| t.elapsed().as_nanos() as u64);
     let t1 = std::time::Instant::now();
     if let Want::Native(_) = want {
-        // The native engine answers for Meta: its effects written back on `true`.
+        // The native engine answers for Meta: its effects written back on `true`. The decoder is
+        // lent to the resolutions' lookups in Meta's cache ([`synth_shadow::LeanTiers`]).
+        if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
+            l.dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
+        }
         let res = slean_meta_arena::defeq::is_def_eq(chk, id, rid);
+        if let Some(d) = chk
+            .ctx
+            .synth_seed
+            .as_mut()
+            .and_then(|s| s.lean.as_mut())
+            .and_then(|l| l.dec.take())
+        {
+            *dec = d;
+        }
         {
             use slean_meta_arena::ArenaCtx as _;
             NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
