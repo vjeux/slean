@@ -1,3 +1,0 @@
-{"module": "Lean.Server.Test.Refs", "types": [
-{"ctors":[{"built_by":{"Lean.Server.Test.Refs":4},"ctor":"Lean.Server.Test.Refs.Test6.mk","field_reads":{},"fields":[],"matched_by":{}}],"type":"Lean.Server.Test.Refs.Test6"}
-]}

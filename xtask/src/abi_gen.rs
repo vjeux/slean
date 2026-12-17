@@ -26,11 +26,6 @@ pub const USAGE: &str = "  abi-gen --calls [--prune | --all] [--lean-version V]
       modules' compiled code references, from the IR of Init, Std, Lean, Lake ($LEAN_SYSROOT)
       and the checkout's built libraries: <out>/<Module>.json per module of Lean and Lake, and
       <out>/summary.json for every defining module.
-  abi-gen --scan-layouts --mathlib <mathlib4 checkout> [--out porting/layouts]
-      The fixed-layout inventory (PORT-DESIGN.md 2): per type of Init, Std, Lean and Lake and per
-      constructor, the modules building it, matching on it and reading each field, from the
-      mono-phase LCNF of the same modules: <out>/<Module>.json per module of Lean and Lake
-      defining used types, and <out>/summary.json.
   abi-gen --check-init-order <dir of Lean's generated C, e.g. a build's stage1/lib/temp>
       Checks lean_abi_gen::calls::init_order against the initializers of Lean's generated C, for
       every module of Init, Std, Lean and Lake.
@@ -248,9 +243,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     if args.iter().any(|a| a == "--scan-symbols") {
         return scan_symbols(&args, &sysroot);
-    }
-    if args.iter().any(|a| a == "--scan-layouts") {
-        return scan_layouts(&args, &sysroot);
     }
     if args.iter().any(|a| a == "--check-init-order") {
         return check_init_order(&args, &sysroot);
@@ -4176,30 +4168,6 @@ fn print_sig(
         tdb.rust_type_in(st, sig.result, sig.params.len() as u32, 0)
             .rust()
     );
-}
-
-/// `--scan-layouts`: the fixed-layout inventory of [`lean_abi_gen::calls::scan_layouts`].
-fn scan_layouts(args: &[String], sysroot: &std::path::Path) -> Result<(), String> {
-    let (search, roots, source) = scan_inputs(args, sysroot, "--scan-layouts")?;
-    let out = out_dir(args, "porting/layouts");
-    let start = std::time::Instant::now();
-    let tdb = TypeDb::load(&sysroot.join("lib").join("lean"))?;
-    let inv = lean_abi_gen::calls::scan_layouts(&roots, &search, &tdb)?;
-    let ctors: usize = inv.types.values().map(|c| c.len()).sum();
-    eprintln!(
-        "abi-gen: {} modules, {} LCNF declarations, {} types and {} constructors used ({:.1} s)",
-        inv.modules,
-        inv.decls,
-        inv.types.len(),
-        ctors,
-        start.elapsed().as_secs_f64()
-    );
-    let written = inv.write(&out, &["Lean", "Lake"], &tdb, source)?;
-    eprintln!(
-        "abi-gen: wrote {written} module files and summary.json to {}",
-        out.display()
-    );
-    Ok(())
 }
 
 /// Prints the IR declarations of `module` whose names contain `pat` (debugging aid).
