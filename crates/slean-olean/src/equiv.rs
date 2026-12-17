@@ -122,7 +122,20 @@ pub fn equivalent(reference: &Image, slean: &Image) -> Result<Equivalence> {
     }
     for (&(nx, ex), &(ny, ey)) in a.entries.iter().zip(&b.entries) {
         if !cmp.same(nx, ny)? {
-            return Err(differ("their extensions' names".into()));
+            let names = |img: &Image, es: &[(_, _)]| -> Vec<String> {
+                es.iter()
+                    .map(|&(n, _)| img.name_string(n).unwrap_or_default())
+                    .collect()
+            };
+            let (ra, sb) = (names(reference, &a.entries), names(slean, &b.entries));
+            let i = ra.iter().zip(&sb).position(|(x, y)| x != y).unwrap_or(0);
+            return Err(differ(format!(
+                "their extensions' names: entry {i} is {} in the reference, {} here (reference {:?}, slean {:?})",
+                ra.get(i).cloned().unwrap_or_default(),
+                sb.get(i).cloned().unwrap_or_default(),
+                &ra[i.saturating_sub(2)..(i + 3).min(ra.len())],
+                &sb[i.saturating_sub(2)..(i + 3).min(sb.len())]
+            )));
         }
         if cmp.same(ex, ey)? {
             continue;
