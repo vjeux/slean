@@ -28,32 +28,9 @@ use lean_types::lean::expr::{BinderInfo, Expr, FVarId};
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::{MulEqProof, MulEqProofView};
 use slean_init::arith::init::data::int::linear as poly_ops;
-slean_version::if_ge_4_36! {
-    use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::EpochDecls;
-}
-slean_version::if_lt_4_36! {
-    #[derive(Clone)]
-    struct EpochDecls {
-        var_decls: HashMap<Nat, Expr>,
-        poly_decls: HashMap<Poly, Expr>,
-        expr_decls: HashMap<lean_types::init::data::int::linear::Expr, Expr>,
-    }
-    impl EpochDecls {
-        fn mk(
-            var_decls: HashMap<Nat, Expr>,
-            poly_decls: HashMap<Poly, Expr>,
-            expr_decls: HashMap<lean_types::init::data::int::linear::Expr, Expr>,
-        ) -> Self {
-            Self { var_decls, poly_decls, expr_decls }
-        }
-        fn var_decls(&self) -> &HashMap<Nat, Expr> { &self.var_decls }
-        fn poly_decls(&self) -> &HashMap<Poly, Expr> { &self.poly_decls }
-        fn expr_decls(&self) -> &HashMap<lean_types::init::data::int::linear::Expr, Expr> { &self.expr_decls }
-        fn with_var_decls(mut self, v: HashMap<Nat, Expr>) -> Self { self.var_decls = v; self }
-        fn with_poly_decls(mut self, v: HashMap<Poly, Expr>) -> Self { self.poly_decls = v; self }
-        fn with_expr_decls(mut self, v: HashMap<lean_types::init::data::int::linear::Expr, Expr>) -> Self { self.expr_decls = v; self }
-    }
-}
+
+use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::EpochDecls;
+
 use crate::core::rt::message::indent_expr;
 use crate::m;
 use crate::name;
@@ -114,14 +91,11 @@ fn goal<'b, 'a>(m: &'b mut PM<'a>) -> &'b mut GoalM<'a> {
 /// `getContext` (private): the variable context of the current epoch.
 fn get_context(m: &mut PM<'_>) -> Res<Expr> {
     let ctx = m.ctx();
-    slean_version::if_else_ge_4_36!({
-        match idx_opt(ctx.epoch()).and_then(|e| ctx.ctxs().get(e)) {
-            Some(c) => Ok(c.clone()),
-            None => panic_m("PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds"),
-        }
-    } else {
-        Ok(if ctx.unordered() { ctx.ctx_prime().clone() } else { ctx.ctx().clone() })
-    })
+
+    match idx_opt(ctx.epoch()).and_then(|e| ctx.ctxs().get(e)) {
+        Some(c) => Ok(c.clone()),
+        None => panic_m("PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds"),
+    }
 }
 
 fn idx_opt(n: &Nat) -> Option<usize> {
@@ -130,65 +104,42 @@ fn idx_opt(n: &Nat) -> Option<usize> {
 
 /// `withPrevEpoch k` (private): `k` in the epoch before the current one.
 fn with_prev_epoch<R>(m: &mut PM<'_>, k: impl FnOnce(&mut PM<'_>) -> Res<R>) -> Res<R> {
-    slean_version::if_else_ge_4_36!({
-        {
-            let c = m.ctx().clone();
-            let e = c.epoch().sub(&Nat::small(1));
-            let c2 = c.with_epoch(e);
-            m.with_ctx(&c2, |m| k(m))
-        }
-    } else {
-        {
-            let c = m.ctx().clone().with_unordered(true);
-            m.with_ctx(&c, |m| k(m))
-        }
-    })
+    {
+        let c = m.ctx().clone();
+        let e = c.epoch().sub(&Nat::small(1));
+        let c2 = c.with_epoch(e);
+        m.with_ctx(&c2, |m| k(m))
+    }
 }
 
 /// `getCurrVars` (private).
 fn get_curr_vars(m: &mut PM<'_>) -> Res<Vars> {
     let s = get(goal(m))?;
-    slean_version::if_else_ge_4_36!({
-        {
-            let epoch = m.ctx().epoch().clone();
-            let history = PersistentArray::<Prod<Vars, VarMap>>::cast_ref(s.vars_history()).clone();
-            if epoch == Nat::small(PersistentArrayExt::size(&history)) {
-                Ok(Vars::cast_ref(s.vars()).clone())
-            } else {
-                Ok(at(&history, idx(&epoch)).fst().clone())
-            }
-        }
-    } else {
-        Ok(Vars::cast_ref(if m.ctx().unordered() {
-            s.vars_prime()
+
+    {
+        let epoch = m.ctx().epoch().clone();
+        let history = PersistentArray::<Prod<Vars, VarMap>>::cast_ref(s.vars_history()).clone();
+        if epoch == Nat::small(PersistentArrayExt::size(&history)) {
+            Ok(Vars::cast_ref(s.vars()).clone())
         } else {
-            s.vars()
-        })
-        .clone())
-    })
+            Ok(at(&history, idx(&epoch)).fst().clone())
+        }
+    }
 }
 
 /// `getVarMap` (private).
 fn get_var_map(m: &mut PM<'_>) -> Res<VarMap> {
     let s = get(goal(m))?;
-    slean_version::if_else_ge_4_36!({
-        {
-            let epoch = m.ctx().epoch().clone();
-            let history = PersistentArray::<Prod<Vars, VarMap>>::cast_ref(s.vars_history()).clone();
-            if epoch == Nat::small(PersistentArrayExt::size(&history)) {
-                Ok(VarMap::cast_ref(s.var_map()).clone())
-            } else {
-                Ok(at(&history, idx(&epoch)).snd().clone())
-            }
-        }
-    } else {
-        Ok(VarMap::cast_ref(if m.ctx().unordered() {
-            s.var_map_prime()
+
+    {
+        let epoch = m.ctx().epoch().clone();
+        let history = PersistentArray::<Prod<Vars, VarMap>>::cast_ref(s.vars_history()).clone();
+        if epoch == Nat::small(PersistentArrayExt::size(&history)) {
+            Ok(VarMap::cast_ref(s.var_map()).clone())
         } else {
-            s.var_map()
-        })
-        .clone())
-    })
+            Ok(at(&history, idx(&epoch)).snd().clone())
+        }
+    }
 }
 
 /// `getVarOf e` (private).
@@ -246,66 +197,27 @@ fn declare_in_epoch(
     find: impl Fn(&EpochDecls) -> Option<Expr>,
     insert: impl FnOnce(EpochDecls, Expr) -> EpochDecls,
 ) -> Res<Expr> {
-    slean_version::if_else_ge_4_36!({
-        {
-            let epoch = idx(m.ctx().epoch());
-            let ds = m.inner_mut().with_state(|s| s.decls().get(epoch).cloned());
-            let Some(ds) = ds else {
-                return panic_m("PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds");
-            };
-            if let Some(x) = find(&ds) {
-                return Ok(x);
-            }
-            let _ = a;
-            let x = fresh_fvar(m);
-            let x2 = x.clone();
-            m.inner_mut().state().update(move |s| {
-                let mut decls: Vec<EpochDecls> = s.decls().iter().cloned().collect();
-                if let Some(d) = decls.get_mut(epoch) {
-                    *d = insert(d.clone(), x2);
-                }
-                s.with_decls(LArray::from_vec(decls))
-            });
-            Ok(x)
+    {
+        let epoch = idx(m.ctx().epoch());
+        let ds = m.inner_mut().with_state(|s| s.decls().get(epoch).cloned());
+        let Some(ds) = ds else {
+            return panic_m("PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds");
+        };
+        if let Some(x) = find(&ds) {
+            return Ok(x);
         }
-    } else {
-        {
-            let unordered = m.ctx().unordered();
-            let ds = m.inner_mut().with_state(|s| {
-                if unordered {
-                    EpochDecls::mk(
-                        s.var_decls_prime().clone(),
-                        s.poly_decls_prime().clone(),
-                        s.expr_decls_prime().clone(),
-                    )
-                } else {
-                    EpochDecls::mk(
-                        s.var_decls().clone(),
-                        s.poly_decls().clone(),
-                        s.expr_decls().clone(),
-                    )
-                }
-            });
-            if let Some(x) = find(&ds) {
-                return Ok(x);
+        let _ = a;
+        let x = fresh_fvar(m);
+        let x2 = x.clone();
+        m.inner_mut().state().update(move |s| {
+            let mut decls: Vec<EpochDecls> = s.decls().iter().cloned().collect();
+            if let Some(d) = decls.get_mut(epoch) {
+                *d = insert(d.clone(), x2);
             }
-            let _ = a;
-            let x = fresh_fvar(m);
-            let d2 = insert(ds, x.clone());
-            m.inner_mut().state().update(move |s| {
-                if unordered {
-                    s.with_var_decls_prime(d2.var_decls)
-                        .with_poly_decls_prime(d2.poly_decls)
-                        .with_expr_decls_prime(d2.expr_decls)
-                } else {
-                    s.with_var_decls(d2.var_decls)
-                        .with_poly_decls(d2.poly_decls)
-                        .with_expr_decls(d2.expr_decls)
-                }
-            });
-            Ok(x)
-        }
-    })
+            s.with_decls(LArray::from_vec(decls))
+        });
+        Ok(x)
+    }
 }
 
 fn poly_ops_instances() -> (lean_obj::Obj, lean_obj::Obj) {
@@ -2033,9 +1945,9 @@ fn mk_context(
     use crate::grind::var_rename::{collect_var, found_vars_to_array, mk_var_rename};
     use lean_containers::HashSetExt;
     use lean_types::init::data::int::linear::Expr as LinExpr;
-    slean_version::if_ge_4_36! {
-        use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::EpochDeclsApi;
-    }
+
+    use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::EpochDeclsApi;
+
     let mk_name = |n: &Name| -> Name {
         match epoch {
             None => n.clone(),
@@ -2199,120 +2111,77 @@ pub fn with_proof_context(
         Context as PCtx, ContextApi, State as PState, StateApi,
     };
     let e8 = || lean_containers::hash_map::raw::empty(8);
-    slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::EpochDeclsApi;
-            let num_epochs = PersistentArrayExt::size(
-                PersistentArray::<Prod<Vars, VarMap>>::cast_ref(get(g)?.vars_history()),
-            ) + 1;
-            let mut ctxs = Vec::with_capacity(num_epochs);
-            for _ in 0..num_epochs {
-                ctxs.push(Expr::fvar(crate::meta::basic::MetaOps::mk_fresh_fvar_id(
-                    meta(g),
-                )));
+
+    {
+        use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::EpochDeclsApi;
+        let num_epochs = PersistentArrayExt::size(PersistentArray::<Prod<Vars, VarMap>>::cast_ref(
+            get(g)?.vars_history(),
+        )) + 1;
+        let mut ctxs = Vec::with_capacity(num_epochs);
+        for _ in 0..num_epochs {
+            ctxs.push(Expr::fvar(crate::meta::basic::MetaOps::mk_fresh_fvar_id(
+                meta(g),
+            )));
+        }
+        let ring_ctx = Expr::fvar(crate::meta::basic::MetaOps::mk_fresh_fvar_id(meta(g)));
+        let pctx = PCtx::mk(LArray::from_vec(ctxs), Nat::small(num_epochs - 1), ring_ctx);
+        let empty_decls = || {
+            EpochDecls::mk(
+                HashMap::from_obj(e8()),
+                HashMap::from_obj(e8()),
+                HashMap::from_obj(e8()),
+            )
+        };
+        let init = PState::mk(
+            HashMap::from_obj(e8()),
+            LArray::from_vec((0..num_epochs).map(|_| empty_decls()).collect()),
+            HashMap::from_obj(e8()),
+            HashMap::from_obj(e8()),
+        );
+        let (r, _) = StateLayer::run(init, g.reborrow(), |sl| {
+            let mut pm = ReaderLayer::new(&pctx, sl.reborrow());
+            let m = &mut pm;
+            let mut h = x(m)?;
+            h = mk_ring_context(m, h)?;
+            let ctxs = m.ctx().ctxs().clone();
+            let history =
+                PersistentArray::<Prod<Vars, VarMap>>::cast_ref(get(goal(m))?.vars_history())
+                    .clone();
+            let n = PersistentArrayExt::size(&history);
+            for i in 0..n {
+                let Some(c) = ctxs.get(i).cloned() else {
+                    return panic_m(
+                        "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
+                    );
+                };
+                let vars = at(&history, i).fst().clone();
+                let Some(ds) = proof_st(m).decls().get(i).cloned() else {
+                    return panic_m(
+                        "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
+                    );
+                };
+                h = mk_context(m, &c, Some(i), &vars, &ds, h)?;
             }
-            let ring_ctx = Expr::fvar(crate::meta::basic::MetaOps::mk_fresh_fvar_id(meta(g)));
-            let pctx = PCtx::mk(LArray::from_vec(ctxs), Nat::small(num_epochs - 1), ring_ctx);
-            let empty_decls = || {
-                EpochDecls::mk(
-                    HashMap::from_obj(e8()),
-                    HashMap::from_obj(e8()),
-                    HashMap::from_obj(e8()),
-                )
-            };
-            let init = PState::mk(
-                HashMap::from_obj(e8()),
-                LArray::from_vec((0..num_epochs).map(|_| empty_decls()).collect()),
-                HashMap::from_obj(e8()),
-                HashMap::from_obj(e8()),
-            );
-            let (r, _) = StateLayer::run(init, g.reborrow(), |sl| {
-                let mut pm = ReaderLayer::new(&pctx, sl.reborrow());
-                let m = &mut pm;
-                let mut h = x(m)?;
-                h = mk_ring_context(m, h)?;
-                let ctxs = m.ctx().ctxs().clone();
-                let history = PersistentArray::<Prod<Vars, VarMap>>::cast_ref(
-                    get(goal(m))?.vars_history(),
-                )
-                .clone();
-                let n = PersistentArrayExt::size(&history);
-                for i in 0..n {
-                    let Some(c) = ctxs.get(i).cloned() else {
-                        return panic_m(
-                            "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
-                        );
-                    };
-                    let vars = at(&history, i).fst().clone();
-                    let Some(ds) = proof_st(m).decls().get(i).cloned() else {
-                        return panic_m(
-                            "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
-                        );
-                    };
-                    h = mk_context(m, &c, Some(i), &vars, &ds, h)?;
-                }
-                let back = ctxs
-                    .get(ctxs.len().wrapping_sub(1))
-                    .cloned()
-                    .unwrap_or_else(|| {
-                        crate::lean_globals::lean::expr::INST_INHABITED_EXPR
-                            .get()
-                            .default()
-                            .clone()
-                    });
-                let vars = Vars::cast_ref(get(goal(m))?.vars()).clone();
-                let ds = proof_st(m)
-                    .decls()
-                    .iter()
-                    .last()
-                    .cloned()
-                    .unwrap_or_else(empty_decls);
-                mk_context(m, &back, None, &vars, &ds, h)
-            });
-            r
-        }
-    } else {
-        {
-            let ctx = Expr::fvar(crate::meta::basic::MetaOps::mk_fresh_fvar_id(meta(g)));
-            let ctx_prime = Expr::fvar(crate::meta::basic::MetaOps::mk_fresh_fvar_id(meta(g)));
-            let ring_ctx = Expr::fvar(crate::meta::basic::MetaOps::mk_fresh_fvar_id(meta(g)));
-            let pctx = PCtx::mk(ctx.clone(), ctx_prime.clone(), ring_ctx, false);
-            let init = PState::mk(
-                HashMap::from_obj(e8()),
-                HashMap::from_obj(e8()),
-                HashMap::from_obj(e8()),
-                HashMap::from_obj(e8()),
-                HashMap::from_obj(e8()),
-                HashMap::from_obj(e8()),
-                HashMap::from_obj(e8()),
-                HashMap::from_obj(e8()),
-                HashMap::from_obj(e8()),
-            );
-            let (r, _) = StateLayer::run(init, g.reborrow(), |sl| {
-                let mut pm = ReaderLayer::new(&pctx, sl.reborrow());
-                let m = &mut pm;
-                let mut h = x(m)?;
-                h = mk_ring_context(m, h)?;
-                let vars = Vars::cast_ref(get(goal(m))?.vars()).clone();
-                let vars_prime = Vars::cast_ref(get(goal(m))?.vars_prime()).clone();
-                let st = proof_st(m);
-                let ds_prime = EpochDecls::mk(
-                    st.var_decls_prime().clone(),
-                    st.poly_decls_prime().clone(),
-                    st.expr_decls_prime().clone(),
-                );
-                h = mk_context(m, &ctx_prime, Some(0), &vars_prime, &ds_prime, h)?;
-                let st = proof_st(m);
-                let ds = EpochDecls::mk(
-                    st.var_decls().clone(),
-                    st.poly_decls().clone(),
-                    st.expr_decls().clone(),
-                );
-                mk_context(m, &ctx, None, &vars, &ds, h)
-            });
-            r
-        }
-    })
+            let back = ctxs
+                .get(ctxs.len().wrapping_sub(1))
+                .cloned()
+                .unwrap_or_else(|| {
+                    crate::lean_globals::lean::expr::INST_INHABITED_EXPR
+                        .get()
+                        .default()
+                        .clone()
+                });
+            let vars = Vars::cast_ref(get(goal(m))?.vars()).clone();
+            let ds = proof_st(m)
+                .decls()
+                .iter()
+                .last()
+                .cloned()
+                .unwrap_or_else(empty_decls);
+            mk_context(m, &back, None, &vars, &ds, h)
+        });
+        r
+    }
 }
 
 /// `UnsatProof.toExprProof h`: the proof of `False` for the unsatisfiability witness `h`.

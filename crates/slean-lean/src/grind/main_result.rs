@@ -224,33 +224,12 @@ pub fn result_has_failed(r: &GrindResult) -> bool {
     r.failure_q().get().is_some()
 }
 
-slean_version::if_lt_4_36! {
-    std::thread_local! {
-        static LAST_RINGS_V435: std::cell::RefCell<
-            lean_obj::LArray<lean_types::lean::meta::sym::arith::types::CommRing>,
-        > = std::cell::RefCell::new(lean_obj::LArray::new());
-    }
-
-    pub(crate) fn set_last_rings_v435(
-        rings: lean_obj::LArray<lean_types::lean::meta::sym::arith::types::CommRing>,
-    ) {
-        LAST_RINGS_V435.with(|cell| *cell.borrow_mut() = rings);
-    }
-
-    pub(crate) fn get_last_rings_v435()
-        -> lean_obj::LArray<lean_types::lean::meta::sym::arith::types::CommRing>
-    {
-        LAST_RINGS_V435.with(|cell| cell.borrow().clone())
-    }
-}
-
-slean_version::if_lt_4_37! {
 /// `Result.toMessageData result`: the failed goal, and in verbose mode the issues and the
 /// diagnostics, separated by newlines.
 pub fn result_to_message_data(m: &mut MetaM<'_>, result: &GrindResult) -> Res<MessageData> {
     let mut msgs = Vec::new();
     if let Some(goal) = result.failure_q().get() {
-        let rings = slean_version::if_else_ge_4_36!({ result.rings().clone() } else { get_last_rings_v435() });
+        let rings = result.rings().clone();
         msgs.push(crate::grind::pp::goal_to_message_data(
             m,
             goal,
@@ -279,7 +258,6 @@ pub fn result_to_message_data(m: &mut MetaM<'_>, result: &GrindResult) -> Res<Me
         m!("\n"),
     ))
 }
-}
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
@@ -288,11 +266,9 @@ pub fn entry_result_has_failed(r: &GrindResult) -> bool {
     result_has_failed(r)
 }
 
-slean_version::if_lt_4_37! {
 /// `Result.toMessageData`'s C entry signature.
 pub fn entry_result_to_message_data(m: &mut MetaM<'_>, r: GrindResult) -> Res<MessageData> {
     result_to_message_data(m, &r)
-}
 }
 
 /// `countersToMessageData`'s C entry signature.

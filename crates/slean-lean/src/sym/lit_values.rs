@@ -81,10 +81,10 @@ fn bitvec_value(n: Nat, v: &Nat) -> BitVecValue {
 /// `isSafeBitVecWidth w` (Lean/Util/SafeExponentiation.lean, v4.37): `w < UInt32.size`; v4.36 has
 /// no such guard (spec 036 FR4).
 fn is_safe_bitvec_width(w: &Nat) -> bool {
-    slean_version::if_else_ge_4_37!({ w < &Nat::small(1usize << 32) } else {{
+    {
         let _ = w;
         true
-    }})
+    }
 }
 
 /// `getBitVecValue? e`.
@@ -232,16 +232,9 @@ pub fn entry_get_rat_value(e: Expr) -> Obj {
     LOption::from_option(get_rat_value(&e)).into_obj()
 }
 
-slean_version::if_else_ge_4_37!({
-    /// v4.37's entry borrows `e` (spec 036 FR4).
-    pub fn entry_get_bitvec_value(e: &Expr) -> Obj {
-        LOption::from_option(get_bitvec_value(e)).into_obj()
-    }
-} else {
-    pub fn entry_get_bitvec_value(e: Expr) -> Obj {
-        LOption::from_option(get_bitvec_value(&e)).into_obj()
-    }
-});
+pub fn entry_get_bitvec_value(e: Expr) -> Obj {
+    LOption::from_option(get_bitvec_value(&e)).into_obj()
+}
 
 pub fn entry_get_uint8_value(e: Expr) -> Obj {
     boxed(get_nat_value(&e).map(|n| nat_bits(&n, 8) as u8))

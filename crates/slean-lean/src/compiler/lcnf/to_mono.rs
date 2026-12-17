@@ -240,17 +240,7 @@ impl ToMono {
             } => {
                 let arg_at = |i: usize| args.get(i).cloned().unwrap_or_else(Arg::erased);
                 // v4.33 and v4.34: `Decidable` is `Bool` at run time.
-                slean_version::if_lt_4_35! {
-                    if name_is2(decl_name, "Decidable", "isTrue") {
-                        return Ok(LetValue::r#const(bool_true_name(), List::nil(), no_args()));
-                    }
-                    if name_is2(decl_name, "Decidable", "isFalse") {
-                        return Ok(LetValue::r#const(bool_false_name(), List::nil(), no_args()));
-                    }
-                    if name_is2(decl_name, "Decidable", "decide") {
-                        return Ok(arg_to_let_value(&arg_at(1)));
-                    }
-                }
+
                 if name_is2(decl_name, "Quot", "mk") {
                     return Ok(arg_to_let_value(&arg_at(2)));
                 }
@@ -295,24 +285,7 @@ impl ToMono {
                 .cloned();
                 // v4.33 and v4.34: a call of a declaration whose mono body is only
                 // `let r := f._redArg ..; return r` calls `f._redArg` itself.
-                slean_version::if_lt_4_35! {
-                    if let Some(mono) = &mono
-                        && args.len() >= mono.to_signature().params().len()
-                        && let DeclValueView::Code { code } = mono.value().view()
-                        && let CodeView::Let { decl: d, k } = code.view()
-                        && let LetValueView::Const { decl_name: call_name, args: call_args, .. } =
-                            d.value().view()
-                        && let CodeView::Return { fvar_id: ret } = k.view()
-                    {
-                        let red = Name::str(decl_name.clone(), LString::new("_redArg"));
-                        use lean_containers::key::Key as _;
-                        if call_name == &red && ret.key_eq(d.fvar_id()) {
-                            let params = mono.to_signature().params();
-                            let args = self.args_to_mono_red_arg(args, params, call_args);
-                            return Ok(LetValue::r#const(red, List::nil(), args));
-                        }
-                    }
-                }
+
                 let args2 = match mono {
                     Some(mono) => self.args_with_fn_type(args, mono.to_signature().r#type()),
                     None => self.args(args),
@@ -446,61 +419,6 @@ impl ToMono {
     /// `alt.updateCode (← k.toMono)` for a default alternative.
     fn default_alt(&mut self, m: &mut CompilerM<'_>, alt: &Alt, k: &Code) -> Res<Alt> {
         Ok(alt_update_code(alt, self.code(m, k)?))
-    }
-
-    slean_version::if_lt_4_35! {
-        /// `argsToMonoRedArg args params redArgs` (v4.33, v4.34): the arguments of `redArgs`' variables,
-        /// found in order among `params`, then the over-application.
-        fn args_to_mono_red_arg(
-            &self,
-            args: &LArray<Arg>,
-            params: &LArray<Param>,
-            red_args: &LArray<Arg>,
-        ) -> LArray<Arg> {
-            let mut result = Vec::new();
-            let mut i = 0;
-            use lean_containers::key::Key as _;
-            for r in red_args.iter() {
-                if let ArgView::Fvar { fvar_id } = r.view() {
-                    while !params.get(i).expect("argsToMonoRedArg: params[argIdx]!").fvar_id().key_eq(fvar_id) {
-                        i += 1;
-                    }
-                    result.push(self.arg(args.get(i).expect("argsToMonoRedArg: args[argIdx]!")));
-                    i += 1;
-                }
-            }
-            for a in args.iter().skip(params.len()) {
-                result.push(self.arg(a));
-            }
-            LArray::from_vec(result)
-        }
-
-        /// `decToMono` (v4.33, v4.34): a `cases` on `Decidable` becomes a `cases` on `Bool`.
-        fn cases_decidable(&mut self, m: &mut CompilerM<'_>, c: &Cases) -> Res<Code> {
-            let result_type = to_mono_type(m.inner_mut(), c.result_type())?;
-            let mut alts = Vec::new();
-            for alt in c.alts().iter() {
-                alts.push(match alt.view() {
-                    AltView::Default { code: k } => self.default_alt(m, alt, k)?,
-                    AltView::Alt { ctor_name, params: ps, code: k } => {
-                        crate::compiler::lcnf::compiler_m_ports::entries::erase_params(
-                            m,
-                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
-                            ps,
-                        )?;
-                        let ctor = if name_is2(ctor_name, "Decidable", "isTrue") {
-                            bool_true_name()
-                        } else {
-                            bool_false_name()
-                        };
-                        Alt::alt(ctor, no_params(), self.code(m, k)?)
-                    }
-                    _ => unreachable!("ToMono: an impure alternative"),
-                });
-            }
-            let cases = Cases::mk(bool_name(), result_type, c.discr().clone(), LArray::from_vec(alts));
-            Ok(Code::cases(cases))
-        }
     }
 
     /// `casesNatToMono`.
@@ -778,11 +696,7 @@ impl ToMono {
     /// `Code.toMono`'s `cases`.
     fn cases(&mut self, m: &mut CompilerM<'_>, code: &Code, c: &Cases) -> Res<Code> {
         let t = c.type_name();
-        slean_version::if_lt_4_35! {
-            if name_is1(t, "Decidable") {
-                return self.cases_decidable(m, c);
-            }
-        }
+
         if name_is1(t, "Nat") {
             return self.cases_nat(m, c);
         }

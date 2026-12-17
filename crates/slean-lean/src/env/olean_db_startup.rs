@@ -596,13 +596,6 @@ lean_obj::import! {
     pap fn univ_out_params_add_pap(async_decl: Obj, zero: Obj, attr_name: Obj) -> Closure = "l___private_Lean_Class_0__Lean_initFn___lam__1_00___x40_Lean_Class_4052238930____hygCtx___hyg_2____boxed" / 9;
 }
 
-slean_version::if_lt_4_36! {
-    lean_obj::import! {
-        /// `@[univ_out_params]`'s `add` in v4.33-v4.35 (`initFn._lam_0`, the same fixed arguments).
-        pap fn univ_out_params_add_pap_v435(async_decl: Obj, zero: Obj, attr_name: Obj) -> Closure = "l___private_Lean_Class_0__Lean_initFn___lam__0_00___x40_Lean_Class_1274053790____hygCtx___hyg_2____boxed" / 9;
-    }
-}
-
 crate::static_name! {
     CLASS_ATTR = "class";
     UNIV_OUT_PARAMS_ATTR = "univ_out_params";
@@ -722,15 +715,8 @@ pub fn class_attr_erase(
 /// (`ref := decl_name%`).
 pub fn init_fn_univ_out_params_attr() -> Result<(), IoError> {
     let attr = UNIV_OUT_PARAMS_ATTR.get().clone();
-    let add_closure = slean_version::if_else_ge_4_36!({
-        univ_out_params_add_pap(Obj::boxed(0), Obj::boxed(0), attr.clone().into_obj())
-    } else {
-        // spec 036 FR4: Lean's own `add` before v4.36 (the hygienic name differs), with the same
-        // fixed arguments (`asyncDecl := .anonymous`, the loop's `0`, the attribute's name): a
-        // Lean closure, so that an environment holding the attribute can be compacted
-        // (`--incr-header-save`), which a Rust closure (Rust state) prevents.
-        univ_out_params_add_pap_v435(Obj::boxed(0), Obj::boxed(0), attr.clone().into_obj())
-    });
+    let add_closure =
+        univ_out_params_add_pap(Obj::boxed(0), Obj::boxed(0), attr.clone().into_obj());
     register_attribute(
         crate::core::rt::names::hygienic_private_name(
             &["Lean", "Class"],

@@ -8,6 +8,4 @@
 //! (`Std.Sat.AIG.Basic`, Substructure, BVExpr.Basic), so `ports-compat.txt` holds their entries
 //! there and the compiled originals run.
 
-slean_version::if_4_36! {
-    pub mod lean_std;
-}
+pub mod lean_std;

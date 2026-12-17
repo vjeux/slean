@@ -4,14 +4,12 @@
 
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps, TransparencyMode, expr_array};
 use crate::meta::imports::{self as lean, MetaResult};
-slean_version::if_ge_4_37! {
-    use lean_calls::lean as lc;
-}
+
 use lean_types::lean::meta::basic::ExprConfigCacheKey;
-slean_version::if_lt_4_37! {
-    // `checkInferTypeCache`'s (held on v4.37).
-    use lean_containers::PersistentHashMapExt;
-}
+
+// `checkInferTypeCache`'s (held on v4.37).
+use lean_containers::PersistentHashMapExt;
+
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::views::*;
 use crate::m;
@@ -437,16 +435,6 @@ fn infer_fvar_type(m: &mut MetaM<'_>, id: &FVarId) -> MetaResult<Expr> {
     }
 }
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `Lean.Meta.isProofQuick e`: v4.37's compiled original (its port is held there, as is
-        /// `isTypeQuick`'s).
-        fn is_proof_quick_v437(m: &mut lean_types::monad::MetaM<'_>, e0: Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l_Lean_Meta_isProofQuick"(e0, m..4);
-        /// `Lean.Meta.isTypeQuick e`.
-        fn is_type_quick_v437(m: &mut lean_types::monad::MetaM<'_>, e0: Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l_Lean_Meta_isTypeQuick"(e0, m..4);
-    }
-}
-
 /// `checkInferTypeCache e inferType`.
 fn check_infer_type_cache(
     m: &mut MetaM<'_>,
@@ -456,16 +444,10 @@ fn check_infer_type_cache(
     // v4.37's cache is a `BudgetedCache` (lookups by hash, verified by a budgeted comparison) this
     // port does not read: `inferTypeImp` and `inferTypeImp.infer` are held there (ports-compat.txt),
     // so this runs only up to v4.36.
-    slean_version::if_else_ge_4_37!({{
-        let _ = e;
-        lean::core_check_interrupted(m.inner_mut())?;
-        infer(m)
-    }} else {
-        check_infer_type_cache_v436(m, e, infer)
-    })
+
+    check_infer_type_cache_v436(m, e, infer)
 }
 
-slean_version::if_lt_4_37! {
 /// `checkInferTypeCache e inferType` up to v4.36 (a `PersistentHashMap` keyed by expression and
 /// configuration).
 fn check_infer_type_cache_v436(
@@ -505,7 +487,6 @@ fn check_infer_type_cache_v436(
         );
     }
     Ok(ty)
-}
 }
 
 /// `withInferTypeConfig x`.
@@ -561,11 +542,8 @@ pub fn with_infer_type_config<R>(
 pub fn infer_type_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     // Held on v4.37 (its inference cache changed, see `check_infer_type_cache`): Rust callers reach
     // the compiled original there.
-    slean_version::if_else_ge_4_37!({
-        lc::meta::basic::infer_type(m, e) // lean-calls: spec 036 FR4 (v4.37 held)
-    } else {
-        m.with_inc_rec_depth(|m| with_infer_type_config(m, |m| infer(m, &e)))
-    })
+
+    m.with_inc_rec_depth(|m| with_infer_type_config(m, |m| infer(m, &e)))
 }
 
 /// `inferTypeImp.infer e`.
@@ -662,34 +640,28 @@ fn is_prop_quick_app(m: &mut MetaM<'_>, e: &Expr, arity: usize) -> MetaResult<LB
 /// `isPropQuick e`.
 pub fn is_prop_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        Ok(match lc::meta::infer_type::is_prop_quick(m, e.clone())? { // lean-calls: spec 036 FR4 (v4.37 held)
-            0 => LBool::False,
-            1 => LBool::True,
-            _ => LBool::Undef,
-        })
-    } else {{
-    match e.view() {
-        ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
-        ExprView::Lit { .. } | ExprView::Sort { .. } | ExprView::Lam { .. } => Ok(LBool::False),
-        ExprView::LetE { body, .. } | ExprView::ForallE { body, .. } => is_prop_quick(m, body),
-        ExprView::Mdata { expr, .. } => is_prop_quick(m, expr),
-        ExprView::Const { decl_name, us } => {
-            let t = infer_const_type(m, decl_name, us)?;
-            is_arrow_prop(m, &t, 0)
+    {
+        match e.view() {
+            ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
+            ExprView::Lit { .. } | ExprView::Sort { .. } | ExprView::Lam { .. } => Ok(LBool::False),
+            ExprView::LetE { body, .. } | ExprView::ForallE { body, .. } => is_prop_quick(m, body),
+            ExprView::Mdata { expr, .. } => is_prop_quick(m, expr),
+            ExprView::Const { decl_name, us } => {
+                let t = infer_const_type(m, decl_name, us)?;
+                is_arrow_prop(m, &t, 0)
+            }
+            ExprView::Fvar { fvar_id } => {
+                let t = infer_fvar_type(m, fvar_id)?;
+                is_arrow_prop(m, &t, 0)
+            }
+            ExprView::Mvar { mvar_id } => {
+                let t = infer_mvar_type(m, mvar_id)?;
+                is_arrow_prop(m, &t, 0)
+            }
+            ExprView::App { r#fn, .. } => is_prop_quick_app(m, r#fn, 1),
+            _ => unreachable!("Expr: a constructor"),
         }
-        ExprView::Fvar { fvar_id } => {
-            let t = infer_fvar_type(m, fvar_id)?;
-            is_arrow_prop(m, &t, 0)
-        }
-        ExprView::Mvar { mvar_id } => {
-            let t = infer_mvar_type(m, mvar_id)?;
-            is_arrow_prop(m, &t, 0)
-        }
-        ExprView::App { r#fn, .. } => is_prop_quick_app(m, r#fn, 1),
-        _ => unreachable!("Expr: a constructor"),
     }
-    }})
 }
 
 /// `isProp e`.
@@ -793,17 +765,14 @@ fn is_arrow_proposition_prime(m: &mut MetaM<'_>, e: &Expr, n: usize) -> MetaResu
             // spec 036 FR4: v4.36 added applied `.bvar idx numArgs` (`f α` / `motive t`) to
             // `isArrowProposition'`. On <= v4.35 stock falls through to `isPropQuick` (and then
             // `inferType`), consuming +1 `ngen.idx` per monadic bind / polymorphic return type.
-            slean_version::if_else_ge_4_36!({
-                match e.get_app_fn().view() {
-                    ExprView::Bvar { de_bruijn_index } => Ok(ArrowProp::Bvar(
-                        de_bruijn_index.to_small().unwrap_or(usize::MAX),
-                        e.get_app_num_args(),
-                    )),
-                    _ => Ok(ArrowProp::of_lbool(is_prop_quick(m, e)?)),
-                }
-            } else {
-                Ok(ArrowProp::of_lbool(is_prop_quick(m, e)?))
-            })
+
+            match e.get_app_fn().view() {
+                ExprView::Bvar { de_bruijn_index } => Ok(ArrowProp::Bvar(
+                    de_bruijn_index.to_small().unwrap_or(usize::MAX),
+                    e.get_app_num_args(),
+                )),
+                _ => Ok(ArrowProp::of_lbool(is_prop_quick(m, e)?)),
+            }
         }
         _ => Ok(ArrowProp::Undef),
     }
@@ -841,34 +810,30 @@ fn is_proof_quick_app(m: &mut MetaM<'_>, e: &Expr, arity: usize) -> MetaResult<L
 /// `isProofQuick e`.
 pub fn is_proof_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        Ok(match is_proof_quick_v437(m, e.clone())? {
-            0 => LBool::False,
-            1 => LBool::True,
-            _ => LBool::Undef,
-        })
-    } else {{
-    match e.view() {
-        ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
-        ExprView::Lit { .. } | ExprView::Sort { .. } | ExprView::ForallE { .. } => Ok(LBool::False),
-        ExprView::Lam { body, .. } | ExprView::LetE { body, .. } => is_proof_quick(m, body),
-        ExprView::Mdata { expr, .. } => is_proof_quick(m, expr),
-        ExprView::Const { decl_name, us } => {
-            let t = infer_const_type(m, decl_name, us)?;
-            is_arrow_proposition(m, &t, 0)
+    {
+        match e.view() {
+            ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
+            ExprView::Lit { .. } | ExprView::Sort { .. } | ExprView::ForallE { .. } => {
+                Ok(LBool::False)
+            }
+            ExprView::Lam { body, .. } | ExprView::LetE { body, .. } => is_proof_quick(m, body),
+            ExprView::Mdata { expr, .. } => is_proof_quick(m, expr),
+            ExprView::Const { decl_name, us } => {
+                let t = infer_const_type(m, decl_name, us)?;
+                is_arrow_proposition(m, &t, 0)
+            }
+            ExprView::Fvar { fvar_id } => {
+                let t = infer_fvar_type(m, fvar_id)?;
+                is_arrow_proposition(m, &t, 0)
+            }
+            ExprView::Mvar { mvar_id } => {
+                let t = infer_mvar_type(m, mvar_id)?;
+                is_arrow_proposition(m, &t, 0)
+            }
+            ExprView::App { r#fn, .. } => is_proof_quick_app(m, r#fn, 1),
+            _ => unreachable!("Expr: a constructor"),
         }
-        ExprView::Fvar { fvar_id } => {
-            let t = infer_fvar_type(m, fvar_id)?;
-            is_arrow_proposition(m, &t, 0)
-        }
-        ExprView::Mvar { mvar_id } => {
-            let t = infer_mvar_type(m, mvar_id)?;
-            is_arrow_proposition(m, &t, 0)
-        }
-        ExprView::App { r#fn, .. } => is_proof_quick_app(m, r#fn, 1),
-        _ => unreachable!("Expr: a constructor"),
     }
-    }})
 }
 
 /// `isProof e`.
@@ -922,35 +887,29 @@ fn is_type_quick_app(m: &mut MetaM<'_>, e: &Expr, arity: usize) -> MetaResult<LB
 /// `isTypeQuick e`.
 pub fn is_type_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        Ok(match is_type_quick_v437(m, e.clone())? {
-            0 => LBool::False,
-            1 => LBool::True,
-            _ => LBool::Undef,
-        })
-    } else {{
-    match e.view() {
-        ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
-        ExprView::Lit { .. } | ExprView::Lam { .. } => Ok(LBool::False),
-        ExprView::Sort { .. } | ExprView::ForallE { .. } => Ok(LBool::True),
-        ExprView::LetE { body, .. } => is_type_quick(m, body),
-        ExprView::Mdata { expr, .. } => is_type_quick(m, expr),
-        ExprView::Const { decl_name, us } => {
-            let t = infer_const_type(m, decl_name, us)?;
-            Ok(is_arrow_type(&t, 0))
+    {
+        match e.view() {
+            ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
+            ExprView::Lit { .. } | ExprView::Lam { .. } => Ok(LBool::False),
+            ExprView::Sort { .. } | ExprView::ForallE { .. } => Ok(LBool::True),
+            ExprView::LetE { body, .. } => is_type_quick(m, body),
+            ExprView::Mdata { expr, .. } => is_type_quick(m, expr),
+            ExprView::Const { decl_name, us } => {
+                let t = infer_const_type(m, decl_name, us)?;
+                Ok(is_arrow_type(&t, 0))
+            }
+            ExprView::Fvar { fvar_id } => {
+                let t = infer_fvar_type(m, fvar_id)?;
+                Ok(is_arrow_type(&t, 0))
+            }
+            ExprView::Mvar { mvar_id } => {
+                let t = infer_mvar_type(m, mvar_id)?;
+                Ok(is_arrow_type(&t, 0))
+            }
+            ExprView::App { r#fn, .. } => is_type_quick_app(m, r#fn, 1),
+            _ => unreachable!("Expr: a constructor"),
         }
-        ExprView::Fvar { fvar_id } => {
-            let t = infer_fvar_type(m, fvar_id)?;
-            Ok(is_arrow_type(&t, 0))
-        }
-        ExprView::Mvar { mvar_id } => {
-            let t = infer_mvar_type(m, mvar_id)?;
-            Ok(is_arrow_type(&t, 0))
-        }
-        ExprView::App { r#fn, .. } => is_type_quick_app(m, r#fn, 1),
-        _ => unreachable!("Expr: a constructor"),
     }
-    }})
 }
 
 /// `isType e`.
@@ -1046,11 +1005,7 @@ pub fn is_type_former_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<bool> {
 /// `isPropFormerType type`.
 pub fn is_prop_former_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<bool> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        lc::meta::infer_type::is_prop_former_type(m, ty.clone()) // lean-calls: spec 036 FR4 (v4.37 held)
-    } else {{
-    Ok(type_former_type_level(m, ty)? == Some(Level::zero()))
-    }})
+    { Ok(type_former_type_level(m, ty)? == Some(Level::zero())) }
 }
 
 /// `isTypeFormer e`.
@@ -1167,34 +1122,21 @@ pub mod exports {
             ArrowProp::Undef => ArrowPropResult::undef(),
             ArrowProp::Bvar(i, n) => {
                 let _ = n;
-                slean_version::if_else_ge_4_36!({
-                    ArrowPropResult::bvar(Nat::from_u64(i as u64), Nat::from_u64(n as u64))
-                } else {
-                    ArrowPropResult::bvar(Nat::from_u64(i as u64))
-                })
+
+                ArrowPropResult::bvar(Nat::from_u64(i as u64), Nat::from_u64(n as u64))
             }
         }
     }
     fn of_lean_arrow(r: &ArrowPropResult) -> ArrowProp {
-        slean_version::if_else_ge_4_36!({
-            match r.view() {
-                ArrowPropResultView::False => ArrowProp::False,
-                ArrowPropResultView::True => ArrowProp::True,
-                ArrowPropResultView::Undef => ArrowProp::Undef,
-                ArrowPropResultView::Bvar { idx, num_args } => {
-                    ArrowProp::Bvar(usize_of(idx), usize_of(num_args))
-                }
-                _ => unreachable!(),
+        match r.view() {
+            ArrowPropResultView::False => ArrowProp::False,
+            ArrowPropResultView::True => ArrowProp::True,
+            ArrowPropResultView::Undef => ArrowProp::Undef,
+            ArrowPropResultView::Bvar { idx, num_args } => {
+                ArrowProp::Bvar(usize_of(idx), usize_of(num_args))
             }
-        } else {
-            match r.view() {
-                ArrowPropResultView::False => ArrowProp::False,
-                ArrowPropResultView::True => ArrowProp::True,
-                ArrowPropResultView::Undef => ArrowProp::Undef,
-                ArrowPropResultView::Bvar { idx } => ArrowProp::Bvar(usize_of(idx), 0),
-                _ => unreachable!(),
-            }
-        })
+            _ => unreachable!(),
+        }
     }
 
     pub fn throw_function_expected_obj(m: &mut MetaM<'_>, f: Expr) -> MetaResult<lean_obj::Obj> {

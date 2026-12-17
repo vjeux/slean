@@ -400,11 +400,8 @@ pub fn truncate_to_header(snap: HeaderParsedSnapshot) -> HeaderParsedSnapshot {
         return snap;
     };
     let base = empty_snapshot(&TRUNCATE_TO_HEADER_DESC);
-    let result_snap = slean_version::if_else_ge_4_36!({
-        CommandResultSnapshot::mk(base.clone(), hps.cmd_state().clone(), LArray::new())
-    } else {
-        CommandResultSnapshot::mk(base.clone(), hps.cmd_state().clone())
-    });
+    let result_snap =
+        CommandResultSnapshot::mk(base.clone(), hps.cmd_state().clone(), LArray::new());
     let elab_snap = elaborating_snapshot(
         base.clone(),
         finished_typed(LOption::none(), result_snap),
@@ -543,11 +540,7 @@ pub fn process_do_elab(
         .with_messages(crate::lean_globals::lean::message::EMPTY.get().clone())
         .with_trace_state(empty_traces())
         .with_snapshot_tasks(LArray::new());
-    let init: CommandState = slean_version::if_else_ge_4_36!({
-        init.with_code_quality_entry_tasks(LArray::new())
-    } else {
-        init
-    });
+    let init: CommandState = init.with_code_quality_entry_tasks(LArray::new());
     let snap_q = if bool_option(
         scope.opts(),
         crate::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS.get(),
@@ -620,11 +613,12 @@ pub fn process_do_elab(
                 Ok(())
             })();
             if let Err(ex) = r {
-                slean_version::if_else_ge_4_36!({
-                    let _ = crate::elab::command::log_exception_spec(m, ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ex)));
-                } else {
-                    let _ = crate::elab::log::log_exception(m, &ex);
-                });
+                {
+                    let _ = crate::elab::command::log_exception_spec(
+                        m,
+                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ex)),
+                    );
+                }
             }
         })
     });
@@ -920,11 +914,8 @@ pub fn process_parse_cmd(
                 );
             }
         }
-        let result = slean_version::if_else_ge_4_36!({
-            CommandResultSnapshot::mk(empty_snapshot(&PARSE_CMD_DESC), cmd_state, LArray::new())
-        } else {
-            CommandResultSnapshot::mk(empty_snapshot(&PARSE_CMD_DESC), cmd_state)
-        });
+        let result =
+            CommandResultSnapshot::mk(empty_snapshot(&PARSE_CMD_DESC), cmd_state, LArray::new());
         let elab_snap = elaborating_snapshot(
             empty_snapshot(&PARSE_CMD_DESC),
             finished_typed(LOption::none(), result),
@@ -1190,15 +1181,11 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
     );
     resolve(
         &result_promise,
-        slean_version::if_else_ge_4_36!({
-            CommandResultSnapshot::mk(
-                snap_base,
-                reported_cmd_state,
-                cmd_state.code_quality_entry_tasks().clone(),
-            )
-        } else {
-            CommandResultSnapshot::mk(snap_base, reported_cmd_state)
-        }),
+        CommandResultSnapshot::mk(
+            snap_base,
+            reported_cmd_state,
+            cmd_state.code_quality_entry_tasks().clone(),
+        ),
     );
     // report info tree when relevant tasks are finished (spec 023 FR8: resolve directly when
     // InfoTree elision left `trees` empty and no lazy holes exist, avoiding a task spawn and
@@ -1400,19 +1387,17 @@ fn core_state_of(
 ) -> lean_types::lean::core_m::State {
     use lean_containers::PersistentHashMapExt as _;
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-    let recorded_deps: Obj = slean_version::if_else_ge_4_36!({
-        lean_types::compat::recorded_deps_mk(
-            LArray::new(),
-            crate::lean_globals::lean::data::options::EMPTY.get().clone(),
-            LArray::new(),
-            Nat::small(0),
-            Nat::small(0),
-            Nat::small(0),
-        )
-        .into_obj()
-    } else {
-        Obj::boxed(0)
-    });
+    let recorded_deps: Obj = lean_types::compat::recorded_deps_mk(
+        LArray::new(),
+        crate::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
+        LArray::new(),
+        Nat::small(0),
+        Nat::small(0),
+        Nat::small(0),
+    )
+    .into_obj();
     lean_types::compat::core_state_mk(
         env,
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
@@ -1993,14 +1978,18 @@ pub fn process_parse_header(
     let r: Result<HeaderParsedSnapshot, IoError> = (|| {
         // parsing the header should be cheap enough to do synchronously
         // v4.37's `parseHeader` takes a start position (`0` by default).
-        let r = slean_version::if_else_ge_4_37!({
-            lean_calls::lean::parser::module::parse_header( // lean-calls: spec 036 FR4 (v4.37 arity)
-                ictx.clone(),
-                lean_types::init::prelude::PosRaw::mk(lean_obj::Nat::small(0)),
-            )
-        } else {
-            crate::parser::safe::module::parse_header(ictx.clone()).map(lean_obj::retype::<_, lean_types::Prod<lean_types::init::prelude::TSyntax, lean_types::Prod<lean_types::lean::parser::module::ModuleParserState, lean_types::lean::message::MessageLog>>>)
-        })?;
+        let r = crate::parser::safe::module::parse_header(ictx.clone()).map(
+            lean_obj::retype::<
+                _,
+                lean_types::Prod<
+                    lean_types::init::prelude::TSyntax,
+                    lean_types::Prod<
+                        lean_types::lean::parser::module::ModuleParserState,
+                        lean_types::lean::message::MessageLog,
+                    >,
+                >,
+            >,
+        )?;
         let stx = r.fst().clone();
         let parser_state = r.snd().fst().clone();
         let msg_log = r.snd().snd().clone();

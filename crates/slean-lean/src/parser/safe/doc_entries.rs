@@ -701,18 +701,16 @@ pub fn recover_unindent(
 
 // Part 8.
 
-slean_version::if_ge_4_36! {
-    use lean_types::lean::doc_string::parser::ListStyle;
+use lean_types::lean::doc_string::parser::ListStyle;
 
-    /// `listItemFn`.
-    pub fn list_item_fn(
-        ctxt: BlockCtxt,
-        style: ListStyle,
-        c: ParserContext,
-        s: ParserState,
-    ) -> ParserState {
-        d::list_item_fn(&ctxt, &style, &c, s)
-    }
+/// `listItemFn`.
+pub fn list_item_fn(
+    ctxt: BlockCtxt,
+    style: ListStyle,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    d::list_item_fn(&ctxt, &style, &c, s)
 }
 
 macro_rules! block_entries {

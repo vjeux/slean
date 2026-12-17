@@ -14,12 +14,9 @@ use lean_obj::{Int, LArray, Nat, Obj, Value};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
-slean_version::if_ge_4_36! {
-    pub use lean_types::lean::meta::sym::arith::types::Order as CompatOrder;
-}
-slean_version::if_lt_4_36! {
-    pub use lean_types::lean::meta::tactic::grind::order::types::Struct as CompatOrder;
-}
+
+pub use lean_types::lean::meta::sym::arith::types::Order as CompatOrder;
+
 use crate::core::rt::message::indent_expr;
 use crate::m;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
@@ -89,21 +86,17 @@ fn struct_idx(m: &OrderM<'_>) -> usize {
 
 /// `getOrder`: the order structure's description (from `Sym.Arith` in >= v4.36, inline in `Order.Struct` in <= v4.35).
 pub fn get_order(m: &mut OrderM<'_>) -> Res<CompatOrder> {
-    slean_version::if_else_ge_4_36!({
-        {
-            let s = crate::sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
-            let i = struct_idx(m);
-            match s.orders().get(i) {
-                Some(o) => Ok(o.clone()),
-                None => throw_error(
-                    m.inner_mut(),
-                    m!("`grind` internal error, invalid order structure id"),
-                ),
-            }
+    {
+        let s = crate::sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
+        let i = struct_idx(m);
+        match s.orders().get(i) {
+            Some(o) => Ok(o.clone()),
+            None => throw_error(
+                m.inner_mut(),
+                m!("`grind` internal error, invalid order structure id"),
+            ),
         }
-    } else {
-        get_struct(m)
-    })
+    }
 }
 
 /// `{ id := structId }`: an empty structure.
@@ -125,52 +118,18 @@ static STRUCT_TEMPLATE: lean_obj::LeanLazy<Struct> = lean_obj::LeanLazy::new(|| 
         .into_obj()
     };
     // Every field but `id` has a default (`Order/Types.lean`).
-    slean_version::if_else_ge_4_36!({
-        Struct::mk(
-            Nat::small(0),
-            parray(),
-            phashmap(),
-            phashmap(),
-            phashmap(),
-            parray(),
-            parray(),
-            parray(),
-            lean_types::List::nil(),
-        )
-    } else {
-        {
-            let e = crate::lean_globals::lean::expr::INST_INHABITED_EXPR
-                .get()
-                .default()
-                .clone();
-            let u = lean_types::lean::level::Level::zero();
-            Struct::mk(
-                Nat::small(0),
-                e.clone(),
-                u,
-                e.clone(),
-                e.clone(),
-                lean_types::Option::none(),
-                lean_types::Option::none(),
-                lean_types::Option::none(),
-                lean_types::Option::none(),
-                lean_types::Option::none(),
-                false,
-                lean_types::Option::none(),
-                lean_types::Option::none(),
-                e,
-                lean_types::Option::none(),
-                parray(),
-                phashmap(),
-                phashmap(),
-                phashmap(),
-                parray(),
-                parray(),
-                parray(),
-                lean_types::List::nil(),
-            )
-        }
-    })
+
+    Struct::mk(
+        Nat::small(0),
+        parray(),
+        phashmap(),
+        phashmap(),
+        phashmap(),
+        parray(),
+        parray(),
+        parray(),
+        lean_types::List::nil(),
+    )
 });
 
 /// `{ id := 0 }`, the base of `{ id := structId }`, built once.

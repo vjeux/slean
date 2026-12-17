@@ -26,24 +26,12 @@ mod paps {
     }
 
     pub fn comment_body_fn() -> lean_obj::closure::Closure {
-        slean_version::if_else_ge_4_36!({
-            {
-                lean_obj::import! {
-                    pap fn p() -> lean_obj::closure::Closure = "l_Lean_Parser_Command_commentBodyFn" / 2;
-                }
-                p()
+        {
+            lean_obj::import! {
+                pap fn p() -> lean_obj::closure::Closure = "l_Lean_Parser_Command_commentBodyFn" / 2;
             }
-        } else {
-            lean_obj::closure::Closure::from_fn(2, |args| {
-                use lean_obj::Value as _;
-                use lean_types::lean::parser::types::{ParserContext, ParserState};
-                crate::parser::safe::term_comments::comment_body_fn(
-                    ParserContext::cast_ref(&args[0]),
-                    ParserState::from_obj(args[1].clone()),
-                )
-                .into_obj()
-            })
-        })
+            p()
+        }
     }
 }
 
@@ -187,49 +175,19 @@ fn default_info() -> ParserInfo {
 /// `Lean.Parser.Command.commentBody`: `node `Lean.Parser.Command.commentBody { fn := commentBodyFn }`
 /// on >= v4.36; in <= v4.35 (`Lean/Parser/Term.lean`), bare `{ fn := rawFn (finishCommentBlock true 1) true }`.
 pub fn command_comment_body() -> Parser {
-    slean_version::if_else_ge_4_36!({
-        crate::parser::safe::entries::node(
-            name(&["Lean", "Parser", "Command", "commentBody"]),
-            Parser::mk(default_info(), paps::comment_body_fn().into_obj()),
-        )
-    } else {
-        {
-            let f = lean_obj::closure::Closure::from_fn(2, |args| {
-                use lean_obj::Value as _;
-                use lean_types::lean::parser::types::{ParserContext, ParserState};
-                let inner = lean_obj::closure::Closure::from_fn(2, |ia| {
-                    crate::parser::safe::basic::finish_comment_block(
-                        true,
-                        1,
-                        ParserContext::cast_ref(&ia[0]),
-                        ParserState::from_obj(ia[1].clone()),
-                    )
-                    .into_obj()
-                });
-                crate::parser::safe::basic::raw_fn(
-                    &inner,
-                    true,
-                    ParserContext::cast_ref(&args[0]),
-                    ParserState::from_obj(args[1].clone()),
-                )
-                .into_obj()
-            });
-            Parser::mk(default_info(), f.into_obj())
-        }
-    })
+    crate::parser::safe::entries::node(
+        name(&["Lean", "Parser", "Command", "commentBody"]),
+        Parser::mk(default_info(), paps::comment_body_fn().into_obj()),
+    )
 }
 
 /// `Lean.Parser.Command.versoCommentBody`: `node `Lean.Parser.Command.versoCommentBody { info, fn :=
 /// versoCommentBodyFn }`, where `info` is `Doc.Parser.documentInfo` collecting
 /// `Doc.parseFailureKind` too (compiled Lean's lambda over documentInfo's collectKinds).
 pub fn command_verso_comment_body() -> Parser {
-    let doc = slean_version::if_else_ge_4_36!({
-        crate::lean_globals::lean::doc_string::parser::DOCUMENT_INFO
-            .get()
-            .clone()
-    } else {
-        crate::parser::safe::doc_parser_rest::document_info()
-    });
+    let doc = crate::lean_globals::lean::doc_string::parser::DOCUMENT_INFO
+        .get()
+        .clone();
     let info = ParserInfo::mk(
         doc.collect_tokens().clone(),
         paps::verso_comment_body_lam_0(doc.collect_kinds().clone()).into_obj(),
@@ -281,13 +239,9 @@ pub mod aux_lams {
     ) -> lean_obj::Obj {
         use lean_obj::Value as _;
         let s = lean_obj::closure::Closure::from_obj(collect_kinds).apply1(x);
-        let parse_failure = slean_version::if_else_ge_4_36!({
-            crate::lean_globals::lean::doc_string::syntax::PARSE_FAILURE_KIND
-                .get()
-                .clone()
-        } else {
-            crate::core::rt::names::name(&["Lean", "Doc", "parseFailure"])
-        });
+        let parse_failure = crate::lean_globals::lean::doc_string::syntax::PARSE_FAILURE_KIND
+            .get()
+            .clone();
         crate::parser::safe::entries::syntax_node_kind_set_insert(
             lean_obj::Value::from_obj(s),
             parse_failure,
@@ -306,81 +260,4 @@ pub fn skip_until(pred: Obj) -> Parser {
         paps::take_while_fn(paps::skip_until_lam_2().into_obj()).into_obj(),
     );
     crate::parser::safe::basic::parser_of(f)
-}
-
-slean_version::if_lt_4_36! {
-    /// `<= v4.35` `Lean.Parser.Command.docComment.parenthesizer`: delegate to v4.35's compiled
-    /// parenthesizer (bare-Atom `commentBody`, spec 036 FR4).
-    pub fn command_doc_comment_parenthesizer_v435(
-        m: &mut lean_types::monad::ParenthesizerM<'_>,
-    ) -> Result<(), lean_types::lean::exception::Exception> {
-        lean_obj::import! {
-            fn f(
-                m: &mut lean_types::monad::ParenthesizerM<'_>,
-            ) -> Result<Obj, lean_types::lean::exception::Exception> =
-                "slean_lean_l_Lean_Parser_Command_docComment_parenthesizer"(m..4);
-        }
-        f(m).map(drop)
-    }
-
-    /// `<= v4.35` `Lean.Parser.Command.docComment.formatter`: delegate to v4.35's compiled
-    /// formatter (bare-Atom `commentBody`, spec 036 FR4).
-    pub fn command_doc_comment_formatter_v435(
-        m: &mut lean_types::monad::FormatterM<'_>,
-    ) -> Result<(), lean_types::lean::exception::Exception> {
-        lean_obj::import! {
-            fn f(
-                m: &mut lean_types::monad::FormatterM<'_>,
-            ) -> Result<Obj, lean_types::lean::exception::Exception> =
-                "slean_lean_l_Lean_Parser_Command_docComment_formatter"(m..4);
-        }
-        f(m).map(drop)
-    }
-
-    /// `<= v4.35` `Lean.Parser.Command.contractDeclVal`: in v4.35 (`Lean/Parser/Command.lean:210`),
-    /// `optional givenClause >> optional requiresClause >> optional ensuresClause >> withoutInfo declVal`
-    /// (without v4.36's `throwsClause`, which does not exist in v4.35; spec 036 FR4).
-    pub fn command_contract_decl_val_v435() -> Parser {
-        crate::parser::safe::entries::with_cache(
-            name(&["Lean", "Parser", "Command", "contractDeclVal"]),
-            crate::parser::safe::entries::with_antiquot(
-                crate::parser::safe::entries::mk_antiquot(
-                    LString::new("contractDeclVal"),
-                    name(&["Lean", "Parser", "Command", "contractDeclVal"]),
-                    true,
-                    false,
-                ),
-                crate::parser::safe::entries::leading_node(
-                    name(&["Lean", "Parser", "Command", "contractDeclVal"]),
-                    Nat::small(1024),
-                    crate::parser::safe::entries::andthen(
-                        crate::grammar::extra::optional(
-                            lean_calls::lean::parser::command::GIVEN_CLAUSE // lean-calls: spec 036 FR4 (v4.35 contractDeclVal)
-                                .get()
-                                .clone(),
-                        ),
-                        crate::parser::safe::entries::andthen(
-                            crate::grammar::extra::optional(
-                                lean_calls::lean::parser::command::REQUIRES_CLAUSE // lean-calls: spec 036 FR4 (v4.35 contractDeclVal)
-                                    .get()
-                                    .clone(),
-                            ),
-                            crate::parser::safe::entries::andthen(
-                                crate::grammar::extra::optional(
-                                    lean_calls::lean::parser::command::ENSURES_CLAUSE // lean-calls: spec 036 FR4 (v4.35 contractDeclVal)
-                                        .get()
-                                        .clone(),
-                                ),
-                                crate::parser::safe::entries::without_info(
-                                    lean_calls::lean::parser::command::DECL_VAL // lean-calls: spec 036 FR4 (v4.35 contractDeclVal)
-                                        .get()
-                                        .clone(),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        )
-    }
 }

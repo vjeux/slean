@@ -488,7 +488,9 @@ pub(crate) fn empty_mctx() -> lean_types::lean::metavar_context::MetavarContext 
     use lean_types::lean::metavar_context::{MetavarContext, MetavarContextApi};
     let zero = || lean_obj::Nat::from_u64(0);
     // v4.36 alone has the `synthNormMemo` slot; v4.37 dropped it.
-    slean_version::if_else_ge_4_37!({
+
+    {
+        use lean_types::lean::metavar_context::{SynthNormMemoSlot, SynthNormMemoSlotApi};
         MetavarContext::mk(
             zero(),
             zero(),
@@ -501,56 +503,9 @@ pub(crate) fn empty_mctx() -> lean_types::lean::metavar_context::MetavarContext 
             PersistentHashMapExt::empty(),
             PersistentHashMapExt::empty(),
             PersistentHashMapExt::empty(),
+            SynthNormMemoSlot::mk(lean_types::Option::none()),
         )
-    } else { slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::metavar_context::{SynthNormMemoSlot, SynthNormMemoSlotApi};
-            MetavarContext::mk(
-                zero(),
-                zero(),
-                zero(),
-                zero(),
-                PersistentHashMapExt::empty(),
-                PersistentHashMapExt::empty(),
-                PersistentHashMapExt::empty(),
-                PersistentHashMapExt::empty(),
-                PersistentHashMapExt::empty(),
-                PersistentHashMapExt::empty(),
-                PersistentHashMapExt::empty(),
-                SynthNormMemoSlot::mk(lean_types::Option::none()),
-            )
-        }
-    } else {
-        // `instanceTypedMVars` arrived in v4.35 (Lean/MetavarContext.lean)
-        slean_version::if_else_ge_4_35!({
-            MetavarContext::mk(
-                zero(),
-                zero(),
-                zero(),
-                zero(),
-                PersistentHashMapExt::empty(),
-                PersistentHashMapExt::empty(),
-                PersistentHashMapExt::empty(),
-                PersistentHashMapExt::empty(),
-                PersistentHashMapExt::empty(),
-                PersistentHashMapExt::empty(),
-                PersistentHashMapExt::empty(),
-            )
-        } else {
-            MetavarContext::mk(
-                zero(),
-                zero(),
-                zero(),
-                zero(),
-                PersistentHashMapExt::empty(),
-                PersistentHashMapExt::empty(),
-                PersistentHashMapExt::empty(),
-                PersistentHashMapExt::empty(),
-                PersistentHashMapExt::empty(),
-                PersistentHashMapExt::empty(),
-            )
-        })
-    }) })
+    }
 }
 
 /// `throwError msg` in `CommandElabM`: `throw (.error (← getRef) (← addMessageContext msg))`, its

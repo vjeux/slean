@@ -27,9 +27,9 @@ pub mod basic_state;
 pub mod binder_name_hint;
 pub mod binding;
 // v4.36's synthNorm memo and synth cache slots, which v4.37 removed (spec 036 FR4).
-slean_version::if_lt_4_37! {
-    pub mod cache_keys;
-}
+
+pub mod cache_keys;
+
 pub mod canonicalizer;
 pub mod cases_info;
 pub mod check;
@@ -39,7 +39,6 @@ pub mod coe;
 pub mod coe_attr;
 pub mod collect_fvars;
 pub mod collect_mvars;
-pub mod compat_entries;
 pub mod completion_name;
 pub mod congr_theorems;
 pub mod ctor_idx_hinj;

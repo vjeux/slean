@@ -30,10 +30,14 @@ fn name(s: &str) -> Name {
 fn table(t: BuiltinTable) -> &'static KeyedDeclsAttribute<Obj> {
     match t {
         BuiltinTable::TermElab => {
-            lean_calls::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE.get()
+            crate::lean_globals::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE.get()
         }
-        BuiltinTable::Tactic => lean_calls::lean::elab::tactic::basic::TACTIC_ELAB_ATTRIBUTE.get(),
-        BuiltinTable::CommandElab => lean_calls::lean::elab::command::COMMAND_ELAB_ATTRIBUTE.get(),
+        BuiltinTable::Tactic => {
+            crate::lean_globals::lean::elab::tactic::basic::TACTIC_ELAB_ATTRIBUTE.get()
+        }
+        BuiltinTable::CommandElab => {
+            crate::lean_globals::lean::elab::command::COMMAND_ELAB_ATTRIBUTE.get()
+        }
         BuiltinTable::GrindTactic => {
             lean_calls::lean::elab::tactic::grind::basic::GRIND_TAC_ELAB_ATTRIBUTE.get()
         }
@@ -286,68 +290,44 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
                     )
                 }
                 "Lean.Doc.addBuiltinCodeSuggester" => {
-                    slean_version::if_else_ge_4_36!({
-                        lean_calls::lean::elab::doc_string::add_builtin_code_suggester(
-                            n(0),
-                            lean_obj::Value::from_obj(value()),
-                        )
-                    } else {
-                        Ok(lean_obj::Obj::boxed(0))
-                    })
+                    lean_calls::lean::elab::doc_string::add_builtin_code_suggester(
+                        n(0),
+                        lean_obj::Value::from_obj(value()),
+                    )
                 }
                 "Lean.Doc.addBuiltinCodeBlockSuggester" => {
-                    slean_version::if_else_ge_4_36!({
-                        lean_calls::lean::elab::doc_string::add_builtin_code_block_suggester(
-                            n(0),
-                            lean_obj::Value::from_obj(value()),
-                        )
-                    } else {
-                        Ok(lean_obj::Obj::boxed(0))
-                    })
+                    lean_calls::lean::elab::doc_string::add_builtin_code_block_suggester(
+                        n(0),
+                        lean_obj::Value::from_obj(value()),
+                    )
                 }
                 "Lean.Doc.addBuiltinRoleExpander" => {
-                    slean_version::if_else_ge_4_36!({
-                        lean_calls::lean::elab::doc_string::add_builtin_role_expander(
-                            n(0),
-                            n(1),
-                            lean_obj::Value::from_obj(value()),
-                        )
-                    } else {
-                        Ok(lean_obj::Obj::boxed(0))
-                    })
+                    lean_calls::lean::elab::doc_string::add_builtin_role_expander(
+                        n(0),
+                        n(1),
+                        lean_obj::Value::from_obj(value()),
+                    )
                 }
                 "Lean.Doc.addBuiltinCodeBlockExpander" => {
-                    slean_version::if_else_ge_4_36!({
-                        lean_calls::lean::elab::doc_string::add_builtin_code_block_expander(
-                            n(0),
-                            n(1),
-                            lean_obj::Value::from_obj(value()),
-                        )
-                    } else {
-                        Ok(lean_obj::Obj::boxed(0))
-                    })
+                    lean_calls::lean::elab::doc_string::add_builtin_code_block_expander(
+                        n(0),
+                        n(1),
+                        lean_obj::Value::from_obj(value()),
+                    )
                 }
                 "Lean.Doc.addBuiltinDirectiveExpander" => {
-                    slean_version::if_else_ge_4_36!({
-                        lean_calls::lean::elab::doc_string::add_builtin_directive_expander(
-                            n(0),
-                            n(1),
-                            lean_obj::Value::from_obj(value()),
-                        )
-                    } else {
-                        Ok(lean_obj::Obj::boxed(0))
-                    })
+                    lean_calls::lean::elab::doc_string::add_builtin_directive_expander(
+                        n(0),
+                        n(1),
+                        lean_obj::Value::from_obj(value()),
+                    )
                 }
                 "Lean.Doc.addBuiltinCommandExpander" => {
-                    slean_version::if_else_ge_4_36!({
-                        lean_calls::lean::elab::doc_string::add_builtin_command_expander(
-                            n(0),
-                            n(1),
-                            lean_obj::Value::from_obj(value()),
-                        )
-                    } else {
-                        Ok(lean_obj::Obj::boxed(0))
-                    })
+                    lean_calls::lean::elab::doc_string::add_builtin_command_expander(
+                        n(0),
+                        n(1),
+                        lean_obj::Value::from_obj(value()),
+                    )
                 }
                 "Lean.Widget.addBuiltinModule" => {
                     lean_calls::lean::widget::user_widget::add_builtin_module(

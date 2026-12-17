@@ -53,15 +53,8 @@ pub fn error_description_widget() -> lean_obj::Obj {
             V.get().clone()
         }
     }
-    slean_version::if_else_ge_4_36!({
-        slean_version::if_else_ge_4_37!({
-            built()
-        } else {
-            crate::gen_constants::c_l_lean_errordescriptionwidget()
-        })
-    } else {
-        built()
-    })
+
+    crate::gen_constants::c_l_lean_errordescriptionwidget()
 }
 
 /// `expandNamedErrorMacro stx`: ``(Lean.<fn> $[$ref]? $(quote id.getId) m! $msg)`` for an

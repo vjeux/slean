@@ -8,12 +8,12 @@ use lean_types::lean::expr::{Expr, MVarId};
 use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi};
 use lean_types::prelude::*;
 // Read by the v4.36 rwMatcher body only (v4.37 forwards it).
-slean_version::if_lt_4_37! {
-    use crate::m;
-    use crate::core::rt::message::{indent_d, indent_expr, of_list};
-    use crate::core::rt::trace::{default_trace_result, with_trace_node};
-    use crate::meta::basic::MetaOps;
-}
+
+use crate::core::rt::message::{indent_d, indent_expr, of_list};
+use crate::core::rt::trace::{default_trace_result, with_trace_node};
+use crate::m;
+use crate::meta::basic::MetaOps;
+
 use crate::meta::expr_match::safe::{app_of, spine};
 
 crate::meta_match_name! {
@@ -28,29 +28,20 @@ crate::meta_match_name! {
 }
 
 // Read by rwMatcher's v4.36 body only (v4.37 forwards it).
-slean_version::if_lt_4_37! {
-    crate::meta_match_name! {
-        PSUM_CASES_ON = "PSum.casesOn",
-        PSIGMA_CASES_ON = "PSigma.casesOn",
-        MATCH_DEBUG = "Meta.Match.debug",
-    }
+
+crate::meta_match_name! {
+    PSUM_CASES_ON = "PSum.casesOn",
+    PSIGMA_CASES_ON = "PSigma.casesOn",
+    MATCH_DEBUG = "Meta.Match.debug",
 }
+
 // spec 036 FR4: `if_pos`/`if_neg`/`dif_pos`/`dif_neg` were renamed to `ite_eq_left` etc. in v4.34.
-slean_version::if_ge_4_34! {
-    crate::meta_match_name! {
-        ITE_EQ_LEFT = "ite_eq_left",
-        ITE_EQ_RIGHT = "ite_eq_right",
-        DITE_EQ_LEFT = "dite_eq_left",
-        DITE_EQ_RIGHT = "dite_eq_right",
-    }
-}
-slean_version::if_lt_4_34! {
-    crate::meta_match_name! {
-        ITE_EQ_LEFT = "if_pos",
-        ITE_EQ_RIGHT = "if_neg",
-        DITE_EQ_LEFT = "dif_pos",
-        DITE_EQ_RIGHT = "dif_neg",
-    }
+
+crate::meta_match_name! {
+    ITE_EQ_LEFT = "ite_eq_left",
+    ITE_EQ_RIGHT = "ite_eq_right",
+    DITE_EQ_LEFT = "dite_eq_left",
+    DITE_EQ_RIGHT = "dite_eq_right",
 }
 
 fn result(expr: Expr, proof: Option<Expr>) -> SimpResult {
@@ -159,7 +150,6 @@ pub fn rw_if_with(m: &mut MetaM<'_>, hc: &Expr, e: &Expr) -> R<SimpResult> {
     Ok(result(e.clone(), None))
 }
 
-slean_version::if_lt_4_37! {
 /// `x <|> y` in `MetaM` (`Meta.orElse`).
 fn or_else<T>(
     m: &mut MetaM<'_>,
@@ -176,15 +166,11 @@ fn or_else<T>(
         }
     }
 }
-}
 
-slean_version::if_lt_4_37! {
 fn goals_msg(hs: &[MVarId]) -> lean_types::lean::message::MessageData {
     of_list(list(hs.iter().map(of_goal).collect()))
 }
-}
 
-slean_version::if_lt_4_37! {
 /// The body of `rwMatcher`'s `try`.
 fn rw_matcher_core(
     m: &mut MetaM<'_>,
@@ -254,13 +240,9 @@ fn rw_matcher_core(
                 }
                 let h_type = get_mvar_type(m, h)?;
                 // v4.37's compiled `isEqnThmHypothesis` borrows its argument.
-                if slean_version::if_else_ge_4_37!({
-                    lean_calls::lean::meta::tactic::simp::rewrite::is_eqn_thm_hypothesis(&h_type) // lean-calls: spec 036 FR4 (v4.37 borrow)
-                } else {
-                    lean_calls::lean::meta::tactic::simp::rewrite::is_eqn_thm_hypothesis(
-                        h_type.clone(),
-                    )
-                }) {
+                if lean_calls::lean::meta::tactic::simp::rewrite::is_eqn_thm_hypothesis(
+                    h_type.clone(),
+                ) {
                     or_else(
                         m,
                         |m| {
@@ -280,8 +262,12 @@ fn rw_matcher_core(
                             or_else(
                                 m,
                                 |m| {
-                                    crate::meta::meta_tactic::refl::exports::refl(m, h.clone(), true)
-                                        .map(drop)
+                                    crate::meta::meta_tactic::refl::exports::refl(
+                                        m,
+                                        h.clone(),
+                                        true,
+                                    )
+                                    .map(drop)
                                 },
                                 |m| throw_error(m, m!("Failed to resolve `", of_goal(h), "`")),
                             )
@@ -353,79 +339,71 @@ fn rw_matcher_core(
         "",
     )
 }
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `rwMatcher altIdx e`: v4.37's compiled original (its port is held there).
-        fn rw_matcher_v437(m: &mut MetaM<'_>, alt_idx0: lean_obj::Nat, e1: Expr) -> core::result::Result<SimpResult, lean_types::lean::exception::Exception> = "l_Lean_Meta_rwMatcher"(alt_idx0, e1, m..4);
-    }
-}
 
 /// `rwMatcher altIdx e`: the matcher application `e` rewritten with the congruence equation of
 /// its alternative `altIdx`, or `e` unchanged without a proof.
 pub fn rw_matcher(m: &mut MetaM<'_>, alt_idx: usize, e: &Expr) -> R<SimpResult> {
     // Held on v4.37 (it also resolves an `Eq` hypothesis where the matcher equation needs `HEq`):
     // Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        rw_matcher_v437(m, lean_obj::Nat::small(alt_idx), e.clone())
-    } else {{
-    if is_app_of(e, PSUM_CASES_ON.get()) || is_app_of(e, PSIGMA_CASES_ON.get()) {
-        let mut e = e.clone();
-        loop {
-            if let Some(e2) = crate::meta::whnf::exports::reduce_rec_matcher_q(m, &e)?.get() {
-                e = crate::data::vocab::expr2::head_beta(e2.clone());
-            } else {
-                let e2 = crate::data::vocab::expr2::head_beta(e.clone());
-                if e != e2 {
-                    e = e2;
+    {
+        if is_app_of(e, PSUM_CASES_ON.get()) || is_app_of(e, PSIGMA_CASES_ON.get()) {
+            let mut e = e.clone();
+            loop {
+                if let Some(e2) = crate::meta::whnf::exports::reduce_rec_matcher_q(m, &e)?.get() {
+                    e = crate::data::vocab::expr2::head_beta(e2.clone());
                 } else {
-                    break;
+                    let e2 = crate::data::vocab::expr2::head_beta(e.clone());
+                    if e != e2 {
+                        e = e2;
+                    } else {
+                        break;
+                    }
                 }
             }
+            return Ok(result(e, None));
         }
-        return Ok(result(e, None));
-    }
-    if !crate::meta_match::match_::matcher_info::is_matcher_app_core(&m.env(), e) {
-        trace(m, MATCH_DEBUG.get(), || {
-            m!("Not a matcher application:", indent_expr(e))
-        })?;
-        return Ok(result(e.clone(), None));
-    }
-    let matcher_decl_name = const_name(get_app_fn(e)).expect("constName!").clone();
-    let eqns =
-        crate::meta_match::match_::match_eqs::exports::gen_match_congr_eqns_impl(m, matcher_decl_name.clone())?;
-    if alt_idx >= eqns.len() {
-        let n = eqns.len();
-        trace(m, MATCH_DEBUG.get(), || {
-            m!(
-                "When trying to reduce arm ",
-                alt_idx,
-                ", only ",
-                n,
-                " equations for ",
-                of_const_name(&matcher_decl_name)
-            )
-        })?;
-        return Ok(result(e.clone(), None));
-    }
-    let eqn_thm = eqns.get(alt_idx).cloned().expect("in range");
-    lean_obj::except::try_catch(
-        m,
-        |m| rw_matcher_core(m, e, &eqn_thm),
-        |m, ex| {
+        if !crate::meta_match::match_::matcher_info::is_matcher_app_core(&m.env(), e) {
+            trace(m, MATCH_DEBUG.get(), || {
+                m!("Not a matcher application:", indent_expr(e))
+            })?;
+            return Ok(result(e.clone(), None));
+        }
+        let matcher_decl_name = const_name(get_app_fn(e)).expect("constName!").clone();
+        let eqns = crate::meta_match::match_::match_eqs::exports::gen_match_congr_eqns_impl(
+            m,
+            matcher_decl_name.clone(),
+        )?;
+        if alt_idx >= eqns.len() {
+            let n = eqns.len();
             trace(m, MATCH_DEBUG.get(), || {
                 m!(
-                    "Failed to apply ",
-                    of_const_name(&eqn_thm),
-                    ":",
-                    indent_d(crate::env::exception::to_message_data(ex))
+                    "When trying to reduce arm ",
+                    alt_idx,
+                    ", only ",
+                    n,
+                    " equations for ",
+                    of_const_name(&matcher_decl_name)
                 )
             })?;
-            Ok(result(e.clone(), None))
-        },
-    )
-    }})
+            return Ok(result(e.clone(), None));
+        }
+        let eqn_thm = eqns.get(alt_idx).cloned().expect("in range");
+        lean_obj::except::try_catch(
+            m,
+            |m| rw_matcher_core(m, e, &eqn_thm),
+            |m, ex| {
+                trace(m, MATCH_DEBUG.get(), || {
+                    m!(
+                        "Failed to apply ",
+                        of_const_name(&eqn_thm),
+                        ":",
+                        indent_d(crate::env::exception::to_message_data(ex))
+                    )
+                })?;
+                Ok(result(e.clone(), None))
+            },
+        )
+    }
 }
 
 /// The compiled entries.

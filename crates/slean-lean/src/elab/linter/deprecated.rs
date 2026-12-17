@@ -267,26 +267,13 @@ lean_obj::import! {
 
 /// `mkSinceHint._lam_0 since _`: the code action's title, `"Try this: " ++ since`.
 fn try_this_title_pap(since: LString) -> lean_obj::closure::Closure {
-    slean_version::if_else_ge_4_36!({
-        {
-            lean_obj::import! {
-                pap fn p(since: LString) -> lean_obj::closure::Closure =
-                    "l_Lean_Linter_mkSinceHint___lam__0___boxed" / 2;
-            }
-            p(since)
+    {
+        lean_obj::import! {
+            pap fn p(since: LString) -> lean_obj::closure::Closure =
+                "l_Lean_Linter_mkSinceHint___lam__0___boxed" / 2;
         }
-    } else {
-        {
-            use lean_obj::Value as _;
-            lean_obj::closure::Closure::from_fn_with(vec![since.into_obj()], 1, |caps, _| {
-                LString::new(&format!(
-                    "Try this: {}",
-                    LString::cast_ref(&caps[0]).as_str()
-                ))
-                .into_obj()
-            })
-        }
-    })
+        p(since)
+    }
 }
 
 lean_obj::global! {
@@ -354,10 +341,6 @@ pub(crate) fn hint_suggestion(
 /// `mkSinceHint stx`: a hint offering to append `(since := "<today>")` at the end of `stx`, or
 /// nothing when `stx` has no position.
 pub fn mk_since_hint(c: &mut crate::core::rt::core_m::CoreM<'_>, stx: Syntax) -> R<MessageData> {
-    slean_version::if_lt_4_36! {
-        let _ = (c, stx);
-        return Ok(crate::lean_globals::lean::message::NIL.get().clone());
-    }
     use lean_types::lean::syntax::{Range, RangeApi};
     let Some(insert_pos) = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&stx, true)
         .get()

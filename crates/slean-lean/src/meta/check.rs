@@ -415,19 +415,11 @@ pub fn mk_has_type_lam_0(
         let note = mk_unfold_axioms_note(m, &given, &expected)?;
         Ok(compose(msg, note).into_obj())
     };
-    slean_version::if_else_ge_4_36!({
-        {
-            let config = lean_types::lean::meta::basic::Config::from_obj(config);
-            crate::meta::imports::with_config(m, config, body)
-        }
-    } else {
-        {
-            // In <= v4.35, `mkHasTypeButIsExpectedMsg` did not snapshot `getConfig`; `config` is
-            // a placeholder `Obj::boxed(0)` (spec 036 FR4).
-            let _ = config;
-            body(m)
-        }
-    })
+
+    {
+        let config = lean_types::lean::meta::basic::Config::from_obj(config);
+        crate::meta::imports::with_config(m, config, body)
+    }
 }
 
 /// `mkHasTypeButIsExpectedMsg givenType expectedType trailing? trailingExprs`: a
@@ -456,16 +448,7 @@ pub fn mk_has_type_but_is_expected_msg(
     for x in trailing_exprs.iter() {
         es = es.push(x.clone());
     }
-    let config = slean_version::if_else_ge_4_36!({
-        m.config_ref().clone().into_obj()
-    } else {
-        {
-            // In <= v4.35, `mkHasTypeButIsExpectedMsg___redArg` omits `Meta.Context` (passing
-            // void `Obj::boxed(0)`), so do not read `m.config_ref()` (spec 036 FR4).
-            let _ = m;
-            lean_obj::Obj::boxed(0)
-        }
-    });
+    let config = m.config_ref().clone().into_obj();
     let f = lam_0(config, given, expected, trailing).into_obj();
     Ok(crate::meta::basic_misc::message_data_of_lazy_m(f, es))
 }
@@ -599,14 +582,10 @@ pub fn add_pp_explicit_to_expose_diff(
     let r = (|| {
         // From v4.36 the traces `visit` adds are dropped (`traceState` saved and set back); v4.35
         // and earlier keep them (spec 036 FR5).
-        let trace_state = slean_version::if_else_ge_4_36!({
-            Some(
-                m.inner()
-                    .with_state(|s: &lean_types::lean::core_m::State| s.trace_state().clone()),
-            )
-        } else {
-            None
-        });
+        let trace_state = Some(
+            m.inner()
+                .with_state(|s: &lean_types::lean::core_m::State| s.trace_state().clone()),
+        );
         let a = m.instantiate_mvars(a);
         let b = m.instantiate_mvars(b);
         let r = expose_diff_visit(m, a, b)?;

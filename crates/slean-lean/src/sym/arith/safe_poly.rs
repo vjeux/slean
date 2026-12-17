@@ -18,50 +18,10 @@ use lean_types::init::grind::ring::comm_solver::{
     Expr as RingExpr, ExprView, Mon, Poly, PolyView, Power,
 };
 use lean_types::lean::exception::Exception;
-slean_version::if_ge_4_36! {
-    pub use lean_types::lean::meta::sym::arith::safe_poly::{PolyConfig, PolyConfigApi};
-    use lean_types::monad::PolyM;
-}
-slean_version::if_lt_4_36! {
-    #[derive(Clone)]
-    pub struct PolyConfig {
-        char_q: LOption<Nat>,
-        semiring: bool,
-        commutative: bool,
-        max_terms_q: LOption<Nat>,
-        max_degree_q: LOption<Nat>,
-    }
-    pub trait PolyConfigApi: Sized {
-        fn mk(
-            char_q: LOption<Nat>,
-            semiring: bool,
-            commutative: bool,
-            max_terms_q: LOption<Nat>,
-            max_degree_q: LOption<Nat>,
-        ) -> Self;
-        fn char_q(&self) -> &LOption<Nat>;
-        fn semiring(&self) -> bool;
-        fn commutative(&self) -> bool;
-        fn max_terms_q(&self) -> &LOption<Nat>;
-        fn max_degree_q(&self) -> &LOption<Nat>;
-    }
-    impl PolyConfigApi for PolyConfig {
-        fn mk(
-            char_q: LOption<Nat>,
-            semiring: bool,
-            commutative: bool,
-            max_terms_q: LOption<Nat>,
-            max_degree_q: LOption<Nat>,
-        ) -> Self {
-            Self { char_q, semiring, commutative, max_terms_q, max_degree_q }
-        }
-        fn char_q(&self) -> &LOption<Nat> { &self.char_q }
-        fn semiring(&self) -> bool { self.semiring }
-        fn commutative(&self) -> bool { self.commutative }
-        fn max_terms_q(&self) -> &LOption<Nat> { &self.max_terms_q }
-        fn max_degree_q(&self) -> &LOption<Nat> { &self.max_degree_q }
-    }
-}
+
+pub use lean_types::lean::meta::sym::arith::safe_poly::{PolyConfig, PolyConfigApi};
+use lean_types::monad::PolyM;
+
 use lean_types::monad::SymM;
 use lean_types::prelude::*;
 
@@ -426,7 +386,6 @@ pub fn to_poly_q(s: &mut SymM<'_>, cfg: &PolyConfig, e: &RingExpr) -> PolyRes<Po
 
 // ----- C entries (the compiled signatures' argument forms, in `PolyM`)
 
-slean_version::if_ge_4_36! {
 /// The configuration and the `SymM` layer of a `PolyM` handle.
 fn split<'b, 'a>(m: &'b mut PolyM<'a>) -> (PolyConfig, &'b mut SymM<'a>) {
     let cfg = m.ctx().clone();
@@ -498,5 +457,4 @@ pub fn entry_poly_m_run(
         .call(s, vec![cfg.into_obj()])
         .map(LOption::from_obj)
         .map_err(Exception::from_obj)
-}
 }

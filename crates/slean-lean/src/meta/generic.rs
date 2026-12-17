@@ -701,13 +701,7 @@ pub fn with_can_unfold_pred(
             let p = caps[0].clone();
             with_ctx_mod(
                 m,
-                |ctx| {
-                    slean_version::if_else_ge_4_34!({
-                        ctx.with_custom_can_unfold_predicate_q(lean_types::Option::some(p))
-                    } else {
-                        ctx.with_can_unfold_q(lean_types::Option::some(p))
-                    })
-                },
+                |ctx| ctx.with_custom_can_unfold_predicate_q(lean_types::Option::some(p)),
                 k,
             )
         }),
@@ -733,13 +727,9 @@ pub fn with_can_unfold_at_matcher_pred(
                     let kc = crate::meta::basic_state::exports::config_with_key_with_can_unfold_at_matcher_pred(
                         ctx.keyed_config().clone(),
                     );
-                    slean_version::if_else_ge_4_34!({
-                        ctx.with_custom_can_unfold_predicate_q(lean_types::Option::none())
-                            .with_keyed_config(kc)
-                    } else {
-                        ctx.with_can_unfold_q(lean_types::Option::none())
-                            .with_keyed_config(kc)
-                    })
+
+                    ctx.with_custom_can_unfold_predicate_q(lean_types::Option::none())
+                        .with_keyed_config(kc)
                 },
                 k,
             )
@@ -1771,15 +1761,10 @@ pub fn with_erased_fvars(
                         .filter(|li| {
                             // v4.37's `LocalInstances.eraseAll` keeps an instance whose `fvar` is
                             // not a free variable, where v4.36's `fvarId!` panics.
-                            slean_version::if_else_ge_4_37!({
-                                match li.fvar().view() {
-                                    ExprView::Fvar { fvar_id } => !ids.iter().any(|x| x == fvar_id),
-                                    _ => true,
-                                }
-                            } else {{
+                            {
                                 let id = crate::data::vocab::expr::fvar_id_bang(li.fvar());
                                 !ids.iter().any(|x| *x == id)
-                            }})
+                            }
                         })
                         .cloned()
                         .collect();
@@ -2181,7 +2166,7 @@ pub fn get_default_instances(
 }
 
 // v4.37 keeps the instance names in a `DeclKeyedMap`: `Instances.erase` is held there.
-slean_version::if_lt_4_37! {
+
 /// `Instances.erase d declName`: Lean's error unless `declName` is an instance, then
 /// `d.eraseCore declName`.
 pub fn instances_erase(
@@ -2208,7 +2193,6 @@ pub fn instances_erase(
         |caps, _| monad_pure(Monad::cast_ref(&caps[0]), caps[1].clone()),
     );
     monad_bind(&monad, check, cont)
-}
 }
 
 /// `Meta.forEachSorryM e fn`: Lean's `forEachExpr'` (ForEachExpr is not swapped) visiting `e`,

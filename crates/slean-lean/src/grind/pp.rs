@@ -505,11 +505,8 @@ fn rat_to_string(v: &Rat) -> String {
 /// `Arith.Cutsat.pp? goal`: cutsat's satisfying assignment, when it is complete.
 pub fn cutsat_pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<LOption<MessageData>> {
     // spec 036 FR4: cutsat is held on v4.37 (its state was reworked there).
-    slean_version::if_else_ge_4_37!({
-        crate::grind::arith::cutsat::pp_q(m, goal)
-    } else {
-        cutsat_pp_q_v436(m, goal)
-    })
+
+    cutsat_pp_q_v436(m, goal)
 }
 
 #[allow(dead_code)]
@@ -551,7 +548,6 @@ fn cutsat_pp_q_v436(m: &mut MetaM<'_>, goal: &Goal) -> Res<LOption<MessageData>>
     )))
 }
 
-slean_version::if_lt_4_37! {
 /// `ppThresholds c` (private).
 fn pp_thresholds(
     m: &mut MetaM<'_>,
@@ -647,7 +643,6 @@ fn pp_thresholds(
     let _ = m;
     Ok(())
 }
-}
 
 /// `ppCasesTrace` (private).
 fn pp_cases_trace(goal: &Goal, out: &mut Vec<MessageData>) {
@@ -687,7 +682,6 @@ fn pp_cases_trace(goal: &Goal, out: &mut Vec<MessageData>) {
     ));
 }
 
-slean_version::if_lt_4_37! {
 /// `goalDiagToMessageData goal config rings header collapsedMain`.
 pub fn goal_diag_to_message_data(
     m: &mut MetaM<'_>,
@@ -719,9 +713,7 @@ pub fn goal_diag_to_message_data(
     pp_thresholds(m, goal, config, &mut out)?;
     Ok(trace_node(CLS_GRIND.get(), false, of_str(header), out))
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `goalToMessageData goal config rings`: the goal, with the diagnostics report in verbose mode.
 pub fn goal_to_message_data(
     m: &mut MetaM<'_>,
@@ -739,7 +731,6 @@ pub fn goal_to_message_data(
             Ok(MessageData::of_goal(goal.mvar_id().clone()))
         }
     })
-}
 }
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
@@ -787,7 +778,6 @@ pub fn entry_cutsat_pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<LOption<MessageD
     cutsat_pp_q(m, goal)
 }
 
-slean_version::if_lt_4_37! {
 /// `goalDiagToMessageData`'s C entry signature.
 pub fn entry_goal_diag_to_message_data(
     m: &mut MetaM<'_>,
@@ -799,9 +789,7 @@ pub fn entry_goal_diag_to_message_data(
 ) -> Res<MessageData> {
     goal_diag_to_message_data(m, goal, &config, rings, header.as_str(), collapsed_main)
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `goalToMessageData`'s C entry signature.
 pub fn entry_goal_to_message_data(
     m: &mut MetaM<'_>,
@@ -810,7 +798,6 @@ pub fn entry_goal_to_message_data(
     rings: Rings,
 ) -> Res<MessageData> {
     goal_to_message_data(m, &goal, &config, &rings)
-}
 }
 
 /// `isGadget declName` (private, `PP.lean`).

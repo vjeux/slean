@@ -91,20 +91,16 @@ pub(crate) fn ext_get_state(o: &Obj, env: LeanEnvironment) -> NameSet {
         )
         .into_obj(),
     );
-    let st = slean_version::if_else_ge_4_36!({
-        lean_obj::retype::<_, lean_types::Prod<lean_types::List<Name>, NameSet>>(
-            crate::env::environment::persistent_get_state_export(
-                lean_obj::retype(inst),
-                lean_obj::retype_ref(&e),
-                env,
-                &mode,
-                Name::anonymous(),
-                false,
-            ),
-        )
-    } else {
-        lean_calls::lean::environment::get_state(inst, &e, env, &mode, Name::anonymous()) // lean-calls: spec 036 FR4 (v4.35 5-arg arity)
-    });
+    let st = lean_obj::retype::<_, lean_types::Prod<lean_types::List<Name>, NameSet>>(
+        crate::env::environment::persistent_get_state_export(
+            lean_obj::retype(inst),
+            lean_obj::retype_ref(&e),
+            env,
+            &mode,
+            Name::anonymous(),
+            false,
+        ),
+    );
     st.snd().clone()
 }
 
@@ -118,21 +114,18 @@ pub(crate) fn ext_add_entry_pub(o: &Obj, env: LeanEnvironment, n: Name) -> LeanE
     use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
     let e = ext(o);
     let mode = e.to_env_extension().async_mode().clone();
-    slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::environment::WriteLogApi;
-            crate::env::environment::add_entry(
-                ::lean_obj::retype(e),
-                env,
-                ::lean_obj::retype(n),
-                &mode,
-                Name::anonymous(),
-                lean_types::lean::environment::WriteLog::missing(),
-            )
-        }
-    } else {
-        lean_calls::lean::environment::add_entry(e, env, n, &mode, Name::anonymous()) // lean-calls: spec 036 FR4 (v4.35 5-arg arity)
-    })
+
+    {
+        use lean_types::lean::environment::WriteLogApi;
+        crate::env::environment::add_entry(
+            ::lean_obj::retype(e),
+            env,
+            ::lean_obj::retype(n),
+            &mode,
+            Name::anonymous(),
+            lean_types::lean::environment::WriteLog::missing(),
+        )
+    }
 }
 
 pub(crate) fn name_set_contains(s: &NameSet, n: &Name) -> bool {

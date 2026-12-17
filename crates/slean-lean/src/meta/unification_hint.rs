@@ -222,11 +222,7 @@ pub fn try_unification_hints(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResul
         use lean_types::lean::meta::basic::ContextApi as _;
         let recordable = !t.has_mvar()
             && !t.has_fvar()
-            && slean_version::if_else_ge_4_34!({
-                m.context().custom_can_unfold_predicate_q().get().is_none()
-            } else {
-                m.context().can_unfold_q().get().is_none()
-            });
+            && m.context().custom_can_unfold_predicate_q().get().is_none();
         recordable.then(|| {
             let env = m.inner().env();
             lean_containers::id_memo::id_memoized(&NO_HINT_MATCH, env.obj(), t.obj(), || {

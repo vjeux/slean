@@ -205,11 +205,7 @@ pub fn is_lsp_only_leaf(info: &Info) -> bool {
         InfoView::OfCompletionInfo { .. }
         | InfoView::OfErrorNameInfo { .. }
         | InfoView::OfUserWidgetInfo { .. } => true,
-        _ => slean_version::if_else_ge_4_36!({
-            matches!(info.view(), InfoView::OfChoiceResolutionInfo { .. })
-        } else {
-            false
-        }),
+        _ => matches!(info.view(), InfoView::OfChoiceResolutionInfo { .. }),
     }
 }
 

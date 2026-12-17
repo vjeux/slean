@@ -96,7 +96,7 @@ pub fn try_elab_forward_app_q(
     let raw_binders: LArray<Syntax> = fwd_arg.binders().iter().fold(LArray::new(), |a, b| {
         a.push(Syntax::from_obj(b.clone().into_obj()))
     });
-    let (binders, slot_type_q) = if slean_version::if_else_ge_4_35!({ true } else { false }) {
+    let (binders, slot_type_q) = if true {
         // The binders take their types from the wrapper's body slot.
         let ty = crate::meta::infer_type::exports::infer_type_imp(dm::meta(m), forwarded.clone())?;
         let slot_type = crate::elab::term::term_elab_m::instantiate_mvars_spec(dm::term(m), ty)?;

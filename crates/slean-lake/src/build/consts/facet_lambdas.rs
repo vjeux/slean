@@ -110,15 +110,11 @@ pub fn module_import_arts_map_lam_0(r: Obj) -> Obj {
 /// i.allArtsTrace}` (the arts of the meta export info's export info on >= v4.36, or exportInfo
 /// directly on <= v4.35).
 pub fn module_import_all_arts_map_lam_0(r: Obj) -> Obj {
-    slean_version::if_else_ge_4_36!({
-        map_ok(
-            r,
-            |i| field(&field(i, 0), 1),
-            |s, i| with_trace(s, field(i, 4)),
-        )
-    } else {
-        map_ok(r, |i| field(i, 1), |s, i| with_trace(s, field(i, 5)))
-    })
+    map_ok(
+        r,
+        |i| field(&field(i, 0), 1),
+        |s, i| with_trace(s, field(i, 4)),
+    )
 }
 
 // ----- Facet fetches: `mkFacetJobConfig fun mod => return (← mod.<facet>.fetch).map f`.
@@ -188,11 +184,9 @@ fetch_mapped_lambdas! {
     /// `Lake.Module.importArtsFacetConfig._lam_1`: the export info's artifacts.
     module_import_arts_fetch_lam_1 = crate::build::infos::MODULE_EXPORT_INFO.get();
     /// `Lake.Module.importAllArtsFacetConfig._lam_1`: the meta export info's artifacts.
-    module_import_all_arts_fetch_lam_1 = slean_version::if_else_ge_4_36!({
+    module_import_all_arts_fetch_lam_1 =
         crate::build::infos::MODULE_META_EXPORT_INFO.get()
-    } else {
-        crate::build::infos::MODULE_EXPORT_INFO.get()
-    });
+    ;
 }
 
 // ----- Artifact facets: `fetchOLeanCore`, `fetchIRArtCore` and the `ilean`, `c`, `bc` facets.
@@ -315,20 +309,13 @@ fn ir(a: &Obj) -> Option<Obj> {
     opt(arts_field(5)(a))
 }
 fn c_file(a: &Obj) -> Option<Obj> {
-    slean_version::if_else_ge_4_36!({ opt(arts_field(6)(a)) } else { Some(arts_field(6)(a)) })
+    opt(arts_field(6)(a))
 }
 fn bc_file(a: &Obj) -> Option<Obj> {
     opt(arts_field(7)(a))
 }
 
-slean_version::if_ge_4_36! {
-    use crate::build::infos::{MODULE_ELAB_ARTS, MODULE_IR_ARTS};
-}
-slean_version::if_lt_4_36! {
-    use crate::build::infos::{
-        MODULE_LEAN_ARTS as MODULE_ELAB_ARTS, MODULE_LEAN_ARTS as MODULE_IR_ARTS,
-    };
-}
+use crate::build::infos::{MODULE_ELAB_ARTS, MODULE_IR_ARTS};
 
 /// `Lake.Module.oleanFacetConfig._lam_1`: `fetchOLeanCore "olean" (·.olean) "No olean
 /// generated. This is likely an error in Lean or Lake."`.

@@ -685,14 +685,6 @@ pub fn elab_simp_config(
     }
 }
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `resolveSimpIdTheorem? simpArgTerm` (private): v4.37's compiled original (its port is held
-        /// there).
-        fn resolve_simp_id_theorem_q_v437(m: &mut lean_types::monad::TermM<'_>, simp_arg_term0: Syntax) -> core::result::Result<lean_types::lean::elab::tactic::simp::ResolveSimpIdResult, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_resolveSimpIdTheorem_x3f"(simp_arg_term0, m..6);
-    }
-}
-
 /// `resolveSimpIdTheorem? simpArgTerm`: what a `simp` argument names: a term, a simproc, a simp
 /// or simproc set, or nothing (to be elaborated).
 #[allow(unreachable_code)]
@@ -702,9 +694,7 @@ fn resolve_simp_id_theorem_q(
 ) -> TacticResult<lean_types::lean::elab::tactic::simp::ResolveSimpIdResult> {
     // spec 036 FR4: held on v4.37 (its source changed there): Rust callers reach the compiled
     // original.
-    slean_version::if_ge_4_37! {
-        return resolve_simp_id_theorem_q_v437(m, simp_arg_term.clone());
-    }
+
     use lean_types::lean::elab::tactic::simp::{ResolveSimpIdResult, ResolveSimpIdResultApi as _};
     let resolve_ext =
         |m: &mut lean_types::monad::TermM<'_>, n: Name| -> TacticResult<ResolveSimpIdResult> {
@@ -1068,7 +1058,7 @@ fn elab_simp_arg(
                     }
                     ResolveSimpIdResultView::Simproc { decl_name } => {
                         // v4.33-v4.35 accept `←` on a simproc or an extension (spec 036).
-                        if inv && slean_version::if_else_ge_4_36!({ true } else { false }) {
+                        if inv &&  true  {
                             let msg = crate::m!(
                                 "Invalid `←` modifier: `",
                                 crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
@@ -1079,7 +1069,7 @@ fn elab_simp_arg(
                         Ok(ElabSimpArgResult::add_simproc(decl_name.clone(), post))
                     }
                     ResolveSimpIdResultView::Ext { ext1_q, ext2_q, .. } => {
-                        if inv && slean_version::if_else_ge_4_36!({ true } else { false }) {
+                        if inv &&  true  {
                             let msg = crate::core::rt::message::of_str("Invalid `←` modifier: Cannot be used on a simp extension");
                             return crate::tactic::calls::throw_error_at(meta(t), &syntax::arg(&arg, 1), msg);
                         }
@@ -1429,11 +1419,7 @@ pub fn mk_simp_context_full(
                 meta(t),
                 crate::core::rt::message::of_str(
                     // v4.33/v4.34's wording (spec 036).
-                    slean_version::if_else_ge_4_35!({
-                        "Tactic `dsimp` does not support the `discharger` option"
-                    } else {
-                        "Tactic `dsimp` does not support the `discharger' option"
-                    }),
+                    "Tactic `dsimp` does not support the `discharger` option",
                 ),
             );
         }
@@ -1750,15 +1736,8 @@ fn push_unused_simp_args_info(
     // `Dynamic.mk`: the type's `TypeName` (its name) paired with the value.
     // v4.37's constants module does not close over this instance (spec 036 FR4): its name, as
     // before v4.36.
-    let type_name = slean_version::if_else_ge_4_37!({
-        crate::core::rt::names::name(&["Lean", "Elab", "Tactic", "UnusedSimpArgsInfo"])
-    } else {
-        slean_version::if_else_ge_4_36!({
-            Name::from_obj(crate::gen_constants::c_l_lean_elab_tactic_insttypenameunusedsimpargsinfo())
-        } else {
-            crate::core::rt::names::name(&["Lean", "Elab", "Tactic", "UnusedSimpArgsInfo"])
-        })
-    });
+    let type_name =
+        Name::from_obj(crate::gen_constants::c_l_lean_elab_tactic_insttypenameunusedsimpargsinfo());
     let value = lean_types::Prod::new(type_name, mask).into_obj();
     let info = Info::of_custom_info(CustomInfo::mk(simp_stx, value));
     crate::elab::info_tree::main::push_info_leaf(m, info);

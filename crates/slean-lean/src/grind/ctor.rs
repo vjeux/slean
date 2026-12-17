@@ -310,11 +310,7 @@ pub fn propagate_ctor(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
     let tb = infer_type(meta(g), b.clone())?;
     let b_type = crate::meta::meta_basic::exports::whnf_d(meta(g), tb)?;
     // v4.37: `isDefEqI` (types equal only with `default` transparency take the heterogeneous case).
-    let homo = slean_version::if_else_ge_4_37!({
-        crate::meta::meta_basic::exports::is_def_eq_i(meta(g), a_type.clone(), b_type)?
-    } else {
-        crate::grind::meta_calls::is_def_eq_d(meta(g), a_type.clone(), b_type)?
-    });
+    let homo = crate::grind::meta_calls::is_def_eq_d(meta(g), a_type.clone(), b_type)?;
     if homo {
         propagate_ctor_homo(g, &a_type, &a, &b)
     } else {

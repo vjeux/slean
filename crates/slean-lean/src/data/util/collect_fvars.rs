@@ -16,20 +16,10 @@ fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
     quick_cmp(Name::cast_ref(a.as_obj()), Name::cast_ref(b.as_obj()))
 }
 
-slean_version::if_ge_4_37! {
-    /// v4.37: the visited subterms, compared by pointer (`Std.HashSet Meta.Sym.ExprPtr`).
-    type Visited = HashSet<lean_types::lean::meta::sym::expr_ptr::ExprPtr>;
-    /// `{ expr := e }`: an `ExprPtr` is represented by its expression.
-    fn key(e: &Expr) -> &lean_types::lean::meta::sym::expr_ptr::ExprPtr {
-        Value::cast_ref(e.as_obj())
-    }
-}
-slean_version::if_lt_4_37! {
-    /// Up to v4.36: the visited subterms, compared structurally (`Std.HashSet Expr`).
-    type Visited = HashSet<Expr>;
-    fn key(e: &Expr) -> &Expr {
-        e
-    }
+/// Up to v4.36: the visited subterms, compared structurally (`Std.HashSet Expr`).
+type Visited = HashSet<Expr>;
+fn key(e: &Expr) -> &Expr {
+    e
 }
 
 /// The state's fields, owned (in place when the state is exclusive).
@@ -96,13 +86,7 @@ impl St {
             ExprView::Mdata { expr, .. } => self.visit(expr),
             // v4.37 visits equal free variables that are different objects, so it skips the
             // ones already collected; up to v4.36 the structural visited set did.
-            ExprView::Fvar { fvar_id } => slean_version::if_else_ge_4_37!({
-                if !self.set.contains(fvar_cmp, fvar_id) {
-                    self.add(fvar_id.clone())
-                }
-            } else {
-                self.add(fvar_id.clone())
-            }),
+            ExprView::Fvar { fvar_id } => self.add(fvar_id.clone()),
             _ => {}
         }
     }

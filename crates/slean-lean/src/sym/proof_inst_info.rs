@@ -52,9 +52,7 @@ pub fn preprocess_type(
 ) -> Res<Expr> {
     // spec 036 FR4: v4.37's `preprocessType` (instantiateMVars first; domain `have`s kept) is held
     // there: Rust callers reach its compiled original, `num? := none`.
-    slean_version::if_ge_4_37! {
-        return preprocess_type_v437(m, ty, zeta_reduce_lhs_only, zeta_delta, lean_types::Option::none());
-    }
+
     let ty = crate::sym::sym_m::entry_unfold_reducible(m, ty)?;
     let ty = crate::meta::transform::exports::beta_reduce(m.inner_mut(), ty)?;
     let ty = if zeta_reduce_lhs_only {
@@ -179,26 +177,25 @@ pub fn get_proof_inst_info_of_fvar_q(
     s: &mut SymM<'_>,
     fvar_id: FVarId,
 ) -> Res<LOption<ProofInstInfo>> {
-    slean_version::if_ge_4_36! {
-        type Cache = PersistentHashMap<FVarId, LOption<ProofInstInfo>>;
-        if let Some(r) = s.with_state(|st| {
-            Cache::cast_ref(st.proof_inst_info_f_var())
-                .find(&fvar_id)
-                .cloned()
-        }) {
-            return Ok(r);
-        }
+    type Cache = PersistentHashMap<FVarId, LOption<ProofInstInfo>>;
+    if let Some(r) = s.with_state(|st| {
+        Cache::cast_ref(st.proof_inst_info_f_var())
+            .find(&fvar_id)
+            .cloned()
+    }) {
+        return Ok(r);
     }
+
     let ty = crate::meta::meta_basic::exports::fvar_id_get_type(s.inner_mut(), fvar_id.clone())?;
     let r = s
         .inner_mut()
         .forall_telescope_reducing(ty, false, false, |m, xs, _| mk_proof_inst_arg_info_q(m, xs))?;
-    slean_version::if_ge_4_36! {
-        s.state().update(|st| {
-            let c = Cache::from_obj(st.proof_inst_info_f_var().clone()).insert(fvar_id, r.clone());
-            st.with_proof_inst_info_f_var(c.into_obj())
-        });
-    }
+
+    s.state().update(|st| {
+        let c = Cache::from_obj(st.proof_inst_info_f_var().clone()).insert(fvar_id, r.clone());
+        st.with_proof_inst_info_f_var(c.into_obj())
+    });
+
     Ok(r)
 }
 
@@ -228,11 +225,4 @@ pub fn entry_get_proof_inst_info_of_expr_q(
     e: Expr,
 ) -> Res<LOption<ProofInstInfo>> {
     get_proof_inst_info_of_expr_q(s, &e)
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `preprocessType type zetaReduceLHSOnly zetaDelta num?`: v4.37's compiled original.
-        fn preprocess_type_v437(m: &mut MetaM<'_>, ty0: Expr, lhs_only1: bool, zeta_delta2: bool, num3: lean_types::Option<lean_obj::Nat>) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_preprocessType"(ty0, lhs_only1, zeta_delta2, num3, m..4);
-    }
 }

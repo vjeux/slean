@@ -5,9 +5,9 @@
 //! generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::grind::handles::{grind_ctx, sym};
-slean_version::if_ge_4_36! {
-    use lean_calls::lean::meta::sym::arith::classify::classify_order_q;
-}
+
+use lean_calls::lean::meta::sym::arith::classify::classify_order_q;
+
 use lean_obj::Nat;
 use lean_types::Option as LOption;
 use lean_types::lean::exception::Exception;
@@ -21,18 +21,6 @@ pub fn get_struct_id(g: &mut GoalM<'_>, ty: Expr) -> Result<LOption<Nat>, Except
     if !grind_ctx(g).config().order() {
         return Ok(LOption::none());
     }
-    slean_version::if_else_ge_4_36!({
-        classify_order_q(sym(g), ty)
-    } else {
-        {
-            lean_obj::import! {
-                fn v435_get_struct_id_q(
-                    m: &mut GoalM<'_>,
-                    ty: Expr,
-                ) -> core::result::Result<LOption<Nat>, lean_types::lean::exception::Exception> =
-                    "l_Lean_Meta_Grind_Order_getStructId_x3f"(ty, m..10);
-            }
-            v435_get_struct_id_q(g, ty)
-        }
-    })
+
+    classify_order_q(sym(g), ty)
 }

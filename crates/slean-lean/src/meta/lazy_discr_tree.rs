@@ -1046,24 +1046,22 @@ fn core_state(env: Environment, cache: CoreCache, ngen: NameGenerator) -> CoreSt
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
         )
     });
-    let recorded_deps: Obj = slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::core_m::RecordedDeps;
-            static RECORDED_DEPS: lean_obj::LeanLazy<RecordedDeps> = lean_obj::LeanLazy::new(|| {
-                lean_types::compat::recorded_deps_mk(
-                    LArray::new(),
-                    crate::lean_globals::lean::data::options::EMPTY.get().clone(),
-                    LArray::new(),
-                    Nat::small(0),
-                    Nat::small(0),
-                    Nat::small(0),
-                )
-            });
-            RECORDED_DEPS.get().clone().into_obj()
-        }
-    } else {
-        Obj::boxed(0)
-    });
+    let recorded_deps: Obj = {
+        use lean_types::lean::core_m::RecordedDeps;
+        static RECORDED_DEPS: lean_obj::LeanLazy<RecordedDeps> = lean_obj::LeanLazy::new(|| {
+            lean_types::compat::recorded_deps_mk(
+                LArray::new(),
+                crate::lean_globals::lean::data::options::EMPTY
+                    .get()
+                    .clone(),
+                LArray::new(),
+                Nat::small(0),
+                Nat::small(0),
+                Nat::small(0),
+            )
+        });
+        RECORDED_DEPS.get().clone().into_obj()
+    };
     static INFO_STATE: lean_obj::LeanLazy<InfoState> = lean_obj::LeanLazy::new(|| {
         InfoState::mk(
             true,

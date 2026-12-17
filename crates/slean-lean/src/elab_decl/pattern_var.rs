@@ -27,18 +27,12 @@ type M<'a> = CollectPatternVarsM<'a>;
 /// `{} : State` (`CollectPatternVars.State`'s defaults).
 fn empty_state() -> State {
     use lean_containers::tree_set::TreeSetExt;
-    slean_version::if_else_ge_4_36!({
-        State::mk(
-            lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
-            LArray::new(),
-            LArray::new(),
-        )
-    } else {
-        State::mk(
-            lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
-            LArray::new(),
-        )
-    })
+
+    State::mk(
+        lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+        LArray::new(),
+        LArray::new(),
+    )
 }
 
 /// `isDone ctx`: every parameter was processed.
@@ -217,11 +211,7 @@ pub fn process_id(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     let resolve = |m: &mut lean_types::monad::TermM<'_>| {
         crate::elab::term::term_elab_m::resolve_id_q(m, stx.clone(), LString::new("pattern"), false)
     };
-    let f = slean_version::if_else_ge_4_37!({
-        crate::elab::term::term_elab_m::without_check_deprecated(m.inner_mut(), resolve)
-    } else {
-        resolve(m.inner_mut())
-    })?;
+    let f = resolve(m.inner_mut())?;
     let Some(f) = f.get().cloned() else {
         return process_var(m, stx);
     };
@@ -343,11 +333,7 @@ pub fn process_ctor_app_core(
     let resolve = |m: &mut lean_types::monad::TermM<'_>| {
         crate::elab::term::term_elab_m::resolve_id_q(m, f_id.clone(), LString::new("pattern"), true)
     };
-    let r = slean_version::if_else_ge_4_37!({
-        crate::elab::term::term_elab_m::without_check_deprecated(m.inner_mut(), resolve)
-    } else {
-        resolve(m.inner_mut())
-    })?;
+    let r = resolve(m.inner_mut())?;
     let f_name = match r.get().map(|e| e.view()) {
         Some(ExprView::Const { decl_name, .. }) => decl_name.clone(),
         _ => return throw_ctor_expected_t(m, LOption::some(f_id)),
@@ -430,14 +416,14 @@ pub fn collect_pattern_vars(
         main(&mut sm.reborrow(), k, alt)
     });
     let alt = r?;
-    slean_version::if_ge_4_36! {
-        for info in s.choice_resolutions().iter() {
-            crate::elab::info_tree::main::push_info_leaf(
-                m,
-                Info::of_choice_resolution_info(info.clone()),
-            );
-        }
+
+    for info in s.choice_resolutions().iter() {
+        crate::elab::info_tree::main::push_info_leaf(
+            m,
+            Info::of_choice_resolution_info(info.clone()),
+        );
     }
+
     Ok(Prod::new(s.vars().clone(), alt))
 }
 
@@ -738,33 +724,21 @@ fn collect_core(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
 fn collect_choice(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     let args: Vec<Syntax> = args(&stx).iter().cloned().collect();
     if let Some(idx) = args.iter().position(|a| is_of_kind(a, K_STRUCT_INST.get())) {
-        slean_version::if_ge_4_36! {
-            use lean_types::lean::elab::info_tree::types::{
-                ChoiceResolutionInfo, ChoiceResolutionInfoApi,
-            };
-            let s2 = stx.clone();
-            m.state().update(|s| {
-                let crs = s
-                    .choice_resolutions()
-                    .clone()
-                    .push(ChoiceResolutionInfo::mk(s2, Nat::from_u64(idx as u64)));
-                s.with_choice_resolutions(crs)
-            });
-        }
+        use lean_types::lean::elab::info_tree::types::{
+            ChoiceResolutionInfo, ChoiceResolutionInfoApi,
+        };
+        let s2 = stx.clone();
+        m.state().update(|s| {
+            let crs = s
+                .choice_resolutions()
+                .clone()
+                .push(ChoiceResolutionInfo::mk(s2, Nat::from_u64(idx as u64)));
+            s.with_choice_resolutions(crs)
+        });
+
         // version-diff 4.35..4.36 (V4_36): before v4.36 the `choice` node keeps only its
         // `structInst` alternative, collected as the one alternative of a `choice` node.
-        return slean_version::if_else_ge_4_36!({
-            collect(m, args[idx].clone())
-        } else {
-            {
-                let alt = collect(m, args[idx].clone())?;
-                Ok(node_of(
-                    lean_types::init::prelude::SourceInfo::none(),
-                    K_CHOICE.get(),
-                    vec![alt],
-                ))
-            }
-        });
+        return collect(m, args[idx].clone());
     }
     let state_saved = m.get_state();
     let first = args.first().cloned().unwrap_or_else(Syntax::missing);
@@ -1077,14 +1051,6 @@ pub fn finalize(m: &mut M<'_>, ctx: Context) -> R<Syntax> {
     Ok(r.raw().clone())
 }
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `CollectPatternVars.throwCtorExpected ident` (private; `α` erased to a box): v4.37's
-        /// compiled original (its port is held there).
-        fn throw_ctor_expected_v437(m: &mut CollectPatternVarsM<'_>, alpha0: lean_obj::Obj, ident1: LOption<Syntax>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PatternVar_0__Lean_Elab_Term_CollectPatternVars_throwCtorExpected"(alpha0, ident1, m..7);
-    }
-}
-
 /// `throwCtorExpected ident`: the pattern head is neither a constructor nor a `[match_pattern]`
 /// constant; with an identifier, the public constructors and `[match_pattern]` constants it is a
 /// suffix of are suggested.
@@ -1095,44 +1061,39 @@ pub fn throw_ctor_expected(m: &mut M<'_>, ident: LOption<Syntax>) -> R<lean_obj:
 pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) -> R<T> {
     // v4.37's `Environment.constants` is a `ConstMap`, whose imported constants (prefix tries)
     // the ports only look up: held there, Lean's compiled `throwCtorExpected` reports.
-    slean_version::if_else_ge_4_37!({
-        match throw_ctor_expected_v437(m, lean_obj::Obj::boxed(0), ident) {
-            Err(e) => Err(e),
-            Ok(_) => unreachable!("throwCtorExpected throws"),
+    {
+        use lean_containers::hash_map::HashMapExt;
+        use lean_containers::phash_map::PersistentHashMapExt;
+        use lean_types::init::data::format::basic::{Format, FormatApi};
+        use lean_types::lean::data::s_map::SMapApi;
+        use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi};
+        use lean_types::lean::meta::try_this::{
+            Suggestion as TrySuggestion, SuggestionApi as TrySuggestionApi,
+        };
+        use lean_types::lean::meta::try_this::{SuggestionText, SuggestionTextApi};
+        let message = || {
+            crate::data::vocab::message::message_of_format(Format::text(LString::new(
+                "Invalid pattern: Expected a constructor or constant marked with `[match_pattern]`",
+            )))
+        };
+        let Some(id_stx) = ident.get().cloned() else {
+            return throw_error(m, message());
+        };
+        let name = lean_calls::init::prelude::get_id(&id_stx);
+        if lean_calls::init::prelude::name_beq(&name, &Name::anonymous()) {
+            return throw_error(m, message());
         }
-    } else {{
-    use lean_containers::hash_map::HashMapExt;
-    use lean_containers::phash_map::PersistentHashMapExt;
-    use lean_types::init::data::format::basic::{Format, FormatApi};
-    use lean_types::lean::data::s_map::SMapApi;
-    use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi};
-    use lean_types::lean::meta::try_this::{
-        Suggestion as TrySuggestion, SuggestionApi as TrySuggestionApi,
-    };
-    use lean_types::lean::meta::try_this::{SuggestionText, SuggestionTextApi};
-    let message = || {
-        crate::data::vocab::message::message_of_format(Format::text(LString::new(
-            "Invalid pattern: Expected a constructor or constant marked with `[match_pattern]`",
-        )))
-    };
-    let Some(id_stx) = ident.get().cloned() else {
-        return throw_error(m, message());
-    };
-    let name = lean_calls::init::prelude::get_id(&id_stx);
-    if lean_calls::init::prelude::name_beq(&name, &Name::anonymous()) {
-        return throw_error(m, message());
-    }
-    let env = m.inner().inner().inner().with_state(|s| s.env().clone());
-    let consts = crate::env::environment::constants(env.clone());
-    let mut candidates: Vec<Name> = Vec::new();
-    let mut visit = |c: &Name| {
-        if crate::core::private_name::is_private_name(c) {
-            return;
-        }
-        if !crate::data::data::name::is_suffix_of(&name, c) {
-            return;
-        }
-        if crate::env::environment::is_constructor(env.clone(), c.clone())
+        let env = m.inner().inner().inner().with_state(|s| s.env().clone());
+        let consts = crate::env::environment::constants(env.clone());
+        let mut candidates: Vec<Name> = Vec::new();
+        let mut visit = |c: &Name| {
+            if crate::core::private_name::is_private_name(c) {
+                return;
+            }
+            if !crate::data::data::name::is_suffix_of(&name, c) {
+                return;
+            }
+            if crate::env::environment::is_constructor(env.clone(), c.clone())
             || crate::meta_match::match_::match_pattern_attr::exports::has_match_pattern_attribute(
                 env.clone(),
                 c.clone(),
@@ -1140,63 +1101,64 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
         {
             candidates.push(c.clone());
         }
-    };
-    consts.map1().fold((), |(), c, _| visit(c));
-    lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
-        Name,
-        lean_types::lean::declaration::ConstantInfo,
-    >::from_obj(consts.map2().clone())
-    .foldl((), |(), c, _| visit(c));
-    if candidates.is_empty() {
-        return throw_error(m, message());
+        };
+        consts.map1().fold((), |(), c, _| visit(c));
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+            Name,
+            lean_types::lean::declaration::ConstantInfo,
+        >::from_obj(consts.map2().clone())
+        .foldl((), |(), c, _| visit(c));
+        if candidates.is_empty() {
+            return throw_error(m, message());
+        }
+        // `qsort Name.lt` (the names are distinct, so any sort gives the same order).
+        candidates.sort_by(|a, b| match crate::data::data::name::cmp(a, b) as u8 {
+            0 => std::cmp::Ordering::Less,
+            1 => std::cmp::Ordering::Equal,
+            _ => std::cmp::Ordering::Greater,
+        });
+        let one_of_these = if candidates.len() == 1 {
+            crate::m!("`", candidates[0].clone(), "`")
+        } else {
+            text("one of these")
+        };
+        let suggestions: Vec<Suggestion> = candidates
+            .iter()
+            .map(|c| {
+                // kept in the suggestion, run when a client asks: no capture (spec 003 FR13)
+                let title =
+                    lean_obj::closure::Closure::from_fn_with(Vec::new(), 1, |_caps, args| {
+                        let s = LString::from_obj(args.into_iter().next().expect("a suggestion"));
+                        LString::new(&format!("Change to {}", s.as_str())).into_obj()
+                    });
+                let s = TrySuggestion::mk(
+                    SuggestionText::tsyntax(
+                        name_of("ident"),
+                        lean_calls::init::meta::defs::lean_mk_ident(c.clone()),
+                    ),
+                    LOption::none(),
+                    LOption::none(),
+                    LOption::none(),
+                    LOption::some(crate::m!(
+                        "`",
+                        crate::data::vocab::message_format::of_const_name_port(c.clone(), false),
+                        "`"
+                    )),
+                    LOption::some(title.into_obj()),
+                );
+                Suggestion::mk(s, LOption::none(), LOption::none(), DiffGranularity::Auto)
+            })
+            .collect();
+        let hint = crate::meta::hint::exports::message_data_hint(
+            m.inner_mut().inner_mut().inner_mut(),
+            crate::m!("Using ", one_of_these, " would be valid:"),
+            &LArray::from_vec(suggestions),
+            LOption::some(id_stx),
+            LOption::none(),
+            false,
+        )?;
+        throw_error(m, cat(message(), hint))
     }
-    // `qsort Name.lt` (the names are distinct, so any sort gives the same order).
-    candidates.sort_by(|a, b| match crate::data::data::name::cmp(a, b) as u8 {
-        0 => std::cmp::Ordering::Less,
-        1 => std::cmp::Ordering::Equal,
-        _ => std::cmp::Ordering::Greater,
-    });
-    let one_of_these = if candidates.len() == 1 {
-        crate::m!("`", candidates[0].clone(), "`")
-    } else {
-        text("one of these")
-    };
-    let suggestions: Vec<Suggestion> = candidates
-        .iter()
-        .map(|c| {
-            // kept in the suggestion, run when a client asks: no capture (spec 003 FR13)
-            let title = lean_obj::closure::Closure::from_fn_with(Vec::new(), 1, |_caps, args| {
-                let s = LString::from_obj(args.into_iter().next().expect("a suggestion"));
-                LString::new(&format!("Change to {}", s.as_str())).into_obj()
-            });
-            let s = TrySuggestion::mk(
-                SuggestionText::tsyntax(
-                    name_of("ident"),
-                    lean_calls::init::meta::defs::lean_mk_ident(c.clone()),
-                ),
-                LOption::none(),
-                LOption::none(),
-                LOption::none(),
-                LOption::some(crate::m!(
-                    "`",
-                    crate::data::vocab::message_format::of_const_name_port(c.clone(), false),
-                    "`"
-                )),
-                LOption::some(title.into_obj()),
-            );
-            Suggestion::mk(s, LOption::none(), LOption::none(), DiffGranularity::Auto)
-        })
-        .collect();
-    let hint = crate::meta::hint::exports::message_data_hint(
-        m.inner_mut().inner_mut().inner_mut(),
-        crate::m!("Using ", one_of_these, " would be valid:"),
-        &LArray::from_vec(suggestions),
-        LOption::some(id_stx),
-        LOption::none(),
-        false,
-    )?;
-    throw_error(m, cat(message(), hint))
-    }})
 }
 
 /// `throwInvalidPattern`.

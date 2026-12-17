@@ -34,18 +34,12 @@ fn private_lean_name(module: &str, last: &str) -> Name {
 /// `initFn` stores what it registers in global tables).
 fn tag_ext(name: Name, async_mode: AsyncMode, log_writes: bool) -> Result<Obj, IoError> {
     let _ = log_writes;
-    slean_version::if_else_ge_4_36!({
-        lean_calls::lean::env_extension::mk_tag_declaration_extension(
-            Shared::new(name).into_inner(),
-            Shared::new(async_mode).into_inner(),
-            log_writes,
-        )
-    } else {
-        lean_calls::lean::env_extension::mk_tag_declaration_extension( // lean-calls: spec 036 FR4 (v4.35 2-arg arity)
-            Shared::new(name).into_inner(),
-            Shared::new(async_mode).into_inner(),
-        )
-    })
+
+    lean_calls::lean::env_extension::mk_tag_declaration_extension(
+        Shared::new(name).into_inner(),
+        Shared::new(async_mode).into_inner(),
+        log_writes,
+    )
 }
 
 /// `mkMapDeclarationExtension name asyncMode logWrites exportEntriesFn`.
@@ -56,20 +50,13 @@ fn map_ext(
     export_entries_fn: Closure,
 ) -> Result<Obj, IoError> {
     let _ = log_writes;
-    slean_version::if_else_ge_4_36!({
-        lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
-            Shared::new(name).into_inner(),
-            Shared::new(async_mode).into_inner(),
-            log_writes,
-            Shared::new(export_entries_fn.into_obj()).into_inner(),
-        )
-    } else {
-        lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>( // lean-calls: spec 036 FR4 (v4.35 3-arg arity)
-            Shared::new(name).into_inner(),
-            Shared::new(async_mode).into_inner(),
-            Shared::new(export_entries_fn.into_obj()).into_inner(),
-        )
-    })
+
+    lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
+        Shared::new(name).into_inner(),
+        Shared::new(async_mode).into_inner(),
+        log_writes,
+        Shared::new(export_entries_fn.into_obj()).into_inner(),
+    )
     .map(lean_obj::Value::into_obj)
 }
 
@@ -90,28 +77,20 @@ pub fn default_export(env: LeanEnvironment, s: &Obj) -> Obj {
         .into_iter()
         .filter(|p| crate::env::environment::contains(env.clone(), pair_name(p), false))
         .collect();
-    slean_version::if_else_ge_4_36!({
-        {
-            let exporting = lean_calls::lean::environment::set_exporting(env, true);
-            let exported: Vec<Obj> = all
-                .iter()
-                .filter(|p| {
-                    lean_calls::lean::environment::contains(exporting.clone(), pair_name(p), false)
-                })
-                .cloned()
-                .collect();
-            let exported = LArray::from_iter(exported);
-            OLeanEntries::<LArray<Obj>>::mk(exported.clone(), exported, LArray::from_iter(all))
-                .into_obj()
-        }
-    } else {
-        {
-            // spec 036 FR4: before v4.36 the default exports every entry at every level
-            // (`.uniform all`), private declarations' included.
-            let all = LArray::from_iter(all);
-            OLeanEntries::<LArray<Obj>>::mk(all.clone(), all.clone(), all).into_obj()
-        }
-    })
+
+    {
+        let exporting = lean_calls::lean::environment::set_exporting(env, true);
+        let exported: Vec<Obj> = all
+            .iter()
+            .filter(|p| {
+                lean_calls::lean::environment::contains(exporting.clone(), pair_name(p), false)
+            })
+            .cloned()
+            .collect();
+        let exported = LArray::from_iter(exported);
+        OLeanEntries::<LArray<Obj>>::mk(exported.clone(), exported, LArray::from_iter(all))
+            .into_obj()
+    }
 }
 
 lean_obj::import! {

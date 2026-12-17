@@ -143,11 +143,7 @@ impl Pull<'_> {
             CodeView::Cases { cases } => {
                 // v4.33 and v4.34: nothing is pulled out of a `cases` on `Decidable` (its
                 // dependencies could not be enforced).
-                slean_version::if_lt_4_35! {
-                    if cases.type_name() == &Name::str(Name::anonymous(), LString::new("Decidable")) {
-                        return Ok(code.clone());
-                    }
-                }
+
                 let alts = cases.alts().clone();
                 let code = code.clone();
                 self.with_checkpoint(m, move |s, m| {
@@ -238,12 +234,12 @@ pub fn decl_pull_instances(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
             _ => {}
         }
         // v4.35 on: a saturated `Decidable` is a decision's outcome, not a dictionary.
-        slean_version::if_ge_4_35! {
-            let decidable = Name::str(Name::anonymous(), LString::new("Decidable"));
-            if crate::data::vocab::expr::is_app_of(let_decl.r#type(), &decidable) {
-                return Ok(false);
-            }
+
+        let decidable = Name::str(Name::anonymous(), LString::new("Decidable"));
+        if crate::data::vocab::expr::is_app_of(let_decl.r#type(), &decidable) {
+            return Ok(false);
         }
+
         if crate::compiler::lcnf::types::is_class_q(m.inner_mut(), let_decl.r#type()).is_some() {
             return Ok(true);
         }

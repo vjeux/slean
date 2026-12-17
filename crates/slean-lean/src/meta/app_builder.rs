@@ -1024,7 +1024,7 @@ pub fn mk_eq_mp_core(
 /// From v4.36; v4.35 and earlier build it with `mkAppM ``Eq.mp #[eqProof, pr]`, which unifies
 /// through definitions and reports its own error (spec 036 FR5).
 pub fn mk_eq_mp(m: &mut MetaM<'_>, eq_proof: Expr, pr: Expr) -> MetaResult<Expr> {
-    if slean_version::if_else_ge_4_36!({ false } else { true }) {
+    if false {
         return mk_app_m(m, N_EQ_MP.get(), &[eq_proof, pr]);
     }
     let eq_ty = infer(m, &eq_proof)?;

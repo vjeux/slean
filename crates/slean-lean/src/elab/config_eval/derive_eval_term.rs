@@ -59,17 +59,6 @@ fn info_enabled(m: &TermM<'_>) -> bool {
     m.get_info_state().enabled()
 }
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `checkDeprecatedInNamespace ref pfx n` (private, v4.37's DeriveEvalTerm.lean): reports `n`
-        /// if it is deprecated, offering `pfx` and the replacement's last component when the
-        /// replacement is in the same namespace. Its compiled original.
-        fn check_deprecated_in_namespace_v437(m: &mut TermM<'_>, ref0: Syntax, pfx: LString, n: Name) -> core::result::Result<Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_ConfigEval_DeriveEvalTerm_0__Lean_Elab_ConfigEval_EvalTerm_checkDeprecatedInNamespace"(ref0, pfx, n, m..6);
-        /// `Linter.checkDeprecatedAt ref declName hint`: v4.37's compiled original.
-        fn check_deprecated_at_v437(m: &mut lean_types::monad::MetaM<'_>, ref0: &Syntax, decl_name1: Name, hint2: lean_types::lean::linter::deprecated::DeprecationHint) -> core::result::Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_Linter_checkDeprecatedAt"(ref0, decl_name1, hint2, m..4);
-    }
-}
-
 /// `resolveAtomicNameForConstNamespace c id` (private): `s` when `id` resolves to `c.s`.
 pub fn resolve_atomic_name_for_const_namespace(
     m: &mut TermM<'_>,
@@ -92,11 +81,9 @@ pub fn resolve_atomic_name_for_const_namespace(
                     )?;
                 }
                 // v4.37: `checkDeprecatedInNamespace id "" n'`.
-                slean_version::if_else_ge_4_37!({{
-                    check_deprecated_in_namespace_v437(m, id.clone(), LString::new(""), n2)?;
-                }} else {{
+                {
                     let _ = n2;
-                }});
+                };
                 return Ok(s.clone());
             }
         }
@@ -107,10 +94,7 @@ pub fn resolve_atomic_name_for_const_namespace(
         lean_types::Option::<Expr>::none().into_obj(),
     )?;
     // v4.37: `Linter.checkDeprecatedAt id n`.
-    slean_version::if_ge_4_37! {{
-        use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
-        check_deprecated_at_v437(m.inner_mut(), id, n.clone(), DeprecationHint::ident())?;
-    }}
+
     if !slean_init::core_data::init::prelude::name_has_macro_scopes(&n) && get_prefix(&n) == *c {
         if let NameView::Str { str: s, .. } = n.view() {
             return Ok(s.clone());
@@ -161,11 +145,9 @@ pub fn resolve_dotted_atomic_name_for_const_namespace(
             )?;
         }
         // v4.37: `checkDeprecatedInNamespace dotId "." n'`.
-        slean_version::if_else_ge_4_37!({{
-            check_deprecated_in_namespace_v437(m, dot_id.clone(), LString::new("."), n2)?;
-        }} else {{
+        {
             let _ = (dot_id, n2);
-        }});
+        };
         Ok(s)
     } else {
         let id2 = slean_init::core_data::init::meta::defs::mk_ident_from(id, n2, false)

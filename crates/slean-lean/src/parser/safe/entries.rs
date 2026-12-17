@@ -206,21 +206,13 @@ pub fn inst_b_eq_cacheable_parser_context_unsafe_2(
             (Some(a), Some(b)) => a.byte_idx() == b.byte_idx(),
             _ => false,
         }
-        && slean_version::if_else_ge_4_34!({
-            Value::as_obj(x0.forbidden_tks()).ptr_eq(Value::as_obj(x1.forbidden_tks()))
-                || (x0.forbidden_tks().len() == x1.forbidden_tks().len()
-                    && x0
-                        .forbidden_tks()
-                        .iter()
-                        .zip(x1.forbidden_tks().iter())
-                        .all(|(a, b)| a.as_bytes() == b.as_bytes()))
-        } else {
-            match (x0.forbidden_tk_q().get(), x1.forbidden_tk_q().get()) {
-                (None, None) => true,
-                (Some(a), Some(b)) => a.as_bytes() == b.as_bytes(),
-                _ => false,
-            }
-        })
+        && Value::as_obj(x0.forbidden_tks()).ptr_eq(Value::as_obj(x1.forbidden_tks()))
+        || (x0.forbidden_tks().len() == x1.forbidden_tks().len()
+            && x0
+                .forbidden_tks()
+                .iter()
+                .zip(x1.forbidden_tks().iter())
+                .all(|(a, b)| a.as_bytes() == b.as_bytes()))
 }
 
 /// `instBEqError.beq` (derived).
@@ -276,7 +268,7 @@ pub fn parser_fn_run(
         Nat::small(0),
         false,
         LOption::none(),
-        slean_version::if_else_ge_4_34!({ LArray::new() } else { LOption::none() }),
+        LArray::new(),
     );
     let c = ParserContext::mk(ParserContextCore::mk(x1, x2, cc, x3));
     t::run(&cl(x0), &c, x4)

@@ -1796,7 +1796,7 @@ fn elab_initialize_unnamed(
         return invalid_init_modifiers(m, decl_modifiers);
     };
     // version-diff 4.33..4.34 (V4_34): the warning arrived in v4.34.
-    slean_version::if_ge_4_34! {
+
     if let Some(vis) = &mods.vis_q {
         let msg = crate::data::vocab::message::message_of_format(
             lean_types::init::data::format::basic::Format::text(lean_obj::LString::new(
@@ -1805,7 +1805,7 @@ fn elab_initialize_unnamed(
         );
         crate::elab::log::log_warning_at(m, vis, msg)?;
     }
-    }
+
     let cmd = |s: &str| name_of(&["Lean", "Parser", "Command", s]);
     let term = |s: &str| name_of(&["Lean", "Parser", "Term", s]);
     // The attributes' elements, `attrId` pushed.

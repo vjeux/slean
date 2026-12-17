@@ -546,11 +546,7 @@ pub fn elab_sym_simp_parts(
         )
     });
     let pre = simproc_and_then(simp_control, arrow);
-    let cfg = slean_version::if_else_ge_4_36!({
-        EvalStepConfig::mk(lean_obj::Nat::small(255), true)
-    } else {
-        EvalStepConfig::mk(lean_obj::Nat::small(255))
-    });
+    let cfg = EvalStepConfig::mk(lean_obj::Nat::small(255), true);
     let eval_ground: SimprocFn =
         std::rc::Rc::new(move |d, e| crate::sym::simp::eval_ground::eval_ground_core(d, &cfg, e));
     let mut post = simproc_and_then(eval_ground, theorems_rewrite_simproc(sym_thms));
@@ -563,11 +559,7 @@ pub fn elab_sym_simp_parts(
                 lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
             lean_types::lean::meta::discr_tree::types::DiscrTree::mk(lean_obj::Value::from_obj(lean_obj::Value::into_obj(root)))
         };
-        let mut thms = slean_version::if_else_ge_4_36!({
-            Theorems::mk(empty_tree(), empty_tree())
-        } else {
-            Theorems::mk(empty_tree())
-        });
+        let mut thms = Theorems::mk(empty_tree(), empty_tree());
         for thm in extra_thms {
             thms = crate::sym::simp::theorems::theorems_insert(thms, thm);
         }
@@ -1430,108 +1422,57 @@ crate::tactic_do_name! {
 fn grind_config_no_clean() -> lean_types::init::grind::config::Config {
     use lean_types::init::grind::config::{Config, ConfigApi};
     let n = lean_obj::Nat::small;
-    slean_version::if_else_ge_4_36!({
-        Config::mk(
-            false,
-            false,
-            false,
-            false,
-            false,
-            n(9),
-            n(5),
-            n(8),
-            n(8),
-            n(1000),
-            true,
-            true,
-            true,
-            false,
-            false,
-            n(1000),
-            true,
-            false,
-            true,
-            true,
-            true,
-            true,
-            false,
-            false,
-            true,
-            true,
-            true,
-            false,
-            true,
-            n(100000),
-            n(1024),
-            true,
-            true,
-            n(10000),
-            true,
-            true,
-            n(1000),
-            n(1048576),
-            true,
-            true,
-            true,
-            n(10),
-            n(50),
-            true,
-            false,
-            true,
-            true,
-            lean_types::Option::none(),
-        )
-    } else {
-        Config::mk(
-            false,
-            false,
-            false,
-            false,
-            false,
-            n(9),
-            n(5),
-            n(8),
-            n(8),
-            n(1000),
-            true,
-            true,
-            true,
-            false,
-            false,
-            n(1000),
-            true,
-            false,
-            true,
-            true,
-            true,
-            true,
-            false,
-            false,
-            true,
-            true,
-            true,
-            false,
-            n(100000),
-            n(1024),
-            true,
-            true,
-            n(10000),
-            true,
-            true,
-            n(1000),
-            n(1048576),
-            true,
-            true,
-            true,
-            n(10),
-            n(50),
-            true,
-            false,
-            true,
-            true,
-            lean_types::Option::none(),
-        )
-    })
+
+    Config::mk(
+        false,
+        false,
+        false,
+        false,
+        false,
+        n(9),
+        n(5),
+        n(8),
+        n(8),
+        n(1000),
+        true,
+        true,
+        true,
+        false,
+        false,
+        n(1000),
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        true,
+        true,
+        true,
+        false,
+        true,
+        n(100000),
+        n(1024),
+        true,
+        true,
+        n(10000),
+        true,
+        true,
+        n(1000),
+        n(1048576),
+        true,
+        true,
+        true,
+        n(10),
+        n(50),
+        true,
+        false,
+        true,
+        true,
+        lean_types::Option::none(),
+    )
 }
 
 /// `elabVCGen stx` (tactic `vcgen`): the grind-mode implementation run on the input re-quoted as

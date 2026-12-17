@@ -487,7 +487,7 @@ pub fn register_structure(
     let ext = ext();
     let mode = ext.to_env_extension().async_mode().clone();
     // v4.36 registers a structure once (up to v4.35 its entry is added again).
-    slean_version::if_ge_4_36! {
+
     let s = crate::env::environment::persistent_state_ref(
         || STATE_DEFAULT.get().clone(),
         ext,
@@ -511,7 +511,7 @@ pub fn register_structure(
             &msg,
         );
     }
-    }
+
     let fields: Vec<StructureFieldInfo> = e.fields().iter().cloned().collect();
     let field_names: Vec<Name> = fields.iter().map(|f| f.field_name().clone()).collect();
     let mut sorted = fields;
@@ -872,7 +872,7 @@ pub mod set_parents {
         let env_ext = pext.to_env_extension().clone();
         let add_entry = pext.add_entry_fn().clone();
         let mode = env_ext.async_mode().clone();
-        let log = slean_version::if_else_ge_4_36!({ env_ext.log_writes() } else { false });
+        let log = env_ext.log_writes();
         let env = h.trace_core().with_state(|s| s.env().clone());
         let st = crate::env::environment::persistent_get_state(
             Inhabited::<Obj>::from_obj(INH_STATE.get().clone()),

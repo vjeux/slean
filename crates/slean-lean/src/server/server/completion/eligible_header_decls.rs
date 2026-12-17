@@ -141,23 +141,13 @@ pub fn get_eligible_header_decls(
         // `map₁` holds the header's declarations.
         let constants = crate::env::environment::constants(env.clone());
         // v4.37's `map₁` is the imported constants' tries (`ImportedConsts.foldl`).
-        let entries: Vec<(Name, ConstantInfo)> = slean_version::if_else_ge_4_37!({
-            lean_containers::const_trie::fold(
-                lean_obj::Value::as_obj(constants.map1()),
-                Vec::new(),
-                |mut acc, k, v| {
-                    acc.push((k.clone(), ConstantInfo::cast_ref(v).clone()));
-                    acc
-                },
-            )
-        } else {
+        let entries: Vec<(Name, ConstantInfo)> =
             constants
                 .map1()
                 .fold(Vec::new(), |mut acc, k: &Name, v: &ConstantInfo| {
                     acc.push((k.clone(), v.clone()));
                     acc
-                })
-        });
+                });
         for (decl_name, c) in entries {
             if crate::meta::completion_name::exports::allow_completion(
                 env.clone(),

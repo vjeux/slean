@@ -156,7 +156,7 @@ pub fn eqn_info_ext_export(env: Obj, s: Obj) -> Obj {
 }
 
 // spec 036 FR4: every slean-sym port is held on <= v4.35, and these imports name v4.36's hygiene hashes.
-slean_version::if_ge_4_36! {
+
 /// `public builtin_initialize eqnInfoExt : MapDeclarationExtension EqnInfo ← mkMapDeclarationExtension
 /// (logWrites := true) (exportEntriesFn := …)`, its `asyncMode` the default `.async .mainEnv`.
 fn eqn_info_ext(name: &[&str], export: lean_obj::closure::Closure) -> Result<Obj, IoError> {
@@ -197,11 +197,10 @@ lean_obj::import! {
     pap fn structural_eqn_info_export() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_initFn___lam__1_00___x40_Lean_Elab_PreDefinition_Structural_Eqns_2576816323____hygCtx___hyg_2_" / 2;
     pap fn partial_fixpoint_eqn_info_export() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_initFn___lam__1_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_2576816323____hygCtx___hyg_2_" / 2;
 }
-}
 
 // spec 036 FR4: held on v4.37, whose registerReservedNamePredicate takes a filter first: the compiled
 // initFns of PartialFixpoint.Induction register Lean's own predicates there.
-slean_version::if_lt_4_37! {
+
 /// `registerReservedNamePredicate p; registerReservedNameAction act` with both closures over
 /// exported entries (spec 002 FR26), every value multi-threaded (FR25); `fast` is the predicate's
 /// form over borrowed arguments, which `isReservedName` calls instead of applying `p`.
@@ -222,17 +221,16 @@ fn register_reserved_names(
 }
 
 // spec 036 FR4: PartialFixpoint Induction initFn hygiene hash 411941085 exists on >= v4.35.
-slean_version::if_ge_4_35! {
-    /// `src/Lean/Elab/PreDefinition/PartialFixpoint/Induction.lean`'s `builtin_initialize
-    /// registerReservedNamePredicate isInductName; registerReservedNameAction fun name => …`: its
-    /// `initFn` (the action's fixed argument the closed term's `{}`).
-    pub fn init_fn_partial_fixpoint_induct_names() -> Result<Obj, IoError> {
-        register_reserved_names(
-            is_induct_name_pap(),
-            crate::sym::elab::pre_definition::partial_fixpoint::induction::is_induct_name,
-            induct_action_pap(Obj::boxed(1)),
-        )
-    }
+
+/// `src/Lean/Elab/PreDefinition/PartialFixpoint/Induction.lean`'s `builtin_initialize
+/// registerReservedNamePredicate isInductName; registerReservedNameAction fun name => …`: its
+/// `initFn` (the action's fixed argument the closed term's `{}`).
+pub fn init_fn_partial_fixpoint_induct_names() -> Result<Obj, IoError> {
+    register_reserved_names(
+        is_induct_name_pap(),
+        crate::sym::elab::pre_definition::partial_fixpoint::induction::is_induct_name,
+        induct_action_pap(Obj::boxed(1)),
+    )
 }
 
 /// The `…induct` reserved-name action (`initFn._lam_0`): for `p.<s>` that `isInductName`
@@ -243,9 +241,9 @@ pub fn partial_fixpoint_induct_action(
     _empty: Obj,
     name: Obj,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use crate::core::rt::core_m::CoreOps as _;
     use crate::sym::elab::pre_definition::partial_fixpoint::induction as ind;
     use lean_types::init::prelude::NameView;
-    use crate::core::rt::core_m::CoreOps as _;
     let name = lean_types::init::prelude::Name::from_obj(name);
     if !ind::is_induct_name(&m.env(), &name) {
         return Ok(Obj::boxed(0));
@@ -281,9 +279,9 @@ pub fn partial_fixpoint_partial_correctness_action(
     _empty: Obj,
     name: Obj,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use crate::core::rt::core_m::CoreOps as _;
     use crate::sym::elab::pre_definition::partial_fixpoint::induction as ind;
     use lean_types::init::prelude::NameView;
-    use crate::core::rt::core_m::CoreOps as _;
     let name = lean_types::init::prelude::Name::from_obj(name);
     let NameView::Str { pre, str } = name.view() else {
         return Ok(Obj::boxed(0));
@@ -306,9 +304,7 @@ lean_obj::import! {
     pap fn is_partial_correctness_name_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_PartialFixpoint_Induction_0__Lean_Elab_PartialFixpoint_isPartialCorrectnessName___boxed" / 2;
     pap fn partial_correctness_action_pap(empty: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_PartialFixpoint_Induction_0__Lean_Elab_PartialFixpoint_initFn___lam__0_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Induction_2457962117____hygCtx___hyg_2____boxed" / 5;
 }
-slean_version::if_ge_4_35! {
-    lean_obj::import! {
-        pap fn induct_action_pap(empty: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_PartialFixpoint_Induction_0__Lean_Elab_PartialFixpoint_initFn___lam__0_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Induction_411941085____hygCtx___hyg_2____boxed" / 5;
-    }
-}
+
+lean_obj::import! {
+    pap fn induct_action_pap(empty: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_PartialFixpoint_Induction_0__Lean_Elab_PartialFixpoint_initFn___lam__0_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Induction_411941085____hygCtx___hyg_2____boxed" / 5;
 }

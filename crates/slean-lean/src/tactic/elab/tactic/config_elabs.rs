@@ -107,16 +107,13 @@ pub fn elab_constructor_config(
     log: bool,
 ) -> TacticResult<bool> {
     // `Parser.Tactic.ConstructorConfig` is v4.35+ (evalConstructor is held on v4.33/v4.34, spec 036).
-    slean_version::if_else_ge_4_35!({{
+    {
         let init = lean_types::init::tactics::ConstructorConfigCfg::from_obj(lean_obj::Obj::boxed(
             init as usize,
         ));
         let r = config_elab(t, cfg, init, log)?;
         Ok(r.into_obj().unbox() == Some(1))
-    }} else {{
-        let _ = (t, cfg, log);
-        Ok(init)
-    }})
+    }
 }
 
 pub mod exports {

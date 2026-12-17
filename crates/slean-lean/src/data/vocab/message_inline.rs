@@ -270,18 +270,16 @@ pub mod hover {
         let caps = vec![d.inst(), get_opts, msg.into_obj()];
         d.bind_with(inst_env.get_env().clone(), caps, |c, env| {
             let env: lean_types::lean::environment::LeanEnvironment =
-                slean_version::if_else_ge_4_36!({
-                    lean_calls::lean::environment::set_recording_deps(Value::from_obj(env), false)
-                } else {
-                    Value::from_obj(env)
-                });
+                lean_calls::lean::environment::set_recording_deps(Value::from_obj(env), false);
             let caps = vec![c[0].clone(), env.into_obj(), c[2].clone()];
             Dict::of(&c[0]).bind_with(c[1].clone(), caps, |c, opts| {
                 Dict::of(&c[0]).pure(
                     with_context(
                         Value::from_obj(c[1].clone()),
                         mctx_empty(),
-                        crate::lean_globals::lean::local_context::EMPTY.get().clone(),
+                        crate::lean_globals::lean::local_context::EMPTY
+                            .get()
+                            .clone(),
                         Value::from_obj(opts),
                         MessageData::cast_ref(&c[2]).clone(),
                     )
@@ -313,11 +311,7 @@ pub mod hover {
         ];
         d.bind_with(inst_env.get_env().clone(), caps, |c, env| {
             let env: lean_types::lean::environment::LeanEnvironment =
-                slean_version::if_else_ge_4_36!({
-                    lean_calls::lean::environment::set_recording_deps(Value::from_obj(env), false)
-                } else {
-                    Value::from_obj(env)
-                });
+                lean_calls::lean::environment::set_recording_deps(Value::from_obj(env), false);
             let mut caps = c.to_vec();
             caps.push(env.into_obj());
             Dict::of(&c[0]).bind_with(c[1].clone(), caps, |c, mctx| {

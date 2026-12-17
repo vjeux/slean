@@ -381,39 +381,29 @@ pub fn to_impure_type_entry(m: &mut CoreM<'_>, t: Expr) -> Res<Expr> {
 /// `Lean.Compiler.LCNF.CtorFieldInfo.spillDepth`.
 pub fn ctor_field_info_spill_depth(f: &CtorFieldInfo) -> Nat {
     let _ = f;
-    slean_version::if_else_ge_4_36!({
-        match f.view() {
-            CtorFieldInfoView::Spilled { depth, .. } => depth.clone(),
-            _ => Nat::small(0),
-        }
-    } else {
-        Nat::small(0)
-    })
+
+    match f.view() {
+        CtorFieldInfoView::Spilled { depth, .. } => depth.clone(),
+        _ => Nat::small(0),
+    }
 }
 
 /// `Lean.Compiler.LCNF.spillLinkIdx`: `maxCtorNumObjs - 1`.
 pub fn spill_link_idx() -> Nat {
-    slean_version::if_else_ge_4_36!({
-        crate::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS
-            .get()
-            .sub(&Nat::small(1))
-    } else {
-        Nat::small(255)
-    })
+    crate::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS
+        .get()
+        .sub(&Nat::small(1))
 }
 
 /// `Lean.Compiler.LCNF.numSpillObjs`.
 pub fn num_spill_objs(num_objs: &Nat) -> Nat {
     let _ = num_objs;
-    slean_version::if_else_ge_4_36!({
-        if num_objs <= crate::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS.get() {
-            Nat::small(0)
-        } else {
-            num_objs.sub(&Nat::small(1)).div(&spill_link_idx())
-        }
-    } else {
+
+    if num_objs <= crate::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS.get() {
         Nat::small(0)
-    })
+    } else {
+        num_objs.sub(&Nat::small(1)).div(&spill_link_idx())
+    }
 }
 
 /// `Lean.Compiler.LCNF.spillCtorInfo`.
@@ -689,9 +679,9 @@ pub fn set_ctor_layout(m: &mut CoreM<'_>, ctor_name: Name) -> Res<()> {
     }
     let layout = set_ctor_layout_fill_cache(m, &ctor_name)?;
     // v4.35 on: the layout is checked against the runtime's limits.
-    slean_version::if_ge_4_35! {
-        set_ctor_layout_check_ctor_layout(m, &layout)?;
-    }
+
+    set_ctor_layout_check_ctor_layout(m, &layout)?;
+
     m.modify_env(|env| {
         crate::env::env_extension::map_insert(
             ctor_layout_ext().clone(),
@@ -704,7 +694,6 @@ pub fn set_ctor_layout(m: &mut CoreM<'_>, ctor_name: Name) -> Res<()> {
     Ok(())
 }
 
-slean_version::if_ge_4_35! {
 /// `setCtorLayout.checkCtorLayout layout`: `layout.ctorInfo.checkValid` (the runtime's tag, object
 /// and scalar limits; v4.35 on).
 pub fn set_ctor_layout_check_ctor_layout(m: &mut CoreM<'_>, layout: &CtorLayout) -> Res<()> {
@@ -714,7 +703,6 @@ pub fn set_ctor_layout_check_ctor_layout(m: &mut CoreM<'_>, layout: &CtorLayout)
             "l_Lean_Compiler_LCNF_CtorInfo_checkValid"(info, m..2);
     }
     ctor_info_check_valid(m, layout.ctor_info().clone()).map(drop)
-}
 }
 
 /// `setCtorLayout.fillCache`: the layout of constructor `ctorName` from its fields' impure types
@@ -811,26 +799,26 @@ fn fill_cache_layout(
         };
         fields.push(f);
     }
-    slean_version::if_ge_4_36! {
-        if num_spill_objs(&Nat::small(next_idx)).to_small() != Some(0) {
-            let link = spill_link_idx()
-                .to_small()
-                .expect("maxCtorNumObjs - 1 is small");
-            for f in fields.iter_mut() {
-                if let CtorFieldInfoView::Object { i, r#type } = f.view() {
-                    let i = i.to_small().expect("an object field's index is small");
-                    if i / link != 0 {
-                        *f = CtorFieldInfo::spilled(
-                            Nat::small(i / link),
-                            Nat::small(i % link),
-                            r#type.clone(),
-                        );
-                    }
+
+    if num_spill_objs(&Nat::small(next_idx)).to_small() != Some(0) {
+        let link = spill_link_idx()
+            .to_small()
+            .expect("maxCtorNumObjs - 1 is small");
+        for f in fields.iter_mut() {
+            if let CtorFieldInfoView::Object { i, r#type } = f.view() {
+                let i = i.to_small().expect("an object field's index is small");
+                if i / link != 0 {
+                    *f = CtorFieldInfo::spilled(
+                        Nat::small(i / link),
+                        Nat::small(i % link),
+                        r#type.clone(),
+                    );
                 }
             }
-            next_idx = link + 1;
         }
+        next_idx = link + 1;
     }
+
     let num_objs = next_idx;
     for f in fields.iter_mut() {
         if let CtorFieldInfoView::Usize { .. } = f.view() {

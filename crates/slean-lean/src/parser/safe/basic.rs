@@ -1734,17 +1734,10 @@ fn is_token(id_start_pos: usize, id_stop_pos: usize, tk: &LOption<LString>) -> b
 }
 
 fn forbidden_contains(c: &ParserContext, tk: &str) -> bool {
-    slean_version::if_else_ge_4_34!({
-        cacheable_of(c)
-            .forbidden_tks()
-            .iter()
-            .any(|t| t.as_str() == tk)
-    } else {
-        cacheable_of(c)
-            .forbidden_tk_q()
-            .get()
-            .is_some_and(|t| t.as_str() == tk)
-    })
+    cacheable_of(c)
+        .forbidden_tks()
+        .iter()
+        .any(|t| t.as_str() == tk)
 }
 
 /// `mkTokenAndFixPos startPos tk c s`.
@@ -2369,11 +2362,7 @@ pub fn ident_fn(c: &ParserContext, s: ParserState) -> ParserState {
         .get()
         .clone();
     let desc = LString::new("identifier");
-    let no_forbidden = slean_version::if_else_ge_4_34!({
-        cacheable_of(c).forbidden_tks().is_empty()
-    } else {
-        cacheable_of(c).forbidden_tk_q().get().is_none()
-    });
+    let no_forbidden = cacheable_of(c).forbidden_tks().is_empty();
     if no_forbidden {
         return expect_token_fn(&ident, &desc, c, s);
     }

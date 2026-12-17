@@ -318,11 +318,7 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
 /// `processPowIdentityVars` (private): `x ^ p = x` for each new variable of a ring with
 /// `PowIdentity α p`.
 pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
-    let pi_opt = slean_version::if_else_ge_4_36!({
-        get_comm_ring(m)?.pow_identity_inst_q().get().cloned()
-    } else {
-        get_comm_ring_state(m)?.pow_identity_inst_q().get().cloned()
-    });
+    let pi_opt = get_comm_ring(m)?.pow_identity_inst_q().get().cloned();
     let Some(pi) = pi_opt else {
         return Ok(());
     };

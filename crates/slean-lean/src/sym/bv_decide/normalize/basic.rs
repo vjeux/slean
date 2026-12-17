@@ -97,14 +97,10 @@ pub fn hyp_source_msg(s: &HypSource) -> MessageData {
             hyp_source_msg(&hyp_source_strip_flatten(s)),
         ),
         HypSourceView::Grind => of_str("grind state"),
-        _ => slean_version::if_else_ge_4_36!({
-            match s.view() {
-                HypSourceView::Cegar => of_str("cegar refinement loop"),
-                _ => unreachable!(),
-            }
-        } else {
-            unreachable!()
-        }),
+        _ => match s.view() {
+            HypSourceView::Cegar => of_str("cegar refinement loop"),
+            _ => unreachable!(),
+        },
     }
 }
 
@@ -143,17 +139,11 @@ pub fn pre_process_context_new(
     keep_caches: Option<bool>,
 ) -> PreProcessContext {
     let adjusted = mode_adjust_config(mode, config.clone());
-    slean_version::if_else_ge_4_36!({
-        {
-            let keep = keep_caches.unwrap_or_else(|| config.uf() || mode_is_push(mode));
-            PreProcessContext::mk(adjusted, mode.clone(), keep)
-        }
-    } else {
-        {
-            let _ = keep_caches;
-            PreProcessContext::mk(adjusted, mode.clone())
-        }
-    })
+
+    {
+        let keep = keep_caches.unwrap_or_else(|| config.uf() || mode_is_push(mode));
+        PreProcessContext::mk(adjusted, mode.clone(), keep)
+    }
 }
 
 /// `TacticContext.preProcessContext ctx`: a solve run restricted to the context's types.
@@ -800,7 +790,7 @@ pub(crate) fn empty_caches() -> Caches {
 
 /// `PreProcessM.dropPassCaches`: the passes' caches dropped, unless the context keeps them.
 pub fn drop_pass_caches(m: &mut PreProcessM<'_>) -> Res<()> {
-    let keep = slean_version::if_else_ge_4_36!({ m.ctx().keep_caches() } else { false });
+    let keep = m.ctx().keep_caches();
     if !keep {
         set_caches(m, empty_caches());
     }
@@ -922,14 +912,11 @@ pub(crate) fn theorems_rewrite_simproc(
 /// `({} : Sym.Simp.Theorems)`.
 pub(crate) fn empty_theorems() -> lean_types::lean::meta::sym::simp::theorems::Theorems {
     use lean_types::lean::meta::sym::simp::theorems::{Theorems, TheoremsApi};
-    slean_version::if_else_ge_4_36!({
-        Theorems::mk(
-            Value::from_obj(empty_phash()),
-            Value::from_obj(empty_phash()),
-        )
-    } else {
-        Theorems::mk(Value::from_obj(empty_phash()))
-    })
+
+    Theorems::mk(
+        Value::from_obj(empty_phash()),
+        Value::from_obj(empty_phash()),
+    )
 }
 
 /// `{ target }`: `PreProcessM.run`'s initial state (empty caches, type analysis and hypotheses).

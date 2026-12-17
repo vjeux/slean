@@ -2441,14 +2441,10 @@ pub fn command_elab_mutual_def(
     for (i, header_promise) in header_promises.iter().enumerate().take(ds.len()) {
         let d = ds.get(i).cloned().expect("a definition");
         // version-diff 4.35..4.36 (V4_36): `elabModifiers (isExample := ...)` arrived in v4.36.
-        let is_example = slean_version::if_else_ge_4_36!({
-            is_of_kind(
-                &arg(&d, 1),
-                &name_of(&["Lean", "Parser", "Command", "example"]),
-            )
-        } else {
-            false
-        });
+        let is_example = is_of_kind(
+            &arg(&d, 1),
+            &name_of(&["Lean", "Parser", "Command", "example"]),
+        );
         let modifiers = crate::elab::decl_modifiers::elab_modifiers_cmd(
             m,
             lean_types::init::prelude::TSyntax::from_obj(arg(&d, 0).into_obj()),
@@ -2807,13 +2803,6 @@ pub fn log_goals_accomplished_snapshot_task(
     Ok(())
 }
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `Term.elabMutualDef vars sc views`: v4.37's compiled original (its port is held there).
-        fn term_elab_mutual_def_v437(m: &mut TermM<'_>, vars0: LArray<Expr>, sc1: lean_types::lean::elab::command::scope::Scope, views2: LArray<DefView>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabMutualDef"(vars0, sc1, views2, m..6);
-    }
-}
-
 /// `Term.elabMutualDef vars sc views`: the definitions of a mutual block (examples without
 /// changing the environment, with their diagnostics reported).
 pub fn term_elab_mutual_def(
@@ -2826,31 +2815,29 @@ pub fn term_elab_mutual_def(
     // in elab_mutual_def_elab_async (`if_ge_4_36!`).
     // Held on v4.37 (it records each body's `DeclValueInfo` there): Rust callers reach the compiled
     // original.
-    slean_version::if_else_ge_4_37!({
-        term_elab_mutual_def_v437(m, vars, sc, views).map(|_| ())
-    } else {{
-    if !is_example(&views) {
-        return elab_mutual_def_go(m, vars, sc, views);
-    }
-    // `withoutModifyingEnv do withSaveInfoContext do try go finally reportDiag`
-    use crate::core::rt::CoreOps;
-    let saved_env = m.inner().inner().env();
-    let env = crate::env::environment::unlock_async(saved_env.clone());
-    // `withEnv env x`: `setEnv env`, then `x`, then `setEnv saved` (also when `x` fails), each a
-    // `MetaM` `modifyEnv` that resets Meta's caches as well as Core's
-    crate::meta::imports::meta_modify_env(m.inner_mut(), |_| env);
-    let r = crate::elab::info_tree::main::with_save_info_context_term(m, |m| {
-        let r = elab_mutual_def_go(m, vars, sc, views);
-        let d = crate::meta::diagnostics::exports::report_diag(m.inner_mut());
-        match (r, d) {
-            (_, Err(e)) => Err(e),
-            (Err(e), Ok(_)) => Err(e),
-            (Ok(()), Ok(_)) => Ok(()),
+    {
+        if !is_example(&views) {
+            return elab_mutual_def_go(m, vars, sc, views);
         }
-    });
-    crate::meta::imports::meta_modify_env(m.inner_mut(), |_| saved_env);
-    r
-    }})
+        // `withoutModifyingEnv do withSaveInfoContext do try go finally reportDiag`
+        use crate::core::rt::CoreOps;
+        let saved_env = m.inner().inner().env();
+        let env = crate::env::environment::unlock_async(saved_env.clone());
+        // `withEnv env x`: `setEnv env`, then `x`, then `setEnv saved` (also when `x` fails), each a
+        // `MetaM` `modifyEnv` that resets Meta's caches as well as Core's
+        crate::meta::imports::meta_modify_env(m.inner_mut(), |_| env);
+        let r = crate::elab::info_tree::main::with_save_info_context_term(m, |m| {
+            let r = elab_mutual_def_go(m, vars, sc, views);
+            let d = crate::meta::diagnostics::exports::report_diag(m.inner_mut());
+            match (r, d) {
+                (_, Err(e)) => Err(e),
+                (Err(e), Ok(_)) => Err(e),
+                (Ok(()), Ok(_)) => Ok(()),
+            }
+        });
+        crate::meta::imports::meta_modify_env(m.inner_mut(), |_| saved_env);
+        r
+    }
 }
 
 /// `elabMutualDef.go`: declaration names, headers (with the instance reducibility default),
@@ -3862,7 +3849,7 @@ pub fn elab_mutual_def_elab_async(
     let is_private = crate::core::private_name::is_private_name(&decl_name);
     let mut env = m.inner().inner().env();
     // version-diff 4.35..4.36 (V4_36): v4.36 records a public theorem's original kind in modules.
-    slean_version::if_ge_4_36! {
+
     if crate::env::environment::header(&env).is_module() && !is_private {
         env = crate::env::add_decl::record_original_const_kind(
             env,
@@ -3870,7 +3857,7 @@ pub fn elab_mutual_def_elab_async(
             ConstantKind::Thm,
         );
     }
-    }
+
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
     let private_in_public = {
         let o = crate::lean_globals::lean::resolve_name::PRIVATE_IN_PUBLIC.get();

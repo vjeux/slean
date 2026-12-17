@@ -52,43 +52,42 @@ pub fn get_decls_in_curr_module(m: &mut CoreM<'_>) -> Vec<Name> {
 // v4.37 rewrote getAllDecls and getDeclsInPackage over `ImportedConsts` (its `map₁`), with the
 // module index in each entry instead of `const2ModIdx`: there both stay compiled (ports-compat.txt
 // `>=4.37 … = pending`).
-slean_version::if_lt_4_37! {
-    /// `getAllDecls`: the current module's declarations, then the imported ones in `map₁`'s order.
-    pub fn get_all_decls(m: &mut CoreM<'_>) -> Vec<Name> {
-        let env = env(m);
-        let init = decls_in_curr_module(&env);
-        let consts = crate::env::environment::constants(env);
-        consts.map1().fold(init, |mut r, k, _| {
-            r.push(k.clone());
-            r
-        })
-    }
 
-    /// `getDeclsInPackage pkg`: the current module's declarations, then the imported ones from
-    /// modules under `pkg`.
-    pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
-        let env = env(m);
-        let init = decls_in_curr_module(&env);
-        let header = crate::env::environment::header(&env);
-        let modules: Vec<bool> = lean_types::compat::env_header_module_names(&header)
-            .iter()
-            .map(|n| crate::data::data::name::is_prefix_of(pkg, n))
-            .collect();
-        let c2m = crate::env::environment::const2_mod_idx(env.clone());
-        let consts = crate::env::environment::constants(env);
-        consts.map1().fold(init, |mut decls, k, _| {
-            // `modules[env.const2ModIdx[declName]?.get!]!`.
-            let idx = c2m.get(k).cloned().unwrap_or_else(|| Nat::small(0));
-            let inside = idx
-                .to_u64()
-                .and_then(|i| modules.get(i as usize).copied())
-                .unwrap_or(false);
-            if inside {
-                decls.push(k.clone());
-            }
-            decls
-        })
-    }
+/// `getAllDecls`: the current module's declarations, then the imported ones in `map₁`'s order.
+pub fn get_all_decls(m: &mut CoreM<'_>) -> Vec<Name> {
+    let env = env(m);
+    let init = decls_in_curr_module(&env);
+    let consts = crate::env::environment::constants(env);
+    consts.map1().fold(init, |mut r, k, _| {
+        r.push(k.clone());
+        r
+    })
+}
+
+/// `getDeclsInPackage pkg`: the current module's declarations, then the imported ones from
+/// modules under `pkg`.
+pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
+    let env = env(m);
+    let init = decls_in_curr_module(&env);
+    let header = crate::env::environment::header(&env);
+    let modules: Vec<bool> = lean_types::compat::env_header_module_names(&header)
+        .iter()
+        .map(|n| crate::data::data::name::is_prefix_of(pkg, n))
+        .collect();
+    let c2m = crate::env::environment::const2_mod_idx(env.clone());
+    let consts = crate::env::environment::constants(env);
+    consts.map1().fold(init, |mut decls, k, _| {
+        // `modules[env.const2ModIdx[declName]?.get!]!`.
+        let idx = c2m.get(k).cloned().unwrap_or_else(|| Nat::small(0));
+        let inside = idx
+            .to_u64()
+            .and_then(|i| modules.get(i as usize).copied())
+            .unwrap_or(false);
+        if inside {
+            decls.push(k.clone());
+        }
+        decls
+    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -198,11 +197,15 @@ fn find_declaration_ranges_q(m: &CoreM<'_>, decl: &Name) -> Option<DeclarationRa
     let find = |level: u8| {
         let inh = lean_types::init::prelude::Inhabited::from_obj(lean_obj::Obj::boxed(0));
         // `MapDeclarationExtension.find?` borrows its instance since v4.37.
-        slean_version::if_else_ge_4_37!({
-            lean_calls::lean::env_extension::find_q(&inh, ext, env.clone(), target.clone(), &mode, level) // lean-calls: spec 036 FR4 (v4.37 borrow)
-        } else {
-            crate::env::env_extension::map_find(inh, ext, env.clone(), target.clone(), &mode, lean_types::lean::environment::OLeanLevel::from_repr(level))
-        })
+
+        crate::env::env_extension::map_find(
+            inh,
+            ext,
+            env.clone(),
+            target.clone(),
+            &mode,
+            lean_types::lean::environment::OLeanLevel::from_repr(level),
+        )
         .get()
         .cloned()
     };
@@ -809,18 +812,14 @@ pub mod entries {
     pub fn get_decls_in_curr_module(m: &mut CoreM<'_>) -> Result<LArray<Name>, Exception> {
         Ok(LArray::from_vec(super::get_decls_in_curr_module(m)))
     }
-    slean_version::if_lt_4_37! {
-        /// `getAllDecls`.
-        pub fn get_all_decls(m: &mut CoreM<'_>) -> Result<LArray<Name>, Exception> {
-            Ok(LArray::from_vec(super::get_all_decls(m)))
-        }
-        /// `getDeclsInPackage`.
-        pub fn get_decls_in_package(
-            m: &mut CoreM<'_>,
-            pkg: &Name,
-        ) -> Result<LArray<Name>, Exception> {
-            Ok(LArray::from_vec(super::get_decls_in_package(m, pkg)))
-        }
+
+    /// `getAllDecls`.
+    pub fn get_all_decls(m: &mut CoreM<'_>) -> Result<LArray<Name>, Exception> {
+        Ok(LArray::from_vec(super::get_all_decls(m)))
+    }
+    /// `getDeclsInPackage`.
+    pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Result<LArray<Name>, Exception> {
+        Ok(LArray::from_vec(super::get_decls_in_package(m, pkg)))
     }
 }
 

@@ -1377,15 +1377,11 @@ fn core_ctx_with_options(
     use crate::core::rt::core_m::CoreOps;
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let ctx = core.ctx();
-    let options = slean_version::if_else_ge_4_36!({
-        if ctx.is_recording_deps() {
-            crate::env::globals::core_report_violation(ctx.to_cold().options().clone())
-        } else {
-            opts
-        }
+    let options = if ctx.is_recording_deps() {
+        crate::env::globals::core_report_violation(ctx.to_cold().options().clone())
     } else {
         opts
-    });
+    };
     let flags = crate::core::rt::imports::option_flags_of_options(&options);
     let diag = flags & crate::core::rt::core_m::OPTION_FLAG_DIAG != 0;
     if crate::core::rt::imports::kernel_is_diagnostics_enabled(&core.env()) != diag {

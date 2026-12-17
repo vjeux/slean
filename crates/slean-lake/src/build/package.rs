@@ -218,9 +218,12 @@ pub fn package_rec_collect_default_modules(
 }
 
 fn name_s(n: &Obj) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(Name::cast_ref(n).clone(), true)
-        .as_str()
-        .to_string()
+    slean_init::core_data::init::data::to_string::name::name_to_string(
+        Name::cast_ref(n).clone(),
+        true,
+    )
+    .as_str()
+    .to_string()
 }
 
 /// The workspace's Lake environment (`BuildContext` field 1, `Workspace` field 0).

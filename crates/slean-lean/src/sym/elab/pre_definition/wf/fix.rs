@@ -1014,29 +1014,16 @@ fn term_context_default() -> lean_types::lean::elab::term::term_elab_m::Context 
 /// `Term.State`'s `{}`.
 fn term_state_default() -> lean_types::lean::elab::term::term_elab_m::TermState {
     use lean_types::lean::elab::term::term_elab_m::{TermState, TermStateApi as _};
-    slean_version::if_else_ge_4_37!({
-        // v4.37's `Term.State` gains `stuckTCMVars` (an empty set).
-        TermState::mk(
-            lean_types::List::nil(),
-            Obj::boxed(1),
-            lean_types::List::nil(),
-            lean_types::List::nil(),
-            lean_types::List::nil(),
-            Obj::boxed(1),
-            lean_types::List::nil(),
-            Obj::boxed(1),
-        )
-    } else {
-        TermState::mk(
-            lean_types::List::nil(),
-            Obj::boxed(1),
-            lean_types::List::nil(),
-            lean_types::List::nil(),
-            lean_types::List::nil(),
-            Obj::boxed(1),
-            lean_types::List::nil(),
-        )
-    })
+
+    TermState::mk(
+        lean_types::List::nil(),
+        Obj::boxed(1),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        Obj::boxed(1),
+        lean_types::List::nil(),
+    )
 }
 
 /// `TermElabM.run' x` with the `{}` context and state.

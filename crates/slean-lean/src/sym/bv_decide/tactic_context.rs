@@ -102,10 +102,8 @@ pub fn tactic_context_new(
     restricted_types: lean_types::Option<LArray<Name>>,
 ) -> Res<TacticContext> {
     use crate::core::rt::trace::MetaStack;
-    let expr_def =
-        crate::elab::term::term_elab_m::mk_aux_name(t, EXPR_DEF.get().clone())?;
-    let cert_def =
-        crate::elab::term::term_elab_m::mk_aux_name(t, CERT_DEF.get().clone())?;
+    let expr_def = crate::elab::term::term_elab_m::mk_aux_name(t, EXPR_DEF.get().clone())?;
+    let cert_def = crate::elab::term::term_elab_m::mk_aux_name(t, CERT_DEF.get().clone())?;
     let reflection_def =
         crate::elab::term::term_elab_m::mk_aux_name(t, REFLECTION_DEF.get().clone())?;
     let solver = determine_solver(t.meta_m_mut().inner_mut())?;

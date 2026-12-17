@@ -95,14 +95,6 @@ pub fn add_pre_def_attributes(m: &mut TermM<'_>, pre_defs: LArray<PreDefinition>
     Ok(())
 }
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `Mutual.addPreDefsFromUnary docCtx preDefs preDefsNonrec unaryPreDefNonRec cacheProofs`:
-        /// v4.37's compiled original (its port is held there).
-        fn add_pre_defs_from_unary_v437(m: &mut TermM<'_>, doc_ctx0: crate::elab::pre_definition::basic::DocCtx, pre_defs1: LArray<PreDefinition>, pre_defs_nonrec2: &LArray<PreDefinition>, unary3: PreDefinition, cache_proofs4: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Mutual_addPreDefsFromUnary"(doc_ctx0, pre_defs1, pre_defs_nonrec2, unary3, cache_proofs4, m..6);
-    }
-}
-
 /// `addPreDefsFromUnary docCtx preDefs preDefsNonrec unaryPreDefNonRec cacheProofs`: the unary
 /// (packed) non-recursive definition, then (unless it is the clique's only function itself) each
 /// function's non-recursive definition in terms of it, with `allowUnsafeReducibility` set. The
@@ -117,70 +109,54 @@ pub fn add_pre_defs_from_unary(
 ) -> Result<()> {
     // Held on v4.37 (the unary definition no longer carries the docstrings there): Rust callers reach
     // the compiled original.
-    slean_version::if_else_ge_4_37!({
-        add_pre_defs_from_unary_v437(m, doc_ctx, pre_defs, pre_defs_nonrec, unary_pre_def_non_rec, cache_proofs)
-            .map(|_| ())
-    } else {{
-    use lean_types::lean::elab::decl_modifiers::ModifiersApi;
-    let implemented_by = name_of(&["implemented_by"]);
-    let modifiers = unary_pre_def_non_rec.modifiers().clone();
-    let attrs: Vec<_> = modifiers
-        .attrs()
-        .iter()
-        .filter(|a| {
-            !<lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(
-                a.name().as_obj(),
-                implemented_by.as_obj(),
-            )
-        })
-        .cloned()
-        .collect();
-    let pre_def_non_rec = unary_pre_def_non_rec
-        .clone()
-        .with_modifiers(modifiers.with_attrs(LArray::from_vec(attrs)));
-    let decl_names =
-        lean_types::List::from_vec(pre_defs.iter().map(|p| p.decl_name().clone()).collect());
-    let first_name = match pre_defs.get(0) {
-        Some(p) => p.decl_name().clone(),
-        None => {
-            let d = crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
-                .get()
-                .clone();
-            let none = lean_types::init::prelude::Inhabited::mk(d);
-            lean_calls::init::prelude::panic::<PreDefinition>(
-                &none,
-                lean_obj::LString::new("index out of bounds"),
-            )
-            .decl_name()
-            .clone()
-        }
-    };
-    let allow = name_of(&["allowUnsafeReducibility"]);
-    crate::elab::port_util::with_options_t(
-        m,
-        |opts| crate::data::data::options::set_bool(opts, allow, true),
-        |m| {
-            let single = <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(
-                unary_pre_def_non_rec.decl_name().as_obj(),
-                first_name.as_obj(),
-            );
-            let own_all = |p: &PreDefinition| {
-                lean_types::List::cons(p.decl_name().clone(), lean_types::List::nil())
-            };
-            if single {
-                crate::elab::pre_definition::basic::add_non_rec(
-                    m,
-                    doc_ctx.clone(),
-                    pre_def_non_rec.clone(),
-                    false,
-                    own_all(&pre_def_non_rec),
-                    cache_proofs,
-                    false,
-                    true,
-                    true,
+    {
+        use lean_types::lean::elab::decl_modifiers::ModifiersApi;
+        let implemented_by = name_of(&["implemented_by"]);
+        let modifiers = unary_pre_def_non_rec.modifiers().clone();
+        let attrs: Vec<_> = modifiers
+            .attrs()
+            .iter()
+            .filter(|a| {
+                !<lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(
+                    a.name().as_obj(),
+                    implemented_by.as_obj(),
                 )
-            } else {
-                crate::elab::info_tree::main::with_enable_info_tree(m, false, |m| {
+            })
+            .cloned()
+            .collect();
+        let pre_def_non_rec = unary_pre_def_non_rec
+            .clone()
+            .with_modifiers(modifiers.with_attrs(LArray::from_vec(attrs)));
+        let decl_names =
+            lean_types::List::from_vec(pre_defs.iter().map(|p| p.decl_name().clone()).collect());
+        let first_name = match pre_defs.get(0) {
+            Some(p) => p.decl_name().clone(),
+            None => {
+                let d = crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
+                    .get()
+                    .clone();
+                let none = lean_types::init::prelude::Inhabited::mk(d);
+                lean_calls::init::prelude::panic::<PreDefinition>(
+                    &none,
+                    lean_obj::LString::new("index out of bounds"),
+                )
+                .decl_name()
+                .clone()
+            }
+        };
+        let allow = name_of(&["allowUnsafeReducibility"]);
+        crate::elab::port_util::with_options_t(
+            m,
+            |opts| crate::data::data::options::set_bool(opts, allow, true),
+            |m| {
+                let single = <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(
+                    unary_pre_def_non_rec.decl_name().as_obj(),
+                    first_name.as_obj(),
+                );
+                let own_all = |p: &PreDefinition| {
+                    lean_types::List::cons(p.decl_name().clone(), lean_types::List::nil())
+                };
+                if single {
                     crate::elab::pre_definition::basic::add_non_rec(
                         m,
                         doc_ctx.clone(),
@@ -192,23 +168,36 @@ pub fn add_pre_defs_from_unary(
                         true,
                         true,
                     )
-                })?;
-                for p in pre_defs_nonrec.iter() {
-                    crate::elab::pre_definition::basic::add_non_rec(
-                        m,
-                        doc_ctx.clone(),
-                        p.clone(),
-                        false,
-                        decl_names.clone(),
-                        cache_proofs,
-                        false,
-                        true,
-                        true,
-                    )?;
+                } else {
+                    crate::elab::info_tree::main::with_enable_info_tree(m, false, |m| {
+                        crate::elab::pre_definition::basic::add_non_rec(
+                            m,
+                            doc_ctx.clone(),
+                            pre_def_non_rec.clone(),
+                            false,
+                            own_all(&pre_def_non_rec),
+                            cache_proofs,
+                            false,
+                            true,
+                            true,
+                        )
+                    })?;
+                    for p in pre_defs_nonrec.iter() {
+                        crate::elab::pre_definition::basic::add_non_rec(
+                            m,
+                            doc_ctx.clone(),
+                            p.clone(),
+                            false,
+                            decl_names.clone(),
+                            cache_proofs,
+                            false,
+                            true,
+                            true,
+                        )?;
+                    }
+                    Ok(())
                 }
-                Ok(())
-            }
-        },
-    )
-    }})
+            },
+        )
+    }
 }

@@ -18,27 +18,19 @@ pub fn find_q<T: Value>(
     level: u8,
 ) -> lean_types::Option<T> {
     use lean_calls::lean::env_extension::find_q;
-    slean_version::if_else_ge_4_37!({
-        find_q(&inst, ext, env, n, mode, level)
-    } else {
-        find_q(inst, ext, env, n, mode, level)
-    })
+
+    find_q(inst, ext, env, n, mode, level)
 }
 
-slean_version::if_ge_4_36! {
-    /// `ext.contains (asyncMode := mode) env n`.
-    pub fn contains<T: Value>(
-        inst: Inhabited<T>,
-        ext: &MapDeclarationExtension<T>,
-        env: LeanEnvironment,
-        n: Name,
-        mode: &AsyncMode,
-    ) -> bool {
-        use lean_calls::lean::env_extension::contains;
-        slean_version::if_else_ge_4_37!({
-            contains(&inst, ext, env, n, mode)
-        } else {
-            contains(inst, ext, env, n, mode)
-        })
-    }
+/// `ext.contains (asyncMode := mode) env n`.
+pub fn contains<T: Value>(
+    inst: Inhabited<T>,
+    ext: &MapDeclarationExtension<T>,
+    env: LeanEnvironment,
+    n: Name,
+    mode: &AsyncMode,
+) -> bool {
+    use lean_calls::lean::env_extension::contains;
+
+    contains(inst, ext, env, n, mode)
 }

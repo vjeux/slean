@@ -9,7 +9,6 @@ pub mod basic;
 pub mod builtin_tactic;
 pub mod bv_decide;
 pub mod cbv;
-pub mod compat_entries;
 pub mod config;
 pub mod config_item;
 pub mod d_simp;

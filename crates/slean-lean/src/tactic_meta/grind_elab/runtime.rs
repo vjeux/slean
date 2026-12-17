@@ -364,15 +364,11 @@ pub fn with_options<R>(
     use lean_types::lean::core_m::{ColdApi, ContextApi};
     let ctx = core_ctx(t).clone();
     let opts0 = ctx.to_cold().options().clone();
-    let options = slean_version::if_else_ge_4_36!({
-        if ctx.is_recording_deps() {
-            crate::env::globals::core_report_violation(opts0)
-        } else {
-            f(opts0)
-        }
+    let options = if ctx.is_recording_deps() {
+        crate::env::globals::core_report_violation(opts0)
     } else {
         f(opts0)
-    });
+    };
     let flags = core_lean::option_flags_of_options(&options);
     let diag = flags & crate::core::rt::core_m::OPTION_FLAG_DIAG != 0;
     if core_lean::kernel_is_diagnostics_enabled(&core(t).env()) != diag {
@@ -383,11 +379,7 @@ pub fn with_options<R>(
     let cold = crate::core::rt::core_m::copy_of(ctx.to_cold())
         .with_options(options)
         .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
-    let cctx = slean_version::if_else_ge_4_36!({
-        ctx.with_to_cold(cold).with_option_flags(flags)
-    } else {
-        ctx.with_to_cold(cold)
-    });
+    let cctx = ctx.with_to_cold(cold).with_option_flags(flags);
     with_core_ctx(t, &cctx, x)
 }
 

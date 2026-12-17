@@ -158,11 +158,7 @@ pub fn saturate_lattice_op(
         > = lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
         DiscrTree::mk(Value::from_obj(root.into_obj()))
     };
-    let mut thms = slean_version::if_else_ge_4_36!({
-        Theorems::mk(empty_tree(), empty_tree())
-    } else {
-        Theorems::mk(empty_tree())
-    });
+    let mut thms = Theorems::mk(empty_tree(), empty_tree());
     for n in rewrites {
         let thm = crate::sym::simp::theorems::mk_theorem_from_decl(super::handles::meta_s(s), n)?;
         thms = crate::sym::simp::theorems::theorems_insert(thms, thm);

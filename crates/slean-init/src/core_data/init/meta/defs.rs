@@ -1207,7 +1207,7 @@ pub fn syntax_get_sep_args(stx: &Syntax) -> LArray<Syntax> {
 /// from v4.36, it is `.node _ Lean.Parser.Command.commentBody #[.atom _ text, _]`.
 pub fn tsyntax_get_doc_string(stx: &TSyntax) -> LString {
     let body = syntax_get_arg(stx.raw(), &Nat::small(1));
-    slean_version::if_else_ge_4_36!({{
+    {
         if let SyntaxView::Node { kind, args, .. } = body.view()
             && *kind == *COMMENT_BODY_KIND.get()
             && args.len() == 2
@@ -1216,17 +1216,7 @@ pub fn tsyntax_get_doc_string(stx: &TSyntax) -> LString {
             return val.clone();
         }
         S_EMPTY.get().clone()
-    }} else {{
-        if let SyntaxView::Atom { val, .. } = body.view() {
-            let s = val.as_str();
-            let mut cut = s.len().saturating_sub(2);
-            while cut > 0 && !s.is_char_boundary(cut) {
-                cut -= 1;
-            }
-            return LString::new(&s[..cut]);
-        }
-        S_EMPTY.get().clone()
-    }})
+    }
 }
 
 // ----- Identifiers and applications -----
@@ -2121,13 +2111,10 @@ mod tests {
             LArray::from_vec(vec![lead, body_435]),
         ));
 
-        slean_version::if_else_ge_4_36!({{
+        {
             assert_eq!(tsyntax_get_doc_string(&stx_436).as_str(), "hello ");
             assert_eq!(tsyntax_get_doc_string(&stx_435).as_str(), "");
-        }} else {{
-            assert_eq!(tsyntax_get_doc_string(&stx_435).as_str(), "hello ");
-            assert_eq!(tsyntax_get_doc_string(&stx_436).as_str(), "");
-        }});
+        };
     }
 }
 

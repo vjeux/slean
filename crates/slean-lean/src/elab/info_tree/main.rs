@@ -601,7 +601,7 @@ pub fn doc_info_format(
 }
 
 /// `ChoiceResolutionInfo.format ctx info`.
-slean_version::if_ge_4_36! {
+
 pub fn choice_resolution_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::ChoiceResolutionInfo,
@@ -620,7 +620,6 @@ pub fn choice_resolution_info_format(
     );
     let f = fapp(fapp(fapp(f, ftext(" (")), fname(kind)), ftext(") @ "));
     fapp(f, format_stx_range(ctx, &stx))
-}
 }
 
 /// `FVarAliasInfo.format info`.
@@ -734,18 +733,10 @@ pub fn info_format(
         V::OfChoiceInfo { i } => Ok(choice_info_format(ctx, i.clone())),
         V::OfDocInfo { i } => Ok(doc_info_format(ctx, i.clone())),
         V::OfDocElabInfo { i } => Ok(doc_elab_info_format(ctx, i.clone())),
-        _ => {
-            slean_version::if_else_ge_4_36!({
-                match info.view() {
-                    V::OfChoiceResolutionInfo { i } => {
-                        Ok(choice_resolution_info_format(ctx, i.clone()))
-                    }
-                    _ => unreachable!("Info has eighteen constructors"),
-                }
-            } else {
-                unreachable!("Info has seventeen constructors")
-            })
-        }
+        _ => match info.view() {
+            V::OfChoiceResolutionInfo { i } => Ok(choice_resolution_info_format(ctx, i.clone())),
+            _ => unreachable!("Info has eighteen constructors"),
+        },
     }
 }
 
@@ -1281,14 +1272,10 @@ pub(crate) fn meta_state_with_mctx(
         mctx,
         // `{}`; v4.37's caches are typed (a BudgetedCache, the SynthInstanceCache, the unfold cache):
         // its `Inhabited` default there.
-        slean_version::if_else_ge_4_37!({
-            lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT // lean-calls: spec 036 FR4 (v4.37 empty cache)
-                .get()
-                .clone()
-        } else {{
+        {
             use lean_types::lean::meta::basic::{Cache, CacheApi as _};
             Cache::mk(empty(), empty(), empty(), empty(), empty(), empty())
-        }}),
+        },
         lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(
             crate::lean_globals::lean::expr::INST_EMPTY_COLLECTION_F_VAR_ID_SET
                 .get()
@@ -1608,23 +1595,13 @@ pub(crate) mod run_core_m_imports {
         f: lean_obj::Obj,
         x: lean_obj::Obj,
     ) -> lean_obj::closure::Closure {
-        slean_version::if_else_ge_4_36!({
-            {
-                lean_obj::import! {
-                    pap fn p(f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure =
-                        "l_Lean_Core_withOptionsUnrestricted___redArg___boxed" / 5;
-                }
-                p(f, x)
+        {
+            lean_obj::import! {
+                pap fn p(f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure =
+                    "l_Lean_Core_withOptionsUnrestricted___redArg___boxed" / 5;
             }
-        } else {
-            {
-                lean_obj::import! {
-                    pap fn p(alpha: lean_obj::Obj, f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure =
-                        "l_Lean_Core_instMonadWithOptionsCoreM___lam__0___boxed" / 6;
-                }
-                p(lean_obj::Obj::boxed(0), f, x)
-            }
-        })
+            p(f, x)
+        }
     }
 }
 
@@ -1693,21 +1670,19 @@ pub fn context_info_run_core_m(
     );
     let empty_cache_map =
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
-    let recorded_deps: lean_obj::Obj = slean_version::if_else_ge_4_36!({
-        {
-            lean_types::compat::recorded_deps_mk(
-                lean_obj::LArray::new(),
-                crate::lean_globals::lean::data::options::EMPTY.get().clone(),
-                lean_obj::LArray::new(),
-                Nat::from_u64(0),
-                Nat::from_u64(0),
-                Nat::from_u64(0),
-            )
-            .into_obj()
-        }
-    } else {
-        lean_obj::Obj::boxed(0)
-    });
+    let recorded_deps: lean_obj::Obj = {
+        lean_types::compat::recorded_deps_mk(
+            lean_obj::LArray::new(),
+            crate::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone(),
+            lean_obj::LArray::new(),
+            Nat::from_u64(0),
+            Nat::from_u64(0),
+            Nat::from_u64(0),
+        )
+        .into_obj()
+    };
     let st = lean_types::compat::core_state_mk(
         env,
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE.get().add(&Nat::from_u64(1)),

@@ -1849,16 +1849,9 @@ pub fn elab_infer_instance_as(
     // `withExporting <| isDefEqGuarded type expectedType`.
     // version-diff 4.33..4.34 (V4_34): v4.33 has no `exposeAux` and makes no such check.
     let et = expected_type.clone();
-    let exposed = slean_version::if_else_ge_4_34!({
-        meta_with_exporting(m.inner_mut(), move |mm| {
-            crate::meta::basic_misc::exports::is_def_eq_guarded(mm, ty, et)
-        })?
-    } else {
-        {
-            let _ = (ty, et);
-            false
-        }
-    });
+    let exposed = meta_with_exporting(m.inner_mut(), move |mm| {
+        crate::meta::basic_misc::exports::is_def_eq_guarded(mm, ty, et)
+    })?;
     let inst = crate::meta::wrap_instance::exports::wrap_instance(
         m.inner_mut(),
         inst,

@@ -2508,7 +2508,10 @@ fn c_app(
     f: lean_types::init::prelude::Name,
     args: Vec<lean_types::init::prelude::TSyntax>,
 ) -> lean_types::init::prelude::TSyntax {
-    slean_init::core_data::init::meta::defs::syntax_mk_c_app(f, lean_obj::Value::into_obj(LArray::from_vec(args)))
+    slean_init::core_data::init::meta::defs::syntax_mk_c_app(
+        f,
+        lean_obj::Value::into_obj(LArray::from_vec(args)),
+    )
 }
 
 fn str_lit(s: &LString) -> lean_types::init::prelude::TSyntax {

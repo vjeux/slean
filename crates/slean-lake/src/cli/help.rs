@@ -1211,16 +1211,12 @@ pub fn help(cmd: &LString) -> LString {
         "serve" => &HELP_SERVE,
         "env" => &HELP_ENV,
         "exe" | "exec" => &HELP_EXE,
-        "samply" => slean_version::if_else_ge_4_36!({
-            {
-                lean_obj::global! {
-                    pub static HELP_SAMPLY: LString = "l___private_Lake_CLI_Help_0__Lake_helpSamply";
-                }
-                &HELP_SAMPLY
+        "samply" => {
+            lean_obj::global! {
+                pub static HELP_SAMPLY: LString = "l___private_Lake_CLI_Help_0__Lake_helpSamply";
             }
-        } else {
-            &USAGE
-        }),
+            &HELP_SAMPLY
+        }
         "lean" => &HELP_LEAN,
         "translate-config" => &HELP_TRANSLATE_CONFIG,
         _ => &USAGE,

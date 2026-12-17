@@ -459,22 +459,14 @@ pub mod mutual {
     /// depth is logarithmic in the number of functions; up to three functions it is the same
     /// `t₁ ⊕' t₂ ⊕' t₃` as the right-nested chain of v4.36.
     pub fn pack_type(m: &mut MetaM<'_>, ds: &[Expr]) -> R<Expr> {
-        slean_version::if_else_ge_4_37!({{
-            if ds.len() <= 1 {
-                return Ok(ds.first().cloned().unwrap_or_else(default_expr));
-            }
-            let k = num_left(ds.len());
-            let l = pack_type(m, &ds[..k])?;
-            let r = pack_type(m, &ds[k..])?;
-            crate::meta::app_builder::mk_app_m(m, N_PSUM.get(), &[l, r])
-        }} else {{
+        {
             let (last, rest) = ds.split_last().expect("Mutual.packType: an empty array");
             let mut r = last.clone();
             for d in rest.iter().rev() {
                 r = crate::meta::app_builder::mk_app_m(m, N_PSUM.get(), &[d.clone(), r])?;
             }
             Ok(r)
-        }})
+        }
     }
 
     /// `numLeft n` (private, v4.37): the number of functions in the left subtree of a tree of
@@ -497,16 +489,11 @@ pub mod mutual {
                         m!("Mutual.unpackType: Expected PSum type, got ", ty.clone()),
                     );
                 };
-                slean_version::if_else_ge_4_37!({{
-                    let k = num_left(n);
-                    let mut r = unpack_type(m, k, &ab[0])?;
-                    r.extend(unpack_type(m, n - k, &ab[1])?);
-                    Ok(r)
-                }} else {{
+                {
                     let mut r = vec![ab[0].clone()];
                     r.extend(unpack_type(m, n - 1, &ab[1])?);
                     Ok(r)
-                }})
+                }
             }
         }
     }
@@ -554,57 +541,12 @@ pub mod mutual {
                 ))
             }
         }
-        slean_version::if_else_ge_4_37!({{
-            let _ = go;
-            if num_funcs <= 1 {
-                return Ok(arg.clone());
-            }
-            let t = whnf_d(m, domain.clone())?;
-            let f = t.get_app_fn().clone();
-            let args = t.get_app_args();
-            if args.len() != 2 {
-                return Ok(panic_expr(
-                    "Lean.Meta.ArgsPacker.Mutual.pack",
-                    283,
-                    4,
-                    "assertion violation: args.size == 2\n    ",
-                ));
-            }
-            let k = num_left(num_funcs);
-            if fidx < k {
-                let r = pack(m, k, &args[0], fidx, arg)?;
-                Ok(app_n(
-                    konst(N_PSUM_INL.get(), const_levels(&f)),
-                    &[args[0].clone(), args[1].clone(), r],
-                ))
-            } else {
-                let r = pack(m, num_funcs - k, &args[1], fidx - k, arg)?;
-                Ok(app_n(
-                    konst(N_PSUM_INR.get(), const_levels(&f)),
-                    &[args[0].clone(), args[1].clone(), r],
-                ))
-            }
-        }} else {{
-            go(m, num_funcs, fidx, arg, 0, domain)
-        }})
+        { go(m, num_funcs, fidx, arg, 0, domain) }
     }
 
     /// `Mutual.unpack numFuncs expr`.
     pub fn unpack(num_funcs: usize, expr: &Expr) -> Option<(usize, Expr)> {
-        slean_version::if_else_ge_4_37!({{
-            if num_funcs <= 1 {
-                return Some((0, expr.clone()));
-            }
-            let k = num_left(num_funcs);
-            if crate::data::vocab::expr::is_app_of_arity(expr, N_PSUM_INL.get(), Nat::small(3)) {
-                unpack(k, &expr.get_app_args()[2])
-            } else if crate::data::vocab::expr::is_app_of_arity(expr, N_PSUM_INR.get(), Nat::small(3)) {
-                let (funidx, e) = unpack(num_funcs - k, &expr.get_app_args()[2])?;
-                Some((k + funidx, e))
-            } else {
-                None
-            }
-        }} else {{
+        {
             let mut funidx = 0;
             let mut e = expr.clone();
             while funidx + 1 < num_funcs {
@@ -623,7 +565,7 @@ pub mod mutual {
                 }
             }
             Some((funidx, e))
-        }})
+        }
     }
 
     /// `Mutual.mkCodomain types x`.
@@ -664,12 +606,7 @@ pub mod mutual {
                 Ok(instantiate1(&binding_body(&types[i]), x))
             }
         }
-        slean_version::if_else_ge_4_37!({{
-            let _ = go;
-            go_balanced(m, &u, types, x)
-        }} else {{
-            go(m, types, &u, x, 0)
-        }})
+        { go(m, types, &u, x, 0) }
     }
 
     /// v4.37's `mkCodomain.go u types x`: the case splits follow the balanced `PSum` tree.
@@ -792,11 +729,7 @@ pub mod mutual {
     /// `casesOn x codomain alts` (private). From v4.37 on, the case splits follow the balanced `PSum`
     /// tree.
     fn cases_on(m: &mut MetaM<'_>, x: &Expr, codomain: &Expr, alts: &[Expr]) -> R<Expr> {
-        slean_version::if_else_ge_4_37!({
-            cases_on_balanced(m, x, codomain, alts)
-        } else {
-            cases_on_chain(m, x, codomain, alts)
-        })
+        cases_on_chain(m, x, codomain, alts)
     }
 
     /// v4.37's `casesOn x codomain alts`: `PSum.casesOn` on `x`, each half of `alts` in a branch.
@@ -989,28 +922,14 @@ pub fn uncurry_with_type(
     mutual::uncurry_with_type(m, result_type, &un)
 }
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `ArgsPacker.uncurryND argsPacker es`: v4.37's compiled original (held there: v4.37 packs
-        /// the functions' arguments in a balanced tree of `PSum`s).
-        fn uncurry_nd_v437(m: &mut MetaM<'_>, args_packer0: &lean_types::lean::meta::args_packer::basic::ArgsPacker, es1: &LArray<Expr>) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_ArgsPacker_uncurryND"(args_packer0, es1, m..4);
-    }
-}
-
 /// `ArgsPacker.uncurryND argsPacker es`.
 pub fn uncurry_nd(m: &mut MetaM<'_>, vn: &[Vec<Name>], es: &[Expr]) -> R<Expr> {
     // v4.37 packs the arguments in a balanced tree of `PSum`s (Lean/Meta/ArgsPacker.lean): every
     // ArgsPacker port is held there, and Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({{
-        use lean_types::lean::meta::args_packer::basic::{ArgsPacker, ArgsPackerApi as _};
-        let var_namess: LArray<LArray<Name>> =
-            LArray::from_vec(vn.iter().map(|ns| LArray::from_vec(ns.clone())).collect());
-        let ap = ArgsPacker::mk(var_namess);
-        uncurry_nd_v437(m, &ap, &LArray::from_vec(es.to_vec()))
-    }} else {{
+    {
         let un = zip_unary_uncurry(m, vn, es)?;
         mutual::uncurry_nd(m, &un)
-    }})
+    }
 }
 
 /// `ArgsPacker.curryProj argsPacker e i`.

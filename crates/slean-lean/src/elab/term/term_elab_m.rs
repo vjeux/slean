@@ -249,18 +249,11 @@ pub fn mk_no_implicit_lambda_annotation(r#type: Expr) -> Expr {
 /// `withoutCheckDeprecated x`: up to v4.36 the term context's `checkDeprecated := false`; v4.37
 /// moved the switch to Core's context, `checkDeprecated := .none` (Lean/Elab/Term/TermElabM.lean).
 pub fn without_check_deprecated<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> T) -> T {
-    slean_version::if_else_ge_4_37!({{
-        use lean_types::lean::core_m::ContextApi as _;
-        crate::elab::port_util::with_core_ctx_t(
-            m,
-            |ctx| ctx.with_check_deprecated(lean_types::lean::core_m::DeprecationCheck::None),
-            x,
-        )
-    }} else {{
+    {
         use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
         let ctx = m.ctx().clone().with_check_deprecated(false);
         m.with_ctx(&ctx, x)
-    }})
+    }
 }
 
 /// `saveContext`: the parts of the context `withSavedContext` restores.
@@ -271,29 +264,15 @@ pub fn save_context(m: &mut TermM<'_>) -> TermResult<SavedContext> {
     let options = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
     let level_names = m.with_state(|s| s.level_names().clone());
     // v4.37 also saves Core's `checkDeprecated` (Lean/Elab/Term/TermElabM.lean's `saveContext`).
-    Ok(slean_version::if_else_ge_4_37!({{
-        use lean_types::lean::core_m::ContextApi as _;
-        SavedContext::mk(
-            ctx.decl_name_q().clone(),
-            options,
-            cold.open_decls().clone(),
-            ctx.macro_stack().clone(),
-            ctx.err_to_sorry(),
-            level_names,
-            ctx.fixed_term_elabs().clone(),
-            m.inner().inner().ctx().check_deprecated(),
-        )
-    }} else {
-        SavedContext::mk(
-            ctx.decl_name_q().clone(),
-            options,
-            cold.open_decls().clone(),
-            ctx.macro_stack().clone(),
-            ctx.err_to_sorry(),
-            level_names,
-            ctx.fixed_term_elabs().clone(),
-        )
-    }))
+    Ok(SavedContext::mk(
+        ctx.decl_name_q().clone(),
+        options,
+        cold.open_decls().clone(),
+        ctx.macro_stack().clone(),
+        ctx.err_to_sorry(),
+        level_names,
+        ctx.fixed_term_elabs().clone(),
+    ))
 }
 
 /// `tryPostpone`: throws `Exception.postpone` when the context allows postponing.
@@ -424,7 +403,7 @@ pub fn mk_term_info(
     if let Some(mvar_id) = is_tactic_or_postponed_hole_q(m, &e)?.get() {
         // version-diff 4.34..4.35 (V4_35): before v4.35 the hole is returned even when a nested
         // elaboration emitted it already.
-        if slean_version::if_else_ge_4_35!({ !has_info_hole_for(m, mvar_id)? } else { true }) {
+        if !has_info_hole_for(m, mvar_id)? {
             return Ok(lean_types::init::core::Sum::inr(mvar_id.clone()));
         }
     }
@@ -602,11 +581,7 @@ pub(crate) fn with_saved_context_r<T>(
         .with_open_decls(saved_ctx.open_decls().clone());
     let core = lean_types::compat::core_ctx_with_option_flags(core.with_to_cold(cold), flags);
     // v4.37 also restores Core's `checkDeprecated` (Lean/Elab/Term/TermElabM.lean's `withSavedContext`).
-    let core = slean_version::if_else_ge_4_37!({
-        core.with_check_deprecated(saved_ctx.check_deprecated())
-    } else {
-        core
-    });
+    let core = core;
     let level_names = saved_ctx.level_names().clone();
     m.with_ctx(&term_ctx, |m| {
         with_core_ctx(m, &core, |m| with_level_names_r(m, level_names, x))
@@ -1706,35 +1681,18 @@ pub fn check_deprecated_core(
 ) -> TermResult<()> {
     // v4.37 passes a hint instead (`.ident` for `allowSuggestion := true`, `.none` for `false`, as
     // its `mkConst` does), reads `inPattern` and Core's `checkDeprecated`: held there.
-    slean_version::if_else_ge_4_37!({{
-        use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
-        let hint = if allow_suggestion {
-            DeprecationHint::ident()
-        } else {
-            DeprecationHint::none()
-        };
-        lean_calls::lean::elab::term::term_elab_m::check_deprecated_core(m, const_name, hint) // lean-calls: spec 036 FR4 (v4.37 held)
-            .map(|_| ())
-    }} else {{
+    {
         if m.ctx().check_deprecated() {
-            slean_version::if_else_ge_4_35!({
+            {
                 lean_calls::lean::linter::deprecated::check_deprecated(
                     m.inner_mut(),
                     const_name,
                     allow_suggestion,
                 )?;
-            } else {
-                {
-                    let _ = allow_suggestion;
-                    lean_calls::lean::linter::deprecated::check_deprecated( // lean-calls: <= v4.34 arity (spec 036 FR4)
-                        m.inner_mut(),
-                        const_name,
-                    )?;
-                }
-            });
+            }
         }
         Ok(())
-    }})
+    }
 }
 
 /// `<= v4.34` trampoline for `Lean.Elab.Term.checkDeprecatedCore` (no `allowSuggestion`; spec 036 FR4).
@@ -4368,13 +4326,6 @@ pub fn mk_coe(
     )
 }
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `applyAttributesCore declName attrs applicationTime?` (private): v4.37's compiled original.
-        fn apply_attributes_core_v437(m: &mut TermM<'_>, decl_name0: Name, attrs1: LArray<lean_types::lean::elab::attributes::Attribute>, application_time_q2: LOption<lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_applyAttributesCore"(decl_name0, attrs1, application_time_q2, m..6);
-    }
-}
-
 /// `applyAttributesCore declName attrs applicationTime?` (private in Lean): each attribute applied
 /// to `declName` (only those of the given application time, when one is given), with its info
 /// node, trace node and logged errors.
@@ -4388,65 +4339,63 @@ pub fn apply_attributes_core(
 ) -> TermResult<()> {
     // Held on v4.37 (deprecated declarations and automation attributes are checked there): Rust
     // callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        apply_attributes_core_v437(m, decl_name, attrs, application_time_q).map(|_| ())
-    } else {{
-    use lean_obj::closure::Closure;
-    use lean_types::monad::TermFamily;
-    let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-    let anonymous = <Name as lean_types::init::prelude::NameApi>::anonymous();
-    let is_anonymous =
-        lean_containers::name::quick_cmp(&decl_name, &anonymous) == std::cmp::Ordering::Equal;
-    type Attribute = lean_types::lean::elab::attributes::Attribute;
-    type Time = LOption<lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>>;
-    let caps = vec![
-        decl_name.into_obj(),
-        attrs.into_obj(),
-        application_time_q.into_obj(),
-    ];
-    let x = Closure::from_monadic_fn_with::<TermFamily>(caps, 0, move |m, caps, _args| {
-        if is_anonymous {
-            return Ok(Obj::boxed(0));
-        }
-        let body =
-            Closure::from_monadic_fn_with::<TermFamily>(caps.to_vec(), 0, |m, caps, _args| {
-                (|| -> TermResult<()> {
-                    use lean_types::lean::elab::attributes::AttributeApi as _;
-                    let dn = Name::cast_ref(&caps[0]);
-                    for attr in LArray::<Attribute>::cast_ref(&caps[1]).iter() {
-                        let exporting = attr.kind() as u8
-                            != lean_types::lean::attributes::AttributeKind::Local as u8
-                            && !crate::core::private_name::is_private_name(dn);
-                        let k = Closure::from_monadic_fn_with::<TermFamily>(
-                            vec![caps[0].clone(), attr.clone().into_obj(), caps[2].clone()],
-                            0,
-                            |m, caps, _args| {
-                                apply_attribute(
-                                    m,
-                                    Name::cast_ref(&caps[0]),
-                                    Attribute::cast_ref(&caps[1]),
-                                    Time::cast_ref(&caps[2]),
-                                )
-                                .map(|()| Obj::boxed(0))
-                                .map_err(|e| e.into_obj())
-                            },
-                        );
-                        with_exporting(m, k.into_obj(), exporting)?;
-                    }
-                    Ok(())
-                })()
-                .map(|()| Obj::boxed(0))
+    {
+        use lean_obj::closure::Closure;
+        use lean_types::monad::TermFamily;
+        let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
+        let anonymous = <Name as lean_types::init::prelude::NameApi>::anonymous();
+        let is_anonymous =
+            lean_containers::name::quick_cmp(&decl_name, &anonymous) == std::cmp::Ordering::Equal;
+        type Attribute = lean_types::lean::elab::attributes::Attribute;
+        type Time =
+            LOption<lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>>;
+        let caps = vec![
+            decl_name.into_obj(),
+            attrs.into_obj(),
+            application_time_q.into_obj(),
+        ];
+        let x = Closure::from_monadic_fn_with::<TermFamily>(caps, 0, move |m, caps, _args| {
+            if is_anonymous {
+                return Ok(Obj::boxed(0));
+            }
+            let body =
+                Closure::from_monadic_fn_with::<TermFamily>(caps.to_vec(), 0, |m, caps, _args| {
+                    (|| -> TermResult<()> {
+                        use lean_types::lean::elab::attributes::AttributeApi as _;
+                        let dn = Name::cast_ref(&caps[0]);
+                        for attr in LArray::<Attribute>::cast_ref(&caps[1]).iter() {
+                            let exporting = attr.kind() as u8
+                                != lean_types::lean::attributes::AttributeKind::Local as u8
+                                && !crate::core::private_name::is_private_name(dn);
+                            let k = Closure::from_monadic_fn_with::<TermFamily>(
+                                vec![caps[0].clone(), attr.clone().into_obj(), caps[2].clone()],
+                                0,
+                                |m, caps, _args| {
+                                    apply_attribute(
+                                        m,
+                                        Name::cast_ref(&caps[0]),
+                                        Attribute::cast_ref(&caps[1]),
+                                        Time::cast_ref(&caps[2]),
+                                    )
+                                    .map(|()| Obj::boxed(0))
+                                    .map_err(|e| e.into_obj())
+                                },
+                            );
+                            with_exporting(m, k.into_obj(), exporting)?;
+                        }
+                        Ok(())
+                    })()
+                    .map(|()| Obj::boxed(0))
+                    .map_err(|e| e.into_obj())
+                });
+            with_decl_name(m, Name::from_obj(caps[0].clone()), body.into_obj())
                 .map_err(|e| e.into_obj())
-            });
-        with_decl_name(m, Name::from_obj(caps[0].clone()), body.into_obj())
-            .map_err(|e| e.into_obj())
-    });
-    profileit_term(m, "attribute application", &opts, x.into_obj(), anonymous)?;
-    Ok(())
-    }})
+        });
+        profileit_term(m, "attribute application", &opts, x.into_obj(), anonymous)?;
+        Ok(())
+    }
 }
 
-slean_version::if_lt_4_37! {
 /// One attribute of `applyAttributesCore`: `withTraceNode`, `withRef attr.stx` and `withLogging`
 /// around the attribute's `add`.
 fn apply_attribute(
@@ -4514,9 +4463,7 @@ fn apply_attribute(
         "",
     )
 }
-}
 
-slean_version::if_lt_4_37! {
 /// The attribute implementation's `add`, under an info node when info trees are enabled.
 fn run_attribute(
     m: &mut TermM<'_>,
@@ -4535,16 +4482,16 @@ fn run_attribute(
         use lean_types::lean::core_m::StateApi as _;
         s.env().clone()
     });
-    let attr_impl = match crate::env::attributes::get_attribute_impl(env, attr.name().clone()).view()
-    {
-        ExceptView::Error { a0 } => {
-            use lean_types::init::data::format::basic::{Format, FormatApi};
-            let msg = crate::data::vocab::message::message_of_format(Format::text(a0.clone()));
-            crate::elab::term::term_elab_m::throw_error_spec(m, msg)?;
-            unreachable!("throwError returns no value")
-        }
-        ExceptView::Ok { a0 } => a0.clone(),
-    };
+    let attr_impl =
+        match crate::env::attributes::get_attribute_impl(env, attr.name().clone()).view() {
+            ExceptView::Error { a0 } => {
+                use lean_types::init::data::format::basic::{Format, FormatApi};
+                let msg = crate::data::vocab::message::message_of_format(Format::text(a0.clone()));
+                crate::elab::term::term_elab_m::throw_error_spec(m, msg)?;
+                unreachable!("throwError returns no value")
+            }
+            ExceptView::Ok { a0 } => a0.clone(),
+        };
     let core = attr_impl.to_attribute_impl_core().clone();
     if let Some(t) = application_time_q.get() {
         if lean_types::BoxedApi::get(t) as u8 != core.application_time() as u8 {
@@ -4596,7 +4543,6 @@ fn run_attribute(
             Ok(Info::of_command_info(ci))
         },
     )
-}
 }
 
 mod inlay_hint_paps {
@@ -4784,14 +4730,6 @@ pub fn inst_monad_backtrack_restore_state(m: &mut TermM<'_>, b: Obj) -> TermResu
     Ok(Obj::boxed(0))
 }
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `elabTermAux expectedType? catchExPostpone implicitLambda stx` (private): v4.37's compiled
-        /// original (its port is held there).
-        fn elab_term_aux_v437(m: &mut lean_types::monad::TermM<'_>, expected_type_q0: LOption<Expr>, catch_ex_postpone1: bool, implicit_lambda2: bool, stx3: Syntax) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_elabTermAux"(expected_type_q0, catch_ex_postpone1, implicit_lambda2, stx3, m..6);
-    }
-}
-
 /// `elabTermAux expectedType? catchExPostpone implicitLambda stx` (private in Lean): one step of
 /// term elaboration in a fresh macro scope: a macro expanded (and its result elaborated), an
 /// implicit lambda introduced, the elaboration postponed, or the term elaborators tried.
@@ -4805,245 +4743,264 @@ pub fn elab_term_aux(
     // version-diff 4.33..4.34 (V4_34): before v4.34 `checkDeprecated` cannot be false, so the check
     // always runs, as there.
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        elab_term_aux_v437(m, expected_type_q, catch_ex_postpone, implicit_lambda, stx)
-    } else {{
-    use lean_types::init::prelude::SyntaxView;
-    use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::elab::term::term_elab_m::{ContextApi as _, UseImplicitLambdaResultView};
-    if matches!(stx.view(), SyntaxView::Missing) {
-        return mk_synthetic_sorry_for(m, expected_type_q);
-    }
-    with_fresh_macro_scope_r(m, |m| {
-        with_inc_rec_depth(m, |m| {
-            let cls = ELAB_STEP.get();
-            // built only when a trace option is set: the node reads it only then
-            let has_trace = {
-                use crate::core::rt::core_m::CoreOps as _;
-                crate::core::rt::trace::TraceM::trace_core(m)
-                    .options()
-                    .has_trace()
-            };
-            let tag = has_trace.then(|| {
-                lean_calls::init::data::to_string::name::to_string(
-                    lean_calls::init::prelude::get_kind(stx.clone()),
-                    true,
-                )
-            });
-            let (et_msg, stx_msg) = (expected_type_q.clone(), stx.clone());
-            let msg = move |_: &mut TermM<'_>, _: &TermResult<Expr>| {
-                let et = match et_msg.get() {
-                    Some(e) => crate::data::vocab::message_format::of_expr_port(e.clone()),
-                    None => crate::data::vocab::message_format::string_to_message_data_port(
-                        LString::new("<not-available>"),
-                    ),
+    {
+        use lean_types::init::prelude::SyntaxView;
+        use lean_types::lean::core_m::StateApi as _;
+        use lean_types::lean::elab::term::term_elab_m::{
+            ContextApi as _, UseImplicitLambdaResultView,
+        };
+        if matches!(stx.view(), SyntaxView::Missing) {
+            return mk_synthetic_sorry_for(m, expected_type_q);
+        }
+        with_fresh_macro_scope_r(m, |m| {
+            with_inc_rec_depth(m, |m| {
+                let cls = ELAB_STEP.get();
+                // built only when a trace option is set: the node reads it only then
+                let has_trace = {
+                    use crate::core::rt::core_m::CoreOps as _;
+                    crate::core::rt::trace::TraceM::trace_core(m)
+                        .options()
+                        .has_trace()
                 };
-                let t = |s: &str| {
-                    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-                };
-                Ok(MessageData::compose(
-                    MessageData::compose(
-                        MessageData::compose(t("expected type: "), et),
-                        t(", term\n"),
-                    ),
-                    crate::data::vocab::message_format::of_syntax(stx_msg),
-                ))
-            };
-            let body = |m: &mut TermM<'_>| -> TermResult<Expr> {
-                crate::env::core_m_ops::check_system(
-                    m.inner_mut().inner_mut(),
-                    LString::new("elaborator"),
-                )?;
-                if m.ctx().check_deprecated() {
-                    let ms = m.ctx().macro_stack().clone();
-                    let env = m.inner().inner().with_state(|s| s.env().clone());
-                    crate::elab::deprecated_syntax::check_deprecated_syntax_with(
-                        env,
-                        &stx,
-                        &ms,
-                        |r, msg| {
-                            crate::core::rt::log::log_lint_if(
-                                m,
-                                crate::lean_globals::lean::elab::deprecated_syntax::SYNTAX.get(),
-                                r,
-                                msg,
-                            )
-                        },
-                    )?;
-                }
-                let env = m.inner().inner().with_state(|s| s.env().clone());
-                let act = Closure::from_fn_with(
-                    vec![env.into_obj(), stx.clone().into_obj()],
-                    2,
-                    |caps, a| {
-                        use lean_types::init::prelude::{Context, State};
-                        crate::elab::util::expand_macro_impl_q(
-                            Value::from_obj(caps[0].clone()),
-                            Syntax::from_obj(caps[1].clone()),
-                            &Context::from_obj(a[0].clone()),
-                            State::from_obj(a[1].clone()),
+                let tag = has_trace.then(|| {
+                    lean_calls::init::data::to_string::name::to_string(
+                        lean_calls::init::prelude::get_kind(stx.clone()),
+                        true,
+                    )
+                });
+                let (et_msg, stx_msg) = (expected_type_q.clone(), stx.clone());
+                let msg = move |_: &mut TermM<'_>, _: &TermResult<Expr>| {
+                    let et = match et_msg.get() {
+                        Some(e) => crate::data::vocab::message_format::of_expr_port(e.clone()),
+                        None => crate::data::vocab::message_format::string_to_message_data_port(
+                            LString::new("<not-available>"),
+                        ),
+                    };
+                    let t = |s: &str| {
+                        crate::data::vocab::message_format::string_to_message_data_port(
+                            LString::new(s),
                         )
-                        .into_obj()
-                    },
-                );
-                let expanded = crate::elab::util::lift_macro_m(m, &act.into_obj())?;
-                type Expansion = lean_types::Prod<
-                    Name,
-                    lean_types::init::prelude::Except<lean_types::init::prelude::Exception, Syntax>,
-                >;
-                let result = match LOption::<Expansion>::from_obj(expanded).get().cloned() {
-                    Some(p) => {
-                        use lean_types::ProdApi as _;
-                        let (decl, stx_new_q) = (p.fst().clone(), p.snd().clone());
-                        // `liftMacroM <| liftExcept stxNew?`
-                        let act =
-                            Closure::from_fn_with(vec![stx_new_q.into_obj()], 2, |caps, a| {
-                                use lean_types::init::prelude::{
-                                    ExceptView, ResultApi as _, State,
-                                };
-                                let st = State::from_obj(a[1].clone());
-                                let stx_new_q =
-                                    lean_types::init::prelude::Except::<
+                    };
+                    Ok(MessageData::compose(
+                        MessageData::compose(
+                            MessageData::compose(t("expected type: "), et),
+                            t(", term\n"),
+                        ),
+                        crate::data::vocab::message_format::of_syntax(stx_msg),
+                    ))
+                };
+                let body = |m: &mut TermM<'_>| -> TermResult<Expr> {
+                    crate::env::core_m_ops::check_system(
+                        m.inner_mut().inner_mut(),
+                        LString::new("elaborator"),
+                    )?;
+                    if m.ctx().check_deprecated() {
+                        let ms = m.ctx().macro_stack().clone();
+                        let env = m.inner().inner().with_state(|s| s.env().clone());
+                        crate::elab::deprecated_syntax::check_deprecated_syntax_with(
+                            env,
+                            &stx,
+                            &ms,
+                            |r, msg| {
+                                crate::core::rt::log::log_lint_if(
+                                    m,
+                                    crate::lean_globals::lean::elab::deprecated_syntax::SYNTAX
+                                        .get(),
+                                    r,
+                                    msg,
+                                )
+                            },
+                        )?;
+                    }
+                    let env = m.inner().inner().with_state(|s| s.env().clone());
+                    let act = Closure::from_fn_with(
+                        vec![env.into_obj(), stx.clone().into_obj()],
+                        2,
+                        |caps, a| {
+                            use lean_types::init::prelude::{Context, State};
+                            crate::elab::util::expand_macro_impl_q(
+                                Value::from_obj(caps[0].clone()),
+                                Syntax::from_obj(caps[1].clone()),
+                                &Context::from_obj(a[0].clone()),
+                                State::from_obj(a[1].clone()),
+                            )
+                            .into_obj()
+                        },
+                    );
+                    let expanded = crate::elab::util::lift_macro_m(m, &act.into_obj())?;
+                    type Expansion = lean_types::Prod<
+                        Name,
+                        lean_types::init::prelude::Except<
+                            lean_types::init::prelude::Exception,
+                            Syntax,
+                        >,
+                    >;
+                    let result = match LOption::<Expansion>::from_obj(expanded).get().cloned() {
+                        Some(p) => {
+                            use lean_types::ProdApi as _;
+                            let (decl, stx_new_q) = (p.fst().clone(), p.snd().clone());
+                            // `liftMacroM <| liftExcept stxNew?`
+                            let act =
+                                Closure::from_fn_with(vec![stx_new_q.into_obj()], 2, |caps, a| {
+                                    use lean_types::init::prelude::{
+                                        ExceptView, ResultApi as _, State,
+                                    };
+                                    let st = State::from_obj(a[1].clone());
+                                    let stx_new_q = lean_types::init::prelude::Except::<
                                         lean_types::init::prelude::Exception,
                                         Syntax,
-                                    >::cast_ref(&caps[0]);
-                                match stx_new_q.view() {
-                                    ExceptView::Ok { a0 } => {
-                                        lean_types::init::prelude::Result::<
-                                            lean_types::init::prelude::Exception,
-                                            State,
-                                            Syntax,
-                                        >::ok(a0.clone(), st)
-                                        .into_obj()
-                                    }
-                                    ExceptView::Error { a0 } => {
-                                        lean_types::init::prelude::Result::<
-                                            lean_types::init::prelude::Exception,
-                                            State,
-                                            Syntax,
-                                        >::error(
-                                            a0.clone(), st
-                                        )
-                                        .into_obj()
-                                    }
-                                    _ => unreachable!("Except has two constructors"),
-                                }
-                            });
-                        let stx_new =
-                            Syntax::from_obj(crate::elab::util::lift_macro_m(m, &act.into_obj())?);
-                        let caps = vec![
-                            stx.clone().into_obj(),
-                            stx_new.into_obj(),
-                            expected_type_q.clone().into_obj(),
-                        ];
-                        let inner = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
-                            caps,
-                            0,
-                            move |m, caps, _| {
-                                let (s_before, s_new) = (
-                                    Syntax::from_obj(caps[0].clone()),
-                                    Syntax::from_obj(caps[1].clone()),
-                                );
-                                let x =
-                                    Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
-                                        vec![caps[1].clone(), caps[2].clone()],
-                                        0,
-                                        move |m, caps, _| {
-                                            let s_new2 = Syntax::from_obj(caps[0].clone());
-                                            with_ref(m, &s_new2.clone(), |m| {
-                                                elab_term_aux(
-                                                    m,
-                                                    LOption::<Expr>::from_obj(caps[1].clone()),
-                                                    catch_ex_postpone,
-                                                    implicit_lambda,
-                                                    s_new2.clone(),
-                                                )
-                                            })
-                                            .map(Value::into_obj)
-                                            .map_err(|e| e.into_obj())
-                                        },
+                                    >::cast_ref(
+                                        &caps[0]
                                     );
-                                with_macro_expansion(m, s_before, s_new, x.into_obj())
-                                    .map_err(|e| e.into_obj())
-                            },
-                        );
-                        with_term_info_context_prime(
-                            m,
-                            decl,
-                            stx.clone(),
-                            inner.into_obj(),
-                            expected_type_q.clone(),
-                            LOption::none(),
-                            false,
-                            false,
-                        )?
-                    }
-                    None => {
-                        let use_implicit = if implicit_lambda && m.ctx().implicit_lambda() {
-                            Some(use_implicit_lambda(
+                                    match stx_new_q.view() {
+                                        ExceptView::Ok { a0 } => {
+                                            lean_types::init::prelude::Result::<
+                                                lean_types::init::prelude::Exception,
+                                                State,
+                                                Syntax,
+                                            >::ok(
+                                                a0.clone(), st
+                                            )
+                                            .into_obj()
+                                        }
+                                        ExceptView::Error { a0 } => {
+                                            lean_types::init::prelude::Result::<
+                                                lean_types::init::prelude::Exception,
+                                                State,
+                                                Syntax,
+                                            >::error(
+                                                a0.clone(), st
+                                            )
+                                            .into_obj()
+                                        }
+                                        _ => unreachable!("Except has two constructors"),
+                                    }
+                                });
+                            let stx_new = Syntax::from_obj(crate::elab::util::lift_macro_m(
                                 m,
+                                &act.into_obj(),
+                            )?);
+                            let caps = vec![
+                                stx.clone().into_obj(),
+                                stx_new.into_obj(),
+                                expected_type_q.clone().into_obj(),
+                            ];
+                            let inner =
+                                Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+                                    caps,
+                                    0,
+                                    move |m, caps, _| {
+                                        let (s_before, s_new) = (
+                                            Syntax::from_obj(caps[0].clone()),
+                                            Syntax::from_obj(caps[1].clone()),
+                                        );
+                                        let x = Closure::from_monadic_fn_with::<
+                                            lean_types::monad::TermFamily,
+                                        >(
+                                            vec![caps[1].clone(), caps[2].clone()],
+                                            0,
+                                            move |m, caps, _| {
+                                                let s_new2 = Syntax::from_obj(caps[0].clone());
+                                                with_ref(m, &s_new2.clone(), |m| {
+                                                    elab_term_aux(
+                                                        m,
+                                                        LOption::<Expr>::from_obj(caps[1].clone()),
+                                                        catch_ex_postpone,
+                                                        implicit_lambda,
+                                                        s_new2.clone(),
+                                                    )
+                                                })
+                                                .map(Value::into_obj)
+                                                .map_err(|e| e.into_obj())
+                                            },
+                                        );
+                                        with_macro_expansion(m, s_before, s_new, x.into_obj())
+                                            .map_err(|e| e.into_obj())
+                                    },
+                                );
+                            with_term_info_context_prime(
+                                m,
+                                decl,
                                 stx.clone(),
+                                inner.into_obj(),
                                 expected_type_q.clone(),
-                            )?)
-                        } else {
-                            None
-                        };
-                        match use_implicit.as_ref().map(|u| u.view()) {
-                            Some(UseImplicitLambdaResultView::Yes { expected_type }) => {
-                                elab_implicit_lambda(
+                                LOption::none(),
+                                false,
+                                false,
+                            )?
+                        }
+                        None => {
+                            let use_implicit = if implicit_lambda && m.ctx().implicit_lambda() {
+                                Some(use_implicit_lambda(
                                     m,
                                     stx.clone(),
-                                    catch_ex_postpone,
-                                    expected_type.clone(),
-                                )?
-                            }
-                            Some(UseImplicitLambdaResultView::Postpone) => {
-                                if m.ctx().may_postpone() {
-                                    if catch_ex_postpone {
-                                        postpone_elab_term(m, stx.clone(), expected_type_q.clone())?
-                                    } else {
-                                        return Err(crate::elab::exception::postpone_exception());
-                                    }
-                                } else {
-                                    elab_using_elab_fns(
+                                    expected_type_q.clone(),
+                                )?)
+                            } else {
+                                None
+                            };
+                            match use_implicit.as_ref().map(|u| u.view()) {
+                                Some(UseImplicitLambdaResultView::Yes { expected_type }) => {
+                                    elab_implicit_lambda(
                                         m,
                                         stx.clone(),
-                                        expected_type_q.clone(),
                                         catch_ex_postpone,
+                                        expected_type.clone(),
                                     )?
                                 }
+                                Some(UseImplicitLambdaResultView::Postpone) => {
+                                    if m.ctx().may_postpone() {
+                                        if catch_ex_postpone {
+                                            postpone_elab_term(
+                                                m,
+                                                stx.clone(),
+                                                expected_type_q.clone(),
+                                            )?
+                                        } else {
+                                            return Err(
+                                                crate::elab::exception::postpone_exception(),
+                                            );
+                                        }
+                                    } else {
+                                        elab_using_elab_fns(
+                                            m,
+                                            stx.clone(),
+                                            expected_type_q.clone(),
+                                            catch_ex_postpone,
+                                        )?
+                                    }
+                                }
+                                _ => elab_using_elab_fns(
+                                    m,
+                                    stx.clone(),
+                                    expected_type_q.clone(),
+                                    catch_ex_postpone,
+                                )?,
                             }
-                            _ => elab_using_elab_fns(
-                                m,
-                                stx.clone(),
-                                expected_type_q.clone(),
-                                catch_ex_postpone,
-                            )?,
                         }
+                    };
+                    let rcls = ELAB_STEP_RESULT.get();
+                    if crate::core::rt::trace::is_tracing_enabled_for(m.inner().inner(), rcls) {
+                        crate::core::rt::trace::add_trace(
+                            m,
+                            rcls,
+                            crate::data::vocab::message_format::of_expr_port(result.clone()),
+                        )?;
                     }
+                    Ok(result)
                 };
-                let rcls = ELAB_STEP_RESULT.get();
-                if crate::core::rt::trace::is_tracing_enabled_for(m.inner().inner(), rcls) {
-                    crate::core::rt::trace::add_trace(
-                        m,
-                        rcls,
-                        crate::data::vocab::message_format::of_expr_port(result.clone()),
-                    )?;
-                }
-                Ok(result)
-            };
-            crate::core::rt::trace::with_trace_node(
-                m,
-                cls,
-                crate::core::rt::trace::default_trace_result,
-                msg,
-                body,
-                true,
-                tag.as_ref().map_or("", |t| t.as_str()),
-            )
+                crate::core::rt::trace::with_trace_node(
+                    m,
+                    cls,
+                    crate::core::rt::trace::default_trace_result,
+                    msg,
+                    body,
+                    true,
+                    tag.as_ref().map_or("", |t| t.as_str()),
+                )
+            })
         })
-    })
-    }})
+    }
 }
 
 crate::static_name! {
@@ -5684,11 +5641,7 @@ pub fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> TermResult<T> {
 /// compiler names its specializations differently, so there it is [`throw_error`], the same
 /// `instAddErrorMessageContextTermElabM` path.
 pub fn term_throw_error(m: &mut TermM<'_>, msg: MessageData) -> TermResult<lean_obj::Obj> {
-    slean_version::if_else_ge_4_37!({
-        throw_error(m, msg)
-    } else {
-        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg) // lean-calls: spec 036 FR4 (v4.37 held)
-    })
+    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg) // lean-calls: spec 036 FR4 (v4.37 held)
 }
 
 /// TermElabM's `AddErrorMessageContext.add ref msg`: the better reference given the macro stack,
@@ -6802,18 +6755,6 @@ pub fn local_decl_depends_on(
 /// backwards. Auxiliary declarations of recursive definitions match by their full names first
 /// (`matchAuxRecDecl?`), exactly by user name second; once a prefix resolves to a global
 /// declaration, auxiliary declarations are skipped for longer projection chains.
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `Lean.resolveLocalName` specialized at `TermElabM`: v4.37's compiled original (spec 036 FR4).
-        fn resolve_local_name_v437(
-            m: &mut lean_types::monad::TermM<'_>,
-            n0: Name,
-        ) -> core::result::Result<
-            LOption<lean_types::Prod<Expr, List<LString>>>,
-            lean_types::lean::exception::Exception,
-        > = "l_Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0"(n0, m..6);
-    }
-}
 
 pub fn resolve_local_name(
     m: &mut TermM<'_>,
@@ -6821,11 +6762,8 @@ pub fn resolve_local_name(
 ) -> TermResult<LOption<lean_types::Prod<Expr, List<LString>>>> {
     // v4.37 rewrote `resolveLocalName` (Lean/ResolveName.lean: longest prefix first, the most
     // recent local wins, auxiliary declarations compete with globals): Lean's compiled one there.
-    slean_version::if_else_ge_4_37!({
-        resolve_local_name_v437(m, n)
-    } else {
-        crate::env::resolve_name::direct::resolve_local_name(m, n)
-    })
+
+    crate::env::resolve_name::direct::resolve_local_name(m, n)
 }
 
 mod term_monad_paps {
@@ -6841,17 +6779,10 @@ mod term_monad_paps {
         pub pap fn state_ref_t_lift(w: lean_obj::Obj, s: lean_obj::Obj, m: lean_obj::Obj) -> lean_obj::closure::Closure =
             "l_StateRefT_x27_lift___boxed" / 6;
     }
-    slean_version::if_ge_4_35! {
-        lean_obj::import! {
-            pub pap fn reader_t_lift() -> lean_obj::closure::Closure =
-                "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
-        }
-    }
-    slean_version::if_lt_4_35! {
-        lean_obj::import! {
-            pub pap fn reader_t_lift() -> lean_obj::closure::Closure =
-                "l_ReaderT_instMonadLift___lam__0___boxed" / 3;
-        }
+
+    lean_obj::import! {
+        pub pap fn reader_t_lift() -> lean_obj::closure::Closure =
+            "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
     }
 }
 

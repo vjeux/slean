@@ -136,19 +136,12 @@ fn is_eligible(m: &mut MetaM<'_>, st: &St, decl_name: &Name) -> MetaResult<bool>
 fn is_e_match_theorem(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<bool> {
     let ext = crate::lean_globals::lean::meta::tactic::grind::attr::GRIND_EXT.get();
     // spec 036 FR4: slean-grind's Rust is left out of <= v4.35 and >= v4.37 builds (held whole there).
-    slean_version::if_else_ge_4_37!({
-        v435::extension_is_e_match_theorem(m.inner_mut(), ext, decl_name.clone())
-    } else {
-        slean_version::if_else_ge_4_36!({
-            crate::grind::e_match_theorem::extension_is_e_match_theorem(
-                m.inner_mut(),
-                ext,
-                decl_name.clone(),
-            )
-        } else {
-            v435::extension_is_e_match_theorem(m.inner_mut(), ext, decl_name.clone())
-        })
-    })
+
+    crate::grind::e_match_theorem::extension_is_e_match_theorem(
+        m.inner_mut(),
+        ext,
+        decl_name.clone(),
+    )
 }
 
 #[allow(dead_code)] // used on <= v4.35 and >= v4.37 where slean-grind is held whole
@@ -312,15 +305,7 @@ fn check_inductive(m: &mut MetaM<'_>, st: &mut St, local_decl: &LocalDecl) -> Me
     };
     let val = val.clone();
     if is_eligible(m, st, &decl_name)? {
-        let global_split = slean_version::if_else_ge_4_37!({
-            v435::is_global_split(m.inner_mut(), &decl_name)?
-        } else {
-            slean_version::if_else_ge_4_36!({
-                crate::grind::attr::is_global_split(m.inner_mut(), &decl_name)?
-            } else {
-                v435::is_global_split(m.inner_mut(), &decl_name)?
-            })
-        });
+        let global_split = crate::grind::attr::is_global_split(m.inner_mut(), &decl_name)?;
         if !global_split {
             let c = InductionCandidate::mk(local_decl.fvar_id().clone(), val);
             let cs = st.result.ind_candidates().clone().push(c);

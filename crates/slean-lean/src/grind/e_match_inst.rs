@@ -111,9 +111,7 @@ fn without_modifying_state<R>(
     use lean_types::lean::meta::tactic::grind::types::GoalStateApi;
     let saved = crate::grind::handles::get_goal(g);
     crate::grind::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| {
-            slean_version::if_else_ge_4_36!({ gs.with_to_process(LArray::new()) } else { gs.with_new_facts(LArray::new()) })
-        })
+        gsm.update(|gs| gs.with_to_process(LArray::new()))
     });
     let r = x(g);
     g.state().set(saved);
@@ -521,13 +519,9 @@ pub fn is_value(m: &mut MetaM<'_>, e: &Expr, strict: bool) -> Res<bool> {
     if let Some([_, n, _]) = app_of(&h, &a, OF_NAT_OF_NAT.get(), 3) {
         let n = n.clone();
         // v4.37: `isNatValue n`.
-        return slean_version::if_else_ge_4_37!({
-            crate::grind::lit_kind_v437::is_nat_value(m, &n)
-        } else {
-            Ok(crate::meta::lit_values::exports::get_nat_value_q(m, &n)?
-                .get()
-                .is_some())
-        });
+        return Ok(crate::meta::lit_values::exports::get_nat_value_q(m, &n)?
+            .get()
+            .is_some());
     }
     if let Some([_, _, _, _, x, y]) = app_of(&h, &a, HDIV_HDIV.get(), 6) {
         let (x, y) = (x.clone(), y.clone());

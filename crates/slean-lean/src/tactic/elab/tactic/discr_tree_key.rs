@@ -73,9 +73,7 @@ pub fn get_type(t: &mut TermM<'_>, stx: &Syntax) -> MetaResult<Expr> {
             lean_types::Option::none(),
         )?;
         // v4.37: `Linter.checkDeprecatedAt id declName` (spec 036 FR4).
-        slean_version::if_ge_4_37! {
-            crate::tactic::v437::check_deprecated_at(t.inner_mut(), stx, n.clone())?;
-        }
+
         return crate::tactic::calls::const_type(t.inner(), &n);
     }
     crate::elab::term::term_elab_m::elab_term(

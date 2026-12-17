@@ -165,23 +165,13 @@ mod core_imports {
         f: lean_obj::Obj,
         x: lean_obj::Obj,
     ) -> lean_obj::closure::Closure {
-        slean_version::if_else_ge_4_36!({
-            {
-                lean_obj::import! {
-                    pap fn p(f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure =
-                        "l_Lean_Core_withOptionsUnrestricted___redArg___boxed" / 5;
-                }
-                p(f, x)
+        {
+            lean_obj::import! {
+                pap fn p(f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure =
+                    "l_Lean_Core_withOptionsUnrestricted___redArg___boxed" / 5;
             }
-        } else {
-            {
-                lean_obj::import! {
-                    pap fn p(alpha: lean_obj::Obj, f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure =
-                        "l_Lean_Core_instMonadWithOptionsCoreM___lam__0___boxed" / 6;
-                }
-                p(lean_obj::Obj::boxed(0), f, x)
-            }
-        })
+            p(f, x)
+        }
     }
 }
 
@@ -278,7 +268,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
         ),
         lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()),
-        slean_version::if_else_ge_4_36!({
+
             lean_types::compat::recorded_deps_mk(
                 LArray::new(),
                 crate::lean_globals::lean::data::options::EMPTY
@@ -290,9 +280,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
                 Nat::from_u64(0),
             )
             .into_obj()
-        } else {
-            Obj::boxed(0)
-        }),
+        ,
         crate::lean_globals::lean::message::EMPTY.get().clone(),
         <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
             true,

@@ -769,39 +769,15 @@ fn get_doc_string_text_cmd(
     use crate::elab::port_util::arg;
     use lean_types::init::prelude::SyntaxView;
     let body = arg(stx, 1);
-    slean_version::if_ge_4_36! {
-        if let SyntaxView::Node { kind: k, args, .. } = body.view() {
-            if *k == kind(&["Lean", "Parser", "Command", "commentBody"]) && args.len() == 2 {
-                if let SyntaxView::Atom { val, .. } = args.get(0).expect("two arguments").view() {
-                    return Ok(val.clone());
-                }
+
+    if let SyntaxView::Node { kind: k, args, .. } = body.view() {
+        if *k == kind(&["Lean", "Parser", "Command", "commentBody"]) && args.len() == 2 {
+            if let SyntaxView::Atom { val, .. } = args.get(0).expect("two arguments").view() {
+                return Ok(val.clone());
             }
         }
     }
-    slean_version::if_lt_4_36! {
-        match body.view() {
-            SyntaxView::Atom { val, .. } => {
-                let s = val.as_str();
-                return Ok(LString::new(s.get(..s.len().saturating_sub(2)).unwrap_or(s)));
-            }
-            SyntaxView::Node { kind: k, args, .. }
-                if *k == kind(&["Lean", "Parser", "Command", "versoCommentBody"]) =>
-            {
-                if let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view()) {
-                    let s = val.as_str();
-                    return Ok(LString::new(s.get(..s.len().saturating_sub(2)).unwrap_or(s)));
-                }
-            }
-            SyntaxView::Node { kind: k, args, .. }
-                if *k == kind(&["Lean", "Parser", "Command", "commentBody"]) && args.len() == 2 =>
-            {
-                if let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view()) {
-                    return Ok(val.clone());
-                }
-            }
-            _ => {}
-        }
-    }
+
     let msg = crate::m!(
         "unexpected doc string",
         crate::data::vocab::message::indent_d(crate::data::vocab::message_format::of_syntax(

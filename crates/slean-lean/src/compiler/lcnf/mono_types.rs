@@ -123,14 +123,7 @@ fn visit_app(m: &mut CoreM<'_>, f: &Expr, args: &[Expr]) -> Res<Expr> {
             .clone());
     }
     // v4.33 and v4.34: `| .const ``Decidable _ => return mkConst ``Bool`.
-    slean_version::if_lt_4_35! {
-        if name_is1(decl_name, "Decidable") {
-            return Ok(Expr::r#const(
-                Name::str(Name::anonymous(), lean_obj::LString::new("Bool")),
-                List::nil(),
-            ));
-        }
-    }
+
     if let Some(info) =
         crate::compiler::lcnf::mono_types::has_trivial_structure_q(m, decl_name.clone())?
             .get()

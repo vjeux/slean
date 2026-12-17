@@ -72,9 +72,9 @@ pub mod lcnf {
     pub mod struct_proj_cases;
     pub mod to_decl;
     pub mod to_expr;
-    slean_version::if_ge_4_35! {
-        pub mod to_lcnf;
-    }
+
+    pub mod to_lcnf;
+
     pub mod to_mono;
     pub mod toposort;
     pub mod types;
@@ -105,7 +105,6 @@ pub mod to_ir;
 pub mod to_ir_type;
 
 pub mod aux_decl_cache_startup;
-pub mod compat_entries;
 pub mod config_options_startup;
 pub mod constant_fold_startup;
 pub mod elim_dead_branches_startup;

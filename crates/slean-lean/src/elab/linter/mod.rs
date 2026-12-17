@@ -7,9 +7,9 @@ pub mod builtin;
 pub mod check_univs;
 pub mod init_globals;
 pub mod linter_startup;
-slean_version::if_ge_4_35! {
-    pub mod code_quality_frontend;
-}
+
+pub mod code_quality_frontend;
+
 pub mod coe;
 pub mod compiler_ir_startup;
 pub mod constants;

@@ -25,7 +25,6 @@ pub mod command_core;
 pub mod command_instances;
 pub mod command_linters;
 pub mod command_startup;
-pub mod compat_entries;
 pub mod config;
 pub mod config_eval;
 pub mod decl_checks;
@@ -37,24 +36,9 @@ pub mod declaration_range;
 pub mod def_view;
 // v4.37 moved it to `Lean.Elab.DeprecatedSyntax.Basic` and reworked it (replacements, `CoreM`
 // checks); its initFns and checks are held there (compiled originals).
-slean_version::if_lt_4_37! {
-    pub mod deprecated_syntax;
-}
-slean_version::if_ge_4_37! {
-    /// v4.37's `Lean.Elab.DeprecatedSyntax.Basic` (held there): what Rust callers read of it, from
-    /// its compiled original.
-    pub mod deprecated_syntax {
-        use lean_types::init::prelude::Name;
-        use lean_types::lean::environment::LeanEnvironment;
-        lean_obj::import! {
-            fn is_deprecated_syntax_v437(env0: LeanEnvironment, kind1: &Name) -> bool = "l_Lean_Elab_isDeprecatedSyntax";
-        }
-        /// `isDeprecatedSyntax env kind`.
-        pub fn is_deprecated_syntax(env: LeanEnvironment, kind: &Name) -> bool {
-            is_deprecated_syntax_v437(env, kind)
-        }
-    }
-}
+
+pub mod deprecated_syntax;
+
 pub mod error_utils;
 pub mod eval;
 pub mod exception;
@@ -65,10 +49,10 @@ pub mod guard_msgs;
 // `Lean.Data.Html.Syntax` and `Lean.Data.Html.Elab`, moved up from slean-data, whose crate cannot reach the
 // parser combinators and the elaborator they call (spec 016 FR58). Lean.Data.Html is new in v4.36
 // (spec 036 FR4): slean-data gated them the same way.
-slean_version::if_ge_4_36! {
-    pub mod html_elab;
-    pub mod html_syntax;
-}
+
+pub mod html_elab;
+pub mod html_syntax;
+
 pub mod identifier_suggestion;
 pub mod import;
 pub mod info_trees;

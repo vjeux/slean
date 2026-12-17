@@ -162,18 +162,10 @@ fn mk_ctor_idx_impl(
     Ok(impl_name)
 }
 
-slean_version::if_lt_4_34! {
-    lean_obj::import! {
-        /// `Lean.mkCtorIdx indName`: v4.33's compiled original (emits deprecated `<Ind>.toCtorIdx`
-        /// enum alias; held in `ports-compat.txt` on `<= 4.33`).
-        fn mk_ctor_idx_v433(m: &mut MetaM<'_>, ind_name: Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_mkCtorIdx"(ind_name, m..4);
-    }
-}
-
 /// `mkCtorIdx indName`: declares `indName.ctorIdx`.
 pub fn mk_ctor_idx(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     // spec 036 FR5: v4.33 also emits the deprecated `<Ind>.toCtorIdx` alias for enum types.
-    slean_version::if_else_ge_4_34!({{
+    {
         let exporting = !is_private_name(ind_name);
         with_exporting(m, exporting, |m| {
             let msg = m!(
@@ -183,9 +175,7 @@ pub fn mk_ctor_idx(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
             );
             prepend_error(m, msg, |m| mk_ctor_idx_core(m, ind_name))
         })
-    }} else {
-        mk_ctor_idx_v433(m, ind_name.clone()).map(drop)
-    })
+    }
 }
 
 fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
@@ -225,99 +215,97 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let num_ctors = info.ctors().len();
     let ctors = vec_of(info.ctors());
     m.forall_telescope_reducing_aux(
-            ind_cval.r#type().clone(),
-            Some(np + ni),
-            false,
-            false,
-            |m, xs, _| {
-                let xs = xs.to_vec();
-                super::no_confusion::with_implicit_binder_infos(m, &xs, |m| {
-                    let params = xs[..np.min(xs.len())].to_vec();
-                    let indices = xs[np.min(xs.len())..].to_vec();
-                    let ind_type = mk_app_n(mk_const(ind_name.clone(), list(us.clone())), &xs);
-                    let nat_type = mk_const0(NAT.get());
-                    let decl_type = mk_arrow(m, ind_type.clone(), nat_type.clone())?;
-                    let decl_type = mk_forall_fvars(m, &xs, decl_type)?;
-                    let decl_value =
-                        with_local_decl_d(m, X.get().clone(), ind_type.clone(), |m, x| {
-                            let value = if num_ctors == 1 {
-                                Expr::lit(lean_types::lean::expr::Literal::nat_val(nat(0)))
-                            } else {
-                                let mut ix = indices.clone();
-                                ix.push(x.clone());
-                                let motive = mk_lambda_fvars(m, &ix, nat_type.clone())?;
-                                let mut lv = vec![Level::succ(Level::zero())];
-                                lv.extend(us.iter().cloned());
-                                let mut value = mk_const(cases_on_name.clone(), list(lv));
-                                value = mk_app_n(value, &params);
-                                value = Expr::app(value, motive);
-                                value = mk_app_n(value, &indices);
-                                value = Expr::app(value, x.clone());
-                                for c in &ctors {
-                                    let c_info = get_const_info_ctor(m, c)?;
-                                    let c_type = crate::meta::basic_misc::exports::instantiate_forall(
-                                        m,
-                                        c_info.to_constant_val().r#type().clone(),
-                                        &larray(&params),
-                                    )?;
-                                    let cidx = c_info.cidx().clone();
-                                    let alt = m.forall_telescope_reducing_aux(
-                                        c_type,
-                                        Some(small(c_info.num_fields())),
-                                        false,
-                                        false,
-                                        |m, ys, _| {
-                                            mk_lambda_fvars(
-                                                m,
-                                                ys,
-                                                Expr::lit(lean_types::lean::expr::Literal::nat_val(
-                                                    cidx.clone(),
-                                                )),
-                                            )
-                                        },
-                                    )?;
-                                    value = Expr::app(value, alt);
-                                }
-                                value
-                            };
-                            let mut xx = xs.clone();
-                            xx.push(x);
-                            mk_lambda_fvars(m, &xx, value)
-                        })?;
-                    let h = crate::env::environment::get_max_height(m.env().clone(), decl_value.clone());
-                    let hints = ReducibilityHints::regular(h.wrapping_add(1));
-                    let decl = Declaration::defn_decl(mk_definition_val_inferring_unsafe(
-                        m,
-                        decl_name.clone(),
-                        ind_cval.level_params().clone(),
-                        decl_type.clone(),
-                        decl_value,
-                        hints,
-                    ));
-                    add_decl(m, decl.clone())?;
-                    let n = decl_name.clone();
-                    modify_env(m, |env| {
-                        crate::meta::completion_name::exports::add_to_completion_black_list(env, n)
-                    });
-                    add_protected(m, &decl_name);
-                    mark_meta_like(m, ind_name, &decl_name);
-                    if num_ctors == 1 {
-                        set_inline_attribute(m, &decl_name, 2)?;
-                    } else {
-                        slean_version::if_ge_4_36! {
-                            if !lean_calls::lean::compiler::lcnf::util::is_runtime_builtin_type(ind_name)
-                            {
-                                let impl_name =
-                                    mk_ctor_idx_impl(m, ind_name, ind_cval.level_params(), &decl_type)?;
-                                set_implemented_by(m, &decl_name, &impl_name)?;
+        ind_cval.r#type().clone(),
+        Some(np + ni),
+        false,
+        false,
+        |m, xs, _| {
+            let xs = xs.to_vec();
+            super::no_confusion::with_implicit_binder_infos(m, &xs, |m| {
+                let params = xs[..np.min(xs.len())].to_vec();
+                let indices = xs[np.min(xs.len())..].to_vec();
+                let ind_type = mk_app_n(mk_const(ind_name.clone(), list(us.clone())), &xs);
+                let nat_type = mk_const0(NAT.get());
+                let decl_type = mk_arrow(m, ind_type.clone(), nat_type.clone())?;
+                let decl_type = mk_forall_fvars(m, &xs, decl_type)?;
+                let decl_value =
+                    with_local_decl_d(m, X.get().clone(), ind_type.clone(), |m, x| {
+                        let value = if num_ctors == 1 {
+                            Expr::lit(lean_types::lean::expr::Literal::nat_val(nat(0)))
+                        } else {
+                            let mut ix = indices.clone();
+                            ix.push(x.clone());
+                            let motive = mk_lambda_fvars(m, &ix, nat_type.clone())?;
+                            let mut lv = vec![Level::succ(Level::zero())];
+                            lv.extend(us.iter().cloned());
+                            let mut value = mk_const(cases_on_name.clone(), list(lv));
+                            value = mk_app_n(value, &params);
+                            value = Expr::app(value, motive);
+                            value = mk_app_n(value, &indices);
+                            value = Expr::app(value, x.clone());
+                            for c in &ctors {
+                                let c_info = get_const_info_ctor(m, c)?;
+                                let c_type = crate::meta::basic_misc::exports::instantiate_forall(
+                                    m,
+                                    c_info.to_constant_val().r#type().clone(),
+                                    &larray(&params),
+                                )?;
+                                let cidx = c_info.cidx().clone();
+                                let alt = m.forall_telescope_reducing_aux(
+                                    c_type,
+                                    Some(small(c_info.num_fields())),
+                                    false,
+                                    false,
+                                    |m, ys, _| {
+                                        mk_lambda_fvars(
+                                            m,
+                                            ys,
+                                            Expr::lit(lean_types::lean::expr::Literal::nat_val(
+                                                cidx.clone(),
+                                            )),
+                                        )
+                                    },
+                                )?;
+                                value = Expr::app(value, alt);
                             }
-                        }
+                            value
+                        };
+                        let mut xx = xs.clone();
+                        xx.push(x);
+                        mk_lambda_fvars(m, &xx, value)
+                    })?;
+                let h =
+                    crate::env::environment::get_max_height(m.env().clone(), decl_value.clone());
+                let hints = ReducibilityHints::regular(h.wrapping_add(1));
+                let decl = Declaration::defn_decl(mk_definition_val_inferring_unsafe(
+                    m,
+                    decl_name.clone(),
+                    ind_cval.level_params().clone(),
+                    decl_type.clone(),
+                    decl_value,
+                    hints,
+                ));
+                add_decl(m, decl.clone())?;
+                let n = decl_name.clone();
+                modify_env(m, |env| {
+                    crate::meta::completion_name::exports::add_to_completion_black_list(env, n)
+                });
+                add_protected(m, &decl_name);
+                mark_meta_like(m, ind_name, &decl_name);
+                if num_ctors == 1 {
+                    set_inline_attribute(m, &decl_name, 2)?;
+                } else {
+                    if !lean_calls::lean::compiler::lcnf::util::is_runtime_builtin_type(ind_name) {
+                        let impl_name =
+                            mk_ctor_idx_impl(m, ind_name, ind_cval.level_params(), &decl_type)?;
+                        set_implemented_by(m, &decl_name, &impl_name)?;
                     }
-                    compile_decl(m, decl)?;
-                    enable_realizations_for_const(m, &decl_name)
-                })
-            },
-        )
+                }
+                compile_decl(m, decl)?;
+                enable_realizations_for_const(m, &decl_name)
+            })
+        },
+    )
 }
 
 /// `setImplementedBy declName impName` at `MetaM`.

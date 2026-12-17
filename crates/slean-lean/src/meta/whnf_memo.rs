@@ -671,15 +671,12 @@ fn cache_find(
 
 /// The inferType cache's entry for `key` (up to v4.36: a `PersistentHashMap`).
 fn find_infer_type(c: &lean_types::lean::meta::basic::Cache, key: &Obj) -> Result<Option<Obj>, ()> {
-    slean_version::if_else_ge_4_37!({{
-        let _ = (c, key);
-        Err(())
-    }} else {{
+    {
         use lean_types::lean::meta::basic::{CacheApi as _, ExprConfigCacheKey};
         Ok(c.infer_type()
             .find(ExprConfigCacheKey::cast_ref(key))
             .map(|v| v.as_obj().clone()))
-    }})
+    }
 }
 
 /// The synthInstance cache's transient entry for `key` (up to v4.36: a `PersistentHashMap`).
@@ -687,15 +684,12 @@ fn find_synth_instance(
     c: &lean_types::lean::meta::basic::Cache,
     key: &Obj,
 ) -> Result<Option<Obj>, ()> {
-    slean_version::if_else_ge_4_37!({{
-        let _ = (c, key);
-        Err(())
-    }} else {{
+    {
         use lean_types::lean::meta::basic::{CacheApi as _, SynthInstanceCacheKey};
         Ok(c.synth_instance()
             .find(SynthInstanceCacheKey::cast_ref(key))
             .map(|v| v.as_obj().clone()))
-    }})
+    }
 }
 
 /// `c` with `value` inserted at `key` in its field `field` (a replayed one).
@@ -708,17 +702,13 @@ fn cache_insert(
     use crate::meta::imports::*;
     use lean_types::lean::meta::basic::{CacheApi as _, DefEqCacheKey, ExprConfigCacheKey};
     match field {
-        CACHE_INFER_TYPE => slean_version::if_else_ge_4_37!({{
-            // Held there: no insert is logged.
-            let _ = (key, value);
-            c
-        }} else {{
+        CACHE_INFER_TYPE => {
             let map = c.infer_type().clone().insert(
                 ExprConfigCacheKey::from_obj(key.clone()),
                 Expr::from_obj(value.clone()),
             );
             c.with_infer_type(map)
-        }}),
+        }
         CACHE_WHNF => {
             let map = c.whnf().clone().insert(
                 ExprConfigCacheKey::from_obj(key.clone()),
@@ -822,23 +812,15 @@ fn context_parts(m: &MetaM<'_>) -> ([u64; 12], Vec<Obj>) {
     let cc = m.inner().ctx();
     // spec 036 FR2: `Core.Context.toCold` appeared in v4.35, and `optionFlags` / `isRecordingDeps`
     // in v4.36.
-    slean_version::if_else_ge_4_35!({
+    {
         parts[7] = cc.to_cold().as_obj().addr() as u64;
         held.push(cc.to_cold().as_obj().clone());
-    } else {
-        parts[7] = cc.options().as_obj().addr() as u64;
-        held.push(cc.options().as_obj().clone());
-    });
+    }
     // Not `currRecDepth`: the entry records it, and a hit needs a depth at most that.
-    slean_version::if_else_ge_4_36!({
+    {
         parts[9] = u64::from(cc.option_flags());
         parts[10] = u64::from(cc.suppress_elab_errors()) | u64::from(cc.is_recording_deps()) << 1;
-    } else {
-        // On v4.35, `options` lives inside `to_cold()` (already keyed in `parts[7]`); on <= v4.34,
-        // `parts[7]` keys `cc.options()` directly.
-        parts[9] = 0;
-        parts[10] = u64::from(cc.suppress_elab_errors());
-    });
+    }
     (parts, held)
 }
 
@@ -865,11 +847,7 @@ pub fn whnf(
     {
         return f(m, e);
     }
-    let custom = slean_version::if_else_ge_4_34!({
-        m.context().custom_can_unfold_predicate_q().get().is_some()
-    } else {
-        m.context().can_unfold_q().get().is_some()
-    });
+    let custom = m.context().custom_can_unfold_predicate_q().get().is_some();
     if custom {
         return f(m, e);
     }
@@ -1134,11 +1112,7 @@ pub fn is_def_eq(
     {
         return f(m, t, s);
     }
-    let custom = slean_version::if_else_ge_4_34!({
-        m.context().custom_can_unfold_predicate_q().get().is_some()
-    } else {
-        m.context().can_unfold_q().get().is_some()
-    });
+    let custom = m.context().custom_can_unfold_predicate_q().get().is_some();
     if custom {
         return f(m, t, s);
     }

@@ -298,16 +298,8 @@ fn with_decl_attrs_stx(
     attrs: lean_obj::LArray<Attribute>,
     stx: &Syntax,
 ) -> lean_obj::LArray<Attribute> {
-    slean_version::if_else_ge_4_37!({{
-        use lean_types::lean::elab::attributes::AttributeApi as _;
-        lean_obj::LArray::from_vec(
-            attrs
-                .iter()
-                .map(|a| a.clone().with_decl_attrs_stx_q(lean_types::Option::some(stx.clone())))
-                .collect(),
-        )
-    }} else {{
+    {
         let _ = stx;
         attrs
-    }})
+    }
 }

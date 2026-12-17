@@ -84,15 +84,11 @@ pub fn is_strict_implicit(bi: BinderInfo) -> bool {
 // ----- Expr.Data -----
 
 /// `Expr.Data.hash` (`UInt32` from v4.37, `UInt64` up to v4.36, spec 036 FR3).
-slean_version::if_else_ge_4_37!({
-    pub fn data_hash(c: u64) -> u32 {
-        c as u32
-    }
-} else {
-    pub fn data_hash(c: u64) -> u64 {
-        c as u32 as u64
-    }
-});
+
+pub fn data_hash(c: u64) -> u64 {
+    c as u32 as u64
+}
+
 /// `Expr.Data.approxDepth`.
 pub fn data_approx_depth(c: u64) -> u8 {
     ((c >> 32) & 255) as u8

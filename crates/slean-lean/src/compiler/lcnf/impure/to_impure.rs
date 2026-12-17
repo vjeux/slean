@@ -227,60 +227,40 @@ fn lower_proj(
     field: &CtorFieldInfo,
 ) -> (LetValue, Expr) {
     let _ = spills;
-    slean_version::if_else_ge_4_36!({
-        match field.view() {
-            CtorFieldInfoView::Object { i, r#type } => {
-                (LetValue::oproj(i.clone(), base.clone()), r#type.clone())
-            }
-            CtorFieldInfoView::Spilled { depth, i, r#type } => {
-                let at = depth.to_u64().unwrap_or(0).saturating_sub(1) as usize;
-                let f = match spills.get(at) {
-                    Some(d) => d.fvar_id().clone(),
-                    None => crate::compiler_ir::array_get_bang_out_of_bounds(LetDecl::mk(
-                        FVarId::mk(Name::anonymous()),
-                        Name::anonymous(),
-                        ty(ERASED_N.get()),
-                        LetValue::erased(),
-                    ))
-                    .fvar_id()
-                    .clone(),
-                };
-                (LetValue::oproj(i.clone(), f), r#type.clone())
-            }
-            CtorFieldInfoView::Usize { i } => {
-                (LetValue::uproj(i.clone(), base.clone()), ty(USIZE_N.get()))
-            }
-            CtorFieldInfoView::Scalar { offset, r#type, .. } => {
-                let v = ctor_info.view();
-                (
-                    LetValue::sproj(v.size.add(v.usize), offset.clone(), base.clone()),
-                    r#type.clone(),
-                )
-            }
-            CtorFieldInfoView::Erased => (LetValue::erased(), ty(ERASED_N.get())),
-            CtorFieldInfoView::Void => (LetValue::erased(), ty(VOID_N.get())),
-            CtorFieldInfoView::_Phantom(..) => unreachable!(),
+
+    match field.view() {
+        CtorFieldInfoView::Object { i, r#type } => {
+            (LetValue::oproj(i.clone(), base.clone()), r#type.clone())
         }
-    } else {
-        match field.view() {
-            CtorFieldInfoView::Object { i, r#type } => {
-                (LetValue::oproj(i.clone(), base.clone()), r#type.clone())
-            }
-            CtorFieldInfoView::Usize { i } => {
-                (LetValue::uproj(i.clone(), base.clone()), ty(USIZE_N.get()))
-            }
-            CtorFieldInfoView::Scalar { offset, r#type, .. } => {
-                let v = ctor_info.view();
-                (
-                    LetValue::sproj(v.size.add(v.usize), offset.clone(), base.clone()),
-                    r#type.clone(),
-                )
-            }
-            CtorFieldInfoView::Erased => (LetValue::erased(), ty(ERASED_N.get())),
-            CtorFieldInfoView::Void => (LetValue::erased(), ty(VOID_N.get())),
-            CtorFieldInfoView::_Phantom(..) => unreachable!(),
+        CtorFieldInfoView::Spilled { depth, i, r#type } => {
+            let at = depth.to_u64().unwrap_or(0).saturating_sub(1) as usize;
+            let f = match spills.get(at) {
+                Some(d) => d.fvar_id().clone(),
+                None => crate::compiler_ir::array_get_bang_out_of_bounds(LetDecl::mk(
+                    FVarId::mk(Name::anonymous()),
+                    Name::anonymous(),
+                    ty(ERASED_N.get()),
+                    LetValue::erased(),
+                ))
+                .fvar_id()
+                .clone(),
+            };
+            (LetValue::oproj(i.clone(), f), r#type.clone())
         }
-    })
+        CtorFieldInfoView::Usize { i } => {
+            (LetValue::uproj(i.clone(), base.clone()), ty(USIZE_N.get()))
+        }
+        CtorFieldInfoView::Scalar { offset, r#type, .. } => {
+            let v = ctor_info.view();
+            (
+                LetValue::sproj(v.size.add(v.usize), offset.clone(), base.clone()),
+                r#type.clone(),
+            )
+        }
+        CtorFieldInfoView::Erased => (LetValue::erased(), ty(ERASED_N.get())),
+        CtorFieldInfoView::Void => (LetValue::erased(), ty(VOID_N.get())),
+        CtorFieldInfoView::_Phantom(..) => unreachable!(),
+    }
 }
 
 /// `Lean.Compiler.LCNF.litValueImpureType`.
@@ -533,15 +513,11 @@ fn lower_let(
                         }
                         let mut obj_args = Vec::new();
                         for (i, f) in fields.iter().enumerate() {
-                            let is_obj_or_spilled = slean_version::if_else_ge_4_36!({
-                                matches!(
-                                    f.view(),
-                                    CtorFieldInfoView::Object { .. }
-                                        | CtorFieldInfoView::Spilled { .. }
-                                )
-                            } else {
-                                matches!(f.view(), CtorFieldInfoView::Object { .. })
-                            });
+                            let is_obj_or_spilled = matches!(
+                                f.view(),
+                                CtorFieldInfoView::Object { .. }
+                                    | CtorFieldInfoView::Spilled { .. }
+                            );
                             if is_obj_or_spilled {
                                 obj_args.push(ir_args.get(i).cloned().unwrap_or_else(|| {
                                     crate::compiler_ir::array_get_bang_out_of_bounds(Arg::erased())
@@ -1145,17 +1121,9 @@ lean_obj::import! {
     pap fn lift_io_core() -> lean_obj::closure::Closure = "l_Lean_Core_liftIOCore___boxed" / 5;
     pap fn get_subst_k() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_instMonadFVarSubstToImpureMPureTrue___lam__0___boxed" / 7;
 }
-slean_version::if_ge_4_35! {
-    lean_obj::import! {
-        pap fn lift_t_refl() -> lean_obj::closure::Closure = "l_instMonadLiftT___redArg___lam__0___boxed" / 2;
-        pap fn lift_base_io_eio() -> lean_obj::closure::Closure = "l_instMonadLiftBaseIOEIO___redArg___lam__0___boxed" / 3;
-        pap fn reader_t_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
-    }
-}
-slean_version::if_lt_4_35! {
-    lean_obj::import! {
-        pap fn lift_t_refl() -> lean_obj::closure::Closure = "l_instMonadLiftT___lam__0___boxed" / 2;
-        pap fn lift_base_io_eio() -> lean_obj::closure::Closure = "l_instMonadLiftBaseIOEIO___lam__0___boxed" / 3;
-        pap fn reader_t_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___lam__0___boxed" / 3;
-    }
+
+lean_obj::import! {
+    pap fn lift_t_refl() -> lean_obj::closure::Closure = "l_instMonadLiftT___redArg___lam__0___boxed" / 2;
+    pap fn lift_base_io_eio() -> lean_obj::closure::Closure = "l_instMonadLiftBaseIOEIO___redArg___lam__0___boxed" / 3;
+    pap fn reader_t_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
 }

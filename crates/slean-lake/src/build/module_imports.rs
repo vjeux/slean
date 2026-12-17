@@ -1098,11 +1098,7 @@ pub fn module_compute_export_info(
     log: Obj,
 ) -> Obj {
     let (job, log) = match parts(build_info_fetch(
-        slean_version::if_else_ge_4_36!({
-            infos::module_elab_arts(m.clone())
-        } else {
-            infos::module_lean_arts(m.clone())
-        }),
+        infos::module_elab_arts(m.clone()),
         fetch.clone(),
         pkg,
         stack,
@@ -1168,11 +1164,7 @@ pub fn module_compute_meta_export_info(
     log: Obj,
 ) -> Obj {
     let (ir_job, log) = match parts(build_info_fetch(
-        slean_version::if_else_ge_4_36!({
-            infos::module_ir_arts(m.clone())
-        } else {
-            infos::module_lean_arts(m.clone())
-        }),
+        infos::module_ir_arts(m.clone()),
         fetch.clone(),
         pkg,
         stack,
@@ -2684,24 +2676,17 @@ lean_obj::import! {
 /// (`Lean.Option.get` at `KVMap.instValueBool`: a value that is not a Boolean reads as the
 /// default). Always `false` in <= v4.35 where `compiler.postponeCompile` did not exist.
 pub fn presetup_postpone_compile(p: Obj) -> bool {
-    slean_version::if_else_ge_4_36!({
-        {
-            let opts =
-                slean_lean::data::util::lean_options::to_options(Value::from_obj(field(&p, 8).clone()));
-            let opt = crate::config::module::POSTPONE_COMPILE.get().as_obj();
-            let o = opt.ctor().expect("a Lean.Option");
-            slean_lean::data::data::options::get_bool(
-                &opts,
-                Name::cast_ref(o.field(0)),
-                o.field(1).unbox() == Some(1),
-            )
-        }
-    } else {
-        {
-            let _ = p;
-            false
-        }
-    })
+    {
+        let opts =
+            slean_lean::data::util::lean_options::to_options(Value::from_obj(field(&p, 8).clone()));
+        let opt = crate::config::module::POSTPONE_COMPILE.get().as_obj();
+        let o = opt.ctor().expect("a Lean.Option");
+        slean_lean::data::data::options::get_bool(
+            &opts,
+            Name::cast_ref(o.field(0)),
+            o.field(1).unbox() == Some(1),
+        )
+    }
 }
 
 fn presetup_postpone_compile_m(p: Obj) -> u8 {
@@ -3783,11 +3768,7 @@ pub fn module_rec_build_ltar(
         log,
         |log| {
             let (job, log) = match parts(build_info_fetch(
-                slean_version::if_else_ge_4_36!({
-                    infos::module_ir_arts(m.clone())
-                } else {
-                    infos::module_lean_arts(m.clone())
-                }),
+                infos::module_ir_arts(m.clone()),
                 fetch.clone(),
                 &cur,
                 stack,

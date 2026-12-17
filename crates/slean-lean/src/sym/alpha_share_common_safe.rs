@@ -67,12 +67,10 @@ pub fn alpha_hash(e: &Expr) -> u64 {
         } => mix_hash(
             if nondep { 17 } else { 19 },
             // v4.37 also hashes the type (AlphaShareCommon.lean, spec 036 FR4).
-            slean_version::if_else_ge_4_37!({
-                mix_hash(hash_child(r#type), mix_hash(hash_child(value), hash_child(body)))
-            } else {{
+            {
                 let _ = r#type;
                 mix_hash(hash_child(value), hash_child(body))
-            }}),
+            },
         ),
         ExprView::ForallE {
             binder_type, body, ..
@@ -122,10 +120,10 @@ pub fn alpha_eq(e1: &Expr, e2: &Expr) -> bool {
             },
         ) => {
             // v4.37 also compares the types (AlphaShareCommon.lean, spec 036 FR4).
-            let same_type = slean_version::if_else_ge_4_37!({ is_same_expr(t1, t2) } else {{
+            let same_type = {
                 let _ = (t1, t2);
                 true
-            }});
+            };
             n1 == n2 && same_type && is_same_expr(v1, v2) && is_same_expr(b1, b2)
         }
         (ExprView::LetE { .. }, _) => false,

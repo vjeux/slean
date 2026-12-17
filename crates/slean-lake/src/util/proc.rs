@@ -66,11 +66,7 @@ fn io_output(
     args: SpawnArgs,
     input: &LOption<LString>,
 ) -> Result<Output, lean_types::init::system::io_error::Error> {
-    slean_version::if_else_ge_4_37!({
-        lean_calls::init::system::io::output(args, input.clone())
-    } else {
-        lean_calls::init::system::io::output(args, input)
-    })
+    lean_calls::init::system::io::output(args, input)
 }
 
 pub(crate) fn raw_proc_in(

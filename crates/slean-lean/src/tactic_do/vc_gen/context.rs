@@ -33,17 +33,9 @@ crate::tactic_do_name! {
     LE_FORALL = "Lean.Order.le_forall",
 }
 
-slean_version::if_ge_4_36! {
-    crate::tactic_do_name! {
-        OF_PROP_LE = "Lean.Order.CompleteLattice.ofProp_le",
-        OF_PROP_MEET_LE = "Lean.Order.CompleteLattice.ofProp_meet_le",
-    }
-}
-slean_version::if_lt_4_36! {
-    crate::tactic_do_name! {
-        OF_PROP_LE = "Lean.Order.ofProp_le",
-        OF_PROP_MEET_LE = "Lean.Order.ofProp_meet_le",
-    }
+crate::tactic_do_name! {
+    OF_PROP_LE = "Lean.Order.CompleteLattice.ofProp_le",
+    OF_PROP_MEET_LE = "Lean.Order.CompleteLattice.ofProp_meet_le",
 }
 
 /// `mkBackwardRules`: the backward rules `solve` uses, built from their lemmas.

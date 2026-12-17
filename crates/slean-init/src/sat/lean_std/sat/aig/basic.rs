@@ -2,12 +2,12 @@
 //! AIG, and an AIG drawn as a Graphviz digraph from an entry node.
 
 use lean_containers::hash_set::HashSetExt;
+use lean_obj::LArray;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::data::to_string::basic::ToString;
 use lean_types::init::prelude::Hashable;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
-use lean_obj::LArray;
 use lean_types::lean_std::sat::aig::basic::{
     AIG, AIGApi, Decl, DeclApi, DeclView, Entrypoint, EntrypointApi, RefApi,
 };

@@ -5,14 +5,14 @@
 //! `BVPred.instToString` is called.
 
 use lean_obj::Nat;
+use lean_obj::Value;
 use lean_types::init::prelude::{BitVec, BitVecApi, FinApi};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::{
     BoolExpr, BoolExprView, Gate,
 };
-use lean_obj::Value;
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
-    BVBinOp, BVBinPred, BVBit, BVBitApi, BVExpr, BVExprView, BVPred, BVPredView, BVUnOp, BVUnOpView,
-    PackedBitVec, PackedBitVecApi,
+    BVBinOp, BVBinPred, BVBit, BVBitApi, BVExpr, BVExprView, BVPred, BVPredView, BVUnOp,
+    BVUnOpView, PackedBitVec, PackedBitVecApi,
 };
 
 /// `Std.Tactic.BVDecide.BVLogicalExpr`.

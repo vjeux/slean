@@ -607,12 +607,10 @@ pub fn selector_filter_grind_annotated(
         .filter(
             |s| match crate::env::environment::get_module_idx_for_q(&env, s.name()).get() {
                 None => true,
-                Some(idx) => {
-                    !crate::tactic_meta::grind_elab::annotated::is_grind_annotated_module(
-                        env.clone(),
-                        idx,
-                    )
-                }
+                Some(idx) => !crate::tactic_meta::grind_elab::annotated::is_grind_annotated_module(
+                    env.clone(),
+                    idx,
+                ),
             },
         )
         .collect();
@@ -838,24 +836,13 @@ pub fn random(
         .map_or(usize::MAX, |v| v as usize);
     // `env.const2ModIdx.keysArray`; from v4.37 `env.constants.map₁.foldl (fun cs n _ => cs.push n) #[]`
     // (the imported constants in their tries' order).
-    let consts: Vec<Name> = slean_version::if_else_ge_4_37!({
-        {
-            use lean_types::lean::const_map::ConstMapApi as _;
-            let consts = crate::env::environment::constants(env.clone());
-            lean_containers::const_trie::fold(consts.map1().as_obj(), Vec::new(), |mut v, n, _| {
-                v.push(n.clone());
-                v
-            })
-        }
-    } else {
-        {
-            let c2m = crate::env::environment::const2_mod_idx(env.clone());
-            lean_containers::hash_map::raw::fold(c2m.as_obj(), Vec::new(), |mut v, k, _| {
-                v.push(Name::cast_ref(k).clone());
-                v
-            })
-        }
-    });
+    let consts: Vec<Name> = {
+        let c2m = crate::env::environment::const2_mod_idx(env.clone());
+        lean_containers::hash_map::raw::fold(c2m.as_obj(), Vec::new(), |mut v, k, _| {
+            v.push(Name::cast_ref(k).clone());
+            v
+        })
+    };
     let size = Nat::from_u64(consts.len() as u64);
     let mut suggestions = Vec::new();
     while suggestions.len() < max {

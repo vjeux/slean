@@ -6,20 +6,17 @@
 
 use crate::meta::basic::MetaM;
 use crate::meta::imports::MetaResult;
-slean_version::if_ge_4_37! {
-    use lean_calls::lean as lc;
-}
+
 use lean_types::init::meta_types::Occurrences;
-slean_version::if_lt_4_37! {
-    // Used up to v4.36 only (the ports below are held on v4.37).
-    use crate::meta::basic::MetaOps;
-    use lean_obj::{LArray, Nat};
-    use lean_types::init::meta_types::OccurrencesView;
-    use lean_types::lean::head_index::HeadIndex;
-}
+
+// Used up to v4.36 only (the ports below are held on v4.37).
+use crate::meta::basic::MetaOps;
+use lean_obj::{LArray, Nat};
+use lean_types::init::meta_types::OccurrencesView;
+use lean_types::lean::head_index::HeadIndex;
+
 use crate::core::rt::views::*;
 
-slean_version::if_lt_4_37! {
 /// `occs.contains i`.
 fn occs_contains(occs: &Occurrences, i: usize) -> bool {
     match occs.view() {
@@ -29,9 +26,7 @@ fn occs_contains(occs: &Occurrences, i: usize) -> bool {
         _ => unreachable!("Occurrences has three constructors"),
     }
 }
-}
 
-slean_version::if_lt_4_37! {
 /// The head of an expression, borrowed (`Expr.toHeadIndex` without the `HeadIndex` object).
 #[derive(Clone, Copy)]
 enum Head<'e> {
@@ -117,9 +112,7 @@ struct Abstracter<'a> {
     /// heartbeats. The subterms are `e`'s, alive for the whole call.
     clean: slean_leanobj::fx::FxHashMap<usize, u64>,
 }
-}
 
-slean_version::if_lt_4_37! {
 impl Abstracter<'_> {
     fn visit_children(&mut self, m: &mut MetaM<'_>, e: &Expr, offset: u32) -> MetaResult<Expr> {
         Ok(match e.view() {
@@ -221,33 +214,30 @@ impl Abstracter<'_> {
         }
     }
 }
-}
 
 /// `kabstract e p occs`.
 pub fn kabstract(m: &mut MetaM<'_>, e: &Expr, p: &Expr, occs: &Occurrences) -> MetaResult<Expr> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        lc::meta::k_abstract::kabstract(m, e.clone(), p.clone(), occs.clone()) // lean-calls: spec 036 FR4 (v4.37 held)
-    } else {{
-    let e = m.instantiate_mvars(e.clone());
-    if p.is_fvar() && matches!(occs.view(), OccurrencesView::All) {
-        return Ok(slean_leanobj::abstract_::abstract_(
-            &e,
-            &LArray::from_vec(vec![p.clone()]),
-        ));
+    {
+        let e = m.instantiate_mvars(e.clone());
+        if p.is_fvar() && matches!(occs.view(), OccurrencesView::All) {
+            return Ok(slean_leanobj::abstract_::abstract_(
+                &e,
+                &LArray::from_vec(vec![p.clone()]),
+            ));
+        }
+        let mut a = Abstracter {
+            p,
+            p_head: head_of(p),
+            p_head_idx: crate::core::head_index::to_head_index(p.clone()),
+            p_num_args: crate::core::head_index::head_num_args(p),
+            occs,
+            next: 1,
+            candidates: 0,
+            clean: slean_leanobj::fx::FxHashMap::default(),
+        };
+        a.visit(m, &e, 0)
     }
-    let mut a = Abstracter {
-        p,
-        p_head: head_of(p),
-        p_head_idx: crate::core::head_index::to_head_index(p.clone()),
-        p_num_args: crate::core::head_index::head_num_args(p),
-        occs,
-        next: 1,
-        candidates: 0,
-        clean: slean_leanobj::fx::FxHashMap::default(),
-    };
-    a.visit(m, &e, 0)
-    }})
 }
 
 /// The compiled entries.

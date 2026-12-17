@@ -317,24 +317,13 @@ fn array_map_changed<T: Value>(
 /// `Info.ofCustomInfo { stx := .missing, value := Dynamic.mk (⟨⟩ : LinterInfoGroup) }` (a closed
 /// term; `Dynamic.mk` is the pair of the type's name and the value).
 static LINTER_INFO_GROUP_INFO: LeanLazy<Info> = LeanLazy::new(|| {
-    slean_version::if_else_ge_4_34!({
-        {
-            let type_name =
-                crate::lean_globals::lean::elab::info_tree::basic::INST_TYPE_NAME_LINTER_INFO_GROUP
-                    .get()
-                    .clone()
-                    .into_obj();
-            let value = Prod::<Obj, Obj>::new(type_name, Obj::boxed(0)).into_obj();
-            Info::of_custom_info(CustomInfo::mk(Syntax::missing(), value))
-        }
-    } else {
-        {
-            let type_name =
-                crate::core::rt::names::name(&["Lean", "Elab", "LinterInfoGroup"]).into_obj();
-            let value = Prod::<Obj, Obj>::new(type_name, Obj::boxed(0)).into_obj();
-            Info::of_custom_info(CustomInfo::mk(Syntax::missing(), value))
-        }
-    })
+    let type_name =
+        crate::lean_globals::lean::elab::info_tree::basic::INST_TYPE_NAME_LINTER_INFO_GROUP
+            .get()
+            .clone()
+            .into_obj();
+    let value = Prod::<Obj, Obj>::new(type_name, Obj::boxed(0)).into_obj();
+    Info::of_custom_info(CustomInfo::mk(Syntax::missing(), value))
 });
 
 /// `mkLinterInfoGroupNode trees`.
@@ -415,16 +404,10 @@ pub fn info_stx(i: &Info) -> Syntax {
         InfoView::OfChoiceInfo { i } => i.to_elab_info().stx().clone(),
         InfoView::OfDocInfo { i } => i.to_elab_info().stx().clone(),
         InfoView::OfDocElabInfo { i } => i.to_elab_info().stx().clone(),
-        _ => {
-            slean_version::if_else_ge_4_36!({
-                match i.view() {
-                    InfoView::OfChoiceResolutionInfo { i } => i.stx().clone(),
-                    _ => unreachable!(),
-                }
-            } else {
-                unreachable!()
-            })
-        }
+        _ => match i.view() {
+            InfoView::OfChoiceResolutionInfo { i } => i.stx().clone(),
+            _ => unreachable!(),
+        },
     }
 }
 
@@ -534,18 +517,12 @@ pub fn info_set_stx(stx: Syntax, i: Info) -> Info {
             i.clone()
                 .with_to_elab_info(elab_with_stx(i.to_elab_info(), stx)),
         ),
-        _ => {
-            slean_version::if_else_ge_4_36!({
-                match i.view() {
-                    InfoView::OfChoiceResolutionInfo { i } => {
-                        Info::of_choice_resolution_info(i.clone().with_stx(stx))
-                    }
-                    _ => unreachable!(),
-                }
-            } else {
-                unreachable!()
-            })
-        }
+        _ => match i.view() {
+            InfoView::OfChoiceResolutionInfo { i } => {
+                Info::of_choice_resolution_info(i.clone().with_stx(stx))
+            }
+            _ => unreachable!(),
+        },
     }
 }
 

@@ -576,14 +576,7 @@ fn get_match_loop<V: Value>(
     // its key: no `reduceDT` there, nor its side effects. Unfolding the suffix to `chain`s would
     // compute it, as v4.36's `.chain` case does (tests/elab/grind_bitvec_huge_width: a `reduceDT`
     // stock skips reached `toCtorWhenK`'s unification and the maximum recursion depth).
-    slean_version::if_ge_4_37! {{
-        if let TrieView::Suffix { keys, i, v } = discr_trie_view(c) {
-            if matches_suffix(m, todo, keys, i)? {
-                result.push(v.clone());
-            }
-            return Ok(());
-        }
-    }}
+
     match discr_trie_view(&discr_trie_force(c)) {
         TrieView::Chain { key, child } => {
             let Some((e, todo)) = todo.pop() else {

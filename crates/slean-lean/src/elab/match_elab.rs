@@ -789,9 +789,8 @@ use lean_types::lean::elab::r#match::{
 use lean_types::monad::{ToDepElimPatternM, TopSortM};
 
 static PPROD_MK: LeanLazy<Name> = LeanLazy::new(|| name_of(&["PProd", "mk"]));
-slean_version::if_lt_4_37! {
+
 static MATCH_NAME: LeanLazy<Name> = LeanLazy::new(|| name_of(&["match"]));
-}
 
 fn is_anon(n: &Name) -> bool {
     matches!(n.view(), lean_types::init::prelude::NameView::Anonymous)
@@ -1464,15 +1463,11 @@ fn with_in_pattern<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> Resul
     static IN_PATTERN: LeanLazy<Name> = LeanLazy::new(|| name_of(&["_inPattern"]));
     let core = m.inner().inner();
     let options = core.options().clone();
-    let options = slean_version::if_else_ge_4_36!({
-        if core.ctx().is_recording_deps() {
-            crate::env::globals::core_report_violation(options)
-        } else {
-            crate::data::data::options::set_bool(options, IN_PATTERN.get().clone(), true)
-        }
+    let options = if core.ctx().is_recording_deps() {
+        crate::env::globals::core_report_violation(options)
     } else {
         crate::data::data::options::set_bool(options, IN_PATTERN.get().clone(), true)
-    });
+    };
     let flags = core_lean::option_flags_of_options(&options);
     let diag = flags & crate::core::rt::core_m::OPTION_FLAG_DIAG != 0;
     if core_lean::kernel_is_diagnostics_enabled(&m.inner().inner().env()) != diag {
@@ -2200,14 +2195,6 @@ pub fn instantiate_alt_lhss(m: &mut TermM<'_>, lhss: LArray<AltLHS>) -> Result<L
 
 static TERM_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["term"]));
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `elabMatchAux generalizing? discrStxs altViews matchOptMotive expectedType` (private):
-        /// v4.37's compiled original (its port is held there).
-        fn elab_match_aux_v437(m: &mut lean_types::monad::TermM<'_>, generalizing_q0: LOption<lean_types::Boxed<bool>>, discr_stxs1: LArray<Syntax>, alt_views2: LArray<MatchAltView>, match_opt_motive3: Syntax, expected_type4: Expr) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Match_0__Lean_Elab_Term_elabMatchAux"(generalizing_q0, discr_stxs1, alt_views2, match_opt_motive3, expected_type4, m..6);
-    }
-}
-
 /// `elabMatchAux generalizing? discrStxs altViews matchOptMotive expectedType`.
 pub fn elab_match_aux(
     m: &mut TermM<'_>,
@@ -2218,114 +2205,118 @@ pub fn elab_match_aux(
     expected_type: Expr,
 ) -> Result<Expr> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        elab_match_aux_v437(m, generalizing_q, discr_stxs, alt_views, match_opt_motive, expected_type)
-    } else {{
-    use lean_types::BoxedApi;
-    use lean_types::lean::meta::r#match::basic::MatcherResultApi;
-    let mut generalizing_q = generalizing_q;
-    if !is_none_stx(&match_opt_motive) {
-        if generalizing_q.get().map(|g| g.get()) == Some(true) {
-            return throw_error_m(
-                m,
-                mtext(
-                    "The '(generalizing := true)' parameter is not supported when the 'match' motive is explicitly provided",
-                ),
-            );
+    {
+        use lean_types::BoxedApi;
+        use lean_types::lean::meta::r#match::basic::MatcherResultApi;
+        let mut generalizing_q = generalizing_q;
+        if !is_none_stx(&match_opt_motive) {
+            if generalizing_q.get().map(|g| g.get()) == Some(true) {
+                return throw_error_m(
+                    m,
+                    mtext(
+                        "The '(generalizing := true)' parameter is not supported when the 'match' motive is explicitly provided",
+                    ),
+                );
+            }
+            generalizing_q = LOption::some(lean_types::Boxed::new(false));
         }
-        generalizing_q = LOption::some(lean_types::Boxed::new(false));
-    }
-    let (ds, mo, av, ex, gq) = (
-        discr_stxs.clone(),
-        match_opt_motive.clone(),
-        alt_views.clone(),
-        expected_type.clone(),
-        generalizing_q.clone(),
-    );
-    let (body, _scope_body) =
-        crate::elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+        let (ds, mo, av, ex, gq) = (
+            discr_stxs.clone(),
+            match_opt_motive.clone(),
+            alt_views.clone(),
+            expected_type.clone(),
+            generalizing_q.clone(),
+        );
+        let (body, _scope_body) = crate::elab::scoped::scoped_monadic_fn::<
+            lean_types::monad::TermFamily,
+        >(0, move |m, _| {
             let r = elab_match_aux_body(m, &ds, &mo, av.clone(), ex.clone(), gq.clone());
             r.map(|v| v.into_obj()).map_err(|e| e.into_obj())
         });
-    let r = tem::commit_if_did_not_postpone(m, body.into_obj())?;
-    type Body = Prod<
-        LArray<Discr>,
-        Prod<Expr, Prod<LList<AltLHS>, Prod<lean_types::Boxed<bool>, LArray<Expr>>>>,
-    >;
-    let r = Body::from_obj(r);
-    let discrs = r.fst().clone();
-    let match_type = r.snd().fst().clone();
-    let alt_lhss = r.snd().snd().fst().clone();
-    let is_dep = r.snd().snd().snd().fst().get();
-    let rhss = r.snd().snd().snd().snd().clone();
-    let unit_r = if is_dep {
-        LOption::none()
-    } else {
-        crate::elab::match_elab::is_match_unit_q(m.inner_mut(), &alt_lhss, &rhss)?
-    };
-    if let Some(r) = unit_r.get() {
-        return Ok(r.clone());
-    }
-    let num_discrs = discrs.len();
-    let matcher_name = crate::elab::term::term_elab_m::mk_aux_name(m, MATCH_NAME.get().clone())?;
-    use lean_types::lean::meta::r#match::r#match::{MkMatcherInput, MkMatcherInputApi};
-    use lean_types::lean::meta::r#match::matcher_info::{DiscrInfo, DiscrInfoApi};
-    let discr_infos: Vec<DiscrInfo> = discrs
-        .iter()
-        .map(|d| {
-            let h_name = match d.h_q().get() {
-                Some(h) => LOption::some(lean_calls::init::prelude::get_id(h)),
-                None => LOption::none(),
-            };
-            DiscrInfo::mk(h_name)
-        })
-        .collect();
-    let input = MkMatcherInput::mk(
-        matcher_name,
-        match_type.clone(),
-        LArray::from_vec(discr_infos),
-        alt_lhss.clone(),
-        LOption::none(),
-    );
-    let matcher_result = mk_matcher(m, input)?;
-    crate::elab::match_elab::report_matcher_result_errors(m, &alt_lhss, matcher_result.clone())?;
-    Closure::from_obj(matcher_result.add_matcher().clone())
-        .call(m.inner_mut(), Vec::new())
-        .map_err(Exception::from_obj)?;
-    let (ctx, xs, body) = telescope_ctx(m.inner_mut(), |mm, k| {
-        crate::meta::scoped::exports::forall_bounded_telescope_imp(
-            mm,
+        let r = tem::commit_if_did_not_postpone(m, body.into_obj())?;
+        type Body = Prod<
+            LArray<Discr>,
+            Prod<Expr, Prod<LList<AltLHS>, Prod<lean_types::Boxed<bool>, LArray<Expr>>>>,
+        >;
+        let r = Body::from_obj(r);
+        let discrs = r.fst().clone();
+        let match_type = r.snd().fst().clone();
+        let alt_lhss = r.snd().snd().fst().clone();
+        let is_dep = r.snd().snd().snd().fst().get();
+        let rhss = r.snd().snd().snd().snd().clone();
+        let unit_r = if is_dep {
+            LOption::none()
+        } else {
+            crate::elab::match_elab::is_match_unit_q(m.inner_mut(), &alt_lhss, &rhss)?
+        };
+        if let Some(r) = unit_r.get() {
+            return Ok(r.clone());
+        }
+        let num_discrs = discrs.len();
+        let matcher_name =
+            crate::elab::term::term_elab_m::mk_aux_name(m, MATCH_NAME.get().clone())?;
+        use lean_types::lean::meta::r#match::r#match::{MkMatcherInput, MkMatcherInputApi};
+        use lean_types::lean::meta::r#match::matcher_info::{DiscrInfo, DiscrInfoApi};
+        let discr_infos: Vec<DiscrInfo> = discrs
+            .iter()
+            .map(|d| {
+                let h_name = match d.h_q().get() {
+                    Some(h) => LOption::some(lean_calls::init::prelude::get_id(h)),
+                    None => LOption::none(),
+                };
+                DiscrInfo::mk(h_name)
+            })
+            .collect();
+        let input = MkMatcherInput::mk(
+            matcher_name,
             match_type.clone(),
-            LOption::some(Nat::from_u64(num_discrs as u64)),
-            k,
-            false,
-            false,
-        )
-    })?;
-    let motive = m.inner_mut().with_ctx(&ctx, |mm| {
-        crate::meta::binding::exports::mk_lambda_fvars(
-            mm,
-            &xs,
-            body,
-            false,
-            true,
-            false,
-            true,
-            lean_types::lean::expr::BinderInfo::Implicit,
-        )
-    })?;
-    let r = crate::data::vocab::expr::mk_app(matcher_result.matcher().clone(), motive);
-    let discr_exprs: Vec<Expr> = discrs.iter().map(|d| d.expr().clone()).collect();
-    let r = crate::data::vocab::expr::mk_app_n(r, &LArray::from_vec(discr_exprs));
-    let r = crate::data::vocab::expr::mk_app_n(r, &rhss);
-    let r2 = r.clone();
-    trace_match(m, move || crate::m!("result: ", r2))?;
-    Ok(r)
-    }})
+            LArray::from_vec(discr_infos),
+            alt_lhss.clone(),
+            LOption::none(),
+        );
+        let matcher_result = mk_matcher(m, input)?;
+        crate::elab::match_elab::report_matcher_result_errors(
+            m,
+            &alt_lhss,
+            matcher_result.clone(),
+        )?;
+        Closure::from_obj(matcher_result.add_matcher().clone())
+            .call(m.inner_mut(), Vec::new())
+            .map_err(Exception::from_obj)?;
+        let (ctx, xs, body) = telescope_ctx(m.inner_mut(), |mm, k| {
+            crate::meta::scoped::exports::forall_bounded_telescope_imp(
+                mm,
+                match_type.clone(),
+                LOption::some(Nat::from_u64(num_discrs as u64)),
+                k,
+                false,
+                false,
+            )
+        })?;
+        let motive = m.inner_mut().with_ctx(&ctx, |mm| {
+            crate::meta::binding::exports::mk_lambda_fvars(
+                mm,
+                &xs,
+                body,
+                false,
+                true,
+                false,
+                true,
+                lean_types::lean::expr::BinderInfo::Implicit,
+            )
+        })?;
+        let r = crate::data::vocab::expr::mk_app(matcher_result.matcher().clone(), motive);
+        let discr_exprs: Vec<Expr> = discrs.iter().map(|d| d.expr().clone()).collect();
+        let r = crate::data::vocab::expr::mk_app_n(r, &LArray::from_vec(discr_exprs));
+        let r = crate::data::vocab::expr::mk_app_n(r, &rhss);
+        let r2 = r.clone();
+        trace_match(m, move || crate::m!("result: ", r2))?;
+        Ok(r)
+    }
 }
 
 // Up to v4.36 (`elabMatchAux`, its caller, is held on v4.37).
-slean_version::if_lt_4_37! {
+
 /// The `commitIfDidNotPostpone` block of `elabMatchAux`.
 fn elab_match_aux_body(
     m: &mut TermM<'_>,
@@ -2348,7 +2339,8 @@ fn elab_match_aux_body(
         let mut it = args.into_iter();
         let ctx = lean_types::init::prelude::Context::from_obj(it.next().expect("macro context"));
         let st = lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
-        crate::elab::match_elab::expand_macros_in_patterns(&k, alt_views.clone(), &ctx, st).into_obj()
+        crate::elab::match_elab::expand_macros_in_patterns(&k, alt_views.clone(), &ctx, st)
+            .into_obj()
     });
     let match_alts =
         LArray::<MatchAltView>::from_obj(crate::elab::util::lift_macro_m(m, &action.into_obj())?);
@@ -2376,7 +2368,6 @@ fn elab_match_aux_body(
         ),
     );
     Ok(r.into_obj())
-}
 }
 
 /// `getDiscrs matchStx`.
@@ -2466,29 +2457,21 @@ pub fn elab_match_core(
     )
 }
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `isPatternVar stx`: v4.37's compiled original (its port is held there).
-        fn is_pattern_var_v437(m: &mut TermM<'_>, stx0: Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_isPatternVar"(stx0, m..6);
-    }
-}
-
 /// `isPatternVar stx`: an identifier that does not resolve to a constructor or a `match_pattern`
 /// function.
 pub fn is_pattern_var(m: &mut TermM<'_>, stx: Syntax) -> Result<bool> {
     // Held on v4.37 (it resolves the identifier under `withoutCheckDeprecated` there): Rust callers
     // reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        is_pattern_var_v437(m, stx).map(|b| b.unbox() == Some(1))
-    } else {{
-    use lean_types::lean::declaration::ConstantInfoView;
-    match tem::resolve_id_q(m, stx.clone(), LString::new("pattern"), false)?.get() {
-        None => Ok(is_atomic_ident(&stx)),
-        Some(f) => match f.view() {
-            ExprView::Const { decl_name, .. } => {
-                let env = env_of(m);
-                let info = crate::env::environment::find_q(env.clone(), decl_name.clone(), false);
-                match info.get().map(|i| i.view()) {
+    {
+        use lean_types::lean::declaration::ConstantInfoView;
+        match tem::resolve_id_q(m, stx.clone(), LString::new("pattern"), false)?.get() {
+            None => Ok(is_atomic_ident(&stx)),
+            Some(f) => match f.view() {
+                ExprView::Const { decl_name, .. } => {
+                    let env = env_of(m);
+                    let info =
+                        crate::env::environment::find_q(env.clone(), decl_name.clone(), false);
+                    match info.get().map(|i| i.view()) {
                     Some(ConstantInfoView::CtorInfo { .. }) => Ok(false),
                     Some(_) => Ok(!crate::meta_match::match_::match_pattern_attr::exports::has_match_pattern_attribute(
                         env.clone(),
@@ -2496,11 +2479,11 @@ pub fn is_pattern_var(m: &mut TermM<'_>, stx: Syntax) -> Result<bool> {
                     )),
                     None => Ok(is_atomic_ident(&stx)),
                 }
-            }
-            _ => Ok(is_atomic_ident(&stx)),
-        },
+                }
+                _ => Ok(is_atomic_ident(&stx)),
+            },
+        }
     }
-    }})
 }
 
 /// `isPatternVar.isAtomicIdent stx`.

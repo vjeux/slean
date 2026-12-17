@@ -84,15 +84,7 @@ fn test_extern_body(tm: &mut TermM<'_>, t: Syntax) -> TermResult<()> {
     let eq = crate::meta::app_builder::mk_eq(tm.inner_mut(), t.clone(), t2.clone())?;
     let r = crate::meta::app_builder::mk_decide(tm.inner_mut(), eq)?;
     // v4.34 evaluates `Lean.reduceBool (decide (t = t'))` (Lean/Util/TestExtern.lean)
-    slean_version::if_lt_4_35! {
-        let r = crate::data::vocab::expr::mk_app(
-            crate::data::vocab::expr::mk_const(
-                crate::core::rt::names::name(&["Lean", "reduceBool"]),
-                lean_types::List::nil(),
-            ),
-            r,
-        );
-    }
+
     let bool_ty = crate::data::vocab::expr::mk_const(N_BOOL.get().clone(), lean_types::List::nil());
     // `evalExpr Bool (.const ``Bool []) r` (`safety := .safe`, `checkMeta := true`).
     let ok = crate::meta::eval::eval_expr(tm.inner_mut(), &bool_ty, &r, 0, true)?;

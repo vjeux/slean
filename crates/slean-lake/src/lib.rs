@@ -45,7 +45,6 @@ pub mod toolchain;
 pub mod build;
 pub mod check;
 pub mod cli;
-pub mod compat_entries;
 pub mod config;
 pub mod dsl;
 pub mod load;
@@ -67,10 +66,3 @@ pub mod exports;
 
 #[path = "gen/constants.rs"]
 pub mod gen_constants;
-
-/// No ported entry points on v4.33 and v4.34 (Lake is Lean's compiled code there).
-slean_version::if_lt_4_35! {
-    pub fn entry_points() -> Vec<*const ()> {
-        Vec::new()
-    }
-}

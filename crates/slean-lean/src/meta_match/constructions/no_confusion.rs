@@ -918,29 +918,14 @@ fn mk_no_confusion_enum_no_confusion(m: &mut MetaM<'_>, enum_name: &Name) -> R<(
                                         mk_lambda_fvars(m, std::slice::from_ref(&pp), pp.clone())
                                     })?
                                 } else {
-                                    let args = slean_version::if_else_ge_4_35!({
-                                        LArray::from_vec(vec![
-                                            lean_types::Option::none(),
-                                            lean_types::Option::some(ctor_idx.clone()),
-                                            lean_types::Option::some(p.clone()),
-                                            lean_types::Option::some(x.clone()),
-                                            lean_types::Option::some(y.clone()),
-                                            lean_types::Option::some(h.clone()),
-                                        ])
-                                    } else {
-                                        // spec 036 FR4: in <= v4.34, `noConfusionEnum` took 3
-                                        // implicit arguments before `ctorIdx`.
-                                        LArray::from_vec(vec![
-                                            lean_types::Option::none(),
-                                            lean_types::Option::none(),
-                                            lean_types::Option::none(),
-                                            lean_types::Option::some(ctor_idx.clone()),
-                                            lean_types::Option::some(p.clone()),
-                                            lean_types::Option::some(x.clone()),
-                                            lean_types::Option::some(y.clone()),
-                                            lean_types::Option::some(h.clone()),
-                                        ])
-                                    });
+                                    let args = LArray::from_vec(vec![
+                                        lean_types::Option::none(),
+                                        lean_types::Option::some(ctor_idx.clone()),
+                                        lean_types::Option::some(p.clone()),
+                                        lean_types::Option::some(x.clone()),
+                                        lean_types::Option::some(y.clone()),
+                                        lean_types::Option::some(h.clone()),
+                                    ]);
                                     crate::meta::app_builder::exports::mk_app_opt_m(
                                         m,
                                         NO_CONFUSION_ENUM.get().clone(),
@@ -984,11 +969,7 @@ fn mk_no_confusion_enum_no_confusion(m: &mut MetaM<'_>, enum_name: &Name) -> R<(
 /// `mkNoConfusionEnum enumName`.
 pub fn mk_no_confusion_enum(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
     // spec 036 FR5: the `has_const(ctorIdx)` guard was added in v4.35.
-    let has_ctor_idx = slean_version::if_else_ge_4_35!({
-        has_const(m, &super::ctor_idx_name(enum_name))
-    } else {
-        true
-    });
+    let has_ctor_idx = has_const(m, &super::ctor_idx_name(enum_name));
     if has_const(m, NO_CONFUSION_ENUM.get()) && has_ctor_idx {
         mk_no_confusion_enum_type(m, enum_name)?;
         mk_no_confusion_enum_no_confusion(m, enum_name)

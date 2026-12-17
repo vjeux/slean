@@ -270,14 +270,12 @@ pub fn log_message_kind(m: &mut CoreM<'_>, kind: Name) -> CoreResult<bool> {
 
 // ----- Heartbeats, recorded dependencies, compilation and `ImportM` -----
 
-slean_version::if_ge_4_36! {
-    /// `Core.modifyRecordedDeps f`, in place (spec 016 FR49).
-    fn modify_recorded_deps(
-        m: &mut CoreM<'_>,
-        f: impl FnOnce(lean_types::lean::core_m::RecordedDeps) -> lean_types::lean::core_m::RecordedDeps,
-    ) {
-        m.state().update(|s| s.update_recorded_deps(f));
-    }
+/// `Core.modifyRecordedDeps f`, in place (spec 016 FR49).
+fn modify_recorded_deps(
+    m: &mut CoreM<'_>,
+    f: impl FnOnce(lean_types::lean::core_m::RecordedDeps) -> lean_types::lean::core_m::RecordedDeps,
+) {
+    m.state().update(|s| s.update_recorded_deps(f));
 }
 
 /// `Core.checkMaxHeartbeatsCore moduleName optionName max`.
@@ -320,40 +318,33 @@ pub fn record_option_access(
     name: Name,
     value: &lean_types::Option<lean_types::lean::data::kv_map::DataValue>,
 ) -> CoreResult<Obj> {
-    slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::core_m::RecordedDepsApi;
-            if !m.ctx().is_recording_deps() {
-                return Ok(unit());
-            }
-            let (seen, same) = m.with_state(|s| {
-                let d = s.recorded_deps();
-                let seen = d
-                    .options()
-                    .iter()
-                    .any(|n| lean_calls::init::prelude::name_beq(n, &name));
-                let base = crate::data::data::options::find_q(d.base(), &name);
-                let same = match (base.get(), value.get()) {
-                    (None, None) => true,
-                    (Some(a), Some(b)) => crate::derived::lean_inst_beq_data_value_beq(a, b),
-                    _ => false,
-                };
-                (seen, same)
+    {
+        use lean_types::lean::core_m::RecordedDepsApi;
+        if !m.ctx().is_recording_deps() {
+            return Ok(unit());
+        }
+        let (seen, same) = m.with_state(|s| {
+            let d = s.recorded_deps();
+            let seen = d
+                .options()
+                .iter()
+                .any(|n| lean_calls::init::prelude::name_beq(n, &name));
+            let base = crate::data::data::options::find_q(d.base(), &name);
+            let same = match (base.get(), value.get()) {
+                (None, None) => true,
+                (Some(a), Some(b)) => crate::derived::lean_inst_beq_data_value_beq(a, b),
+                _ => false,
+            };
+            (seen, same)
+        });
+        if !seen && same {
+            modify_recorded_deps(m, |d| {
+                let opts = d.options().clone().push(name);
+                d.with_options(opts)
             });
-            if !seen && same {
-                modify_recorded_deps(m, |d| {
-                    let opts = d.options().clone().push(name);
-                    d.with_options(opts)
-                });
-            }
-            Ok(unit())
         }
-    } else {
-        {
-            let _ = (m, name, value);
-            Ok(unit())
-        }
-    })
+        Ok(unit())
+    }
 }
 
 /// `recordExtGenAccess ext`: inside a recording computation, the generation of the
@@ -364,38 +355,34 @@ pub fn record_ext_gen_access(
     ext: lean_types::lean::environment::EnvExtension<Obj>,
 ) -> CoreResult<Obj> {
     let _ = (&m, &ext);
-    slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::core_m::RecordedDepsApi;
-            use lean_types::lean::environment::EnvExtensionApi;
-            if !m.ctx().is_recording_deps() {
-                return Ok(unit());
-            }
-            let Some(i) = ext.gen_idx_q().get().cloned() else {
-                // `return panic! s!"environment extension `{ext.name}` (index {ext.idx}) is not
-                // generation-tracked"`
-                let msg = format!(
-                    "environment extension `{}` (index {}) is not generation-tracked",
-                    crate::env::environment::ext_name_string(&ext),
-                    ext.idx()
-                );
-                return Ok(core_panic(unit(), "Lean.recordExtGenAccess", 969, 13, &msg));
-            };
-            let known =
-                m.with_state(|s| s.recorded_deps().ext_gens().iter().any(|p| *p.fst() == i));
-            if !known {
-                let env = m.with_state(|s| s.env().clone());
-                let generation = crate::env::environment::env_ext_get_gen_at(&env, &i);
-                modify_recorded_deps(m, |d| {
-                    let gens = d.ext_gens().clone().push(Prod::new(i, generation));
-                    d.with_ext_gens(gens)
-                });
-            }
-            Ok(unit())
+
+    {
+        use lean_types::lean::core_m::RecordedDepsApi;
+        use lean_types::lean::environment::EnvExtensionApi;
+        if !m.ctx().is_recording_deps() {
+            return Ok(unit());
         }
-    } else {
+        let Some(i) = ext.gen_idx_q().get().cloned() else {
+            // `return panic! s!"environment extension `{ext.name}` (index {ext.idx}) is not
+            // generation-tracked"`
+            let msg = format!(
+                "environment extension `{}` (index {}) is not generation-tracked",
+                crate::env::environment::ext_name_string(&ext),
+                ext.idx()
+            );
+            return Ok(core_panic(unit(), "Lean.recordExtGenAccess", 969, 13, &msg));
+        };
+        let known = m.with_state(|s| s.recorded_deps().ext_gens().iter().any(|p| *p.fst() == i));
+        if !known {
+            let env = m.with_state(|s| s.env().clone());
+            let generation = crate::env::environment::env_ext_get_gen_at(&env, &i);
+            modify_recorded_deps(m, |d| {
+                let gens = d.ext_gens().clone().push(Prod::new(i, generation));
+                d.with_ext_gens(gens)
+            });
+        }
         Ok(unit())
-    })
+    }
 }
 
 /// `Compiler.getDeclNamesForCodeGen decl` (Lean/Compiler/Old.lean): the names a definition,
@@ -771,27 +758,17 @@ pub fn wa_lam_0(m: &mut CoreM<'_>, heartbeats: &Obj, act: Obj, a: Obj) -> Result
         .map_err(Exception::from_obj)
 }
 
-slean_version::if_lt_4_37! {
-    lean_obj::import! {
-        pap fn wa_lam_1_pap(
-            heartbeats: Obj, act: Obj, st: Obj, opts: Obj, file_name: Obj, file_map: Obj, ns: Obj,
-            open_decls: Obj, init_heartbeats: Obj, max_heartbeats: Obj, quot_context: Obj,
-            macro_scope: Obj, cancel_tk: Obj, rec_depth: Obj, r#ref: Obj, suppress: Obj,
-            recording: Obj, t: Obj
-        ) -> lean_obj::closure::Closure = "l_Lean_Core_wrapAsync___redArg___lam__1___boxed" / 20;
-    }
+lean_obj::import! {
+    pap fn wa_lam_1_pap(
+        heartbeats: Obj, act: Obj, st: Obj, opts: Obj, file_name: Obj, file_map: Obj, ns: Obj,
+        open_decls: Obj, init_heartbeats: Obj, max_heartbeats: Obj, quot_context: Obj,
+        macro_scope: Obj, cancel_tk: Obj, rec_depth: Obj, r#ref: Obj, suppress: Obj,
+        recording: Obj, t: Obj
+    ) -> lean_obj::closure::Closure = "l_Lean_Core_wrapAsync___redArg___lam__1___boxed" / 20;
 }
+
 // v4.37's `_lam_1` also takes the context's `checkDeprecated`, after `suppressElabErrors`.
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        pap fn wa_lam_1_pap(
-            heartbeats: Obj, act: Obj, st: Obj, opts: Obj, file_name: Obj, file_map: Obj, ns: Obj,
-            open_decls: Obj, init_heartbeats: Obj, max_heartbeats: Obj, quot_context: Obj,
-            macro_scope: Obj, cancel_tk: Obj, rec_depth: Obj, r#ref: Obj, suppress: Obj,
-            check_deprecated: Obj, recording: Obj, t: Obj
-        ) -> lean_obj::closure::Closure = "l_Lean_Core_wrapAsync___redArg___lam__1___boxed" / 21;
-    }
-}
+
 lean_obj::import! {
     pap fn wa_lam_0_pap(heartbeats: Obj, act: Obj, a: Obj) -> lean_obj::closure::Closure =
         "l_Lean_Core_wrapAsync___redArg___lam__0___boxed" / 6;
@@ -848,40 +825,6 @@ pub fn wa_lam_1(
         recording,
         a,
     )
-}
-
-slean_version::if_ge_4_37! {
-    /// v4.37's `_lam_1`: [`wa_lam_1`] with the context's `checkDeprecated` (a `DeprecationCheck`,
-    /// new in v4.37), passed after `suppressElabErrors`.
-    #[allow(clippy::too_many_arguments)]
-    pub fn wa_lam_1_v4_37(
-        heartbeats: Obj,
-        act: Obj,
-        st: Obj,
-        opts: Obj,
-        file_name: Obj,
-        file_map: Obj,
-        ns: Obj,
-        open_decls: Obj,
-        init_heartbeats: Obj,
-        max_heartbeats: Obj,
-        quot_context: Obj,
-        macro_scope: Obj,
-        cancel_tk: Obj,
-        rec_depth: Obj,
-        r#ref: Obj,
-        suppress: u8,
-        check_deprecated: u8,
-        recording: u8,
-        _t: u8,
-        a: Obj,
-    ) -> Obj {
-        wa_lam_1_core(
-            heartbeats, act, st, opts, file_name, file_map, ns, open_decls, init_heartbeats,
-            max_heartbeats, quot_context, macro_scope, cancel_tk, rec_depth, r#ref, suppress,
-            Some(check_deprecated), recording, a,
-        )
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -941,17 +884,7 @@ fn wa_lam_1_core(
         recording != 0,
     );
     let _ = check_deprecated;
-    let ctx = slean_version::if_else_ge_4_37!({
-        match check_deprecated {
-            Some(v) => lean_types::compat::core_ctx_with_check_deprecated(
-                ctx,
-                lean_types::lean::core_m::DeprecationCheck::from_repr(v),
-            ),
-            None => ctx,
-        }
-    } else {
-        ctx
-    });
+    let ctx = ctx;
     let action = wa_lam_0_pap(heartbeats, act, a).into_obj();
     let (r, _st) = {
         lean_obj::monad::Layer::run_io(&ctx, State::from_obj(st), |m| {
@@ -1019,50 +952,26 @@ pub fn wrap_async(
         &lean_calls::init::system::io::get_num_heartbeats(),
         cold.init_heartbeats(),
     );
-    let f = slean_version::if_else_ge_4_37!({
-        wa_lam_1_pap(
-            heartbeats.into_obj(),
-            act,
-            st.into_obj(),
-            cold.options().clone().into_obj(),
-            cold.file_name().clone().into_obj(),
-            cold.file_map().clone().into_obj(),
-            cold.curr_namespace().clone().into_obj(),
-            cold.open_decls().clone().into_obj(),
-            cold.init_heartbeats().clone().into_obj(),
-            cold.max_heartbeats().clone().into_obj(),
-            cold.quot_context().clone().into_obj(),
-            cold.curr_macro_scope().clone().into_obj(),
-            cancel_tk.into_obj(),
-            ctx.curr_rec_depth().clone().into_obj(),
-            ctx.r#ref().clone().into_obj(),
-            Obj::boxed(ctx.suppress_elab_errors() as usize),
-            Obj::boxed(ctx.check_deprecated() as usize),
-            Obj::boxed(0),
-            Obj::boxed(1),
-        )
-    } else {
-        wa_lam_1_pap(
-            heartbeats.into_obj(),
-            act,
-            st.into_obj(),
-            cold.options().clone().into_obj(),
-            cold.file_name().clone().into_obj(),
-            cold.file_map().clone().into_obj(),
-            cold.curr_namespace().clone().into_obj(),
-            cold.open_decls().clone().into_obj(),
-            cold.init_heartbeats().clone().into_obj(),
-            cold.max_heartbeats().clone().into_obj(),
-            cold.quot_context().clone().into_obj(),
-            cold.curr_macro_scope().clone().into_obj(),
-            cancel_tk.into_obj(),
-            ctx.curr_rec_depth().clone().into_obj(),
-            ctx.r#ref().clone().into_obj(),
-            Obj::boxed(ctx.suppress_elab_errors() as usize),
-            Obj::boxed(0),
-            Obj::boxed(1),
-        )
-    });
+    let f = wa_lam_1_pap(
+        heartbeats.into_obj(),
+        act,
+        st.into_obj(),
+        cold.options().clone().into_obj(),
+        cold.file_name().clone().into_obj(),
+        cold.file_map().clone().into_obj(),
+        cold.curr_namespace().clone().into_obj(),
+        cold.open_decls().clone().into_obj(),
+        cold.init_heartbeats().clone().into_obj(),
+        cold.max_heartbeats().clone().into_obj(),
+        cold.quot_context().clone().into_obj(),
+        cold.curr_macro_scope().clone().into_obj(),
+        cancel_tk.into_obj(),
+        ctx.curr_rec_depth().clone().into_obj(),
+        ctx.r#ref().clone().into_obj(),
+        Obj::boxed(ctx.suppress_elab_errors() as usize),
+        Obj::boxed(0),
+        Obj::boxed(1),
+    );
     Ok(f.into_obj())
 }
 
@@ -1589,14 +1498,10 @@ pub fn import_m_run_core_m(
     use lean_types::lean::data::options::{OptionApi, Options};
     use lean_types::lean::environment::ContextApi as _;
     use lean_types::lean::exception::ExceptionView;
-    let recorded_deps = slean_version::if_else_ge_4_36!({
-        crate::lean_globals::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
-            .get()
-            .clone()
-            .into_obj()
-    } else {
-        Obj::boxed(0)
-    });
+    let recorded_deps = crate::lean_globals::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
+        .get()
+        .clone()
+        .into_obj();
     let state = lean_types::compat::core_state_mk(
         ictx.env().clone(),
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
@@ -1962,11 +1867,11 @@ pub fn modify_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
 /// `modifyRecordedDeps f`: `{ s with recordedDeps := f s.recordedDeps }`, in place.
 pub fn core_modify_recorded_deps(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
     let _ = (&m, &f);
-    slean_version::if_ge_4_36! {
-        modify_recorded_deps(m, |d| {
-            lean_obj::Lean::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(d.into_obj()))
-        });
-    }
+
+    modify_recorded_deps(m, |d| {
+        lean_obj::Lean::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(d.into_obj()))
+    });
+
     Ok(())
 }
 

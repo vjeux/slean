@@ -2801,25 +2801,22 @@ fn added_theorems(
     };
     use lean_types::lean::environment::LeanEnvironmentApi as _;
     let _ = (before, after);
-    let mut added: Vec<(u64, Name)> = slean_version::if_else_ge_4_36!({
-        {
-            use lean_containers::phash_map::PersistentHashMapExt as _;
-            use lean_obj::Value as _;
-            let base = before.const_gen().to_u64().unwrap_or(u64::MAX);
-            let map = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Nat>::cast_ref(
+    let mut added: Vec<(u64, Name)> = {
+        use lean_containers::phash_map::PersistentHashMapExt as _;
+        use lean_obj::Value as _;
+        let base = before.const_gen().to_u64().unwrap_or(u64::MAX);
+        let map =
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Nat>::cast_ref(
                 after.const_added_gens(),
             );
-            map.foldl(Vec::new(), |mut acc, k, v| {
-                let g = v.to_u64().unwrap_or(u64::MAX);
-                if g > base {
-                    acc.push((g, k.clone()));
-                }
-                acc
-            })
-        }
-    } else {
-        return Err("skip-version")
-    });
+        map.foldl(Vec::new(), |mut acc, k, v| {
+            let g = v.to_u64().unwrap_or(u64::MAX);
+            if g > base {
+                acc.push((g, k.clone()));
+            }
+            acc
+        })
+    };
     added.sort_by_key(|(g, _)| *g);
     let mut out = Vec::new();
     for (_, n) in added {

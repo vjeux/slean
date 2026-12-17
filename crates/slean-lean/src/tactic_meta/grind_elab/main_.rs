@@ -1999,11 +1999,8 @@ pub fn mk_grind_params(
             filter,
             lean_types::Option::none(),
         );
-        let suggestions = crate::server::library_suggestions::basic::select(
-            m.inner_mut(),
-            mvar_id,
-            ls_config,
-        )?;
+        let suggestions =
+            crate::server::library_suggestions::basic::select(m.inner_mut(), mvar_id, ls_config)?;
         params = elab_grind_suggestions(m.inner_mut(), params, &suggestions)?;
     }
     if config.locals() {

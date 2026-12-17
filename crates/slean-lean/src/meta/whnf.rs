@@ -14,10 +14,10 @@ use lean_types::lean::declaration::{
 };
 use lean_types::lean::expr::LiteralView;
 use lean_types::lean::meta::basic::{ExprConfigCacheKey, ProjReductionKind};
-slean_version::if_lt_4_37! {
-    // `whnfImp`'s (held on v4.37).
-    use crate::core::rt::trace::{default_trace_result, with_trace_node};
-}
+
+// `whnfImp`'s (held on v4.37).
+use crate::core::rt::trace::{default_trace_result, with_trace_node};
+
 use crate::core::rt::views::*;
 
 crate::static_name! {
@@ -48,9 +48,8 @@ crate::static_name! {
     C_REDUCE_BIN_OP = "Meta.isDefEq.whnf.reduceBinOp";
 }
 
-slean_version::if_lt_4_37! {
 const FLAG_REDUCIBLE_CLASS_FIELD: u16 = 0x010;
-}
+
 const FLAG_SMART_UNFOLDING: u16 = 0x080;
 
 fn trace(
@@ -217,92 +216,76 @@ fn instantiate_value_level_params(
 // ---------------------------------------------------------------------------------------------
 // Literals and smart unfolding names.
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `Lean.Expr.toCtorIfLit e`: v4.37's compiled original (its port is held there, as are the
-        /// four below).
-        fn to_ctor_if_lit_v437(m: &mut lean_types::monad::MetaM<'_>, e0: Expr) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l_Lean_Expr_toCtorIfLit"(e0, m..4);
-        /// `toCtorWhenK recVal major` (private).
-        fn to_ctor_when_k_v437(m: &mut lean_types::monad::MetaM<'_>, rec_val0: RecursorVal, major1: Expr) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_WHNF_0__Lean_Meta_toCtorWhenK"(rec_val0, major1, m..4);
-        /// `unfoldDefault fInfo us e` (private).
-        fn unfold_default_v437(m: &mut lean_types::monad::MetaM<'_>, f_info0: &ConstantInfo, us1: List<Level>, e2: Expr) -> core::result::Result<lean_types::Option<Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_WHNF_0__Lean_Meta_unfoldDefault"(f_info0, us1, e2, m..4);
-        /// `Lean.Meta.reduceNat? e`.
-        fn reduce_nat_q_v437(m: &mut lean_types::monad::MetaM<'_>, e0: Expr) -> core::result::Result<lean_types::Option<Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_reduceNat_x3f"(e0, m..4);
-    }
-}
-
 /// `e.toCtorIfLit`.
 pub fn to_ctor_if_lit(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    slean_version::if_else_ge_4_37!({
-        to_ctor_if_lit_v437(m, e)
-    } else {{
-    if let ExprView::Lit { a0 } = e.view() {
-        match a0.view() {
-            LiteralView::NatVal { val } => {
-                if val.to_small() == Some(0) {
-                    return Ok(Expr::r#const(N_NAT_ZERO.get().clone(), List::nil()));
+    {
+        if let ExprView::Lit { a0 } = e.view() {
+            match a0.view() {
+                LiteralView::NatVal { val } => {
+                    if val.to_small() == Some(0) {
+                        return Ok(Expr::r#const(N_NAT_ZERO.get().clone(), List::nil()));
+                    }
+                    let pred = val.sub(&Nat::small(1));
+                    return Ok(Expr::app(
+                        Expr::r#const(N_NAT_SUCC.get().clone(), List::nil()),
+                        crate::data::vocab::expr::mk_raw_nat_lit(pred),
+                    ));
                 }
-                let pred = val.sub(&Nat::small(1));
-                return Ok(Expr::app(
-                    Expr::r#const(N_NAT_SUCC.get().clone(), List::nil()),
-                    crate::data::vocab::expr::mk_raw_nat_lit(pred),
-                ));
-            }
-            LiteralView::StrVal { val } => {
-                // `Lean.Meta.whnf (mkApp (mkConst ``String.ofList) (toExpr v.toList))`.
-                let char_ty = Expr::r#const(
-                    Name::str(Name::anonymous(), LString::new("Char")),
-                    List::nil(),
-                );
-                let lvl = List::cons(Level::zero(), List::nil());
-                let nil = Expr::app(
-                    Expr::r#const(
-                        Name::str(
-                            Name::str(Name::anonymous(), LString::new("List")),
-                            LString::new("nil"),
-                        ),
-                        lvl.clone(),
-                    ),
-                    char_ty.clone(),
-                );
-                let cons = Expr::app(
-                    Expr::r#const(
-                        Name::str(
-                            Name::str(Name::anonymous(), LString::new("List")),
-                            LString::new("cons"),
-                        ),
-                        lvl,
-                    ),
-                    char_ty,
-                );
-                let of_nat = Expr::r#const(
-                    Name::str(
+                LiteralView::StrVal { val } => {
+                    // `Lean.Meta.whnf (mkApp (mkConst ``String.ofList) (toExpr v.toList))`.
+                    let char_ty = Expr::r#const(
                         Name::str(Name::anonymous(), LString::new("Char")),
-                        LString::new("ofNat"),
-                    ),
-                    List::nil(),
-                );
-                let chars: Vec<char> = val.as_str().chars().collect();
-                let list = chars.iter().rev().fold(nil, |rest, c| {
-                    let ce = Expr::app(
-                        of_nat.clone(),
-                        crate::data::vocab::expr::mk_raw_nat_lit(Nat::small(*c as usize)),
+                        List::nil(),
                     );
-                    Expr::app(Expr::app(cons.clone(), ce), rest)
-                });
-                let of_list = Expr::r#const(
-                    Name::str(
-                        Name::str(Name::anonymous(), LString::new("String")),
-                        LString::new("ofList"),
-                    ),
-                    List::nil(),
-                );
-                return m.whnf(Expr::app(of_list, list));
+                    let lvl = List::cons(Level::zero(), List::nil());
+                    let nil = Expr::app(
+                        Expr::r#const(
+                            Name::str(
+                                Name::str(Name::anonymous(), LString::new("List")),
+                                LString::new("nil"),
+                            ),
+                            lvl.clone(),
+                        ),
+                        char_ty.clone(),
+                    );
+                    let cons = Expr::app(
+                        Expr::r#const(
+                            Name::str(
+                                Name::str(Name::anonymous(), LString::new("List")),
+                                LString::new("cons"),
+                            ),
+                            lvl,
+                        ),
+                        char_ty,
+                    );
+                    let of_nat = Expr::r#const(
+                        Name::str(
+                            Name::str(Name::anonymous(), LString::new("Char")),
+                            LString::new("ofNat"),
+                        ),
+                        List::nil(),
+                    );
+                    let chars: Vec<char> = val.as_str().chars().collect();
+                    let list = chars.iter().rev().fold(nil, |rest, c| {
+                        let ce = Expr::app(
+                            of_nat.clone(),
+                            crate::data::vocab::expr::mk_raw_nat_lit(Nat::small(*c as usize)),
+                        );
+                        Expr::app(Expr::app(cons.clone(), ce), rest)
+                    });
+                    let of_list = Expr::r#const(
+                        Name::str(
+                            Name::str(Name::anonymous(), LString::new("String")),
+                            LString::new("ofList"),
+                        ),
+                        List::nil(),
+                    );
+                    return m.whnf(Expr::app(of_list, list));
+                }
             }
         }
+        Ok(e)
     }
-    Ok(e)
-    }})
 }
 
 /// The `"_sunfold"` component, one shared string (the compiled code's closed literal).
@@ -451,7 +434,6 @@ fn get_major_idx(rec_val: &RecursorVal) -> usize {
         + nat_usize(rec_val.num_indices())
 }
 
-slean_version::if_lt_4_37! {
 /// `recVal.getMajorInduct`.
 fn get_major_induct(rec_val: &RecursorVal) -> Name {
     let mut t = rec_val.to_constant_val().r#type().clone();
@@ -469,36 +451,33 @@ fn get_major_induct(rec_val: &RecursorVal) -> Name {
         _ => panic!("getMajorInduct: binding expected"),
     }
 }
-}
 
 /// `toCtorWhenK recVal major`.
 fn to_ctor_when_k(m: &mut MetaM<'_>, rec_val: &RecursorVal, major: Expr) -> MetaResult<Expr> {
-    slean_version::if_else_ge_4_37!({
-        to_ctor_when_k_v437(m, rec_val.clone(), major)
-    } else {{
-    let major_type = m.infer_type(major.clone())?;
-    let major_type = m.whnf(major_type)?;
-    let major_type = m.instantiate_mvars(major_type);
-    let induct = get_major_induct(rec_val);
-    if const_name(major_type.get_app_fn()) != Some(&induct) {
-        return Ok(major);
-    }
-    let num_params = nat_usize(rec_val.num_params());
-    if major_type.has_expr_mvar() {
-        let args = major_type.get_app_args();
-        if args.iter().skip(num_params).any(|a| a.has_expr_mvar()) {
+    {
+        let major_type = m.infer_type(major.clone())?;
+        let major_type = m.whnf(major_type)?;
+        let major_type = m.instantiate_mvars(major_type);
+        let induct = get_major_induct(rec_val);
+        if const_name(major_type.get_app_fn()) != Some(&induct) {
             return Ok(major);
         }
+        let num_params = nat_usize(rec_val.num_params());
+        if major_type.has_expr_mvar() {
+            let args = major_type.get_app_args();
+            if args.iter().skip(num_params).any(|a| a.has_expr_mvar()) {
+                return Ok(major);
+            }
+        }
+        let Some(new_ctor_app) = mk_nullary_ctor(m, &major_type, num_params) else {
+            return Ok(major);
+        };
+        let new_type = m.infer_type(new_ctor_app.clone())?;
+        let ok = lean::with_at_least_transparency(m, TransparencyMode::Default, |m| {
+            m.with_new_mctx_depth(false, |m| m.is_def_eq(major_type.clone(), new_type.clone()))
+        })?;
+        Ok(if ok { new_ctor_app } else { major })
     }
-    let Some(new_ctor_app) = mk_nullary_ctor(m, &major_type, num_params) else {
-        return Ok(major);
-    };
-    let new_type = m.infer_type(new_ctor_app.clone())?;
-    let ok = lean::with_at_least_transparency(m, TransparencyMode::Default, |m| {
-        m.with_new_mctx_depth(false, |m| m.is_def_eq(major_type.clone(), new_type.clone()))
-    })?;
-    Ok(if ok { new_ctor_app } else { major })
-    }})
 }
 
 /// `mkProjFn ctorVal us params i major`.
@@ -523,7 +502,6 @@ pub fn mk_proj_fn(
     }
 }
 
-slean_version::if_lt_4_37! {
 /// `toCtorWhenStructure inductName major`.
 fn to_ctor_when_structure(m: &mut MetaM<'_>, induct_name: &Name, major: Expr) -> MetaResult<Expr> {
     if !crate::meta::meta_basic::exports::use_eta_struct(m, induct_name)? {
@@ -562,7 +540,11 @@ fn to_ctor_when_structure(m: &mut MetaM<'_>, induct_name: &Name, major: Expr) ->
     }) {
         Some(v) => v,
         None => {
-            return crate::meta::whnf::exports::to_ctor_when_structure_e(m, induct_name.clone(), major);
+            return crate::meta::whnf::exports::to_ctor_when_structure_e(
+                m,
+                induct_name.clone(),
+                major,
+            );
         }
     };
     let args = major_type.get_app_args();
@@ -573,7 +555,6 @@ fn to_ctor_when_structure(m: &mut MetaM<'_>, induct_name: &Name, major: Expr) ->
         result = Expr::app(result, mk_proj_fn(m, &ctor_info, &us, params, i, &major));
     }
     Ok(result)
-}
 }
 
 /// `isWFRec declName`.
@@ -606,11 +587,7 @@ fn reduce_rec(
     major = to_ctor_if_lit(m, major)?;
     major = crate::meta::whnf::exports::cleanup_nat_offset_major(m, major)?;
     // v4.37's `toCtorWhenStructure` takes the recursor (held there).
-    major = slean_version::if_else_ge_4_37!({
-        lean_calls::lean::meta::whnf::to_ctor_when_structure(m, rec_val.clone(), major)? // lean-calls: spec 036 FR4 (v4.37 held)
-    } else {
-        to_ctor_when_structure(m, &get_major_induct(rec_val), major)?
-    });
+    major = to_ctor_when_structure(m, &get_major_induct(rec_val), major)?;
     let Some(rule) = get_rec_rule_for(rec_val, &major) else {
         return Ok(None);
     };
@@ -940,23 +917,9 @@ fn whnf_matcher(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         TransparencyMode::Reducible | TransparencyMode::Instances | TransparencyMode::Implicit
     ) {
         let kc = lean::config_with_key_with_can_unfold_at_matcher_pred(m.context().keyed_config());
-        let ctx = slean_version::if_else_ge_4_34!({
-            crate::core::rt::core_m::copy_of(m.context())
-                .with_custom_can_unfold_predicate_q(lean_types::Option::none())
-                .with_keyed_config(kc)
-        } else {
-            {
-                lean_obj::import! {
-                    pap fn can_unfold_at_matcher_pap() -> lean_obj::closure::Closure =
-                        "l_Lean_Meta_canUnfoldAtMatcher___boxed" / 5;
-                }
-                let _ = kc;
-                crate::core::rt::core_m::copy_of(m.context())
-                    .with_can_unfold_q(lean_types::Option::some(
-                        can_unfold_at_matcher_pap().into_obj(),
-                    ))
-            }
-        });
+        let ctx = crate::core::rt::core_m::copy_of(m.context())
+            .with_custom_can_unfold_predicate_q(lean_types::Option::none())
+            .with_keyed_config(kc);
         m.with_meta_ctx(&ctx, |m| m.whnf(e))
     } else {
         m.whnf(e)
@@ -1159,16 +1122,6 @@ pub fn consume_unused_let_ref(e: &Expr, consume_nondep: bool) -> &Expr {
 // ---------------------------------------------------------------------------------------------
 // `whnfCore`.
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `whnfCore e`: v4.37's compiled original. Held there: its `reduceRec` leaves a proof major
-        /// unreduced, and `toCtorWhenStructure` decides eta by the recursor's universes.
-        fn whnf_core_v437(m: &mut MetaM<'_>, e0: Expr) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_whnfCore"(e0, m..4);
-        /// `reduceRecMatcher? e`: v4.37's compiled original (held there, as `whnfCore`).
-        fn reduce_rec_matcher_q_v437(m: &mut MetaM<'_>, e0: &Expr) -> core::result::Result<lean_types::Option<Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_reduceRecMatcher_x3f"(e0, m..4);
-    }
-}
-
 /// `whnfCore e`.
 pub fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     crate::meta::whnf_shadow::whnf_core(m, e, whnf_core_entry)
@@ -1177,7 +1130,7 @@ pub fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
 fn whnf_core_entry(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     // Held on v4.37 (its `reduceRec` and `toCtorWhenStructure` changed there): Rust callers reach
     // the compiled original.
-    slean_version::if_else_ge_4_37!({ whnf_core_v437(m, e) } else { whnf_core_go(m, e) })
+    whnf_core_go(m, e)
 }
 
 fn whnf_core_go(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
@@ -1389,11 +1342,7 @@ fn su_go(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
             // spec 036 FR3: Lean v4.37.0 (`src/Lean/Meta/WHNF.lean`, lean4#17079): do not visit
             // the discarded branch of `Bool.and`/`Bool.or`/`cond`/`ite`/`dite` where a marked
             // `match` may be stuck.
-            slean_version::if_ge_4_37! {
-                if let Some(reduced) = reduce_smart_unfolding_cond_q(m, e)? {
-                    return su_go(m, &reduced);
-                }
-            }
+
             let Some(f) = su_go(m, r#fn)? else {
                 return Ok(None);
             };
@@ -1419,133 +1368,6 @@ fn su_go(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
             }
         }
         _ => Ok(Some(e.clone())),
-    }
-}
-
-slean_version::if_ge_4_37! {
-    /// `reduceSmartUnfoldingCond? e` (`src/Lean/Meta/WHNF.lean:733`, Lean v4.37.0, lean4#17079):
-    /// `ite`, `dite`, `cond`, `Bool.and`, and `Bool.or` are `match`-expressions in disguise; when
-    /// `e` applies one and its condition reduces to `Bool.true` or `Bool.false`, return the
-    /// selected branch without traversing the discarded one.
-    fn reduce_smart_unfolding_cond_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
-        use lean_obj::LeanLazy;
-        use crate::core::rt::names::name;
-        static N_BOOL: LeanLazy<Name> = LeanLazy::new(|| name(&["Bool"]));
-        static N_BOOL_TRUE: LeanLazy<Name> = LeanLazy::new(|| name(&["Bool", "true"]));
-        static N_BOOL_FALSE: LeanLazy<Name> = LeanLazy::new(|| name(&["Bool", "false"]));
-        static N_BOOL_AND: LeanLazy<Name> = LeanLazy::new(|| name(&["Bool", "and"]));
-        static N_BOOL_OR: LeanLazy<Name> = LeanLazy::new(|| name(&["Bool", "or"]));
-        static N_COND: LeanLazy<Name> = LeanLazy::new(|| name(&["cond"]));
-        static N_ITE: LeanLazy<Name> = LeanLazy::new(|| name(&["ite"]));
-        static N_DITE: LeanLazy<Name> = LeanLazy::new(|| name(&["dite"]));
-        static N_DECIDABLE_DECIDE: LeanLazy<Name> =
-            LeanLazy::new(|| name(&["Decidable", "decide"]));
-        static N_EQ_REFL: LeanLazy<Name> = LeanLazy::new(|| name(&["Eq", "refl"]));
-        static N_OF_DECIDE_TRUE: LeanLazy<Name> = LeanLazy::new(|| name(&["of_decide_eq_true"]));
-        static N_OF_DECIDE_FALSE: LeanLazy<Name> = LeanLazy::new(|| name(&["of_decide_eq_false"]));
-
-        fn mk_const0(n: &Name) -> Expr {
-            Expr::r#const(n.clone(), List::nil())
-        }
-        fn mk_decide(c: &Expr, h: &Expr) -> Expr {
-            Expr::app(Expr::app(mk_const0(N_DECIDABLE_DECIDE.get()), c.clone()), h.clone())
-        }
-        fn select(m: &mut MetaM<'_>, c: Expr, t: Expr, f: Expr) -> MetaResult<Option<Expr>> {
-            let c = whnf_imp(m, c)?;
-            if let ExprView::Const { decl_name, .. } = c.view() {
-                if decl_name == N_BOOL_TRUE.get() {
-                    return Ok(Some(t));
-                }
-                if decl_name == N_BOOL_FALSE.get() {
-                    return Ok(Some(f));
-                }
-            }
-            Ok(None)
-        }
-
-        let head = e.get_app_fn();
-        let ExprView::Const { decl_name, .. } = head.view() else {
-            return Ok(None);
-        };
-        if decl_name == N_BOOL_AND.get() {
-            let args = e.get_app_args();
-            if args.len() == 2 {
-                return select(
-                    m,
-                    args[0].clone(),
-                    args[1].clone(),
-                    mk_const0(N_BOOL_FALSE.get()),
-                );
-            }
-            return Ok(None);
-        }
-        if decl_name == N_BOOL_OR.get() {
-            let args = e.get_app_args();
-            if args.len() == 2 {
-                return select(
-                    m,
-                    args[0].clone(),
-                    mk_const0(N_BOOL_TRUE.get()),
-                    args[1].clone(),
-                );
-            }
-            return Ok(None);
-        }
-        if decl_name == N_COND.get() {
-            let args = e.get_app_args();
-            if args.len() == 4 {
-                return select(m, args[1].clone(), args[2].clone(), args[3].clone());
-            }
-            return Ok(None);
-        }
-        if decl_name == N_ITE.get() {
-            let args = e.get_app_args();
-            if args.len() == 5 {
-                return select(
-                    m,
-                    mk_decide(&args[1], &args[2]),
-                    args[3].clone(),
-                    args[4].clone(),
-                );
-            }
-            return Ok(None);
-        }
-        if decl_name == N_DITE.get() {
-            let args = e.get_app_args();
-            if args.len() == 5 {
-                let c = &args[1];
-                let h = &args[2];
-                let d = mk_decide(c, h);
-                let lvl1 = List::cons(Level::succ(Level::zero()), List::nil());
-                let eq_refl_bool = Expr::app(
-                    Expr::r#const(N_EQ_REFL.get().clone(), lvl1),
-                    mk_const0(N_BOOL.get()),
-                );
-                let mk_proof = |dn: &Name, b: Expr| {
-                    let refl = Expr::app(eq_refl_bool.clone(), b);
-                    Expr::app(
-                        Expr::app(Expr::app(mk_const0(dn), c.clone()), h.clone()),
-                        refl,
-                    )
-                };
-                let t_branch = crate::data::vocab::expr2::beta(
-                    args[3].clone(),
-                    LArray::from_vec(vec![mk_proof(
-                        N_OF_DECIDE_TRUE.get(),
-                        mk_const0(N_BOOL_TRUE.get()),
-                    )]),
-                );
-                let e_branch = crate::data::vocab::expr2::beta(
-                    args[4].clone(),
-                    LArray::from_vec(vec![mk_proof(
-                        N_OF_DECIDE_FALSE.get(),
-                        mk_const0(N_BOOL_FALSE.get()),
-                    )]),
-                );
-                return select(m, d, t_branch, e_branch);
-            }
-        }
-        Ok(None)
     }
 }
 
@@ -1649,42 +1471,40 @@ fn unfold_default(
     us: &List<Level>,
     e: &Expr,
 ) -> MetaResult<Option<Expr>> {
-    slean_version::if_else_ge_4_37!({
-        unfold_default_v437(m, f_info, us.clone(), e.clone()).map(|r| r.get().cloned())
-    } else {{
-    if has_value(f_info) {
-        let name = const_info_name(f_info);
-        record_unfold(m, &name)?;
-        let Some(e) = delta_beta_definition(m, f_info, us, &get_app_rev_args(e), false)? else {
-            return Ok(None);
-        };
-        if option_flags(m) & FLAG_REDUCIBLE_CLASS_FIELD == 0 {
-            return Ok(Some(e));
-        }
-        if transparency(m) != TransparencyMode::Reducible {
-            return Ok(Some(e));
-        }
-        if is_proj_inst(m, &name) {
-            let head = e.get_app_fn().clone();
-            let Some(r) =
-                with_transparency(m, TransparencyMode::Instances, |m| reduce_proj_q(m, &head))?
-            else {
-                return Ok(Some(e));
+    {
+        if has_value(f_info) {
+            let name = const_info_name(f_info);
+            record_unfold(m, &name)?;
+            let Some(e) = delta_beta_definition(m, f_info, us, &get_app_rev_args(e), false)? else {
+                return Ok(None);
             };
-            Ok(Some(crate::data::vocab::expr2::head_beta(mk_app_n(
-                r,
-                &e.get_app_args(),
-            ))))
+            if option_flags(m) & FLAG_REDUCIBLE_CLASS_FIELD == 0 {
+                return Ok(Some(e));
+            }
+            if transparency(m) != TransparencyMode::Reducible {
+                return Ok(Some(e));
+            }
+            if is_proj_inst(m, &name) {
+                let head = e.get_app_fn().clone();
+                let Some(r) =
+                    with_transparency(m, TransparencyMode::Instances, |m| reduce_proj_q(m, &head))?
+                else {
+                    return Ok(Some(e));
+                };
+                Ok(Some(crate::data::vocab::expr2::head_beta(mk_app_n(
+                    r,
+                    &e.get_app_args(),
+                ))))
+            } else {
+                Ok(Some(e))
+            }
         } else {
-            Ok(Some(e))
+            if is_axiom(f_info) {
+                record_unfold_axiom(m, const_info_name(f_info))?;
+            }
+            Ok(None)
         }
-    } else {
-        if is_axiom(f_info) {
-            record_unfold_axiom(m, const_info_name(f_info))?;
-        }
-        Ok(None)
     }
-    }})
 }
 
 /// `unfoldDefinition? e ignoreTransparency`.
@@ -1734,11 +1554,7 @@ pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaRes
                     // Held on v4.37, whose `smartUnfoldingReduce?.go` also selects the branch of a
                     // `Bool.and`/`or`/`cond`/`ite`/`dite` whose condition reduces
                     // (`reduceSmartUnfoldingCond?`): the compiled original runs there.
-                    let r = slean_version::if_else_ge_4_37!({
-                        lc::meta::whnf::smart_unfolding_reduce_q(m, e1.clone())?.get().cloned() // lean-calls: spec 036 FR4 (v4.37 held)
-                    } else {
-                        smart_unfolding_reduce_q(m, &e1)?
-                    });
+                    let r = smart_unfolding_reduce_q(m, &e1)?;
                     let Some(r) = r else {
                         return Ok(None);
                     };
@@ -1859,57 +1675,55 @@ pub fn whnf_core_unfolding_annotations(m: &mut MetaM<'_>, e: Expr) -> MetaResult
 /// `reduceRecMatcher? e`.
 pub fn reduce_rec_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
     // Held on v4.37 (its `reduceRec` changed there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        reduce_rec_matcher_q_v437(m, e).map(|r| r.get().cloned())
-    } else {{
-    let e = crate::meta::infer_type::consume_mdata(e);
-    if expr_tag(&e) != expr_tag::APP {
-        return Ok(None);
-    }
-    if let ReduceMatcherResult::Reduced(r) = reduce_matcher_q(m, &e)? {
-        return Ok(Some(r));
-    }
-    let ExprView::Const {
-        decl_name: cname,
-        us: lvls,
-    } = e.get_app_fn().view()
-    else {
-        return Ok(None);
-    };
-    match head_const(m, cname) {
-        HeadConst::Rec(val) => match reduce_rec(m, &val, lvls, &e.get_app_args())? {
-            Some(r) => {
-                record_unfold(m, cname)?;
-                Ok(Some(r))
-            }
-            None => Ok(None),
-        },
-        HeadConst::Quot(val) => match reduce_quot_rec(m, &val, &e.get_app_args())? {
-            Some(r) => {
-                record_unfold(m, cname)?;
-                Ok(Some(r))
-            }
-            None => Ok(None),
-        },
-        HeadConst::Defn => {
-            if is_aux_def(m, cname) {
-                let Some(cinfo) = find(m, cname) else {
-                    return Ok(None);
-                };
-                match delta_beta_definition(m, &cinfo, lvls, &get_app_rev_args(&e), false)? {
-                    Some(r) => {
-                        record_unfold(m, cname)?;
-                        Ok(Some(r))
-                    }
-                    None => Ok(None),
-                }
-            } else {
-                Ok(None)
-            }
+    {
+        let e = crate::meta::infer_type::consume_mdata(e);
+        if expr_tag(&e) != expr_tag::APP {
+            return Ok(None);
         }
-        HeadConst::Missing | HeadConst::Axiom | HeadConst::Other => Ok(None),
+        if let ReduceMatcherResult::Reduced(r) = reduce_matcher_q(m, &e)? {
+            return Ok(Some(r));
+        }
+        let ExprView::Const {
+            decl_name: cname,
+            us: lvls,
+        } = e.get_app_fn().view()
+        else {
+            return Ok(None);
+        };
+        match head_const(m, cname) {
+            HeadConst::Rec(val) => match reduce_rec(m, &val, lvls, &e.get_app_args())? {
+                Some(r) => {
+                    record_unfold(m, cname)?;
+                    Ok(Some(r))
+                }
+                None => Ok(None),
+            },
+            HeadConst::Quot(val) => match reduce_quot_rec(m, &val, &e.get_app_args())? {
+                Some(r) => {
+                    record_unfold(m, cname)?;
+                    Ok(Some(r))
+                }
+                None => Ok(None),
+            },
+            HeadConst::Defn => {
+                if is_aux_def(m, cname) {
+                    let Some(cinfo) = find(m, cname) else {
+                        return Ok(None);
+                    };
+                    match delta_beta_definition(m, &cinfo, lvls, &get_app_rev_args(&e), false)? {
+                        Some(r) => {
+                            record_unfold(m, cname)?;
+                            Ok(Some(r))
+                        }
+                        None => Ok(None),
+                    }
+                } else {
+                    Ok(None)
+                }
+            }
+            HeadConst::Missing | HeadConst::Axiom | HeadConst::Other => Ok(None),
+        }
     }
-    }})
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1993,7 +1807,6 @@ fn reduce_bin_nat_pred(
     Ok(Some(Expr::r#const(n.clone(), List::nil())))
 }
 
-slean_version::if_lt_4_37! {
 /// The hashes of the names `reduceNat?` reduces, to reject other heads without comparing names.
 fn nat_op_hashes() -> &'static [u64] {
     static H: std::sync::OnceLock<Vec<u64>> = std::sync::OnceLock::new();
@@ -2020,83 +1833,80 @@ fn nat_op_hashes() -> &'static [u64] {
         .collect()
     })
 }
-}
 
 /// `reduceNat? e`.
 pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
-    slean_version::if_else_ge_4_37!({
-        reduce_nat_q_v437(m, e.clone()).map(|r| r.get().cloned())
-    } else {{
-    // Lean's match on `.app (.const fn _) a` and `.app (.app (.const fn _) a1) a2`, read in place
-    // (no spine walk for other heads); the operators' hashes filter the second shape.
-    let ExprView::App { r#fn, arg } = e.view() else {
-        return Ok(None);
-    };
-    match r#fn.view() {
-        ExprView::Const { decl_name, .. } => {
-            if decl_name == N_NAT_SUCC.get() {
-                let Some(a) = nat_value(m, arg)? else {
+    {
+        // Lean's match on `.app (.const fn _) a` and `.app (.app (.const fn _) a1) a2`, read in place
+        // (no spine walk for other heads); the operators' hashes filter the second shape.
+        let ExprView::App { r#fn, arg } = e.view() else {
+            return Ok(None);
+        };
+        match r#fn.view() {
+            ExprView::Const { decl_name, .. } => {
+                if decl_name == N_NAT_SUCC.get() {
+                    let Some(a) = nat_value(m, arg)? else {
+                        return Ok(None);
+                    };
+                    Ok(Some(crate::data::vocab::expr::mk_raw_nat_lit(
+                        a.add(&Nat::small(1)),
+                    )))
+                } else {
+                    Ok(None)
+                }
+            }
+            ExprView::App { r#fn: f2, arg: a1 } => {
+                let ExprView::Const {
+                    decl_name: fname, ..
+                } = f2.view()
+                else {
                     return Ok(None);
                 };
-                Ok(Some(crate::data::vocab::expr::mk_raw_nat_lit(
-                    a.add(&Nat::small(1)),
-                )))
-            } else {
-                Ok(None)
+                if !nat_op_hashes().contains(&fname.hash()) {
+                    return Ok(None);
+                }
+                let a2 = arg;
+                let op: Option<fn(&Nat, &Nat) -> Nat> = if fname == N_NAT_ADD.get() {
+                    Some(Nat::add)
+                } else if fname == N_NAT_SUB.get() {
+                    Some(Nat::sub)
+                } else if fname == N_NAT_MUL.get() {
+                    Some(Nat::mul)
+                } else if fname == N_NAT_DIV.get() {
+                    Some(Nat::div)
+                } else if fname == N_NAT_MOD.get() {
+                    Some(Nat::modulo)
+                } else if fname == N_NAT_GCD.get() {
+                    Some(Nat::gcd)
+                } else if fname == N_NAT_LAND.get() {
+                    Some(nat_land)
+                } else if fname == N_NAT_LOR.get() {
+                    Some(nat_lor)
+                } else if fname == N_NAT_XOR.get() {
+                    Some(nat_xor)
+                } else if fname == N_NAT_SHIFT_LEFT.get() {
+                    Some(lean_obj::Nat::shiftl)
+                } else if fname == N_NAT_SHIFT_RIGHT.get() {
+                    Some(nat_shift_right)
+                } else {
+                    None
+                };
+                if let Some(op) = op {
+                    return reduce_bin_nat_op(m, &op, a1, a2);
+                }
+                if fname == N_NAT_POW.get() {
+                    reduce_pow(m, a1, a2)
+                } else if fname == N_NAT_BEQ.get() {
+                    reduce_bin_nat_pred(m, &|a: &Nat, b: &Nat| a == b, a1, a2)
+                } else if fname == N_NAT_BLE.get() {
+                    reduce_bin_nat_pred(m, &|a: &Nat, b: &Nat| a <= b, a1, a2)
+                } else {
+                    Ok(None)
+                }
             }
+            _ => Ok(None),
         }
-        ExprView::App { r#fn: f2, arg: a1 } => {
-            let ExprView::Const {
-                decl_name: fname, ..
-            } = f2.view()
-            else {
-                return Ok(None);
-            };
-            if !nat_op_hashes().contains(&fname.hash()) {
-                return Ok(None);
-            }
-            let a2 = arg;
-            let op: Option<fn(&Nat, &Nat) -> Nat> = if fname == N_NAT_ADD.get() {
-                Some(Nat::add)
-            } else if fname == N_NAT_SUB.get() {
-                Some(Nat::sub)
-            } else if fname == N_NAT_MUL.get() {
-                Some(Nat::mul)
-            } else if fname == N_NAT_DIV.get() {
-                Some(Nat::div)
-            } else if fname == N_NAT_MOD.get() {
-                Some(Nat::modulo)
-            } else if fname == N_NAT_GCD.get() {
-                Some(Nat::gcd)
-            } else if fname == N_NAT_LAND.get() {
-                Some(nat_land)
-            } else if fname == N_NAT_LOR.get() {
-                Some(nat_lor)
-            } else if fname == N_NAT_XOR.get() {
-                Some(nat_xor)
-            } else if fname == N_NAT_SHIFT_LEFT.get() {
-                Some(lean_obj::Nat::shiftl)
-            } else if fname == N_NAT_SHIFT_RIGHT.get() {
-                Some(nat_shift_right)
-            } else {
-                None
-            };
-            if let Some(op) = op {
-                return reduce_bin_nat_op(m, &op, a1, a2);
-            }
-            if fname == N_NAT_POW.get() {
-                reduce_pow(m, a1, a2)
-            } else if fname == N_NAT_BEQ.get() {
-                reduce_bin_nat_pred(m, &|a: &Nat, b: &Nat| a == b, a1, a2)
-            } else if fname == N_NAT_BLE.get() {
-                reduce_bin_nat_pred(m, &|a: &Nat, b: &Nat| a <= b, a1, a2)
-            } else {
-                Ok(None)
-            }
-        }
-        _ => Ok(None),
     }
-    }})
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2104,11 +1914,7 @@ pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
 
 /// `useWHNFCache e`.
 fn use_whnf_cache(m: &MetaM<'_>, e: &Expr) -> bool {
-    let has_custom = slean_version::if_else_ge_4_34!({
-        m.context().custom_can_unfold_predicate_q().get().is_some()
-    } else {
-        m.context().can_unfold_q().get().is_some()
-    });
+    let has_custom = m.context().custom_can_unfold_predicate_q().get().is_some();
     !(e.has_fvar() || e.has_expr_mvar() || has_custom)
 }
 
@@ -2141,50 +1947,48 @@ pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
 }
 
 fn whnf_imp_go(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    slean_version::if_else_ge_4_37!({
-        lc::meta::basic::whnf(m, e) // lean-calls: spec 036 FR4 (v4.37 held)
-    } else {{
-    m.with_inc_rec_depth(|m| {
-        whnf_easy_cases(m, e, &mut |m, e| {
-            let use_cache = use_whnf_cache(m, &e);
-            if use_cache {
-                let key = whnf_cache_key(m, &e);
-                let found = m.with_state(|s| s.cache().whnf().find(&key).cloned());
-                crate::meta::whnf_memo::log_lookup(
-                    lean::CACHE_WHNF,
-                    key.as_obj(),
-                    found.as_ref().map(|r| r.as_obj()),
-                );
-                if let Some(r) = found {
-                    return Ok(r);
+    {
+        m.with_inc_rec_depth(|m| {
+            whnf_easy_cases(m, e, &mut |m, e| {
+                let use_cache = use_whnf_cache(m, &e);
+                if use_cache {
+                    let key = whnf_cache_key(m, &e);
+                    let found = m.with_state(|s| s.cache().whnf().find(&key).cloned());
+                    crate::meta::whnf_memo::log_lookup(
+                        lean::CACHE_WHNF,
+                        key.as_obj(),
+                        found.as_ref().map(|r| r.as_obj()),
+                    );
+                    if let Some(r) = found {
+                        return Ok(r);
+                    }
                 }
-            }
-            let e0 = e.clone();
-            with_trace_node(
-                m,
-                C_WHNF.get(),
-                default_trace_result,
-                |_, _| Ok(m!("Non-easy whnf: ", e0.clone())),
-                |m| {
-                    m.check_system("whnf")?;
-                    let e1 = whnf_core(m, e.clone())?;
-                    if let Some(v) = reduce_nat_q(m, &e1)? {
-                        return cache(m, use_cache, &e, v);
-                    }
-                    match unfold_definition_q(m, &e1, false)? {
-                        Some(e2) => {
-                            let r = whnf_imp(m, e2)?;
-                            cache(m, use_cache, &e, r)
+                let e0 = e.clone();
+                with_trace_node(
+                    m,
+                    C_WHNF.get(),
+                    default_trace_result,
+                    |_, _| Ok(m!("Non-easy whnf: ", e0.clone())),
+                    |m| {
+                        m.check_system("whnf")?;
+                        let e1 = whnf_core(m, e.clone())?;
+                        if let Some(v) = reduce_nat_q(m, &e1)? {
+                            return cache(m, use_cache, &e, v);
                         }
-                        None => cache(m, use_cache, &e, e1),
-                    }
-                },
-                true,
-                "",
-            )
+                        match unfold_definition_q(m, &e1, false)? {
+                            Some(e2) => {
+                                let r = whnf_imp(m, e2)?;
+                                cache(m, use_cache, &e, r)
+                            }
+                            None => cache(m, use_cache, &e, e1),
+                        }
+                    },
+                    true,
+                    "",
+                )
+            })
         })
-    })
-    }})
+    }
 }
 
 /// `reduceProjOf? e p`.
@@ -2430,7 +2234,7 @@ pub mod exports {
     ) -> MetaResult<Expr> {
         super::to_ctor_when_k(m, &rec_val, major)
     }
-    slean_version::if_lt_4_37! {
+
     pub fn to_ctor_when_structure_e(
         m: &mut MetaM<'_>,
         induct_name: Name,
@@ -2438,7 +2242,7 @@ pub mod exports {
     ) -> MetaResult<Expr> {
         super::to_ctor_when_structure(m, &induct_name, major)
     }
-    }
+
     pub fn is_wf_rec_e(n: &Name) -> bool {
         super::is_wf_rec(n)
     }
@@ -2747,16 +2551,13 @@ pub mod exports {
     }
 }
 
-slean_version::if_lt_4_37! {
 fn limbs_of(a: &Nat) -> Vec<u64> {
     match a.limbs() {
         Some(l) => l.to_vec(),
         None => vec![a.to_u64().expect("a small number")],
     }
 }
-}
 
-slean_version::if_lt_4_37! {
 fn nat_bitwise(a: &Nat, b: &Nat, op: fn(u64, u64) -> u64) -> Nat {
     if let (Some(x), Some(y)) = (a.to_u64(), b.to_u64()) {
         return Nat::from_u64(op(x, y));
@@ -2772,30 +2573,22 @@ fn nat_bitwise(a: &Nat, b: &Nat, op: fn(u64, u64) -> u64) -> Nat {
         .collect();
     Nat::from_limbs(&v)
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `Nat.land`.
 fn nat_land(a: &Nat, b: &Nat) -> Nat {
     nat_bitwise(a, b, |x, y| x & y)
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `Nat.lor`.
 fn nat_lor(a: &Nat, b: &Nat) -> Nat {
     nat_bitwise(a, b, |x, y| x | y)
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `Nat.xor`.
 fn nat_xor(a: &Nat, b: &Nat) -> Nat {
     nat_bitwise(a, b, |x, y| x ^ y)
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `Nat.shiftRight`.
 fn nat_shift_right(a: &Nat, b: &Nat) -> Nat {
     let Some(s) = b.to_u64() else {
@@ -2821,5 +2614,4 @@ fn nat_shift_right(a: &Nat, b: &Nat) -> Nat {
         })
         .collect();
     Nat::from_limbs(&v)
-}
 }

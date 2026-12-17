@@ -161,7 +161,9 @@ fn expand_binder_core_s(binders: LArray<Obj>, stx: Syntax, ctx: &Obj, state: Obj
     let binders = binders;
     let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     let none = Obj::boxed(0);
-    if slean_init::core_data::init::prelude::syntax_is_ident(&stx) || k == name("Lean.Parser.Term.hole") {
+    if slean_init::core_data::init::prelude::syntax_is_ident(&stx)
+        || k == name("Lean.Parser.Term.hole")
+    {
         let r = expand_binder_ident_s(stx.clone(), ctx, state);
         let rc = r.ctor().expect("an EStateM.Result");
         if rc.tag() != 0 {

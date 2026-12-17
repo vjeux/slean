@@ -2928,7 +2928,7 @@ pub fn start_loading_references(
             .iter()
             {
                 let loaded: Result<(), IoError> = (|| {
-                    if slean_version::if_else_ge_4_37!({ true } else { false }) {
+                    if false {
                         // `FS.realPath` failing is a load error like any other: skipped.
                         let Ok(real) = std::fs::canonicalize(path.to_string().as_str()) else {
                             return Ok(());
@@ -4287,11 +4287,7 @@ fn kill_child(
     cfg: &lean_types::init::system::io::StdioConfig,
     child: &lean_types::init::system::io::Child,
 ) -> Result<Obj, IoError> {
-    slean_version::if_else_ge_4_37!({
-        io_calls::kill(cfg, child, true)
-    } else {
-        io_calls::kill(cfg, child)
-    })
+    io_calls::kill(cfg, child)
 }
 
 // ---------------------------------------------------------------------------------------------

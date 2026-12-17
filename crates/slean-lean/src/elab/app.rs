@@ -2409,9 +2409,8 @@ use lean_types::lean::elab::term::term_elab_m::LVal;
 
 static IDENT_PROJ_KIND: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "identProj"]));
-slean_version::if_lt_4_37! {
+
 static SELF: LeanLazy<Name> = LeanLazy::new(|| name_of(&["self"]));
-}
 
 /// `consumeImplicits stx e eType hasArgs`: `e` applied to fresh metavariables for its leading
 /// implicit (and, with arguments, strict implicit) and instance parameters, and to the defaults of
@@ -2603,7 +2602,6 @@ pub fn add_proj_term_info(
     )
 }
 
-slean_version::if_lt_4_37! {
 fn add_proj_term_info_default(m: &mut TermM<'_>, stx: Syntax, e: Expr) -> Result<Expr> {
     add_proj_term_info(
         m,
@@ -2616,15 +2614,6 @@ fn add_proj_term_info_default(m: &mut TermM<'_>, stx: Syntax, e: Expr) -> Result
         false,
         false,
     )
-}
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `elabAppLValsAux namedArgs args expectedType? explicit ellipsis f lvals` (private): v4.37's
-        /// compiled original.
-        fn elab_app_lvals_aux_v437(m: &mut TermM<'_>, named_args0: LArray<NamedArg>, args1: LArray<Arg>, expected_type_q2: LOption<Expr>, explicit3: bool, ellipsis4: bool, f5: Expr, lvals6: List<LVal>) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_App_0__Lean_Elab_Term_elabAppLValsAux"(named_args0, args1, expected_type_q2, explicit3, ellipsis4, f5, lvals6, m..6);
-    }
 }
 
 /// `elabAppLValsAux.loop namedArgs args expectedType? explicit ellipsis f lvals`: the field
@@ -2642,113 +2631,17 @@ pub fn elab_app_lvals_aux_loop(
 ) -> Result<Expr> {
     // Held on v4.37 (deprecated projections are reported there): Rust callers reach the compiled
     // original of `elabAppLValsAux`, whose loop this is.
-    slean_version::if_else_ge_4_37!({
-        elab_app_lvals_aux_v437(m, named_args, args, expected_type_q, explicit, ellipsis, f, lvals)
-    } else {{
-    use lean_types::ProdApi;
-    use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::elab::term::term_elab_m::LValView;
-    let (mut f, mut lvals) = (f, lvals);
-    loop {
-        let (lval, rest) = match lvals.view() {
-            lean_types::containers::ListView::Nil => {
-                return elab_app_args(
-                    m,
-                    f,
-                    named_args,
-                    args,
-                    expected_type_q,
-                    explicit,
-                    ellipsis,
-                    true,
-                );
-            }
-            lean_types::containers::ListView::Cons { head, tail } => (head.clone(), tail.clone()),
-        };
-        if let LValView::FieldName { r#ref, .. } = lval.view() {
-            crate::elab::term::term_elab_m::add_dot_completion_info(
-                m,
-                r#ref.clone(),
-                f.clone(),
-                expected_type_q.clone(),
-            )?;
-        }
-        let has_args = named_args.len() != 0 || args.len() != 0;
-        let r = resolve_lval(m, f, lval.clone(), has_args)?;
-        let (f1, lval_res) = (r.fst().clone(), r.snd().clone());
-        let lref = crate::elab::term::term_elab_m::lval_get_ref(&lval);
-        let last = rest.is_nil();
-        match lval_res.view() {
-            LValResolutionView::ProjIdx { struct_name, idx } => {
-                let p = mk_proj_and_check(m.inner_mut(), struct_name.clone(), idx.clone(), f1)?;
-                f = crate::elab::term::term_elab_m::add_term_info(
-                    m,
-                    lref,
-                    p,
-                    LOption::none(),
-                    LOption::none(),
-                    Name::anonymous(),
-                    false,
-                    false,
-                    false,
-                )?;
-                lvals = rest;
-            }
-            LValResolutionView::ProjFn {
-                base_struct_name,
-                struct_name,
-                field_name,
-                levels,
-            } => {
-                let fb = mk_base_projections(m, base_struct_name, struct_name.clone(), f1)?;
-                let env = m.inner().inner().with_state(|s| s.env().clone());
-                let info = crate::env::structure::get_field_info_q(
-                    env,
-                    base_struct_name.clone(),
-                    field_name.clone(),
-                )
-                .get()
-                .cloned()
-                .expect("elabAppLValsAux: the field's info exists");
-                use lean_types::lean::structure::StructureFieldInfoApi;
-                let proj_fn_name = info.proj_fn().clone();
-                if crate::elab::term::term_elab_m::is_inaccessible_private_name(m, &proj_fn_name)? {
-                    let msg = MessageData::compose(
-                        MessageData::compose(
-                            MessageData::compose(
-                                MessageData::compose(
-                                    text("Field `"),
-                                    crate::data::vocab::message::message_of_name(field_name.clone()),
-                                ),
-                                text("` from structure `"),
-                            ),
-                            crate::data::vocab::message::message_of_name(struct_name.clone()),
-                        ),
-                        text("` is private"),
-                    );
-                    return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-                        .map(|_| unreachable!("throwError returns no value"));
-                }
-                let levels = levels.clone();
-                let proj_fn = crate::elab::term::term_elab_m::with_ref(m, &lref, |m| {
-                    crate::elab::term::term_elab_m::mk_const(m, proj_fn_name, levels)
-                })?;
-                let proj_fn = add_proj_term_info_default(m, lref, proj_fn)?;
-                let induct =
-                    crate::elab::term::term_elab_m::get_const_info_induct(m, base_struct_name.clone())?;
-                use lean_types::lean::declaration::InductiveValApi;
-                let named_arg = NamedArg::mk(
-                    Syntax::missing(),
-                    SELF.get().clone(),
-                    Arg::expr(fb),
-                    induct.num_params().clone(),
-                );
-                if last {
-                    let named_args =
-                        crate::elab::arg::add_named_arg(m.inner_mut(), named_args, named_arg)?;
+    {
+        use lean_types::ProdApi;
+        use lean_types::lean::core_m::StateApi as _;
+        use lean_types::lean::elab::term::term_elab_m::LValView;
+        let (mut f, mut lvals) = (f, lvals);
+        loop {
+            let (lval, rest) = match lvals.view() {
+                lean_types::containers::ListView::Nil => {
                     return elab_app_args(
                         m,
-                        proj_fn,
+                        f,
                         named_args,
                         args,
                         expected_type_q,
@@ -2757,124 +2650,227 @@ pub fn elab_app_lvals_aux_loop(
                         true,
                     );
                 }
-                f = elab_app_args(
+                lean_types::containers::ListView::Cons { head, tail } => {
+                    (head.clone(), tail.clone())
+                }
+            };
+            if let LValView::FieldName { r#ref, .. } = lval.view() {
+                crate::elab::term::term_elab_m::add_dot_completion_info(
                     m,
-                    proj_fn,
-                    LArray::from_vec(vec![named_arg]),
-                    LArray::new(),
-                    LOption::none(),
-                    false,
-                    false,
-                    true,
+                    r#ref.clone(),
+                    f.clone(),
+                    expected_type_q.clone(),
                 )?;
-                lvals = rest;
             }
-            LValResolutionView::Const {
-                base_struct_name,
-                struct_name,
-                const_name,
-                levels,
-            } => {
-                let fb = if !name_beq(base_struct_name, struct_name) {
-                    mk_base_projections(m, base_struct_name, struct_name.clone(), f1)?
-                } else {
-                    f1
-                };
-                let (cn, lv) = (const_name.clone(), levels.clone());
-                let proj_fn = crate::elab::term::term_elab_m::with_ref(m, &lref, |m| {
-                    crate::elab::term::term_elab_m::mk_const(m, cn, lv)
-                })?;
-                let proj_fn = add_proj_term_info_default(m, lref, proj_fn)?;
-                if last {
+            let has_args = named_args.len() != 0 || args.len() != 0;
+            let r = resolve_lval(m, f, lval.clone(), has_args)?;
+            let (f1, lval_res) = (r.fst().clone(), r.snd().clone());
+            let lref = crate::elab::term::term_elab_m::lval_get_ref(&lval);
+            let last = rest.is_nil();
+            match lval_res.view() {
+                LValResolutionView::ProjIdx { struct_name, idx } => {
+                    let p = mk_proj_and_check(m.inner_mut(), struct_name.clone(), idx.clone(), f1)?;
+                    f = crate::elab::term::term_elab_m::add_term_info(
+                        m,
+                        lref,
+                        p,
+                        LOption::none(),
+                        LOption::none(),
+                        Name::anonymous(),
+                        false,
+                        false,
+                        false,
+                    )?;
+                    lvals = rest;
+                }
+                LValResolutionView::ProjFn {
+                    base_struct_name,
+                    struct_name,
+                    field_name,
+                    levels,
+                } => {
+                    let fb = mk_base_projections(m, base_struct_name, struct_name.clone(), f1)?;
+                    let env = m.inner().inner().with_state(|s| s.env().clone());
+                    let info = crate::env::structure::get_field_info_q(
+                        env,
+                        base_struct_name.clone(),
+                        field_name.clone(),
+                    )
+                    .get()
+                    .cloned()
+                    .expect("elabAppLValsAux: the field's info exists");
+                    use lean_types::lean::structure::StructureFieldInfoApi;
+                    let proj_fn_name = info.proj_fn().clone();
+                    if crate::elab::term::term_elab_m::is_inaccessible_private_name(
+                        m,
+                        &proj_fn_name,
+                    )? {
+                        let msg = MessageData::compose(
+                            MessageData::compose(
+                                MessageData::compose(
+                                    MessageData::compose(
+                                        text("Field `"),
+                                        crate::data::vocab::message::message_of_name(
+                                            field_name.clone(),
+                                        ),
+                                    ),
+                                    text("` from structure `"),
+                                ),
+                                crate::data::vocab::message::message_of_name(struct_name.clone()),
+                            ),
+                            text("` is private"),
+                        );
+                        return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
+                            .map(|_| unreachable!("throwError returns no value"));
+                    }
+                    let levels = levels.clone();
+                    let proj_fn = crate::elab::term::term_elab_m::with_ref(m, &lref, |m| {
+                        crate::elab::term::term_elab_m::mk_const(m, proj_fn_name, levels)
+                    })?;
+                    let proj_fn = add_proj_term_info_default(m, lref, proj_fn)?;
+                    let induct = crate::elab::term::term_elab_m::get_const_info_induct(
+                        m,
+                        base_struct_name.clone(),
+                    )?;
+                    use lean_types::lean::declaration::InductiveValApi;
+                    let named_arg = NamedArg::mk(
+                        Syntax::missing(),
+                        SELF.get().clone(),
+                        Arg::expr(fb),
+                        induct.num_params().clone(),
+                    );
+                    if last {
+                        let named_args =
+                            crate::elab::arg::add_named_arg(m.inner_mut(), named_args, named_arg)?;
+                        return elab_app_args(
+                            m,
+                            proj_fn,
+                            named_args,
+                            args,
+                            expected_type_q,
+                            explicit,
+                            ellipsis,
+                            true,
+                        );
+                    }
+                    f = elab_app_args(
+                        m,
+                        proj_fn,
+                        LArray::from_vec(vec![named_arg]),
+                        LArray::new(),
+                        LOption::none(),
+                        false,
+                        false,
+                        true,
+                    )?;
+                    lvals = rest;
+                }
+                LValResolutionView::Const {
+                    base_struct_name,
+                    struct_name,
+                    const_name,
+                    levels,
+                } => {
+                    let fb = if !name_beq(base_struct_name, struct_name) {
+                        mk_base_projections(m, base_struct_name, struct_name.clone(), f1)?
+                    } else {
+                        f1
+                    };
+                    let (cn, lv) = (const_name.clone(), levels.clone());
+                    let proj_fn = crate::elab::term::term_elab_m::with_ref(m, &lref, |m| {
+                        crate::elab::term::term_elab_m::mk_const(m, cn, lv)
+                    })?;
+                    let proj_fn = add_proj_term_info_default(m, lref, proj_fn)?;
+                    if last {
+                        let r = crate::elab::app::add_lval_arg(
+                            m.inner_mut(),
+                            base_struct_name.clone(),
+                            fb,
+                            args.clone(),
+                            named_args.clone(),
+                            proj_fn.clone(),
+                            explicit,
+                        )?;
+                        return elab_app_args(
+                            m,
+                            proj_fn,
+                            r.snd().clone(),
+                            r.fst().clone(),
+                            expected_type_q,
+                            explicit,
+                            ellipsis,
+                            true,
+                        );
+                    }
                     let r = crate::elab::app::add_lval_arg(
                         m.inner_mut(),
                         base_struct_name.clone(),
                         fb,
-                        args.clone(),
-                        named_args.clone(),
+                        LArray::new(),
+                        LArray::new(),
                         proj_fn.clone(),
-                        explicit,
+                        false,
                     )?;
-                    return elab_app_args(
+                    f = elab_app_args(
                         m,
                         proj_fn,
                         r.snd().clone(),
                         r.fst().clone(),
-                        expected_type_q,
-                        explicit,
-                        ellipsis,
+                        LOption::none(),
+                        false,
+                        false,
                         true,
-                    );
+                    )?;
+                    lvals = rest;
                 }
-                let r = crate::elab::app::add_lval_arg(
-                    m.inner_mut(),
-                    base_struct_name.clone(),
-                    fb,
-                    LArray::new(),
-                    LArray::new(),
-                    proj_fn.clone(),
-                    false,
-                )?;
-                f = elab_app_args(
-                    m,
-                    proj_fn,
-                    r.snd().clone(),
-                    r.fst().clone(),
-                    LOption::none(),
-                    false,
-                    false,
-                    true,
-                )?;
-                lvals = rest;
-            }
-            LValResolutionView::LocalRec { base_name, fvar } => {
-                let fvar = add_proj_term_info_default(m, lref, fvar.clone())?;
-                if last {
+                LValResolutionView::LocalRec { base_name, fvar } => {
+                    let fvar = add_proj_term_info_default(m, lref, fvar.clone())?;
+                    if last {
+                        let r = crate::elab::app::add_lval_arg(
+                            m.inner_mut(),
+                            base_name.clone(),
+                            f1,
+                            args.clone(),
+                            named_args.clone(),
+                            fvar.clone(),
+                            explicit,
+                        )?;
+                        return elab_app_args(
+                            m,
+                            fvar,
+                            r.snd().clone(),
+                            r.fst().clone(),
+                            expected_type_q,
+                            explicit,
+                            ellipsis,
+                            true,
+                        );
+                    }
                     let r = crate::elab::app::add_lval_arg(
                         m.inner_mut(),
                         base_name.clone(),
                         f1,
-                        args.clone(),
-                        named_args.clone(),
+                        LArray::new(),
+                        LArray::new(),
                         fvar.clone(),
-                        explicit,
+                        false,
                     )?;
-                    return elab_app_args(
+                    f = elab_app_args(
                         m,
                         fvar,
                         r.snd().clone(),
                         r.fst().clone(),
-                        expected_type_q,
-                        explicit,
-                        ellipsis,
+                        LOption::none(),
+                        false,
+                        false,
                         true,
-                    );
+                    )?;
+                    lvals = rest;
                 }
-                let r = crate::elab::app::add_lval_arg(
-                    m.inner_mut(),
-                    base_name.clone(),
-                    f1,
-                    LArray::new(),
-                    LArray::new(),
-                    fvar.clone(),
-                    false,
-                )?;
-                f = elab_app_args(
-                    m,
-                    fvar,
-                    r.snd().clone(),
-                    r.fst().clone(),
-                    LOption::none(),
-                    false,
-                    false,
-                    true,
-                )?;
-                lvals = rest;
+                _ => unreachable!("LValResolution has four constructors"),
             }
-            _ => unreachable!("LValResolution has four constructors"),
         }
     }
-    }})
 }
 
 /// `elabAppLValsAux namedArgs args expectedType? explicit ellipsis f lvals`.
@@ -3277,46 +3273,37 @@ pub fn type_matches_base_name(m: &mut MetaM<'_>, ty: Expr, base_name: &Name) -> 
 /// alternative of the choice node it stems from (when info trees are enabled).
 pub fn add_choice_resolution_info(choice_stx: Syntax, chosen_alt_idx: Nat, r: Obj) -> Obj {
     let _ = (&choice_stx, &chosen_alt_idx);
-    slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::core_m::{SavedStateApi as _, StateApi as _};
-            use lean_types::lean::elab::info_tree::types::{
-                ChoiceResolutionInfo, ChoiceResolutionInfoApi, Info, InfoApi, InfoStateApi,
-                InfoTree, InfoTreeApi,
-            };
-            use lean_types::lean::elab::term::term_elab_m::TermSavedStateApi;
-            use lean_types::lean::meta::basic::SavedStateApi as _;
-            let Some((e, s)) = term_result_ok(&r) else {
-                return r;
-            };
-            let meta = s.meta().clone();
-            let core = meta.core().clone();
-            let st = core.to_state().clone();
-            let info_state = st.info_state().clone();
-            if !info_state.enabled() {
-                return r;
-            }
-            let tree = InfoTree::node(
-                Info::of_choice_resolution_info(ChoiceResolutionInfo::mk(
-                    choice_stx,
-                    chosen_alt_idx,
-                )),
-                ::lean_obj::retype(crate::data::data::persistent_array::empty()),
-            );
-            let trees =
-                crate::data::data::persistent_array::push(info_state.trees().clone(), tree);
-            let st = st.with_info_state(info_state.with_trees(trees));
-            let s = s.with_meta(meta.with_core(core.with_to_state(st)));
-            use lean_types::init::prelude::{Result as EResult, ResultApi};
-            EResult::<
-                Exception,
-                lean_types::lean::elab::term::term_elab_m::TermSavedState,
-                Expr,
-            >::ok(e, s)
+
+    {
+        use lean_types::lean::core_m::{SavedStateApi as _, StateApi as _};
+        use lean_types::lean::elab::info_tree::types::{
+            ChoiceResolutionInfo, ChoiceResolutionInfoApi, Info, InfoApi, InfoStateApi, InfoTree,
+            InfoTreeApi,
+        };
+        use lean_types::lean::elab::term::term_elab_m::TermSavedStateApi;
+        use lean_types::lean::meta::basic::SavedStateApi as _;
+        let Some((e, s)) = term_result_ok(&r) else {
+            return r;
+        };
+        let meta = s.meta().clone();
+        let core = meta.core().clone();
+        let st = core.to_state().clone();
+        let info_state = st.info_state().clone();
+        if !info_state.enabled() {
+            return r;
         }
-    } else {
-        r
-    })
+        let tree = InfoTree::node(
+            Info::of_choice_resolution_info(ChoiceResolutionInfo::mk(choice_stx, chosen_alt_idx)),
+            ::lean_obj::retype(crate::data::data::persistent_array::empty()),
+        );
+        let trees = crate::data::data::persistent_array::push(info_state.trees().clone(), tree);
+        let st = st.with_info_state(info_state.with_trees(trees));
+        let s = s.with_meta(meta.with_core(core.with_to_state(st)));
+        use lean_types::init::prelude::{Result as EResult, ResultApi};
+        EResult::<Exception, lean_types::lean::elab::term::term_elab_m::TermSavedState, Expr>::ok(
+            e, s,
+        )
+    }
     .into_obj()
 }
 
@@ -3780,7 +3767,7 @@ pub fn elab_app_aux(
     let (et, f3) = (expected_type_q, f);
     // version-diff 4.34..4.35 (V4_35): before v4.35 the interpretations' info trees are not kept
     // (no `ofChoiceInfo` node).
-    let keep_trees = slean_version::if_else_ge_4_35!({ true } else { false });
+    let keep_trees = true;
     let body = move |m: &mut TermM<'_>| -> Result<Expr> {
         let mut msgs = Vec::new();
         for success in successes.iter() {
@@ -3870,11 +3857,9 @@ fn ambiguous_candidate_info(
             .iter()
             .filter(|t| {
                 let _ = t;
-                slean_version::if_else_ge_4_36!({
+
                     !matches!(t.view(), InfoTreeView::Node { i, .. } if matches!(i.view(), InfoView::OfChoiceResolutionInfo { .. }))
-                } else {
-                    true
-                })
+
             })
             .cloned()
             .collect();
@@ -5299,33 +5284,6 @@ mod tuple_hint_paps {
     }
 }
 
-slean_version::if_ge_4_37! {
-    /// `Nat.toOrdinal n` (Lean/Elab/ErrorUtils.lean, public in v4.37, which compiles no symbol for
-    /// it): "zeroth" to "tenth", then `n` with `th` for 11-19 modulo 100, `nd` or `rd` for a last digit
-    /// 2 or 3, and `th` otherwise (`1` included, as Lean has it).
-    fn nat_to_ordinal_v437(n: &Nat) -> LString {
-        const SMALL: [&str; 11] = [
-            "zeroth", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth",
-            "ninth", "tenth",
-        ];
-        if let Some(k) = n.to_u64().filter(|k| *k <= 10) {
-            return LString::new(SMALL[k as usize]);
-        }
-        let m100 = n.modulo(&Nat::small(100)).to_u64().expect("below 100");
-        let m10 = m100 % 10;
-        let suffix = if m100 > 10 && m100 < 20 {
-            "th"
-        } else if m10 == 2 {
-            "nd"
-        } else if m10 == 3 {
-            "rd"
-        } else {
-            "th"
-        };
-        LString::new(&format!("{n}{suffix}"))
-    }
-}
-
 /// `mkTupleHint eType idx ref` (private in Lean), in `CoreM`: for a projection `.idx` past the
 /// components of an n-tuple, the hint (with a code action when `ref` has a source position) that
 /// n-tuples are nested pairs.
@@ -5380,11 +5338,7 @@ fn mk_tuple_hint_core(
         LOption::none(),
         DiffGranularity::Auto,
     );
-    let ordinal = slean_version::if_else_ge_4_37!({
-        nat_to_ordinal_v437(&idx)
-    } else {
-        crate::elab::error_utils::to_ordinal(idx)
-    });
+    let ordinal = crate::elab::error_utils::to_ordinal(idx);
     let msg = [
         text("n-tuples in Lean are actually nested pairs. To access the "),
         crate::data::vocab::message_format::string_to_message_data_port(ordinal),
@@ -6265,7 +6219,7 @@ fn merge_failures_push_trees(m: &mut TermM<'_>, failures: &LArray<Obj>) -> Resul
             .cloned();
         if let Some(tree) = tree {
             // version-diff 4.34..4.35 (V4_35): before v4.35 the tree is pushed as it is.
-            if slean_version::if_else_ge_4_35!({ false } else { true }) {
+            if false {
                 crate::elab::info_tree::main::push_info_tree(m, tree);
                 continue;
             }
@@ -6284,7 +6238,6 @@ fn merge_failures_push_trees(m: &mut TermM<'_>, failures: &LArray<Obj>) -> Resul
     Ok(())
 }
 
-slean_version::if_lt_4_37! {
 /// `Name.isInternal` (Init/Meta): some component starts with `_`.
 fn name_is_internal(n: &Name) -> bool {
     use lean_types::init::prelude::NameView;
@@ -6302,41 +6255,30 @@ fn name_is_internal(n: &Name) -> bool {
         }
     }
 }
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `reverseFieldLookup env fieldName` (private): v4.37's compiled original.
-        fn reverse_field_lookup_v437(env0: LeanEnvironment, field_name1: LString) -> LArray<Name> = "l___private_Lean_Elab_App_0__Lean_Elab_Term_reverseFieldLookup";
-    }
-}
 
 /// `reverseFieldLookup env fieldName` (private in Lean): every constant whose last component is
 /// `fieldName` and that is not internal, sorted by `Name.lt`.
 pub fn reverse_field_lookup(env: LeanEnvironment, field_name: LString) -> LArray<Name> {
     // v4.37's `Environment.constants` is a `ConstMap` (Lean/ConstMap.lean), not an `SMap`: held there.
-    slean_version::if_else_ge_4_37!({
-        reverse_field_lookup_v437(env, field_name)
-    } else {{
-    use lean_containers::smap::SMapExt as _;
-    use lean_types::init::prelude::NameView;
-    let field = field_name.as_str();
-    let consts = crate::env::environment::constants(env);
-    let mut names: Vec<Name> = consts.fold(Vec::new(), |mut acc, n, _| {
-        if let NameView::Str { str, .. } = n.view() {
-            if str.as_str() == field && !name_is_internal(n) {
-                acc.push(n.clone());
+    {
+        use lean_containers::smap::SMapExt as _;
+        use lean_types::init::prelude::NameView;
+        let field = field_name.as_str();
+        let consts = crate::env::environment::constants(env);
+        let mut names: Vec<Name> = consts.fold(Vec::new(), |mut acc, n, _| {
+            if let NameView::Str { str, .. } = n.view() {
+                if str.as_str() == field && !name_is_internal(n) {
+                    acc.push(n.clone());
+                }
             }
-        }
-        acc
-    });
-    // `qsort (lt := Name.lt)`: the names are distinct, so any sort gives Lean's order.
-    names.sort_by(lean_containers::name::cmp);
-    LArray::from_vec(names)
-    }})
+            acc
+        });
+        // `qsort (lt := Name.lt)`: the names are distinct, so any sort gives Lean's order.
+        names.sort_by(lean_containers::name::cmp);
+        LArray::from_vec(names)
+    }
 }
 
-slean_version::if_lt_4_37! {
 static K_CHOICE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["choice"]));
 static K_PROJ: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "proj"]));
 static K_PIPE_PROJ: LeanLazy<Name> =
@@ -6352,9 +6294,7 @@ static K_EXPLICIT: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "explicit"]));
 static K_HOLE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "hole"]));
 static K_FIELD_IDX: LeanLazy<Name> = LeanLazy::new(|| name_of(&["fieldIdx"]));
-}
 
-slean_version::if_lt_4_37! {
 /// How `elabAppFn`'s syntax match ends (the `match f with` alternatives).
 enum AppFnCase {
     FieldIdx(Syntax, Syntax, Option<Syntax>),
@@ -6367,9 +6307,7 @@ enum AppFnCase {
     Hole,
     Default,
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `elabAppFn`'s `match f with`: which alternative `f` takes, with the parts it binds (the
 /// universes as the `.{…}` syntax whose separated arguments are elaborated).
 fn elab_app_fn_case(f: &Syntax) -> AppFnCase {
@@ -6477,15 +6415,6 @@ fn elab_app_fn_case(f: &Syntax) -> AppFnCase {
     }
     AppFnCase::Default
 }
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `elabAppFn f lvals namedArgs args expectedType? explicit ellipsis overloaded acc` (private):
-        /// v4.37's compiled original.
-        fn elab_app_fn_v437(m: &mut TermM<'_>, f0: Syntax, lvals1: List<LVal>, named_args2: LArray<NamedArg>, args3: LArray<Arg>, expected_type_q4: LOption<Expr>, explicit5: bool, ellipsis6: bool, overloaded7: bool, acc8: LArray<Obj>) -> core::result::Result<LArray<Obj>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_App_0__Lean_Elab_Term_elabAppFn"(f0, lvals1, named_args2, args3, expected_type_q4, explicit5, ellipsis6, overloaded7, acc8, m..6);
-    }
-}
 
 /// `elabAppFn f lvals namedArgs args expectedType? explicit ellipsis overloaded acc` (private in
 /// Lean): the candidates for the function `f` (one per alternative of a choice node and per
@@ -6507,259 +6436,263 @@ pub fn elab_app_fn(
     // (`if_else_ge_4_36!`).
     // Held on v4.37 (deprecated fields and dotted identifiers are reported there): Rust callers reach
     // the compiled original.
-    slean_version::if_else_ge_4_37!({
-        elab_app_fn_v437(m, f, lvals, named_args, args, expected_type_q, explicit, ellipsis, overloaded, acc)
-    } else {{
-    use lean_types::OptionApi as _;
-    use lean_types::lean::elab::term::term_elab_m::{ContextApi as _, LValApi as _};
-    if lean_calls::init::prelude::name_beq(
-        &lean_calls::init::prelude::get_kind(f.clone()),
-        K_CHOICE.get(),
-    ) {
-        // Choice nodes elaborate with `errToSorry := false`.
-        let ctx = m.ctx().clone().with_err_to_sorry(false);
-        return m.with_ctx(&ctx, |m| {
-            let mut acc = acc;
-            let alts: Vec<Syntax> = lean_calls::init::prelude::get_args(&f)
-                .iter()
-                .cloned()
-                .collect();
-            for (idx, alt) in alts.into_iter().enumerate() {
-                let start = acc.len();
-                acc = elab_app_fn(
-                    m,
-                    alt,
-                    lvals.clone(),
-                    named_args.clone(),
-                    args.clone(),
-                    expected_type_q.clone(),
-                    explicit,
-                    ellipsis,
-                    true,
-                    acc,
-                )?;
-                // Record which alternative each new candidate stems from.
-                let mut v: Vec<Obj> = acc.iter().cloned().collect();
-                for c in v.iter_mut().skip(start) {
-                    *c =
-                        add_choice_resolution_info(f.clone(), Nat::from_u64(idx as u64), c.clone());
-                }
-                acc = LArray::from_vec(v);
-            }
-            Ok(acc)
-        });
-    }
-    let univs = |m: &mut TermM<'_>,
-                 us: Option<Syntax>|
-     -> Result<List<lean_types::lean::level::Level>> {
-        match us {
-            None => Ok(List::nil()),
-            Some(us) => elab_explicit_univs(m, &lean_calls::init::meta::defs::get_sep_args(&us)),
-        }
-    };
-    let text =
-        |s: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(s));
-    match elab_app_fn_case(&f) {
-        AppFnCase::FieldIdx(e, idx_stx, us) => {
-            let us = univs(m, us)?;
-            let Some(idx) = lean_calls::init::meta::defs::is_field_idx_q(&idx_stx)
-                .get()
-                .cloned()
-            else {
-                let msg = MessageData::compose(
-                    MessageData::compose(
-                        text("Internal error: Unexpected field index syntax `"),
-                        crate::data::vocab::message_format::of_syntax(idx_stx),
-                    ),
-                    text("`"),
-                );
-                return crate::elab::term::term_elab_m::throw_error(m, msg);
-            };
-            let lvals = List::cons(LVal::field_idx(idx_stx, idx, us), lvals);
-            elab_app_fn(
-                m,
-                e,
-                lvals,
-                named_args,
-                args,
-                expected_type_q,
-                explicit,
-                ellipsis,
-                overloaded,
-                acc,
-            )
-        }
-        AppFnCase::FieldName(e, field, us) => {
-            let us = univs(m, us)?;
-            let comps: Vec<Syntax> =
-                crate::data::vocab::syntax::ident_components(field, &LOption::none())
+    {
+        use lean_types::OptionApi as _;
+        use lean_types::lean::elab::term::term_elab_m::{ContextApi as _, LValApi as _};
+        if lean_calls::init::prelude::name_beq(
+            &lean_calls::init::prelude::get_kind(f.clone()),
+            K_CHOICE.get(),
+        ) {
+            // Choice nodes elaborate with `errToSorry := false`.
+            let ctx = m.ctx().clone().with_err_to_sorry(false);
+            return m.with_ctx(&ctx, |m| {
+                let mut acc = acc;
+                let alts: Vec<Syntax> = lean_calls::init::prelude::get_args(&f)
                     .iter()
                     .cloned()
                     .collect();
-            let last = comps.len().saturating_sub(1);
-            let mut new: Vec<LVal> = Vec::with_capacity(comps.len());
-            for (i, comp) in comps.into_iter().enumerate() {
-                let levels = if i == last { us.clone() } else { List::nil() };
-                let s = crate::data::data::name::get_string_bang(
-                    &lean_calls::init::prelude::get_id(&comp),
-                );
-                new.push(LVal::field_name(
-                    comp,
-                    s,
-                    levels,
-                    LOption::none(),
-                    f.clone(),
-                ));
-            }
-            let mut lvals = lvals;
-            for lv in new.into_iter().rev() {
-                lvals = List::cons(lv, lvals);
-            }
-            elab_app_fn(
-                m,
-                e,
-                lvals,
-                named_args,
-                args,
-                expected_type_q,
-                explicit,
-                ellipsis,
-                overloaded,
-                acc,
-            )
-        }
-        AppFnCase::NamedPattern => {
-            let msg = MessageData::compose(
-                MessageData::compose(
-                    text("Expected a function, but found the named pattern"),
-                    crate::data::vocab::message::indent_d(
-                        crate::data::vocab::message_format::of_syntax(f),
-                    ),
-                ),
-                crate::data::vocab::message::message_note(text(
-                    "Named patterns `<identifier>@<term>` can only be used when pattern-matching",
-                )),
-            );
-            crate::elab::term::term_elab_m::throw_error(m, msg)
-        }
-        AppFnCase::Id(id, us) => {
-            let us = univs(m, us)?;
-            elab_app_fn_id(
-                m,
-                id,
-                us,
-                lvals,
-                named_args,
-                args,
-                expected_type_q,
-                explicit,
-                ellipsis,
-                overloaded,
-                acc,
-            )
-        }
-        AppFnCase::DottedIdent(id, us) => {
-            let us = univs(m, us)?;
-            let n = lean_calls::init::prelude::erase_macro_scopes(
-                &lean_calls::init::prelude::get_id(&id),
-            );
-            let (id2, et) = (id.clone(), expected_type_q.clone());
-            let res = crate::elab::term::term_elab_m::with_ref(m, &f, move |m| {
-                resolve_dotted_ident_fn(m, id2, n, us, et)
-            })?;
-            elab_app_fn_resolutions(
-                m,
-                f,
-                List::from_obj(res),
-                lvals,
-                named_args,
-                args,
-                expected_type_q,
-                explicit,
-                ellipsis,
-                overloaded,
-                acc,
-                true,
-            )
-        }
-        AppFnCase::Explicit => elab_app_fn(
-            m,
-            crate::elab::quot::arg(&f, 1),
-            lvals,
-            named_args,
-            args,
-            expected_type_q,
-            true,
-            ellipsis,
-            overloaded,
-            acc,
-        ),
-        AppFnCase::Unsupported => Err(crate::elab::exception::internal(
-            crate::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get(),
-        )),
-        AppFnCase::Hole => crate::elab::term::term_elab_m::throw_error(
-            m,
-            text("A placeholder `_` cannot be used where a function is expected"),
-        ),
-        AppFnCase::Default => {
-            let catch_postpone = !overloaded;
-            let s = if lvals.is_nil() && named_args.len() == 0 && args.len() == 0 {
-                crate::elab::term::term_elab_m::observing_r(m, |m| {
-                    if overloaded {
-                        crate::elab::term::term_elab_m::elab_term_ensuring_type(
-                            m,
-                            f.clone(),
-                            expected_type_q.clone(),
-                            catch_postpone,
-                            true,
-                            LOption::none(),
-                        )
-                    } else {
-                        crate::elab::term::term_elab_m::elab_term(
-                            m,
-                            f.clone(),
-                            expected_type_q.clone(),
-                            true,
-                            true,
-                        )
-                    }
-                })?
-            } else {
-                crate::elab::term::term_elab_m::observing_r(m, |m| {
-                    let fe = crate::elab::term::term_elab_m::elab_term(
+                for (idx, alt) in alts.into_iter().enumerate() {
+                    let start = acc.len();
+                    acc = elab_app_fn(
                         m,
-                        f.clone(),
-                        LOption::none(),
-                        catch_postpone,
-                        true,
-                    )?;
-                    let e = elab_app_lvals(
-                        m,
-                        fe,
+                        alt,
                         lvals.clone(),
                         named_args.clone(),
                         args.clone(),
                         expected_type_q.clone(),
                         explicit,
                         ellipsis,
+                        true,
+                        acc,
                     )?;
-                    if overloaded {
-                        crate::elab::term::term_elab_m::ensure_has_type(
-                            m,
-                            expected_type_q.clone(),
-                            e,
-                            LOption::none(),
-                            LOption::none(),
-                        )
-                    } else {
-                        Ok(e)
+                    // Record which alternative each new candidate stems from.
+                    let mut v: Vec<Obj> = acc.iter().cloned().collect();
+                    for c in v.iter_mut().skip(start) {
+                        *c = add_choice_resolution_info(
+                            f.clone(),
+                            Nat::from_u64(idx as u64),
+                            c.clone(),
+                        );
                     }
-                })?
-            };
-            Ok(acc.push(s.into_obj()))
+                    acc = LArray::from_vec(v);
+                }
+                Ok(acc)
+            });
+        }
+        let univs = |m: &mut TermM<'_>,
+                     us: Option<Syntax>|
+         -> Result<List<lean_types::lean::level::Level>> {
+            match us {
+                None => Ok(List::nil()),
+                Some(us) => {
+                    elab_explicit_univs(m, &lean_calls::init::meta::defs::get_sep_args(&us))
+                }
+            }
+        };
+        let text = |s: &str| {
+            crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
+        };
+        match elab_app_fn_case(&f) {
+            AppFnCase::FieldIdx(e, idx_stx, us) => {
+                let us = univs(m, us)?;
+                let Some(idx) = lean_calls::init::meta::defs::is_field_idx_q(&idx_stx)
+                    .get()
+                    .cloned()
+                else {
+                    let msg = MessageData::compose(
+                        MessageData::compose(
+                            text("Internal error: Unexpected field index syntax `"),
+                            crate::data::vocab::message_format::of_syntax(idx_stx),
+                        ),
+                        text("`"),
+                    );
+                    return crate::elab::term::term_elab_m::throw_error(m, msg);
+                };
+                let lvals = List::cons(LVal::field_idx(idx_stx, idx, us), lvals);
+                elab_app_fn(
+                    m,
+                    e,
+                    lvals,
+                    named_args,
+                    args,
+                    expected_type_q,
+                    explicit,
+                    ellipsis,
+                    overloaded,
+                    acc,
+                )
+            }
+            AppFnCase::FieldName(e, field, us) => {
+                let us = univs(m, us)?;
+                let comps: Vec<Syntax> =
+                    crate::data::vocab::syntax::ident_components(field, &LOption::none())
+                        .iter()
+                        .cloned()
+                        .collect();
+                let last = comps.len().saturating_sub(1);
+                let mut new: Vec<LVal> = Vec::with_capacity(comps.len());
+                for (i, comp) in comps.into_iter().enumerate() {
+                    let levels = if i == last { us.clone() } else { List::nil() };
+                    let s = crate::data::data::name::get_string_bang(
+                        &lean_calls::init::prelude::get_id(&comp),
+                    );
+                    new.push(LVal::field_name(
+                        comp,
+                        s,
+                        levels,
+                        LOption::none(),
+                        f.clone(),
+                    ));
+                }
+                let mut lvals = lvals;
+                for lv in new.into_iter().rev() {
+                    lvals = List::cons(lv, lvals);
+                }
+                elab_app_fn(
+                    m,
+                    e,
+                    lvals,
+                    named_args,
+                    args,
+                    expected_type_q,
+                    explicit,
+                    ellipsis,
+                    overloaded,
+                    acc,
+                )
+            }
+            AppFnCase::NamedPattern => {
+                let msg = MessageData::compose(
+                    MessageData::compose(
+                        text("Expected a function, but found the named pattern"),
+                        crate::data::vocab::message::indent_d(
+                            crate::data::vocab::message_format::of_syntax(f),
+                        ),
+                    ),
+                    crate::data::vocab::message::message_note(text(
+                        "Named patterns `<identifier>@<term>` can only be used when pattern-matching",
+                    )),
+                );
+                crate::elab::term::term_elab_m::throw_error(m, msg)
+            }
+            AppFnCase::Id(id, us) => {
+                let us = univs(m, us)?;
+                elab_app_fn_id(
+                    m,
+                    id,
+                    us,
+                    lvals,
+                    named_args,
+                    args,
+                    expected_type_q,
+                    explicit,
+                    ellipsis,
+                    overloaded,
+                    acc,
+                )
+            }
+            AppFnCase::DottedIdent(id, us) => {
+                let us = univs(m, us)?;
+                let n = lean_calls::init::prelude::erase_macro_scopes(
+                    &lean_calls::init::prelude::get_id(&id),
+                );
+                let (id2, et) = (id.clone(), expected_type_q.clone());
+                let res = crate::elab::term::term_elab_m::with_ref(m, &f, move |m| {
+                    resolve_dotted_ident_fn(m, id2, n, us, et)
+                })?;
+                elab_app_fn_resolutions(
+                    m,
+                    f,
+                    List::from_obj(res),
+                    lvals,
+                    named_args,
+                    args,
+                    expected_type_q,
+                    explicit,
+                    ellipsis,
+                    overloaded,
+                    acc,
+                    true,
+                )
+            }
+            AppFnCase::Explicit => elab_app_fn(
+                m,
+                crate::elab::quot::arg(&f, 1),
+                lvals,
+                named_args,
+                args,
+                expected_type_q,
+                true,
+                ellipsis,
+                overloaded,
+                acc,
+            ),
+            AppFnCase::Unsupported => Err(crate::elab::exception::internal(
+                crate::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get(),
+            )),
+            AppFnCase::Hole => crate::elab::term::term_elab_m::throw_error(
+                m,
+                text("A placeholder `_` cannot be used where a function is expected"),
+            ),
+            AppFnCase::Default => {
+                let catch_postpone = !overloaded;
+                let s = if lvals.is_nil() && named_args.len() == 0 && args.len() == 0 {
+                    crate::elab::term::term_elab_m::observing_r(m, |m| {
+                        if overloaded {
+                            crate::elab::term::term_elab_m::elab_term_ensuring_type(
+                                m,
+                                f.clone(),
+                                expected_type_q.clone(),
+                                catch_postpone,
+                                true,
+                                LOption::none(),
+                            )
+                        } else {
+                            crate::elab::term::term_elab_m::elab_term(
+                                m,
+                                f.clone(),
+                                expected_type_q.clone(),
+                                true,
+                                true,
+                            )
+                        }
+                    })?
+                } else {
+                    crate::elab::term::term_elab_m::observing_r(m, |m| {
+                        let fe = crate::elab::term::term_elab_m::elab_term(
+                            m,
+                            f.clone(),
+                            LOption::none(),
+                            catch_postpone,
+                            true,
+                        )?;
+                        let e = elab_app_lvals(
+                            m,
+                            fe,
+                            lvals.clone(),
+                            named_args.clone(),
+                            args.clone(),
+                            expected_type_q.clone(),
+                            explicit,
+                            ellipsis,
+                        )?;
+                        if overloaded {
+                            crate::elab::term::term_elab_m::ensure_has_type(
+                                m,
+                                expected_type_q.clone(),
+                                e,
+                                LOption::none(),
+                                LOption::none(),
+                            )
+                        } else {
+                            Ok(e)
+                        }
+                    })?
+                };
+                Ok(acc.push(s.into_obj()))
+            }
         }
     }
-    }})
 }
 
 /// `resolveGlobalName id enableLog` (Lean/ResolveName.lean) in any monad over `CoreM`: slean-env's

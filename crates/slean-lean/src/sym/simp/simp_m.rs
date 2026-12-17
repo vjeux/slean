@@ -257,8 +257,7 @@ pub fn cache_result(d: &mut SimpM<'_>, e: &Expr, r: SResult) -> SResult {
     use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
     let key = ExprPtr::mk(e.clone());
     // v4.37 also caches the results of terms with metavariables in `transientCache` (spec 036 FR4).
-    let cd = result_is_context_dependent(&r)
-        || slean_version::if_else_ge_4_37!({ crate::data::vocab::expr::has_mvar(e) } else { false });
+    let cd = result_is_context_dependent(&r) || false;
     d.inner_mut().state().update(|st| {
         if cd {
             let c = Cache::from_obj(st.transient_cache().clone()).insert(key, r.clone());
@@ -437,8 +436,7 @@ pub fn cache_result_red_arg(
     use lean_types::lean::meta::sym::simp::simp_m::{State, StateApi};
     let e = Expr::from_obj(e);
     // v4.37 also caches the results of terms with metavariables in `transientCache` (spec 036 FR4).
-    let has_mvar =
-        slean_version::if_else_ge_4_37!({ crate::data::vocab::expr::has_mvar(&e) } else { false });
+    let has_mvar = false;
     let key = ExprPtr::mk(e);
     let r = SResult::from_obj(r);
     let cd = result_is_context_dependent(&r) || has_mvar;

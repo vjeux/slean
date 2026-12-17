@@ -7,14 +7,12 @@
 
 use crate::meta::basic::MetaM;
 use crate::meta::imports::MetaResult;
-slean_version::if_ge_4_37! {
-    use lean_calls::lean as lc;
-}
+
 use lean_obj::LString;
-slean_version::if_lt_4_37! {
-    // Used up to v4.36 only (the ports below are held on v4.37).
-    use lean_obj::Nat;
-}
+
+// Used up to v4.36 only (the ports below are held on v4.37).
+use lean_obj::Nat;
+
 use crate::core::rt::views::*;
 
 crate::static_name! {
@@ -41,13 +39,10 @@ crate::static_name! {
     N_L = "l";
 }
 
-slean_version::if_lt_4_37! {
 fn c0(n: &Name) -> Expr {
     Expr::r#const(n.clone(), List::nil())
 }
-}
 
-slean_version::if_lt_4_37! {
 fn c(n: &Name, us: &[Level]) -> Expr {
     Expr::r#const(
         n.clone(),
@@ -56,21 +51,15 @@ fn c(n: &Name, us: &[Level]) -> Expr {
             .fold(List::nil(), |l, u| List::cons(u.clone(), l)),
     )
 }
-}
 
-slean_version::if_lt_4_37! {
 fn app_n(f: Expr, args: &[Expr]) -> Expr {
     args.iter().fold(f, |f, a| Expr::app(f, a.clone()))
 }
-}
 
-slean_version::if_lt_4_37! {
 fn one() -> Level {
     Level::succ(Level::zero())
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `toExpr (c : Char)`.
 fn char_to_expr(ch: char) -> Expr {
     Expr::app(
@@ -78,9 +67,7 @@ fn char_to_expr(ch: char) -> Expr {
         crate::data::vocab::expr::mk_raw_nat_lit(Nat::small(ch as usize)),
     )
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `toExpr (l : List Char)`.
 fn list_char_to_expr(l: &[char]) -> Expr {
     let ty = c0(N_CHAR.get());
@@ -90,140 +77,133 @@ fn list_char_to_expr(l: &[char]) -> Expr {
         app_n(cons.clone(), &[char_to_expr(ch), acc])
     })
 }
-}
 
 /// `mkStringLitNeProof s₁ s₂`.
 pub fn mk_string_lit_ne_proof(m: &mut MetaM<'_>, s1: &str, s2: &str) -> MetaResult<Expr> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        lc::meta::string_lit_proof::mk_string_lit_ne_proof( // lean-calls: spec 036 FR4 (v4.37 held)
-            m,
-            lean_obj::LString::new(s1),
-            lean_obj::LString::new(s2),
-        )
-    } else {{
-    let l1: Vec<char> = s1.chars().collect();
-    let l2: Vec<char> = s2.chars().collect();
-    let l1e = list_char_to_expr(&l1);
-    let l2e = list_char_to_expr(&l2);
-    let char_const = c0(N_CHAR.get());
-    let list_char_ty = Expr::app(c(N_LIST.get(), &[Level::zero()]), char_const.clone());
-    let min_len = l1.len().min(l2.len());
-    let diff_idx = (0..min_len).find(|&i| l1[i] != l2[i]).unwrap_or(min_len);
-    let eq1 = |a: Expr, b: Expr, t: Expr| app_n(c(N_EQ.get(), &[one()]), &[t, a, b]);
-    let list_eq = eq1(l1e.clone(), l2e.clone(), list_char_ty.clone());
-    let list_ne_proof = if diff_idx < min_len {
-        let inhab = c0(N_CHAR_INST_INHABITED.get());
-        let nat_const = c0(N_NAT.get());
-        let i_expr = crate::data::vocab::expr::mk_nat_lit(Nat::small(diff_idx));
-        let get = |l: Expr| {
-            Expr::app(
-                c0(N_CHAR_TO_NAT.get()),
-                app_n(
-                    c(N_LIST_GET_INTERNAL.get(), &[Level::zero()]),
-                    &[char_const.clone(), inhab.clone(), l, i_expr.clone()],
-                ),
-            )
-        };
-        let proj_fn = Expr::lam(
-            N_L.get().clone(),
-            list_char_ty.clone(),
-            get(Expr::bvar(Nat::small(0))),
-            BinderInfo::Default,
-        );
-        let p1 = get(l1e.clone());
-        let p2 = get(l2e.clone());
-        let proj_eq = eq1(p1.clone(), p2.clone(), nat_const.clone());
-        let congr = app_n(
-            c(N_CONGR_ARG.get(), &[one(), one()]),
-            &[
+    {
+        let l1: Vec<char> = s1.chars().collect();
+        let l2: Vec<char> = s2.chars().collect();
+        let l1e = list_char_to_expr(&l1);
+        let l2e = list_char_to_expr(&l2);
+        let char_const = c0(N_CHAR.get());
+        let list_char_ty = Expr::app(c(N_LIST.get(), &[Level::zero()]), char_const.clone());
+        let min_len = l1.len().min(l2.len());
+        let diff_idx = (0..min_len).find(|&i| l1[i] != l2[i]).unwrap_or(min_len);
+        let eq1 = |a: Expr, b: Expr, t: Expr| app_n(c(N_EQ.get(), &[one()]), &[t, a, b]);
+        let list_eq = eq1(l1e.clone(), l2e.clone(), list_char_ty.clone());
+        let list_ne_proof = if diff_idx < min_len {
+            let inhab = c0(N_CHAR_INST_INHABITED.get());
+            let nat_const = c0(N_NAT.get());
+            let i_expr = crate::data::vocab::expr::mk_nat_lit(Nat::small(diff_idx));
+            let get = |l: Expr| {
+                Expr::app(
+                    c0(N_CHAR_TO_NAT.get()),
+                    app_n(
+                        c(N_LIST_GET_INTERNAL.get(), &[Level::zero()]),
+                        &[char_const.clone(), inhab.clone(), l, i_expr.clone()],
+                    ),
+                )
+            };
+            let proj_fn = Expr::lam(
+                N_L.get().clone(),
                 list_char_ty.clone(),
-                nat_const,
-                l1e.clone(),
-                l2e.clone(),
-                proj_fn,
-            ],
-        );
-        let refl = crate::meta::app_builder::mk_eq_refl(m, c0(N_FALSE.get()))?;
-        let proj_ne = app_n(c0(N_NAT_NE_OF_BEQ_EQ_FALSE.get()), &[p1, p2, refl]);
-        app_n(c0(N_MT.get()), &[list_eq.clone(), proj_eq, congr, proj_ne])
-    } else {
-        let n_expr = crate::data::vocab::expr::mk_nat_lit(Nat::small(min_len));
-        let drop = |l: Expr| {
-            app_n(
-                c(N_LIST_DROP.get(), &[Level::zero()]),
-                &[char_const.clone(), n_expr.clone(), l],
-            )
-        };
-        let drop_fn = Expr::lam(
-            N_L.get().clone(),
-            list_char_ty.clone(),
-            drop(Expr::bvar(Nat::small(0))),
-            BinderInfo::Default,
-        );
-        let d1 = drop(l1e.clone());
-        let d2 = drop(l2e.clone());
-        let drop_eq = eq1(d1, d2, list_char_ty.clone());
-        let congr = app_n(
-            c(N_CONGR_ARG.get(), &[one(), one()]),
-            &[
-                list_char_ty.clone(),
-                list_char_ty.clone(),
-                l1e.clone(),
-                l2e.clone(),
-                drop_fn,
-            ],
-        );
-        let dropped: &[char] = if l1.len() <= l2.len() {
-            &l2[min_len..]
-        } else {
-            &l1[min_len..]
-        };
-        // `dropped.head!`/`dropped.tail!`: the strings differ, so the longer one has a character left.
-        let (hd, tl) = match dropped.split_first() {
-            Some((h, t)) => (*h, t),
-            None => ('A', &[][..]),
-        };
-        let hd_e = char_to_expr(hd);
-        let tl_e = list_char_to_expr(tl);
-        let cons_ne_nil = app_n(
-            c(N_LIST_CONS_NE_NIL.get(), &[Level::zero()]),
-            &[char_const.clone(), hd_e.clone(), tl_e.clone()],
-        );
-        let drop_ne = if l1.len() <= l2.len() {
-            app_n(
-                c(N_NE_SYMM.get(), &[one()]),
+                get(Expr::bvar(Nat::small(0))),
+                BinderInfo::Default,
+            );
+            let p1 = get(l1e.clone());
+            let p2 = get(l2e.clone());
+            let proj_eq = eq1(p1.clone(), p2.clone(), nat_const.clone());
+            let congr = app_n(
+                c(N_CONGR_ARG.get(), &[one(), one()]),
                 &[
                     list_char_ty.clone(),
-                    app_n(
-                        c(N_LIST_CONS.get(), &[Level::zero()]),
-                        &[char_const.clone(), hd_e, tl_e],
-                    ),
-                    Expr::app(c(N_LIST_NIL.get(), &[Level::zero()]), char_const.clone()),
-                    cons_ne_nil,
+                    nat_const,
+                    l1e.clone(),
+                    l2e.clone(),
+                    proj_fn,
                 ],
-            )
+            );
+            let refl = crate::meta::app_builder::mk_eq_refl(m, c0(N_FALSE.get()))?;
+            let proj_ne = app_n(c0(N_NAT_NE_OF_BEQ_EQ_FALSE.get()), &[p1, p2, refl]);
+            app_n(c0(N_MT.get()), &[list_eq.clone(), proj_eq, congr, proj_ne])
         } else {
-            cons_ne_nil
+            let n_expr = crate::data::vocab::expr::mk_nat_lit(Nat::small(min_len));
+            let drop = |l: Expr| {
+                app_n(
+                    c(N_LIST_DROP.get(), &[Level::zero()]),
+                    &[char_const.clone(), n_expr.clone(), l],
+                )
+            };
+            let drop_fn = Expr::lam(
+                N_L.get().clone(),
+                list_char_ty.clone(),
+                drop(Expr::bvar(Nat::small(0))),
+                BinderInfo::Default,
+            );
+            let d1 = drop(l1e.clone());
+            let d2 = drop(l2e.clone());
+            let drop_eq = eq1(d1, d2, list_char_ty.clone());
+            let congr = app_n(
+                c(N_CONGR_ARG.get(), &[one(), one()]),
+                &[
+                    list_char_ty.clone(),
+                    list_char_ty.clone(),
+                    l1e.clone(),
+                    l2e.clone(),
+                    drop_fn,
+                ],
+            );
+            let dropped: &[char] = if l1.len() <= l2.len() {
+                &l2[min_len..]
+            } else {
+                &l1[min_len..]
+            };
+            // `dropped.head!`/`dropped.tail!`: the strings differ, so the longer one has a character left.
+            let (hd, tl) = match dropped.split_first() {
+                Some((h, t)) => (*h, t),
+                None => ('A', &[][..]),
+            };
+            let hd_e = char_to_expr(hd);
+            let tl_e = list_char_to_expr(tl);
+            let cons_ne_nil = app_n(
+                c(N_LIST_CONS_NE_NIL.get(), &[Level::zero()]),
+                &[char_const.clone(), hd_e.clone(), tl_e.clone()],
+            );
+            let drop_ne = if l1.len() <= l2.len() {
+                app_n(
+                    c(N_NE_SYMM.get(), &[one()]),
+                    &[
+                        list_char_ty.clone(),
+                        app_n(
+                            c(N_LIST_CONS.get(), &[Level::zero()]),
+                            &[char_const.clone(), hd_e, tl_e],
+                        ),
+                        Expr::app(c(N_LIST_NIL.get(), &[Level::zero()]), char_const.clone()),
+                        cons_ne_nil,
+                    ],
+                )
+            } else {
+                cons_ne_nil
+            };
+            app_n(c0(N_MT.get()), &[list_eq.clone(), drop_eq, congr, drop_ne])
         };
-        app_n(c0(N_MT.get()), &[list_eq.clone(), drop_eq, congr, drop_ne])
-    };
-    let str_ty = c0(N_STRING.get());
-    let str_eq = eq1(
-        Expr::app(c0(N_STRING_OF_LIST.get()), l1e.clone()),
-        Expr::app(c0(N_STRING_OF_LIST.get()), l2e.clone()),
-        str_ty,
-    );
-    Ok(app_n(
-        c0(N_MT.get()),
-        &[
-            str_eq,
-            list_eq,
-            app_n(c0(N_STRING_OF_LIST_INJECTIVE.get()), &[l1e, l2e]),
-            list_ne_proof,
-        ],
-    ))
-    }})
+        let str_ty = c0(N_STRING.get());
+        let str_eq = eq1(
+            Expr::app(c0(N_STRING_OF_LIST.get()), l1e.clone()),
+            Expr::app(c0(N_STRING_OF_LIST.get()), l2e.clone()),
+            str_ty,
+        );
+        Ok(app_n(
+            c0(N_MT.get()),
+            &[
+                str_eq,
+                list_eq,
+                app_n(c0(N_STRING_OF_LIST_INJECTIVE.get()), &[l1e, l2e]),
+                list_ne_proof,
+            ],
+        ))
+    }
 }
 
 /// The compiled entries.

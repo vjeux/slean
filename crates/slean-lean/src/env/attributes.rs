@@ -1302,58 +1302,19 @@ pub fn rpae_add_imported_lam(s: Obj, _as: &Obj, _ctx: &Obj) -> Obj {
     lean_obj::closure::est_out(Ok(s))
 }
 
-slean_version::if_ge_4_34! {
-    lean_obj::import! {
-        pap fn rpae_add_entry_lam_pap() -> lean_obj::closure::Closure =
-            "l_Lean_registerParametricAttributeExt___redArg___lam__0" / 2;
-        pap fn rpae_export_entries_lam_pap(filter_export: Obj, preserve_order: Obj) -> lean_obj::closure::Closure =
-            "l_Lean_registerParametricAttributeExt___redArg___lam__1___boxed" / 4;
-        pap fn rpae_stats_lam_pap() -> lean_obj::closure::Closure =
-            "l_Lean_registerParametricAttributeExt___redArg___lam__2" / 1;
-        pap fn rpae_no_entries_lam_pap() -> lean_obj::closure::Closure =
-            "l_Lean_registerParametricAttributeExt___redArg___lam__3___boxed" / 1;
-        pap fn rpae_mk_initial_lam_pap(s: Obj) -> lean_obj::closure::Closure =
-            "l_Lean_registerParametricAttributeExt___redArg___lam__4___boxed" / 2;
-        pap fn rpae_add_imported_lam_pap(s: Obj) -> lean_obj::closure::Closure =
-            "l_Lean_registerParametricAttributeExt___redArg___lam__5___boxed" / 4;
-    }
-}
-slean_version::if_lt_4_34! {
-    // spec 036 FR4: `registerParametricAttributeExt` (and so the v4.36 ports of its lambdas) is
-    // absent from v4.33; build its closures directly in safe Rust there (an environment holding
-    // them cannot be compacted: they hold Rust state). From v4.34 on, they are partial
-    // applications of the exported lambdas, as Lean's.
-    fn rpae_add_entry_lam_pap() -> lean_obj::closure::Closure {
-        lean_obj::closure::Closure::from_fn(2, |args| {
-            rpae_add_entry_lam(args[0].clone(), args[1].clone())
-        })
-    }
-    fn rpae_export_entries_lam_pap(filter_export: Obj, preserve_order: Obj) -> lean_obj::closure::Closure {
-        lean_obj::closure::Closure::from_fn_with(vec![filter_export, preserve_order], 2, |c, args| {
-            rpae_export_entries_lam(
-                c[0].clone(),
-                c[1].unbox().unwrap_or(0) as u8,
-                args[0].clone(),
-                args[1].clone(),
-            )
-        })
-    }
-    fn rpae_stats_lam_pap() -> lean_obj::closure::Closure {
-        lean_obj::closure::Closure::from_fn(1, |args| rpae_stats_lam(args[0].clone()))
-    }
-    fn rpae_no_entries_lam_pap() -> lean_obj::closure::Closure {
-        lean_obj::closure::Closure::from_fn(1, |args| rpae_no_entries_lam(&args[0]))
-    }
-    fn rpae_mk_initial_lam_pap(s: Obj) -> lean_obj::closure::Closure {
-        lean_obj::closure::Closure::from_fn_with(vec![s], 1, |c, _| {
-            rpae_mk_initial_lam(c[0].clone())
-        })
-    }
-    fn rpae_add_imported_lam_pap(s: Obj) -> lean_obj::closure::Closure {
-        lean_obj::closure::Closure::from_fn_with(vec![s], 3, |c, args| {
-            rpae_add_imported_lam(c[0].clone(), &args[0], &args[1])
-        })
-    }
+lean_obj::import! {
+    pap fn rpae_add_entry_lam_pap() -> lean_obj::closure::Closure =
+        "l_Lean_registerParametricAttributeExt___redArg___lam__0" / 2;
+    pap fn rpae_export_entries_lam_pap(filter_export: Obj, preserve_order: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_registerParametricAttributeExt___redArg___lam__1___boxed" / 4;
+    pap fn rpae_stats_lam_pap() -> lean_obj::closure::Closure =
+        "l_Lean_registerParametricAttributeExt___redArg___lam__2" / 1;
+    pap fn rpae_no_entries_lam_pap() -> lean_obj::closure::Closure =
+        "l_Lean_registerParametricAttributeExt___redArg___lam__3___boxed" / 1;
+    pap fn rpae_mk_initial_lam_pap(s: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_registerParametricAttributeExt___redArg___lam__4___boxed" / 2;
+    pap fn rpae_add_imported_lam_pap(s: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_registerParametricAttributeExt___redArg___lam__5___boxed" / 4;
 }
 
 /// `registerParametricAttributeExt ref preserveOrder filterExport logWrites`.
@@ -1471,57 +1432,11 @@ pub fn rpafe_erase_lam(
     throw_cannot_be_erased(m, &name)
 }
 
-slean_version::if_ge_4_34! {
-    lean_obj::import! {
-        pap fn rpafe_add_lam_pap(after_set: Obj, get_param: Obj, ext: Obj, core: Obj) -> lean_obj::closure::Closure =
-            "l_Lean_registerParametricAttributeForExt___redArg___lam__1___boxed" / 10;
-        pap fn rpafe_erase_lam_pap(core: Obj) -> lean_obj::closure::Closure =
-            "l_Lean_registerParametricAttributeForExt___redArg___lam__2___boxed" / 5;
-    }
-}
-slean_version::if_lt_4_34! {
-    // spec 036 FR4: `registerParametricAttributeForExt` (and so the v4.36 ports of its lambdas) is
-    // absent from v4.33; build its `CoreM` closures directly in safe Rust there. These closures
-    // hold Rust state, so an environment holding them cannot be compacted (`--incr-header-save`).
-    // From v4.34 on, the closures are partial applications of the exported lambdas, as Lean's.
-    fn rpafe_add_lam_pap(
-        after_set: Obj,
-        get_param: Obj,
-        ext: Obj,
-        core: Obj,
-    ) -> lean_obj::closure::Closure {
-        lean_obj::closure::Closure::from_fn_with(vec![after_set, get_param, ext, core], 6, |c, args| {
-            use lean_obj::monad::{Io, Layer, LeanRef};
-            use lean_types::lean::core_m::{Context, State};
-            let ctx = Context::cast_ref(&args[3]);
-            let r = LeanRef::<State>::new(args[4].clone()).expect("CoreM state ref");
-            let res = Layer::with_state_ref(ctx, &r, Io::new(), |m| {
-                rpafe_add_lam(
-                    m,
-                    c[0].clone(),
-                    c[1].clone(),
-                    c[2].clone(),
-                    c[3].clone(),
-                    args[0].clone(),
-                    args[1].clone(),
-                    args[2].unbox().unwrap_or(0) as u8,
-                )
-            });
-            lean_obj::closure::est_out(res.map_err(lean_obj::Value::into_obj))
-        })
-    }
-    fn rpafe_erase_lam_pap(core: Obj) -> lean_obj::closure::Closure {
-        lean_obj::closure::Closure::from_fn_with(vec![core], 4, |c, args| {
-            use lean_obj::monad::{Io, Layer, LeanRef};
-            use lean_types::lean::core_m::{Context, State};
-            let ctx = Context::cast_ref(&args[1]);
-            let r = LeanRef::<State>::new(args[2].clone()).expect("CoreM state ref");
-            let res = Layer::with_state_ref(ctx, &r, Io::new(), |m| {
-                rpafe_erase_lam(m, c[0].clone(), &args[0])
-            });
-            lean_obj::closure::est_out(res.map_err(lean_obj::Value::into_obj))
-        })
-    }
+lean_obj::import! {
+    pap fn rpafe_add_lam_pap(after_set: Obj, get_param: Obj, ext: Obj, core: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_registerParametricAttributeForExt___redArg___lam__1___boxed" / 10;
+    pap fn rpafe_erase_lam_pap(core: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_registerParametricAttributeForExt___redArg___lam__2___boxed" / 5;
 }
 
 /// `registerParametricAttributeForExt impl ext`: the attribute over `ext`, registered as builtin.
@@ -1564,10 +1479,7 @@ pub fn register_parametric_attribute(
     // `registerParametricAttribute` registers both with closures of compiled code, so that an
     // environment holding them can be compacted (`--incr-header-save`), which the Rust closures of
     // this port on v4.33 prevent.
-    slean_version::if_lt_4_34! {
-        return register_parametric_attribute_v433(imp.into_obj())
-            .map(lean_types::lean::attributes::ParametricAttribute::<Obj>::from_obj);
-    }
+
     #[allow(unreachable_code)]
     use lean_types::lean::attributes::{AttributeImplCoreApi, ParametricAttributeImplApi};
     let ext = register_parametric_attribute_ext(
@@ -1577,13 +1489,6 @@ pub fn register_parametric_attribute(
         false,
     )?;
     register_parametric_attribute_for_ext(imp, ext)
-}
-
-slean_version::if_lt_4_34! {
-    lean_obj::import! {
-        /// v4.33's own `registerParametricAttribute` (with its reduced arguments: `impl`).
-        fn register_parametric_attribute_v433(imp: Obj) -> Result<Obj, lean_types::init::system::io_error::Error> = "slean_lean_l_Lean_registerParametricAttribute___redArg";
-    }
 }
 
 // ----- `registerEnumAttributes` (closures paps of its exported lambdas) -----

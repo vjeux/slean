@@ -43,14 +43,11 @@ fn with_mvar_context<R>(
     )
     .with_lctx(decl.lctx().clone())
     .with_local_instances(decl.local_instances().clone());
-    slean_version::if_else_ge_4_36!({
-        m.with_inner(
-            |grind| grind.map_inner(|gl| gl.map_inner(|s| s.map_inner(|meta| meta.rebind(&meta_ctx)))),
-            f,
-        )
-    } else {
-        m.with_inner(|s| s.map_inner(|meta| meta.rebind(&meta_ctx)), f)
-    })
+
+    m.with_inner(
+        |grind| grind.map_inner(|gl| gl.map_inner(|s| s.map_inner(|meta| meta.rebind(&meta_ctx)))),
+        f,
+    )
 }
 
 pub(crate) fn empty_lemma_state() -> LemmaState {
@@ -100,28 +97,7 @@ pub fn reflect_bv(m: &mut ReifyM<'_>, g: &MVarId) -> Res<ReflectionResult> {
         }
         let shared = Value::from_obj(share_common_pure(sat.bv_expr().clone().into_obj()));
         let sat = sat.with_bv_expr(shared);
-        Ok(slean_version::if_else_ge_4_36!({
-            ReflectionResult::mk(sat, unused)
-        } else {
-            {
-                let bv_expr = sat.bv_expr().clone();
-                let expr = sat.expr().clone();
-                let sat_for_cl = sat.into_obj();
-                let prove_false = lean_obj::closure::Closure::from_monadic_fn_with::<
-                    lean_types::monad::ReifyFamily,
-                >(vec![sat_for_cl], 1, |r, caps, mut args| {
-                    let proof = lean_types::lean::expr::Expr::from_obj(
-                        args.pop().expect("proof argument"),
-                    );
-                    let sat = SatAtBVLogical::cast_ref(&caps[0]).clone();
-                    crate::sym::bv_decide::reflect::reify::entry_prove_false(r, sat, proof)
-                        .map(Value::into_obj)
-                        .map_err(Value::into_obj)
-                })
-                .into_obj();
-                ReflectionResult::mk(bv_expr, prove_false, unused, expr)
-            }
-        }))
+        Ok(ReflectionResult::mk(sat, unused))
     })
 }
 
@@ -136,14 +112,14 @@ crate::name! {
     META_TACTIC_BV = "Meta.Tactic.bv",
 }
 
-slean_version::if_4_36! {
-    /// `toString` of a `BVLogicalExpr` (`BoolExpr.toString` at `BVPred`'s `ToString`), as
-    /// `closeWithBVReflection` calls it: slean-init's Rust on v4.36 (spec 002 FR29: no compiled
-    /// `toString`).
-    fn bv_logical_to_string(e: lean_obj::Obj) -> lean_obj::LString {
-        use slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic as bv;
-        lean_obj::LString::new(&bv::bv_logical_expr_to_string(lean_obj::Value::cast_ref(&e)))
-    }
+/// `toString` of a `BVLogicalExpr` (`BoolExpr.toString` at `BVPred`'s `ToString`), as
+/// `closeWithBVReflection` calls it: slean-init's Rust on v4.36 (spec 002 FR29: no compiled
+/// `toString`).
+fn bv_logical_to_string(e: lean_obj::Obj) -> lean_obj::LString {
+    use slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic as bv;
+    lean_obj::LString::new(&bv::bv_logical_expr_to_string(lean_obj::Value::cast_ref(
+        &e,
+    )))
 }
 
 // `bv_logical_to_string` by Std's compiled code, where slean-init's sat ports are held (spec 036
@@ -168,8 +144,6 @@ macro_rules! compiled_bv_logical_to_string {
         }
     };
 }
-slean_version::if_lt_4_36! { compiled_bv_logical_to_string!(); }
-slean_version::if_ge_4_37! { compiled_bv_logical_to_string!(); }
 
 /// `closeWithBVReflection g unsatProver`: the goal reflected (`reflectBV`, under its context) and
 /// handed to `unsatProver`, in a fresh `LemmaM` run (its lemmas dropped).
@@ -182,10 +156,8 @@ pub fn close_with_bv_reflection(
     use lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResultApi;
     use lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogicalApi;
     with_mvar_context(m, g, |m| {
-        let (r, _lemmas) = crate::sym::bv_decide::reflect::basic::lemma_m_run(
-            m,
-            empty_lemma_state(),
-            |l| {
+        let (r, _lemmas) =
+            crate::sym::bv_decide::reflect::basic::lemma_m_run(m, empty_lemma_state(), |l| {
                 let rr = crate::core::rt::trace::with_trace_node(
                     l,
                     META_TACTIC_BV.get(),
@@ -196,75 +168,18 @@ pub fn close_with_bv_reflection(
                     "",
                 )?;
                 crate::core::rt::trace::trace(l, META_TACTIC_BV.get(), || {
-                    let bv_expr = slean_version::if_else_ge_4_36!({
-                        rr.sat_expr().bv_expr().clone()
-                    } else {
-                        rr.bv_expr().clone()
-                    });
+                    let bv_expr = rr.sat_expr().bv_expr().clone();
                     let s = bv_logical_to_string(bv_expr.into_obj());
                     crate::m!(
                         "Reflected bv logical expression: ",
                         of_format(format_text(s))
                     )
                 })?;
-                slean_version::if_else_ge_4_36!({
-                    unsat_prover
-                        .call(l, vec![g.clone().into_obj(), rr.into_obj()])
-                        .map_err(Exception::from_obj)
-                } else {
-                    {
-                        use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
-                        use lean_types::lean::meta::tactic::bv_decide::prover::basic::{
-                            Result as ProverResult, ResultApi as _,
-                        };
-                        let atoms = crate::sym::bv_decide::reflect::basic::atoms_assignment_map(
-                            l.inner_mut(),
-                        );
-                        let res_obj = unsat_prover
-                            .call(
-                                crate::sym::bv_decide::reflect::basic::reify_meta(l.inner_mut()),
-                                vec![
-                                    g.clone().into_obj(),
-                                    rr.clone().into_obj(),
-                                    atoms.into_obj(),
-                                ],
-                            )
-                            .map_err(Exception::from_obj)?;
-                        let ex = Except::<
-                            lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample,
-                            ProverResult<lean_obj::Obj>,
-                        >::from_obj(res_obj);
-                        match ex.view() {
-                            ExceptView::Ok { a0: res } => {
-                                let proof = res.proof().clone();
-                                let cert = res.cert().clone();
-                                let prove_false = lean_obj::closure::Closure::from_obj(
-                                    rr.prove_false().clone(),
-                                )
-                                .call(l.inner_mut(), vec![proof.into_obj()])
-                                .map_err(Exception::from_obj)?;
-                                crate::meta::imports::mvar_id_assign(
-                                    crate::sym::bv_decide::reflect::basic::reify_meta(l.inner_mut()),
-                                    g.clone(),
-                                    lean_types::lean::expr::Expr::from_obj(prove_false),
-                                )?;
-                                Ok(Except::<
-                                    lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample,
-                                    lean_obj::Obj,
-                                >::ok(cert)
-                                .into_obj())
-                            }
-                            ExceptView::Error { a0: cex } => Ok(Except::<
-                                lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample,
-                                lean_obj::Obj,
-                            >::error(cex.clone())
-                            .into_obj()),
-                            ExceptView::_Phantom(..) => unreachable!(),
-                        }
-                    }
-                })
-            },
-        )?;
+
+                unsat_prover
+                    .call(l, vec![g.clone().into_obj(), rr.into_obj()])
+                    .map_err(Exception::from_obj)
+            })?;
         Ok(r)
     })
 }

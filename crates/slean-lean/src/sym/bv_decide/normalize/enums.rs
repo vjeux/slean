@@ -144,8 +144,7 @@ pub fn enum_to_bit_vec_ctor(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
         return Ok(rfl());
     };
     let bv_size = get_bit_vec_size(&Nat::from_u64(ctors.len() as u64));
-    let v =
-        Nat::from_u64(idx as u64).modulo(&slean_rt_std::nat::pow(&Nat::small(2), &bv_size));
+    let v = Nat::from_u64(idx as u64).modulo(&slean_rt_std::nat::pow(&Nat::small(2), &bv_size));
     let lit = Expr::app(
         Expr::app(
             Expr::r#const(BITVEC_OF_NAT.get().clone(), lean_types::List::nil()),

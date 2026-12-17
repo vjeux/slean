@@ -821,11 +821,7 @@ pub fn run_and_collect_messages(m: &mut CommandM<'_>, cmd: Syntax) -> CoreResult
         // `withReader ({ · with snap? := none })`
         let ctx = m.ctx().clone().with_snap_q(lean_types::Option::none());
         m.with_ctx(&ctx, |m| {
-            slean_version::if_else_ge_4_36!({
-                lean_calls::lean::elab::command::elab_command_top_level(m, cmd)
-            } else {
-                lean_calls::lean::elab::command::elab_command_top_level(m, cmd, LArray::new()) // lean-calls: spec 036 FR4 (v4.35 3-arg arity)
-            })
+            lean_calls::lean::elab::command::elab_command_top_level(m, cmd)
         })?;
         let tasks = m.with_state(|s| s.snapshot_tasks().clone());
         let mut from_tasks = empty();
@@ -865,37 +861,7 @@ pub fn run_and_collect_messages(m: &mut CommandM<'_>, cmd: Syntax) -> CoreResult
 
 /// `logException ex` in `CommandElabM`.
 fn log_exception(m: &mut CommandM<'_>, ex: Exception) -> CoreResult<()> {
-    slean_version::if_else_ge_4_36!({
-        lean_calls::lean::elab::command::log_exception_at_run_linters(m, ex).map(|_| ())
-    } else {
-        {
-            use lean_calls::lean::elab::command as cmd;
-            let act = lean_calls::lean::elab::util::log_exception_red_arg( // lean-calls: spec 036 FR4 (v4.35 compat)
-                cmd::INST_MONAD_COMMAND_ELAB_M.get().clone().into_obj(), // lean-calls: spec 036 FR4 (v4.35 compat)
-                cmd::INST_MONAD_LOG_COMMAND_ELAB_M.get().clone().into_obj(), // lean-calls: spec 036 FR4 (v4.35 compat)
-                cmd::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M // lean-calls: spec 036 FR4 (v4.35 compat)
-                    .get()
-                    .clone()
-                    .into_obj(),
-                cmd::INST_MONAD_OPTIONS_COMMAND_ELAB_M // lean-calls: spec 036 FR4 (v4.35 compat)
-                    .get()
-                    .clone()
-                    .into_obj(),
-                cmd::INST_MONAD_REF_COMMAND_ELAB_M.get().clone().into_obj(), // lean-calls: spec 036 FR4 (v4.35 compat)
-                ex.into_obj(),
-            );
-            let c = lean_obj::closure::Closure::cast_ref(&act);
-            let ctx_obj = m.ctx().clone().into_obj();
-            let st_ref = m.state_ref().as_obj().clone();
-            let res = c.apply3(ctx_obj, st_ref, Obj::boxed(0));
-            let cell = res.ctor().expect("EST.Out: constructor");
-            if cell.tag() == 0 {
-                Ok(())
-            } else {
-                Err(Exception::from_obj(cell.field(0).clone()))
-            }
-        }
-    })
+    lean_calls::lean::elab::command::log_exception_at_run_linters(m, ex).map(|_| ())
 }
 
 /// `elabPostprocessTraces` (`@[command_elab postprocessTracesCmd]`): `postprocess_traces post in

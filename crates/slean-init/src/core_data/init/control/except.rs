@@ -767,16 +767,14 @@ pub fn finally_lam_2(finally: Obj, bind: Obj, k: Obj, x: Obj, h: Obj) -> Obj {
     app_bind(&bind, r, k)
 }
 
-slean_version::if_ge_4_35! {
-    lean_obj::import! {
-        pap fn p_attach_except_lam_0() -> Closure = "l_instMonadAttachExcept___redArg___lam__0" / 2;
-    }
+lean_obj::import! {
+    pap fn p_attach_except_lam_0() -> Closure = "l_instMonadAttachExcept___redArg___lam__0" / 2;
+}
 
-    /// `instance : MonadAttach (Except ε)`: `attach x` is `x` (the proofs are erased; added in
-    /// v4.35, spec 036 FR4).
-    pub fn inst_monad_attach_except() -> MonadAttach<Except<Obj, Obj>> {
-        MonadAttach::from_obj({ p_attach_except_lam_0().into_obj() })
-    }
+/// `instance : MonadAttach (Except ε)`: `attach x` is `x` (the proofs are erased; added in
+/// v4.35, spec 036 FR4).
+pub fn inst_monad_attach_except() -> MonadAttach<Except<Obj, Obj>> {
+    MonadAttach::from_obj({ p_attach_except_lam_0().into_obj() })
 }
 
 /// `attach x` (its `_redArg._lam_0`).

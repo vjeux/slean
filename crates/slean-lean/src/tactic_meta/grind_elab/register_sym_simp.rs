@@ -150,23 +150,12 @@ pub fn elab_register_sym_simp(c: &mut CommandM<'_>, stx: &Syntax) -> Res<()> {
         max_steps.unwrap_or_else(|| Nat::small(100_000)),
         max_discharge_depth.unwrap_or_else(|| Nat::small(2)),
     );
-    let variant = slean_version::if_else_ge_4_36!({
-        SymSimpVariant::mk(
-            lean_types::Option::from_option(pre),
-            lean_types::Option::from_option(post),
-            lean_types::Option::from_option(discharger),
-            config,
-        )
-    } else {
-        {
-            let _ = discharger;
-            SymSimpVariant::mk(
-                lean_types::Option::from_option(pre),
-                lean_types::Option::from_option(post),
-                config,
-            )
-        }
-    });
+    let variant = SymSimpVariant::mk(
+        lean_types::Option::from_option(pre),
+        lean_types::Option::from_option(post),
+        lean_types::Option::from_option(discharger),
+        config,
+    );
     let entry = SymSimpVariantEntry::mk(name, variant);
     let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
         Obj,

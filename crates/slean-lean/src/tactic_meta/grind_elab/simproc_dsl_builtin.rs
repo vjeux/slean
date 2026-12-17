@@ -28,16 +28,13 @@ lean_obj::import! {
 
 fn simp_arith_pap(d: Obj, lhs_only: Obj, distrib: Obj) -> Closure {
     let _ = (&d, &lhs_only, &distrib);
-    slean_version::if_else_ge_4_36!({
-        {
-            lean_obj::import! {
-                pap fn p(d: Obj, lhs_only: Obj, distrib: Obj) -> Closure = "l_Lean_Meta_Sym_Simp_simpArith___boxed" / 14;
-            }
-            p(d, lhs_only, distrib)
+
+    {
+        lean_obj::import! {
+            pap fn p(d: Obj, lhs_only: Obj, distrib: Obj) -> Closure = "l_Lean_Meta_Sym_Simp_simpArith___boxed" / 14;
         }
-    } else {
-        Closure::from_obj(simproc_rfl())
-    })
+        p(d, lhs_only, distrib)
+    }
 }
 
 /// `fun _ => return .rfl`: the simproc that leaves every term alone.
@@ -110,11 +107,7 @@ fn with_clause(opt: &Syntax) -> Option<Syntax> {
 )]
 pub fn elab_simproc_ground(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi};
-    let config = slean_version::if_else_ge_4_36!({
-        EvalStepConfig::mk(lean_obj::Nat::small(255), true)
-    } else {
-        EvalStepConfig::mk(lean_obj::Nat::small(255))
-    });
+    let config = EvalStepConfig::mk(lean_obj::Nat::small(255), true);
     Ok(eval_ground_pap(config.into_obj()).into_obj())
 }
 

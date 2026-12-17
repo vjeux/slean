@@ -249,15 +249,10 @@ impl P<'_> {
             self.lookahead(|c| c.is_ascii_digit(), "0-9")?;
             let (n, _) = self.digits();
             // v4.36 bounds the exponent at 100000; v4.35 at `USize.size` (2^64), with its message.
-            slean_version::if_else_ge_4_36!({
-                if n > Nat::small(100_000) {
-                    return fail("exponent too large");
-                }
-            } else {
-                if n > Nat::from_u64(u64::MAX).add(&Nat::small(1)) {
-                    return fail("exp too large");
-                }
-            });
+
+            if n > Nat::small(100_000) {
+                return fail("exponent too large");
+            };
             Ok(shiftl(value, &n))
         }
     }

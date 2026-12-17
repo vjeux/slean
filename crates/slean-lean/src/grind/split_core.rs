@@ -33,7 +33,6 @@ fn grind_meta<'b, 'a>(m: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
     m.inner_mut().inner_mut().inner_mut()
 }
 
-slean_version::if_lt_4_37! {
 /// `Action.splitCore c numCases isRec stopAtFirstFailure compress candidates? goal kna kp`.
 #[allow(clippy::too_many_arguments)]
 pub fn split_core(
@@ -144,7 +143,9 @@ pub fn split_core(
             }
             ActionResultView::Closed { seq } => {
                 let seq = seq.clone();
-                if let Some(fp) = crate::grind::split_anchor::get_false_proof_q(grind_meta(m), &sub_id)? {
+                if let Some(fp) =
+                    crate::grind::split_anchor::get_false_proof_q(grind_meta(m), &sub_id)?
+                {
                     crate::grind::types_misc::mvar_id_assign_false_proof(
                         grind_meta(m),
                         goal.mvar_id().clone(),
@@ -161,7 +162,10 @@ pub fn split_core(
     let ty = crate::meta::tactic_util::exports::get_type(grind_meta(m), gid.clone())?;
     let v = crate::meta::basic::MetaOps::instantiate_mvars(grind_meta(m), Expr::mvar(mvar_id));
     let v = if crate::data::vocab::expr2::is_false(ty) {
-        crate::grind::meta_calls::mk_expected_prop_hint(v, Expr::r#const(FALSE.get().clone(), List::nil()))
+        crate::grind::meta_calls::mk_expected_prop_hint(
+            v,
+            Expr::r#const(FALSE.get().clone(), List::nil()),
+        )
     } else {
         v
     };
@@ -183,9 +187,7 @@ pub fn split_core(
         None => Ok(ActionResult::closed(List::nil())),
     }
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `Action.splitCore`'s C entry signature (`kna` unused).
 #[allow(clippy::too_many_arguments)]
 pub fn entry_split_core(
@@ -212,9 +214,7 @@ pub fn entry_split_core(
         &kp,
     )
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `Action.splitNext stopAtFirstFailure compress goal kna kp`: the next case split selected and
 /// performed, each subgoal's new hypotheses introduced and its queued facts asserted
 /// (`splitCore … >> intros genNew >> assertAll`).
@@ -229,7 +229,8 @@ pub fn split_next(
     use lean_types::lean::meta::tactic::grind::split::SplitCandidateView;
     use lean_types::monad::GrindFamily;
     let candidates = goal.to_goal_state().split().candidates().clone();
-    let (r, goal) = crate::grind::action::goal_m_run(m, goal, crate::grind::split::select_next_split_q)?;
+    let (r, goal) =
+        crate::grind::action::goal_m_run(m, goal, crate::grind::split::select_next_split_q)?;
     let SplitCandidateView::Some {
         c,
         num_cases,
@@ -283,9 +284,7 @@ pub fn split_next(
         &after_split,
     )
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `Action.splitNext`'s C entry signature.
 pub fn entry_split_next(
     m: &mut GrindM<'_>,
@@ -296,5 +295,4 @@ pub fn entry_split_next(
     kp: Obj,
 ) -> Res<ActionResult> {
     split_next(m, stop_at_first_failure, compress, goal, &kna, &kp)
-}
 }

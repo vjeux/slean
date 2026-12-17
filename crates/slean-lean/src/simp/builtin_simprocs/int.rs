@@ -205,7 +205,7 @@ pub mod exports {
         // v4.35 (BuiltinSimprocs/Int.lean:61): `if arg.isAppOfArity ``OfNat.ofNat 3` on `arg` itself,
         // so an annotated literal (`no_index (OfNat.ofNat 2)`) goes on to `fromExpr?` and loses its
         // annotation, which counts as progress (tests/elab/6467.lean; spec 036 FR4).
-        let literal = slean_version::if_else_ge_4_36!({{
+        let literal = {
             let arg_i = super::super::inst_if_mvar_app(m, &arg);
             if let Some(oargs) = super::super::match_expr(&arg_i, N_OF_NAT.get(), 3) {
                 if let ExprView::Lit { a0 } = oargs[1].view() {
@@ -219,9 +219,7 @@ pub mod exports {
             } else {
                 false
             }
-        }} else {{
-            super::super::is_app_of_arity(&arg, N_OF_NAT.get(), 3)
-        }});
+        };
         if literal {
             return Ok(TransformStep::done(e));
         }

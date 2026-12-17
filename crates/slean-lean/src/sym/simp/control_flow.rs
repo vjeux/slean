@@ -53,16 +53,10 @@ name! {
 }
 
 // `cond_true`/`cond_false` are `Bool.cond_true`/`Bool.cond_false` in v4.37 (spec 036 FR4).
-static COND_TRUE: lean_obj::statics::LeanLazy<Name> = lean_obj::statics::LeanLazy::new(|| {
-    crate::sym::names::make(
-        slean_version::if_else_ge_4_37!({ "Bool.cond_true" } else { "cond_true" }),
-    )
-});
-static COND_FALSE: lean_obj::statics::LeanLazy<Name> = lean_obj::statics::LeanLazy::new(|| {
-    crate::sym::names::make(
-        slean_version::if_else_ge_4_37!({ "Bool.cond_false" } else { "cond_false" }),
-    )
-});
+static COND_TRUE: lean_obj::statics::LeanLazy<Name> =
+    lean_obj::statics::LeanLazy::new(|| crate::sym::names::make("cond_true"));
+static COND_FALSE: lean_obj::statics::LeanLazy<Name> =
+    lean_obj::statics::LeanLazy::new(|| crate::sym::names::make("cond_false"));
 
 /// `f.constLevels!` as a vector.
 fn const_levels(f: &Expr) -> Vec<lean_types::lean::level::Level> {
@@ -395,9 +389,7 @@ pub fn simp_cond(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 pub fn simp_match(d: &mut SimpM<'_>, decl_name: &Name, e: Expr) -> Res<SResult> {
     // spec 036 FR4: v4.37's simpMatch also reduces matches on literal discriminants with the match
     // equations; it is held there and Rust callers reach the compiled original.
-    slean_version::if_ge_4_37! {
-        return simp_match_v437(d, decl_name.clone(), e);
-    }
+
     if let Some(e2) = reduce_matcher_app_q(sym(d), &e)?.get().cloned() {
         let h = mk_eq_refl(sym(d), e2.clone())?;
         return Ok(SResult::step(e2, h, false, false));
@@ -451,11 +443,4 @@ pub fn reduce_control(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 /// `simpMatch declName e` (the compiled signature's argument forms).
 pub fn entry_simp_match(d: &mut SimpM<'_>, decl_name: Name, e: Expr) -> Res<SResult> {
     simp_match(d, &decl_name, e)
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `simpMatch declName e`: v4.37's compiled original.
-        fn simp_match_v437(m: &mut SimpM<'_>, n0: Name, e1: Expr) -> core::result::Result<SResult, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Sym_Simp_ControlFlow_0__Lean_Meta_Sym_Simp_simpMatch"(n0, e1, m..9);
-    }
 }

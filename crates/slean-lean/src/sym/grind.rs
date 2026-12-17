@@ -118,19 +118,18 @@ use lean_types::monad::{GrindM, MetaM, SimpM};
 
 // spec 036 FR4: `Grind.mkSymSimpDischarger` is held on <= v4.35 (`slean-sym/ports-compat.txt`)
 // and does not exist on v4.33.
-slean_version::if_ge_4_36! {
-    mod grind_imports {
-        lean_obj::import! {
-            /// `Grind.mkSymSimpDischarger goal methods ctx s` (private): the discharger closure, as
-            /// compiled `Goal.mkSymSimpDischarger` builds it.
-            pub pap fn mk_sym_simp_discharger(
-                goal: lean_types::lean::meta::tactic::grind::types::Goal,
-                methods: lean_obj::Obj,
-                ctx: lean_types::lean::meta::tactic::grind::types::Context,
-                s: lean_types::lean::meta::tactic::grind::types::GrindState
-            ) -> lean_obj::closure::Closure =
-                "l___private_Lean_Meta_Sym_Grind_0__Lean_Meta_Grind_mkSymSimpDischarger___boxed" / 15;
-        }
+
+mod grind_imports {
+    lean_obj::import! {
+        /// `Grind.mkSymSimpDischarger goal methods ctx s` (private): the discharger closure, as
+        /// compiled `Goal.mkSymSimpDischarger` builds it.
+        pub pap fn mk_sym_simp_discharger(
+            goal: lean_types::lean::meta::tactic::grind::types::Goal,
+            methods: lean_obj::Obj,
+            ctx: lean_types::lean::meta::tactic::grind::types::Context,
+            s: lean_types::lean::meta::tactic::grind::types::GrindState
+        ) -> lean_obj::closure::Closure =
+            "l___private_Lean_Meta_Sym_Grind_0__Lean_Meta_Grind_mkSymSimpDischarger___boxed" / 15;
     }
 }
 
@@ -251,18 +250,17 @@ pub fn mk_sym_simp_discharger(
 
 /// `goal.mkSymSimpDischarger`: the `grind` discharger of `Sym.simp` over the current methods,
 /// context and state.
-slean_version::if_ge_4_36! {
-    pub fn goal_mk_sym_simp_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
-        let methods = g.ctx().clone().into_obj();
-        let ctx = g.inner().ctx().clone();
-        let s = g.inner().with_state(|st| st.clone());
-        Ok(grind_imports::mk_sym_simp_discharger(goal, methods, ctx, s).into_obj())
-    }
 
-    /// `goal.mkSymSimpDischarger`.
-    pub fn entry_goal_mk_sym_simp_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
-        goal_mk_sym_simp_discharger(g, goal)
-    }
+pub fn goal_mk_sym_simp_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
+    let methods = g.ctx().clone().into_obj();
+    let ctx = g.inner().ctx().clone();
+    let s = g.inner().with_state(|st| st.clone());
+    Ok(grind_imports::mk_sym_simp_discharger(goal, methods, ctx, s).into_obj())
+}
+
+/// `goal.mkSymSimpDischarger`.
+pub fn entry_goal_mk_sym_simp_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
+    goal_mk_sym_simp_discharger(g, goal)
 }
 
 /// `Grind.mkSymSimpDischarger goal methods ctx s e` (private).

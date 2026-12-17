@@ -95,16 +95,7 @@ pub fn rewrite(
 ) -> MetaResult<RewriteResult> {
     // spec 036 FR4: v4.37's `MVarId.rewrite` checks its motive with `checkMotive?` first; it is held
     // there, so Rust callers reach its compiled original.
-    slean_version::if_ge_4_37! {
-        return lean_calls::lean::meta::tactic::rewrite::rewrite( // lean-calls: spec 036 FR4 (v4.37 held)
-            m,
-            mvar_id.clone(),
-            e,
-            heq,
-            symm,
-            config.clone(),
-        );
-    }
+
     #[allow(unreachable_code)]
     m.with_mvar_context(mvar_id, |m| {
         check_not_assigned(m, mvar_id, NAME_REWRITE.get())?;
@@ -160,12 +151,10 @@ pub fn rewrite(
         })?;
         if e_abst.loose_bvar_range() == 0 {
             // v4.33-v4.35 expose the difference under the ambient configuration (spec 036).
-            let p = slean_version::if_else_ge_4_36!({{
+            let p = {
                 let ctx = rewrite_ctx(m, config);
                 m.with_ctx(&ctx, |m| crate::meta::check::exports::add_pp_explicit_to_expose_diff(m, e.clone(), lhs.clone()))
-            }} else {
-                crate::meta::check::exports::add_pp_explicit_to_expose_diff(m, e.clone(), lhs.clone())
-            })?;
+            }?;
             let (tgt, pat) = (p.fst().clone(), p.snd().clone());
             let msg = m!(
                 "Did not find an occurrence of the pattern",

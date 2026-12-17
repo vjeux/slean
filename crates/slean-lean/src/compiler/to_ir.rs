@@ -74,19 +74,11 @@ impl Builder {
 
     /// `Lean.IR.ToIR.bindJoinPoint`.
     fn bind_join_point(&mut self, fvar_id: &FVarId) -> ir::JoinPointId {
-        let id = slean_version::if_else_ge_4_36!({
-            {
-                let n = self.next_jp_id;
-                self.next_jp_id += 1;
-                n
-            }
-        } else {
-            {
-                let n = self.next_var_id;
-                self.next_var_id += 1;
-                n
-            }
-        });
+        let id = {
+            let n = self.next_jp_id;
+            self.next_jp_id += 1;
+            n
+        };
         let jp = ir::JoinPointId::mk(Nat::from_u64(id));
         self.join_points
             .entry(fvar_id.clone())
@@ -119,7 +111,7 @@ impl Builder {
         let x = self.bind_var(v.fvar_id);
         let ty = to_ir_type(v.r#type);
         // v4.35 on: a scalar parameter is never borrowed.
-        let borrow = slean_version::if_else_ge_4_35!({ v.borrow && !ir_type_is_scalar(&ty) } else { v.borrow });
+        let borrow = v.borrow && !ir_type_is_scalar(&ty);
         ir::Param::mk(x, borrow, ty)
     }
 

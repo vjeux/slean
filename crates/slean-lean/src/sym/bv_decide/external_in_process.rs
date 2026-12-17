@@ -28,7 +28,7 @@ type Res<T> = Result<T, Exception>;
 /// Whether in-process solving runs: on v4.36 (spec 036 FR4: slean-cadical's bindings are held on
 /// <= v4.35, where the binary runs).
 pub fn enabled() -> bool {
-    slean_version::if_else_ge_4_36!({ true } else { false })
+    true
 }
 
 /// Whether `solver` is the bundled `cadical`: `determineSolver`'s default, `IO.appPath`'s

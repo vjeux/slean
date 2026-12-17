@@ -19,17 +19,10 @@ use lean_types::{List, ListApi};
 // Up to v4.36, `Lean.Expr.instantiateLevelParams` is exported directly via `slean-meta/ports.txt`.
 // From v4.37, Lean made `instantiateLevelParams` a native of its own
 // (`lean_expr_instantiate_level_params`, src/kernel/replace_fn.cpp).
-slean_version::if_lt_4_37! {
-    pub mod hook_entries {
-        pub fn entry_points() -> Vec<*const ()> {
-            Vec::new()
-        }
-    }
-}
-slean_version::if_ge_4_37! {
-    lean_obj::export! {
-        natives hook_entries;
-        native fn lean_expr_instantiate_level_params(e: &lean_types::lean::expr::Expr, ps: &lean_types::List<lean_types::init::prelude::Name>, us: &lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr = crate::meta::level_params::instantiate_borrowed;
+
+pub mod hook_entries {
+    pub fn entry_points() -> Vec<*const ()> {
+        Vec::new()
     }
 }
 

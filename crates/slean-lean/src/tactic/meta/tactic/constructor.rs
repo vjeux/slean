@@ -91,14 +91,6 @@ pub fn constructor_core(
     })
 }
 
-slean_version::if_lt_4_35! {
-    lean_obj::import! {
-        /// `Lean.MVarId.constructor mvarId cfg`: v4.33/v4.34's compiled original (the first constructor
-        /// `apply` succeeds with, kept as is; there is no `constructorCore`), spec 036.
-        fn constructor_v433(m: &mut MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, cfg1: lean_types::init::meta::defs::ApplyConfig) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_MVarId_constructor"(mvar_id0, cfg1, m..4);
-    }
-}
-
 /// `mvarId.constructor cfg`.
 #[allow(unreachable_code)]
 pub fn constructor(
@@ -107,9 +99,7 @@ pub fn constructor(
     cfg: &ApplyConfig,
 ) -> MetaResult<List<MVarId>> {
     // spec 036 FR4: held on <= v4.34 (it differs there): Rust callers reach the compiled original.
-    slean_version::if_lt_4_35! {
-        return constructor_v433(m, mvar_id.clone(), cfg.clone());
-    }
+
     Ok(constructor_core(m, mvar_id, cfg, false)?.0)
 }
 

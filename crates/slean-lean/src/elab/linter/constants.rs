@@ -131,20 +131,12 @@ pub fn suspicious_unexpander_patterns() -> lean_types::lean::elab::command::Lint
 
 // The linters whose `run` is `withSetOptionIn fun stx => …`: `run` is `withSetOptionIn` applied
 // to a native closure of the ported lambda (its first, erased argument passed as `box(0)`).
-slean_version::if_ge_4_34! {
-    lean_obj::import! {
-        pap fn with_set_option_in_pap(erased: lean_obj::Obj, cmd: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_withSetOptionIn___boxed" / 6;
-    }
+
+lean_obj::import! {
+    pap fn with_set_option_in_pap(erased: lean_obj::Obj, cmd: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_withSetOptionIn___boxed" / 6;
 }
-slean_version::if_lt_4_34! {
-    lean_obj::import! {
-        // spec 036 FR4: in v4.33, `withSetOptionIn` was monomorphic (`CommandElab -> CommandElab`,
-        // 5 args: cmd, stx, ctx, st, io — no leading erased `{α}` argument).
-        pap fn with_set_option_in_pap(cmd: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_withSetOptionIn___boxed" / 5;
-    }
-}
+
 lean_obj::import! {
     pap fn check_univs_lam() -> lean_obj::closure::Closure =
         "l_Lean_Linter_CheckUnivs_checkUnivsLinter___lam__0___boxed" / 4;
@@ -158,19 +150,14 @@ lean_obj::import! {
 }
 
 // spec 036 FR4: `Lean.Linter.InternalModule` was added in v4.34.
-slean_version::if_ge_4_34! {
-    lean_obj::import! {
-        pap fn internal_module_linter_lam() -> lean_obj::closure::Closure =
-            "l_Lean_Linter_InternalModule_internalModuleLinter___lam__0___boxed" / 4;
-    }
+
+lean_obj::import! {
+    pap fn internal_module_linter_lam() -> lean_obj::closure::Closure =
+        "l_Lean_Linter_InternalModule_internalModuleLinter___lam__0___boxed" / 4;
 }
 
 fn with_set_option_in(cmd: lean_obj::closure::Closure) -> lean_obj::closure::Closure {
-    slean_version::if_else_ge_4_34!({
-        with_set_option_in_pap(lean_obj::Obj::boxed(0), lean_obj::Value::into_obj(cmd))
-    } else {
-        with_set_option_in_pap(lean_obj::Value::into_obj(cmd))
-    })
+    with_set_option_in_pap(lean_obj::Obj::boxed(0), lean_obj::Value::into_obj(cmd))
 }
 
 /// `CheckUnivs.checkUnivsLinter`.
@@ -201,14 +188,13 @@ pub fn list_variables_linter() -> lean_types::lean::elab::command::Linter {
         "Lean.Linter.List.listVariablesLinter",
     )
 }
-slean_version::if_ge_4_34! {
-    /// `InternalModule.internalModuleLinter`.
-    pub fn internal_module_linter() -> lean_types::lean::elab::command::Linter {
-        linter(
-            with_set_option_in(internal_module_linter_lam()),
-            "Lean.Linter.InternalModule.internalModuleLinter",
-        )
-    }
+
+/// `InternalModule.internalModuleLinter`.
+pub fn internal_module_linter() -> lean_types::lean::elab::command::Linter {
+    linter(
+        with_set_option_in(internal_module_linter_lam()),
+        "Lean.Linter.InternalModule.internalModuleLinter",
+    )
 }
 
 lean_obj::import! {

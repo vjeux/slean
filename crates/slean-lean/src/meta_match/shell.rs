@@ -650,21 +650,17 @@ fn core_state(
         0,
         ::lean_obj::retype(crate::data::data::persistent_array::empty()),
     );
-    let recorded_deps: lean_obj::Obj = slean_version::if_else_ge_4_36!({
-        {
-            lean_types::compat::recorded_deps_mk(
-                LArray::new(),
-                opts_api::empty(),
-                LArray::new(),
-                Nat::small(0),
-                Nat::small(0),
-                Nat::small(0),
-            )
-            .into_obj()
-        }
-    } else {
-        lean_obj::Obj::boxed(0)
-    });
+    let recorded_deps: lean_obj::Obj = {
+        lean_types::compat::recorded_deps_mk(
+            LArray::new(),
+            opts_api::empty(),
+            LArray::new(),
+            Nat::small(0),
+            Nat::small(0),
+            Nat::small(0),
+        )
+        .into_obj()
+    };
     let info_state = InfoState::mk(
         true,
         Value::from_obj(

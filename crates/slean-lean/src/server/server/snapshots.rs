@@ -113,36 +113,19 @@ pub fn snapshot_run_command_elab_m(
     };
     // `firstFrontendMacroScope` is `reservedMacroScope + 1 = 1`.
     // v4.37 adds `checkDeprecated := .all`, the field's default.
-    let ctx = slean_version::if_else_ge_4_37!({
-        CommandContext::mk(
-            doc.uri().clone(),
-            doc.text().clone(),
-            Nat::small(0),
-            cmd_pos,
-            List::nil(),
-            LOption::none(),
-            Nat::small(1),
-            Syntax::missing(),
-            LOption::none(),
-            LOption::none(),
-            false,
-            lean_types::lean::core_m::DeprecationCheck::All,
-        )
-    } else {
-        CommandContext::mk(
-            doc.uri().clone(),
-            doc.text().clone(),
-            Nat::small(0),
-            cmd_pos,
-            List::nil(),
-            LOption::none(),
-            Nat::small(1),
-            Syntax::missing(),
-            LOption::none(),
-            LOption::none(),
-            false,
-        )
-    });
+    let ctx = CommandContext::mk(
+        doc.uri().clone(),
+        doc.text().clone(),
+        Nat::small(0),
+        cmd_pos,
+        List::nil(),
+        LOption::none(),
+        Nat::small(1),
+        Syntax::missing(),
+        LOption::none(),
+        LOption::none(),
+        false,
+    );
     // `c.run ctx |>.run' snap.cmdState`.
     let st = LeanRef::<CommandState>::alloc(snap.cmd_state().clone());
     crate::server::support::run_io(&c, vec![ctx.into_obj(), st.as_obj().clone()])

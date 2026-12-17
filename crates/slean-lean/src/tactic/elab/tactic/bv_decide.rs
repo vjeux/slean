@@ -50,67 +50,36 @@ fn throw_error_term(m: &mut TermM<'_>, msg: MessageData) -> Result<Obj, Exceptio
     crate::elab::log::term_throw_error(m, msg)
 }
 
-slean_version::if_else_ge_4_36!({
-    lean_obj::import! {
-        /// `ReifyM.run x hypotheses cfg` (`x` a Lean closure).
-        fn reify_m_run(g: &mut lean_types::monad::GrindM<'_>, x: Obj, hypotheses: LArray<Hyp>, cfg: BVDecideConfig) -> Result<Obj, Exception> =
-            "l_Lean_Meta_Tactic_BVDecide_ReifyM_run___redArg"(x, hypotheses, cfg, g..9);
-        /// `closeWithBVReflection g unsatProver`.
-        fn close_with_bv_reflection(r: &mut lean_types::monad::ReifyM<'_>, g: MVarId, unsat_prover: Obj) -> Result<Obj, Exception> =
-            "l_Lean_Meta_Tactic_BVDecide_closeWithBVReflection___redArg"(g, unsat_prover, r..11);
-        /// `lratChecker ctx`, an `UnsatProver Unit`.
-        pap fn lrat_checker_pap(ctx: TacticContext) -> Closure = "l_Lean_Meta_Tactic_BVDecide_lratChecker___boxed" / 16;
-    }
-} else {
-    lean_obj::import! {
-        /// `M.run x hypotheses cfg` (`x` a Lean closure; named `M` over `SymM` in <= v4.35).
-        fn reify_m_run(s: &mut lean_types::monad::SymM<'_>, x: Obj, hypotheses: LArray<Hyp>, cfg: BVDecideConfig) -> Result<Obj, Exception> =
-            "l_Lean_Meta_Tactic_BVDecide_M_run___redArg"(x, hypotheses, cfg, s..6);
-        /// `closeWithBVReflection g unsatProver` (8-slot `ReifyM` in <= v4.35).
-        fn close_with_bv_reflection(r: &mut lean_types::monad::ReifyM<'_>, g: MVarId, unsat_prover: Obj) -> Result<Obj, Exception> =
-            "l_Lean_Meta_Tactic_BVDecide_closeWithBVReflection___redArg"(g, unsat_prover, r..8);
-        /// `lratChecker ctx`, an `UnsatProver Unit` (arity 9 in <= v4.35).
-        pap fn lrat_checker_pap(ctx: TacticContext) -> Closure = "l_Lean_Meta_Tactic_BVDecide_lratChecker___boxed" / 9;
-    }
-});
+lean_obj::import! {
+    /// `ReifyM.run x hypotheses cfg` (`x` a Lean closure).
+    fn reify_m_run(g: &mut lean_types::monad::GrindM<'_>, x: Obj, hypotheses: LArray<Hyp>, cfg: BVDecideConfig) -> Result<Obj, Exception> =
+        "l_Lean_Meta_Tactic_BVDecide_ReifyM_run___redArg"(x, hypotheses, cfg, g..9);
+    /// `closeWithBVReflection g unsatProver`.
+    fn close_with_bv_reflection(r: &mut lean_types::monad::ReifyM<'_>, g: MVarId, unsat_prover: Obj) -> Result<Obj, Exception> =
+        "l_Lean_Meta_Tactic_BVDecide_closeWithBVReflection___redArg"(g, unsat_prover, r..11);
+    /// `lratChecker ctx`, an `UnsatProver Unit`.
+    pap fn lrat_checker_pap(ctx: TacticContext) -> Closure = "l_Lean_Meta_Tactic_BVDecide_lratChecker___boxed" / 16;
+}
 
 /// `({} : BVDecideConfig)`.
 fn default_bv_decide_config() -> BVDecideConfig {
-    slean_version::if_else_ge_4_36!({
-        BVDecideConfig::mk(
-            lean_obj::Nat::small(10),
-            true,
-            true,
-            false,
-            true,
-            true,
-            true,
-            true,
-            true,
-            false,
-            lean_obj::Nat::small(100_000),
-            false,
-            SolverMode::Proof,
-            false,
-            lean_obj::Nat::small(64),
-        )
-    } else {
-        BVDecideConfig::mk(
-            lean_obj::Nat::small(10),
-            true,
-            true,
-            false,
-            true,
-            true,
-            true,
-            true,
-            true,
-            false,
-            lean_obj::Nat::small(100_000),
-            false,
-            SolverMode::Proof,
-        )
-    })
+    BVDecideConfig::mk(
+        lean_obj::Nat::small(10),
+        true,
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        lean_obj::Nat::small(100_000),
+        false,
+        SolverMode::Proof,
+        false,
+        lean_obj::Nat::small(64),
+    )
 }
 
 /// `({} : Grind.Config)`: `Grind.mkDefaultParams {}`'s configuration.
@@ -206,35 +175,7 @@ pub fn bv_check(
     hypotheses: LArray<Hyp>,
     ctx: TacticContext,
 ) -> TacticResult<()> {
-    slean_version::if_else_ge_4_36!({
-        {
-            let cfg = ctx.config().clone();
-            let x = Closure::from_monadic_fn_with::<ReifyFamily>(
-                vec![goal.into_obj(), ctx.into_obj()],
-                0,
-                |r, caps, _| {
-                    let prover = lrat_checker_pap(TacticContext::from_obj(caps[1].clone())).into_obj();
-                    close_with_bv_reflection(r, MVarId::from_obj(caps[0].clone()), prover)
-                        .map(|_| Obj::boxed(0))
-                        .map_err(Value::into_obj)
-                },
-            );
-            reify_m_run(g, x.into_obj(), hypotheses, cfg)?;
-            Ok(())
-        }
-    } else {
-        bv_check_sym(g.inner_mut().inner_mut(), goal, hypotheses, ctx)
-    })
-}
-
-slean_version::if_lt_4_36! {
-    /// `BVCheck.bvCheck` in <= v4.35 (`SymM` directly; spec 036 FR4).
-    pub fn bv_check_sym(
-        s: &mut lean_types::monad::SymM<'_>,
-        goal: MVarId,
-        hypotheses: LArray<Hyp>,
-        ctx: TacticContext,
-    ) -> TacticResult<()> {
+    {
         let cfg = ctx.config().clone();
         let x = Closure::from_monadic_fn_with::<ReifyFamily>(
             vec![goal.into_obj(), ctx.into_obj()],
@@ -246,7 +187,7 @@ slean_version::if_lt_4_36! {
                     .map_err(Value::into_obj)
             },
         );
-        reify_m_run(s, x.into_obj(), hypotheses, cfg)?;
+        reify_m_run(g, x.into_obj(), hypotheses, cfg)?;
         Ok(())
     }
 }
@@ -260,27 +201,13 @@ pub fn eval_bv_check(
     warn: Obj,
 ) -> TacticResult<()> {
     use lean_obj::monad::Layer;
-    let pctx = slean_version::if_else_ge_4_36!({
-        crate::sym::bv_decide::normalize::basic::entry_tactic_context_pre_process_context(
-            ctx.clone(),
-        )
-    } else {
-        crate::sym::bv_decide::normalize::basic::entry_pre_process_context_new(
-            Mode::solve(ctx.restricted_types().clone()),
-            ctx.config().clone(),
-            &lean_types::Option::none(),
-        )
-    });
+    let pctx = crate::sym::bv_decide::normalize::basic::entry_tactic_context_pre_process_context(
+        ctx.clone(),
+    );
     let (r, _s) = Layer::run(&pctx, initial_state(target), g.reborrow(), |p| {
         let p = &mut p.reborrow();
-        let closed = slean_version::if_else_ge_4_36!({
-            crate::sym::bv_decide::normalize::entry_bv_normalize(
-                p,
-                &lean_types::Option::none(),
-            )?
-        } else {
-            crate::sym::bv_decide::normalize::entry_bv_normalize(p, &lean_types::Option::none())?
-        });
+        let closed =
+            crate::sym::bv_decide::normalize::entry_bv_normalize(p, &lean_types::Option::none())?;
         if closed {
             // `warn : MetaM Unit`, lifted.
             <Closure as Value>::from_obj(warn.clone())
@@ -384,10 +311,8 @@ pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         )?;
         // `liftMetaFinishingTactic fun g => do …`
         crate::tactic::elab::tactic::basic::lift_meta_finishing_tactic(t, move |m, g| {
-            let params = crate::grind::main_driver::exports::mk_default_params(
-                m,
-                default_grind_config(),
-            )?;
+            let params =
+                crate::grind::main_driver::exports::mk_default_params(m, default_grind_config())?;
             let x = Closure::from_monadic_fn_with::<GrindFamily>(
                 vec![g.into_obj(), ctx.into_obj()],
                 0,
@@ -434,20 +359,14 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
     let types =
         crate::sym::bv_decide::attr::entry_elab_bv_decide_types(core(t), opt_tsyntax(types), &cfg)?;
     let g = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
-    let params = crate::grind::main_driver::exports::mk_default_params(
-        meta(t),
-        default_grind_config(),
-    )?;
+    let params =
+        crate::grind::main_driver::exports::mk_default_params(meta(t), default_grind_config())?;
     // `Normalize.bvNormalize.run (.new (.solve types) cfg) (.mvarIdTarget g)`
-    let pctx = slean_version::if_else_ge_4_36!({
-        crate::sym::bv_decide::normalize::basic::entry_pre_process_context_new(
-            Mode::solve(types),
-            cfg,
-            &lean_types::Option::none(),
-        )
-    } else {
-        crate::sym::bv_decide::normalize::basic::entry_pre_process_context_new(Mode::solve(types), cfg, &lean_types::Option::none())
-    });
+    let pctx = crate::sym::bv_decide::normalize::basic::entry_pre_process_context_new(
+        Mode::solve(types),
+        cfg,
+        &lean_types::Option::none(),
+    );
     let x = Closure::from_monadic_fn_with::<GrindFamily>(
         vec![pctx.into_obj(), g.into_obj()],
         0,
@@ -458,17 +377,10 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
             );
             let target = Target::mvar_id_target(MVarId::from_obj(caps[1].clone()));
             let (r, s) = Layer::run(&pctx, initial_state(target), gm.reborrow(), |p| {
-                slean_version::if_else_ge_4_36!({
-                    crate::sym::bv_decide::normalize::entry_bv_normalize(
-                        &mut p.reborrow(),
-                        &lean_types::Option::none(),
-                    )
-                } else {
-                    crate::sym::bv_decide::normalize::entry_bv_normalize(
-                        &mut p.reborrow(),
-                        &lean_types::Option::none(),
-                    )
-                })
+                crate::sym::bv_decide::normalize::entry_bv_normalize(
+                    &mut p.reborrow(),
+                    &lean_types::Option::none(),
+                )
             });
             let r = r.map_err(Value::into_obj)?;
             Ok(lean_types::Prod::new(lean_types::Boxed::new(r), s).into_obj())
@@ -597,108 +509,57 @@ use {MetaFamily as _, PreProcessFamily as _};
 pub(crate) fn default_grind_config() -> lean_types::init::grind::config::Config {
     use lean_types::init::grind::config::{Config, ConfigApi};
     let n = lean_obj::Nat::small;
-    slean_version::if_else_ge_4_36!({
-        Config::mk(
-            false,                      // trace
-            false,                      // markInstances
-            false,                      // lax
-            false,                      // suggestions
-            false,                      // locals
-            n(9),                       // splits
-            n(5),                       // ematch
-            n(8),                       // gen
-            n(8),                       // genLocal
-            n(1000),                    // instances
-            true,                       // matchEqs
-            true,                       // splitMatch
-            true,                       // splitIte
-            false,                      // splitIndPred
-            false,                      // splitImp
-            n(1000),                    // canonHeartbeats
-            true,                       // ext
-            false,                      // extAll
-            true,                       // etaStruct
-            true,                       // funext
-            true,                       // lookahead
-            true,                       // verbose
-            true,                       // clean
-            false,                      // qlia
-            true,                       // mbtc
-            true,                       // zetaDelta
-            true,                       // zeta
-            false,                      // distrib
-            true,                       // ring
-            n(100_000),                 // ringSteps
-            n(1024),                    // ringMaxDegree
-            true,                       // linarith
-            true,                       // lia
-            n(10_000),                  // liaSteps
-            true,                       // hom
-            true,                       // ac
-            n(1000),                    // acSteps
-            n(1_048_576),               // exp
-            true,                       // abstractProof
-            true,                       // inj
-            true,                       // order
-            n(10),                      // min
-            n(50),                      // detailed
-            true,                       // useSorry
-            false,                      // revert
-            true,                       // funCC
-            true,                       // reducible
-            lean_types::Option::none(), // maxSuggestions
-        )
-    } else {
-        Config::mk(
-            false,                      // trace
-            false,                      // markInstances
-            false,                      // lax
-            false,                      // suggestions
-            false,                      // locals
-            n(9),                       // splits
-            n(5),                       // ematch
-            n(8),                       // gen
-            n(8),                       // genLocal
-            n(1000),                    // instances
-            true,                       // matchEqs
-            true,                       // splitMatch
-            true,                       // splitIte
-            false,                      // splitIndPred
-            false,                      // splitImp
-            n(1000),                    // canonHeartbeats
-            true,                       // ext
-            false,                      // extAll
-            true,                       // etaStruct
-            true,                       // funext
-            true,                       // lookahead
-            true,                       // verbose
-            true,                       // clean
-            false,                      // qlia
-            true,                       // mbtc
-            true,                       // zetaDelta
-            true,                       // zeta
-            true,                       // ring
-            n(100_000),                 // ringSteps
-            n(1024),                    // ringMaxDegree
-            true,                       // linarith
-            true,                       // lia
-            n(10_000),                  // liaSteps
-            true,                       // hom
-            true,                       // ac
-            n(1000),                    // acSteps
-            n(1_048_576),               // exp
-            true,                       // abstractProof
-            true,                       // inj
-            true,                       // order
-            n(10),                      // min
-            n(50),                      // detailed
-            true,                       // useSorry
-            false,                      // revert
-            true,                       // funCC
-            true,                       // reducible
-            lean_types::Option::none(), // maxSuggestions
-        )
-    })
+
+    Config::mk(
+        false,                      // trace
+        false,                      // markInstances
+        false,                      // lax
+        false,                      // suggestions
+        false,                      // locals
+        n(9),                       // splits
+        n(5),                       // ematch
+        n(8),                       // gen
+        n(8),                       // genLocal
+        n(1000),                    // instances
+        true,                       // matchEqs
+        true,                       // splitMatch
+        true,                       // splitIte
+        false,                      // splitIndPred
+        false,                      // splitImp
+        n(1000),                    // canonHeartbeats
+        true,                       // ext
+        false,                      // extAll
+        true,                       // etaStruct
+        true,                       // funext
+        true,                       // lookahead
+        true,                       // verbose
+        true,                       // clean
+        false,                      // qlia
+        true,                       // mbtc
+        true,                       // zetaDelta
+        true,                       // zeta
+        false,                      // distrib
+        true,                       // ring
+        n(100_000),                 // ringSteps
+        n(1024),                    // ringMaxDegree
+        true,                       // linarith
+        true,                       // lia
+        n(10_000),                  // liaSteps
+        true,                       // hom
+        true,                       // ac
+        n(1000),                    // acSteps
+        n(1_048_576),               // exp
+        true,                       // abstractProof
+        true,                       // inj
+        true,                       // order
+        n(10),                      // min
+        n(50),                      // detailed
+        true,                       // useSorry
+        false,                      // revert
+        true,                       // funCC
+        true,                       // reducible
+        lean_types::Option::none(), // maxSuggestions
+    )
 }
 
 /// `logWarning msg` at `MetaM`.
@@ -807,10 +668,8 @@ pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
     ));
     let ctx = bv_check_mk_context(t.inner_mut(), FilePath::mk(lrat), cfg, types)?;
     let g = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
-    let params = crate::grind::main_driver::exports::mk_default_params(
-        meta(t),
-        default_grind_config(),
-    )?;
+    let params =
+        crate::grind::main_driver::exports::mk_default_params(meta(t), default_grind_config())?;
     let types_obj = match types_stx {
         Some(s) => lean_types::Option::some(s),
         None => lean_types::Option::none(),
@@ -978,41 +837,31 @@ pub fn eval_bv_trace(
     let trace_res = grind_with_mvar_context(g, &goal, |g| {
         lean_calls::lean::meta::tactic::bv_decide::main::bv_decide(g, target, ctx2)
     })?;
-    slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::elab::tactic::bv_decide::{TraceAction, TraceActionApi};
-            use lean_types::lean::meta::tactic::bv_decide::main::ResultApi;
-            use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarCertApi;
-            let trace = trace_res.cegar_cert().clone();
-            if trace.lrat_cert().get().is_none() {
-                return Ok(TraceResult::mk(
-                    trace.lemmas().clone(),
-                    TraceAction::normalize(),
-                ));
-            }
-            if !trace.lemmas().is_empty() {
-                return Ok(TraceResult::mk(
-                    trace.lemmas().clone(),
-                    TraceAction::decide(),
-                ));
-            }
+
+    {
+        use lean_types::lean::elab::tactic::bv_decide::{TraceAction, TraceActionApi};
+        use lean_types::lean::meta::tactic::bv_decide::main::ResultApi;
+        use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarCertApi;
+        let trace = trace_res.cegar_cert().clone();
+        if trace.lrat_cert().get().is_none() {
+            return Ok(TraceResult::mk(
+                trace.lemmas().clone(),
+                TraceAction::normalize(),
+            ));
         }
-    } else {
-        {
-            use lean_types::lean::meta::tactic::bv_decide::main::ResultApi;
-            if trace_res.lrat_cert().get().is_none() {
-                return Ok(TraceResult::normalize());
-            }
+        if !trace.lemmas().is_empty() {
+            return Ok(TraceResult::mk(
+                trace.lemmas().clone(),
+                TraceAction::decide(),
+            ));
         }
-    });
+    };
     if cfg.trim_proofs() {
         // spec 036 FR4: slean-init's ports on v4.36, the compiled originals where slean-init's
         // ports-compat holds them.
-        let proof = slean_version::if_else_ge_4_36!({
-            slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::load_lrat_proof(ctx.lrat_path())
-        } else {
-            lean_calls::lean_std::tactic::bv_decide::lrat::parser::load_lrat_proof(ctx.lrat_path()) // lean-calls: spec 036 FR4 (v4.35 held)
-        });
+        let proof = slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::load_lrat_proof(
+            ctx.lrat_path(),
+        );
         let proof = lift_io_grind(g, proof)?;
         let trimmed = match lrat_trim(&proof).view() {
             lean_types::init::prelude::ExceptView::Ok { a0 } => Ok(a0.clone()),
@@ -1021,19 +870,11 @@ pub fn eval_bv_trace(
             ),
         };
         let trimmed = lift_io_grind(g, trimmed)?;
-        let r = slean_version::if_else_ge_4_36!({
-            slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::dump_lrat_proof(
-                ctx.lrat_path(),
-                &trimmed,
-                cfg.binary_proofs(),
-            )
-        } else {
-            lean_calls::lean_std::tactic::bv_decide::lrat::parser::dump_lrat_proof( // lean-calls: spec 036 FR4 (v4.35 held)
-                ctx.lrat_path(),
-                &trimmed,
-                cfg.binary_proofs(),
-            )
-        });
+        let r = slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::dump_lrat_proof(
+            ctx.lrat_path(),
+            &trimmed,
+            cfg.binary_proofs(),
+        );
         lift_io_grind(g, r)?;
     }
     let Some(lrat_file) =
@@ -1047,17 +888,14 @@ pub fn eval_bv_trace(
         return throw_error_meta_bv_trace(g.inner_mut().inner_mut().inner_mut(), msg)
             .map(|_| unreachable!());
     };
-    slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::elab::tactic::bv_decide::{TraceAction, TraceActionApi};
-            Ok(TraceResult::mk(
-                LArray::from_vec(Vec::new()),
-                TraceAction::check(FilePath::mk(lrat_file)),
-            ))
-        }
-    } else {
-        Ok(TraceResult::check(FilePath::mk(lrat_file)))
-    })
+
+    {
+        use lean_types::lean::elab::tactic::bv_decide::{TraceAction, TraceActionApi};
+        Ok(TraceResult::mk(
+            LArray::from_vec(Vec::new()),
+            TraceAction::check(FilePath::mk(lrat_file)),
+        ))
+    }
 }
 
 /// `throwError msg` at `MetaM`.
@@ -1145,85 +983,45 @@ fn have_stx(m: &MetaM<'_>, lemma_stx: Syntax, proof_stx: Syntax) -> Syntax {
     )
 }
 
-slean_version::if_ge_4_36! {
-    /// `evalBvTraceTactic`'s final tactic: `bv_normalize`, `bv_check "<file>"` or `bv_decide`, with
-    /// the call's configuration and types.
-    fn bv_trace_final_tac(
-        ref_: &Syntax,
-        action: &lean_types::lean::elab::tactic::bv_decide::TraceAction,
-        cfg_stx: &Syntax,
-        types: Option<Syntax>,
-    ) -> Syntax {
-        use lean_types::lean::elab::tactic::bv_decide::TraceActionView;
-        let info = lean_calls::init::prelude::from_ref(ref_, false);
-        let types = stx_node(&info, "null", types.into_iter().collect());
-        match action.view() {
-            TraceActionView::Normalize => stx_node(
+/// `evalBvTraceTactic`'s final tactic: `bv_normalize`, `bv_check "<file>"` or `bv_decide`, with
+/// the call's configuration and types.
+fn bv_trace_final_tac(
+    ref_: &Syntax,
+    action: &lean_types::lean::elab::tactic::bv_decide::TraceAction,
+    cfg_stx: &Syntax,
+    types: Option<Syntax>,
+) -> Syntax {
+    use lean_types::lean::elab::tactic::bv_decide::TraceActionView;
+    let info = lean_calls::init::prelude::from_ref(ref_, false);
+    let types = stx_node(&info, "null", types.into_iter().collect());
+    match action.view() {
+        TraceActionView::Normalize => stx_node(
+            &info,
+            "Lean.Parser.Tactic.bvNormalize",
+            vec![stx_atom(&info, "bv_normalize"), cfg_stx.clone(), types],
+        ),
+        TraceActionView::Check { path } => {
+            use lean_types::init::prelude::{SourceInfo, SourceInfoApi};
+            let lit = lean_calls::init::meta::defs::mk_str_lit(
+                FilePathApi::to_string(path).clone(),
+                SourceInfo::none(),
+            );
+            stx_node(
                 &info,
-                "Lean.Parser.Tactic.bvNormalize",
-                vec![stx_atom(&info, "bv_normalize"), cfg_stx.clone(), types],
-            ),
-            TraceActionView::Check { path } => {
-                use lean_types::init::prelude::{SourceInfo, SourceInfoApi};
-                let lit = lean_calls::init::meta::defs::mk_str_lit(
-                    FilePathApi::to_string(path).clone(),
-                    SourceInfo::none(),
-                );
-                stx_node(
-                    &info,
-                    "Lean.Parser.Tactic.bvCheck",
-                    vec![
-                        stx_atom(&info, "bv_check"),
-                        cfg_stx.clone(),
-                        types,
-                        Syntax::from_obj(lit.into_obj()),
-                    ],
-                )
-            }
-            TraceActionView::Decide => stx_node(
-                &info,
-                "Lean.Parser.Tactic.bvDecide",
-                vec![stx_atom(&info, "bv_decide"), cfg_stx.clone(), types],
-            ),
+                "Lean.Parser.Tactic.bvCheck",
+                vec![
+                    stx_atom(&info, "bv_check"),
+                    cfg_stx.clone(),
+                    types,
+                    Syntax::from_obj(lit.into_obj()),
+                ],
+            )
         }
-    }
-}
-
-slean_version::if_lt_4_36! {
-    fn bv_trace_final_tac_v35(
-        ref_: &Syntax,
-        res: &lean_types::lean::elab::tactic::bv_decide::TraceResult,
-        cfg_stx: &Syntax,
-        types: Option<Syntax>,
-    ) -> Syntax {
-        use lean_types::lean::elab::tactic::bv_decide::TraceResultView;
-        let info = lean_calls::init::prelude::from_ref(ref_, false);
-        let types = stx_node(&info, "null", types.into_iter().collect());
-        match res.view() {
-            TraceResultView::Normalize => stx_node(
-                &info,
-                "Lean.Parser.Tactic.bvNormalize",
-                vec![stx_atom(&info, "bv_normalize"), cfg_stx.clone(), types],
-            ),
-            TraceResultView::Check { path } => {
-                use lean_types::init::prelude::{SourceInfo, SourceInfoApi};
-                let lit = lean_calls::init::meta::defs::mk_str_lit(
-                    FilePathApi::to_string(path).clone(),
-                    SourceInfo::none(),
-                );
-                stx_node(
-                    &info,
-                    "Lean.Parser.Tactic.bvCheck",
-                    vec![
-                        stx_atom(&info, "bv_check"),
-                        cfg_stx.clone(),
-                        types,
-                        Syntax::from_obj(lit.into_obj()),
-                    ],
-                )
-            }
-            _ => unreachable!("TraceResult has two constructors in <= v4.35"),
-        }
+        TraceActionView::Decide => stx_node(
+            &info,
+            "Lean.Parser.Tactic.bvDecide",
+            vec![stx_atom(&info, "bv_decide"), cfg_stx.clone(), types],
+        ),
     }
 }
 
@@ -1264,10 +1062,8 @@ pub fn eval_bv_trace_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
     )?;
     let ctx = bv_trace_mk_context(t.inner_mut(), cfg, types)?;
     let g = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
-    let params = crate::grind::main_driver::exports::mk_default_params(
-        meta(t),
-        default_grind_config(),
-    )?;
+    let params =
+        crate::grind::main_driver::exports::mk_default_params(meta(t), default_grind_config())?;
     let types_obj = match types_stx {
         Some(s) => lean_types::Option::some(s),
         None => lean_types::Option::none(),
@@ -1320,47 +1116,38 @@ fn bv_trace_run(
         Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
     };
     let r = eval_bv_trace(g, Target::mvar_id_target(goal.clone()), ctx)?;
-    let (haves, final_tac, ref_) = slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::elab::tactic::bv_decide::TraceResultApi;
-            use lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypApi as _;
-            use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarHypApi;
-            let lemmas = r.lemmas().clone();
-            let haves = grind_with_mvar_context(g, &goal, |g| {
-                let m = g.inner_mut().inner_mut().inner_mut();
-                let mut haves: Vec<Syntax> = Vec::with_capacity(lemmas.len());
-                for lemma in lemmas.iter() {
-                    let lemma_stx =
-                        crate::pp::delab_basic::entries7::delab_at_meta(
-                            m,
-                            lemma.hyp().r#type().clone(),
-                            <lean_types::lean_std::data::tree_map::basic::TreeMap<
-                                lean_obj::Nat,
-                                lean_types::lean::data::options::Options,
-                            > as lean_containers::tree_map::TreeMapExt<_, _>>::empty(),
-                        )?;
-                    let proof_stx = <Closure as Value>::from_obj(lemma.tactic_proof().clone())
-                        .call(m, Vec::new())
-                        .map_err(Exception::from_obj)?;
-                    haves.push(have_stx(
-                        m,
-                        Syntax::from_obj(lemma_stx.into_obj()),
-                        Syntax::from_obj(proof_stx),
-                    ));
-                }
-                Ok(haves)
-            })?;
-            let ref_ = g.inner().inner().inner().inner().ctx().r#ref().clone();
-            let final_tac = bv_trace_final_tac(&ref_, r.action(), cfg_stx, types);
-            (haves, final_tac, ref_)
-        }
-    } else {
-        {
-            let ref_ = g.inner().inner().inner().inner().ctx().r#ref().clone();
-            let final_tac = bv_trace_final_tac_v35(&ref_, &r, cfg_stx, types);
-            (Vec::new(), final_tac, ref_)
-        }
-    });
+    let (haves, final_tac, ref_) = {
+        use lean_types::lean::elab::tactic::bv_decide::TraceResultApi;
+        use lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypApi as _;
+        use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarHypApi;
+        let lemmas = r.lemmas().clone();
+        let haves = grind_with_mvar_context(g, &goal, |g| {
+            let m = g.inner_mut().inner_mut().inner_mut();
+            let mut haves: Vec<Syntax> = Vec::with_capacity(lemmas.len());
+            for lemma in lemmas.iter() {
+                let lemma_stx = crate::pp::delab_basic::entries7::delab_at_meta(
+                    m,
+                    lemma.hyp().r#type().clone(),
+                    <lean_types::lean_std::data::tree_map::basic::TreeMap<
+                        lean_obj::Nat,
+                        lean_types::lean::data::options::Options,
+                    > as lean_containers::tree_map::TreeMapExt<_, _>>::empty(),
+                )?;
+                let proof_stx = <Closure as Value>::from_obj(lemma.tactic_proof().clone())
+                    .call(m, Vec::new())
+                    .map_err(Exception::from_obj)?;
+                haves.push(have_stx(
+                    m,
+                    Syntax::from_obj(lemma_stx.into_obj()),
+                    Syntax::from_obj(proof_stx),
+                ));
+            }
+            Ok(haves)
+        })?;
+        let ref_ = g.inner().inner().inner().inner().ctx().r#ref().clone();
+        let final_tac = bv_trace_final_tac(&ref_, r.action(), cfg_stx, types);
+        (haves, final_tac, ref_)
+    };
     // `withHaves`: `(tacticSeq| $(haves.push finalTac)*)`, its empty separators null nodes
     // (`SepArray.ofElems`).
     let mut seq = haves;

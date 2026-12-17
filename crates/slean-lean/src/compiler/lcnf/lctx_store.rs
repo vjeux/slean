@@ -365,9 +365,7 @@ fn take_state_lctx(m: &mut CompilerM<'_>) -> LCtx {
 pub(crate) fn run<T>(m: &mut CompilerM<'_>, f: impl FnOnce(&mut CompilerM<'_>) -> T) -> T {
     // spec 036 FR4: on <= v4.35 held LCNF passes (e.g. ToImpure) run compiled Lean that reads
     // `CompilerM.State.lctx` directly and would hit the placeholder.
-    slean_version::if_lt_4_36! {
-        return f(m);
-    }
+
     let cell = m.state_addr();
     if has_store(cell) {
         return f(m);

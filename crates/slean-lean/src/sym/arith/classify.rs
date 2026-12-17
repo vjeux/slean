@@ -7,7 +7,8 @@
 //! are generated (`ports.txt`, `gen/exports.rs`).
 
 // spec 036 FR4: held on v4.37 (Lean.Meta.Sym.Arith.Classify builds v4.37's new Ring/Semiring fields): Rust callers reach the compiled originals.
-slean_version::if_lt_4_37! {
+
+use crate::name;
 use crate::sym::arith::insts::{
     get_is_char_inst_q, get_no_zero_div_inst_q, get_pow_identity_inst_q,
     mk_is_linear_preorder_inst_q, mk_is_partial_order_inst_q, mk_is_preorder_inst_q,
@@ -15,7 +16,6 @@ use crate::sym::arith::insts::{
 };
 use crate::sym::arith::types::{get_arith_state, modify_arith_state};
 use crate::sym::expr_match::safe::{app_of, spine};
-use crate::name;
 use crate::sym::sym_m::{lean_panic, report_issue_if_verbose, share_common};
 use crate::sym::synth_instance::{register_instance, synth_instance_q};
 use lean_containers::PersistentHashMapExt;
@@ -29,9 +29,9 @@ use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::arith::types::{
     ClassifyResult, ClassifyResultView, CommRing, CommSemiring, Ring, Semiring,
 };
-slean_version::if_ge_4_36! {
-    use lean_types::lean::meta::sym::arith::types::Order;
-}
+
+use lean_types::lean::meta::sym::arith::types::Order;
+
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::monad::SymM;
 use lean_types::prelude::*;
@@ -272,66 +272,35 @@ fn try_comm_ring_q_q(
     })?;
     trace_ring(s, || crate::m!("PowIdentity available: false"))?;
     let id = Nat::from_u64(get_arith_state(s)?.rings().len() as u64);
-    let ring_base = slean_version::if_else_ge_4_36!({
-        Ring::mk(
-            id.clone(),
-            ty.clone(),
-            u,
-            ring_inst,
-            semiring_inst_q.clone(),
-            lopt(char_inst.map(|(e, n)| lean_types::Prod::new(e, n))),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-        )
-    } else {
-        Ring::mk(
-            id.clone(),
-            ty.clone(),
-            u,
-            ring_inst,
-            semiring_inst_q.clone(),
-            lopt(char_inst.map(|(e, n)| lean_types::Prod::new(e, n))),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-        )
-    });
-    let ring = slean_version::if_else_ge_4_36!({
-        CommRing::mk(
-            ring_base,
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            comm_semiring_inst_q,
-            comm_ring_inst,
-            lopt(no_zero_div_inst),
-            LOption::none(),
-            LOption::none(),
-        )
-    } else {
-        CommRing::mk(
-            ring_base,
-            LOption::none(),
-            LOption::none(),
-            comm_semiring_inst_q,
-            comm_ring_inst,
-            lopt(no_zero_div_inst),
-            LOption::none(),
-        )
-    });
+    let ring_base = Ring::mk(
+        id.clone(),
+        ty.clone(),
+        u,
+        ring_inst,
+        semiring_inst_q.clone(),
+        lopt(char_inst.map(|(e, n)| lean_types::Prod::new(e, n))),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+    );
+    let ring = CommRing::mk(
+        ring_base,
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        comm_semiring_inst_q,
+        comm_ring_inst,
+        lopt(no_zero_div_inst),
+        LOption::none(),
+        LOption::none(),
+    );
     modify_arith_state(s, |st| {
         let rings = st.rings().clone().push(ring);
         st.with_rings(rings)
@@ -364,76 +333,40 @@ fn try_comm_ring_core_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
     let field_inst = synth(s, app(c(FIELD.get(), &[&u]), &[ty]))?;
     let pow_identity_inst = get_pow_identity_inst_q(s, &u, ty)?;
     let has_pi = pow_identity_inst.is_some();
-    trace_ring(s, || {
-        crate::m!("PowIdentity available: ", bool_msg(has_pi))
-    })?;
+    trace_ring(s, || crate::m!("PowIdentity available: ", bool_msg(has_pi)))?;
     let id = Nat::from_u64(get_arith_state(s)?.rings().len() as u64);
-    let ring_base = slean_version::if_else_ge_4_36!({
-        Ring::mk(
-            id.clone(),
-            ty.clone(),
-            u,
-            ring_inst,
-            semiring_inst,
-            lopt(char_inst.map(|(e, n)| lean_types::Prod::new(e, n))),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-        )
-    } else {
-        Ring::mk(
-            id.clone(),
-            ty.clone(),
-            u,
-            ring_inst,
-            semiring_inst,
-            lopt(char_inst.map(|(e, n)| lean_types::Prod::new(e, n))),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-        )
-    });
-    let ring = slean_version::if_else_ge_4_36!({
-        CommRing::mk(
-            ring_base,
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            comm_semiring_inst,
-            comm_ring_inst,
-            lopt(no_zero_div_inst),
-            lopt(field_inst),
-            lopt(
-                pow_identity_inst
-                    .map(|(a, b, n)| lean_types::Prod::new(a, lean_types::Prod::new(b, n))),
-            ),
-        )
-    } else {
-        {
-            let _ = pow_identity_inst;
-            CommRing::mk(
-                ring_base,
-                LOption::none(),
-                LOption::none(),
-                comm_semiring_inst,
-                comm_ring_inst,
-                lopt(no_zero_div_inst),
-                lopt(field_inst),
-            )
-        }
-    });
+    let ring_base = Ring::mk(
+        id.clone(),
+        ty.clone(),
+        u,
+        ring_inst,
+        semiring_inst,
+        lopt(char_inst.map(|(e, n)| lean_types::Prod::new(e, n))),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+    );
+    let ring = CommRing::mk(
+        ring_base,
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        comm_semiring_inst,
+        comm_ring_inst,
+        lopt(no_zero_div_inst),
+        lopt(field_inst),
+        lopt(
+            pow_identity_inst
+                .map(|(a, b, n)| lean_types::Prod::new(a, lean_types::Prod::new(b, n))),
+        ),
+    );
     modify_arith_state(s, |st| {
         let rings = st.rings().clone().push(ring);
         st.with_rings(rings)
@@ -471,43 +404,24 @@ fn try_non_comm_ring_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
     trace_ring(s, || crate::m!("new ring: ", ty.clone()))?;
     let char_inst = get_is_char_inst_q(s, &u, ty, &semiring_inst)?;
     let id = Nat::from_u64(get_arith_state(s)?.nc_rings().len() as u64);
-    let r = slean_version::if_else_ge_4_36!({
-        Ring::mk(
-            id.clone(),
-            ty.clone(),
-            u,
-            ring_inst,
-            semiring_inst,
-            lopt(char_inst.map(|(e, n)| lean_types::Prod::new(e, n))),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-        )
-    } else {
-        Ring::mk(
-            id.clone(),
-            ty.clone(),
-            u,
-            ring_inst,
-            semiring_inst,
-            lopt(char_inst.map(|(e, n)| lean_types::Prod::new(e, n))),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-        )
-    });
+    let r = Ring::mk(
+        id.clone(),
+        ty.clone(),
+        u,
+        ring_inst,
+        semiring_inst,
+        lopt(char_inst.map(|(e, n)| lean_types::Prod::new(e, n))),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+    );
     modify_arith_state(s, |st| {
         let v = st.nc_rings().clone().push(r);
         st.with_nc_rings(v)
@@ -578,30 +492,17 @@ fn try_comm_semiring_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
         return Ok(None);
     };
     let id = Nat::from_u64(get_arith_state(s)?.semirings().len() as u64);
-    let sr_base = slean_version::if_else_ge_4_36!({
-        Semiring::mk(
-            id.clone(),
-            ty.clone(),
-            u,
-            semiring_inst,
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-        )
-    } else {
-        Semiring::mk(
-            id.clone(),
-            ty.clone(),
-            u,
-            semiring_inst,
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-        )
-    });
+    let sr_base = Semiring::mk(
+        id.clone(),
+        ty.clone(),
+        u,
+        semiring_inst,
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+    );
     let sr = CommSemiring::mk(
         sr_base,
         ring_id.clone(),
@@ -636,30 +537,17 @@ fn try_non_comm_semiring_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
         return Ok(None);
     };
     let id = Nat::from_u64(get_arith_state(s)?.nc_semirings().len() as u64);
-    let sr = slean_version::if_else_ge_4_36!({
-        Semiring::mk(
-            id.clone(),
-            ty.clone(),
-            u,
-            semiring_inst,
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-        )
-    } else {
-        Semiring::mk(
-            id.clone(),
-            ty.clone(),
-            u,
-            semiring_inst,
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-        )
-    });
+    let sr = Semiring::mk(
+        id.clone(),
+        ty.clone(),
+        u,
+        semiring_inst,
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+    );
     modify_arith_state(s, |st| {
         let v = st.nc_semirings().clone().push(sr);
         st.with_nc_semirings(v)
@@ -874,84 +762,55 @@ fn try_order_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
                 _ => (None, None, true, None, None, false),
             }
         };
-    slean_version::if_else_ge_4_36!({
-        {
-            let id = Nat::from_u64(get_arith_state(s)?.orders().len() as u64);
-            let order = Order::mk(
-                id.clone(),
-                ty.clone(),
-                u,
-                is_preorder_inst,
-                le_inst,
-                lopt(lt_inst),
-                lopt(is_partial_inst),
-                lopt(is_linear_pre_inst),
-                lopt(lawful_order_lt_inst),
-                lopt(ring_id),
-                is_comm_ring,
-                lopt(semiring_id),
-                is_comm_semiring,
-                lopt(ring_inst),
-                lopt(ordered_ring_inst),
-                le_fn,
-                lopt(lt_fn),
-            );
-            modify_arith_state(s, |st| {
-                let v = st.orders().clone().push(order);
-                st.with_orders(v)
-            });
-            Ok(Some(id))
-        }
-    } else {
-        {
-            let _ = (
-                u,
-                is_preorder_inst,
-                le_inst,
-                lt_inst,
-                is_partial_inst,
-                is_linear_pre_inst,
-                lawful_order_lt_inst,
-                ring_id,
-                is_comm_ring,
-                semiring_id,
-                is_comm_semiring,
-                ring_inst,
-                ordered_ring_inst,
-                le_fn,
-                lt_fn,
-            );
-            Ok(None)
-        }
-    })
+
+    {
+        let id = Nat::from_u64(get_arith_state(s)?.orders().len() as u64);
+        let order = Order::mk(
+            id.clone(),
+            ty.clone(),
+            u,
+            is_preorder_inst,
+            le_inst,
+            lopt(lt_inst),
+            lopt(is_partial_inst),
+            lopt(is_linear_pre_inst),
+            lopt(lawful_order_lt_inst),
+            lopt(ring_id),
+            is_comm_ring,
+            lopt(semiring_id),
+            is_comm_semiring,
+            lopt(ring_inst),
+            lopt(ordered_ring_inst),
+            le_fn,
+            lopt(lt_fn),
+        );
+        modify_arith_state(s, |st| {
+            let v = st.orders().clone().push(order);
+            st.with_orders(v)
+        });
+        Ok(Some(id))
+    }
 }
 
 /// `classifyOrder? type`: the order structure of `type`, cached (failures as `none`).
 pub fn classify_order_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
-    slean_version::if_else_ge_4_36!({
+    {
+        let st = get_arith_state(s)?;
+        if let Some(id) = OrderCache::cast_ref(st.type_order_classify())
+            .find(&ExprPtr::mk(ty.clone()))
+            .cloned()
         {
-            let st = get_arith_state(s)?;
-            if let Some(id) = OrderCache::cast_ref(st.type_order_classify())
-                .find(&ExprPtr::mk(ty.clone()))
-                .cloned()
-            {
-                return Ok(id.get().cloned());
-            }
-            let id = try_order_q(s, ty)?;
-            let v = lopt(id.clone());
-            modify_arith_state(s, |st| {
-                let m = OrderCache::from_obj(st.type_order_classify().clone())
-                    .insert(ExprPtr::mk(ty.clone()), v);
-                st.with_type_order_classify(m.into_obj())
-            });
-            Ok(id)
+            return Ok(id.get().cloned());
         }
-    } else {
-        {
-            let _ = (s, ty);
-            Ok(None)
-        }
-    })
+        let id = try_order_q(s, ty)?;
+        let v = lopt(id.clone());
+        modify_arith_state(s, |st| {
+            let m = OrderCache::from_obj(st.type_order_classify().clone())
+                .insert(ExprPtr::mk(ty.clone()), v);
+            st.with_type_order_classify(m.into_obj())
+        });
+        Ok(id)
+    }
 }
 
 // ----- C entries (the compiled signatures' argument forms)
@@ -1053,25 +912,4 @@ pub mod helper_entries {
     pub fn try_order_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
         Ok(lopt(super::try_order_q(s, &ty)?))
     }
-}
-
-}
-
-slean_version::if_ge_4_37! {
-use lean_obj::Nat;
-use lean_types::containers::OptionApi as _;
-use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::arith::types::ClassifyResult;
-use lean_types::monad::SymM;
-
-/// `classify? type` on v4.37: its compiled original (held there; `Arith.Types` gained fields).
-pub fn classify_q(s: &mut SymM<'_>, ty: &Expr) -> Result<ClassifyResult, Exception> {
-    lean_calls::lean::meta::sym::arith::classify::classify_q(s, ty.clone()) // lean-calls: spec 036 FR4 (v4.37 held)
-}
-
-/// `classifyOrder? type` on v4.37: its compiled original.
-pub fn classify_order_q(s: &mut SymM<'_>, ty: &Expr) -> Result<Option<Nat>, Exception> {
-    Ok(lean_calls::lean::meta::sym::arith::classify::classify_order_q(s, ty.clone())?.get().cloned()) // lean-calls: spec 036 FR4 (v4.37 held)
-}
 }

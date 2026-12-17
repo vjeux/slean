@@ -30,14 +30,13 @@ type Overrides = PersistentHashMap<Expr, Expr>;
 pub fn get_builtin_instance_q(ty: &Expr) -> LOption<Expr> {
     // spec 036 FR4: v4.37 adds parametric numeral and decidability instances: its compiled
     // original there.
-    slean_version::if_else_ge_4_37!({ get_builtin_instance_v437(ty) } else {
-        LOption::from_option(
-            crate::lean_globals::lean::meta::sym::synth_instance::BUILTIN_INSTS
-                .get()
-                .get(ty)
-                .cloned(),
-        )
-    })
+
+    LOption::from_option(
+        crate::lean_globals::lean::meta::sym::synth_instance::BUILTIN_INSTS
+            .get()
+            .get(ty)
+            .cloned(),
+    )
 }
 
 /// `synthInstanceMeta? type`'s body: the builtin instance, else `synthInstanceCore? type none`
@@ -61,9 +60,7 @@ fn synth_instance_meta_body(m: &mut MetaM<'_>, ty: Expr) -> Res<Option<Expr>> {
 pub fn synth_instance_meta_q(m: &mut MetaM<'_>, ty: Expr) -> Res<LOption<Expr>> {
     // spec 036 FR4: v4.37's `synthInstanceMeta?` (builtin algebraic instances of `Int`/`Nat`/
     // `Prop`, `IsCharP`/`PowIdentity` queries) is held there: its compiled original.
-    slean_version::if_ge_4_37! {
-        return synth_instance_meta_v437(m, ty);
-    }
+
     let opts = m.options().clone();
     if !crate::meta::imports::get_profiler(&opts) {
         return synth_instance_meta_body(m, ty).map(LOption::from_option);
@@ -335,13 +332,4 @@ pub fn builtin_insts() -> lean_types::lean_std::data::hash_map::basic::HashMap<E
         lean_types::lean_std::data::hash_map::basic::HashMap::empty(),
         |m, (k, v)| m.insert(k, v),
     )
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `getBuiltinInstance? type`: v4.37's compiled original.
-        fn get_builtin_instance_v437(ty0: &Expr) -> LOption<Expr> = "l_Lean_Meta_Sym_getBuiltinInstance_x3f"(ty0);
-        /// `synthInstanceMeta? type`: v4.37's compiled original.
-        fn synth_instance_meta_v437(m: &mut MetaM<'_>, ty0: Expr) -> core::result::Result<LOption<Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_synthInstanceMeta_x3f"(ty0, m..4);
-    }
 }

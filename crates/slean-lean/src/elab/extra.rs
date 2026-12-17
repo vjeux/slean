@@ -813,24 +813,13 @@ fn macro_action(
     (c.into_obj(), g)
 }
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        fn to_tree_v437(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> =
-            "l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_toTree"(s, m..6);
-        fn to_tree_go_v437(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> =
-            "l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_toTree_go"(s, m..6);
-    }
-}
-
 /// `Op.toTree s`: the operator tree of `binop%`/`binop_lazy%`/`leftact%`/`rightact%`/`unop%`
 /// notation (macros expanded by hand so the expansions are recorded), then the synthetic
 /// metavariables synthesized with postponement.
 pub fn to_tree(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
     // spec 036 FR4: v4.37 reports deprecated syntax on macro-expanded operands in `Op.toTree`
     // (held there): Rust callers reach its compiled original.
-    slean_version::if_ge_4_37! {
-        return to_tree_v437(m, s);
-    }
+
     let result = to_tree_go(m, s)?;
     // `synthesizeSyntheticMVars (postpone := .yes)`
     crate::elab::synthetic_m_vars::synthesize_synthetic_mvars(
@@ -846,9 +835,7 @@ pub fn to_tree(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
 pub fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
     // spec 036 FR4: `toTree.processBinOp` / `processUnOp` are ported and recurse into `to_tree_go`,
     // which is held on v4.37 (`expandMacroReportingDeprecated?` + `withDeprecationContextForSyntax`).
-    slean_version::if_ge_4_37! {
-        return to_tree_go_v437(m, s);
-    }
+
     use crate::elab::port_util::{arg, is_of_kind};
     let term = |k: &str| name_of(&["Lean", "Parser", "Term", k]);
     if is_of_kind(&s, &term("binop")) {

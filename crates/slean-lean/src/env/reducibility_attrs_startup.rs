@@ -64,28 +64,14 @@ lean_obj::import! {
         "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_562565324____hygCtx___hyg_2____boxed" / 5;
 }
 
-slean_version::if_ge_4_36! {
-    lean_obj::import! {
-        // reducibilityExtraExt (3383261721)
-        pap fn rxe_entry_decl_pap() -> Closure =
-            "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2____boxed" / 1;
-        pap fn rxe_export_entry_pap() -> Closure =
-            "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__1_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2____boxed" / 2;
-        pap fn rxe_add_entry_pap() -> Closure =
-            "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__2_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2_" / 2;
-    }
-}
-slean_version::if_lt_4_36! {
-    lean_obj::import! {
-        // reducibilityExtraExt (v4.35: no `entryDecl?`, so `_lam_0` is exportEntry and `_lam_1` is addEntry)
-        pap fn rxe_export_entry_pap() -> Closure =
-            "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_3557922905____hygCtx___hyg_2____boxed" / 2;
-        pap fn rxe_add_entry_pap() -> Closure =
-            "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__1_00___x40_Lean_ReducibilityAttrs_3557922905____hygCtx___hyg_2_" / 2;
-    }
-    fn rxe_entry_decl_pap() -> Closure {
-        Closure::from_fn(1, |args| rxe_entry_decl_l(&args[0]))
-    }
+lean_obj::import! {
+    // reducibilityExtraExt (3383261721)
+    pap fn rxe_entry_decl_pap() -> Closure =
+        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2____boxed" / 1;
+    pap fn rxe_export_entry_pap() -> Closure =
+        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__1_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2____boxed" / 2;
+    pap fn rxe_add_entry_pap() -> Closure =
+        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__2_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2_" / 2;
 }
 
 // ----- reducibilityCoreExt -----
@@ -113,11 +99,9 @@ pub fn init_fn_reducibility_core_ext() -> Result<Obj, IoError> {
         shared(rce_export_entries_ex_pap()).into_obj(),
         shared(rce_stats_pap()).into_obj(),
         // v4.36 keeps the state on the main environment; up to v4.35 on the asynchronous one.
-        shared(AsyncMode::r#async(slean_version::if_else_ge_4_36!({
-            lean_types::lean::environment::AsyncBranch::MainEnv
-        } else {
-            lean_types::lean::environment::AsyncBranch::AsyncEnv
-        }))),
+        shared(AsyncMode::r#async(
+            lean_types::lean::environment::AsyncBranch::MainEnv,
+        )),
         lean_types::Option::some(shared(rce_replay_pap()).into_obj()),
         false,
         true,

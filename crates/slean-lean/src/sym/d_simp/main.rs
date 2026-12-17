@@ -31,15 +31,7 @@ pub fn dsimp_step(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
         | ExprView::Const { .. }
         | ExprView::Fvar { .. } => Ok(DResult::rfl(false)),
         // v4.37 replaces an assigned metavariable head (spec 036 FR4).
-        ExprView::Mvar { .. } => slean_version::if_else_ge_4_37!({{
-            let s = crate::sym::d_simp::d_simp_m::sym(d);
-            match crate::sym::v437::instantiate_assigned_mvar_head_s_q(s, e.clone())?.get() {
-                Some(e2) => Ok(DResult::step(e2.clone(), false)),
-                None => Ok(DResult::rfl(false)),
-            }
-        }} else {
-            Ok(DResult::rfl(false))
-        }),
+        ExprView::Mvar { .. } => Ok(DResult::rfl(false)),
         ExprView::Proj { .. } => {
             let msg = crate::m!(
                 "unexpected kernel projection term during simplification",
@@ -74,16 +66,10 @@ pub fn dsimp_step(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
 fn cache_result(d: &mut DSimpM<'_>, e: &Expr, r: DResult) -> DResult {
     let key = ExprPtr::mk(e.clone());
     // v4.37 caches the results of terms with metavariables in `transientCache` (spec 036 FR4).
-    let transient =
-        slean_version::if_else_ge_4_37!({ crate::data::vocab::expr::has_mvar(e) } else { false });
+    let transient = false;
     d.inner_mut().state().update(|st| {
         if transient {
-            slean_version::if_else_ge_4_37!({{
-                let c = Cache::from_obj(st.transient_cache().clone()).insert(key, r.clone());
-                st.with_transient_cache(c.into_obj())
-            }} else {
-                unreachable!()
-            })
+            unreachable!()
         } else {
             let c = Cache::from_obj(st.cache().clone()).insert(key, r.clone());
             st.with_cache(c.into_obj())
@@ -116,13 +102,9 @@ pub fn dsimp_impl(d: &mut DSimpM<'_>, e1: Expr) -> Res<DResult> {
         }
         let key = ExprPtr::mk(e1.clone());
         // v4.37 looks a term with metavariables up in `transientCache` (spec 036 FR4).
-        let transient = slean_version::if_else_ge_4_37!({ crate::data::vocab::expr::has_mvar(&e1) } else { false });
+        let transient = false;
         if let Some(r) = d.inner().with_state(|st| {
-            let c = if transient {
-                slean_version::if_else_ge_4_37!({ st.transient_cache() } else { st.cache() })
-            } else {
-                st.cache()
-            };
+            let c = if transient { st.cache() } else { st.cache() };
             Cache::cast_ref(c).find(&key).cloned()
         }) {
             return Ok(r);

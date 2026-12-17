@@ -337,12 +337,7 @@ pub fn get_decl_at(m: &mut CoreM<'_>, decl_name: Name, phase: Phase) -> CoreResu
         Phase::Mono => get_mono_decl(m, decl_name),
         Phase::Impure => crate::core::rt::monad_env::throw_error(
             m,
-            slean_version::if_else_ge_4_35!({
-                "Internal compiler error: getDecl? on impure is unsupported for now"
-            } else {
-                "Internal compiler error: getDecl? on impure is unuspported for now"
-            })
-            .to_message_data(),
+            "Internal compiler error: getDecl? on impure is unsupported for now".to_message_data(),
         ),
     }
 }

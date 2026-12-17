@@ -84,9 +84,7 @@ fn call_bool(g: &mut GoalM<'_>, f: &Obj) -> Res<bool> {
 #[allow(unreachable_code)]
 pub fn solvers_internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-    slean_version::if_ge_4_37! {
-        return crate::grind::solvers_v437::solvers_internalize(g, e, parent);
-    }
+
     for ext in extensions().iter() {
         call(
             g,
@@ -101,9 +99,7 @@ pub fn solvers_internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) ->
 #[allow(unreachable_code)]
 pub fn solvers_check_invariants(g: &mut GoalM<'_>) -> Res<()> {
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-    slean_version::if_ge_4_37! {
-        return crate::grind::solvers_v437::solvers_check_invariants(g);
-    }
+
     for ext in extensions().iter() {
         call(g, ext.check_inv(), Vec::new())?;
     }
@@ -114,9 +110,7 @@ pub fn solvers_check_invariants(g: &mut GoalM<'_>) -> Res<()> {
 #[allow(unreachable_code)]
 pub fn solvers_check_q(g: &mut GoalM<'_>) -> Res<LOption<LArray<Nat>>> {
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-    slean_version::if_ge_4_37! {
-        return crate::grind::solvers_v437::solvers_check_q(g);
-    }
+
     let mut result: Vec<Nat> = Vec::new();
     for ext in extensions().iter() {
         if is_inconsistent(g)? {
@@ -143,9 +137,7 @@ pub fn solvers_check(g: &mut GoalM<'_>) -> Res<bool> {
 #[allow(unreachable_code)]
 pub fn solvers_mbtc(g: &mut GoalM<'_>) -> Res<bool> {
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-    slean_version::if_ge_4_37! {
-        return crate::grind::solvers_v437::solvers_mbtc(g);
-    }
+
     let mut result = false;
     for ext in extensions().iter() {
         if call_bool(g, ext.mbtc())? {
@@ -163,9 +155,7 @@ fn solver_terms(n: &ENode) -> SolverTerms {
 #[allow(unreachable_code)]
 pub fn solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<()> {
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-    slean_version::if_ge_4_37! {
-        return crate::grind::solvers_v437::solvers_propagate_diseqs(g, lhs, rhs);
-    }
+
     let mut l = solver_terms(&get_root_enode(g, &lhs)?);
     let mut r = solver_terms(&get_root_enode(g, &rhs)?);
     loop {
@@ -209,9 +199,7 @@ pub fn solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<
 #[allow(unreachable_code)]
 pub fn propagate_diseq_of(g: &mut GoalM<'_>, id: &Nat, lhs: &Expr, rhs: &Expr) -> Res<()> {
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-    slean_version::if_ge_4_37! {
-        return crate::grind::solvers_v437::propagate_diseq_of(g, id, lhs, rhs);
-    }
+
     crate::grind::solver_ext::with_solver_terms_of(g, id, lhs, rhs, |g, a, b| {
         let ext = extension(id);
         call(g, ext.new_diseq(), vec![a.into_obj(), b.into_obj()]).map(|_| ())
@@ -369,9 +357,7 @@ pub fn pending_solver_propagations_propagate(
     p: PendingSolverPropagations,
 ) -> Res<()> {
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-    slean_version::if_ge_4_37! {
-        return crate::grind::solvers_v437::pending_propagate(g, p);
-    }
+
     let mut d = p.data().clone();
     loop {
         match d.view() {
@@ -416,27 +402,13 @@ pub fn entry_solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -
 #[allow(dead_code)]
 fn _unused(_: List<Expr>, _: ENode) {}
 
-slean_version::if_lt_4_37! {
-    /// `Solvers.mergeTerms`'s C entry signature.
-    pub fn entry_solvers_merge_terms(
-        g: &mut GoalM<'_>,
-        rhs_root: ENode,
-        lhs_root: ENode,
-    ) -> Res<PendingSolverPropagations> {
-        solvers_merge_terms(g, &rhs_root, &lhs_root)
-    }
-}
-
-slean_version::if_ge_4_37! {
-    /// `Solvers.mergeTerms rhsRoot lhsRoot heqProofs`'s C entry signature (v4.37 added `heqProofs`).
-    pub fn entry_solvers_merge_terms(
-        g: &mut GoalM<'_>,
-        rhs_root: ENode,
-        lhs_root: ENode,
-        heq_proofs: bool,
-    ) -> Res<PendingSolverPropagations> {
-        crate::grind::solvers_v437::merge_terms(g, &rhs_root, &lhs_root, heq_proofs)
-    }
+/// `Solvers.mergeTerms`'s C entry signature.
+pub fn entry_solvers_merge_terms(
+    g: &mut GoalM<'_>,
+    rhs_root: ENode,
+    lhs_root: ENode,
+) -> Res<PendingSolverPropagations> {
+    solvers_merge_terms(g, &rhs_root, &lhs_root)
 }
 
 /// `propagateDiseqOf`'s C entry signature.
@@ -492,9 +464,7 @@ pub fn entry_mk_action_core_go(
 #[allow(unreachable_code)]
 pub fn mk_action_core() -> Result<Obj, lean_types::init::system::io_error::Error> {
     // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
-    slean_version::if_ge_4_37! {
-        return crate::grind::v437::solvers_mk_action_core();
-    }
+
     let exts = extensions();
     match exts.get(0) {
         None => Ok(not_applicable().into_obj()),
@@ -571,7 +541,6 @@ fn solver_extensions_ref() -> LeanRef<LArray<SolverExtension<Obj>>> {
     .expect("solverExtensionsRef: an IO.Ref")
 }
 
-slean_version::if_lt_4_37! {
 /// `registerSolverExtension mkInitial`: a new solver with Lean's default handlers, appended to the
 /// table (its index is its id).
 pub fn register_solver_extension(
@@ -599,7 +568,6 @@ pub fn register_solver_extension(
     );
     r.modify(|exts| exts.push(ext.clone()));
     Ok(ext)
-}
 }
 
 /// `SolverExtension.setMethods ext internalize newEq newDiseq mbtc action check checkInv`.

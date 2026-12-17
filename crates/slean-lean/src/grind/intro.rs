@@ -40,9 +40,7 @@ fn is_already_norm_q(e: &Expr) -> Option<Expr> {
 pub fn preprocess_hypothesis(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
     // v4.37: only a condition whose equations' right-hand sides are patterns stays unsimplified
     // (`isMatchCondHyp`, #15697).
-    let match_cond = slean_version::if_else_ge_4_37!({ is_match_cond_hyp(meta(g), &e)? } else {
-        crate::grind::cases_match::is_match_cond_candidate(&e)
-    });
+    let match_cond = crate::grind::cases_match::is_match_cond_candidate(&e);
     if match_cond {
         crate::grind::simp::preprocess_impl(g, crate::grind::util::mark_as_pre_match_cond(e))
     } else if let Some(c) = is_already_norm_q(&e) {
@@ -52,144 +50,6 @@ pub fn preprocess_hypothesis(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
         Ok(SimpResult::mk(c, lean_types::Option::none(), true))
     } else {
         crate::grind::simp::preprocess_impl(g, e)
-    }
-}
-
-slean_version::if_ge_4_37! {
-    name! {
-        INT8_P = "Int8",
-        INT16_P = "Int16",
-        INT32_P = "Int32",
-        INT64_P = "Int64",
-        OF_NAT_P = "OfNat.ofNat",
-        NEG_P = "Neg.neg",
-        HADD_P = "HAdd.hAdd",
-        EQ_P = "Eq",
-        HEQ_P = "HEq",
-    }
-
-    /// `isSIntPatternLitValue.isSIntType type` (v4.37).
-    fn is_sint_type(ty: &Expr) -> bool {
-        let ty = crate::data::vocab::expr::consume_mdata(ty);
-        matches!(ty.view(), ExprView::Const { decl_name, .. }
-            if decl_name == INT8_P.get() || decl_name == INT16_P.get()
-                || decl_name == INT32_P.get() || decl_name == INT64_P.get())
-    }
-
-    /// `isSIntPatternLitValue e` (private, v4.37): a signed fixed-width numeral `n` or `-n`.
-    fn is_sint_pattern_lit_value(e: &Expr) -> bool {
-        use crate::meta::expr_match::safe::{app_of, spine};
-        use crate::data::vocab::expr::{consume_mdata, is_raw_nat_lit};
-        let (h, args) = spine(e);
-        if let Some([ty, n, _]) = app_of(&h, &args, OF_NAT_P.get(), 3) {
-            return is_sint_type(ty) && is_raw_nat_lit(&consume_mdata(n));
-        }
-        if let Some([ty, _, a]) = app_of(&h, &args, NEG_P.get(), 3) {
-            let (ah, aargs) = spine(a);
-            if let Some([inner, n, _]) = app_of(&ah, &aargs, OF_NAT_P.get(), 3) {
-                return consume_mdata(ty) == consume_mdata(inner)
-                    && is_sint_type(ty)
-                    && is_raw_nat_lit(&consume_mdata(n));
-            }
-            return false;
-        }
-        false
-    }
-
-    /// `isPatternLitValue e` (private, v4.37).
-    fn is_pattern_lit_value(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Res<bool> {
-        if e.loose_bvar_range() > 0
-            || crate::data::vocab::expr2::is_true(e)
-            || crate::data::vocab::expr2::is_false(e)
-        {
-            return Ok(false);
-        }
-        Ok(crate::grind::lit_kind_v437::is_interpreted(m, e)? || is_sint_pattern_lit_value(e))
-    }
-
-    /// `isPattern e` (private, v4.37): a pattern variable (loose bound variable), a literal, an
-    /// offset `p + k`, or a constructor application whose fields are patterns.
-    fn is_pattern(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Res<bool> {
-        use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi as _};
-        use crate::meta::expr_match::safe::{app_of, spine};
-        let head = crate::data::vocab::expr::get_app_fn(e);
-        if matches!(head.view(), ExprView::Bvar { .. }) {
-            return Ok(true);
-        }
-        if is_pattern_lit_value(m, e)? {
-            return Ok(true);
-        }
-        let e2 = crate::meta::offset::instantiate_mvars_if_mvar_app(m, e);
-        let (h, args) = spine(&e2);
-        if let Some([_, _, _, _, p, k]) = app_of(&h, &args, HADD_P.get(), 6) {
-            if is_sint_pattern_lit_value(k) {
-                return Ok(false);
-            }
-            let (p, k) = (p.clone(), k.clone());
-            return Ok(is_pattern_lit_value(m, &k)? && is_pattern(m, &p)?);
-        }
-        let ExprView::Const { decl_name, .. } = head.view() else {
-            return Ok(false);
-        };
-        let env = crate::core::rt::core_m::CoreOps::env(m.inner_mut());
-        let Some(ci) = crate::env::environment::find(&env, decl_name, false) else {
-            return Ok(false);
-        };
-        let ConstantInfoView::CtorInfo { val: ctor } = ci.view() else {
-            return Ok(false);
-        };
-        let np = ctor.num_params().to_u64().unwrap_or(0) as usize;
-        let nf = ctor.num_fields().to_u64().unwrap_or(0) as usize;
-        let mut all = Vec::new();
-        let mut f = e;
-        while let ExprView::App { r#fn, arg } = f.view() {
-            all.push(arg.clone());
-            f = r#fn;
-        }
-        all.reverse();
-        if all.len() != np + nf {
-            return Ok(false);
-        }
-        for a in all.iter().skip(np) {
-            if !is_pattern(m, a)? {
-                return Ok(false);
-            }
-        }
-        Ok(true)
-    }
-
-    /// `isMatchCondHyp e` (private, v4.37): `isMatchCondCandidate e` with patterns on the right-hand
-    /// sides of its equations.
-    fn is_match_cond_hyp(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Res<bool> {
-        use crate::meta::expr_match::safe::{app_of, spine};
-        if !crate::grind::cases_match::is_match_cond_candidate(e) {
-            return Ok(false);
-        }
-        let mut e = e.clone();
-        loop {
-            let ExprView::ForallE {
-                binder_type: d,
-                body: b,
-                ..
-            } = e.view()
-            else {
-                return Ok(true);
-            };
-            let (d, b) = (d.clone(), b.clone());
-            let d = crate::meta::offset::instantiate_mvars_if_mvar_app(m, &d);
-            let (h, args) = spine(&d);
-            let rhs = if let Some([_, _, rhs]) = app_of(&h, &args, EQ_P.get(), 3) {
-                Some(rhs.clone())
-            } else {
-                app_of(&h, &args, HEQ_P.get(), 4).map(|a| a[3].clone())
-            };
-            if let Some(rhs) = rhs
-                && !is_pattern(m, &rhs)?
-            {
-                return Ok(false);
-            }
-            e = b;
-        }
     }
 }
 
@@ -326,9 +186,7 @@ fn intro1(g: &mut GoalM<'_>) -> Res<FVarId> {
     let r = crate::meta::meta_tactic::intro::exports::intro(meta(g), mvar_id, name)?;
     let (fvar_id, mvar_id) = (r.fst().clone(), r.snd().clone());
     g.state().update(move |s| s.with_mvar_id(mvar_id));
-    slean_version::if_ge_4_37! {
-        crate::grind::anchor::register_fvar_anchor(g, &fvar_id)?;
-    }
+
     Ok(fvar_id)
 }
 
@@ -450,9 +308,7 @@ fn intro_next_step(
             let mvar_id = get_goal(g).mvar_id().clone();
             let tag = crate::meta::tactic_util::exports::get_tag(meta(g), mvar_id.clone())?;
             let fvar_id = meta(g).mk_fresh_fvar_id();
-            slean_version::if_ge_4_37! {
-                crate::grind::anchor::register_fvar_anchor(g, &fvar_id)?;
-            }
+
             let fvar = Expr::fvar(fvar_id.clone());
             let r = preprocess_hypothesis(g, p.clone())?;
             let clean = mk_clean_name(g, name.clone(), r.expr())?;
@@ -779,11 +635,7 @@ fn apply_cases_q(
             Expr::fvar(fvar_id.clone()),
         )?;
         // v4.37: each subgoal's introduced variables take anchors derived from the case's.
-        let anchor = slean_version::if_else_ge_4_37!({
-            crate::grind::anchor::get_anchor(m, Expr::fvar(fvar_id.clone()))?
-        } else {
-            0u64
-        });
+        let anchor = 0u64;
         let subgoals: Vec<GoalT> = ids
             .iter()
             .enumerate()
@@ -794,17 +646,11 @@ fn apply_cases_q(
                     .clone()
                     .with_mvar_id(id.clone())
                     .with_to_goal_state(gs.with_ematch(em));
-                slean_version::if_else_ge_4_37!({
-                    crate::grind::anchor::goal_set_intro_base(
-                        sub,
-                        crate::grind::anchor::mix_hash(anchor, i as u64),
-                    )
-                } else {
-                    {
-                        let _ = (anchor, i);
-                        sub
-                    }
-                })
+
+                {
+                    let _ = (anchor, i);
+                    sub
+                }
             })
             .collect();
         let mut seq_new = Vec::new();
@@ -942,19 +788,10 @@ fn assert_at(
             proof,
         )?;
         // v4.37: the introduced variables take anchors derived from the proposition's.
-        let new_goal = slean_version::if_else_ge_4_37!({
-            {
-                let a = with_goal_context(m, &goal.clone(), |m| {
-                    crate::grind::anchor::get_anchor(m, prop.clone())
-                })?;
-                crate::grind::anchor::goal_set_intro_base(goal.with_mvar_id(id), a)
-            }
-        } else {
-            {
-                let _ = &prop;
-                goal.with_mvar_id(id)
-            }
-        });
+        let new_goal = {
+            let _ = &prop;
+            goal.with_mvar_id(id)
+        };
         return crate::grind::action::intros(m, generation, new_goal, kna, kp);
     }
     with_goal_context(m, &goal.clone(), |m| {

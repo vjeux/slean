@@ -678,7 +678,7 @@ pub fn simp_proj(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
     let s = crate::data::vocab::expr::proj_expr_bang(e);
     // v4.37 simplifies `s` first, and builds the motive only for a proof (type checking it visits
     // `e`, and `simpProj` nests along projection chains; Lean/Meta/Tactic/Simp/Main.lean).
-    let early = slean_version::if_else_ge_4_37!({ Some(st::simp(m, s.clone())?) } else { None });
+    let early = None;
     if let Some(r) = &early {
         if proof_of(r).is_none() {
             return Ok(result_of(e.update_proj(r.expr().clone())));
@@ -866,12 +866,7 @@ pub fn simp_forall(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
             let rd = st::simp(m, domain.clone())?;
             // v4.37 drops a proof of `p₁ = p₁`: its cast would survive inside proof arguments simp
             // does not visit, and `visitPostContinue` would loop.
-            let rd = if slean_version::if_else_ge_4_37!({ slean_leanobj::expr_eq::expr_eqv(rd.expr(), &domain) } else { false })
-            {
-                result_of(domain.clone())
-            } else {
-                rd
-            };
+            let rd = if false { result_of(domain.clone()) } else { rd };
             if let Some(h1) = proof_of(&rd) {
                 let p1 = domain.clone();
                 let p2 = rd.expr().clone();

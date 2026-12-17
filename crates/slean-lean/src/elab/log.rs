@@ -375,7 +375,7 @@ pub fn find_declaration_ranges_core_q<M: EnvFileMapM>(
     // `OLeanLevel.exported` is 0, `.server` 1.
     // v4.37's compiled `MapDeclarationExtension.find?` borrows the instance.
     let r = crate::env::env_extension::map_find(
-        slean_version::if_else_ge_4_37!({ &default() } else { default() }),
+        default(),
         ext,
         env.clone(),
         decl_name.clone(),
@@ -386,7 +386,7 @@ pub fn find_declaration_ranges_core_q<M: EnvFileMapM>(
         return r;
     }
     crate::env::env_extension::map_find(
-        slean_version::if_else_ge_4_37!({ &default() } else { default() }),
+        default(),
         ext,
         env,
         decl_name.clone(),

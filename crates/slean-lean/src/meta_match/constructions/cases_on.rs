@@ -122,11 +122,7 @@ pub fn mk_cases_on(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
         |m| {
             let name = crate::core::aux_recursor::mk_cases_on_name(decl_name.clone());
             // spec 036 FR5: `mkCasesOnViaProjs?` was added in v4.35; <= v4.34 uses `mkCasesOnImp`.
-            let via_projs = slean_version::if_else_ge_4_35!({
-                mk_cases_on_via_projs_q(m, decl_name)?
-            } else {
-                None
-            });
+            let via_projs = mk_cases_on_via_projs_q(m, decl_name)?;
             let decl = match via_projs {
                 Some(d) => Declaration::defn_decl(d),
                 None => {

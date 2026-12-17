@@ -6,12 +6,11 @@
 
 #![forbid(unsafe_code)]
 
-pub mod compat_entries;
 pub mod compiler;
-slean_version::if_ge_4_35! {
-    // v4.33 and v4.34 run their own compiled library suggestions (ports-compat.txt).
-    pub mod library_suggestions;
-}
+
+// v4.33 and v4.34 run their own compiled library suggestions (ports-compat.txt).
+pub mod library_suggestions;
+
 pub mod server;
 /// Proof-state snapshot RPC for AI tactic search (spec 032; perf-snapshot track).
 pub mod snapshot_rpc;

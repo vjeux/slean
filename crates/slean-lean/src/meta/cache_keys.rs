@@ -4,7 +4,6 @@
 //! free-variable normalization memo). The cache keys' derived `BEq`/`Hashable` instances stay with
 //! lean-derive (PORTING.md: never hand-port a derived instance).
 
-slean_version::if_ge_4_36! {
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::environment::{LeanEnvironment, LeanEnvironmentApi as _};
 use lean_types::lean::meta::basic::{
@@ -85,5 +84,4 @@ pub mod exports {
     ) -> MetavarContext {
         super::metavar_context_set_synth_norm_memo(mctx, memo)
     }
-}
 }

@@ -105,9 +105,7 @@ pub fn get_ring_id(m: &mut RingM<'_>) -> Res<Nat> {
 /// `RingM.getCommRing`: the ring's record in the arithmetic state.
 pub fn get_comm_ring(m: &mut RingM<'_>) -> Res<CommRing> {
     let s = crate::sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
-    slean_version::if_lt_4_36! {
-        crate::grind::main_result::set_last_rings_v435(s.rings().clone());
-    }
+
     let i = m.ctx().ring_id().to_small().unwrap_or(usize::MAX);
     match s.rings().get(i) {
         Some(r) => Ok(r.clone()),

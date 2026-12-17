@@ -254,7 +254,7 @@ fn evals_at_atoms(m: &mut ReifyM<'_>, original: &Expr, proof: &Obj) -> Res<Optio
     m.state().update(|s| {
         crate::core::rt::fields::modify_field_as(
             s,
-            slean_version::if_else_ge_4_36!({ 3 } else { 2 }),
+            3,
             |s| s.evals_at_cache(),
             |c| c.insert(key, entry),
         )
@@ -904,14 +904,10 @@ pub fn register_atom(
     let sub_atoms: Vec<Expr> = if synthetic || super::basic::is_atom(m.inner_mut(), e) {
         Vec::new()
     } else {
-        slean_version::if_else_ge_4_36!({
-            match crate::sym::bv_decide::reflect::reify::entry_check_fun_atom(m, e.clone())?.get() {
-                Some(subs) => subs.iter().cloned().collect(),
-                None => Vec::new(),
-            }
-        } else {
-            Vec::new()
-        })
+        match crate::sym::bv_decide::reflect::reify::entry_check_fun_atom(m, e.clone())?.get() {
+            Some(subs) => subs.iter().cloned().collect(),
+            None => Vec::new(),
+        }
     };
     let ident = lookup(m.inner_mut(), e, width, synthetic)?;
     let expr = share(
@@ -2343,19 +2339,9 @@ fn get_function_pattern(m: &mut ReifyM<'_>, fun_atom: &Expr, mask: &[bool]) -> R
 /// a function atom (its pattern and congruence mask kept for the CEGAR UF solver); its masked
 /// arguments, to reify as atoms themselves.
 pub fn check_fun_atom(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>> {
-    slean_version::if_else_ge_4_36!({
-        {
-            check_fun_atom_ge_4_36(m, e)
-        }
-    } else {
-        {
-            let _ = (m, e);
-            Ok(None)
-        }
-    })
+    { check_fun_atom_ge_4_36(m, e) }
 }
 
-slean_version::if_ge_4_36! {
 fn check_fun_atom_ge_4_36(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>> {
     use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
         ContextApi, FunAtom, FunAtomApi, FunStateApi, TheoryStateApi,
@@ -2461,7 +2447,6 @@ fn check_fun_atom_ge_4_36(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>
             .map(|(a, _)| a.clone())
             .collect(),
     ))
-}
 }
 
 /// `checkFunAtom e`.

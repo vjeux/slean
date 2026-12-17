@@ -104,24 +104,9 @@ lean_obj::import! {
     pub pap fn skip_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_skip___lam__0___boxed" / 2;
 }
 
-slean_version::if_ge_4_34! {
-    lean_obj::import! {
-        pub pap fn with_forbiddens_red_arg_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_Parser_withForbiddens___redArg___lam__0" / 2;
-    }
-}
-slean_version::if_lt_4_34! {
-    /// spec 036 FR4: `withForbiddens` was introduced in v4.34. v4.33's context has one
-    /// `forbiddenTk?`, which `withForbiddens tks` sets to `tks[0]?`: `withForbidden tks[0]`'s
-    /// closure (`withoutForbidden`'s without a token), closures of compiled code, so that an
-    /// environment holding the parsers can be compacted (`--incr-header-save`).
-    pub fn with_forbiddens_red_arg_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure {
-        use lean_obj::Value as _;
-        match lean_obj::LArray::<lean_obj::LString>::from_obj(a0).get(0).cloned() {
-            Some(tk) => with_forbidden_lam_0_pap(tk.into_obj()),
-            None => without_forbidden_lam_0_pap(),
-        }
-    }
+lean_obj::import! {
+    pub pap fn with_forbiddens_red_arg_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Parser_withForbiddens___redArg___lam__0" / 2;
 }
 
 lean_obj::import! {

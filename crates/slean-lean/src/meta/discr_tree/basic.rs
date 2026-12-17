@@ -90,10 +90,7 @@ fn create_nodes(keys: &LArray<Key>, v: &Obj, i: usize) -> Trie<Obj> {
     // v4.37: `.suffix keys i v`, one node for the whole tail. `getMatch` takes the subterm at a
     // star key of a suffix without computing the subterm's key (`matchesSuffix`), so the trie's
     // shape decides which keys a lookup computes, as well as what it finds.
-    slean_version::if_else_ge_4_37!({{
-        use lean_types::lean::meta::discr_tree::types::TrieApi as _;
-        Trie::suffix(keys.clone(), lean_obj::Nat::small(i), v.clone())
-    }} else {{
+    {
         let mut t =
             lean_types::compat::discr_trie_node(LArray::from_vec(vec![v.clone()]), LArray::new());
         for j in (i..keys.len()).rev() {
@@ -103,7 +100,7 @@ fn create_nodes(keys: &LArray<Key>, v: &Obj, i: usize) -> Trie<Obj> {
             );
         }
         t
-    }})
+    }
 }
 
 /// `Name.quickLt a b`: lean-containers' `quickCmp` directly (the same function slean-data's

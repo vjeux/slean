@@ -805,14 +805,6 @@ fn mk_by_cases_subgoal(
     })
 }
 
-slean_version::if_lt_4_35! {
-    lean_obj::import! {
-        /// `Lean.MVarId.byCases`: v4.33/v4.34's compiled original (`assert` + `intro1` + `cases` there),
-        /// spec 036.
-        fn by_cases_v433(m: &mut MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, p1: lean_types::lean::expr::Expr, h_name2: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Prod<ByCasesSubgoal, ByCasesSubgoal>, lean_types::lean::exception::Exception> = "l_Lean_MVarId_byCases"(mvar_id0, p1, h_name2, m..4);
-    }
-}
-
 /// `mvarId.byCases p hName`: the goal split on `h : p` and `h : ¬p` (`Classical.byCases`).
 #[allow(unreachable_code)]
 pub fn by_cases(
@@ -822,10 +814,7 @@ pub fn by_cases(
     h_name: &Name,
 ) -> MetaResult<(ByCasesSubgoal, ByCasesSubgoal)> {
     // spec 036 FR4: held on <= v4.34 (it differs there): Rust callers reach the compiled original.
-    slean_version::if_lt_4_35! {
-        let r = by_cases_v433(m, mvar_id.clone(), p, h_name.clone())?;
-        return Ok((r.fst().clone(), r.snd().clone()));
-    }
+
     m.with_mvar_context(mvar_id, |m| {
         let goal_type = get_type(m, mvar_id)?;
         let goal_tag = get_tag(m, mvar_id)?;
@@ -856,14 +845,6 @@ pub fn by_cases(
     })
 }
 
-slean_version::if_lt_4_35! {
-    lean_obj::import! {
-        /// `Lean.MVarId.byCasesDec`: v4.33/v4.34's compiled original (`assert` + `intro1` + `cases` there),
-        /// spec 036.
-        fn by_cases_dec_v433(m: &mut MetaM<'_>, mvar_id0: lean_types::lean::expr::MVarId, p1: lean_types::lean::expr::Expr, dec2: lean_types::lean::expr::Expr, h_name3: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Prod<ByCasesSubgoal, ByCasesSubgoal>, lean_types::lean::exception::Exception> = "l_Lean_MVarId_byCasesDec"(mvar_id0, p1, dec2, h_name3, m..4);
-    }
-}
-
 /// `mvarId.byCasesDec p dec hName`: the goal split on `h : p` and `h : ¬p` (`dite`).
 #[allow(unreachable_code)]
 pub fn by_cases_dec(
@@ -874,10 +855,7 @@ pub fn by_cases_dec(
     h_name: &Name,
 ) -> MetaResult<(ByCasesSubgoal, ByCasesSubgoal)> {
     // spec 036 FR4: held on <= v4.34 (it differs there): Rust callers reach the compiled original.
-    slean_version::if_lt_4_35! {
-        let r = by_cases_dec_v433(m, mvar_id.clone(), p, dec, h_name.clone())?;
-        return Ok((r.fst().clone(), r.snd().clone()));
-    }
+
     m.with_mvar_context(mvar_id, |m| {
         let goal_type = get_type(m, mvar_id)?;
         let goal_tag = get_tag(m, mvar_id)?;

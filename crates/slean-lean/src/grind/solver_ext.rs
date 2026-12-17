@@ -15,9 +15,9 @@ use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::types::{
     ENode, ParentSet, SolverExtension, SolverTerms, SolverTermsView,
 };
-slean_version::if_ge_4_36! {
-    use lean_types::lean::meta::tactic::grind::types::ToProcessElement;
-}
+
+use lean_types::lean::meta::tactic::grind::types::ToProcessElement;
+
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_types::monad::GoalM;
@@ -27,7 +27,6 @@ name! {
     EQ = "Eq",
 }
 
-slean_version::if_ge_4_36! {
 fn push_to_process(g: &mut GoalM<'_>, el: ToProcessElement) {
     crate::grind::goal_types::modify_goal_state(g, |gsm| {
         gsm.modify_field(
@@ -41,7 +40,6 @@ fn push_to_process(g: &mut GoalM<'_>, el: ToProcessElement) {
             },
         )
     });
-}
 }
 
 /// `withSolverTermsOf id lhs rhs k` (private): `k` on the solver's terms of the two classes.
@@ -93,19 +91,11 @@ pub(crate) fn with_solver_terms_of(
 #[allow(unreachable_code)]
 pub fn push_solver_diseq_of(g: &mut GoalM<'_>, id: &Nat, lhs: &Expr, rhs: &Expr) -> Res<()> {
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-    slean_version::if_ge_4_37! {
-        return crate::grind::solvers_v437::push_solver_diseq_of(g, id, lhs, rhs);
-    }
+
     let id2 = id.clone();
     with_solver_terms_of(g, id, lhs, rhs, move |g, l, r| {
-        slean_version::if_else_ge_4_36!({
-            {
-                push_to_process(g, ToProcessElement::solver_diseq(id2, l, r));
-                Ok(())
-            }
-        } else {
-            crate::grind::types_solvers::solvers_new_diseq(g, &id2, l, r)
-        })
+        push_to_process(g, ToProcessElement::solver_diseq(id2, l, r));
+        Ok(())
     })
 }
 
@@ -147,14 +137,12 @@ fn mark_go(
         } => {
             if solver_id == id {
                 if !root.heq_proofs() || has_same_type(meta(g), e.clone(), e2.clone())? {
-                    slean_version::if_else_ge_4_36!({
+                    {
                         push_to_process(
                             g,
                             ToProcessElement::solver_eq(id.clone(), e.clone(), e2.clone()),
                         );
-                    } else {
-                        crate::grind::types_solvers::solvers_new_eq(g, id, e.clone(), e2.clone())?;
-                    });
+                    }
                 }
                 return Ok(s_terms.clone());
             }
@@ -180,9 +168,7 @@ pub fn solver_extension_mark_term(
     e: Expr,
 ) -> Res<()> {
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-    slean_version::if_ge_4_37! {
-        return crate::grind::solvers_v437::mark_term(g, ext, e);
-    }
+
     let root = get_root_enode(g, &e)?;
     let id = ext.id().clone();
     let new_terms = mark_go(g, &root, &id, &e, root.s_terms())?;

@@ -86,28 +86,44 @@ fn str_lit_kind() -> Name {
 }
 
 pub(crate) fn verso_text_kind() -> Name {
-    slean_version::if_else_ge_4_36!({ crate::lean_globals::lean::doc_string::syntax::VERSO_TEXT_KIND.get().clone() } else { str_lit_kind() })
+    crate::lean_globals::lean::doc_string::syntax::VERSO_TEXT_KIND
+        .get()
+        .clone()
 }
 pub(crate) fn verso_code_kind() -> Name {
-    slean_version::if_else_ge_4_36!({ crate::lean_globals::lean::doc_string::syntax::VERSO_CODE_KIND.get().clone() } else { str_lit_kind() })
+    crate::lean_globals::lean::doc_string::syntax::VERSO_CODE_KIND
+        .get()
+        .clone()
 }
 pub(crate) fn verso_code_line_kind() -> Name {
-    slean_version::if_else_ge_4_36!({ crate::lean_globals::lean::doc_string::syntax::VERSO_CODE_LINE_KIND.get().clone() } else { str_lit_kind() })
+    crate::lean_globals::lean::doc_string::syntax::VERSO_CODE_LINE_KIND
+        .get()
+        .clone()
 }
 pub(crate) fn verso_code_block_kind() -> Name {
-    slean_version::if_else_ge_4_36!({ crate::lean_globals::lean::doc_string::syntax::VERSO_CODE_BLOCK_KIND.get().clone() } else { str_lit_kind() })
+    crate::lean_globals::lean::doc_string::syntax::VERSO_CODE_BLOCK_KIND
+        .get()
+        .clone()
 }
 pub(crate) fn verso_ref_kind() -> Name {
-    slean_version::if_else_ge_4_36!({ crate::lean_globals::lean::doc_string::syntax::VERSO_REF_KIND.get().clone() } else { str_lit_kind() })
+    crate::lean_globals::lean::doc_string::syntax::VERSO_REF_KIND
+        .get()
+        .clone()
 }
 pub(crate) fn verso_link_url_kind() -> Name {
-    slean_version::if_else_ge_4_36!({ crate::lean_globals::lean::doc_string::syntax::VERSO_LINK_URL_KIND.get().clone() } else { str_lit_kind() })
+    crate::lean_globals::lean::doc_string::syntax::VERSO_LINK_URL_KIND
+        .get()
+        .clone()
 }
 pub(crate) fn verso_link_ref_url_kind() -> Name {
-    slean_version::if_else_ge_4_36!({ crate::lean_globals::lean::doc_string::syntax::VERSO_LINK_REF_URL_KIND.get().clone() } else { str_lit_kind() })
+    crate::lean_globals::lean::doc_string::syntax::VERSO_LINK_REF_URL_KIND
+        .get()
+        .clone()
 }
 pub(crate) fn verso_image_alt_kind() -> Name {
-    slean_version::if_else_ge_4_36!({ crate::lean_globals::lean::doc_string::syntax::VERSO_IMAGE_ALT_KIND.get().clone() } else { str_lit_kind() })
+    crate::lean_globals::lean::doc_string::syntax::VERSO_IMAGE_ALT_KIND
+        .get()
+        .clone()
 }
 
 fn lit(kind: &Name, s: &TSyntax) -> String {
@@ -270,19 +286,12 @@ pub mod kind_entries {
     }
     /// `VersoDocument.view`: `getVersoBlocks`.
     pub fn verso_document_view(doc: &TSyntax) -> LArray<Syntax> {
-        slean_version::if_else_ge_4_36!({
-            crate::parser::safe::doc_constants::get_verso_blocks(doc)
-        } else {
-            lean_calls::init::prelude::get_args(doc.raw())
-        })
+        crate::parser::safe::doc_constants::get_verso_blocks(doc)
     }
     /// `VersoDelimiter.view`: `getVersoDelimiter`.
     pub fn verso_delimiter_view(delim: &TSyntax) -> LString {
         let _ = delim;
-        slean_version::if_else_ge_4_36!({
-            crate::parser::safe::doc_constants::get_verso_delimiter(delim)
-        } else {
-            LString::new("")
-        })
+
+        crate::parser::safe::doc_constants::get_verso_delimiter(delim)
     }
 }

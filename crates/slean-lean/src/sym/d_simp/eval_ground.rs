@@ -237,11 +237,7 @@ pub(crate) enum Val {
 /// `BitVec.ofNatClamp w n`: `n` capped at `2^w - 1` (v4.34+'s compiled function; v4.33 has no
 /// `BitVec.ofNatClamp`, and DSimp is held there, spec 036).
 pub(crate) fn of_nat_clamp_compat(w: &Nat, a: &Nat) -> lean_types::init::prelude::BitVec {
-    slean_version::if_else_ge_4_34!({ bva::of_nat_clamp(w, a) } else {{
-        let cap = Nat::small(1).shiftl(w).sub(&Nat::small(1));
-        let v = if a < &cap { a.clone() } else { cap };
-        lean_obj::Value::from_obj(lean_obj::Value::into_obj(v))
-    }})
+    bva::of_nat_clamp(w, a)
 }
 
 fn nat_bits(n: &Nat, bits: u32) -> u64 {
@@ -601,20 +597,7 @@ pub(crate) fn bv_clz(
     w: &Nat,
     x: &lean_types::init::prelude::BitVec,
 ) -> lean_types::init::prelude::BitVec {
-    slean_version::if_else_ge_4_37!({{
-        let v: Nat = lean_obj::Value::from_obj(lean_obj::Value::as_obj(x).clone());
-        let bits = match v.limbs() {
-            Some(l) => {
-                let top = *l.last().expect("a big number has limbs");
-                64 * (l.len() as u64 - 1) + u64::from(64 - top.leading_zeros())
-            }
-            None => u64::from(64 - v.to_u64().expect("a small number").leading_zeros()),
-        };
-        let r = if bits == 0 { w.clone() } else { w.sub(&Nat::from_u64(bits)) };
-        lean_obj::Value::from_obj(lean_obj::Value::into_obj(r))
-    }} else {
-        slean_init::arith::init::data::bit_vec::basic::clz(w, x)
-    })
+    slean_init::arith::init::data::bit_vec::basic::clz(w, x)
 }
 
 /// `Nat.shiftLeft a s` (`@[extern "lean_nat_shiftl"]`: the runtime's).
@@ -1299,21 +1282,19 @@ pub fn eval_bne(d: &mut DSimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<DRe
 /// `isSafeBitVecWidth w` (Lean/Util/SafeExponentiation.lean, v4.37): `w < UInt32.size`. v4.36 has no
 /// such guard (spec 036 FR4).
 fn safe_width(w: &Nat) -> bool {
-    slean_version::if_else_ge_4_37!({ w < &Nat::small(1usize << 32) } else {{
+    {
         let _ = w;
         true
-    }})
+    }
 }
 
 /// `isSafeShiftLeft a n maxShift` (v4.37): `a == 0 || (n ≤ maxShift && n < UInt32.size)`; v4.36 has
 /// no such guard (spec 036 FR4).
 fn safe_shift_left(a: &Nat, n: &Nat, max_shift: &Nat) -> bool {
-    slean_version::if_else_ge_4_37!({
-        a.is_zero() || (n <= max_shift && n < &Nat::small(1usize << 32))
-    } else {{
+    {
         let _ = (a, n, max_shift);
         true
-    }})
+    }
 }
 
 /// `isSafeShiftLeftLits maxShiftLeft α β a b` (v4.37): `false` when `a <<< b` on literals is not safe
@@ -1658,10 +1639,10 @@ fn max_exponent(config: &lean_types::lean::meta::sym::d_simp::eval_ground::EvalS
 fn max_shift_left(
     config: &lean_types::lean::meta::sym::d_simp::eval_ground::EvalStepConfig,
 ) -> Nat {
-    slean_version::if_else_ge_4_37!({ config.max_shift_left().clone() } else {{
+    {
         let _ = config;
         Nat::small(65536)
-    }})
+    }
 }
 
 /// The `n`th argument of an application of `name` to `arity` arguments (`match_expr`).
@@ -1898,25 +1879,14 @@ pub fn eval_ground(
 
 // ----- C entries (the compiled signatures' argument forms)
 
-slean_version::if_else_ge_4_37!({
-    /// `evalGround config e`; v4.37's entry borrows `e` (spec 036 FR4).
-    pub fn entry_eval_ground(
-        d: &mut DSimpM<'_>,
-        config: &lean_types::lean::meta::sym::d_simp::eval_ground::EvalStepConfig,
-        e: &Expr,
-    ) -> Res<DResult> {
-        eval_ground(d, config, e.clone())
-    }
-} else {
-    /// `evalGround config e`.
-    pub fn entry_eval_ground(
-        d: &mut DSimpM<'_>,
-        config: &lean_types::lean::meta::sym::d_simp::eval_ground::EvalStepConfig,
-        e: Expr,
-    ) -> Res<DResult> {
-        eval_ground(d, config, e)
-    }
-});
+/// `evalGround config e`.
+pub fn entry_eval_ground(
+    d: &mut DSimpM<'_>,
+    config: &lean_types::lean::meta::sym::d_simp::eval_ground::EvalStepConfig,
+    e: Expr,
+) -> Res<DResult> {
+    eval_ground(d, config, e)
+}
 
 /// `skipIfUnchanged e result`.
 pub fn entry_skip_if_unchanged(e: &Expr, result: &DResult) -> DResult {

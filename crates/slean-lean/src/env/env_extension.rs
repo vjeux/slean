@@ -184,24 +184,14 @@ pub fn simple_get_entries(
     environment: LeanEnvironment,
     mode: &AsyncMode,
 ) -> List<Obj> {
-    let s = slean_version::if_else_ge_4_36!({
-        env::get_state(
-            Inhabited::mk(simple_default(inst)),
-            simple(ext),
-            environment,
-            mode,
-            Name::anonymous(),
-            false,
-        )
-    } else {
-        env::get_state( // lean-calls: spec 036 FR4 (v4.35 5-arg arity)
-            Inhabited::mk(simple_default(inst)),
-            simple(ext),
-            environment,
-            mode,
-            Name::anonymous(),
-        )
-    });
+    let s = env::get_state(
+        Inhabited::mk(simple_default(inst)),
+        simple(ext),
+        environment,
+        mode,
+        Name::anonymous(),
+        false,
+    );
     s.fst().clone()
 }
 
@@ -320,42 +310,32 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
     if crate::env::environment::module_idx_for(&environment, &decl).is_some() {
         // `assert!`: the panic's value (`env`) is the result.
         // (`assert!`'s message is its source text up to the next term: v4.36 adds a comment.)
-        return slean_version::if_else_ge_4_36!({
-            panic_env(
-                environment,
-                "Lean.TagDeclarationExtension.tag",
-                120,
-                4,
-                "assertion violation: env.getModuleIdxFor? declName |>.isNone -- See comment at `TagDeclarationExtension`\n    -- Only the state visible on this branch, as in `MapDeclarationExtension.insert`: a tag added on\n    -- the still-running branch of `declName` is missed, which only costs a superfluous log entry.\n    ",
-            )
-        } else {
-            panic_env(
-                environment,
-                "Lean.TagDeclarationExtension.tag",
-                115,
-                4,
-                "assertion violation: env.getModuleIdxFor? declName |>.isNone -- See comment at `TagDeclarationExtension`\n    ",
-            )
-        });
+        return panic_env(
+            environment,
+            "Lean.TagDeclarationExtension.tag",
+            120,
+            4,
+            "assertion violation: env.getModuleIdxFor? declName |>.isNone -- See comment at `TagDeclarationExtension`\n    -- Only the state visible on this branch, as in `MapDeclarationExtension.insert`: a tag added on\n    -- the still-running branch of `declName` is missed, which only costs a superfluous log entry.\n    ",
+        );
     }
     let pext = Simple::from_obj(ext);
     read_key(&pext, &decl);
     // v4.36: a declaration tagged already on this branch is not tagged again; up to v4.35 its entry
     // is added again (and exported twice).
-    slean_version::if_ge_4_36! {
-        let s = get_state_unrecorded(
-            tag_default,
-            &pext,
-            &environment,
-            &AsyncMode::local(),
-            &Name::anonymous(),
-        );
-        let present = TreeSet::<Name>::cast_ref(s.snd()).contains(quick_cmp, &decl);
-        drop(s);
-        if present {
-            return environment;
-        }
+
+    let s = get_state_unrecorded(
+        tag_default,
+        &pext,
+        &environment,
+        &AsyncMode::local(),
+        &Name::anonymous(),
+    );
+    let present = TreeSet::<Name>::cast_ref(s.snd()).contains(quick_cmp, &decl);
+    drop(s);
+    if present {
+        return environment;
     }
+
     // `ext.addEntry (asyncDecl := declName) (log := .decl declName) env declName`
     write_key(&pext, &decl, decl.obj());
     let mode = pext.to_env_extension().async_mode().clone();
@@ -465,18 +445,14 @@ pub fn map_insert(
     let mode = pext.to_env_extension().async_mode().clone();
     let entry = Prod::new(decl.clone(), val);
     slean_record::unrecorded(|| {
-        slean_version::if_else_ge_4_36!({
-            crate::env::environment::add_entry(
-                ::lean_obj::retype(pext),
-                environment,
-                ::lean_obj::retype(entry),
-                &mode,
-                decl.clone(),
-                write_log_decl(decl),
-            )
-        } else {
-            env::add_entry(pext, environment, entry, &mode, decl) // lean-calls: spec 036 FR4 (v4.35 5-arg arity)
-        })
+        crate::env::environment::add_entry(
+            ::lean_obj::retype(pext),
+            environment,
+            ::lean_obj::retype(entry),
+            &mode,
+            decl.clone(),
+            write_log_decl(decl),
+        )
     })
 }
 
@@ -748,7 +724,7 @@ pub fn register_simple_persistent_env_extension(
         None => lean_types::Option::none(),
         Some(r) => lean_types::Option::some(rspe_replay_lam_pap(r.clone()).into_obj()),
     };
-    let log_writes = slean_version::if_else_ge_4_36!({ descr.log_writes() } else { false });
+    let log_writes = descr.log_writes();
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         descr.name().clone(),
         mk_initial.into_obj(),

@@ -31,40 +31,12 @@ lean_obj::import! {
 }
 
 fn parse_verso_doc_string(doc: TSyntax) -> lean_obj::closure::Closure {
-    slean_version::if_else_ge_4_36!({
-        {
-            lean_obj::import! {
-                pap fn p(doc: TSyntax) -> lean_obj::closure::Closure = "l_Lean_parseVersoDocString___boxed" / 4;
-            }
-            p(doc)
+    {
+        lean_obj::import! {
+            pap fn p(doc: TSyntax) -> lean_obj::closure::Closure = "l_Lean_parseVersoDocString___boxed" / 4;
         }
-    } else {
-        {
-            lean_obj::import! {
-                fn p(
-                    x1: Obj,
-                    x2: Obj,
-                    x3: Obj,
-                    x4: Obj,
-                    x5: Obj,
-                    x6: Obj,
-                    x7: Obj,
-                    doc: TSyntax,
-                ) -> Obj = "l_Lean_parseVersoDocString___redArg";
-            }
-            let z = Obj::boxed(0);
-            lean_obj::closure::Closure::from_obj(p(
-                z.clone(),
-                z.clone(),
-                z.clone(),
-                z.clone(),
-                z.clone(),
-                z.clone(),
-                z,
-                doc,
-            ))
-        }
-    })
+        p(doc)
+    }
 }
 
 /// `docCommentMarkdown doc`: the text of a documentation comment as Markdown. A Verso comment is
@@ -81,11 +53,8 @@ fn doc_comment_markdown(c: &mut CommandM<'_>, doc: TSyntax) -> MetaResult<LStrin
     let Some(blocks) = parsed.get() else {
         return Ok(LString::new(""));
     };
-    let blocks = slean_version::if_else_ge_4_36!({
-        lean_obj::Value::into_obj(crate::parser::safe::doc_constants::get_verso_blocks(blocks))
-    } else {
-        lean_calls::init::prelude::get_args(Syntax::cast_ref(blocks.as_obj())).into_obj()
-    });
+    let blocks =
+        lean_obj::Value::into_obj(crate::parser::safe::doc_constants::get_verso_blocks(blocks));
     let act = exec_for_module(Obj::boxed(0), elab_blocks(blocks).into_obj(), Obj::boxed(0));
     let r: lean_types::Prod<lean_types::Prod<Obj, Obj>, Obj> =
         ::lean_obj::retype(crate::elab::command::lift_term_elab_m(c, act.into_obj())?);
@@ -427,14 +396,10 @@ fn show_parser_name(c: &mut CommandM<'_>, firsts: &Obj, n: &Name) -> MetaResult<
     let env = env(c);
     // v4.37's `Environment.constants` is no longer an `SMap` (spec 036 FR4): `env.find?` without
     // realizing, which finds the same declarations.
-    let found = slean_version::if_else_ge_4_37!({
-        crate::env::environment::find(&env, n, true)
-    } else {
-        {
-            let consts = crate::env::environment::constants(env.clone());
-            lean_containers::SMapExt::find_prime(&consts, n).cloned()
-        }
-    });
+    let found = {
+        let consts = crate::env::environment::constants(env.clone());
+        lean_containers::SMapExt::find_prime(&consts, n).cloned()
+    };
     let params: lean_types::List<Level> = match found.as_ref() {
         Some(ci) => lean_types::List::from_vec(
             crate::data::vocab::declaration::level_params(ci)

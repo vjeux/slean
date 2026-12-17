@@ -678,7 +678,8 @@ pub fn lean_lib_rec_build_shared(
                     }
                     // spec 031 FR18: an archive's library is never built from its C, linked or
                     // loaded; this library, which needs its native code, is never loaded either.
-                    if crate::build::package::from_archive(&crate::config::module::module_pkg(imp)) {
+                    if crate::build::package::from_archive(&crate::config::module::module_pkg(imp))
+                    {
                         crate::build::module_imports::note_needs_archived(
                             &crate::config::lean_lib::shared_lib_file(lib.clone()),
                         );

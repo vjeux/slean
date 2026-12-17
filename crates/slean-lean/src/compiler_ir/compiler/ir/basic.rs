@@ -484,32 +484,24 @@ pub fn mk_index_set(idx: Nat) -> TreeSet<Nat> {
     TreeSet::<Nat>::empty().insert(index_cmp, idx)
 }
 
-type LocalContext = slean_version::if_else_ge_4_36!({
-    lean_types::lean::compiler::ir::basic::LocalContext
-} else {
-    TreeMap<Nat, LocalContextEntry>
-});
-type JpCheckArg<'a> = slean_version::if_else_ge_4_36!({ &'a JoinPointId } else { &'a Nat });
-type VarCheckArg<'a> = slean_version::if_else_ge_4_36!({ &'a VarId } else { &'a Nat });
+type LocalContext = lean_types::lean::compiler::ir::basic::LocalContext;
+type JpCheckArg<'a> = &'a JoinPointId;
+type VarCheckArg<'a> = &'a VarId;
 
 #[allow(dead_code)]
 type JpEntry = Prod<LArray<Param>, FnBody>;
 
 /// `Lean.IR.LocalContext.addLocal`.
 pub fn local_context_add_local(ctx: LocalContext, x: VarId, t: IRType, v: Expr) -> LocalContext {
-    slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
-            let vars = ctx.vars().clone();
-            ctx.with_vars(vars.insert(
-                index_cmp,
-                var_idx(&x).clone(),
-                LocalContextEntry::local_var(t, v),
-            ))
-        }
-    } else {
-        ctx.insert(index_cmp, var_idx(&x).clone(), LocalContextEntry::local_var(t, v))
-    })
+    {
+        use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
+        let vars = ctx.vars().clone();
+        ctx.with_vars(vars.insert(
+            index_cmp,
+            var_idx(&x).clone(),
+            LocalContextEntry::local_var(t, v),
+        ))
+    }
 }
 
 /// `Lean.IR.LocalContext.addJP`.
@@ -519,32 +511,24 @@ pub fn local_context_add_jp(
     xs: LArray<Param>,
     b: FnBody,
 ) -> LocalContext {
-    slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
-            let jps = ctx.jps().clone();
-            ctx.with_jps(jps.insert(index_cmp, jp_idx(&j).clone(), Prod::new(xs, b)))
-        }
-    } else {
-        ctx.insert(index_cmp, jp_idx(&j).clone(), LocalContextEntry::join_point(xs, b))
-    })
+    {
+        use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
+        let jps = ctx.jps().clone();
+        ctx.with_jps(jps.insert(index_cmp, jp_idx(&j).clone(), Prod::new(xs, b)))
+    }
 }
 
 /// `Lean.IR.LocalContext.addParam`.
 pub fn local_context_add_param(ctx: LocalContext, p: &Param) -> LocalContext {
-    slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
-            let vars = ctx.vars().clone();
-            ctx.with_vars(vars.insert(
-                index_cmp,
-                var_idx(p.x()).clone(),
-                LocalContextEntry::param(p.ty().clone()),
-            ))
-        }
-    } else {
-        ctx.insert(index_cmp, var_idx(p.x()).clone(), LocalContextEntry::param(p.ty().clone()))
-    })
+    {
+        use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
+        let vars = ctx.vars().clone();
+        ctx.with_vars(vars.insert(
+            index_cmp,
+            var_idx(p.x()).clone(),
+            LocalContextEntry::param(p.ty().clone()),
+        ))
+    }
 }
 
 /// `Lean.IR.LocalContext.addParam` (owned parameter).
@@ -559,71 +543,46 @@ pub fn local_context_add_params(ctx: LocalContext, ps: &LArray<Param>) -> LocalC
 
 /// `Lean.IR.LocalContext.isJP`.
 pub fn local_context_is_jp(ctx: &LocalContext, j: JpCheckArg<'_>) -> bool {
-    slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
-            ctx.jps().contains(index_cmp, jp_idx(j))
-        }
-    } else {
-        matches!(
-            ctx.get(index_cmp, j).map(|e| e.view()),
-            Some(LocalContextEntryView::JoinPoint { .. })
-        )
-    })
+    {
+        use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
+        ctx.jps().contains(index_cmp, jp_idx(j))
+    }
 }
 
 /// `Lean.IR.LocalContext.getJPBody`.
 pub fn local_context_get_jp_body(ctx: &LocalContext, j: &JoinPointId) -> LOption<FnBody> {
-    slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
-            LOption::from_option(
-                TreeMap::<Nat, JpEntry>::cast_ref(ctx.jps().as_obj())
-                    .get(index_cmp, jp_idx(j))
-                    .map(|e| e.snd().clone()),
-            )
-        }
-    } else {
-        LOption::from_option(match ctx.get(index_cmp, jp_idx(j)).map(|e| e.view()) {
-            Some(LocalContextEntryView::JoinPoint { a1, .. }) => Some(a1.clone()),
-            _ => None,
-        })
-    })
+    {
+        use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
+        LOption::from_option(
+            TreeMap::<Nat, JpEntry>::cast_ref(ctx.jps().as_obj())
+                .get(index_cmp, jp_idx(j))
+                .map(|e| e.snd().clone()),
+        )
+    }
 }
 
 /// `Lean.IR.LocalContext.getJPParams`.
 pub fn local_context_get_jp_params(ctx: &LocalContext, j: &JoinPointId) -> LOption<LArray<Param>> {
-    slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
-            LOption::from_option(
-                TreeMap::<Nat, JpEntry>::cast_ref(ctx.jps().as_obj())
-                    .get(index_cmp, jp_idx(j))
-                    .map(|e| e.fst().clone()),
-            )
-        }
-    } else {
-        LOption::from_option(match ctx.get(index_cmp, jp_idx(j)).map(|e| e.view()) {
-            Some(LocalContextEntryView::JoinPoint { a0, .. }) => Some(a0.clone()),
-            _ => None,
-        })
-    })
+    {
+        use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
+        LOption::from_option(
+            TreeMap::<Nat, JpEntry>::cast_ref(ctx.jps().as_obj())
+                .get(index_cmp, jp_idx(j))
+                .map(|e| e.fst().clone()),
+        )
+    }
 }
 
 fn var_entry<'a>(ctx: &'a LocalContext, x: &Nat) -> Option<&'a LocalContextEntry> {
-    slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
-            ctx.vars().get(index_cmp, x)
-        }
-    } else {
-        ctx.get(index_cmp, x)
-    })
+    {
+        use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
+        ctx.vars().get(index_cmp, x)
+    }
 }
 
 /// `Lean.IR.LocalContext.isParam`.
 pub fn local_context_is_param(ctx: &LocalContext, x: VarCheckArg<'_>) -> bool {
-    let idx: &Nat = slean_version::if_else_ge_4_36!({ var_idx(x) } else { x });
+    let idx: &Nat = var_idx(x);
     matches!(
         var_entry(ctx, idx).map(|e| e.view()),
         Some(LocalContextEntryView::Param { .. })
@@ -632,7 +591,7 @@ pub fn local_context_is_param(ctx: &LocalContext, x: VarCheckArg<'_>) -> bool {
 
 /// `Lean.IR.LocalContext.isLocalVar`.
 pub fn local_context_is_local_var(ctx: &LocalContext, x: VarCheckArg<'_>) -> bool {
-    let idx: &Nat = slean_version::if_else_ge_4_36!({ var_idx(x) } else { x });
+    let idx: &Nat = var_idx(x);
     matches!(
         var_entry(ctx, idx).map(|e| e.view()),
         Some(LocalContextEntryView::LocalVar { .. })
@@ -641,15 +600,11 @@ pub fn local_context_is_local_var(ctx: &LocalContext, x: VarCheckArg<'_>) -> boo
 
 /// `Lean.IR.LocalContext.eraseJoinPointDecl`.
 pub fn local_context_erase_join_point_decl(ctx: LocalContext, j: &JoinPointId) -> LocalContext {
-    slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
-            let jps = ctx.jps().clone();
-            ctx.with_jps(jps.erase(index_cmp, jp_idx(j)))
-        }
-    } else {
-        ctx.erase(index_cmp, jp_idx(j))
-    })
+    {
+        use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
+        let jps = ctx.jps().clone();
+        ctx.with_jps(jps.erase(index_cmp, jp_idx(j)))
+    }
 }
 
 /// `Lean.IR.LocalContext.getType`, borrowed.

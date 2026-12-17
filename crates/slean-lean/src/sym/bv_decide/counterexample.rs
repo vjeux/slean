@@ -352,14 +352,16 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
             return Ok((args[0].clone(), int_to_expr("ISize", &to_int(&w, &n))));
         }
     }
-    slean_version::if_ge_4_36! {
+
     if let ExprView::App { r#fn, arg } = var.view()
         && let ExprView::Const { decl_name, us } = r#fn.view()
     {
         let env = m.inner().env().clone();
-        if let Some(p) =
-            crate::sym::bv_decide::normalize::enums::entry_enum_to_bit_vec_type_q(env, decl_name.clone())
-                .get()
+        if let Some(p) = crate::sym::bv_decide::normalize::enums::entry_enum_to_bit_vec_type_q(
+            env,
+            decl_name.clone(),
+        )
+        .get()
         {
             let p = p.clone();
             let info = crate::core::rt::monad_env::get_const_info(m, p.clone())?;
@@ -368,10 +370,12 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
                 crate::sym::sym_m::lean_panic(
                     "PANIC at _private.Lean.Meta.Tactic.BVDecide.Counterexample.0.Lean.Meta.Tactic.BVDecide.DiagnosisM.diagnose.transformEquation Lean.Meta.Tactic.BVDecide.Counterexample:243:61: unreachable code has been reached",
                 );
-                return Err(crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
-                    .get()
-                    .default()
-                    .clone());
+                return Err(
+                    crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+                        .get()
+                        .default()
+                        .clone(),
+                );
             };
             let ctors: Vec<Name> = val.ctors().iter().cloned().collect();
             let i = n.to_u64().map_or(usize::MAX, |v| v as usize);
@@ -387,7 +391,7 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
             return Ok((arg.clone(), Expr::r#const(ctor, us.clone())));
         }
     }
-    }
+
     let _ = m;
     Ok((var.clone(), bitvec_to_expr(&w, &n)))
 }
@@ -406,12 +410,12 @@ fn diagnose(m: &mut MetaM<'_>, cex: &CounterExample) -> Res<Diagnosis> {
         unused_relevant_hypotheses: HashSet::<Expr>::empty().into_obj(),
         derived_equations: Vec::new(),
     };
-    slean_version::if_ge_4_36! {
-        for fa in cex.function_atoms().iter() {
-            d.function_symbol_set = d.function_symbol_set.insert(fa.clone());
-            d.function_symbols.push(fa.clone());
-        }
+
+    for fa in cex.function_atoms().iter() {
+        d.function_symbol_set = d.function_symbol_set.insert(fa.clone());
+        d.function_symbols.push(fa.clone());
     }
+
     for eq in cex.equations().iter() {
         let (var, value) = transform_equation(m, eq.fst(), eq.snd())?;
         d.derived_equations.push((var.clone(), value));

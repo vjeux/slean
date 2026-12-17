@@ -130,7 +130,7 @@ pub fn theorem_rewrite(d: &mut SimpM<'_>, thm: &Theorem, e: &Expr, dis: &Obj) ->
                                 // v4.33, spec 036).
                                 let mask_v433 = Nat::small(0);
                                 let _ = &mask_v433;
-                                let mask = slean_version::if_else_ge_4_34!({ thm.rhs_var_mask() } else { &mask_v433 });
+                                let mask = thm.rhs_var_mask();
                                 let val = meta(d).instantiate_mvars(proof);
                                 let val =
                                     if slean_init::arith::init::data::nat::bitwise::basic::test_bit(
@@ -227,13 +227,11 @@ pub fn theorems_rewrite(d: &mut SimpM<'_>, thms: &Theorems, dis: &Obj, e: &Expr)
     let cands = crate::sym::simp::theorems::theorems_get_match_with_extra(thms, &mctx, e);
     let (result, any_cd) = rewrite_using(d, &cands, e, dis, false)?;
     if is_rfl(&result) {
-        slean_version::if_ge_4_36! {
-            if !thms.fallback().root().is_empty() {
-                let mctx = meta(d).mctx();
-                let cands =
-                    crate::sym::simp::theorems::theorems_get_fallback_match_with_extra(thms, &mctx, e);
-                return Ok(rewrite_using(d, &cands, e, dis, any_cd)?.0);
-            }
+        if !thms.fallback().root().is_empty() {
+            let mctx = meta(d).mctx();
+            let cands =
+                crate::sym::simp::theorems::theorems_get_fallback_match_with_extra(thms, &mctx, e);
+            return Ok(rewrite_using(d, &cands, e, dis, any_cd)?.0);
         }
     }
     Ok(result)

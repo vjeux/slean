@@ -236,19 +236,16 @@ fn default_persistent_state(inst: &Inhabited<Obj>) -> Inhabited<Obj> {
 /// `env.isRecordingDeps && (if ext.isGenTracked then !genRecorded else !ext.logWrites)`.
 fn unrecorded_read(ext: &EnvExtension<Obj>, env: &LeanEnvironment, gen_recorded: bool) -> bool {
     let _ = (ext, env, gen_recorded);
-    slean_version::if_else_ge_4_36!({
-        {
-            let tracked = ext.gen_idx_q().get().is_some();
-            env.is_recording_deps()
-                && (if tracked {
-                    !gen_recorded
-                } else {
-                    !ext.log_writes()
-                })
-        }
-    } else {
-        false
-    })
+
+    {
+        let tracked = ext.gen_idx_q().get().is_some();
+        env.is_recording_deps()
+            && (if tracked {
+                !gen_recorded
+            } else {
+                !ext.log_writes()
+            })
+    }
 }
 
 /// `EnvExtension.getState` on a borrowed environment, the default built only on the original's
@@ -379,20 +376,12 @@ pub fn modify_state_core(
     };
     let private = env.base().private();
     let idx = ext.idx().to_u64().and_then(|i| usize::try_from(i).ok());
-    let gen_idx: Option<Option<usize>> = slean_version::if_else_ge_4_36!({
-        match ext.gen_idx_q().get() {
-            Some(i) if bump_gen => Some(i.to_u64().and_then(|i| usize::try_from(i).ok())),
-            _ => None,
-        }
-    } else {
-        None
-    });
+    let gen_idx: Option<Option<usize>> = match ext.gen_idx_q().get() {
+        Some(i) if bump_gen => Some(i.to_u64().and_then(|i| usize::try_from(i).ok())),
+        _ => None,
+    };
     let in_range = |i: Option<usize>, n: usize| i.is_some_and(|i| i < n);
-    let gen_in_range = slean_version::if_else_ge_4_36!({
-        gen_idx.is_none_or(|g| in_range(g, private.ext_gens().len()))
-    } else {
-        true
-    });
+    let gen_in_range = gen_idx.is_none_or(|g| in_range(g, private.ext_gens().len()));
     let fast = local && in_range(idx, private.extensions().len()) && gen_in_range;
     if !fast {
         return modify_state_core_slow(ext, env, f, async_mode, async_decl, bump_gen);
@@ -406,23 +395,19 @@ pub fn modify_state_core(
     use lean_types::lean::environment::{KernelEnvironmentApi as _, VisibilityMapApi as _};
     env.update_base(|base| {
         base.update_private(|k| {
-            let k = slean_version::if_else_ge_4_36!({
-                match gen_idx {
-                    Some(g) => k
-                        .update_ext_gens(|mut gens| {
-                            {
-                                let mut gm = gens.make_mut();
-                                let v = gm.take(g);
-                                gm.set(g, v.add(&Nat::small(1)));
-                            }
-                            gens
-                        })
-                        .update_tracked_gen(|t| t.add(&Nat::small(1))),
-                    None => k,
-                }
-            } else {
-                k
-            });
+            let k = match gen_idx {
+                Some(g) => k
+                    .update_ext_gens(|mut gens| {
+                        {
+                            let mut gm = gens.make_mut();
+                            let v = gm.take(g);
+                            gm.set(g, v.add(&Nat::small(1)));
+                        }
+                        gens
+                    })
+                    .update_tracked_gen(|t| t.add(&Nat::small(1))),
+                None => k,
+            };
             k.update_extensions(|mut exts| {
                 {
                     let mut a = exts.make_mut();
@@ -461,38 +446,40 @@ fn modify_state_core_slow(
     };
     let mut env = original.clone();
     let _ = bump_gen;
-    slean_version::if_ge_4_36! {
-        if bump_gen {
-            if let Some(g) = ext.gen_idx_q().get() {
-                // spec 011 FR30: the generations of the extensions registered since the
-                // environment was made, added first
-                if g.to_u64().is_some_and(|g| g as usize >= env.base().private().ext_gens().len()) {
+
+    if bump_gen {
+        if let Some(g) = ext.gen_idx_q().get() {
+            // spec 011 FR30: the generations of the extensions registered since the
+            // environment was made, added first
+            if g.to_u64()
+                .is_some_and(|g| g as usize >= env.base().private().ext_gens().len())
+            {
+                env = env.update_base(|base| {
+                    base.update_private(|k| k.update_ext_gens(ensure_gens_array_size_port))
+                });
+            }
+            let size = env.base().private().ext_gens().len();
+            match g.to_u64().map(|g| g as usize).filter(|&g| g < size) {
+                Some(g) => {
                     env = env.update_base(|base| {
-                        base.update_private(|k| k.update_ext_gens(ensure_gens_array_size_port))
-                    });
-                }
-                let size = env.base().private().ext_gens().len();
-                match g.to_u64().map(|g| g as usize).filter(|&g| g < size) {
-                    Some(g) => {
-                        env = env.update_base(|base| {
-                            base.update_private(|k| {
-                                k.update_ext_gens(|mut gens| {
-                                    {
-                                        let mut gm = gens.make_mut();
-                                        let v = gm.take(g);
-                                        gm.set(g, v.add(&Nat::small(1)));
-                                    }
-                                    gens
-                                })
-                                .update_tracked_gen(|t| t.add(&Nat::small(1)))
+                        base.update_private(|k| {
+                            k.update_ext_gens(|mut gens| {
+                                {
+                                    let mut gm = gens.make_mut();
+                                    let v = gm.take(g);
+                                    gm.set(g, v.add(&Nat::small(1)));
+                                }
+                                gens
                             })
+                            .update_tracked_gen(|t| t.add(&Nat::small(1)))
                         })
-                    }
-                    None => env = panic(1664, 8, INVALID_EXT_MSG),
+                    })
                 }
+                None => env = panic(1664, 8, INVALID_EXT_MSG),
             }
         }
     }
+
     let in_place = |env: LeanEnvironment| {
         env.update_base(|base| {
             base.update_private(|k| {
@@ -576,19 +563,13 @@ pub fn msc_lam_0(ext: &Obj, f: Obj, kenv: Obj) -> Obj {
 }
 
 fn msc_lam_0_pap(ext: Obj, f: Obj) -> Closure {
-    slean_version::if_else_ge_4_36!({
-        {
-            lean_obj::import! {
-                pap fn p(ext: Obj, f: Obj) -> Closure =
-                    "l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore___redArg___lam__0___boxed" / 3;
-            }
-            p(ext, f)
+    {
+        lean_obj::import! {
+            pap fn p(ext: Obj, f: Obj) -> Closure =
+                "l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore___redArg___lam__0___boxed" / 3;
         }
-    } else {
-        Closure::from_fn_with(vec![ext, f], 1, |caps, args| {
-            msc_lam_0(&caps[0], caps[1].clone(), args[0].clone())
-        })
-    })
+        p(ext, f)
+    }
 }
 
 /// `PersistentEnvExtension.addEntry`: records the entry, by content, as the extension's write.
@@ -771,19 +752,16 @@ pub fn register_const_added(env: LeanEnvironment, n: Name) -> LeanEnvironment {
         slean_record::const_added(keyed::name_fp(&n));
     }
     let _ = &n;
-    slean_version::if_else_ge_4_36!({
-        {
-            let gens = NameNatMap::cast_ref(env.const_added_gens());
-            if gens.contains(&n) {
-                return env;
-            }
-            let g = env.const_gen().add(&Nat::small(1));
-            let gens = gens.clone().insert(n, g.clone());
-            env.with_const_added_gens(gens.into_obj()).with_const_gen(g)
+
+    {
+        let gens = NameNatMap::cast_ref(env.const_added_gens());
+        if gens.contains(&n) {
+            return env;
         }
-    } else {
-        env
-    })
+        let g = env.const_gen().add(&Nat::small(1));
+        let gens = gens.clone().insert(n, g.clone());
+        env.with_const_added_gens(gens.into_obj()).with_const_gen(g)
+    }
 }
 
 /// `Environment.find? env n skipRealize`: a read of a local constant's body.
@@ -1121,11 +1099,7 @@ type NameNatMap = PersistentHashMap<Name, Nat>;
 /// the imported map first (imported declarations are never overwritten); v4.37's
 /// `constants.find?`, the current module's map first (a local name would walk a trie path).
 pub fn kernel_find_q(env: KernelEnvironment, n: Name) -> LOption<ConstantInfo> {
-    let c = slean_version::if_else_ge_4_37!({
-        env.constants().find(&n)
-    } else {
-        env.constants().find_prime(&n)
-    });
+    let c = env.constants().find_prime(&n);
     LOption::from_option(c.cloned())
 }
 /// `Kernel.Environment.markQuotInit env` (`lean_environment_mark_quot_init`).
@@ -1454,25 +1428,23 @@ pub fn find_async_core_q(
 
 // ----- The declaration change log (>= v4.36) -----
 
-slean_version::if_ge_4_36! {
-    use lean_types::lean::environment::{DeclChangeLog, DeclChangeLogApi};
+use lean_types::lean::environment::{DeclChangeLog, DeclChangeLogApi};
 
-    /// `DeclChangeLog.push log declName`.
-    pub fn decl_change_log_push(log: DeclChangeLog, n: Name) -> DeclChangeLog {
-        let size = log.size().add(&Nat::small(1));
-        DeclChangeLog::mk(size, List::cons(n, log.entries().clone()))
-    }
-    fn all_since(log: &DeclChangeLog, from_pos: &Nat, p: impl Fn(&Name) -> bool) -> bool {
-        let k = log.size().sub(from_pos).to_u64().unwrap_or(u64::MAX);
-        log.entries().iter().take(k as usize).all(p)
-    }
-    /// `DeclChangeLog.allSince log fromPos p`: `p` holds for the entries logged since `fromPos`.
-    pub fn decl_change_log_all_since(log: DeclChangeLog, from_pos: &Nat, p: Obj) -> bool {
-        let p = Closure::from_obj(p);
-        all_since(&log, from_pos, |d| {
-            p.apply1(d.clone().into_obj()).unbox() == Some(1)
-        })
-    }
+/// `DeclChangeLog.push log declName`.
+pub fn decl_change_log_push(log: DeclChangeLog, n: Name) -> DeclChangeLog {
+    let size = log.size().add(&Nat::small(1));
+    DeclChangeLog::mk(size, List::cons(n, log.entries().clone()))
+}
+fn all_since(log: &DeclChangeLog, from_pos: &Nat, p: impl Fn(&Name) -> bool) -> bool {
+    let k = log.size().sub(from_pos).to_u64().unwrap_or(u64::MAX);
+    log.entries().iter().take(k as usize).all(p)
+}
+/// `DeclChangeLog.allSince log fromPos p`: `p` holds for the entries logged since `fromPos`.
+pub fn decl_change_log_all_since(log: DeclChangeLog, from_pos: &Nat, p: Obj) -> bool {
+    let p = Closure::from_obj(p);
+    all_since(&log, from_pos, |d| {
+        p.apply1(d.clone().into_obj()).unbox() == Some(1)
+    })
 }
 
 // ----- Environment accessors -----
@@ -1483,11 +1455,8 @@ pub(crate) fn header_ref(env: &LeanEnvironment) -> &EnvironmentHeader {
 /// `Environment.trackedGen env`.
 pub fn tracked_gen(env: &LeanEnvironment) -> Nat {
     let _ = env;
-    slean_version::if_else_ge_4_36!({
-        env.base().private().tracked_gen().clone()
-    } else {
-        Nat::small(0)
-    })
+
+    env.base().private().tracked_gen().clone()
 }
 /// `Environment.header env`.
 pub fn header(env: &LeanEnvironment) -> EnvironmentHeader {
@@ -1499,13 +1468,7 @@ pub fn imports(env: &LeanEnvironment) -> LArray<Import> {
 }
 /// `Environment.allImportedModuleNames env`.
 pub fn all_imported_module_names(env: &LeanEnvironment) -> LArray<Name> {
-    slean_version::if_else_ge_4_36!({
-        lean_types::compat::env_header_module_names(header_ref(env))
-    } else {
-        {
-            module_names_memo(header_ref(env))
-        }
-    })
+    lean_types::compat::env_header_module_names(header_ref(env))
 }
 
 /// `header.moduleNames` on <= v4.35, where it is not a field but `header.modules.map (·.module)`:
@@ -1549,14 +1512,11 @@ pub fn set_exporting(env: LeanEnvironment, is_exporting: bool) -> LeanEnvironmen
 }
 fn const_added_gen_u(env: &LeanEnvironment, n: &Name) -> Nat {
     let _ = (env, n);
-    slean_version::if_else_ge_4_36!({
-        NameNatMap::cast_ref(env.const_added_gens())
-            .find(n)
-            .cloned()
-            .unwrap_or_else(|| Nat::small(0))
-    } else {
-        Nat::small(0)
-    })
+
+    NameNatMap::cast_ref(env.const_added_gens())
+        .find(n)
+        .cloned()
+        .unwrap_or_else(|| Nat::small(0))
 }
 /// `Environment.constAddedGen env n`: 0 for constants not added on this branch.
 pub fn const_added_gen(env: &LeanEnvironment, n: &Name) -> Nat {
@@ -1565,78 +1525,62 @@ pub fn const_added_gen(env: &LeanEnvironment, n: &Name) -> Nat {
 /// `Environment.logDeclChange env declName`.
 pub fn log_decl_change(env: LeanEnvironment, n: Name) -> LeanEnvironment {
     let _ = &n;
-    slean_version::if_else_ge_4_36!({
-        {
-            if const_added_gen_u(&env, &n) <= *env.recording_const_gen() {
-                let log = decl_change_log_push(env.decl_change_log().clone(), n);
-                env.with_decl_change_log(log)
-            } else {
-                env
-            }
+
+    {
+        if const_added_gen_u(&env, &n) <= *env.recording_const_gen() {
+            let log = decl_change_log_push(env.decl_change_log().clone(), n);
+            env.with_decl_change_log(log)
+        } else {
+            env
         }
-    } else {
-        env
-    })
+    }
 }
 /// `Environment.checkDeclChangeLog env fromPos baseConstGen`.
 pub fn check_decl_change_log(env: LeanEnvironment, from_pos: &Nat, base_const_gen: Nat) -> bool {
     let _ = (&env, from_pos, &base_const_gen);
-    slean_version::if_else_ge_4_36!({
-        {
-            let log = env.decl_change_log();
-            from_pos <= log.size()
-                && all_since(log, from_pos, |d| {
-                    const_added_gen_u(&env, d) > base_const_gen
-                })
-        }
-    } else {
-        true
-    })
+
+    {
+        let log = env.decl_change_log();
+        from_pos <= log.size()
+            && all_since(log, from_pos, |d| {
+                const_added_gen_u(&env, d) > base_const_gen
+            })
+    }
 }
 /// `Environment.markRecordingStart env`.
 pub fn mark_recording_start(env: LeanEnvironment) -> LeanEnvironment {
-    slean_version::if_else_ge_4_36!({
-        {
-            if env.const_gen() <= env.recording_const_gen() {
-                env
-            } else {
-                let g = env.const_gen().clone();
-                env.with_recording_const_gen(g)
-            }
+    {
+        if env.const_gen() <= env.recording_const_gen() {
+            env
+        } else {
+            let g = env.const_gen().clone();
+            env.with_recording_const_gen(g)
         }
-    } else {
-        env
-    })
+    }
 }
 /// `Environment.raiseRecordingConstGen env gen`.
 pub fn raise_recording_const_gen(env: LeanEnvironment, r#gen: Nat) -> LeanEnvironment {
     let _ = &r#gen;
-    slean_version::if_else_ge_4_36!({
-        {
-            if r#gen <= *env.recording_const_gen() {
-                env
-            } else {
-                env.with_recording_const_gen(r#gen)
-            }
+
+    {
+        if r#gen <= *env.recording_const_gen() {
+            env
+        } else {
+            env.with_recording_const_gen(r#gen)
         }
-    } else {
-        env
-    })
+    }
 }
 /// `Environment.setRecordingDeps env recording`.
 pub fn set_recording_deps(env: LeanEnvironment, recording: bool) -> LeanEnvironment {
     let _ = recording;
-    slean_version::if_else_ge_4_36!({
-        {
-            if env.is_recording_deps() == recording {
-                env
-            } else {
-                env.with_is_recording_deps(recording)
-            }
+
+    {
+        if env.is_recording_deps() == recording {
+            env
+        } else {
+            env.with_is_recording_deps(recording)
         }
-    } else {
-        env
-    })
+    }
 }
 /// `Environment.asyncPrefix? env`.
 pub fn async_prefix_q(env: LeanEnvironment) -> LOption<Name> {
@@ -1664,13 +1608,13 @@ pub fn unlock_async(env: LeanEnvironment) -> LeanEnvironment {
 pub fn constants(env: LeanEnvironment) -> ConstMap {
     env.checked().get().constants().clone()
 }
-slean_version::if_lt_4_37! {
-    /// `Environment.const2ModIdx env`: the kernel's (blocks on `checked`; v4.37 has
-    /// `importedExtraConsts` instead).
-    pub fn const2_mod_idx(env: LeanEnvironment) -> HashMap<Name, Nat> {
-        env.checked().get().const2_mod_idx().clone()
-    }
+
+/// `Environment.const2ModIdx env`: the kernel's (blocks on `checked`; v4.37 has
+/// `importedExtraConsts` instead).
+pub fn const2_mod_idx(env: LeanEnvironment) -> HashMap<Name, Nat> {
+    env.checked().get().const2_mod_idx().clone()
 }
+
 /// `Environment.hasExposedBody env n`: a body visible in the public scope.
 pub fn has_exposed_body(env: LeanEnvironment, n: Name) -> bool {
     let env = set_exporting(env, true);
@@ -1682,28 +1626,7 @@ pub fn has_exposed_body(env: LeanEnvironment, n: Name) -> bool {
 /// module index of `constants.map₁` and `importedExtraConsts` (`findConstModIdxCached?`,
 /// `findExtraModIdxCached?`), the latter first for a name that looks like the code generator's.
 pub(crate) fn module_idx_for(env: &LeanEnvironment, n: &Name) -> Option<Nat> {
-    slean_version::if_else_ge_4_37!({
-        {
-            use lean_containers::const_trie::find_mod_idx;
-            use lean_types::lean::environment::KernelEnvironmentApi as _;
-            let k = base_get(env);
-            let (consts, extra) = (k.constants().imported_obj(), k.imported_extra_consts().as_obj());
-            let (first, second) = if lean_containers::const_map::looks_like_codegen_name(n) {
-                (extra, consts)
-            } else {
-                (consts, extra)
-            };
-            match find_mod_idx(first, n) {
-                0 => match find_mod_idx(second, n) {
-                    0 => None,
-                    i => Some(Nat::from_u64(i as u64 - 1)),
-                },
-                i => Some(Nat::from_u64(i as u64 - 1)),
-            }
-        }
-    } else {
-        base_get(env).const2_mod_idx().get(n).cloned()
-    })
+    base_get(env).const2_mod_idx().get(n).cloned()
 }
 /// `Environment.getModuleIdxFor? env declName`.
 pub fn get_module_idx_for_q(env: &LeanEnvironment, n: &Name) -> LOption<Nat> {
@@ -1799,11 +1722,8 @@ fn instantiate_val_type(c: &ConstantVal, ls: &List<Level>) -> Expr {
 /// lists from v4.37 (where it calls the native `lean_expr_instantiate_level_params`).
 pub fn instantiate_level_params_call(e: &Expr, ps: &List<Name>, us: &List<Level>) -> Expr {
     use lean_calls::lean::util::instantiate_level_params::instantiate_level_params;
-    slean_version::if_else_ge_4_37!({
-        instantiate_level_params(e, ps, us)
-    } else {
-        instantiate_level_params(e, ps.clone(), us.clone())
-    })
+
+    instantiate_level_params(e, ps.clone(), us.clone())
 }
 /// `ConstantInfo.instantiateTypeLevelParams c ls`.
 pub fn instantiate_type_level_params(
@@ -2161,30 +2081,26 @@ pub fn env_ext_modify_state(
     log: CompatWriteLog,
 ) -> LeanEnvironment {
     let _ = &log;
-    let env = slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::environment::WriteLogView;
-            match log.view() {
-                WriteLogView::Decl { decl_name } => {
-                    if ext.log_writes() {
-                        log_decl_change(env, decl_name.clone())
-                    } else {
-                        env
-                    }
+    let env = {
+        use lean_types::lean::environment::WriteLogView;
+        match log.view() {
+            WriteLogView::Decl { decl_name } => {
+                if ext.log_writes() {
+                    log_decl_change(env, decl_name.clone())
+                } else {
+                    env
                 }
-                WriteLogView::Unlogged => env,
-                _ => {
-                    if ext.log_writes() {
-                        crate::env::environment::panic_unlogged_write(ext.clone(), &env)
-                    } else {
-                        env
-                    }
+            }
+            WriteLogView::Unlogged => env,
+            _ => {
+                if ext.log_writes() {
+                    crate::env::environment::panic_unlogged_write(ext.clone(), &env)
+                } else {
+                    env
                 }
             }
         }
-    } else {
-        env
-    });
+    };
     modify_state_core(ext, env, f, async_mode, async_decl, bump_gen)
 }
 /// `EnvExtension.setState ext env s asyncMode log`.
@@ -2201,56 +2117,47 @@ pub fn env_ext_set_state(
 /// `EnvExtension.isGenTracked ext`.
 pub fn env_ext_is_gen_tracked(ext: &EnvExtension<Obj>) -> bool {
     let _ = ext;
-    slean_version::if_else_ge_4_36!({
-        ext.gen_idx_q().get().is_some()
-    } else {
-        false
-    })
+
+    ext.gen_idx_q().get().is_some()
 }
 /// `EnvExtension.getGenAt env genIdx`: `extGens[genIdx]!` (past the end, `lean_array_get_panic`'s
 /// message and 0).
 pub fn env_ext_get_gen_at(env: &LeanEnvironment, gen_idx: &Nat) -> Nat {
     let _ = (env, gen_idx);
-    slean_version::if_else_ge_4_36!({
-        {
-            let gens = base_get(env).ext_gens();
-            match gen_idx.to_small().and_then(|i| gens.get(i)) {
-                Some(g) => g.clone(),
-                // spec 011 FR30: an extension registered since the environment was made is at
-                // its first generation
-                None if gen_idx.to_small().is_some_and(|i| i < num_tracked_exts()) => Nat::small(0),
-                None => lean_calls::init::prelude::panic_core(
-                    &Inhabited::mk(Nat::small(0)),
-                    lean_obj::LString::new("Error: index out of bounds"),
-                ),
-            }
+
+    {
+        let gens = base_get(env).ext_gens();
+        match gen_idx.to_small().and_then(|i| gens.get(i)) {
+            Some(g) => g.clone(),
+            // spec 011 FR30: an extension registered since the environment was made is at
+            // its first generation
+            None if gen_idx.to_small().is_some_and(|i| i < num_tracked_exts()) => Nat::small(0),
+            None => lean_calls::init::prelude::panic_core(
+                &Inhabited::mk(Nat::small(0)),
+                lean_obj::LString::new("Error: index out of bounds"),
+            ),
         }
-    } else {
-        Nat::small(0)
-    })
+    }
 }
 /// `EnvExtension.getGen ext env` (an extension without generation tracking: Lean's panic, then 0).
 pub fn env_ext_get_gen(ext: EnvExtension<Obj>, env: &LeanEnvironment) -> Nat {
     let _ = (&ext, env);
-    slean_version::if_else_ge_4_36!({
-        match ext.gen_idx_q().get() {
-            Some(i) => env_ext_get_gen_at(env, i),
-            None => {
-                let msg = format!(
-                    "PANIC at Lean.EnvExtension.getGen Lean.Environment:1809:4: environment extension \
+
+    match ext.gen_idx_q().get() {
+        Some(i) => env_ext_get_gen_at(env, i),
+        None => {
+            let msg = format!(
+                "PANIC at Lean.EnvExtension.getGen Lean.Environment:1809:4: environment extension \
                      `{}` (index {}) is not generation-tracked",
-                    ext_name_string(&ext),
-                    ext.idx()
-                );
-                lean_calls::init::prelude::panic_core(
-                    &Inhabited::mk(Nat::small(0)),
-                    lean_obj::LString::new(&msg),
-                )
-            }
+                ext_name_string(&ext),
+                ext.idx()
+            );
+            lean_calls::init::prelude::panic_core(
+                &Inhabited::mk(Nat::small(0)),
+                lean_obj::LString::new(&msg),
+            )
         }
-    } else {
-        Nat::small(0)
-    })
+    }
 }
 /// `EnvExtension.asyncMayModify ext env asyncDecl asyncMode`.
 pub fn env_ext_async_may_modify(
@@ -2564,22 +2471,20 @@ fn env_extensions_ref() -> lean_obj::monad::LeanRef<Obj> {
     .expect("envExtensionsRef: an IO.Ref")
 }
 
-slean_version::if_ge_4_36! {
-    fn num_tracked_exts_ref() -> lean_obj::monad::LeanRef<Obj> {
-        lean_obj::monad::LeanRef::new(
-            crate::lean_globals::lean::environment::NUM_TRACKED_EXTS_REF
-                .get()
-                .clone(),
-        )
-        .expect("numTrackedExtsRef: an IO.Ref")
-    }
+fn num_tracked_exts_ref() -> lean_obj::monad::LeanRef<Obj> {
+    lean_obj::monad::LeanRef::new(
+        crate::lean_globals::lean::environment::NUM_TRACKED_EXTS_REF
+            .get()
+            .clone(),
+    )
+    .expect("numTrackedExtsRef: an IO.Ref")
+}
 
-    /// The number of generation-tracked extensions registered.
-    fn num_tracked_exts() -> usize {
-        Nat::from_obj(num_tracked_exts_ref().get())
-            .to_small()
-            .unwrap_or(usize::MAX)
-    }
+/// The number of generation-tracked extensions registered.
+fn num_tracked_exts() -> usize {
+    Nat::from_obj(num_tracked_exts_ref().get())
+        .to_small()
+        .unwrap_or(usize::MAX)
 }
 
 fn ext_io_user_error(msg: &str) -> ExtIoError {
@@ -2677,21 +2582,17 @@ fn register_env_extension_at(
     let again = slot.and_then(|i| exts.get(i).map(|e| (i, EnvExtension::<Obj>::cast_ref(e))));
     let idx = Nat::small(again.as_ref().map_or(exts.len(), |(i, _)| *i));
     let _ = track_gen;
-    let gen_idx_q = slean_version::if_else_ge_4_36!({
-        if let Some((_, old)) = &again {
-            old.gen_idx_q().clone()
-        } else if track_gen {
-            // `numTrackedExtsRef.modifyGet fun n => (n, n + 1)`
-            let r = num_tracked_exts_ref();
-            let n = Nat::from_obj(r.get());
-            r.set(Nat::add(&n, &Nat::small(1)).into_obj());
-            lean_types::Option::some(n)
-        } else {
-            lean_types::Option::none()
-        }
+    let gen_idx_q = if let Some((_, old)) = &again {
+        old.gen_idx_q().clone()
+    } else if track_gen {
+        // `numTrackedExtsRef.modifyGet fun n => (n, n + 1)`
+        let r = num_tracked_exts_ref();
+        let n = Nat::from_obj(r.get());
+        r.set(Nat::add(&n, &Nat::small(1)).into_obj());
+        lean_types::Option::some(n)
     } else {
         lean_types::Option::none()
-    });
+    };
     let again = again.map(|(i, _)| i);
     let ext = lean_types::compat::env_ext_mk(
         idx, mk_initial, async_mode, replay_q, name, gen_idx_q, log_writes,
@@ -2811,11 +2712,7 @@ pub fn register_persistent_env_extension_unsafe(
         core.mk_initial().clone(),
         rpeu_mk_initial_lam_pap().into_obj(),
     );
-    let (track_gen, log_writes) = slean_version::if_else_ge_4_36!({
-        (core.track_gen(), core.log_writes())
-    } else {
-        (false, false)
-    });
+    let (track_gen, log_writes) = (core.track_gen(), core.log_writes());
     let ext = register_env_extension_at(
         slot,
         mk_initial.into_obj(),
@@ -3219,28 +3116,25 @@ lean_obj::import! {
 pub fn sdho_lam_0(decl_name: Obj, height: u32, m: Obj) -> Obj {
     let dm = NameMapOf::<Obj>::from_obj(m);
     let n = Name::from_obj(decl_name);
-    slean_version::if_else_ge_4_36!({ {
-    match dm.get(quick_cmp, &n) {
-        None => dm
-            .insert(quick_cmp, n, Obj::boxed(height as usize))
-            .into_obj(),
-        Some(prev) if prev.unbox() == Some(height as usize) => dm.into_obj(),
-        Some(_) => {
-            let msg = format!(
-                "PANIC at Lean.setDefHeightOverride Lean.Environment:3262:8: definition height \
+    {
+        match dm.get(quick_cmp, &n) {
+            None => dm
+                .insert(quick_cmp, n, Obj::boxed(height as usize))
+                .into_obj(),
+            Some(prev) if prev.unbox() == Some(height as usize) => dm.into_obj(),
+            Some(_) => {
+                let msg = format!(
+                    "PANIC at Lean.setDefHeightOverride Lean.Environment:3262:8: definition height \
                  override for `{}` is already set",
-                name_str_of(&n)
-            );
-            lean_calls::init::prelude::panic_core(
-                &Inhabited::mk(dm.into_obj()),
-                lean_obj::LString::new(&msg),
-            )
+                    name_str_of(&n)
+                );
+                lean_calls::init::prelude::panic_core(
+                    &Inhabited::mk(dm.into_obj()),
+                    lean_obj::LString::new(&msg),
+                )
+            }
         }
     }
-    } } else { {
-        // Up to v4.35 the height is inserted, over any recorded before (v4.36 writes it once).
-        dm.insert(quick_cmp, n, Obj::boxed(height as usize)).into_obj()
-    } })
 }
 
 /// `setDefHeightOverride env declName height`: the definition's height override, written once.
@@ -3847,14 +3741,11 @@ pub fn of_kernel_env(env: KernelEnvironment) -> LeanEnvironment {
         .clone();
     let exts = env.extensions().clone();
     let checked = lean_obj::LTask::pure(env.clone());
-    let decl_change_log = slean_version::if_else_ge_4_36!({
+    let decl_change_log =
         crate::lean_globals::lean::environment::INST_INHABITED_DECL_CHANGE_LOG_DEFAULT
             .get()
             .clone()
-            .into_obj()
-    } else {
-        Obj::boxed(0)
-    });
+            .into_obj();
     lean_types::compat::lean_env_mk(
         VisibilityMap::mk(env.clone(), env),
         exts,
@@ -4261,7 +4152,7 @@ pub fn realize_value(
             Some(c) => c.clone(),
             None => {
                 // v4.35 quotes the constant with ''.
-                let q = slean_version::if_else_ge_4_36!({ "`" } else { "'" });
+                let q = "`";
                 return Err(ext_io_user_error(&format!(
                     "trying to realize `{}` value but `enableRealizationsForConst` must be called \
                      for {q}{}{q} first",
@@ -4428,33 +4319,25 @@ lean_obj::import! {
         "l_Lean_Environment_realizeConst___lam__3___boxed" / 7;
 }
 // v4.36's other lambdas of `realizeConst` (v4.37 renumbered them, see below).
-slean_version::if_lt_4_37! {
-    lean_obj::import! {
-        pap fn rc_lam_0_pap(skip: Obj, old: Obj, exts: Obj, new_priv: Obj, kenv: Obj) -> Closure =
-            "l_Lean_Environment_realizeConst___lam__0___boxed" / 6;
-        pap fn rc_lam_1_pap(sync: Obj, exts: Obj, new_priv: Obj, kenv: Obj, new_checked: Obj, prio: Obj) -> Closure =
-            "l_Lean_Environment_realizeConst___lam__1___boxed" / 7;
-        pap fn rc_lam_2_pap(sync: Obj, exts: Obj, new_priv: Obj, new_checked: Obj, prio: Obj, old_checked: Obj) -> Closure =
-            "l_Lean_Environment_realizeConst___lam__2___boxed" / 7;
-        pap fn rc_lam_4_pap(ex_promise: Obj, kenv: Obj) -> Closure =
-            "l_Lean_Environment_realizeConst___lam__4___boxed" / 4;
-        pap fn rc_lam_5_pap(ex_promise: Obj, replay: Obj) -> Closure =
-            "l_Lean_Environment_realizeConst___lam__5___boxed" / 4;
-        pap fn rc_lam_6_pap(new_priv: Obj) -> Closure = "l_Lean_Environment_realizeConst___lam__6" / 2;
-    }
+
+lean_obj::import! {
+    pap fn rc_lam_0_pap(skip: Obj, old: Obj, exts: Obj, new_priv: Obj, kenv: Obj) -> Closure =
+        "l_Lean_Environment_realizeConst___lam__0___boxed" / 6;
+    pap fn rc_lam_1_pap(sync: Obj, exts: Obj, new_priv: Obj, kenv: Obj, new_checked: Obj, prio: Obj) -> Closure =
+        "l_Lean_Environment_realizeConst___lam__1___boxed" / 7;
+    pap fn rc_lam_2_pap(sync: Obj, exts: Obj, new_priv: Obj, new_checked: Obj, prio: Obj, old_checked: Obj) -> Closure =
+        "l_Lean_Environment_realizeConst___lam__2___boxed" / 7;
+    pap fn rc_lam_4_pap(ex_promise: Obj, kenv: Obj) -> Closure =
+        "l_Lean_Environment_realizeConst___lam__4___boxed" / 4;
+    pap fn rc_lam_5_pap(ex_promise: Obj, replay: Obj) -> Closure =
+        "l_Lean_Environment_realizeConst___lam__5___boxed" / 4;
+    pap fn rc_lam_6_pap(new_priv: Obj) -> Closure = "l_Lean_Environment_realizeConst___lam__6" / 2;
 }
+
 // v4.37's lambdas of `realizeConst` (src/Lean/Environment.lean), held by ports-compat so these are
 // Lean's own: `_lam_6` maps the kernel replay (`replayKernel doCheck kenv`, `doCheck := !env.isRealizing`)
 // through `_lam_5` (v4.36's `_lam_4`), and `_lam_4` extends `allRealizations` (v4.36's `_lam_6`).
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        pap fn rc37_lam_2_pap(sync: Obj, exts: Obj, new_priv: Obj, new_checked: Obj, prio: Obj, old_checked: Obj) -> Closure =
-            "l_Lean_Environment_realizeConst___lam__2___boxed" / 8;
-        pap fn rc37_lam_4_pap(new_priv: Obj) -> Closure = "l_Lean_Environment_realizeConst___lam__4" / 2;
-        pap fn rc37_lam_6_pap(ex_promise: Obj, replay: Obj, env: Obj, do_check: Obj) -> Closure =
-            "l_Lean_Environment_realizeConst___lam__6___boxed" / 6;
-    }
-}
+
 lean_obj::global! {
     /// `TypeName RealizeConstKey` (the key type's name).
     pub static TN_REALIZE_CONST_KEY: Obj =
@@ -4481,14 +4364,11 @@ pub fn rc_lam_0(skip: u8, old: &Obj, exts: &Obj, new_priv: Obj, kenv: Obj, new: 
     );
     let (exts, new_priv) = (LArray::cast_ref(exts), List::from_obj(new_priv));
     let kenv = KernelEnvironment::from_obj(kenv);
-    slean_version::if_else_ge_4_37!({
-        lean_calls::lean::environment::replay_kernel(skip != 0, old, new, exts, new_priv, kenv, true) // lean-calls: spec 036 FR4 (v4.37 arity)
-            .into_obj()
-    } else {
-        crate::env::environment::replay_kernel_port(skip != 0, old, new, exts, new_priv, kenv).into_obj()
-    })
+
+    crate::env::environment::replay_kernel_port(skip != 0, old, new, exts, new_priv, kenv)
+        .into_obj()
 }
-slean_version::if_lt_4_37! {
+
 /// `_lam_1`: `newChecked.map fun newKEnv => replayKernel ..` (given the old kernel environment).
 pub fn rc_lam_1(
     sync: u8,
@@ -4524,7 +4404,7 @@ pub fn rc_lam_2(
     );
     task_bind_core_e(old_checked, f.into_obj(), p, sync, 0)
 }
-}
+
 /// `_lam_3`, the realization given to `realizeValue`: `realize` on the realizing branch (kernel
 /// checks skipped), then the new constants (realized, with the extension states they saw) and
 /// the kernel replay, as a `Dynamic`.
@@ -4597,25 +4477,14 @@ pub fn rc_lam_3(
             .get()
             .as_obj(),
     ));
-    let replay = slean_version::if_else_ge_4_37!({
-        rc37_lam_2_pap(
-            Obj::boxed(t as usize),
-            exts,
-            new_priv.clone().into_obj(),
-            env2.checked().clone().into_obj(),
-            Obj::boxed(0),
-            renv.checked().clone().into_obj(),
-        )
-    } else {
-        rc_lam_2_pap(
-            Obj::boxed(t as usize),
-            exts,
-            new_priv.clone().into_obj(),
-            env2.checked().clone().into_obj(),
-            Obj::boxed(0),
-            renv.checked().clone().into_obj(),
-        )
-    });
+    let replay = rc_lam_2_pap(
+        Obj::boxed(t as usize),
+        exts,
+        new_priv.clone().into_obj(),
+        env2.checked().clone().into_obj(),
+        Obj::boxed(0),
+        renv.checked().clone().into_obj(),
+    );
     let res = RealizeConstResult::mk(
         VisibilityMap::mk(new_priv, new_pub),
         replay.into_obj(),
@@ -4637,7 +4506,7 @@ pub fn rc_lam_4(ex_promise: &Obj, kenv: &Obj, r: Obj) -> Obj {
         lean_types::init::prelude::ExceptView::Ok { a0: k } => k.clone(),
     }
 }
-slean_version::if_lt_4_37! {
+
 /// `_lam_5`: `BaseIO.mapTask (replayKernel kenv) _lam_4`.
 pub fn rc_lam_5(ex_promise: Obj, replay: Obj, kenv: Obj) -> Obj {
     let f = rc_lam_4_pap(ex_promise, kenv.clone());
@@ -4650,7 +4519,7 @@ pub fn rc_lam_5(ex_promise: Obj, replay: Obj, kenv: Obj) -> Obj {
     )
     .into_obj()
 }
-}
+
 /// `_lam_6`: the realized constants added to `allRealizations` (by name).
 pub fn rc_lam_6(new_priv: Obj, all: Obj) -> Obj {
     use lean_types::lean::environment::{AsyncConst, AsyncConstApi};
@@ -4687,15 +4556,15 @@ pub fn realize_const(
     };
     use lean_types::{Prod, ProdApi};
     // v4.36: checked here too, the error naming the constant; v4.35 leaves it to `realizeValue`.
-    slean_version::if_ge_4_36! {
-        if !are_realizations_enabled_for_const(&env, &for_const) {
-            return Err(ext_io_user_error(&format!(
-                "trying to realize `{}` but `enableRealizationsForConst` must be called for `{}` first",
-                lean_calls::init::data::to_string::name::to_string(const_name, true).as_str(),
-                lean_calls::init::data::to_string::name::to_string(for_const, true).as_str()
-            )));
-        }
+
+    if !are_realizations_enabled_for_const(&env, &for_const) {
+        return Err(ext_io_user_error(&format!(
+            "trying to realize `{}` but `enableRealizationsForConst` must be called for `{}` first",
+            lean_calls::init::data::to_string::name::to_string(const_name, true).as_str(),
+            lean_calls::init::data::to_string::name::to_string(for_const, true).as_str()
+        )));
     }
+
     let tn_result = TN_REALIZE_CONST_RESULT.get().clone();
     let f = rc_lam_3_pap(
         const_name.clone().into_obj(),
@@ -4750,22 +4619,10 @@ pub fn realize_const(
     let public = add_new(env1.async_consts_map().public().clone(), &new_pub);
     // v4.37 numbers the lambdas differently and passes the replay `doCheck := !env.isRealizing`
     // (`_lam_6`, given this environment and `true`); its `_lam_4` extends `allRealizations`.
-    let (bind_fn, all_fn) = slean_version::if_else_ge_4_37!({
-        (
-            rc37_lam_6_pap(
-                ex_promise.clone().into_obj(),
-                res.replay_kernel().clone(),
-                env1.clone().into_obj(),
-                Obj::boxed(1),
-            ),
-            rc37_lam_4_pap(new_priv.into_obj()),
-        )
-    } else {
-        (
-            rc_lam_5_pap(ex_promise.clone().into_obj(), res.replay_kernel().clone()),
-            rc_lam_6_pap(new_priv.into_obj()),
-        )
-    });
+    let (bind_fn, all_fn) = (
+        rc_lam_5_pap(ex_promise.clone().into_obj(), res.replay_kernel().clone()),
+        rc_lam_6_pap(new_priv.into_obj()),
+    );
     let checked =
         lean_calls::init::system::io::base_io_bind_task::<KernelEnvironment, KernelEnvironment>(
             env1.checked().clone(),
@@ -5421,25 +5278,21 @@ pub fn aconsts_get(c: &AsyncConst) -> AsyncConsts {
 /// `ensureGensArraySize gens`: `gens` padded with zero generations up to the number of
 /// generation-tracked extensions (`numTrackedExtsRef`).
 pub fn ensure_gens_array_size_port(gens: LArray<Nat>) -> LArray<Nat> {
-    slean_version::if_else_ge_4_36!({
-        {
-            let n = lean_obj::monad::LeanRef::<Nat>::new(
-                crate::lean_globals::lean::environment::NUM_TRACKED_EXTS_REF
-                    .get()
-                    .clone(),
-            )
-            .expect("numTrackedExtsRef: an IO.Ref")
-            .get();
-            let n = n.to_u64().map_or(usize::MAX, |n| n as usize);
-            let mut gens = gens;
-            while gens.len() < n {
-                gens = gens.push(Nat::small(0));
-            }
-            gens
+    {
+        let n = lean_obj::monad::LeanRef::<Nat>::new(
+            crate::lean_globals::lean::environment::NUM_TRACKED_EXTS_REF
+                .get()
+                .clone(),
+        )
+        .expect("numTrackedExtsRef: an IO.Ref")
+        .get();
+        let n = n.to_u64().map_or(usize::MAX, |n| n as usize);
+        let mut gens = gens;
+        while gens.len() < n {
+            gens = gens.push(Nat::small(0));
         }
-    } else {
         gens
-    })
+    }
 }
 
 // ----- Small definitions of src/Lean/Environment.lean -----
@@ -5768,11 +5621,7 @@ pub fn ensure_extensions_array_size(env: LeanEnvironment) -> Result<LeanEnvironm
     use lean_types::lean::environment::{KernelEnvironmentApi as _, VisibilityMapApi as _};
     let private = env.base().private();
     let exts = env_ext_ensure_extensions_array_size(private.extensions().clone())?;
-    let ext_gens: LArray<Nat> = slean_version::if_else_ge_4_36!({
-        ensure_gens_array_size_port(private.ext_gens().clone())
-    } else {
-        LArray::new()
-    });
+    let ext_gens: LArray<Nat> = ensure_gens_array_size_port(private.ext_gens().clone());
     let f = ensure_extensions_array_size_lam_0_pap(exts.into_obj(), ext_gens.into_obj());
     Ok(modify_checked_async(env, f.into_obj()))
 }
@@ -5782,12 +5631,8 @@ pub fn ensure_extensions_array_size_lam_0(exts: Obj, ext_gens: Obj, k: Obj) -> O
     use lean_types::lean::environment::KernelEnvironmentApi as _;
     let _ = &ext_gens;
     let k = KernelEnvironment::from_obj(k).with_extensions(LArray::from_obj(exts));
-    slean_version::if_else_ge_4_36!({
-        k.with_ext_gens(LArray::from_obj(ext_gens))
-    } else {
-        k
-    })
-    .into_obj()
+
+    k.with_ext_gens(LArray::from_obj(ext_gens)).into_obj()
 }
 
 /// `toString levelParams` in `AddConstAsyncResult.commitConst`'s error message (its `List.toString`
@@ -5815,9 +5660,7 @@ pub fn display_stats(
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     // v4.37 counts the imported constants by a traversal of their trees and drops the buckets
     // line: there Lean's compiled function runs (held by ports-compat).
-    slean_version::if_ge_4_37! {
-        return lean_calls::lean::environment::display_stats(env).map(drop); // lean-calls: spec 036 FR4 (v4.37 held)
-    }
+
     use lean_types::init::data::format::basic::{Format, FormatApi as _, FormatView};
     use lean_types::lean::compacted_region::CompactedRegionApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;

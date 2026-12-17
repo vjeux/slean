@@ -599,18 +599,10 @@ static N_OF_DECIDE_EQ_TRUE: LeanStatic<Name> = LeanStatic::new();
 static N_NOT_NOT_INTRO: LeanStatic<Name> = LeanStatic::new();
 
 fn init_discharge_names() {
-    N_ITE_EQ_LEFT.set(names::simple(
-        slean_version::if_else_ge_4_34!({ "ite_eq_left" } else { "if_pos" }),
-    ));
-    N_ITE_EQ_RIGHT.set(names::simple(
-        slean_version::if_else_ge_4_34!({ "ite_eq_right" } else { "if_neg" }),
-    ));
-    N_DITE_EQ_LEFT.set(names::simple(
-        slean_version::if_else_ge_4_34!({ "dite_eq_left" } else { "dif_pos" }),
-    ));
-    N_DITE_EQ_RIGHT.set(names::simple(
-        slean_version::if_else_ge_4_34!({ "dite_eq_right" } else { "dif_neg" }),
-    ));
+    N_ITE_EQ_LEFT.set(names::simple("ite_eq_left"));
+    N_ITE_EQ_RIGHT.set(names::simple("ite_eq_right"));
+    N_DITE_EQ_LEFT.set(names::simple("dite_eq_left"));
+    N_DITE_EQ_RIGHT.set(names::simple("dite_eq_right"));
     N_TRUE_BOOL.set(dotted(&["Bool", "true"]));
     N_OF_DECIDE_EQ_TRUE.set(names::simple("of_decide_eq_true"));
     N_NOT_NOT_INTRO.set(names::simple("not_not_intro"));
@@ -1152,23 +1144,11 @@ pub fn reduce_ite_prime(
     };
     let (alpha, c, i, tb, eb) = (&a[0], &a[1], &a[2], &a[3], &a[4]);
     if let Some(h) = discharge(m, num_indices, use_decide, c.clone())? {
-        let h = app_n(
-            cnst(
-                &[slean_version::if_else_ge_4_34!({ "ite_eq_left" } else { "if_pos" })],
-                &us,
-            ),
-            &[c, i, &h, alpha, tb, eb],
-        );
+        let h = app_n(cnst(&["ite_eq_left"], &us), &[c, i, &h, alpha, tb, eb]);
         return Ok(simp_done(tb.clone(), Some(h)));
     }
     if let Some(h) = discharge(m, num_indices, use_decide, mk_not(c))? {
-        let h = app_n(
-            cnst(
-                &[slean_version::if_else_ge_4_34!({ "ite_eq_right" } else { "if_neg" })],
-                &us,
-            ),
-            &[c, i, &h, alpha, tb, eb],
-        );
+        let h = app_n(cnst(&["ite_eq_right"], &us), &[c, i, &h, alpha, tb, eb]);
         return Ok(simp_done(eb.clone(), Some(h)));
     }
     // `split` may have selected an `if-then-else` nested in `c`.
@@ -1210,24 +1190,12 @@ pub fn reduce_d_ite_prime(
     let (alpha, c, i, tb, eb) = (&a[0], &a[1], &a[2], &a[3], &a[4]);
     if let Some(h) = discharge(m, num_indices, use_decide, c.clone())? {
         let e2 = crate::data::vocab::expr2::head_beta(Expr::app(tb.clone(), h.clone()));
-        let h = app_n(
-            cnst(
-                &[slean_version::if_else_ge_4_34!({ "dite_eq_left" } else { "dif_pos" })],
-                &us,
-            ),
-            &[c, i, &h, alpha, tb, eb],
-        );
+        let h = app_n(cnst(&["dite_eq_left"], &us), &[c, i, &h, alpha, tb, eb]);
         return Ok(simp_done(e2, Some(h)));
     }
     if let Some(h) = discharge(m, num_indices, use_decide, mk_not(c))? {
         let e2 = crate::data::vocab::expr2::head_beta(Expr::app(eb.clone(), h.clone()));
-        let h = app_n(
-            cnst(
-                &[slean_version::if_else_ge_4_34!({ "dite_eq_right" } else { "dif_neg" })],
-                &us,
-            ),
-            &[c, i, &h, alpha, tb, eb],
-        );
+        let h = app_n(cnst(&["dite_eq_right"], &us), &[c, i, &h, alpha, tb, eb]);
         return Ok(simp_done(e2, Some(h)));
     }
     // `split` may have selected an `if-then-else` nested in `c`.

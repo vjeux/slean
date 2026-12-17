@@ -179,17 +179,14 @@ pub fn with_antiquot_suffix_splice_lam_0(fun: Obj, kind: Obj, suffix: Obj, c: Ob
 pub fn with_forbidden_lam_0(tk: Obj, c: Obj) -> Obj {
     let c = ctx(c);
     let tk = LString::from_obj(tk);
-    slean_version::if_else_ge_4_34!({
-        {
-            if c.forbidden_tks().iter().any(|t| t.as_str() == tk.as_str()) {
-                return c.into_obj();
-            }
-            let tks = c.forbidden_tks().clone().push(tk);
-            c.with_forbidden_tks(tks).into_obj()
+
+    {
+        if c.forbidden_tks().iter().any(|t| t.as_str() == tk.as_str()) {
+            return c.into_obj();
         }
-    } else {
-        c.with_forbidden_tk_q(lean_types::Option::some(tk)).into_obj()
-    })
+        let tks = c.forbidden_tks().clone().push(tk);
+        c.with_forbidden_tks(tks).into_obj()
+    }
 }
 /// `mergeForbiddenTks init tks`: `init` with each token of `tks` not among `init`'s own appended.
 #[allow(dead_code)]
@@ -213,22 +210,15 @@ fn merge_forbidden_tks(init: LArray<LString>, tks: &LArray<LString>) -> LArray<L
 pub fn with_forbiddens_lam_0(tks: Obj, c: Obj) -> Obj {
     let c = ctx(c);
     let tks = LArray::<LString>::from_obj(tks);
-    slean_version::if_else_ge_4_34!({
-        {
-            let merged = if c.forbidden_tks().is_empty() {
-                tks
-            } else {
-                merge_forbidden_tks(c.forbidden_tks().clone(), &tks)
-            };
-            c.with_forbidden_tks(merged).into_obj()
-        }
-    } else {
-        {
-            let first = tks.get(0).cloned();
-            c.with_forbidden_tk_q(lean_types::Option::from_option(first))
-                .into_obj()
-        }
-    })
+
+    {
+        let merged = if c.forbidden_tks().is_empty() {
+            tks
+        } else {
+            merge_forbidden_tks(c.forbidden_tks().clone(), &tks)
+        };
+        c.with_forbidden_tks(merged).into_obj()
+    }
 }
 /// `withPositionAfterLinebreak`'s `fun c => if checkTailLinebreak prev then { c with savedPos? :=
 /// some pos } else c`.
@@ -285,11 +275,7 @@ pub fn with_position_lam_1(p: Obj, c: Obj, s: Obj) -> Obj {
 }
 /// `withoutForbidden`'s `fun c => { c with forbiddenTks := #[] }`.
 pub fn without_forbidden_lam_0(c: Obj) -> Obj {
-    slean_version::if_else_ge_4_34!({
-        ctx(c).with_forbidden_tks(LArray::new()).into_obj()
-    } else {
-        ctx(c).with_forbidden_tk_q(lean_types::Option::none()).into_obj()
-    })
+    ctx(c).with_forbidden_tks(LArray::new()).into_obj()
 }
 /// `withoutPosition`'s `fun c => { c with savedPos? := none }`.
 pub fn without_position_lam_0(c: Obj) -> Obj {

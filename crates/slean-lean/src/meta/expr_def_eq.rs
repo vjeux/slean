@@ -8,10 +8,10 @@ use crate::meta::imports::{self as lean, MetaResult};
 use crate::meta::infer_type::LBool;
 use lean_obj::except::catch_internal_id;
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, ReducibilityHints};
-slean_version::if_lt_4_37! {
-    // Used up to v4.36 only (the ports below are held on v4.37).
-    use lean_types::lean::declaration::ConstructorVal;
-}
+
+// Used up to v4.36 only (the ports below are held on v4.37).
+use lean_types::lean::declaration::ConstructorVal;
+
 use crate::core::rt::message::{MessageData, indent_expr};
 use crate::core::rt::trace::{
     add_trace, bool_trace_result, is_tracing_enabled_for, with_trace_node_before,
@@ -173,7 +173,6 @@ fn info_name(c: &ConstantInfo) -> Name {
     }
 }
 
-slean_version::if_lt_4_37! {
 fn match_const_ctor(m: &MetaM<'_>, e: &Expr) -> Option<(ConstructorVal, List<Level>)> {
     let ExprView::Const { decl_name, us } = e.view() else {
         return None;
@@ -182,7 +181,6 @@ fn match_const_ctor(m: &MetaM<'_>, e: &Expr) -> Option<(ConstructorVal, List<Lev
         ConstantInfoView::CtorInfo { val } => Some((val.clone(), us.clone())),
         _ => None,
     })
-}
 }
 
 fn nat_usize(n: &Nat) -> usize {
@@ -198,17 +196,10 @@ fn mvar_is_assigned(m: &MetaM<'_>, id: &MVarId) -> bool {
 }
 
 fn is_instance_typed(m: &MetaM<'_>, id: &MVarId) -> bool {
-    slean_version::if_else_ge_4_35!({
-        {
-            use lean_containers::PersistentHashMapExt;
-            m.with_mctx_ref(|mctx| mctx.instance_typed_m_vars().contains(id))
-        }
-    } else {
-        {
-            let _ = (m, id);
-            false
-        }
-    })
+    {
+        use lean_containers::PersistentHashMapExt;
+        m.with_mctx_ref(|mctx| mctx.instance_typed_m_vars().contains(id))
+    }
 }
 
 fn get_delayed(
@@ -338,94 +329,84 @@ pub fn is_abstracted_unassigned_mvar(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<
     }
 }
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `isDefEqEtaStruct a b` (private): v4.37's compiled original (its port is held there, as
-        /// is `isExprDefEqExpensive`'s).
-        fn is_def_eq_eta_struct_v437(m: &mut lean_types::monad::MetaM<'_>, a0: Expr, b1: Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqEtaStruct"(a0, b1, m..4);
-        /// `isExprDefEqExpensive t s` (private).
-        fn is_expr_def_eq_expensive_v437(m: &mut lean_types::monad::MetaM<'_>, t0: Expr, s1: Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isExprDefEqExpensive"(t0, s1, m..4);
-    }
-}
-
 /// `isDefEqEtaStruct a b`.
 fn is_def_eq_eta_struct(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<bool> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        is_def_eq_eta_struct_v437(m, a.clone(), b.clone())
-    } else {{
-    let Some((ctor_val, us)) = match_const_ctor(m, b.get_app_fn()) else {
-        return Ok(false);
-    };
-    if !crate::meta::meta_basic::use_eta_struct(m, ctor_val.induct()) {
-        return Ok(false);
-    }
-    if match_const_ctor(m, a.get_app_fn()).is_some() {
-        return Ok(false);
-    }
-    let num_params = nat_usize(ctor_val.num_params());
-    if num_params + nat_usize(ctor_val.num_fields()) != b.get_app_num_args() {
-        trace(m, C_ETA_STRUCT.get(), |_| {
-            Ok(m!(
-                "failed, insufficient number of arguments at",
-                indent_expr(b)
-            ))
-        })?;
-        return Ok(false);
-    }
-    if !crate::env::structure::is_non_rec_structure(m.env(), ctor_val.induct().clone()) {
-        trace(m, C_ETA_STRUCT.get(), |_| {
-            Ok(m!(
-                "failed, type is not a non-recursive structure",
-                indent_expr(b)
-            ))
-        })?;
-        return Ok(false);
-    }
-    let ta = m.infer_type(a.clone())?;
-    let tb = m.infer_type(b.clone())?;
-    if !m.is_def_eq(ta, tb)? {
-        return Ok(false);
-    }
-    crate::meta::meta_basic::checkpoint_def_eq(m, true, |m| {
-        let args = b.get_app_args();
-        let params = &args[..num_params];
-        for (i, arg) in args.iter().enumerate().skip(num_params) {
-            let j = i - num_params;
-            let proj = crate::meta::whnf::mk_proj_fn(m, &ctor_val, &us, params, j, a);
-            if crate::meta::infer_type::is_proof(m, &proj)? && !is_abstracted_unassigned_mvar(m, arg)? {
-                continue;
-            }
+    {
+        let Some((ctor_val, us)) = match_const_ctor(m, b.get_app_fn()) else {
+            return Ok(false);
+        };
+        if !crate::meta::meta_basic::use_eta_struct(m, ctor_val.induct()) {
+            return Ok(false);
+        }
+        if match_const_ctor(m, a.get_app_fn()).is_some() {
+            return Ok(false);
+        }
+        let num_params = nat_usize(ctor_val.num_params());
+        if num_params + nat_usize(ctor_val.num_fields()) != b.get_app_num_args() {
             trace(m, C_ETA_STRUCT.get(), |_| {
                 Ok(m!(
-                    a.clone(),
-                    " =?= ",
-                    b.clone(),
-                    " @ [",
-                    j.to_string(),
-                    "], ",
-                    proj.clone(),
-                    " =?= ",
-                    arg.clone()
+                    "failed, insufficient number of arguments at",
+                    indent_expr(b)
                 ))
             })?;
-            if !m.is_def_eq(proj.clone(), arg.clone())? {
+            return Ok(false);
+        }
+        if !crate::env::structure::is_non_rec_structure(m.env(), ctor_val.induct().clone()) {
+            trace(m, C_ETA_STRUCT.get(), |_| {
+                Ok(m!(
+                    "failed, type is not a non-recursive structure",
+                    indent_expr(b)
+                ))
+            })?;
+            return Ok(false);
+        }
+        let ta = m.infer_type(a.clone())?;
+        let tb = m.infer_type(b.clone())?;
+        if !m.is_def_eq(ta, tb)? {
+            return Ok(false);
+        }
+        crate::meta::meta_basic::checkpoint_def_eq(m, true, |m| {
+            let args = b.get_app_args();
+            let params = &args[..num_params];
+            for (i, arg) in args.iter().enumerate().skip(num_params) {
+                let j = i - num_params;
+                let proj = crate::meta::whnf::mk_proj_fn(m, &ctor_val, &us, params, j, a);
+                if crate::meta::infer_type::is_proof(m, &proj)?
+                    && !is_abstracted_unassigned_mvar(m, arg)?
+                {
+                    continue;
+                }
                 trace(m, C_ETA_STRUCT.get(), |_| {
                     Ok(m!(
-                        "failed, unexpected arg #",
-                        i.to_string(),
-                        ", projection",
-                        indent_expr(&proj),
-                        "\nis not defeq to",
-                        indent_expr(arg)
+                        a.clone(),
+                        " =?= ",
+                        b.clone(),
+                        " @ [",
+                        j.to_string(),
+                        "], ",
+                        proj.clone(),
+                        " =?= ",
+                        arg.clone()
                     ))
                 })?;
-                return Ok(false);
+                if !m.is_def_eq(proj.clone(), arg.clone())? {
+                    trace(m, C_ETA_STRUCT.get(), |_| {
+                        Ok(m!(
+                            "failed, unexpected arg #",
+                            i.to_string(),
+                            ", projection",
+                            indent_expr(&proj),
+                            "\nis not defeq to",
+                            indent_expr(arg)
+                        ))
+                    })?;
+                    return Ok(false);
+                }
             }
-        }
-        Ok(true)
-    })
-    }})
+            Ok(true)
+        })
+    }
 }
 
 /// `isDefEqEta a b`.
@@ -878,7 +859,7 @@ fn check_types_and_assign(m: &mut MetaM<'_>, mvar: &Expr, v: &Expr) -> MetaResul
             };
             // The instance-typed path is v4.35's; v4.34 and earlier go straight to the type check
             // (spec 036 FR5).
-            if slean_version::if_else_ge_4_35!({ true } else { false })
+            if true
                 && is_instance_typed(m, &id)
                 && flags(m) & FLAG_RESPECT_TRANSPARENCY_INSTANCE_SEARCH_TYPES != 0
             {
@@ -3214,7 +3195,7 @@ fn is_def_eq_app(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool> {
     let ok = is_def_eq_app_core(m, t, s)?;
     // v4.34 and earlier try `isDefEqOnFailure t s` when the arguments do not unify; v4.35 dropped
     // it (spec 036 FR5).
-    if !ok && slean_version::if_else_ge_4_35!({ false } else { true }) {
+    if !ok && false {
         return is_def_eq_on_failure(m, t, s);
     }
     Ok(ok)
@@ -3350,63 +3331,59 @@ fn is_def_eq_app_fallback(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<b
 /// `isExprDefEqExpensive t s`.
 fn is_expr_def_eq_expensive(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        is_expr_def_eq_expensive_v437(m, t.clone(), s.clone())
-    } else {{
-    let r = is_def_eq_eta(m, t, s)?;
-    when_undef_do(m, r, |m| {
-        let r = is_def_eq_eta(m, s, t)?;
+    {
+        let r = is_def_eq_eta(m, t, s)?;
         when_undef_do(m, r, |m| {
-            if is_def_eq_proj(m, t, s)? {
-                return Ok(true);
-            }
-            let t2 = crate::meta::whnf::whnf_core(m, t.clone())?;
-            let s2 = crate::meta::whnf::whnf_core(m, s.clone())?;
-            if &t2 != t || &s2 != s {
-                return def_eq(m, t2, s2);
-            }
-            let r = is_def_eq_nat(m, t, s)?;
+            let r = is_def_eq_eta(m, s, t)?;
             when_undef_do(m, r, |m| {
-                let r = lbool_of_u8(crate::meta::offset::is_def_eq_offset(m, t, s)?);
+                if is_def_eq_proj(m, t, s)? {
+                    return Ok(true);
+                }
+                let t2 = crate::meta::whnf::whnf_core(m, t.clone())?;
+                let s2 = crate::meta::whnf::whnf_core(m, s.clone())?;
+                if &t2 != t || &s2 != s {
+                    return def_eq(m, t2, s2);
+                }
+                let r = is_def_eq_nat(m, t, s)?;
                 when_undef_do(m, r, |m| {
-                    let r = is_def_eq_delta(m, t, s)?;
+                    let r = lbool_of_u8(crate::meta::offset::is_def_eq_offset(m, t, s)?);
                     when_undef_do(m, r, |m| {
-                        if is_def_eq_eta_struct(m, t, s)? || is_def_eq_eta_struct(m, s, t)? {
-                            return Ok(true);
-                        }
-                        if t.is_const() && s.is_const() {
-                            if const_name(t) == const_name(s) {
-                                is_list_level_def_eq_aux(m, &const_levels(t), &const_levels(s))
-                            } else {
-                                Ok(false)
-                            }
-                        } else if matches!(t.view(), ExprView::App { .. })
-                            && matches!(s.view(), ExprView::App { .. })
-                        {
-                            if is_def_eq_app(m, t, s)? {
+                        let r = is_def_eq_delta(m, t, s)?;
+                        when_undef_do(m, r, |m| {
+                            if is_def_eq_eta_struct(m, t, s)? || is_def_eq_eta_struct(m, s, t)? {
                                 return Ok(true);
                             }
-                            is_def_eq_app_fallback(m, t, s)
-                        } else {
-                            let r = is_def_eq_late_special_cases(m, t, s)?;
-                            when_undef_do(m, r, |m| is_def_eq_on_failure(m, t, s))
-                        }
+                            if t.is_const() && s.is_const() {
+                                if const_name(t) == const_name(s) {
+                                    is_list_level_def_eq_aux(m, &const_levels(t), &const_levels(s))
+                                } else {
+                                    Ok(false)
+                                }
+                            } else if matches!(t.view(), ExprView::App { .. })
+                                && matches!(s.view(), ExprView::App { .. })
+                            {
+                                if is_def_eq_app(m, t, s)? {
+                                    return Ok(true);
+                                }
+                                is_def_eq_app_fallback(m, t, s)
+                            } else {
+                                let r = is_def_eq_late_special_cases(m, t, s)?;
+                                when_undef_do(m, r, |m| is_def_eq_on_failure(m, t, s))
+                            }
+                        })
                     })
                 })
             })
         })
-    })
-    }})
+    }
 }
 
-slean_version::if_lt_4_37! {
 fn lbool_of_u8(b: u8) -> LBool {
     match b {
         0 => LBool::False,
         1 => LBool::True,
         _ => LBool::Undef,
     }
-}
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -3503,11 +3480,7 @@ fn is_expr_def_eq_aux_body(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<
                 use lean_containers::PersistentArrayExt;
                 PersistentArrayExt::size(st.postponed())
             });
-            let has_custom_unfold = slean_version::if_else_ge_4_34!({
-                m.context().custom_can_unfold_predicate_q().get().is_some()
-            } else {
-                m.context().can_unfold_q().get().is_some()
-            });
+            let has_custom_unfold = m.context().custom_can_unfold_predicate_q().get().is_some();
             let transient = t.has_mvar() || s.has_mvar() || has_custom_unfold;
             let key = mk_def_eq_cache_key(m, t.clone(), s.clone());
             let cache_field = if transient {

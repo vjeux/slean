@@ -635,16 +635,7 @@ pub fn import_config_file_core_port(
 
 // `Lean.Parser.parseHeader` (the header, the parser state and the messages); v4.37 adds
 // `startPos : String.Pos.Raw := 0` (a trivial structure: its `Nat`).
-slean_version::if_lt_4_37! {
-    lean_obj::import! {
-        fn parse_header(input_ctx: Obj) -> Result<Obj, IoError> = "l_Lean_Parser_parseHeader";
-    }
-}
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        fn parse_header_c(input_ctx: Obj, start_pos: Obj) -> Result<Obj, IoError> = "l_Lean_Parser_parseHeader";
-    }
-    fn parse_header(input_ctx: Obj) -> Result<Obj, IoError> {
-        parse_header_c(input_ctx, Obj::boxed(0))
-    }
+
+lean_obj::import! {
+    fn parse_header(input_ctx: Obj) -> Result<Obj, IoError> = "l_Lean_Parser_parseHeader";
 }

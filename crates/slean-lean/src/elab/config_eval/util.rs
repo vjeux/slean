@@ -203,11 +203,8 @@ fn go(
             class_name.clone(),
             LArray::from_vec(vec![ty.clone()]),
         )?;
-        let insts = slean_version::if_else_ge_4_37!({
-            lean_calls::lean::meta::synth_instance::get_instances(m.inner_mut(), cls.clone())? // lean-calls: spec 036 FR4 (v4.37 held)
-        } else {
-            crate::meta::synth_instance::exports::get_instances(m.inner_mut(), cls.clone())?
-        });
+        let insts =
+            crate::meta::synth_instance::exports::get_instances(m.inner_mut(), cls.clone())?;
         {
             let (c, n) = (cls.clone(), insts.len());
             crate::core::rt::trace::trace(m, &trace_cls(), || m!("num insts for `", c, "`: ", n))?;
@@ -373,14 +370,6 @@ fn use_dep_types(
     Ok(plan)
 }
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `withClassInstDeps className type extraDeps mkCmd`: v4.37's compiled original (its port is
-        /// held there).
-        fn with_class_inst_deps_v437(m: &mut CommandM<'_>, class_name0: Name, ty1: Expr, extra_deps2: Obj, mk_cmd3: Obj) -> core::result::Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_ConfigEval_withClassInstDeps"(class_name0, ty1, extra_deps2, mk_cmd3, m..2);
-    }
-}
-
 /// `withClassInstDeps className type extraDeps mkCmd`: elaborates `mkCmd type'` for every type
 /// of the derivation plan, one command at a time.
 pub fn with_class_inst_deps(
@@ -392,86 +381,83 @@ pub fn with_class_inst_deps(
 ) -> R<()> {
     // Held on v4.37 (it elaborates the generated commands under `withoutCheckDeprecated` there):
     // Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        with_class_inst_deps_v437(m, class_name.clone(), ty.clone(), extra_deps.clone(), mk_cmd.clone())
-            .map(|_| ())
-    } else {{
-    use lean_obj::closure::Closure;
-    use lean_types::monad::TermFamily;
-    let caps = vec![
-        class_name.clone().into_obj(),
-        ty.clone().into_obj(),
-        extra_deps.clone(),
-    ];
-    let plan = Closure::from_monadic_fn_with::<TermFamily>(caps, 0, |t, caps, _| {
-        plan_derivation(
-            t,
-            Name::cast_ref(&caps[0]),
-            Expr::cast_ref(&caps[1]),
-            &caps[2],
-        )
-        .map(|v| LArray::from_vec(v).into_obj())
-        .map_err(Exception::into_obj)
-    });
-    let types: LArray<Expr> =
-        ::lean_obj::retype(crate::elab::command::lift_term_elab_m(m, plan.into_obj())?);
-    let env = {
-        use lean_types::lean::elab::command::StateApi as _;
-        m.with_state(|s| s.env().clone())
-    };
-    for ty2 in types.iter() {
+    {
+        use lean_obj::closure::Closure;
+        use lean_types::monad::TermFamily;
         let caps = vec![
-            mk_cmd.clone(),
-            ty2.clone().into_obj(),
-            env.clone().into_obj(),
+            class_name.clone().into_obj(),
+            ty.clone().into_obj(),
+            extra_deps.clone(),
         ];
-        let cmd = Closure::from_monadic_fn_with::<TermFamily>(caps, 0, |t, caps, _| {
-            lean_obj::except::try_catch(
+        let plan = Closure::from_monadic_fn_with::<TermFamily>(caps, 0, |t, caps, _| {
+            plan_derivation(
                 t,
-                |t| {
-                    crate::elab::term::term_elab_m::with_fresh_macro_scope_r(t, |t| {
-                        Closure::cast_ref(&caps[0])
-                            .call(t, vec![caps[1].clone()])
-                            .map_err(Exception::from_obj)
-                    })
-                },
-                |t, ex| {
-                    let (ty2, msg) = (
-                        Expr::cast_ref(&caps[1]).clone(),
-                        crate::core::rt::imports::exception_to_message_data(ex.clone()),
-                    );
-                    crate::core::rt::trace::trace(t, &trace_cls(), || {
-                        m!("failure deriving instance for `", ty2, "`: ", msg)
-                    })?;
-                    {
-                        let env =
-                            lean_types::lean::environment::LeanEnvironment::cast_ref(&caps[2])
-                                .clone();
-                        // `setEnv env` in TermElabM: MetaM's `modifyEnv fun _ => env`, the meta
-                        // cache reset too.
-                        crate::elab::port_util::meta_modify_env(t.inner_mut(), |_| env);
-                    }
-                    Err(ex)
-                },
+                Name::cast_ref(&caps[0]),
+                Expr::cast_ref(&caps[1]),
+                &caps[2],
             )
+            .map(|v| LArray::from_vec(v).into_obj())
             .map_err(Exception::into_obj)
         });
-        let cmd: lean_types::init::prelude::Syntax =
-            ::lean_obj::retype(crate::elab::command::lift_term_elab_m(m, cmd.into_obj())?);
-        crate::elab::command::elab_command(m, cmd)?;
-        let (cn, t2) = (class_name.clone(), ty2.clone());
-        crate::elab::syntax::cmd_trace(m, &trace_cls(), || {
-            m!(
-                "added instance of ",
-                crate::data::vocab::message_format::of_const_name_port(cn, false),
-                " for  `",
-                t2,
-                "`"
-            )
-        })?;
+        let types: LArray<Expr> =
+            ::lean_obj::retype(crate::elab::command::lift_term_elab_m(m, plan.into_obj())?);
+        let env = {
+            use lean_types::lean::elab::command::StateApi as _;
+            m.with_state(|s| s.env().clone())
+        };
+        for ty2 in types.iter() {
+            let caps = vec![
+                mk_cmd.clone(),
+                ty2.clone().into_obj(),
+                env.clone().into_obj(),
+            ];
+            let cmd = Closure::from_monadic_fn_with::<TermFamily>(caps, 0, |t, caps, _| {
+                lean_obj::except::try_catch(
+                    t,
+                    |t| {
+                        crate::elab::term::term_elab_m::with_fresh_macro_scope_r(t, |t| {
+                            Closure::cast_ref(&caps[0])
+                                .call(t, vec![caps[1].clone()])
+                                .map_err(Exception::from_obj)
+                        })
+                    },
+                    |t, ex| {
+                        let (ty2, msg) = (
+                            Expr::cast_ref(&caps[1]).clone(),
+                            crate::core::rt::imports::exception_to_message_data(ex.clone()),
+                        );
+                        crate::core::rt::trace::trace(t, &trace_cls(), || {
+                            m!("failure deriving instance for `", ty2, "`: ", msg)
+                        })?;
+                        {
+                            let env =
+                                lean_types::lean::environment::LeanEnvironment::cast_ref(&caps[2])
+                                    .clone();
+                            // `setEnv env` in TermElabM: MetaM's `modifyEnv fun _ => env`, the meta
+                            // cache reset too.
+                            crate::elab::port_util::meta_modify_env(t.inner_mut(), |_| env);
+                        }
+                        Err(ex)
+                    },
+                )
+                .map_err(Exception::into_obj)
+            });
+            let cmd: lean_types::init::prelude::Syntax =
+                ::lean_obj::retype(crate::elab::command::lift_term_elab_m(m, cmd.into_obj())?);
+            crate::elab::command::elab_command(m, cmd)?;
+            let (cn, t2) = (class_name.clone(), ty2.clone());
+            crate::elab::syntax::cmd_trace(m, &trace_cls(), || {
+                m!(
+                    "added instance of ",
+                    crate::data::vocab::message_format::of_const_name_port(cn, false),
+                    " for  `",
+                    t2,
+                    "`"
+                )
+            })?;
+        }
+        Ok(())
     }
-    Ok(())
-    }})
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.

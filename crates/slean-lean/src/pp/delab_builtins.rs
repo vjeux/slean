@@ -4534,15 +4534,11 @@ pub fn with_options<T>(
     use lean_types::lean::core_m::ColdApi as _;
     let core_ctx = m.inner().inner().ctx();
     let old = core_ctx.to_cold().options().clone();
-    let options = slean_version::if_else_ge_4_36!({
-        if core_ctx.is_recording_deps() {
-            crate::env::globals::core_report_violation(old)
-        } else {
-            f(old)
-        }
+    let options = if core_ctx.is_recording_deps() {
+        crate::env::globals::core_report_violation(old)
     } else {
         f(old)
-    });
+    };
     let flags = crate::core::rt::imports::option_flags_of_options(&options);
     let diag = flags & crate::core::rt::core_m::OPTION_FLAG_DIAG != 0;
     let env = m.inner().inner().env();

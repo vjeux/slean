@@ -14,21 +14,9 @@ lean_obj::import! {
     fn lean_elab_environment_to_kernel_env(env: Obj) -> Obj = "lean_elab_environment_to_kernel_env";
 }
 
-slean_version::if_ge_4_36! {
-    lean_obj::import! {
-        fn lean_elab_environment_update_base_after_kernel_add(env: Obj, kenv: Obj) -> Obj =
-            "lean_elab_environment_update_base_after_kernel_add";
-    }
-}
-slean_version::if_lt_4_36! {
-    lean_obj::import! {
-        // In Lean <= v4.35, `updateBaseAfterKernelAdd` takes an owned 3rd argument (`decl : Declaration`).
-        fn lean_elab_environment_update_base_after_kernel_add_v435(
-            env: Obj,
-            kenv: Obj,
-            decl: Obj,
-        ) -> Obj = "lean_elab_environment_update_base_after_kernel_add";
-    }
+lean_obj::import! {
+    fn lean_elab_environment_update_base_after_kernel_add(env: Obj, kenv: Obj) -> Obj =
+        "lean_elab_environment_update_base_after_kernel_add";
 }
 
 lean_obj::export! {
@@ -86,15 +74,10 @@ fn elab_add(
             crate::nbe_bridge::add_unchecked(&k, d)?
         }
     };
-    Ok(slean_version::if_else_ge_4_36!({
-        lean_elab_environment_update_base_after_kernel_add(elab_env.clone(), kenv.obj().clone())
-    } else {
-        lean_elab_environment_update_base_after_kernel_add_v435(
-            elab_env.clone(),
-            kenv.obj().clone(),
-            d.clone(),
-        )
-    }))
+    Ok(lean_elab_environment_update_base_after_kernel_add(
+        elab_env.clone(),
+        kenv.obj().clone(),
+    ))
 }
 
 /// `environment(env).add(declaration(decl, true), check)` under the entry point's scopes.

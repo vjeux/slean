@@ -99,8 +99,7 @@ pub fn skip_if_unchanged(e: &Expr, result: SResult) -> SResult {
 /// `mkBitVecLit a`: `BitVec.ofNat n a`, or `OfNat.ofNat (BitVec n) a` when
 /// `bitVecOfNat` is off.
 fn mk_bitvec_lit(d: &mut SimpM<'_>, cfg: &Cfg, n: &Nat, a: &Nat) -> Res<Expr> {
-    let bv_of_nat =
-        slean_version::if_else_ge_4_36!({ cfg.bit_vec_of_nat() } else { { let _ = cfg; true } });
+    let bv_of_nat = cfg.bit_vec_of_nat();
     if bv_of_nat {
         return share(sym(d), to_expr(&Val::BitVec(n.clone(), a.clone())));
     }
@@ -1673,7 +1672,7 @@ fn eval_bv_of_nat(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, a: &Expr) -> Res<SResu
     let Some(av) = get_nat_value(a) else {
         return Ok(rfl());
     };
-    let bv_of_nat = slean_version::if_else_ge_4_36!({ cfg.bit_vec_of_nat() } else { true });
+    let bv_of_nat = cfg.bit_vec_of_nat();
     if get_nat_value(n).is_some() && bv_of_nat {
         return Ok(rfl());
     }
@@ -1706,7 +1705,7 @@ pub fn entry_eval_ground(d: &mut SimpM<'_>, config: &EvalStepConfig, e: Expr) ->
 }
 
 // spec 036 FR4: held on v4.37 with `evalGround` (ports-compat.txt).
-slean_version::if_lt_4_37! {
+
 /// `evalGroundCore._redArg e config` (private; the simproc `evalGround config` that compiled or
 /// interpreted code builds inline calls it, as in `post := Sym.Simp.evalGround >> rewrite`). The
 /// compiled form keeps only Sym's, Meta's and Core's slots: `evalGroundCore` reads no Simp
@@ -1718,25 +1717,13 @@ pub fn entry_eval_ground_core_red(
 ) -> Res<lean_obj::Obj> {
     use lean_types::lean::meta::sym::simp::simp_m::{Config, Methods};
     let config = <EvalStepConfig as lean_obj::Value>::cast_ref(config);
-    let methods = slean_version::if_else_ge_4_36!({
-        Methods::from_obj(crate::gen_constants::c_l_lean_meta_sym_simp_instinhabitedmethods())
-    } else {
-        {
-            use lean_obj::Value as _;
-            use lean_types::lean::meta::sym::simp::simp_m::MethodsApi as _;
-            let noop = lean_obj::closure::Closure::from_monadic_fn::<
-                lean_types::monad::SimpFamily,
-            >(1, |_, _| Ok(rfl().into_obj()))
-            .into_obj();
-            Methods::mk(noop.clone(), noop)
-        }
-    });
+    let methods =
+        Methods::from_obj(crate::gen_constants::c_l_lean_meta_sym_simp_instinhabitedmethods());
     let simp_config = Config::mk(Nat::from_u64(100_000), Nat::from_u64(2));
     crate::sym::simp::simp_m::simp_m_run_prime(s, &methods, simp_config, |d| {
         eval_ground_core(d, config, Expr::from_obj(e))
     })
     .map(lean_obj::Value::into_obj)
-}
 }
 
 /// The dotted string of a name of string components (`None` with a numeric one).

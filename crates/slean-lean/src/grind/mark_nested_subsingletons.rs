@@ -161,13 +161,13 @@ fn const_type_at(
     decl_name: &lean_types::init::prelude::Name,
     us: &lean_types::List<lean_types::lean::level::Level>,
 ) -> Res<Expr> {
-    slean_version::if_else_ge_4_37!({{
-        let c = crate::meta::imports::get_const_val(m, decl_name.clone())?;
-        crate::meta::imports::instantiate_type_level_params(m, c, us.clone())
-    }} else {{
+    {
         let info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-        Ok(crate::env::environment::instantiate_type_level_params(&info, us.clone()))
-    }})
+        Ok(crate::env::environment::instantiate_type_level_params(
+            &info,
+            us.clone(),
+        ))
+    }
 }
 
 /// `isProofOrDecidableQuick e` (private).

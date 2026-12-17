@@ -233,7 +233,7 @@ pub fn eta_struct_expand_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<Expr>> {
 /// Whether the reuse checks' `isDefEq new arg` and `isDefEq proj arg` run without exporting too
 /// (`withoutExporting (when := !exposeAux)`): from v4.36; v4.35 and earlier run them as they are
 /// (spec 036 FR5).
-const DEFEQ_WITHOUT_EXPORTING: bool = slean_version::if_else_ge_4_36!({ true } else { false });
+const DEFEQ_WITHOUT_EXPORTING: bool = true;
 
 /// `withoutExporting (when := w) k` in `MetaM`.
 fn without_exporting<T>(

@@ -1013,11 +1013,10 @@ pub mod generic {
         pap fn assign_lam_0_pap(beq: Obj, hash: Obj, m: Obj, val: Obj) -> Closure = "l_Lean_MVarId_assign___redArg___lam__0" / 5;
     }
     // spec 036 FR4: `MVarId.{is,mark}InstanceTyped` were added in v4.35.
-    slean_version::if_ge_4_35! {
-        lean_obj::import! {
-            pap fn is_instance_typed_lam_0_pap(beq: Obj, hash: Obj, m: Obj, pure: Obj) -> Closure = "l_Lean_MVarId_isInstanceTyped___redArg___lam__0" / 5;
-            pap fn mark_instance_typed_lam_0_pap(beq: Obj, hash: Obj, m: Obj) -> Closure = "l_Lean_MVarId_markInstanceTyped___redArg___lam__0" / 4;
-        }
+
+    lean_obj::import! {
+        pap fn is_instance_typed_lam_0_pap(beq: Obj, hash: Obj, m: Obj, pure: Obj) -> Closure = "l_Lean_MVarId_isInstanceTyped___redArg___lam__0" / 5;
+        pap fn mark_instance_typed_lam_0_pap(beq: Obj, hash: Obj, m: Obj) -> Closure = "l_Lean_MVarId_markInstanceTyped___redArg___lam__0" / 4;
     }
 
     /// `getLevelMVarAssignment?._redArg._closed_0/_1`: `LMVarId`'s `BEq` and `Hashable` closures.
@@ -1097,26 +1096,26 @@ pub mod generic {
         let f = is_assigned_or_delayed_lam_0_pap(b, h, m.into_obj(), pure_of(&inst_monad));
         with_mctx(&inst_monad, &inst_mctx, f)
     }
-    slean_version::if_ge_4_35! {
-        /// `mvarId.isInstanceTyped`.
-        pub fn mvar_id_is_instance_typed(
-            inst_monad: Monad<Obj>,
-            inst_mctx: MonadMCtx<Obj>,
-            m: MVarId,
-        ) -> Obj {
-            let (b, h) = e_keys();
-            let f = is_instance_typed_lam_0_pap(b, h, m.into_obj(), pure_of(&inst_monad));
-            with_mctx(&inst_monad, &inst_mctx, f)
-        }
-        /// `mvarId.markInstanceTyped`.
-        pub fn mvar_id_mark_instance_typed(inst_mctx: MonadMCtx<Obj>, m: MVarId) -> Obj {
-            let (b, h) = e_keys();
-            modify_mctx(
-                &inst_mctx,
-                mark_instance_typed_lam_0_pap(b, h, m.into_obj()),
-            )
-        }
+
+    /// `mvarId.isInstanceTyped`.
+    pub fn mvar_id_is_instance_typed(
+        inst_monad: Monad<Obj>,
+        inst_mctx: MonadMCtx<Obj>,
+        m: MVarId,
+    ) -> Obj {
+        let (b, h) = e_keys();
+        let f = is_instance_typed_lam_0_pap(b, h, m.into_obj(), pure_of(&inst_monad));
+        with_mctx(&inst_monad, &inst_mctx, f)
     }
+    /// `mvarId.markInstanceTyped`.
+    pub fn mvar_id_mark_instance_typed(inst_mctx: MonadMCtx<Obj>, m: MVarId) -> Obj {
+        let (b, h) = e_keys();
+        modify_mctx(
+            &inst_mctx,
+            mark_instance_typed_lam_0_pap(b, h, m.into_obj()),
+        )
+    }
+
     /// `assignLevelMVar mvarId val`.
     pub fn assign_level_mvar(
         inst_mctx: MonadMCtx<Obj>,
@@ -1187,33 +1186,19 @@ pub mod generic {
         /// `pure (mctx.instanceTypedMVars.contains mvarId)`.
         pub fn is_instance_typed_lam_0(_b: Obj, _h: Obj, m: Obj, pure: Obj, mctx: Obj) -> Obj {
             let mctx = MetavarContext::from_obj(mctx);
-            let hit = slean_version::if_else_ge_4_35!({
-                mctx.instance_typed_m_vars().contains(MVarId::cast_ref(&m))
-            } else {
-                {
-                    let _ = (&mctx, &m);
-                    false
-                }
-            });
+            let hit = mctx.instance_typed_m_vars().contains(MVarId::cast_ref(&m));
             pure_box(&pure, hit)
         }
         /// `{ mctx with instanceTypedMVars := mctx.instanceTypedMVars.insert mvarId () }`.
         pub fn mark_instance_typed_lam_0(_b: Obj, _h: Obj, m: Obj, mctx: Obj) -> Obj {
-            slean_version::if_else_ge_4_35!({
-                {
-                    let (mctx, s): (_, PersistentHashMap<MVarId, Obj>) =
-                        take_field(MetavarContext::from_obj(mctx), INSTANCE_TYPED_MVARS);
-                    mctx.with_instance_typed_m_vars(Value::from_obj(
-                        s.insert(MVarId::from_obj(m), Obj::boxed(0)).into_obj(),
-                    ))
-                    .into_obj()
-                }
-            } else {
-                {
-                    let _ = m;
-                    mctx
-                }
-            })
+            {
+                let (mctx, s): (_, PersistentHashMap<MVarId, Obj>) =
+                    take_field(MetavarContext::from_obj(mctx), INSTANCE_TYPED_MVARS);
+                mctx.with_instance_typed_m_vars(Value::from_obj(
+                    s.insert(MVarId::from_obj(m), Obj::boxed(0)).into_obj(),
+                ))
+                .into_obj()
+            }
         }
         /// `{ mctx with lAssignment := mctx.lAssignment.insert mvarId val }`.
         pub fn assign_level_lam_0(_b: Obj, _h: Obj, m: Obj, val: Obj, mctx: Obj) -> Obj {
@@ -2596,15 +2581,9 @@ pub mod state_insts {
         fn inst_monad_state_of_monad_state_of(inst: Obj) -> Obj = "l_instMonadStateOfMonadStateOf___redArg";
         fn state_ref_inst_monad_state_of(inst: Obj) -> Obj = "l_StateRefT_x27_instMonadStateOfOfMonadLiftTST___redArg";
     }
-    slean_version::if_ge_4_35! {
-        lean_obj::import! {
-            pap fn lift_t_lam_0() -> Closure = "l_instMonadLiftT___redArg___lam__0___boxed" / 2;
-        }
-    }
-    slean_version::if_lt_4_35! {
-        lean_obj::import! {
-            pap fn lift_t_lam_0() -> Closure = "l_instMonadLiftT___lam__0___boxed" / 2;
-        }
+
+    lean_obj::import! {
+        pap fn lift_t_lam_0() -> Closure = "l_instMonadLiftT___redArg___lam__0___boxed" / 2;
     }
 
     /// `instMonadMCtxStateMMetavarContext._closed_9`: `Id`'s monad, rebuilt from its lambdas once
@@ -2798,20 +2777,13 @@ pub mod mk_binding_insts {
         pap fn estate_pure(a: Obj, b: Obj) -> Closure = "l_EStateM_pure" / 5;
         pap fn estate_seq_right(a: Obj, b: Obj) -> Closure = "l_EStateM_seqRight" / 7;
     }
-    slean_version::if_ge_4_35! {
-        lean_obj::import! {
-            pap fn estate_lam_0() -> Closure = "l_EStateM_instMonad___redArg___lam__0" / 5;
-            pap fn estate_lam_1() -> Closure = "l_EStateM_instMonad___redArg___lam__1" / 5;
-            pap fn estate_lam_2() -> Closure = "l_EStateM_instMonad___redArg___lam__2" / 5;
-        }
+
+    lean_obj::import! {
+        pap fn estate_lam_0() -> Closure = "l_EStateM_instMonad___redArg___lam__0" / 5;
+        pap fn estate_lam_1() -> Closure = "l_EStateM_instMonad___redArg___lam__1" / 5;
+        pap fn estate_lam_2() -> Closure = "l_EStateM_instMonad___redArg___lam__2" / 5;
     }
-    slean_version::if_lt_4_35! {
-        lean_obj::import! {
-            pap fn estate_lam_0() -> Closure = "l_EStateM_instMonad___lam__0" / 5;
-            pap fn estate_lam_1() -> Closure = "l_EStateM_instMonad___lam__1" / 5;
-            pap fn estate_lam_2() -> Closure = "l_EStateM_instMonad___lam__2" / 5;
-        }
-    }
+
     lean_obj::import! {
         pap fn estate_bind(a: Obj, b: Obj) -> Closure = "l_EStateM_bind" / 7;
         pap fn reader_t_bind(a: Obj, b: Obj, inst: Obj, c: Obj, d: Obj, x: Obj, f: Obj) -> Closure = "l_ReaderT_bind___boxed" / 8;

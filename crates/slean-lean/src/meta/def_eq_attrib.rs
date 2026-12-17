@@ -117,7 +117,7 @@ fn run_meta<T>(
     r
 }
 
-const V436: bool = slean_version::if_else_ge_4_36!({ true } else { false });
+const V436: bool = true;
 
 /// The explanation `validateDefEqAttr` throws, computed when the message is printed
 /// (`MessageData.ofLazyM`): the two sides with the implicit arguments that differ made explicit,

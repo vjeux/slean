@@ -118,10 +118,10 @@ pub fn insert(inst: TheoremLike<Obj>, s: Theorems<Obj>, thm: Obj) -> Theorems<Ob
     // v4.37: `omap` keeps the theorem with all its symbols; only `smap`'s copy drops the first.
     let full = thm.clone();
     let thm = Closure::cast_ref(inst.set_symbols()).apply2(thm, rest.into_obj());
-    let omap_thm = slean_version::if_else_ge_4_37!({ full } else { {
+    let omap_thm = {
         let _ = full;
         thm.clone()
-    } });
+    };
     let origin = Origin::from_obj(Closure::cast_ref(inst.get_origin()).apply1(thm.clone()));
     let s = modify_field(s, SMAP, |m| {
         push_at(SMap::from_obj(m), decl_name, thm.clone()).into_obj()

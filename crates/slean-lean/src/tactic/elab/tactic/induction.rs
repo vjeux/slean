@@ -486,14 +486,6 @@ pub fn get_alt_num_fields(
     throw_error(m, msg)
 }
 
-slean_version::if_lt_4_34! {
-    lean_obj::import! {
-        /// `ElimApp.getNumExplicitFields altMVarId numFields` (private): v4.33's compiled original (it
-        /// counts the implicit binders of a `forallMetaBoundedTelescope` there), spec 036.
-        fn get_num_explicit_fields_v433(m: &mut MetaM<'_>, alt_mvar_id0: MVarId, num_fields1: lean_obj::Nat) -> core::result::Result<lean_obj::Nat, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_getNumExplicitFields"(alt_mvar_id0, num_fields1, m..4);
-    }
-}
-
 /// `ElimApp.getNumExplicitFields altMVarId numFields`: how many of the fields `introN` names
 /// without `@` (the explicit and `let`-bound ones).
 #[allow(unreachable_code)]
@@ -503,10 +495,7 @@ pub fn get_num_explicit_fields(
     num_fields: usize,
 ) -> MetaResult<usize> {
     // spec 036 FR4: held on v4.33 (it differs there): Rust callers reach the compiled original.
-    slean_version::if_lt_4_34! {
-        let n = get_num_explicit_fields_v433(m, alt_mvar_id.clone(), lean_obj::Nat::small(num_fields))?;
-        return Ok(n.to_small().unwrap_or(usize::MAX));
-    }
+
     calls::without_modifying_state(m, |m| {
         let (fvar_ids, g) = crate::tactic::meta::tactic::intro::intro_n(
             m,
@@ -1728,20 +1717,9 @@ fn no_fun_ind_theorem<T>(t: &mut TacticM<'_>, cases: bool, fn_name: &Name) -> Ta
         " theorem for `",
         crate::data::vocab::message_format::of_const_name_port(fn_name.clone(), false),
         // v4.33/v4.34's wording (spec 036).
-        slean_version::if_else_ge_4_35!({
-            "`, or the function is mutually recursive"
-        } else {
-            "`, or function is mutually recursive "
-        })
+        "`, or the function is mutually recursive"
     );
     throw_error(meta(t), msg)
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `elabFunTargetCall cases stx` (private): v4.37's compiled original (its port is held there).
-        fn elab_fun_target_call_v437(t: &mut TacticM<'_>, cases0: bool, stx1: Syntax) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_elabFunTargetCall"(cases0, stx1, t..8);
-    }
 }
 
 /// `elabFunTargetCall cases stx`: the call `f` stands for when it is unique in the goal, else the
@@ -1751,9 +1729,7 @@ pub fn elab_fun_target_call(t: &mut TacticM<'_>, cases: bool, stx: &Syntax) -> T
     // `no_fun_ind_theorem`'s message is v4.35's wording or v4.34's (`if_else_ge_4_35!`).
     // spec 036 FR4: held on v4.37 (its source changed there): Rust callers reach the compiled
     // original.
-    slean_version::if_ge_4_37! {
-        return elab_fun_target_call_v437(t, cases, stx.clone());
-    }
+
     if !syntax::is_ident(stx) {
         return crate::tactic::elab::tactic::elab_term::elab_term(t, stx, None, false);
     }

@@ -513,17 +513,10 @@ mod meta_m_paps {
         ) -> lean_obj::closure::Closure = "l_Lean_addMessageContextFull" / 7;
     }
     // spec 036 FR4: `ReaderT.instMonadLift`'s lambda gained `_redArg` in v4.35 (`l_ReaderT_instMonadLift___lam__0___boxed` on <= v4.34).
-    slean_version::if_ge_4_35! {
-        lean_obj::import! {
-            pub pap fn reader_t_lift() -> lean_obj::closure::Closure =
-                "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
-        }
-    }
-    slean_version::if_lt_4_35! {
-        lean_obj::import! {
-            pub pap fn reader_t_lift() -> lean_obj::closure::Closure =
-                "l_ReaderT_instMonadLift___lam__0___boxed" / 3;
-        }
+
+    lean_obj::import! {
+        pub pap fn reader_t_lift() -> lean_obj::closure::Closure =
+            "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
     }
 }
 

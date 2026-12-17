@@ -25,10 +25,7 @@ fn mix(a: u64, b: u64) -> u64 {
 fn low_u64(n: &Nat) -> u64 {
     match n.to_u64() {
         Some(v) => v,
-        None => n
-            .limbs()
-            .and_then(|l| l.first().copied())
-            .unwrap_or(0),
+        None => n.limbs().and_then(|l| l.first().copied()).unwrap_or(0),
     }
 }
 
@@ -65,28 +62,37 @@ fn bv_un_op_hash(op: &Obj) -> u64 {
 /// `BVExpr.var._override w idx`: `mixHash 5 (mixHash (hash w) (hash idx))`.
 pub fn var_override(w: Nat, idx: Nat) -> BVExpr {
     let h = mix(5, mix(low_u64(&w), low_u64(&idx)));
-    view(Obj::new_ctor(0, [w.into_obj(), idx.into_obj()], 8)
-        .u64(0, h)
-        .finish())
+    view(
+        Obj::new_ctor(0, [w.into_obj(), idx.into_obj()], 8)
+            .u64(0, h)
+            .finish(),
+    )
 }
 
 /// `BVExpr.const._override w val`: `mixHash 7 (mixHash (hash w) (hash val))`.
 pub fn const_override(w: Nat, val: BitVec) -> BVExpr {
     let val = Nat::from_obj(val.into_obj());
     let h = mix(7, mix(low_u64(&w), bit_vec_hash(&w, &val)));
-    view(Obj::new_ctor(1, [w.into_obj(), val.into_obj()], 8)
-        .u64(0, h)
-        .finish())
+    view(
+        Obj::new_ctor(1, [w.into_obj(), val.into_obj()], 8)
+            .u64(0, h)
+            .finish(),
+    )
 }
 
 /// `BVExpr.extract._override w start len expr` (a `BVExpr len`):
 /// `mixHash 11 (mixHash (hash start) (mixHash (hash len) expr.hashCode))`.
 pub fn extract_override(w: Nat, start: Nat, len: Nat, expr: BVExpr) -> BVExpr {
     let expr = expr.into_obj();
-    let h = mix(11, mix(low_u64(&start), mix(low_u64(&len), hash_code(&expr))));
-    view(Obj::new_ctor(2, [w.into_obj(), start.into_obj(), len.into_obj(), expr], 8)
-        .u64(0, h)
-        .finish())
+    let h = mix(
+        11,
+        mix(low_u64(&start), mix(low_u64(&len), hash_code(&expr))),
+    );
+    view(
+        Obj::new_ctor(2, [w.into_obj(), start.into_obj(), len.into_obj(), expr], 8)
+            .u64(0, h)
+            .finish(),
+    )
 }
 
 /// `BVExpr.bin._override w lhs op rhs`:
@@ -101,10 +107,12 @@ pub fn bin_override(w: Nat, lhs: BVExpr, op: BVBinOp, rhs: BVExpr) -> BVExpr {
             mix(hash_code(&lhs), mix(u64::from(op), hash_code(&rhs))),
         ),
     );
-    view(Obj::new_ctor(3, [w.into_obj(), lhs, rhs], 9)
-        .u64(0, h)
-        .u8(8, op)
-        .finish())
+    view(
+        Obj::new_ctor(3, [w.into_obj(), lhs, rhs], 9)
+            .u64(0, h)
+            .u8(8, op)
+            .finish(),
+    )
 }
 
 /// `BVExpr.un._override w op operand`:
@@ -115,9 +123,11 @@ pub fn un_override(w: Nat, op: BVUnOp, operand: BVExpr) -> BVExpr {
         17,
         mix(low_u64(&w), mix(bv_un_op_hash(&op), hash_code(&operand))),
     );
-    view(Obj::new_ctor(4, [w.into_obj(), op, operand], 8)
-        .u64(0, h)
-        .finish())
+    view(
+        Obj::new_ctor(4, [w.into_obj(), op, operand], 8)
+            .u64(0, h)
+            .finish(),
+    )
 }
 
 /// `BVExpr.append._override l r w lhs rhs _`:
@@ -125,9 +135,11 @@ pub fn un_override(w: Nat, op: BVUnOp, operand: BVExpr) -> BVExpr {
 pub fn append_override(l: Nat, r: Nat, w: Nat, lhs: BVExpr, rhs: BVExpr) -> BVExpr {
     let (lhs, rhs) = (lhs.into_obj(), rhs.into_obj());
     let h = mix(19, mix(low_u64(&w), mix(hash_code(&lhs), hash_code(&rhs))));
-    view(Obj::new_ctor(5, [l.into_obj(), r.into_obj(), w.into_obj(), lhs, rhs], 8)
-        .u64(0, h)
-        .finish())
+    view(
+        Obj::new_ctor(5, [l.into_obj(), r.into_obj(), w.into_obj(), lhs, rhs], 8)
+            .u64(0, h)
+            .finish(),
+    )
 }
 
 /// `BVExpr.replicate._override w w' n expr _` (a `BVExpr w'`):
@@ -135,19 +147,26 @@ pub fn append_override(l: Nat, r: Nat, w: Nat, lhs: BVExpr, rhs: BVExpr) -> BVEx
 pub fn replicate_override(w: Nat, w2: Nat, n: Nat, expr: BVExpr) -> BVExpr {
     let expr = expr.into_obj();
     let h = mix(23, mix(low_u64(&w2), mix(low_u64(&n), hash_code(&expr))));
-    view(Obj::new_ctor(6, [w.into_obj(), w2.into_obj(), n.into_obj(), expr], 8)
-        .u64(0, h)
-        .finish())
+    view(
+        Obj::new_ctor(6, [w.into_obj(), w2.into_obj(), n.into_obj(), expr], 8)
+            .u64(0, h)
+            .finish(),
+    )
 }
 
 /// The shifts (`shiftLeft` 29, `shiftRight` 31, `arithShiftRight` 37) of a `BVExpr m` by a
 /// `BVExpr n`: `mixHash seed (mixHash (hash m) (mixHash lhs.hashCode rhs.hashCode))`.
 fn shift(tag: u8, seed: u64, m: Nat, n: Nat, lhs: BVExpr, rhs: BVExpr) -> BVExpr {
     let (lhs, rhs) = (lhs.into_obj(), rhs.into_obj());
-    let h = mix(seed, mix(low_u64(&m), mix(hash_code(&lhs), hash_code(&rhs))));
-    view(Obj::new_ctor(tag, [m.into_obj(), n.into_obj(), lhs, rhs], 8)
-        .u64(0, h)
-        .finish())
+    let h = mix(
+        seed,
+        mix(low_u64(&m), mix(hash_code(&lhs), hash_code(&rhs))),
+    );
+    view(
+        Obj::new_ctor(tag, [m.into_obj(), n.into_obj(), lhs, rhs], 8)
+            .u64(0, h)
+            .finish(),
+    )
 }
 
 /// `BVExpr.shiftLeft._override m n lhs rhs`.

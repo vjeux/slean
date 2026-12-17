@@ -20,6 +20,5 @@ pub mod options_startup;
 pub mod shell;
 pub mod size_of;
 pub mod util;
-slean_version::if_ge_4_36! {
-    pub mod with_ptr_eq;
-}
+
+pub mod with_ptr_eq;

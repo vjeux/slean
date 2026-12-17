@@ -60,10 +60,8 @@ fn syntax_kind(k: &str) -> Name {
     name(&["Lean", "Parser", "Syntax", k])
 }
 
-slean_version::if_lt_4_37! {
 fn unsupported<T>() -> R<T> {
     Err(crate::elab::exception::unsupported_syntax_exception())
-}
 }
 
 /// `mkAntiquotNode kind term (isPseudoKind := pseudo)`.
@@ -315,7 +313,6 @@ pub fn mk_syntax_and_pat(
     Ok((stx.clone(), pat))
 }
 
-slean_version::if_lt_4_37! {
 /// `expandMacros`' default predicate (Init/Meta/Defs.lean): `fun k => k != ``Lean.Parser.Term.byTactic`.
 fn default_p() -> Obj {
     lean_obj::closure::Closure::from_fn_with(vec![], 1, |_, args| {
@@ -325,38 +322,28 @@ fn default_p() -> Obj {
     })
     .into_obj()
 }
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `expandMacroArg stx`: v4.37's compiled original (its port is held there).
-        fn expand_macro_arg_v437(m: &mut CommandM<'_>, stx0: Syntax) -> core::result::Result<lean_types::Prod<Syntax, Syntax>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_expandMacroArg"(stx0, m..2);
-    }
-}
 
 /// `expandMacroArg stx`: the `syntax` item and the pattern element of the `macro` argument `stx`.
 pub fn expand_macro_arg(m: &mut CommandM<'_>, stx: Syntax) -> R<(Syntax, Syntax)> {
     // Held on v4.37 (deprecated syntax and names are reported there): Rust callers reach the
     // compiled original.
-    slean_version::if_else_ge_4_37!({
-        expand_macro_arg_v437(m, stx).map(|r| (r.fst().clone(), r.snd().clone()))
-    } else {{
-    let e = imports::lift_macro_m(m, imports::expand_macros_pap(stx, default_p()).into_obj())?;
-    let e = Syntax::from_obj(e);
-    let a0 = arg(&e, 0);
-    if !is_of_kind(&e, &name(&["Lean", "Parser", "Command", "macroArg"])) {
-        return unsupported();
+    {
+        let e = imports::lift_macro_m(m, imports::expand_macros_pap(stx, default_p()).into_obj())?;
+        let e = Syntax::from_obj(e);
+        let a0 = arg(&e, 0);
+        if !is_of_kind(&e, &name(&["Lean", "Parser", "Command", "macroArg"])) {
+            return unsupported();
+        }
+        if matches_null(&a0, 2) && is_of_kind(&arg(&a0, 0), &name(&["ident"])) {
+            let id = arg(&a0, 0);
+            return mk_syntax_and_pat(m, Some(&id), &id, &arg(&e, 1));
+        }
+        if matches_null(&a0, 0) {
+            let x = command_quot(m).ident("x");
+            return mk_syntax_and_pat(m, None, &x, &arg(&e, 1));
+        }
+        unsupported()
     }
-    if matches_null(&a0, 2) && is_of_kind(&arg(&a0, 0), &name(&["ident"])) {
-        let id = arg(&a0, 0);
-        return mk_syntax_and_pat(m, Some(&id), &id, &arg(&e, 1));
-    }
-    if matches_null(&a0, 0) {
-        let x = command_quot(m).ident("x");
-        return mk_syntax_and_pat(m, None, &x, &arg(&e, 1));
-    }
-    unsupported()
-    }})
 }
 
 /// Port entries of `expandMacroArg`.

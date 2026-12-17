@@ -274,26 +274,21 @@ pub fn simp_h(m: &mut MetaM<'_>, mvar_id: &MVarId, num_eqs: usize) -> R<Option<M
     })
 }
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `Match.simpH? h numEqs`: v4.37's compiled original (its port is held there).
-        fn simp_h_q_v437(m: &mut MetaM<'_>, h0: Expr, num_eqs1: lean_obj::Nat) -> core::result::Result<lean_types::Option<Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Match_simpH_x3f"(h0, num_eqs1, m..4);
-    }
-}
-
 /// `simpH? h numEqs`: the simplified equation theorem hypothesis, or `none` when it is
 /// redundant.
 pub fn simp_h_q(m: &mut MetaM<'_>, h: &Expr, num_eqs: usize) -> R<Option<Expr>> {
     // Held on v4.37 (`simpH`'s steps changed there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        simp_h_q_v437(m, h.clone(), lean_obj::Nat::small(num_eqs)).map(|r| r.get().cloned())
-    } else {{
-    let prf = mk_fresh_expr_synthetic_opaque_mvar(m, h.clone(), crate::meta_match::names::anonymous())?;
-    match simp_h(m, &mvar_id_of(&prf), num_eqs)? {
-        None => Ok(None),
-        Some(mvar_id2) => Ok(Some(get_mvar_type(m, &mvar_id2)?)),
+    {
+        let prf = mk_fresh_expr_synthetic_opaque_mvar(
+            m,
+            h.clone(),
+            crate::meta_match::names::anonymous(),
+        )?;
+        match simp_h(m, &mvar_id_of(&prf), num_eqs)? {
+            None => Ok(None),
+            Some(mvar_id2) => Ok(Some(get_mvar_type(m, &mvar_id2)?)),
+        }
     }
-    }})
 }
 
 /// The compiled entries.

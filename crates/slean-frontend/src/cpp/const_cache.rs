@@ -23,13 +23,3 @@ pub fn find_mod_idx_cached(cache: &Obj, root: &Obj, n: &Name) -> Obj {
 pub fn cache_new() -> Obj {
     LookupCache::new_object()
 }
-
-slean_version::if_ge_4_37! {
-    lean_obj::export! {
-        native fn lean_imported_consts_find_entry_cached(cache: &Obj, root: &Obj, n: &Name) -> Obj = crate::cpp::const_cache::find_entry_cached;
-        native fn lean_imported_extra_consts_find_entry_cached(cache: &Obj, root: &Obj, n: &Name) -> Obj = crate::cpp::const_cache::find_entry_cached;
-        native fn lean_imported_consts_find_mod_idx_cached(cache: &Obj, root: &Obj, n: &Name) -> Obj = crate::cpp::const_cache::find_mod_idx_cached;
-        native fn lean_imported_extra_consts_find_mod_idx_cached(cache: &Obj, root: &Obj, n: &Name) -> Obj = crate::cpp::const_cache::find_mod_idx_cached;
-        native fn lean_imported_consts_cache_new() -> Obj = crate::cpp::const_cache::cache_new;
-    }
-}

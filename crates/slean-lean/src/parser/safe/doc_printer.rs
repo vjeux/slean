@@ -60,10 +60,12 @@ pub fn ident_string(stx: &Syntax) -> String {
         SyntaxView::Node { args, .. } if args.len() == 1 => {
             ident_string(args.iter().next().unwrap())
         }
-        SyntaxView::Ident { val, .. } => s(slean_init::core_data::init::data::to_string::name::name_to_string(
-            slean_init::core_data::init::prelude::name_erase_macro_scopes(val),
-            true,
-        )),
+        SyntaxView::Ident { val, .. } => s(
+            slean_init::core_data::init::data::to_string::name::name_to_string(
+                slean_init::core_data::init::prelude::name_erase_macro_scopes(val),
+                true,
+            ),
+        ),
         _ => format!("NON-IDENT {}", stx_to_string(stx)),
     }
 }
@@ -653,7 +655,11 @@ impl Printer {
             }
             BlockViewView::Metadata { view_ } => {
                 self.start_block(i);
-                match slean_init::core_data::init::meta::defs::syntax_get_substring_q(stx, false, false).get() {
+                match slean_init::core_data::init::meta::defs::syntax_get_substring_q(
+                    stx, false, false,
+                )
+                .get()
+                {
                     Some(source) => {
                         let (b, e) = (
                             super::types::pos_usize(source.start_pos()),
@@ -995,13 +1001,15 @@ pub mod document_formatter {
                     } else {
                         text.clone()
                     };
-                    crate::pp::entries::push(m, Format::text(LString::new(&text))).map_err(|e| e.into_obj())?;
+                    crate::pp::entries::push(m, Format::text(LString::new(&text)))
+                        .map_err(|e| e.into_obj())?;
                     go_left(m);
                 }
                 Ok(Obj::boxed(0))
             });
             let inner = Closure::from_monadic_fn_local::<FormatterFamily>(0, move |m, _| {
-                crate::pp::entries::visit_args(m, push_all.clone().into_obj()).map_err(|e| e.into_obj())
+                crate::pp::entries::visit_args(m, push_all.clone().into_obj())
+                    .map_err(|e| e.into_obj())
             });
             crate::pp::entries::visit_args(m, inner.into_obj()).map_err(|e| e.into_obj())
         });

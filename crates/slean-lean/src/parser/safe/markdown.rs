@@ -623,21 +623,17 @@ pub mod render {
             false,
             false,
         );
-        let recorded_deps = slean_version::if_else_ge_4_36!({
-            lean_types::compat::recorded_deps_mk(
-                LArray::new(),
-                crate::lean_globals::lean::data::options::EMPTY
-                    .get()
-                    .clone(),
-                LArray::new(),
-                Nat::small(0),
-                Nat::small(0),
-                Nat::small(0),
-            )
-            .into_obj()
-        } else {
-            Obj::boxed(0)
-        });
+        let recorded_deps = lean_types::compat::recorded_deps_mk(
+            LArray::new(),
+            crate::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone(),
+            LArray::new(),
+            Nat::small(0),
+            Nat::small(0),
+            Nat::small(0),
+        )
+        .into_obj();
         let s = lean_types::compat::core_state_mk(
             env,
             slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE

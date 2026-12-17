@@ -22,9 +22,12 @@ fn name(o: &Obj) -> Name {
 }
 
 fn name_str(n: &Obj) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(Name::cast_ref(n).clone(), true)
-        .as_str()
-        .to_string()
+    slean_init::core_data::init::data::to_string::name::name_to_string(
+        Name::cast_ref(n).clone(),
+        true,
+    )
+    .as_str()
+    .to_string()
 }
 
 /// `error msg` in `FetchM`: the message logged at error level, failing at its position.

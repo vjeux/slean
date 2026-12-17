@@ -62,7 +62,7 @@ fn go(g: &mut GoalM<'_>, s: &mut Abs, offset: usize, lhs: &Expr, rhs: &Expr) -> 
     if lhs.ptr_eq(rhs) {
         return Ok(Some(lhs.clone()));
     }
-    let depth = slean_version::if_else_ge_4_37!({ offset } else { 0 });
+    let depth = 0;
     let key = Prod::new(lhs.clone(), rhs.clone());
     if let Some(e) = s.cache.get(depth).and_then(|c| c.get(&key)) {
         return Ok(Some(e.clone()));
@@ -214,10 +214,10 @@ fn go_core(
 /// `x_i`. Before v4.37 Lean never increments its counter, so every binder is named `_x_0`.
 fn mk_lambda_with_body_and_var_type(var_types: &[Expr], b: Expr) -> Expr {
     var_types.iter().enumerate().fold(b, |f, (i, t)| {
-        let i = slean_version::if_else_ge_4_37!({ i } else {{
+        let i = {
             let _ = i;
             0
-        }});
+        };
         let name = append_index_after(X.get().clone(), Nat::from_u64(i as u64));
         Expr::lam(name, t.clone(), f, BinderInfo::Default)
     })
@@ -255,10 +255,7 @@ fn abstract_ground_mismatches_q(
     );
     // From v4.37 `s.lhss[0]` is bound by the innermost binder of `f`, so it is the last argument.
     let (mut lhss, mut rhss) = (s.lhss, s.rhss);
-    slean_version::if_ge_4_37! {
-        lhss.reverse();
-        rhss.reverse();
-    }
+
     let l = lhss.into_iter().fold(f.clone(), Expr::app);
     let r = rhss.into_iter().fold(f, Expr::app);
     Ok(Some((l, r)))
@@ -272,13 +269,7 @@ fn without_modifying_state<R>(
 ) -> Res<R> {
     let saved = get_goal(g);
     crate::grind::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| {
-            slean_version::if_else_ge_4_36!({
-                gs.with_to_process(LArray::from_vec(Vec::new()))
-            } else {
-                gs.with_new_facts(LArray::from_vec(Vec::new()))
-            })
-        })
+        gsm.update(|gs| gs.with_to_process(LArray::from_vec(Vec::new())))
     });
     let r = x(g);
     g.state().update(move |_| saved);

@@ -2654,12 +2654,9 @@ pub fn visit_with_ptr_eq(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
         let ty = at(&args, 0);
         lift_meta(m, move |meta| {
             let _ = (&meta, &ty);
-            slean_version::if_else_ge_4_36!({
-                crate::meta_match::with_ptr_eq::exports::check_with_ptr_eq_type(meta, ty.clone())
+
+            crate::meta_match::with_ptr_eq::exports::check_with_ptr_eq_type(meta, ty.clone())
                 .map(|()| lean_obj::Obj::boxed(0))
-            } else {
-                Ok(lean_obj::Obj::boxed(0))
-            })
         })?;
         let f = Expr::r#const(with_ptr_eq_unsafe(), us);
         crate::compiler::lcnf::to_lcnf::visit_core(m, crate::data::vocab::expr::mk_app_n(f, &args))

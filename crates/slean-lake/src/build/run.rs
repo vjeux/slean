@@ -423,9 +423,8 @@ fn sleep_core(ctx: &Ctx, s: &mut State) {
 /// Whether every job of `jobs` is done (`IO.getTaskState` is `finished`).
 fn all_finished(jobs: &LArray<Obj>) -> bool {
     jobs.iter().all(|j| {
-        lean_calls::init::system::io::get_task_state(lean_types::Task::<Obj>::cast_ref(field(
-            j, 0,
-        ))) == 2
+        lean_calls::init::system::io::get_task_state(lean_types::Task::<Obj>::cast_ref(field(j, 0)))
+            == 2
     })
 }
 
@@ -1149,11 +1148,17 @@ mod tests {
     fn the_monitor_wakes_when_the_jobs_are_done() {
         let t = Instant::now();
         sleep_until(10_000, || true);
-        assert!(t.elapsed() < Duration::from_secs(1), "done jobs end the sleep at once");
+        assert!(
+            t.elapsed() < Duration::from_secs(1),
+            "done jobs end the sleep at once"
+        );
 
         let t = Instant::now();
         sleep_until(30, || false);
-        assert!(t.elapsed() >= Duration::from_millis(30), "running jobs wait the period");
+        assert!(
+            t.elapsed() >= Duration::from_millis(30),
+            "running jobs wait the period"
+        );
 
         let done = Arc::new(AtomicBool::new(false));
         let flag = done.clone();
@@ -1163,7 +1168,10 @@ mod tests {
         });
         let t = Instant::now();
         sleep_until(10_000, || done.load(Ordering::SeqCst));
-        assert!(t.elapsed() < Duration::from_secs(5), "a job finishing mid-period ends it");
+        assert!(
+            t.elapsed() < Duration::from_secs(5),
+            "a job finishing mid-period ends it"
+        );
         finisher.join().unwrap();
     }
 }

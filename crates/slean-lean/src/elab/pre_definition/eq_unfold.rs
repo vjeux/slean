@@ -29,7 +29,6 @@ pub fn try_u_refl(m: &mut MetaM<'_>, mvar_id: MVarId) -> Result<bool, Exception>
     )
 }
 
-slean_version::if_lt_4_37! {
 /// `Unexpected unfold theorem type {type}`.
 fn unexpected_unfold_type<T>(
     m: &mut MetaM<'_>,
@@ -44,14 +43,6 @@ fn unexpected_unfold_type<T>(
     );
     crate::elab::port_util::throw_error(m, msg)
 }
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `getConstUnfoldEqnFor? declName`: v4.37's compiled original (its port is held there).
-        fn get_const_unfold_eqn_for_q_v437(m: &mut MetaM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getConstUnfoldEqnFor_x3f"(decl_name0, m..4);
-    }
-}
 
 /// `getConstUnfoldEqnFor? declName`: the `f.eq_unfold` theorem `f = fun xs => rhs` built (by
 /// `realizeConst`, with the definition's equation options) on the unfolding theorem
@@ -63,46 +54,49 @@ pub fn get_const_unfold_eqn_for_q(
 ) -> Result<lean_types::Option<lean_types::init::prelude::Name>, Exception> {
     // Held on v4.37 (its rfl proof unfolds the declaration once there, `Elab.Eqns.tryURefl`): Rust
     // callers (the reserved-name action) reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        get_const_unfold_eqn_for_q_v437(m, decl_name)
-    } else {{
-    use lean_obj::Value;
-    let unfold = crate::meta::eqns::exports::get_unfold_eqn_for_q(m, decl_name.clone(), true)?;
-    if unfold.get().is_none() {
-        let d = decl_name.clone();
-        crate::core::rt::trace::trace(m, &crate::elab::options::name_of(&["ReservedNameAction"]), || {
-            use lean_types::lean::message::{MessageData, MessageDataApi};
-            MessageData::compose(
-                MessageData::compose(
-                    crate::data::vocab::message_format::string_to_message_data_port(
-                        lean_obj::LString::new("getConstUnfoldEqnFor? "),
-                    ),
-                    crate::data::vocab::message::message_of_name(d),
-                ),
-                crate::data::vocab::message_format::string_to_message_data_port(
-                    lean_obj::LString::new(" failed, no unfold theorem available"),
-                ),
-            )
-        })?;
-        return Ok(lean_types::Option::none());
-    }
-    let name = crate::meta::eqns::exports::mk_eq_like_name_for(
-        m.inner().env().clone(),
-        decl_name.clone(),
-        crate::lean_globals::lean::meta::eqns::EQ_UNFOLD_THM_SUFFIX
-            .get()
-            .clone(),
-    );
-    // run by realizeConst, maybe elsewhere: its Lean values are captures (spec 003 FR13)
-    let caps = vec![decl_name.clone().into_obj(), name.clone().into_obj()];
-    let act = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
-        caps,
-        0,
-        |m, caps, _| {
-            let decl_name = lean_types::init::prelude::Name::cast_ref(&caps[0]).clone();
-            let name = lean_types::init::prelude::Name::cast_ref(&caps[1]).clone();
-            let body =
-                lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+    {
+        use lean_obj::Value;
+        let unfold = crate::meta::eqns::exports::get_unfold_eqn_for_q(m, decl_name.clone(), true)?;
+        if unfold.get().is_none() {
+            let d = decl_name.clone();
+            crate::core::rt::trace::trace(
+                m,
+                &crate::elab::options::name_of(&["ReservedNameAction"]),
+                || {
+                    use lean_types::lean::message::{MessageData, MessageDataApi};
+                    MessageData::compose(
+                        MessageData::compose(
+                            crate::data::vocab::message_format::string_to_message_data_port(
+                                lean_obj::LString::new("getConstUnfoldEqnFor? "),
+                            ),
+                            crate::data::vocab::message::message_of_name(d),
+                        ),
+                        crate::data::vocab::message_format::string_to_message_data_port(
+                            lean_obj::LString::new(" failed, no unfold theorem available"),
+                        ),
+                    )
+                },
+            )?;
+            return Ok(lean_types::Option::none());
+        }
+        let name = crate::meta::eqns::exports::mk_eq_like_name_for(
+            m.inner().env().clone(),
+            decl_name.clone(),
+            crate::lean_globals::lean::meta::eqns::EQ_UNFOLD_THM_SUFFIX
+                .get()
+                .clone(),
+        );
+        // run by realizeConst, maybe elsewhere: its Lean values are captures (spec 003 FR13)
+        let caps = vec![decl_name.clone().into_obj(), name.clone().into_obj()];
+        let act = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+            caps,
+            0,
+            |m, caps, _| {
+                let decl_name = lean_types::init::prelude::Name::cast_ref(&caps[0]).clone();
+                let name = lean_types::init::prelude::Name::cast_ref(&caps[1]).clone();
+                let body = lean_obj::closure::Closure::from_monadic_fn_with::<
+                    lean_types::monad::MetaFamily,
+                >(
                     vec![decl_name.clone().into_obj(), name.into_obj()],
                     0,
                     |m, caps, _| {
@@ -113,31 +107,31 @@ pub fn get_const_unfold_eqn_for_q(
                             .map_err(|e| e.into_obj())
                     },
                 );
-            crate::meta::eqns::exports::with_eqn_options_e(m, decl_name, body.into_obj())
-                .map_err(|e| e.into_obj())
-        },
-    );
-    crate::meta::realize::exports::realize_const(m, decl_name, name.clone(), act.into_obj())?;
-    Ok(lean_types::Option::some(name))
-    }})
+                crate::meta::eqns::exports::with_eqn_options_e(m, decl_name, body.into_obj())
+                    .map_err(|e| e.into_obj())
+            },
+        );
+        crate::meta::realize::exports::realize_const(m, decl_name, name.clone(), act.into_obj())?;
+        Ok(lean_types::Option::some(name))
+    }
 }
 
-slean_version::if_lt_4_37! {
 /// `getConstUnfoldEqnFor?`'s realization.
 fn const_unfold_act(
     m: &mut MetaM<'_>,
     decl_name: lean_types::init::prelude::Name,
     name: lean_types::init::prelude::Name,
 ) -> Result<(), Exception> {
+    use crate::meta::basic::MetaOps;
     use lean_types::init::prelude::Name;
     use lean_types::lean::declaration::{
         ConstantVal, ConstantValApi, Declaration, DeclarationApi, TheoremVal, TheoremValApi,
     };
-    use crate::meta::basic::MetaOps;
     // we have to call `getUnfoldEqnFor?` again to make `unfoldEqnName` available in this context
-    let Some(unfold) = crate::meta::eqns::exports::get_unfold_eqn_for_q(m, decl_name.clone(), true)?
-        .get()
-        .cloned()
+    let Some(unfold) =
+        crate::meta::eqns::exports::get_unfold_eqn_for_q(m, decl_name.clone(), true)?
+            .get()
+            .cloned()
     else {
         let msg = lean_calls::init::util::mk_panic_message_with_decl(
             &lean_obj::LString::new("Lean.Elab.PreDefinition.EqUnfold"),
@@ -173,15 +167,14 @@ fn const_unfold_act(
     };
     let info_ty = crate::data::vocab::declaration::ci_type(&info);
     let ty = m.forall_telescope(info_ty.clone(), false, |m, xs, eq| {
-        let Some((_, lhs, rhs)) =
-            crate::data::util::recognizers::eq_q(&eq)
-                .get()
-                .cloned()
-                .map(|t| {
-                    use lean_types::ProdApi;
-                    let (a, rest) = (t.fst().clone(), t.snd().clone());
-                    (a, rest.fst().clone(), rest.snd().clone())
-                })
+        let Some((_, lhs, rhs)) = crate::data::util::recognizers::eq_q(&eq)
+            .get()
+            .cloned()
+            .map(|t| {
+                use lean_types::ProdApi;
+                let (a, rest) = (t.fst().clone(), t.snd().clone());
+                (a, rest.fst().clone(), rest.snd().clone())
+            })
         else {
             return unexpected_unfold_type(m, &info_ty);
         };
@@ -219,8 +212,10 @@ fn const_unfold_act(
             Ok(m.instantiate_mvars(main))
         } else {
             m.forall_telescope(info_ty.clone(), false, |m, xs, _| {
-                let mut proof =
-                    crate::elab::info_tree::main::mk_const_with_level_params(m.inner_mut(), &unfold)?;
+                let mut proof = crate::elab::info_tree::main::mk_const_with_level_params(
+                    m.inner_mut(),
+                    &unfold,
+                )?;
                 proof = crate::data::vocab::expr::mk_app_n(
                     proof,
                     &lean_obj::LArray::from_vec(xs.to_vec()),
@@ -255,5 +250,4 @@ fn const_unfold_act(
     crate::env::add_decl::add_decl(m.inner_mut(), Declaration::thm_decl(tval), false)?;
     crate::meta::def_eq_attrib::infer_def_eq_attr(m, name)?;
     Ok(())
-}
 }

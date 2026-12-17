@@ -152,29 +152,15 @@ fn cases_info_body(
         })?;
         alt_num_params.push(alt);
     }
-    Ok(Some(slean_version::if_else_ge_4_35!({
-        CasesInfo::mk(
-            decl_name.clone(),
-            ind_name,
-            Nat::small(arity),
-            Nat::small(discr_pos),
-            Nat::small(motive_pos),
-            Rco::mk(Nat::small(lower), Nat::small(arity)),
-            LArray::from_vec(alt_num_params),
-        )
-    } else {
-        {
-            let _ = motive_pos;
-            CasesInfo::mk(
-                decl_name.clone(),
-                ind_name,
-                Nat::small(arity),
-                Nat::small(discr_pos),
-                Rco::mk(Nat::small(lower), Nat::small(arity)),
-                LArray::from_vec(alt_num_params),
-            )
-        }
-    })))
+    Ok(Some(CasesInfo::mk(
+        decl_name.clone(),
+        ind_name,
+        Nat::small(arity),
+        Nat::small(discr_pos),
+        Nat::small(motive_pos),
+        Rco::mk(Nat::small(lower), Nat::small(arity)),
+        LArray::from_vec(alt_num_params),
+    )))
 }
 
 /// `getCasesInfo? declName`.

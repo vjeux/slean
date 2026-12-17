@@ -495,10 +495,7 @@ pub fn partial_fixpoint(
     let decl_names = LArray::from_vec(pre_defs.iter().map(|p| p.decl_name().clone()).collect());
     let fixed_param_perms = without_modifying_env(m, |m| {
         for p in pre_defs.iter() {
-            lean_calls::lean::elab::pre_definition::basic::add_as_axiom(
-                m.inner_mut(),
-                slean_version::if_else_ge_4_37!({ (*p).clone() } else { p }),
-            )?;
+            lean_calls::lean::elab::pre_definition::basic::add_as_axiom(m.inner_mut(), p)?;
         }
         crate::meta::fixed_params::get_fixed_param_perms(m.inner_mut(), pre_defs.clone())
     })?;
@@ -621,10 +618,7 @@ fn partial_fixpoint_body(
                     meta_set_env(mm, |_| unlocked);
                     let r = (|| -> R<Expr> {
                         for p in pre_defs.iter() {
-                            lean_calls::lean::elab::pre_definition::basic::add_as_axiom(
-                                mm,
-                                slean_version::if_else_ge_4_37!({ (*p).clone() } else { p }),
-                            )?;
+                            lean_calls::lean::elab::pre_definition::basic::add_as_axiom(mm, p)?;
                         }
                         replace_rec_apps(
                             mm,

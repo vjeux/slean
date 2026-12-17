@@ -2172,7 +2172,7 @@ pub mod entries {
     }
 
     // v4.35 on (`CtorInfo.checkValid` is new there).
-    slean_version::if_ge_4_35! {
+
     /// `CtorInfo.checkValid info` (lines 162–168): the runtime's limits on a constructor's tag,
     /// object fields and scalar bytes (`maxCtorTag`, `maxCtorNumObjs`, `maxCtorScalarsSize`,
     /// read from their compiled globals).
@@ -2188,11 +2188,7 @@ pub mod entries {
                 .as_str()
                 .to_string()
         };
-        let max_objs = slean_version::if_else_ge_4_36!({
-            big(crate::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS.get())
-        } else {
-            255u128
-        });
+        let max_objs = big(crate::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS.get());
         let problem = if big(info.cidx())
             > big(crate::lean_globals::lean::runtime::MAX_CTOR_TAG.get())
             && is_ref
@@ -2203,16 +2199,13 @@ pub mod entries {
             ))
         } else if big(info.size()) > max_objs {
             Some(format!(
-                slean_version::if_else_ge_4_36!({
-                    "constructor '{}' has too many object fields"
-                } else {
-                    "constructor '{}' has too many fields"
-                }),
+                "constructor '{}' has too many object fields",
                 name()
             ))
-        } else if big(info.ssize()).saturating_add(big(info.usize()).saturating_mul(big(
-            crate::lean_globals::lean::runtime::USIZE_SIZE.get(),
-        ))) > big(crate::lean_globals::lean::runtime::MAX_CTOR_SCALARS_SIZE.get())
+        } else if big(info.ssize()).saturating_add(
+            big(info.usize())
+                .saturating_mul(big(crate::lean_globals::lean::runtime::USIZE_SIZE.get())),
+        ) > big(crate::lean_globals::lean::runtime::MAX_CTOR_SCALARS_SIZE.get())
         {
             Some(format!(
                 "constructor '{}' has too many scalar fields",
@@ -2230,6 +2223,5 @@ pub mod entries {
                 Err(crate::compiler::lcnf::types::throw_core_error(m, msg))
             }
         }
-    }
     }
 }

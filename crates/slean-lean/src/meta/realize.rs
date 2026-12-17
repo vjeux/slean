@@ -427,14 +427,10 @@ fn core_state_of(
 ) -> lean_types::lean::core_m::State {
     use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
     use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi as _, StateApi as _};
-    let recorded_deps = slean_version::if_else_ge_4_36!({
-        crate::lean_globals::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
-            .get()
-            .clone()
-            .into_obj()
-    } else {
-        lean_obj::Obj::boxed(0)
-    });
+    let recorded_deps = crate::lean_globals::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
+        .get()
+        .clone()
+        .into_obj();
     lean_types::compat::core_state_mk(
         env,
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
@@ -473,11 +469,8 @@ fn realization_context(
         cold = cold.with_max_heartbeats(crate::env::core_m::get_max_heartbeats(opts));
     }
     let ctx = core_ctx.with_to_cold(cold);
-    slean_version::if_else_ge_4_36!({
-        ctx.with_option_flags(crate::env::core_m::option_flags_of_options(opts))
-    } else {
-        ctx
-    })
+
+    ctx.with_option_flags(crate::env::core_m::option_flags_of_options(opts))
 }
 
 /// `IO.FS.withIsolatedStreams x isolateStderr` at MetaM: stdin from a fresh buffer, stdout (and

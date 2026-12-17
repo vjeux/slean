@@ -10,7 +10,6 @@
 #![forbid(unsafe_code)]
 
 pub mod coinductive;
-pub mod compat_entries;
 pub mod computed_fields;
 pub mod idbg;
 pub mod inductive;
@@ -28,7 +27,7 @@ pub mod util_commands;
 // former slean-elab-do crate (spec 016 FR58). spec 036 FR4: v4.33/v4.34 run their compiled `do`
 // elaborator whole (abi-gen exports none of its ports there: v4.35 reworked it), so these modules
 // are only built from v4.35.
-slean_version::if_ge_4_35! {
+
 pub mod dm;
 pub mod quote;
 pub mod do_ {
@@ -59,7 +58,6 @@ pub mod builtin_do {
 }
 pub mod do_options_startup;
 pub mod do_trace_startup;
-}
 
 pub mod attr_startup;
 pub mod options_startup;

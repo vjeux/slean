@@ -5,7 +5,6 @@
 
 #![forbid(unsafe_code)]
 
-pub mod compat_entries;
 pub mod doc_builtin_startup;
 
 pub mod doc_string;

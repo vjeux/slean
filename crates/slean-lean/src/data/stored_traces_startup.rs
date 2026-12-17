@@ -3,7 +3,7 @@
 //! `mkInitial` lambda, each its own exported entry (spec 002 FR26).
 
 // spec 036 FR4: `Lean.PostprocessTraces.StoredTraces` was added in v4.34.
-slean_version::if_ge_4_34! {
+
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Shared, Value as _};
 use lean_types::OptionApi as _;
@@ -32,27 +32,19 @@ pub fn init_fn_stored_traces_ext() -> Result<Obj, IoError> {
     )
     .into_inner();
     let _ = &n;
-    slean_version::if_else_ge_4_36!({
-        lean_calls::lean::environment::register_env_extension::<Obj>(
-            mk_initial,
-            lean_types::Option::none(),
-            AsyncMode::main_only(),
-            Shared::new(n).into_inner(),
-            false,
-            false,
-        )
-    } else {
-        lean_calls::lean::environment::register_env_extension::<Obj>( // lean-calls: spec 036 FR4 (v4.35 3-arg arity)
-            mk_initial,
-            lean_types::Option::none(),
-            AsyncMode::main_only(),
-        )
-    })
+
+    lean_calls::lean::environment::register_env_extension::<Obj>(
+        mk_initial,
+        lean_types::Option::none(),
+        AsyncMode::main_only(),
+        Shared::new(n).into_inner(),
+        false,
+        false,
+    )
     .map(lean_obj::Value::into_obj)
 }
 
 /// `pure {}`: an `IO` action returning its `EST.Out` cell.
 pub fn stored_traces_ext_mk_initial(empty: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(empty))
-}
 }

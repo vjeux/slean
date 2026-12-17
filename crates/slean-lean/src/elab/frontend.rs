@@ -726,43 +726,29 @@ pub fn run_frontend(
     )
     .opts()
     .clone();
-    let tasks: LArray<Obj> = slean_version::if_else_ge_4_36!({
-        {
-            // the accumulator taken by value, so that each push extends it in place
-            let collect = lean_obj::closure::Closure::from_fn_with(Vec::new(), 2, |_, args| {
-                let mut args = args.into_iter();
-                let mut acc = LArray::<Obj>::from_obj(args.next().expect("the accumulator"));
-                let s = args.next().expect("the snapshot");
-                let s = CommandParsedSnapshot::cast_ref(&s);
-                let r: CommandResultSnapshot = task_get(s.elab_snap().result_snap());
-                for t in r.code_quality_entry_tasks().iter() {
-                    acc = acc.push(t.clone().into_obj());
-                }
-                acc.into_obj()
-            });
-            // the fold cannot fail as `waitForFinalCmdState?` succeeded, so the header was processed
-            let tasks = crate::elab::language::lean::main::fold_cmd_snaps_q(
-                snap.clone(),
-                LArray::<Obj>::new().into_obj(),
-                collect.into_obj(),
-            );
-            tasks
-                .get()
-                .map_or_else(LArray::<Obj>::new, |t| LArray::cast_ref(t).clone())
-        }
-    } else {
-        slean_version::if_else_ge_4_35!({
-            {
-                let mut acc = LArray::<Obj>::new();
-                for t in cmd_state.code_quality_entry_tasks().iter() {
-                    acc = acc.push(t.clone().into_obj());
-                }
-                acc
+    let tasks: LArray<Obj> = {
+        // the accumulator taken by value, so that each push extends it in place
+        let collect = lean_obj::closure::Closure::from_fn_with(Vec::new(), 2, |_, args| {
+            let mut args = args.into_iter();
+            let mut acc = LArray::<Obj>::from_obj(args.next().expect("the accumulator"));
+            let s = args.next().expect("the snapshot");
+            let s = CommandParsedSnapshot::cast_ref(&s);
+            let r: CommandResultSnapshot = task_get(s.elab_snap().result_snap());
+            for t in r.code_quality_entry_tasks().iter() {
+                acc = acc.push(t.clone().into_obj());
             }
-        } else {
-            LArray::<Obj>::new()
-        })
-    });
+            acc.into_obj()
+        });
+        // the fold cannot fail as `waitForFinalCmdState?` succeeded, so the header was processed
+        let tasks = crate::elab::language::lean::main::fold_cmd_snaps_q(
+            snap.clone(),
+            LArray::<Obj>::new().into_obj(),
+            collect.into_obj(),
+        );
+        tasks
+            .get()
+            .map_or_else(LArray::<Obj>::new, |t| LArray::cast_ref(t).clone())
+    };
     for task in tasks.iter() {
         // `entries ++ task.get`, the entries taken by value so that they grow in place
         let f = lean_obj::closure::Closure::from_fn_with(vec![task.clone()], 1, |caps, args| {
@@ -899,7 +885,7 @@ pub fn run_frontend(
         );
         let ilean = lean_types::lean::server::references::Ilean::mk(
             // `Ilean.version`'s default: 5, then 6 in v4.37 (Lean/Server/References.lean).
-            Nat::small(slean_version::if_else_ge_4_37!({ 6 } else { 5 })),
+            Nat::small(5),
             main_module_name.clone(),
             lean_calls::lean::server::references::collect_imports(
                 lean_types::init::prelude::TSyntax::mk(snap.stx().clone()),

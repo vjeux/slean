@@ -339,7 +339,7 @@ pub fn register_eqns_info(
         .map(|p| {
             (
                 p.decl_name().clone(),
-                slean_version::if_else_ge_4_36!({
+
                     <PfEqnInfo as lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfoApi>::mk(
                         p.decl_name().clone(),
                         p.level_params().clone(),
@@ -351,21 +351,7 @@ pub fn register_eqns_info(
                         fixpoint_type.clone(),
                         fix_eq.clone(),
                     )
-                } else {
-                    {
-                        let _ = &fix_eq;
-                        <PfEqnInfo as lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfoApi>::mk(
-                            p.decl_name().clone(),
-                            p.level_params().clone(),
-                            p.r#type().clone(),
-                            p.value().clone(),
-                            decl_names.clone(),
-                            decl_name_non_rec.clone(),
-                            fpp.clone(),
-                            fixpoint_type.clone(),
-                        )
-                    }
-                }),
+                ,
             )
         })
         .collect();
@@ -404,7 +390,7 @@ pub fn get_unfold_for_q(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Option<Name>
         .async_mode()
         .clone();
     let Some(info) = crate::env::env_extension::map_find(
-        slean_version::if_else_ge_4_37!({ &inst } else { inst }),
+        inst,
         &ext,
         env,
         decl_name.clone(),
@@ -612,15 +598,24 @@ fn mk_unfold_eq_do_realize(
                             )?;
                         let mvar_id = crate::data::vocab::expr::mvar_id_bang(&goal);
                         let g = mvar_id.clone();
-                        trace_pf(m, || c(of_str("mkUnfoldEq start:"), MessageData::of_goal(g)))?;
-                        let fix_eq_q = slean_version::if_else_ge_4_36!({ info.fix_eq_q().get().cloned() } else { None });
+                        trace_pf(m, || {
+                            c(of_str("mkUnfoldEq start:"), MessageData::of_goal(g))
+                        })?;
+                        let fix_eq_q = info.fix_eq_q().get().cloned();
                         let mvar_id = match fix_eq_q {
                             Some(fix_eq) => {
-                                let mvar_id =
-                                    delta_lhs_until_fix(m, decl_name, &Name::anonymous(), &mvar_id)?;
+                                let mvar_id = delta_lhs_until_fix(
+                                    m,
+                                    decl_name,
+                                    &Name::anonymous(),
+                                    &mvar_id,
+                                )?;
                                 let g = mvar_id.clone();
                                 trace_pf(m, || {
-                                    c(of_str("mkUnfoldEq after deltaLHS:"), MessageData::of_goal(g))
+                                    c(
+                                        of_str("mkUnfoldEq after deltaLHS:"),
+                                        MessageData::of_goal(g),
+                                    )
                                 })?;
                                 rw_fix_eq_with(
                                     m,
@@ -639,7 +634,10 @@ fn mk_unfold_eq_do_realize(
                                 )?;
                                 let g = mvar_id.clone();
                                 trace_pf(m, || {
-                                    c(of_str("mkUnfoldEq after deltaLHS:"), MessageData::of_goal(g))
+                                    c(
+                                        of_str("mkUnfoldEq after deltaLHS:"),
+                                        MessageData::of_goal(g),
+                                    )
                                 })?;
                                 rw_fix_eq(m, &mvar_id)?
                             }
@@ -755,7 +753,7 @@ pub(crate) fn eqn_info_find(
         .async_mode()
         .clone();
     crate::env::env_extension::map_find(
-        slean_version::if_else_ge_4_37!({ &inst } else { inst }),
+        inst,
         &ext,
         env,
         n.clone(),

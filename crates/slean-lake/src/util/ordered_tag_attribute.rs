@@ -268,15 +268,11 @@ pub fn rota_lam_8(
     let ee = EnvExtension::<Obj>::from_obj(field(&ext, 0));
     let f = rota_lam_7_pap(ext, decl).into_obj();
     m.modify_env(|env| {
-        let env = slean_version::if_else_ge_4_36!({
-            if ee.log_writes() {
-                slean_lean::env::environment::panic_unlogged_write(ee.clone(), &env)
-            } else {
-                env
-            }
+        let env = if ee.log_writes() {
+            slean_lean::env::environment::panic_unlogged_write(ee.clone(), &env)
         } else {
             env
-        });
+        };
         slean_lean::env::environment::modify_state_core(
             ee.clone(),
             env,

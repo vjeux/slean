@@ -1805,10 +1805,7 @@ pub fn collect_rec_calls(
     use crate::sym::elab::pre_definition::util::c;
     let s = crate::meta::basic_state::exports::save_state(m)?;
     let r = (|| -> Res<LArray<_>> {
-        crate::elab::pre_definition::basic::add_as_axiom(
-            m,
-            slean_version::if_else_ge_4_37!({ unary_pre_def.clone() } else { &unary_pre_def }),
-        )?;
+        crate::elab::pre_definition::basic::add_as_axiom(m, &unary_pre_def)?;
         let num_fixed = fixed_param_perms.num_fixed().to_u64().unwrap_or(u64::MAX) as usize;
         crate::sym::elab::pre_definition::structural::b_rec_on::lambda_bounded_telescope(
             m,

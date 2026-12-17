@@ -765,7 +765,7 @@ fn mk_non_rfl_result(
     // v4.37: `subst` with the original arguments in place of the simplified ones, kept only when
     // there is a `.subsingletonInst` argument (its class changed exactly when it differs between
     // the two instantiations), spec 036 FR4.
-    let v437 = slean_version::if_else_ge_4_37!({ true } else { false });
+    let v437 = false;
     let keep_old = v437 && has_inst;
     let mut subst_old: Vec<Expr> = Vec::new();
     let args = e.get_app_args();
@@ -887,17 +887,7 @@ fn mk_non_rfl_result(
 pub fn simp_app_args(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     let f = e.get_app_fn().clone();
     // v4.37 first replaces an assigned metavariable head (spec 036 FR4).
-    slean_version::if_ge_4_37! {
-        if matches!(f.view(), ExprView::Mvar { .. }) {
-            if let Some(e2) =
-                crate::sym::v437::instantiate_assigned_mvar_head_s_q(sym(d), e.clone())?.get()
-            {
-                let e2 = e2.clone();
-                let h = mk_eq_refl(sym(d), e2.clone())?;
-                return Ok(SResult::step(e2, h, false, false));
-            }
-        }
-    }
+
     let info = get_congr_info(sym(d), f)?;
     match info.view() {
         CongrInfoView::None => Ok(rfl()),

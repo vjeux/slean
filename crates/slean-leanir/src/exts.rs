@@ -57,15 +57,11 @@ fn set_state_sync(ext: &Obj, env: Environment, s: Obj) -> Environment {
 fn set_state_sync_missing_log(ext: &Obj, env: Environment, s: Obj) -> Environment {
     use lean_types::lean::environment::EnvExtensionApi as _;
     let e = to_env_ext(ext);
-    let env = slean_version::if_else_ge_4_36!({
-        if e.log_writes() {
-            slean_lean::env::environment::panic_unlogged_write(e, &env)
-        } else {
-            env
-        }
+    let env = if e.log_writes() {
+        slean_lean::env::environment::panic_unlogged_write(e, &env)
     } else {
         env
-    });
+    };
     set_state_sync(ext, env, s)
 }
 
@@ -324,35 +320,19 @@ pub(crate) fn core_state_of_env(env: Environment) -> lean_types::lean::core_m::S
         .get()
         .clone()
         .add(&Nat::from_u64(1));
-    slean_version::if_else_ge_4_36!({
-        State::mk(
-            env,
-            next,
-            ngen,
-            aux,
-            trace,
-            cache,
-            lean_types::lean::core_m::RecordedDeps::from_obj(deps),
-            lean_types::lean::message::MessageLog::from_obj(messages),
-            lean_types::lean::elab::info_tree::types::InfoState::from_obj(info),
-            LArray::from_vec(Vec::new()),
-        )
-    } else {
-        {
-            let _ = deps;
-            State::mk(
-                env,
-                next,
-                ngen,
-                aux,
-                trace,
-                cache,
-                lean_types::lean::message::MessageLog::from_obj(messages),
-                lean_types::lean::elab::info_tree::types::InfoState::from_obj(info),
-                LArray::from_vec(Vec::new()),
-            )
-        }
-    })
+
+    State::mk(
+        env,
+        next,
+        ngen,
+        aux,
+        trace,
+        cache,
+        lean_types::lean::core_m::RecordedDeps::from_obj(deps),
+        lean_types::lean::message::MessageLog::from_obj(messages),
+        lean_types::lean::elab::info_tree::types::InfoState::from_obj(info),
+        LArray::from_vec(Vec::new()),
+    )
 }
 
 /// `{ s with moduleNameMap := s.moduleNameMap.modify modName fun m => { m with irPhases :=

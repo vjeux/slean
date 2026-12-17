@@ -541,11 +541,7 @@ pub fn mk_simp_default_methods(
         b::simp_control_pap().into_obj(),
         b::simp_arrow_telescope_pap(b::simp_pap().into_obj()).into_obj(),
     );
-    let config = slean_version::if_else_ge_4_36!({
-        EvalStepConfig::mk(lean_obj::Nat::small(255), true)
-    } else {
-        EvalStepConfig::mk(lean_obj::Nat::small(255))
-    });
+    let config = EvalStepConfig::mk(lean_obj::Nat::small(255), true);
     let post0 = b::simproc_and_then(
         b::eval_ground_pap(config.into_obj()).into_obj(),
         b::theorems_rewrite_pap(thms.into_obj(), d.clone()).into_obj(),
@@ -595,11 +591,7 @@ pub fn elab_simp_variant(
     };
     let pre = elab_opt_simproc(t, v.pre_q().get().cloned())?;
     let post0 = elab_opt_simproc(t, v.post_q().get().cloned())?;
-    let d_opt = slean_version::if_else_ge_4_36!({
-        v.discharger_q().get().cloned()
-    } else {
-        None
-    });
+    let d_opt = v.discharger_q().get().cloned();
     let d = elab_opt_discharger(t, d_opt)?;
     let post = add_extra_theorems(t, post0, extra_thms, d)?;
     Ok((Methods::mk(pre, post), v.config().clone()))

@@ -879,24 +879,13 @@ pub fn with_proof_context(
     };
     let pctx = ProofContext::mk(ctx, LOption::from_option(sctx));
     // v4.37 added `ppolyDecls` (spec 036 FR4).
-    let init = slean_version::if_else_ge_4_37!({
-        ProofState::mk(
-            HashMap::<Boxed<u64>, Expr>::empty(),
-            empty_decls(),
-            empty_decls(),
-            empty_decls(),
-            empty_decls(),
-            empty_decls(),
-        )
-    } else {
-        ProofState::mk(
-            HashMap::<Boxed<u64>, Expr>::empty(),
-            empty_decls(),
-            empty_decls(),
-            empty_decls(),
-            empty_decls(),
-        )
-    });
+    let init = ProofState::mk(
+        HashMap::<Boxed<u64>, Expr>::empty(),
+        empty_decls(),
+        empty_decls(),
+        empty_decls(),
+        empty_decls(),
+    );
     let (r, _) = StateLayer::run(init, m.reborrow(), |sl| {
         let mut pm = ReaderLayer::new(&pctx, sl.reborrow());
         let h = x(&mut pm)?;

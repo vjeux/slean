@@ -73,7 +73,7 @@ pub fn init_fn_builtin_code_block_suggestions() -> Result<Obj, IoError> {
 
 // Up to v4.36: v4.37's scoped-extension descriptors have more lambdas (renumbered), so these
 // initFns and their lambdas are held there and the compiled originals register the extensions.
-slean_version::if_lt_4_37! {
+
 use lean_obj::closure::Closure;
 
 lean_obj::import! {
@@ -176,7 +176,6 @@ pub fn init_fn_doc_command_ext() -> Result<Obj, IoError> {
         empty_name_map(),
         export_entry_map_pap(),
     )
-}
 }
 
 /// Port entries of the lambdas the scoped extensions above close over (aux declarations; the

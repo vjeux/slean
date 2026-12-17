@@ -3093,46 +3093,25 @@ pub fn structure_syntax_to_view(
             )?;
         }
         // `monotonicity?` arrived in v4.35 (Lean/Elab/MutualInductive.lean)
-        let iv = slean_version::if_else_ge_4_35!({
-            <InductiveView as lean_types::lean::elab::mutual_inductive::InductiveViewApi>::mk(
-                stx.clone(),
-                decl_id,
-                modifiers,
-                is_class,
-                false,
-                false,
-                name,
-                decl_name,
-                level_names,
-                binders,
-                type_q,
-                LArray::from_vec(vec![ctor]),
-                LArray::new(),
-                deriving_classes,
-                doc_string_q,
-                false,
-                lean_types::Option::none(),
-            )
-        } else {
-            <InductiveView as lean_types::lean::elab::mutual_inductive::InductiveViewApi>::mk(
-                stx.clone(),
-                decl_id,
-                modifiers,
-                is_class,
-                false,
-                false,
-                name,
-                decl_name,
-                level_names,
-                binders,
-                type_q,
-                LArray::from_vec(vec![ctor]),
-                LArray::new(),
-                deriving_classes,
-                doc_string_q,
-                false,
-            )
-        });
+        let iv = <InductiveView as lean_types::lean::elab::mutual_inductive::InductiveViewApi>::mk(
+            stx.clone(),
+            decl_id,
+            modifiers,
+            is_class,
+            false,
+            false,
+            name,
+            decl_name,
+            level_names,
+            binders,
+            type_q,
+            LArray::from_vec(vec![ctor]),
+            LArray::new(),
+            deriving_classes,
+            doc_string_q,
+            false,
+            lean_types::Option::none(),
+        );
         Ok(
             <StructView as lean_types::lean::elab::structure::StructViewApi>::mk(
                 iv, parents, fields,
@@ -4288,7 +4267,7 @@ fn with_fields_step(
                 );
                 let s = add_field_info(m, info, s)?.snd().clone();
                 // v4.35 added the field's binder term info (Lean/Elab/Structure.lean)
-                slean_version::if_ge_4_35! {
+
                 crate::elab::term::term_elab_m::add_term_info_prime(
                     m,
                     v2.name_id().clone(),
@@ -4299,7 +4278,7 @@ fn with_fields_step(
                     true,
                     false,
                 )?;
-                }
+
                 go_next(m, s)
             },
         );
@@ -4428,19 +4407,11 @@ fn with_fields_step(
                 StructFieldViewDefaultView::AutoParam { .. } => {
                     if let Some(ty) = view.type_q().get() {
                         // v4.34's message has the typo (Lean/Elab/Structure.lean)
-                        let msg = slean_version::if_else_ge_4_35!({
-                            crate::m!(
-                                "Invalid field: Unexpected type for field `",
-                                view.name().clone(),
-                                "` when setting auto-param tactic for inherited field"
-                            )
-                        } else {
-                            crate::m!(
-                                "Invalid field: Uexpected type for field `",
-                                view.name().clone(),
-                                "` when setting auto-param tactic for inherited field"
-                            )
-                        });
+                        let msg = crate::m!(
+                            "Invalid field: Unexpected type for field `",
+                            view.name().clone(),
+                            "` when setting auto-param tactic for inherited field"
+                        );
                         return throw_error_at(m, ty, msg);
                     }
                     if !args(view.binders()).is_empty() {
@@ -5322,11 +5293,7 @@ fn structure_finalize(
     for field in view.fields().iter() {
         // v4.34 adds field docstrings and term info without `withoutExporting (when := isPrivateName
         // field.declName)` (Lean/Elab/Structure.lean)
-        let private = slean_version::if_else_ge_4_35!({
-            crate::core::private_name::is_private_name(field.decl_name())
-        } else {
-            false
-        });
+        let private = crate::core::private_name::is_private_name(field.decl_name());
         let f2 = field.clone();
         term::without_exporting_when(m, private, move |m| {
             let env = m.inner().inner().env().clone();
@@ -5348,11 +5315,7 @@ fn structure_finalize(
         crate::elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
             (|| -> R<()> {
                 for field in fields.iter() {
-                    let private = slean_version::if_else_ge_4_35!({
-                        crate::core::private_name::is_private_name(field.decl_name())
-                    } else {
-                        false
-                    });
+                    let private = crate::core::private_name::is_private_name(field.decl_name());
                     let f2 = field.clone();
                     term::without_exporting_when(m, private, move |m| {
                         let env = m.inner().inner().env().clone();

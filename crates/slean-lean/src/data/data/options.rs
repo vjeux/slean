@@ -484,21 +484,12 @@ pub mod to_string_inst {
     }
 
     fn data_value_str_pap() -> Closure {
-        slean_version::if_else_ge_4_36!({
-            {
-                lean_obj::import! {
-                    pap fn p() -> Closure = "l_Lean_DataValue_str" / 1;
-                }
-                p()
+        {
+            lean_obj::import! {
+                pap fn p() -> Closure = "l_Lean_DataValue_str" / 1;
             }
-        } else {
-            Closure::from_fn(1, |args| {
-                crate::data::data::kv_map::data_value_str(
-                    lean_types::lean::data::kv_map::DataValue::from_obj(args[0].clone()),
-                )
-                .into_obj()
-            })
-        })
+            p()
+        }
     }
 
     static INST: LeanLazy<Obj> =
@@ -881,24 +872,14 @@ pub fn register_builtin_bool_option_deprecated(
 ) -> Result<LeanOption<Obj>, IoError> {
     use lean_types::lean::data::options::{OptionDeprecation, OptionDeprecationApi as _};
     // `OptionDeprecation.newName?` arrived in v4.34 (Lean/Data/Options.lean).
-    let deprecation = slean_version::if_else_ge_4_34!({
-        OptionDeprecation::mk(
-            LString::new(since),
-            match text {
-                Some(t) => LOption::some(LString::new(t)),
-                None => LOption::none(),
-            },
-            LOption::none(),
-        )
-    } else {
-        OptionDeprecation::mk(
-            LString::new(since),
-            match text {
-                Some(t) => LOption::some(LString::new(t)),
-                None => LOption::none(),
-            },
-        )
-    });
+    let deprecation = OptionDeprecation::mk(
+        LString::new(since),
+        match text {
+            Some(t) => LOption::some(LString::new(t)),
+            None => LOption::none(),
+        },
+        LOption::none(),
+    );
     let decl = OptionDecl::mk(
         name.clone(),
         r#ref,

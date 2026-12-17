@@ -41,11 +41,7 @@ lean_obj::import! {
 /// `Sym.Simp.evalGround` (its default configuration) as a simproc.
 fn eval_ground_simproc() -> Obj {
     use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi};
-    let config = slean_version::if_else_ge_4_36!({
-        EvalStepConfig::mk(Nat::small(255), true)
-    } else {
-        EvalStepConfig::mk(Nat::small(255))
-    });
+    let config = EvalStepConfig::mk(Nat::small(255), true);
     Closure::from_monadic_fn_with::<SimpFamily>(vec![config.into_obj()], 1, |d, caps, mut args| {
         let e = Expr::from_obj(args.pop().expect("one argument"));
         crate::sym::simp::eval_ground::entry_eval_ground(d, EvalStepConfig::cast_ref(&caps[0]), e)

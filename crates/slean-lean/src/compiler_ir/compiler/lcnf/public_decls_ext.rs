@@ -136,15 +136,11 @@ pub fn env_ext_modify_state(
     e: &EnvExtension<Obj>,
     f: Closure,
 ) -> LeanEnvironment {
-    let env = slean_version::if_else_ge_4_36!({
-        if lean_types::compat::env_ext_log_writes(e) {
-            crate::env::environment::panic_unlogged_write(e.clone(), &env)
-        } else {
-            env
-        }
+    let env = if lean_types::compat::env_ext_log_writes(e) {
+        crate::env::environment::panic_unlogged_write(e.clone(), &env)
     } else {
         env
-    });
+    };
     crate::env::environment::modify_state_core(
         e.clone(),
         env,

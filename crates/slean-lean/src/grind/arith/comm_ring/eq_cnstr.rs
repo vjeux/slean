@@ -593,7 +593,7 @@ pub fn add_to_queue(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
     modify_comm_ring_state(m, move |s| {
         crate::core::rt::fields::modify_field(
             s,
-            slean_version::if_else_ge_4_36!({ 4 } else { 11 }),
+            4,
             |s| lean_obj::Value::as_obj(s.queue()),
             |q| {
                 let q = <lean_types::lean_std::data::tree_set::basic::TreeSet<EqCnstr> as lean_obj::Value>::from_obj(q);
@@ -687,7 +687,7 @@ pub fn to_monic(m: &mut RingM<'_>, c: EqCnstr) -> Res<EqCnstr> {
             return Ok(c.with_p(poly).with_h(h));
         }
     }
-    slean_version::if_ge_4_36! {
+
     if no_zero_divisors(m)? {
         let g = Int::of_nat(&cs::gcd_coeffs(c.p()));
         if g != int(1) {
@@ -697,7 +697,7 @@ pub fn to_monic(m: &mut RingM<'_>, c: EqCnstr) -> Res<EqCnstr> {
             return Ok(c.with_p(poly).with_h(h));
         }
     }
-    }
+
     if k < zero() {
         let poly = cs::mul_const(&int(-1), c.p().clone());
         let h = EqCnstrProof::mul(int(-1), c.clone());

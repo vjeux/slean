@@ -240,11 +240,8 @@ pub fn with_main_context<R>(
 pub fn eval_tactic(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
     // spec 036 FR4: v4.37 reworked `evalTactic`'s deprecated-syntax checks (`withDeprecatedSyntaxCheck`,
     // `throwNotAccepted`); it is held there, so Rust callers reach its compiled original.
-    slean_version::if_else_ge_4_37!({
-        lean_calls::lean::elab::tactic::basic::eval_tactic(t, stx).map(drop) // lean-calls: spec 036 FR4 (v4.37 held)
-    } else {
-        eval_tactic_impl(t, &stx)
-    })
+
+    eval_tactic_impl(t, &stx)
 }
 
 /// `Term.withoutCheckDeprecated x` at `TacticM`: up to v4.36 the term context's
@@ -253,16 +250,7 @@ pub(crate) fn without_check_deprecated_tactic<R>(
     t: &mut TacticM<'_>,
     x: impl FnOnce(&mut TacticM<'_>) -> R,
 ) -> R {
-    slean_version::if_else_ge_4_37!({{
-        use lean_types::lean::core_m::ContextApi as _;
-        let ctx = core(t)
-            .ctx()
-            .clone()
-            .with_check_deprecated(lean_types::lean::core_m::DeprecationCheck::None);
-        with_core_ctx(t, &ctx, x)
-    }} else {{
-        with_term_ctx(t, |ctx| ctx.with_check_deprecated(false), x)
-    }})
+    { with_term_ctx(t, |ctx| ctx.with_check_deprecated(false), x) }
 }
 
 /// `evalTacticAt tac mvarId`: the goals `tac` leaves on `mvarId`; the goal list is restored.
@@ -311,11 +299,7 @@ pub fn close_main_goal(
         "attempting to close the goal using",
         indent_expr(&val),
         // v4.33/v4.34's wording (spec 036).
-        slean_version::if_else_ge_4_35!({
-            "\nthis is often due to an occurs-check failure"
-        } else {
-            "\nthis is often due occurs-check failure"
-        })
+        "\nthis is often due to an occurs-check failure"
     );
     throw_tactic_ex(meta(t), tac_name, &g, Some(&msg))
 }
@@ -456,9 +440,7 @@ pub fn mk_initial_tactic_info(t: &mut TacticM<'_>, stx: &Syntax) -> lean_obj::Ob
     // On >= v4.37, stock `evalTactic` may call this function while omitting unused `Core.State`
     // (`x8`), so avoid reading `core(t)` there (defense in depth, spec 036 FR4).
     let goals_before = get_unsolved_goals(t);
-    let info_disabled = slean_version::if_else_ge_4_37!({ false } else {
-        !core(t).with_state(|s| s.info_state().enabled())
-    });
+    let info_disabled = !core(t).with_state(|s| s.info_state().enabled());
     let mctx_before = if info_disabled || crate::elab::info_tree::batch::elide_tactic_before_state()
     {
         crate::core::rt::imports::metavar_context_default()
@@ -801,28 +783,27 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 |t| {
                     // v4.37 checks deprecated syntax elsewhere (`withDeprecatedSyntaxCheck`), and
                     // its `evalTactic` runs compiled (see `eval_tactic`).
-                    slean_version::if_lt_4_37! {
-                        let term_ctx = t.inner().ctx().clone();
-                        // v4.33 checks deprecated syntax unconditionally (spec 036).
-                        if slean_version::if_else_ge_4_34!({ term_ctx.check_deprecated() } else { true })
-                        {
-                            let env = meta(t).env();
-                            crate::elab::deprecated_syntax::check_deprecated_syntax_with(
-                                env,
-                                &stx,
-                                term_ctx.macro_stack(),
-                                |r, msg| {
-                                    log_lint_if(
-                                        t,
-                                        crate::lean_globals::lean::elab::deprecated_syntax::SYNTAX
-                                            .get(),
-                                        r,
-                                        msg,
-                                    )
-                                },
-                            )?;
-                        }
+
+                    let term_ctx = t.inner().ctx().clone();
+                    // v4.33 checks deprecated syntax unconditionally (spec 036).
+                    if term_ctx.check_deprecated() {
+                        let env = meta(t).env();
+                        crate::elab::deprecated_syntax::check_deprecated_syntax_with(
+                            env,
+                            &stx,
+                            term_ctx.macro_stack(),
+                            |r, msg| {
+                                log_lint_if(
+                                    t,
+                                    crate::lean_globals::lean::elab::deprecated_syntax::SYNTAX
+                                        .get(),
+                                    r,
+                                    msg,
+                                )
+                            },
+                        )?;
                     }
+
                     let env = meta(t).env();
                     let eval_fns = crate::env::keyed_decls_attribute::get_entries(
                         crate::lean_globals::lean::elab::tactic::basic::TACTIC_ELAB_ATTRIBUTE.get(),
@@ -850,15 +831,8 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                     let s = t.save_state()?;
                     // v4.33-v4.35 do not turn the check off under a deprecated tactic; v4.37
                     // runs `evalTactic` compiled (spec 036).
-                    let deprecated = slean_version::if_else_ge_4_37!({
-                        false
-                    } else {
-                        slean_version::if_else_ge_4_36!({
-                            crate::elab::deprecated_syntax::is_deprecated_syntax(meta(t).env(), &kind)
-                        } else {
-                            false
-                        })
-                    });
+                    let deprecated =
+                        crate::elab::deprecated_syntax::is_deprecated_syntax(meta(t).env(), &kind);
                     if deprecated {
                         without_check_deprecated_tactic(t, |t| {
                             expand_eval_entry(t, stx, s, macros, eval_fns)

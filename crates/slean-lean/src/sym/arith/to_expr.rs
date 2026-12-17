@@ -121,16 +121,12 @@ pub fn mk_int_lit_k(k: &Int) -> Expr {
 
 /// A coefficient: `toExpr k` before v4.37, `mkIntLitK k` from it.
 fn coeff_expr(k: &Int) -> Expr {
-    slean_version::if_else_ge_4_37!({ mk_int_lit_k(k) } else { int_to_expr(k) })
+    int_to_expr(k)
 }
 
 /// A variable, exponent or cast numeral: `toExpr n` before v4.37, `mkRawNatLit n` from it.
 fn nat_arg_expr(n: &Nat) -> Expr {
-    slean_version::if_else_ge_4_37!({
-        crate::data::vocab::expr::mk_raw_nat_lit(n.clone())
-    } else {
-        nat_to_expr(n)
-    })
+    nat_to_expr(n)
 }
 
 /// `ofPower p`: `Power.mk x k`.

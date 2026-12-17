@@ -23,36 +23,28 @@ use lean_types::lean::meta::tactic::grind::arith::comm_ring::semiring_m::Context
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
     EqCnstr, PolyDerivation, PolyDerivationView, State,
 };
-slean_version::if_ge_4_36! {
-    pub use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-        CommRingState as CompatCommRingState, CommRingStateApi as CompatCommRingStateApi,
-        RingState as CompatRingState, RingStateApi as CompatRingStateApi,
-        SemiringState as CompatSemiringState, SemiringStateApi as CompatSemiringStateApi,
-        SemiringState as CompatCommSemiringState,
-    };
-}
-slean_version::if_lt_4_36! {
-    pub use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-        CommRing as CompatCommRingState, CommRingApi as CompatCommRingStateApi,
-        CommSemiring as CompatCommSemiringState,
-        Ring as CompatRingState, RingApi as CompatRingStateApi,
-        Semiring as CompatSemiringState, SemiringApi as CompatSemiringStateApi,
-    };
-}
+
+pub use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
+    CommRingState as CompatCommRingState, CommRingStateApi as CompatCommRingStateApi,
+    RingState as CompatRingState, RingStateApi as CompatRingStateApi,
+    SemiringState as CompatSemiringState, SemiringState as CompatCommSemiringState,
+    SemiringStateApi as CompatSemiringStateApi,
+};
+
 type CommRingState = CompatCommRingState;
 type RingState = CompatRingState;
 type SemiringState = CompatSemiringState;
 type CommSemiringState = CompatCommSemiringState;
 
 pub fn comm_ring_state_to_ring(s: &CompatCommRingState) -> &CompatRingState {
-    slean_version::if_else_ge_4_36!({ s.to_ring_state() } else { s.to_ring() })
+    s.to_ring_state()
 }
 
 pub fn comm_ring_state_with_to_ring(
     s: CompatCommRingState,
     r: CompatRingState,
 ) -> CompatCommRingState {
-    slean_version::if_else_ge_4_36!({ s.with_to_ring_state(r) } else { s.with_to_ring(r) })
+    s.with_to_ring_state(r)
 }
 
 pub fn comm_ring_state_vars(s: &CompatCommRingState) -> &lean_obj::Obj {
@@ -60,15 +52,15 @@ pub fn comm_ring_state_vars(s: &CompatCommRingState) -> &lean_obj::Obj {
 }
 
 pub fn comm_semiring_state_vars(s: &CompatCommSemiringState) -> &lean_obj::Obj {
-    slean_version::if_else_ge_4_36!({ s.vars() } else { s.to_semiring().vars() })
+    s.vars()
 }
 
 pub fn comm_semiring_state_var_map(s: &CompatCommSemiringState) -> &lean_obj::Obj {
-    slean_version::if_else_ge_4_36!({ s.var_map() } else { s.to_semiring().var_map() })
+    s.var_map()
 }
 
 pub fn comm_semiring_state_to_semiring(s: &CompatCommSemiringState) -> &CompatSemiringState {
-    slean_version::if_else_ge_4_36!({ s } else { s.to_semiring() })
+    s
 }
 
 pub fn comm_semiring_state_denote(s: &CompatCommSemiringState) -> &lean_obj::Obj {
@@ -79,14 +71,7 @@ pub fn comm_semiring_state_with_denote(
     s: CompatCommSemiringState,
     d: lean_obj::Obj,
 ) -> CompatCommSemiringState {
-    slean_version::if_else_ge_4_36!({
-        s.with_denote(d)
-    } else {
-        {
-            let sr = s.to_semiring().clone().with_denote(d);
-            s.with_to_semiring(sr)
-        }
-    })
+    s.with_denote(d)
 }
 
 pub fn comm_semiring_state_with_vars_and_map(
@@ -94,14 +79,7 @@ pub fn comm_semiring_state_with_vars_and_map(
     v: lean_obj::Obj,
     m: lean_obj::Obj,
 ) -> CompatCommSemiringState {
-    slean_version::if_else_ge_4_36!({
-        s.with_vars(v).with_var_map(m)
-    } else {
-        {
-            let sr = s.to_semiring().clone().with_vars(v).with_var_map(m);
-            s.with_to_semiring(sr)
-        }
-    })
+    s.with_vars(v).with_var_map(m)
 }
 use crate::sym::arith::poly::poly_degree;
 use lean_types::monad::{GoalM, NonCommRingM, NonCommSemiringM, RingM, SemiringM};
@@ -476,165 +454,52 @@ pub mod defaults {
 
     static SEMIRING_STATE: LeanLazy<SemiringState> = LeanLazy::new(|| {
         let m = SEMIRING_MAP_EMPTY.get().clone();
-        slean_version::if_else_ge_4_36!({
-            SemiringState::mk(m.clone(), VARS_EMPTY.get().clone(), m)
-        } else {
-            {
-                let e = EXPR_DEFAULT.get().clone();
-                let u = lean_types::lean::level::Level::zero();
-                SemiringState::mk(
-                    Nat::small(0),
-                    e.clone(),
-                    u,
-                    e,
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    m.clone(),
-                    VARS_EMPTY.get().clone(),
-                    m,
-                )
-            }
-        })
+
+        SemiringState::mk(m.clone(), VARS_EMPTY.get().clone(), m)
     });
-    static COMM_SEMIRING_STATE: LeanLazy<CommSemiringState> = LeanLazy::new(|| {
-        slean_version::if_else_ge_4_36!({
-            SEMIRING_STATE.get().clone()
-        } else {
-            {
-                use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommSemiringApi as _;
-                CommSemiringState::mk(
-                    SEMIRING_STATE.get().clone(),
-                    Nat::small(0),
-                    EXPR_DEFAULT.get().clone(),
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                )
-            }
-        })
-    });
+    static COMM_SEMIRING_STATE: LeanLazy<CommSemiringState> =
+        LeanLazy::new(|| SEMIRING_STATE.get().clone());
     static RING_STATE: LeanLazy<RingState> = LeanLazy::new(|| {
         let m = RING_MAP_EMPTY.get().clone();
-        slean_version::if_else_ge_4_36!({
-            // v4.37 added `natCastSet`, `natCasts` and `hasIntCast` (spec 036 FR4).
-            slean_version::if_else_ge_4_37!({
-                RingState::mk(
-                    VARS_EMPTY.get().clone(),
-                    m.clone(),
-                    m,
-                    lean_types::lean::data::persistent_hash_set::PersistentHashSet::<ExprPtr>::empty()
-                        .into_obj(),
-                    VARS_EMPTY.get().clone(),
-                    false,
-                )
-            } else {
-                RingState::mk(VARS_EMPTY.get().clone(), m.clone(), m)
-            })
-        } else {
-            {
-                let e = EXPR_DEFAULT.get().clone();
-                let u = lean_types::lean::level::Level::zero();
-                RingState::mk(
-                    Nat::small(0),
-                    e.clone(),
-                    u,
-                    e.clone(),
-                    e,
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    VARS_EMPTY.get().clone(),
-                    m.clone(),
-                    m,
-                )
-            }
-        })
+
+        // v4.37 added `natCastSet`, `natCasts` and `hasIntCast` (spec 036 FR4).
+
+        RingState::mk(VARS_EMPTY.get().clone(), m.clone(), m)
     });
     static COMM_RING_STATE: LeanLazy<CommRingState> = LeanLazy::new(|| {
         let a = COMM_RING_ARRAY_EMPTY.get().clone();
-        slean_version::if_else_ge_4_36!({
-            CommRingState::mk(
-                RING_STATE.get().clone(),
-                a.clone(),
-                Nat::small(0),
-                Nat::small(0),
-                TreeSet::<EqCnstr>::empty(),
-                List::nil(),
-                a,
-                false,
-                INV_SET_EMPTY.get().clone(),
-                Nat::small(0),
-                lean_types::Option::none(),
-                false,
-            )
-        } else {
-            {
-                let e = EXPR_DEFAULT.get().clone();
-                CommRingState::mk(
-                    RING_STATE.get().clone(),
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    e.clone(),
-                    e,
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    a.clone(),
-                    Nat::small(0),
-                    Nat::small(0),
-                    TreeSet::<EqCnstr>::empty(),
-                    List::nil(),
-                    a,
-                    false,
-                    INV_SET_EMPTY.get().clone(),
-                    Nat::small(0),
-                    lean_types::Option::none(),
-                    false,
-                )
-            }
-        })
+
+        CommRingState::mk(
+            RING_STATE.get().clone(),
+            a.clone(),
+            Nat::small(0),
+            Nat::small(0),
+            TreeSet::<EqCnstr>::empty(),
+            List::nil(),
+            a,
+            false,
+            INV_SET_EMPTY.get().clone(),
+            Nat::small(0),
+            lean_types::Option::none(),
+            false,
+        )
     });
     static STATE: LeanLazy<State> = LeanLazy::new(|| {
         let a = ARRAY_EMPTY.get().clone();
         let m = RING_MAP_EMPTY.get().clone();
-        slean_version::if_else_ge_4_36!({
-            State::mk(
-                LArray::from_obj(a.clone()),
-                m.clone(),
-                LArray::from_obj(a.clone()),
-                m.clone(),
-                LArray::from_obj(a.clone()),
-                m.clone(),
-                LArray::from_obj(a),
-                m,
-                Nat::small(0),
-                false,
-            )
-        } else {
-            State::mk(
-                LArray::from_obj(a.clone()),
-                m.clone(),
-                m.clone(),
-                LArray::from_obj(a.clone()),
-                m.clone(),
-                m.clone(),
-                LArray::from_obj(a.clone()),
-                m.clone(),
-                m.clone(),
-                LArray::from_obj(a),
-                m.clone(),
-                m,
-                Nat::small(0),
-                false,
-            )
-        })
+
+        State::mk(
+            LArray::from_obj(a.clone()),
+            m.clone(),
+            LArray::from_obj(a.clone()),
+            m.clone(),
+            LArray::from_obj(a.clone()),
+            m.clone(),
+            LArray::from_obj(a),
+            m,
+            Nat::small(0),
+            false,
+        )
     });
 
     pub fn inst_inhabited_comm_semiring_state_default() -> CommSemiringState {

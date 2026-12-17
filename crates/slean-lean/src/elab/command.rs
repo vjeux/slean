@@ -1227,27 +1227,23 @@ pub fn add_trace_as_messages(m: &mut CommandM<'_>) -> CommandResult<()> {
 /// afterwards whatever happened (`finally addTraceAsMessages`; its error wins).
 pub fn elab_command(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     // Held on v4.37 (it checks deprecated commands there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        lean_calls::lean::elab::command::elab_command(m, stx).map(|_| ()) // lean-calls: spec 036 FR4 (v4.37 held)
-    } else {{
+    {
         let r = elab_command_go(m, &stx);
         add_trace_as_messages(m)?;
         r
-    }})
+    }
 }
 
-slean_version::if_lt_4_37! {
 static NULL_KIND: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| crate::elab::options::name_of(&["null"]));
 static DECLARATION_KIND: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
     crate::elab::options::name_of(&["Lean", "Parser", "Command", "declaration"])
 });
-}
+
 crate::static_name! {
     ELAB_COMMAND = "Elab.command";
 }
 
-slean_version::if_lt_4_37! {
 /// `withRef ref x` at `CommandElabM`: `x` at `replaceRef ref oldRef`.
 fn with_ref_cmd<T>(
     m: &mut CommandM<'_>,
@@ -1261,9 +1257,7 @@ fn with_ref_cmd<T>(
         .with_ref(lean_calls::init::prelude::replace_ref(r, &old));
     m.with_ctx(&ctx, k)
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `withIncRecDepth x` at `CommandElabM`: `x` one level deeper (the context's depth), the
 /// maximum-recursion error at the current reference when the state's maximum (unless `0`, no
 /// limit) is reached.
@@ -1291,9 +1285,7 @@ fn with_inc_rec_depth_cmd<T>(
         .with_curr_rec_depth(curr.add(&Nat::from_u64(1)));
     m.with_ctx(&ctx, k)
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `withFreshMacroScope x` at `CommandElabM`, of a Rust action.
 fn with_fresh_macro_scope_cmd<T>(
     m: &mut CommandM<'_>,
@@ -1305,9 +1297,7 @@ fn with_fresh_macro_scope_cmd<T>(
     let ctx = m.ctx().clone().with_curr_macro_scope(fresh);
     m.with_ctx(&ctx, k)
 }
-}
 
-slean_version::if_lt_4_37! {
 /// A Rust command action as a `CommandElabM Unit` closure over the Lean values `caps` (spec 003
 /// FR13).
 fn command_action(
@@ -1318,9 +1308,7 @@ fn command_action(
         f(m, caps).map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
     })
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `elabCommand.go stx` (private, Command.lean:760): under `withLogging` (an exception other than
 /// an interrupt logged), the reference, one more recursion level and a fresh macro scope, a
 /// sequence of commands elaborated in order without incrementality; a command expanded by its
@@ -1340,9 +1328,7 @@ fn elab_command_go(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
         Err(e) => log_exception(m, e),
     }
 }
-}
 
-slean_version::if_lt_4_37! {
 fn elab_command_go_core(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     use lean_types::init::prelude::SyntaxView;
     let SyntaxView::Node { kind, args, .. } = stx.view() else {
@@ -1397,25 +1383,28 @@ fn elab_command_go_core(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()>
         tag.as_ref().map_or("", |t| t.as_str()),
     )
 }
-}
 
-slean_version::if_lt_4_37! {
 fn elab_command_go_node(m: &mut CommandM<'_>, stx: &Syntax, k: &Name) -> CommandResult<()> {
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     use lean_types::prelude::*;
     // Up to v4.36 (`elabCommand`, which reaches this, is held on v4.37).
-    slean_version::if_lt_4_37! {{
+    {
         let macro_stack = m.ctx().macro_stack().clone();
         let env = m.with_state(|s| s.env().clone());
-        crate::elab::deprecated_syntax::check_deprecated_syntax_with(env, stx, &macro_stack, |r, msg| {
-            crate::elab::log::log_lint_if(
-                m,
-                crate::lean_globals::lean::elab::deprecated_syntax::SYNTAX.get(),
-                r,
-                msg,
-            )
-        })?;
-    }}
+        crate::elab::deprecated_syntax::check_deprecated_syntax_with(
+            env,
+            stx,
+            &macro_stack,
+            |r, msg| {
+                crate::elab::log::log_lint_if(
+                    m,
+                    crate::lean_globals::lean::elab::deprecated_syntax::SYNTAX.get(),
+                    r,
+                    msg,
+                )
+            },
+        )?;
+    }
     let s = m.get_state();
     let env = s.env().clone();
     let r = crate::elab::util::lift_macro_m_with(m, |ctx, st| {
@@ -1470,9 +1459,7 @@ fn elab_command_go_node(m: &mut CommandM<'_>, stx: &Syntax, k: &Name) -> Command
         }
     }
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `elabCommand.go`'s macro expansion branch: `stxNew` (the macro's exception rethrown through
 /// `liftMacroM`) elaborated under the expansion's macro stack entry.
 fn elab_macro_expansion(
@@ -1513,9 +1500,7 @@ fn elab_macro_expansion(
     with_macro_expansion(m, stx.clone(), stx_new, act.into_obj())?;
     Ok(())
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `elabCommand.go`'s expansion, elaborated: with a snapshot bundle (incrementality, Note
 /// [Incremental Macros]), the commands of the expansion each under their own promise of a
 /// `MacroExpandedSnapshot`'s children, the old expansion's snapshots reused while the commands
@@ -1672,7 +1657,6 @@ fn elab_expanded_commands(m: &mut CommandM<'_>, decl: &Name, stx_new: Syntax) ->
             });
     }
     Ok(())
-}
 }
 
 /// `withoutCommandIncrementality cond act`: `act` with incremental reuse switched off when
@@ -1956,81 +1940,31 @@ pub fn mk_state(
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
         lean_types::lean::data::persistent_array::PersistentArray::empty(),
     );
-    slean_version::if_else_ge_4_35!({
-        State::mk(
-            env,
-            messages,
-            lean_types::List::cons(scope, lean_types::List::nil()),
-            crate::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
-                .get()
-                .clone(),
-            lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
-                .get()
-                .add(&Nat::from_u64(1)),
-            max_rec_depth,
-            lean_calls::init::meta_types::INST_INHABITED_NAME_GENERATOR_DEFAULT
-                .get()
-                .clone(),
-            aux_decl_n_gen,
-            info_state,
-            TraceState::mk(
-                0,
-                lean_types::lean::data::persistent_array::PersistentArray::empty(),
-            ),
-            lean_obj::LArray::new(),
-            lean_types::Option::none(),
-            lean_obj::LArray::new(),
-        )
-    } else {
-        slean_version::if_else_ge_4_34!({
-            State::mk(
-                env,
-                messages,
-                lean_types::List::cons(scope, lean_types::List::nil()),
-                crate::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
-                    .get()
-                    .clone(),
-                lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
-                    .get()
-                    .add(&Nat::from_u64(1)),
-                max_rec_depth,
-                lean_calls::init::meta_types::INST_INHABITED_NAME_GENERATOR_DEFAULT
-                    .get()
-                    .clone(),
-                aux_decl_n_gen,
-                info_state,
-                TraceState::mk(
-                    0,
-                    lean_types::lean::data::persistent_array::PersistentArray::empty(),
-                ),
-                lean_obj::LArray::new(),
-                lean_types::Option::none(),
-            )
-        } else {
-            State::mk(
-                env,
-                messages,
-                lean_types::List::cons(scope, lean_types::List::nil()),
-                crate::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
-                    .get()
-                    .clone(),
-                lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
-                    .get()
-                    .add(&Nat::from_u64(1)),
-                max_rec_depth,
-                lean_calls::init::meta_types::INST_INHABITED_NAME_GENERATOR_DEFAULT
-                    .get()
-                    .clone(),
-                aux_decl_n_gen,
-                info_state,
-                TraceState::mk(
-                    0,
-                    lean_types::lean::data::persistent_array::PersistentArray::empty(),
-                ),
-                lean_obj::LArray::new(),
-            )
-        })
-    })
+
+    State::mk(
+        env,
+        messages,
+        lean_types::List::cons(scope, lean_types::List::nil()),
+        crate::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
+            .get()
+            .clone(),
+        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .add(&Nat::from_u64(1)),
+        max_rec_depth,
+        lean_calls::init::meta_types::INST_INHABITED_NAME_GENERATOR_DEFAULT
+            .get()
+            .clone(),
+        aux_decl_n_gen,
+        info_state,
+        TraceState::mk(
+            0,
+            lean_types::lean::data::persistent_array::PersistentArray::empty(),
+        ),
+        lean_obj::LArray::new(),
+        lean_types::Option::none(),
+        lean_obj::LArray::new(),
+    )
 }
 
 /// `StatefulLinter.prevStateImpl l prev` (private in Lean): the linter's previous state, at its
@@ -2042,14 +1976,10 @@ pub fn stateful_linter_prev_state_impl(l: &Obj, prev: &Obj) -> Obj {
     );
     match l.to_small().and_then(|i| prev.get(i)) {
         Some(s) => s.clone(),
-        None => slean_version::if_else_ge_4_34!({
-            lean_calls::init::prelude::panic_core(
-                crate::lean_globals::lean::elab::command::INST_INHABITED_LINTER_STATE.get(),
-                lean_obj::LString::new("Error: index out of bounds"),
-            )
-        } else {
-            Obj::boxed(0)
-        }),
+        None => lean_calls::init::prelude::panic_core(
+            crate::lean_globals::lean::elab::command::INST_INHABITED_LINTER_STATE.get(),
+            lean_obj::LString::new("Error: index out of bounds"),
+        ),
     }
 }
 

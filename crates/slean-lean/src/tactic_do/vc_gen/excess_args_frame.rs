@@ -5,23 +5,11 @@ use crate::tactic_do::util::mk_app_n;
 use crate::tactic_do_name;
 use lean_obj::LArray;
 use lean_types::Option as LOption;
-slean_version::if_ge_4_36! {
-    use lean_types::lean::elab::tactic::vc_gen::excess_args_frame::{
-        ExcessArgsFrameInfo, ExcessArgsFrameInfoApi,
-    };
-}
-slean_version::if_lt_4_36! {
-    #[derive(Clone)]
-    pub struct ExcessArgsFrameInfo(LArray<Expr>);
-    impl ExcessArgsFrameInfo {
-        pub fn mk(frames: LArray<Expr>) -> Self {
-            Self(frames)
-        }
-        pub fn frames(&self) -> &LArray<Expr> {
-            &self.0
-        }
-    }
-}
+
+use lean_types::lean::elab::tactic::vc_gen::excess_args_frame::{
+    ExcessArgsFrameInfo, ExcessArgsFrameInfoApi,
+};
+
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;

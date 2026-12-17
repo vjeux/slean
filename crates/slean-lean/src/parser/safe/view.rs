@@ -891,7 +891,7 @@ pub mod entries {
 
 /// The `Coe` instances of `Lean.DocString.View` (spec 002 FR16): each an `import!` pap of its
 /// ported method, the constructor. Added in v4.36 (spec 036 FR4).
-slean_version::if_ge_4_36! {
+
 pub mod coe_constants {
     use lean_obj::{Obj, Value};
     use lean_types::lean::doc_string::view::*;
@@ -1121,7 +1121,6 @@ pub mod coe_constants {
         paps::metadata().into_obj()
     }
 }
-}
 
 /// The getters of `Lean.DocString.View` (docstring track): each view's syntax, its text through
 /// the Syntax getters, and the `view` functions of Verso inlines and blocks.
@@ -1235,35 +1234,18 @@ pub mod getters {
     /// `VersoInline.view stx`: its view, `default` when it is malformed.
     pub fn verso_inline_view(stx: TSyntax) -> InlineView {
         super::inline_view_of(stx.raw()).unwrap_or_else(|| {
-            slean_version::if_else_ge_4_36!({
-                crate::lean_globals::lean::doc_string::view::INST_INHABITED_INLINE_VIEW_DEFAULT
-                    .get()
-                    .clone()
-            } else {
-                {
-                    use lean_types::init::prelude::SyntaxApi as _;
-                    let m = TSyntax::mk(Syntax::missing());
-                    InlineView::text(TextView::mk(m.clone(), m))
-                }
-            })
+            crate::lean_globals::lean::doc_string::view::INST_INHABITED_INLINE_VIEW_DEFAULT
+                .get()
+                .clone()
         })
     }
 
     /// `VersoBlock.view stx`: its view, `default` when it is malformed.
     pub fn verso_block_view(stx: TSyntax) -> BlockView {
         super::block_view_of(stx.raw()).unwrap_or_else(|| {
-            slean_version::if_else_ge_4_36!({
-                crate::lean_globals::lean::doc_string::view::INST_INHABITED_BLOCK_VIEW_DEFAULT
-                    .get()
-                    .clone()
-            } else {
-                {
-                    use lean_obj::Value as _;
-                    use lean_types::init::prelude::SyntaxApi as _;
-                    let m = TSyntax::mk(Syntax::missing());
-                    BlockView::para(ParaView::mk(m.clone(), m.into_obj()))
-                }
-            })
+            crate::lean_globals::lean::doc_string::view::INST_INHABITED_BLOCK_VIEW_DEFAULT
+                .get()
+                .clone()
         })
     }
 }

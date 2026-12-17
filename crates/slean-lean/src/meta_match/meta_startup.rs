@@ -268,7 +268,7 @@ fn sparse_cases_on_eq_reserved_name_predicate_ref(
 
 // Up to v4.36: v4.37 passes an `isCandidate` filter to `registerReservedNamePredicate` and these
 // initFns are held there (their `_lam_0` is now that filter).
-slean_version::if_lt_4_37! {
+
 /// MatchEqs' `builtin_initialize registerReservedNamePredicate (isMatchEqName? · · |>.isSome)`:
 /// its `initFn`.
 pub fn init_fn_match_eqs_reserved_name_predicate()
@@ -288,7 +288,6 @@ pub fn init_fn_match_congr_eqs_reserved_name_predicate()
         match_congr_eqs_reserved_name_predicate_ref,
     )
 }
-}
 
 /// SparseCasesOnEq's `builtin_initialize registerReservedNamePredicate isName` (its private
 /// `isName`, an entry): its `initFn`.
@@ -300,11 +299,9 @@ pub fn init_fn_sparse_cases_on_eq_reserved_name_predicate()
     )
 }
 
-slean_version::if_lt_4_37! {
-    lean_obj::import! {
-        pap fn match_eqs_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn___lam__0_00___x40_Lean_Meta_Match_MatchEqs_1597551399____hygCtx___hyg_2____boxed" / 2;
-        pap fn match_congr_eqs_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn___lam__0_00___x40_Lean_Meta_Match_MatchEqs_136844199____hygCtx___hyg_2____boxed" / 2;
-    }
+lean_obj::import! {
+    pap fn match_eqs_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn___lam__0_00___x40_Lean_Meta_Match_MatchEqs_1597551399____hygCtx___hyg_2____boxed" / 2;
+    pap fn match_congr_eqs_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn___lam__0_00___x40_Lean_Meta_Match_MatchEqs_136844199____hygCtx___hyg_2____boxed" / 2;
 }
 
 lean_obj::import! {

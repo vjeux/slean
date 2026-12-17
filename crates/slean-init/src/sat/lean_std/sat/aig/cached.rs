@@ -26,10 +26,17 @@ struct DeclKeys<'a> {
 
 impl KeyOps for DeclKeys<'_> {
     fn hash(&self, k: &Obj) -> u64 {
-        lean_types::derive_hand::aig_decl_hash_by_inst(Hashable::cast_ref(self.hash), Decl::cast_ref(k))
+        lean_types::derive_hand::aig_decl_hash_by_inst(
+            Hashable::cast_ref(self.hash),
+            Decl::cast_ref(k),
+        )
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        lean_types::derive_hand::aig_decl_dec_eq_by_inst(self.deq, Decl::cast_ref(a), Decl::cast_ref(b))
+        lean_types::derive_hand::aig_decl_dec_eq_by_inst(
+            self.deq,
+            Decl::cast_ref(a),
+            Decl::cast_ref(b),
+        )
     }
 }
 

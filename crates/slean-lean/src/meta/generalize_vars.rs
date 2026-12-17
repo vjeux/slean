@@ -11,12 +11,12 @@ use lean_containers::TreeSetExt as _;
 use lean_containers::name::quick_cmp;
 use lean_obj::LArray;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
-slean_version::if_lt_4_37! {
-    // Used up to v4.36 only (the ports below are held on v4.37).
-    use lean_containers::HashSetExt as _;
-    use lean_types::lean::util::collect_f_vars::State;
-    use lean_types::lean_std::data::hash_set::basic::HashSet;
-}
+
+// Used up to v4.36 only (the ports below are held on v4.37).
+use lean_containers::HashSetExt as _;
+use lean_types::lean::util::collect_f_vars::State;
+use lean_types::lean_std::data::hash_set::basic::HashSet;
+
 use crate::core::rt::views::*;
 
 type R<T> = MetaResult<T>;
@@ -33,19 +33,14 @@ fn fvar_id(e: &Expr) -> Option<FVarId> {
     }
 }
 
-slean_version::if_lt_4_37! {
 fn state_with(set: FVarIdSet) -> State {
     State::mk(HashSet::empty(), set, LArray::new())
 }
-}
 
-slean_version::if_lt_4_37! {
 fn collect(s: State, e: Expr) -> State {
     crate::data::util::collect_fvars::collect_fvars(s, e)
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `mkGeneralizationForbiddenSet.visit fvarId todo s`.
 fn visit(
     m: &mut MetaM<'_>,
@@ -73,14 +68,6 @@ fn visit(
     }
     Ok((todo, s))
 }
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `Lean.Meta.mkGeneralizationForbiddenSet targets forbidden`: v4.37's compiled original.
-        fn mk_generalization_forbidden_set_v437(m: &mut lean_types::monad::MetaM<'_>, targets0: &LArray<Expr>, forbidden1: FVarIdSet) -> core::result::Result<FVarIdSet, lean_types::lean::exception::Exception> = "l_Lean_Meta_mkGeneralizationForbiddenSet"(targets0, forbidden1, m..4);
-    }
-}
 
 /// `mkGeneralizationForbiddenSet targets forbidden`.
 pub fn mk_generalization_forbidden_set(
@@ -89,33 +76,31 @@ pub fn mk_generalization_forbidden_set(
     forbidden: FVarIdSet,
 ) -> R<FVarIdSet> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        mk_generalization_forbidden_set_v437(m, &LArray::from_vec(targets.to_vec()), forbidden)
-    } else {{
-    let mut s = state_with(forbidden);
-    let mut todo: Vec<FVarId> = Vec::new();
-    for t in targets {
-        if let Some(id) = fvar_id(t) {
-            todo.push(id);
-        } else {
-            let ty = m.infer_type(t.clone())?;
-            let ty = m.instantiate_mvars(ty);
-            s = collect(s, ty);
+    {
+        let mut s = state_with(forbidden);
+        let mut todo: Vec<FVarId> = Vec::new();
+        for t in targets {
+            if let Some(id) = fvar_id(t) {
+                todo.push(id);
+            } else {
+                let ty = m.infer_type(t.clone())?;
+                let ty = m.instantiate_mvars(ty);
+                s = collect(s, ty);
+            }
         }
-    }
-    // `loop todo.toList s.fvarSet`, the list's head being the vector's end.
-    todo.reverse();
-    let mut set = s.fvar_set().clone();
-    while let Some(id) = todo.pop() {
-        if set.contains(cmp, &id) {
-            continue;
+        // `loop todo.toList s.fvarSet`, the list's head being the vector's end.
+        todo.reverse();
+        let mut set = s.fvar_set().clone();
+        while let Some(id) = todo.pop() {
+            if set.contains(cmp, &id) {
+                continue;
+            }
+            let (t, s2) = visit(m, &id, todo, set.insert(cmp, id.clone()))?;
+            todo = t;
+            set = s2;
         }
-        let (t, s2) = visit(m, &id, todo, set.insert(cmp, id.clone()))?;
-        todo = t;
-        set = s2;
+        Ok(set)
     }
-    Ok(set)
-    }})
 }
 
 /// `getFVarSetToGeneralize targets forbidden ignoreLetDecls`.

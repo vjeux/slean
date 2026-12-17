@@ -100,59 +100,32 @@ pub fn normalize(n: JsonNumber) -> Prod<Int, Prod<Nat, Int>> {
 pub fn lt(a: JsonNumber, b: JsonNumber) -> bool {
     let (as_, am, ae) = normalize_parts(&a);
     let (bs, bm, be) = normalize_parts(&b);
-    slean_version::if_else_ge_4_36!({ {
-    if as_ != bs {
-        return as_ < bs;
+    {
+        if as_ != bs {
+            return as_ < bs;
+        }
+        if as_ == int(0) {
+            return false;
+        }
+        let ((am, ae), (bm, be)) = if as_ == int(-1) {
+            ((bm, be), (am, ae))
+        } else {
+            ((am, ae), (bm, be))
+        };
+        if ae < be {
+            return true;
+        }
+        if ae > be {
+            return false;
+        }
+        let (ad, bd) = (count_digits(&am), count_digits(&bm));
+        let (am, bm) = if ad < bd {
+            (am.mul(&pow10(&bd.sub(&ad))), bm)
+        } else {
+            (am, bm.mul(&pow10(&ad.sub(&bd))))
+        };
+        am < bm
     }
-    if as_ == int(0) {
-        return false;
-    }
-    let ((am, ae), (bm, be)) = if as_ == int(-1) {
-        ((bm, be), (am, ae))
-    } else {
-        ((am, ae), (bm, be))
-    };
-    if ae < be {
-        return true;
-    }
-    if ae > be {
-        return false;
-    }
-    let (ad, bd) = (count_digits(&am), count_digits(&bm));
-    let (am, bm) = if ad < bd {
-        (am.mul(&pow10(&bd.sub(&ad))), bm)
-    } else {
-        (am, bm.mul(&pow10(&ad.sub(&bd))))
-    };
-    am < bm
-    } } else { {
-    // v4.35: only opposite signs (-1, 1) decide alone; otherwise (zeros too) the exponents decide,
-    // then the mantissas aligned, the two swapped when both are negative.
-    if as_ == int(-1) && bs == int(1) {
-        return true;
-    }
-    if as_ == int(1) && bs == int(-1) {
-        return false;
-    }
-    let ((am, ae), (bm, be)) = if as_ == int(-1) && bs == int(-1) {
-        ((bm, be), (am, ae))
-    } else {
-        ((am, ae), (bm, be))
-    };
-    let (ad, bd) = (count_digits(&am), count_digits(&bm));
-    let (am, bm) = if ad < bd {
-        (am.mul(&pow10(&bd.sub(&ad))), bm)
-    } else {
-        (am, bm.mul(&pow10(&ad.sub(&bd))))
-    };
-    if ae < be {
-        return true;
-    }
-    if ae > be {
-        return false;
-    }
-    am < bm
-    } })
 }
 /// `JsonNumber.toString n`: an integer as is; otherwise a decimal, with an exponent when it would
 /// have more than nine zeros after the point. From v4.37 a zero mantissa is `"0"` whatever the

@@ -445,16 +445,7 @@ pub fn collect_syntax_based_semantic_tokens(
     stx: Syntax,
 ) -> LArray<LeanSemanticToken> {
     // spec 036 FR4: held on <= v4.35 (Verso docstring highlighting predates Lean.DocString.View).
-    slean_version::if_lt_4_36! {
-        lean_obj::import! {
-            fn collect_syntax_based_semantic_tokens_le_4_35(
-                text: FileMap,
-                stx: Syntax,
-            ) -> LArray<LeanSemanticToken> =
-                "l_Lean_Server_FileWorker_collectSyntaxBasedSemanticTokens";
-        }
-        return collect_syntax_based_semantic_tokens_le_4_35(text, stx);
-    }
+
     use lean_calls::init::prelude as p;
     let arg = |s: &Syntax, i: usize| p::get_arg(s, &Nat::small(i));
     let term = |k: &str| support::name(&["Lean", "Parser", "Term", k]);
@@ -502,22 +493,12 @@ pub fn collect_syntax_based_semantic_tokens(
                 .into_obj()
             });
             let _ = &text_for_v35;
-            return slean_version::if_else_ge_4_36!({
+            return
                 crate::server::server::file_worker::semantic_highlighting::verso::collect_verso_tokens_entry(
                     body,
                     get_tokens.into_obj(),
                 )
-            } else {{
-                lean_obj::import! {
-                    fn collect_verso_tokens_le_4_35(
-                        text: FileMap,
-                        stx: Syntax,
-                        get_tokens: Obj,
-                    ) -> LArray<LeanSemanticToken> =
-                        "l___private_Lean_Server_FileWorker_SemanticHighlighting_0__Lean_Server_FileWorker_collectVersoTokens";
-                }
-                collect_verso_tokens_le_4_35(text_for_v35, body, get_tokens.into_obj())
-            }});
+            ;
         }
         return LArray::new();
     }
@@ -667,9 +648,9 @@ pub mod verso {
     // `collectVersoTokens` (meta-match's share of SemanticHighlighting.lean).
 
     pub(crate) use lean_types::lean::data::lsp::language_features::SemanticTokenType as Stt;
-    slean_version::if_ge_4_36! {
-        pub(crate) use lean_types::lean::doc_string::view as dv;
-    }
+
+    pub(crate) use lean_types::lean::doc_string::view as dv;
+
     pub(crate) use lean_types::lean::server::file_worker::semantic_highlighting::{
         LeanSemanticToken, LeanSemanticTokenApi,
     };
@@ -720,11 +701,6 @@ pub mod verso {
         ))
     }
 
-    slean_version::if_lt_4_36! {
-        pub(crate) fn verso_go(_st: &mut VersoTokens, _stx: &Syntax) {}
-    }
-
-    slean_version::if_ge_4_36! {
     /// `collectVersoTokens.goArg arg`.
     pub(crate) fn verso_go_arg(st: &mut VersoTokens, arg: &Syntax) {
         use dv::ArgViewView;
@@ -924,7 +900,8 @@ pub mod verso {
                         ),
                     );
                     for line in lines.iter() {
-                        let value = crate::parser::safe::doc_syntax::entries::get_verso_code_line(line);
+                        let value =
+                            crate::parser::safe::doc_syntax::entries::get_verso_code_line(line);
                         if let Some(region) = verso_code_line(line.raw(), &value) {
                             verso_tok(st, &region, Stt::String);
                         }
@@ -1005,7 +982,6 @@ pub mod verso {
             }
         }
     }
-    }
 
     // The compiled entries of `collectVersoTokens` and its helpers (`StateM (Array LeanSemanticToken)`).
 
@@ -1062,7 +1038,6 @@ pub mod verso {
         }
     }
 
-    slean_version::if_ge_4_36! {
     /// `collectVersoTokens.goArg arg`.
     pub fn go_arg(arg: TSyntax, s: LArray<LeanSemanticToken>) -> Obj {
         verso_entry(None, s, |st| verso_go_arg(st, arg.raw()))
@@ -1109,7 +1084,6 @@ pub mod verso {
     pub fn go_desc(get_tokens: Obj, item: dv::DescItemView, s: LArray<LeanSemanticToken>) -> Obj {
         let get_tokens = Closure::from_obj(get_tokens);
         verso_entry(Some(&get_tokens), s, |st| verso_go_desc(st, &item))
-    }
     }
 }
 

@@ -234,55 +234,22 @@ lean_obj::import! {
 
 /// `Sym.Simp.simpArith d lhsOnly distrib`.
 fn simp_arith(d: Obj, lhs_only: Obj, distrib: Obj) -> lean_obj::closure::Closure {
-    slean_version::if_else_ge_4_36!({
-        {
-            lean_obj::import! {
-                pap fn p(d: Obj, lhs_only: Obj, distrib: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_simpArith___boxed" / 14;
-            }
-            p(d, lhs_only, distrib)
+    {
+        lean_obj::import! {
+            pap fn p(d: Obj, lhs_only: Obj, distrib: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_simpArith___boxed" / 14;
         }
-    } else {
-        lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::SimpFamily>(
-            vec![d, lhs_only, distrib],
-            1,
-            |m, caps, mut args| {
-                let e = Expr::from_obj(args.pop().expect("expr"));
-                crate::sym::simp::arith::simp_arith(
-                    m,
-                    caps[0].clone(),
-                    caps[1].unbox().unwrap_or(0) != 0,
-                    caps[2].unbox().unwrap_or(0) != 0,
-                    e,
-                )
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
-            },
-        )
-    })
+        p(d, lhs_only, distrib)
+    }
 }
 
 /// `decls.toDSimproc`.
 fn decls_to_dsimproc(decls: Obj) -> lean_obj::closure::Closure {
-    slean_version::if_else_ge_4_36!({
-        {
-            lean_obj::import! {
-                pap fn p(decls: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_Decls_toDSimproc___boxed" / 12;
-            }
-            p(decls)
+    {
+        lean_obj::import! {
+            pap fn p(decls: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_DSimp_Decls_toDSimproc___boxed" / 12;
         }
-    } else {
-        lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::DSimpFamily>(
-            vec![decls],
-            1,
-            |m, caps, mut args| {
-                let e = Expr::from_obj(args.pop().expect("expr"));
-                let d = lean_types::lean::meta::sym::d_simp::rewrite::Decls::cast_ref(&caps[0]);
-                crate::sym::d_simp::rewrite::decls_to_dsimproc(m, d, e)
-                    .map(Value::into_obj)
-                    .map_err(Value::into_obj)
-            },
-        )
-    })
+        p(decls)
+    }
 }
 
 /// `f₁ >> f₂ >> … >> fₙ` over `andThen` (`>>` is right-associative: `f₁ >> (f₂ >> …)`).

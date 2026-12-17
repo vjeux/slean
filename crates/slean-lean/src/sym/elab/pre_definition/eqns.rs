@@ -848,13 +848,10 @@ fn mk_eqn_types_go(
             return mk_eqn_types_go(m, decl_names, g, out);
         }
     }
-    if let Some(gs) = slean_version::if_else_ge_4_37!({
-        lean_calls::lean::elab::pre_definition::eqns::split_match_q(m, g.clone(), decl_names.clone())? // lean-calls: spec 036 FR4 (v4.37 held)
-    } else {
+    if let Some(gs) =
         crate::sym::elab::pre_definition::eqns::split_match_q(m, g.clone(), decl_names.clone())?
-    })
-    .get()
-    .cloned()
+            .get()
+            .cloned()
     {
         for g in gs.iter() {
             mk_eqn_types_go(m, decl_names, g.clone(), out)?;
@@ -884,7 +881,7 @@ use lean_obj::Value as _;
 
 // spec 036 FR4: v4.37 rewrote Lean.Elab.PreDefinition.Eqns (no EqnTypes cache; realizeEqns): held there
 // (ports-compat.txt), so its compiled originals run.
-slean_version::if_lt_4_37! {
+
 // ------------------------------------------------------------------ the `realize…` drivers
 
 lean_obj::import! {
@@ -899,35 +896,17 @@ fn realize_eqn_pap(
     name: lean_obj::Obj,
     ty: lean_obj::Obj,
 ) -> lean_obj::closure::Closure {
-    slean_version::if_else_ge_4_36!({
-        {
-            lean_obj::import! {
-                pap fn p(decl_name: lean_obj::Obj, name: lean_obj::Obj, ty: lean_obj::Obj) -> lean_obj::closure::Closure =
-                    "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_realizeEqn___boxed" / 8;
-            }
-            p(decl_name, name, ty)
+    {
+        lean_obj::import! {
+            pap fn p(decl_name: lean_obj::Obj, name: lean_obj::Obj, ty: lean_obj::Obj) -> lean_obj::closure::Closure =
+                "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_realizeEqn___boxed" / 8;
         }
-    } else {
-        lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
-            vec![decl_name, name, ty],
-            0,
-            |m, caps, _| {
-                realize_eqn(
-                    m,
-                    Name::cast_ref(&caps[0]).clone(),
-                    Name::cast_ref(&caps[1]).clone(),
-                    Expr::cast_ref(&caps[2]).clone(),
-                )
-                .map(|()| lean_obj::Obj::boxed(0))
-                .map_err(lean_obj::Value::into_obj)
-            },
-        )
-    })
+        p(decl_name, name, ty)
+    }
 }
 
 crate::name! {
     BACKWARD_EQNS_NONRECURSIVE = "backward.eqns.nonrecursive",
-}
 }
 
 /// `withEqnOptions declName x` (Lean's compiled wrapper) around the Rust action `x` over the Lean
@@ -975,7 +954,7 @@ pub(crate) fn mk_thm_or_unsafe_def(
 
 // spec 036 FR4: v4.37 rewrote Lean.Elab.PreDefinition.Eqns (no EqnTypes cache; realizeEqns): held there
 // (ports-compat.txt), so its compiled originals run.
-slean_version::if_lt_4_37! {
+
 fn compute_eqn_types(
     m: &mut MetaM<'_>,
     decl_name: &Name,
@@ -1007,19 +986,15 @@ fn compute_eqn_types(
     )
 }
 
-slean_version::if_ge_4_36! {
-    /// `realizeEqnTypes key`: the equation types of `key.declName`'s clique `key.declNames`, under its
-    /// equation options and without hygiene.
-    pub fn realize_eqn_types(
-        m: &mut MetaM<'_>,
-        key: lean_types::lean::elab::pre_definition::eqns::EqnTypesKey,
-    ) -> Res<lean_types::lean::elab::pre_definition::eqns::EqnTypes> {
-        use lean_types::lean::elab::pre_definition::eqns::{
-            EqnTypes, EqnTypesApi, EqnTypesKeyApi,
-        };
-        let types = compute_eqn_types(m, key.decl_name(), key.decl_names())?;
-        Ok(EqnTypes::mk(types))
-    }
+/// `realizeEqnTypes key`: the equation types of `key.declName`'s clique `key.declNames`, under its
+/// equation options and without hygiene.
+pub fn realize_eqn_types(
+    m: &mut MetaM<'_>,
+    key: lean_types::lean::elab::pre_definition::eqns::EqnTypesKey,
+) -> Res<lean_types::lean::elab::pre_definition::eqns::EqnTypes> {
+    use lean_types::lean::elab::pre_definition::eqns::{EqnTypes, EqnTypesApi, EqnTypesKeyApi};
+    let types = compute_eqn_types(m, key.decl_name(), key.decl_names())?;
+    Ok(EqnTypes::mk(types))
 }
 
 /// `realizeEqn declName name type`: the equation theorem `name : type` of `declName`, proved by
@@ -1035,8 +1010,11 @@ pub fn realize_eqn(m: &mut MetaM<'_>, decl_name: Name, name: Name, ty: Expr) -> 
                 ConstantVal, ConstantValApi, DefinitionValApi, TheoremVal, TheoremValApi,
             };
             let info = crate::sym::elab::pre_definition::util::get_const_info_defn(m, &d)?;
-            let value =
-                crate::sym::elab::pre_definition::eqns::entry_mk_eqn_proof(m, d.clone(), ty.clone())?;
+            let value = crate::sym::elab::pre_definition::eqns::entry_mk_eqn_proof(
+                m,
+                d.clone(),
+                ty.clone(),
+            )?;
             let (ty2, value2) = remove_unused_eqn_hypotheses(m.inner_mut(), &ty, &value)?;
             let thm = TheoremVal::mk(
                 ConstantVal::mk(
@@ -1049,7 +1027,8 @@ pub fn realize_eqn(m: &mut MetaM<'_>, decl_name: Name, name: Name, ty: Expr) -> 
             );
             let decl = mk_thm_or_unsafe_def(&m.env(), thm);
             crate::env::add_decl::add_decl(m.inner_mut(), decl, false)?;
-            crate::meta::def_eq_attrib::infer_def_eq_attr(m, name.clone()).map(|()| lean_obj::Obj::boxed(0))
+            crate::meta::def_eq_attrib::infer_def_eq_attr(m, name.clone())
+                .map(|()| lean_obj::Obj::boxed(0))
         })
     })
     .map(|_| ())
@@ -1065,12 +1044,11 @@ pub fn mk_eqns(m: &mut MetaM<'_>, decl_name: Name, decl_names: LArray<Name>) -> 
             crate::data::vocab::message_format::of_const_name_port(d, false),
         )
     })?;
-    let eqn_types = slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::elab::pre_definition::eqns::{EqnTypesApi, EqnTypesKey};
-            let key = EqnTypesKey::mk(decl_name.clone(), decl_names);
-            let realize = realize_eqn_types_pap(key.clone().into_obj());
-            let types: lean_types::lean::elab::pre_definition::eqns::EqnTypes =
+    let eqn_types = {
+        use lean_types::lean::elab::pre_definition::eqns::{EqnTypesApi, EqnTypesKey};
+        let key = EqnTypesKey::mk(decl_name.clone(), decl_names);
+        let realize = realize_eqn_types_pap(key.clone().into_obj());
+        let types: lean_types::lean::elab::pre_definition::eqns::EqnTypes =
                 ::lean_obj::retype(crate::meta::realize::exports::realize_value(
                     m,
                     ::lean_obj::retype(crate::lean_globals::lean::elab::pre_definition::eqns::INST_B_EQ_EQN_TYPES_KEY.get().clone()),
@@ -1081,11 +1059,8 @@ pub fn mk_eqns(m: &mut MetaM<'_>, decl_name: Name, decl_names: LArray<Name>) -> 
                     ::lean_obj::retype(key),
                     realize.into_obj(),
                 )?);
-            types.types().clone()
-        }
-    } else {
-        compute_eqn_types(m, &decl_name, &decl_names)?
-    });
+        types.types().clone()
+    };
     let mut thm_names = Vec::with_capacity(eqn_types.len());
     for (i, ty) in eqn_types.iter().enumerate() {
         let t = ty.clone();
@@ -1138,9 +1113,7 @@ pub fn mk_eqns(m: &mut MetaM<'_>, decl_name: Name, decl_names: LArray<Name>) -> 
 pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Option<LArray<Name>>> {
     // spec 036 FR4: Lean.Elab.PreDefinition.Eqns was rewritten in v4.37 and is held there: Rust
     // callers reach the compiled original.
-    slean_version::if_ge_4_37! {
-        return get_eqns_for_v437(m, decl_name);
-    }
+
     use lean_types::lean::declaration::{ConstantInfoView, DefinitionValApi};
     if crate::meta::completion_name::exports::is_recursive_definition(
         m.core_mut(),
@@ -1439,7 +1412,6 @@ pub fn entry_mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId
     mk_eqn_proof_go(m, &decl_name, &mvar_id)
 }
 
-slean_version::if_ge_4_36! {
 /// `EqnTypesKey`'s derived `BEq` and `Hashable` (src/Lean/Elab/PreDefinition/Eqns.lean), which
 /// `mkEqns` hands `realizeValue`; the `TypeName` instances are lean-derive's.
 pub mod derived_entries {
@@ -1490,14 +1462,5 @@ pub mod derived_entries {
     /// `instHashableEqnTypesKey`: its `hash`.
     pub fn inst_hashable_eqn_types_key() -> lean_obj::Obj {
         hash_pap().into_obj()
-    }
-}
-}
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `getEqnsFor? declName` (private): v4.37's compiled original.
-        fn get_eqns_for_v437(m: &mut MetaM<'_>, decl_name0: Name) -> core::result::Result<lean_types::Option<LArray<Name>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_getEqnsFor_x3f"(decl_name0, m..4);
     }
 }

@@ -25,8 +25,3 @@ slean-rt-full = { package = "slean-rt", path = "../slean-rt", features = ["abi"]
 [features]
 # Lake's views (`lean_types::lake`), for slean-lake only: every other crate builds without them.
 lake = []
-lean_4_33 = ["slean-version/lean_4_33"]
-lean_4_34 = ["slean-version/lean_4_34"]
-lean_4_35 = ["slean-version/lean_4_35"]
-lean_4_36 = ["slean-version/lean_4_36"]
-lean_4_37 = ["slean-version/lean_4_37"]

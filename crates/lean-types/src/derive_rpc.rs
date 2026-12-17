@@ -129,15 +129,11 @@ pub trait RpcTypeName {
 impl RpcTypeName for crate::lean::message::MessageData {
     const TYPE: RpcRefType = RpcRefType::MessageData;
 }
-slean_version::if_else_ge_4_35!({
-    impl RpcTypeName for crate::lean::elab::info_tree::util::InfoWithCtx {
-        const TYPE: RpcRefType = RpcRefType::InfoWithCtx;
-    }
-} else {
-    impl RpcTypeName for crate::lean::server::info_utils::InfoWithCtx {
-        const TYPE: RpcRefType = RpcRefType::InfoWithCtx;
-    }
-});
+
+impl RpcTypeName for crate::lean::elab::info_tree::util::InfoWithCtx {
+    const TYPE: RpcRefType = RpcRefType::InfoWithCtx;
+}
+
 impl RpcTypeName for crate::lean::elab::info_tree::types::ContextInfo {
     const TYPE: RpcRefType = RpcRefType::ContextInfo;
 }

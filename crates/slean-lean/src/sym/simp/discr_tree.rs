@@ -155,9 +155,7 @@ pub fn insert_pattern(inst: BEq<Obj>, d: DiscrTree<Obj>, p: Pattern, v: Obj) -> 
     // spec 036 FR4: v4.37's `DiscrTree.Trie` gains compact `.suffix` nodes and its retrieval
     // changed (Lean/Meta/DiscrTree/Util.lean): Sym's DiscrTree ports are held there and Rust
     // callers reach the compiled originals, so the tries stay in v4.37's shape.
-    slean_version::if_ge_4_37! {
-        return insert_pattern_v437(inst, d, p, v);
-    }
+
     let keys = mk_discr_tree_keys(p);
     crate::meta::discr_tree::basic::exports::insert_key_value(inst, d, keys, v)
 }
@@ -328,9 +326,8 @@ fn get_match_vec(mctx: &MetavarContext, d: &DiscrTree<Obj>, e: &Expr) -> Vec<Obj
 /// `getMatch mctx d e`: the values of every pattern matching `e`.
 pub fn get_match(mctx: &MetavarContext, d: &DiscrTree<Obj>, e: &Expr) -> LArray<Obj> {
     // spec 036 FR4: held on v4.37 (see `insert_pattern`).
-    slean_version::if_else_ge_4_37!({ get_match_v437(mctx, d, e) } else {
-        LArray::from_vec(get_match_vec(mctx, d, e))
-    })
+
+    LArray::from_vec(get_match_vec(mctx, d, e))
 }
 
 /// `getMatchWithExtra.mayMatchPrefix k`.
@@ -369,9 +366,7 @@ pub fn get_match_with_extra(
     e: &Expr,
 ) -> LArray<Prod<Obj, Nat>> {
     // spec 036 FR4: held on v4.37 (see `insert_pattern`).
-    slean_version::if_ge_4_37! {
-        return get_match_with_extra_v437(mctx, d, e);
-    }
+
     let e = resolve_assigned_mvars(mctx, eta_reduce(e));
     let e = crate::data::vocab::expr::consume_mdata(&e);
     let mut result: Vec<Prod<Obj, Nat>> = get_match_vec(mctx, d, &e)
@@ -396,16 +391,5 @@ pub fn get_match_with_extra(
         }
         e = app_fn(&c).clone();
         extra += 1;
-    }
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `insertPattern d p v`: v4.37's compiled original.
-        fn insert_pattern_v437(inst1: BEq<Obj>, d2: DiscrTree<Obj>, p3: Pattern, v4: Obj) -> DiscrTree<Obj> = "l_Lean_Meta_Sym_insertPattern"(_, inst1, d2, p3, v4);
-        /// `getMatch d e`: v4.37's compiled original.
-        fn get_match_v437(mctx1: &MetavarContext, d2: &DiscrTree<Obj>, e3: &Expr) -> LArray<Obj> = "l_Lean_Meta_Sym_getMatch"(_, mctx1, d2, e3);
-        /// `getMatchWithExtra d e`: v4.37's compiled original.
-        fn get_match_with_extra_v437(mctx1: &MetavarContext, d2: &DiscrTree<Obj>, e3: &Expr) -> LArray<Prod<Obj, Nat>> = "l_Lean_Meta_Sym_getMatchWithExtra"(_, mctx1, d2, e3);
     }
 }

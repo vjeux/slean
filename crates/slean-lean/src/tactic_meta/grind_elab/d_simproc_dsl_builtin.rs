@@ -25,16 +25,13 @@ lean_obj::import! {
 
 pub fn decls_to_d_simproc_pap(decls: Obj) -> Closure {
     let _ = &decls;
-    slean_version::if_else_ge_4_36!({
-        {
-            lean_obj::import! {
-                pap fn p(decls: Obj) -> Closure = "l_Lean_Meta_Sym_DSimp_Decls_toDSimproc___boxed" / 12;
-            }
-            p(decls)
+
+    {
+        lean_obj::import! {
+            pap fn p(decls: Obj) -> Closure = "l_Lean_Meta_Sym_DSimp_Decls_toDSimproc___boxed" / 12;
         }
-    } else {
-        Closure::from_obj(d_simproc_rfl())
-    })
+        p(decls)
+    }
 }
 
 /// `fun _ => return .rfl`: the dsimproc that leaves every term alone.
@@ -172,20 +169,14 @@ pub fn elab_rewrite_inline(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
             )?,
         );
     }
-    slean_version::if_else_ge_4_36!({
-        {
-            let decls = crate::sym::d_simp::rewrite::entry_decls_of_names(
-                crate::tactic_meta::grind_elab::runtime::meta(t),
-                &LArray::from_vec(decl_names),
-            )?;
-            Ok(decls_to_d_simproc_pap(decls.into_obj()).into_obj())
-        }
-    } else {
-        {
-            let _ = decl_names;
-            Err(crate::elab::exception::unsupported_syntax_exception())
-        }
-    })
+
+    {
+        let decls = crate::sym::d_simp::rewrite::entry_decls_of_names(
+            crate::tactic_meta::grind_elab::runtime::meta(t),
+            &LArray::from_vec(decl_names),
+        )?;
+        Ok(decls_to_d_simproc_pap(decls.into_obj()).into_obj())
+    }
 }
 
 /// `elabNone`: `fun _ => return .rfl`.

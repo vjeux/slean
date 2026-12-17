@@ -482,26 +482,9 @@ pub fn append_description_widget_if_named(msg: MessageData) -> MessageData {
         return msg;
     };
     // v4.36 ports the constant (generated); other versions read the compiled original's.
-    let javascript_hash = slean_version::if_else_ge_4_37!({
-        {
-            lean_obj::global! {
-                pub static ERROR_DESCRIPTION_WIDGET: Obj = "l_Lean_errorDescriptionWidget";
-            }
-            Module::cast_ref(ERROR_DESCRIPTION_WIDGET.get()).javascript_hash()
-        }
-    } else {
-        slean_version::if_else_ge_4_36!({
-            Module::cast_ref(&crate::gen_constants::c_l_lean_errordescriptionwidget())
-                .javascript_hash()
-        } else {
-            {
-                lean_obj::global! {
-                    pub static ERROR_DESCRIPTION_WIDGET: Obj = "l_Lean_errorDescriptionWidget";
-                }
-                Module::cast_ref(ERROR_DESCRIPTION_WIDGET.get()).javascript_hash()
-            }
-        })
-    });
+    let javascript_hash =
+        Module::cast_ref(&crate::gen_constants::c_l_lean_errordescriptionwidget())
+            .javascript_hash();
     let code = slean_init::core_data::init::data::to_string::name::name_to_string(error_name, true);
     let mut url = String::from(
         crate::lean_globals::lean::doc_string::links::MANUAL_ROOT

@@ -72,18 +72,12 @@ mod dict_imports {
         /// `StateRefT'.instMonad._redArg`.
         pub fn state_ref_inst_monad(m: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
     }
-    slean_version::if_ge_4_35! {
-        lean_obj::import! {
-            /// `instMonadEIO._redArg`.
-            pub fn inst_monad_eio() -> lean_obj::Obj = "l_instMonadEIO___redArg";
-        }
+
+    lean_obj::import! {
+        /// `instMonadEIO._redArg`.
+        pub fn inst_monad_eio() -> lean_obj::Obj = "l_instMonadEIO___redArg";
     }
-    slean_version::if_lt_4_35! {
-        lean_obj::import! {
-            /// `instMonadEIO` (no `___redArg` in <= v4.34; spec 036 FR4).
-            pub fn inst_monad_eio() -> lean_obj::Obj = "l_instMonadEIO"(_);
-        }
-    }
+
     lean_obj::import! {
         /// `ReaderT.instFunctorOfMonad`'s `map` over the inner functor.
         pub pap fn reader_map(f: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;

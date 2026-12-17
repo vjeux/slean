@@ -517,21 +517,19 @@ pub fn pp_context_run_core_m(
     );
     let empty_cache_map =
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
-    let recorded_deps = slean_version::if_else_ge_4_36!({
-        {
-            lean_types::compat::recorded_deps_mk(
-                lean_obj::LArray::new(),
-                crate::lean_globals::lean::data::options::EMPTY.get().clone(),
-                lean_obj::LArray::new(),
-                lean_obj::Nat::small(0),
-                lean_obj::Nat::small(0),
-                lean_obj::Nat::small(0),
-            )
-            .into_obj()
-        }
-    } else {
-        lean_obj::Obj::boxed(0)
-    });
+    let recorded_deps = {
+        lean_types::compat::recorded_deps_mk(
+            lean_obj::LArray::new(),
+            crate::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone(),
+            lean_obj::LArray::new(),
+            lean_obj::Nat::small(0),
+            lean_obj::Nat::small(0),
+            lean_obj::Nat::small(0),
+        )
+        .into_obj()
+    };
     let st = lean_types::compat::core_state_mk(
         pp.env().clone(),
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE

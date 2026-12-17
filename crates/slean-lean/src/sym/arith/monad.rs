@@ -11,9 +11,8 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::arith::types::{CommRing, CommSemiring, Ring, Semiring};
 use lean_types::monad::MetaM;
-slean_version::if_ge_4_36! {
-    use lean_types::monad::NormM;
-}
+
+use lean_types::monad::NormM;
 
 type Res<T> = Result<T, Exception>;
 
@@ -61,7 +60,6 @@ pub fn no_instance<'a, T>(m: &mut MetaM<'a>, class: &str) -> Res<T> {
     )
 }
 
-slean_version::if_ge_4_36! {
 impl<'a> ArithM<'a> for NormM<'a> {
     fn meta(&mut self) -> &mut MetaM<'a> {
         crate::sym::arith::norm::nsym(self).inner_mut()
@@ -105,5 +103,4 @@ impl<'a> ArithM<'a> for NormM<'a> {
     fn report_issue_if_verbose(&mut self, msg: lean_types::lean::message::MessageData) -> Res<()> {
         crate::sym::sym_m::report_issue_if_verbose(crate::sym::arith::norm::nsym(self), msg)
     }
-}
 }

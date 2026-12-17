@@ -27,37 +27,15 @@ fn cmd_kind(k: &str) -> Name {
 /// "unexpected doc string{indentD stx}"`.
 fn get_doc_string_text(m: &mut CommandM<'_>, stx: Syntax) -> Result<LString, Exception> {
     let body = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::small(1));
-    slean_version::if_ge_4_36! {
-        if let SyntaxView::Node { kind, args, .. } = body.view()
-            && *kind == cmd_kind("commentBody")
-            && args.len() == 2
-            && let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view())
-        {
-            return Ok(val.clone());
-        }
+
+    if let SyntaxView::Node { kind, args, .. } = body.view()
+        && *kind == cmd_kind("commentBody")
+        && args.len() == 2
+        && let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view())
+    {
+        return Ok(val.clone());
     }
-    slean_version::if_lt_4_36! {
-        match body.view() {
-            SyntaxView::Atom { val, .. } => {
-                let s = val.as_str();
-                return Ok(LString::new(s.get(..s.len().saturating_sub(2)).unwrap_or(s)));
-            }
-            SyntaxView::Node { kind, args, .. } if *kind == cmd_kind("versoCommentBody") => {
-                if let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view()) {
-                    let s = val.as_str();
-                    return Ok(LString::new(s.get(..s.len().saturating_sub(2)).unwrap_or(s)));
-                }
-            }
-            SyntaxView::Node { kind, args, .. }
-                if *kind == cmd_kind("commentBody") && args.len() == 2 =>
-            {
-                if let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view()) {
-                    return Ok(val.clone());
-                }
-            }
-            _ => {}
-        }
-    }
+
     let msg = MessageData::compose(
         crate::data::vocab::message_format::string_to_message_data_port(LString::new(
             "unexpected doc string",

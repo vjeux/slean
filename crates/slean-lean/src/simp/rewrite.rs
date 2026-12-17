@@ -964,11 +964,7 @@ pub fn simp_arith(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
     }
     if let Some(alpha) = util::is_linear_term_q(e) {
         // v4.37's compiled `parentIsTarget` borrows its argument.
-        if slean_version::if_else_ge_4_37!({
-            ar::parent_is_target(m.simp_ctx().parent_q())
-        } else {
-            ar::parent_is_target(m.simp_ctx().parent_q().clone())
-        }) {
+        if ar::parent_is_target(m.simp_ctx().parent_q().clone()) {
             return Ok(Step::r#continue(lean_types::Option::from_option(Some(
                 mk_result(e.clone(), None, false),
             ))));
@@ -1085,25 +1081,23 @@ fn eqn_simp_theorem(m: &mut SimpM<'_>, n: &Name) -> R<SimpTheorem> {
 pub fn simp_match_core(m: &mut SimpM<'_>, matcher_name: &Name, e: &Expr) -> R<Step> {
     // Held on v4.37 (it skips equations by the discriminants' values there): Rust callers reach the
     // compiled original.
-    slean_version::if_else_ge_4_37!({
-        lean_calls::lean::meta::tactic::simp::rewrite::simp_match_core(m, matcher_name.clone(), e.clone()) // lean-calls: spec 036 FR4 (v4.37 held)
-    } else {{
-    use lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsApi as _;
-    let eqns = crate::meta_match::match_::match_eqs::exports::get_equations_for_impl(
-        m.meta_m(),
-        matcher_name.clone(),
-    )?;
-    for match_eq in eqns.eqn_names().iter() {
-        let thm = eqn_simp_theorem(m, match_eq)?;
-        let r = with_transparency(m, crate::meta::basic::TransparencyMode::Reducible, |m| {
-            try_theorem_q(m, e, &thm)
-        })?;
-        if let Some(r) = r {
-            return Ok(Step::visit(r));
+    {
+        use lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsApi as _;
+        let eqns = crate::meta_match::match_::match_eqs::exports::get_equations_for_impl(
+            m.meta_m(),
+            matcher_name.clone(),
+        )?;
+        for match_eq in eqns.eqn_names().iter() {
+            let thm = eqn_simp_theorem(m, match_eq)?;
+            let r = with_transparency(m, crate::meta::basic::TransparencyMode::Reducible, |m| {
+                try_theorem_q(m, e, &thm)
+            })?;
+            if let Some(r) = r {
+                return Ok(Step::visit(r));
+            }
         }
+        Ok(step_continue())
     }
-    Ok(step_continue())
-    }})
 }
 
 /// `simpMatch e`.
@@ -1661,21 +1655,9 @@ pub fn discharge_eqn_thm_hypothesis_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Ex
     let ctx = crate::core::rt::core_m::copy_of(m.context());
     let keyed =
         crate::meta::imports::config_with_key_with_can_unfold_at_matcher_pred(ctx.keyed_config());
-    let ctx = slean_version::if_else_ge_4_34!({
-        ctx.with_custom_can_unfold_predicate_q(lean_types::Option::none())
-            .with_keyed_config(keyed)
-    } else {
-        {
-            lean_obj::import! {
-                pap fn can_unfold_at_matcher_pap() -> lean_obj::closure::Closure =
-                    "l_Lean_Meta_canUnfoldAtMatcher___boxed" / 5;
-            }
-            let _ = keyed;
-            ctx.with_can_unfold_q(lean_types::Option::some(
-                can_unfold_at_matcher_pap().into_obj(),
-            ))
-        }
-    });
+    let ctx = ctx
+        .with_custom_can_unfold_predicate_q(lean_types::Option::none())
+        .with_keyed_config(keyed);
     m.with_meta_ctx(&ctx, |m| {
         let g = crate::data::vocab::expr::mvar_id_bang(&mvar);
         match discharge_eqn_thm_hypothesis_go_q(m, g)? {

@@ -6,9 +6,7 @@
 
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-slean_version::if_ge_4_37! {
-    use lean_calls::lean as lc;
-}
+
 use crate::core::rt::message::of_level;
 use crate::core::rt::views::*;
 use crate::m;
@@ -142,7 +140,6 @@ pub fn is_constructor_app_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Co
     is_constructor_app_core_q(m, &e)
 }
 
-slean_version::if_lt_4_37! {
 fn nat_succ_val(m: &mut MetaM<'_>) -> MetaResult<Option<ConstructorVal>> {
     let info = crate::core::rt::monad_env::get_const_info(m, N_NAT_SUCC.get().clone())?;
     Ok(match info.view() {
@@ -150,16 +147,13 @@ fn nat_succ_val(m: &mut MetaM<'_>) -> MetaResult<Option<ConstructorVal>> {
         _ => None,
     })
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `try x catch _ => return none` (interrupts and runtime exceptions propagate).
 fn try_or_none<T>(
     m: &mut MetaM<'_>,
     x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<Option<T>>,
 ) -> MetaResult<Option<T>> {
     lean_obj::except::try_catch(m, x, |_, _| Ok(None))
-}
 }
 
 /// `isConstructorApp'? e`.
@@ -168,23 +162,21 @@ pub fn is_constructor_app_prime_q(
     e: &Expr,
 ) -> MetaResult<Option<ConstructorVal>> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        Ok(lc::meta::ctor_recognizer::is_constructor_app_prime_q(m, e.clone())?.get().cloned()) // lean-calls: spec 036 FR4 (v4.37 held)
-    } else {{
-    if let Some((_, k)) = crate::meta::offset::is_offset_q(m, e)? {
-        if k.is_zero() {
-            return Ok(None);
+    {
+        if let Some((_, k)) = crate::meta::offset::is_offset_q(m, e)? {
+            if k.is_zero() {
+                return Ok(None);
+            }
+            return nat_succ_val(m);
         }
-        return nat_succ_val(m);
+        if let Some(r) = is_constructor_app_q(m, e)? {
+            return Ok(Some(r));
+        }
+        try_or_none(m, |m| {
+            let e2 = m.whnf(e.clone())?;
+            is_constructor_app_q(m, &e2)
+        })
     }
-    if let Some(r) = is_constructor_app_q(m, e)? {
-        return Ok(Some(r));
-    }
-    try_or_none(m, |m| {
-        let e2 = m.whnf(e.clone())?;
-        is_constructor_app_q(m, &e2)
-    })
-    }})
 }
 
 /// `isConstructorApp e`.
@@ -226,35 +218,31 @@ pub fn constructor_app_prime_q(
     e: &Expr,
 ) -> MetaResult<Option<(ConstructorVal, Vec<Expr>)>> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        Ok(lc::meta::ctor_recognizer::constructor_app_prime_q(m, e.clone())? // lean-calls: spec 036 FR4 (v4.37 held)
-            .get()
-            .map(|p| (p.fst().clone(), p.snd().iter().cloned().collect())))
-    } else {{
-    if let Some((e2, k)) = crate::meta::offset::is_offset_q(m, e)? {
-        if k.is_zero() {
-            return Ok(None);
+    {
+        if let Some((e2, k)) = crate::meta::offset::is_offset_q(m, e)? {
+            if k.is_zero() {
+                return Ok(None);
+            }
+            let Some(val) = nat_succ_val(m)? else {
+                return Ok(None);
+            };
+            if k == Nat::small(1) {
+                return Ok(Some((val, vec![e2])));
+            }
+            let arg = crate::data::vocab::expr3::mk_nat_add(
+                e2,
+                crate::data::vocab::expr::mk_nat_lit(k.sub(&Nat::small(1))),
+            );
+            return Ok(Some((val, vec![arg])));
         }
-        let Some(val) = nat_succ_val(m)? else {
-            return Ok(None);
-        };
-        if k == Nat::small(1) {
-            return Ok(Some((val, vec![e2])));
+        if let Some(r) = constructor_app_q(m, e)? {
+            return Ok(Some(r));
         }
-        let arg = crate::data::vocab::expr3::mk_nat_add(
-            e2,
-            crate::data::vocab::expr::mk_nat_lit(k.sub(&Nat::small(1))),
-        );
-        return Ok(Some((val, vec![arg])));
+        try_or_none(m, |m| {
+            let e2 = m.whnf(e.clone())?;
+            constructor_app_q(m, &e2)
+        })
     }
-    if let Some(r) = constructor_app_q(m, e)? {
-        return Ok(Some(r));
-    }
-    try_or_none(m, |m| {
-        let e2 = m.whnf(e.clone())?;
-        constructor_app_q(m, &e2)
-    })
-    }})
 }
 
 /// The compiled entries (signatures as the IR has them).

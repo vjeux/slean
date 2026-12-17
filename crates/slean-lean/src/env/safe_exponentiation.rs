@@ -21,21 +21,9 @@ crate::builtin_options! {
 /// v4.37 also `false`, with its own warning, when `n` does not fit in 32 bits (the runtime's
 /// `Nat.pow` aborts on such an exponent).
 pub fn check_exponent(m: &mut CoreM<'_>, n: Nat, warning: bool) -> Result<bool, Exception> {
-    let opt = slean_version::if_else_ge_4_37!({
-        {
-            // v4.37 adds `Lean.shiftLeft.threshold` to the same module, so `abi-gen` disambiguates
-            // the global name there (spec 036 FR4).
-            lean_obj::global! {
-                pub static THRESHOLD: lean_types::lean::data::options::Option<lean_obj::Nat> =
-                    "l_Lean_exponentiation_threshold";
-            }
-            THRESHOLD.get().clone()
-        }
-    } else {
-        crate::lean_globals::lean::util::safe_exponentiation::THRESHOLD
-            .get()
-            .clone()
-    });
+    let opt = crate::lean_globals::lean::util::safe_exponentiation::THRESHOLD
+        .get()
+        .clone();
     let threshold: Nat = crate::env::core_m_ops::get_recorded_option_nat(m, &opt)?;
     let too_big = slean_version::TARGET.minor() >= 37 && n >= Nat::from_u64(1 << 32);
     if n <= threshold && !too_big {
@@ -74,13 +62,4 @@ pub fn is_safe_bit_vec_width(w: &Nat) -> bool {
 /// (the runtime's `Nat.shiftLeft` aborts on a nonzero value shifted past that).
 pub fn is_safe_shift_left(a: &Nat, n: &Nat, max_shift: &Nat) -> bool {
     *a == Nat::from_u64(0) || (n <= max_shift && *n < Nat::from_u64(1 << 32))
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// v4.37's `checkShiftLeft a n warning` (src/Lean/Util/SafeExponentiation.lean), the
-        /// compiled original: `isSafeShiftLeft a n shiftLeft.threshold` (the option's access
-        /// recorded), else at most one `unsafe.shiftLeft` warning and `false`. `a` is borrowed.
-        pub fn check_shift_left(m: &mut CoreM<'_>, a: &Nat, n: Nat, warning: bool) -> Result<bool, Exception> = "l_Lean_checkShiftLeft"(a, n, warning, m..2);
-    }
 }

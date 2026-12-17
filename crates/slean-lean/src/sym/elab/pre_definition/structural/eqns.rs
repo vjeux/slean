@@ -165,13 +165,11 @@ pub fn mk_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr> {
                 let id = crate::data::vocab::expr::mvar_id_bang(&main);
                 let p = crate::meta::meta_tactic::intro::exports::intros(m, id)?;
                 let mvar_id = p.snd().clone();
-                if !slean_version::if_else_ge_4_37!({
-                    lean_calls::lean::elab::pre_definition::eqns_utils::try_u_refl(m, mvar_id.clone(), LArray::new()) // lean-calls: spec 036 FR4 (v4.37 arity)
-                } else {
-                    lean_calls::lean::elab::pre_definition::eqns_utils::try_u_refl(m, mvar_id.clone())
-                })? {
-                    let g =
-                        crate::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?;
+                if !lean_calls::lean::elab::pre_definition::eqns_utils::try_u_refl(
+                    m,
+                    mvar_id.clone(),
+                )? {
+                    let g = crate::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?;
                     go_unfold(m, decl_name, &g)?;
                 }
                 Ok(m.instantiate_mvars(main))
@@ -332,8 +330,7 @@ fn go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
         move |_, _| Ok(c(of_str("step:\n"), of_goal(&g))),
         |m| {
             let step = |m: &mut MetaM<'_>, msg: &'static str| trace(m, cls(), || of_str(msg));
-            if slean_version::if_else_ge_4_37!({ eu::try_u_refl(m, mvar_id.clone(), LArray::new()) } else { eu::try_u_refl(m, mvar_id.clone()) })?
-            {
+            if eu::try_u_refl(m, mvar_id.clone())? {
                 return step(m, "tryURefl succeeded");
             }
             if crate::elab::pre_definition::eqns_utils::try_contradiction(m, mvar_id.clone())? {
@@ -467,14 +464,6 @@ pub fn entry_go_unfold(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> R
     go_unfold(m, &decl_name, &mvar_id)
 }
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `Lean.Elab.Structural.registerEqnsInfo preDef declNames recArgPos fixedParamPerms`: v4.37's
-        /// compiled original (its port is held there).
-        fn register_eqns_info_v437(m: &mut lean_types::monad::CoreM<'_>, pre_def0: lean_types::lean::elab::pre_definition::basic::PreDefinition, decl_names1: LArray<Name>, rec_arg_pos2: Nat, fixed_param_perms3: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Structural_registerEqnsInfo"(pre_def0, decl_names1, rec_arg_pos2, fixed_param_perms3, m..2);
-    }
-}
-
 /// `registerEqnsInfo preDef declNames recArgPos fixedParamPerms`: the equation information of
 /// `preDef` recorded in `eqnInfoExt`.
 #[allow(unreachable_code)]
@@ -487,16 +476,7 @@ pub fn register_eqns_info(
 ) -> Res<()> {
     // spec 036 FR4: `registerEqnsInfo` is held on v4.37 (its source changed): Rust callers reach the
     // compiled original.
-    slean_version::if_ge_4_37! {
-        return register_eqns_info_v437(
-            m,
-            pre_def.clone(),
-            decl_names.clone(),
-            rec_arg_pos.clone(),
-            fixed_param_perms.clone(),
-        )
-        .map(drop);
-    }
+
     use crate::core::rt::core_m::CoreOps;
     use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
     use lean_types::lean::elab::pre_definition::structural::eqns::{EqnInfo, EqnInfoApi};
@@ -552,7 +532,7 @@ fn eqn_info_find(
         .async_mode()
         .clone();
     crate::env::env_extension::map_find(
-        slean_version::if_else_ge_4_37!({ &inst } else { inst }),
+        inst,
         &ext,
         env,
         n.clone(),

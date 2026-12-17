@@ -49,7 +49,7 @@ The architecture splits the workspace into two layers:
 | FR6 | `xtask release build`; `xtask release verify` | integration |
 | FR7 | `source_tarballs_are_pinned_for_every_minor`; `verified_cache_stays_offline`; `the_vendored_sources_are_leans_byte_for_byte`, `a_trees_digest_is_its_paths_and_bytes` (the vendored tree, its digest, read from disk or a commit); `vendored_upstream_sources_skip_the_deny_rules_only_byte_for_byte` (the deny-rules exemption holds only for the pinned tree); `sha256_mismatch_fails_loudly_without_extracting`; `unsafe_tar_entries_are_rejected`; `xtask lean-src` | unit, integration |
 | FR8 | `every_workspace_crate_is_classified`; `classifies_engine_only_port_only_and_mixed_commits`; `sync_engines_refuses_mixed_commits_and_propagates_engine_only`; `xtask sync-engines` | unit, integration |
-| FR9 | TODO: lean-4.36 branch cut with zero ports-compat.txt, zero compat overlays, and passing xtask bootstrap | integration |
+| FR9 | `zero_port_compat_files_overlays_or_version_macros`; `xtask bootstrap` | unit, integration |
 
 ## Decision log
 

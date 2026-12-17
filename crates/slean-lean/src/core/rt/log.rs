@@ -387,28 +387,16 @@ pub fn to_linter_options<'a, H: LogM<'a>>(
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use lean_types::lean::linter::init::LinterOptionsApi as _;
     let ext = crate::lean_globals::lean::linter::init::LINTER_SETS_EXT.get();
-    let state = slean_version::if_else_ge_4_36!({
-        lean_calls::lean::environment::get_state(
-            lean_calls::lean::linter::init::INST_INHABITED_LINTER_SETS_STATE
-                .get()
-                .clone(),
-            ext,
-            h.log_env(),
-            ext.to_env_extension().async_mode(),
-            Name::anonymous(),
-            false,
-        )
-    } else {
-        lean_calls::lean::environment::get_state( // lean-calls: spec 036 FR4 (v4.35 5-arg arity)
-            lean_calls::lean::linter::init::INST_INHABITED_LINTER_SETS_STATE // lean-calls: spec 036 FR4 (v4.35 5-arg arity)
-                .get()
-                .clone(),
-            ext,
-            h.log_env(),
-            ext.to_env_extension().async_mode(),
-            Name::anonymous(),
-        )
-    });
+    let state = lean_calls::lean::environment::get_state(
+        lean_calls::lean::linter::init::INST_INHABITED_LINTER_SETS_STATE
+            .get()
+            .clone(),
+        ext,
+        h.log_env(),
+        ext.to_env_extension().async_mode(),
+        Name::anonymous(),
+        false,
+    );
     // `.merged`, the state's first field
     let merged = state
         .as_obj()

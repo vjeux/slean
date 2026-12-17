@@ -220,23 +220,10 @@ pub fn replay_from_fresh(module: Name) -> Result<(), IoError> {
         let constants = slean_lean::env::environment::constants(env.clone());
         // v4.37: `env.constants.map₁.foldl (fun m n c => m.insert n c) ({} : Std.HashMap Name
         // ConstantInfo)` (the imported constants in their tries' order); before, `map₁` itself.
-        let map1: HashMap<Name, ConstantInfo> = slean_version::if_else_ge_4_37!({
-            {
-                use lean_types::lean::const_map::ConstMapApi as _;
-                lean_containers::const_trie::fold(
-                    lean_obj::Value::as_obj(constants.map1()),
-                    HashMap::empty(),
-                    |m: HashMap<Name, ConstantInfo>, n, c| {
-                        m.insert(n.clone(), ConstantInfo::cast_ref(c).clone())
-                    },
-                )
-            }
-        } else {
-            {
-                use lean_types::lean::data::s_map::SMapApi;
-                constants.map1().clone()
-            }
-        });
+        let map1: HashMap<Name, ConstantInfo> = {
+            use lean_types::lean::data::s_map::SMapApi;
+            constants.map1().clone()
+        };
         kernel_replay(map1, slean_lean::env::environment::to_kernel_env(empty))?;
         Ok(())
     })();
@@ -273,11 +260,7 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
         )));
     };
     let handle = handle_mk(&path(export_file), MODE_READ)?;
-    slean_version::if_lt_4_35! {
-        let _ = (handle, silent);
-        return Err(user_error("LeanExport replay requires Lean >= v4.35".to_string()));
-    }
-    slean_version::if_ge_4_35! {
+
     // slean-leanexport's port by its Rust path, so the crate is linked (by its C symbol, the
     // reference resolved only against the compiled LeanExport object)
     let export_env =
@@ -350,7 +333,6 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
             )?;
             Ok(1)
         }
-    }
     }
 }
 

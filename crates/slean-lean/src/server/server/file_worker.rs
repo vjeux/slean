@@ -4,9 +4,9 @@ pub mod example_hover;
 pub(crate) mod fast_report;
 pub mod inlay_hints;
 pub mod request_handling;
-slean_version::if_lt_4_37! {
-    pub mod semantic_highlighting;
-}
+
+pub mod semantic_highlighting;
+
 pub mod setup_file;
 pub mod signature_help;
 pub mod utils;

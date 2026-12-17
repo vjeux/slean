@@ -577,15 +577,11 @@ pub fn goals_at_q(text: FileMap, t: InfoTree, hover_pos: PosRaw) -> List<GoalsAt
             let gs: Vec<GoalsAtResult> = gs
                 .into_iter()
                 .map(|g| {
-                    slean_version::if_else_ge_4_34!({
-                        if g.hanging_by() {
-                            g.with_hanging_by(false).with_indented(hover_col <= col)
-                        } else {
-                            g
-                        }
+                    if g.hanging_by() {
+                        g.with_hanging_by(false).with_indented(hover_col <= col)
                     } else {
                         g
-                    })
+                    }
                 })
                 .collect();
             let (pos_i, tail_i) = (byte_idx(&pos), byte_idx(&tail_pos));
@@ -615,21 +611,14 @@ pub fn goals_at_q(text: FileMap, t: InfoTree, hover_pos: PosRaw) -> List<GoalsAt
             let indented = hover_col < col;
             let hanging_by = is_by_block(stx);
             let priority = Nat::small(if hover == tail_trail { 0 } else { 1 });
-            let r = slean_version::if_else_ge_4_34!({
-                GoalsAtResult::mk(
-                    ctx.clone(),
-                    ti.clone(),
-                    use_after,
-                    indented,
-                    hanging_by,
-                    priority,
-                )
-            } else {
-                {
-                    let _ = hanging_by;
-                    GoalsAtResult::mk(ctx.clone(), ti.clone(), use_after, indented, priority)
-                }
-            });
+            let r = GoalsAtResult::mk(
+                ctx.clone(),
+                ti.clone(),
+                use_after,
+                indented,
+                hanging_by,
+                priority,
+            );
             List::from_vec(vec![r])
         },
         LOption::none(),

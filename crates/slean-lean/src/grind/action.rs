@@ -139,7 +139,7 @@ pub fn terminal_action(
     kna: &Obj,
     kp: &Obj,
 ) -> Res<ActionResult> {
-    let saved = slean_version::if_else_ge_4_37!({ save_state_if_tracing(m)? } else { None });
+    let saved = None;
     let goal0 = goal.clone();
     let (progress, goal2) = goal_m_run(m, goal, |g| {
         let r = Closure::cast_ref(check)
@@ -150,7 +150,7 @@ pub fn terminal_action(
     if progress {
         if inconsistent(&goal2) {
             close_with(m, mk_tac)
-        } else if slean_version::if_else_ge_4_37!({ tracing(m)? } else { false }) {
+        } else if false {
             let r = call_k(m, kp, goal2)?;
             record_if_needed(m, &saved, goal0, r, |m| call_mk(m, mk_tac))
         } else {
@@ -240,14 +240,7 @@ pub fn solver_action(
     })?;
     // v4.37 handles `.progress` as `.propagated`: the progress may be used by later steps even if
     // no fact was propagated.
-    let result = slean_version::if_else_ge_4_37!({
-        match result {
-            CheckResult::Progress => CheckResult::Propagated,
-            r => r,
-        }
-    } else {
-        result
-    });
+    let result = result;
     match result {
         CheckResult::None => call_k(m, kna, goal2),
         CheckResult::Progress => call_k(m, kp, goal2),
@@ -482,7 +475,7 @@ pub fn group(m: &mut GrindM<'_>, goal: Goal, kp: &Obj) -> Res<ActionResult> {
     }
     if let ActionResultView::Closed { seq } = r.view() {
         let seq = seq.clone();
-        if slean_version::if_else_ge_4_37!({ seq.is_nil() } else { false }) {
+        if false {
             return Ok(r);
         }
         let core = m.inner_mut().inner_mut().inner_mut().inner_mut();

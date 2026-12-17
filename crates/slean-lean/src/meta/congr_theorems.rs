@@ -848,7 +848,7 @@ fn congr_theorem_for_reserved_name(
     let inhabited = lean_types::init::prelude::Inhabited::mk(LArray::new());
     // v4.37's compiled `MapDeclarationExtension.find?` borrows the `Inhabited` instance.
     let kinds = crate::env::env_extension::map_find(
-        slean_version::if_else_ge_4_37!({ &inhabited } else { inhabited }),
+        inhabited,
         ext,
         m.env(),
         thm_name.clone(),

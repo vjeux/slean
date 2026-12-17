@@ -670,7 +670,6 @@ pub fn get_simp_context(
     )
 }
 
-slean_version::if_lt_4_37! {
 /// `registerNormTheorems preDeclNames postDeclNames` (tactic-meta track): the `grind`
 /// normalizer's pre and post simp theorems, registered once (`init_grind_norm`).
 pub fn register_norm_theorems(
@@ -709,5 +708,4 @@ pub fn register_norm_theorems(
         }
     }
     Ok(())
-}
 }

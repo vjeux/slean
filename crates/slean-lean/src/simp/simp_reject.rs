@@ -29,9 +29,7 @@ crate::static_name! {
 
 /// Whether the test runs: the walk models v4.36's unifier only, so other versions unify every
 /// candidate.
-pub const ENABLED: bool = slean_version::if_else_ge_4_37!({ false } else {
-    slean_version::if_else_ge_4_36!({ true } else { false })
-});
+pub const ENABLED: bool = true;
 
 /// What the test reads of the context, fixed for one candidate.
 struct Ctx<'a> {
@@ -74,11 +72,7 @@ pub fn rigid_mismatch(
     use crate::core::rt::core_m::CoreOps as _;
     use lean_types::lean::meta::basic::ContextApi as _;
     // A custom unfolding predicate decides what reduces: the shapes then prove nothing.
-    let custom = slean_version::if_else_ge_4_34!({
-        m.context().custom_can_unfold_predicate_q().get().is_some()
-    } else {
-        m.context().can_unfold_q().get().is_some()
-    });
+    let custom = m.context().custom_can_unfold_predicate_q().get().is_some();
     if custom {
         return Ok(None);
     }
@@ -748,17 +742,11 @@ fn instance_typed(m: &mut MetaM<'_>, x: &Expr) -> bool {
     let ExprView::Mvar { mvar_id } = x.view() else {
         return true;
     };
-    slean_version::if_else_ge_4_35!({
-        {
-            use lean_types::lean::metavar_context::MetavarContextApi as _;
-            m.mctx().instance_typed_m_vars().contains(mvar_id)
-        }
-    } else {
-        {
-            let _ = (m, mvar_id);
-            false
-        }
-    })
+
+    {
+        use lean_types::lean::metavar_context::MetavarContextApi as _;
+        m.mctx().instance_typed_m_vars().contains(mvar_id)
+    }
 }
 
 /// The declared type of the metavariable `x`.

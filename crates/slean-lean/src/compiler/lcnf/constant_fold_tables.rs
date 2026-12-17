@@ -65,66 +65,35 @@ lean_obj::import! {
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_foldArrayLiteral___boxed" / 7;
 }
 // spec 036 FR4: `Folder.ofNatLT` was added in v4.34.
-slean_version::if_ge_4_34! {
-    lean_obj::import! {
-        pap fn p_of_nat_lt(f: Obj) -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT___boxed" / 8;
-    }
-}
-slean_version::if_lt_4_34! {
-    fn p_of_nat_lt(_: Obj) -> Closure {
-        noop_folder()
-    }
+
+lean_obj::import! {
+    pap fn p_of_nat_lt(f: Obj) -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT___boxed" / 8;
 }
 
-slean_version::if_ge_4_36! {
-    lean_obj::import! {
-        pap fn p_left_annihilator(t0: Obj, t1: Obj, t2: Obj, a: Obj, beq: Obj, c: Obj, ann: Obj, zero: Obj, op: Obj, h: Obj) -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator___boxed" / 17;
-        pap fn p_right_annihilator(t0: Obj, t1: Obj, t2: Obj, b: Obj, beq: Obj, c: Obj, ann: Obj, zero: Obj, op: Obj, h: Obj) -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator___boxed" / 17;
-        pap fn p_mk_unary_usize(f64: Obj, f32: Obj) -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryUSize___boxed" / 9;
-        pap fn p_mk_unary_to_usize(t0: Obj, a: Obj, f64: Obj, f32: Obj) -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryToUSize___boxed" / 11;
-        pap fn p_mk_unary_of_usize(t0: Obj, b: Obj, beq: Obj, f64: Obj, f32: Obj) -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryOfUSize___boxed" / 12;
-        pap fn p_same_arg(t0: Obj, t1: Obj, c: Obj, zero: Obj, op: Obj, h: Obj) -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArg___boxed" / 13;
-        pap fn p_same_arg_usize(z64: Obj, z32: Obj) -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArgUSize___boxed" / 9;
-        pap fn p_idempotent(t0: Obj, op: Obj, h: Obj) -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_idempotent___boxed" / 10;
-        pap fn p_char_of_nat() -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_charOfNat___boxed" / 7;
-        pap fn p_get_obj_tag_nat() -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_getObjTagNat___boxed" / 7;
-        pap fn p_nat_ctor_idx() -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_natCtorIdx___boxed" / 7;
-    }
-}
-slean_version::if_lt_4_36! {
-    lean_obj::import! {
-        pap fn p_left_annihilator_le_4_35(t0: Obj, a: Obj, beq: Obj, ann: Obj, zero: Obj, op: Obj, h: Obj) -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator___boxed" / 14;
-        pap fn p_right_annihilator_le_4_35(t0: Obj, b: Obj, beq: Obj, ann: Obj, zero: Obj, op: Obj, h: Obj) -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator___boxed" / 14;
-    }
-    /// No-op `Folder` (`fun _ => return none`) for v4.36-only folders on <= v4.35 (spec 036 FR4):
-    /// `Folder.first #[]`, a Lean closure, so that an environment holding the folder table can be
-    /// compacted (`--incr-header-save`), which a Rust closure (Rust state) prevents.
-    fn noop_folder() -> Closure {
-        p_first(LArray::<Obj>::from_vec(Vec::new()).into_obj())
-    }
-    fn p_mk_unary_usize(_: Obj, _: Obj) -> Closure { noop_folder() }
-    fn p_mk_unary_to_usize(_: Obj, _: Obj, _: Obj, _: Obj) -> Closure { noop_folder() }
-    fn p_mk_unary_of_usize(_: Obj, _: Obj, _: Obj, _: Obj, _: Obj) -> Closure { noop_folder() }
-    fn p_same_arg(_: Obj, _: Obj, _: Obj, _: Obj, _: Obj, _: Obj) -> Closure { noop_folder() }
-    fn p_same_arg_usize(_: Obj, _: Obj) -> Closure { noop_folder() }
-    fn p_idempotent(_: Obj, _: Obj, _: Obj) -> Closure { noop_folder() }
-    fn p_char_of_nat() -> Closure { noop_folder() }
-    fn p_get_obj_tag_nat() -> Closure { noop_folder() }
-    fn p_nat_ctor_idx() -> Closure { noop_folder() }
+lean_obj::import! {
+    pap fn p_left_annihilator(t0: Obj, t1: Obj, t2: Obj, a: Obj, beq: Obj, c: Obj, ann: Obj, zero: Obj, op: Obj, h: Obj) -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator___boxed" / 17;
+    pap fn p_right_annihilator(t0: Obj, t1: Obj, t2: Obj, b: Obj, beq: Obj, c: Obj, ann: Obj, zero: Obj, op: Obj, h: Obj) -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator___boxed" / 17;
+    pap fn p_mk_unary_usize(f64: Obj, f32: Obj) -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryUSize___boxed" / 9;
+    pap fn p_mk_unary_to_usize(t0: Obj, a: Obj, f64: Obj, f32: Obj) -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryToUSize___boxed" / 11;
+    pap fn p_mk_unary_of_usize(t0: Obj, b: Obj, beq: Obj, f64: Obj, f32: Obj) -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryOfUSize___boxed" / 12;
+    pap fn p_same_arg(t0: Obj, t1: Obj, c: Obj, zero: Obj, op: Obj, h: Obj) -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArg___boxed" / 13;
+    pap fn p_same_arg_usize(z64: Obj, z32: Obj) -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArgUSize___boxed" / 9;
+    pap fn p_idempotent(t0: Obj, op: Obj, h: Obj) -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_idempotent___boxed" / 10;
+    pap fn p_char_of_nat() -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_charOfNat___boxed" / 7;
+    pap fn p_get_obj_tag_nat() -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_getObjTagNat___boxed" / 7;
+    pap fn p_nat_ctor_idx() -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_natCtorIdx___boxed" / 7;
 }
 
 /// An operation: the closure of a compiled function's boxed symbol.
@@ -323,52 +292,51 @@ lean_obj::import! {
 // v4.36 added conversionFolders._lam_6..37; <= v4.35 holds conversionFolders and all of its
 // lambdas in ports-compat.txt (spec 036 FR4), so keep the v4.36 lambda externs off <= v4.35 to
 // avoid undefined `conversionFolders___lam__6___boxed` references at link time.
-slean_version::if_ge_4_36! {
-    lean_obj::import! {
-        /// `conversionFolders._lam_0` (`id` on `UInt64`).
-        pap fn id_u64_pap() -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__0___boxed" / 1;
-        /// `conversionFolders._lam_1` (`id` on `UInt32`).
-        pap fn id_u32_pap() -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__1___boxed" / 1;
-        /// `conversionFolders._lam_2` (`fun v => .usize (UInt64.ofNat v)`).
-        pap fn of_nat_usize_pap() -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__2___boxed" / 1;
-        /// `conversionFolders._lam_3` (`fun v => .uint64 (UInt64.ofNat v)`).
-        pap fn of_nat_u64_pap() -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__3___boxed" / 1;
-        /// `conversionFolders._lam_4` (`fun v => .uint32 (UInt32.ofNat v)`).
-        pap fn of_nat_u32_pap() -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__4___boxed" / 1;
-        /// `conversionFolders._lam_5` (`fun v => .uint16 (UInt16.ofNat v)`).
-        pap fn of_nat_u16_pap() -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__5___boxed" / 1;
-        /// `conversionFolders._lam_6` (`fun v => .uint8 (UInt8.ofNat v)`).
-        pap fn of_nat_u8_pap() -> Closure =
-            "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__6___boxed" / 1;
-    }
 
-    /// `id` on `UInt32`.
-    fn id_u32() -> Obj {
-        o(id_u32_pap())
-    }
+lean_obj::import! {
+    /// `conversionFolders._lam_0` (`id` on `UInt64`).
+    pap fn id_u64_pap() -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__0___boxed" / 1;
+    /// `conversionFolders._lam_1` (`id` on `UInt32`).
+    pap fn id_u32_pap() -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__1___boxed" / 1;
+    /// `conversionFolders._lam_2` (`fun v => .usize (UInt64.ofNat v)`).
+    pap fn of_nat_usize_pap() -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__2___boxed" / 1;
+    /// `conversionFolders._lam_3` (`fun v => .uint64 (UInt64.ofNat v)`).
+    pap fn of_nat_u64_pap() -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__3___boxed" / 1;
+    /// `conversionFolders._lam_4` (`fun v => .uint32 (UInt32.ofNat v)`).
+    pap fn of_nat_u32_pap() -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__4___boxed" / 1;
+    /// `conversionFolders._lam_5` (`fun v => .uint16 (UInt16.ofNat v)`).
+    pap fn of_nat_u16_pap() -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__5___boxed" / 1;
+    /// `conversionFolders._lam_6` (`fun v => .uint8 (UInt8.ofNat v)`).
+    pap fn of_nat_u8_pap() -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__6___boxed" / 1;
+}
 
-    /// `id` on `UInt64`.
-    fn id_u64() -> Obj {
-        o(id_u64_pap())
-    }
+/// `id` on `UInt32`.
+fn id_u32() -> Obj {
+    o(id_u32_pap())
+}
 
-    /// `fun v => .uintN (UIntN.ofNat v)` (`.usize (UInt64.ofNat v)` for `bits = 0`): the ported
-    /// lambda's closure.
-    fn of_nat_lit(bits: u32) -> Obj {
-        o(match bits {
-            8 => of_nat_u8_pap(),
-            16 => of_nat_u16_pap(),
-            32 => of_nat_u32_pap(),
-            64 => of_nat_u64_pap(),
-            _ => of_nat_usize_pap(),
-        })
-    }
+/// `id` on `UInt64`.
+fn id_u64() -> Obj {
+    o(id_u64_pap())
+}
+
+/// `fun v => .uintN (UIntN.ofNat v)` (`.usize (UInt64.ofNat v)` for `bits = 0`): the ported
+/// lambda's closure.
+fn of_nat_lit(bits: u32) -> Obj {
+    o(match bits {
+        8 => of_nat_u8_pap(),
+        16 => of_nat_u16_pap(),
+        32 => of_nat_u32_pap(),
+        64 => of_nat_u64_pap(),
+        _ => of_nat_usize_pap(),
+    })
 }
 
 /// `Nat.succ` as a function: the ported lambda's closure (no native closure: the tables live in
@@ -438,59 +406,37 @@ fn left_annihilator(a: &Ty, c: &Ty, ann: Obj, zero: Obj, op: Closure) -> Obj {
     // spec 036 FR4: v4.36 generalized `leftAnnihilator` across three types `(α, β, γ)` (arity 17);
     // <= v4.35 has a single type `α` (arity 14, 7 fixed args).
     let _ = c;
-    slean_version::if_else_ge_4_36!({
-        o(p_left_annihilator(
-            e(),
-            e(),
-            e(),
-            a.lit.clone(),
-            a.beq.clone(),
-            c.lit.clone(),
-            ann,
-            zero,
-            o(op),
-            e(),
-        ))
-    } else {
-        o(p_left_annihilator_le_4_35(
-            e(),
-            a.lit.clone(),
-            a.beq.clone(),
-            ann,
-            zero,
-            o(op),
-            e(),
-        ))
-    })
+
+    o(p_left_annihilator(
+        e(),
+        e(),
+        e(),
+        a.lit.clone(),
+        a.beq.clone(),
+        c.lit.clone(),
+        ann,
+        zero,
+        o(op),
+        e(),
+    ))
 }
 fn right_annihilator(b: &Ty, c: &Ty, ann: Obj, zero: Obj, op: Closure) -> Obj {
     // spec 036 FR4: v4.36 generalized `rightAnnihilator` across three types `(α, β, γ)` (arity 17);
     // <= v4.35 has a single type `α` (arity 14, 7 fixed args).
     let _ = c;
-    slean_version::if_else_ge_4_36!({
-        o(p_right_annihilator(
-            e(),
-            e(),
-            e(),
-            b.lit.clone(),
-            b.beq.clone(),
-            c.lit.clone(),
-            ann,
-            zero,
-            o(op),
-            e(),
-        ))
-    } else {
-        o(p_right_annihilator_le_4_35(
-            e(),
-            b.lit.clone(),
-            b.beq.clone(),
-            ann,
-            zero,
-            o(op),
-            e(),
-        ))
-    })
+
+    o(p_right_annihilator(
+        e(),
+        e(),
+        e(),
+        b.lit.clone(),
+        b.beq.clone(),
+        c.lit.clone(),
+        ann,
+        zero,
+        o(op),
+        e(),
+    ))
 }
 fn same_arg(c: &Ty, zero: Obj, op: Closure) -> Obj {
     o(p_same_arg(e(), e(), c.lit.clone(), zero, o(op), e()))
@@ -1061,7 +1007,7 @@ fn relation_folders(t: &Tys) -> Table {
 /// `conversionFolders` (held on `<= v4.35` in `ports-compat.txt`, spec 036 FR4).
 #[allow(unused_variables)]
 fn conversion_folders(t: &Tys) -> Table {
-    slean_version::if_else_ge_4_36!({{
+    {
         let n = &t.nat;
         vec![
             ("UInt8.ofNat", o(p_of_nat(of_nat_lit(8)))),
@@ -1070,91 +1016,89 @@ fn conversion_folders(t: &Tys) -> Table {
             ("UInt64.ofNat", o(p_of_nat(of_nat_lit(64)))),
             ("USize.ofNat", o(p_of_nat(of_nat_lit(0)))),
             ("Char.ofNat", o(p_char_of_nat())),
-        ("UInt8.ofNatLT", o(p_of_nat_lt(of_nat_lit(8)))),
-        ("UInt16.ofNatLT", o(p_of_nat_lt(of_nat_lit(16)))),
-        ("UInt32.ofNatLT", o(p_of_nat_lt(of_nat_lit(32)))),
-        ("UInt64.ofNatLT", o(p_of_nat_lt(of_nat_lit(64)))),
-        ("UInt8.toNat", o(p_to_nat())),
-        ("UInt16.toNat", o(p_to_nat())),
-        ("UInt32.toNat", o(p_to_nat())),
-        ("UInt64.toNat", o(p_to_nat())),
-        ("USize.toNat", o(p_to_nat())),
-        ("UInt8.ofNatClamp", mk_unary(n, &t.u8, o(u8_of_nat_clamp()))),
-        (
-            "UInt16.ofNatClamp",
-            mk_unary(n, &t.u16, o(u16_of_nat_clamp())),
-        ),
-        (
-            "UInt32.ofNatClamp",
-            mk_unary(n, &t.u32, o(u32_of_nat_clamp())),
-        ),
-        (
-            "UInt64.ofNatClamp",
-            mk_unary(n, &t.u64, o(u64_of_nat_clamp())),
-        ),
-        (
-            "USize.ofNatClamp",
-            mk_unary_to_usize(n, o(u64_of_nat_clamp()), o(u32_of_nat_clamp())),
-        ),
-        ("UInt8.toUInt16", mk_unary(&t.u8, &t.u16, o(u8_to_u16()))),
-        ("UInt8.toUInt32", mk_unary(&t.u8, &t.u32, o(u8_to_u32()))),
-        ("UInt8.toUInt64", mk_unary(&t.u8, &t.u64, o(u8_to_u64()))),
-        (
-            "UInt8.toUSize",
-            mk_unary_to_usize(&t.u8, o(u8_to_u64()), o(u8_to_u32())),
-        ),
-        ("UInt16.toUInt8", mk_unary(&t.u16, &t.u8, o(u16_to_u8()))),
-        ("UInt16.toUInt32", mk_unary(&t.u16, &t.u32, o(u16_to_u32()))),
-        ("UInt16.toUInt64", mk_unary(&t.u16, &t.u64, o(u16_to_u64()))),
-        (
-            "UInt16.toUSize",
-            mk_unary_to_usize(&t.u16, o(u16_to_u64()), o(u16_to_u32())),
-        ),
-        ("UInt32.toUInt8", mk_unary(&t.u32, &t.u8, o(u32_to_u8()))),
-        ("UInt32.toUInt16", mk_unary(&t.u32, &t.u16, o(u32_to_u16()))),
-        ("UInt32.toUInt64", mk_unary(&t.u32, &t.u64, o(u32_to_u64()))),
-        (
-            "UInt32.toUSize",
-            mk_unary_to_usize(&t.u32, o(u32_to_u64()), id_u32()),
-        ),
-        ("UInt64.toUInt8", mk_unary(&t.u64, &t.u8, o(u64_to_u8()))),
-        ("UInt64.toUInt16", mk_unary(&t.u64, &t.u16, o(u64_to_u16()))),
-        ("UInt64.toUInt32", mk_unary(&t.u64, &t.u32, o(u64_to_u32()))),
-        (
-            "UInt64.toUSize",
-            mk_unary_to_usize(&t.u64, id_u64(), o(u64_to_u32())),
-        ),
-        (
-            "USize.toUInt8",
-            mk_unary_of_usize(&t.u8, o(u64_to_u8()), o(u32_to_u8())),
-        ),
-        (
-            "USize.toUInt16",
-            mk_unary_of_usize(&t.u16, o(u64_to_u16()), o(u32_to_u16())),
-        ),
-        (
-            "USize.toUInt32",
-            mk_unary_of_usize(&t.u32, o(u64_to_u32()), id_u32()),
-        ),
-        (
-            "USize.toUInt64",
-            mk_unary_of_usize(&t.u64, id_u64(), o(u32_to_u64())),
-        ),
-        ("Bool.toNat", mk_unary(&t.bool, n, o(bool_to_nat()))),
-        ("Bool.toUInt8", mk_unary(&t.bool, &t.u8, o(bool_to_u8()))),
-        ("Bool.toUInt16", mk_unary(&t.bool, &t.u16, o(bool_to_u16()))),
-        ("Bool.toUInt32", mk_unary(&t.bool, &t.u32, o(bool_to_u32()))),
-        ("Bool.toUInt64", mk_unary(&t.bool, &t.u64, o(bool_to_u64()))),
-        (
-            "Bool.toUSize",
-            mk_unary_to_usize(&t.bool, o(bool_to_u64()), o(bool_to_u32())),
-        ),
+            ("UInt8.ofNatLT", o(p_of_nat_lt(of_nat_lit(8)))),
+            ("UInt16.ofNatLT", o(p_of_nat_lt(of_nat_lit(16)))),
+            ("UInt32.ofNatLT", o(p_of_nat_lt(of_nat_lit(32)))),
+            ("UInt64.ofNatLT", o(p_of_nat_lt(of_nat_lit(64)))),
+            ("UInt8.toNat", o(p_to_nat())),
+            ("UInt16.toNat", o(p_to_nat())),
+            ("UInt32.toNat", o(p_to_nat())),
+            ("UInt64.toNat", o(p_to_nat())),
+            ("USize.toNat", o(p_to_nat())),
+            ("UInt8.ofNatClamp", mk_unary(n, &t.u8, o(u8_of_nat_clamp()))),
+            (
+                "UInt16.ofNatClamp",
+                mk_unary(n, &t.u16, o(u16_of_nat_clamp())),
+            ),
+            (
+                "UInt32.ofNatClamp",
+                mk_unary(n, &t.u32, o(u32_of_nat_clamp())),
+            ),
+            (
+                "UInt64.ofNatClamp",
+                mk_unary(n, &t.u64, o(u64_of_nat_clamp())),
+            ),
+            (
+                "USize.ofNatClamp",
+                mk_unary_to_usize(n, o(u64_of_nat_clamp()), o(u32_of_nat_clamp())),
+            ),
+            ("UInt8.toUInt16", mk_unary(&t.u8, &t.u16, o(u8_to_u16()))),
+            ("UInt8.toUInt32", mk_unary(&t.u8, &t.u32, o(u8_to_u32()))),
+            ("UInt8.toUInt64", mk_unary(&t.u8, &t.u64, o(u8_to_u64()))),
+            (
+                "UInt8.toUSize",
+                mk_unary_to_usize(&t.u8, o(u8_to_u64()), o(u8_to_u32())),
+            ),
+            ("UInt16.toUInt8", mk_unary(&t.u16, &t.u8, o(u16_to_u8()))),
+            ("UInt16.toUInt32", mk_unary(&t.u16, &t.u32, o(u16_to_u32()))),
+            ("UInt16.toUInt64", mk_unary(&t.u16, &t.u64, o(u16_to_u64()))),
+            (
+                "UInt16.toUSize",
+                mk_unary_to_usize(&t.u16, o(u16_to_u64()), o(u16_to_u32())),
+            ),
+            ("UInt32.toUInt8", mk_unary(&t.u32, &t.u8, o(u32_to_u8()))),
+            ("UInt32.toUInt16", mk_unary(&t.u32, &t.u16, o(u32_to_u16()))),
+            ("UInt32.toUInt64", mk_unary(&t.u32, &t.u64, o(u32_to_u64()))),
+            (
+                "UInt32.toUSize",
+                mk_unary_to_usize(&t.u32, o(u32_to_u64()), id_u32()),
+            ),
+            ("UInt64.toUInt8", mk_unary(&t.u64, &t.u8, o(u64_to_u8()))),
+            ("UInt64.toUInt16", mk_unary(&t.u64, &t.u16, o(u64_to_u16()))),
+            ("UInt64.toUInt32", mk_unary(&t.u64, &t.u32, o(u64_to_u32()))),
+            (
+                "UInt64.toUSize",
+                mk_unary_to_usize(&t.u64, id_u64(), o(u64_to_u32())),
+            ),
+            (
+                "USize.toUInt8",
+                mk_unary_of_usize(&t.u8, o(u64_to_u8()), o(u32_to_u8())),
+            ),
+            (
+                "USize.toUInt16",
+                mk_unary_of_usize(&t.u16, o(u64_to_u16()), o(u32_to_u16())),
+            ),
+            (
+                "USize.toUInt32",
+                mk_unary_of_usize(&t.u32, o(u64_to_u32()), id_u32()),
+            ),
+            (
+                "USize.toUInt64",
+                mk_unary_of_usize(&t.u64, id_u64(), o(u32_to_u64())),
+            ),
+            ("Bool.toNat", mk_unary(&t.bool, n, o(bool_to_nat()))),
+            ("Bool.toUInt8", mk_unary(&t.bool, &t.u8, o(bool_to_u8()))),
+            ("Bool.toUInt16", mk_unary(&t.bool, &t.u16, o(bool_to_u16()))),
+            ("Bool.toUInt32", mk_unary(&t.bool, &t.u32, o(bool_to_u32()))),
+            ("Bool.toUInt64", mk_unary(&t.bool, &t.u64, o(bool_to_u64()))),
+            (
+                "Bool.toUSize",
+                mk_unary_to_usize(&t.bool, o(bool_to_u64()), o(bool_to_u32())),
+            ),
             ("getObjTagNat", o(p_get_obj_tag_nat())),
             ("Nat.ctorIdx", o(p_nat_ctor_idx())),
         ]
-    }} else {
-        Vec::new()
-    })
+    }
 }
 
 /// `stringFolders`.
@@ -1410,15 +1354,5 @@ pub mod auto_entries {
 /// v4.37's `foldNatShiftLeft` (Lean/Compiler/LCNF/Simp/ConstantFold.lean), the `Folder` of
 /// `Nat.shiftLeft` on literals below `natShiftLeftThreshold` (65536).
 fn fold_nat_shift_left_v4_37() -> Obj {
-    slean_version::if_else_ge_4_37!({
-        {
-            lean_obj::import! {
-                pap fn fold_nat_shift_left() -> Closure =
-                    "l_Lean_Compiler_LCNF_Simp_ConstantFold_foldNatShiftLeft___boxed" / 7;
-            }
-            o(fold_nat_shift_left())
-        }
-    } else {
-        unreachable!("foldNatShiftLeft is v4.37's")
-    })
+    unreachable!("foldNatShiftLeft is v4.37's")
 }

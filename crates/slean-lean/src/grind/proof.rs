@@ -77,7 +77,7 @@ fn is_const_of(e: &Expr, n: &Name) -> bool {
 
 /// v4.37's Proof.lean has one more line from line 241 on (`mkCongrProofFunCC.go`'s comment): the
 /// panic positions after it, one further down.
-const DL: u32 = slean_version::if_else_ge_4_37!({ 1 } else { 0 });
+const DL: u32 = 0;
 
 fn unreachable_at<T>(decl: &str, line: u32, col: u32) -> Res<T> {
     panic_m(&format!(
@@ -494,12 +494,7 @@ fn mk_congr_proof_fun_cc(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -
         num_args += 1;
         // From v4.37 `hasSameTypeI`: the same choices as `isCongruentCheck.go`, which accepted this
         // congruence.
-        if f.ptr_eq(&gf)
-            || slean_version::if_else_ge_4_37!({
-                crate::grind::solvers_v437::has_same_type_i(g, &f, &gf)?
-            } else {
-                crate::grind::goal_types::has_same_type(meta(g), f.clone(), gf.clone())?
-            })
+        if f.ptr_eq(&gf) || crate::grind::goal_types::has_same_type(meta(g), f.clone(), gf.clone())?
         {
             return mk_hcongr_proof_prime(g, &f, &gf, num_args, lhs, rhs, heq);
         }

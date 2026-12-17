@@ -1912,26 +1912,16 @@ pub fn inductive_view_to_coinductive_elab(
     use lean_types::lean::elab::mutual_inductive::{CtorViewApi, InductiveElabStep1Api};
     let v = e.view_();
     // `monotonicity?` arrived in v4.35 (Lean/Elab/MutualInductive.lean).
-    slean_version::if_else_ge_4_35!({
-        CoinductiveElabData::mk(
-            v.decl_id().clone(),
-            v.decl_name().clone(),
-            v.r#ref().clone(),
-            v.modifiers().clone(),
-            LArray::from_vec(v.ctors().iter().map(|c| c.r#ref().clone()).collect()),
-            v.is_coinductive(),
-            v.monotonicity_q().clone(),
-        )
-    } else {
-        CoinductiveElabData::mk(
-            v.decl_id().clone(),
-            v.decl_name().clone(),
-            v.r#ref().clone(),
-            v.modifiers().clone(),
-            LArray::from_vec(v.ctors().iter().map(|c| c.r#ref().clone()).collect()),
-            v.is_coinductive(),
-        )
-    })
+
+    CoinductiveElabData::mk(
+        v.decl_id().clone(),
+        v.decl_name().clone(),
+        v.r#ref().clone(),
+        v.modifiers().clone(),
+        LArray::from_vec(v.ctors().iter().map(|c| c.r#ref().clone()).collect()),
+        v.is_coinductive(),
+        v.monotonicity_q().clone(),
+    )
 }
 
 // ------------------------------------------------------------------------------- the core
@@ -2416,17 +2406,13 @@ pub fn mk_aux_constructions(m: &mut TermM<'_>, decl_names: &LArray<Name>) -> R<(
         let mm = m.inner_mut();
         // v4.35 builds `casesOn` first so `mkRecOn` can reuse it; v4.34 builds `recOn` first
         // (Lean/Elab/MutualInductive.lean).
-        slean_version::if_ge_4_35! {
-            if has_unit {
-                crate::meta_match::constructions::cases_on::exports::mk_cases_on(mm, n.clone())?;
-            }
+
+        if has_unit {
+            crate::meta_match::constructions::cases_on::exports::mk_cases_on(mm, n.clone())?;
         }
+
         crate::meta_match::constructions::rec_on::exports::mk_rec_on(mm, n.clone())?;
-        slean_version::if_lt_4_35! {
-            if has_unit {
-                crate::meta_match::constructions::cases_on::exports::mk_cases_on(mm, n.clone())?;
-            }
-        }
+
         if has_nat {
             crate::meta_match::constructions::ctor_idx::exports::mk_ctor_idx(mm, n.clone())?;
         }
@@ -4456,16 +4442,16 @@ pub fn elab_inductives(
         })?;
     } else {
         // v4.35 added `monotonicity_by` and this check (Lean/Elab/MutualInductive.lean).
-        slean_version::if_ge_4_35! {
-            for e in elabs.iter() {
-                if let Some(proof) = e.view_().monotonicity_q().get() {
-                    let msg = text(
-                        "`monotonicity_by` is only allowed on `coinductive` predicates, or on `inductive` predicates in a `mutual` block together with a `coinductive` predicate",
-                    );
-                    crate::elab::syntax::throw_error_at_cmd::<()>(m, proof.raw(), msg)?;
-                }
+
+        for e in elabs.iter() {
+            if let Some(proof) = e.view_().monotonicity_q().get() {
+                let msg = text(
+                    "`monotonicity_by` is only allowed on `coinductive` predicates, or on `inductive` predicates in a `mutual` block together with a `coinductive` predicate",
+                );
+                crate::elab::syntax::throw_error_at_cmd::<()>(m, proof.raw(), msg)?;
             }
         }
+
         let e2 = elabs.clone();
         let res: FinalizeContext = run_term_elab_m(m, move |m, vars| {
             crate::elab_decl::mutual_inductive::elab_inductive_views(m, vars, e2.clone())

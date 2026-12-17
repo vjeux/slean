@@ -14,9 +14,9 @@ use lean_obj::{LArray, Value};
 use lean_types::Option as LOption;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
-slean_version::if_lt_4_37! {
-    use lean_types::lean::local_context::LocalDeclView;
-}
+
+use lean_types::lean::local_context::LocalDeclView;
+
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::views::ExprExt;
 use crate::meta::basic::MetaOps;
@@ -43,19 +43,7 @@ pub fn reduce_beta_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<Expr>> {
 pub fn reduce_zeta_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<Expr>> {
     // v4.37 also reduces a telescope at the head of an application, `(let x := v; f[x]) a` to
     // `f[v] a` (spec 036 FR4).
-    slean_version::if_ge_4_37! {
-        if matches!(e.view(), ExprView::App { .. }) {
-            let f = e.get_app_fn();
-            if !matches!(f.view(), ExprView::LetE { .. }) {
-                return Ok(LOption::none());
-            }
-            let Some(f) = reduce_zeta_q(s, &f)?.get().cloned() else {
-                return Ok(LOption::none());
-            };
-            let args = LArray::from_vec(e.get_app_args());
-            return Ok(LOption::some(mk_app_n_s(s, f, &args)?));
-        }
-    }
+
     if !matches!(e.view(), ExprView::LetE { .. }) {
         return Ok(LOption::none());
     }
@@ -98,19 +86,14 @@ pub fn reduce_zeta_delta_q(
         return Ok(LOption::none());
     }
     // v4.37 takes the value through `getLetValueS?`, maximally shared (spec 036 FR4).
-    let value = slean_version::if_else_ge_4_37!({{
-        match crate::sym::v437::get_let_value_s_q(s, fvar_id.clone())?.get() {
-            Some(v) => v.clone(),
-            None => return Ok(LOption::none()),
-        }
-    }} else {{
+    let value = {
         let decl =
             crate::meta::meta_basic::exports::fvar_id_get_decl(s.inner_mut(), fvar_id.clone())?;
         match decl.view() {
             LocalDeclView::Ldecl { value, .. } => value.clone(),
             _ => return Ok(LOption::none()),
         }
-    }});
+    };
     if matches!(e.view(), ExprView::App { .. }) {
         let args = LArray::from_vec(e.get_app_args());
         Ok(LOption::some(mk_app_n_s(s, value, &args)?))

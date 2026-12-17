@@ -978,15 +978,8 @@ fn add_import_closure() -> Obj {
 /// (its compiled closed term, value for value).
 pub(crate) fn dropped_keys() -> List<List<lean_types::lean::meta::lazy_discr_tree::Key>> {
     // v4.37's constants module does not close over it (spec 036 FR4): built, as before v4.36.
-    slean_version::if_else_ge_4_37!({
-        dropped_keys_built()
-    } else {
-        slean_version::if_else_ge_4_36!({
-            List::from_obj(crate::gen_constants::c_l_lean_meta_librarysearch_droppedkeys())
-        } else {
-            dropped_keys_built()
-        })
-    })
+
+    List::from_obj(crate::gen_constants::c_l_lean_meta_librarysearch_droppedkeys())
 }
 
 /// `droppedKeys` built value by value.

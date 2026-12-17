@@ -730,14 +730,10 @@ pub fn throw_apply_error<T>(
             };
             // v4.33-v4.35's `throwApplyError` has no `withConfig` around the message (and no
             // `approx`): it renders under the configuration it is reported with (spec 036).
-            slean_version::if_else_ge_4_36!({
-                crate::meta::imports::with_config(m, config, body)
-            } else {{
-                let _ = config;
-                body(m)
-            }})
-            .map(|msg: MessageData| msg.into_obj())
-            .map_err(|e: lean_types::lean::exception::Exception| e.into_obj())
+
+            crate::meta::imports::with_config(m, config, body)
+                .map(|msg: MessageData| msg.into_obj())
+                .map_err(|e: lean_types::lean::exception::Exception| e.into_obj())
         },
     );
     let msg = crate::meta::basic_misc::exports::message_data_of_lazy_m(lazy.into_obj(), es);

@@ -137,17 +137,9 @@ fn throw<T>(m: &mut CompilerM<'_>, msg: lean_types::lean::message::MessageData) 
 /// `toDecl declName`. On Lean v4.33 and v4.34 Lean's compiled `toDecl` runs: its value
 /// preprocessing and its `toLCNF` (whose module is held there) differ from v4.35's (spec 036 FR4).
 pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
-    slean_version::if_else_ge_4_35!({ to_decl_port(m, decl_name) } else { to_decl_original(m, decl_name) })
+    to_decl_port(m, decl_name)
 }
 
-slean_version::if_lt_4_35! {
-    lean_obj::import! {
-        fn to_decl_original(m: &mut CompilerM<'_>, decl_name: Name) -> Result<Decl, Exception> =
-            "l_Lean_Compiler_LCNF_toDecl"(decl_name, m..4);
-    }
-}
-
-slean_version::if_ge_4_35! {
 /// `toDecl declName`, ported (v4.35 on).
 fn to_decl_port(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
     let decl_name = is_unsafe_rec_name_q(&decl_name)
@@ -312,7 +304,6 @@ fn to_decl_port(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
         return throw(m, msg);
     }
     Ok(decl)
-}
 }
 
 /// Port entries of `Lean.Compiler.LCNF.ToDecl`.

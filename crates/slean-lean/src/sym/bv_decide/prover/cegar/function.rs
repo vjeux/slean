@@ -51,31 +51,17 @@ fn meta<'b, 'a>(d: &'b mut CegarM<'a>) -> &'b mut MetaM<'a> {
     sym(d).inner_mut()
 }
 
-slean_version::if_ge_4_36! {
-    /// `BVExpr.evalEfficient assign expr` at width `w`: slean-init's Rust (spec 002 FR29: no
-    /// compiled `evalEfficient`).
-    fn bv_expr_eval_efficient(w: Nat, assign: Obj, e: Obj) -> Nat {
-        use slean_init::sat::lean_std::tactic::bv_decide::bitblast::efficient_eval as ev;
-        ev::bv_expr_eval_efficient(&w, assign, Value::cast_ref(&e))
-    }
-
-    /// `BVLogicalExpr.evalEfficient assign expr`.
-    fn bv_logical_eval_efficient(assign: Obj, e: Obj) -> bool {
-        use slean_init::sat::lean_std::tactic::bv_decide::bitblast::efficient_eval as ev;
-        ev::bv_logical_eval_efficient(assign, Value::cast_ref(&e))
-    }
+/// `BVExpr.evalEfficient assign expr` at width `w`: slean-init's Rust (spec 002 FR29: no
+/// compiled `evalEfficient`).
+fn bv_expr_eval_efficient(w: Nat, assign: Obj, e: Obj) -> Nat {
+    use slean_init::sat::lean_std::tactic::bv_decide::bitblast::efficient_eval as ev;
+    ev::bv_expr_eval_efficient(&w, assign, Value::cast_ref(&e))
 }
 
-slean_version::if_lt_4_36! {
-    lean_obj::import! {
-        /// `BVExpr.evalEfficient assign expr` at width `w` (Std's compiled code where slean-init's
-        /// sat ports are held, spec 036 FR4).
-        fn bv_expr_eval_efficient(w: Nat, assign: Obj, e: Obj) -> Nat =
-            "l_Std_Tactic_BVDecide_EfficientEval_BVExpr_evalEfficient"(w, assign, e);
-        /// `BVLogicalExpr.evalEfficient assign expr`.
-        fn bv_logical_eval_efficient(assign: Obj, e: Obj) -> bool =
-            "l_Std_Tactic_BVDecide_EfficientEval_BVLogicalExpr_evalEfficient"(assign, e);
-    }
+/// `BVLogicalExpr.evalEfficient assign expr`.
+fn bv_logical_eval_efficient(assign: Obj, e: Obj) -> bool {
+    use slean_init::sat::lean_std::tactic::bv_decide::bitblast::efficient_eval as ev;
+    ev::bv_logical_eval_efficient(assign, Value::cast_ref(&e))
 }
 
 lean_obj::import! {

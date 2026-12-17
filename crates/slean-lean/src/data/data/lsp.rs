@@ -24,11 +24,9 @@ use lean_types::lean::data::lsp::internal::{
     DeclInfo, DeclInfoApi, Location as RefLocation, LocationApi as RefLocationApi, RefIdent,
     RefIdentApi, RefIdentView,
 };
-slean_version::if_lt_4_37! {
-    use lean_types::lean::data::lsp::internal::{
-        RefIdentJsonRepr, RefIdentJsonReprView,
-    };
-}
+
+use lean_types::lean::data::lsp::internal::{RefIdentJsonRepr, RefIdentJsonReprView};
+
 use lean_types::lean::server::rpc::basic::RpcWireFormat;
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi};
@@ -97,29 +95,28 @@ pub fn diagnostic_full_range(d: &DiagnosticWith<lean_obj::Obj>) -> Range {
 
 // ----- Internal -----
 
-slean_version::if_lt_4_37! {
-    /// `RefIdent.toJsonRepr id` (up to v4.36: v4.37 encodes a `RefIdent` as an array itself).
-    pub fn ref_ident_to_json_repr(id: RefIdent) -> RefIdentJsonRepr {
-        match id.view() {
-            RefIdentView::Const {
-                module_name,
-                ident_name,
-            } => RefIdentJsonRepr::c(module_name.clone(), ident_name.clone()),
-            RefIdentView::Fvar { module_name, id } => {
-                RefIdentJsonRepr::f(module_name.clone(), id.clone())
-            }
-            _ => unreachable!("RefIdent has two constructors"),
+/// `RefIdent.toJsonRepr id` (up to v4.36: v4.37 encodes a `RefIdent` as an array itself).
+pub fn ref_ident_to_json_repr(id: RefIdent) -> RefIdentJsonRepr {
+    match id.view() {
+        RefIdentView::Const {
+            module_name,
+            ident_name,
+        } => RefIdentJsonRepr::c(module_name.clone(), ident_name.clone()),
+        RefIdentView::Fvar { module_name, id } => {
+            RefIdentJsonRepr::f(module_name.clone(), id.clone())
         }
-    }
-    /// `RefIdent.fromJsonRepr repr` (up to v4.36).
-    pub fn ref_ident_from_json_repr(r: RefIdentJsonRepr) -> RefIdent {
-        match r.view() {
-            RefIdentJsonReprView::C { m, n } => RefIdent::r#const(m.clone(), n.clone()),
-            RefIdentJsonReprView::F { m, i } => RefIdent::fvar(m.clone(), i.clone()),
-            _ => unreachable!("RefIdentJsonRepr has two constructors"),
-        }
+        _ => unreachable!("RefIdent has two constructors"),
     }
 }
+/// `RefIdent.fromJsonRepr repr` (up to v4.36).
+pub fn ref_ident_from_json_repr(r: RefIdentJsonRepr) -> RefIdent {
+    match r.view() {
+        RefIdentJsonReprView::C { m, n } => RefIdent::r#const(m.clone(), n.clone()),
+        RefIdentJsonReprView::F { m, i } => RefIdent::fvar(m.clone(), i.clone()),
+        _ => unreachable!("RefIdentJsonRepr has two constructors"),
+    }
+}
+
 fn line0(p: &lean_types::lean::data::position::Position) -> Nat {
     use lean_types::lean::data::position::PositionApi as _;
     p.line().sub(&Nat::small(1))
@@ -637,35 +634,16 @@ pub fn ref_ident_to_json(
     id: impl std::borrow::Borrow<RefIdent>,
 ) -> lean_types::lean::data::json::basic::Json {
     let id = id.borrow();
-    slean_version::if_else_ge_4_37!({
-        {
-            use lean_types::lean::data::json::basic::{Json, JsonApi as _};
-            let (kind, m, n) = match id.view() {
-                RefIdentView::Const {
-                    module_name,
-                    ident_name,
-                } => (0, module_name, ident_name),
-                RefIdentView::Fvar { module_name, id } => (1, module_name, id),
-                _ => unreachable!("RefIdent has two constructors"),
-            };
-            Json::arr(lean_obj::LArray::from_vec(vec![
-                Json::num(crate::data::data::json::from_nat(Nat::small(kind))),
-                Json::str(m.clone()),
-                Json::str(n.clone()),
-            ]))
-        }
-    } else {
-        {
-            let inst =
-                crate::lean_globals::lean::data::lsp::internal::INST_TO_JSON_REF_IDENT_JSON_REPR
-                    .get()
-                    .clone();
-            Value::from_obj(
-                lean_obj::closure::Closure::from_obj(inst.into_obj())
-                    .apply1(ref_ident_to_json_repr(id.clone()).into_obj()),
-            )
-        }
-    })
+
+    {
+        let inst = crate::lean_globals::lean::data::lsp::internal::INST_TO_JSON_REF_IDENT_JSON_REPR
+            .get()
+            .clone();
+        Value::from_obj(
+            lean_obj::closure::Closure::from_obj(inst.into_obj())
+                .apply1(ref_ident_to_json_repr(id.clone()).into_obj()),
+        )
+    }
 }
 
 /// `Lean.Lsp.RefIdent.fromJson? s`: up to v4.36 `fromJsonRepr <$> fromJson? s`; v4.37 decodes
@@ -675,64 +653,23 @@ pub fn ref_ident_from_json_q(
     s: lean_types::lean::data::json::basic::Json,
 ) -> lean_types::init::prelude::Except<LString, RefIdent> {
     use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
-    slean_version::if_else_ge_4_37!({
-        {
-            use lean_types::lean::data::json::basic::JsonView;
-            let shown = |j: &lean_types::lean::data::json::basic::Json| {
-                crate::data::data::json::pretty(j.clone(), &Nat::small(80))
-            };
-            let elems = match s.view() {
-                JsonView::Arr { elems } if elems.len() == 3 => elems.clone(),
-                _ => {
-                    return Except::error(LString::new(&format!(
-                        "expected a 3-element array, got '{}'",
-                        shown(&s).as_str()
-                    )));
-                }
-            };
-            let [kind, m, n] = [0, 1, 2].map(|i| elems.get(i).cloned().unwrap());
-            let m = match crate::data::data::json::get_str_q(m).view() {
-                ExceptView::Ok { a0 } => a0.clone(),
-                ExceptView::Error { a0 } => return Except::error(a0.clone()),
-                _ => unreachable!(),
-            };
-            let n = match crate::data::data::json::get_str_q(n).view() {
-                ExceptView::Ok { a0 } => a0.clone(),
-                ExceptView::Error { a0 } => return Except::error(a0.clone()),
-                _ => unreachable!(),
-            };
-            let k = match crate::data::data::json::get_nat_q(kind.clone()).view() {
-                ExceptView::Ok { a0 } => a0.to_small(),
-                ExceptView::Error { a0 } => return Except::error(a0.clone()),
-                _ => unreachable!(),
-            };
-            match k {
-                Some(0) => Except::ok(RefIdent::r#const(m, n)),
-                Some(1) => Except::ok(RefIdent::fvar(m, n)),
-                _ => Except::error(LString::new(&format!(
-                    "expected 0 or 1, got '{}'",
-                    shown(&kind).as_str()
-                ))),
+
+    {
+        let inst =
+            crate::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_REF_IDENT_JSON_REPR
+                .get()
+                .clone();
+        let r = Except::<LString, lean_obj::Obj>::from_obj(
+            lean_obj::closure::Closure::from_obj(inst.into_obj()).apply1(s.into_obj()),
+        );
+        match r.view() {
+            ExceptView::Ok { a0 } => {
+                Except::ok(ref_ident_from_json_repr(Value::from_obj(a0.clone())))
             }
+            ExceptView::Error { a0 } => Except::error(a0.clone()),
+            _ => unreachable!(),
         }
-    } else {
-        {
-            let inst =
-                crate::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_REF_IDENT_JSON_REPR
-                    .get()
-                    .clone();
-            let r = Except::<LString, lean_obj::Obj>::from_obj(
-                lean_obj::closure::Closure::from_obj(inst.into_obj()).apply1(s.into_obj()),
-            );
-            match r.view() {
-                ExceptView::Ok { a0 } => {
-                    Except::ok(ref_ident_from_json_repr(Value::from_obj(a0.clone())))
-                }
-                ExceptView::Error { a0 } => Except::error(a0.clone()),
-                _ => unreachable!(),
-            }
-        }
-    })
+    }
 }
 
 /// `Lean.Lsp.instFromJsonMarkupKind._lam_0`: `"plaintext"`, `"markdown"`.

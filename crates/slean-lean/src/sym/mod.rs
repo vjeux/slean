@@ -17,27 +17,20 @@ pub mod meta_startup;
 
 pub mod abstract_s;
 // spec 036 FR4: v4.37 declarations the ported code calls through their compiled originals.
-slean_version::if_ge_4_37! {
-    pub mod v437;
-}
+
 pub mod alpha_share_builder;
 pub mod alpha_share_common_safe;
 pub mod apply;
 pub mod arith;
 // spec 036 FR4: held on <= v4.34 and >= v4.37 (ports-compat.txt).
-slean_version::if_ge_4_35! {
-    slean_version::if_lt_4_37! {
-        pub mod bv_decide;
-    }
-}
-slean_version::if_ge_4_36! {
-    pub mod cadical;
-}
+
+pub mod bv_decide;
+
+pub mod cadical;
+
 pub mod canon;
 // v4.35's compatibility entries (BVDecide on SymM, DSimp.zetaDelta): <= v4.34 holds those ports.
-slean_version::if_ge_4_35! {
-    pub mod compat_entries;
-}
+
 pub mod d_simp;
 pub mod elab;
 pub mod eta;

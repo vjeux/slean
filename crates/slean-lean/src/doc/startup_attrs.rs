@@ -711,45 +711,16 @@ pub mod attr_lams {
 
 type AddFn = fn(&mut CoreM<'_>, Name, Syntax) -> R<()>;
 
-slean_version::if_ge_4_36! {
-    lean_obj::import! {
-        pap fn erase_pap() -> Closure =
-            "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_406435892____hygCtx___hyg_2____boxed" / 5;
-        pap fn doc_code_suggestions_pap() -> Closure =
-            "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_406435892____hygCtx___hyg_2____boxed" / 11;
-    }
-}
-slean_version::if_lt_4_36! {
-    lean_obj::import! {
-        pap fn erase_pap() -> Closure =
-            "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_1913258924____hygCtx___hyg_2____boxed" / 5;
-    }
-    fn doc_code_suggestions_pap() -> Closure {
-        Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(8, |m, args| {
-            let mut it = args.into_iter().skip(5);
-            let decl = it.next().expect("decl");
-            let stx = it.next().expect("stx");
-            let kind = it.next().expect("kind").unbox().unwrap_or(0) as u8;
-            let z = Obj::boxed(0);
-            attr_lams::doc_code_suggestions_lam_1(
-                m,
-                z.clone(),
-                z.clone(),
-                z.clone(),
-                z.clone(),
-                z,
-                decl,
-                &stx,
-                kind,
-            )
-            .map_err(|e| e.into_obj())
-        })
-    }
+lean_obj::import! {
+    pap fn erase_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_406435892____hygCtx___hyg_2____boxed" / 5;
+    pap fn doc_code_suggestions_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_406435892____hygCtx___hyg_2____boxed" / 11;
 }
 
 // spec 036 FR4: these DocString attribute initFn hygiene hashes exist only on >= v4.36
 // (`slean-doc` exports 0 modules on <= v4.35).
-slean_version::if_ge_4_36! {
+
 lean_obj::import! {
     pap fn builtin_doc_code_suggestions_pap() -> Closure =
         "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_3012667787____hygCtx___hyg_2____boxed" / 11;
@@ -862,5 +833,4 @@ attr_init_fns! {
         doc_block_md_pap / 3;
     init_fn_builtin_doc_block_md = 627192069, "builtin_doc_block_md",
         "builtin Markdown renderer for a docstring block element", builtin_doc_block_md_pap / 4;
-}
 }

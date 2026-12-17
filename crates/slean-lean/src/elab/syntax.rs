@@ -1190,13 +1190,6 @@ fn to_parser_descr_closure(stx: Syntax, cat_name: Name) -> lean_obj::Obj {
     .into_obj()
 }
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `toParserDescr stx catName`: v4.37's compiled original (its port is held there).
-        fn to_parser_descr_v437(m: &mut TermM<'_>, stx0: Syntax, cat_name1: Name) -> core::result::Result<lean_types::Prod<Syntax, lean_types::Option<Nat>>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_toParserDescr"(stx0, cat_name1, m..6);
-    }
-}
-
 /// `toParserDescr stx catName`: the `ParserDescr` term of the parser syntax `stx`, and the
 /// left-hand precedence when it is a trailing parser.
 pub fn to_parser_descr(
@@ -1206,24 +1199,21 @@ pub fn to_parser_descr(
 ) -> Result<(Syntax, Option<Nat>), Exception> {
     // Held on v4.37 (deprecated syntax and names are reported there): Rust callers reach the
     // compiled original.
-    slean_version::if_else_ge_4_37!({
-        to_parser_descr_v437(m, stx.clone(), cat_name.clone())
-            .map(|r| (r.fst().clone(), r.snd().get().cloned()))
-    } else {{
-    use lean_types::lean::core_m::StateApi as _;
-    let env = m.inner().inner().with_state(|s| s.env().clone());
-    let behavior =
-        crate::parser::safe::entries2::leading_ident_behavior(env, &cat_name.clone()) as u8;
-    let ctx = PdCtx {
-        cat_name: cat_name.clone(),
-        first: true,
-        left_rec: true,
-        behavior,
-    };
-    let mut st = None;
-    let (new_stx, _) = pd_process(m, &ctx, &mut st, stx)?;
-    Ok((new_stx, st))
-    }})
+    {
+        use lean_types::lean::core_m::StateApi as _;
+        let env = m.inner().inner().with_state(|s| s.env().clone());
+        let behavior =
+            crate::parser::safe::entries2::leading_ident_behavior(env, &cat_name.clone()) as u8;
+        let ctx = PdCtx {
+            cat_name: cat_name.clone(),
+            first: true,
+            left_rec: true,
+            behavior,
+        };
+        let mut st = None;
+        let (new_stx, _) = pd_process(m, &ctx, &mut st, stx)?;
+        Ok((new_stx, st))
+    }
 }
 
 /// Port entries of the parser descriptions.
@@ -1330,11 +1320,9 @@ pub(crate) mod es_imports {
 
     type R = Result<lean_obj::Obj, lean_types::lean::exception::Exception>;
 
-    slean_version::if_lt_4_37! {
-        /// `liftMacroM x` at `CommandElabM` (`elabSyntax`'s specialization).
-        pub fn lift_macro_m(m: &mut lean_types::monad::CommandM<'_>, x: lean_obj::Obj) -> R {
-            crate::elab::util::lift_macro_m(m, &x)
-        }
+    /// `liftMacroM x` at `CommandElabM` (`elabSyntax`'s specialization).
+    pub fn lift_macro_m(m: &mut lean_types::monad::CommandM<'_>, x: lean_obj::Obj) -> R {
+        crate::elab::util::lift_macro_m(m, &x)
     }
 
     /// `recordExtraModUseFromDecl declName isMeta` at `CommandElabM` (`elabSyntax`'s
@@ -1358,16 +1346,14 @@ pub(crate) mod es_imports {
         crate::elab::command::lift_core_m(m, lean_obj::Value::into_obj(act))
     }
 
-    slean_version::if_lt_4_37! {
-        /// `addTrace cls msg` at `CommandElabM` (`elabSyntax`'s specialization).
-        pub fn add_trace(
-            m: &mut lean_types::monad::CommandM<'_>,
-            cls: lean_types::init::prelude::Name,
-            msg: lean_types::lean::message::MessageData,
-        ) -> R {
-            super::add_trace_cmd(m, &cls, msg)?;
-            Ok(lean_obj::Obj::boxed(0))
-        }
+    /// `addTrace cls msg` at `CommandElabM` (`elabSyntax`'s specialization).
+    pub fn add_trace(
+        m: &mut lean_types::monad::CommandM<'_>,
+        cls: lean_types::init::prelude::Name,
+        msg: lean_types::lean::message::MessageData,
+    ) -> R {
+        super::add_trace_cmd(m, &cls, msg)?;
+        Ok(lean_obj::Obj::boxed(0))
     }
 }
 
@@ -1390,16 +1376,15 @@ fn cmd_env(m: &CommandM<'_>) -> lean_types::lean::environment::LeanEnvironment {
     m.with_state(|s| s.env().clone())
 }
 
-slean_version::if_lt_4_37! {
 /// `hasConst n` at `CommandElabM`, and under `withoutExporting`.
 fn has_const_cmd(m: &CommandM<'_>, n: &Name, without_exporting: bool) -> bool {
     use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
     let mut env = cmd_env(m);
-    if without_exporting && crate::env::environment::header(&env).is_module() && env.is_exporting() {
+    if without_exporting && crate::env::environment::header(&env).is_module() && env.is_exporting()
+    {
         env = crate::env::environment::set_exporting(env, false);
     }
     crate::env::environment::contains(env, n.clone(), true)
-}
 }
 
 fn curr_namespace(m: &mut CommandM<'_>) -> Result<Name, Exception> {
@@ -1407,7 +1392,6 @@ fn curr_namespace(m: &mut CommandM<'_>) -> Result<Name, Exception> {
     Ok(crate::elab::command::get_scope(m)?.curr_namespace().clone())
 }
 
-slean_version::if_lt_4_37! {
 /// `trace cls fun _ => msg` at `CommandElabM`.
 pub(crate) fn cmd_trace(
     m: &mut CommandM<'_>,
@@ -1430,7 +1414,6 @@ pub(crate) fn cmd_trace(
         es_imports::add_trace(m, cls.clone(), msg())?;
     }
     Ok(())
-}
 }
 
 /// The parts of a `syntax` command its pattern binds.
@@ -1456,7 +1439,6 @@ fn opt_node(stx: &Syntax, k: &Name) -> Option<Option<Syntax>> {
     None
 }
 
-slean_version::if_lt_4_37! {
 fn match_syntax_cmd(stx: &Syntax) -> Option<SyntaxCmd> {
     if !is_of_kind(stx, &cmd_k("syntax")) {
         return None;
@@ -1487,266 +1469,262 @@ fn match_syntax_cmd(stx: &Syntax) -> Option<SyntaxCmd> {
         cat,
     })
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `quote n` for a node kind (a name).
 fn quote_kind(n: &Name) -> Syntax {
     crate::elab::quot::quote_name(n)
-}
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `elabSyntax stx`: v4.37's compiled original (its port is held there).
-        fn elab_syntax_v437(m: &mut CommandM<'_>, stx0: Syntax) -> core::result::Result<Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_elabSyntax"(stx0, m..2);
-    }
 }
 
 /// `elabSyntax stx`: the parser declaration of a `syntax` command, elaborated; its node kind.
 pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception> {
     // Held on v4.37 (deprecated syntax and names are reported there): Rust callers reach the
     // compiled original.
-    slean_version::if_else_ge_4_37!({
-        elab_syntax_v437(m, stx.clone())
-    } else {{
-    let Some(sc) = match_syntax_cmd(stx) else {
-        return Err(crate::elab::exception::unsupported_syntax_exception());
-    };
-    let local = is_local_attr_kind(&sc.attr_kind);
-    crate::elab::macro_rules::cmd_with_exporting(m, !local, |m| {
-        let cat_id = lean_calls::init::prelude::erase_macro_scopes(&crate::elab::quot::get_id(&sc.cat));
-        let env = cmd_env(m);
-        match crate::parser::safe::entries2::get_parser_category(env.clone(), &cat_id).get() {
-            Some(cat) => {
-                use lean_types::lean::parser::basic::ParserCategoryApi as _;
-                let decl = cat.decl_name().clone();
-                if !has_const_cmd(m, &decl, false) && has_const_cmd(m, &decl, true) {
+    {
+        let Some(sc) = match_syntax_cmd(stx) else {
+            return Err(crate::elab::exception::unsupported_syntax_exception());
+        };
+        let local = is_local_attr_kind(&sc.attr_kind);
+        crate::elab::macro_rules::cmd_with_exporting(m, !local, |m| {
+            let cat_id =
+                lean_calls::init::prelude::erase_macro_scopes(&crate::elab::quot::get_id(&sc.cat));
+            let env = cmd_env(m);
+            match crate::parser::safe::entries2::get_parser_category(env.clone(), &cat_id).get() {
+                Some(cat) => {
+                    use lean_types::lean::parser::basic::ParserCategoryApi as _;
+                    let decl = cat.decl_name().clone();
+                    if !has_const_cmd(m, &decl, false) && has_const_cmd(m, &decl, true) {
+                        let msg = md_cat(vec![
+                            md("unknown category `"),
+                            crate::data::vocab::message::message_of_name(cat_id.clone()),
+                            md("`, must be imported publicly"),
+                        ]);
+                        return throw_error_at_cmd(m, &sc.cat, msg);
+                    }
+                    es_imports::record_extra_mod_use_from_decl(m, decl, true)?;
+                }
+                None => {
                     let msg = md_cat(vec![
                         md("unknown category `"),
                         crate::data::vocab::message::message_of_name(cat_id.clone()),
-                        md("`, must be imported publicly"),
+                        md("`"),
                     ]);
                     return throw_error_at_cmd(m, &sc.cat, msg);
                 }
-                es_imports::record_extra_mod_use_from_decl(m, decl, true)?;
             }
-            None => {
-                let msg = md_cat(vec![
-                    md("unknown category `"),
-                    crate::data::vocab::message::message_of_name(cat_id.clone()),
-                    md("`"),
-                ]);
-                return throw_error_at_cmd(m, &sc.cat, msg);
-            }
-        }
-        crate::elab::macro_arg_util::imports::lift_term_elab_m(
-            m,
-            es_imports::add_category_info_pap(sc.cat.clone(), cat_id.clone()).into_obj(),
-        )?;
-        let syntax_parser =
-            lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(sc.ps.clone()));
-        let max_prec = crate::lean_globals::lean::parser::types::MAX_PREC
-            .get()
-            .clone();
-        let prec_default = if is_atom_like_syntax(&syntax_parser) {
-            max_prec
-        } else {
-            crate::lean_globals::lean::parser::types::LEAD_PREC
-                .get()
-                .clone()
-        };
-        let prec = match &sc.prec {
-            Some(p) => Nat::from_obj(es_imports::lift_macro_m(
+            crate::elab::macro_arg_util::imports::lift_term_elab_m(
                 m,
-                es_imports::eval_prec_pap(p.clone()).into_obj(),
-            )?),
-            None => prec_default,
-        };
-        let nm = match &sc.name {
-            Some(n) => crate::elab::quot::get_id(n),
-            None => {
-                let base = Name::from_obj(es_imports::lift_macro_m(
+                es_imports::add_category_info_pap(sc.cat.clone(), cat_id.clone()).into_obj(),
+            )?;
+            let syntax_parser =
+                lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(sc.ps.clone()));
+            let max_prec = crate::lean_globals::lean::parser::types::MAX_PREC
+                .get()
+                .clone();
+            let prec_default = if is_atom_like_syntax(&syntax_parser) {
+                max_prec
+            } else {
+                crate::lean_globals::lean::parser::types::LEAD_PREC
+                    .get()
+                    .clone()
+            };
+            let prec = match &sc.prec {
+                Some(p) => Nat::from_obj(es_imports::lift_macro_m(
                     m,
-                    es_imports::mk_name_from_parser_syntax_pap(
-                        cat_id.clone(),
-                        syntax_parser.clone(),
-                    )
-                    .into_obj(),
-                )?);
-                let mut n = base.clone();
-                let mut i = 1usize;
-                loop {
-                    let ns = curr_namespace(m)?;
-                    let full = lean_calls::init::prelude::name_append(ns.clone(), n.clone());
-                    let taken = has_const_cmd(m, &full, false) || {
-                        let p = crate::core::modifiers::mk_private_name(&cmd_env(m), full.clone());
-                        has_const_cmd(m, &p, true)
-                    };
-                    if !taken {
-                        break;
+                    es_imports::eval_prec_pap(p.clone()).into_obj(),
+                )?),
+                None => prec_default,
+            };
+            let nm = match &sc.name {
+                Some(n) => crate::elab::quot::get_id(n),
+                None => {
+                    let base = Name::from_obj(es_imports::lift_macro_m(
+                        m,
+                        es_imports::mk_name_from_parser_syntax_pap(
+                            cat_id.clone(),
+                            syntax_parser.clone(),
+                        )
+                        .into_obj(),
+                    )?);
+                    let mut n = base.clone();
+                    let mut i = 1usize;
+                    loop {
+                        let ns = curr_namespace(m)?;
+                        let full = lean_calls::init::prelude::name_append(ns.clone(), n.clone());
+                        let taken = has_const_cmd(m, &full, false) || {
+                            let p =
+                                crate::core::modifiers::mk_private_name(&cmd_env(m), full.clone());
+                            has_const_cmd(m, &p, true)
+                        };
+                        if !taken {
+                            break;
+                        }
+                        n = es_imports::name_append_index_after(base.clone(), Nat::small(i));
+                        i += 1;
                     }
-                    n = es_imports::name_append_index_after(base.clone(), Nat::small(i));
-                    i += 1;
+                    n
                 }
-                n
+            };
+            let prio_obj = lean_types::Option::from_option(
+                sc.prio
+                    .clone()
+                    .map(|p| lean_types::init::prelude::TSyntax::from_obj(p.into_obj())),
+            )
+            .into_obj();
+            let prio = Nat::from_obj(es_imports::lift_macro_m(
+                m,
+                es_imports::eval_opt_prio_pap(prio_obj).into_obj(),
+            )?);
+            let id_ref = sc.name.clone().unwrap_or_else(|| sc.tk.clone());
+            let ns = curr_namespace(m)?;
+            let mut kind = lean_calls::init::prelude::name_append(ns.clone(), nm.clone());
+            if local {
+                kind = crate::core::modifiers::mk_private_name(&cmd_env(m), kind);
             }
-        };
-        let prio_obj = lean_types::Option::from_option(
-            sc.prio
-                .clone()
-                .map(|p| lean_types::init::prelude::TSyntax::from_obj(p.into_obj())),
-        )
-        .into_obj();
-        let prio = Nat::from_obj(es_imports::lift_macro_m(
-            m,
-            es_imports::eval_opt_prio_pap(prio_obj).into_obj(),
-        )?);
-        let id_ref = sc.name.clone().unwrap_or_else(|| sc.tk.clone());
-        let ns = curr_namespace(m)?;
-        let mut kind = lean_calls::init::prelude::name_append(ns.clone(), nm.clone());
-        if local {
-            kind = crate::core::modifiers::mk_private_name(&cmd_env(m), kind);
-        }
-        let cat_parser_id = lean_calls::init::meta::defs::mk_ident_from(
-            &id_ref,
-            es_imports::name_append_after(cat_id.clone(), LString::new("_parser")),
-            false,
-        )
-        .raw()
-        .clone();
-        let r =
-            es_imports::run_term_elab_m(m, to_parser_descr_closure(syntax_parser, cat_id.clone()))?;
-        let pr: lean_types::Prod<Syntax, lean_types::Option<Nat>> = lean_types::Prod::from_obj(r);
-        let (val, lhs_prec) = (pr.fst().clone(), pr.snd().get().cloned());
-        let decl_name = sc.name.clone().unwrap_or_else(|| {
-            lean_calls::init::meta::defs::mk_ident_from(&id_ref, nm.clone(), true)
-                .raw()
-                .clone()
-        });
-        let q = crate::elab::macro_arg_util::command_quot(m);
-        let attr_instance = q.node(
-            term_k("attrInstance"),
-            vec![
-                sc.attr_kind.clone(),
-                q.node(
-                    name(&["Lean", "Parser", "Attr", "simple"]),
-                    vec![cat_parser_id, q.null(vec![crate::elab::quot::quote_nat(&prio)])],
-                ),
-            ],
-        );
-        let mut attrs = sc.attrs.clone().unwrap_or_default();
-        if !attrs.is_empty() {
-            attrs.push(lean_calls::init::prelude::mk_atom(LString::new(",")));
-        }
-        attrs.push(attr_instance);
-        let vis = crate::elab::command::visibility_of_attr_kind(
-            lean_types::init::prelude::TSyntax::from_obj(sc.attr_kind.clone().into_obj()),
-        )
-        .raw()
-        .clone();
-        let q = crate::elab::macro_arg_util::command_quot(m);
-        let decl_id = q.node(cmd_k("declId"), vec![decl_name, q.null(vec![])]);
-        let (ty, body) = match &lhs_prec {
-            Some(lp) => {
-                let ty = q.ident_pre(
-                    "Lean.TrailingParserDescr",
-                    name(&["Lean", "TrailingParserDescr"]),
-                    vec![Preresolved::decl(
+            let cat_parser_id = lean_calls::init::meta::defs::mk_ident_from(
+                &id_ref,
+                es_imports::name_append_after(cat_id.clone(), LString::new("_parser")),
+                false,
+            )
+            .raw()
+            .clone();
+            let r = es_imports::run_term_elab_m(
+                m,
+                to_parser_descr_closure(syntax_parser, cat_id.clone()),
+            )?;
+            let pr: lean_types::Prod<Syntax, lean_types::Option<Nat>> =
+                lean_types::Prod::from_obj(r);
+            let (val, lhs_prec) = (pr.fst().clone(), pr.snd().get().cloned());
+            let decl_name = sc.name.clone().unwrap_or_else(|| {
+                lean_calls::init::meta::defs::mk_ident_from(&id_ref, nm.clone(), true)
+                    .raw()
+                    .clone()
+            });
+            let q = crate::elab::macro_arg_util::command_quot(m);
+            let attr_instance = q.node(
+                term_k("attrInstance"),
+                vec![
+                    sc.attr_kind.clone(),
+                    q.node(
+                        name(&["Lean", "Parser", "Attr", "simple"]),
+                        vec![
+                            cat_parser_id,
+                            q.null(vec![crate::elab::quot::quote_nat(&prio)]),
+                        ],
+                    ),
+                ],
+            );
+            let mut attrs = sc.attrs.clone().unwrap_or_default();
+            if !attrs.is_empty() {
+                attrs.push(lean_calls::init::prelude::mk_atom(LString::new(",")));
+            }
+            attrs.push(attr_instance);
+            let vis = crate::elab::command::visibility_of_attr_kind(
+                lean_types::init::prelude::TSyntax::from_obj(sc.attr_kind.clone().into_obj()),
+            )
+            .raw()
+            .clone();
+            let q = crate::elab::macro_arg_util::command_quot(m);
+            let decl_id = q.node(cmd_k("declId"), vec![decl_name, q.null(vec![])]);
+            let (ty, body) = match &lhs_prec {
+                Some(lp) => {
+                    let ty = q.ident_pre(
+                        "Lean.TrailingParserDescr",
                         name(&["Lean", "TrailingParserDescr"]),
-                        lean_types::List::nil(),
-                    )],
-                );
-                let body = app(
-                    &q,
-                    pd_ident(&q, "trailingNode"),
-                    vec![
-                        quote_kind(&kind),
-                        crate::elab::quot::quote_nat(&prec),
-                        crate::elab::quot::quote_nat(lp),
-                        val.clone(),
-                    ],
-                );
-                (ty, body)
-            }
-            None => {
-                let n = name(&["Lean", "ParserDescr"]);
-                let ty = q.ident_pre(
-                    "Lean.ParserDescr",
-                    n.clone(),
-                    vec![
-                        Preresolved::decl(n.clone(), lean_types::List::nil()),
-                        Preresolved::namespace(n),
-                    ],
-                );
-                let body = app(
-                    &q,
-                    pd_ident(&q, "node"),
-                    vec![
-                        quote_kind(&kind),
-                        crate::elab::quot::quote_nat(&prec),
-                        val.clone(),
-                    ],
-                );
-                (ty, body)
-            }
-        };
-        let modifiers = q.node(
-            cmd_k("declModifiers"),
-            vec![
-                q.null(sc.doc.clone().into_iter().collect()),
-                q.null(vec![q.node(
-                    term_k("attributes"),
-                    vec![q.atom("@["), q.null(attrs), q.atom("]")],
-                )]),
-                q.null(vec![vis]),
-                q.null(vec![]),
-                q.null(vec![q.node(cmd_k("meta"), vec![q.atom("meta")])]),
-                q.null(vec![]),
-                q.null(vec![]),
-            ],
-        );
-        let def = q.node(
-            cmd_k("definition"),
-            vec![
-                q.atom("def"),
-                decl_id,
-                q.node(
-                    cmd_k("optDeclSig"),
-                    vec![
-                        q.null(vec![]),
-                        q.null(vec![q.node(term_k("typeSpec"), vec![q.atom(":"), ty])]),
-                    ],
-                ),
-                q.node(
-                    cmd_k("declValSimple"),
-                    vec![
-                        q.atom(":="),
-                        body,
-                        q.node(
-                            name(&["Lean", "Parser", "Termination", "suffix"]),
-                            vec![q.null(vec![]), q.null(vec![])],
-                        ),
-                        q.null(vec![]),
-                    ],
-                ),
-                q.null(vec![]),
-            ],
-        );
-        let d = q.node(cmd_k("declaration"), vec![modifiers, def]);
-        let d2 = d.clone();
-        cmd_trace(m, &name(&["Elab"]), move || {
-            crate::data::vocab::message_format::of_syntax(d2)
-        })?;
-        es_imports::with_macro_expansion(
-            m,
-            stx.clone(),
-            d.clone(),
-            es_imports::elab_command_pap(d).into_obj(),
-        )?;
-        Ok(kind)
-    })
-    }})
+                        vec![Preresolved::decl(
+                            name(&["Lean", "TrailingParserDescr"]),
+                            lean_types::List::nil(),
+                        )],
+                    );
+                    let body = app(
+                        &q,
+                        pd_ident(&q, "trailingNode"),
+                        vec![
+                            quote_kind(&kind),
+                            crate::elab::quot::quote_nat(&prec),
+                            crate::elab::quot::quote_nat(lp),
+                            val.clone(),
+                        ],
+                    );
+                    (ty, body)
+                }
+                None => {
+                    let n = name(&["Lean", "ParserDescr"]);
+                    let ty = q.ident_pre(
+                        "Lean.ParserDescr",
+                        n.clone(),
+                        vec![
+                            Preresolved::decl(n.clone(), lean_types::List::nil()),
+                            Preresolved::namespace(n),
+                        ],
+                    );
+                    let body = app(
+                        &q,
+                        pd_ident(&q, "node"),
+                        vec![
+                            quote_kind(&kind),
+                            crate::elab::quot::quote_nat(&prec),
+                            val.clone(),
+                        ],
+                    );
+                    (ty, body)
+                }
+            };
+            let modifiers = q.node(
+                cmd_k("declModifiers"),
+                vec![
+                    q.null(sc.doc.clone().into_iter().collect()),
+                    q.null(vec![q.node(
+                        term_k("attributes"),
+                        vec![q.atom("@["), q.null(attrs), q.atom("]")],
+                    )]),
+                    q.null(vec![vis]),
+                    q.null(vec![]),
+                    q.null(vec![q.node(cmd_k("meta"), vec![q.atom("meta")])]),
+                    q.null(vec![]),
+                    q.null(vec![]),
+                ],
+            );
+            let def = q.node(
+                cmd_k("definition"),
+                vec![
+                    q.atom("def"),
+                    decl_id,
+                    q.node(
+                        cmd_k("optDeclSig"),
+                        vec![
+                            q.null(vec![]),
+                            q.null(vec![q.node(term_k("typeSpec"), vec![q.atom(":"), ty])]),
+                        ],
+                    ),
+                    q.node(
+                        cmd_k("declValSimple"),
+                        vec![
+                            q.atom(":="),
+                            body,
+                            q.node(
+                                name(&["Lean", "Parser", "Termination", "suffix"]),
+                                vec![q.null(vec![]), q.null(vec![])],
+                            ),
+                            q.null(vec![]),
+                        ],
+                    ),
+                    q.null(vec![]),
+                ],
+            );
+            let d = q.node(cmd_k("declaration"), vec![modifiers, def]);
+            let d2 = d.clone();
+            cmd_trace(m, &name(&["Elab"]), move || {
+                crate::data::vocab::message_format::of_syntax(d2)
+            })?;
+            es_imports::with_macro_expansion(
+                m,
+                stx.clone(),
+                d.clone(),
+                es_imports::elab_command_pap(d).into_obj(),
+            )?;
+            Ok(kind)
+        })
+    }
 }
 
 /// Port entries of the `syntax` command.
@@ -2238,24 +2216,16 @@ mod pn_imports {
     }
 }
 
-slean_version::if_lt_4_37! {
 /// `hasConst n` at `TermElabM`, and under `withoutExporting`.
 fn has_const_term(m: &TermM<'_>, n: &Name, without_exporting: bool) -> bool {
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
     let mut env = m.inner().inner().with_state(|s| s.env().clone());
-    if without_exporting && crate::env::environment::header(&env).is_module() && env.is_exporting() {
+    if without_exporting && crate::env::environment::header(&env).is_module() && env.is_exporting()
+    {
         env = crate::env::environment::set_exporting(env, false);
     }
     crate::env::environment::contains(env, n.clone(), true)
-}
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `elabParserName? stx`: v4.37's compiled original (its port is held there).
-        fn elab_parser_name_q_v437(m: &mut TermM<'_>, stx0: Syntax) -> core::result::Result<lean_types::Option<lean_types::lean::parser::extension::ParserResolution>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabParserName_x3f"(stx0, m..6);
-    }
 }
 
 /// `elabParserName? stx`: the parser, category or alias `stx` names, with its term information.
@@ -2265,71 +2235,73 @@ pub fn elab_parser_name_q(
 ) -> Result<Option<lean_types::lean::parser::extension::ParserResolution>, Exception> {
     // Held on v4.37 (deprecated syntax and names are reported there): Rust callers reach the
     // compiled original.
-    slean_version::if_else_ge_4_37!({
-        elab_parser_name_q_v437(m, stx.clone()).map(|r| r.get().cloned())
-    } else {{
-    use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::parser::extension::{ParserResolution, ParserResolutionView as V};
-    let r = pn_imports::resolve_parser_name(m.inner_mut().inner_mut(), stx.clone())?;
-    let rs: Vec<ParserResolution> = lean_types::List::<ParserResolution>::from_obj(r)
-        .iter()
-        .cloned()
-        .collect();
-    match rs.as_slice() {
-        [] => Ok(None),
-        [n] => match n.view() {
-            V::Category { cat: cat_id } => {
-                let cat_id = cat_id.clone();
-                let env = m.inner().inner().with_state(|s| s.env().clone());
-                if let Some(cat) =
-                    crate::parser::safe::entries2::get_parser_category(env, &cat_id).get()
-                {
-                    use lean_types::lean::parser::basic::ParserCategoryApi as _;
-                    let decl = cat.decl_name().clone();
-                    if !has_const_term(m, &decl, false) && has_const_term(m, &decl, true) {
+    {
+        use lean_types::lean::core_m::StateApi as _;
+        use lean_types::lean::parser::extension::{ParserResolution, ParserResolutionView as V};
+        let r = pn_imports::resolve_parser_name(m.inner_mut().inner_mut(), stx.clone())?;
+        let rs: Vec<ParserResolution> = lean_types::List::<ParserResolution>::from_obj(r)
+            .iter()
+            .cloned()
+            .collect();
+        match rs.as_slice() {
+            [] => Ok(None),
+            [n] => match n.view() {
+                V::Category { cat: cat_id } => {
+                    let cat_id = cat_id.clone();
+                    let env = m.inner().inner().with_state(|s| s.env().clone());
+                    if let Some(cat) =
+                        crate::parser::safe::entries2::get_parser_category(env, &cat_id).get()
+                    {
+                        use lean_types::lean::parser::basic::ParserCategoryApi as _;
+                        let decl = cat.decl_name().clone();
+                        if !has_const_term(m, &decl, false) && has_const_term(m, &decl, true) {
+                            let msg = md_cat(vec![
+                                md("unknown category `"),
+                                crate::data::vocab::message::message_of_name(cat_id.clone()),
+                                md("`, must be imported publicly"),
+                            ]);
+                            pd_imports::throw_error(m, msg)?;
+                            unreachable!("throwError returned");
+                        }
+                        crate::elab::term_ops::record_extra_mod_use_from_decl(
+                            m,
+                            decl.clone(),
+                            true,
+                        )?;
+                    }
+                    add_category_info(m, stx, &cat_id)?;
+                    Ok(Some(n.clone()))
+                }
+                V::Parser { decl, .. } => {
+                    let parser = decl.clone();
+                    let env = m.inner().inner().with_state(|s| s.env().clone());
+                    if pn_imports::get_ir_phases(env, parser.clone()) == 0 {
                         let msg = md_cat(vec![
-                            md("unknown category `"),
-                            crate::data::vocab::message::message_of_name(cat_id.clone()),
-                            md("`, must be imported publicly"),
+                            md("Declaration `"),
+                            crate::data::vocab::message_format::of_const_name_port(
+                                parser.clone(),
+                                false,
+                            ),
+                            md("` must be marked or imported as `meta` to be used as parser"),
                         ]);
                         pd_imports::throw_error(m, msg)?;
                         unreachable!("throwError returned");
                     }
-                    crate::elab::term_ops::record_extra_mod_use_from_decl(m, decl.clone(), true)?;
+                    crate::elab::term_ops::record_extra_mod_use_from_decl(m, parser.clone(), true)?;
+                    add_term_info_const(m, stx, &parser)?;
+                    Ok(Some(n.clone()))
                 }
-                add_category_info(m, stx, &cat_id)?;
-                Ok(Some(n.clone()))
+                V::Alias { .. } => Ok(Some(n.clone())),
+            },
+            _ => {
+                let msg = md_cat(vec![
+                    md("ambiguous parser "),
+                    crate::data::vocab::message_format::of_syntax(stx.clone()),
+                ]);
+                throw_at_term(m, stx, msg)
             }
-            V::Parser { decl, .. } => {
-                let parser = decl.clone();
-                let env = m.inner().inner().with_state(|s| s.env().clone());
-                if pn_imports::get_ir_phases(env, parser.clone()) == 0 {
-                    let msg = md_cat(vec![
-                        md("Declaration `"),
-                        crate::data::vocab::message_format::of_const_name_port(
-                            parser.clone(),
-                            false,
-                        ),
-                        md("` must be marked or imported as `meta` to be used as parser"),
-                    ]);
-                    pd_imports::throw_error(m, msg)?;
-                    unreachable!("throwError returned");
-                }
-                crate::elab::term_ops::record_extra_mod_use_from_decl(m, parser.clone(), true)?;
-                add_term_info_const(m, stx, &parser)?;
-                Ok(Some(n.clone()))
-            }
-            V::Alias { .. } => Ok(Some(n.clone())),
-        },
-        _ => {
-            let msg = md_cat(vec![
-                md("ambiguous parser "),
-                crate::data::vocab::message_format::of_syntax(stx.clone()),
-            ]);
-            throw_at_term(m, stx, msg)
         }
     }
-    }})
 }
 
 /// `elabParserName stx`: `elabParserName?`, an error when nothing is found.

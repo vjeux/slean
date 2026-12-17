@@ -877,16 +877,15 @@ pub fn push_choice_resolution_info(
     i: usize,
 ) {
     let _ = (&m, choice_stx, i);
-    slean_version::if_ge_4_36! {
-        use lean_types::lean::elab::info_tree::types::{
-            ChoiceResolutionInfo, ChoiceResolutionInfoApi, Info, InfoApi,
-        };
-        let info = Info::of_choice_resolution_info(ChoiceResolutionInfo::mk(
-            choice_stx.clone(),
-            Nat::small(i),
-        ));
-        push_info_leaf(m, info);
-    }
+
+    use lean_types::lean::elab::info_tree::types::{
+        ChoiceResolutionInfo, ChoiceResolutionInfoApi, Info, InfoApi,
+    };
+    let info = Info::of_choice_resolution_info(ChoiceResolutionInfo::mk(
+        choice_stx.clone(),
+        Nat::small(i),
+    ));
+    push_info_leaf(m, info);
 }
 
 /// `pushInfoLeaf info` in `MetaM` (the info state is in `Core.State`).

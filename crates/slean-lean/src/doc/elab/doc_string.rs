@@ -3002,14 +3002,11 @@ pub fn gen_wrapper(
                 };
                 let prev_view = arg_spec.iter().find_map(|s| {
                     let _ = s;
-                    slean_version::if_else_ge_4_36!({
-                        match s.view() {
-                            ArgSpecView::View { name, .. } => Some(name.clone()),
-                            _ => None,
-                        }
-                    } else {
-                        None
-                    })
+
+                    match s.view() {
+                        ArgSpecView::View { name, .. } => Some(name.clone()),
+                        _ => None,
+                    }
                 });
                 if let Some(prev) = prev_view {
                     let msg = if as_view.is_some() {
@@ -3082,9 +3079,8 @@ pub fn gen_wrapper(
                 };
                 if let Some((view_ty, get)) = as_view {
                     let _ = (&view_ty, &get);
-                    slean_version::if_ge_4_36! {
-                        arg_spec.push(ArgSpec::view_(name, view_ty, get));
-                    }
+
+                    arg_spec.push(ArgSpec::view_(name, view_ty, get));
                 } else if arity(OPT_PARAM.get(), 2) {
                     let n2 = Nat::small(2);
                     let ty0 = crate::data::vocab::expr_odb::more_entries::get_arg_bang(
@@ -3330,18 +3326,14 @@ pub fn gen_wrapper_build(
                     Expr::r#const(BOOL_NAME.get().clone(), List::nil()),
                 )
             }
-            _ => slean_version::if_else_ge_4_36!({
-                match arg_spec[i].view() {
-                    ArgSpecView::View { name, r#type, get } => (
-                        Expr::r#const(get.clone(), List::nil()),
-                        name.clone(),
-                        r#type.clone(),
-                    ),
-                    _ => unreachable!(),
-                }
-            } else {
-                unreachable!()
-            }),
+            _ => match arg_spec[i].view() {
+                ArgSpecView::View { name, r#type, get } => (
+                    Expr::r#const(get.clone(), List::nil()),
+                    name.clone(),
+                    r#type.clone(),
+                ),
+                _ => unreachable!(),
+            },
         };
         let k = m.with_local_decl(name, BinderInfo::Default, ty, |m, v| {
             let mut args2 = args.clone();
@@ -4099,25 +4091,14 @@ fn expanders_for(
     }
 }
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `Linter.checkDeprecatedAt ref declName hint`: v4.37's compiled original.
-        fn check_deprecated_at_v437(m: &mut lean_types::monad::MetaM<'_>, ref0: &lean_types::init::prelude::Syntax, decl_name1: Name, hint2: lean_types::lean::linter::deprecated::DeprecationHint) -> core::result::Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_Linter_checkDeprecatedAt"(ref0, decl_name1, hint2, m..4);
-    }
-}
-
 /// v4.37's `Linter.checkDeprecatedAt name x` once `name` resolves to the constant `x`: in the
 /// `*ExpandersForUnsafe` lookups (a deprecated role, code block, directive or command) and in the
 /// `name` role (Builtin.lean); nothing up to v4.36.
 fn check_deprecated_expander(t: &mut TermM<'_>, name: &TSyntax, x: &Name) -> R<()> {
-    slean_version::if_else_ge_4_37!({{
-        use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
-        check_deprecated_at_v437(t.inner_mut(), name.raw(), x.clone(), DeprecationHint::ident())
-            .map(|_| ())
-    }} else {{
+    {
         let _ = (t, name, x);
         Ok(())
-    }})
+    }
 }
 
 /// `roleExpandersForUnsafe roleName`.

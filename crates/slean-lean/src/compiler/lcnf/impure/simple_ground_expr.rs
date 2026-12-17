@@ -91,15 +91,11 @@ pub fn add_simple_ground_decl(
     expr: SimpleGroundExpr,
 ) -> LeanEnvironment {
     let x = ext();
-    let env = slean_version::if_else_ge_4_36!({
-        if x.log_writes() {
-            crate::env::environment::panic_unlogged_write(x.clone(), &env)
-        } else {
-            env
-        }
+    let env = if x.log_writes() {
+        crate::env::environment::panic_unlogged_write(x.clone(), &env)
     } else {
         env
-    });
+    };
     let f = add_simple_ground_decl_modify(decl_name.into_obj(), expr.into_obj());
     crate::env::environment::modify_state_core(
         x.clone(),

@@ -61,11 +61,7 @@ pub fn termination_hints_ensure_none(
         DecreasingByApi as _, PartialFixpointApi as _, TerminationByApi as _,
     };
     use lean_types::lean::message::{MessageData, MessageDataApi};
-    let warn_redundant = slean_version::if_else_ge_4_35!({
-        hints.warn_if_redundant()
-    } else {
-        true
-    });
+    let warn_redundant = hints.warn_if_redundant();
     if !warn_redundant {
         return Ok(());
     }
@@ -418,26 +414,16 @@ fn mk_termination_hints(
 ) -> TerminationHints {
     use lean_types::lean::elab::pre_definition::termination_hint::TerminationHintsApi;
     let _ = warn_if_redundant;
-    slean_version::if_else_ge_4_35!({
-        TerminationHints::mk(
-            r#ref,
-            termination_by_q_q,
-            termination_by_q,
-            partial_fixpoint_q,
-            decreasing_by_q,
-            extra_params,
-            warn_if_redundant,
-        )
-    } else {
-        TerminationHints::mk(
-            r#ref,
-            termination_by_q_q,
-            termination_by_q,
-            partial_fixpoint_q,
-            decreasing_by_q,
-            extra_params,
-        )
-    })
+
+    TerminationHints::mk(
+        r#ref,
+        termination_by_q_q,
+        termination_by_q,
+        partial_fixpoint_q,
+        decreasing_by_q,
+        extra_params,
+        warn_if_redundant,
+    )
 }
 
 /// `TerminationHints.none`: no hints (`Inhabited`'s default as well).

@@ -141,7 +141,7 @@ fn kv_find<'a>(m: &'a KVMap, k: &Name) -> Option<&'a DataValue> {
 /// one, its position (so that structurally equal calls from different places stay distinct).
 pub fn mk_rec_app_with_syntax(e: Expr, stx: Syntax) -> Expr {
     // version-diff 4.35..4.36 (V4_36): v4.36 stores the syntax detached from the input string.
-    let stx = slean_version::if_else_ge_4_36!({ detach_syntax(&stx) } else { stx });
+    let stx = detach_syntax(&stx);
     let pos = syntax_pos(&stx);
     let m = kv_insert(
         &KVMap::mk(List::nil()),

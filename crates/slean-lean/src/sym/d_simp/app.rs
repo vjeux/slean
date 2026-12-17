@@ -25,15 +25,7 @@ pub fn dsimp_app_args(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
     }
     let f = e.get_app_fn().clone();
     // v4.37 first replaces an assigned metavariable head (spec 036 FR4).
-    slean_version::if_ge_4_37! {
-        if matches!(f.view(), lean_types::lean::expr::ExprView::Mvar { .. }) {
-            if let Some(e2) =
-                crate::sym::v437::instantiate_assigned_mvar_head_s_q(sym(d), e.clone())?.get()
-            {
-                return Ok(DResult::step(e2.clone(), false));
-            }
-        }
-    }
+
     let info = get_proof_inst_info_of_expr_q(sym(d), &f)?;
     let args_info: Option<LArray<ProofInstArgInfo>> = info.get().map(|i| i.args_info().clone());
     go(d, &args_info, num_args, &e)
@@ -58,8 +50,7 @@ fn go(
     let (f, a) = (f.clone(), a.clone());
     let fr = go(d, args_info, i - 1, &f)?;
     // `Config.instances` exists from v4.34 (DSimp is held on v4.33, spec 036).
-    let simp_in_instances =
-        slean_version::if_else_ge_4_34!({ get_config(d)?.instances() } else { false });
+    let simp_in_instances = get_config(d)?.instances();
     let skip = match args_info {
         Some(ai) => match ai.get(i - 1) {
             Some(info) => info.is_proof() || (info.is_instance() && !simp_in_instances),

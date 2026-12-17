@@ -275,16 +275,11 @@ lean_obj::import! {
     fn monad_cache_t_inst_monad_except_of(inst1: Obj, inst2: Obj, inst3: Obj, always: Obj) -> Obj =
         "l_Lean_MonadCacheT_instMonadExceptOf___redArg";
 }
-slean_version::if_ge_4_35! {
-    lean_obj::import! {
-        fn inst_monad_except_of_eio() -> Obj = "l_instMonadExceptOfEIO___redArg"();
-    }
+
+lean_obj::import! {
+    fn inst_monad_except_of_eio() -> Obj = "l_instMonadExceptOfEIO___redArg"();
 }
-slean_version::if_lt_4_35! {
-    lean_obj::import! {
-        fn inst_monad_except_of_eio() -> Obj = "l_instMonadExceptOfEIO"(_);
-    }
-}
+
 lean_obj::import! {
     pap fn io_mono_nanos_now_pap() -> Closure = "l_IO_monoNanosNow___boxed" / 1;
     pap fn io_get_num_heartbeats_pap() -> Closure = "l_IO_getNumHeartbeats___boxed" / 1;

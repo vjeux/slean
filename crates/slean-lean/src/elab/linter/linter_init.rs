@@ -31,11 +31,9 @@ pub fn init_fn_add_def_prop_linter() -> Result<(), IoError> {
     add(crate::elab::linter::constants::def_prop_linter())
 }
 
-slean_version::if_ge_4_34! {
-    /// `builtin_initialize addLinter internalModuleLinter` (src/Lean/Linter/InternalModule.lean).
-    pub fn init_fn_add_internal_module_linter() -> Result<(), IoError> {
-        add(crate::elab::linter::constants::internal_module_linter())
-    }
+/// `builtin_initialize addLinter internalModuleLinter` (src/Lean/Linter/InternalModule.lean).
+pub fn init_fn_add_internal_module_linter() -> Result<(), IoError> {
+    add(crate::elab::linter::constants::internal_module_linter())
 }
 
 /// `builtin_initialize addLinter missingDocs` (src/Lean/Linter/MissingDocs.lean).

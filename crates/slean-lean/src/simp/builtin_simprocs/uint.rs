@@ -233,7 +233,7 @@ pub(super) fn reduce_mod(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<TransformStep
         |a, b| if b == 0 { a } else { a % b },
     )
 }
-slean_version::if_ge_4_36! {
+
 pub(super) fn reduce_and(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<TransformStep> {
     reduce_bin(m, ty, e, N_HAND.get(), |a, b| a & b)
 }
@@ -260,7 +260,7 @@ pub(super) fn reduce_not(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<TransformStep
     };
     Ok(TransformStep::done(ty.to_expr(!n & ty.mask())))
 }
-}
+
 pub(super) fn reduce_lt(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<Step> {
     reduce_bin_pred(m, ty, e, N_LT.get(), 4, |a, b| a < b)
 }
@@ -352,62 +352,62 @@ pub mod exports {
     }
     // v4.36 added the bitwise and shift simprocs (`reduceAnd` … `reduceNot`, UInt.lean): none
     // before it (spec 036 FR5).
-    slean_version::if_ge_4_36! {
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt8.reduceAnd",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:104",
-            keys = "c:HAnd.hAnd:6 c:UInt8:0 c:UInt8:0 c:UInt8:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint8_reduce_and(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_and(m, UINT8, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt8.reduceOr",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:104",
-            keys = "c:HOr.hOr:6 c:UInt8:0 c:UInt8:0 c:UInt8:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint8_reduce_or(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_or(m, UINT8, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt8.reduceXor",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:104",
-            keys = "c:HXor.hXor:6 c:UInt8:0 c:UInt8:0 c:UInt8:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint8_reduce_xor(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_xor(m, UINT8, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt8.reduceShiftLeft",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:104",
-            keys = "c:HShiftLeft.hShiftLeft:6 * * c:UInt8:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint8_reduce_shift_left(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_shift_left(m, UINT8, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt8.reduceShiftRight",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:104",
-            keys = "c:HShiftRight.hShiftRight:6 * * c:UInt8:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint8_reduce_shift_right(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_shift_right(m, UINT8, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt8.reduceNot",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:104",
-            keys = "c:Complement.complement:3 c:UInt8:0 * *",
-            sets = "simp seval"
-        )]
-        pub fn uint8_reduce_not(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
-            super::reduce_not(m, UINT8, &e)
-        }
+
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt8.reduceAnd",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:104",
+        keys = "c:HAnd.hAnd:6 c:UInt8:0 c:UInt8:0 c:UInt8:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint8_reduce_and(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_and(m, UINT8, e)
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt8.reduceOr",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:104",
+        keys = "c:HOr.hOr:6 c:UInt8:0 c:UInt8:0 c:UInt8:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint8_reduce_or(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_or(m, UINT8, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt8.reduceXor",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:104",
+        keys = "c:HXor.hXor:6 c:UInt8:0 c:UInt8:0 c:UInt8:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint8_reduce_xor(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_xor(m, UINT8, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt8.reduceShiftLeft",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:104",
+        keys = "c:HShiftLeft.hShiftLeft:6 * * c:UInt8:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint8_reduce_shift_left(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_shift_left(m, UINT8, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt8.reduceShiftRight",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:104",
+        keys = "c:HShiftRight.hShiftRight:6 * * c:UInt8:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint8_reduce_shift_right(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_shift_right(m, UINT8, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt8.reduceNot",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:104",
+        keys = "c:Complement.complement:3 c:UInt8:0 * *",
+        sets = "simp seval"
+    )]
+    pub fn uint8_reduce_not(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        super::reduce_not(m, UINT8, &e)
+    }
+
     #[lean_obj::builtin_simproc(
         decl = "UInt8.reduceLT",
         lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:104",
@@ -518,62 +518,62 @@ pub mod exports {
     }
     // v4.36 added the bitwise and shift simprocs (`reduceAnd` … `reduceNot`, UInt.lean): none
     // before it (spec 036 FR5).
-    slean_version::if_ge_4_36! {
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt16.reduceAnd",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:106",
-            keys = "c:HAnd.hAnd:6 c:UInt16:0 c:UInt16:0 c:UInt16:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint16_reduce_and(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_and(m, UINT16, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt16.reduceOr",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:106",
-            keys = "c:HOr.hOr:6 c:UInt16:0 c:UInt16:0 c:UInt16:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint16_reduce_or(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_or(m, UINT16, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt16.reduceXor",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:106",
-            keys = "c:HXor.hXor:6 c:UInt16:0 c:UInt16:0 c:UInt16:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint16_reduce_xor(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_xor(m, UINT16, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt16.reduceShiftLeft",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:106",
-            keys = "c:HShiftLeft.hShiftLeft:6 * * c:UInt16:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint16_reduce_shift_left(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_shift_left(m, UINT16, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt16.reduceShiftRight",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:106",
-            keys = "c:HShiftRight.hShiftRight:6 * * c:UInt16:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint16_reduce_shift_right(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_shift_right(m, UINT16, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt16.reduceNot",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:106",
-            keys = "c:Complement.complement:3 c:UInt16:0 * *",
-            sets = "simp seval"
-        )]
-        pub fn uint16_reduce_not(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
-            super::reduce_not(m, UINT16, &e)
-        }
+
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt16.reduceAnd",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:106",
+        keys = "c:HAnd.hAnd:6 c:UInt16:0 c:UInt16:0 c:UInt16:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint16_reduce_and(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_and(m, UINT16, e)
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt16.reduceOr",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:106",
+        keys = "c:HOr.hOr:6 c:UInt16:0 c:UInt16:0 c:UInt16:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint16_reduce_or(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_or(m, UINT16, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt16.reduceXor",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:106",
+        keys = "c:HXor.hXor:6 c:UInt16:0 c:UInt16:0 c:UInt16:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint16_reduce_xor(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_xor(m, UINT16, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt16.reduceShiftLeft",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:106",
+        keys = "c:HShiftLeft.hShiftLeft:6 * * c:UInt16:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint16_reduce_shift_left(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_shift_left(m, UINT16, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt16.reduceShiftRight",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:106",
+        keys = "c:HShiftRight.hShiftRight:6 * * c:UInt16:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint16_reduce_shift_right(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_shift_right(m, UINT16, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt16.reduceNot",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:106",
+        keys = "c:Complement.complement:3 c:UInt16:0 * *",
+        sets = "simp seval"
+    )]
+    pub fn uint16_reduce_not(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        super::reduce_not(m, UINT16, &e)
+    }
+
     #[lean_obj::builtin_simproc(
         decl = "UInt16.reduceLT",
         lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:106",
@@ -684,62 +684,62 @@ pub mod exports {
     }
     // v4.36 added the bitwise and shift simprocs (`reduceAnd` … `reduceNot`, UInt.lean): none
     // before it (spec 036 FR5).
-    slean_version::if_ge_4_36! {
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt32.reduceAnd",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:108",
-            keys = "c:HAnd.hAnd:6 c:UInt32:0 c:UInt32:0 c:UInt32:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint32_reduce_and(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_and(m, UINT32, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt32.reduceOr",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:108",
-            keys = "c:HOr.hOr:6 c:UInt32:0 c:UInt32:0 c:UInt32:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint32_reduce_or(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_or(m, UINT32, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt32.reduceXor",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:108",
-            keys = "c:HXor.hXor:6 c:UInt32:0 c:UInt32:0 c:UInt32:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint32_reduce_xor(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_xor(m, UINT32, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt32.reduceShiftLeft",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:108",
-            keys = "c:HShiftLeft.hShiftLeft:6 * * c:UInt32:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint32_reduce_shift_left(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_shift_left(m, UINT32, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt32.reduceShiftRight",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:108",
-            keys = "c:HShiftRight.hShiftRight:6 * * c:UInt32:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint32_reduce_shift_right(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_shift_right(m, UINT32, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt32.reduceNot",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:108",
-            keys = "c:Complement.complement:3 c:UInt32:0 * *",
-            sets = "simp seval"
-        )]
-        pub fn uint32_reduce_not(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
-            super::reduce_not(m, UINT32, &e)
-        }
+
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt32.reduceAnd",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:108",
+        keys = "c:HAnd.hAnd:6 c:UInt32:0 c:UInt32:0 c:UInt32:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint32_reduce_and(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_and(m, UINT32, e)
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt32.reduceOr",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:108",
+        keys = "c:HOr.hOr:6 c:UInt32:0 c:UInt32:0 c:UInt32:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint32_reduce_or(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_or(m, UINT32, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt32.reduceXor",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:108",
+        keys = "c:HXor.hXor:6 c:UInt32:0 c:UInt32:0 c:UInt32:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint32_reduce_xor(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_xor(m, UINT32, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt32.reduceShiftLeft",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:108",
+        keys = "c:HShiftLeft.hShiftLeft:6 * * c:UInt32:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint32_reduce_shift_left(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_shift_left(m, UINT32, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt32.reduceShiftRight",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:108",
+        keys = "c:HShiftRight.hShiftRight:6 * * c:UInt32:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint32_reduce_shift_right(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_shift_right(m, UINT32, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt32.reduceNot",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:108",
+        keys = "c:Complement.complement:3 c:UInt32:0 * *",
+        sets = "simp seval"
+    )]
+    pub fn uint32_reduce_not(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        super::reduce_not(m, UINT32, &e)
+    }
+
     #[lean_obj::builtin_simproc(
         decl = "UInt32.reduceLT",
         lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:108",
@@ -850,62 +850,62 @@ pub mod exports {
     }
     // v4.36 added the bitwise and shift simprocs (`reduceAnd` … `reduceNot`, UInt.lean): none
     // before it (spec 036 FR5).
-    slean_version::if_ge_4_36! {
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt64.reduceAnd",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:110",
-            keys = "c:HAnd.hAnd:6 c:UInt64:0 c:UInt64:0 c:UInt64:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint64_reduce_and(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_and(m, UINT64, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt64.reduceOr",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:110",
-            keys = "c:HOr.hOr:6 c:UInt64:0 c:UInt64:0 c:UInt64:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint64_reduce_or(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_or(m, UINT64, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt64.reduceXor",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:110",
-            keys = "c:HXor.hXor:6 c:UInt64:0 c:UInt64:0 c:UInt64:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint64_reduce_xor(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_xor(m, UINT64, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt64.reduceShiftLeft",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:110",
-            keys = "c:HShiftLeft.hShiftLeft:6 * * c:UInt64:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint64_reduce_shift_left(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_shift_left(m, UINT64, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt64.reduceShiftRight",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:110",
-            keys = "c:HShiftRight.hShiftRight:6 * * c:UInt64:0 * * *",
-            sets = "simp seval"
-        )]
-        pub fn uint64_reduce_shift_right(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-            super::reduce_shift_right(m, UINT64, e)
-        }
-        #[lean_obj::builtin_dsimproc(
-            decl = "UInt64.reduceNot",
-            lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:110",
-            keys = "c:Complement.complement:3 c:UInt64:0 * *",
-            sets = "simp seval"
-        )]
-        pub fn uint64_reduce_not(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
-            super::reduce_not(m, UINT64, &e)
-        }
+
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt64.reduceAnd",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:110",
+        keys = "c:HAnd.hAnd:6 c:UInt64:0 c:UInt64:0 c:UInt64:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint64_reduce_and(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_and(m, UINT64, e)
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt64.reduceOr",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:110",
+        keys = "c:HOr.hOr:6 c:UInt64:0 c:UInt64:0 c:UInt64:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint64_reduce_or(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_or(m, UINT64, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt64.reduceXor",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:110",
+        keys = "c:HXor.hXor:6 c:UInt64:0 c:UInt64:0 c:UInt64:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint64_reduce_xor(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_xor(m, UINT64, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt64.reduceShiftLeft",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:110",
+        keys = "c:HShiftLeft.hShiftLeft:6 * * c:UInt64:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint64_reduce_shift_left(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_shift_left(m, UINT64, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt64.reduceShiftRight",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:110",
+        keys = "c:HShiftRight.hShiftRight:6 * * c:UInt64:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn uint64_reduce_shift_right(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_shift_right(m, UINT64, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "UInt64.reduceNot",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:110",
+        keys = "c:Complement.complement:3 c:UInt64:0 * *",
+        sets = "simp seval"
+    )]
+    pub fn uint64_reduce_not(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        super::reduce_not(m, UINT64, &e)
+    }
+
     #[lean_obj::builtin_simproc(
         decl = "UInt64.reduceLT",
         lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean:110",

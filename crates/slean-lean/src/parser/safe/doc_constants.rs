@@ -223,7 +223,9 @@ static ARG_NAMED: LeanLazy<Parser> = LeanLazy::new(|| {
         &n("Arg.named"),
         &seq(&[
             sym("("),
-            crate::lean_globals::lean::parser::extra::IDENT.get().clone(),
+            crate::lean_globals::lean::parser::extra::IDENT
+                .get()
+                .clone(),
             sym(" := "),
             crate::lean_globals::lean::doc_string::syntax::ARG_VAL
                 .get()
@@ -248,7 +250,9 @@ static ARG_NAMED_NO_PAREN: LeanLazy<Parser> = LeanLazy::new(|| {
         &s("named_no_paren"),
         &n("Arg.named_no_paren"),
         &seq(&[
-            crate::lean_globals::lean::parser::extra::IDENT.get().clone(),
+            crate::lean_globals::lean::parser::extra::IDENT
+                .get()
+                .clone(),
             sym(" := "),
             crate::lean_globals::lean::doc_string::syntax::ARG_VAL
                 .get()
@@ -271,7 +275,12 @@ static ARG_FLAG_ON: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("flag_on"),
         &n("Arg.flag_on"),
-        &seq(&[sym("+"), crate::lean_globals::lean::parser::extra::IDENT.get().clone()]),
+        &seq(&[
+            sym("+"),
+            crate::lean_globals::lean::parser::extra::IDENT
+                .get()
+                .clone(),
+        ]),
         false,
     )
 });
@@ -289,7 +298,12 @@ static ARG_FLAG_OFF: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("flag_off"),
         &n("Arg.flag_off"),
-        &seq(&[sym("-"), crate::lean_globals::lean::parser::extra::IDENT.get().clone()]),
+        &seq(&[
+            sym("-"),
+            crate::lean_globals::lean::parser::extra::IDENT
+                .get()
+                .clone(),
+        ]),
         false,
     )
 });

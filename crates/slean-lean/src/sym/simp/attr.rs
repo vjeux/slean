@@ -58,14 +58,10 @@ pub fn add_sym_simp_decl(
             .call(m, vec![unfold.clone().into_obj()])
             .map_err(Exception::from_obj)?;
         let thm = mk_theorem_from_decl(m, &unfold)?;
-        let thm = slean_version::if_else_ge_4_36!({
-            {
-                use lean_types::lean::meta::sym::simp::theorems::TheoremApi;
-                thm.with_fallback(true)
-            }
-        } else {
-            thm
-        });
+        let thm = {
+            use lean_types::lean::meta::sym::simp::theorems::TheoremApi;
+            thm.with_fallback(true)
+        };
         add_theorem(m, ext, thm, attr_kind)?;
     }
     Ok(())
@@ -111,12 +107,11 @@ lean_obj::import! {
     pap fn validate_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__1___boxed" / 6;
 }
 // spec 036 FR4: `mkSymSimpAttr._lam_2` was added in v4.34 (`slean-sym` exports 0 modules on <= v4.35).
-slean_version::if_ge_4_34! {
-    lean_obj::import! {
-        /// `mkSymSimpAttr._lam_2`: the attribute's `add`.
-        pap fn add_pap(x: Obj, ext: Obj, validate: Obj) -> lean_obj::closure::Closure =
-            "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__2___boxed" / 9;
-    }
+
+lean_obj::import! {
+    /// `mkSymSimpAttr._lam_2`: the attribute's `add`.
+    pap fn add_pap(x: Obj, ext: Obj, validate: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__2___boxed" / 9;
 }
 
 /// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
@@ -189,11 +184,7 @@ pub fn mk_sym_simp_attr(
     .u8(0, 1)
     .finish();
     let _ = &ext;
-    let add = slean_version::if_else_ge_4_34!({
-        add_pap(Obj::boxed(1), ext, validate_pap().into_obj()).into_obj()
-    } else {
-        Obj::boxed(0)
-    });
+    let add = add_pap(Obj::boxed(1), ext, validate_pap().into_obj()).into_obj();
     let attr = Obj::new_ctor(0, [core, add, erase_pap().into_obj()], 0).finish();
     crate::env::attributes::register_builtin_attribute(Value::from_obj(attr))
 }

@@ -171,11 +171,9 @@ fn mk_congr_thm(
     let Some(thm) = thm.get().cloned() else {
         return throw_error(
             m,
-            calls::string_to_message_data(slean_version::if_else_ge_4_36!({
-                "`congr` conv tactic failed to create congruence theorem"
-            } else {
-                "'congr' conv tactic failed to create congruence theorem"
-            })),
+            calls::string_to_message_data(
+                "`congr` conv tactic failed to create congruence theorem",
+            ),
         );
     };
     let arg_kinds: Vec<CongrArgKind> = thm
@@ -244,11 +242,9 @@ fn mk_congr_thm(
         if arg_kinds.is_empty() {
             return throw_error(
                 m,
-                calls::string_to_message_data(slean_version::if_else_ge_4_36!({
-                    "`congr` conv tactic failed to create congruence theorem"
-                } else {
-                    "'congr' conv tactic failed to create congruence theorem"
-                })),
+                calls::string_to_message_data(
+                    "`congr` conv tactic failed to create congruence theorem",
+                ),
             );
         }
         let rest = &args[arity(&fun_info).min(args.len())..];
@@ -322,11 +318,7 @@ pub fn congr(
             return Ok(out);
         }
         let msg = m!(
-            slean_version::if_else_ge_4_36!({
-                "invalid `congr` conv tactic, application or implication expected"
-            } else {
-                "invalid 'congr' conv tactic, application or implication expected"
-            }),
+            "invalid `congr` conv tactic, application or implication expected",
             indent_expr(&lhs)
         );
         throw_error(m, msg)
@@ -355,11 +347,7 @@ pub fn congr_fun_n(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
         let lhs = crate::data::vocab::expr2::cleanup_annotations(lhs);
         if !matches!(lhs.view(), ExprView::App { .. }) {
             let msg = m!(
-                slean_version::if_else_ge_4_36!({
-                    "invalid `arg 0` conv tactic, application expected"
-                } else {
-                    "invalid 'arg 0' conv tactic, application expected"
-                }),
+                "invalid `arg 0` conv tactic, application expected",
                 indent_expr(&lhs)
             );
             return throw_error(m, msg);
@@ -729,11 +717,7 @@ pub fn eval_fun(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
         let lhs = crate::data::vocab::expr2::cleanup_annotations(lhs);
         let ExprView::App { r#fn, arg } = lhs.view() else {
             let msg = m!(
-                slean_version::if_else_ge_4_36!({
-                    "invalid `fun` conv tactic, application expected"
-                } else {
-                    "invalid 'fun' conv tactic, application expected"
-                }),
+                "invalid `fun` conv tactic, application expected",
                 indent_expr(&lhs)
             );
             return throw_error(m, msg);
@@ -853,11 +837,7 @@ fn ext_core(m: &mut MetaM<'_>, mvar_id: &MVarId, user_name: Option<Name>) -> Met
         let lhs_type = m.with_transparency(TransparencyMode::Default, |m| m.whnf(lt))?;
         if !matches!(lhs_type.view(), ExprView::ForallE { .. }) {
             let msg = m!(
-                slean_version::if_else_ge_4_36!({
-                    "invalid `ext` conv tactic, function or arrow expected"
-                } else {
-                    "invalid 'ext' conv tactic, function or arrow expected"
-                }),
+                "invalid `ext` conv tactic, function or arrow expected",
                 crate::core::rt::message::indent_d(m!(lhs.clone(), " : ", lhs_type.clone()))
             );
             return throw_error(m, msg);

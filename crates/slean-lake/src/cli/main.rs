@@ -3756,56 +3756,52 @@ fn repr_lake_install(x: Obj) -> Obj {
 // Compiled Lake functions whose v4.37 versions take one more argument: `runComparator` and
 // `runCheck` a `json` flag (`opts.outFormat matches .json`), the cache services
 // `hasPackageScopes` (default `true`). The wrappers keep the call sites version-neutral.
-slean_version::if_lt_4_37! {
-    lean_obj::import! {
-        /// `Lake.Check.runComparator` (IO UInt32)
-        fn check_run_comparator_c(config: &Obj, challenge: Obj, solution: Obj, paranoid: bool, no_sandbox: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runComparator";
-        /// `Lake.Check.runCheck` (IO UInt32)
-        fn check_run_check_c(from_export: Obj, paranoid: bool, no_sandbox: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runCheck";
-        /// `Lake.CacheService.uploadService key artifactEndpoint revisionEndpoint`
-        fn cache_upload_service_c(key: LString, art: LString, rev: LString) -> Obj = "l_Lake_CacheService_uploadService";
-        /// `Lake.CacheService.downloadService artifactEndpoint revisionEndpoint service?`
-        fn cache_download_service_c(art: LString, rev: LString, service: Obj) -> Obj = "l_Lake_CacheService_downloadService";
-        /// `Lake.CacheService.downloadArtsService artifactEndpoint service?`
-        fn cache_download_arts_service_c(art: LString, service: Obj) -> Obj = "l_Lake_CacheService_downloadArtsService";
-    }
-    #[allow(clippy::too_many_arguments)]
-    fn check_run_comparator(config: &Obj, challenge: Obj, solution: Obj, paranoid: bool, no_sandbox: bool, _json: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> {
-        check_run_comparator_c(config, challenge, solution, paranoid, no_sandbox, lean, lake, ws_dir)
-    }
-    fn check_run_check(from_export: Obj, paranoid: bool, no_sandbox: bool, _json: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> {
-        check_run_check_c(from_export, paranoid, no_sandbox, lean, lake, ws_dir)
-    }
-    fn cache_upload_service(key: LString, art: LString, rev: LString) -> Obj {
-        cache_upload_service_c(key, art, rev)
-    }
-    fn cache_download_service(art: LString, rev: LString, service: Obj) -> Obj {
-        cache_download_service_c(art, rev, service)
-    }
-    fn cache_download_arts_service(art: LString, service: Obj) -> Obj {
-        cache_download_arts_service_c(art, service)
-    }
+
+lean_obj::import! {
+    /// `Lake.Check.runComparator` (IO UInt32)
+    fn check_run_comparator_c(config: &Obj, challenge: Obj, solution: Obj, paranoid: bool, no_sandbox: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runComparator";
+    /// `Lake.Check.runCheck` (IO UInt32)
+    fn check_run_check_c(from_export: Obj, paranoid: bool, no_sandbox: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runCheck";
+    /// `Lake.CacheService.uploadService key artifactEndpoint revisionEndpoint`
+    fn cache_upload_service_c(key: LString, art: LString, rev: LString) -> Obj = "l_Lake_CacheService_uploadService";
+    /// `Lake.CacheService.downloadService artifactEndpoint revisionEndpoint service?`
+    fn cache_download_service_c(art: LString, rev: LString, service: Obj) -> Obj = "l_Lake_CacheService_downloadService";
+    /// `Lake.CacheService.downloadArtsService artifactEndpoint service?`
+    fn cache_download_arts_service_c(art: LString, service: Obj) -> Obj = "l_Lake_CacheService_downloadArtsService";
 }
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `Lake.Check.runComparator` (IO UInt32), v4.37: with `json`.
-        fn check_run_comparator(config: &Obj, challenge: Obj, solution: Obj, paranoid: bool, no_sandbox: bool, json: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runComparator";
-        /// `Lake.Check.runCheck` (IO UInt32), v4.37: with `json`.
-        fn check_run_check(from_export: Obj, paranoid: bool, no_sandbox: bool, json: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runCheck";
-        /// `Lake.CacheService.uploadService key artifactEndpoint revisionEndpoint hasPackageScopes`
-        fn cache_upload_service_c(key: LString, art: LString, rev: LString, scopes: bool) -> Obj = "l_Lake_CacheService_uploadService";
-        /// `Lake.CacheService.downloadService artifactEndpoint revisionEndpoint name? hasPackageScopes`
-        fn cache_download_service_c(art: LString, rev: LString, service: Obj, scopes: bool) -> Obj = "l_Lake_CacheService_downloadService";
-        /// `Lake.CacheService.downloadArtsService artifactEndpoint name? hasPackageScopes`
-        fn cache_download_arts_service_c(art: LString, service: Obj, scopes: bool) -> Obj = "l_Lake_CacheService_downloadArtsService";
-    }
-    fn cache_upload_service(key: LString, art: LString, rev: LString) -> Obj {
-        cache_upload_service_c(key, art, rev, true)
-    }
-    fn cache_download_service(art: LString, rev: LString, service: Obj) -> Obj {
-        cache_download_service_c(art, rev, service, true)
-    }
-    fn cache_download_arts_service(art: LString, service: Obj) -> Obj {
-        cache_download_arts_service_c(art, service, true)
-    }
+#[allow(clippy::too_many_arguments)]
+fn check_run_comparator(
+    config: &Obj,
+    challenge: Obj,
+    solution: Obj,
+    paranoid: bool,
+    no_sandbox: bool,
+    _json: bool,
+    lean: Obj,
+    lake: &Obj,
+    ws_dir: FilePath,
+) -> Result<u32, IoError> {
+    check_run_comparator_c(
+        config, challenge, solution, paranoid, no_sandbox, lean, lake, ws_dir,
+    )
+}
+fn check_run_check(
+    from_export: Obj,
+    paranoid: bool,
+    no_sandbox: bool,
+    _json: bool,
+    lean: Obj,
+    lake: &Obj,
+    ws_dir: FilePath,
+) -> Result<u32, IoError> {
+    check_run_check_c(from_export, paranoid, no_sandbox, lean, lake, ws_dir)
+}
+fn cache_upload_service(key: LString, art: LString, rev: LString) -> Obj {
+    cache_upload_service_c(key, art, rev)
+}
+fn cache_download_service(art: LString, rev: LString, service: Obj) -> Obj {
+    cache_download_service_c(art, rev, service)
+}
+fn cache_download_arts_service(art: LString, service: Obj) -> Obj {
+    cache_download_arts_service_c(art, service)
 }

@@ -1175,23 +1175,13 @@ lean_obj::import! {
 
 // spec 036 FR4: Lean 4.35 split `___redArg` on `ReaderT.instMonad{Functor,Lift}` and
 // `EStateM.instMonad`; on <= v4.34 their compiled lambdas have no `___redArg` segment.
-slean_version::if_ge_4_35! {
-    lean_obj::import! {
-        pap fn p_reader_monad_map() -> lean_obj::closure::Closure = "l_ReaderT_instMonadFunctor___redArg___lam__0" / 4;
-        pap fn p_reader_monad_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
-        pap fn p_estate_map_const() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__0" / 5;
-        pap fn p_estate_seq() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__1" / 5;
-        pap fn p_estate_seq_left() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__2" / 5;
-    }
-}
-slean_version::if_lt_4_35! {
-    lean_obj::import! {
-        pap fn p_reader_monad_map() -> lean_obj::closure::Closure = "l_ReaderT_instMonadFunctor___lam__0" / 4;
-        pap fn p_reader_monad_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___lam__0___boxed" / 3;
-        pap fn p_estate_map_const() -> lean_obj::closure::Closure = "l_EStateM_instMonad___lam__0" / 5;
-        pap fn p_estate_seq() -> lean_obj::closure::Closure = "l_EStateM_instMonad___lam__1" / 5;
-        pap fn p_estate_seq_left() -> lean_obj::closure::Closure = "l_EStateM_instMonad___lam__2" / 5;
-    }
+
+lean_obj::import! {
+    pap fn p_reader_monad_map() -> lean_obj::closure::Closure = "l_ReaderT_instMonadFunctor___redArg___lam__0" / 4;
+    pap fn p_reader_monad_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+    pap fn p_estate_map_const() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__0" / 5;
+    pap fn p_estate_seq() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__1" / 5;
+    pap fn p_estate_seq_left() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__2" / 5;
 }
 
 /// An erased argument (`◾`).

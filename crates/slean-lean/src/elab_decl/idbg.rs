@@ -513,45 +513,43 @@ pub fn elab_do_idbg(
     stx: TSyntax,
     dec: lean_types::lean::elab::r#do::basic::DoElemCont,
 ) -> R<Expr> {
-    slean_version::if_else_ge_4_35!({
-        {
-            use lean_types::lean::elab::r#do::basic::ContextApi as DoContextApi;
-            let raw = Syntax::from_obj(stx.clone().into_obj());
-            if !is_of_kind(&raw, PARSER_TERM_DO_IDBG.get()) {
-                return throw_unsupported_syntax();
-            }
-            let tk = arg(&raw, 0);
-            let e = arg(&raw, 1);
-            let result_type = m.ctx().do_block_result_type().clone();
-            let m_ty = crate::elab_decl::do_::basic::mk_monad_app(m, result_type)?;
-            let dec = crate::elab_decl::do_::basic::do_elem_cont_ensure_unit_at(m, dec, &tk)?;
-            let (e2, raw2) = (e.clone(), raw.clone());
-            let (k, _scope_k) =
-                crate::elab::scoped::scoped_monadic_fn::<lean_types::monad::DoElabFamily>(
-                    1,
-                    move |m, args| {
-                        let body = TSyntax::from_obj(args.into_iter().next().expect("the body"));
-                        elab_idbg_core(
-                            m.inner_mut(),
-                            e2.clone(),
-                            body,
-                            raw2.clone(),
-                            LOption::some(m_ty.clone()),
-                        )
+    {
+        use lean_types::lean::elab::r#do::basic::ContextApi as DoContextApi;
+        let raw = Syntax::from_obj(stx.clone().into_obj());
+        if !is_of_kind(&raw, PARSER_TERM_DO_IDBG.get()) {
+            return throw_unsupported_syntax();
+        }
+        let tk = arg(&raw, 0);
+        let e = arg(&raw, 1);
+        let result_type = m.ctx().do_block_result_type().clone();
+        let m_ty = crate::elab_decl::do_::basic::mk_monad_app(m, result_type)?;
+        let dec = crate::elab_decl::do_::basic::do_elem_cont_ensure_unit_at(m, dec, &tk)?;
+        let (e2, raw2) = (e.clone(), raw.clone());
+        let (k, _scope_k) = crate::elab::scoped::scoped_monadic_fn::<lean_types::monad::DoElabFamily>(
+            1,
+            move |m, args| {
+                let body = TSyntax::from_obj(args.into_iter().next().expect("the body"));
+                elab_idbg_core(
+                    m.inner_mut(),
+                    e2.clone(),
+                    body,
+                    raw2.clone(),
+                    LOption::some(m_ty.clone()),
+                )
+                .map(Value::into_obj)
+                .map_err(|e| e.into_obj())
+            },
+        );
+        let (continue_with_unit, _scope_continue_with_unit) =
+            crate::elab::scoped::scoped_monadic_fn::<lean_types::monad::DoElabFamily>(
+                0,
+                move |m, _| {
+                    crate::elab_decl::do_::basic::do_elem_cont_continue_with_unit(m, dec.clone())
                         .map(Value::into_obj)
                         .map_err(|e| e.into_obj())
-                    },
-                );
-            let (continue_with_unit, _scope_continue_with_unit) =
-                crate::elab::scoped::scoped_monadic_fn::<lean_types::monad::DoElabFamily>(
-                    0,
-                    move |m, _| {
-                        crate::elab_decl::do_::basic::do_elem_cont_continue_with_unit(m, dec.clone())
-                            .map(Value::into_obj)
-                            .map_err(|e| e.into_obj())
-                    },
-                );
-            let r = lean_calls::lean::elab::r#do::basic::do_elab_to_syntax::<Expr>(
+                },
+            );
+        let r = lean_calls::lean::elab::r#do::basic::do_elab_to_syntax::<Expr>(
                 m,
                 crate::data::vocab::message::message_of_format(
                     <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
@@ -562,14 +560,8 @@ pub fn elab_do_idbg(
                 k.into_obj(),
                 &Syntax::missing(),
             )?;
-            Ok(r)
-        }
-    } else {
-        {
-            let _ = (m, stx, dec);
-            throw_unsupported_syntax()
-        }
-    })
+        Ok(r)
+    }
 }
 
 /// `elabIdbgCore e body ref expectedType?`: `e` elaborated under `toString ∘ repr` and abstracted
@@ -1282,14 +1274,10 @@ fn idbg_run_core(
         crate::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
             .get()
             .clone(),
-        slean_version::if_else_ge_4_36!({
-            crate::lean_globals::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
-                .get()
-                .clone()
-                .into_obj()
-        } else {
-            Obj::boxed(0)
-        }),
+        crate::lean_globals::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
+            .get()
+            .clone()
+            .into_obj(),
         crate::lean_globals::lean::message::EMPTY.get().clone(),
         crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_STATE_DEFAULT
             .get()

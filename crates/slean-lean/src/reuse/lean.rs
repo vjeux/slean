@@ -202,22 +202,15 @@ fn same_scopes(
 /// The constants a command added: those registered after the state before it (`constAddedGens`
 /// past its `constGen`).
 fn added_after(env: &LeanEnvironment, base_gen: &Nat) -> Vec<Name> {
-    slean_version::if_else_ge_4_36!({
-        {
-            let gens = PersistentHashMap::<Name, Nat>::cast_ref(env.const_added_gens());
-            gens.foldl(Vec::new(), |mut acc, n, g| {
-                if g > base_gen {
-                    acc.push(n.clone());
-                }
-                acc
-            })
-        }
-    } else {
-        {
-            let _ = (env, base_gen);
-            Vec::new()
-        }
-    })
+    {
+        let gens = PersistentHashMap::<Name, Nat>::cast_ref(env.const_added_gens());
+        gens.foldl(Vec::new(), |mut acc, n, g| {
+            if g > base_gen {
+                acc.push(n.clone());
+            }
+            acc
+        })
+    }
 }
 
 /// The first part of a constant that differs between two runs, if any.
@@ -268,16 +261,9 @@ pub fn changes(
             new.next_macro_scope().as_obj(),
         );
     let linters = |s: &CmdState| -> Option<Obj> {
-        slean_version::if_else_ge_4_34!({
-            s.prev_linter_states()
-                .get()
-                .map(|t| t.get().clone().into_obj())
-        } else {
-            {
-                let _ = s;
-                None
-            }
-        })
+        s.prev_linter_states()
+            .get()
+            .map(|t| t.get().clone().into_obj())
     };
     match (linters(old), linters(new)) {
         (None, None) => {}
@@ -288,11 +274,7 @@ pub fn changes(
     let mut dedup_changed = false;
     let (oenv, nenv) = (old.env(), new.env());
     // Constants.
-    let base_gen = slean_version::if_else_ge_4_36!({
-        before.env().const_gen().clone()
-    } else {
-        Nat::small(0)
-    });
+    let base_gen = before.env().const_gen().clone();
     let old_names = added_after(oenv, &base_gen);
     let new_names = added_after(nenv, &base_gen);
     let old_set: HashSet<Fp> = old_names.iter().map(keyed::name_fp).collect();

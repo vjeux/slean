@@ -38,7 +38,7 @@ pub fn parse_token(
         lean_obj::Nat::small(0),
         false,
         lean_types::Option::none(),
-        slean_version::if_else_ge_4_34!({ lean_obj::LArray::new() } else { lean_types::Option::none() }),
+        lean_obj::LArray::new(),
     );
     let c = ParserContext::mk(ParserContextCore::mk(ictx, pmctx, cc, tokens));
     let st = crate::parser::safe::entries2::mk_parser_state(&s);

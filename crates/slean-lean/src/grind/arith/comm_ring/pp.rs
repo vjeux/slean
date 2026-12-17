@@ -159,11 +159,7 @@ pub fn pp_q(
     for i in 0..s.rings().len() {
         let ring = match rings.get(i).cloned() {
             Some(r) => Some(r),
-            None => slean_version::if_else_ge_4_36!({
-                None
-            } else {
-                crate::grind::main_result::get_last_rings_v435().get(i).cloned()
-            }),
+            None => None,
         };
         let Some(ring) = ring else {
             return crate::meta::synth_instance::throw_error(

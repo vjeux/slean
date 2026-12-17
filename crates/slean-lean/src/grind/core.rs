@@ -28,9 +28,9 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean::meta::tactic::grind::types::{DelayedTheoremInstance, ENode, ParentSet};
-slean_version::if_ge_4_36! {
-    use lean_types::lean::meta::tactic::grind::types::{ToProcessElement, ToProcessElementView};
-}
+
+use lean_types::lean::meta::tactic::grind::types::{ToProcessElement, ToProcessElementView};
+
 use crate::m;
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
@@ -426,11 +426,7 @@ fn add_eq_go(
     let heq_proofs = is_heq || rhs_root.heq_proofs() || lhs_root.heq_proofs();
     // v4.37 (#15871): `rhsRoot` is retrieved again, since it may be a parent of `lhsRoot.self` whose
     // `congr` field `reinsertParents` updated; the merge below uses the retrieved node.
-    let rhs_root_now = slean_version::if_else_ge_4_37!({
-        get_enode(g, rhs_root.self_())?
-    } else {
-        rhs_root.clone()
-    });
+    let rhs_root_now = rhs_root.clone();
     let rhs_root = &rhs_root_now;
     let new_rhs = rhs_root
         .clone()
@@ -441,11 +437,8 @@ fn add_eq_go(
     set_enode(g, rhs_node.root().clone(), new_rhs)?;
     propagate_beta(g, &lams1, &fns1)?;
     propagate_beta(g, &lams2, &fns2)?;
-    let to_propagate_solvers = slean_version::if_else_ge_4_37!({
-        crate::grind::solvers_v437::merge_terms(g, rhs_root, lhs_root, heq_proofs)?
-    } else {
-        crate::grind::types_solvers::solvers_merge_terms(g, rhs_root, lhs_root)?
-    });
+    let to_propagate_solvers =
+        crate::grind::types_solvers::solvers_merge_terms(g, rhs_root, lhs_root)?;
     reset_parents_of(g, lhs_root.self_())?;
     copy_parents_to(g, &parents, rhs_node.root())?;
     if !is_inconsistent(g)? {
@@ -552,13 +545,10 @@ pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq:
 /// `resetToProcess` (private).
 fn reset_to_process(g: &mut GoalM<'_>) {
     crate::grind::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| {
-            slean_version::if_else_ge_4_36!({ gs.with_to_process(LArray::new()) } else { gs.with_new_facts(LArray::new()) })
-        })
+        gsm.update(|gs| gs.with_to_process(LArray::new()))
     });
 }
 
-slean_version::if_ge_4_36! {
 /// `popToProcess?` (private): the last queued element.
 fn pop_to_process(g: &mut GoalM<'_>) -> Option<ToProcessElement> {
     let r = g.with_state(|goal| goal.to_goal_state().to_process().iter().last().cloned());
@@ -578,48 +568,6 @@ fn pop_to_process(g: &mut GoalM<'_>) -> Option<ToProcessElement> {
     }
     r
 }
-}
-
-slean_version::if_lt_4_36! {
-fn pop_new_fact(g: &mut GoalM<'_>) -> Option<lean_types::lean::meta::tactic::grind::types::NewFact> {
-    use lean_types::lean::meta::tactic::grind::types::{GoalState, NewFact};
-    let r = g.with_state(|goal| goal.to_goal_state().new_facts().iter().last().cloned());
-    if r.is_some() {
-        crate::grind::goal_types::modify_goal_state(g, |gs| {
-            gs.modify_field(
-                crate::grind::goal_types::gs_field::TO_PROCESS,
-                |s: &GoalState| s.new_facts().as_obj(),
-                |tp| {
-                    let mut tp = LArray::<NewFact>::from_obj(tp);
-                    tp.make_mut().pop();
-                    tp.into_obj()
-                },
-            )
-        });
-    }
-    r
-}
-}
-
-slean_version::if_ge_4_37! {
-    /// v4.37's `ToProcessElement.internalizeRhsAddEq lhs rhs proof gen` (`processToDoImpl`):
-    /// `internalize rhs gen`, then `addEqStep lhs rhs proof false`. `false` for another element.
-    fn process_internalize_rhs_add_eq(g: &mut GoalM<'_>, el: &ToProcessElement) -> Res<bool> {
-        let ToProcessElementView::InternalizeRhsAddEq {
-            lhs,
-            rhs,
-            proof,
-            generation,
-        } = el.view()
-        else {
-            return Ok(false);
-        };
-        let (l, r, p, gen_) = (lhs.clone(), rhs.clone(), proof.clone(), generation.clone());
-        crate::grind::internalize::internalize_impl(g, r.clone(), gen_, LOption::none())?;
-        add_eq_step(g, l, r, p, false)?;
-        Ok(true)
-    }
-}
 
 /// `processToDoImpl` (`lean_grind_process_to_do`): the queue drained until empty or
 /// inconsistent.
@@ -630,88 +578,54 @@ pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
             return Ok(());
         }
         crate::env::core_m_ops::check_system(core(g), LString::new("grind"))?;
-        slean_version::if_else_ge_4_36!({
-            {
-                let Some(next) = pop_to_process(g) else {
+
+        {
+            let Some(next) = pop_to_process(g) else {
+                return Ok(());
+            };
+            match next.view() {
+                ToProcessElementView::Eq {
+                    lhs,
+                    rhs,
+                    proof,
+                    is_h_eq,
+                } => {
+                    let (l, r, p, h) = (lhs.clone(), rhs.clone(), proof.clone(), is_h_eq);
+                    add_eq_step(g, l, r, p, h)?;
+                }
+                ToProcessElementView::Fact {
+                    prop,
+                    proof,
+                    generation,
+                } => {
+                    let (p, q, gen_) = (prop.clone(), proof.clone(), generation.clone());
+                    add_fact_step(g, p, q, gen_)?;
+                }
+                ToProcessElementView::PropagateUp { e } => {
+                    let e = e.clone();
+                    propagate_up(g, e)?;
+                }
+                ToProcessElementView::SolverEq {
+                    solver_id,
+                    lhs,
+                    rhs,
+                } => {
+                    let (id, l, r) = (solver_id.clone(), lhs.clone(), rhs.clone());
+                    solvers_new_eq(g, &id, l, r)?;
+                }
+                ToProcessElementView::SolverDiseq {
+                    solver_id,
+                    lhs,
+                    rhs,
+                } => {
+                    let (id, l, r) = (solver_id.clone(), lhs.clone(), rhs.clone());
+                    solvers_new_diseq(g, &id, l, r)?;
+                }
+                _ => {
                     return Ok(());
-                };
-                match next.view() {
-                    ToProcessElementView::Eq {
-                        lhs,
-                        rhs,
-                        proof,
-                        is_h_eq,
-                    } => {
-                        let (l, r, p, h) = (lhs.clone(), rhs.clone(), proof.clone(), is_h_eq);
-                        add_eq_step(g, l, r, p, h)?;
-                    }
-                    ToProcessElementView::Fact {
-                        prop,
-                        proof,
-                        generation,
-                    } => {
-                        let (p, q, gen_) = (prop.clone(), proof.clone(), generation.clone());
-                        add_fact_step(g, p, q, gen_)?;
-                    }
-                    ToProcessElementView::PropagateUp { e } => {
-                        let e = e.clone();
-                        propagate_up(g, e)?;
-                    }
-                    ToProcessElementView::SolverEq {
-                        solver_id,
-                        lhs,
-                        rhs,
-                    } => {
-                        let (id, l, r) = (solver_id.clone(), lhs.clone(), rhs.clone());
-                        solvers_new_eq(g, &id, l, r)?;
-                    }
-                    ToProcessElementView::SolverDiseq {
-                        solver_id,
-                        lhs,
-                        rhs,
-                    } => {
-                        let (id, l, r) = (solver_id.clone(), lhs.clone(), rhs.clone());
-                        solvers_new_diseq(g, &id, l, r)?;
-                    }
-                    _ => {
-                        slean_version::if_else_ge_4_37!({
-                            if !process_internalize_rhs_add_eq(g, &next)? {
-                                return Ok(());
-                            }
-                        } else {
-                            return Ok(());
-                        });
-                    }
                 }
             }
-        } else {
-            {
-                use lean_types::lean::meta::tactic::grind::types::NewFactView;
-                let Some(next) = pop_new_fact(g) else {
-                    return Ok(());
-                };
-                match next.view() {
-                    NewFactView::Eq {
-                        lhs,
-                        rhs,
-                        proof,
-                        is_h_eq,
-                    } => {
-                        let (l, r, p, h) = (lhs.clone(), rhs.clone(), proof.clone(), is_h_eq);
-                        add_eq_step(g, l, r, p, h)?;
-                    }
-                    NewFactView::Fact {
-                        prop,
-                        proof,
-                        generation,
-                    } => {
-                        let (p, q, gen_) = (prop.clone(), proof.clone(), generation.clone());
-                        add_fact_step(g, p, q, gen_)?;
-                    }
-                    _ => return Ok(()),
-                }
-            }
-        });
+        };
     }
 }
 
@@ -911,11 +825,7 @@ fn is_congruent_check(g: &mut GoalM<'_>, e1: &Expr, e2: &Expr) -> Res<bool> {
 /// `hasSameTypeI` from v4.37 (the congruence is missed when the types are definitionally equal only
 /// with `default` transparency).
 fn same_type_for_congr(g: &mut GoalM<'_>, f: &Expr, h: &Expr) -> Res<bool> {
-    slean_version::if_else_ge_4_37!({
-        crate::grind::solvers_v437::has_same_type_i(g, f, h)
-    } else {
-        has_same_type(meta(g), f.clone(), h.clone())
-    })
+    has_same_type(meta(g), f.clone(), h.clone())
 }
 
 fn eq_args(e: &Expr) -> Option<(Expr, Expr)> {
@@ -984,9 +894,7 @@ pub fn add_congr_table_port(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 #[allow(unreachable_code)]
 pub fn is_morally_iff(e: &Expr) -> bool {
     // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
-    slean_version::if_ge_4_37! {
-        return crate::grind::v437::is_morally_iff(e);
-    }
+
     let (h, a) = spine(e);
     match app_of(&h, &a, EQ.get(), 3) {
         Some([alpha, _, _]) => matches!(alpha.view(), ExprView::Sort { u } if *u == Level::zero()),
@@ -1165,11 +1073,7 @@ pub fn propagate_unit_const_funs(
         let lhs = slean_leanobj::instantiate::instantiate1(&b1, &val);
         let rhs = slean_leanobj::instantiate::instantiate1(&b2, &val);
         // v4.37: the proof relates the two lambdas used (v4.36 used each list's first).
-        let h = slean_version::if_else_ge_4_37!({
-            crate::grind::proof::mk_eq_proof(g, lam1.clone(), lam2.clone())?
-        } else {
-            crate::grind::proof::mk_eq_proof(g, l1[0].clone(), l2[0].clone())?
-        });
+        let h = crate::grind::proof::mk_eq_proof(g, l1[0].clone(), l2[0].clone())?;
         let cf = crate::meta::app_builder::exports::mk_congr_fun(meta(g), h, val)?;
         let eq = mk_eq(meta(g), lhs, rhs)?;
         let p = crate::grind::meta_calls::mk_expected_prop_hint(cf, eq);

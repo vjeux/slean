@@ -1219,7 +1219,6 @@ fn trivially_complete(p: &Problem) -> bool {
     }
 }
 
-slean_version::if_lt_4_37! {
 fn subst_pairs(s: &FVarSubst) -> Vec<(FVarId, Expr)> {
     use lean_types::lean::data::assoc_list::AssocListView;
     let mut out = Vec::new();
@@ -1230,100 +1229,90 @@ fn subst_pairs(s: &FVarSubst) -> Vec<(FVarId, Expr)> {
     }
     out
 }
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `processValue p` (private): v4.37's compiled original. Held there: it first unifies the
-        /// `Float`/`Float32` value patterns of the column (`unifyFloatValues`, `normMatchValue`).
-        fn process_value_v437(m: &mut MetaM<'_>, p0: Problem) -> core::result::Result<LArray<Problem>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_processValue"(p0, m..4);
-    }
-}
 
 /// `processValue p`: the value step.
 fn process_value(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
     // Held on v4.37 (float value patterns): `process` reaches the compiled original.
-    slean_version::if_else_ge_4_37!({
-        process_value_v437(m, p.clone()).map(|ps| ps.iter().cloned().collect())
-    } else {{
-    trace(m, MATCH_MATCH.get(), || m!("value step"))?;
-    let (x, xs) = split_vars(p);
-    let x_fvar = fvar_id_of(&x);
-    let values = collect_values(p);
-    let need_hyps = !trivially_complete(p) || p.alts().iter().any(|a| !a.not_alt_idxs().is_empty());
-    let subgoals = case_values(
-        m,
-        p.mvar_id(),
-        &x_fvar,
-        &values,
-        default_h_name_prefix(),
-        need_hyps,
-    )?;
-    let mut out = Vec::with_capacity(subgoals.len());
-    for (i, subgoal) in subgoals.iter().enumerate() {
-        trace(m, MATCH_MATCH.get(), || {
-            m!("processValue subgoal\n", of_goal(subgoal.mvar_id()))
-        })?;
-        if let Some(value) = values.get(i) {
-            let subst = subgoal.subst().clone();
+    {
+        trace(m, MATCH_MATCH.get(), || m!("value step"))?;
+        let (x, xs) = split_vars(p);
+        let x_fvar = fvar_id_of(&x);
+        let values = collect_values(p);
+        let need_hyps =
+            !trivially_complete(p) || p.alts().iter().any(|a| !a.not_alt_idxs().is_empty());
+        let subgoals = case_values(
+            m,
+            p.mvar_id(),
+            &x_fvar,
+            &values,
+            default_h_name_prefix(),
+            need_hyps,
+        )?;
+        let mut out = Vec::with_capacity(subgoals.len());
+        for (i, subgoal) in subgoals.iter().enumerate() {
             trace(m, MATCH_MATCH.get(), || {
-                let pairs = subst_pairs(&subst);
-                let a: Vec<Expr> = pairs.iter().map(|(k, _)| mk_fvar(k)).collect();
-                let b: Vec<Expr> = pairs.iter().map(|(_, v)| v.clone()).collect();
-                m!(
-                    "processValue subst: ",
-                    of_expr_list(&a),
-                    ", ",
-                    of_expr_list(&b)
-                )
+                m!("processValue subgoal\n", of_goal(subgoal.mvar_id()))
             })?;
-            let val_ex = Example::val(value.clone());
-            let examples: Vec<Example> = p
-                .examples()
-                .iter()
-                .map(|e| example_replace_fvar_id(&x_fvar, &val_ex, e))
-                .map(|e| example_apply_fvar_subst(&subst, &e))
-                .collect();
-            let mut new_alts = Vec::new();
-            for alt in p.alts().iter() {
-                let keep = match first_pattern(alt).map(|p| p.view()) {
-                    Some(PatternView::Val { e }) => e == value,
-                    Some(PatternView::Inaccessible { .. }) => true,
-                    _ => unreachable!(),
-                };
-                if keep {
-                    let alt = alt_apply_fvar_subst(&subst, alt.clone());
-                    let ps = tail_patterns(&alt);
-                    new_alts.push(alt.with_patterns(list(ps)));
+            if let Some(value) = values.get(i) {
+                let subst = subgoal.subst().clone();
+                trace(m, MATCH_MATCH.get(), || {
+                    let pairs = subst_pairs(&subst);
+                    let a: Vec<Expr> = pairs.iter().map(|(k, _)| mk_fvar(k)).collect();
+                    let b: Vec<Expr> = pairs.iter().map(|(_, v)| v.clone()).collect();
+                    m!(
+                        "processValue subst: ",
+                        of_expr_list(&a),
+                        ", ",
+                        of_expr_list(&b)
+                    )
+                })?;
+                let val_ex = Example::val(value.clone());
+                let examples: Vec<Example> = p
+                    .examples()
+                    .iter()
+                    .map(|e| example_replace_fvar_id(&x_fvar, &val_ex, e))
+                    .map(|e| example_apply_fvar_subst(&subst, &e))
+                    .collect();
+                let mut new_alts = Vec::new();
+                for alt in p.alts().iter() {
+                    let keep = match first_pattern(alt).map(|p| p.view()) {
+                        Some(PatternView::Val { e }) => e == value,
+                        Some(PatternView::Inaccessible { .. }) => true,
+                        _ => unreachable!(),
+                    };
+                    if keep {
+                        let alt = alt_apply_fvar_subst(&subst, alt.clone());
+                        let ps = tail_patterns(&alt);
+                        new_alts.push(alt.with_patterns(list(ps)));
+                    }
                 }
+                let new_vars: Vec<Expr> = xs
+                    .iter()
+                    .map(|v| expr_apply_fvar_subst(&subst, v))
+                    .collect();
+                out.push(
+                    p.clone()
+                        .with_mvar_id(subgoal.mvar_id().clone())
+                        .with_vars(list(new_vars))
+                        .with_alts(list(new_alts))
+                        .with_examples(list(examples)),
+                );
+            } else {
+                let new_alts: Vec<Alt> = p
+                    .alts()
+                    .iter()
+                    .filter(|a| is_first_pattern_inaccessible(a))
+                    .cloned()
+                    .collect();
+                out.push(
+                    p.clone()
+                        .with_mvar_id(subgoal.mvar_id().clone())
+                        .with_alts(list(new_alts)),
+                );
             }
-            let new_vars: Vec<Expr> = xs
-                .iter()
-                .map(|v| expr_apply_fvar_subst(&subst, v))
-                .collect();
-            out.push(
-                p.clone()
-                    .with_mvar_id(subgoal.mvar_id().clone())
-                    .with_vars(list(new_vars))
-                    .with_alts(list(new_alts))
-                    .with_examples(list(examples)),
-            );
-        } else {
-            let new_alts: Vec<Alt> = p
-                .alts()
-                .iter()
-                .filter(|a| is_first_pattern_inaccessible(a))
-                .cloned()
-                .collect();
-            out.push(
-                p.clone()
-                    .with_mvar_id(subgoal.mvar_id().clone())
-                    .with_alts(list(new_alts)),
-            );
         }
+        Ok(out)
     }
-    Ok(out)
-    }})
 }
 
 fn collect_array_sizes(p: &Problem) -> Vec<usize> {

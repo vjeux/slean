@@ -3281,19 +3281,15 @@ fn literal_of(get: lean_obj::closure::Closure, mk: lean_obj::closure::Closure) -
 
 /// `getCharLit`/`mkCharLit` arrived in v4.36 (spec 036 FR4).
 fn char_literal_instance() -> Obj {
-    slean_version::if_else_ge_4_36!({
-        {
-            lean_obj::import! {
-                pap fn get_char_lit_pap() -> lean_obj::closure::Closure =
-                    "l_Lean_Compiler_LCNF_Simp_ConstantFold_getCharLit___boxed" / 6;
-                pap fn mk_char_lit_pap() -> lean_obj::closure::Closure =
-                    "l_Lean_Compiler_LCNF_Simp_ConstantFold_mkCharLit___boxed" / 7;
-            }
-            literal_of(get_char_lit_pap(), mk_char_lit_pap())
+    {
+        lean_obj::import! {
+            pap fn get_char_lit_pap() -> lean_obj::closure::Closure =
+                "l_Lean_Compiler_LCNF_Simp_ConstantFold_getCharLit___boxed" / 6;
+            pap fn mk_char_lit_pap() -> lean_obj::closure::Closure =
+                "l_Lean_Compiler_LCNF_Simp_ConstantFold_mkCharLit___boxed" / 7;
         }
-    } else {
-        Obj::boxed(0)
-    })
+        literal_of(get_char_lit_pap(), mk_char_lit_pap())
+    }
 }
 
 /// The instances, built once (spec 002 FR16): Nat, String, Bool, Char, UInt8, UInt16, UInt32, UInt64.

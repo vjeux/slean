@@ -9,9 +9,7 @@ use crate::sat::lean_std::sat::aig::cached::{Builder, R};
 use crate::sat::lean_std::sat::aig::{cached_gates, r#if};
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::Hashable;
-use lean_types::lean_std::sat::aig::basic::{
-    AIG, Entrypoint, EntrypointApi, Ref,
-};
+use lean_types::lean_std::sat::aig::basic::{AIG, Entrypoint, EntrypointApi, Ref};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::{
     BoolExpr, BoolExprView, Gate,
 };

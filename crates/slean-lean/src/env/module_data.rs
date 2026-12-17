@@ -107,20 +107,6 @@ fn fold_stage2<A>(
     lean_containers::phash_map::raw::foldl(m2, init, f)
 }
 
-slean_version::if_lt_4_36! {
-/// `looksLikeOldCodegenName` (v4.35 Lean/Environment.lean): a name whose last component an old code
-/// generator's auxiliary constant starts with.
-fn looks_like_old_codegen_name(n: &Name) -> bool {
-    match n.view() {
-        lean_types::init::prelude::NameView::Str { str, .. } => {
-            let s = str.as_str();
-            s.starts_with("_cstage") || s.starts_with("_spec_") || s.starts_with("_elambda")
-        }
-        _ => false,
-    }
-}
-}
-
 /// `mkModuleData env level extEntries?`.
 pub fn mk_module_data(
     env: LeanEnvironment,
@@ -161,16 +147,10 @@ pub fn mk_module_data(
                     .cloned();
                 // Up to v4.35 an old code generator's auxiliary constant (`_cstage`, `_spec_`,
                 // `_elambda`) the exporting view hides is taken from the kernel environment.
-                slean_version::if_else_ge_4_36!({ {
+                {
                     let _ = n;
                     found
-                } } else { {
-                    found.or_else(|| {
-                        looks_like_old_codegen_name(&n)
-                            .then(|| crate::env::environment::kernel_find_q(kenv.clone(), n).get().cloned())
-                            .flatten()
-                    })
-                } })
+                }
             })
             .collect();
         // Distinct names: any sort by `Name.quickCmp` gives `qsort`'s order.
@@ -317,9 +297,6 @@ fn write_module_parts(
     fname: FilePath,
     write_ir: bool,
 ) -> Result<Obj, IoError> {
-    slean_version::if_ge_4_37! {
-        return lean_calls::lean::environment::write_module(env, fname, write_ir); // lean-calls: spec 036 FR4 (v4.37 setupTries)
-    }
     let header = crate::env::environment::header_ref(&env);
     let main = header.main_module().clone();
     if header.is_module() {
@@ -366,9 +343,6 @@ pub fn save_module_data_parts(
     m: &Name,
     parts: &LArray<Prod<FilePath, ModuleData>>,
 ) -> Result<Obj, IoError> {
-    slean_version::if_ge_4_37! {
-        return save_module_data_parts_v4_37(m, parts.clone());
-    }
     #[allow(unreachable_code)]
     let mut cs: LOption<Obj> = LOption::none();
     for p in parts.iter() {
@@ -1556,7 +1530,6 @@ lean_obj::import! {
     fn fi_mk_ref(v: Obj) -> Obj = "lean_st_mk_ref";
 }
 
-slean_version::if_lt_4_37! {
 lean_obj::import! {
     /// `importConstMaps moduleData extraConstNames publicData leakEnv` as an
     /// `Except (Nat × Name) maps` (slean-olean-abi's native maps): the error is the constant two
@@ -1589,7 +1562,6 @@ fn first_module_of(
         None => map,
     }
 }
-}
 
 /// `ST.Prim.mkRef v` (a fresh `IO.Ref`).
 pub(crate) fn mk_ref(v: Obj) -> Obj {
@@ -1615,36 +1587,20 @@ pub fn finalize_import(
     // implementations registered (`lake` defers the frontend's until an import; an empty
     // environment, Lake's TOML parser's, needs none).
     slean_leanobj::port::frontend_needed();
-    slean_version::if_else_ge_4_37!({
-        {
-            lean_calls::lean::environment::finalize_import( // lean-calls: spec 036 FR4 (v4.37 held)
-                s.clone(),
-                imports,
-                opts,
-                trust_level,
-                leak_env,
-                load_exts,
-                level as u8,
-                is_module,
-                load_ir_sig,
-            )
-        }
-    } else {
-        finalize_import_v436(
-            s,
-            imports,
-            opts,
-            trust_level,
-            leak_env,
-            load_exts,
-            level,
-            is_module,
-            load_ir_sig,
-        )
-    })
+
+    finalize_import_v436(
+        s,
+        imports,
+        opts,
+        trust_level,
+        leak_env,
+        load_exts,
+        level,
+        is_module,
+        load_ir_sig,
+    )
 }
 
-slean_version::if_lt_4_37! {
 /// `finalizeImport` up to v4.36: the imported environment: its constant maps (slean's native
 /// `importConstMaps`; a constant two modules define differently fails the import with
 /// `throwAlreadyImported`'s error), the imported extension entries, then the extensions'
@@ -1753,7 +1709,11 @@ fn continued_state(
         s.imported_entries()
             .iter()
             .skip(from.modules)
-            .map(|es| LArray::<lean_types::lean::scoped_env_extension::Entry<Obj>>::from_obj(es.clone().into_obj()))
+            .map(|es| {
+                LArray::<lean_types::lean::scoped_env_extension::Entry<Obj>>::from_obj(
+                    es.clone().into_obj(),
+                )
+            })
             .collect(),
     );
     let r = crate::env::scoped_env_extension::add_imported_continued(
@@ -1784,10 +1744,12 @@ type ConstMaps = (
 );
 
 /// The parts of the import `s` ([`ImportParts`]); an error for a module without its data file.
-fn import_parts(s: &ImportState, is_module: bool, load_ir_sig: bool) -> Result<ImportParts, IoError> {
-    use lean_types::lean::environment::{
-        EffectiveImportApi, ImportStateApi, ImportedModuleApi,
-    };
+fn import_parts(
+    s: &ImportState,
+    is_module: bool,
+    load_ir_sig: bool,
+) -> Result<ImportParts, IoError> {
+    use lean_types::lean::environment::{EffectiveImportApi, ImportStateApi, ImportedModuleApi};
     let modules: Vec<ImportedModule> = s
         .module_names()
         .iter()
@@ -1946,7 +1908,13 @@ fn extended_const_maps(
     {
         return None;
     }
-    for (j, (d, ir)) in parts.module_data.iter().zip(&parts.ir_data).enumerate().skip(nb) {
+    for (j, (d, ir)) in parts
+        .module_data
+        .iter()
+        .zip(&parts.ir_data)
+        .enumerate()
+        .skip(nb)
+    {
         let idx = Nat::small(j);
         for (n, c) in d.const_names().iter().zip(d.constants().iter()) {
             if private_map.contains(n) {
@@ -1961,7 +1929,11 @@ fn extended_const_maps(
     }
     if is_module {
         let exported = |m: &&ImportedModule| m.to_effective_import().to_import().is_exported();
-        for d in parts.modules[nb..].iter().filter(exported).filter_map(public_module) {
+        for d in parts.modules[nb..]
+            .iter()
+            .filter(exported)
+            .filter_map(public_module)
+        {
             for (n, c) in d.const_names().iter().zip(d.constants().iter()) {
                 if public_map.contains(n) {
                     return None;
@@ -2124,7 +2096,6 @@ fn assemble_import(
         r,
     );
     Ok(env.with_import_realization_ctx_q(LOption::some(ctx)))
-}
 }
 
 // ----- `importModules` (Lean source: src/Lean/Environment.lean) -----
@@ -2565,13 +2536,6 @@ pub fn throw_already_imported_v4_37(
         show(cname).as_str(),
         show(const_mod_name).as_str()
     )))
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// v4.37's `saveModuleDataParts mod parts` (`mod` borrowed).
-        fn save_module_data_parts_v4_37(m: &Name, parts: LArray<Prod<FilePath, ModuleData>>) -> Result<Obj, IoError> = "l_Lean_saveModuleDataParts";
-    }
 }
 
 /// spec 017 FR27: the cached hash (`Name.hash`) of each declaration's name in `entries`, a

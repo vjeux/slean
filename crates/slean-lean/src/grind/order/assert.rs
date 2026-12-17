@@ -566,30 +566,7 @@ pub fn update_if_shorter(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight, w: &Nat)
 pub fn update(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
     // v4.37: only the targets of `v` and the sources of `u` whose distance improves are combined
     // (a new edge shortening `i → j` also shortens `i → v` and `u → j`).
-    slean_version::if_ge_4_37! {
-        let mut ts = Vec::new();
-        for (j, k2) in targets_of(m, &v)? {
-            if is_shorter(m, &u, &j, &weight_add(&k, &k2))? {
-                ts.push((j, k2));
-            }
-        }
-        let mut ss = Vec::new();
-        for (i, k1) in sources_of(m, &u)? {
-            if is_shorter(m, &i, &v, &weight_add(&k1, &k))? {
-                ss.push((i, k1));
-            }
-        }
-        for (j, k2) in &ts {
-            update_if_shorter(m, u.clone(), j.clone(), weight_add(&k, k2), &v)?;
-        }
-        for (i, k1) in &ss {
-            update_if_shorter(m, i.clone(), v.clone(), weight_add(k1, &k), &u)?;
-            for (j, k2) in &ts {
-                update_if_shorter(m, i.clone(), j.clone(), weight_add(&weight_add(k1, &k), k2), &v)?;
-            }
-        }
-        return Ok(());
-    }
+
     for (j, k2) in targets_of(m, &v)? {
         update_if_shorter(m, u.clone(), j, weight_add(&k, &k2), &v)?;
     }

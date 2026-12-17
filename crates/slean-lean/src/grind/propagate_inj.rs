@@ -127,11 +127,7 @@ pub fn mk_inj_eq(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         return Ok(());
     };
     // v4.37: `Sym.Internal.mkAppS inv e` (maximally shared).
-    let inv_app = slean_version::if_else_ge_4_37!({
-        crate::sym::alpha_share_builder::mk_app_s(crate::grind::handles::sym(g), inv, e.clone())?
-    } else {
-        Expr::app(inv, e.clone())
-    });
+    let inv_app = Expr::app(inv, e.clone());
     let generation = crate::grind::goal_types::get_generation(g, &e)?;
     crate::grind::internalize::internalize_impl(g, inv_app.clone(), generation, LOption::none())?;
     let (i2, a2) = (inv_app.clone(), a.clone());

@@ -613,16 +613,16 @@ pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: Nat) -> Comm
     }
     let r = (|| -> CommandResult<()> {
         crate::elab::command::elab_command(m, get_arg(&choice_stx, &i))?;
-        slean_version::if_ge_4_36! {
-            use lean_types::lean::elab::info_tree::types::{
-                ChoiceResolutionInfo, ChoiceResolutionInfoApi, Info, InfoApi,
-            };
-            let info = Info::of_choice_resolution_info(ChoiceResolutionInfo::mk(
-                choice_stx.clone(),
-                i.clone(),
-            ));
-            crate::elab::info_tree::main::push_info_leaf(m, info);
-        }
+
+        use lean_types::lean::elab::info_tree::types::{
+            ChoiceResolutionInfo, ChoiceResolutionInfoApi, Info, InfoApi,
+        };
+        let info = Info::of_choice_resolution_info(ChoiceResolutionInfo::mk(
+            choice_stx.clone(),
+            i.clone(),
+        ));
+        crate::elab::info_tree::main::push_info_leaf(m, info);
+
         Ok(())
     })();
     match r {
@@ -1115,16 +1115,7 @@ fn throw_error_at<T>(
 )]
 pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_types::init::prelude::SyntaxView;
-    slean_version::if_lt_4_36! {
-        lean_obj::import! {
-            fn elab_module_doc_v435(
-                m: &mut CommandM<'_>,
-                stx: Syntax,
-            ) -> Result<Obj, Exception> =
-                "slean_lean_l_Lean_Elab_Command_elabModuleDoc"(stx, m..2);
-        }
-        return elab_module_doc_v435(m, stx).map(|_| ());
-    }
+
     use lean_types::lean::doc_string::extension::{ModuleDoc, ModuleDocApi as _};
     let Some(range) = crate::elab::log::get_declaration_range_q(m, &stx)
         .get()
@@ -1180,44 +1171,37 @@ pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     }
     match body.view() {
         SyntaxView::Node { kind, .. } if *kind == *VERSO_COMMENT_BODY.get() => {
-            slean_version::if_else_ge_4_36!({
-                {
-                    use lean_types::lean::doc_string::add::{
-                        VersoDocstringMarkupView, VersoDocstringViewApi as _,
-                    };
-                    let view = lean_calls::lean::doc_string::add::of(&TSyntax::from_obj(
-                        stx.clone().into_obj(),
-                    ));
-                    match view.markup().view() {
-                        VersoDocstringMarkupView::ParseFailure { .. } => {
-                            let view = lean_obj::Shared::new(view.clone());
-                            run_term_elab_m_r(m, move |m| {
-                                lean_calls::lean::doc_string::add::report_verso_parse_failure(
-                                    m.inner_mut().inner_mut(),
-                                    view.get(),
-                                )
-                            })?;
-                        }
-                        VersoDocstringMarkupView::Document { doc } => {
-                            let (doc, range) = (
-                                lean_obj::Shared::new(doc.clone()),
-                                lean_obj::Shared::new(range.clone()),
-                            );
-                            run_term_elab_m_r(m, move |m| {
-                                lean_calls::lean::doc_string::add::add_verso_mod_doc_string(
-                                    m,
-                                    range.get().clone(),
-                                    doc.get(),
-                                )
-                            })?;
-                        }
-                        VersoDocstringMarkupView::_Phantom(..) => unreachable!(),
-                    }
-                    Ok(())
+            use lean_types::lean::doc_string::add::{
+                VersoDocstringMarkupView, VersoDocstringViewApi as _,
+            };
+            let view =
+                lean_calls::lean::doc_string::add::of(&TSyntax::from_obj(stx.clone().into_obj()));
+            match view.markup().view() {
+                VersoDocstringMarkupView::ParseFailure { .. } => {
+                    let view = lean_obj::Shared::new(view.clone());
+                    run_term_elab_m_r(m, move |m| {
+                        lean_calls::lean::doc_string::add::report_verso_parse_failure(
+                            m.inner_mut().inner_mut(),
+                            view.get(),
+                        )
+                    })?;
                 }
-            } else {
-                unreachable!("handled by early v4.35 return")
-            })
+                VersoDocstringMarkupView::Document { doc } => {
+                    let (doc, range) = (
+                        lean_obj::Shared::new(doc.clone()),
+                        lean_obj::Shared::new(range.clone()),
+                    );
+                    run_term_elab_m_r(m, move |m| {
+                        lean_calls::lean::doc_string::add::add_verso_mod_doc_string(
+                            m,
+                            range.get().clone(),
+                            doc.get(),
+                        )
+                    })?;
+                }
+                VersoDocstringMarkupView::_Phantom(..) => unreachable!(),
+            }
+            Ok(())
         }
         _ => {
             use lean_types::lean::message::MessageDataApi as _;
@@ -1824,11 +1808,7 @@ pub fn elab_version(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     if p::get_is_osx(unit()) {
         platforms.push(" macOS");
     }
-    let is_linux = slean_version::if_else_ge_4_34!({
-        p::get_is_linux(unit())
-    } else {
-        cfg!(target_os = "linux")
-    });
+    let is_linux = p::get_is_linux(unit());
     if is_linux {
         platforms.push(" Linux");
     }
@@ -1908,9 +1888,9 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
         );
     }
     // version-diff 4.35..4.36 (V4_36): v4.36 refuses a declaration that has a doc string already.
-    slean_version::if_ge_4_36! {
-        throw_if_has_doc_string(m, &decl_name)?;
-    }
+
+    throw_if_has_doc_string(m, &decl_name)?;
+
     if crate::elab::log::find_declaration_ranges_core_q(m, &decl_name)
         .get()
         .is_none()
@@ -1931,7 +1911,7 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
 }
 
 // v4.37 reworked `deprecated_syntax` (replacements): `elabDeprecatedSyntax` is held there.
-slean_version::if_lt_4_37! {
+
 /// `elabDeprecatedSyntax stx`: `deprecated_syntax kind "text"? (since := "...")?` records the
 /// kind's deprecation (warning when `since` is missing).
 #[lean_obj::builtin_command_elab(
@@ -1997,7 +1977,6 @@ pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
         s.with_env(env)
     });
     Ok(())
-}
 }
 
 /// The `MonadLift IO CommandElabM` conversion of an I/O error: an error at the current

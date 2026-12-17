@@ -141,11 +141,7 @@ pub mod rest {
 
     /// `addBuiltinDocString declName docString`.
     pub fn add_builtin_doc_string(decl_name: Name, doc_string: LString) -> Result<(), IoError> {
-        let doc_string = slean_version::if_else_ge_4_36!({
-            doc_string
-        } else {
-            lean_calls::init::data::string::extra::remove_leading_spaces(doc_string)
-        });
+        let doc_string = doc_string;
         io_ref(crate::lean_globals::lean::doc_string::extension::BUILTIN_DOC_STRINGS.get()).modify(
             |m| {
                 lean_containers::tree_map::raw::insert(
@@ -704,46 +700,16 @@ fn is_verso_comment_body(n: &Name) -> bool {
 pub fn extract_doc_string_text(raw: &Syntax) -> Option<LString> {
     use lean_types::init::prelude::SyntaxView;
     let body = slean_init::core_data::init::prelude::syntax_get_arg(raw, &Nat::from_u64(1));
-    slean_version::if_else_ge_4_36!({
-        if let SyntaxView::Node { kind, args, .. } = body.view()
-            && is_comment_body(kind)
-            && args.len() == 2
-            && let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view())
-        {
-            Some(val.clone())
-        } else {
-            None
-        }
+
+    if let SyntaxView::Node { kind, args, .. } = body.view()
+        && is_comment_body(kind)
+        && args.len() == 2
+        && let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view())
+    {
+        Some(val.clone())
     } else {
-        match body.view() {
-            SyntaxView::Atom { val, .. } => {
-                let s = val.as_str();
-                let end = s.len().saturating_sub(2);
-                Some(LString::new(s.get(..end).unwrap_or(s)))
-            }
-            SyntaxView::Node { kind, args, .. } if is_verso_comment_body(kind) => {
-                if let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view()) {
-                    let s = val.as_str();
-                    let end = s.len().saturating_sub(2);
-                    Some(LString::new(s.get(..end).unwrap_or(s)))
-                } else {
-                    None
-                }
-            }
-            SyntaxView::Node { kind, args, .. }
-                if is_comment_body(kind)
-                    && args.len() == 2
-                    && matches!(args.get(0).map(|a| a.view()), Some(SyntaxView::Atom { .. })) =>
-            {
-                if let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view()) {
-                    Some(val.clone())
-                } else {
-                    None
-                }
-            }
-            _ => None,
-        }
-    })
+        None
+    }
 }
 
 /// `getDocStringText stx` (live from Lean.DocString.Add's compiled code; from build, Dec 10): the

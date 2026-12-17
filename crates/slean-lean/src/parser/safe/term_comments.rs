@@ -77,13 +77,6 @@ pub mod entries {
 /// `Doc.parseFailureKind` when it does not parse (its errors are reported when the docstring is
 /// re-parsed), then the closer; the initial recovered errors are kept.
 pub fn verso_comment_body_fn(c: &ParserContext, s: ParserState) -> ParserState {
-    slean_version::if_lt_4_36! {
-        lean_obj::import! {
-            fn verso_comment_body_fn_v435(c: ParserContext, s: ParserState) -> ParserState =
-                "slean_lean_l_Lean_Parser_Command_versoCommentBodyFn";
-        }
-        return verso_comment_body_fn_v435(c.clone(), s);
-    }
     use super::basic as b;
     let ic = input_of(c);
     // the opening `/--` or `/-!` is the token on the stack

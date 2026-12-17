@@ -89,15 +89,13 @@ pub fn add_declaration_ranges(
         let d = Dict::of(&c[0]);
         // v4.36 ignores a second write; up to v4.35 the ranges are inserted again (Lean's
         // `MapDeclarationExtension.insert` overwrote then).
-        slean_version::if_else_ge_4_36!({
+        {
             let decl = Name::cast_ref(&c[2]).clone();
             let env = LeanEnvironment::from_obj(env);
             if map_contains(inhabited(), &ext(), env, decl, &AsyncMode::local()) {
                 return d.pure(unit());
             }
-        } else {
-            drop(env);
-        });
+        };
         let insert = Closure::from_fn_with(vec![c[2].clone(), c[3].clone()], 1, |c, mut args| {
             let env = LeanEnvironment::from_obj(args.remove(0));
             map_insert(
@@ -105,7 +103,7 @@ pub fn add_declaration_ranges(
                 env,
                 Name::cast_ref(&c[0]).clone(),
                 c[1].clone(),
-                slean_version::if_else_ge_4_36!({ false } else { true }),
+                false,
             )
             .into_obj()
         });

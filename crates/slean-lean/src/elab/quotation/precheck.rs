@@ -45,12 +45,10 @@ lean_obj::global! {
     pub static LINTER_DEPRECATED_SYNTAX: Obj = "l_Lean_Linter_linter_deprecated_syntax";
 }
 
-slean_version::if_lt_4_37! {
 /// The environment of a `PrecheckM` computation.
 fn env(m: &PrecheckM<'_>) -> lean_types::lean::environment::LeanEnvironment {
     use crate::core::rt::CoreOps;
     m.inner().inner().inner().env().clone()
-}
 }
 
 /// `getOptions` in `PrecheckM` (`Core.instMonadOptionsCoreM.checkedOptions`).
@@ -58,7 +56,6 @@ fn options(m: &PrecheckM<'_>) -> lean_types::lean::data::options::Options {
     crate::env::core_m_ops::checked_options(m.inner().inner().inner().ctx())
 }
 
-slean_version::if_lt_4_37! {
 /// `Linter.logLintIf linterOption stx msg` at `PrecheckM`: `logLint` (a warning at `stx`) when the
 /// linter is on in `getLinterOptions` (was `precheck`'s compiled specialization).
 fn log_lint_if(
@@ -75,9 +72,7 @@ fn log_lint_if(
     }
     Ok(Obj::boxed(0))
 }
-}
 
-slean_version::if_lt_4_37! {
 /// `withRef ref x` in `PrecheckM`: `x` with the core context's reference at `ref` (when it has
 /// a position).
 fn with_ref<T>(
@@ -98,7 +93,6 @@ fn with_ref<T>(
             f(&mut p)
         },
     )
-}
 }
 
 /// `throwUnsupportedSyntax`.
@@ -149,7 +143,6 @@ pub fn has_quoted_ident(stx: &Syntax) -> bool {
     }
 }
 
-slean_version::if_lt_4_37! {
 /// `catchInternalId unsupportedSyntaxExceptionId (withRef stx (p stx); pure true) (fun _ => pure false)`:
 /// whether the registered hook `p` handled `stx`.
 fn run_hook(m: &mut PrecheckM<'_>, p: &Obj, stx: &Syntax) -> R<bool> {
@@ -169,90 +162,94 @@ fn run_hook(m: &mut PrecheckM<'_>, p: &Obj, stx: &Syntax) -> R<bool> {
         Err(ex) => Err(ex),
     }
 }
-}
 
 /// `precheck stx`: an unbound identifier of the quotation `stx` reported now (deprecated syntax
 /// kinds linted), by the first `[quot_precheck]` hook of its kind, else by its macro expansion.
 pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        lean_calls::lean::elab::quotation::precheck::precheck(m, stx.clone()).map(|_| ()) // lean-calls: spec 036 FR4 (v4.37 held)
-    } else {{
-    use lean_types::lean::elab::deprecated_syntax::SyntaxDeprecationEntryApi as _;
-    let kind = lean_calls::init::prelude::get_kind(stx.clone());
-    // Deprecated syntax kinds in quotations.
     {
-        let ext = crate::lean_globals::lean::elab::deprecated_syntax::DEPRECATED_SYNTAX_EXT.get();
-        let mode = {
-            use lean_types::lean::environment::{
-                EnvExtensionApi as _, PersistentEnvExtensionApi as _,
-            };
-            lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext)
+        use lean_types::lean::elab::deprecated_syntax::SyntaxDeprecationEntryApi as _;
+        let kind = lean_calls::init::prelude::get_kind(stx.clone());
+        // Deprecated syntax kinds in quotations.
+        {
+            let ext =
+                crate::lean_globals::lean::elab::deprecated_syntax::DEPRECATED_SYNTAX_EXT.get();
+            let mode = {
+                use lean_types::lean::environment::{
+                    EnvExtensionApi as _, PersistentEnvExtensionApi as _,
+                };
+                lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
+                    ext,
+                )
                 .to_env_extension()
                 .async_mode()
                 .clone()
-        };
-        let state: Obj = crate::env::env_extension::simple_get_state(
-            lean_types::init::prelude::Inhabited::mk(Obj::boxed(1)),
-            ext,
-            env(m),
-            &mode,
-            Name::anonymous(),
-        );
-        let state =
-            lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::cast_ref(&state);
-        let found = state.get(lean_containers::name::quick_cmp, &kind).cloned();
-        if let Some(entry) = found {
-            let entry =
-                lean_types::lean::elab::deprecated_syntax::SyntaxDeprecationEntry::cast_ref(&entry);
-            let extra = match entry.text_q().get() {
-                Some(text) => cat(vec![s(": "), s(text.as_str())]),
-                None => s(""),
             };
-            let msg = cat(vec![
-                s("quotation uses deprecated syntax '"),
-                crate::data::vocab::message::message_of_name(kind.clone()),
-                s("'"),
-                extra,
-            ]);
-            let opt = LINTER_DEPRECATED_SYNTAX.get().clone();
-            with_ref(m, stx, |m| {
-                log_lint_if(m, opt, stx.clone(), msg).map(|_| ())
-            })?;
+            let state: Obj = crate::env::env_extension::simple_get_state(
+                lean_types::init::prelude::Inhabited::mk(Obj::boxed(1)),
+                ext,
+                env(m),
+                &mode,
+                Name::anonymous(),
+            );
+            let state =
+                lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::cast_ref(&state);
+            let found = state.get(lean_containers::name::quick_cmp, &kind).cloned();
+            if let Some(entry) = found {
+                let entry =
+                    lean_types::lean::elab::deprecated_syntax::SyntaxDeprecationEntry::cast_ref(
+                        &entry,
+                    );
+                let extra = match entry.text_q().get() {
+                    Some(text) => cat(vec![s(": "), s(text.as_str())]),
+                    None => s(""),
+                };
+                let msg = cat(vec![
+                    s("quotation uses deprecated syntax '"),
+                    crate::data::vocab::message::message_of_name(kind.clone()),
+                    s("'"),
+                    extra,
+                ]);
+                let opt = LINTER_DEPRECATED_SYNTAX.get().clone();
+                with_ref(m, stx, |m| {
+                    log_lint_if(m, opt, stx.clone(), msg).map(|_| ())
+                })?;
+            }
         }
+        let hooks =
+            crate::env::keyed_decls_attribute::get_values(PRECHECK_ATTRIBUTE.get(), env(m), &kind);
+        if let Some(p) = hooks.iter().next()
+            && run_hook(m, p, stx)?
+        {
+            return Ok(());
+        }
+        if crate::data::vocab::syntax::is_any_antiquot(stx.clone()) {
+            return Ok(());
+        }
+        if !has_quoted_ident(stx) {
+            return Ok(());
+        }
+        let expanded = crate::elab::util::lift_macro_m(
+            m,
+            &expand_macro_q_pap(stx.clone().into_obj()).into_obj(),
+        )?;
+        let expanded: lean_types::Option<Syntax> = Value::from_obj(expanded);
+        if let Some(stx2) = expanded.get() {
+            return precheck(m, stx2);
+        }
+        let msg = cat(vec![
+            s("no macro or `[quot_precheck]` instance for syntax kind `"),
+            crate::data::vocab::message::message_of_name(kind),
+            s("` found"),
+            crate::data::vocab::message::indent_d(crate::data::vocab::message_format::of_syntax(
+                stx.clone(),
+            )),
+            s(
+                "\nThis means we cannot eagerly check your notation/quotation for unbound identifiers; you can use `set_option quotPrecheck false` to disable this check.",
+            ),
+        ]);
+        crate::elab::port_util::throw_error_at(m, stx, msg)
     }
-    let hooks =
-        crate::env::keyed_decls_attribute::get_values(PRECHECK_ATTRIBUTE.get(), env(m), &kind);
-    if let Some(p) = hooks.iter().next()
-        && run_hook(m, p, stx)?
-    {
-        return Ok(());
-    }
-    if crate::data::vocab::syntax::is_any_antiquot(stx.clone()) {
-        return Ok(());
-    }
-    if !has_quoted_ident(stx) {
-        return Ok(());
-    }
-    let expanded =
-        crate::elab::util::lift_macro_m(m, &expand_macro_q_pap(stx.clone().into_obj()).into_obj())?;
-    let expanded: lean_types::Option<Syntax> = Value::from_obj(expanded);
-    if let Some(stx2) = expanded.get() {
-        return precheck(m, stx2);
-    }
-    let msg = cat(vec![
-        s("no macro or `[quot_precheck]` instance for syntax kind `"),
-        crate::data::vocab::message::message_of_name(kind),
-        s("` found"),
-        crate::data::vocab::message::indent_d(crate::data::vocab::message_format::of_syntax(
-            stx.clone(),
-        )),
-        s(
-            "\nThis means we cannot eagerly check your notation/quotation for unbound identifiers; you can use `set_option quotPrecheck false` to disable this check.",
-        ),
-    ]);
-    crate::elab::port_util::throw_error_at(m, stx, msg)
-    }})
 }
 
 /// `runPrecheck stx`: `precheck stx` from no quotation locals, when `quotPrecheck` and `hygiene`

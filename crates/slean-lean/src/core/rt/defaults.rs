@@ -31,78 +31,28 @@ pub fn meta_context() -> lean_types::lean::meta::basic::Context {
         ProjReductionKind,
     };
     // `Meta.Config.canUnfoldPredicateConfig` arrived in v4.34; `stringLitToCtor := true` in v4.37.
-    let config = slean_version::if_else_ge_4_37!({
-        Config::mk(
-            false,
-            false,
-            false,
-            false,
-            false,
-            true,
-            true,
-            false,
-            true,
-            TransparencyMode::from_repr(1),
-            EtaStructMode::from_repr(0),
-            true,
-            true,
-            true,
-            ProjReductionKind::from_repr(2),
-            true,
-            true,
-            true,
-            true,
-            false,
-            true,
-        )
-    } else {
-        slean_version::if_else_ge_4_34!({
-            Config::mk(
-                false,
-                false,
-                false,
-                false,
-                false,
-                true,
-                true,
-                false,
-                true,
-                TransparencyMode::from_repr(1),
-                EtaStructMode::from_repr(0),
-                true,
-                true,
-                true,
-                ProjReductionKind::from_repr(2),
-                true,
-                true,
-                true,
-                true,
-                false,
-            )
-        } else {
-            Config::mk(
-                false,
-                false,
-                false,
-                false,
-                false,
-                true,
-                true,
-                false,
-                true,
-                TransparencyMode::from_repr(1),
-                EtaStructMode::from_repr(0),
-                true,
-                true,
-                true,
-                ProjReductionKind::from_repr(2),
-                true,
-                true,
-                true,
-                true,
-            )
-        })
-    });
+    let config = Config::mk(
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        true,
+        TransparencyMode::from_repr(1),
+        EtaStructMode::from_repr(0),
+        true,
+        true,
+        true,
+        ProjReductionKind::from_repr(2),
+        true,
+        true,
+        true,
+        true,
+        false,
+    );
     let key = crate::meta::basic_state::exports::config_to_key(&config);
     Context::mk(
         ConfigWithKey::mk(config, key),
@@ -137,11 +87,7 @@ pub fn meta_state() -> lean_types::lean::meta::basic::State {
         // its `synthInstance` a `SynthInstanceCache` (`raw` and `shared` maps), and it adds the
         // `unfold` cache (two empty generations, `newSize := 0`), all empty. An empty map in place
         // of the `SynthInstanceCache` structure crashed compiled `findCachedResult?`.
-        slean_version::if_else_ge_4_37!({
-            lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT // lean-calls: spec 036 FR4 (v4.37 empty cache)
-                .get()
-                .clone()
-        } else {{
+        {
             use lean_types::lean::meta::basic::{Cache, CacheApi as _};
             Cache::mk(
                 empty_phm(),
@@ -151,7 +97,7 @@ pub fn meta_state() -> lean_types::lean::meta::basic::State {
                 empty_phm(),
                 empty_phm(),
             )
-        }}),
+        },
         lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(leaf()),
         lean_types::lean::data::persistent_array::PersistentArray::empty(),
         Diagnostics::mk(
@@ -197,7 +143,7 @@ pub fn term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
             )
         };
     }
-    slean_version::if_else_ge_4_37!({ context!() } else { context!(true) })
+    context!(true)
 }
 
 /// `Term.State`'s `{}`.
@@ -218,5 +164,5 @@ pub fn term_state() -> lean_types::lean::elab::term::term_elab_m::TermState {
             )
         };
     }
-    slean_version::if_else_ge_4_37!({ state!(leaf()) } else { state!() })
+    state!()
 }

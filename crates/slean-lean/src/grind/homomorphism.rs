@@ -137,10 +137,6 @@ fn simp_meta<'b, 'a>(d: &'b mut SimpM<'a>) -> &'b mut lean_types::monad::MetaM<'
 
 /// `andMaskSimproc e` (private): `x &&& c` with `c` a mask of ones (and zeros) as `%`/`/`/`*`.
 pub fn and_mask_simproc(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    slean_version::if_lt_4_36! {
-        let _ = (d, e);
-        return Ok(rfl());
-    }
     let Some(args) = app_of(&e, HAND_HAND.get(), 6) else {
         return Ok(rfl());
     };
@@ -439,26 +435,7 @@ fn fire_preds(g: &mut GoalM<'_>, e: &Expr, generation: &Nat) -> Res<()> {
 /// #15859), heterogeneous ones too from v4.37, and raw `Nat` literals (#15857, v4.37) are not
 /// internalized. Before v4.37 only `Eq` applications are skipped.
 fn is_forbidden(e: &Expr) -> bool {
-    slean_version::if_else_ge_4_37!({
-        {
-            let mut f = e;
-            while let ExprView::App { r#fn, .. } = f.view() {
-                f = r#fn;
-            }
-            match f.view() {
-                ExprView::Const { decl_name, .. } => {
-                    decl_name == EQ.get() || decl_name == HEQ_FORBIDDEN.get()
-                }
-                ExprView::Lit { a0 } => matches!(
-                    a0.view(),
-                    lean_types::lean::expr::LiteralView::NatVal { .. }
-                ),
-                _ => false,
-            }
-        }
-    } else {
-        const_head(e).is_some_and(|h| h == EQ.get())
-    })
+    const_head(e).is_some_and(|h| h == EQ.get())
 }
 
 /// `internalize e parent?`: `e` rewritten by the homomorphism theorems (the result asserted equal
@@ -504,15 +481,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, _parent: &lean_types::Option<Expr
         crate::grind::handles::trace_goal(g, CLS_HOM.get(), |_| Ok(m!(a, "\n===>\n", b)))?;
         // v4.37: ground evaluation steps proved by `Eq.refl` may only type check at default
         // transparency (#15867): the proof carries the expected proposition.
-        let h = slean_version::if_else_ge_4_37!({
-            {
-                let eq =
-                    crate::grind::meta_calls::mk_eq(crate::grind::handles::meta(g), e.clone(), rexpr.clone())?;
-                crate::meta::app_builder::mk_expected_prop_hint(h, eq)
-            }
-        } else {
-            h
-        });
+        let h = h;
         crate::grind::goal_types::push_eq(g, e, rexpr, h)
     } else {
         fire_preds(g, &e, &generation)
@@ -533,11 +502,15 @@ fn rewrite_eq(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<Option<(Expr, Expr, 
     }
     // v4.37 dropped this check: the solver framework only sends equalities between terms whose
     // types pass `hasSameTypeI`.
-    slean_version::if_lt_4_37! {
-        if !crate::grind::goal_types::has_same_type(crate::grind::handles::meta(g), a.clone(), b.clone())? {
-            return Ok(None);
-        }
+
+    if !crate::grind::goal_types::has_same_type(
+        crate::grind::handles::meta(g),
+        a.clone(),
+        b.clone(),
+    )? {
+        return Ok(None);
     }
+
     let eq = crate::grind::meta_calls::mk_eq(crate::grind::handles::meta(g), a.clone(), b.clone())?;
     let eq = crate::sym::sym_m::share_common(crate::grind::handles::sym(g), eq)?;
     let r = apply_homo_q(g, eq.clone())?;
@@ -1020,7 +993,7 @@ pub fn add_homo_attr(
     if fallback {
         homo_validate(m, &decl_name, attr_kind)?;
         let thm = crate::sym::simp::theorems::entry_mk_theorem_from_decl(m, decl_name)?;
-        let thm = slean_version::if_else_ge_4_36!({ thm.with_fallback(true) } else { thm });
+        let thm = thm.with_fallback(true);
         crate::grind::handles::scoped_env_extension_add(
             m,
             crate::lean_globals::lean::meta::tactic::grind::homo::HOMO_EXT.get(),
@@ -1075,35 +1048,21 @@ lean_obj::import! {
 }
 
 fn and_mask_simproc_pap() -> lean_obj::closure::Closure {
-    slean_version::if_else_ge_4_36!({
-        {
-            lean_obj::import! {
-                pap fn p() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_andMaskSimproc___boxed" / 11;
-            }
-            p()
+    {
+        lean_obj::import! {
+            pap fn p() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_andMaskSimproc___boxed" / 11;
         }
-    } else {
-        lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(1, |d, mut args| {
-            let e = Expr::from_obj(args.pop().expect("expr"));
-            and_mask_simproc(d, e).map(Value::into_obj).map_err(Value::into_obj)
-        })
-    })
+        p()
+    }
 }
 
 fn mul_large_coeff_simproc_pap() -> lean_obj::closure::Closure {
-    slean_version::if_else_ge_4_36!({
-        {
-            lean_obj::import! {
-                pap fn p() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_mulLargeCoeffSimproc___boxed" / 11;
-            }
-            p()
+    {
+        lean_obj::import! {
+            pap fn p() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_mulLargeCoeffSimproc___boxed" / 11;
         }
-    } else {
-        lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(1, |d, mut args| {
-            let e = Expr::from_obj(args.pop().expect("expr"));
-            mul_large_coeff_simproc(d, e).map(Value::into_obj).map_err(Value::into_obj)
-        })
-    })
+        p()
+    }
 }
 
 /// `mkRewriter`'s `_lam_0`: `evalGround { bitVecOfNat := false } <|> thms.rewrite <|>
@@ -1152,16 +1111,12 @@ fn mk_rewriter(g: &mut GoalM<'_>) -> Res<Obj> {
     use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi as _};
     let goal = crate::grind::handles::get_goal(g);
     let thms = get_thms(g)?;
-    let config = slean_version::if_else_ge_4_36!({
+    let config =
         // v4.37 added `maxShiftLeft := 65536` (spec 036 FR4).
-        slean_version::if_else_ge_4_37!({
-            EvalStepConfig::mk(Nat::from_u64(255), Nat::from_u64(65536), false)
-        } else {
+
             EvalStepConfig::mk(Nat::from_u64(255), false)
-        })
-    } else {
-        EvalStepConfig::mk(Nat::from_u64(255))
-    });
+
+    ;
     Ok(mk_rewriter_lam_0_pap(
         goal.into_obj(),
         Obj::boxed(0),

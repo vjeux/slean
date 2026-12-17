@@ -6,7 +6,6 @@
 #![forbid(unsafe_code)]
 
 pub mod calls;
-pub mod compat_entries;
 pub mod doc_startup;
 pub mod elab;
 pub mod expr_util;
@@ -19,9 +18,6 @@ pub mod quote;
 pub mod runtime;
 pub mod selftest;
 pub mod syntax;
-slean_version::if_ge_4_37! {
-    pub mod v437;
-}
 
 /// Builds every port's closed terms once (each module's `init`; a `ports.txt` `init` line runs it
 /// at module initialization once `export!` lands). The differential probes call it first.
@@ -107,9 +103,9 @@ pub fn init_ports() {
         elab::tactic::discr_tree_key::init();
         elab::tactic::doc::init();
         elab::tactic::r#match::init();
-        slean_version::if_ge_4_35! {
-            elab::tactic::cbv::init();
-        }
+
+        elab::tactic::cbv::init();
+
         elab::deriving::ord::init();
         elab::deriving::repr::init();
         elab::deriving::beq::init();

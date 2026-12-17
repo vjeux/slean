@@ -35,9 +35,7 @@ name! {
 #[allow(unreachable_code)]
 pub fn is_interpreted(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
     // spec 036 FR4: v4.37 rewrote this function (lit_kind_v437).
-    slean_version::if_ge_4_37! {
-        return crate::grind::lit_kind_v437::is_interpreted(m, &e);
-    }
+
     if expr_is_true(&e) || expr_is_false(&e) {
         return Ok(true);
     }
@@ -407,13 +405,7 @@ pub fn without_modifying_state<R>(
     use lean_types::lean::meta::tactic::grind::types::GoalStateApi;
     let saved = get_goal(g);
     crate::grind::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| {
-            slean_version::if_else_ge_4_36!({
-                gs.with_to_process(LArray::from_vec(Vec::new()))
-            } else {
-                gs.with_new_facts(LArray::from_vec(Vec::new()))
-            })
-        })
+        gsm.update(|gs| gs.with_to_process(LArray::from_vec(Vec::new())))
     });
     let r = x(g);
     g.state().update(move |_| saved);

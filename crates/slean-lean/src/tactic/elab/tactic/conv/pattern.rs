@@ -277,22 +277,14 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         let subgoals: Vec<MVarId> = match final_state {
             State::All(gs) if gs.is_empty() => {
                 let msg = m!(
-                    slean_version::if_else_ge_4_36!({
-                        "`pattern` conv tactic failed, pattern was not found"
-                    } else {
-                        "'pattern' conv tactic failed, pattern was not found"
-                    }),
+                    "`pattern` conv tactic failed, pattern was not found",
                     indent_expr(pattern_a.expr())
                 );
                 return throw_error(m, msg);
             }
             State::Occs(_, 0, _) => {
                 let msg = m!(
-                    slean_version::if_else_ge_4_36!({
-                        "`pattern` conv tactic failed, pattern was not found"
-                    } else {
-                        "'pattern' conv tactic failed, pattern was not found"
-                    }),
+                    "`pattern` conv tactic failed, pattern was not found",
                     indent_expr(pattern_a.expr())
                 );
                 return throw_error(m, msg);
@@ -301,11 +293,7 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             State::Occs(gs, idx, remaining) => {
                 if let Some((i, _)) = remaining.last() {
                     let msg = m!(
-                        slean_version::if_else_ge_4_36!({
-                            "`pattern` conv tactic failed, pattern was found only "
-                        } else {
-                            "'pattern' conv tactic failed, pattern was found only "
-                        }),
+                        "`pattern` conv tactic failed, pattern was found only ",
                         calls::string_to_message_data(&idx.to_string()),
                         " times but ",
                         calls::string_to_message_data(&(i + 1).to_string()),

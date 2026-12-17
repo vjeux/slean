@@ -483,16 +483,11 @@ pub mod handler {
         M_LSEMI_0 = "failed to set `[local semireducible]`, `";
         M_LSEMI_1 = "`, `[irreducible]` expected";
     }
-    slean_version::if_ge_4_34! {
-        msgs! {
-            M_LRED_1 = "`, recall that `[reducible]` affects the term indexing data structures used by `simp` and type class resolution";
-        }
+
+    msgs! {
+        M_LRED_1 = "`, recall that `[reducible]` affects the term indexing data structures used by `simp` and type class resolution";
     }
-    slean_version::if_lt_4_34! {
-        msgs! {
-            M_LRED_1 = "`, recall that `[reducible]` affects the term indexing datastructures used by `simp` and type class resolution";
-        }
-    }
+
     /// `.note "Use `set_option allowUnsafeReducibility true` to override …"`.
     static SUFFIX: LeanLazy<MessageData> = LeanLazy::new(|| {
         crate::data::vocab::message::message_note(

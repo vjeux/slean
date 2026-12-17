@@ -1747,11 +1747,8 @@ pub fn pattern_match_q(
     // spec 036 FR4: v4.37 reworked Pattern's unifier (occurs check, delayed `max` level
     // constraints, OccursCheck): its ports are held there and Rust callers reach the compiled
     // original.
-    slean_version::if_else_ge_4_37!({
-        Ok(v437_pattern::pattern_match_q(s, p.clone(), e.clone(), zeta_delta)?.get().cloned())
-    } else {
-        main(s, p, e, false, zeta_delta)
-    })
+
+    main(s, p, e, false, zeta_delta)
 }
 
 /// `p.unify? e zetaDelta`: matching that may assign the metavariables of `e`.
@@ -1762,11 +1759,8 @@ pub fn pattern_unify_q(
     zeta_delta: bool,
 ) -> Res<Option<MatchUnifyResult>> {
     // spec 036 FR4: held on v4.37 (see `pattern_match_q`).
-    slean_version::if_else_ge_4_37!({
-        Ok(v437_pattern::pattern_unify_q(s, p.clone(), e.clone(), zeta_delta)?.get().cloned())
-    } else {
-        main(s, p, e, true, zeta_delta)
-    })
+
+    main(s, p, e, true, zeta_delta)
 }
 
 /// `e.mvarId!`: the metavariable, or Lean's panic and `default` (the anonymous id).
@@ -2080,13 +2074,7 @@ pub fn mk_pattern_from_decl(
     num: Option<usize>,
 ) -> Res<Pattern> {
     // spec 036 FR4: v4.37 passes `num?` on to `preprocessType`; held there.
-    slean_version::if_ge_4_37! {
-        return v437_pattern::mk_pattern_from_decl(
-            m,
-            decl_name.clone(),
-            lean_types::Option::from_option(num.map(|n| Nat::from_u64(n as u64))),
-        );
-    }
+
     let (level_params, ty) = preprocess_decl_pattern(m, decl_name, false)?;
     mk_pattern_from_type(m, &level_params, &ty, num)
 }
@@ -2100,14 +2088,7 @@ pub fn mk_pattern_from_expr(
     num: Option<usize>,
 ) -> Res<Pattern> {
     // spec 036 FR4: v4.37 passes `num?` on to `preprocessType`; held there.
-    slean_version::if_ge_4_37! {
-        return v437_pattern::mk_pattern_from_expr(
-            m,
-            e.clone(),
-            level_params,
-            lean_types::Option::from_option(num.map(|n| Nat::from_u64(n as u64))),
-        );
-    }
+
     let (level_params, ty) = preprocess_expr_pattern(m, e, level_params, false)?;
     mk_pattern_from_type(m, &level_params, &ty, num)
 }
@@ -2386,27 +2367,4 @@ pub fn entry_mk_pattern_from_expr_with_key(
         zeta_reduce_lhs_only,
     )?;
     Ok(lean_types::Prod::new(p, a))
-}
-
-slean_version::if_ge_4_37! {
-    /// v4.37's compiled Pattern entry points (spec 036 FR4).
-    mod v437_pattern {
-        use lean_obj::Nat;
-        use lean_types::lean::exception::Exception;
-        use lean_types::lean::expr::Expr;
-        use lean_types::lean::meta::sym::pattern::{MatchUnifyResult, Pattern};
-        use lean_types::monad::{MetaM, SymM};
-        use lean_types::init::prelude::Name;
-        use lean_types::{List, Option as LOption};
-        lean_obj::import! {
-            /// `p.match? e zetaDelta`.
-            pub fn pattern_match_q(m: &mut SymM<'_>, p0: Pattern, e1: Expr, zeta_delta2: bool) -> core::result::Result<LOption<MatchUnifyResult>, Exception> = "l_Lean_Meta_Sym_Pattern_match_x3f"(p0, e1, zeta_delta2, m..6);
-            /// `p.unify? e zetaDelta`.
-            pub fn pattern_unify_q(m: &mut SymM<'_>, p0: Pattern, e1: Expr, zeta_delta2: bool) -> core::result::Result<LOption<MatchUnifyResult>, Exception> = "l_Lean_Meta_Sym_Pattern_unify_x3f"(p0, e1, zeta_delta2, m..6);
-            /// `mkPatternFromDecl declName num?`.
-            pub fn mk_pattern_from_decl(m: &mut MetaM<'_>, n0: Name, num1: LOption<Nat>) -> core::result::Result<Pattern, Exception> = "l_Lean_Meta_Sym_mkPatternFromDecl"(n0, num1, m..4);
-            /// `mkPatternFromExpr e levelParams num?`.
-            pub fn mk_pattern_from_expr(m: &mut MetaM<'_>, e0: Expr, lp1: &List<Name>, num2: LOption<Nat>) -> core::result::Result<Pattern, Exception> = "l_Lean_Meta_Sym_mkPatternFromExpr"(e0, lp1, num2, m..4);
-        }
-    }
 }

@@ -62,7 +62,7 @@ fn theorem_pairs_of(
 /// `thms.isEmpty`.
 pub fn theorems_is_empty(thms: &Theorems) -> bool {
     let main_empty = thms.thms().root().is_empty();
-    slean_version::if_else_ge_4_36!({ main_empty && thms.fallback().root().is_empty() } else { main_empty })
+    main_empty && thms.fallback().root().is_empty()
 }
 
 /// `thms.getMatch mctx e`.
@@ -93,18 +93,11 @@ pub fn theorems_get_fallback_match_with_extra(
     mctx: &MetavarContext,
     e: &Expr,
 ) -> LArray<lean_types::Prod<Theorem, Nat>> {
-    slean_version::if_else_ge_4_36!({
-        theorem_pairs_of(crate::sym::simp::discr_tree::get_match_with_extra(
-            mctx,
-            &erase(thms.fallback()),
-            e,
-        ))
-    } else {
-        {
-            let _ = (thms, mctx, e);
-            LArray::new()
-        }
-    })
+    theorem_pairs_of(crate::sym::simp::discr_tree::get_match_with_extra(
+        mctx,
+        &erase(thms.fallback()),
+        e,
+    ))
 }
 
 /// `isPermAux a b` (private): `b` is `a` up to an injective renaming of the pattern variables
@@ -346,17 +339,7 @@ pub fn mk_theorem_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Theorem>
     let n = pattern.var_types().len();
     let perm = is_perm(n, pattern.pattern(), &rhs);
     let mask = mk_rhs_var_mask(n, &rhs);
-    Ok(slean_version::if_else_ge_4_36!({
-        Theorem::mk(expr, pattern, rhs, perm, mask, false)
-    } else {
-        slean_version::if_else_ge_4_34!({
-            Theorem::mk(expr, pattern, rhs, perm, mask)
-        } else {{
-            // v4.33's `Theorem` has no `rhsVarMask` (Sym.Simp is held there, spec 036).
-            let _ = mask;
-            Theorem::mk(expr, pattern, rhs, perm)
-        }})
-    }))
+    Ok(Theorem::mk(expr, pattern, rhs, perm, mask, false))
 }
 
 /// `mkTheoremFromExpr e`: the rewrite theorem of the proof `e`.
@@ -374,17 +357,7 @@ pub fn mk_theorem_from_expr(m: &mut MetaM<'_>, e: &Expr) -> Res<Theorem> {
     let n = pattern.var_types().len();
     let perm = is_perm(n, pattern.pattern(), &rhs);
     let mask = mk_rhs_var_mask(n, &rhs);
-    Ok(slean_version::if_else_ge_4_36!({
-        Theorem::mk(expr, pattern, rhs, perm, mask, false)
-    } else {
-        slean_version::if_else_ge_4_34!({
-            Theorem::mk(expr, pattern, rhs, perm, mask)
-        } else {{
-            // v4.33's `Theorem` has no `rhsVarMask` (Sym.Simp is held there, spec 036).
-            let _ = mask;
-            Theorem::mk(expr, pattern, rhs, perm)
-        }})
-    }))
+    Ok(Theorem::mk(expr, pattern, rhs, perm, mask, false))
 }
 
 // ----- C entries (the compiled signatures' argument forms)
@@ -437,33 +410,22 @@ pub fn theorems_insert(thms: Theorems, thm: Theorem) -> Theorems {
     use lean_types::lean::meta::sym::simp::theorems::{TheoremApi, TheoremsApi};
     let inst = lean_types::init::prelude::BEq::from_obj(inst_beq_theorem());
     let p = thm.pattern().clone();
-    slean_version::if_else_ge_4_36!({
-        {
-            let fallback = thm.fallback();
-            let tree = if fallback {
-                thms.fallback()
-            } else {
-                thms.thms()
-            };
-            let d = crate::sym::simp::discr_tree::insert_pattern(inst, erase(tree), p, thm.into_obj());
-            let d = DiscrTree::from_obj(d.into_obj());
-            if fallback {
-                thms.with_fallback(d)
-            } else {
-                thms.with_thms(d)
-            }
+
+    {
+        let fallback = thm.fallback();
+        let tree = if fallback {
+            thms.fallback()
+        } else {
+            thms.thms()
+        };
+        let d = crate::sym::simp::discr_tree::insert_pattern(inst, erase(tree), p, thm.into_obj());
+        let d = DiscrTree::from_obj(d.into_obj());
+        if fallback {
+            thms.with_fallback(d)
+        } else {
+            thms.with_thms(d)
         }
-    } else {
-        {
-            let d = crate::sym::simp::discr_tree::insert_pattern(
-                inst,
-                erase(thms.thms()),
-                p,
-                thm.into_obj(),
-            );
-            Theorems::mk(DiscrTree::from_obj(d.into_obj()))
-        }
-    })
+    }
 }
 
 /// `isUnfoldEqn declName eqn` (private): whether the equational theorem `eqn` has the form
@@ -545,11 +507,7 @@ pub fn get_simp_theorem_names_parts(
     if crate::simp::simp_theorems::exports::ignore_equations(m.inner_mut(), decl_name.clone())? {
         let msg = cannot_use(
             decl_name,
-            slean_version::if_else_ge_4_36!({
-                "it is a projection, and `Sym.simp` does not support unfolding projections"
-            } else {
-                "it is a reducible definition or a projection, and `Sym.simp` does not support unfolding them"
-            }),
+            "it is a projection, and `Sym.simp` does not support unfolding projections",
         );
         return crate::meta::imports::throw_error_meta(m, msg);
     }
@@ -567,19 +525,17 @@ pub fn get_simp_theorem_names_parts(
     Ok((eqns, unfold))
 }
 
-slean_version::if_ge_4_36! {
-    /// `getSimpTheoremNames declName`.
-    pub fn get_simp_theorem_names(
-        m: &mut MetaM<'_>,
-        decl_name: &Name,
-    ) -> Res<lean_types::lean::meta::sym::simp::theorems::DeclTheoremNames> {
-        use lean_types::lean::meta::sym::simp::theorems::{DeclTheoremNames, DeclTheoremNamesApi};
-        let (thms, unfold) = get_simp_theorem_names_parts(m, decl_name)?;
-        Ok(DeclTheoremNames::mk(
-            LArray::from_vec(thms),
-            lean_types::Option::from_option(unfold),
-        ))
-    }
+/// `getSimpTheoremNames declName`.
+pub fn get_simp_theorem_names(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+) -> Res<lean_types::lean::meta::sym::simp::theorems::DeclTheoremNames> {
+    use lean_types::lean::meta::sym::simp::theorems::{DeclTheoremNames, DeclTheoremNamesApi};
+    let (thms, unfold) = get_simp_theorem_names_parts(m, decl_name)?;
+    Ok(DeclTheoremNames::mk(
+        LArray::from_vec(thms),
+        lean_types::Option::from_option(unfold),
+    ))
 }
 
 /// `mkTheoremsFromDecl declName`: the `Theorem`s of `getSimpTheoremNames declName`, the
@@ -592,14 +548,10 @@ pub fn mk_theorems_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<LArray<
     }
     if let Some(unfold) = unfold_q {
         let thm = mk_theorem_from_decl(m, &unfold)?;
-        let thm = slean_version::if_else_ge_4_36!({
-            {
-                use lean_types::lean::meta::sym::simp::theorems::TheoremApi;
-                thm.with_fallback(true)
-            }
-        } else {
-            thm
-        });
+        let thm = {
+            use lean_types::lean::meta::sym::simp::theorems::TheoremApi;
+            thm.with_fallback(true)
+        };
         thms.push(thm);
     }
     Ok(LArray::from_vec(thms))
@@ -651,14 +603,12 @@ pub fn get_sym_simp_extension_q(
     Ok(Some(ext))
 }
 
-slean_version::if_ge_4_36! {
-    /// `getSimpTheoremNames declName`.
-    pub fn entry_get_simp_theorem_names(
-        m: &mut MetaM<'_>,
-        decl_name: Name,
-    ) -> Res<lean_types::lean::meta::sym::simp::theorems::DeclTheoremNames> {
-        get_simp_theorem_names(m, &decl_name)
-    }
+/// `getSimpTheoremNames declName`.
+pub fn entry_get_simp_theorem_names(
+    m: &mut MetaM<'_>,
+    decl_name: Name,
+) -> Res<lean_types::lean::meta::sym::simp::theorems::DeclTheoremNames> {
+    get_simp_theorem_names(m, &decl_name)
 }
 
 /// `isUnfoldEqn declName eqn`.
@@ -683,7 +633,7 @@ pub fn entry_get_sym_simp_extension_q(
 // closures of exported functions).
 
 // spec 036 FR4: held on v4.37 with `mkSymSimpExt` (ports-compat.txt); v4.37 changed these lambdas' C signatures, so the paps are left out there.
-slean_version::if_lt_4_37! {
+
 lean_obj::import! {
     /// `Theorems.insert` as the extension's `addEntry`.
     pap fn insert_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_Theorems_insert" / 2;
@@ -692,10 +642,9 @@ lean_obj::import! {
     /// `mkSymSimpExt._lam_1`, the extension's `finalizeImport` (`id`).
     pap fn finalize_import_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_mkSymSimpExt___lam__1___boxed" / 1;
 }
-}
 
 // spec 036 FR4: held on v4.37 with `mkSymSimpExt` (ports-compat.txt); v4.37 changed these lambdas' C signatures, so the paps are left out there.
-slean_version::if_lt_4_37! {
+
 /// `mkSymSimpExt._lam_0 env thm`: a theorem about a private constant is exported only to the
 /// private part of the environment (`⟨none, none, some thm⟩`), any other one everywhere
 /// (`.uniform (some thm)`).
@@ -711,14 +660,12 @@ pub fn entry_mk_sym_simp_ext_lam_0(_env: &Obj, thm: Obj) -> Obj {
         Obj::new_ctor(0, [s.clone(), s.clone(), s], 0).finish()
     }
 }
-}
 
 // spec 036 FR4: held on v4.37 with `mkSymSimpExt` (ports-compat.txt); v4.37 changed these lambdas' C signatures, so the paps are left out there.
-slean_version::if_lt_4_37! {
+
 /// `mkSymSimpExt._lam_1 s`: `s` (`finalizeImport`'s `id`).
 pub fn entry_mk_sym_simp_ext_lam_1(s: &Obj) -> Obj {
     s.clone()
-}
 }
 
 /// `mkSymSimpExt name`: the simple scoped extension of `Sym.simp` theorems named `name`
@@ -726,9 +673,7 @@ pub fn entry_mk_sym_simp_ext_lam_1(s: &Obj) -> Obj {
 pub fn mk_sym_simp_ext(name: Name) -> Result<Obj, lean_types::init::system::io_error::Error> {
     // spec 036 FR4: `mkSymSimpExt` and its lambdas are held on v4.37, whose lambdas changed their C
     // signatures: Rust callers reach v4.37's compiled original.
-    slean_version::if_else_ge_4_37!({
-        mk_sym_simp_ext_v437(name)
-    } else {{
+    {
         use lean_obj::Value;
         let initial =
             crate::lean_globals::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
@@ -745,13 +690,6 @@ pub fn mk_sym_simp_ext(name: Name) -> Result<Obj, lean_types::init::system::io_e
             lean_types::Option::none(),
         );
         crate::env::scoped_env_extension::register_simple_scoped_env_extension(descr)
-    }})
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `Lean.Meta.Sym.Simp.mkSymSimpExt name`: v4.37's compiled original (its port is held there).
-        fn mk_sym_simp_ext_v437(name0: Name) -> Result<Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Sym_Simp_mkSymSimpExt";
     }
 }
 

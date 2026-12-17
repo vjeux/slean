@@ -13,15 +13,12 @@
 
 // spec 036: every port is held on <= v4.35 and >= v4.37 (ports-compat.txt), the compiled originals
 // run there; the modules below are built on v4.36 only.
-slean_version::if_ge_4_36! {
-    slean_version::if_lt_4_37! {
-        pub mod compat_entries;
-        pub mod do_;
-        pub mod vc_gen;
-        pub mod attr_startup;
-        pub mod options_startup;
-        pub mod trace_startup;
-    }
-}
+
+pub mod attr_startup;
+pub mod do_;
+pub mod options_startup;
+pub mod trace_startup;
+pub mod vc_gen;
+
 /// Name and constant helpers (`tactic_do_name!`, `cexpr!`): exported macros, so not behind a version macro.
 pub mod util;

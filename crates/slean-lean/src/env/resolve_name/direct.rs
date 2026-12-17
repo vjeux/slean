@@ -151,93 +151,51 @@ pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
             (ld::is_aux_decl(d) && ld::user_name(d) == given_name).then(|| d.clone())
         })
     };
-    slean_version::if_else_ge_4_37!({ {
-    // v4.37's `loop n projs auxDecl?`: the prefixes of `n` from the longest, the removed components
-    // collected as projections. At each prefix the latest matching local declaration wins: an
-    // ordinary one outright, while an auxiliary one (a global declaration still being defined) is
-    // kept (the longest prefix's) and competes with the globals: a global resolution of the whole
-    // name that leaves fewer projections wins, and the answer is none (#3079, #1850 reworked;
-    // v4.36's `globalDeclFound` skipping below).
-    let mut cur = view.name().clone();
-    let mut projs: Vec<LString> = Vec::new();
-    let mut aux_decl: Option<(LocalDecl, Vec<LString>)> = None;
-    loop {
-        let given = view.clone().with_name(cur.clone());
-        if let Some(d) = find_local_decl(&given, false) {
-            if !ld::is_aux_decl(&d) {
+    {
+        // `loop n projs globalDeclFound`. `globalDeclFound` only decides `skipAuxDecl`, and skipping
+        // changes `findLocalDecl?`'s answer only when, not skipping, it answers an auxiliary
+        // declaration (otherwise both answer the latest matching ordinary declaration, or none). So
+        // the global resolutions Lean runs for each tried prefix (`resolveGlobalName (enableLog :=
+        // false)`, which reads and logs nothing else) wait in `pending` until such an answer needs
+        // the flag, and then run in Lean's order up to the first that finds a declaration. In a body
+        // with no matching auxiliary declaration none runs: each was one global resolution per
+        // identifier prefix, the bulk of cedar-spec's `Cedar.Thm.Ext.Datetime.Lemmas` (22 `import
+        // all`s multiply every resolution's private-name candidates).
+        let mut cur = view.name().clone();
+        let mut projs: Vec<LString> = Vec::new();
+        let mut global_decl_found = false;
+        let mut pending: Vec<Name> = Vec::new();
+        loop {
+            let given = view.clone().with_name(cur.clone());
+            let mut found = find_local_decl(&given, false);
+            if !projs.is_empty() && found.as_ref().is_some_and(ld::is_aux_decl) {
+                for p in pending.drain(..) {
+                    if global_decl_found {
+                        break;
+                    }
+                    let r = resolve_global_name(h, &p, false)?;
+                    global_decl_found = r.iter().any(|p| p.snd().iter().next().is_none());
+                }
+                pending.clear();
+                if global_decl_found {
+                    found = find_local_decl(&given, true);
+                }
+            }
+            if let Some(d) = found {
                 let e = crate::data::vocab::expr::mk_fvar(ld::fvar_id(&d));
                 return Ok(LOption::some(Prod::new(e, List::from_vec(projs))));
             }
-            if aux_decl.is_none() {
-                aux_decl = Some((d, projs.clone()));
+            let (pre, s) = match cur.view() {
+                NameView::Str { pre, str } => (pre.clone(), str.clone()),
+                _ => return Ok(LOption::none()),
+            };
+            if !global_decl_found {
+                pending.push(review_view(given));
             }
-        }
-        match cur.view() {
-            NameView::Str { pre, str } => {
-                let (pre, s) = (pre.clone(), str.clone());
-                projs.insert(0, s);
-                cur = pre;
-            }
-            _ => break,
+            projs.insert(0, s);
+            cur = pre;
         }
     }
-    let Some((d, projs)) = aux_decl else {
-        return Ok(LOption::none());
-    };
-    if !projs.is_empty() {
-        // A global prefix is longer than the auxiliary declaration's iff it leaves fewer projections.
-        let r = resolve_global_name(h, &review_view(view.clone()), false)?;
-        if r.iter().any(|p| p.snd().iter().count() < projs.len()) {
-            return Ok(LOption::none());
-        }
-    }
-    let e = crate::data::vocab::expr::mk_fvar(ld::fvar_id(&d));
-    Ok(LOption::some(Prod::new(e, List::from_vec(projs))))
-    } } else { {
-    // `loop n projs globalDeclFound`. `globalDeclFound` only decides `skipAuxDecl`, and skipping
-    // changes `findLocalDecl?`'s answer only when, not skipping, it answers an auxiliary
-    // declaration (otherwise both answer the latest matching ordinary declaration, or none). So
-    // the global resolutions Lean runs for each tried prefix (`resolveGlobalName (enableLog :=
-    // false)`, which reads and logs nothing else) wait in `pending` until such an answer needs
-    // the flag, and then run in Lean's order up to the first that finds a declaration. In a body
-    // with no matching auxiliary declaration none runs: each was one global resolution per
-    // identifier prefix, the bulk of cedar-spec's `Cedar.Thm.Ext.Datetime.Lemmas` (22 `import
-    // all`s multiply every resolution's private-name candidates).
-    let mut cur = view.name().clone();
-    let mut projs: Vec<LString> = Vec::new();
-    let mut global_decl_found = false;
-    let mut pending: Vec<Name> = Vec::new();
-    loop {
-        let given = view.clone().with_name(cur.clone());
-        let mut found = find_local_decl(&given, false);
-        if !projs.is_empty() && found.as_ref().is_some_and(ld::is_aux_decl) {
-            for p in pending.drain(..) {
-                if global_decl_found {
-                    break;
-                }
-                let r = resolve_global_name(h, &p, false)?;
-                global_decl_found = r.iter().any(|p| p.snd().iter().next().is_none());
-            }
-            pending.clear();
-            if global_decl_found {
-                found = find_local_decl(&given, true);
-            }
-        }
-        if let Some(d) = found {
-            let e = crate::data::vocab::expr::mk_fvar(ld::fvar_id(&d));
-            return Ok(LOption::some(Prod::new(e, List::from_vec(projs))));
-        }
-        let (pre, s) = match cur.view() {
-            NameView::Str { pre, str } => (pre.clone(), str.clone()),
-            _ => return Ok(LOption::none()),
-        };
-        if !global_decl_found {
-            pending.push(review_view(given));
-        }
-        projs.insert(0, s);
-        cur = pre;
-    }
-    } })
 }
 
 /// `unresolveNameGlobal?`'s `filter`: a predicate the unresolved name must also satisfy.

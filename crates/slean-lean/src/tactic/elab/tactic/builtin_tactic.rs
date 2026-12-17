@@ -236,9 +236,9 @@ pub fn eval_choice_aux(t: &mut TacticM<'_>, choice_stx: &Syntax, i: usize) -> Ta
         |t| {
             eval_tactic(t, tactic.clone())?;
             // v4.33-v4.35 record no choice resolution (spec 036).
-            slean_version::if_ge_4_36! {
-                calls::push_choice_resolution_info(meta(t), choice_stx, i);
-            }
+
+            calls::push_choice_resolution_info(meta(t), choice_stx, i);
+
             Ok(())
         },
         |t, _| eval_choice_aux(t, choice_stx, i + 1),
@@ -1644,10 +1644,7 @@ fn sep_go_even_body(
     let trailing_empty = substring_is_empty(&trailing);
     // v4.33 adds the trailing whitespace to every new tree, without substituting the info holes
     // first (spec 036).
-    if slean_version::if_else_ge_4_34!({ !trailing_empty } else {{
-        let _ = trailing_empty;
-        true
-    }}) {
+    if !trailing_empty {
         meta(t).inner_mut().state().update(|s| {
             let st = s.info_state().clone();
             let assignment = st.assignment().clone();
@@ -1655,11 +1652,10 @@ fn sep_go_even_body(
             let f = lean_obj::closure::Closure::from_fn_with(caps, 1, |c, mut args| {
                 let tree =
                     lean_types::lean::elab::info_tree::types::InfoTree::from_obj(args.remove(0));
-                let tree = slean_version::if_else_ge_4_34!({
-                    crate::elab::info_tree::basic::substitute(tree, lean_obj::Value::cast_ref(&c[0]))
-                } else {
-                    tree
-                });
+                let tree = crate::elab::info_tree::basic::substitute(
+                    tree,
+                    lean_obj::Value::cast_ref(&c[0]),
+                );
                 crate::elab::info_tree::basic::add_trailing_entry(
                     lean_obj::Value::from_obj(c[1].clone()),
                     tree,

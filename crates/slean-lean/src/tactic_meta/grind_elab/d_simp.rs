@@ -30,11 +30,7 @@ pub fn elab_d_simp_args(
     args: &lean_types::Option<LArray<TSyntax>>,
 ) -> Res<DSimpArgs> {
     let Some(args) = args.get().cloned() else {
-        return Ok(slean_version::if_else_ge_4_36!({
-            DSimpArgs::mk(LArray::new(), false, LArray::new())
-        } else {
-            DSimpArgs::mk(LArray::new(), false)
-        }));
+        return Ok(DSimpArgs::mk(LArray::new(), false, LArray::new()));
     };
     let mut fvar_ids: Vec<FVarId> = Vec::new();
     let mut zeta_delta_all = false;
@@ -63,18 +59,11 @@ pub fn elab_d_simp_args(
             m!("invalid `dsimp` arguments, local declarations and `*` have been provided"),
         );
     }
-    Ok(slean_version::if_else_ge_4_36!({
-        DSimpArgs::mk(
-            LArray::from_vec(fvar_ids),
-            zeta_delta_all,
-            LArray::from_vec(decl_names),
-        )
-    } else {
-        {
-            let _ = decl_names;
-            DSimpArgs::mk(LArray::from_vec(fvar_ids), zeta_delta_all)
-        }
-    }))
+    Ok(DSimpArgs::mk(
+        LArray::from_vec(fvar_ids),
+        zeta_delta_all,
+        LArray::from_vec(decl_names),
+    ))
 }
 
 lean_obj::import! {
@@ -105,12 +94,12 @@ pub fn add_d_simp_args(
         pre = b::d_simproc_and_then(pre, b::zeta_delta_pap(s.into_obj()).into_obj());
     }
     let mut post = methods.post().clone();
-    slean_version::if_ge_4_36! {
-        if !args.decl_names().is_empty() {
-            let decls = crate::sym::d_simp::rewrite::entry_decls_of_names(meta(t), args.decl_names())?;
-            post = b::d_simproc_and_then(post, b::decls_to_d_simproc_pap(decls.into_obj()).into_obj());
-        }
+
+    if !args.decl_names().is_empty() {
+        let decls = crate::sym::d_simp::rewrite::entry_decls_of_names(meta(t), args.decl_names())?;
+        post = b::d_simproc_and_then(post, b::decls_to_d_simproc_pap(decls.into_obj()).into_obj());
     }
+
     let _ = (&t, &mut post);
     Ok(DMethods::mk(pre, post))
 }

@@ -556,7 +556,7 @@ pub fn trailing_node_formatter(m: &mut FormatterM<'_>, k: Name, p: Obj) -> FResu
         run(m, &closure(&p))?;
         // The leading term, not produced by `p`: `categoryParser.formatter `foo` up to v4.36,
         // the category `categoryFormatterCore` recorded from v4.37 (spec 036 FR4).
-        let cat = slean_version::if_else_ge_4_37!({ m.ctx().cat().clone() } else { FOO_CAT.get().clone() });
+        let cat = FOO_CAT.get().clone();
         category_parser_formatter(m, cat)
     })
 }
@@ -1090,11 +1090,7 @@ lean_obj::import! {
 pub fn category_formatter_core(m: &mut FormatterM<'_>, cat: &Name) -> FResult<Obj> {
     // v4.37: `withReader ({ · with cat })`, the category `trailingNode.formatter` formats its
     // leading term in (spec 036 FR4).
-    slean_version::if_ge_4_37! {
-        let ctx = m.ctx().clone().with_cat(cat.clone());
-        let mut m2 = m.rebind(&ctx);
-        return category_formatter_core_body(&mut m2, cat);
-    }
+
     #[allow(unreachable_code)]
     category_formatter_core_body(m, cat)
 }
@@ -1199,11 +1195,7 @@ pub fn format(
     let options = crate::env::core_m_ops::checked_options(m.ctx());
     let table = crate::parser::safe::entries2::get_token_table(m.env());
     // spec 036 FR4: v4.37's `Formatter.Context` gains `cat` (`Name.anonymous` in `{ table, options }`).
-    let ctx = slean_version::if_else_ge_4_37!({
-        Context::mk(options.clone(), table, lean_types::init::prelude::Name::anonymous())
-    } else {
-        Context::mk(options.clone(), table)
-    });
+    let ctx = Context::mk(options.clone(), table);
     let init = FormatterState::mk(
         crate::data::vocab::syntax::traverser_from_syntax(stx),
         LString::new(""),
@@ -1472,9 +1464,6 @@ pub mod alias_lam_entries {
 /// slean-grammar): the comment's text printed with the whitespace that separates it from the
 /// closing delimiter (its trailing whitespace in the source, else one space), then a line break.
 pub fn comment_body_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
-    slean_version::if_lt_4_36! {
-        return visit_atom(m, Name::anonymous());
-    }
     let k = ["Lean", "Parser", "Command", "commentBody"]
         .iter()
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));

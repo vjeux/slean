@@ -35,9 +35,9 @@ use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
 
 static UNIT: LeanLazy<Expr> = LeanLazy::new(|| mk_const(&["Unit"], vec![]));
 static UNIT_UNIT: LeanLazy<Expr> = LeanLazy::new(|| mk_const(&["Unit", "unit"], vec![]));
-slean_version::if_lt_4_37! {
+
 static ELAB_DO_STEP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "do", "step"]));
-}
+
 static ELAB_DO: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "do"]));
 
 /// `mkConst n us` of a dotted name.
@@ -696,84 +696,74 @@ pub fn do_elem_cont_ensure_unit(m: &mut DoElabM<'_>, dec: DoElemCont) -> R<DoEle
     do_elem_cont_ensure_unit_at(m, dec, &r)
 }
 
-slean_version::if_lt_4_37! {
 /// `Option Expr` returned by a `DoOps.isPureApp?` closure.
 fn is_pure_app_q(ops: &DoOps, e: Expr) -> Option<Expr> {
     let r = LOption::<Expr>::from_obj(Closure::cast_ref(ops.is_pure_app_q()).apply1(e.into_obj()));
     r.get().cloned()
-}
-}
-
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `DoElemCont.mkBindUnlessPure dec e`: v4.37's compiled original (its port is held there).
-        fn do_elem_cont_mk_bind_unless_pure_v437(m: &mut lean_types::monad::DoElabM<'_>, dec0: DoElemCont, e1: Expr) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Do_DoElemCont_mkBindUnlessPure"(dec0, e1, m..7);
-    }
 }
 
 /// `DoElemCont.mkBindUnlessPure dec e`: `e >>= fun x => dec.k`, contracting `e >>= pure` to `e`
 /// and `pure e >>= k` (for a duplicable `e : PUnit`) to `k` with `x := e` zeta-reduced.
 pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e: Expr) -> R<Expr> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        do_elem_cont_mk_bind_unless_pure_v437(m, dec, e)
-    } else {{
-    let x = dec.result_name().clone();
-    let k = dec.k().clone();
-    let e_result_ty = dec.result_type().clone();
-    // The .ofBinderName below is mainly to interpret `__do_lift` binders as implementation details.
-    let decl_kind = crate::core::rt::compat::local_decl_kind_of_binder_name(&x);
-    let k_result_ty = mk_fresh_result_type_n(m, name_of(&["kResultTy"]))?;
-    dm::with_local_decl(
-        m,
-        x.clone(),
-        0,
-        e_result_ty.clone(),
-        decl_kind,
-        |m, x_fvar| {
-            let body = Expr::from_obj(dm::run(m, &k, vec![])?);
-            let body_p = crate::data::vocab::expr::consume_mdata(&body);
-            let ops = ops(m);
-            // First try to contract `e >>= pure` into `e`.
-            if let Some(pure_arg) = is_pure_app_q(&ops, body_p.clone()) {
-                if slean_leanobj::expr_eq::expr_eqv(&pure_arg, &x_fvar) {
-                    let body_pp = mk_pure_app(m, e_result_ty.clone(), x_fvar.clone())?;
-                    if dm::with_new_mctx_depth(m, false, |m| is_def_eq(m, body_p.clone(), body_pp))?
-                    {
-                        return Ok(e.clone());
+    {
+        let x = dec.result_name().clone();
+        let k = dec.k().clone();
+        let e_result_ty = dec.result_type().clone();
+        // The .ofBinderName below is mainly to interpret `__do_lift` binders as implementation details.
+        let decl_kind = crate::core::rt::compat::local_decl_kind_of_binder_name(&x);
+        let k_result_ty = mk_fresh_result_type_n(m, name_of(&["kResultTy"]))?;
+        dm::with_local_decl(
+            m,
+            x.clone(),
+            0,
+            e_result_ty.clone(),
+            decl_kind,
+            |m, x_fvar| {
+                let body = Expr::from_obj(dm::run(m, &k, vec![])?);
+                let body_p = crate::data::vocab::expr::consume_mdata(&body);
+                let ops = ops(m);
+                // First try to contract `e >>= pure` into `e`.
+                if let Some(pure_arg) = is_pure_app_q(&ops, body_p.clone()) {
+                    if slean_leanobj::expr_eq::expr_eqv(&pure_arg, &x_fvar) {
+                        let body_pp = mk_pure_app(m, e_result_ty.clone(), x_fvar.clone())?;
+                        if dm::with_new_mctx_depth(m, false, |m| {
+                            is_def_eq(m, body_p.clone(), body_pp)
+                        })? {
+                            return Ok(e.clone());
+                        }
                     }
                 }
-            }
-            // Now test whether we can contract `pure e >>= k` into `have xFVar := e; k xFVar`.
-            let e_p = crate::data::vocab::expr::consume_mdata(&e);
-            if let Some(e_res) = is_pure_app_q(&ops, e_p) {
-                let e_p = mk_pure_app(m, e_result_ty.clone(), e_res.clone())?;
-                let (is_pure, is_duplicable) = dm::with_new_mctx_depth(m, false, |m| {
-                    let is_pure = is_def_eq(m, e.clone(), e_p)?;
-                    let unit = mk_p_unit(m)?;
-                    let is_duplicable = is_def_eq(m, e_result_ty.clone(), unit)?;
-                    Ok((is_pure, is_duplicable))
-                })?;
-                if is_pure && is_duplicable {
-                    let k2 = k.clone();
-                    return map_let_decl_zeta(
-                        m,
-                        x.clone(),
-                        e_result_ty.clone(),
-                        e_res,
-                        true,
-                        decl_kind,
-                        |m, _| dm::run(m, &k2, vec![]).map(Expr::from_obj),
-                    );
+                // Now test whether we can contract `pure e >>= k` into `have xFVar := e; k xFVar`.
+                let e_p = crate::data::vocab::expr::consume_mdata(&e);
+                if let Some(e_res) = is_pure_app_q(&ops, e_p) {
+                    let e_p = mk_pure_app(m, e_result_ty.clone(), e_res.clone())?;
+                    let (is_pure, is_duplicable) = dm::with_new_mctx_depth(m, false, |m| {
+                        let is_pure = is_def_eq(m, e.clone(), e_p)?;
+                        let unit = mk_p_unit(m)?;
+                        let is_duplicable = is_def_eq(m, e_result_ty.clone(), unit)?;
+                        Ok((is_pure, is_duplicable))
+                    })?;
+                    if is_pure && is_duplicable {
+                        let k2 = k.clone();
+                        return map_let_decl_zeta(
+                            m,
+                            x.clone(),
+                            e_result_ty.clone(),
+                            e_res,
+                            true,
+                            decl_kind,
+                            |m, _| dm::run(m, &k2, vec![]).map(Expr::from_obj),
+                        );
+                    }
                 }
-            }
-            let m_k = mk_monad_app(m, k_result_ty.clone())?;
-            let body = ensure_has_type(m, m_k, body)?;
-            let k = mk_lambda_fvars(m, &LArray::new().push(x_fvar), body)?;
-            mk_bind_app(m, e_result_ty.clone(), k_result_ty.clone(), e.clone(), k)
-        },
-    )
-    }})
+                let m_k = mk_monad_app(m, k_result_ty.clone())?;
+                let body = ensure_has_type(m, m_k, body)?;
+                let k = mk_lambda_fvars(m, &LArray::new().push(x_fvar), body)?;
+                mk_bind_app(m, e_result_ty.clone(), k_result_ty.clone(), e.clone(), k)
+            },
+        )
+    }
 }
 
 /// `DoElemCont.continueWithUnit dec`: `let dec.resultName : PUnit := PUnit.unit; dec.k`,
@@ -2009,13 +1999,6 @@ pub fn do_elem_cont_mk_unit(m: &mut DoElabM<'_>, k: Obj) -> R<DoElemCont> {
     Ok(DoElemCont::mk(r, unit, k, DoElemContKind::NonDuplicable))
 }
 
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `elabDoElem stx cont catchExPostpone`: v4.37's compiled original (its port is held there).
-        fn elab_do_elem_v437(m: &mut lean_types::monad::DoElabM<'_>, stx0: TSyntax, cont1: DoElemCont, catch_ex_postpone2: bool) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Do_elabDoElem"(stx0, cont1, catch_ex_postpone2, m..7);
-    }
-}
-
 /// `elabDoElem stx cont catchExPostpone`: the `do` element `stx` followed by `cont`.
 pub fn elab_do_elem(
     m: &mut DoElabM<'_>,
@@ -2024,41 +2007,38 @@ pub fn elab_do_elem(
     catch_ex_postpone: bool,
 ) -> R<Expr> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    slean_version::if_else_ge_4_37!({
-        elab_do_elem_v437(m, stx, cont, catch_ex_postpone)
-    } else {{
-    let raw = Syntax::from_obj(stx.clone().into_obj());
-    let k = kind(&raw);
     {
-        let s = raw.clone();
-        dm::trace(m, ELAB_DO_STEP.get(), || {
-            msg(vec![text("do element: "), dm::of_syntax(&s)])
-        })?;
+        let raw = Syntax::from_obj(stx.clone().into_obj());
+        let k = kind(&raw);
+        {
+            let s = raw.clone();
+            dm::trace(m, ELAB_DO_STEP.get(), || {
+                msg(vec![text("do element: "), dm::of_syntax(&s)])
+            })?;
+        }
+        dm::check_system(m, "do element elaborator")?;
+        let opts = dm::options(m);
+        // `profileitM Exception "do element elaborator" (decl := k)`: the body directly with the
+        // profiler off, else timed as a `TermElabM` action under this `Do` context.
+        if !crate::meta::imports::get_profiler(&opts) {
+            return elab_do_elem_core(m, &k, stx, cont, catch_ex_postpone);
+        }
+        let k2 = k.clone();
+        let act = dm::term_fn(dm::ctx(m).clone(), 0, move |m, _| {
+            Ok(elab_do_elem_core(m, &k2, stx.clone(), cont.clone(), catch_ex_postpone)?.into_obj())
+        });
+        Ok(Expr::from_obj(
+            crate::elab::term::term_elab_m::profileit_term(
+                dm::term(m),
+                "do element elaborator",
+                &opts,
+                act.into_obj(),
+                k,
+            )?,
+        ))
     }
-    dm::check_system(m, "do element elaborator")?;
-    let opts = dm::options(m);
-    // `profileitM Exception "do element elaborator" (decl := k)`: the body directly with the
-    // profiler off, else timed as a `TermElabM` action under this `Do` context.
-    if !crate::meta::imports::get_profiler(&opts) {
-        return elab_do_elem_core(m, &k, stx, cont, catch_ex_postpone);
-    }
-    let k2 = k.clone();
-    let act = dm::term_fn(dm::ctx(m).clone(), 0, move |m, _| {
-        Ok(elab_do_elem_core(m, &k2, stx.clone(), cont.clone(), catch_ex_postpone)?.into_obj())
-    });
-    Ok(Expr::from_obj(
-        crate::elab::term::term_elab_m::profileit_term(
-            dm::term(m),
-            "do element elaborator",
-            &opts,
-            act.into_obj(),
-            k,
-        )?,
-    ))
-    }})
 }
 
-slean_version::if_lt_4_37! {
 /// The body of `elabDoElem` under its `profileitM`; `k` is the element's kind.
 fn elab_do_elem_core(
     m: &mut DoElabM<'_>,
@@ -2165,7 +2145,9 @@ fn elab_do_elem_core(
                                             m,
                                             s4.clone(),
                                             sn4.clone(),
-                                            |m| crate::elab_decl::dm::run(m, inner.as_obj(), vec![]),
+                                            |m| {
+                                                crate::elab_decl::dm::run(m, inner.as_obj(), vec![])
+                                            },
                                         )?,
                                     ))
                                 },
@@ -2206,7 +2188,6 @@ fn elab_do_elem_core(
             })
         })
     })
-}
 }
 
 /// `elabDoElems1 doElems cont catchExPostpone`: the elements in sequence, then `cont`.

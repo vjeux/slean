@@ -107,12 +107,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
     );
     // v4.37's `checkDeprecated := ctx.checkDeprecated`: the command's (`Command.withoutCheckDeprecated`
     // turns it off for generated code such as `declare_config_elab`'s, tests/elab/deprecated_config).
-    let core_ctx = slean_version::if_else_ge_4_37!({{
-        use lean_types::lean::elab::command::ContextApi as _;
-        lean_types::compat::core_ctx_with_check_deprecated(core_ctx, ctx.check_deprecated())
-    }} else {
-        core_ctx
-    });
+    let core_ctx = core_ctx;
     let info: InfoState = s.info_state().clone();
     let core_info = InfoState::mk(
         info.enabled(),
@@ -120,19 +115,17 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         info.lazy_assignment().clone(),
         ::lean_obj::retype(crate::data::data::persistent_array::empty()),
     );
-    let recorded_deps: Obj = slean_version::if_else_ge_4_36!({
-        lean_types::compat::recorded_deps_mk(
-            LArray::new(),
-            crate::lean_globals::lean::data::options::EMPTY.get().clone(),
-            LArray::new(),
-            Nat::small(0),
-            Nat::small(0),
-            Nat::small(0),
-        )
-        .into_obj()
-    } else {
-        Obj::boxed(0)
-    });
+    let recorded_deps: Obj = lean_types::compat::recorded_deps_mk(
+        LArray::new(),
+        crate::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
+        LArray::new(),
+        Nat::small(0),
+        Nat::small(0),
+        Nat::small(0),
+    )
+    .into_obj();
     let core_state = lean_types::compat::core_state_mk(
         env,
         s.next_macro_scope().clone(),
@@ -219,12 +212,7 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
         ctx.suppress_elab_errors(),
     );
     // v4.37 forwards Core's `checkDeprecated` (Lean/Elab/Command.lean's `liftCommandElabMCore`).
-    let cmd_ctx = slean_version::if_else_ge_4_37!({{
-        use lean_types::lean::elab::command::ContextApi as _;
-        cmd_ctx.with_check_deprecated(ctx.check_deprecated())
-    }} else {
-        cmd_ctx
-    });
+    let cmd_ctx = cmd_ctx;
     let scope = Scope::mk(
         LString::new(""),
         cold.options().clone(),
@@ -257,54 +245,21 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
         0,
         ::lean_obj::retype(crate::data::data::persistent_array::empty()),
     );
-    let cmd_state = slean_version::if_else_ge_4_35!({
-        lean_types::lean::elab::command::State::mk(
-            s.env().clone(),
-            empty_msg,
-            lean_types::List::from_vec(vec![scope]),
-            empty_name_set,
-            s.next_macro_scope().clone(),
-            cold.max_rec_depth().clone(),
-            s.ngen().clone(),
-            s.aux_decl_n_gen().clone(),
-            info,
-            trace_state,
-            LArray::new(),
-            lean_types::Option::none(),
-            LArray::new(),
-        )
-    } else {
-        slean_version::if_else_ge_4_34!({
-            lean_types::lean::elab::command::State::mk(
-                s.env().clone(),
-                empty_msg,
-                lean_types::List::from_vec(vec![scope]),
-                empty_name_set,
-                s.next_macro_scope().clone(),
-                cold.max_rec_depth().clone(),
-                s.ngen().clone(),
-                s.aux_decl_n_gen().clone(),
-                info,
-                trace_state,
-                LArray::new(),
-                lean_types::Option::none(),
-            )
-        } else {
-            lean_types::lean::elab::command::State::mk(
-                s.env().clone(),
-                empty_msg,
-                lean_types::List::from_vec(vec![scope]),
-                empty_name_set,
-                s.next_macro_scope().clone(),
-                cold.max_rec_depth().clone(),
-                s.ngen().clone(),
-                s.aux_decl_n_gen().clone(),
-                info,
-                trace_state,
-                LArray::new(),
-            )
-        })
-    });
+    let cmd_state = lean_types::lean::elab::command::State::mk(
+        s.env().clone(),
+        empty_msg,
+        lean_types::List::from_vec(vec![scope]),
+        empty_name_set,
+        s.next_macro_scope().clone(),
+        cold.max_rec_depth().clone(),
+        s.ngen().clone(),
+        s.aux_decl_n_gen().clone(),
+        info,
+        trace_state,
+        LArray::new(),
+        lean_types::Option::none(),
+        LArray::new(),
+    );
     let (r, cs) = Layer::run(&cmd_ctx, cmd_state, core.inner_mut().reborrow(), |m2| {
         let mut m3 = m2.reborrow();
         let m: &mut CommandM<'_> = &mut m3;

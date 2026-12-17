@@ -14,10 +14,10 @@ pub use lean_types::lean::meta::basic::{
     AbstractMVarsResult, Config as MetaConfig, ConfigWithKey, Context as MetaContext,
     SavedState as MetaSavedState, SynthInstanceCacheKey,
 };
-slean_version::if_ge_4_36! {
-    pub use lean_types::lean::meta::basic::SynthInstanceCacheEntry;
-    pub use lean_types::lean::meta::synth_instance::SynthNormContext;
-}
+
+pub use lean_types::lean::meta::basic::SynthInstanceCacheEntry;
+pub use lean_types::lean::meta::synth_instance::SynthNormContext;
+
 pub use lean_types::lean::meta::instances::InstanceEntry;
 pub use lean_types::lean::meta::synth_instance::{PreprocessKind, PreprocessResult};
 
@@ -231,17 +231,9 @@ pub fn instantiate_level_params_call(
 /// `{} : CollectFVars.State` (`instInhabitedState`'s default, which v4.37's lean-calls exposes as
 /// the instance rather than its value).
 pub fn collect_fvars_state_default() -> lean_types::lean::util::collect_f_vars::State {
-    slean_version::if_else_ge_4_37!({{
-        use lean_types::init::prelude::InhabitedApi as _;
-        crate::lean_globals::lean::util::collect_f_vars::INST_INHABITED_STATE
-            .get()
-            .default()
-            .clone()
-    }} else {
-        crate::lean_globals::lean::util::collect_f_vars::DEFAULT
-            .get()
-            .clone()
-    })
+    crate::lean_globals::lean::util::collect_f_vars::DEFAULT
+        .get()
+        .clone()
 }
 
 /// `Lean.Expr.isTrue e` (direct Rust call).
@@ -466,17 +458,13 @@ pub fn metavar_context_assign(mctx: MetavarContext, id: MVarId, val: Expr) -> Me
 
 /// `mvarId.markInstanceTyped`.
 pub fn mvar_id_mark_instance_typed(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<()> {
-    slean_version::if_else_ge_4_35!({
-        {
-            use lean_containers::PersistentHashMapExt;
-            crate::meta::basic::MetaOps::modify_mctx(m, |mctx| {
-                let set = mctx.instance_typed_m_vars().clone();
-                mctx.with_instance_typed_m_vars(set.insert(id, Obj::boxed(0)))
-            });
-        }
-    } else {
-        let _ = (m, id);
-    });
+    {
+        use lean_containers::PersistentHashMapExt;
+        crate::meta::basic::MetaOps::modify_mctx(m, |mctx| {
+            let set = mctx.instance_typed_m_vars().clone();
+            mctx.with_instance_typed_m_vars(set.insert(id, Obj::boxed(0)))
+        });
+    };
     Ok(())
 }
 
@@ -567,14 +555,7 @@ pub fn canon_instances_option() -> (Name, bool) {
 
 /// `debug.synthInstance.checkCacheHits`'s name and default.
 pub fn check_cache_hits_option() -> (Name, bool) {
-    slean_version::if_else_ge_4_36!({
-        core_lean::bool_option(crate::lean_globals::lean::meta::synth_instance::CHECK_CACHE_HITS.get())
-    } else {
-        (
-            crate::core::rt::names::name(&["debug", "synthInstance", "checkCacheHits"]),
-            false,
-        )
-    })
+    core_lean::bool_option(crate::lean_globals::lean::meta::synth_instance::CHECK_CACHE_HITS.get())
 }
 
 /// `Lean.useDiagnosticMsg`.
@@ -965,14 +946,10 @@ pub fn fvar_id_set_contains(
 pub fn config_with_key_with_can_unfold_at_matcher_pred(
     c: &lean_types::lean::meta::basic::ConfigWithKey,
 ) -> lean_types::lean::meta::basic::ConfigWithKey {
-    slean_version::if_else_ge_4_34!({
-        lean_types::lean::meta::basic::ConfigWithKey::mk(
-            c.config().clone().with_can_unfold_predicate_config(true),
-            c.key() | (1u64 << 23),
-        )
-    } else {
-        c.clone()
-    })
+    lean_types::lean::meta::basic::ConfigWithKey::mk(
+        c.config().clone().with_can_unfold_predicate_config(true),
+        c.key() | (1u64 << 23),
+    )
 }
 
 /// `throwUnknownConstant constName`.

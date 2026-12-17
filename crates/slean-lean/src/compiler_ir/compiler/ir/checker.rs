@@ -9,17 +9,11 @@ use crate::compiler_ir::compiler::ir::basic::{
 };
 use crate::compiler_ir::compiler::ir::compiler_m::find_env_decl_ref;
 use crate::compiler_ir::compiler::ir::format::{format_ir_type, pretty};
-slean_version::if_ge_4_35! {
-    use crate::lean_globals::lean::runtime::{MAX_CTOR_SCALARS_SIZE, MAX_CTOR_TAG, USIZE_SIZE};
-}
+
+use crate::lean_globals::lean::runtime::{MAX_CTOR_SCALARS_SIZE, MAX_CTOR_TAG, USIZE_SIZE};
+
 // v4.33 and v4.34: the runtime's limits are `Lean.IR.Checker`'s own (`getMaxCtorTag ()` & co.).
-slean_version::if_lt_4_35! {
-    lean_obj::global! {
-        pub static MAX_CTOR_TAG: lean_obj::Nat = "l_Lean_IR_Checker_maxCtorTag";
-        pub static MAX_CTOR_SCALARS_SIZE: lean_obj::Nat = "l_Lean_IR_Checker_maxCtorScalarsSize";
-        pub static USIZE_SIZE: lean_obj::Nat = "l_Lean_IR_Checker_usizeSize";
-    }
-}
+
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::compiler::ir::basic::{
@@ -284,34 +278,21 @@ impl Checker<'_> {
                         ),
                     );
                 }
-                let max_ctor_objs: Nat = slean_version::if_else_ge_4_36!({
-                    crate::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS.get().clone()
-                } else {
-                    Nat::small(256)
-                });
+                let max_ctor_objs: Nat = crate::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS
+                    .get()
+                    .clone();
                 // `c.size > maxCtorFields` (v4.33, v4.34), `!c.size < maxCtorFields` (v4.35), `c.size >
                 // maxCtorNumObjs` (v4.36 on).
-                let too_many_objs = slean_version::if_else_ge_4_36!({ v.size > &max_ctor_objs } else {
-                    slean_version::if_else_ge_4_35!({ v.size >= &max_ctor_objs } else { v.size > &max_ctor_objs })
-                });
+                let too_many_objs = v.size > &max_ctor_objs;
                 if too_many_objs {
                     return self.throw_checker_error(
                         m,
-                        &format!(
-                            slean_version::if_else_ge_4_36!({
-                                "constructor '{}' has too many object fields"
-                            } else {
-                                "constructor '{}' has too many fields"
-                            }),
-                            name()
-                        ),
+                        &format!("constructor '{}' has too many object fields", name()),
                     );
                 }
                 let scalars = v.ssize.add(&v.usize.mul(USIZE_SIZE.get()));
                 // `>` (v4.33, v4.34, v4.36 on), `!(… < maxCtorScalarsSize)` (v4.35).
-                let too_many_scalars = slean_version::if_else_ge_4_36!({ &scalars > MAX_CTOR_SCALARS_SIZE.get() } else {
-                    slean_version::if_else_ge_4_35!({ &scalars >= MAX_CTOR_SCALARS_SIZE.get() } else { &scalars > MAX_CTOR_SCALARS_SIZE.get() })
-                });
+                let too_many_scalars = &scalars > MAX_CTOR_SCALARS_SIZE.get();
                 if too_many_scalars {
                     return self.throw_checker_error(
                         m,

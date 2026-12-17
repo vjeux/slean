@@ -689,7 +689,7 @@ pub fn process_param(
                     ExtensionState,
                 >::from_obj(ext);
                 let async_mode = sext.ext().to_env_extension().async_mode().clone();
-                let st: ExtensionState = slean_version::if_else_ge_4_36!({
+                let st: ExtensionState =
                     ::lean_obj::retype(crate::env::scoped_env_extension::get_state(
                         ::lean_obj::retype_ref(&crate::lean_globals::lean::meta::tactic::grind::extension::INST_INHABITED_EXTENSION_STATE.get().clone()),
                         ::lean_obj::retype_ref(&sext),
@@ -697,14 +697,7 @@ pub fn process_param(
                         &async_mode,
                         false,
                     ))
-                } else {
-                    lean_calls::lean::scoped_env_extension::get_state( // lean-calls: spec 036 FR4 (v4.35 4-arg arity)
-                        &lean_calls::lean::meta::tactic::grind::extension::INST_INHABITED_EXTENSION_STATE.get().clone(), // lean-calls: spec 036 FR4 (v4.35 4-arg arity)
-                        &sext,
-                        env,
-                        &async_mode,
-                    )
-                });
+                ;
                 let exts = params.extensions().clone().push(st);
                 return Ok(params.with_extensions(exts));
             }

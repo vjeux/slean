@@ -308,11 +308,7 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
                                 exp_term.clone(),
                             )
                         };
-                        let p = slean_version::if_else_ge_4_36!({
-                            m.inner_mut().with_reducible(expose)
-                        } else {
-                            expose(m.inner_mut())
-                        })?;
+                        let p = m.inner_mut().with_reducible(expose)?;
                         let (val, exp_term) = (p.fst().clone(), p.snd().clone());
                         return throw_error_at(
                             m,

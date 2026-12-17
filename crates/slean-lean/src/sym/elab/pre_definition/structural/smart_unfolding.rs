@@ -237,15 +237,10 @@ pub fn add_smart_unfolding_def(
     let r = (|| -> Res<()> {
         let unfold = add_smart_unfolding_def_aux(m.inner_mut(), &pre_def, &rec_arg_pos)?;
         let all = lean_types::List::from_vec(vec![unfold.decl_name().clone()]);
-        slean_version::if_else_ge_4_36!({
-            lean_calls::lean::elab::pre_definition::basic::add_non_rec(
-                m, doc_ctx, unfold, true, all, true, true, false, false,
-            )
-        } else {
-            lean_calls::lean::elab::pre_definition::basic::add_non_rec(
-                m, doc_ctx, unfold, true, all, true, true, false,
-            )
-        })
+
+        lean_calls::lean::elab::pre_definition::basic::add_non_rec(
+            m, doc_ctx, unfold, true, all, true, true, false, false,
+        )
         .map(drop)
     })();
     set_enabled(m, saved);
