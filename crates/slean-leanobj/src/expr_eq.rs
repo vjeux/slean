@@ -445,6 +445,8 @@ fn bad_app() -> ! {
 struct ExprEq<const COMPARE_BINDER_INFO: bool> {
     cache: Option<PairCache>,
     counter: u64,
+    /// The memo's answers this comparison read: a walk that read one is not recorded (below).
+    memo_hits: u64,
 }
 
 impl<const COMPARE_BINDER_INFO: bool> ExprEq<COMPARE_BINDER_INFO> {
@@ -452,6 +454,7 @@ impl<const COMPARE_BINDER_INFO: bool> ExprEq<COMPARE_BINDER_INFO> {
         ExprEq {
             cache: None,
             counter: 0,
+            memo_hits: 0,
         }
     }
 
@@ -497,18 +500,26 @@ impl<const COMPARE_BINDER_INFO: bool> ExprEq<COMPARE_BINDER_INFO> {
         }
         let big = approx_depth(na.data) >= MEMO_MIN_DEPTH && (na.data as u32) & 7 == 0;
         let mode = COMPARE_BINDER_INFO as usize;
-        if big && let Some(cost) = memo_get(mode, a, b) {
-            self.counter += cost;
-            return true;
-        }
+        // The walk's own cache first, as the C++ checks it before counting a node: a pair met again
+        // in this comparison costs nothing, whether its first meeting walked it or read the memo.
         if !root && self.check_cache(a, b) {
             return true;
         }
+        if big && let Some(cost) = memo_get(mode, a, b) {
+            self.counter += cost;
+            self.memo_hits += 1;
+            return true;
+        }
         if big {
-            let start = self.counter;
+            let (start, hits) = (self.counter, self.memo_hits);
             let r = self.walk(a, b, na, nb);
             let cost = self.counter - start;
-            if r && cost >= MEMO_MIN_COST && seen_before(a, b) {
+            // Only a walk that read no memo answer is recorded: its count is the C++ walk's. One
+            // that read some counted their recorded walks whole, overlapping wherever the pairs
+            // share subterms (the C++ walk counts a shared pair once), and recording that sum
+            // compounded it at every level of a term built in rounds (unfolded hash rounds charged
+            // trillions of heartbeats in a second, spec 001 FR2's deterministic timeouts).
+            if r && self.memo_hits == hits && cost >= MEMO_MIN_COST && seen_before(a, b) {
                 memo_insert(mode, a, b, cost);
             }
             return r;
