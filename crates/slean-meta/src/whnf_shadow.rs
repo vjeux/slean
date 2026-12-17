@@ -393,6 +393,9 @@ struct MetaCtx {
     /// [`slean_meta_arena::Config::reduction_key`] (the checker's reduction facts and
     /// `unfold`), swapped back in when it returns to one.
     cache_sets: Vec<(u32, slean_kernel::Caches)>,
+    /// Emptied cache sets of earlier questions, for the settings this one meets
+    /// ([`recycle_caches`]).
+    spare_caches: Vec<slean_kernel::Caches>,
     /// LOCAL ONLY: type class resolution's question (synth_shadow).
     synth: Option<Box<synth_shadow::SynthState>>,
     /// What a question other than a resolution keeps to run `synthPending` natively
@@ -2659,6 +2662,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         mvar_lets: Cell::new(false),
         session_locals: RefCell::new(FxHashMap::default()),
         cache_sets: Vec::new(),
+        spare_caches: Vec::new(),
         synth: None,
         synth_seed: None,
     }
@@ -2753,11 +2757,13 @@ fn shadow_at(
             dec,
             session,
             imported,
+            spare,
         } = g.get_or_insert_with(|| Persist {
             arena: Default::default(),
             dec: Dec::new(lctx.clone()),
             session: None,
             imported: ImportedMemo::default(),
+            spare: Vec::new(),
         });
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
             &kenv,
@@ -2774,12 +2780,17 @@ fn shadow_at(
                     synth_shadow::drop_memo();
                 }
                 *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
+                chk.ctx.spare_caches = std::mem::take(spare);
+                if let Some(mut c) = chk.ctx.spare_caches.pop() {
+                    chk.swap_caches(&mut c);
+                }
                 let out = shadow_question(
                     chk, dec, session, class, input, want, &lctx, &mctx, &after, ngen, samples,
                     obj_ns, timed,
                 );
                 *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
                 session_kept = chk.ctx.session_kept;
+                *spare = recycle_caches(chk);
                 too_big =
                     chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
                 t_exit = timed.then(std::time::Instant::now);
@@ -2856,12 +2867,34 @@ fn switch_caches(chk: &mut slean_kernel::Checker<'_, MetaCtx>, from: u32, to: u3
             sets[i].0 = from;
         }
         None => {
-            let mut caches = slean_kernel::Caches::default();
+            let mut caches = chk.ctx.spare_caches.pop().unwrap_or_default();
             chk.swap_caches(&mut caches);
             sets.push((from, caches));
         }
     }
     chk.ctx.cache_sets = sets;
+}
+
+/// The most emptied cache sets kept for the next questions, and the largest room a kept one may
+/// have (emptying it costs its room).
+const SPARE_CACHES: usize = 4;
+const SPARE_ROOM: usize = 1 << 16;
+
+/// The question's cache sets, emptied for the next questions' (whose sets would otherwise start
+/// empty and grow again at each question): the reduction caches are not kept between questions,
+/// their room is.
+fn recycle_caches(chk: &mut slean_kernel::Checker<'_, MetaCtx>) -> Vec<slean_kernel::Caches> {
+    let mut out = std::mem::take(&mut chk.ctx.spare_caches);
+    let mut current = slean_kernel::Caches::default();
+    chk.swap_caches(&mut current);
+    let parked = std::mem::take(&mut chk.ctx.cache_sets);
+    for mut c in std::iter::once(current).chain(parked.into_iter().map(|(_, c)| c)) {
+        if out.len() < SPARE_CACHES && c.room() <= SPARE_ROOM {
+            c.clear();
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// What the checker and the context loaded in one question that the next one may keep while the
@@ -2971,6 +3004,8 @@ struct Persist {
     dec: Dec,
     session: Option<GlueSession>,
     imported: ImportedMemo,
+    /// Emptied cache sets ([`recycle_caches`]).
+    spare: Vec<slean_kernel::Caches>,
 }
 
 thread_local! {

@@ -727,6 +727,7 @@ pub(crate) fn native_main(
             dec: Dec::new(lctx.clone()),
             session: None,
             imported: Default::default(),
+            spare: Vec::new(),
         });
     let Persist {
         arena,

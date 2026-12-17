@@ -51,6 +51,35 @@ pub struct Caches {
     unit_like: FxHashMap<ExprId, bool>,
 }
 
+impl Caches {
+    /// Empties them, their room kept (a set reused by the next session instead of grown again).
+    pub fn clear(&mut self) {
+        self.infer[0].clear();
+        self.infer[1].clear();
+        self.whnf_core.clear();
+        self.whnf.clear();
+        self.success.clear();
+        self.failure.clear();
+        self.unit_like.clear();
+    }
+
+    /// The most entries one of them has room for.
+    pub fn room(&self) -> usize {
+        [
+            self.infer[0].capacity(),
+            self.infer[1].capacity(),
+            self.whnf_core.capacity(),
+            self.whnf.capacity(),
+            self.success.capacity(),
+            self.failure.capacity(),
+            self.unit_like.capacity(),
+        ]
+        .into_iter()
+        .max()
+        .unwrap_or(0)
+    }
+}
+
 /// How a check failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Failure {
