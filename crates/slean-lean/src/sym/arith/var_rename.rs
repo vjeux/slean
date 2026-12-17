@@ -4,7 +4,7 @@
 //! and `VarCollector`).
 //!
 //! Safe code over lean-types handles and lean-containers;
-//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use lean_containers::HashMapExt;
 use lean_obj::Nat;
@@ -94,7 +94,7 @@ pub fn expr_collect_vars(e: &Expr, s: Vars) -> Vars {
     }
 }
 
-// ----- C entries' signatures (gen/exports.rs, from ports.txt): owned arguments by value.
+// ----- C entries' signatures (their `#[lean_export]` attributes): owned arguments by value.
 
 #[lean_obj::lean_export("Lean.Grind.CommRing.Power.renameVars", boxed)]
 pub fn entry_power_rename_vars(pw: Power, f: &VarRename) -> Power {

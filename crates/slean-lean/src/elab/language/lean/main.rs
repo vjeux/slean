@@ -9,7 +9,7 @@
 //! Lean's (`IO.Promise`, `IO.CancelToken`, `BaseIO.asTask`/`bindTask`/`chainTask`);
 //! the continuations handed to them are closures over captured Lean values
 //! (`Closure::from_fn_with`, spec 003 FR13). Safe code over lean-types handles; its C entries are
-//! generated (`ports.txt`, `gen/exports.rs`).
+//! generated (by its `#[lean_export]` attributes).
 
 use crate::elab::language::basic::{
     diagnostics_empty, diagnostics_of_header_error, finished, get as snapshot_task_get, get_q,

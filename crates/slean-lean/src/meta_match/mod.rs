@@ -3,9 +3,8 @@
 //! `Lean.Meta.Match.*`, `Lean.Meta.Constructions.*`, `Lean.Meta.IndPredBelow` and
 //! `Lean.Meta.SizeOf`. One Rust file per Lean file, one function per definition, same names and
 //! order. Module paths mirror Lean's below `Lean.Meta`: the port of `Lean.Meta.Match.Basic` is
-//! [`match_::basic`]. Ported declarations are listed in `ports.txt` (`# pending` until their
-//! batch's landing gate); `cargo xtask abi-gen --exports` generates their C entries in
-//! `gen/exports.rs` as `lean_obj::export!` invocations.
+//! [`match_::basic`]. Each ported declaration's C entry is its function's `#[lean_export]`
+//! attribute (spec 016 FR67; `pending` until its batch's landing gate).
 
 #![forbid(unsafe_code)]
 

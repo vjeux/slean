@@ -1562,7 +1562,7 @@ pub fn spec_theorems_erase(
     d.with_erased(erased.into_obj())
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// The generated entries' signatures (their `#[lean_export]` attributes).
 /// `mkSpecExt`'s `exportEntry?` (`_lam_0`, its default): `.uniform (some e)`.
 #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt._lam_0", boxed)]
 pub fn mk_spec_ext_export(env: &lean_obj::Obj, e: lean_obj::Obj) -> lean_obj::Obj {

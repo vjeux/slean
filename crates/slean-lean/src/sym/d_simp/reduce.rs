@@ -2,7 +2,7 @@
 //! its affiliates, Apache 2.0): `Sym.Reduce`'s steps as `dsimp` procedures, and `unfold`.
 //!
 //! Safe code over lean-types handles; its C entries
-//! are generated (`ports.txt`, `gen/exports.rs`).
+//! are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::views::ExprExt;

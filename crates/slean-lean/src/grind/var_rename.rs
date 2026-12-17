@@ -4,7 +4,7 @@
 //! Lean's (forwarded).
 //!
 //! Safe code over lean-types handles and lean-containers; its C entries are generated
-//! (`ports.txt`, `gen/exports.rs`).
+//! (by its `#[lean_export]` attributes).
 
 use lean_containers::{HashMapExt, HashSetExt};
 use lean_obj::{LArray, Nat};

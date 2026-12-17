@@ -4,7 +4,7 @@
 //! shared.
 //!
 //! Safe code over lean-types handles, calling slean-meta;
-//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::meta::basic::MetaOps;

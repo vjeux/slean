@@ -4,7 +4,7 @@
 //! Theorems.eraseDecl, getProofForDecl) and the derived instances stay Lean's.
 //!
 //! Safe code over lean-types handles and lean-containers;
-//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use lean_containers::{PersistentHashMapExt, PersistentHashSetExt};
 use lean_obj::closure::Closure;

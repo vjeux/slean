@@ -3,7 +3,7 @@
 //! `0 = a + (k+1)`, `0 ≤ a`, `a + (k+1) ≤ 0` decided)
 //!
 //! and `simpArith` (over `Arith.normalize?` at `SimpM`, in arith/norm.rs). Safe code over
-//! lean-types handles; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! lean-types handles; its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};

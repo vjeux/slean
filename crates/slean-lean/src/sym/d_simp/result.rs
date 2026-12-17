@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Sym/DSimp/Result.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): operations on `dsimp` results.
 //!
-//! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are generated (by its
+//! `#[lean_export]` attributes).
 
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::d_simp::d_simp_m::{Result as DResult, ResultView};

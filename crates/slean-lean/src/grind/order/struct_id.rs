@@ -2,7 +2,7 @@
 //! Inc. or its affiliates, Apache 2.0).
 //!
 //! Safe code over lean-types handles; its C entries are
-//! generated (`ports.txt`, `gen/exports.rs`).
+//! generated (by its `#[lean_export]` attributes).
 
 use crate::grind::handles::{grind_ctx, sym};
 

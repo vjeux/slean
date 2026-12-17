@@ -8,7 +8,7 @@
 //! their ports (`Int.fdiv`, `Rat.add`, `Fin.add`,
 //! `BitVec.sdiv`, ...); results are built as Lean's `ToExpr` instances build them. The
 //! value layer is shared with `Simp/EvalGround.lean`'s port. Safe code over lean-types
-//! handles; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! handles; its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::name;
 use crate::sym::d_simp::d_simp_m::{Res, sym};

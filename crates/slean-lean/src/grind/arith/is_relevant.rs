@@ -2,7 +2,7 @@
 //! Amazon.com, Inc. or its affiliates, Apache 2.0).
 //!
 //! Safe code over lean-types handles; its C entries are
-//! generated (`ports.txt`, `gen/exports.rs`).
+//! generated (by its `#[lean_export]` attributes).
 
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};

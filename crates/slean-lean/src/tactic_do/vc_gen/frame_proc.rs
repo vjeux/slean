@@ -206,7 +206,7 @@ pub fn inst_inhabited_frame_procs() -> lean_types::lean::elab::tactic::vc_gen::f
     INST_INHABITED_FRAME_PROCS_V.get().clone()
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
 

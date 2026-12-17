@@ -352,7 +352,7 @@ pub fn propagate_dvd(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     }
 }
 
-/// `DvdCnstr.applyEq`'s C entry signature (gen/exports.rs).
+/// `DvdCnstr.applyEq`'s C entry signature (its `#[lean_export]` attribute).
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.applyEq", boxed)]
 pub fn entry_apply_eq(
     g: &mut GoalM<'_>,

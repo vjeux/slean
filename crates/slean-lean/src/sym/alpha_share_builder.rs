@@ -6,7 +6,7 @@
 //! The builders' compiled symbols are monad-generic (an instance dictionary argument) and stay
 //! Lean's; `Sym.share1`, `Sym.assertShared`, `Builder.share1` and `Builder.assertShared` are
 //! ported entries. Safe code over lean-types handles and lean-containers; its C entries are
-//! generated (`ports.txt`, `gen/exports.rs`).
+//! generated (by its `#[lean_export]` attributes).
 
 use crate::sym::alpha_share_common_safe::{Set, find, key, save_inc_set};
 use crate::sym::expr_ptr::is_same_expr;

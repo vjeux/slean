@@ -6,7 +6,7 @@
 //! Still compiled: the monad-generic `withLocalDeclS` and `withLetDeclS` (with a continuation).
 //! `normalizeLevels` runs the Rust `Core.transform`. Safe code over
 //! lean-types handles and lean-containers; its C
-//! entries are generated (`ports.txt`, `gen/exports.rs`).
+//! entries are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::trace::TraceM;

@@ -341,7 +341,7 @@ pub fn poly_to_expr(p: &Poly) -> Expr {
     }
 }
 
-// ----- C entries' signatures (gen/exports.rs, from ports.txt): owned arguments by value.
+// ----- C entries' signatures (their `#[lean_export]` attributes): owned arguments by value.
 
 #[lean_obj::lean_export("Lean.Grind.CommRing.Mon.lcm")]
 pub fn entry_mon_lcm(m1: Mon, m2: Mon) -> Mon {

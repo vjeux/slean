@@ -3,7 +3,7 @@
 //! `tryCatch`, over dsimprocs given as `DSimpM` closures.
 //!
 //! Safe code over lean-types handles; its C entries
-//! are generated (`ports.txt`, `gen/exports.rs`).
+//! are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::d_simp::d_simp_m::{Res, call_dsimproc};
 use lean_obj::except::LeanException;

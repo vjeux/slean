@@ -5,7 +5,7 @@
 //!
 //! `simpOverApplied` and `propagateOverApplied` take a Rust closure; their compiled entries wrap
 //! the compiled one they are given. Safe code over lean-types handles;
-//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::views::ExprExt;
 use crate::name;

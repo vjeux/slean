@@ -2,8 +2,8 @@
 //! its affiliates, Apache 2.0): the structural simplifier's main loop (`simpImpl`, the
 //! `lean_sym_simp` export behind `simp`) and its structural step (`simpStep`).
 //!
-//! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are generated (by its
+//! `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::views::ExprExt;

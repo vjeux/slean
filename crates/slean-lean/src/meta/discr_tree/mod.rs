@@ -1,5 +1,5 @@
 //! Ports of `Lean.Meta.DiscrTree.*` (Lean v4.36.0 `src/Lean/Meta/DiscrTree/`) on the safe API;
-//! their C entries are generated from `ports.txt` (`gen/exports.rs`).
+//! their C entries are their functions' `#[lean_export]` attributes (spec 016 FR67).
 
 pub mod basic;
 pub mod main;

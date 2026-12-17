@@ -8,8 +8,8 @@
 //! `push` made a chain of n `let`s quadratic). An environment is only read while the traversal
 //! is under it, so its window is never overwritten while in use. The empty environment is shared
 //! as `PersistentArray.empty` is, and the caches are keyed by addresses (their terms kept
-//! alive). Safe code over lean-types handles; its C entry is generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! alive). Safe code over lean-types handles; its C entry is generated (by its
+//! `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::trace::TraceM;

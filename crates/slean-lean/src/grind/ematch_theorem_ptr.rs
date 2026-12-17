@@ -3,8 +3,8 @@
 //! `UInt64` hash functions and the instances stay Lean's (forwarded): export! has no `_boxed`
 //! form for a `UInt64` result yet.
 //!
-//! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are generated (by its
+//! `#[lean_export]` attributes).
 
 use lean_types::lean::meta::tactic::grind::extension::EMatchTheorem;
 

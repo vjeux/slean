@@ -567,7 +567,7 @@ pub fn over1_of2(
     Prod::new(f.apply1(x.fst().clone()), x.snd().clone())
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
 

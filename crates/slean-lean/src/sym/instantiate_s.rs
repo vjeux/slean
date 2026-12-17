@@ -5,7 +5,7 @@
 //!
 //! The `instantiateRevBetaS'` cache, keyed by the term's address and the binder offset, is
 //! plain Rust (it never escapes). Safe code over lean-types handles; its C entries are
-//! generated (`ports.txt`, `gen/exports.rs`).
+//! generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::views::ExprExt;
 use crate::sym::alpha_share_builder::{

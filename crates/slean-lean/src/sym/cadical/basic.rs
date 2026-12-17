@@ -3,8 +3,8 @@
 //! over `Lean.Cadical.Internal`'s `@[extern]` bindings.
 //!
 //! The derived instances (`DecidableEq`, `Hashable`, `Repr`, the `ctorElim`s) stay Lean's.
-//! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are generated (by its
+//! `#[lean_export]` attributes).
 
 use lean_obj::{LString, Nat, Value};
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi};

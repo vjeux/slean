@@ -1001,7 +1001,7 @@ pub fn expand_def_contract(
     (Ok(out), st)
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     /// `throwErrorAt ref msg` specialized at `elabDoAssertion` (`spec_1._redArg`; its third argument
     /// unused): the error at `ref`, with the message context added.

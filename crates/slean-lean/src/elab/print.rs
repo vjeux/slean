@@ -4,7 +4,7 @@
 //! definitions, inductives, recursors, structures, equations).
 //!
 //! The messages are composed as Lean's `m!` interpolation composes them. Safe code over
-//! lean-types handles; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! lean-types handles; its C entries are generated (by its `#[lean_export]` attributes).
 
 #![forbid(unsafe_code)]
 

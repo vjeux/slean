@@ -4,7 +4,7 @@
 //!
 //! The structures are lean-types' views; `modifyArithState` and `withExpThreshold` take Rust
 //! closures ([`modify_arith_state`], [`with_exp_threshold`]), their exports Lean closures. Safe code over lean-types handles; its C
-//! entries are generated (`ports.txt`, `gen/exports.rs`).
+//! entries are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::loose_bvars_s::small;
 use lean_obj::{LArray, Nat, Obj};

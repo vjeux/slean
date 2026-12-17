@@ -1568,7 +1568,7 @@ pub fn synth_pending(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
 }
 
 /// The ported entry points with the signatures of their compiled declarations, for the generated
-/// exports (`ports.txt`, `gen/exports.rs`).
+/// exports (by its `#[lean_export]` attributes).
 pub mod exports {
 
     /// `SynthInstance.getInstances type`.

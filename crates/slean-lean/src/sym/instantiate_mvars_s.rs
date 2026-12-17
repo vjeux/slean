@@ -2,7 +2,7 @@
 //! or its affiliates, Apache 2.0): metavariable instantiation with a maximally shared result.
 //!
 //! Safe code over lean-types handles; its C entries are
-//! generated (`ports.txt`, `gen/exports.rs`).
+//! generated (by its `#[lean_export]` attributes).
 
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};

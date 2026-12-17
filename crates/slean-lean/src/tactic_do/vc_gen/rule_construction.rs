@@ -1012,7 +1012,7 @@ fn split_alt(
     crate::meta::app_builder::mk_eq_mpr(m, eq_proof, mk_app_n(hyp, &alt_params))
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
 

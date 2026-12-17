@@ -2,8 +2,8 @@
 //! its affiliates, Apache 2.0): operations on `simp` results, and chaining two steps by
 //! `Eq.trans`.
 //!
-//! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are generated (by its
+//! `#[lean_export]` attributes).
 
 use crate::name;
 use crate::sym::infer_type::{get_level, infer_type};

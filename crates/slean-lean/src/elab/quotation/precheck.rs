@@ -6,7 +6,7 @@
 //!
 //! The quotation patterns of the hooks check what the compiled matchers check: a node's kind
 //! (`isOfKind`), then fixed argument positions. Safe code over lean-types handles; its C entries
-//! are generated (`ports.txt`, `gen/exports.rs`).
+//! are generated (by its `#[lean_export]` attributes).
 
 #![forbid(unsafe_code)]
 

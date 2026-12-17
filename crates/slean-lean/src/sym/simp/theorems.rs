@@ -5,7 +5,7 @@
 //!
 //! Safe code over lean-types
 //! handles; its C entries are generated
-//! (`ports.txt`, `gen/exports.rs`).
+//! (by its `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::meta::basic::MetaOps;

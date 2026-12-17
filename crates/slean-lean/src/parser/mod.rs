@@ -1,6 +1,6 @@
 //! Rust port of Lean v4.36.0's parser (`src/Lean/Parser`) on lean-obj's safe API (SAFETY.md tier
-//! 3): Lean.Parser.Types and Lean.Parser.Basic in `safe`, exported through abi-gen's glue
-//! (`gen/exports.rs`, from this crate's `ports.txt`, spec 016). Parser state and tables keep Lean's
+//! 3): Lean.Parser.Types and Lean.Parser.Basic in `safe`, exported through their functions'
+//! `#[lean_export]` attributes (spec 016 FR67). Parser state and tables keep Lean's
 //! layout (user parsers read and write them), and the closures are the ones compiled Lean builds,
 //! so the `Syntax` they produce is identical.
 #![forbid(unsafe_code)]

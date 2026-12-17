@@ -5,7 +5,7 @@
 //! The file's monad `M` is private to it and never escapes `letToHave`: its context and state
 //! are plain Rust here (PORT-DESIGN: data that never escapes), the pointer-keyed maps keyed by
 //! address with their keys kept alive. Safe code over lean-types handles;
-//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::meta::basic::MetaOps;

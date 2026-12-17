@@ -1,5 +1,5 @@
 //! The port entries of `Lean.PrettyPrinter.Parenthesizer` (`# pending` in ports.txt until their batch's
-//! landing gate), with the signatures `cargo xtask abi-gen --exports` derives from compiled Lean
+//! landing gate), with the signatures abi-verify checks against compiled Lean's IR
 //! (`ParenthesizerM` handle; borrowed parameters by reference; the erased proof of
 //! `withForbiddens.parenthesizer` not passed). One function per declaration: export! names each
 //! port's item after its function.

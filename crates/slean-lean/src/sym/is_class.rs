@@ -2,7 +2,7 @@
 //! affiliates, Apache 2.0): `isClass?` without reduction or metavariable instantiation.
 //!
 //! Safe code over lean-types handles; its C entries are
-//! generated (`ports.txt`, `gen/exports.rs`).
+//! generated (by its `#[lean_export]` attributes).
 
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;

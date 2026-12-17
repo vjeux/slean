@@ -3,7 +3,7 @@
 //! assigns, one class at a time.
 //!
 //! Safe code over lean-types handles; its C entries are
-//! generated (`ports.txt`, `gen/exports.rs`).
+//! generated (by its `#[lean_export]` attributes).
 
 use crate::grind::handles::sym;
 use lean_obj::Nat;

@@ -896,7 +896,7 @@ fn process<V: Value>(
 }
 
 /// The ported declarations with the signatures of their compiled code (type parameters erased
-/// to `Obj`), for the generated exports (`ports.txt`, `gen/exports.rs`).
+/// to `Obj`), for the generated exports (by its `#[lean_export]` attributes).
 pub mod exports {
 
     /// `DiscrTree.insert d e v noIndexAtArgs` (with its `BEq` instance): `e`'s path gets `v`.

@@ -132,7 +132,7 @@ pub fn exists_intro(m: &mut MetaM<'_>, mvar_id: &MVarId, w: Expr) -> MetaResult<
     })
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
     use lean_obj::LArray;

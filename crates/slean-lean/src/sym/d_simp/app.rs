@@ -2,8 +2,8 @@
 //! its affiliates, Apache 2.0): `dsimp` on the arguments of an application, skipping proofs
 //! and (unless configured) instances, as `ProofInstInfo` marks them.
 //!
-//! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are generated (by its
+//! `#[lean_export]` attributes).
 
 use crate::core::rt::views::ExprExt;
 use crate::sym::alpha_share_builder::update_app_s;

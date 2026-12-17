@@ -73,7 +73,7 @@ pub fn elab_m_right(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     elab_m_left_right(t, true)
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
 

@@ -8,7 +8,7 @@
 //! ([`run_share_common`]); the other monadic combinators of the module are still compiled.
 //!
 //! Safe code over lean-types handles and lean-containers;
-//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::names::{name as names, name_fresh};

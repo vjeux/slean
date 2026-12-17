@@ -6,8 +6,8 @@
 //!
 //! The core modules are ported to safe Rust over lean-types (SAFETY.md tier 3;
 //! owner: frontend): one Rust file per Lean file, one function per definition, same names and
-//! order. Ported declarations are listed in `ports.txt`; `cargo xtask abi-gen --exports`
-//! generates their C entries in `gen/exports.rs`. (They were the slean-lean-core crate until
+//! order. Each ported declaration's C entry is its function's `#[lean_export]` attribute
+//! (spec 016 FR67). (They were the slean-lean-core crate until
 //! Dec 13, PLAN Phase 1 #5.)
 
 #![forbid(unsafe_code)]

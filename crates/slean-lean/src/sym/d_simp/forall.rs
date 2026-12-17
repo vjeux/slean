@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Sym/DSimp/Forall.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): `dsimp` on a `∀` telescope, binder types included.
 //!
-//! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are generated (by its
+//! `#[lean_export]` attributes).
 
 use crate::sym::abstract_s::mk_forall_fvars_s;
 use crate::sym::d_simp::d_simp_m::{Res, dsimp, sym, with_local_decl_s};

@@ -3,7 +3,7 @@
 //! goal by its pattern, the uncovered arguments becoming new goals).
 //!
 //! Rules are built from a declaration or a proof (`mkBackwardRuleFrom*`). Safe code over
-//! lean-types handles; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! lean-types handles; its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::pattern::pattern_unify_q;
 use crate::sym::sym_m::lean_panic;

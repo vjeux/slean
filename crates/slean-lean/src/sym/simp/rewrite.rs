@@ -3,7 +3,7 @@
 //! matched by its pattern, the hypotheses it leaves discharged by the discharger.
 //!
 //! Safe code over lean-types handles; its C entries
-//! are generated (`ports.txt`, `gen/exports.rs`).
+//! are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::views::ExprExt;
 use crate::meta::basic::MetaOps;

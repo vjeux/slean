@@ -113,7 +113,7 @@ pub fn spec_theorems_find_specs(
     Ok(candidates)
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// The generated entries' signatures (their `#[lean_export]` attributes).
 /// `addSimpSpecs database simpThms`: the spec database extended with the specs a `vcgen [...]`
 /// call's simp-style arguments contribute (`simpSpecTheorems` over the simp set's post-rewrite
 /// lemmas and definitions to unfold); its erased lemmas join the database's erased proofs.

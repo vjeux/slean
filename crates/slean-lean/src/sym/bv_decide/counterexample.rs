@@ -5,7 +5,7 @@
 //! `DiagnosisM` and the explainers are private to the file and never escape
 //! `explainCounterExampleQuality`: their state is plain Rust here, with Lean's own hash sets where
 //! their iteration order reaches the message. Safe code over lean-types handles;
-//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::message::{MessageData, of_str};

@@ -4,7 +4,7 @@
 //! when it does not apply.
 //!
 //! Safe code over lean-types handles; its C entries
-//! are generated (`ports.txt`, `gen/exports.rs`).
+//! are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::alpha_share_builder::mk_app_n_s;
 use crate::sym::instantiate_s::{beta_rev_s, instantiate_rev_s};

@@ -4,7 +4,7 @@
 //!
 //! `runExternal` writes the problem to a temporary DIMACS file for the solver.
 //! Safe code over lean-types handles; its C
-//! entries are generated (`ports.txt`, `gen/exports.rs`).
+//! entries are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::message::{MessageData, of_str, of_text};

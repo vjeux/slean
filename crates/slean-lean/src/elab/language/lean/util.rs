@@ -7,7 +7,7 @@
 //! `lean_task_bind_core`/`lean_task_map_core` at the default priority, `Task.pure` through
 //! `LTask::pure`. The continuations and the folds' callbacks are closures over captured Lean
 //! values (`Closure::from_fn_with`, spec 003 FR13), as they run on other threads. Safe code over
-//! lean-types handles; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! lean-types handles; its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::elab::language::lean::types::inst_to_snapshot_tree_command_elaborating_snapshot_fn;
 use lean_obj::closure::Closure;

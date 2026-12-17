@@ -7,7 +7,7 @@
 //! `withCachedOp` and its kin, `mkLit`) are plain Rust here and stay Lean's in compiled code;
 //! `rewriteSimproc` (a `Simproc` closing over the cache's `ST.Ref`) stays Lean's and runs the
 //! Rust `rewriteSimproc.go`. Safe code over lean-types handles;
-//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::expr_match::safe::{app_of, spine};
 use crate::sym::lit_values::{get_bitvec_value, get_nat_value};

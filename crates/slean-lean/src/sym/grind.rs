@@ -4,7 +4,7 @@
 //!
 //! and its `GrindM` ones (`mkGoal`, `Goal.internalize(All)`, `Goal.grind`, the `grind`
 //! discharger of `Sym.simp`), `Goal.simp` and `Goal.assumption`. Safe code over lean-types
-//! handles; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! handles; its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::apply::backward_rule_apply;
 use crate::sym::intro::{intro_n, intros};

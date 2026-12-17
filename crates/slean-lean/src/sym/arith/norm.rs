@@ -4,8 +4,8 @@
 //!
 //! `normalize?`, `visit` and the other `VisitM m` functions are monad-generic and stay Lean's;
 //! they reach these through their `NormM` entries. Safe code over lean-types handles;
-//! its C entries are generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! its C entries are generated (by its
+//! `#[lean_export]` attributes).
 
 use crate::sym::arith::types::{get_arith_state, modify_arith_state};
 use crate::sym::sym_m::{lean_panic, share_common};
