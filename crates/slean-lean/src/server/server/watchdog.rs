@@ -4324,7 +4324,7 @@ static WORKER_ZYGOTE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock:
 /// The environment the watchdog gives its workers: the worker zygote's socket in
 /// `SLEAN_INTERNAL_WORKER_ZYGOTE`, which makes `lean --worker` ask the zygote for a forked worker, once the
 /// zygote is started (on the first worker); nothing when it could not start (a build without
-/// slean's runtime rejects the option) or `SLEAN_OFF=server-fork`.
+/// slean's runtime rejects the option).
 fn worker_env(worker_path: &str) -> lean_obj::LArray<lean_types::Prod<LString, LOption<LString>>> {
     use lean_types::ProdApi as _;
     match WORKER_ZYGOTE.get_or_init(|| start_worker_zygote(worker_path)) {
@@ -4341,9 +4341,6 @@ fn worker_env(worker_path: &str) -> lean_obj::LArray<lean_types::Prod<LString, L
 #[cfg(target_os = "linux")]
 fn start_worker_zygote(worker_path: &str) -> Option<String> {
     use std::io::BufRead as _;
-    if slean_config::off("server-fork") {
-        return None;
-    }
     let sock =
         std::env::temp_dir().join(format!("slean-worker-zygote-{}.sock", std::process::id()));
     let mut child = std::process::Command::new(worker_path)

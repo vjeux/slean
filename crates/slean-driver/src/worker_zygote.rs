@@ -18,8 +18,7 @@
 //! kills its worker; the zygote ends within a second of the watchdog, and its workers with it (the
 //! parent-death signal).
 //!
-//! The workers share the zygote's pages copy-on-write. `SLEAN_OFF=server-fork` spawns them as
-//! before.
+//! The workers share the zygote's pages copy-on-write.
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::sys::signal::{SigSet, Signal};
@@ -34,9 +33,6 @@ pub const FLAG: &str = "--slean-worker-zygote";
 
 /// The variable that makes `lean --worker` a shim: the zygote's socket.
 pub const ENV: &str = "SLEAN_INTERNAL_WORKER_ZYGOTE";
-
-/// The `SLEAN_OFF` feature that spawns workers as before.
-pub const OFF: &str = "server-fork";
 
 /// `lean --slean-worker-zygote <socket>`; returns the exit code.
 pub fn main(args: &[String]) -> i32 {
@@ -285,9 +281,6 @@ fn answer(mut conn: &UnixStream, v: serde_json::Value) {
 /// read from its standard input yet).
 pub fn shim(args: &[String]) -> Option<i32> {
     let zygote = std::env::var_os(ENV)?;
-    if slean_config::off(OFF) {
-        return None;
-    }
     shim_with(Path::new(&zygote), args)
 }
 

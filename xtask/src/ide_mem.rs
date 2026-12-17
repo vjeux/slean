@@ -1,8 +1,8 @@
-//! `cargo xtask ide-mem [--files K] [--header TEXT] [--lean BIN] [--off]`: the language server's
-//! memory with K files open that import the same header (spec 042), summed over
-//! /proc/PID/smaps_rollup's `Pss` and `Rss` of the server and every process under it (its worker
-//! zygote, the shims and the workers), once every file's diagnostics came. `--off` runs the server
-//! with `SLEAN_OFF=server-fork` (workers spawned, each importing alone), the baseline.
+//! `cargo xtask ide-mem [--files K] [--header TEXT] [--lean BIN]`: the language server's memory
+//! with K files open that import the same header (spec 042), summed over /proc/PID/smaps_rollup's
+//! `Pss` and `Rss` of the server and every process under it (its worker zygote, the shims and the
+//! workers), once every file's diagnostics came. `--lean <stock lean>` measures stock Lean's
+//! workers, each importing alone.
 
 use crate::lsp_replay::Lsp;
 use crate::repl_serve_mem::{process_mem, process_tree};
@@ -15,7 +15,6 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut files = 8usize;
     let mut header = "import Lean".to_string();
     let mut lean: Option<PathBuf> = None;
-    let mut off = false;
     let mut stagger: Option<u64> = None;
     let mut verbose = false;
     while let Some(a) = args.next() {
@@ -28,7 +27,6 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             "--header" => header = args.next().ok_or("--header takes a text")?,
             "--lean" => lean = Some(PathBuf::from(args.next().ok_or("--lean takes a path")?)),
-            "--off" => off = true,
             "--verbose" => verbose = true,
             "--stagger" => {
                 stagger = Some(
@@ -45,11 +43,7 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let dir = std::env::temp_dir().join(format!("slean-ide-mem-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let env: Vec<(String, String)> = if off {
-        vec![("SLEAN_OFF".into(), "server-fork".into())]
-    } else {
-        vec![]
-    };
+    let env: Vec<(String, String)> = vec![];
     let log = dir.join("server.log");
     let mut lsp = Lsp::start(&bin, &[], &dir, &env, Some(&log))?;
     let timeout = Duration::from_secs(600);
@@ -132,12 +126,11 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         );
     }
     println!(
-        "ide-mem: {files} files ({header:?}), {} processes, ready in {:.1} s: Pss {} MiB, Rss {} MiB{}",
+        "ide-mem: {files} files ({header:?}), {} processes, ready in {:.1} s: Pss {} MiB, Rss {} MiB",
         tree.len(),
         ready.as_secs_f64(),
         pss / 1024,
         rss / 1024,
-        if off { " (SLEAN_OFF=server-fork)" } else { "" }
     );
     let _ = lsp.shutdown(Duration::from_secs(30));
     let _ = std::fs::remove_dir_all(&dir);

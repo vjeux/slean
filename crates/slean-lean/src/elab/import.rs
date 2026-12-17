@@ -1701,7 +1701,6 @@ pub fn preload_import(args: Obj) -> Result<bool, IoError> {
     // Its lazily imported states stay lazy: each worker computes the ones it reads (computing all
     // of Mathlib's here would hold gigabytes no worker reads). Kept by the import (Tier 1).
     env.as_obj().freeze_persistent();
-    let _ = key;
     Ok(true)
 }
 
