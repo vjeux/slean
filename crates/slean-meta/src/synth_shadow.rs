@@ -31,13 +31,21 @@ fn steps_enabled() -> bool {
     *ON.get_or_init(|| slean_config::debug("synth-shadow-steps"))
 }
 
-/// Heartbeats charged per step of the native search (spec 001 FR5's heuristic): about half of
-/// what Lean's search allocates per step (Mathlib's Order/Field/Basic and Order/Lattice: about 230
-/// heartbeats per native step), so a runaway search still meets `synthInstance.maxHeartbeats`.
-const HEARTBEATS_PER_STEP: u64 = 100;
+/// Heartbeats charged per term the native search makes (spec 001 FR5's heuristic): Lean's search
+/// allocates about 9 heartbeats per term the native one makes (Mathlib's Order/Field/Basic: 6.1M
+/// heartbeats, 690K terms), and charging less than half of it keeps a search's count below Lean's
+/// while a runaway one, whose terms grow, still meets `synthInstance.maxHeartbeats` in step.
+const HEARTBEATS_PER_TERM: u64 = 4;
 
-/// The native search's step budget: past it, Lean's search answers (and meets its own limits).
-const MAX_STEPS: u64 = 1_000_000;
+/// The native search's step budget: past it, Lean's search answers (and meets its own limits). A
+/// search keeps one metavariable context per node, which a long search copies at every step, while
+/// Lean's persistent maps share them: a search this long is Lean's (Mathlib's Algebra, Order, Data
+/// and Topology modules: at most 284 steps, 5.5 on average).
+const MAX_STEPS: u64 = 2_000;
+
+/// Heartbeats charged per step besides those for its terms: a search whose terms are all shared
+/// (a loop through the same instances) still counts.
+const HEARTBEATS_PER_STEP: u64 = 20;
 
 /// Lean's default `maxHeartbeats` (src/Lean/CoreM.lean's `maxHeartbeats`, in thousands).
 const LEAN_MAX_HEARTBEATS: u64 = 200_000;
@@ -59,11 +67,15 @@ pub(crate) struct SynthState {
     max_heartbeats: u64,
     /// The elaboration's cancellation token (`Core.checkInterrupted`).
     cancel: Option<lean_types::init::system::cancel_token::CancelToken>,
+    /// The overlay's terms at the last step (the terms made since are charged).
+    terms: usize,
     /// `synthInstance.maxSize`: a nested resolution's maximum answer size.
     max_size: usize,
     /// The nested resolutions' answers whose keys have metavariables (this question's only).
-    nested_open:
-        slean_meta_arena::FxHashMap<slean_meta_arena::synth::NestedKey, Option<AbstractResult>>,
+    nested_open: slean_meta_arena::FxHashMap<
+        slean_meta_arena::synth::NestedKey,
+        (Option<AbstractResult>, u8),
+    >,
 }
 
 /// The instance index's tree, its root decoded once per question, its nodes on request.
@@ -102,7 +114,10 @@ pub(crate) struct SynthMemo {
     >,
     /// The nested resolutions' answers ([`SynthHost::nested_cache`]) in the environment `nested_env`
     /// (by address): kept across questions, as Meta's resolution cache keeps them.
-    nested: slean_meta_arena::FxHashMap<slean_meta_arena::synth::NestedKey, Option<AbstractResult>>,
+    nested: slean_meta_arena::FxHashMap<
+        slean_meta_arena::synth::NestedKey,
+        (Option<AbstractResult>, u8),
+    >,
     nested_env: Option<Obj>,
 }
 
@@ -366,7 +381,12 @@ impl SynthHost for MetaCtx {
         if s.steps > MAX_STEPS {
             return slean_meta_arena::decline("synthInstance: the step budget");
         }
-        lean_obj::charge(HEARTBEATS_PER_STEP);
+        let terms = chk.st.num_local_exprs();
+        let s = state(chk);
+        lean_obj::charge(
+            HEARTBEATS_PER_STEP + HEARTBEATS_PER_TERM * terms.saturating_sub(s.terms) as u64,
+        );
+        s.terms = terms;
         if s.max_heartbeats != 0
             && slean_leanobj::abi::heartbeats().saturating_sub(s.heartbeats_start)
                 > s.max_heartbeats
@@ -523,7 +543,7 @@ impl SynthHost for MetaCtx {
         closed: bool,
     ) -> &'c mut slean_meta_arena::FxHashMap<
         slean_meta_arena::synth::NestedKey,
-        Option<AbstractResult>,
+        (Option<AbstractResult>, u8),
     > {
         let s = state(chk);
         if !closed {
@@ -557,6 +577,8 @@ struct Counts {
     native_ns: u64,
     decline_reasons: FxHashMap<String, u64>,
     samples: Vec<String>,
+    /// The most steps a native search took.
+    max_steps: u64,
 }
 
 static COUNTS: std::sync::Mutex<Option<Counts>> = std::sync::Mutex::new(None);
@@ -585,8 +607,8 @@ fn with_counts(f: impl FnOnce(&mut Counts)) {
                 );
             } else {
                 eprintln!(
-                    "synth-native: answered {}, declined {}, skipped {}",
-                    c.agree, c.declined, c.skipped
+                    "synth-native: answered {}, declined {}, skipped {} (at most {} steps)",
+                    c.agree, c.declined, c.skipped, c.max_steps
                 );
             }
             let mut rs: Vec<_> = c.decline_reasons.iter().collect();
@@ -705,6 +727,7 @@ pub(crate) fn native_main(
         heartbeats_start: slean_leanobj::abi::heartbeats(),
         max_heartbeats: opts.max_heartbeats.unwrap_or(0),
         cancel,
+        terms: 0,
         max_size: opts.max_size,
         nested_open: Default::default(),
     }));
@@ -743,6 +766,7 @@ pub(crate) fn native_main(
     )> = None;
     let mut promoted_stuck = false;
     let mut too_big = false;
+    let mut reads = 0u8;
     let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
         &kenv,
         &fallback,
@@ -860,6 +884,7 @@ pub(crate) fn native_main(
                     s.user_names = user_names;
                     s.tree = Some(tree);
                 }
+                state(chk).terms = chk.st.num_local_exprs();
                 // Timed (and traced, with `synth-shadow-steps`) for the shadow only.
                 let shadowing = !matches!(want, Want::Promote);
                 let debug = shadowing && steps_enabled();
@@ -978,6 +1003,11 @@ pub(crate) fn native_main(
                 dec.fvar_decls = std::mem::take(&mut chk.ctx.fvars);
                 dec.fvar_decls.truncate(dec.fvar_objs.len());
             }
+            reads = chk.ctx.recorded_reads.get();
+            if let Some(s) = chk.ctx.synth.as_ref() {
+                let steps = s.steps;
+                with_counts(|c| c.max_steps = c.max_steps.max(steps));
+            }
             if ran {
                 *session = Some(GlueSession::take(chk));
             }
@@ -1015,7 +1045,7 @@ pub(crate) fn native_main(
     });
     // What Lean's search records of what it reads (its cache entry's dependencies), recorded for the
     // native one, which reads them without recording.
-    if (promoted.is_some() || promoted_stuck) && record_search_deps(m.inner_mut()).is_err() {
+    if (promoted.is_some() || promoted_stuck) && record_search_deps(m.inner_mut(), reads).is_err() {
         return None;
     }
     // The native answer stands for Lean's: its generator continues past the names the engine took.
@@ -1376,6 +1406,7 @@ pub(super) fn synth_pending_outside(
             heartbeats_start: slean_leanobj::abi::heartbeats(),
             max_heartbeats: seed.opts.max_heartbeats.unwrap_or(0),
             cancel: None,
+            terms: chk.st.num_local_exprs(),
             max_size: seed.opts.max_size,
             nested_open: Default::default(),
         }));
@@ -1436,22 +1467,35 @@ fn unify_holds(chk: &slean_kernel::Checker<'_, MetaCtx>, memo: &mut SynthMemo, t
 }
 
 /// The dependencies Lean's search records as it reads them (src/Lean/Meta/Basic.lean's
-/// `SynthInstanceCacheEntry`), recorded for a native search: every option it could look up through
+/// `SynthInstanceCacheEntry`), recorded for a native search from the reads it noted where Lean's
+/// makes them (`reads`, [`slean_meta_arena::RecordedRead`] bits): the options looked up through
 /// `getRecordedOption` (`backward.synthInstance.canonInstances`, `synthInstance.maxSize`,
-/// `maxSynthPendingDepth`, `exponentiation.threshold`) and the unification hints' generation. A
-/// superset of what Lean's search would record: an entry depending on more is only reused less.
-/// (spec 020 FR6, FR10)
-fn record_search_deps(c: &mut slean_core::rt::core_m::CoreM<'_>) -> crate::prelude::MetaResult<()> {
-    let (canon, _) = crate::imports::canon_instances_option();
-    let (max_size, _) = crate::imports::synth_instance_max_size_option();
-    let (pending, _) = crate::imports::max_synth_pending_depth_option();
-    for name in [
-        canon,
-        max_size,
-        pending,
-        N_EXPONENTIATION_THRESHOLD.get().clone(),
-    ] {
+/// `maxSynthPendingDepth`, `exponentiation.threshold`) and the unification hints' generation, so
+/// its cache entry depends on what Lean's would (spec 020 FR6, FR10).
+fn record_search_deps(
+    c: &mut slean_core::rt::core_m::CoreM<'_>,
+    reads: u8,
+) -> crate::prelude::MetaResult<()> {
+    use slean_meta_arena::RecordedRead as Read;
+    let read = |r: Read| reads & r as u8 != 0;
+    let mut names = Vec::new();
+    if read(Read::CanonInstances) {
+        names.push(crate::imports::canon_instances_option().0);
+    }
+    if read(Read::MaxSize) {
+        names.push(crate::imports::synth_instance_max_size_option().0);
+    }
+    if read(Read::MaxSynthPendingDepth) {
+        names.push(crate::imports::max_synth_pending_depth_option().0);
+    }
+    if read(Read::ExponentiationThreshold) {
+        names.push(N_EXPONENTIATION_THRESHOLD.get().clone());
+    }
+    for name in names {
         crate::synth_instance::get_recorded_option_raw(c, &name)?;
     }
-    crate::unification_hint::record_hints_access(c)
+    if read(Read::UnificationHints) {
+        crate::unification_hint::record_hints_access(c)?;
+    }
+    Ok(())
 }

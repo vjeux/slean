@@ -1056,6 +1056,9 @@ fn try_unification_hints<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     if !chk.ctx.config().unification_hints || is_mvar(chk, t) {
         return Ok(false);
     }
+    // `getRecordedHints`
+    chk.ctx
+        .note_recorded_read(crate::RecordedRead::UnificationHints);
     // `withConfigWithKey { iota := false, proj := .no } <| hints.discrTree.getMatch t`: the whole
     // configuration is replaced, so `isDefEqStuckEx` is off there (a stuck key does not throw).
     let mut cfg = chk.ctx.config().with_meta_defaults();

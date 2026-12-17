@@ -873,6 +873,19 @@ impl MCtx {
 
 /// A checker context with a native metavariable context and Meta's configuration: what the
 /// engine needs from whoever decoded the question.
+/// The reads a type class resolution's cache entry records as its dependencies (src/Lean/Meta/Basic.lean's
+/// `SynthInstanceCacheEntry`), as bits: the options read through `getRecordedOption` and the
+/// unification hints' generation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum RecordedRead {
+    CanonInstances = 1,
+    MaxSize = 2,
+    MaxSynthPendingDepth = 4,
+    ExponentiationThreshold = 8,
+    UnificationHints = 16,
+}
+
 pub trait ArenaCtx: ReduceCtx {
     /// The question's metavariable context.
     fn mctx(&self) -> &MCtx;
@@ -952,6 +965,19 @@ pub trait ArenaCtx: ReduceCtx {
         _infos: std::rc::Rc<[funinfo::ParamInfo]>,
     ) {
     }
+
+    /// Notes a read Lean records as a dependency of a type class resolution's cache entry
+    /// (`getRecordedOption`, `getRecordedHints`), where Lean reads it: a host answering resolutions
+    /// records them for its answers (spec 020 FR6, FR10). Nothing by default.
+    fn note_recorded_read(&self, _read: RecordedRead) {}
+
+    /// The reads noted so far ([`ArenaCtx::note_recorded_read`]), as [`RecordedRead`] bits.
+    fn recorded_reads(&self) -> u8 {
+        0
+    }
+
+    /// Replaces the reads noted so far (a nested resolution records its own).
+    fn set_recorded_reads(&self, _reads: u8) {}
 
     /// The unification hints whose pattern may match `t`: `getMatch` of the hints' tree
     /// (`tryUnificationHints`' candidates, in Lean's order).

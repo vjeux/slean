@@ -127,7 +127,7 @@ pub trait SynthHost: ArenaCtx {
     fn nested_cache<'c>(
         chk: &'c mut Checker<'_, Self>,
         closed: bool,
-    ) -> &'c mut FxHashMap<NestedKey, Option<AbstractResult>>;
+    ) -> &'c mut FxHashMap<NestedKey, (Option<AbstractResult>, u8)>;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1331,9 +1331,11 @@ impl Synth {
         let key = g.key;
         let idx = g.curr_instance_idx - 1;
         let inst = g.instances[idx].clone();
-        let mctx = g.mctx.clone();
         let mvar = g.mvar;
         let type_has_mvars = g.type_has_mvars;
+        // `getRecordedOption backward.synthInstance.canonInstances`
+        chk.ctx
+            .note_recorded_read(crate::RecordedRead::CanonInstances);
         if C::canon_instances(chk)
             && !type_has_mvars
             && let Some(entry) = self.table.get(&key)
@@ -1354,7 +1356,9 @@ impl Synth {
                 chk.ctx.mctx().ngen.idx
             )
         });
-        let resolved = with_mctx(chk, &mctx, |chk| try_resolve(chk, mvar, &inst))?;
+        let resolved = with_mctx(chk, &self.generator_stack[top].mctx, |chk| {
+            try_resolve(chk, mvar, &inst)
+        })?;
         crate::trace(|| {
             format!(
                 "  tryResolve {} (ngen {})",
@@ -1657,6 +1661,8 @@ fn apply_abstract_result<C: SynthHost>(
 pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
     let ty = inst(chk, ty);
     let (ty, key, kind) = preprocess(chk, ty)?;
+    // `getRecordedOption synthInstance.maxSize`, by the enclosing search.
+    chk.ctx.note_recorded_read(crate::RecordedRead::MaxSize);
     let max = C::max_result_size(chk);
     // `findCachedResult?` with the raw key: the local instances, the key type (output parameters
     // erased), `synthPendingDepth` and `maxResultSize`.
@@ -1670,9 +1676,14 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
     // this one too. Another (an outer metavariable in it, which an answer can mention) holds for
     // this question only.
     let closed = !chk.st.expr(key).has_mvar();
-    if let Some(r) = C::nested_cache(chk, closed).get(&nkey).cloned() {
+    // A kept answer brings the reads it rests on to the enclosing search (`findCachedResult?`
+    // merges the entry's dependencies), and a new one records its own.
+    if let Some((r, reads)) = C::nested_cache(chk, closed).get(&nkey).cloned() {
+        chk.ctx.set_recorded_reads(chk.ctx.recorded_reads() | reads);
         return apply_abstract_result(chk, ty, r);
     }
+    let outer_reads = chk.ctx.recorded_reads();
+    chk.ctx.set_recorded_reads(0);
     // `withNewMCtxDepth (allowLevelAssignments := true)`: a deeper context, restored after.
     let saved = snapshot(chk);
     let depth = chk.ctx.mctx().depth;
@@ -1688,8 +1699,10 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
     // The state before moved back in (the search's dropped): no copy.
     chk.ctx.mctx_mut().exchange(saved);
     mctx(chk).depth = depth;
+    let reads = chk.ctx.recorded_reads();
+    chk.ctx.set_recorded_reads(outer_reads | reads);
     let r = r?;
-    C::nested_cache(chk, closed).insert(nkey, r.clone());
+    C::nested_cache(chk, closed).insert(nkey, (r.clone(), reads));
     apply_abstract_result(chk, ty, r)
 }
 
@@ -1706,6 +1719,9 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
     if is_class(chk, ty)?.is_none() {
         return Ok(false);
     }
+    // `getRecordedOption maxSynthPendingDepth`
+    chk.ctx
+        .note_recorded_read(crate::RecordedRead::MaxSynthPendingDepth);
     let outer = chk.ctx.config();
     if outer.synth_pending_depth > outer.max_synth_pending_depth {
         // `recordSynthPendingFailure`: only an error message's detail.

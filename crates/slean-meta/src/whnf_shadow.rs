@@ -376,6 +376,8 @@ struct MetaCtx {
     sunfold_values: RefCell<FxHashMap<(NameId, slean_term::LevelsId), ExprId>>,
     /// Lean's names by object (kept alive: the address is the key), as the checker's names.
     name_ids: RefCell<FxHashMap<usize, (Obj, NameId)>>,
+    /// The reads a resolution's cache entry records, noted as the engine makes them (spec 020 FR6).
+    recorded_reads: std::cell::Cell<u8>,
     /// This file's constants the session loaded, with the objects they were decoded from
     /// ([`continue_session`]).
     session_locals: RefCell<FxHashMap<NameId, Obj>>,
@@ -616,6 +618,19 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         chk.ctx.fun_infos.borrow_mut().insert(key, infos);
     }
 
+    fn note_recorded_read(&self, read: slean_meta_arena::RecordedRead) {
+        self.recorded_reads
+            .set(self.recorded_reads.get() | read as u8);
+    }
+
+    fn recorded_reads(&self) -> u8 {
+        self.recorded_reads.get()
+    }
+
+    fn set_recorded_reads(&self, reads: u8) {
+        self.recorded_reads.set(reads);
+    }
+
     fn unification_hint_candidates(
         chk: &mut slean_kernel::Checker<'_, Self>,
         t: ExprId,
@@ -638,6 +653,8 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
 
     fn exponent_threshold(chk: &mut slean_kernel::Checker<'_, Self>) -> u64 {
         note_native_read(READ_EXPONENT_THRESHOLD);
+        chk.ctx
+            .note_recorded_read(slean_meta_arena::RecordedRead::ExponentiationThreshold);
         chk.ctx.exponent_threshold
     }
 
@@ -2713,6 +2730,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         facts: RefCell::new(FxHashMap::default()),
         sunfold_values: RefCell::new(FxHashMap::default()),
         name_ids: RefCell::new(FxHashMap::default()),
+        recorded_reads: std::cell::Cell::new(0),
         imported: RefCell::new(ImportedMemo::default()),
         zeta_delta_set: m.context().zeta_delta_set().clone(),
         zeta_fvars: RefCell::new(FxHashMap::default()),
