@@ -2407,6 +2407,13 @@ pub fn with_persistent_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
         let (st, seed) = chk.into_local();
         arena.parts = Some((st.into_parts(), seed));
         arena.store = (known.id, known.thaws);
+        // The imported constants and the values this call decoded into the overlay go to the store
+        // at the next check's thaw (which empties the overlay): the overlays after it find them
+        // there instead of decoding them again.
+        let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
+        let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
+        drop(loading);
+        known.keep_loaded(imported, Vec::new(), asked);
         r
     })
 }
