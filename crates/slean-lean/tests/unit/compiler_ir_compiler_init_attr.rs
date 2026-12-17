@@ -3,7 +3,6 @@
 
 #![allow(unused_imports)]
 
-use lean_calls::lean::compiler::init_attr::BUILTIN_INIT_ATTR;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Except, Name, NameView};
 use lean_types::init::system::io_error::Error as IoError;

@@ -664,7 +664,7 @@ pub trait Value: Sized + Clone + 'static + sealed::Sealed {
 }
 
 /// The same object as another view (`Obj` as `Lean<Expr>`, …; spec 016 FR54: where a port's
-/// parameter or result view differs from lean-calls', `cargo xtask direct-calls --write` converts so).
+/// parameter or result is another view than its caller has).
 pub fn retype<A: Value, B: Value>(a: A) -> B {
     B::from_obj(a.into_obj())
 }
@@ -675,7 +675,7 @@ pub fn retype_ref<A: Value, B: Value>(a: &A) -> &B {
 }
 
 /// The same objects as other views on both sides of a `Result` (spec 016 FR54: where a port's
-/// result views differ from lean-calls', `cargo xtask direct-calls --write` converts its result so).
+/// result views differ from its caller's).
 pub fn retype_result<A: Value, B: Value, E: Value, F: Value>(r: Result<A, E>) -> Result<B, F> {
     match r {
         Ok(a) => Ok(B::from_obj(a.into_obj())),
@@ -744,7 +744,7 @@ impl<K: HashEq> Eq for Lean<K> {}
 mod retype_tests {
     use crate::{Nat, Obj, retype, retype_ref, retype_result};
 
-    /// spec 016 FR54: the view conversions `direct-calls --write` writes keep the object.
+    /// spec 016 FR54: the view conversions of a call keep the object.
     #[test]
     fn retypes_keep_the_object() {
         let n: Nat = retype(Obj::boxed(5));

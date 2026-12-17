@@ -1,7 +1,6 @@
 //! `cargo xtask gen-check`: the generated sources match their generators (spec 004 FR1). On
-//! Dec 8 main didn't build from a clean checkout for 50 minutes: a rebase left lean-calls'
-//! generated `data.rs` without two modules its callers use, and every incremental build still
-//! had them. pre-push now regenerates every generated source whose inputs or outputs the pushed
+//! Dec 8 main didn't build from a clean checkout for 50 minutes: a rebase left a generated
+//! file without two modules its callers use, and every incremental build still had them. pre-push now regenerates every generated source whose inputs or outputs the pushed
 //! commits touch, formats it as committed, and fails when the result differs from the commit.
 
 use crate::util::repo_root;
@@ -10,8 +9,8 @@ use std::process::Command;
 
 pub const USAGE: &str = "  gen-check [--all] [--base REV]
       spec 004 FR1: regenerates the generated sources whose inputs or outputs the commits since
-      REV (default origin/main) touch (--all: every one) — lean-calls (`abi-gen --calls`), the
-      safe views and glue (`abi-gen --safe`), the port exports
+      REV (default origin/main) touch (--all: every one) — the globals readers (`abi-gen
+      --globals`), the safe views and glue (`abi-gen --safe`), the port exports
       (`abi-gen --exports`) and slean-grammar's grammar modules (`grammar-gen --emit`,
       `--emit-pp`) — runs `cargo fmt --all`, and fails when any file differs from the commit
       (the regenerated files are left in the tree, to commit). LEAN_SYSROOT defaults to elan's
@@ -67,17 +66,15 @@ pub fn generators(root: &Path) -> Vec<Generator> {
     };
     let mut out = vec![
         Generator {
-            name: "lean-calls".into(),
-            args: strs(&["abi-gen", "--calls"]),
-            // spec 016 FR54: the declarations generated code calls directly keep their items.
+            name: "globals readers".into(),
+            args: strs(&["abi-gen", "--globals"]),
             // spec 016 FR59: each crate's readers of its glue's globals (globals-used.txt, and the
             // storage its generated exports define) go to its `lean_globals` module.
             inputs: with(&[
-                "/direct-calls.txt",
                 "crates/lean-abi-gen/globals-used.txt",
                 "/src/gen/exports.rs",
             ]),
-            outputs: strs(&["crates/lean-calls/src/", "/src/gen/lean_globals.rs"]),
+            outputs: strs(&["/src/gen/lean_globals.rs"]),
         },
         Generator {
             name: "safe views and glue".into(),
@@ -158,7 +155,7 @@ pub fn grammar_outputs(root: &Path) -> Vec<(String, String, String)> {
     {
         // The generated views and calls are abi-gen's, and large.
         let name = c.file_name().to_string_lossy().to_string();
-        if ["lean-types", "lean-calls", "lean-glue"].contains(&name.as_str()) {
+        if ["lean-types", "lean-glue"].contains(&name.as_str()) {
             continue;
         }
         walk(&c.path().join("src"), &mut files);
@@ -222,18 +219,14 @@ pub fn selected<'a>(all: &'a [Generator], changed: &[&str]) -> Vec<&'a Generator
         .collect()
 }
 
-/// The lean-calls generator's own data files: under the shared `crates/lean-abi-gen/` but read by
-/// `abi-gen --calls` alone.
-pub const CALLS_DATA: &[&str] = &[
-    "crates/lean-abi-gen/calls.txt",
-    "crates/lean-abi-gen/calls-aux.txt",
-    "crates/lean-abi-gen/calls-used.txt",
-];
+/// The globals readers' list (spec 016 FR59): under the shared `crates/lean-abi-gen/` but read by
+/// `abi-gen --globals` alone.
+pub const GLOBALS_DATA: &str = "crates/lean-abi-gen/globals-used.txt";
 
 /// Whether changing `path` concerns generator `g` (one of its inputs or outputs).
 fn touches(g: &Generator, path: &str) -> bool {
-    if CALLS_DATA.contains(&path) {
-        return g.name == "lean-calls";
+    if path == GLOBALS_DATA {
+        return g.name == "globals readers";
     }
     // spec 016 FR49: the in-place updates asked for are read by `abi-gen --safe` alone.
     if path == UPDATES_DATA {
@@ -436,12 +429,9 @@ pub fn run_args(root: &Path, g: &Generator, touched: &[&str], monads: &[String])
         return g.args.clone();
     }
     let generator = touched.iter().any(|p| {
-        // `calls.txt`, `calls-aux.txt` and `calls-used.txt` only feed lean-calls, not the port
-        // exports, and the handle tables are covered by `--monads`.
-        let data = *p == "crates/lean-abi-gen/calls.txt"
-            || *p == "crates/lean-abi-gen/calls-aux.txt"
-            || *p == "crates/lean-abi-gen/calls-used.txt"
-            || TABLES.contains(p);
+        // `globals-used.txt` only feeds the globals readers, not the port exports, and the handle
+        // tables are covered by `--monads`.
+        let data = *p == GLOBALS_DATA || TABLES.contains(p);
         !data && ABI_INPUTS.iter().any(|q| p.starts_with(q))
     });
     let crates: std::collections::BTreeSet<&str> = touched
@@ -699,17 +689,8 @@ mod tests {
         );
         assert_eq!(forced, g.args);
         assert_eq!(run_args(&root, g, &[], &[]), g.args);
-        // calls.txt and calls-aux.txt feed lean-calls only: incremental exports, no crate named.
-        let calls = run_args(
-            &root,
-            g,
-            &[
-                "crates/lean-abi-gen/calls.txt",
-                "crates/lean-abi-gen/calls-aux.txt",
-                "crates/lean-calls/src/lean/meta.rs",
-            ],
-            &[],
-        );
+        // globals-used.txt feeds the globals readers only: incremental exports, no crate named.
+        let calls = run_args(&root, g, &["crates/lean-abi-gen/globals-used.txt"], &[]);
         assert!(
             !calls.iter().any(|a| a == "--force" || a == "--crate"),
             "{calls:?}"
@@ -744,9 +725,9 @@ mod tests {
         assert!(!touches(extra, "crates/slean-init/src/sat/mod.rs"));
     }
 
-    /// spec 004 FR1: a push reruns the generators whose inputs or outputs it touches: calls.txt
-    /// or a lean-calls file reruns lean-calls (Dec 8's 50-minute break), a port list the exports,
-    /// a grammar file its module; ordinary sources rerun nothing.
+    /// spec 004 FR1: a push reruns the generators whose inputs or outputs it touches: globals-used.txt
+    /// or a `lean_globals` file reruns the globals readers, a port list the exports, a grammar file
+    /// its module; ordinary sources rerun nothing.
     #[test]
     fn generators_are_selected_by_the_paths_a_push_changes() {
         let root = repo_root();
@@ -757,14 +738,10 @@ mod tests {
                 .map(|g| g.name.clone())
                 .collect()
         };
+        // globals-used.txt is read by `abi-gen --globals` alone.
         assert_eq!(
-            names(&["crates/lean-calls/src/lean/data.rs"]),
-            vec!["lean-calls"]
-        );
-        // calls.txt and calls-aux.txt are read by `abi-gen --calls` alone.
-        assert_eq!(
-            names(&["crates/lean-abi-gen/calls.txt"]),
-            vec!["lean-calls"]
+            names(&["crates/lean-abi-gen/globals-used.txt"]),
+            vec!["globals readers"]
         );
         // spec 016 FR49: the in-place updates asked for rerun the safe views alone.
         assert_eq!(
@@ -773,7 +750,8 @@ mod tests {
         );
         let abi = names(&["crates/lean-abi-gen/src/lib.rs"]);
         assert!(
-            abi.contains(&"lean-calls".to_string()) && abi.contains(&"port exports".to_string())
+            abi.contains(&"globals readers".to_string())
+                && abi.contains(&"port exports".to_string())
         );
         // A crate's port list and exports also decide where derived instances go (spec 002 FR17).
         assert_eq!(
@@ -783,11 +761,11 @@ mod tests {
         // spec 016 FR59: the storage a crate's exports define decides its `lean_globals` readers.
         assert_eq!(
             names(&["crates/slean-lean/src/gen/exports.rs"]),
-            vec!["lean-calls", "safe views and glue", "port exports"]
+            vec!["globals readers", "safe views and glue", "port exports"]
         );
         assert!(
             names(&["crates/slean-lean/src/gen/lean_globals.rs"])
-                .contains(&"lean-calls".to_string())
+                .contains(&"globals readers".to_string())
         );
         // A crate without ports regenerates nothing; an attributed crate's sources are its port
         // list (spec 016 FR67).
@@ -847,10 +825,10 @@ mod tests {
         );
         assert_eq!(
             both(
-                &["crates/lean-abi-gen/calls.txt"],
-                &["crates/lean-abi-gen/calls.txt"]
+                &["crates/lean-abi-gen/globals-used.txt"],
+                &["crates/lean-abi-gen/globals-used.txt"]
             ),
-            vec!["lean-calls"]
+            vec!["globals readers"]
         );
         assert!(
             both(
@@ -877,7 +855,7 @@ mod tests {
         assert!(
             both(
                 &["crates/slean-kernel/src/x.rs"],
-                &["crates/lean-abi-gen/calls.txt"]
+                &["crates/lean-abi-gen/globals-used.txt"]
             )
             .is_empty()
         );

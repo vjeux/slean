@@ -1,7 +1,7 @@
 import Lean
 /-!
 Runtime test of the generated glue (`cargo xtask abi-selftest`): each `SleanAbi` declaration is a
-Rust function (crates/slean-core/src/abi_selftest.rs) reaching Lean through lean-calls' `import!`
+Rust function (crates/slean-core/src/abi_selftest.rs) reaching Lean through `import!`
 and `global!` items or export!'s entries, and must return what Lean's own call returns (its port,
 in the all-Rust link), exceptions included. It covers `MetaM` calls through lean-types' handles
 (owned and boxed results, the exception path), pure functions with borrowed and scalar parameters
@@ -60,10 +60,10 @@ def exprs : List Expr := [
 def tests : MetaM Bool := do
   let mut ok := true
   for e in exprs do
-    -- spec 016 FR9: calls through lean-calls' import! (lean-types handles).
-    ok := (← same s!"lean-calls inferType {e}" (SleanAbi.callsInferType e) (inferType e)) && ok
-    ok := (← same s!"lean-calls isProp {e}" (SleanAbi.callsIsProp e) (isProp e)) && ok
-    ok := (← check s!"lean-calls headBeta {e}" (SleanAbi.callsHeadBeta e == e.headBeta)) && ok
+    -- spec 016 FR9: calls through import! items (lean-types handles).
+    ok := (← same s!"import! inferType {e}" (SleanAbi.callsInferType e) (inferType e)) && ok
+    ok := (← same s!"import! isProp {e}" (SleanAbi.callsIsProp e) (isProp e)) && ok
+    ok := (← check s!"import! headBeta {e}" (SleanAbi.callsHeadBeta e == e.headBeta)) && ok
     -- spec 016 FR13: export!'s native entries.
     ok := (← check s!"export! native headBeta {e}" (SleanAbi.nativeHeadBeta e == e.headBeta)) && ok
     ok := (← check s!"export! native isProp {e}" (SleanAbi.nativeIsProp e == e.isProp)) && ok
@@ -75,10 +75,10 @@ def tests : MetaM Bool := do
     -- argument frees what the caller still uses.
     let fresh := mkApp (.lam `y (mkConst ``Nat) (.bvar 0) .default) e
     ok := (← check s!"export! hook, borrowed entry over an owned original {e}" (SleanAbi.hookHeadBetaB fresh == fresh.headBeta && fresh == fresh)) && ok
-  -- spec 016 FR7/FR9: constants through lean-calls' global! (an object read, never called).
-  ok := (← check "lean-calls invalidExtMsg"
+  -- spec 016 FR7/FR9: constants through global! items (an object read, never called).
+  ok := (← check "global! invalidExtMsg"
     (SleanAbi.invalidExtMsg () == "invalid environment extension has been accessed")) && ok
-  ok := (← check "lean-calls Nat.mkInstAdd" (SleanAbi.callsNatMkInstAdd () == Nat.mkInstAdd)) && ok
+  ok := (← check "global! Nat.mkInstAdd" (SleanAbi.callsNatMkInstAdd () == Nat.mkInstAdd)) && ok
   -- spec 016 FR13: a constant defined in Rust (export!'s `global`, LCNF.Basic's port), read from
   -- outside its module.
   ok := (← check "export! global instInhabitedLitValue.default"

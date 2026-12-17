@@ -55,7 +55,7 @@ Every export needs one unsafe frame, where C hands Rust raw pointers. That frame
 
 ### Tier-1 crates
 
-These are the only crates that may hold `unsafe` code. Every other crate says `#![forbid(unsafe_code)]` at its root, except the two generated glue crates (`lean-glue`, `lean-calls`), whose files only invoke tier-1 macros. Each crate's budget (its count of `unsafe` blocks) and the review that set it live in `TIER1_BUDGETS` (xtask/src/unsafe_report.rs). `cargo xtask unsafe-report --check` runs in CI and enforces three things: every block has a `SAFETY:` comment, no crate goes over its budget, and this list names exactly the crates of `TIER1_BUDGETS`.
+These are the only crates that may hold `unsafe` code. Every other crate says `#![forbid(unsafe_code)]` at its root, except the generated glue crate (`lean-glue`), whose files only invoke tier-1 macros. Each crate's budget (its count of `unsafe` blocks) and the review that set it live in `TIER1_BUDGETS` (xtask/src/unsafe_report.rs). `cargo xtask unsafe-report --check` runs in CI and enforces three things: every block has a `SAFETY:` comment, no crate goes over its budget, and this list names exactly the crates of `TIER1_BUDGETS`.
 
 <!-- tier1-crates:begin -->
 | Crate | Its `unsafe` |

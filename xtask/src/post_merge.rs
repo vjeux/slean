@@ -2071,7 +2071,7 @@ mod tests {
         };
         assert!(has(&["abi-gen", "--exports", "--force"]), "{steps:?}");
         assert!(has(&["abi-gen", "--safe"]), "{steps:?}");
-        assert!(has(&["abi-gen", "--calls"]), "{steps:?}");
+        assert!(has(&["abi-gen", "--globals"]), "{steps:?}");
         assert!(steps.iter().all(|s| s[1] == "abi-gen"), "{steps:?}");
         assert!(!steps.iter().any(|s| s.iter().any(|a| a == "grammar-gen")));
     }

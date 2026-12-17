@@ -16,7 +16,6 @@ bench = false
 
 [dependencies]
 blake3 = { workspace = true }
-lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
 lean-glue = { path = "../lean-glue" }
 lean-obj = { path = "../lean-obj" }

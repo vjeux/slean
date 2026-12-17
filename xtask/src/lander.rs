@@ -422,7 +422,7 @@ pub fn generator_timings(out: &str) -> Vec<String> {
 /// 13): no internal hostname or path in the added lines or the commit messages, then (unless the
 /// commits change only documentation, the lander's fast lane) the lander's own pre-push checks
 /// against the commits' base on main: fmt, gen-check, build, spec-check, unsafe-report,
-/// byname-check, direct-calls, env-check and abi-verify. `--no-check` skips those (not the hostname
+/// byname-check, env-check and abi-verify. `--no-check` skips those (not the hostname
 /// check).
 fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), String> {
     let _ = git(
@@ -710,7 +710,7 @@ fn conflict_note(out: &str) -> String {
         .lines()
         .filter_map(|l| l.split_once("Merge conflict in ").map(|(_, f)| f.trim()))
         .collect();
-    let generated = |f: &str| f.contains("/src/gen/") || f.starts_with("crates/lean-calls/");
+    let generated = |f: &str| f.contains("/src/gen/");
     let hand: Vec<&str> = files.iter().copied().filter(|f| !generated(f)).collect();
     let regen: Vec<&str> = files.iter().copied().filter(|f| generated(f)).collect();
     if hand.is_empty() {
@@ -1919,7 +1919,7 @@ mod fr19_tests {
             "xtask/src/lander.rs",
             "Cargo.toml",
             "crates/x/Cargo.lock",
-            "crates/lean-abi-gen/calls-aux.txt",
+            "crates/lean-abi-gen/globals-used.txt",
             "crates/lean-abi-gen/import-handles.txt",
             ".cargo/config.toml",
             "perf/startup-gate.rs",
@@ -2367,13 +2367,13 @@ mod main_fault_tests {
         // The reports every pre-push prints before its error don't make two failures alike.
         let reports = "slean-kernel: 11 unsafe blocks (budget 11)\nslean-term: 37 unsafe blocks (budget 37)\n";
         let d = format!(
-            "{reports}error: direct-calls --check: over budget:\n  slean-cli: 145 lean-calls crossings into Lean/Lake, budget 144\nerror: push: pre-push failed; nothing was pushed"
+            "{reports}error: env-check: not listed in specs/007:\n  SLEAN_FOO_BAR (crates/slean-cli/src/main.rs:145)\nerror: push: pre-push failed; nothing was pushed"
         );
         let e = format!(
             "{reports}error: byname-check: by-name lookups whose names cannot be enumerated statically:\n  crates/slean-ir/tests/plugin_shim.rs:72 lookup_native some\nerror: push: pre-push failed; nothing was pushed"
         );
         assert_ne!(super::failure_signature(&d), super::failure_signature(&e));
-        assert!(super::failure_signature(&d).contains("slean-cli: 145"));
+        assert!(super::failure_signature(&d).contains("SLEAN_FOO_BAR"));
         assert!(super::failure_signature(&e).contains("plugin_shim.rs:72"));
     }
 }

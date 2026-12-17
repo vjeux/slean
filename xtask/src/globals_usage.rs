@@ -1,10 +1,10 @@
-//! spec 016 FR47: which lean-calls items the workspace's Rust reaches, so `abi-gen --calls`
-//! generates only those. Every `.rs` file outside crates/lean-calls is read as text. Its `use`
-//! trees (braces, `self`, `as` renames, globs, `pub use` re-exports) bind local names; a crate's
-//! bindings close over each other (`use lc::meta::basic as mb;` after `use lean_calls::lean as
-//! lc;`, a module reaching its parent's through `use super::*`), and every path of the crate's
-//! files (`lean_calls::a::b::f`, or one starting with a bound name, `mb::infer_type`) resolves
-//! through them. A path names an item when it ends at one. A module a file globs, or binds by a
+//! spec 016 FR59: which globals readers the workspace's Rust reaches through the crates'
+//! `lean_globals` modules, so `abi-gen --globals` generates only those. Every `.rs` file is read as
+//! text. Its `use` trees (braces, `self`, `as` renames, globs, `pub use` re-exports) bind local
+//! names; a crate's bindings close over each other (a binding of a name another `use` bound, a
+//! module reaching its parent's through `use super::*`), and every path of the crate's files (a
+//! crate's `lean_globals` path written out, or one starting with a bound name) resolves through
+//! them. A path names an item when it ends at one. A module a file globs, or binds by a
 //! name it builds macro paths on (`o::$name`), also takes every identifier of that file as a
 //! candidate, for the paths the macro builds; otherwise a bare call of a same-named function of
 //! the file is no path to it. Over-approximate by design (a name in a comment or a string
@@ -13,7 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-/// What the workspace reaches in lean-calls.
+/// What the workspace reaches below its crate roots.
 #[derive(Default, Debug)]
 pub struct Usage {
     /// Full paths below the crate root (`lean::meta::basic::infer_type`).
@@ -22,8 +22,9 @@ pub struct Usage {
     pub globs: BTreeMap<String, BTreeSet<String>>,
 }
 
+#[cfg(test)]
 impl Usage {
-    /// Whether item `name` of lean-calls module `module` (`lean::meta::basic`) is reached.
+    /// Whether item `name` of module `module` (`lean::meta::basic`) is reached.
     pub fn reaches(&self, module: &str, name: &str) -> bool {
         self.paths.contains(&format!("{module}::{name}"))
             || self.globs.get(module).is_some_and(|ids| ids.contains(name))
@@ -183,10 +184,10 @@ fn leaves(text: &str) -> Vec<Leaf> {
     out
 }
 
-/// Local name -> the lean-calls paths it binds (below its root).
+/// Local name -> the paths it binds (below its root).
 type Bindings = BTreeMap<String, BTreeSet<Vec<String>>>;
 
-/// `path` with its first segment replaced by each lean-calls path it is bound to.
+/// `path` with its first segment replaced by each path it is bound to.
 fn expand(path: &[String], b: &Bindings) -> Vec<Vec<String>> {
     let Some(first) = path.first() else {
         return vec![];
@@ -203,7 +204,7 @@ fn expand(path: &[String], b: &Bindings) -> Vec<Vec<String>> {
 }
 
 /// A crate's bindings: its files' leaves closed over each other, from the `roots` themselves
-/// (`lean_calls`; for the crates' `lean_globals` modules, every crate's name and `crate`).
+/// (for the crates' `lean_globals` modules, every crate's name and `crate`).
 fn close(files: &[Vec<Leaf>], usage: &mut Usage, roots: &[String]) -> (Bindings, BTreeSet<String>) {
     let mut b: Bindings = BTreeMap::new();
     for r in roots {
@@ -293,31 +294,18 @@ fn crate_usage(texts: &[String], usage: &mut Usage, roots: &[String]) {
 /// The usage of one file, as a crate of its own.
 #[cfg(test)]
 fn scan(text: &str, usage: &mut Usage) {
-    crate_usage(&[text.to_string()], usage, &["lean_calls".to_string()]);
+    crate_usage(&[text.to_string()], usage, &["slean_lean".to_string()]);
 }
 
-/// The usage of the workspace at `root`: every `.rs` file under crates/ (lean-calls itself aside)
-/// and xtask/, by crate.
-pub fn workspace(root: &Path) -> Usage {
-    let mut usage = Usage::default();
-    for texts in crate_texts(root).values() {
-        if texts.iter().any(|t| t.contains("lean_calls")) {
-            crate_usage(texts, &mut usage, &["lean_calls".to_string()]);
-        }
-    }
-    usage
-}
-
-/// The texts of the workspace's `.rs` files by crate (lean-calls itself aside; xtask as one).
+/// The texts of the workspace's `.rs` files by crate (xtask as one).
 fn crate_texts(root: &Path) -> BTreeMap<std::path::PathBuf, Vec<String>> {
     let mut files = vec![];
     for dir in ["crates", "xtask"] {
         crate::util::walk(&root.join(dir), &mut files);
     }
-    let skip = root.join("crates").join("lean-calls");
     let mut crates: BTreeMap<std::path::PathBuf, Vec<String>> = BTreeMap::new();
     for f in files {
-        if f.starts_with(&skip) || f.extension().is_none_or(|e| e != "rs") {
+        if f.extension().is_none_or(|e| e != "rs") {
             continue;
         }
         let Ok(rel) = f.strip_prefix(root) else {
@@ -355,7 +343,7 @@ pub fn globals_workspace(root: &Path) -> BTreeSet<String> {
             .iter()
             .filter(|t| {
                 !t.starts_with(
-                    "//! Generated by `cargo xtask abi-gen --calls`; do not edit (spec 016 FR59)",
+                    "//! Generated by `cargo xtask abi-gen --globals`; do not edit (spec 016 FR59)",
                 )
             })
             .cloned()
@@ -406,17 +394,17 @@ mod tests {
         assert!(!got.iter().any(|p| p.contains("other")), "{got:?}");
     }
 
-    /// spec 016 FR47: aliases, braces, `self`, renames, aliases of aliases, globs, re-exports
-    /// and macro-built paths resolve to the lean-calls items a file reaches; a same-named
+    /// spec 016 FR59: aliases, braces, `self`, renames, aliases of aliases, globs, re-exports
+    /// and macro-built paths resolve to the items a file reaches below a crate root; a same-named
     /// function elsewhere does not count.
     #[test]
     fn paths_resolve_through_use_trees() {
         let text = r#"
-use lean_calls::lean as lc;
-use lean_calls::lean::meta::{basic::{self as mb, whnf}, app_builder::mk_app as app};
-pub use lean_calls::lean::expr::head_beta;
-use lean_calls::lean::message::*;
-use lean_calls::lean::pretty_printer::delaborator::options as o;
+use slean_lean::lean as lc;
+use slean_lean::lean::meta::{basic::{self as mb, whnf}, app_builder::mk_app as app};
+pub use slean_lean::lean::expr::head_beta;
+use slean_lean::lean::message::*;
+use slean_lean::lean::pretty_printer::delaborator::options as o;
 macro_rules! opt { ($n:ident) => { o::$n.get() } }
 fn infer_type() {}
 fn f() {
@@ -426,7 +414,7 @@ fn f() {
     whnf(m, e);
     app(m, n);
     t::is_inst_add_int(m, e);
-    lean_calls::init::prelude::hash(x);
+    slean_lean::init::prelude::hash(x);
     lc::meta::r#match::match_eqs::get_equations_for(m, n);
     let t = lc::expr::NAT_MK_INST_ADD.get();
     to_string(x);

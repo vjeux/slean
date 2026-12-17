@@ -50,7 +50,6 @@ const INDEXED: &[&str] = &[
     "slean-lean",
     "slean-lake",
     "slean-init",
-    "lean-calls",
     "lean-types",
     "lean-obj",
     "lean-containers",

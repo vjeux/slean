@@ -6,7 +6,6 @@ mod bench_summary;
 mod builtin_attrs;
 mod byname;
 mod c_scan;
-mod calls_usage;
 mod catch_check;
 mod cdn;
 mod ci_watch;
@@ -15,9 +14,6 @@ mod core_modules;
 mod core_selftest;
 mod corpus;
 mod dead_code;
-mod direct_calls;
-mod direct_calls_classify;
-mod direct_calls_unwrap;
 mod edit_replay;
 mod elab_prof;
 mod env_check;
@@ -26,6 +22,7 @@ mod externs;
 mod fast_gate;
 mod gen_check;
 mod globals_gen;
+mod globals_usage;
 mod glue_symbols;
 mod grammar_gen;
 mod grammar_gen_init;
@@ -132,7 +129,6 @@ fn usage() -> String {
         fast_gate::USAGE,
         post_merge::USAGE,
         perf_tests::USAGE,
-        direct_calls::USAGE,
         images_aot_check::USAGE,
         lake_archive_check::USAGE,
         gen_check::USAGE,
@@ -219,7 +215,6 @@ fn main() {
         Some("fast-gate") => fast_gate::run(args),
         Some("post-merge") => post_merge::run(args),
         Some("perf-tests") => perf_tests::run(args),
-        Some("direct-calls") => direct_calls::run(args),
         Some("env-check") => env_check::run(args),
         Some("core-modules") => core_modules::run(args),
         Some("images-aot-check") => images_aot_check::run(args),

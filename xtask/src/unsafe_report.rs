@@ -482,7 +482,7 @@ pub(crate) const FORBID: &[&str] = &[
 ];
 
 /// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003 FR3).
-pub(crate) const GLUE: &[&str] = &["lean-glue", "lean-calls"];
+pub(crate) const GLUE: &[&str] = &["lean-glue"];
 
 /// The crate roots of `crate_dir` that must say `#![forbid(unsafe_code)]`: `src/lib.rs`, and the
 /// binaries' roots (`src/main.rs` and `src/bin/*.rs`, unless the manifest says `autobins = false`,
@@ -863,7 +863,7 @@ mod tests {
     /// check.
     #[test]
     fn every_crate_is_on_one_list() {
-        assert!(unlisted(&["lean-obj", "slean-lean", "lean-calls", "slean-olean-abi"]).is_empty());
+        assert!(unlisted(&["lean-obj", "slean-lean", "lean-glue", "slean-olean-abi"]).is_empty());
         assert_eq!(unlisted(&["slean-new-crate"]), [("slean-new-crate", 0)]);
     }
 

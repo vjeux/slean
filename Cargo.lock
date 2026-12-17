@@ -707,14 +707,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lean-calls"
-version = "0.0.0"
-dependencies = [
- "lean-obj",
- "lean-types",
-]
-
-[[package]]
 name = "lean-containers"
 version = "0.0.0"
 dependencies = [
@@ -1399,7 +1391,6 @@ name = "slean-lean"
 version = "0.0.0"
 dependencies = [
  "blake3",
- "lean-calls",
  "lean-containers",
  "lean-glue",
  "lean-obj",
@@ -1496,7 +1487,6 @@ dependencies = [
 name = "slean-leanobj"
 version = "0.0.0"
 dependencies = [
- "lean-calls",
  "lean-containers",
  "lean-obj",
  "lean-types",

@@ -1098,8 +1098,8 @@ macro_rules! m { ($g:ident) => { $crate::port::original_global(stringify!($g)) }
         assert!(dynamic[0].fed_by.is_empty(), "unreviewed");
     }
 
-    /// spec 040 FR41: a port whose fallback calls its own symbol through lean_calls is found (it
-    /// recurses in the all-Rust binary), and one calling another port's symbol is not.
+    /// spec 040 FR41: a port whose fallback calls its own symbol through an `import!` item is found
+    /// (it recurses in the all-Rust binary), and one calling another port's symbol is not.
     #[test]
     fn a_port_calling_its_own_symbol_is_found() {
         let root = std::env::temp_dir().join(format!("byname-rec-{}", std::process::id()));
@@ -1115,11 +1115,7 @@ macro_rules! m { ($g:ident) => { $crate::port::original_global(stringify!($g)) }
         );
         w(
             "crates/slean-x/src/vocab.rs",
-            "#[lean_obj::lean_export(\"Lean.Expr.foo!\")]\npub fn foo_bang(e: &Expr) -> Expr { match e { _ => lean_calls::lean::expr::foo_bang(e) } }\n#[lean_obj::lean_export(\"Lean.Expr.bar\")]\npub fn bar(e: &Expr) -> Expr { lean_calls::lean::expr::foo_bang(e) }\n",
-        );
-        w(
-            "crates/lean-calls/src/lean/expr.rs",
-            "lean_obj::import! {\n    pub fn foo_bang(a0: &Expr) -> Expr = \"l_Lean_Expr_foo_x21\";\n}\n",
+            "lean_obj::import! {\n    fn compiled_foo_bang(a0: &Expr) -> Expr = \"l_Lean_Expr_foo_x21\";\n}\n#[lean_obj::lean_export(\"Lean.Expr.foo!\")]\npub fn foo_bang(e: &Expr) -> Expr { match e { _ => compiled_foo_bang(e) } }\n#[lean_obj::lean_export(\"Lean.Expr.bar\")]\npub fn bar(e: &Expr) -> Expr { compiled_foo_bang(e) }\n",
         );
         let rec = recursions(&root, &Originals::default());
         let _ = std::fs::remove_dir_all(&root);
@@ -1736,7 +1732,7 @@ pub struct Recursion {
     pub loc: String,
     /// The port (crate-relative Rust path).
     pub port: String,
-    /// How it calls (`lean_calls::…`, an `import!` item, `originals::…`) and the symbol.
+    /// How it calls (an `import!` item, `originals::…`) and the symbol.
     pub via: String,
     pub symbol: String,
     /// The port providing the symbol, and how it comes back (empty: the port itself).
@@ -1745,7 +1741,7 @@ pub struct Recursion {
     pub kind: &'static str,
 }
 
-/// A call into compiled Lean (`lean_calls`, an `import!` item) whose symbol the port itself
+/// A call into compiled Lean (an `import!` item) whose symbol the port itself
 /// provides: it recurses until the stack overflows.
 pub const KIND_SELF: &str = "self: recurses until the stack overflows";
 /// A typed original (`originals::f`, `slean_orig_<symbol>`) of the port's own symbol: the
@@ -1835,45 +1831,6 @@ fn providers(root: &Path) -> std::collections::BTreeMap<String, (String, String)
                 for s in crate::lean_export::entry_symbols(f) {
                     out.insert(s, (krate.clone(), f.rust.clone()));
                 }
-            }
-        }
-    }
-    out
-}
-
-/// lean-calls' typed calls: `lean_calls::<module path>::<fn>` → C symbol.
-fn lean_calls_symbols(root: &Path) -> std::collections::BTreeMap<String, String> {
-    let mut out = std::collections::BTreeMap::new();
-    let base = root.join("crates/lean-calls/src");
-    let mut stack = vec![base.clone()];
-    while let Some(d) = stack.pop() {
-        let Ok(rd) = std::fs::read_dir(&d) else {
-            continue;
-        };
-        for e in rd.flatten() {
-            let p = e.path();
-            if p.is_dir() {
-                stack.push(p);
-                continue;
-            }
-            let rel = p
-                .strip_prefix(&base)
-                .unwrap_or(&p)
-                .to_string_lossy()
-                .replace('\\', "/");
-            let Some(stem) = rel.strip_suffix(".rs") else {
-                continue;
-            };
-            let stem = stem.strip_suffix("/mod").unwrap_or(stem);
-            if stem == "lib" {
-                continue;
-            }
-            let module = format!("lean_calls::{}", stem.replace('/', "::"));
-            let Ok(text) = std::fs::read_to_string(&p) else {
-                continue;
-            };
-            for (name, sym) in import_items(&text) {
-                out.insert(format!("{module}::{name}"), sym);
             }
         }
     }
@@ -1976,22 +1933,10 @@ fn delegations(
     code: &str,
     body_at: usize,
     body: &str,
-    calls: &std::collections::BTreeMap<String, String>,
     table: &Originals,
 ) -> Vec<(usize, String, String)> {
     let mut out = Vec::new();
     let b = body.as_bytes();
-    let ident_end = |i: usize| {
-        let mut j = i;
-        while j < b.len() && (is_ident(b[j]) || (b[j] == b':' && b.get(j + 1) == Some(&b':'))) {
-            if b[j] == b':' {
-                j += 2;
-            } else {
-                j += 1;
-            }
-        }
-        j
-    };
     let next_is_call = |j: usize| {
         let mut k = j;
         while k < b.len() && b[k] == b' ' {
@@ -1999,40 +1944,8 @@ fn delegations(
         }
         b.get(k) == Some(&b'(') || body[k.min(body.len())..].starts_with("::<")
     };
-    // Qualified `lean_calls::a::b::f(`.
-    let mut from = 0;
-    while let Some(k) = body[from..].find("lean_calls::") {
-        let at = from + k;
-        from = at + 12;
-        if at > 0 && is_ident(b[at - 1]) {
-            continue;
-        }
-        let end = ident_end(at);
-        let path = body[at..end].trim_end_matches(':');
-        if next_is_call(end) {
-            if let Some(sym) = calls.get(path) {
-                out.push((body_at + at, path.to_string(), sym.clone()));
-            }
-        }
-    }
-    // `use lean_calls::…` bindings of the file, and its own `import!` items.
+    // The file's own `import!` items.
     let mut aliases: Vec<(String, String)> = Vec::new();
-    let mut from = 0;
-    while let Some(k) = code[from..].find("use lean_calls::") {
-        let at = from + k;
-        from = at + 4;
-        let Some(end) = code[at..].find(';') else {
-            continue;
-        };
-        let tree: String = code[at + 4..at + end]
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ");
-        for (path, alias) in flatten_use(&tree) {
-            let last = path.rsplit("::").next().unwrap_or(&path).to_string();
-            aliases.push((alias.unwrap_or(last), path));
-        }
-    }
     for (name, sym) in import_items(code) {
         aliases.push((name.clone(), format!("import! {name} = {sym}")));
     }
@@ -2055,21 +1968,6 @@ fn delegations(
             {
                 if next_is_call(end) {
                     out.push((body_at + at, format!("import! {alias}"), sym.to_string()));
-                }
-                continue;
-            }
-            // A function binding (`f(`) or a module alias (`m::f(`).
-            if next_is_call(end) {
-                if let Some(sym) = calls.get(path.as_str()) {
-                    out.push((body_at + at, path.clone(), sym.clone()));
-                }
-            } else if body[end..].starts_with("::") {
-                let fend = ident_end(end + 2);
-                let full = format!("{path}{}", &body[end..fend]);
-                if next_is_call(fend) {
-                    if let Some(sym) = calls.get(full.trim_end_matches(':')) {
-                        out.push((body_at + at, full.clone(), sym.clone()));
-                    }
                 }
             }
         }
@@ -2195,7 +2093,6 @@ fn blank_non_default_version_arms(code: &str) -> String {
 /// The finish tree's self-recursive delegations (spec 040 FR41).
 pub fn recursions(root: &Path, table: &Originals) -> Vec<Recursion> {
     let provs = providers(root);
-    let calls = lean_calls_symbols(root);
     // Each port function's delegations: (krate, path) → [(loc, via, symbol)].
     let mut edges: std::collections::BTreeMap<(String, String), Vec<(String, String, String)>> =
         std::collections::BTreeMap::new();
@@ -2231,7 +2128,7 @@ pub fn recursions(root: &Path, table: &Originals) -> Vec<Recursion> {
             .to_string_lossy()
             .replace('\\', "/");
         let body_at = code[..at].len() + (body.as_ptr() as usize - code[at..].as_ptr() as usize);
-        let ds = delegations(&code, body_at, body, &calls, table);
+        let ds = delegations(&code, body_at, body, table);
         let list: Vec<(String, String, String)> = ds
             .into_iter()
             .map(|(off, via, sym)| (format!("{rel}:{}", line_of(&code, off)), via, sym))

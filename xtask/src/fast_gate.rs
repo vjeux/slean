@@ -43,7 +43,6 @@ pub const CORE: &[&str] = &[
     "slean-cli",
     "lean-glue",
     "lean-types",
-    "lean-calls",
 ];
 
 /// How much of the gate a change needs.

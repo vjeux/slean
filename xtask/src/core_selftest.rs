@@ -16,7 +16,7 @@ pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 pub const ABI_USAGE: &str = "  abi-selftest
-      Run the runtime tests of the generated glue (crates/slean-lean/tests/core/abi/*.lean: lean-calls'
+      Run the runtime tests of the generated glue (crates/slean-lean/tests/core/abi/*.lean:
       import!/global! items, export!'s native entries and hooks, an import! pap, the startup
       registrations check) with target/slean-toolchain/bin/lean --run.
 ";

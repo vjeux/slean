@@ -54,7 +54,6 @@ pub const ENGINE_CRATES: &[&str] = &[
 /// spec 036 FR3, FR4, FR8: Lean-version-pinned port and bridge crates edited in place on each
 /// `lean-<minor>` branch (never synced across minors by `sync-engines`).
 pub const PORT_CRATES: &[&str] = &[
-    "lean-calls",
     "lean-glue",
     "lean-types",
     "slean-lean",

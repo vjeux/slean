@@ -3,7 +3,6 @@
 
 #![allow(unused_imports)]
 
-use lean_calls::init::meta::defs::{is_id_first as lean_is_id_first, is_letter_like};
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::Option as LOption;

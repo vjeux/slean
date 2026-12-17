@@ -247,11 +247,10 @@ pub fn retry_build_reason(
             .cloned()
     };
     let crates = |files: &[&str]| -> Vec<String> {
-        // The lean-calls generator's data files are no source of their crate (the generator check
-        // above covers them).
+        // The globals readers' list is no source of its crate (the generator check above covers it).
         let mut v: Vec<String> = files
             .iter()
-            .filter(|f| !crate::gen_check::CALLS_DATA.contains(f))
+            .filter(|f| **f != crate::gen_check::GLOBALS_DATA)
             .filter_map(|f| crate_of(f))
             .collect();
         v.sort();
@@ -566,7 +565,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // land's wall time), and the push fails on either. specs/README.md "The check" (a citation
     // that doesn't resolve, an Active spec with an open requirement): CI runs it too.
     phases.start("spec");
-    let checks_base = base_ref.clone();
     let checks = std::thread::spawn(move || -> Result<(), String> {
         eprintln!("pre-push: spec-check");
         crate::specs::run(std::iter::empty())?;
@@ -576,9 +574,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // spec 040 FR40: no by-name lookup whose names cannot be enumerated (seconds).
         eprintln!("pre-push: byname-check --check");
         crate::byname::check(&crate::util::repo_root())?;
-        // spec 016 FR55: lean-calls crossings into Lean/Lake only go down (seconds).
-        eprintln!("pre-push: direct-calls --check");
-        crate::direct_calls::check_crossings(&crate::util::repo_root(), &checks_base)?;
         // spec 007 FR8: every SLEAN_* variable, log area, feature, key and flag is listed.
         eprintln!("pre-push: env-check");
         crate::env_check::check(&crate::util::repo_root())?;
@@ -728,7 +723,7 @@ fn resurrected_files<'a>(
     added
         .filter(|f| !f.is_empty())
         // Generated files come and go with their generators.
-        .filter(|f| !f.contains("/src/gen/") && !f.starts_with("crates/lean-calls/"))
+        .filter(|f| !f.contains("/src/gen/"))
         .filter(|f| {
             !messages
                 .lines()
@@ -864,19 +859,22 @@ mod tests {
         );
         assert!(
             why(
-                &["crates/lean-abi-gen/calls.txt"],
+                &["crates/lean-abi-gen/globals-used.txt"],
                 &[
-                    "crates/lean-abi-gen/calls.txt",
+                    "crates/lean-abi-gen/globals-used.txt",
                     "crates/slean-lake/src/x.rs"
                 ]
             )
             .is_some(),
-            "both regenerate lean-calls"
+            "both regenerate the globals readers"
         );
-        // calls.txt is the lean-calls generator's data, no source of lean-abi-gen: an xtask push
+        // globals-used.txt is the globals readers' data, no source of lean-abi-gen: an xtask push
         // needs no build for it; a change to lean-abi-gen's code does.
         assert_eq!(
-            why(&["crates/lean-abi-gen/calls.txt"], &["xtask/src/push.rs"]),
+            why(
+                &["crates/lean-abi-gen/globals-used.txt"],
+                &["xtask/src/push.rs"]
+            ),
             None
         );
         assert!(why(&["crates/lean-abi-gen/src/lib.rs"], &["xtask/src/push.rs"]).is_some());
@@ -916,10 +914,8 @@ mod tests {
     #[test]
     fn pre_push_refuses_untracked_rust_sources() {
         assert_eq!(
-            untracked_sources(
-                "?? crates/lean-calls/src/lean/data/name_map.rs\n?? notes.txt\n M x.rs\n"
-            ),
-            vec!["crates/lean-calls/src/lean/data/name_map.rs"]
+            untracked_sources("?? crates/slean-lean/src/data/name_map.rs\n?? notes.txt\n M x.rs\n"),
+            vec!["crates/slean-lean/src/data/name_map.rs"]
         );
         assert!(untracked_sources("?? perf/out.json\n").is_empty());
     }

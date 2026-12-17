@@ -4,8 +4,8 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-/// The C symbols Rust code names (`import!`'s `= "l_x"`, generated constants' imports and globals,
-/// lean-calls), outside the export glue's own forwarder, alias and global lists.
+/// The C symbols Rust code names (`import!`'s `= "l_x"`, generated constants' imports and globals),
+/// outside the export glue's own forwarder, alias and global lists.
 pub(crate) fn rust_referenced_symbols(root: &Path) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     let mut stack = vec![root.join("crates")];

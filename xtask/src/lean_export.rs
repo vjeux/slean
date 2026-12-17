@@ -1626,11 +1626,6 @@ fn actual_skeleton(f: &FnSite, args: &ExportArgs) -> Result<Option<Skeleton>, St
     Skeleton::parse(&block.to_string(), &f.rename()).map(Some)
 }
 
-/// Whether an attributed function defines a C entry (a function, not a constant's global).
-pub(crate) fn is_function_port(f: &FnSite) -> bool {
-    matches!(actual_skeleton(f, f.args()), Ok(Some(_)))
-}
-
 /// The C symbols an attributed function's glue defines: its full form, `___boxed`, `_redArg` and
 /// `_redArg___boxed` forms (none for a constant).
 pub(crate) fn entry_symbols(f: &FnSite) -> Vec<String> {
