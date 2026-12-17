@@ -344,8 +344,9 @@ impl Ctx<'_> {
             {
                 let x = self.value(&args[0], false, None);
                 let y = self.value(&args[1], false, None);
+                // `Name.append`: slean-init's port, called directly (spec 016 FR55).
                 return Some(obj(format!(
-                    "lean_calls::init::prelude::name_append({x}, {y})"
+                    "slean_init::core_data::init::prelude::name_append({x}, {y})"
                 )));
             }
             ("HAppend.hAppend", 2) if self.is_str_term(&args[0]) || self.is_str_term(&args[1]) => {

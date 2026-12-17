@@ -333,6 +333,7 @@ pub mod popups {
         );
         let r: InfoPopup =
             info_tree_main::context_info_run_meta_m(i.ctx().clone(), lctx, act.into_obj())
+                .map(lean_obj::retype)
                 .map_err(requests::request_error_of_io_error)?;
         Ok(r.into_obj())
     }

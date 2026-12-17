@@ -1376,18 +1376,12 @@ pub mod entries_quotation {
         let core = crate::lean_globals::lean::core_m::INST_MONAD_QUOTATION_CORE_M
             .get()
             .clone();
-        let st_q = lean_calls::init::prelude::inst_monad_quotation_of_monad_functor_of_monad_lift::<
-            Obj,
-            Obj,
-        >(
+        let st_q = slean_init::core_data::init::prelude::inst_monad_quotation_of_monad_functor_of_monad_lift(
             slean_init::system::init::control::state_ref::inst_monad_functor(),
             slean_init::core_data::init::control::state_ref::inst_monad_lift(),
             core,
         );
-        let rd_q = lean_calls::init::prelude::inst_monad_quotation_of_monad_functor_of_monad_lift::<
-            Obj,
-            Obj,
-        >(
+        let rd_q = slean_init::core_data::init::prelude::inst_monad_quotation_of_monad_functor_of_monad_lift(
             slean_init::core_data::init::prelude::reader_t_inst_monad_functor(),
             slean_init::core_data::init::prelude::reader_t_inst_monad_lift(),
             st_q,

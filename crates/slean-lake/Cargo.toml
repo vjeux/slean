@@ -40,7 +40,6 @@ lean-obj = { path = "../lean-obj" }
 # spec 016 FR50/FR51: `#[derive(LakeConfig)]` (src/config/encoding.rs).
 lean-derive = { path = "../lean-derive" }
 lean-types = { path = "../lean-types", features = ["lake"] }
-lean-calls = { path = "../lean-calls" }
 slean-rt-std = { path = "../slean-rt-std" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }

@@ -559,7 +559,8 @@ pub fn print_output_ln(j: Json) -> Result<Obj, IoError> {
     let inst = crate::lean_globals::lean::data::json::printer::INST_TO_STRING
         .get()
         .clone();
-    lean_calls::init::system::io::eprintln(inst, j)
+    slean_init::system::init::system::io::eprintln(lean_obj::retype(inst), j.into_obj())
+        .map(|()| Obj::boxed(0))
 }
 
 /// `toJson a` with the instance `inst` (`ToJson α` is its `toJson` function).

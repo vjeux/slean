@@ -1043,7 +1043,10 @@ fn last_bang<T: Value + Clone>(xs: &LArray<T>, d: T) -> T {
         Some(x) => x.clone(),
         None => {
             let inh = lean_types::init::prelude::Inhabited::mk(d);
-            lean_calls::init::prelude::panic::<T>(&inh, LString::new("index out of bounds"))
+            T::from_obj(slean_init::core_data::init::prelude::panic(
+                lean_obj::retype_ref(&inh),
+                LString::new("index out of bounds"),
+            ))
         }
     }
 }

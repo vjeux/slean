@@ -473,16 +473,16 @@ fn analyze_opts(m: &MetaM<'_>) -> Options {
 }
 
 mod tda_opts {
-    pub use lean_calls::lean::pretty_printer::delaborator::options::{
-        get_pp_field_notation, get_pp_field_notation_generalized, get_pp_instance_types,
-        get_pp_instances, get_pp_proofs, get_pp_proofs_with_type,
-    };
-    pub use lean_calls::lean::pretty_printer::delaborator::top_down_analyze::{
+    pub use crate::pp::delab_options::{
         get_pp_analyze_check_instances, get_pp_analyze_explicit_holes, get_pp_analyze_knows_type,
         get_pp_analyze_omit_max, get_pp_analyze_trust_id,
         get_pp_analyze_trust_known_fo_type2_type_ho_funs, get_pp_analyze_trust_of_nat,
         get_pp_analyze_trust_of_scientific, get_pp_analyze_trust_subst,
         get_pp_analyze_trust_subtype_mk,
+    };
+    pub use crate::pp::delab_options::{
+        get_pp_field_notation, get_pp_field_notation_generalized, get_pp_instance_types,
+        get_pp_instances, get_pp_proofs, get_pp_proofs_with_type,
     };
 }
 

@@ -745,7 +745,7 @@ mod initialize {
             let root_contents = if tmp == MATH {
                 math_lib_root_file_contents(root.clone())
             } else {
-                let root_name = lean_calls_name_to_string(&root);
+                let root_name = escaped_name_string(&root);
                 lib_root_file_contents(&root_name, root.clone())
             };
             lg.io(write_file(&path_str(root_file.as_obj()), &root_contents))?;
@@ -812,7 +812,7 @@ mod initialize {
     }
 
     /// `n.toString` (escaped).
-    fn lean_calls_name_to_string(n: &Obj) -> LString {
+    fn escaped_name_string(n: &Obj) -> LString {
         name_to_string_sym(n.clone(), 1)
     }
 

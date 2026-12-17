@@ -433,8 +433,11 @@ pub mod entries {
         LeanDecision,
         lean_types::List<CodeDecl>,
     > {
-        use lean_calls::lean_std::data::hash_map::basic as hm;
         use lean_types::lean::compiler::lcnf::basic::CasesApi;
+        type Arms = lean_types::lean_std::data::hash_map::basic::HashMap<
+            LeanDecision,
+            lean_types::List<CodeDecl>,
+        >;
         let (beq, hash) = (
             crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_B_EQ_DECISION.get(),
             crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_HASHABLE_DECISION.get(),
@@ -447,22 +450,22 @@ pub mod entries {
                 &cap,
             ),
         );
-        map = hm::insert(
-            beq.clone(),
-            hash.clone(),
-            map,
-            LeanDecision::dont(),
-            lean_types::List::nil(),
-        );
+        // `map.insert d []`
+        let insert = |map: Arms, d: LeanDecision| -> Arms {
+            ::lean_obj::retype(
+                slean_init::core_data::lean_std::data::hash_map::basic::hash_map_insert(
+                    ::lean_obj::retype(beq.clone()),
+                    ::lean_obj::retype(hash.clone()),
+                    ::lean_obj::retype(map),
+                    d.into_obj(),
+                    lean_types::List::<CodeDecl>::nil().into_obj(),
+                ),
+            )
+        };
+        map = insert(map, LeanDecision::dont());
         let alts: Vec<&Alt> = cs.alts().iter().collect();
         for alt in alts.into_iter().rev() {
-            map = hm::insert(
-                beq.clone(),
-                hash.clone(),
-                map,
-                decision_of_alt(alt),
-                lean_types::List::nil(),
-            );
+            map = insert(map, decision_of_alt(alt));
         }
         map
     }

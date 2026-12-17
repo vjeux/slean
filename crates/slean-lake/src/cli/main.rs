@@ -2650,7 +2650,7 @@ fn lake_lint_cmd(c: &mut Cli) -> R<()> {
         let mods: Vec<Name> = c
             .take_args()
             .into_iter()
-            .map(lean_calls::init::meta::defs::string_to_name)
+            .map(slean_init::core_data::init::meta::defs::string_to_name)
             .collect();
         exit_code = run_builtin_lint(&opts, &ws, mods)?;
     }

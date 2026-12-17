@@ -10,7 +10,6 @@ use crate::meta::synth_instance::throw_error;
 use crate::server::support;
 use crate::server::widget::interactive_code::subexpr_info_with_diff_tag;
 use crate::server::widget::interactive_goal::sanitize_names;
-use lean_calls::init::data::list::basic as list_calls;
 use lean_containers::tree_map::raw as tree_raw;
 use lean_obj::except::try_catch;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -341,9 +340,13 @@ pub fn expr_diff_core_pi_diff(
     let beq = slean_init::lean_globals::init::prelude::INST_B_EQ
         .get()
         .clone();
-    if let Some(s) = list_calls::is_suffix_of_q(beq, names_after, names_before)
-        .get()
-        .cloned()
+    if let Some(s) = slean_init::core_data::init::data::list::basic::list_is_suffix_of_q(
+        lean_obj::retype(beq),
+        lean_obj::retype(names_after),
+        lean_obj::retype(names_before),
+    )
+    .get()
+    .map(|s| lean_types::List::<Name>::from_obj(s.clone().into_obj()))
     {
         let s: Vec<Name> = s.iter().cloned().collect();
         if s.is_empty() {

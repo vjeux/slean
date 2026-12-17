@@ -298,9 +298,19 @@ pub fn to_json_document_symbol_go(sym: lf::DocumentSymbol) -> Json {
     let aux = lean_types::lean::data::lsp::language_features::DocumentSymbolAux::<Obj>::from_obj(
         sym.sym().clone().into_obj(),
     );
-    lean_calls::lean::data::lsp::language_features::inst_to_json_document_symbol_aux_to_json::<Obj>(
-        Value::from_obj(go_pap().into_obj()),
-        aux,
+    // The derived `instToJsonDocumentSymbolAux.toJson` (lean-types' `#[derive(LeanToJson)]`).
+    Json::from_obj(
+        ::lean_types::lean::data::lsp::language_features::lean_lsp_inst_to_json_document_symbol_aux_to_json::<
+            crate::data::derive_rt::Rt,
+            _,
+            _,
+        >(
+            lean_types::lean::data::json::from_to_json::basic::ToJson::<Obj>::from_obj(
+                go_pap().into_obj(),
+            ),
+            aux,
+        )
+        .into_obj(),
     )
 }
 

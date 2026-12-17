@@ -76,7 +76,7 @@ fn nat(o: &Obj) -> lean_obj::Nat {
 
 /// `Formatter.interpretParserDescr d`.
 pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> Res<Obj> {
-    use lean_calls::lean::parser::extra as ex;
+    use crate::grammar::gen_pp::extra as ex;
     let aliases = || {
         crate::lean_globals::lean::pretty_printer::formatter::FORMATTER_ALIASES_REF
             .get()
@@ -120,6 +120,7 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
             let (n, k) = (name.clone().into_obj(), kind.clone().into_obj());
             let anti = fclo(vec![n, k.clone()], |m, c| {
                 ex::mk_antiquot_formatter(m, st(&c[0]), nm(&c[1]), true, false)
+                    .map(|()| Obj::boxed(0))
             });
             let node = fclo(vec![k, p], |m, c| {
                 crate::pp::entries::node_formatter(m, nm(&c[0]), c[1].clone())
@@ -139,6 +140,7 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
             let trail = allow_trailing_sep;
             fclo(vec![p, sep.clone().into_obj(), psep], move |m, c| {
                 ex::sep_by_formatter(m, c[0].clone(), st(&c[1]), c[2].clone(), trail)
+                    .map(|()| Obj::boxed(0))
             })
         }
         ParserDescrView::SepBy1 {
@@ -152,6 +154,7 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
             let trail = allow_trailing_sep;
             fclo(vec![p, sep.clone().into_obj(), psep], move |m, c| {
                 ex::sep_by1_formatter(m, c[0].clone(), st(&c[1]), c[2].clone(), trail)
+                    .map(|()| Obj::boxed(0))
             })
         }
         ParserDescrView::TrailingNode {
@@ -178,12 +181,12 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
             })
         }
         ParserDescrView::Symbol { val } => fclo(vec![val.clone().into_obj()], |m, c| {
-            ex::symbol_formatter(m, st(&c[0]))
+            ex::symbol_formatter(m, st(&c[0])).map(|()| Obj::boxed(0))
         }),
         ParserDescrView::NonReservedSymbol { val, .. } => {
             // `nonReservedSymbol.formatter tk` (its `includeIdent` defaults to false)
             fclo(vec![val.clone().into_obj()], |m, c| {
-                ex::non_reserved_symbol_formatter(m, st(&c[0]), false)
+                ex::non_reserved_symbol_formatter(m, st(&c[0]), false).map(|()| Obj::boxed(0))
             })
         }
         ParserDescrView::UnicodeSymbol {
@@ -194,7 +197,10 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
             let preserve = preserve_for_pp;
             fclo(
                 vec![val.clone().into_obj(), ascii_val.clone().into_obj()],
-                move |m, c| ex::unicode_symbol_formatter(m, st(&c[0]), st(&c[1]), preserve),
+                move |m, c| {
+                    ex::unicode_symbol_formatter(m, st(&c[0]), st(&c[1]), preserve)
+                        .map(|()| Obj::boxed(0))
+                },
             )
         }
         ParserDescrView::Parser { decl_name } => {
@@ -210,7 +216,7 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
 
 /// `Parenthesizer.interpretParserDescr d`.
 pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> Res<Obj> {
-    use lean_calls::lean::parser::extra as ex;
+    use crate::grammar::gen_pp::extra as ex;
     let aliases = || {
         crate::lean_globals::lean::pretty_printer::parenthesizer::PARENTHESIZER_ALIASES_REF
             .get()
@@ -263,6 +269,7 @@ pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) 
             let (n, k) = (name.clone().into_obj(), kind.clone().into_obj());
             let anti = pclo(vec![n, k.clone()], |m, c| {
                 ex::mk_antiquot_parenthesizer(m, st(&c[0]), nm(&c[1]), true, false)
+                    .map(|()| Obj::boxed(0))
             });
             let node = pclo(vec![k, p], |m, c| {
                 crate::pp::paren_entries::node_parenthesizer(m, nm(&c[0]), c[1].clone())
@@ -282,6 +289,7 @@ pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) 
             let trail = allow_trailing_sep;
             pclo(vec![p, sep.clone().into_obj(), psep], move |m, c| {
                 ex::sep_by_parenthesizer(m, c[0].clone(), st(&c[1]), c[2].clone(), trail)
+                    .map(|()| Obj::boxed(0))
             })
         }
         ParserDescrView::SepBy1 {
@@ -295,6 +303,7 @@ pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) 
             let trail = allow_trailing_sep;
             pclo(vec![p, sep.clone().into_obj(), psep], move |m, c| {
                 ex::sep_by1_parenthesizer(m, c[0].clone(), st(&c[1]), c[2].clone(), trail)
+                    .map(|()| Obj::boxed(0))
             })
         }
         ParserDescrView::TrailingNode {
@@ -321,12 +330,12 @@ pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) 
             })
         }
         ParserDescrView::Symbol { val } => pclo(vec![val.clone().into_obj()], |m, c| {
-            ex::symbol_parenthesizer(m, st(&c[0]))
+            ex::symbol_parenthesizer(m, st(&c[0])).map(|()| Obj::boxed(0))
         }),
         ParserDescrView::NonReservedSymbol { val, include_ident } => {
             let inc = include_ident;
             pclo(vec![val.clone().into_obj()], move |m, c| {
-                ex::non_reserved_symbol_parenthesizer(m, st(&c[0]), inc)
+                ex::non_reserved_symbol_parenthesizer(m, st(&c[0]), inc).map(|()| Obj::boxed(0))
             })
         }
         ParserDescrView::UnicodeSymbol {
@@ -337,7 +346,10 @@ pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) 
             let preserve = preserve_for_pp;
             pclo(
                 vec![val.clone().into_obj(), ascii_val.clone().into_obj()],
-                move |m, c| ex::unicode_symbol_parenthesizer(m, st(&c[0]), st(&c[1]), preserve),
+                move |m, c| {
+                    ex::unicode_symbol_parenthesizer(m, st(&c[0]), st(&c[1]), preserve)
+                        .map(|()| Obj::boxed(0))
+                },
             )
         }
         ParserDescrView::Parser { decl_name } => {

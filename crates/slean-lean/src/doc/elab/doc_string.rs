@@ -1647,7 +1647,7 @@ pub fn ref_name(m: &mut DocM<'_>, name: &TSyntax) -> R<LString> {
         .chars()
         .find(|ch| !crate::parser::safe::doc::is_ref_name_char(*ch as u32))
     {
-        let quoted = lean_calls::init::data::repr::char_quote(ch as u32);
+        let quoted = slean_init::core_data::init::data::repr::char_quote(ch);
         let msg = m!(
             "A reference name may not contain ",
             msg::of_format(lean_types::init::data::format::basic::Format::text(quoted))

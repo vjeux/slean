@@ -2,7 +2,6 @@
 //! `@[builtin_init]` attributes and queries, `declareBuiltin`, and the interpreter-side initializer
 //! runs (`runInitAttrs`, `runInitAttrsForModules`, `runInitAttrForMod`).
 
-use lean_calls::lean::compiler::init_attr::BUILTIN_INIT_ATTR;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Except, Name, NameView};
 use lean_types::init::system::io_error::Error as IoError;
@@ -321,9 +320,12 @@ pub fn register_init_attr_unsafe_lam_0(
         crate::env::attributes::get_ident_q(m, lean_types::init::prelude::Syntax::from_obj(stx))?;
     match ident.get().cloned() {
         Some(init_fn_stx) => {
-            let realize =
-                lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info; // lean-calls: slean-elab is above slean-compiler-ir
-            let init_fn_name = realize(m, init_fn_stx, LOption::none())?;
+            let init_fn_name =
+                crate::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                    m,
+                    &init_fn_stx,
+                    None,
+                )?;
             let init_decl: ConstantInfo = init_attr_get_const_info(m, init_fn_name.clone())?;
             let init_type = crate::data::vocab::declaration::to_constant_val(&init_decl)
                 .r#type()
@@ -664,7 +666,7 @@ fn run_init_attr_for_mod_inits(
     // spec 015 FR21: a module whose native code stock Lake would have loaded here, run natively
     // without it, runs its `[builtin_init]` initializers too, as its native initializer does.
     let mut all = if is_native_import(&module) {
-        module_entries(BUILTIN_INIT_ATTR.get()) // lean-calls: the attribute is Lean's global, as above
+        module_entries(crate::lean_globals::lean::compiler::init_attr::BUILTIN_INIT_ATTR.get())
     } else {
         Vec::new()
     };

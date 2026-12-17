@@ -15,7 +15,6 @@ use crate::server::server::snapshots::{
     snapshot_end_pos, snapshot_run_command_elab_m, snapshot_run_core_m, snapshot_run_term_elab_m,
 };
 use crate::server::support;
-use lean_calls::init::system::io as io_calls;
 
 use lean_obj::closure::{Closure, decode_est_out, est_out};
 use lean_obj::monad::LeanRef;
@@ -671,7 +670,6 @@ fn _unused(
     _: PosRaw,
     _: RequestHandlerCompleteness,
 ) -> Result<Obj, Obj> {
-    let _ = io_calls::initializing;
     decode_est_out(Obj::boxed(0))
 }
 

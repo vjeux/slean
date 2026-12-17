@@ -9,7 +9,6 @@
 use crate::server::server::server_task::{
     self, base_io_as_task, bind_cheap, has_finished, map_cheap,
 };
-use lean_calls::init::system::io as io_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Shared, Value};
 use lean_types::init::core::{Sum, SumApi, SumView};
@@ -292,8 +291,10 @@ pub fn get_finished_prefix_with_consistent_latency_sleep_with_cancellation(
     if cancel_tks.iter().any(has_finished) {
         return;
     }
-    let act =
-        crate::server::support::closure_fn(1, move |_world| io_calls::sleep(sleep_duration_ms));
+    let act = crate::server::support::closure_fn(1, move |_world| {
+        slean_init::system::init::system::io::sleep(sleep_duration_ms);
+        Obj::boxed(0)
+    });
     let sleep_task = base_io_as_task(act.into_obj());
     let mut tasks = vec![sleep_task];
     tasks.extend(cancel_tks.iter().cloned());

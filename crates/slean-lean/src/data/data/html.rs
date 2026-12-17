@@ -2792,13 +2792,11 @@ fn from_json_go(j: &lean_types::lean::data::json::basic::Json) -> Result<Html, L
                     JsonView::Str { s } => s.clone(),
                     _ => return Err(err(format!("Expected a string, got: {}", compress(&tag)))),
                 };
-                let inst = lean_calls::lean::data::json::from_to_json::basic::inst_from_json_array::<
-                    Json,
-                >(
+                let inst = crate::data::data::json_from_to::inst_from_json_array(lean_obj::retype(
                     crate::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON
                         .get()
                         .clone(),
-                );
+                ));
                 let attrs = match crate::data::data::json_from_to::get_obj_val_as_q(
                     j.clone(),
                     lean_obj::Value::from_obj(inst.into_obj()),

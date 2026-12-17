@@ -174,7 +174,7 @@ fn process_input_as(
         None => {
             // v4.37 adds `startPos := 0`.
             let r = slean_version::if_else_ge_4_37!({
-                    lean_calls::lean::parser::module::parse_header( // lean-calls: spec 036 FR4 (v4.37 arity)
+                    slean_lean::parser::safe::module::parse_header_at(
                         input_ctx.clone(),
                         PosRaw::mk(Nat::small(0)),
                     )

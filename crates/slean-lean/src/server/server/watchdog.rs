@@ -1761,9 +1761,10 @@ pub fn start_file_worker(m: DocumentMeta, ctx: &ServerContext) -> Result<Obj, Io
         true,
     );
     let worker_proc = lean_types::externs::init::system::io::spawn(spawn_args)?;
-    let exit_code = lean_calls::lean_std::sync::mutex::mutex_new::<LOption<lean_types::Boxed<u32>>>(
-        LOption::none(),
-    );
+    let exit_code: lean_types::lean_std::sync::mutex::Mutex<LOption<lean_types::Boxed<u32>>> =
+        lean_obj::retype(slean_init::system::lean_std::sync::mutex::mutex_new(
+            LOption::<lean_types::Boxed<u32>>::none().into_obj(),
+        ));
     let initial_mode = m.dependency_build_mode();
     // Sending the first `didOpen` builds the dependencies once: no builds after.
     let updated_mode = if initial_mode == DependencyBuildMode::Once {
@@ -1771,8 +1772,10 @@ pub fn start_file_worker(m: DocumentMeta, ctx: &ServerContext) -> Result<Obj, Io
     } else {
         initial_mode
     };
-    let state =
-        lean_calls::lean_std::sync::mutex::mutex_new(lean_types::Boxed::new(WorkerState::Running));
+    let state: lean_types::lean_std::sync::mutex::Mutex<lean_types::Boxed<WorkerState>> =
+        lean_obj::retype(slean_init::system::lean_std::sync::mutex::mutex_new(
+            lean_types::Boxed::new(WorkerState::Running).into_obj(),
+        ));
     let fw = FileWorker::mk(
         m.clone().with_dependency_build_mode(updated_mode),
         worker_proc,
@@ -2986,7 +2989,7 @@ pub fn handle_did_change_watched_files(
         })
         .collect();
     let ext_is = |path: &FilePath, e: &str| {
-        lean_calls::init::system::file_path::extension(path.clone())
+        slean_init::system::init::system::file_path::extension(path.clone())
             .get()
             .is_some_and(|x| x.as_str() == e)
     };
@@ -3546,12 +3549,18 @@ pub fn init_and_run_watchdog(
         ImportData, LogData, ReferenceData, RequestData, ServerRequestData,
     };
     let worker_path = find_worker_path()?;
-    let reference_data = lean_calls::lean_std::sync::mutex::mutex_new(ReferenceData::mk(
-        ServerTask::from_obj(crate::server::server::server_task::pure(Obj::boxed(0)).into_obj()),
-        references_empty(),
-        TreeMap::empty(),
-        lean_obj::LArray::new(),
-    ));
+    let reference_data: lean_types::lean_std::sync::mutex::Mutex<ReferenceData> =
+        lean_obj::retype(slean_init::system::lean_std::sync::mutex::mutex_new(
+            ReferenceData::mk(
+                ServerTask::from_obj(
+                    crate::server::server::server_task::pure(Obj::boxed(0)).into_obj(),
+                ),
+                references_empty(),
+                TreeMap::empty(),
+                lean_obj::LArray::new(),
+            )
+            .into_obj(),
+        ));
     start_loading_references(reference_data.clone())?;
     let file_workers_ref = lean_obj::monad::LeanRef::alloc(FileWorkers::empty());
     let server_request_data =
@@ -4119,14 +4128,11 @@ pub mod hashed {
         xs: LArray<T>,
         key: Closure,
     ) -> Vec<(Obj, LArray<T>)> {
-        let grouped = lean_calls::lean_std::data::hash_map::basic::array_group_by_key::<
-            CallHierarchyItem,
-            T,
-        >(
-            crate::lean_globals::lean::data::lsp::language_features::INST_B_EQ_CALL_HIERARCHY_ITEM.get().clone(),
-            crate::lean_globals::lean::data::lsp::language_features::INST_HASHABLE_CALL_HIERARCHY_ITEM.get().clone(),
+        let grouped = slean_init::core_data::lean_std::data::hash_map::basic::array_group_by_key(
+            lean_obj::retype(crate::lean_globals::lean::data::lsp::language_features::INST_B_EQ_CALL_HIERARCHY_ITEM.get().clone()),
+            lean_obj::retype(crate::lean_globals::lean::data::lsp::language_features::INST_HASHABLE_CALL_HIERARCHY_ITEM.get().clone()),
             key.into_obj(),
-            xs,
+            lean_obj::retype(xs),
         );
         lean_containers::hash_map::raw::fold(grouped.obj(), Vec::new(), |mut acc, k, v| {
             acc.push((k.clone(), LArray::<T>::from_obj(v.clone())));

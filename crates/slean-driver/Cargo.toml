@@ -27,7 +27,7 @@ slean-ndjson = { path = "../slean-ndjson" }
 slean-kernel = { path = "../slean-kernel" }
 slean-kcheck = { path = "../slean-kcheck" }
 slean-record = { path = "../slean-record" }
-# Lean data structures' Rust ports, which `lean-calls` crossings call directly (spec 016 FR55).
+# Lean data structures' Rust ports, called directly (spec 016 FR55).
 slean-olean = { path = "../slean-olean" }
 # spec 038 FR3: `slean export` finds modules held in `.slean` files and stores.
 slean-db = { path = "../slean-db" }
@@ -45,7 +45,6 @@ slean-leanobj = { path = "../slean-leanobj" }
 # already linked through slean-frontend.
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
-lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
 # `slean verify-batch`'s axiom report (collectAxioms over a file's constants).
 # `slean repl`: the proof status of a proof state (`MetaOps`).

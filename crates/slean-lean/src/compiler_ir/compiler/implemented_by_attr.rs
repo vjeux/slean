@@ -156,16 +156,18 @@ pub(crate) fn without_exporting<T>(
     boxed
 )]
 pub fn init_fn_lam_1(m: &mut CoreM<'_>, decl_name: Obj, stx: Obj) -> Result<Obj, Exception> {
+    use lean_types::ListApi as _;
     use lean_types::lean::declaration::ConstantValApi as _;
-    use lean_types::{ListApi as _, OptionApi as _};
     let decl_name = Name::from_obj(decl_name);
     let decl = get_const_info(m, decl_name.clone())?;
     let fn_name_stx = crate::env::attributes::get_ident(m, Syntax::from_obj(stx))?;
     // IR is (currently) exported always, so access to private decls is fine here.
     let fn_name = without_exporting(m, |m| {
-        let realize =
-            lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info; // lean-calls: slean-elab is above slean-compiler-ir
-        let fn_name = realize(m, fn_name_stx, LOption::none())?;
+        let fn_name = crate::elab::info_tree::main::realize_global_const_no_overload_with_info(
+            m,
+            &fn_name_stx,
+            None,
+        )?;
         let fn_decl = get_const_val(m, fn_name.clone())?;
         let decl_val = crate::data::vocab::declaration::to_constant_val(&decl);
         let decl_level_params = decl_val.level_params().clone();

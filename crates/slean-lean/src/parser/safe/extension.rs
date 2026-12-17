@@ -585,7 +585,7 @@ fn with_namespaces(
 fn ids_of(stx: &Syntax) -> Vec<Name> {
     slean_init::core_data::init::prelude::syntax_get_args(stx)
         .iter()
-        .map(lean_calls::init::prelude::get_id)
+        .map(slean_init::core_data::init::prelude::syntax_get_id)
         .collect()
 }
 

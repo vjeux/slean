@@ -193,11 +193,12 @@ pub mod search {
             let i = Info::from_obj(support::arg1(args));
             let r = match i.view() {
                 InfoView::OfTermInfo { i: ti } => {
-                    let a = syntax_calls::syntax_get_range_with_trailing_q(
+                    let a = crate::data::vocab::syntax::get_range_with_trailing_q(
                         ti.to_elab_info().stx(),
                         false,
                     );
-                    let b = syntax_calls::syntax_get_range_with_trailing_q(target.get(), false);
+                    let b =
+                        crate::data::vocab::syntax::get_range_with_trailing_q(target.get(), false);
                     ranges_eq(&a, &b)
                 }
                 _ => false,
@@ -256,7 +257,8 @@ pub mod search {
             app_ctx,
             app_info.lctx().clone(),
             act.into_obj(),
-        )?;
+        )
+        .map(lean_obj::retype)?;
         let Some(fmt) = fmt.get() else {
             return Ok(LOption::none());
         };
@@ -279,13 +281,13 @@ pub mod search {
         tree: InfoTree,
         requested_pos: PosRaw,
     ) -> Result<LOption<SignatureHelp>, IoError> {
-        if is_position_in_line_comment(text.clone(), &requested_pos) {
+        if super::is_position_in_line_comment(text.clone(), &requested_pos) {
             return Ok(LOption::none());
         }
         let rp = Shared::new(requested_pos.clone());
         let visit = crate::server::support::closure_fn(1, move |args| {
             let stx = Syntax::from_obj(support::arg1(args));
-            let r = match syntax_calls::syntax_get_range_with_trailing_q(&stx, true).get() {
+            let r = match crate::data::vocab::syntax::get_range_with_trailing_q(&stx, true).get() {
                 None => false,
                 Some(range) => range_contains(range, rp.get(), true),
             };
@@ -302,7 +304,7 @@ pub mod search {
             support::of_bool(!has_args)
         })
         .into_obj();
-        let stack = syntax_calls::find_stack_q(cmd_stx, visit, accept);
+        let stack = crate::data::vocab::syntax::find_stack_q(cmd_stx, visit, accept);
         let Some(stack) = stack.get() else {
             return Ok(LOption::none());
         };
@@ -311,8 +313,13 @@ pub mod search {
         for i in 0..stack.len() {
             let stx = stack[i].clone();
             let parent = stack.get(i + 1).cloned().unwrap_or_else(Syntax::missing);
-            let r =
-                determine_candidate_kind(text.clone(), ctx_q, &requested_pos, stx.clone(), parent);
+            let r = super::determine_candidate_kind(
+                text.clone(),
+                ctx_q,
+                &requested_pos,
+                stx.clone(),
+                parent,
+            );
             if let Some(kind) = r.fst().get() {
                 candidates.push((kind.get(), stx));
             }

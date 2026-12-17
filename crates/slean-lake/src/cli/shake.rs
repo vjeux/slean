@@ -1661,7 +1661,7 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
     let pkgs: Vec<Name> = args
         .mods
         .iter()
-        .map(lean_calls::init::meta::defs::get_root)
+        .map(slean_init::core_data::init::meta::defs::name_get_root)
         .collect();
     let imps: Vec<lean_types::lean::setup::Import> = args
         .mods

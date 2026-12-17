@@ -5,7 +5,7 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::lean::pretty_printer::delaborator::options as o;
+use crate::lean_globals::lean::pretty_printer::delaborator::options as o;
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::kv_map::DataValueView;
@@ -176,7 +176,7 @@ bool_getters! {
 // ---------------------------------------------------------------------------------------------
 // The analysis options of `Lean/PrettyPrinter/Delaborator/TopDownAnalyze.lean`
 
-use lean_calls::lean::pretty_printer::delaborator::top_down_analyze as tda;
+use crate::lean_globals::lean::pretty_printer::delaborator::top_down_analyze as tda;
 
 macro_rules! analyze_getters {
     ($($(#[$doc:meta])* $name:ident = $opt:ident;)*) => {

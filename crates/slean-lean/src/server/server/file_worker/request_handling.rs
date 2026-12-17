@@ -499,12 +499,12 @@ pub mod handlers {
     //! Completion, hover, definition, goal, signature help, highlight and symbol requests.
     use crate::server::server::file_worker::signature_help::search::find_signature_help_q;
 
+    pub(crate) use crate::data::data::lsp_utf16 as utf16;
     pub(crate) use crate::server::server::requests;
     pub(crate) use crate::server::server::snapshots::{
         self, snapshot_end_pos, snapshot_env, snapshot_info_tree,
     };
     pub(crate) use crate::server::support;
-    pub(crate) use lean_calls::lean::data::lsp::utf16;
     pub(crate) use lean_obj::closure::{Closure, est_out};
     pub(crate) use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
     pub(crate) use lean_types::init::prelude::{
@@ -584,14 +584,14 @@ pub mod handlers {
     /// `o.get!` on `none`: Lean's panic message, then the default value.
     pub(crate) fn option_get_panic<T: Value>(default: T) -> T {
         let inst: lean_types::init::prelude::Inhabited<T> = Value::from_obj(default.into_obj());
-        lean_calls::init::util::panic_with_pos_with_decl(
-            &inst,
+        T::from_obj(slean_init::system::init::util::panic_with_pos_with_decl(
+            lean_obj::retype_ref(&inst),
             &LString::new("Init.Data.Option.BasicAux"),
             &LString::new("Option.get!"),
             Nat::small(22),
             Nat::small(14),
             &LString::new("value is none"),
-        )
+        ))
     }
 
     /// `fromJson? j : Except String ResolvableCompletionItemData` as an `Option`.
@@ -691,12 +691,8 @@ pub mod handlers {
         })
         .into_obj()
     }
-    pub(crate) use lean_calls::lean::elab::info_tree::main as info_tree_main;
-    pub(crate) use lean_calls::lean::elab::info_tree::util as info_tree_util;
-    pub(crate) use lean_calls::lean::server::file_worker::signature_help::{
-        determine_candidate_kind, is_position_in_line_comment,
-    };
-    pub(crate) use lean_calls::lean::syntax as syntax_calls;
+    pub(crate) use crate::elab::info_tree::main as info_tree_main;
+    pub(crate) use crate::elab::info_tree::util as info_tree_util;
     pub(crate) use lean_types::ProdApi;
     pub(crate) use lean_types::lean::data::lsp::basic_aux::{
         Range as LspRange, RangeApi as LspRangeApi,
@@ -763,7 +759,7 @@ pub mod handlers {
     pub(crate) type CodeWithInfos =
         TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>;
     pub(crate) use crate::meta::basic::MetaM;
-    pub(crate) use lean_calls::lean::widget::interactive_code;
+    pub(crate) use crate::server::widget::interactive_code;
     pub(crate) use lean_types::init::prelude::TSyntax;
     pub(crate) use lean_types::lean::widget::tagged_text::TaggedText;
 

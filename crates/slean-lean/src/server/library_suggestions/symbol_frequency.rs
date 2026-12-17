@@ -279,10 +279,13 @@ fn compute_imported_relevant_constants(
         let act =
             crate::env::core_m_ops::wrap_async(c, visit_chunk.clone().into_obj(), LOption::none())?;
         let applied = Closure::from_obj(act).apply1(chunk.into_obj());
-        tasks.push(lean_calls::init::system::io::eio_as_task::<Exception, Obj>(
+        tasks.push(lean_obj::retype::<
+            _,
+            lean_types::Task<lean_types::init::prelude::Except<Exception, Obj>>,
+        >(slean_init::system::init::system::io::eio_as_task(
             applied,
             Nat::small(0),
-        ));
+        )));
     }
     let mut consts: Vec<lean_types::Prod<Name, LArray<Name>>> = Vec::with_capacity(names.len());
     for t in tasks {

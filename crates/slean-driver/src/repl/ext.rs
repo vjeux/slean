@@ -502,9 +502,10 @@ fn cancel_processor(t: ProcessorTask) {
         let inst = slean_lean::elab::language::basic::inst_to_snapshot_tree_snapshot_tree();
         use lean_types::lean::language::basic::SnapshotTreeApi as _;
         for c in tree.children().iter() {
-            lean_calls::lean::language::basic::cancel_rec::<
-                lean_types::lean::language::basic::SnapshotTree,
-            >(Value::from_obj(inst.clone()), c.clone());
+            slean_lean::elab::language::basic::cancel_rec(
+                inst.clone(),
+                lean_obj::retype(c.clone()),
+            );
         }
         lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
     });

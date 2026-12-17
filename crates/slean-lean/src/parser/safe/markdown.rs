@@ -1198,7 +1198,7 @@ pub mod render {
                             .map_err(|e| e.into_obj())
                     },
                 );
-                let s = lean_calls::lean::doc_string::markdown::run_markdown::<LString>(
+                let s = crate::parser::safe::markdown::render::run_markdown(
                     env,
                     core_act.into_obj(),
                     options,
@@ -1206,7 +1206,7 @@ pub mod render {
                     open_decls,
                     cancel_tk,
                 )?;
-                Ok(LOption::some(s))
+                Ok(LOption::some(LString::from_obj(s)))
             }
             SumView::_Phantom(..) => unreachable!(),
         }

@@ -282,14 +282,6 @@ pub fn delab_lit(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
     }
 }
 
-/// `Char.ofNat n`: the character, or `'\0'` when `n` is not a scalar value.
-fn char_of_nat(n: &Nat) -> u32 {
-    match n.to_u64() {
-        Some(v) if v < 0xd800 || (0xdfff < v && v < 0x110000) => v as u32,
-        _ => 0,
-    }
-}
-
 /// `delabChar`: `Char.ofNat n` as a character literal.
 pub fn delab_char(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
     let e = get_expr(m);
@@ -299,10 +291,12 @@ pub fn delab_char(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
     let arg = crate::data::vocab::expr::app_arg_bang(&e);
     match arg.view() {
         ExprView::Lit { a0 } => match a0.view() {
-            LiteralView::NatVal { val } => Ok(lean_calls::init::meta::defs::mk_char_lit(
-                char_of_nat(val),
-                none_info(),
-            )),
+            LiteralView::NatVal { val } => {
+                Ok(slean_init::core_data::init::meta::defs::syntax_mk_char_lit(
+                    slean_init::core_data::init::prelude::char_of_nat(val),
+                    none_info(),
+                ))
+            }
             _ => failure(m),
         },
         _ => failure(m),

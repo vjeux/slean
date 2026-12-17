@@ -35,7 +35,8 @@ fn create(lock_file: &FilePath) -> Result<Obj, IoError> {
     // Failing if the file exists is not POSIX, but every supported platform has it.
     let h = lean_types::externs::init::system::io::mk(lock_file, MODE_WRITE_NEW)?;
     let pid = lean_types::externs::init::system::io::get_pid();
-    lean_calls::init::system::io::handle_put_str_ln(&h, LString::new(&pid.to_string()))
+    slean_init::system::init::system::io::handle_put_str_ln(&h, LString::new(&pid.to_string()))
+        .map(|()| Obj::boxed(0))
 }
 
 /// `busyAcquireLockFile.busyLoop lockFile firstTime` (private): the lock file created, or, while
@@ -168,7 +169,7 @@ pub fn with_lock_file_lam_2(lock_file: &Obj, to_string: Obj, e: Obj) -> Obj {
         LString::cast_ref(lock_file).as_str()
     );
     let inst =
-        <lean_types::init::data::to_string::basic::ToString<LString> as Value>::from_obj(to_string);
-    let r = lean_calls::init::system::io::eprintln(inst, LString::new(&msg));
-    lean_obj::closure::est_out(r.map_err(|e| e.into_obj()))
+        <lean_types::init::data::to_string::basic::ToString<Obj> as Value>::from_obj(to_string);
+    let r = slean_init::system::init::system::io::eprintln(inst, LString::new(&msg).into_obj());
+    lean_obj::closure::est_out(r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj()))
 }

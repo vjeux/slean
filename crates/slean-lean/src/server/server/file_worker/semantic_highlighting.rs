@@ -481,7 +481,6 @@ pub fn collect_syntax_based_semantic_tokens(
 ) -> LArray<LeanSemanticToken> {
     // spec 036 FR4: held on <= v4.35 (Verso docstring highlighting predates Lean.DocString.View).
 
-    use lean_calls::init::prelude as p;
     let arg = |s: &Syntax, i: usize| {
         slean_init::core_data::init::prelude::syntax_get_arg(s, &Nat::small(i))
     };
@@ -560,8 +559,9 @@ pub fn collect_syntax_based_semantic_tokens(
     let SyntaxView::Atom { val, .. } = stx.view() else {
         return tokens;
     };
-    let id_first =
-        |c: Option<char>| c.is_some_and(|c| lean_calls::init::meta::defs::is_id_first(c as u32));
+    let id_first = |c: Option<char>| {
+        c.is_some_and(|c| slean_init::core_data::init::meta::defs::is_id_first(c))
+    };
     let is_regular_keyword = id_first(val.as_str().chars().next());
     let is_hash_keyword = id_first(
         val.as_str()

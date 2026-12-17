@@ -2807,12 +2807,16 @@ pub fn initialize_worker(
         client_has_widgets,
         opts,
     );
-    let diagnostics_mutex = lean_calls::lean_std::sync::mutex::mutex_new(DiagnosticsState::mk(
-        sticky_diags_ref.as_obj().clone(),
-        lean_types::lean::data::persistent_array::PersistentArray::empty(),
-        false,
-        Nat::small(0),
-    ));
+    let diagnostics_mutex: lean_types::lean_std::sync::mutex::Mutex<DiagnosticsState> =
+        lean_obj::retype(slean_init::system::lean_std::sync::mutex::mutex_new(
+            DiagnosticsState::mk(
+                sticky_diags_ref.as_obj().clone(),
+                lean_types::lean::data::persistent_array::PersistentArray::empty(),
+                false,
+                Nat::small(0),
+            )
+            .into_obj(),
+        ));
     let core = EditableDocumentCore::mk(
         doc,
         init_snap.clone(),

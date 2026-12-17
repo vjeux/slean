@@ -195,7 +195,7 @@ pub fn inst_random_gen_std_gen_lam_0(_g: &Obj) -> Obj {
 pub fn inst_repr_std_gen_lam_0(g: Obj, _prec: &Obj) -> Obj {
     let g = StdGen::from_obj(g);
     let text = |s: &str| Format::text(LString::new(s));
-    let repr = |n: &Nat| Format::text(lean_calls::init::data::repr::repr_fast(n.clone())); // lean-calls: Nat.reprFast, Init.Data.Repr (frontend's slice)
+    let repr = |n: &Nat| Format::text(crate::core_data::init::data::repr::nat_repr_fast(n.clone()));
     let inner = Format::append(Format::append(repr(g.s1()), text(", ")), repr(g.s2()));
     let body = Format::append(Format::append(text("⟨"), inner), text("⟩"));
     Format::group(Format::nest(int(1), body), FlattenBehavior::AllOrNone).into_obj()
@@ -209,8 +209,9 @@ pub fn inst_repr_std_gen_lam_0(g: Obj, _prec: &Obj) -> Obj {
     boxed
 )]
 pub fn init_fn_std_gen_ref() -> Result<Obj, IoError> {
-    let bytes = lean_calls::init::system::io::get_random_bytes(8)?; // lean-calls: IO.getRandomBytes, Init.System.IO (runtime's lane)
-    let seed = lean_calls::init::data::byte_array::extra::to_u_int64_le_bang(&bytes); // lean-calls: ByteArray.toUInt64LE!, Init.Data.ByteArray.Extra (frontend's slice)
+    let bytes = lean_types::externs::init::system::io::get_random_bytes(8)?;
+    let seed =
+        crate::core_data::init::data::byte_array::extra::byte_array_to_uint64_le_bang(&bytes);
     let state = mk_std_gen(&Nat::from_u64(seed));
     Ok(lean_obj::monad::LeanRef::<Obj>::alloc(state.into_obj())
         .as_obj()

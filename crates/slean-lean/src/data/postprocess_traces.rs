@@ -978,16 +978,15 @@ pub fn elab_postprocess_traces(m: &mut CommandM<'_>, stx: Syntax) -> CoreResult<
                 s.with_messages(log)
             })
         };
-        match lean_calls::lean::elab::command::lift_core_m::<lean_types::Option<Message>>(
-            m,
-            x.into_obj(),
-        ) {
+        match crate::elab::command::lift_core_m(m, x.into_obj())
+            .map(lean_obj::retype::<Obj, lean_types::Option<Message>>)
+        {
             Ok(r) => {
                 if let Some(msg) = r.get() {
                     add(m, msg.clone());
                 }
             }
-            Err(ex) if lean_calls::lean::exception::is_interrupt(&ex) => return Err(ex),
+            Err(ex) if crate::env::exception::is_interrupt(&ex) => return Err(ex),
             Err(ex) => {
                 log_exception(m, ex)?;
                 add(m, msg.clone());

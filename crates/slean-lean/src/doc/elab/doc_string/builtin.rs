@@ -3589,9 +3589,13 @@ pub fn lean(
         let mut pstate = lean_types::compat::module_parser_state_mk(pos.clone(), false, None);
         let mut cmds: Vec<Syntax> = Vec::new();
         loop {
-            let scope = lean_calls::init::data::list::basic_aux::head_bang(
-                crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
-                cmd_state.scopes(),
+            let scope: lean_types::lean::elab::command::scope::Scope = lean_obj::retype(
+                slean_init::core_data::init::data::list::basic_aux::list_head_bang(
+                    lean_obj::retype_ref(
+                        crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
+                    ),
+                    lean_obj::retype_ref(cmd_state.scopes()),
+                ),
             );
             let pmctx = ParserModuleContext::mk(
                 cmd_state.env().clone(),

@@ -1173,7 +1173,6 @@ dependencies = [
 name = "slean-driver"
 version = "0.0.0"
 dependencies = [
- "lean-calls",
  "lean-containers",
  "lean-obj",
  "lean-types",
@@ -1269,7 +1268,6 @@ dependencies = [
 name = "slean-init"
 version = "0.0.0"
 dependencies = [
- "lean-calls",
  "lean-containers",
  "lean-obj",
  "lean-types",
@@ -1375,7 +1373,6 @@ dependencies = [
 name = "slean-lake"
 version = "0.0.0"
 dependencies = [
- "lean-calls",
  "lean-containers",
  "lean-derive",
  "lean-obj",

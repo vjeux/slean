@@ -352,7 +352,8 @@ pub mod hints {
                     },
                 );
                 let r: Result<InlayHint0, IoError> =
-                    info_tree_main::context_info_run_meta_m(ci, lctx, act.into_obj());
+                    info_tree_main::context_info_run_meta_m(ci, lctx, act.into_obj())
+                        .map(lean_obj::retype);
                 match r {
                     Ok(ih) => {
                         acc2.lock()
