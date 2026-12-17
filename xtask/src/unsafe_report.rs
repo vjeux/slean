@@ -258,7 +258,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // +3 (Dec 16, frontend, spec 003 FR13, spec 006 FR13): a zero-sized Rust closure's Lean
     // closure, made by `from_fn` and its siblings with no external object or box: its
     // allocation, its trampolines' body (one macro) and its entry's conjuring of the closure.
-    ("lean-obj", 153),
+    // +1 (Dec 16, frontend, spec 003 FR8): `Obj::make_mut` makes a multi-threaded object it holds
+    // the only reference to single-threaded (its count set to 1) before updating it in place.
+    ("lean-obj", 154),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the

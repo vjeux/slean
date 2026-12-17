@@ -3,7 +3,8 @@
 use slean_rt::lean::{
     LeanArray, LeanMaxCtorTag, LeanString, lean_alloc_ctor, lean_box, lean_ctor_num_objs,
     lean_ctor_obj_cptr, lean_ctor_scalar_cptr, lean_ctor_set_tag, lean_dec, lean_inc,
-    lean_internal_get_rc, lean_is_scalar, lean_object, lean_ptr_tag, lean_unbox,
+    lean_internal_get_rc, lean_internal_set_rc, lean_is_scalar, lean_object, lean_ptr_tag,
+    lean_unbox,
 };
 use std::marker::PhantomData;
 
@@ -178,37 +179,38 @@ impl Obj {
     /// Sound because objects cross threads only through counted references (task closures and
     /// results, references, promises, [`crate::Shared`]), and a borrowed reference never leaves
     /// the thread of the owned one it borrows from: a count of -1 that this handle holds means no
-    /// other thread holds or borrows the object. The count is read atomically, and the acquire
-    /// fence after it pairs with the release decrement that dropped the last other reference, so
-    /// that thread's reads of the object happen before this update. The object stays
-    /// multi-threaded, so every field set through the returned [`CtorMut`] is marked
-    /// multi-threaded (as [`crate::Shared::new`] marks) before any other thread can reach it again
-    /// (through a counted reference this thread publishes, with its own synchronization).
+    /// other thread holds or borrows the object, nor any multi-threaded object refers to it. The
+    /// count is read atomically, and the acquire fence after it pairs with the release decrement
+    /// that dropped the last other reference, so that thread's reads of the object happen before
+    /// this update. The object then becomes single-threaded (count 1), as a copy would be: what
+    /// it is given stays single-threaded and what it holds stays as it is (a single-threaded
+    /// object may hold multi-threaded ones), and publishing it to another thread marks it again,
+    /// as any single-threaded object (marking each value given to it instead made startup's
+    /// updates of imported environments mark whole graphs: +27% instructions, oracle cycle 242).
     #[inline]
     pub fn make_mut(&mut self) -> Option<CtorMut<'_>> {
         let (num_objs, scalar_size) = {
             let c = self.ctor()?;
             (c.num_objs, c.scalar_size)
         };
-        let mt = match self.rc() {
-            1 => false,
+        match self.rc() {
+            1 => {}
             -1 => {
                 // The release decrements of the other threads' references happen before this
                 // update (they read the count -1 this load read, or a value before it), so their
                 // reads of the object do too.
                 std::sync::atomic::fence(std::sync::atomic::Ordering::Acquire);
-                true
+                // SAFETY: a live heap object (a constructor with a count of -1) whose only
+                // reference this handle holds, and whose other threads' accesses happen before
+                // (the fence): no one else reads or writes its count meanwhile.
+                unsafe { lean_internal_set_rc(self.ptr, 1) };
             }
-            _ => {
-                self.unshare();
-                false
-            }
-        };
+            _ => self.unshare(),
+        }
         Some(CtorMut {
             obj: self,
             num_objs,
             scalar_size,
-            mt,
         })
     }
 
@@ -493,9 +495,6 @@ pub struct CtorMut<'a> {
     obj: &'a mut Obj,
     num_objs: usize,
     scalar_size: usize,
-    /// The object is multi-threaded (`make_mut` of its only reference): fields set are marked
-    /// multi-threaded.
-    mt: bool,
 }
 
 impl CtorMut<'_> {
@@ -505,14 +504,8 @@ impl CtorMut<'_> {
         if i >= self.num_objs {
             field_out_of_range(i, self.num_objs);
         }
-        let v = if self.mt {
-            crate::Shared::new(v).into_inner()
-        } else {
-            v
-        };
         // SAFETY: in range; the object is held by its only reference (make_mut), so no one else
-        // reads the slot; the old field's reference is released, the new one taken over (marked
-        // multi-threaded in a multi-threaded object).
+        // reads the slot; the old field's reference is released, the new one taken over.
         unsafe {
             let slot = lean_ctor_obj_cptr(self.obj.ptr).add(i);
             drop(Obj::from_raw(*slot));

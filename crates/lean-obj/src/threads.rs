@@ -402,8 +402,8 @@ mod tests {
     }
 
     /// spec 003 FR8: the only reference to a multi-threaded object updates it in place
-    /// (`make_mut`), and a value set in it is marked multi-threaded; a shared one is copied, and
-    /// its other holders see nothing change.
+    /// (`make_mut`), the object becoming single-threaded as a copy would, and a value set in it
+    /// staying single-threaded; a shared one is copied, and its other holders see nothing change.
     #[test]
     fn the_only_reference_to_a_multi_threaded_object_updates_it_in_place() {
         let pair = Obj::new_ctor(0, [Obj::boxed(1), Obj::boxed(2)], 0).finish();
@@ -415,9 +415,13 @@ mod tests {
         assert!(probe.rc() > 0, "a fresh value is single-threaded");
         mine.make_mut().unwrap().set(0, fresh);
         assert_eq!(mine.addr(), before, "the only reference updates in place");
-        assert_eq!(mine.rc(), -1, "the object stays multi-threaded");
-        assert!(probe.rc() < 0, "a value set in it is marked multi-threaded");
+        assert_eq!(mine.rc(), 1, "the object becomes single-threaded");
+        assert!(probe.rc() > 0, "a value set in it stays single-threaded");
         let s = Shared::new(mine);
+        assert!(
+            probe.rc() < 0,
+            "sharing the object marks it again, its values with it"
+        );
         let mut other = s.clone().into_inner();
         assert_eq!(other.rc(), -2);
         let at = other.addr();

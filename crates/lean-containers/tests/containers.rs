@@ -337,8 +337,8 @@ fn tree_map_matches_a_model() {
 }
 
 /// spec 003 FR8: an update of a multi-threaded tree map through its only reference (an
-/// `IO.Ref`'s map, taken out of the reference) reuses its nodes in place, and a value inserted
-/// is marked multi-threaded; a shared multi-threaded map is copied, the other holder's unchanged.
+/// `IO.Ref`'s map, taken out of the reference) reuses its nodes in place, which become
+/// single-threaded with the value inserted; a shared map is copied, the other holder's unchanged.
 #[test]
 fn tree_map_updates_a_multi_threaded_map_held_once_in_place() {
     use lean_containers::TreeMapExt;
@@ -355,9 +355,10 @@ fn tree_map_updates_a_multi_threaded_map_held_once_in_place() {
     // an existing key: the path's nodes are rebuilt with no rebalancing, the root in place
     let m = m.insert(by_value, key(3), v);
     assert_eq!(m.obj().addr(), root, "the root is updated in place");
+    assert_eq!(m.obj().rc(), 1, "the updated root is single-threaded");
     assert!(
-        probe.as_obj().rc() < 0,
-        "an inserted value is marked multi-threaded"
+        probe.as_obj().rc() > 0,
+        "an inserted value stays single-threaded"
     );
     let shared = m.clone();
     let m2 = m.insert(by_value, key(4), val(4000));
