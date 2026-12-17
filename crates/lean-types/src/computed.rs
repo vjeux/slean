@@ -29,45 +29,6 @@ const MAX_LEVEL_DEPTH: u64 = (1 << 24) - 1;
 /// `Level.zero`'s `data`: `Level.mkData 2221 0 false false`.
 pub const LEVEL_ZERO_DATA: u64 = 2221;
 
-/// v4.37's `Expr.Data` hashes (Lean/Expr.lean, src/kernel/expr.cpp; spec 036 FR3): `Expr.Data.hash` is
-/// a `UInt32`, and `app`, the binders, `letE`, `mdata` and `proj` mix their children's hashes with
-/// `mixHash32` (`lean_uint32_mix_hash`), each seeded with its constructor's number, where v4.36 mixed
-/// `UInt64`s seeded with the depth. bvar, fvar, mvar, sort and const keep v4.36's formulas, truncated.
-/// Checked against every expression of v4.37.0-rc2's modules (slean-olean-abi's
-/// `expression_data_recomputes_exactly`, on the v4.37 build).
-const V4_37: bool = slean_version::HAS_EXPR_APP_MIX_HASH;
-
-/// `mixHash32` (`lean_uint32_mix_hash`, lean.h from v4.37): MurmurHash3_x86_32's block step with
-/// `k ^= k >> 15` in place of its rotation.
-#[inline]
-pub fn mix_hash32(mut h: u32, mut k: u32) -> u32 {
-    k = k.wrapping_mul(0xcc9e_2d51);
-    k ^= k >> 15;
-    k = k.wrapping_mul(0x1b87_3593);
-    h ^= k;
-    h = h.rotate_left(13);
-    h.wrapping_mul(5).wrapping_add(0xe654_6b64)
-}
-
-/// `Literal.natHash n` (`lean_nat_hash`, v4.37): a small number's value, else
-/// `lean_nat_big_hash`, mpz.cpp's `hash_digits` over the magnitude's words (the lowest word, each
-/// higher one mixed in, high zero words left out), a hash of all its bits where `hash n` is
-/// `n % 2^64`. The magnitude whatever the sign: a negative mpz cast to `Nat` (`unsafeCast (-2^32 :
-/// Int)`, tests/lake/tests/check-audit-reject and challenge-olean-issue) hashes as `2^32`, not as
-/// `UInt64.ofNat`'s `2^64 - 2^32`.
-pub fn nat_hash_all_bits(n: &Nat) -> u64 {
-    match n.limbs() {
-        None => n.to_u64().unwrap_or(0),
-        Some(w) => {
-            let used = w.iter().rposition(|&x| x != 0).map_or(0, |i| i + 1);
-            w[..used]
-                .iter()
-                .skip(1)
-                .fold(w.first().copied().unwrap_or(0), |h, &x| mix_hash(h, x))
-        }
-    }
-}
-
 /// `Expr.mkData h looseBVarRange approxDepth hasFVar hasExprMVar hasLevelMVar hasLevelParam`
 /// (`lean_expr_mk_data`): the hash's low 32 bits, the depth (saturated at 255) at bit 32, the four
 /// flags at bits 40 to 43, the loose bound variable range from bit 44. A range past 2^20 - 1 is the
@@ -101,12 +62,7 @@ pub fn expr_mk_data(
 pub fn expr_mk_app_data(f: u64, a: u64) -> u64 {
     let depth = (((f >> 32) & 255).max((a >> 32) & 255) + 1).min(255);
     let range = (f >> 44).max(a >> 44);
-    // v4.37: `mixHash32` of the two hashes; before, `mixHash` of the two words
-    let h = if V4_37 {
-        mix_hash32(f as u32, a as u32)
-    } else {
-        mix_hash(f, a) as u32
-    };
+    let h = mix_hash(f, a) as u32;
     ((f | a) & (15 << 40)) | (h as u64) | (depth << 32) | (range << 44)
 }
 
@@ -256,15 +212,10 @@ pub fn expr_app(f: Expr, a: Expr) -> Expr {
 }
 
 /// The data of a binder over `t` and `b` (`mkDataForBinder`): depth one more than the deeper,
-/// `mixHash depth (mixHash t.hash b.hash)` (v4.37: `mixHash32 (mixHash32 seed t.hash) b.hash`, `seed`
-/// 29 for `lam`, 31 for `forallE`), the range of `t` or `b` under one more binder.
-fn binder_data(seed: u32, t: &Expr, b: &Expr) -> u64 {
+/// `mixHash depth (mixHash t.hash b.hash)`, the range of `t` or `b` under one more binder.
+fn binder_data(_seed: u32, t: &Expr, b: &Expr) -> u64 {
     let d = (t.approx_depth() as u32).max(b.approx_depth() as u32) + 1;
-    let h = if V4_37 {
-        mix_hash32(mix_hash32(seed, t.hash() as u32), b.hash() as u32) as u64
-    } else {
-        mix_hash(d as u64, mix_hash(t.hash(), b.hash()))
-    };
+    let h = mix_hash(d as u64, mix_hash(t.hash(), b.hash()));
     let range = (t.loose_bvar_range() as u64).max((b.loose_bvar_range() as u64).saturating_sub(1));
     expr_mk_data(
         h,
@@ -295,16 +246,7 @@ pub fn expr_let_e(n: Name, t: Expr, v: Expr, b: Expr, nondep: bool) -> Expr {
         .max(v.approx_depth() as u32)
         .max(b.approx_depth() as u32)
         + 1;
-    // v4.37: `mixHash32 (mixHash32 (mixHash32 seed t.hash) v.hash) b.hash`, `seed` 41 when `nondep`, else 37
-    let h = if V4_37 {
-        let seed = if nondep { 41 } else { 37 };
-        mix_hash32(
-            mix_hash32(mix_hash32(seed, t.hash() as u32), v.hash() as u32),
-            b.hash() as u32,
-        ) as u64
-    } else {
-        mix_hash(d as u64, mix_hash(t.hash(), mix_hash(v.hash(), b.hash())))
-    };
+    let h = mix_hash(d as u64, mix_hash(t.hash(), mix_hash(v.hash(), b.hash())));
     let range = (t.loose_bvar_range() as u64)
         .max(v.loose_bvar_range() as u64)
         .max((b.loose_bvar_range() as u64).saturating_sub(1));
@@ -336,12 +278,7 @@ pub fn expr_lit(l: Literal) -> Expr {
 /// flags.
 pub fn expr_mdata(m: KVMap, e: Expr) -> Expr {
     let d = e.approx_depth() as u32 + 1;
-    // v4.37: `mixHash32 19 expr.hash`
-    let h = if V4_37 {
-        mix_hash32(19, e.hash() as u32) as u64
-    } else {
-        mix_hash(d as u64, e.hash())
-    };
+    let h = mix_hash(d as u64, e.hash());
     let data = expr_mk_data(
         h,
         e.loose_bvar_range() as u64,
@@ -358,16 +295,10 @@ pub fn expr_mdata(m: KVMap, e: Expr) -> Expr {
 /// typeName) (mixHash (hash idx) struct.hash))`, its range and flags.
 pub fn expr_proj(s: Name, i: Nat, e: Expr) -> Expr {
     let d = e.approx_depth() as u32 + 1;
-    // v4.37: `mixHash32 (mixHash 23 (mixHash (hash typeName) (hash idx))).toUInt32 struct.hash`
-    let h = if V4_37 {
-        let si = mix_hash(23, mix_hash(name_hash(&s), nat_low_u64(&i)));
-        mix_hash32(si as u32, e.hash() as u32) as u64
-    } else {
-        mix_hash(
-            d as u64,
-            mix_hash(name_hash(&s), mix_hash(nat_low_u64(&i), e.hash())),
-        )
-    };
+    let h = mix_hash(
+        d as u64,
+        mix_hash(name_hash(&s), mix_hash(nat_low_u64(&i), e.hash())),
+    );
     let data = expr_mk_data(
         h,
         e.loose_bvar_range() as u64,
@@ -540,46 +471,20 @@ mod tests {
     /// (every expression of v4.37.0-rc2's modules checked by slean-olean-abi's
     /// `expression_data_recomputes_exactly` there), with v4.36's `mixHash` before.
     #[test]
-    fn composite_hashes_follow_the_lean_version() {
-        // lean.h's `lean_uint32_mix_hash(0, 0)` and `(1, 2)`
-        assert_eq!(mix_hash32(0, 0), 0xe654_6b64);
-        assert_eq!(mix_hash32(1, 2), {
-            let mut k = 2u32.wrapping_mul(0xcc9e_2d51);
-            k ^= k >> 15;
-            k = k.wrapping_mul(0x1b87_3593);
-            (1 ^ k)
-                .rotate_left(13)
-                .wrapping_mul(5)
-                .wrapping_add(0xe654_6b64)
-        });
+    fn composite_hashes_match_v4_36() {
+        let anon = || Name::from_obj(Obj::boxed(0));
         let b3 = expr_bvar(Nat::from_u64(3));
         let b5 = expr_bvar(Nat::from_u64(5));
         let (d3, d5) = (b3.data(), b5.data());
         let app = expr_app(b3.clone(), b5.clone()).data() as u32;
         let lam = expr_lam(anon(), b3.clone(), b5.clone(), BinderInfo::Default).data() as u32;
         let mdata = expr_mdata(KVMap::from_obj(Obj::boxed(0)), b3.clone()).data() as u32;
-        if V4_37 {
-            assert_eq!(app, mix_hash32(d3 as u32, d5 as u32));
-            assert_eq!(lam, mix_hash32(mix_hash32(29, d3 as u32), d5 as u32));
-            assert_eq!(mdata, mix_hash32(19, d3 as u32));
-        } else {
-            assert_eq!(app, mix_hash(d3, d5) as u32);
-            assert_eq!(
-                lam,
-                mix_hash(1, mix_hash(d3 & 0xffff_ffff, d5 & 0xffff_ffff)) as u32
-            );
-            assert_eq!(mdata, mix_hash(1, d3 & 0xffff_ffff) as u32);
-        }
-        // a number at or above 2^64 hashes all its bits from v4.37 (its low word before)
-        let big = Nat::from_limbs(&[1, 1]);
-        assert_eq!(nat_hash_all_bits(&big), mix_hash(1, 1));
-        assert_eq!(nat_hash_all_bits(&Nat::from_u64(42)), 42);
-        assert_eq!(nat_hash_all_bits(&Nat::from_u64(u64::MAX)), u64::MAX);
-        // spec 036 FR3: a big number hashes its magnitude (`lean_nat_big_hash`), so a negative
-        // mpz cast to `Nat` (lake's check-audit-reject: `unsafeCast (-4294967296 : Int)`) hashes
-        // as 2^32, as Lean's runtime does, not as `UInt64.ofNat` of it (2^64 - 2^32).
-        let negative = Nat::from_obj(lean_obj::Int::from_i64(-4_294_967_296).into_obj());
-        assert_eq!(nat_hash_all_bits(&negative), 4_294_967_296);
+        assert_eq!(app, mix_hash(d3, d5) as u32);
+        assert_eq!(
+            lam,
+            mix_hash(1, mix_hash(d3 & 0xffff_ffff, d5 & 0xffff_ffff)) as u32
+        );
+        assert_eq!(mdata, mix_hash(1, d3 & 0xffff_ffff) as u32);
     }
 
     /// spec 026 FR7: `Name.hash` follows Init/Prelude.lean's computed field: 1723 for `anonymous`,

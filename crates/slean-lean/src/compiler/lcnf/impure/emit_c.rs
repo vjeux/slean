@@ -1186,9 +1186,6 @@ impl Emit {
             LitValueView::Nat { val } => {
                 if *val < Nat::from_u64(1 << 32) {
                     format!("lean_unsigned_to_nat({val}u)")
-                } else if slean_version::TARGET.minor() >= 37 && val.to_u64().is_some() {
-                    // v4.37's `emitLit`: a literal below `UInt64.size` through `lean_uint64_to_nat`.
-                    format!("lean_uint64_to_nat({val}ULL)")
                 } else {
                     format!("lean_cstr_to_nat(\"{val}\")")
                 }
@@ -1852,8 +1849,7 @@ impl Emit {
     fn emit_init_fn(&mut self, m: &mut CompilerM<'_>, phases: IRPhases) -> Res<()> {
         let env = env_of(m);
         let imp_init_fns = self.import_init_fns(m, Some(phases))?;
-        // v4.34 on: every module initializes the runtime for itself (v4.33: only `main` does).
-        let lean_init_fn_q = if slean_version::LEAN_MINOR == 33 || phases == IRPhases::Comptime {
+        let lean_init_fn_q = if phases == IRPhases::Comptime {
             None
         } else if uses_module_from(&env, LEAN.get())
             && !crate::data::data::name::is_prefix_of(LEAN.get(), &self.mod_name)
@@ -1973,11 +1969,7 @@ impl Emit {
                 "  lean_initialize_runtime_module();",
             )
         };
-        let v4_33 = slean_version::LEAN_MINOR == 33;
         self.emit_ln("char ** lean_setup_args(int argc, char ** argv);");
-        if v4_33 {
-            self.emit_ln(init_decl);
-        }
         for l in [
             "#if defined(WIN32) || defined(_WIN32)",
             "#include <windows.h>",
@@ -2022,9 +2014,6 @@ impl Emit {
             "  argv = lean_setup_args(argc, argv);",
         ] {
             self.emit_ln(l);
-        }
-        if v4_33 {
-            self.emit_ln(init_call);
         }
         for l in [
             res_line.as_str(),

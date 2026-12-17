@@ -1224,15 +1224,11 @@ impl<K: Repr + lean_obj::Value, V: Repr + lean_obj::Value> Repr for TreeMap<K, V
     }
 }
 
-/// `instance : Hashable Literal := ⟨Literal.hash⟩` (Lean/Expr.lean): the value's hash; from v4.37 a
-/// number's is `Literal.natHash` (`lean_nat_hash`), a hash of all its bits (spec 036 FR3).
+/// `instance : Hashable Literal := ⟨Literal.hash⟩` (Lean/Expr.lean).
 impl Hashable for crate::lean::expr::Literal {
     fn hash(&self) -> u64 {
         use crate::lean::expr::LiteralView;
         match self.view() {
-            LiteralView::NatVal { val } if slean_version::HAS_EXPR_APP_MIX_HASH => {
-                crate::computed::nat_hash_all_bits(val)
-            }
             LiteralView::NatVal { val } => Hashable::hash(val),
             LiteralView::StrVal { val } => Hashable::hash(val),
             LiteralView::_Phantom(n, _) => match n {},

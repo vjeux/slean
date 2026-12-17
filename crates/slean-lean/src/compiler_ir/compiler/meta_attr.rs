@@ -78,11 +78,6 @@ pub fn is_decl_meta(env: LeanEnvironment, decl_name: &Name) -> bool {
                     quick_cmp(a, b).is_lt()
                 })
                 .is_some();
-            // Before v4.36 an imported declaration's answer is its module's entries alone; v4.36
-            // also reads the local state, which `setDeclMeta` adds to (`leanir`).
-            if slean_version::LEAN_MINOR <= 35 {
-                return found;
-            }
             found
         }
         None => false,

@@ -50,12 +50,7 @@ pub enum Mode {
 /// FR23, spec 036 FR4).
 pub fn mode() -> Mode {
     static M: OnceLock<Mode> = OnceLock::new();
-    *M.get_or_init(|| {
-        mode_of(
-            slean_version::TARGET.is_default(),
-            slean_config::debug("lazy-import-check"),
-        )
-    })
+    *M.get_or_init(|| mode_of(true, slean_config::debug("lazy-import-check")))
 }
 
 /// [`mode`] on the default Lean version or not, with `SLEAN_DEBUG=lazy-import-check` or not.

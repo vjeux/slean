@@ -658,30 +658,6 @@ struct Split {
     body_start: usize,
 }
 
-// spec 036 FR2: v4.37's `parseHeader inputCtx (startPos : String.Pos.Raw := 0)` takes the
-// position to start at; its Lean source changed, so its port is held there and its compiled
-// original runs. Declared here, not in slean-lean: a port crate invokes no version macro (spec
-// 036 FR9). `slean repl` calls it too.
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `Lean.Parser.parseHeader inputCtx startPos` (v4.37)
-        #[slot]
-        pub(crate) fn parse_header_at(
-            input_ctx: lean_types::lean::parser::types::InputContext,
-            start_pos: lean_types::init::prelude::PosRaw,
-        ) -> core::result::Result<
-            lean_types::Prod<
-                lean_types::init::prelude::TSyntax,
-                lean_types::Prod<
-                    lean_types::lean::parser::module::ModuleParserState,
-                    lean_types::lean::message::MessageLog,
-                >,
-            >,
-            lean_types::init::system::io_error::Error,
-        > = "l_Lean_Parser_parseHeader";
-    }
-}
-
 fn split_header(code: &str, file_name: &str) -> Result<Split, String> {
     let input_ctx = slean_lean::parser::safe::extension::ext_entries3::mk_input_context(
         LString::new(code),
@@ -689,11 +665,8 @@ fn split_header(code: &str, file_name: &str) -> Result<Split, String> {
         true,
         PosRaw::mk(Nat::small(code.len())),
     );
-    // v4.37 adds `startPos := 0`.
-    let r = slean_version::if_else_ge_4_37!({
-        crate::verify_batch::parse_header_at(input_ctx.clone(), PosRaw::mk(Nat::small(0)))
-    } else {
-        slean_lean::parser::safe::module::parse_header(input_ctx.clone()).map(
+    let r = slean_lean::parser::safe::module::parse_header(input_ctx.clone())
+        .map(
             lean_obj::retype::<
                 _,
                 lean_types::Prod<
@@ -705,12 +678,11 @@ fn split_header(code: &str, file_name: &str) -> Result<Split, String> {
                 >,
             >,
         )
-    })
-    .map_err(|e| {
-        slean_init::system::init::system::io_error::to_string(e)
-            .as_str()
-            .to_string()
-    })?;
+        .map_err(|e| {
+            slean_init::system::init::system::io_error::to_string(e)
+                .as_str()
+                .to_string()
+        })?;
     let (header, mps, msgs) = (
         r.fst().clone(),
         r.snd().fst().clone(),

@@ -425,8 +425,7 @@ pub fn map_insert(
             &msg,
         );
     }
-    // Write-once since v4.36: up to v4.35 every insert adds its entry, over any before.
-    if !allow_overwrite && slean_version::LEAN_MINOR >= 36 {
+    if !allow_overwrite {
         read_key(&pext, &decl);
         let s = get_state_unrecorded(
             || TreeMap::<Name, Obj>::empty().into_obj(),

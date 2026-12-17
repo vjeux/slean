@@ -1218,12 +1218,6 @@ pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
                 _ => unreachable!(),
             }
         }
-        SyntaxView::Atom { val, .. } if slean_version::LEAN_MINOR <= 35 => {
-            let s = val.as_str();
-            Some(LString::new(
-                s.get(..s.len().saturating_sub(2)).unwrap_or(s),
-            ))
-        }
         _ => None,
     };
     if let Some(doc) = markdown_doc {

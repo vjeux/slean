@@ -714,12 +714,6 @@ impl ToMono {
                 return self.cases_builtin(m, c, f, false);
             }
         }
-        // v4.37 also lowers `cases` on `USize` through `USize.toBitVec` (`casesUIntToMono`, lean4#16205);
-        // before, it went down the generic structure path, which read the scalar's field wrongly.
-        if slean_version::TARGET.minor() >= 37 && name_is1(t, "USize") {
-            let f = Name::str(usize_name(), LString::new("toBitVec"));
-            return self.cases_builtin(m, c, f, false);
-        }
         if name_is1(t, "Array") {
             return self.cases_builtin(m, c, array_to_list_name(), true);
         }

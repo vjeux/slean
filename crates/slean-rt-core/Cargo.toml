@@ -11,7 +11,6 @@ slean-hash = { path = "../slean-hash" }
 hashbrown = { workspace = true }
 libc = { workspace = true }
 slean-rt-macros = { path = "../slean-rt-macros" }
-slean-version = { path = "../slean-version" }
 slean-config = { path = "../slean-config" }
 
 [target.'cfg(windows)'.dependencies]
@@ -53,11 +52,6 @@ memcheck = ["abi"]
 # poisoned in ASan's shadow memory, so instrumented code reading or writing them is reported where it
 # happens.
 asan = ["memcheck"]
-lean_4_33 = ["slean-version/lean_4_33"]
-lean_4_34 = ["slean-version/lean_4_34"]
-lean_4_35 = ["slean-version/lean_4_35"]
-lean_4_36 = ["slean-version/lean_4_36"]
-lean_4_37 = ["slean-version/lean_4_37"]
 
 [lints.rust]
 # `cargo xtask slean`'s builds but the PGO ones pass the no-op `--cfg slean_no_crosscheck` (spec 004 FR27).

@@ -43,135 +43,48 @@ pub trait ConstMapExt: Sized {
 
 impl ConstMapExt for KernelConstants {
     fn imported_obj(&self) -> &lean_obj::Obj {
-        slean_version::if_else_ge_4_37!({
-            {
-                use lean_types::lean::const_map::ConstMapApi as _;
-                self.map1().as_obj()
-            }
-        } else {
-            {
-                use lean_types::lean::data::s_map::SMapApi as _;
-                self.map1().as_obj()
-            }
-        })
+        use lean_types::lean::data::s_map::SMapApi as _;
+        self.map1().as_obj()
     }
 
     fn imported_get(&self, n: &Name) -> Option<&ConstantInfo> {
-        slean_version::if_else_ge_4_37!({
-            {
-                use lean_types::lean::const_map::ConstMapApi as _;
-                crate::const_trie::find_val(self.map1().as_obj(), n).map(ConstantInfo::cast_ref)
-            }
-        } else {
-            {
-                use crate::hash_map::HashMapExt as _;
-                use lean_types::lean::data::s_map::SMapApi as _;
-                lean_types::lean_std::data::hash_map::basic::HashMap::<Name, ConstantInfo>::cast_ref(
-                    self.map1().as_obj(),
-                )
-                .get(n)
-            }
-        })
+        use crate::hash_map::HashMapExt as _;
+        use lean_types::lean::data::s_map::SMapApi as _;
+        lean_types::lean_std::data::hash_map::basic::HashMap::<Name, ConstantInfo>::cast_ref(
+            self.map1().as_obj(),
+        )
+        .get(n)
     }
 
     fn local(&self) -> &PersistentHashMap<Name, ConstantInfo> {
-        slean_version::if_else_ge_4_37!({
-            {
-                use lean_types::lean::const_map::ConstMapApi as _;
-                PersistentHashMap::cast_ref(self.map2())
-            }
-        } else {
-            {
-                use lean_types::lean::data::s_map::SMapApi as _;
-                PersistentHashMap::cast_ref(self.map2().as_obj())
-            }
-        })
+        use lean_types::lean::data::s_map::SMapApi as _;
+        PersistentHashMap::cast_ref(self.map2().as_obj())
     }
 
     fn fold<S>(&self, init: S, mut f: impl FnMut(S, &Name, &ConstantInfo) -> S) -> S {
-        slean_version::if_else_ge_4_37!({
-            {
-                use lean_types::lean::const_map::ConstMapApi as _;
-                let s = crate::const_trie::fold(self.map1().as_obj(), init, |s, n, c| {
-                    f(s, n, ConstantInfo::cast_ref(c))
-                });
-                crate::phash_map::raw::foldl(self.map2(), s, |s, n, c| {
-                    f(s, Name::cast_ref(n), ConstantInfo::cast_ref(c))
-                })
-            }
-        } else {
-            crate::smap::SMapExt::fold(self, init, |s, n, c| f(s, n, c))
-        })
+        crate::smap::SMapExt::fold(self, init, |s, n, c| f(s, n, c))
     }
 
     fn insert(self, n: Name, c: ConstantInfo) -> Self {
-        slean_version::if_else_ge_4_37!({
-            {
-                use lean_types::lean::const_map::ConstMapApi as _;
-                let map2 = PersistentHashMap::<Name, ConstantInfo>::cast_ref(self.map2())
-                    .clone()
-                    .insert(n, c);
-                self.with_map2(map2.into_obj())
-            }
-        } else {
-            crate::smap::SMapExt::insert(self, n, c)
-        })
+        crate::smap::SMapExt::insert(self, n, c)
     }
 }
 
-/// `{}`: an empty constant map. v4.37's `{ map₁ := .empty, map₂ := {} }`, where
-/// `ImportedConsts.empty` is `{ cache? := none, tree := .merged .anonymous none #[] }`; up to v4.36
-/// `SMap.empty.switch`, in stage 2 as `finalizeImport` leaves it.
+/// `{}`: an empty constant map (`SMap.empty.switch`, in stage 2 as `finalizeImport` leaves it).
 pub fn empty() -> KernelConstants {
-    slean_version::if_else_ge_4_37!({
-        {
-            use lean_types::lean::const_map::ConstMapApi as _;
-            KernelConstants::mk(
-                Value::from_obj(empty_imported_obj()),
-                PersistentHashMap::<Name, ConstantInfo>::empty().into_obj(),
-            )
-        }
-    } else {
-        {
-            use crate::hash_map::HashMapExt as _;
-            use lean_types::lean::data::s_map::SMapApi as _;
-            KernelConstants::mk(
-                false,
-                lean_types::lean_std::data::hash_map::basic::HashMap::<Name, ConstantInfo>::empty(),
-                PersistentHashMap::<Name, ConstantInfo>::empty().into_obj(),
-            )
-        }
-    })
-}
-
-/// `ImportedConsts.empty`'s object (v4.37): `{ cache? := none, tree := .merged .anonymous none
-/// #[] }`.
-pub fn empty_imported_obj() -> lean_obj::Obj {
-    use lean_obj::Obj;
-    let tree = Obj::new_ctor(
-        1,
-        [
-            Obj::boxed(0),
-            Obj::boxed(0),
-            lean_obj::LArray::<Obj>::new().into_obj(),
-        ],
-        0,
+    use crate::hash_map::HashMapExt as _;
+    use lean_types::lean::data::s_map::SMapApi as _;
+    KernelConstants::mk(
+        false,
+        lean_types::lean_std::data::hash_map::basic::HashMap::<Name, ConstantInfo>::empty(),
+        PersistentHashMap::<Name, ConstantInfo>::empty().into_obj(),
     )
-    .finish();
-    Obj::new_ctor(0, [Obj::boxed(0), tree], 0).finish()
 }
 
-/// The kernel environment's empty module index of imported constants: v4.37's
-/// `importedExtraConsts := .empty` (`ImportedConsts Unit`), v4.36's `const2ModIdx := {}`.
+/// The kernel environment's empty module index of imported constants (`const2ModIdx := {}`).
 pub fn empty_const_mod_idx() -> lean_types::compat::KernelConstModIdx {
-    slean_version::if_else_ge_4_37!({
-        Value::from_obj(empty_imported_obj())
-    } else {
-        {
-            use crate::hash_map::HashMapExt as _;
-            lean_types::lean_std::data::hash_map::basic::HashMap::<Name, lean_obj::Nat>::empty()
-        }
-    })
+    use crate::hash_map::HashMapExt as _;
+    lean_types::lean_std::data::hash_map::basic::HashMap::<Name, lean_obj::Nat>::empty()
 }
 
 /// Whether `n`'s final component looks like one the code generator makes (a boxed wrapper, a

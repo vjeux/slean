@@ -1442,10 +1442,6 @@ fn find_found_rest<'a>(
     if let Some(c) = find_async_const_rest(env, n, skip_realize) {
         return Some(c);
     }
-    // v4.35 also reads the local kernel map (filled only by `ofKernelEnv`); v4.34 does not.
-    if slean_version::LEAN_MINOR <= 34 {
-        return None;
-    }
     find_kernel_map2(env, n)
 }
 fn find_kernel_map2<'a>(env: &'a LeanEnvironment, n: &Name) -> Option<Found<'a>> {
@@ -2124,23 +2120,7 @@ pub fn has_unsafe(env: LeanEnvironment, e: &Expr) -> bool {
         }
         match x.view() {
             ExprView::Const { decl_name, .. } => {
-                // v4.37 reads imported constants from `map₁` directly (no `AsyncConstantInfo`
-                // wrapper), the others through `findAsyncCore?`, which skips the imported map.
-                if slean_version::TARGET.minor() >= 37 {
-                    if let Some(ci) = base_get(&env).constants().imported_get(decl_name) {
-                        if crate::data::vocab::declaration::is_unsafe(ci) {
-                            return true;
-                        }
-                        continue;
-                    }
-                    let found = find_async_core(&env, decl_name, false);
-                    record_local(&env, decl_name, async_read_part(found.as_ref()));
-                    if let Some(ci) = found {
-                        if aci_is_unsafe(ci) {
-                            return true;
-                        }
-                    }
-                } else if let Some(ci) = find_async_info(&env, decl_name, false) {
+                if let Some(ci) = find_async_info(&env, decl_name, false) {
                     if aci_is_unsafe(ci) {
                         return true;
                     }
@@ -4012,12 +3992,7 @@ pub fn add_const_async(
         None => None,
         Some(ek) => {
             let ek_u8 = lean_obj::Value::as_obj(ek).unbox().unwrap_or(0) as u8;
-            // a theorem exported as an axiom is fully determined by its signature (v4.36; up to v4.35
-            // its exported info waits for the whole constant, as every other kind's)
-            let info = if slean_version::LEAN_MINOR >= 36
-                && kind_u8 == ConstantKind::Thm as u8
-                && ek_u8 == ConstantKind::Axiom as u8
-            {
+            let info = if kind_u8 == ConstantKind::Thm as u8 && ek_u8 == ConstantKind::Axiom as u8 {
                 task_map_sync(
                     aca_lam_8_pap(n(), Obj::boxed(ek_u8 as usize), Obj::boxed(0)).into_obj(),
                     sig_res.clone(),

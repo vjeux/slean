@@ -1031,13 +1031,11 @@ fn name_repr_and_version_match_lean() {
         r(Name::str(num(num(name(&["a"]), 1), 2), s("q\"")), 0),
         "Lean.Name.mkStr (Lean.Name.mkNum (Lean.Name.mkNum `a 1) 2) \"q\\\"\""
     );
-    if slean_version::LEAN_MINOR == 36 {
-        assert_eq!(d::version_string().as_str(), "4.36.0");
-        assert_eq!(
-            d::githash().as_str(),
-            "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
-        );
-    }
+    assert_eq!(d::version_string().as_str(), "4.36.0");
+    assert_eq!(
+        d::githash().as_str(),
+        "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+    );
 }
 
 /// spec 002 FR29: the `Inhabited` defaults of `Name` and `Syntax`.

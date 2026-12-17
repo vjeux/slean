@@ -139,9 +139,6 @@ pub fn lt(a: JsonNumber, b: JsonNumber) -> bool {
 #[lean_obj::lean_export("Lean.JsonNumber.toString")]
 pub fn to_string(n: JsonNumber) -> LString {
     let (m, e) = (n.mantissa(), n.exponent());
-    if slean_version::TARGET.minor() >= 37 && *m == int(0) {
-        return LString::new("0");
-    }
     if *e == nat(0) {
         return LString::new(&m.to_string());
     }

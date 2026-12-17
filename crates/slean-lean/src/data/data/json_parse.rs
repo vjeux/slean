@@ -305,8 +305,7 @@ impl P<'_> {
         self.pos += 1;
         let k = LString::new(&self.str()?);
         self.ws();
-        // v4.36 refuses a key given twice; up to v4.35 the later value replaces the earlier.
-        if slean_version::LEAN_MINOR >= 36 && kvs.contains(cmp, &k) {
+        if kvs.contains(cmp, &k) {
             let q = slean_init::core_data::init::data::repr::string_quote(k);
             return fail(&format!("duplicate object key {}", q.as_str()));
         }
@@ -791,14 +790,8 @@ pub fn any(it: It) -> PR<Json> {
     })
 }
 
-/// `Json.Parser.maxDepth` (v4.37): the deepest nesting of arrays and objects `Json.parse` accepts.
 const MAX_DEPTH: usize = 10000;
-/// The nesting a top-level value may have: v4.37's `maxDepth`, none before.
-const TOP_DEPTH: usize = if slean_version::LEAN_MINOR >= 37 {
-    MAX_DEPTH
-} else {
-    usize::MAX
-};
+const TOP_DEPTH: usize = usize::MAX;
 
 /// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
 /// use, and kept persistent.

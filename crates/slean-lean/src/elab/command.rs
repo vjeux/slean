@@ -2780,15 +2780,9 @@ fn elab_command_top_level_body(
     }
     // `withLogging do unless suppressElabErrors do runLintersAsync stx; runStatefulLintersAsync stx`
     // (`Command.tryCatch`: interrupts are not caught).
-    // spec 036 FR4: <= v4.35 runs module linters inside `runLintersAsync stx cmds` and pushes both
-    // linter and module-linter code-quality tasks per command.
     let linters = (|| {
-        if slean_version::HAS_SPLIT_MODULE_LINTERS_ASYNC {
-            if !m.ctx().suppress_elab_errors() {
-                crate::elab::command_linters::entries::run_linters_async(m, stx.clone())?;
-            }
-        } else {
-            crate::elab::command_linters::run_linters_async_le_4_35(m, stx.clone(), cmds.clone())?;
+        if !m.ctx().suppress_elab_errors() {
+            crate::elab::command_linters::entries::run_linters_async(m, stx.clone())?;
         }
         crate::elab::command_linters::entries::run_stateful_linters_async(m, stx.clone())?;
         Ok(())

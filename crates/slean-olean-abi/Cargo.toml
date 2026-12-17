@@ -19,7 +19,6 @@ lean-obj = { path = "../lean-obj" }
 slean-rt = { path = "../slean-rt" }
 # The generation of unmapped regions, advanced as a region is freed (spec 003 FR17).
 lean-containers = { path = "../lean-containers" }
-slean-version = { path = "../slean-version" }
 libc = { workspace = true }
 rustc-hash = { workspace = true }
 

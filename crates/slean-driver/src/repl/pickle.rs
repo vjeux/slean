@@ -41,37 +41,19 @@ pub fn default_command_context() -> CommandContext {
     let scope = slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
         .get()
         .clone();
-    // v4.37 adds `checkDeprecated := .all`, the field's default.
-    slean_version::if_else_ge_4_37!({
-        CommandContext::mk(
-            LString::new(""),
-            file_map,
-            Nat::small(0),
-            pos,
-            lean_types::List::nil(),
-            lean_types::Option::none(),
-            scope,
-            Syntax::missing(),
-            lean_types::Option::none(),
-            lean_types::Option::none(),
-            false,
-            lean_types::lean::core_m::DeprecationCheck::All,
-        )
-    } else {
-        CommandContext::mk(
-            LString::new(""),
-            file_map,
-            Nat::small(0),
-            pos,
-            lean_types::List::nil(),
-            lean_types::Option::none(),
-            scope,
-            Syntax::missing(),
-            lean_types::Option::none(),
-            lean_types::Option::none(),
-            false,
-        )
-    })
+    CommandContext::mk(
+        LString::new(""),
+        file_map,
+        Nat::small(0),
+        pos,
+        lean_types::List::nil(),
+        lean_types::Option::none(),
+        scope,
+        Syntax::missing(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        false,
+    )
 }
 
 /// `env.constants.map₂`: the constants added on top of the imports.
@@ -308,42 +290,27 @@ fn core_state_with(
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
         lean_types::lean::data::persistent_array::PersistentArray::empty(),
     );
-    slean_version::if_else_ge_4_36!({
-        {
-            use lean_types::lean::core_m::RecordedDepsApi as _;
-            <lean_types::lean::core_m::State as lean_types::lean::core_m::StateApi>::mk(
-                env,
-                next_macro_scope,
-                ngen,
-                dng,
-                trace,
-                cache,
-                lean_types::compat::recorded_deps_mk(
-                    LArray::new(),
-                    slean_lean::lean_globals::lean::data::options::EMPTY.get().clone(),
-                    LArray::new(),
-                    Nat::small(0),
-                    Nat::small(0),
-                    Nat::small(0),
-                ),
-                messages,
-                info,
-                LArray::new(),
-            )
-        }
-    } else {
-        <lean_types::lean::core_m::State as lean_types::lean::core_m::StateApi>::mk(
-            env,
-            next_macro_scope,
-            ngen,
-            dng,
-            trace,
-            cache,
-            messages,
-            info,
+    <lean_types::lean::core_m::State as lean_types::lean::core_m::StateApi>::mk(
+        env,
+        next_macro_scope,
+        ngen,
+        dng,
+        trace,
+        cache,
+        lean_types::compat::recorded_deps_mk(
             LArray::new(),
-        )
-    })
+            slean_lean::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone(),
+            LArray::new(),
+            Nat::small(0),
+            Nat::small(0),
+            Nat::small(0),
+        ),
+        messages,
+        info,
+        LArray::new(),
+    )
 }
 
 /// `ProofSnapshot.pickle p path`: the imports and constants, `CompactableCoreState`, the core

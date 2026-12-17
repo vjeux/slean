@@ -172,19 +172,9 @@ pub fn mk_module_data(
         header.imports().clone(),
         const_names,
         constants,
-        // v4.37: every olean part carries the same IR, so a module lists the exported level's
-        // extra constants in each (the `.ir` part lists the rest).
         crate::compiler_ir::compiler::ir::compiler_m::get_ir_extra_const_names(
             env.clone(),
-            if slean_version::TARGET.minor() >= 37 {
-                if header.is_module() {
-                    OLeanLevel::Exported
-                } else {
-                    OLeanLevel::Private
-                }
-            } else {
-                lean_types::lean::environment::OLeanLevel::from_repr(level as u8)
-            },
+            lean_types::lean::environment::OLeanLevel::from_repr(level as u8),
             false,
         ),
         entries,

@@ -17,7 +17,6 @@ slean-db = { path = "../slean-db" }
 lean-obj = { path = "../lean-obj", optional = true }
 lean-types = { path = "../lean-types", optional = true }
 # Only with `capi`: the target Lean's entry point signatures (spec 036 FR3).
-slean-version = { path = "../slean-version", optional = true }
 # Only with `capi`: the ports its entry points call directly (spec 016 FR54, no lean-calls crossing):
 # the environment's module index (slean-env), the IR declarations (slean-compiler-ir), options
 # (slean-data).
@@ -59,7 +58,6 @@ windows-sys = { workspace = true, features = [
 capi = [
     "dep:lean-obj",
     "dep:lean-types",
-    "dep:slean-version",
     "dep:slean-lean",
     "dep:slean-init",
     "dep:lean-containers",

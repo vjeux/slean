@@ -712,7 +712,6 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
- "slean-version",
 ]
 
 [[package]]
@@ -723,7 +722,6 @@ dependencies = [
  "lean-types",
  "slean-hash",
  "slean-rt",
- "slean-version",
 ]
 
 [[package]]
@@ -751,7 +749,6 @@ name = "lean-glue"
 version = "0.0.0"
 dependencies = [
  "lean-obj",
- "slean-version",
 ]
 
 [[package]]
@@ -792,7 +789,6 @@ dependencies = [
  "slean-hash",
  "slean-rt",
  "slean-rt-core",
- "slean-version",
 ]
 
 [[package]]
@@ -1143,7 +1139,6 @@ dependencies = [
  "slean-driver",
  "slean-kernel",
  "slean-rt",
- "slean-version",
 ]
 
 [[package]]
@@ -1205,7 +1200,6 @@ dependencies = [
  "slean-rt",
  "slean-snapshot-client",
  "slean-term",
- "slean-version",
 ]
 
 [[package]]
@@ -1225,7 +1219,6 @@ dependencies = [
  "slean-olean-abi",
  "slean-rt",
  "slean-sat-lean",
- "slean-version",
 ]
 
 [[package]]
@@ -1278,7 +1271,6 @@ dependencies = [
  "slean-rt-core",
  "slean-sat",
  "slean-sat-lean",
- "slean-version",
 ]
 
 [[package]]
@@ -1314,7 +1306,6 @@ dependencies = [
  "slean-lean",
  "slean-olean",
  "slean-panic",
- "slean-version",
  "toml",
  "windows-sys 0.61.2",
 ]
@@ -1367,7 +1358,6 @@ dependencies = [
  "slean-leanobj",
  "slean-rt",
  "slean-term",
- "slean-version",
  "smallvec",
 ]
 
@@ -1394,7 +1384,6 @@ dependencies = [
  "slean-rt",
  "slean-rt-core",
  "slean-rt-std",
- "slean-version",
 ]
 
 [[package]]
@@ -1429,7 +1418,6 @@ dependencies = [
  "slean-sat",
  "slean-sat-lean",
  "slean-term",
- "slean-version",
  "smallvec",
 ]
 
@@ -1462,7 +1450,6 @@ dependencies = [
  "slean-panic",
  "slean-rt",
  "slean-term",
- "slean-version",
 ]
 
 [[package]]
@@ -1479,7 +1466,6 @@ dependencies = [
  "slean-ndjson",
  "slean-panic",
  "slean-rt",
- "slean-version",
 ]
 
 [[package]]
@@ -1496,7 +1482,6 @@ dependencies = [
  "slean-leanobj",
  "slean-panic",
  "slean-rt",
- "slean-version",
 ]
 
 [[package]]
@@ -1513,7 +1498,6 @@ dependencies = [
  "slean-record",
  "slean-rt",
  "slean-term",
- "slean-version",
 ]
 
 [[package]]
@@ -1573,7 +1557,6 @@ dependencies = [
  "slean-record",
  "slean-rt",
  "slean-term",
- "slean-version",
  "windows-sys 0.61.2",
 ]
 
@@ -1638,7 +1621,6 @@ dependencies = [
  "slean-hash",
  "slean-init",
  "slean-rt-macros",
- "slean-version",
  "windows-sys 0.61.2",
 ]
 
@@ -1667,8 +1649,6 @@ dependencies = [
  "slean-hash",
  "slean-rt",
  "slean-rt-core",
- "slean-term",
- "slean-version",
 ]
 
 [[package]]
@@ -1685,7 +1665,6 @@ dependencies = [
  "slean-rt",
  "slean-rt-core",
  "slean-sat",
- "slean-version",
 ]
 
 [[package]]

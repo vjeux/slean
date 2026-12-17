@@ -356,12 +356,7 @@ fn fresh_objects_round_trip() {
         ))
         .unwrap();
         lean_dec(handle);
-        let closures_format = if slean_version::HAS_OLEAN_V4 { 4 } else { 3 };
-        assert_eq!(
-            std::fs::read(&f3).unwrap()[5],
-            closures_format,
-            "format v3 (v4 from v4.37)"
-        );
+        assert_eq!(std::fs::read(&f3).unwrap()[5], 3, "format v3");
         // spec 017 FR22: Lean's reader reads the v3/v4 region back as this user's own snapshot
         // (sealed when saved); a copy of it (another identity, no seal) is refused, and
         // slean-image's policy reads it, code pointer and captured values kept.

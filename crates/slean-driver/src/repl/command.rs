@@ -172,14 +172,7 @@ fn process_input_as(
         .clone();
     match cmd_state {
         None => {
-            // v4.37 adds `startPos := 0`.
-            let r = slean_version::if_else_ge_4_37!({
-                    crate::verify_batch::parse_header_at(
-                        input_ctx.clone(),
-                        PosRaw::mk(Nat::small(0)),
-                    )
-                } else {
-                    slean_lean::parser::safe::module::parse_header(input_ctx.clone()).map(
+            let r = slean_lean::parser::safe::module::parse_header(input_ctx.clone()).map(
                 lean_obj::retype::<
                     _,
                     lean_types::Prod<
@@ -190,8 +183,7 @@ fn process_input_as(
                         >,
                     >,
                 >,
-            )
-                })?;
+            )?;
             let (header, parser_state, messages) = (
                 r.fst().clone(),
                 r.snd().fst().clone(),
@@ -720,13 +712,8 @@ fn recorded(st: CommandState) -> CommandState {
         PersistentArray::empty(),
         lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
     );
-    let st = st
-        .with_messages(messages)
+    st.with_messages(messages)
         .with_info_state(info)
-        .with_snapshot_tasks(LArray::new());
-    slean_version::if_else_ge_4_35!({
-        st.with_code_quality_entry_tasks(LArray::new())
-    } else {
-        st
-    })
+        .with_snapshot_tasks(LArray::new())
+        .with_code_quality_entry_tasks(LArray::new())
 }

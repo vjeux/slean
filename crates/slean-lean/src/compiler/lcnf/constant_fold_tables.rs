@@ -810,13 +810,7 @@ fn arithmetic_folders(t: &Tys) -> Table {
         ("shiftLeft", nat_shl as fn() -> Closure, 0usize),
         ("shiftRight", nat_shr, 1),
     ] {
-        // v4.37 folds `Nat.shiftLeft` with `foldNatShiftLeft` (only below `natShiftLeftThreshold`:
-        // the runtime aborts on larger shift amounts).
-        let fold = if sel == 0 && slean_version::TARGET.minor() >= 37 {
-            fold_nat_shift_left_v4_37()
-        } else {
-            mk_binary(n, n, n, o(nat_op()))
-        };
+        let fold = mk_binary(n, n, n, o(nat_op()));
         v.push((
             qn("Nat", op),
             first(vec![

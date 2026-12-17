@@ -75,8 +75,7 @@ pub fn compute_absolute_lsp_semantic_tokens(
         {
             continue;
         }
-        // Every token should be non-empty (added in v4.36; spec 036 FR4).
-        if slean_version::LEAN_MINOR >= 36 && !(byte(&pos) < byte(&tail_pos)) {
+        if !(byte(&pos) < byte(&tail_pos)) {
             continue;
         }
         let lsp_pos = crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), &pos);

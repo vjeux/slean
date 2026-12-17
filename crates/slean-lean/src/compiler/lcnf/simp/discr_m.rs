@@ -43,9 +43,7 @@ mod imports {
 /// application (or natural number literal) it is bound to.
 pub fn find_ctor_q(d: &mut LcnfDiscrM<'_>, fvar_id: &FVarId) -> Res<Option<CtorInfo>> {
     let map = DiscrCtorMap::from_obj(d.ctx().discr_ctor_map().clone());
-    // v4.36 reads the map first; before, only for a variable whose value is neither a natural
-    // literal nor a constant application.
-    let new_order = slean_version::LEAN_MINOR >= 36;
+    let new_order = true;
     let from_map = || map.get(fvar_cmp, fvar_id).cloned();
     if new_order && let Some(info) = from_map() {
         return Ok(Some(info));

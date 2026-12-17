@@ -256,14 +256,10 @@ fn get_lit(m: &mut CompilerM<'_>, ty: Ty, f: &FVarId) -> Res<Option<Lit>> {
                 None
             }
         }
-        // v4.36 (`getCharLit`): a `Char` unwrapped to its `UInt32` is a literal too; earlier versions
-        // read only `Char.ofNat n` (`mkNatWrapperInstance`).
-        (Ty::Char, LetValueView::Lit { value }) if slean_version::LEAN_MINOR >= 36 => {
-            match value.view() {
-                LitValueView::Uint32 { val } if is_valid_char(val as u64) => Some(Lit::Char(val)),
-                _ => None,
-            }
-        }
+        (Ty::Char, LetValueView::Lit { value }) => match value.view() {
+            LitValueView::Uint32 { val } if is_valid_char(val as u64) => Some(Lit::Char(val)),
+            _ => None,
+        },
         (
             Ty::Char,
             LetValueView::Const {
@@ -638,12 +634,7 @@ fn run(fm: &mut FolderM<'_, '_>, f: &F, args: &[Arg]) -> Res<Option<LetValue>> {
             };
             let r64 = f64(x, y);
             let r32 = f32(x as u32, y as u32);
-            // v4.36 compares the 64-bit result truncated; earlier versions the 32-bit one widened.
-            let agree = if slean_version::LEAN_MINOR >= 36 {
-                r64 as u32 == r32
-            } else {
-                r32 as u64 == r64
-            };
+            let agree = r64 as u32 == r32;
             if !agree {
                 return Ok(None);
             }
@@ -1299,9 +1290,6 @@ fn bool_to_u64(l: &Lit) -> u64 {
 
 /// The builtin folder for `n`, if `builtinFolders` has one.
 fn builtin_folder(name_str: &str) -> Option<F> {
-    if slean_version::LEAN_MINOR < 36 {
-        return builtin_folder_le_4_35(name_str);
-    }
     use F::*;
     use Ty::{Bool as B, Nat as N, Str as S, U8, U16, U32, U64};
     macro_rules! uint_arith {
@@ -1368,10 +1356,7 @@ fn builtin_folder(name_str: &str) -> Option<F> {
                 "decLt" => BinaryDecision($ty, $ty, $ops::lt),
                 "decLe" => BinaryDecision($ty, $ty, $ops::le),
                 "ofNat" => OfNat(|v| LitValue::from_lit($ty, v)),
-                // v4.34 on (`conversionFolders`' `UIntN.ofNatLT` entries).
-                "ofNatLT" if slean_version::LEAN_MINOR != 33 => {
-                    OfNatLT(|v| LitValue::from_lit($ty, v))
-                }
+                "ofNatLT" => OfNatLT(|v| LitValue::from_lit($ty, v)),
                 "toNat" => ToNat,
                 "ofNatClamp" => Unary(N, $ops::of_nat_clamp),
                 _ => return None,
@@ -1413,11 +1398,7 @@ fn builtin_folder(name_str: &str) -> Option<F> {
             SameArg(n(0)),
         ]),
         "Nat.shiftLeft" => First(vec![
-            if slean_version::TARGET.minor() >= 37 {
-                NatShiftLeft
-            } else {
-                Binary(N, N, nat_shl_l)
-            },
+            Binary(N, N, nat_shl_l),
             RightNeutral(N, n(0)),
             LeftAnnihilator(N, n(0), n(0)),
         ]),
@@ -1715,10 +1696,7 @@ fn builtin_folder_le_4_35(name_str: &str) -> Option<F> {
                 "decLt" => BinaryDecision($ty, $ty, $ops::lt),
                 "decLe" => BinaryDecision($ty, $ty, $ops::le),
                 "ofNat" => OfNat(|v| LitValue::from_lit($ty, v)),
-                // v4.34 on (`conversionFolders`' `UIntN.ofNatLT` entries).
-                "ofNatLT" if slean_version::LEAN_MINOR != 33 => {
-                    OfNatLT(|v| LitValue::from_lit($ty, v))
-                }
+                "ofNatLT" => OfNatLT(|v| LitValue::from_lit($ty, v)),
                 "toNat" => ToNat,
                 _ => return None,
             }
@@ -1936,11 +1914,6 @@ pub fn apply_folders(
     } else {
         None
     };
-    // v4.33 to v4.35: a name only v4.36's `builtinFolders` has (`builtin_folder_le_4_35` knows
-    // none of them) has no folder; the table built here still holds its v4.36 closure.
-    if is_builtin && rust_folder.is_none() && slean_version::LEAN_MINOR < 36 {
-        return Ok(None);
-    }
     let Some(f) = rust_folder else {
         // a registered folder (or a builtin this table does not know): its Lean closure
         let (res, mut aux) = run_lean_folder(m, &folder, args)?;
@@ -2594,13 +2567,7 @@ pub fn folder_mk_binary_usize(
     };
     let r64 = unbox_u64(Closure::from_obj(f64).apply2(boxed_u64(a1), boxed_u64(a2)));
     let r32 = unbox_u32(Closure::from_obj(f32).apply2(boxed_u32(a1 as u32), boxed_u32(a2 as u32)));
-    // v4.36 compares the 32-bit result with the 64-bit one's low bits; before, the 64-bit result
-    // with the 32-bit one widened (a 64-bit result past 32 bits does not fold).
-    let differ = if slean_version::LEAN_MINOR >= 36 {
-        r64 as u32 != r32
-    } else {
-        u64::from(r32) != r64
-    };
+    let differ = r64 as u32 != r32;
     if differ {
         return fnone();
     }

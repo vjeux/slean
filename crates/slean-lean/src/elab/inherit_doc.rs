@@ -216,10 +216,7 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
             )
         })
     };
-    // spec 036 FR4: v4.36 added the eager private-target docstring copy; <= v4.35 always inserts
-    // into `inheritDocStringExt`.
-    if slean_version::HAS_INHERIT_DOC_PRIVATE_COPY && !is_private(&decl_name) && is_private(&target)
-    {
+    if !is_private(&decl_name) && is_private(&target) {
         let doc = crate::parser::safe::doc_extension::rest::find_internal_doc_string_q(
             env(m),
             target.clone(),

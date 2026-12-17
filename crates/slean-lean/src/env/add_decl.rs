@@ -35,11 +35,7 @@ fn max_heartbeats(opts: &Options) -> usize {
 /// i.e. no limit, when the value does not fit a `USize`, instead of its low bits.
 fn max_rec_depth(opts: &Options) -> usize {
     let n = crate::data::data::options::get_nat(opts, &opt_name("maxRecDepth"), 512);
-    if slean_version::TARGET.minor() >= 37 {
-        n.to_u64().map_or(0, |v| v as usize)
-    } else {
-        to_usize(&n)
-    }
+    to_usize(&n)
 }
 
 /// The kernel's hook for the checks `addDecl` runs in tasks (spec 013 FR9: slean-kernel-lean's
@@ -670,17 +666,16 @@ fn add_decl_core_body(
         let ext = crate::lean_globals::lean::original_const_kind::PRIVATE_CONST_KINDS_EXT.get();
         let mext =
             lean_types::lean::env_extension::MapDeclarationExtension::<Obj>::cast_ref(ext.as_obj());
-        let found = slean_version::LEAN_MINOR >= 36
-            && crate::env::env_extension::map_find(
-                lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
-                mext,
-                ad_get_env(m),
-                name.clone(),
-                &lean_types::lean::environment::AsyncMode::local(),
-                lean_types::lean::environment::OLeanLevel::Exported,
-            )
-            .get()
-            .is_some();
+        let found = crate::env::env_extension::map_find(
+            lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
+            mext,
+            ad_get_env(m),
+            name.clone(),
+            &lean_types::lean::environment::AsyncMode::local(),
+            lean_types::lean::environment::OLeanLevel::Exported,
+        )
+        .get()
+        .is_some();
         if !found {
             let mext = mext.clone();
             let (n, k) = (name.clone(), kind);

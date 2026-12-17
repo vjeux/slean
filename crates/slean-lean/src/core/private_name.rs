@@ -20,12 +20,6 @@ pub fn private_header() -> Name {
 /// `Name.num (privateHeader.appendCore mainModule) 0 |>.appendCore n` (no macro-scope handling).
 #[lean_obj::lean_export("Lean.mkPrivateNameCore")]
 pub fn mk_private_name_core(main_module: Name, n: Name) -> Name {
-    if slean_version::TARGET.minor() >= 37 {
-        return append_core(
-            Name::num(append_core(private_header(), &main_module), Nat::small(0)),
-            &n,
-        );
-    }
     slean_init::core_data::init::prelude::name_append(
         Name::num(
             slean_init::core_data::init::prelude::name_append(private_header(), main_module),
@@ -47,9 +41,6 @@ fn is_header(pre: &Name, s: &LString) -> bool {
 /// name resolution asks this of every name it looks up).
 #[lean_obj::lean_export("Lean.isPrivateName", boxed)]
 pub fn is_private_name(n: &Name) -> bool {
-    if slean_version::TARGET.minor() >= 37 {
-        return is_private_name_v4_37(n);
-    }
     let mut n = n;
     loop {
         match n.view() {
@@ -145,21 +136,6 @@ pub fn private_prefix_aux(n: &Name) -> Name {
 /// `privatePrefix? n`; from v4.37 the first private prefix met walking up from `n`.
 #[lean_obj::lean_export("Lean.privatePrefix?", boxed)]
 pub fn private_prefix_q(n: &Name) -> LOption<Name> {
-    if slean_version::TARGET.minor() >= 37 {
-        let mut m = n;
-        loop {
-            match m.view() {
-                NameView::Str { pre, .. } => m = pre,
-                NameView::Num { pre, .. } => {
-                    if is_private_prefix(m) {
-                        return LOption::some(m.clone());
-                    }
-                    m = pre;
-                }
-                _ => return LOption::none(),
-            }
-        }
-    }
     if is_private_name(n) {
         LOption::some(private_prefix_aux(n))
     } else {

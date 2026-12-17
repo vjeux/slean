@@ -124,7 +124,7 @@ pub unsafe fn save_part(
     allow_closures: bool,
 ) -> Result<Vec<u8>, String> {
     // SAFETY: as this function's contract.
-    unsafe { save_part_as(st, data, allow_closures, slean_version::HAS_OLEAN_V4) }
+    unsafe { save_part_as(st, data, allow_closures, false) }
 }
 
 /// [`save_part`] in format 4 (v4.37's, `v4`) or in format 3 or 2 (v4.36's, by `allow_closures`).

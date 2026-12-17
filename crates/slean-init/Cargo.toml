@@ -9,7 +9,6 @@ repository.workspace = true
 # Only the layer below everything that calls Init and Std: those crates (slean-data, slean-core,
 # slean-meta, ...) call slean-init, so slean-init depends on none of them (spec 002 FR29).
 [dependencies]
-slean-version = { path = "../slean-version" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 # The not-yet-ported Init and Std code a port still calls.

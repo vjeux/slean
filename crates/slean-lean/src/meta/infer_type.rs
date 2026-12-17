@@ -719,10 +719,7 @@ fn check_prop(e: &Expr, num_args: usize) -> ArrowProp {
             }
         }
         ExprView::ForallE { body, .. } if num_args > 0 => check_prop(body, num_args - 1),
-        // spec 036 FR4: `checkProp` added `.mdata` and applied `.bvar` fast paths in v4.36.
-        ExprView::Mdata { expr, .. } if slean_version::LEAN_MINOR >= 36 => {
-            check_prop(expr, num_args)
-        }
+        ExprView::Mdata { expr, .. } => check_prop(expr, num_args),
         ExprView::App { r#fn, arg } if r#fn.const_name() == Some(N_OUT_PARAM.get()) => {
             check_prop(arg, num_args)
         }

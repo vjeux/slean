@@ -54,10 +54,6 @@ pub fn choose_root_alt(s: &LcnfSimpM<'_>, alts: &LArray<Alt>) -> Option<(Alt, Ve
 /// `addDefaultAlt alts`: the alternatives alpha-equivalent to the root one (and without used
 /// parameters) replaced by one `default` alternative.
 pub fn add_default_alt(s: &mut LcnfSimpM<'_>, alts: LArray<Alt>) -> Res<LArray<Alt>> {
-    // v4.36 rewrote it; before, the most shared alternative became the default.
-    if slean_version::LEAN_MINOR <= 35 {
-        return add_default_alt_v435(s, alts);
-    }
     if alts.len() <= 1 {
         return Ok(alts);
     }

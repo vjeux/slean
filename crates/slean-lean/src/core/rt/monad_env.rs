@@ -72,12 +72,7 @@ pub fn mk_unknown_identifier_message_core(
         crate::data::vocab::message_format::of_const_name_port(hint.clone(), false),
     );
     let comp = MessageData::compose;
-    // v4.37 asks the private view (its public view's imported constants lack the private ones).
-    let idx_env = if slean_version::TARGET.minor() >= 37 {
-        &private_env
-    } else {
-        env
-    };
+    let idx_env = env;
     let note = match crate::env::environment::get_module_idx_for_q(idx_env, hint).get() {
         None => comp(
             comp(str_msg("A private declaration `"), c),

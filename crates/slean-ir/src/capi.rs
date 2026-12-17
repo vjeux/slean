@@ -857,22 +857,7 @@ macro_rules! lean_run_init {
     };
 }
 
-slean_version::if_else_ge_4_37! {{
-    lean_run_init!();
-} else {
-    lean_run_init!(_world: Obj);
-}}
-
-slean_version::if_ge_4_37! {
-    /// `markNonNativeModule (mod : @& Name) : BaseIO Unit` (v4.37, spec 036 FR3): `runInitAttrs`
-    /// records that an imported module has no native code, so that C++'s interpreter skips native
-    /// symbol lookups for its declarations until the next library is loaded. A hint only, which
-    /// slean-ir does without: its native lookups cache their misses.
-    #[unsafe(no_mangle)]
-    pub extern "C-unwind" fn lean_mark_non_native_module(_module: Obj) -> Obj {
-        abi::lean_box(0)
-    }
-}
+lean_run_init!(_world: Obj);
 
 /// `runModInitCore (sym : @& String) : IO Bool`: runs the native initializer `sym` if this
 /// process has it.
@@ -925,16 +910,8 @@ pub fn entry_points() -> [*const (); 7] {
 mod version_abi_tests {
     use super::*;
 
-    /// spec 036 FR3: `lean_run_init` takes a trailing world argument before v4.37 only, as the
-    /// target Lean's C++ entry point does, and v4.37's `lean_mark_non_native_module` (called by
-    /// `runInitAttrs`) is exported and returns `()`.
     #[test]
-    fn run_init_entry_points_match_the_target_lean() {
-        slean_version::if_else_ge_4_37! {{
-            let _: unsafe extern "C-unwind" fn(Obj, Obj, Obj, Obj) -> Obj = lean_run_init;
-            assert_eq!(lean_mark_non_native_module(abi::lean_box(7)), abi::lean_box(0));
-        } else {
-            let _: unsafe extern "C-unwind" fn(Obj, Obj, Obj, Obj, Obj) -> Obj = lean_run_init;
-        }}
+    fn run_init_entry_point_signature() {
+        let _: unsafe extern "C-unwind" fn(Obj, Obj, Obj, Obj, Obj) -> Obj = lean_run_init;
     }
 }

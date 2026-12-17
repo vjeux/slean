@@ -699,11 +699,7 @@ fn is_void_type(t: &Expr) -> bool {
     let ExprView::App { r#fn, .. } = r#struct.view() else {
         return false;
     };
-    let void = if slean_version::TARGET.minor() >= 37 {
-        VOID_NONEMPTY_TYPE_N_V4_37.get()
-    } else {
-        VOID_NONEMPTY_TYPE_N.get()
-    };
+    let void = VOID_NONEMPTY_TYPE_N.get();
     matches!(r#fn.view(), ExprView::Const { decl_name, us } if decl_name == void && us.is_nil())
 }
 
@@ -941,11 +937,9 @@ pub fn compile_inductives(m: &mut CoreM<'_>, type_names: &LArray<Name>) -> Res<(
         };
         let ty = val.to_constant_val().r#type().clone();
         let ctors: Vec<Name> = val.ctors().iter().cloned().collect();
-        // v4.36 gives a predicate's constructors no layout; before, every constructor had one.
-        let is_pred = slean_version::LEAN_MINOR >= 36
-            && run_meta(m, |mm| {
-                crate::meta::infer_type::exports::is_prop_former_type(mm, ty)
-            })?;
+        let is_pred = run_meta(m, |mm| {
+            crate::meta::infer_type::exports::is_prop_former_type(mm, ty)
+        })?;
         for c in ctors {
             crate::compiler::lcnf::mono_types::set_other_decl_mono_type(m, c.clone())?;
             if !is_pred {

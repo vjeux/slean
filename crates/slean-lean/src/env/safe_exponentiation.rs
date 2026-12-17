@@ -26,8 +26,7 @@ pub fn check_exponent(m: &mut CoreM<'_>, n: Nat, warning: bool) -> Result<bool, 
         .get()
         .clone();
     let threshold: Nat = crate::env::core_m_ops::get_recorded_option_nat(m, &opt)?;
-    let too_big = slean_version::TARGET.minor() >= 37 && n >= Nat::from_u64(1 << 32);
-    if n <= threshold && !too_big {
+    if n <= threshold {
         return Ok(true);
     }
     // `pure warning <&&> logMessageKind `unsafe.exponentiation`

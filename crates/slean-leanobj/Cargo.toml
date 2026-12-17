@@ -17,7 +17,6 @@ slean-config = { path = "../slean-config" }
 lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }
 # The target Lean version (spec 036): `Expr.Data`'s hash width and application hash.
-slean-version = { path = "../slean-version" }
 # Read-recording keys (`fingerprint`): BLAKE3-128 as slean-db's database computes them.
 slean-record = { path = "../slean-record" }
 

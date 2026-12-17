@@ -15,7 +15,6 @@ slean-init = { path = "../slean-init" }
 # spec 016 FR56: crates whose ports slean-lake calls directly (all already reached through
 # slean-frontend, so the build order is unchanged).
 slean-lean = { path = "../slean-lean" }
-slean-version = { path = "../slean-version" }
 slean-panic = { path = "../slean-panic" }
 # spec 037 FR4: prebuilt dependencies from the CDN (src/cdn.rs).
 slean-cdn = { path = "../slean-cdn" }

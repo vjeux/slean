@@ -509,9 +509,6 @@ fn with_at_least_max_rec_depth<R>(
         .max_rec_depth()
         .to_u64()
         .map_or(usize::MAX, |n| n as usize);
-    if slean_version::TARGET.minor() >= 37 && (cur == 0 || max <= cur) {
-        return x(m);
-    }
     let cold = ctx
         .to_cold()
         .clone()

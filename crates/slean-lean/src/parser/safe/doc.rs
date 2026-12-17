@@ -1268,17 +1268,6 @@ pub fn with_current_stack_size(p: &Closure, c: &ParserContext, s: ParserState) -
 /// `skipChFn ch`: `expectFn (· == ch) s!"'{ch}'"` (v4.35 and earlier: `satisfyFn (· == ch) ch.toString`,
 /// which expects nothing and reports the character itself as unexpected).
 pub fn skip_ch_fn(ch: u32, c: &ParserContext, s: ParserState) -> ParserState {
-    if slean_version::LEAN_MINOR < 36 {
-        let i = state_pos(&s);
-        return if at_end(c, i) {
-            mk_eoi_error(s, List::nil())
-        } else if get(c, i) == ch {
-            next(s, input(c), i)
-        } else {
-            let msg = char::from_u32(ch).unwrap_or('\u{fffd}').to_string();
-            mk_unexpected_error(s, LString::new(&msg), List::nil(), true)
-        };
-    }
     let expected = LString::new(&format!("'{}'", char::from_u32(ch).unwrap_or('\u{fffd}')));
     let i = state_pos(&s);
     if at_end(c, i) {
@@ -1911,15 +1900,7 @@ pub fn newline_or_unexpected(msg: &LString, c: &ParserContext, s: ParserState) -
     } else if get(c, i) == '\n' as u32 {
         next(s, input(c), i)
     } else {
-        // v4.35 and earlier name the character itself, quoted
-        let m = if slean_version::LEAN_MINOR < 36 {
-            format!(
-                "unexpected '{}'",
-                char::from_u32(get(c, i)).unwrap_or('\u{fffd}')
-            )
-        } else {
-            format!("unexpected {}", describe_char(get(c, i)).as_str())
-        };
+        let m = format!("unexpected {}", describe_char(get(c, i)).as_str());
         mk_unexpected_error(s, LString::new(&m), List::from_vec(vec![msg.clone()]), true)
     }
 }
@@ -2184,10 +2165,6 @@ pub fn linebreak_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> Par
 /// `notInLink ctxt`.
 pub fn not_in_link(ctxt: &InlineCtxt, s: ParserState) -> ParserState {
     if ctxt.in_link() {
-        // v4.35 and earlier: a plain error
-        if slean_version::LEAN_MINOR < 36 {
-            return mk_error(s, "Already in a link");
-        }
         mk_unexpected_error(s, ls("a link inside a link"), List::nil(), true)
     } else {
         s
@@ -4987,12 +4964,7 @@ pub fn if_verso_module_docs_fn(
 
 /// `ifVerso ifVerso ifNotVerso`.
 pub fn if_verso(a: &Parser, b2: &Parser) -> Parser {
-    // v4.35 and earlier: the default (empty) info
-    let info: ParserInfo = if slean_version::LEAN_MINOR < 36 {
-        b::info_default()
-    } else {
-        b::orelse_info(a.info(), b2.info())
-    };
+    let info: ParserInfo = b::orelse_info(a.info(), b2.info());
     b::mk_parser(
         info,
         super::imports::if_verso_fn_pap(a.r#fn().clone(), b2.r#fn().clone()),
@@ -5001,12 +4973,7 @@ pub fn if_verso(a: &Parser, b2: &Parser) -> Parser {
 
 /// `ifVersoModuleDocs ifVerso ifNotVerso`.
 pub fn if_verso_module_docs(a: &Parser, b2: &Parser) -> Parser {
-    // v4.35 and earlier: the default (empty) info
-    let info: ParserInfo = if slean_version::LEAN_MINOR < 36 {
-        b::info_default()
-    } else {
-        b::orelse_info(a.info(), b2.info())
-    };
+    let info: ParserInfo = b::orelse_info(a.info(), b2.info());
     b::mk_parser(
         info,
         super::imports::if_verso_module_docs_fn_pap(a.r#fn().clone(), b2.r#fn().clone()),
