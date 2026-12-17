@@ -2393,77 +2393,114 @@ fn option_values(m: &MetaM<'_>) -> OptionValues {
     })
 }
 
-fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
+/// What the engine reads of Meta's `Config` (the context's own fields aside), read again only
+/// when the configuration object changes.
+#[derive(Clone, Copy)]
+struct ConfigValues {
+    acfg: slean_meta_arena::Config,
+    transparency: crate::basic::TransparencyMode,
+    at_matcher: bool,
+    proj: ProjMode,
+}
+
+/// [`ConfigValues`] of Meta's current configuration.
+fn config_values(m: &MetaM<'_>) -> ConfigValues {
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
-    let cfg = m.context().keyed_config().config();
-    let ov = option_values(m);
-    // Configurations the checker has no switch for: no beta or iota, another projection
-    // reduction.
     use lean_types::lean::meta::basic::ProjReductionKind as PK;
-    let proj = cfg.proj();
-    let at_matcher = slean_version::if_else_ge_4_34!({
-        cfg.can_unfold_predicate_config()
-    } else {
-        false
-    });
+    thread_local! {
+        static LAST: RefCell<Option<(Obj, ConfigValues)>> = const { RefCell::new(None) };
+    }
+    let cfg = m.context().keyed_config().config();
+    LAST.with(|l| {
+        if let Some((o, v)) = &*l.borrow()
+            && o.addr() == cfg.as_obj().addr()
+        {
+            return *v;
+        }
+        let proj = cfg.proj();
+        let v = ConfigValues {
+            acfg: slean_meta_arena::Config {
+                transparency: to_arena_transparency(cfg.transparency()),
+                beta: cfg.beta(),
+                iota: cfg.iota(),
+                zeta: cfg.zeta(),
+                zeta_have: cfg.zeta_have(),
+                zeta_delta: cfg.zeta_delta(),
+                zeta_unused: cfg.zeta_unused(),
+                proj: match proj {
+                    PK::No => slean_meta_arena::ProjMode::No,
+                    PK::Yes => slean_meta_arena::ProjMode::Yes,
+                    PK::YesWithDeltaI => slean_meta_arena::ProjMode::YesWithDeltaI,
+                    _ => slean_meta_arena::ProjMode::YesWithDelta,
+                },
+                eta_struct: cfg.eta_struct() as u8,
+                proof_irrelevance: cfg.proof_irrelevance(),
+                assign_synthetic_opaque: cfg.assign_synthetic_opaque(),
+                fo_approx: cfg.fo_approx(),
+                ctx_approx: cfg.ctx_approx(),
+                const_approx: cfg.const_approx(),
+                quasi_pattern_approx: cfg.quasi_pattern_approx(),
+                is_def_eq_stuck_ex: cfg.is_def_eq_stuck_ex(),
+                unification_hints: cfg.unification_hints(),
+                offset_cnstrs: cfg.offset_cnstrs(),
+                config_univ_approx: cfg.univ_approx(),
+                // The context's own fields ([`new_meta_ctx`]).
+                in_type_class_resolution: false,
+                univ_approx: false,
+                synth_pending_depth: 0,
+                max_synth_pending_depth: 0,
+            },
+            transparency: cfg.transparency(),
+            at_matcher: slean_version::if_else_ge_4_34!({
+                cfg.can_unfold_predicate_config()
+            } else {
+                false
+            }),
+            proj: match proj {
+                PK::No => ProjMode::No,
+                PK::Yes => ProjMode::WhnfCore,
+                PK::YesWithDeltaI => ProjMode::AtMostInstances,
+                _ => ProjMode::Whnf,
+            },
+        };
+        *l.borrow_mut() = Some((cfg.as_obj().clone(), v));
+        v
+    })
+}
+
+fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let ov = option_values(m);
+    let cv = config_values(m);
+    let mut acfg = cv.acfg;
+    acfg.in_type_class_resolution = m.context().in_type_class_resolution();
+    acfg.univ_approx = m.context().univ_approx();
+    acfg.synth_pending_depth = m
+        .context()
+        .synth_pending_depth()
+        .to_u64()
+        .unwrap_or(u64::MAX)
+        .min(u32::MAX as u64) as u32;
+    acfg.max_synth_pending_depth = ov.max_synth_pending_depth;
     MetaCtx {
         fvars: Vec::new(),
-        zeta: cfg.zeta(),
-        zeta_delta: cfg.zeta_delta(),
+        zeta: acfg.zeta,
+        zeta_delta: acfg.zeta_delta,
         env: m.with_env_ref(|e| e.clone()),
-        transparency: cfg.transparency(),
-        at_matcher,
+        transparency: cv.transparency,
+        at_matcher: cv.at_matcher,
         arena: slean_meta_arena::MCtx::default(),
         mvar_ids: Vec::new(),
         fvar_objs: Vec::new(),
-        acfg: slean_meta_arena::Config {
-            transparency: to_arena_transparency(cfg.transparency()),
-            beta: cfg.beta(),
-            iota: cfg.iota(),
-            zeta: cfg.zeta(),
-            zeta_have: cfg.zeta_have(),
-            zeta_delta: cfg.zeta_delta(),
-            zeta_unused: cfg.zeta_unused(),
-            proj: match proj {
-                PK::No => slean_meta_arena::ProjMode::No,
-                PK::Yes => slean_meta_arena::ProjMode::Yes,
-                PK::YesWithDeltaI => slean_meta_arena::ProjMode::YesWithDeltaI,
-                _ => slean_meta_arena::ProjMode::YesWithDelta,
-            },
-            eta_struct: cfg.eta_struct() as u8,
-            proof_irrelevance: cfg.proof_irrelevance(),
-            assign_synthetic_opaque: cfg.assign_synthetic_opaque(),
-            fo_approx: cfg.fo_approx(),
-            ctx_approx: cfg.ctx_approx(),
-            const_approx: cfg.const_approx(),
-            quasi_pattern_approx: cfg.quasi_pattern_approx(),
-            is_def_eq_stuck_ex: cfg.is_def_eq_stuck_ex(),
-            unification_hints: cfg.unification_hints(),
-            offset_cnstrs: cfg.offset_cnstrs(),
-            config_univ_approx: cfg.univ_approx(),
-            in_type_class_resolution: m.context().in_type_class_resolution(),
-            univ_approx: m.context().univ_approx(),
-            synth_pending_depth: m
-                .context()
-                .synth_pending_depth()
-                .to_u64()
-                .unwrap_or(u64::MAX)
-                .min(u32::MAX as u64) as u32,
-            max_synth_pending_depth: ov.max_synth_pending_depth,
-        },
+        acfg,
         aflags: ov.flags,
         hints: None,
         hint_tree: None,
-        proj: match proj {
-            PK::No => ProjMode::No,
-            PK::Yes => ProjMode::WhnfCore,
-            PK::YesWithDeltaI => ProjMode::AtMostInstances,
-            _ => ProjMode::Whnf,
-        },
-        beta: cfg.beta(),
-        iota: cfg.iota(),
-        eta_struct: cfg.eta_struct() as u8,
+        proj: cv.proj,
+        beta: acfg.beta,
+        iota: acfg.iota,
+        eta_struct: acfg.eta_struct,
         smart_unfolding: ov.smart_unfolding,
         lctx: m.lctx().clone(),
         reducible_class_field: ov.reducible_class_field,
