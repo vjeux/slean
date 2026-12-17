@@ -97,6 +97,24 @@ pub fn repo_root() -> PathBuf {
         .to_path_buf()
 }
 
+/// spec 004 FR35: the rustc flags `.cargo/config.toml` gives every cargo build without
+/// `RUSTFLAGS` (`build.rustflags`): rustc's parallel front end (`-Zthreads`, which rustc 1.100
+/// also takes as `--jobs-frontend` and rustc 1.98 only as `-Zthreads`), unstable on stable rustc
+/// (so the configuration's `RUSTC_BOOTSTRAP`), with no unstable language feature allowed.
+pub const CONFIG_RUSTFLAGS: &[&str] = &["-Zthreads=8", "-Zallow-features="];
+
+/// spec 004 FR35: the flags a build that sets `RUSTFLAGS` starts from, which replace the
+/// configuration's (cargo reads one or the other): `RUSTFLAGS` when set (`env`), else the
+/// configuration's ([`CONFIG_RUSTFLAGS`]), so that such a build keeps the parallel front end.
+pub fn base_rustflags_from(env: Option<String>) -> String {
+    env.unwrap_or_else(|| CONFIG_RUSTFLAGS.join(" "))
+}
+
+/// [`base_rustflags_from`] this process's `RUSTFLAGS`.
+pub fn base_rustflags() -> String {
+    base_rustflags_from(std::env::var("RUSTFLAGS").ok())
+}
+
 /// The file in a slean toolchain that `cargo xtask slean` writes last, naming the sources it was
 /// built from (spec 040 FR19): a failed build leaves none, and the oracle refuses a toolchain
 /// without it or built from other sources.
@@ -391,6 +409,33 @@ mod build_stamp_tests {
             assert_eq!(v["link"].as_str(), Some(link));
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 004 FR35: the repository's cargo configuration gives every build the parallel front
+    /// end ([`CONFIG_RUSTFLAGS`], unstable, so `RUSTC_BOOTSTRAP`, with no unstable feature
+    /// allowed), and a build that sets `RUSTFLAGS` starts from those flags unless `RUSTFLAGS` is
+    /// set already (positive control: a set `RUSTFLAGS` is kept as it is).
+    #[test]
+    fn every_build_gets_the_parallel_front_end() {
+        let config = std::fs::read_to_string(repo_root().join(".cargo/config.toml")).unwrap();
+        let listed = CONFIG_RUSTFLAGS
+            .iter()
+            .map(|f| format!("{f:?}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        assert!(
+            config
+                .lines()
+                .any(|l| l.trim() == format!("rustflags = [{listed}]")),
+            "build.rustflags is not [{listed}]"
+        );
+        assert!(
+            config
+                .lines()
+                .any(|l| l.trim() == "RUSTC_BOOTSTRAP = \"1\"")
+        );
+        assert_eq!(base_rustflags_from(None), "-Zthreads=8 -Zallow-features=");
+        assert_eq!(base_rustflags_from(Some("-Cfoo".into())), "-Cfoo");
     }
 }
 

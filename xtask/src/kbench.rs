@@ -232,7 +232,7 @@ pub fn build(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         (true, false) => "target/kbench-portable",
         (false, false) => "target/kbench",
     });
-    let mut flags = std::env::var("RUSTFLAGS").unwrap_or_default();
+    let mut flags = crate::util::base_rustflags();
     if !portable {
         if !flags.is_empty() {
             flags.push(' ');

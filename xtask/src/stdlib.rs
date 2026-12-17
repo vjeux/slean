@@ -321,7 +321,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // to their builds only (`codegen_env`): the symbol scan below reads the normal build's
     // libraries.
     let sanitizer_env: Vec<(&str, String)> = if asan {
-        let flags = std::env::var("RUSTFLAGS").unwrap_or_default();
+        let flags = crate::util::base_rustflags();
         vec![
             (
                 "RUSTFLAGS",
@@ -335,7 +335,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     let codegen_env: Vec<(&str, String)> = if codegen.is_empty() {
         Vec::new()
     } else {
-        let flags = std::env::var("RUSTFLAGS").unwrap_or_default();
+        let flags = crate::util::base_rustflags();
         vec![(
             "RUSTFLAGS",
             format!("{flags} {}", codegen.join(" ")).trim().to_string(),

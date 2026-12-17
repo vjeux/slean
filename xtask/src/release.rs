@@ -1083,7 +1083,7 @@ fn build_toolchain(
         .into_iter()
         .chain([(root.to_path_buf(), "/slean")])
         .collect();
-    let mut flags = std::env::var("RUSTFLAGS").unwrap_or_default();
+    let mut flags = crate::util::base_rustflags();
     for (from, to) in &maps {
         flags.push_str(&format!(" --remap-path-prefix={}={to}", from.display()));
     }
