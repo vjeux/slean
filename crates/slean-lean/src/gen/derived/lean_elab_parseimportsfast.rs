@@ -8,16 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instToJsonPrintImportResult.toJson`.
-    pap fn lean_inst_to_json_print_import_result_closure() -> lean_obj::closure::Closure = "l_Lean_instToJsonPrintImportResult_toJson" / 1;
-}
-/// `Lean.instToJsonPrintImportResult`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instToJsonPrintImportResult")]
-pub fn lean_inst_to_json_print_import_result() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::elab::parse_imports_fast::PrintImportResult> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::elab::parse_imports_fast::PrintImportResult> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::elab::parse_imports_fast::PrintImportResult>>::mk(
-        lean_obj::Value::into_obj(lean_inst_to_json_print_import_result_closure()))
-}
 /// `Lean.instToJsonPrintImportsResult.toJson`.
 #[lean_obj::lean_export("Lean.instToJsonPrintImportsResult.toJson")]
 pub fn lean_inst_to_json_print_imports_result_to_json(

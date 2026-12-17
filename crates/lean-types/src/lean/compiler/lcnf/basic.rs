@@ -25,11 +25,11 @@ pub enum Alt {
 #[derive(LeanBEq, LeanHashable, LeanInhabited)]
 #[lean(
     no_inst(BEq),
-    extra(BEq = 1),
+    extra(BEq = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]),
     no_inst(Hashable),
-    extra(Hashable = 1),
+    extra(Hashable = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]),
     no_inst(Inhabited),
-    extra(Inhabited = 1),
+    extra(Inhabited = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]),
     skip(Elim)
 )]
 #[lean(default = <Arg as ArgApi>::erased())]
@@ -129,7 +129,7 @@ pub enum Code {
 
 #[lean_obj::lean_enum("Lean.Compiler.LCNF.CodeDecl")]
 #[derive(LeanInhabited)]
-#[lean(no_inst(Inhabited), extra(Inhabited = 1), skip(Elim))]
+#[lean(no_inst(Inhabited), extra(Inhabited = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]), skip(Elim))]
 #[lean(default = <CodeDecl as CodeDeclApi>::r#let(<LetDecl as LetDeclApi>::mk(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <LetValue as LetValueApi>::lit(<LitValue as crate::derive::Inhabited>::default_value()))))]
 pub enum CodeDecl {
     Let {
@@ -194,7 +194,7 @@ pub struct CtorInfo {
 
 #[lean_obj::lean_struct("Lean.Compiler.LCNF.Decl")]
 #[derive(LeanInhabited)]
-#[lean(no_inst(Inhabited), extra(Inhabited = 1))]
+#[lean(no_inst(Inhabited), extra(Inhabited = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]))]
 #[lean(default = <Decl as DeclApi>::mk(<Signature as SignatureApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <lean_obj::LArray<Param>>::new(), true), <DeclValue as DeclValueApi>::code(<Code as CodeApi>::jmp(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<Arg>>::new())), false, <crate::Option<crate::Boxed<crate::lean::compiler::inline_attrs::InlineAttributeKind>> as crate::OptionApi<_>>::none()))]
 pub struct Decl {
     to_signature: Signature,
@@ -207,7 +207,7 @@ pub struct Decl {
 
 #[lean_obj::lean_enum("Lean.Compiler.LCNF.DeclValue")]
 #[derive(LeanInhabited)]
-#[lean(no_inst(Inhabited), extra(Inhabited = 1), skip(Elim))]
+#[lean(no_inst(Inhabited), extra(Inhabited = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]), skip(Elim))]
 #[lean(default = <DeclValue as DeclValueApi>::code(<Code as CodeApi>::jmp(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<Arg>>::new())))]
 pub enum DeclValue {
     Code {
@@ -232,8 +232,9 @@ pub struct FunDecl {
 
 #[lean_obj::lean_struct("Lean.Compiler.LCNF.LetDecl")]
 #[derive(LeanBEq, LeanInhabited)]
-#[lean(no_inst(BEq), extra(BEq = 1), no_inst(Inhabited), extra(Inhabited = 1))]
+#[lean(no_inst(BEq), extra(BEq = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]), no_inst(Inhabited), extra(Inhabited = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]))]
 #[lean(default = <LetDecl as LetDeclApi>::mk(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <LetValue as LetValueApi>::lit(<LitValue as crate::derive::Inhabited>::default_value())))]
+#[lean(no_red(BEq))]
 pub struct LetDecl {
     fvar_id: crate::lean::expr::FVarId,
     binder_name: crate::init::prelude::Name,
@@ -245,14 +246,15 @@ pub struct LetDecl {
 #[derive(LeanBEq, LeanHashable, LeanInhabited)]
 #[lean(
     no_inst(BEq),
-    extra(BEq = 1),
+    extra(BEq = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]),
     no_inst(Hashable),
-    extra(Hashable = 1),
+    extra(Hashable = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]),
     no_inst(Inhabited),
-    extra(Inhabited = 1),
+    extra(Inhabited = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]),
     skip(Elim)
 )]
 #[lean(default = <LetValue as LetValueApi>::lit(<LitValue as crate::derive::Inhabited>::default_value()))]
+#[lean(no_red(BEq, Hashable))]
 pub enum LetValue {
     Lit {
         value: LitValue,
@@ -334,7 +336,7 @@ pub enum LitValue {
 
 #[lean_obj::lean_struct("Lean.Compiler.LCNF.Param")]
 #[derive(LeanBEq, LeanInhabited)]
-#[lean(no_inst(BEq), extra(BEq = 1), no_inst(Inhabited), extra(Inhabited = 1))]
+#[lean(no_inst(BEq), extra(BEq = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]), no_inst(Inhabited), extra(Inhabited = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]))]
 #[lean(default = <Param as ParamApi>::mk(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), false))]
 pub struct Param {
     fvar_id: crate::lean::expr::FVarId,
@@ -353,8 +355,9 @@ pub enum Purity {
 
 #[lean_obj::lean_struct("Lean.Compiler.LCNF.Signature")]
 #[derive(LeanBEq, LeanInhabited)]
-#[lean(no_inst(BEq), extra(BEq = 1), no_inst(Inhabited), extra(Inhabited = 1))]
+#[lean(no_inst(BEq), extra(BEq = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]), no_inst(Inhabited), extra(Inhabited = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]))]
 #[lean(default = <Signature as SignatureApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <lean_obj::LArray<Param>>::new(), true))]
+#[lean(no_red(BEq))]
 pub struct Signature {
     name: crate::init::prelude::Name,
     level_params: crate::List<crate::init::prelude::Name>,

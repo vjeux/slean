@@ -8,66 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instBEqAsyncBranch.beq`.
-    pap fn lean_inst_beq_async_branch_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqAsyncBranch_beq___boxed" / 2;
-}
-/// `Lean.instBEqAsyncBranch`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instBEqAsyncBranch")]
-pub fn lean_inst_beq_async_branch() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::AsyncBranch>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::AsyncBranch>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::environment::AsyncBranch>>>::mk(
-        lean_obj::Value::into_obj(lean_inst_beq_async_branch_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instBEqConstantKind.beq`.
-    pap fn lean_inst_beq_constant_kind_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqConstantKind_beq___boxed" / 2;
-}
-/// `Lean.instBEqConstantKind`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instBEqConstantKind")]
-pub fn lean_inst_beq_constant_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::ConstantKind>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::ConstantKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::environment::ConstantKind>>>::mk(
-        lean_obj::Value::into_obj(lean_inst_beq_constant_kind_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprConstantKind.repr`.
-    pap fn lean_inst_repr_constant_kind_closure() -> lean_obj::closure::Closure = "l_Lean_instReprConstantKind_repr___boxed" / 2;
-}
-/// `Lean.instReprConstantKind`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instReprConstantKind")]
-pub fn lean_inst_repr_constant_kind() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::environment::ConstantKind>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::environment::ConstantKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::environment::ConstantKind>>>::mk(
-        lean_obj::Value::into_obj(lean_inst_repr_constant_kind_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Environment.instBEqVisibility.beq`.
-    pap fn lean_environment_inst_beq_visibility_closure() -> lean_obj::closure::Closure = "l_Lean_Environment_instBEqVisibility_beq___boxed" / 2;
-}
-/// `Lean.Environment.instBEqVisibility`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Environment.instBEqVisibility")]
-pub fn lean_environment_inst_beq_visibility() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::Visibility>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::Visibility>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::environment::Visibility>>>::mk(
-        lean_obj::Value::into_obj(lean_environment_inst_beq_visibility_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instOrdOLeanLevel.ord`.
-    pap fn lean_inst_ord_olean_level_closure() -> lean_obj::closure::Closure = "l_Lean_instOrdOLeanLevel_ord___boxed" / 2;
-}
-/// `Lean.instOrdOLeanLevel`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instOrdOLeanLevel")]
-pub fn lean_inst_ord_olean_level() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>> {
-    <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>>>::mk(
-        lean_obj::Value::into_obj(lean_inst_ord_olean_level_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprOLeanLevel.repr`.
-    pap fn lean_inst_repr_olean_level_closure() -> lean_obj::closure::Closure = "l_Lean_instReprOLeanLevel_repr___boxed" / 2;
-}
-/// `Lean.instReprOLeanLevel`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instReprOLeanLevel")]
-pub fn lean_inst_repr_olean_level() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>>>::mk(
-        lean_obj::Value::into_obj(lean_inst_repr_olean_level_closure()))
-}
 /// `_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey.beq`.
 #[lean_obj::lean_export(
     "_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey.beq",

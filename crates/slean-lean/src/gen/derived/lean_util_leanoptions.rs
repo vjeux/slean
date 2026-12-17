@@ -8,26 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprLeanOption.repr`.
-    pap fn lean_inst_repr_lean_option_closure() -> lean_obj::closure::Closure = "l_Lean_instReprLeanOption_repr___boxed" / 2;
-}
-/// `Lean.instReprLeanOption`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instReprLeanOption")]
-pub fn lean_inst_repr_lean_option() -> lean_types::init::data::repr::Repr<lean_types::lean::util::lean_options::LeanOption> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::util::lean_options::LeanOption> as lean_types::init::data::repr::ReprApi<lean_types::lean::util::lean_options::LeanOption>>::mk(
-        lean_obj::Value::into_obj(lean_inst_repr_lean_option_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprLeanOptionValue.repr`.
-    pap fn lean_inst_repr_lean_option_value_closure() -> lean_obj::closure::Closure = "l_Lean_instReprLeanOptionValue_repr___boxed" / 2;
-}
-/// `Lean.instReprLeanOptionValue`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instReprLeanOptionValue")]
-pub fn lean_inst_repr_lean_option_value() -> lean_types::init::data::repr::Repr<lean_types::lean::util::lean_options::LeanOptionValue> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::util::lean_options::LeanOptionValue> as lean_types::init::data::repr::ReprApi<lean_types::lean::util::lean_options::LeanOptionValue>>::mk(
-        lean_obj::Value::into_obj(lean_inst_repr_lean_option_value_closure()))
-}
 /// `Lean.instInhabitedLeanOptions.default`.
 #[lean_obj::lean_export("Lean.instInhabitedLeanOptions.default")]
 pub fn lean_inst_inhabited_lean_options_default() -> lean_types::lean::util::lean_options::LeanOptions {

@@ -8,16 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.instReprSimpCongrTheorem.repr`.
-    pap fn lean_meta_inst_repr_simp_congr_theorem_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprSimpCongrTheorem_repr___boxed" / 2;
-}
-/// `Lean.Meta.instReprSimpCongrTheorem`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instReprSimpCongrTheorem")]
-pub fn lean_meta_inst_repr_simp_congr_theorem() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem>>::mk(
-        lean_obj::Value::into_obj(lean_meta_inst_repr_simp_congr_theorem_closure()))
-}
 /// `Lean.Meta.instInhabitedSimpCongrTheorems.default`.
 #[lean_obj::lean_export("Lean.Meta.instInhabitedSimpCongrTheorems.default")]
 pub fn lean_meta_inst_inhabited_simp_congr_theorems_default() -> lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems {

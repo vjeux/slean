@@ -7,25 +7,3 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Std.Format.instBEqFlattenAllowability.beq`.
-    pap fn std_format_inst_beq_flatten_allowability_closure() -> lean_obj::closure::Closure = "l_Std_Format_instBEqFlattenAllowability_beq___boxed" / 2;
-}
-/// `Std.Format.instBEqFlattenAllowability`: the closure over its one method.
-#[lean_obj::lean_export("Std.Format.instBEqFlattenAllowability")]
-pub fn std_format_inst_beq_flatten_allowability() -> lean_types::init::prelude::BEq<lean_types::init::data::format::basic::FlattenAllowability> {
-    <lean_types::init::prelude::BEq<lean_types::init::data::format::basic::FlattenAllowability> as lean_types::init::prelude::BEqApi<lean_types::init::data::format::basic::FlattenAllowability>>::mk(
-        lean_obj::Value::into_obj(std_format_inst_beq_flatten_allowability_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Std.Format.instBEqFlattenBehavior.beq`.
-    pap fn std_format_inst_beq_flatten_behavior_closure() -> lean_obj::closure::Closure = "l_Std_Format_instBEqFlattenBehavior_beq___boxed" / 2;
-}
-/// `Std.Format.instBEqFlattenBehavior`: the closure over its one method.
-#[lean_obj::lean_export("Std.Format.instBEqFlattenBehavior")]
-pub fn std_format_inst_beq_flatten_behavior() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::init::data::format::basic::FlattenBehavior>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::init::data::format::basic::FlattenBehavior>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::init::data::format::basic::FlattenBehavior>>>::mk(
-        lean_obj::Value::into_obj(std_format_inst_beq_flatten_behavior_closure()))
-}
-}

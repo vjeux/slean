@@ -7,35 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.instReprFunIndInfo.repr`.
-    pap fn lean_meta_inst_repr_fun_ind_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprFunIndInfo_repr___boxed" / 2;
-}
-/// `Lean.Meta.instReprFunIndInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instReprFunIndInfo")]
-pub fn lean_meta_inst_repr_fun_ind_info() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo>>::mk(
-        lean_obj::Value::into_obj(lean_meta_inst_repr_fun_ind_info_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.instBEqFunIndParamKind.beq`.
-    pap fn lean_meta_inst_beq_fun_ind_param_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqFunIndParamKind_beq___boxed" / 2;
-}
-/// `Lean.Meta.instBEqFunIndParamKind`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instBEqFunIndParamKind")]
-pub fn lean_meta_inst_beq_fun_ind_param_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::meta::tactic::fun_ind_info::FunIndParamKind>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::meta::tactic::fun_ind_info::FunIndParamKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::meta::tactic::fun_ind_info::FunIndParamKind>>>::mk(
-        lean_obj::Value::into_obj(lean_meta_inst_beq_fun_ind_param_kind_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.instReprFunIndParamKind.repr`.
-    pap fn lean_meta_inst_repr_fun_ind_param_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprFunIndParamKind_repr___boxed" / 2;
-}
-/// `Lean.Meta.instReprFunIndParamKind`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instReprFunIndParamKind")]
-pub fn lean_meta_inst_repr_fun_ind_param_kind() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::fun_ind_info::FunIndParamKind>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::fun_ind_info::FunIndParamKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::tactic::fun_ind_info::FunIndParamKind>>>::mk(
-        lean_obj::Value::into_obj(lean_meta_inst_repr_fun_ind_param_kind_closure()))
-}
-}

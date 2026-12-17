@@ -8,26 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.Grind.instBEqCanonArgKey.beq`.
-    pap fn lean_meta_grind_inst_beq_canon_arg_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqCanonArgKey_beq___boxed" / 2;
-}
-/// `Lean.Meta.Grind.instBEqCanonArgKey`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Grind.instBEqCanonArgKey")]
-pub fn lean_meta_grind_inst_beq_canon_arg_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::types::CanonArgKey> {
-    <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::types::CanonArgKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::grind::types::CanonArgKey>>::mk(
-        lean_obj::Value::into_obj(lean_meta_grind_inst_beq_canon_arg_key_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.Grind.instHashableCanonArgKey.hash`.
-    pap fn lean_meta_grind_inst_hashable_canon_arg_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instHashableCanonArgKey_hash___boxed" / 1;
-}
-/// `Lean.Meta.Grind.instHashableCanonArgKey`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Grind.instHashableCanonArgKey")]
-pub fn lean_meta_grind_inst_hashable_canon_arg_key() -> lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::types::CanonArgKey> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::types::CanonArgKey> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::tactic::grind::types::CanonArgKey>>::mk(
-        lean_obj::Value::into_obj(lean_meta_grind_inst_hashable_canon_arg_key_closure()))
-}
 /// `Lean.Meta.Grind.instInhabitedParentSet.default`.
 #[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedParentSet.default")]
 pub fn lean_meta_grind_inst_inhabited_parent_set_default() -> lean_types::lean::meta::tactic::grind::types::ParentSet {
@@ -38,16 +18,6 @@ pub fn lean_meta_grind_inst_inhabited_parent_set_default() -> lean_types::lean::
 pub fn lean_meta_grind_inst_inhabited_parent_set() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ParentSet> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ParentSet> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::ParentSet>>::mk(
         <lean_types::lean::meta::tactic::grind::types::ParentSet as Inhabited>::default_value())
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.Grind.instReprSolverTerms.repr`.
-    pap fn lean_meta_grind_inst_repr_solver_terms_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprSolverTerms_repr___boxed" / 2;
-}
-/// `Lean.Meta.Grind.instReprSolverTerms`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Grind.instReprSolverTerms")]
-pub fn lean_meta_grind_inst_repr_solver_terms() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::types::SolverTerms> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::types::SolverTerms> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::types::SolverTerms>>::mk(
-        lean_obj::Value::into_obj(lean_meta_grind_inst_repr_solver_terms_closure()))
 }
 /// `Lean.Meta.Grind.UnitLike.instInhabitedState.default`.
 #[lean_obj::lean_export("Lean.Meta.Grind.UnitLike.instInhabitedState.default")]

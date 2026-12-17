@@ -19,14 +19,4 @@ pub fn lean_elab_inst_inhabited_command_info() -> lean_types::init::prelude::Inh
     <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::CommandInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::CommandInfo>>::mk(
         <lean_types::lean::elab::info_tree::types::CommandInfo as Inhabited>::default_value())
 }
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Elab.instReprDocElabKind.repr`.
-    pap fn lean_elab_inst_repr_doc_elab_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_instReprDocElabKind_repr___boxed" / 2;
-}
-/// `Lean.Elab.instReprDocElabKind`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Elab.instReprDocElabKind")]
-pub fn lean_elab_inst_repr_doc_elab_kind() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::info_tree::types::DocElabKind>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::info_tree::types::DocElabKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::elab::info_tree::types::DocElabKind>>>::mk(
-        lean_obj::Value::into_obj(lean_elab_inst_repr_doc_elab_kind_closure()))
-}
 }

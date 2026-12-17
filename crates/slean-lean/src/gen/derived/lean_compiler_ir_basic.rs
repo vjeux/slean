@@ -19,46 +19,6 @@ pub fn lean_ir_inst_inhabited_alt() -> lean_types::init::prelude::Inhabited<lean
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Alt> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Alt>>::mk(
         <lean_types::lean::compiler::ir::basic::Alt as Inhabited>::default_value())
 }
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.IR.instBEqArg.beq`.
-    pap fn lean_ir_inst_beq_arg_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instBEqArg_beq___boxed" / 2;
-}
-/// `Lean.IR.instBEqArg`: the closure over its one method.
-#[lean_obj::lean_export("Lean.IR.instBEqArg")]
-pub fn lean_ir_inst_beq_arg() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::Arg> {
-    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::Arg> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::Arg>>::mk(
-        lean_obj::Value::into_obj(lean_ir_inst_beq_arg_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.IR.instReprArg.repr`.
-    pap fn lean_ir_inst_repr_arg_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instReprArg_repr___boxed" / 2;
-}
-/// `Lean.IR.instReprArg`: the closure over its one method.
-#[lean_obj::lean_export("Lean.IR.instReprArg")]
-pub fn lean_ir_inst_repr_arg() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::Arg> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::Arg> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::Arg>>::mk(
-        lean_obj::Value::into_obj(lean_ir_inst_repr_arg_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.IR.instBEqCtorInfo.beq`.
-    pap fn lean_ir_inst_beq_ctor_info_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instBEqCtorInfo_beq___boxed" / 2;
-}
-/// `Lean.IR.instBEqCtorInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.IR.instBEqCtorInfo")]
-pub fn lean_ir_inst_beq_ctor_info() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::CtorInfo> {
-    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::CtorInfo> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::CtorInfo>>::mk(
-        lean_obj::Value::into_obj(lean_ir_inst_beq_ctor_info_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.IR.instReprCtorInfo.repr`.
-    pap fn lean_ir_inst_repr_ctor_info_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instReprCtorInfo_repr___boxed" / 2;
-}
-/// `Lean.IR.instReprCtorInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.IR.instReprCtorInfo")]
-pub fn lean_ir_inst_repr_ctor_info() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::CtorInfo> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::CtorInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::CtorInfo>>::mk(
-        lean_obj::Value::into_obj(lean_ir_inst_repr_ctor_info_closure()))
-}
 /// `Lean.IR.instInhabitedFnBody.default_1`.
 #[lean_obj::lean_export("Lean.IR.instInhabitedFnBody.default_1")]
 pub fn lean_ir_inst_inhabited_fn_body_default_1() -> lean_types::lean::compiler::ir::basic::FnBody {
@@ -69,26 +29,6 @@ pub fn lean_ir_inst_inhabited_fn_body_default_1() -> lean_types::lean::compiler:
 pub fn lean_ir_inst_inhabited_fn_body() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::FnBody> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::FnBody> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::FnBody>>::mk(
         <lean_types::lean::compiler::ir::basic::FnBody as Inhabited>::default_value())
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.IR.instBEqIRType.beq`.
-    pap fn lean_ir_inst_beq_irtype_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instBEqIRType_beq___boxed" / 2;
-}
-/// `Lean.IR.instBEqIRType`: the closure over its one method.
-#[lean_obj::lean_export("Lean.IR.instBEqIRType")]
-pub fn lean_ir_inst_beq_irtype() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::IRType> {
-    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::IRType> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::IRType>>::mk(
-        lean_obj::Value::into_obj(lean_ir_inst_beq_irtype_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.IR.instReprIRType.repr`.
-    pap fn lean_ir_inst_repr_irtype_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instReprIRType_repr___boxed" / 2;
-}
-/// `Lean.IR.instReprIRType`: the closure over its one method.
-#[lean_obj::lean_export("Lean.IR.instReprIRType")]
-pub fn lean_ir_inst_repr_irtype() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::IRType> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::IRType> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::IRType>>::mk(
-        lean_obj::Value::into_obj(lean_ir_inst_repr_irtype_closure()))
 }
 /// `Lean.IR.instBEqJoinPointId.beq`.
 #[lean_obj::lean_export("Lean.IR.instBEqJoinPointId.beq", boxed)]
@@ -147,26 +87,6 @@ lean_obj::import! {
 pub fn lean_ir_inst_repr_join_point_id() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::JoinPointId> {
     <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::JoinPointId> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::JoinPointId>>::mk(
         lean_obj::Value::into_obj(lean_ir_inst_repr_join_point_id_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.IR.instBEqLitVal.beq`.
-    pap fn lean_ir_inst_beq_lit_val_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instBEqLitVal_beq___boxed" / 2;
-}
-/// `Lean.IR.instBEqLitVal`: the closure over its one method.
-#[lean_obj::lean_export("Lean.IR.instBEqLitVal")]
-pub fn lean_ir_inst_beq_lit_val() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::LitVal> {
-    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::LitVal> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::LitVal>>::mk(
-        lean_obj::Value::into_obj(lean_ir_inst_beq_lit_val_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.IR.instReprParam.repr`.
-    pap fn lean_ir_inst_repr_param_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instReprParam_repr___boxed" / 2;
-}
-/// `Lean.IR.instReprParam`: the closure over its one method.
-#[lean_obj::lean_export("Lean.IR.instReprParam")]
-pub fn lean_ir_inst_repr_param() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::Param> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::Param> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::Param>>::mk(
-        lean_obj::Value::into_obj(lean_ir_inst_repr_param_closure()))
 }
 /// `Lean.IR.instBEqVarId.beq`.
 #[lean_obj::lean_export("Lean.IR.instBEqVarId.beq", boxed)]

@@ -7,15 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.Match.instReprMatchEqns.repr`.
-    pap fn lean_meta_match_inst_repr_match_eqns_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Match_instReprMatchEqns_repr___boxed" / 2;
-}
-/// `Lean.Meta.Match.instReprMatchEqns`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Match.instReprMatchEqns")]
-pub fn lean_meta_match_inst_repr_match_eqns() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns>>::mk(
-        lean_obj::Value::into_obj(lean_meta_match_inst_repr_match_eqns_closure()))
-}
-}

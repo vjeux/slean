@@ -7,15 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Elab.ConfigEval.instBEqEvalConfigItemHandlerKind.beq`.
-    pap fn lean_elab_config_eval_inst_beq_eval_config_item_handler_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instBEqEvalConfigItemHandlerKind_beq___boxed" / 2;
-}
-/// `Lean.Elab.ConfigEval.instBEqEvalConfigItemHandlerKind`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Elab.ConfigEval.instBEqEvalConfigItemHandlerKind")]
-pub fn lean_elab_config_eval_inst_beq_eval_config_item_handler_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandlerKind>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandlerKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandlerKind>>>::mk(
-        lean_obj::Value::into_obj(lean_elab_config_eval_inst_beq_eval_config_item_handler_kind_closure()))
-}
-}

@@ -8,26 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instOrdDate.ord`.
-    pap fn lake_inst_ord_date_closure() -> lean_obj::closure::Closure = "l_Lake_instOrdDate_ord___boxed" / 2;
-}
-/// `Lake.instOrdDate`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instOrdDate")]
-pub fn lake_inst_ord_date() -> lean_types::init::data::ord::basic::Ord<lean_types::lake::util::date::Date> {
-    <lean_types::init::data::ord::basic::Ord<lean_types::lake::util::date::Date> as lean_types::init::data::ord::basic::OrdApi<lean_types::lake::util::date::Date>>::mk(
-        lean_obj::Value::into_obj(lake_inst_ord_date_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprDate.repr`.
-    pap fn lake_inst_repr_date_closure() -> lean_obj::closure::Closure = "l_Lake_instReprDate_repr___boxed" / 2;
-}
-/// `Lake.instReprDate`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instReprDate")]
-pub fn lake_inst_repr_date() -> lean_types::init::data::repr::Repr<lean_types::lake::util::date::Date> {
-    <lean_types::init::data::repr::Repr<lean_types::lake::util::date::Date> as lean_types::init::data::repr::ReprApi<lean_types::lake::util::date::Date>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_date_closure()))
-}
 /// `Lake.instDecidableEqDate`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
     "Lake.instDecidableEqDate",

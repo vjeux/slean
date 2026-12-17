@@ -8,16 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprAnsiMode.repr`.
-    pap fn lake_inst_repr_ansi_mode_closure() -> lean_obj::closure::Closure = "l_Lake_instReprAnsiMode_repr___boxed" / 2;
-}
-/// `Lake.instReprAnsiMode`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instReprAnsiMode")]
-pub fn lake_inst_repr_ansi_mode() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::AnsiMode>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::AnsiMode>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::util::log::AnsiMode>>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_ansi_mode_closure()))
-}
 /// `Lake.instInhabitedLog.default`.
 #[lean_obj::lean_export("Lake.instInhabitedLog.default")]
 pub fn lake_inst_inhabited_log_default() -> lean_types::lake::util::log::Log {
@@ -45,86 +35,6 @@ pub fn lake_log_inst_inhabited_pos_default() -> lean_types::lake::util::log::Pos
 pub fn lake_log_inst_inhabited_pos() -> lean_types::init::prelude::Inhabited<lean_types::lake::util::log::Pos> {
     <lean_types::init::prelude::Inhabited<lean_types::lake::util::log::Pos> as lean_types::init::prelude::InhabitedApi<lean_types::lake::util::log::Pos>>::mk(
         <lean_types::lake::util::log::Pos as Inhabited>::default_value())
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instFromJsonLogEntry.fromJson`.
-    pap fn lake_inst_from_json_log_entry_closure() -> lean_obj::closure::Closure = "l_Lake_instFromJsonLogEntry_fromJson" / 1;
-}
-/// `Lake.instFromJsonLogEntry`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instFromJsonLogEntry")]
-pub fn lake_inst_from_json_log_entry() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lake::util::log::LogEntry> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lake::util::log::LogEntry> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lake::util::log::LogEntry>>::mk(
-        lean_obj::Value::into_obj(lake_inst_from_json_log_entry_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instToJsonLogEntry.toJson`.
-    pap fn lake_inst_to_json_log_entry_closure() -> lean_obj::closure::Closure = "l_Lake_instToJsonLogEntry_toJson___boxed" / 1;
-}
-/// `Lake.instToJsonLogEntry`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instToJsonLogEntry")]
-pub fn lake_inst_to_json_log_entry() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lake::util::log::LogEntry> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lake::util::log::LogEntry> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lake::util::log::LogEntry>>::mk(
-        lean_obj::Value::into_obj(lake_inst_to_json_log_entry_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instFromJsonLogLevel.fromJson`.
-    pap fn lake_inst_from_json_log_level_closure() -> lean_obj::closure::Closure = "l_Lake_instFromJsonLogLevel_fromJson" / 1;
-}
-/// `Lake.instFromJsonLogLevel`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instFromJsonLogLevel")]
-pub fn lake_inst_from_json_log_level() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lake::util::log::LogLevel>> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lake::util::log::LogLevel>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<lean_types::lake::util::log::LogLevel>>>::mk(
-        lean_obj::Value::into_obj(lake_inst_from_json_log_level_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instOrdLogLevel.ord`.
-    pap fn lake_inst_ord_log_level_closure() -> lean_obj::closure::Closure = "l_Lake_instOrdLogLevel_ord___boxed" / 2;
-}
-/// `Lake.instOrdLogLevel`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instOrdLogLevel")]
-pub fn lake_inst_ord_log_level() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lake::util::log::LogLevel>> {
-    <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lake::util::log::LogLevel>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lake::util::log::LogLevel>>>::mk(
-        lean_obj::Value::into_obj(lake_inst_ord_log_level_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprLogLevel.repr`.
-    pap fn lake_inst_repr_log_level_closure() -> lean_obj::closure::Closure = "l_Lake_instReprLogLevel_repr___boxed" / 2;
-}
-/// `Lake.instReprLogLevel`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instReprLogLevel")]
-pub fn lake_inst_repr_log_level() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::LogLevel>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::LogLevel>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::util::log::LogLevel>>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_log_level_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instToJsonLogLevel.toJson`.
-    pap fn lake_inst_to_json_log_level_closure() -> lean_obj::closure::Closure = "l_Lake_instToJsonLogLevel_toJson___boxed" / 1;
-}
-/// `Lake.instToJsonLogLevel`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instToJsonLogLevel")]
-pub fn lake_inst_to_json_log_level() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lake::util::log::LogLevel>> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lake::util::log::LogLevel>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<lean_types::lake::util::log::LogLevel>>>::mk(
-        lean_obj::Value::into_obj(lake_inst_to_json_log_level_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instOrdVerbosity.ord`.
-    pap fn lake_inst_ord_verbosity_closure() -> lean_obj::closure::Closure = "l_Lake_instOrdVerbosity_ord___boxed" / 2;
-}
-/// `Lake.instOrdVerbosity`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instOrdVerbosity")]
-pub fn lake_inst_ord_verbosity() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lake::util::log::Verbosity>> {
-    <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lake::util::log::Verbosity>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lake::util::log::Verbosity>>>::mk(
-        lean_obj::Value::into_obj(lake_inst_ord_verbosity_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprVerbosity.repr`.
-    pap fn lake_inst_repr_verbosity_closure() -> lean_obj::closure::Closure = "l_Lake_instReprVerbosity_repr___boxed" / 2;
-}
-/// `Lake.instReprVerbosity`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instReprVerbosity")]
-pub fn lake_inst_repr_verbosity() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::Verbosity>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::Verbosity>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::util::log::Verbosity>>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_verbosity_closure()))
 }
 lean_types::lean_elim! {
     /// `Lake.OutStream.stderr.elim`: an eliminator (its IR's `case`).

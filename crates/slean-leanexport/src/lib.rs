@@ -28,5 +28,5 @@ pub mod exports;
 
 // spec 016 FR67: the lines of this crate's port list that name no function of its own.
 lean_obj::lean_ports! {
-    derived ::lean_types::lean_export::parse;
+    derived ::lean_types::lean_export::parse::{"LeanExport.ExportedEnv"};
 }

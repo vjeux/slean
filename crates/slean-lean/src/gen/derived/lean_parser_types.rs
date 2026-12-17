@@ -8,16 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Parser.instBEqError.beq`.
-    pap fn lean_parser_inst_beq_error_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_instBEqError_beq___boxed" / 2;
-}
-/// `Lean.Parser.instBEqError`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Parser.instBEqError")]
-pub fn lean_parser_inst_beq_error() -> lean_types::init::prelude::BEq<lean_types::lean::parser::types::Error> {
-    <lean_types::init::prelude::BEq<lean_types::lean::parser::types::Error> as lean_types::init::prelude::BEqApi<lean_types::lean::parser::types::Error>>::mk(
-        lean_obj::Value::into_obj(lean_parser_inst_beq_error_closure()))
-}
 /// `Lean.Parser.instInhabitedParserInfo.default._lam_0`: a derived default's closure (its IR, straight-line).
 #[lean_obj::lean_export("Lean.Parser.instInhabitedParserInfo.default._lam_0", boxed)]
 pub fn lean_parser_inst_inhabited_parser_info_default_lam_0(x_1: &lean_obj::Obj) -> lean_obj::Obj {

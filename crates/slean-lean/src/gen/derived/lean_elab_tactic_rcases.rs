@@ -7,15 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Elab.Tactic.RCases.instReprRCasesPatt.repr`.
-    pap fn lean_elab_tactic_rcases_inst_repr_rcases_patt_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_RCases_instReprRCasesPatt_repr___boxed" / 2;
-}
-/// `Lean.Elab.Tactic.RCases.instReprRCasesPatt`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Elab.Tactic.RCases.instReprRCasesPatt")]
-pub fn lean_elab_tactic_rcases_inst_repr_rcases_patt() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::tactic::r_cases::RCasesPatt> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::elab::tactic::r_cases::RCasesPatt> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::tactic::r_cases::RCasesPatt>>::mk(
-        lean_obj::Value::into_obj(lean_elab_tactic_rcases_inst_repr_rcases_patt_closure()))
-}
-}

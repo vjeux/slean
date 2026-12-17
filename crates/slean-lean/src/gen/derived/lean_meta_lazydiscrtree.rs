@@ -8,26 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.LazyDiscrTree.instBEqKey.beq`.
-    pap fn lean_meta_lazy_discr_tree_inst_beq_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_LazyDiscrTree_instBEqKey_beq___boxed" / 2;
-}
-/// `Lean.Meta.LazyDiscrTree.instBEqKey`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.instBEqKey")]
-pub fn lean_meta_lazy_discr_tree_inst_beq_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::lazy_discr_tree::Key> {
-    <lean_types::init::prelude::BEq<lean_types::lean::meta::lazy_discr_tree::Key> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::lazy_discr_tree::Key>>::mk(
-        lean_obj::Value::into_obj(lean_meta_lazy_discr_tree_inst_beq_key_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.LazyDiscrTree.instReprKey.repr`.
-    pap fn lean_meta_lazy_discr_tree_inst_repr_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_LazyDiscrTree_instReprKey_repr___boxed" / 2;
-}
-/// `Lean.Meta.LazyDiscrTree.instReprKey`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.instReprKey")]
-pub fn lean_meta_lazy_discr_tree_inst_repr_key() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::lazy_discr_tree::Key> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::lazy_discr_tree::Key> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::lazy_discr_tree::Key>>::mk(
-        lean_obj::Value::into_obj(lean_meta_lazy_discr_tree_inst_repr_key_closure()))
-}
 /// `Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_meta_lazy_discr_tree_inst_inhabited_pre_discr_tree() -> lean_obj::Obj {

@@ -8,16 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Elab.Tactic.instBEqSimpKind.beq`.
-    pap fn lean_elab_tactic_inst_beq_simp_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instBEqSimpKind_beq___boxed" / 2;
-}
-/// `Lean.Elab.Tactic.instBEqSimpKind`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Elab.Tactic.instBEqSimpKind")]
-pub fn lean_elab_tactic_inst_beq_simp_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::tactic::simp::SimpKind>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::tactic::simp::SimpKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::elab::tactic::simp::SimpKind>>>::mk(
-        lean_obj::Value::into_obj(lean_elab_tactic_inst_beq_simp_kind_closure()))
-}
 /// `_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig_1.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.DSimp.Config` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
 #[lean_obj::lean_export(

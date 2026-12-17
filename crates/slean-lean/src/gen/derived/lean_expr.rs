@@ -8,26 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instBEqBinderInfo.beq`.
-    pap fn lean_inst_beq_binder_info_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqBinderInfo_beq___boxed" / 2;
-}
-/// `Lean.instBEqBinderInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instBEqBinderInfo")]
-pub fn lean_inst_beq_binder_info() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::expr::BinderInfo>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::expr::BinderInfo>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>>::mk(
-        lean_obj::Value::into_obj(lean_inst_beq_binder_info_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprBinderInfo.repr`.
-    pap fn lean_inst_repr_binder_info_closure() -> lean_obj::closure::Closure = "l_Lean_instReprBinderInfo_repr___boxed" / 2;
-}
-/// `Lean.instReprBinderInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instReprBinderInfo")]
-pub fn lean_inst_repr_binder_info() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::expr::BinderInfo>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::expr::BinderInfo>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>>::mk(
-        lean_obj::Value::into_obj(lean_inst_repr_binder_info_closure()))
-}
 /// `Lean.instReprExpr.repr`.
 #[lean_obj::lean_export("Lean.instReprExpr.repr", boxed)]
 pub fn lean_inst_repr_expr_repr(x: lean_types::lean::expr::Expr,
@@ -95,26 +75,6 @@ pub fn lean_inst_inhabited_fvar_id_default() -> lean_types::lean::expr::FVarId {
 pub fn lean_inst_inhabited_fvar_id() -> lean_types::init::prelude::Inhabited<lean_types::lean::expr::FVarId> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::expr::FVarId> as lean_types::init::prelude::InhabitedApi<lean_types::lean::expr::FVarId>>::mk(
         <lean_types::lean::expr::FVarId as Inhabited>::default_value())
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instBEqLiteral.beq`.
-    pap fn lean_inst_beq_literal_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqLiteral_beq___boxed" / 2;
-}
-/// `Lean.instBEqLiteral`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instBEqLiteral")]
-pub fn lean_inst_beq_literal() -> lean_types::init::prelude::BEq<lean_types::lean::expr::Literal> {
-    <lean_types::init::prelude::BEq<lean_types::lean::expr::Literal> as lean_types::init::prelude::BEqApi<lean_types::lean::expr::Literal>>::mk(
-        lean_obj::Value::into_obj(lean_inst_beq_literal_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprLiteral.repr`.
-    pap fn lean_inst_repr_literal_closure() -> lean_obj::closure::Closure = "l_Lean_instReprLiteral_repr___boxed" / 2;
-}
-/// `Lean.instReprLiteral`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instReprLiteral")]
-pub fn lean_inst_repr_literal() -> lean_types::init::data::repr::Repr<lean_types::lean::expr::Literal> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::expr::Literal> as lean_types::init::data::repr::ReprApi<lean_types::lean::expr::Literal>>::mk(
-        lean_obj::Value::into_obj(lean_inst_repr_literal_closure()))
 }
 /// `Lean.instBEqMVarId.beq`.
 #[lean_obj::lean_export("Lean.instBEqMVarId.beq", boxed)]

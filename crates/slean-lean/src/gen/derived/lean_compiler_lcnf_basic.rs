@@ -24,71 +24,11 @@ pub fn lean_compiler_lcnf_inst_inhabited_cases_default_1<P0>(_p0: P0,
 pub fn lean_compiler_lcnf_inst_inhabited_code_default_1<P0>(_p0: P0, ) -> lean_types::lean::compiler::lcnf::basic::Code {
     <lean_types::lean::compiler::lcnf::basic::Code as Inhabited>::default_value()
 }
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Compiler.LCNF.instBEqCtorInfo.beq`.
-    pap fn lean_compiler_lcnf_inst_beq_ctor_info_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instBEqCtorInfo_beq___boxed" / 2;
-}
-/// `Lean.Compiler.LCNF.instBEqCtorInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instBEqCtorInfo")]
-pub fn lean_compiler_lcnf_inst_beq_ctor_info() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::CtorInfo> {
-    <lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::CtorInfo> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::lcnf::basic::CtorInfo>>::mk(
-        lean_obj::Value::into_obj(lean_compiler_lcnf_inst_beq_ctor_info_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Compiler.LCNF.instHashableCtorInfo.hash`.
-    pap fn lean_compiler_lcnf_inst_hashable_ctor_info_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instHashableCtorInfo_hash___boxed" / 1;
-}
-/// `Lean.Compiler.LCNF.instHashableCtorInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instHashableCtorInfo")]
-pub fn lean_compiler_lcnf_inst_hashable_ctor_info() -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::basic::CtorInfo> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::basic::CtorInfo> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::basic::CtorInfo>>::mk(
-        lean_obj::Value::into_obj(lean_compiler_lcnf_inst_hashable_ctor_info_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Compiler.LCNF.instReprCtorInfo.repr`.
-    pap fn lean_compiler_lcnf_inst_repr_ctor_info_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instReprCtorInfo_repr___boxed" / 2;
-}
-/// `Lean.Compiler.LCNF.instReprCtorInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instReprCtorInfo")]
-pub fn lean_compiler_lcnf_inst_repr_ctor_info() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::basic::CtorInfo> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::basic::CtorInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::lcnf::basic::CtorInfo>>::mk(
-        lean_obj::Value::into_obj(lean_compiler_lcnf_inst_repr_ctor_info_closure()))
-}
 /// `Lean.Compiler.LCNF.instInhabitedFunDecl.default_1`.
 #[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedFunDecl.default_1", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_fun_decl_default_1<P0>(_p0: P0,
         ) -> lean_types::lean::compiler::lcnf::basic::FunDecl {
     <lean_types::lean::compiler::lcnf::basic::FunDecl as Inhabited>::default_value()
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Compiler.LCNF.instBEqLitValue.beq`.
-    pap fn lean_compiler_lcnf_inst_beq_lit_value_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instBEqLitValue_beq___boxed" / 2;
-}
-/// `Lean.Compiler.LCNF.instBEqLitValue`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instBEqLitValue")]
-pub fn lean_compiler_lcnf_inst_beq_lit_value() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::LitValue> {
-    <lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::LitValue> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::lcnf::basic::LitValue>>::mk(
-        lean_obj::Value::into_obj(lean_compiler_lcnf_inst_beq_lit_value_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Compiler.LCNF.instHashableLitValue.hash`.
-    pap fn lean_compiler_lcnf_inst_hashable_lit_value_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instHashableLitValue_hash___boxed" / 1;
-}
-/// `Lean.Compiler.LCNF.instHashableLitValue`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instHashableLitValue")]
-pub fn lean_compiler_lcnf_inst_hashable_lit_value() -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::basic::LitValue> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::basic::LitValue> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::basic::LitValue>>::mk(
-        lean_obj::Value::into_obj(lean_compiler_lcnf_inst_hashable_lit_value_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Compiler.LCNF.instHashablePurity.hash`.
-    pap fn lean_compiler_lcnf_inst_hashable_purity_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instHashablePurity_hash___boxed" / 1;
-}
-/// `Lean.Compiler.LCNF.instHashablePurity`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instHashablePurity")]
-pub fn lean_compiler_lcnf_inst_hashable_purity() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::compiler::lcnf::basic::Purity>> {
-    <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::compiler::lcnf::basic::Purity>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::compiler::lcnf::basic::Purity>>>::mk(
-        lean_obj::Value::into_obj(lean_compiler_lcnf_inst_hashable_purity_closure()))
 }
 /// `Lean.Compiler.LCNF.instInhabitedCases`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCases", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]

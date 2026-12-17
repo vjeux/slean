@@ -7,15 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Elab.Term.instReprElabElimInfo.repr`.
-    pap fn lean_elab_term_inst_repr_elab_elim_info_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instReprElabElimInfo_repr___boxed" / 2;
-}
-/// `Lean.Elab.Term.instReprElabElimInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Elab.Term.instReprElabElimInfo")]
-pub fn lean_elab_term_inst_repr_elab_elim_info() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::app::ElabElimInfo> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::elab::app::ElabElimInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::app::ElabElimInfo>>::mk(
-        lean_obj::Value::into_obj(lean_elab_term_inst_repr_elab_elim_info_closure()))
-}
-}

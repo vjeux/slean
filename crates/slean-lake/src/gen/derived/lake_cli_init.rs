@@ -8,16 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprInitTemplate.repr`.
-    pap fn lake_inst_repr_init_template_closure() -> lean_obj::closure::Closure = "l_Lake_instReprInitTemplate_repr___boxed" / 2;
-}
-/// `Lake.instReprInitTemplate`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instReprInitTemplate")]
-pub fn lake_inst_repr_init_template() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::cli::init::InitTemplate>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::cli::init::InitTemplate>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::cli::init::InitTemplate>>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_init_template_closure()))
-}
 /// `Lake.InitTemplate.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export("Lake.InitTemplate.ofNat", boxed, types(x0 = "&lean_obj::Nat"))]
 pub fn lake_init_template_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {

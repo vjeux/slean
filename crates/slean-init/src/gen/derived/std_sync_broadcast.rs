@@ -7,25 +7,3 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Std.Broadcast.instHashableError.hash`.
-    pap fn std_broadcast_inst_hashable_error_closure() -> lean_obj::closure::Closure = "l_Std_Broadcast_instHashableError_hash___boxed" / 1;
-}
-/// `Std.Broadcast.instHashableError`: the closure over its one method.
-#[lean_obj::lean_export("Std.Broadcast.instHashableError")]
-pub fn std_broadcast_inst_hashable_error() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean_std::sync::broadcast::Error>> {
-    <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean_std::sync::broadcast::Error>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean_std::sync::broadcast::Error>>>::mk(
-        lean_obj::Value::into_obj(std_broadcast_inst_hashable_error_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Std.Broadcast.instReprError.repr`.
-    pap fn std_broadcast_inst_repr_error_closure() -> lean_obj::closure::Closure = "l_Std_Broadcast_instReprError_repr___boxed" / 2;
-}
-/// `Std.Broadcast.instReprError`: the closure over its one method.
-#[lean_obj::lean_export("Std.Broadcast.instReprError")]
-pub fn std_broadcast_inst_repr_error() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::sync::broadcast::Error>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::sync::broadcast::Error>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean_std::sync::broadcast::Error>>>::mk(
-        lean_obj::Value::into_obj(std_broadcast_inst_repr_error_closure()))
-}
-}

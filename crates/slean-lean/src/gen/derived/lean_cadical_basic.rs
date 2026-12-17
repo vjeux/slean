@@ -33,26 +33,6 @@ pub fn lean_cadical_inst_hashable_state() -> lean_types::init::prelude::Hashable
     <lean_types::init::prelude::Hashable<lean_types::Boxed<u16>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<u16>>>::mk(
         lean_obj::Value::into_obj(lean_cadical_inst_hashable_state_closure()))
 }
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Cadical.instHashableStatus.hash`.
-    pap fn lean_cadical_inst_hashable_status_closure() -> lean_obj::closure::Closure = "l_Lean_Cadical_instHashableStatus_hash___boxed" / 1;
-}
-/// `Lean.Cadical.instHashableStatus`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Cadical.instHashableStatus")]
-pub fn lean_cadical_inst_hashable_status() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::cadical::basic::Status>> {
-    <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::cadical::basic::Status>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::cadical::basic::Status>>>::mk(
-        lean_obj::Value::into_obj(lean_cadical_inst_hashable_status_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Cadical.instReprStatus.repr`.
-    pap fn lean_cadical_inst_repr_status_closure() -> lean_obj::closure::Closure = "l_Lean_Cadical_instReprStatus_repr___boxed" / 2;
-}
-/// `Lean.Cadical.instReprStatus`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Cadical.instReprStatus")]
-pub fn lean_cadical_inst_repr_status() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::cadical::basic::Status>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::cadical::basic::Status>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::cadical::basic::Status>>>::mk(
-        lean_obj::Value::into_obj(lean_cadical_inst_repr_status_closure()))
-}
 /// `Lean.Cadical.Status.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export("Lean.Cadical.Status.ofNat", boxed, ret_repr = u8, types(x0 = "&lean_obj::Nat"))]
 pub fn lean_cadical_status_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {

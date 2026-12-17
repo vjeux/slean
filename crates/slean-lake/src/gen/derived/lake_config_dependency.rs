@@ -7,25 +7,3 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprDependencySrc.repr`.
-    pap fn lake_inst_repr_dependency_src_closure() -> lean_obj::closure::Closure = "l_Lake_instReprDependencySrc_repr___boxed" / 2;
-}
-/// `Lake.instReprDependencySrc`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instReprDependencySrc")]
-pub fn lake_inst_repr_dependency_src() -> lean_types::init::data::repr::Repr<lean_types::lake::config::dependency::DependencySrc> {
-    <lean_types::init::data::repr::Repr<lean_types::lake::config::dependency::DependencySrc> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::dependency::DependencySrc>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_dependency_src_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprInputVer.repr`.
-    pap fn lake_inst_repr_input_ver_closure() -> lean_obj::closure::Closure = "l_Lake_instReprInputVer_repr___boxed" / 2;
-}
-/// `Lake.instReprInputVer`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instReprInputVer")]
-pub fn lake_inst_repr_input_ver() -> lean_types::init::data::repr::Repr<lean_types::lake::config::dependency::InputVer> {
-    <lean_types::init::data::repr::Repr<lean_types::lake::config::dependency::InputVer> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::dependency::InputVer>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_input_ver_closure()))
-}
-}

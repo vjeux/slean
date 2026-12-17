@@ -8,16 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `_private.Lake.Build.Module.0.Lake.instReprModuleDeps.repr`.
-    pap fn _private_lake_build_module_0_lake_inst_repr_module_deps_closure() -> lean_obj::closure::Closure = "l___private_Lake_Build_Module_0__Lake_instReprModuleDeps_repr___boxed" / 2;
-}
-/// `_private.Lake.Build.Module.0.Lake.instReprModuleDeps`: the closure over its one method.
-#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.instReprModuleDeps")]
-pub fn _private_lake_build_module_0_lake_inst_repr_module_deps() -> lean_types::init::data::repr::Repr<lean_types::lake::build::module::ModuleDeps> {
-    <lean_types::init::data::repr::Repr<lean_types::lake::build::module::ModuleDeps> as lean_types::init::data::repr::ReprApi<lean_types::lake::build::module::ModuleDeps>>::mk(
-        lean_obj::Value::into_obj(_private_lake_build_module_0_lake_inst_repr_module_deps_closure()))
-}
 /// `_private.Lake.Build.Module.0.Lake.ModuleOutputs.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.ModuleOutputs.ctorElim", erased = [0, 3], boxed, red_arg(x2, x4), types(x1 = "&lean_obj::Nat", x2 = "lean_obj::Obj", x4 = "lean_obj::Obj"))]
 pub fn _private_lake_build_module_0_lake_module_outputs_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value,

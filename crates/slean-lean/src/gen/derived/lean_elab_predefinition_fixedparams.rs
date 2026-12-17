@@ -7,15 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Elab.instReprFixedParamPerms.repr`.
-    pap fn lean_elab_inst_repr_fixed_param_perms_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_instReprFixedParamPerms_repr___boxed" / 2;
-}
-/// `Lean.Elab.instReprFixedParamPerms`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Elab.instReprFixedParamPerms")]
-pub fn lean_elab_inst_repr_fixed_param_perms() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms>>::mk(
-        lean_obj::Value::into_obj(lean_elab_inst_repr_fixed_param_perms_closure()))
-}
-}

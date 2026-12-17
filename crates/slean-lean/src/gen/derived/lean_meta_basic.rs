@@ -8,16 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.instBEqAbstractMVarsResult.beq`.
-    pap fn lean_meta_inst_beq_abstract_mvars_result_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqAbstractMVarsResult_beq___boxed" / 2;
-}
-/// `Lean.Meta.instBEqAbstractMVarsResult`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instBEqAbstractMVarsResult")]
-pub fn lean_meta_inst_beq_abstract_mvars_result() -> lean_types::init::prelude::BEq<lean_types::lean::meta::basic::AbstractMVarsResult> {
-    <lean_types::init::prelude::BEq<lean_types::lean::meta::basic::AbstractMVarsResult> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::basic::AbstractMVarsResult>>::mk(
-        lean_obj::Value::into_obj(lean_meta_inst_beq_abstract_mvars_result_closure()))
-}
 /// `Lean.Meta.instInhabitedCanUnfoldPredicateConfig.default`: a scalar constant.
 #[lean_obj::lean_export("Lean.Meta.instInhabitedCanUnfoldPredicateConfig.default")]
 pub fn lean_meta_inst_inhabited_can_unfold_predicate_config_default() -> u8 {
@@ -27,36 +17,6 @@ pub fn lean_meta_inst_inhabited_can_unfold_predicate_config_default() -> u8 {
 #[lean_obj::lean_export("Lean.Meta.instInhabitedCanUnfoldPredicateConfig")]
 pub fn lean_meta_inst_inhabited_can_unfold_predicate_config() -> u8 {
     lean_meta_inst_inhabited_can_unfold_predicate_config_default()
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.instBEqDefEqCacheKey.beq`.
-    pap fn lean_meta_inst_beq_def_eq_cache_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqDefEqCacheKey_beq___boxed" / 2;
-}
-/// `Lean.Meta.instBEqDefEqCacheKey`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instBEqDefEqCacheKey")]
-pub fn lean_meta_inst_beq_def_eq_cache_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::basic::DefEqCacheKey> {
-    <lean_types::init::prelude::BEq<lean_types::lean::meta::basic::DefEqCacheKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::basic::DefEqCacheKey>>::mk(
-        lean_obj::Value::into_obj(lean_meta_inst_beq_def_eq_cache_key_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.instBEqInfoCacheKey.beq`.
-    pap fn lean_meta_inst_beq_info_cache_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqInfoCacheKey_beq___boxed" / 2;
-}
-/// `Lean.Meta.instBEqInfoCacheKey`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instBEqInfoCacheKey")]
-pub fn lean_meta_inst_beq_info_cache_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::basic::InfoCacheKey> {
-    <lean_types::init::prelude::BEq<lean_types::lean::meta::basic::InfoCacheKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::basic::InfoCacheKey>>::mk(
-        lean_obj::Value::into_obj(lean_meta_inst_beq_info_cache_key_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.instReprProjReductionKind.repr`.
-    pap fn lean_meta_inst_repr_proj_reduction_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprProjReductionKind_repr___boxed" / 2;
-}
-/// `Lean.Meta.instReprProjReductionKind`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instReprProjReductionKind")]
-pub fn lean_meta_inst_repr_proj_reduction_kind() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::basic::ProjReductionKind>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::basic::ProjReductionKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::basic::ProjReductionKind>>>::mk(
-        lean_obj::Value::into_obj(lean_meta_inst_repr_proj_reduction_kind_closure()))
 }
 /// `_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.819381015._hygCtx._hyg.12`: `deriving TypeName`'s name of `_private.Lean.Meta.Basic.0.Lean.Meta.RealizeConstantResult`.
 #[lean_obj::lean_export(

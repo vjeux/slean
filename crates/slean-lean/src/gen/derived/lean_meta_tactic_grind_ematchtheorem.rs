@@ -7,25 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.Grind.instReprGenPatternInfo.repr`.
-    pap fn lean_meta_grind_inst_repr_gen_pattern_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprGenPatternInfo_repr___boxed" / 2;
-}
-/// `Lean.Meta.Grind.instReprGenPatternInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Grind.instReprGenPatternInfo")]
-pub fn lean_meta_grind_inst_repr_gen_pattern_info() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::e_match_theorem::GenPatternInfo> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::e_match_theorem::GenPatternInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::e_match_theorem::GenPatternInfo>>::mk(
-        lean_obj::Value::into_obj(lean_meta_grind_inst_repr_gen_pattern_info_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.Grind.NormalizePattern.instReprPatternArgKind.repr`.
-    pap fn lean_meta_grind_normalize_pattern_inst_repr_pattern_arg_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormalizePattern_instReprPatternArgKind_repr___boxed" / 2;
-}
-/// `Lean.Meta.Grind.NormalizePattern.instReprPatternArgKind`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Grind.NormalizePattern.instReprPatternArgKind")]
-pub fn lean_meta_grind_normalize_pattern_inst_repr_pattern_arg_kind() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind>>>::mk(
-        lean_obj::Value::into_obj(lean_meta_grind_normalize_pattern_inst_repr_pattern_arg_kind_closure()))
-}
-}

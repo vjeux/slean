@@ -8,16 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Compiler.LCNF.instReprSpecParamInfo.repr`.
-    pap fn lean_compiler_lcnf_inst_repr_spec_param_info_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instReprSpecParamInfo_repr___boxed" / 2;
-}
-/// `Lean.Compiler.LCNF.instReprSpecParamInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instReprSpecParamInfo")]
-pub fn lean_compiler_lcnf_inst_repr_spec_param_info() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo>>::mk(
-        lean_obj::Value::into_obj(lean_compiler_lcnf_inst_repr_spec_param_info_closure()))
-}
 /// `Lean.Compiler.LCNF.instInhabitedSpecState.default`.
 #[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedSpecState.default")]
 pub fn lean_compiler_lcnf_inst_inhabited_spec_state_default() -> lean_types::lean::compiler::lcnf::spec_info::SpecState {

@@ -88,26 +88,6 @@ pub fn lean_doc_data_inst_repr_module_name() -> lean_types::init::data::repr::Re
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::ModuleName> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::ModuleName>>::mk(
         lean_obj::Value::into_obj(lean_doc_data_inst_repr_module_name_closure()))
 }
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Doc.Data.instReprOption.repr`.
-    pap fn lean_doc_data_inst_repr_option_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprOption_repr___boxed" / 2;
-}
-/// `Lean.Doc.Data.instReprOption`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Doc.Data.instReprOption")]
-pub fn lean_doc_data_inst_repr_option() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Option> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Option> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::Option>>::mk(
-        lean_obj::Value::into_obj(lean_doc_data_inst_repr_option_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Doc.Data.instReprSyntax.repr`.
-    pap fn lean_doc_data_inst_repr_syntax_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprSyntax_repr___boxed" / 2;
-}
-/// `Lean.Doc.Data.instReprSyntax`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Doc.Data.instReprSyntax")]
-pub fn lean_doc_data_inst_repr_syntax() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Syntax> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Syntax> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::Syntax>>::mk(
-        lean_obj::Value::into_obj(lean_doc_data_inst_repr_syntax_closure()))
-}
 /// `Lean.Doc.Data.instReprSyntaxCat.repr`.
 #[lean_obj::lean_export("Lean.Doc.Data.instReprSyntaxCat.repr", boxed, red_arg(x0))]
 pub fn lean_doc_data_inst_repr_syntax_cat_repr(x: lean_types::lean::elab::doc_string::builtin::SyntaxCat,

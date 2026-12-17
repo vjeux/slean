@@ -7,35 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.Ext.instBEqExtTheorem.beq`.
-    pap fn lean_meta_ext_inst_beq_ext_theorem_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Ext_instBEqExtTheorem_beq___boxed" / 2;
-}
-/// `Lean.Meta.Ext.instBEqExtTheorem`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Ext.instBEqExtTheorem")]
-pub fn lean_meta_ext_inst_beq_ext_theorem() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::ext::ExtTheorem> {
-    <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::ext::ExtTheorem> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::ext::ExtTheorem>>::mk(
-        lean_obj::Value::into_obj(lean_meta_ext_inst_beq_ext_theorem_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.Ext.instHashableExtTheorem.hash`.
-    pap fn lean_meta_ext_inst_hashable_ext_theorem_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Ext_instHashableExtTheorem_hash___boxed" / 1;
-}
-/// `Lean.Meta.Ext.instHashableExtTheorem`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Ext.instHashableExtTheorem")]
-pub fn lean_meta_ext_inst_hashable_ext_theorem() -> lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::ext::ExtTheorem> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::ext::ExtTheorem> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::tactic::ext::ExtTheorem>>::mk(
-        lean_obj::Value::into_obj(lean_meta_ext_inst_hashable_ext_theorem_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.Ext.instReprExtTheorem.repr`.
-    pap fn lean_meta_ext_inst_repr_ext_theorem_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Ext_instReprExtTheorem_repr___boxed" / 2;
-}
-/// `Lean.Meta.Ext.instReprExtTheorem`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Ext.instReprExtTheorem")]
-pub fn lean_meta_ext_inst_repr_ext_theorem() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::ext::ExtTheorem> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::ext::ExtTheorem> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::ext::ExtTheorem>>::mk(
-        lean_obj::Value::into_obj(lean_meta_ext_inst_repr_ext_theorem_closure()))
-}
-}

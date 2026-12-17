@@ -8,36 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Doc.instBEqSuggestionMode.beq`.
-    pap fn lean_doc_inst_beq_suggestion_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instBEqSuggestionMode_beq___boxed" / 2;
-}
-/// `Lean.Doc.instBEqSuggestionMode`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Doc.instBEqSuggestionMode")]
-pub fn lean_doc_inst_beq_suggestion_mode() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>>>::mk(
-        lean_obj::Value::into_obj(lean_doc_inst_beq_suggestion_mode_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Doc.instReprSuggestionMode.repr`.
-    pap fn lean_doc_inst_repr_suggestion_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instReprSuggestionMode_repr___boxed" / 2;
-}
-/// `Lean.Doc.instReprSuggestionMode`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Doc.instReprSuggestionMode")]
-pub fn lean_doc_inst_repr_suggestion_mode() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>>>::mk(
-        lean_obj::Value::into_obj(lean_doc_inst_repr_suggestion_mode_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `_private.Lean.Elab.DocString.0.Lean.Doc.instReprArgSpec.repr`.
-    pap fn _private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec_closure() -> lean_obj::closure::Closure = "l___private_Lean_Elab_DocString_0__Lean_Doc_instReprArgSpec_repr___boxed" / 2;
-}
-/// `_private.Lean.Elab.DocString.0.Lean.Doc.instReprArgSpec`: the closure over its one method.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instReprArgSpec")]
-pub fn _private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::ArgSpec> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::ArgSpec> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::ArgSpec>>::mk(
-        lean_obj::Value::into_obj(_private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec_closure()))
-}
 /// `_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.2947527990._hygCtx._hyg.8`: `deriving TypeName`'s name of `_private.Lean.Elab.DocString.0.Lean.Doc.ElabFootnote`.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.2947527990._hygCtx._hyg.8"

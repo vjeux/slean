@@ -8,26 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instBEqDataValue.beq`.
-    pap fn lean_inst_beq_data_value_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqDataValue_beq___boxed" / 2;
-}
-/// `Lean.instBEqDataValue`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instBEqDataValue")]
-pub fn lean_inst_beq_data_value() -> lean_types::init::prelude::BEq<lean_types::lean::data::kv_map::DataValue> {
-    <lean_types::init::prelude::BEq<lean_types::lean::data::kv_map::DataValue> as lean_types::init::prelude::BEqApi<lean_types::lean::data::kv_map::DataValue>>::mk(
-        lean_obj::Value::into_obj(lean_inst_beq_data_value_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprDataValue.repr`.
-    pap fn lean_inst_repr_data_value_closure() -> lean_obj::closure::Closure = "l_Lean_instReprDataValue_repr___boxed" / 2;
-}
-/// `Lean.instReprDataValue`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instReprDataValue")]
-pub fn lean_inst_repr_data_value() -> lean_types::init::data::repr::Repr<lean_types::lean::data::kv_map::DataValue> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::data::kv_map::DataValue> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::kv_map::DataValue>>::mk(
-        lean_obj::Value::into_obj(lean_inst_repr_data_value_closure()))
-}
 /// `Lean.instInhabitedKVMap.default`.
 #[lean_obj::lean_export("Lean.instInhabitedKVMap.default")]
 pub fn lean_inst_inhabited_kvmap_default() -> lean_types::lean::data::kv_map::KVMap {

@@ -24,34 +24,4 @@ pub fn lean_inst_beq_source_info_lean() -> lean_types::init::prelude::BEq<lean_t
     <lean_types::init::prelude::BEq<lean_types::init::prelude::SourceInfo> as lean_types::init::prelude::BEqApi<lean_types::init::prelude::SourceInfo>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_source_info_lean_closure()))
 }
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Syntax.instBEqRange.beq`.
-    pap fn lean_syntax_inst_beq_range_closure() -> lean_obj::closure::Closure = "l_Lean_Syntax_instBEqRange_beq___boxed" / 2;
-}
-/// `Lean.Syntax.instBEqRange`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Syntax.instBEqRange")]
-pub fn lean_syntax_inst_beq_range() -> lean_types::init::prelude::BEq<lean_types::lean::syntax::Range> {
-    <lean_types::init::prelude::BEq<lean_types::lean::syntax::Range> as lean_types::init::prelude::BEqApi<lean_types::lean::syntax::Range>>::mk(
-        lean_obj::Value::into_obj(lean_syntax_inst_beq_range_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Syntax.instHashableRange.hash`.
-    pap fn lean_syntax_inst_hashable_range_closure() -> lean_obj::closure::Closure = "l_Lean_Syntax_instHashableRange_hash___boxed" / 1;
-}
-/// `Lean.Syntax.instHashableRange`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Syntax.instHashableRange")]
-pub fn lean_syntax_inst_hashable_range() -> lean_types::init::prelude::Hashable<lean_types::lean::syntax::Range> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::syntax::Range> as lean_types::init::prelude::HashableApi<lean_types::lean::syntax::Range>>::mk(
-        lean_obj::Value::into_obj(lean_syntax_inst_hashable_range_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Syntax.instReprRange.repr`.
-    pap fn lean_syntax_inst_repr_range_closure() -> lean_obj::closure::Closure = "l_Lean_Syntax_instReprRange_repr___boxed" / 2;
-}
-/// `Lean.Syntax.instReprRange`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Syntax.instReprRange")]
-pub fn lean_syntax_inst_repr_range() -> lean_types::init::data::repr::Repr<lean_types::lean::syntax::Range> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::syntax::Range> as lean_types::init::data::repr::ReprApi<lean_types::lean::syntax::Range>>::mk(
-        lean_obj::Value::into_obj(lean_syntax_inst_repr_range_closure()))
-}
 }

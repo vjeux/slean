@@ -8,16 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprMetavarKind.repr`.
-    pap fn lean_inst_repr_metavar_kind_closure() -> lean_obj::closure::Closure = "l_Lean_instReprMetavarKind_repr___boxed" / 2;
-}
-/// `Lean.instReprMetavarKind`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instReprMetavarKind")]
-pub fn lean_inst_repr_metavar_kind() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::metavar_context::MetavarKind>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::metavar_context::MetavarKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::metavar_context::MetavarKind>>>::mk(
-        lean_obj::Value::into_obj(lean_inst_repr_metavar_kind_closure()))
-}
 /// `Lean.instInhabitedSynthNormMemoSlot.default`.
 #[lean_obj::lean_export("Lean.instInhabitedSynthNormMemoSlot.default")]
 pub fn lean_inst_inhabited_synth_norm_memo_slot_default() -> lean_types::lean::metavar_context::SynthNormMemoSlot {

@@ -5,6 +5,7 @@
 #[lean_obj::lean_struct("Lean.Meta.SimpCongrTheorem")]
 #[derive(LeanRepr, LeanInhabited)]
 #[lean(default = <SimpCongrTheorem as SimpCongrTheoremApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <lean_obj::LArray<lean_obj::Nat>>::new(), lean_obj::Nat::from_u64(0)))]
+#[lean(no_red(Repr))]
 pub struct SimpCongrTheorem {
     theorem_name: crate::init::prelude::Name,
     fun_name: crate::init::prelude::Name,

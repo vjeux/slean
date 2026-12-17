@@ -80,15 +80,20 @@ pub struct Overrides {
     pub owned: Vec<String>,
     pub no_inst: Vec<String>,
     pub skip: Vec<String>,
+    /// `no_red(C)`: the method has no reduced-arity form (`_redArg`) where Lean's compiler makes
+    /// one for others of its shape.
+    pub no_red: Vec<String>,
     pub extra: Vec<(String, usize)>,
     /// `extra(C = [u8, ..])`: the C types of those leading parameters (an object when not given),
     /// which the crate's instantiation of the functions takes them as.
     pub extra_tys: Vec<(String, Vec<syn::Type>)>,
+    /// `extra(C = [T as u8])`: those of them that are enumerations passed as their index.
+    pub extra_reprs: Vec<(String, Vec<Option<String>>)>,
 }
 
 /// The keys of the export options (lean-obj-macros keeps them from lean-derive).
 pub const OVERRIDE_KEYS: &[&str] = &[
-    "inst", "decl", "borrowed", "owned", "no_inst", "skip", "extra",
+    "inst", "decl", "borrowed", "owned", "no_inst", "skip", "extra", "no_red",
 ];
 
 /// Whether `a` is one of the export options (`#[lean(inst(..))]`, …).
@@ -112,7 +117,7 @@ impl Overrides {
                     if !OVERRIDE_KEYS.iter().any(|x| k == x) {
                         return Err(syn::Error::new(
                             k.span(),
-                            "an export option: inst, decl, borrowed, owned, no_inst, skip or extra",
+                            "an export option: inst, decl, borrowed, owned, no_inst, skip, extra or no_red",
                         ));
                     }
                     let c;
@@ -126,15 +131,22 @@ impl Overrides {
                                 if c.peek(syn::token::Bracket) {
                                     let l;
                                     syn::bracketed!(l in c);
-                                    let tys: Vec<syn::Type> = syn::punctuated::Punctuated::<
-                                        syn::Type,
-                                        Token![,],
-                                    >::parse_terminated(
-                                        &l
-                                    )?
-                                    .into_iter()
-                                    .collect();
+                                    let mut tys: Vec<syn::Type> = Vec::new();
+                                    let mut reprs: Vec<Option<String>> = Vec::new();
+                                    while !l.is_empty() {
+                                        tys.push(l.parse()?);
+                                        reprs.push(if l.peek(Token![as]) {
+                                            l.parse::<Token![as]>()?;
+                                            Some(l.parse::<Ident>()?.to_string())
+                                        } else {
+                                            None
+                                        });
+                                        if !l.is_empty() {
+                                            l.parse::<Token![,]>()?;
+                                        }
+                                    }
                                     o.extra.push((class.clone(), tys.len()));
+                                    o.extra_reprs.push((class.clone(), reprs));
                                     o.extra_tys.push((class, tys));
                                 } else {
                                     let n = c.parse::<syn::LitInt>()?.base10_parse()?;
@@ -153,6 +165,7 @@ impl Overrides {
                             "borrowed" => o.borrowed.push(class),
                             "owned" => o.owned.push(class),
                             "no_inst" => o.no_inst.push(class),
+                            "no_red" => o.no_red.push(class),
                             _ => o.skip.push(class),
                         }
                         if !c.is_empty() {
@@ -557,6 +570,9 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
                     inst: &inst,
                     borrowed: o.borrowed.iter().any(|c| c == class),
                     inst_fn: !o.no_inst.iter().any(|c| c == class),
+                    structure: (matches!(item, syn::Item::Struct(_)) || head.structure)
+                        && !o.no_red.iter().any(|c| c == class),
+                    no_red: o.no_red.iter().any(|c| c == class),
                 },
                 &mut out,
             );
@@ -584,6 +600,48 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
                 .find(|(c, _)| c == class)
                 .map_or(0, |(_, n)| *n),
             raw: is_raw(&head.lean),
+            structure: (matches!(item, syn::Item::Struct(_)) || head.structure)
+                && !o.no_red.iter().any(|c| c == class),
+            // An empty structure is an enumeration of one variant in Rust.
+            fieldless: match item {
+                syn::Item::Struct(st) => st.fields.is_empty(),
+                syn::Item::Enum(e) => {
+                    head.structure
+                        && e.variants
+                            .iter()
+                            .all(|v| matches!(v.fields, syn::Fields::Unit))
+                }
+                _ => false,
+            },
+            no_red: o.no_red.iter().any(|c| c == class),
+            single: matches!(item, syn::Item::Enum(e)
+                if e.variants.len() == 1 && matches!(e.variants[0].fields, syn::Fields::Unit)),
+            extra_abi: {
+                let tys = o
+                    .extra_tys
+                    .iter()
+                    .find(|(c, _)| c == class)
+                    .map(|(_, t)| t.clone())
+                    .unwrap_or_default();
+                let reprs = o
+                    .extra_reprs
+                    .iter()
+                    .find(|(c, _)| c == class)
+                    .map(|(_, r)| r.clone())
+                    .unwrap_or_default();
+                tys.iter()
+                    .enumerate()
+                    .map(|(i, t)| {
+                        let repr = reprs.get(i).cloned().flatten();
+                        let text = quote!(#t).to_string().replace(' ', "");
+                        let borrowed = text.starts_with('&');
+                        let scalar = repr.is_some()
+                            || ["bool", "u8", "u16", "u32", "u64", "usize", "f64"]
+                                .contains(&text.as_str());
+                        (repr.as_deref().and_then(static_repr), scalar, borrowed)
+                    })
+                    .collect()
+            },
         };
         cx.emit(&mut out);
     }
@@ -596,7 +654,8 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
     {
         elims(
             &head.lean,
-            enum_repr.is_some(),
+            enum_repr,
+            is_raw(&head.lean),
             o.borrowed.iter().any(|c| c == "Elim"),
             e,
             &mut out,
@@ -730,11 +789,15 @@ pub fn elim_vals(fields: &syn::Fields) -> syn::Result<Vec<ElimVal>> {
 /// Each is generic over the runtime, then over its arguments' types, as abi-gen's were.
 fn elims(
     lean: &str,
-    enumeration: bool,
+    enum_repr: Option<&'static str>,
+    raw: bool,
     borrowed: bool,
     e: &syn::ItemEnum,
     out: &mut Vec<DerivedExport>,
 ) -> syn::Result<()> {
+    let enumeration = enum_repr.is_some();
+    // A parametric type's eliminators take its type parameters first, erased.
+    let n = e.generics.type_params().count();
     let value = quote!(::lean_obj::Value);
     let obj = quote!(::lean_obj::Obj);
     let mut arms = TokenStream::new();
@@ -793,36 +856,76 @@ fn elims(
             }
         })
     };
+    // Their C ABI, as Lean's compiler makes it (`T.c.elim {motive} t h alt`, `T.ctorElim {motive}
+    // ctorIdx t h k`): the motive and the proof erased; the value an enumeration's index (typed
+    // as the enumeration, unless the ports type the type raw); a boxed form when an argument is
+    // borrowed or a scalar; a reduced-arity form over the arguments the body reads (an
+    // enumeration's value is not one of them).
+    let abi = |decl: &str, erased: Vec<usize>, value: usize, k: usize, boxed_full: bool| {
+        let erased: Vec<usize> = (0..n).chain(erased.into_iter().map(|i| i + n)).collect();
+        let (value, k) = (value + n, k + n);
+        let k_borrowed = enumeration;
+        let mut red = Vec::new();
+        if !enumeration {
+            red.push(crate::RedItem::Param {
+                index: value,
+                borrowed,
+            });
+        }
+        red.push(crate::RedItem::Param {
+            index: k,
+            borrowed: k_borrowed,
+        });
+        ExportArgs {
+            lean: decl.to_string(),
+            erased,
+            boxed: boxed_full || enumeration || borrowed,
+            red_arg: Some(red),
+            red_arg_boxed: enumeration || borrowed,
+            reprs: match enum_repr {
+                Some(r) if !raw => vec![(value, r.to_string())],
+                _ => Vec::new(),
+            },
+            ..ExportArgs::default()
+        }
+    };
     let push = |out: &mut Vec<DerivedExport>,
                 decl: String,
                 sig: syn::Signature,
                 extra: usize,
-                body: TokenStream| {
+                body: TokenStream,
+                args: ExportArgs| {
         let rust = sig.ident.clone();
         out.push(DerivedExport {
             lean: decl.clone(),
             kind: DerivedKind::Fn { rust, extra },
             sig,
-            args: ExportArgs {
-                lean: decl.clone(),
-                ..ExportArgs::default()
-            },
+            args,
             body,
             doc: format!("`{decl}`: an eliminator (spec 016 FR69)."),
         });
+    };
+    // An enumeration's value: the enumeration (its index in C), or for raw ports any index.
+    let ty_name = &e.ident;
+    let (ev, ev_gen) = if raw {
+        (quote!(A2), quote!(A2: ::lean_types::BoxedScalar,))
+    } else {
+        (quote!(#ty_name), quote!())
     };
     let t2 = if borrowed { quote!(&A2) } else { quote!(A2) };
     let t3 = if borrowed { quote!(&A3) } else { quote!(A3) };
     for short in &shorts {
         let decl = scoped(lean, &format!("{short}.elim"));
         let f = format_ident!("{}", snake(&decl));
+        let args = abi(&decl, vec![0, 2], 1, 3, false);
         if enumeration {
             push(
                 out,
                 decl,
-                syn::parse_quote!(fn #f<R, A2, A4: #value>(_x_2: A2, x_4: &A4) -> #obj),
-                2,
+                syn::parse_quote!(fn #f<R, #ev_gen A4: #value>(_x_2: #ev, x_4: &A4) -> #obj),
+                if raw { 2 } else { 1 },
                 quote!({ #value::as_obj(x_4).clone() }),
+                args,
             );
         } else {
             let (x, k) = (format_ident!("x_2"), format_ident!("x_4"));
@@ -832,6 +935,7 @@ fn elims(
                 syn::parse_quote!(fn #f<R, A2: #value, A4: #value>(x_2: #t2, x_4: A4) -> #obj),
                 2,
                 case(&x, &k),
+                args,
             );
         }
     }
@@ -842,15 +946,24 @@ fn elims(
     } else {
         format_ident!("{}", snake(&decl))
     };
+    // The constructor index (`&Nat`) is borrowed: always a boxed form.
+    let args = abi(&decl, vec![0, 3], 2, 4, true);
     if enumeration {
+        let ev3 = if raw { quote!(A3) } else { quote!(#ty_name) };
+        let ev3_gen = if raw {
+            quote!(A3: ::lean_types::BoxedScalar,)
+        } else {
+            quote!()
+        };
         push(
             out,
             decl,
             syn::parse_quote!(
-                fn #f<R, A2: #value, A3, A5: #value>(_x_2: &A2, _x_3: A3, x_5: &A5) -> #obj
+                fn #f<R, A2: #value, #ev3_gen A5: #value>(_x_2: &A2, _x_3: #ev3, x_5: &A5) -> #obj
             ),
-            3,
+            if raw { 3 } else { 2 },
             quote!({ #value::as_obj(x_5).clone() }),
+            args,
         );
     } else {
         let (x, k) = (format_ident!("x_3"), format_ident!("x_5"));
@@ -862,6 +975,7 @@ fn elims(
             ),
             3,
             case(&x, &k),
+            args,
         );
     }
     Ok(())
@@ -881,6 +995,10 @@ struct Par<'a> {
     borrowed: bool,
     /// Whether `Inhabited`'s instance is the derive's (a function of the parameters' instances).
     inst_fn: bool,
+    /// A structure (its `Repr` ignores the precedence), unless `no_red`.
+    structure: bool,
+    /// `no_red(C)`: no reduced-arity form.
+    no_red: bool,
 }
 
 /// A parametric type's derived functions: each takes its type parameters' instances, then its
@@ -985,16 +1103,47 @@ fn parametric(p: &Par, out: &mut Vec<DerivedExport>) {
             #call
         })
     });
+    // A scalar result (a comparison's `Bool`/`Ordering`, a hash's `UInt64`) also needs boxed forms.
+    let scalar_ret = matches!(p.class, "BEq" | "DecidableEq" | "Hashable" | "Ord");
     let mut emit = |lean: &str, ret: TokenStream, body: TokenStream, doc: String| {
         let rust = format_ident!("{}", snake(lean));
+        // A structure's `reprPrec` ignores its precedence (the last argument).
+        let kept = if p.class == "Repr" && p.structure {
+            params.len().saturating_sub(1)
+        } else {
+            params.len()
+        };
+        let red: Vec<crate::RedItem> = params
+            .iter()
+            .take(kept)
+            .enumerate()
+            .map(|(i, t)| crate::RedItem::Param {
+                index: p.params + i,
+                borrowed: t.to_string().contains(": &"),
+            })
+            .collect();
+        let any_borrowed = params.iter().any(|t| t.to_string().contains(": &"));
         let sig: syn::Signature =
             syn::parse_quote!(fn #rust<#bound, #(#gens),*>(#(#params),*) -> #ret);
         out.push(DerivedExport {
             lean: lean.to_string(),
             kind: DerivedKind::Fn { rust, extra },
             sig,
+            // The type parameters are erased arguments (`_ O`) before the instances, which
+            // gives the declaration a boxed form, and a reduced-arity form (`_redArg`) without
+            // them (boxed when an argument is borrowed).
             args: ExportArgs {
                 lean: lean.to_string(),
+                erased: (0..p.params).collect(),
+                boxed: scalar_ret || any_borrowed,
+                red_arg: (p.params > 0 && !p.no_red).then(|| red.clone()),
+                red_arg_boxed: p.params > 0
+                    && !p.no_red
+                    && (scalar_ret
+                        || red
+                            .iter()
+                            .any(|r| matches!(r, crate::RedItem::Param { borrowed: true, .. }))),
+                ret_repr: (p.class == "Ord").then(|| "u8".to_string()),
                 ..ExportArgs::default()
             },
             body,
@@ -1048,6 +1197,24 @@ struct Cx<'a> {
     /// The ports type the values raw ([`is_raw`]): the method takes any value of the right
     /// representation (a generic parameter) and reads it as the type.
     raw: bool,
+    /// A structure (its `Repr` ignores the precedence).
+    structure: bool,
+    /// A structure with no field (its JSON instances ignore their argument).
+    fieldless: bool,
+    /// `no_red(C)`: no reduced-arity form.
+    no_red: bool,
+    /// An enumeration of one constructor: its methods do not read its values.
+    single: bool,
+    /// Each leading `extra` parameter's representation when an enumeration passed as its index,
+    /// whether it is a scalar, and whether it is borrowed (`extra(C = [..])`).
+    extra_abi: Vec<(Option<&'static str>, bool, bool)>,
+}
+
+/// A representation's name as a static string (`u8`), as [`Param`] keeps it.
+fn static_repr(r: &str) -> Option<&'static str> {
+    ["u8", "u16", "u32", "u64", "usize"]
+        .into_iter()
+        .find(|x| *x == r)
 }
 
 /// One parameter: its Rust type, whether it is passed borrowed, and its representation; a raw
@@ -1143,6 +1310,7 @@ impl Cx<'_> {
 
     /// The method: `params -> ret { body }`, `ret_scalar` for a scalar result (`Some(repr)` for
     /// an enumeration returned as its index), and the instance, the closure over it.
+    #[allow(clippy::too_many_arguments)]
     fn method(
         &self,
         out: &mut Vec<DerivedExport>,
@@ -1151,16 +1319,18 @@ impl Cx<'_> {
         ret_scalar: Option<Option<&'static str>>,
         body: TokenStream,
         raw_ret: Option<TokenStream>,
+        reduced: bool,
     ) {
         let rust = format_ident!("{}", snake(self.decl));
         let extras: Vec<Param> = (0..self.extra)
             .map(|i| {
                 let g = format_ident!("P{i}");
+                let (repr, _, borrowed) = self.extra_abi.get(i).copied().unwrap_or_default();
                 Param {
                     name: format_ident!("_p{i}"),
                     ty: quote!(#g),
-                    borrowed: false,
-                    scalar: None,
+                    borrowed,
+                    scalar: repr,
                     generic: None,
                     read: TokenStream::new(),
                 }
@@ -1194,16 +1364,90 @@ impl Cx<'_> {
             syn::parse_quote!(fn #rust<#bound, #(#gens),*>(#(#names: #tys),*) -> #ret);
         // ExplicitBoxing's `requiresBoxedVersion`: a scalar or borrowed argument, or a scalar
         // result, needs the boxed form closures call.
+        let extra_boxed = self
+            .extra_abi
+            .iter()
+            .any(|(_, scalar, borrowed)| *scalar || *borrowed);
         let boxed = !params.is_empty()
-            && (ret_scalar.is_some() || params.iter().any(|p| p.borrowed || p.scalar.is_some()));
+            && (ret_scalar.is_some()
+                || extra_boxed
+                || params.iter().any(|p| p.borrowed || p.scalar.is_some()));
+        // The compiler's reduced-arity form (`_redArg`) of a method that ignores its trailing
+        // arguments (a structure's `reprPrec`, its precedence): the value alone, with its boxed
+        // form when the value is borrowed or a scalar.
+        // The leading `extra` parameters are unread too, and a structure with no field's JSON
+        // ignores its argument (`void` when nothing is left).
+        let ignores_value = self.fieldless && matches!(self.class, "ToJson" | "FromJson");
+        // An enumeration of one constructor: its values (its index) are not read.
+        let single = self.single && self.class != "FromJson";
+        let (red_arg, red_arg_boxed) = if self.no_red {
+            (None, false)
+        } else if single {
+            let kept: Vec<(usize, &Param)> = params
+                .iter()
+                .enumerate()
+                .skip(self.extra)
+                .filter(|(_, p)| !["a", "b", "x"].contains(&p.name.to_string().as_str()))
+                .collect();
+            let items: Vec<crate::RedItem> = if kept.is_empty() {
+                vec![crate::RedItem::Void]
+            } else {
+                kept.iter()
+                    .map(|(i, p)| crate::RedItem::Param {
+                        index: *i,
+                        borrowed: p.borrowed,
+                    })
+                    .collect()
+            };
+            (Some(items), true)
+        } else if reduced || self.extra > 0 || ignores_value {
+            let end = if reduced {
+                self.extra + 1
+            } else {
+                params.len()
+            };
+            let kept: Vec<(usize, &Param)> = if ignores_value {
+                Vec::new()
+            } else {
+                params
+                    .iter()
+                    .enumerate()
+                    .skip(self.extra)
+                    .take(end - self.extra)
+                    .collect()
+            };
+            let items: Vec<crate::RedItem> = if kept.is_empty() {
+                vec![crate::RedItem::Void]
+            } else {
+                kept.iter()
+                    .map(|(i, p)| crate::RedItem::Param {
+                        index: *i,
+                        borrowed: p.borrowed,
+                    })
+                    .collect()
+            };
+            let rboxed = kept.is_empty()
+                || ret_scalar.is_some()
+                || kept.iter().any(|(_, p)| p.borrowed || p.scalar.is_some());
+            (Some(items), rboxed)
+        } else {
+            (None, false)
+        };
         let args = ExportArgs {
             lean: self.decl.to_string(),
             boxed,
-            reprs: params
-                .iter()
-                .enumerate()
-                .filter_map(|(i, p)| p.scalar.map(|r| (i, r.to_string())))
-                .collect(),
+            red_arg,
+            red_arg_boxed,
+            // The ports type a raw type's enumerations as their index, no enumeration.
+            reprs: if self.raw {
+                Vec::new()
+            } else {
+                params
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, p)| p.scalar.map(|r| (i, r.to_string())))
+                    .collect()
+            },
             ret_repr: ret_scalar.flatten().map(str::to_string),
             ..ExportArgs::default()
         };
@@ -1274,6 +1518,14 @@ impl Cx<'_> {
                         Some(None),
                         quote!(::lean_types::derive::DecEq::dec_eq(#ra, #rb)),
                     ),
+                    // The ports type a raw type's `Ordering` as its index.
+                    _ if self.raw => (
+                        quote!(u8),
+                        Some(Some("u8")),
+                        quote!(::lean_types::derive::lean_ordering(
+                            ::lean_types::derive::LeanOrd::ord(#ra, #rb)
+                        ) as u8),
+                    ),
                     _ => (
                         quote!(::lean_types::init::data::ord::basic::Ordering),
                         Some(Some("u8")),
@@ -1282,7 +1534,7 @@ impl Cx<'_> {
                         )),
                     ),
                 };
-                self.method(out, vec![a, b], ret, scalar, body, None);
+                self.method(out, vec![a, b], ret, scalar, body, None, false);
             }
             "Hashable" => {
                 let x = self.value("x");
@@ -1294,6 +1546,7 @@ impl Cx<'_> {
                     Some(None),
                     quote!(::lean_types::derive::Hashable::hash(#rx)),
                     None,
+                    false,
                 );
             }
             "Repr" => {
@@ -1318,6 +1571,7 @@ impl Cx<'_> {
                         ::lean_types::derive::prec_of(prec)
                     )),
                     None,
+                    self.structure,
                 );
             }
             "ToJson" => {
@@ -1330,6 +1584,7 @@ impl Cx<'_> {
                     None,
                     quote!(::lean_types::derive::ToJson::to_json::<#rt>(#rx)),
                     None,
+                    false,
                 );
             }
             "FromJson" => {
@@ -1364,7 +1619,7 @@ impl Cx<'_> {
                     )),
                     self.raw.then(|| {
                         quote!(::lean_types::init::prelude::Except<::lean_obj::LString, ::lean_obj::Obj>)
-                    }),
+                    }), false,
                 );
             }
             "Inhabited" => self.inhabited(out),
@@ -1398,6 +1653,28 @@ impl Cx<'_> {
             } else {
                 (&[][..], &[][..])
             };
+            // Over unread leading parameters: a boxed form when one is a scalar or borrowed, and a
+            // reduced-arity form taking nothing.
+            let args = if extra > 0 {
+                ExportArgs {
+                    lean: lean.to_string(),
+                    boxed: self.extra_abi.iter().any(|(_, sc, b)| *sc || *b),
+                    red_arg: Some(vec![crate::RedItem::Void]),
+                    red_arg_boxed: true,
+                    reprs: self
+                        .extra_abi
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, (r, _, _))| r.map(|r| (i, r.to_string())))
+                        .collect(),
+                    ..ExportArgs::default()
+                }
+            } else {
+                ExportArgs {
+                    lean: lean.to_string(),
+                    ..ExportArgs::default()
+                }
+            };
             out.push(DerivedExport {
                 lean: lean.to_string(),
                 kind: DerivedKind::Fn {
@@ -1405,10 +1682,7 @@ impl Cx<'_> {
                     extra,
                 },
                 sig: syn::parse_quote!(fn #rust<R, #(#g),*>(#(#n: #g),*) -> #ret),
-                args: ExportArgs {
-                    lean: lean.to_string(),
-                    ..ExportArgs::default()
-                },
+                args,
                 body: quote!({ #body }),
                 doc,
             });
@@ -1501,13 +1775,18 @@ mod tests {
                 "Lean.MessageSeverity.ctorElim",
             ]
         );
-        // An enumeration's eliminators return their continuation.
+        // An enumeration's eliminators return their continuation; the value is the enumeration
+        // (its index in C), the motive and the proof erased, as Lean's compiler makes them.
         let sig = &e[11].sig;
         assert_eq!(
             quote::quote!(#sig).to_string().replace(' ', ""),
-            "fnlean_message_severity_ctor_elim<R,A2:::lean_obj::Value,A3,A5:::lean_obj::Value>(_x_2:&A2,_x_3:A3,x_5:&A5)->::lean_obj::Obj"
+            "fnlean_message_severity_ctor_elim<R,A2:::lean_obj::Value,A5:::lean_obj::Value>(_x_2:&A2,_x_3:MessageSeverity,x_5:&A5)->::lean_obj::Obj"
         );
-        assert!(matches!(e[11].kind, DerivedKind::Fn { extra: 3, .. }));
+        assert!(matches!(e[11].kind, DerivedKind::Fn { extra: 2, .. }));
+        assert_eq!(
+            e[11].args.render().replace(' ', ""),
+            "\"Lean.MessageSeverity.ctorElim\",erased=[0,3],boxed,red_arg(x4borrowed),red_arg_boxed,repr(x2=u8)"
+        );
         let beq = &e[4];
         assert!(
             matches!(&beq.kind, DerivedKind::Fn { rust, extra: 0 } if rust == "lean_inst_beq_message_severity_beq")

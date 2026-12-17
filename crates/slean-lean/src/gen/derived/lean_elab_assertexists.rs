@@ -7,25 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Elab.Command.instBEqAssertExists.beq`.
-    pap fn lean_elab_command_inst_beq_assert_exists_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instBEqAssertExists_beq___boxed" / 2;
-}
-/// `Lean.Elab.Command.instBEqAssertExists`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Elab.Command.instBEqAssertExists")]
-pub fn lean_elab_command_inst_beq_assert_exists() -> lean_types::init::prelude::BEq<lean_types::lean::elab::assert_exists::AssertExists> {
-    <lean_types::init::prelude::BEq<lean_types::lean::elab::assert_exists::AssertExists> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::assert_exists::AssertExists>>::mk(
-        lean_obj::Value::into_obj(lean_elab_command_inst_beq_assert_exists_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Elab.Command.instHashableAssertExists.hash`.
-    pap fn lean_elab_command_inst_hashable_assert_exists_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instHashableAssertExists_hash___boxed" / 1;
-}
-/// `Lean.Elab.Command.instHashableAssertExists`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Elab.Command.instHashableAssertExists")]
-pub fn lean_elab_command_inst_hashable_assert_exists() -> lean_types::init::prelude::Hashable<lean_types::lean::elab::assert_exists::AssertExists> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::elab::assert_exists::AssertExists> as lean_types::init::prelude::HashableApi<lean_types::lean::elab::assert_exists::AssertExists>>::mk(
-        lean_obj::Value::into_obj(lean_elab_command_inst_hashable_assert_exists_closure()))
-}
-}
