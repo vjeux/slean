@@ -14,7 +14,6 @@ use slean_meta_arena::discr::{Key, LitKey, TrieSource, TrieView};
 use slean_meta_arena::synth::{AbstractResult, InstanceEntry, SynthHost};
 
 slean_core::static_name! {
-    C_SYNTH = "Meta.synthInstance";
     N_EXPONENTIATION_THRESHOLD = "exponentiation.threshold";
 }
 
@@ -642,9 +641,9 @@ pub(crate) fn native_main(
     use lean_types::lean::meta::basic::ContextApi as _;
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
     use lean_types::lean::metavar_context::MetavarContextApi as _;
-    // Traces and diagnostics are the Obj engine's own (the native one has none), and so is a
-    // search under a heartbeat limit below Lean's default (its message where Lean's search stops:
-    // spec 020 FR7).
+    // Traces (of the resolution or of anything it runs: `isDefEq`, `synthPending`, ...) and
+    // diagnostics are the Obj engine's own (the native one has none), and so is a search under a
+    // heartbeat limit below Lean's default (its message where Lean's search stops: spec 020 FR7).
     let opts = synth_options(&m.inner().options());
     let (core_max, cancel) = {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
@@ -654,8 +653,10 @@ pub(crate) fn native_main(
             cold.cancel_tk_q().get().cloned(),
         )
     };
-    if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), C_SYNTH.get())
-        || m.inner().is_diagnostics_enabled()
+    if {
+        use lean_types::lean::data::options::OptionsApi as _;
+        m.inner().options().has_trace()
+    } || m.inner().is_diagnostics_enabled()
         || (core_max != 0 && core_max < LEAN_MAX_HEARTBEATS * 1000)
         || opts.max_heartbeats.is_none()
         // The engine reduces `Nat.pow` up to the default threshold only.
