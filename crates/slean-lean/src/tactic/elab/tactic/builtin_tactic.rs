@@ -2038,6 +2038,9 @@ impl crate::elab::set_option::SetOptionM for TacticH<'_, '_> {
     ) -> Result<(), lean_types::lean::exception::Exception> {
         crate::core::rt::log::log_warning(self.0, msg)
     }
+    fn get_env(&mut self) -> lean_types::lean::environment::LeanEnvironment {
+        crate::core::rt::core_m::CoreOps::env(self.0.inner().inner().inner())
+    }
 }
 
 impl crate::elab::open::OpenDeclM for TacticH<'_, '_> {

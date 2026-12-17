@@ -44,6 +44,8 @@ pub trait SetOptionM: InfoTreeM {
     fn throw_error<T>(&mut self, msg: MessageData) -> Res<T>;
     /// `logWarning msg`.
     fn log_warning(&mut self, msg: MessageData) -> Res<()>;
+    /// `getEnv`: whose imports' options `set_option` knows (spec 011 FR32).
+    fn get_env(&mut self) -> lean_types::lean::environment::LeanEnvironment;
 }
 
 /// `throwUnconfigurable optionName` (private).
@@ -163,14 +165,16 @@ pub fn elab_set_option<M: SetOptionM>(
         &slean_init::core_data::init::prelude::syntax_get_id(id),
     );
     // `IO.toEIO (fun ex => Exception.error ref ex.toString) (getOptionDecl optionName)`
-    let decl = crate::data::data::options::get_option_decl(option_name.clone()).map_err(|ex| {
-        Exception::error(
-            r.clone(),
-            crate::data::vocab::message_format::string_to_message_data_port(
-                slean_init::system::init::system::io_error::to_string(ex),
-            ),
-        )
-    })?;
+    let env = m.get_env();
+    let decl =
+        crate::data::data::options::option_decl(Some(&env), option_name.clone()).map_err(|ex| {
+            Exception::error(
+                r.clone(),
+                crate::data::vocab::message_format::string_to_message_data_port(
+                    slean_init::system::init::system::io_error::to_string(ex),
+                ),
+            )
+        })?;
     push_info_leaf(
         m,
         Info::of_option_info(OptionInfo::mk(

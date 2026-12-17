@@ -1837,7 +1837,8 @@ fn block_empty() -> Blk {
 /// reference.
 fn get_option_decl(m: &mut DocM<'_>, name: Name) -> R<lean_types::lean::data::options::OptionDecl> {
     use lean_types::lean::exception::ExceptionApi;
-    match crate::data::data::options::get_option_decl(name) {
+    let env = ds::get_env(m);
+    match crate::data::data::options::option_decl(Some(&env), name) {
         Ok(d) => Ok(d),
         Err(e) => {
             let r = ds::get_ref(m);

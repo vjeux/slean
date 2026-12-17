@@ -778,8 +778,11 @@ pub fn resolve_parser_name_core(
     let found: LOption<Obj> =
         crate::data::data::name_map::basic::name_map_find_q(&aliases, &erased);
     match found.get() {
-        Some(a) => vec![ParserResolution::alias(Value::from_obj(a.clone()))],
-        None => Vec::new(),
+        // Another closure's alias is unknown here, as in a fresh process (spec 011 FR32).
+        Some(a) if PARSER_ALIAS_TAGS.visible(env, &erased) => {
+            vec![ParserResolution::alias(Value::from_obj(a.clone()))]
+        }
+        _ => Vec::new(),
     }
 }
 
@@ -1349,7 +1352,14 @@ pub fn get_parser_alias_info(
         .unwrap_or_else(default_alias_info))
 }
 
-/// `registerAlias aliasName declName p kind? info`.
+// spec 011 FR32: the module whose initializers registered each parser alias (`registerAlias`), so
+// that an environment resolves only its imports' aliases.
+crate::env::environment::keyed_tags! {
+    static PARSER_ALIAS_TAGS = "parser-alias-modules";
+}
+
+/// `registerAlias aliasName declName p kind? info`, tagged with the module whose initializers
+/// register it (spec 011 FR32).
 pub fn register_alias(
     alias_name: Name,
     decl_name: Name,
@@ -1364,6 +1374,7 @@ pub fn register_alias(
         alias_name.clone(),
         p,
     )?;
+    PARSER_ALIAS_TAGS.note(&alias_name);
     if let Some(k) = kind.get() {
         let r: lean_obj::monad::LeanRef<NameMap<Name>> =
             builtin_ref(crate::lean_globals::lean::parser::extension::PARSER_ALIAS2KIND_REF.get())?;

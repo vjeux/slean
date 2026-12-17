@@ -805,6 +805,27 @@ unsafe def main (args : List String) : IO Unit := do
   IO.println s!\"{← eqns a} {← eqns b}\"
 ";
 
+/// spec 011 FR32: a module whose initializer registers an option (a process-wide registry).
+const OPTION_MODULE: &str = "import Lean.Data.Options
+register_option smoke.opt : Bool := { defValue := false, descr := \"a smoke option\" }
+";
+
+/// spec 011 FR32: a program importing [`OPTION_MODULE`]'s module, then another closure, in one
+/// process: `set_option` of the module's option, known only to its importers.
+const OPTION_MAIN: &str = "import Lean.Elab.Frontend
+open Lean Elab
+unsafe def main (args : List String) : IO Unit := do
+  initSearchPath (args.headD \"\") [args.getD 1 \"\"]
+  let known (env : Environment) : IO Bool := do
+    let (_, msgs) ← Lean.Elab.process \"set_option smoke.opt true in #check 1\" env {}
+    return !msgs.hasErrors
+  enableInitializersExecution
+  let a ← importModules #[{module := `SmokeOpt}, {module := `Lean.Elab.Frontend}] {} (loadExts := true) (leakEnv := true)
+  enableInitializersExecution
+  let b ← importModules #[{module := `Lean.Elab.Frontend}] {} (loadExts := true) (leakEnv := true)
+  IO.println s!\"{← known a} {← known b}\"
+";
+
 /// spec 011 FR31: a `module` importing Lean privately, whose image becomes a base of
 /// [`FLAGGED_IMPORT`]'s modules.
 const PRIVATE_IMPORT: &str = "module
@@ -954,6 +975,25 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             ));
         }
         Ok("the module's equation getter, seen by its importer only".into())
+    });
+    // spec 011 FR32: a keyed registry an initializer fills (the options) as each environment's
+    // imports registered it
+    step(&mut steps, "env: an option of another closure", || {
+        std::fs::write(dir.join("SmokeOpt.lean"), OPTION_MODULE).map_err(|e| e.to_string())?;
+        std::fs::write(dir.join("Opt.lean"), OPTION_MAIN).map_err(|e| e.to_string())?;
+        lean(&["-o", "out/SmokeOpt.olean", "SmokeOpt.lean"])?;
+        let text = lean(&[
+            "--run",
+            "Opt.lean",
+            &sysroot.to_string_lossy(),
+            &out.to_string_lossy(),
+        ])?;
+        if text.trim() != "true false" {
+            return Err(format!(
+                "expected `true false` (the option known to its importer only), got:\n{text}"
+            ));
+        }
+        Ok("the module's option, known to its importer only".into())
     });
     // spec 011 FR32: `importModules` goes through the environment loader: an import again is the
     // process's kept environment

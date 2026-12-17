@@ -1373,7 +1373,9 @@ pub fn option_completion(
             let uri = LString::cast_ref(&kaps[3]);
             let pos = Position::cast_ref(&kaps[4]);
             let completion_info_pos = lean_obj::Nat::cast_ref(&kaps[5]);
-            let decls = crate::data::data::options::get_option_decls().map_err(|e| {
+            // The options the completion's environment knows (spec 011 FR32).
+            let env = m.inner().env();
+            let decls = crate::data::data::options::option_decls(Some(&env)).map_err(|e| {
                 // `liftM` from IO into MetaM: `Exception.error ref (toString e)`.
                 let msg = crate::data::vocab::message::message_of_format(
                     lean_types::init::data::format::basic::Format::text(

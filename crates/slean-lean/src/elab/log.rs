@@ -415,6 +415,10 @@ impl crate::elab::set_option::SetOptionM for CommandM<'_> {
     fn log_warning(&mut self, msg: MessageData) -> Result<(), Exception> {
         log_warning(self, msg)
     }
+    fn get_env(&mut self) -> lean_types::lean::environment::LeanEnvironment {
+        use lean_types::lean::elab::command::StateApi as _;
+        self.with_state(|s| s.env().clone())
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

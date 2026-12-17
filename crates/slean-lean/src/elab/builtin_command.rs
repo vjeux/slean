@@ -3416,7 +3416,8 @@ fn describe_options(
     use lean_types::lean::data::kv_map::{DataValue, DataValueView};
     use lean_types::lean::data::options::{OptionDecl, OptionDeclApi as _, OptionsApi as _};
     // `liftIO`: an IO error becomes an error at the reference.
-    let decls = match crate::data::data::options::get_option_decls() {
+    let env = m.with_state(|s| s.env().clone());
+    let decls = match crate::data::data::options::option_decls(Some(&env)) {
         Ok(d) => d,
         Err(e) => {
             let r = crate::elab::command::get_ref(m)?;

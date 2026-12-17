@@ -236,10 +236,19 @@ pub fn set_option(
 /// strings parsed by their declarations; `weak.` prefixes removed, and an unknown option name an
 /// error unless it was weak.
 pub fn reparse_options(opts: Options) -> Result<Options, IoError> {
+    reparse_options_in(None, opts)
+}
+
+/// [`reparse_options`] knowing the options of `env`, the imported environment, when there is one
+/// (spec 011 FR32: another closure's option is unknown).
+pub fn reparse_options_in(
+    env: Option<&lean_types::lean::environment::LeanEnvironment>,
+    opts: Options,
+) -> Result<Options, IoError> {
     use lean_containers::TreeMapExt;
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
     let mut opts2 = crate::data::data::options::get_empty(Obj::boxed(0));
-    let decls = crate::data::data::options::get_option_decls()?;
+    let decls = crate::data::data::options::option_decls(env)?;
     let decls = TreeMap::<Name, OptionDecl>::cast_ref(&decls);
     let weak = mk_name(&["weak"]);
     let mut entries: Vec<(Name, DataValue)> = Vec::new();
@@ -1722,7 +1731,7 @@ fn process_header_body(
         trace_state = TraceState::mk(0, to_p_array(vec![elem]));
     }
     // now that imports have been loaded, check options again
-    let opts = reparse_options(opts)?;
+    let opts = reparse_options_in(Some(&header_env), opts)?;
     let cmd_state = crate::elab::command::mk_state(header_env.clone(), msg_log, opts);
     let imports: Vec<InfoTree> = crate::elab::quot::args(&crate::elab::quot::arg(stx.raw(), 2))
         .into_iter()

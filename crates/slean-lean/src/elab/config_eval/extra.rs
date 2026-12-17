@@ -79,14 +79,16 @@ pub fn eval_set_options(
             LArray::from_vec(vec![prev_root, comps]),
         )),
     );
-    let decl = crate::data::data::options::get_option_decl(opt_name.clone()).map_err(|e| {
-        use lean_types::init::data::format::basic::{Format, FormatApi};
-        use lean_types::lean::core_m::ContextApi as _;
-        let msg = crate::data::vocab::message::message_of_format(Format::text(
-            slean_init::system::init::system::io_error::to_string(e),
-        ));
-        Exception::error(m.inner().inner().ctx().r#ref().clone(), msg)
-    })?;
+    let env = crate::core::rt::core_m::CoreOps::env(m.inner().inner());
+    let decl =
+        crate::data::data::options::option_decl(Some(&env), opt_name.clone()).map_err(|e| {
+            use lean_types::init::data::format::basic::{Format, FormatApi};
+            use lean_types::lean::core_m::ContextApi as _;
+            let msg = crate::data::vocab::message::message_of_format(Format::text(
+                slean_init::system::init::system::io_error::to_string(e),
+            ));
+            Exception::error(m.inner().inner().ctx().r#ref().clone(), msg)
+        })?;
     crate::elab::info_tree::main::push_info_leaf(
         m,
         Info::of_option_info(OptionInfo::mk(

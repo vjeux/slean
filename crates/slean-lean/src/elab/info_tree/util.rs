@@ -775,7 +775,8 @@ pub fn doc_string_q(m: &mut MetaM<'_>, i: Info) -> Result<LOption<LString>, Exce
             if doc.get().is_some() {
                 return Ok(doc);
             }
-            let decls = lift_io(m, crate::data::data::options::get_option_decls())?;
+            let env = crate::core::rt::core_m::CoreOps::env(m.inner());
+            let decls = lift_io(m, crate::data::data::options::option_decls(Some(&env)))?;
             let decl =
                 crate::data::data::name_map::basic::name_map_find_q(&decls, oi.option_name());
             return Ok(LOption::from_option(decl.get().map(|d| {

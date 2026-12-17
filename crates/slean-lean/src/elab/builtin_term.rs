@@ -57,6 +57,9 @@ impl crate::elab::set_option::SetOptionM for TermM<'_> {
     fn log_warning(&mut self, msg: MessageData) -> Result<()> {
         crate::core::rt::log::log_warning(self, msg)
     }
+    fn get_env(&mut self) -> lean_types::lean::environment::LeanEnvironment {
+        crate::core::rt::core_m::CoreOps::env(self.inner().inner())
+    }
 }
 
 /// `withLCtx lctx localInsts x` at `TermElabM` (`mapMetaM` over `withLocalContextImp`).

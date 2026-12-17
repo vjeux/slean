@@ -172,6 +172,9 @@ impl crate::elab::set_option::SetOptionM for InfoHandle<'_, '_> {
     fn log_warning(&mut self, msg: lean_types::lean::message::MessageData) -> Res<()> {
         crate::core::rt::log::log_warning(self.0, msg)
     }
+    fn get_env(&mut self) -> lean_types::lean::environment::LeanEnvironment {
+        crate::core::rt::core_m::CoreOps::env(core(self.0))
+    }
 }
 
 /// `withInfoContext x mkInfo` at `GrindTacticM`: `x` run as a new child node with header

@@ -11,6 +11,7 @@ use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView, Val
 use lean_types::lean::data::options::{
     Option as LeanOption, OptionApi, OptionDecl, OptionDeclApi, Options, OptionsApi,
 };
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
 
@@ -250,7 +251,14 @@ fn name_string(n: &Name) -> String {
         .as_str()
         .to_owned()
 }
-/// `registerOption name decl`: only during initialization, once per name.
+// spec 011 FR32: the module whose initializers registered each option (`registerOption`), so that
+// an environment knows only its imports' options, as a fresh process importing them does.
+crate::env::environment::keyed_tags! {
+    static OPTION_TAGS = "option-modules";
+}
+
+/// `registerOption name decl`: only during initialization, once per name; tagged with the module
+/// whose initializers register it (spec 011 FR32).
 pub fn register_option(name: Name, decl: OptionDecl) -> Result<Obj, IoError> {
     // `Lean.initializing`: `IO.initializing` or importing (the `initialize`s of imported modules).
     if !crate::data::util::importing_flag::initializing() {
@@ -267,20 +275,47 @@ pub fn register_option(name: Name, decl: OptionDecl) -> Result<Obj, IoError> {
             name_string(&name)
         )));
     }
+    OPTION_TAGS.note(&name);
     let decls = crate::data::data::name_map::basic::name_map_insert(decls, name, decl.into_obj());
     r.set(decls.into_obj());
     Ok(Obj::boxed(0))
 }
-/// `getOptionDecls`.
+/// `getOptionDecls`: every registered option (an `IO` caller has no environment to see them by).
 pub fn get_option_decls() -> Result<Obj, IoError> {
-    Ok(option_decls_ref().get())
+    option_decls(None)
 }
-/// `getOptionDecl name`.
+/// `getOptionDecls` as `env` sees them, when there is one: the builtin options and its imports'
+/// (spec 011 FR32).
+pub fn option_decls(env: Option<&LeanEnvironment>) -> Result<Obj, IoError> {
+    let decls = option_decls_ref().get();
+    let Some(env) = env else {
+        return Ok(decls);
+    };
+    let mut hidden = Vec::new();
+    lean_containers::tree_map::raw::foldl(&decls, (), |(), k, _| {
+        let n = Name::cast_ref(k);
+        if !OPTION_TAGS.visible(env, n) {
+            hidden.push(n.clone());
+        }
+    });
+    let cmp = |a: &Obj, b: &Obj| quick_cmp(Name::cast_ref(a), Name::cast_ref(b));
+    Ok(hidden.into_iter().fold(decls, |m, n| {
+        lean_containers::tree_map::raw::erase(&cmp, m, n.as_obj())
+    }))
+}
+/// `getOptionDecl name`: among every registered option (an `IO` caller has no environment).
 pub fn get_option_decl(name: Name) -> Result<OptionDecl, IoError> {
+    option_decl(None, name)
+}
+/// `getOptionDecl name` as `env` sees the options, when there is one (spec 011 FR32): another
+/// closure's option is unknown, as in a fresh process importing `env`'s modules.
+pub fn option_decl(env: Option<&LeanEnvironment>, name: Name) -> Result<OptionDecl, IoError> {
     let decls = option_decls_ref().get();
     match crate::data::data::name_map::basic::name_map_find_q(&decls, &name).get() {
-        Some(d) => Ok(OptionDecl::cast_ref(d).clone()),
-        None => Err(io_user_error(format!(
+        Some(d) if env.is_none_or(|env| OPTION_TAGS.visible(env, &name)) => {
+            Ok(OptionDecl::cast_ref(d).clone())
+        }
+        _ => Err(io_user_error(format!(
             "Unknown option `{}`",
             name_string(&name)
         ))),
