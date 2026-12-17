@@ -436,11 +436,8 @@ pub unsafe extern "C" fn lean_compacted_region_free(region: lean_obj_arg) -> lea
         // structure (now or later) touches nothing freed. It has no reference count.
         lean_ctor_set(region, 1, lean_box(0));
         lean_dec_ref(region);
-        // spec 011 FR32: a region other reads still hold stays
-        if crate::reader::shared_release(buffer) {
-            slean_olean::archive::forget_region(buffer as usize);
-            release(buffer, size, is_mmap);
-        }
+        slean_olean::archive::forget_region(buffer as usize);
+        release(buffer, size, is_mmap);
         lean_io_result_mk_ok(lean_box(0))
     }
 }
