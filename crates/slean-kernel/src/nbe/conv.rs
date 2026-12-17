@@ -354,12 +354,20 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         {
             return Ok(true);
         }
+        // spec 014 FR38: a side left a projection or a recursor application unreduced by lazy
+        // delta's cheap reduction (FR37) is compared argument by argument before `whnf_core2`
+        // reduces it in full: `dG.1 (coe (dG * dG) x) =?= dG.1 (coe dG (coe dG x))` holds by its
+        // arguments, where reducing `dG.1` computed a 68,177-element array (a CFSG certificate).
+        let stuck = self.reduces_at_head(t_n) || self.reduces_at_head(s_n);
+        if stuck && self.def_eq_app(t_n, s_n)? {
+            return Ok(true);
+        }
         let t_nn = super::dbg_scope!(self, "whnf_core2", self.whnf_core(t_n))?;
         let s_nn = self.whnf_core(s_n)?;
         if t_nn != t_n || s_nn != s_n {
             return self.def_eq_core(t_nn, s_nn);
         }
-        if self.def_eq_app(t_n, s_n)? {
+        if !stuck && self.def_eq_app(t_n, s_n)? {
             return Ok(true);
         }
         if self.eta(t_n, s_n)? || self.eta(s_n, t_n)? {
@@ -689,7 +697,15 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                         let regular = matches!(ht, ReducibilityHints::Regular(_));
                         let key = pair(*t_n, *s_n);
                         if regular && !self.deq_fail.contains_key(&key) {
-                            if self.levels_equiv(lt, ls) && self.def_eq_args(*t_n, *s_n)? {
+                            // On a budget, as on entry (`EARLY_PROBE`; spec 014 FR38): a failing
+                            // comparison of the arguments may cost what unfolding both sides
+                            // does not (`Equiv.trans (dG * dG) dG =?= Equiv.trans dG (dG * dG)`
+                            // computed `dG`, a 68,177-element array, to tell `dG` from `dG * dG`,
+                            // for over 5 minutes and 120 GiB, a CFSG certificate).
+                            let (t0, s0) = (*t_n, *s_n);
+                            if self.levels_equiv(lt, ls)
+                                && self.probe(EARLY_PROBE, |k| k.def_eq_args(t0, s0))? == Some(true)
+                            {
                                 return Ok(Status::Equal);
                             }
                             self.deq_fail.insert(key, ());
@@ -963,6 +979,23 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.strip_pis(ty, nargs).is_some_and(|s| {
             matches!(self.ex(s).view(), ExprView::Sort(l) if matches!(self.st.level_view(l), LevelView::Zero))
         })
+    }
+
+    /// Whether `v` is an application of a projection or of a recursor or quotient constant: what
+    /// `whnf_core` reduces past its head, and `whnf_core_cheap` may leave (spec 014 FR38).
+    fn reduces_at_head(&self, v: V) -> bool {
+        let (h, k) = self.head(v);
+        match self.tag(h) {
+            Tag::Proj => k > 0,
+            Tag::Const => {
+                k > 0
+                    && matches!(
+                        self.decl(NameId(self.node(h).a)),
+                        Some(ConstantInfo::Rec(_) | ConstantInfo::Quot(_))
+                    )
+            }
+            _ => false,
+        }
     }
 
     /// `is_def_eq_app`: same head and pairwise equal arguments.
