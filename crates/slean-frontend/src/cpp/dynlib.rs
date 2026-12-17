@@ -118,26 +118,6 @@ fn own_library_package(file: &str) -> Option<String> {
     (!package.is_empty()).then(|| package.to_string())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::own_library_package;
-
-    /// spec 035 FR10: a stock library name stands for the package its plugin initializer names.
-    #[test]
-    fn stock_library_names_stand_for_their_package() {
-        assert_eq!(
-            own_library_package("/t/lib/lean/libLake_shared.so").as_deref(),
-            Some("Lake")
-        );
-        assert_eq!(
-            own_library_package("libInit_shared.dylib").as_deref(),
-            Some("Init")
-        );
-        assert_eq!(own_library_package("/t/lib/lean/libleanshared.so"), None);
-        assert_eq!(own_library_package("libleanshared_1.so"), None);
-    }
-}
-
 /// `Dynlib.load : System.FilePath → IO Dynlib`: `path` borrowed. spec 035 FR10: slean's own
 /// `libleanshared` (the toolchain's `lib/lean/libLake_shared.so` and Lean's other shared libraries
 /// are names of it) is this process: a second slean, with a runtime of its own, is never loaded;
@@ -233,5 +213,25 @@ pub unsafe extern "C" fn lean_dynlib_symbol_run_as_init(
         let init_fn: unsafe extern "C" fn(u8) -> *mut lean_object =
             std::mem::transmute(lean_get_external_data(sym));
         init_fn(1)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::own_library_package;
+
+    /// spec 035 FR10: a stock library name stands for the package its plugin initializer names.
+    #[test]
+    fn stock_library_names_stand_for_their_package() {
+        assert_eq!(
+            own_library_package("/t/lib/lean/libLake_shared.so").as_deref(),
+            Some("Lake")
+        );
+        assert_eq!(
+            own_library_package("libInit_shared.dylib").as_deref(),
+            Some("Init")
+        );
+        assert_eq!(own_library_package("/t/lib/lean/libleanshared.so"), None);
+        assert_eq!(own_library_package("libleanshared_1.so"), None);
     }
 }
