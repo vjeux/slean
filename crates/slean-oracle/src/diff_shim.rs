@@ -107,10 +107,21 @@ fn real_diff(args: &[OsString], stdin: Option<Vec<u8>>) -> i32 {
     cmd.args(args);
     match stdin {
         None => {
-            use std::os::unix::process::CommandExt;
-            let e = cmd.exec();
-            eprintln!("slean-oracle diff: {e}");
-            2
+            #[cfg(unix)]
+            {
+                use std::os::unix::process::CommandExt;
+                let e = cmd.exec();
+                eprintln!("slean-oracle diff: {e}");
+                2
+            }
+            #[cfg(not(unix))]
+            match cmd.status() {
+                Ok(s) => s.code().unwrap_or(2),
+                Err(e) => {
+                    eprintln!("slean-oracle diff: {e}");
+                    2
+                }
+            }
         }
         Some(input) => {
             cmd.stdin(std::process::Stdio::piped());

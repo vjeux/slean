@@ -121,8 +121,10 @@ jobs:
         name: Install LLVM-MinGW UCRT & zstd
         shell: pwsh
         run: |
-          $bin = (cargo xtask release llvm-mingw --out "$env:RUNNER_TEMP\llvm-mingw" | Select-Object -Last 1).Trim()
-          if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$bin\clang.exe")) { throw "release llvm-mingw failed: $bin" }
+          $lines = @(cargo xtask release llvm-mingw --out "$env:RUNNER_TEMP\llvm-mingw")
+          if ($LASTEXITCODE -ne 0) { throw "release llvm-mingw failed (exit $LASTEXITCODE)" }
+          $bin = ($lines | Select-Object -Last 1).Trim()
+          if (-not $bin -or -not (Test-Path "$bin\clang.exe")) { throw "release llvm-mingw produced no clang.exe: $bin" }
           "$bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           "CC_x86_64_pc_windows_gnullvm=$bin\clang.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "CXX_x86_64_pc_windows_gnullvm=$bin\clang++.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
