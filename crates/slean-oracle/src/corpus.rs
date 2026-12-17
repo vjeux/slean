@@ -914,8 +914,14 @@ struct ScriptRun {
 
 /// The extensions of the build outputs compared byte for byte (the .olean bytes
 /// the writer produces are part of the results bar).
-const ARTIFACT_EXTENSIONS: &[&str] =
-    &[".olean", ".olean.server", ".olean.private", ".ilean", ".ir"];
+const ARTIFACT_EXTENSIONS: &[&str] = &[
+    ".olean",
+    ".olean.server",
+    ".olean.private",
+    ".ilean",
+    ".ir",
+    ".ir.sig",
+];
 
 /// The names of the two sides' script trees (`runs/<corpus>/<name>`): the same length, so that
 /// the slean side's build outputs can be compared with its tree's path replaced by the
@@ -1007,7 +1013,7 @@ fn collect_artifacts_with(
                     replace_bytes(&mut bytes, from, to);
                 }
                 let hex = crate::hash::bytes(&bytes).hex();
-                if crate::olean_store::module_of(key).is_some() {
+                if crate::olean_store::module_of(key).is_some() || crate::olean_store::is_ir(key) {
                     crate::olean_store::put(&hex, &bytes);
                 }
                 hex
@@ -1062,7 +1068,9 @@ fn replace_bytes(bytes: &mut [u8], from: &[u8], to: &[u8]) {
 
 /// The differences between two sides' build outputs, one line per file (none: identical). An
 /// `.olean` part whose bytes differ is no difference when its module is the reference's (spec 001
-/// DEC-8, spec 040 FR58: `slean_olean::equiv`); `.ilean`, `.ir` and the rest compare byte for byte.
+/// DEC-8, spec 040 FR58: `slean_olean::equiv`), nor an `.ir` whose module's IR is the reference's up to the
+/// renumbering of Lean's name generator (spec 001 DEC-9: `crate::ir_equiv`); `.ilean` and the rest
+/// compare byte for byte.
 pub fn artifact_differences(
     reference: &BTreeMap<String, String>,
     slean: &BTreeMap<String, String>,
@@ -1115,7 +1123,13 @@ pub fn artifact_differences_with(
                         "{p}: bytes differ, and the module is not the reference's: {why}"
                     )),
                     Some(Verdict::Unknown) => out.push(format!("{p}: bytes differ {NOT_COMPARED}")),
-                    None => out.push(format!("{p}: bytes differ")),
+                    None => match store.and_then(|st| ir_verdict(reference, slean, p, st)) {
+                        Some(Ok(())) => {}
+                        Some(Err(why)) => out.push(format!(
+                            "{p}: bytes differ, and the module's IR is not the reference's: {why}"
+                        )),
+                        None => out.push(format!("{p}: bytes differ")),
+                    },
                 }
             }
             _ => {}
@@ -1125,6 +1139,33 @@ pub fn artifact_differences_with(
         out.push(format!("{p}: written by slean only"));
     }
     out
+}
+
+/// spec 001 DEC-9: an `.ir` output whose bytes differ, its module's IR compared up to the
+/// renumbering of Lean's name generator (`crate::ir_equiv`), both sides' `.ir` and `.ir.sig` read
+/// from `store`; `None` for any other output, or when a side's files were not kept.
+fn ir_verdict(
+    reference: &BTreeMap<String, String>,
+    slean: &BTreeMap<String, String>,
+    path: &str,
+    store: &Path,
+) -> Option<Result<(), String>> {
+    if !path.ends_with(".ir") {
+        return None;
+    }
+    let sig = format!("{path}.sig");
+    let kept = |side: &BTreeMap<String, String>| -> Option<[PathBuf; 2]> {
+        Some([
+            crate::olean_store::get(store, side.get(&sig)?)?,
+            crate::olean_store::get(store, side.get(path)?)?,
+        ])
+    };
+    let (r, s) = (kept(reference)?, kept(slean)?);
+    let read = |files: [PathBuf; 2]| -> Result<slean_ir::load::ModuleIr, String> {
+        let img = slean_olean::image::Image::open_chain(&files).map_err(|e| e.to_string())?;
+        slean_ir::load::decode_module(&img).map_err(|e| e.to_string())
+    };
+    Some(read(r).and_then(|a| crate::ir_equiv::equivalent(&a, &read(s)?)))
 }
 
 /// The reason given on the first line that holds `slean: unsupported:` (anywhere in the line:
@@ -1331,17 +1372,17 @@ pub fn slean_toolchain(ctx: &Ctx, sl: &Slean) -> Result<PathBuf, String> {
 pub const TEST_BIN_LAYOUT: u64 = 2;
 
 /// The version of how script items run and what a run records: bump it whenever that changes,
-/// so cached results of the old way are never reused (spec 004 FR4). 11: slean's linked lake runs as a
+/// so cached results of the old way are never reused (spec 004 FR4). 12: a module's `.ir.sig` is recorded and its `.ir` and `.ir.sig` kept, to compare its IR up to the renumbering (spec 001 DEC-9). 11: slean's linked lake runs as a
 /// link (perf-daemon, Dec 12). 10: both sides padded to
 /// slean::ENV_SLOTS variables. 9: the trees moved to
 /// side-ref/side-sln (build outputs embed their path).
-pub const SCRIPT_KEY_VERSION: u64 = 11;
+pub const SCRIPT_KEY_VERSION: u64 = 12;
 
-/// The same for command items. 6: slean's linked lake runs as a link. 5: padded to
+/// The same for command items. 7: as script items' 12. 6: slean's linked lake runs as a link. 5: padded to
 /// slean::ENV_SLOTS variables. 4: build outputs of
 /// commands run in a copy are recorded, and
 /// the key starts with the harness key.
-pub const CMD_KEY_VERSION: u64 = 6;
+pub const CMD_KEY_VERSION: u64 = 7;
 
 /// The start of a result's key: its kind, the harness version, and the side's identity (the
 /// toolchain, and for slean every variable of its environment: `Slean::with_env`).
@@ -2927,8 +2968,8 @@ mod tests {
     }
 
     /// spec 040 FR52: a module's native `.slean` counts as the build outputs it holds (each part
-    /// compared as the file the reference writes; `.ir.sig`, which the reference's outputs aren't
-    /// compared on, left out), never as a `.slean` of its own; an unreadable one shows (positive
+    /// compared as the file the reference writes, `.ir.sig` included: an `.ir` is decoded with its
+    /// signatures, spec 001 DEC-9), never as a `.slean` of its own; an unreadable one shows (positive
     /// control: plain files are collected as before).
     #[test]
     fn native_slean_files_count_as_their_parts() {
@@ -2958,6 +2999,7 @@ mod tests {
             [
                 "lib/lean/A/B.ilean",
                 "lib/lean/A/B.ir",
+                "lib/lean/A/B.ir.sig",
                 "lib/lean/A/B.olean",
                 "lib/lean/A/B.olean.server",
                 "lib/lean/A/C.slean"

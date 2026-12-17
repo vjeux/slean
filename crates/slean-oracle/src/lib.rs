@@ -23,6 +23,7 @@ pub mod export;
 pub mod fetch;
 pub mod gate;
 pub mod hash;
+pub mod ir_equiv;
 pub mod lister;
 pub mod machine;
 pub mod modules;

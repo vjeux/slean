@@ -1595,6 +1595,7 @@ dependencies = [
  "sha2",
  "signal-hook",
  "slean-db",
+ "slean-ir",
  "slean-olean",
  "toml",
  "wait4",

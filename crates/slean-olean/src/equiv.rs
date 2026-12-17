@@ -8,7 +8,7 @@
 use crate::error::{Result, corrupt};
 use crate::image::{Image, Ptr};
 use crate::module::ModuleData;
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 /// `ConstantInfo.thmInfo`'s constructor index (src/Lean/Declaration.lean).
 const THM_INFO: u8 = 2;
@@ -156,7 +156,7 @@ pub fn equivalent(reference: &Image, slean: &Image) -> Result<Equivalence> {
         }
         let ext = reference.name_string(nx)?;
         if UNIQ_RENAMED.contains(&ext.as_str()) {
-            if !same_up_to_uniq(reference, slean, ex, ey)? {
+            if !same_up_to_uniq(reference, slean, ex, ey, ext != UNIQ_RENAMED[2])? {
                 return Err(differ(format!("the entries of {ext}")));
             }
             out.uniq_renamed.push(ext);
@@ -202,7 +202,7 @@ fn fewer_axioms(cmp: &mut Cmp<'_>, ex: Ptr, ey: Ptr, out: &mut Equivalence) -> R
 /// spec 001 DEC-9: [`UNIQ_RENAMED`]'s entries, the reference's and slean's, compared one by one, each up to
 /// its own consistent renaming of `_uniq.<N>` names (a renaming merging two names or splitting one
 /// is no renaming: the entries differ).
-fn same_up_to_uniq(a: &Image, b: &Image, ex: Ptr, ey: Ptr) -> Result<bool> {
+fn same_up_to_uniq(a: &Image, b: &Image, ex: Ptr, ey: Ptr, lcnf: bool) -> Result<bool> {
     let xs: Vec<Ptr> = a.array(ex)?.collect();
     let ys: Vec<Ptr> = b.array(ey)?.collect();
     if xs.len() != ys.len() {
@@ -215,11 +215,414 @@ fn same_up_to_uniq(a: &Image, b: &Image, ex: Ptr, ey: Ptr) -> Result<bool> {
             equal: FxHashSet::default(),
             uniq: Some(Uniq::default()),
         };
-        if !cmp.same(x, y)? {
+        let same = if lcnf {
+            Lcnf {
+                cmp: &mut cmp,
+                orders: [FxHashMap::default(), FxHashMap::default()],
+            }
+            .decl(x, y)?
+        } else {
+            cmp.same(x, y)?
+        };
+        if !same {
             return Ok(false);
         }
     }
     Ok(true)
+}
+
+/// spec 001 DEC-9: two compiled declarations (`Lean.Compiler.LCNF.Decl`, Lean v4.36.0's object
+/// layouts: `Code`, `FunDecl`, `Cases`, `Alt`) compared up to their `_uniq` renaming and, for each
+/// join point, the order of its parameters: Lean's compiler orders a join point's parameters by its
+/// free variables' names, hash first, so a renaming reorders them (and its jumps' arguments). Each
+/// side's join point parameters are taken in the order its body first reads them (unread ones last,
+/// in their order); everything else, a declaration's own parameters and a local function's
+/// included, compares in its exact order.
+struct Lcnf<'c, 'a> {
+    cmp: &'c mut Cmp<'a>,
+    /// Each side's join points' parameter orders, by the join point's `_uniq` name.
+    orders: [FxHashMap<Vec<u64>, Vec<usize>>; 2],
+}
+
+/// `Code`'s constructors (src/Lean/Compiler/LCNF/Basic.lean).
+const CODE_LET: u8 = 0;
+const CODE_FUN: u8 = 1;
+const CODE_JP: u8 = 2;
+const CODE_JMP: u8 = 3;
+const CODE_CASES: u8 = 4;
+const CODE_RETURN: u8 = 5;
+
+impl<'a> Lcnf<'_, 'a> {
+    fn img(&self, side: usize) -> &'a Image {
+        if side == 0 { self.cmp.a } else { self.cmp.b }
+    }
+
+    /// A `Decl`: `toSignature` (its own parameters in their order), `value`, `inlineAttr?`, and its
+    /// scalars, `value`'s code compared as code.
+    fn decl(&mut self, x: Ptr, y: Ptr) -> Result<bool> {
+        let (ox, oy) = (self.cmp.a.obj(x)?, self.cmp.b.obj(y)?);
+        if !ox.is_ctor() || !oy.is_ctor() || ox.num_objs() != 3 || oy.num_objs() != 3 {
+            return self.cmp.same(x, y);
+        }
+        if ox.tag() != oy.tag() || ox.scalars() != oy.scalars() {
+            return Ok(false);
+        }
+        if !self.cmp.same(ox.field(0)?, oy.field(0)?)?
+            || !self.cmp.same(ox.field(2)?, oy.field(2)?)?
+        {
+            return Ok(false);
+        }
+        // `DeclValue.code code` (constructor 0), else compared as it is.
+        let (vx, vy) = (ox.field(1)?, oy.field(1)?);
+        let (dx, dy) = (self.cmp.a.obj(vx)?, self.cmp.b.obj(vy)?);
+        if dx.is_ctor()
+            && dy.is_ctor()
+            && dx.tag() == 0
+            && dy.tag() == 0
+            && dx.num_objs() == 1
+            && dy.num_objs() == 1
+        {
+            return self.code(dx.field(0)?, dy.field(0)?);
+        }
+        self.cmp.same(vx, vy)
+    }
+
+    /// The `_uniq` name of a join point's or parameter's `fvarId` (field 0 of a `FunDecl` or `Param`).
+    fn binder(&self, side: usize, p: Ptr) -> Result<Option<Vec<u64>>> {
+        let img = self.img(side);
+        let o = img.obj(p)?;
+        if !o.is_ctor() || o.num_objs() == 0 {
+            return Ok(None);
+        }
+        uniq_number(img, o.field(0)?)
+    }
+
+    fn code(&mut self, x: Ptr, y: Ptr) -> Result<bool> {
+        // A `let`, `fun` or `jp`'s continuation is the next turn of the loop, not a call: code is
+        // long chains of them.
+        let (mut x, mut y) = (x, y);
+        loop {
+            if x.is_scalar() || y.is_scalar() {
+                return self.cmp.same(x, y);
+            }
+            let (a, b) = (self.cmp.a, self.cmp.b);
+            let (ox, oy) = (a.obj(x)?, b.obj(y)?);
+            if !ox.is_ctor()
+                || !oy.is_ctor()
+                || ox.tag() != oy.tag()
+                || ox.num_objs() != oy.num_objs()
+                || ox.scalars() != oy.scalars()
+            {
+                return Ok(false);
+            }
+            match ox.tag() {
+                CODE_LET => {
+                    if !self.cmp.same(ox.field(0)?, oy.field(0)?)? {
+                        return Ok(false);
+                    }
+                }
+                CODE_FUN | CODE_JP => {
+                    if !self.fun_decl(ox.field(0)?, oy.field(0)?, ox.tag() == CODE_JP)? {
+                        return Ok(false);
+                    }
+                }
+                _ => return self.code_end(x, y),
+            }
+            (x, y) = (ox.field(1)?, oy.field(1)?);
+        }
+    }
+
+    /// Code that ends a chain: a jump, a `cases`, or anything else compared as it is.
+    fn code_end(&mut self, x: Ptr, y: Ptr) -> Result<bool> {
+        let (a, b) = (self.cmp.a, self.cmp.b);
+        let (ox, oy) = (a.obj(x)?, b.obj(y)?);
+        match ox.tag() {
+            CODE_JMP => {
+                if !self.cmp.same(ox.field(0)?, oy.field(0)?)? {
+                    return Ok(false);
+                }
+                let (ax, ay) = (
+                    self.cmp.a.array(ox.field(1)?)?.collect::<Vec<_>>(),
+                    self.cmp.b.array(oy.field(1)?)?.collect::<Vec<_>>(),
+                );
+                if ax.len() != ay.len() {
+                    return Ok(false);
+                }
+                let (px, py) = (
+                    self.order_of(0, ox.field(0)?, ax.len())?,
+                    self.order_of(1, oy.field(0)?, ay.len())?,
+                );
+                for (i, j) in px.into_iter().zip(py) {
+                    if !self.cmp.same(ax[i], ay[j])? {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            }
+            CODE_CASES => {
+                // `Cases.mk typeName resultType discr alts`; each `Alt`'s code compared as code.
+                let (cx, cy) = (self.cmp.a.obj(ox.field(0)?)?, self.cmp.b.obj(oy.field(0)?)?);
+                if !cx.is_ctor() || !cy.is_ctor() || cx.num_objs() != 4 || cy.num_objs() != 4 {
+                    return self.cmp.same(x, y);
+                }
+                for k in 0..3 {
+                    if !self.cmp.same(cx.field(k)?, cy.field(k)?)? {
+                        return Ok(false);
+                    }
+                }
+                let (ax, ay) = (
+                    self.cmp.a.array(cx.field(3)?)?.collect::<Vec<_>>(),
+                    self.cmp.b.array(cy.field(3)?)?.collect::<Vec<_>>(),
+                );
+                if ax.len() != ay.len() {
+                    return Ok(false);
+                }
+                for (&p, &q) in ax.iter().zip(&ay) {
+                    let (op, oq) = (self.cmp.a.obj(p)?, self.cmp.b.obj(q)?);
+                    if !op.is_ctor()
+                        || !oq.is_ctor()
+                        || op.tag() != oq.tag()
+                        || op.num_objs() != oq.num_objs()
+                        || op.num_objs() == 0
+                    {
+                        return Ok(false);
+                    }
+                    // The code is an alternative's last field (`alt ctorName params code`, `default code`).
+                    let last = op.num_objs() - 1;
+                    for k in 0..last {
+                        if !self.cmp.same(op.field(k)?, oq.field(k)?)? {
+                            return Ok(false);
+                        }
+                    }
+                    if !self.code(op.field(last)?, oq.field(last)?)? {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            }
+            _ => self.cmp.same(x, y),
+        }
+    }
+
+    /// A `FunDecl` (`mk fvarId binderName params type value`): a join point's parameters in the
+    /// order its body reads them (recorded for its jumps), a local function's in their order.
+    fn fun_decl(&mut self, x: Ptr, y: Ptr, jp: bool) -> Result<bool> {
+        let (ox, oy) = (self.cmp.a.obj(x)?, self.cmp.b.obj(y)?);
+        if !ox.is_ctor() || !oy.is_ctor() || ox.num_objs() != 5 || oy.num_objs() != 5 {
+            return self.cmp.same(x, y);
+        }
+        let (px, py) = (
+            self.cmp.a.array(ox.field(2)?)?.collect::<Vec<_>>(),
+            self.cmp.b.array(oy.field(2)?)?.collect::<Vec<_>>(),
+        );
+        if px.len() != py.len() {
+            return Ok(false);
+        }
+        let (order_x, order_y) = if jp {
+            let order_x = self.param_order(0, &px, ox.field(4)?)?;
+            let order_y = self.param_order(1, &py, oy.field(4)?)?;
+            if let Some(k) = uniq_number(self.cmp.a, ox.field(0)?)? {
+                self.orders[0].insert(k, order_x.clone());
+            }
+            if let Some(k) = uniq_number(self.cmp.b, oy.field(0)?)? {
+                self.orders[1].insert(k, order_y.clone());
+            }
+            (order_x, order_y)
+        } else {
+            ((0..px.len()).collect(), (0..py.len()).collect())
+        };
+        for k in [0, 1] {
+            if !self.cmp.same(ox.field(k)?, oy.field(k)?)? {
+                return Ok(false);
+            }
+        }
+        let same_type = if jp {
+            self.arrow(ox.field(3)?, oy.field(3)?, &order_x, &order_y)?
+        } else {
+            self.cmp.same(ox.field(3)?, oy.field(3)?)?
+        };
+        if !same_type {
+            return Ok(false);
+        }
+        if jp {
+            // A join point's parameters are named by position (`_y.3`, `_y.4`, …, as the compiler
+            // made them): the names compared in their order, each parameter's variable, type and
+            // borrow flag in the order taken.
+            for (&p, &q) in px.iter().zip(&py) {
+                if !self
+                    .cmp
+                    .same(self.cmp.a.obj(p)?.field(1)?, self.cmp.b.obj(q)?.field(1)?)?
+                {
+                    return Ok(false);
+                }
+            }
+            for (i, j) in order_x.into_iter().zip(order_y) {
+                let (op, oq) = (self.cmp.a.obj(px[i])?, self.cmp.b.obj(py[j])?);
+                if op.num_objs() != 3 || oq.num_objs() != 3 || op.scalars() != oq.scalars() {
+                    return Ok(false);
+                }
+                for k in [0, 2] {
+                    if !self.cmp.same(op.field(k)?, oq.field(k)?)? {
+                        return Ok(false);
+                    }
+                }
+            }
+        } else {
+            for (&p, &q) in px.iter().zip(&py) {
+                if !self.cmp.same(p, q)? {
+                    return Ok(false);
+                }
+            }
+        }
+        self.code(ox.field(4)?, oy.field(4)?)
+    }
+
+    /// A join point's type, an arrow over its parameters in their order (`Expr.forallE`,
+    /// constructor 7: `binderName binderType body`): its domains compared in the order taken for
+    /// the parameters, then its result; not such an arrow, compared as it is.
+    fn arrow(&mut self, tx: Ptr, ty: Ptr, order_x: &[usize], order_y: &[usize]) -> Result<bool> {
+        const FORALL: u8 = 7;
+        let peel = |img: &Image, mut t: Ptr, n: usize| -> Result<Option<(Vec<Ptr>, Ptr)>> {
+            let mut domains = Vec::with_capacity(n);
+            for _ in 0..n {
+                if t.is_scalar() || img.part_of(t.0).is_none() {
+                    return Ok(None);
+                }
+                let o = img.obj(t)?;
+                if !o.is_ctor() || o.tag() != FORALL || o.num_objs() != 3 {
+                    return Ok(None);
+                }
+                domains.push(o.field(1)?);
+                t = o.field(2)?;
+            }
+            Ok(Some((domains, t)))
+        };
+        let (a, b) = (self.cmp.a, self.cmp.b);
+        let (Some((dx, rx)), Some((dy, ry))) =
+            (peel(a, tx, order_x.len())?, peel(b, ty, order_y.len())?)
+        else {
+            return self.cmp.same(tx, ty);
+        };
+        for (&i, &j) in order_x.iter().zip(order_y) {
+            if !self.cmp.same(dx[i], dy[j])? {
+                return Ok(false);
+            }
+        }
+        self.cmp.same(rx, ry)
+    }
+
+    /// A jump's argument order on `side`: its join point's parameter order (none recorded: as they
+    /// are).
+    fn order_of(&self, side: usize, fvar: Ptr, n: usize) -> Result<Vec<usize>> {
+        Ok(uniq_number(self.img(side), fvar)?
+            .and_then(|k| self.orders[side].get(&k).cloned())
+            .filter(|o| o.len() == n)
+            .unwrap_or_else(|| (0..n).collect()))
+    }
+
+    /// A join point's parameters (`Param`s: `fvarId` first) in the order `body` first reads them,
+    /// unread ones last in their order.
+    fn param_order(&mut self, side: usize, params: &[Ptr], body: Ptr) -> Result<Vec<usize>> {
+        let mut names = Vec::with_capacity(params.len());
+        for &p in params {
+            names.push(self.binder(side, p)?);
+        }
+        let mut reads = Vec::new();
+        self.reads(side, body, &mut reads)?;
+        let mut order: Vec<usize> = Vec::new();
+        for r in &reads {
+            if let Some(i) = names.iter().position(|n| n.as_ref() == Some(r))
+                && !order.contains(&i)
+            {
+                order.push(i);
+            }
+        }
+        let unread: Vec<usize> = (0..params.len()).filter(|i| !order.contains(i)).collect();
+        order.extend(unread);
+        Ok(order)
+    }
+
+    /// The `_uniq` names `code` reads on `side`, in order (a jump's arguments in its join point's
+    /// order, a nested join point's order recorded on the way).
+    fn reads(&mut self, side: usize, code: Ptr, out: &mut Vec<Vec<u64>>) -> Result<()> {
+        let img = self.img(side);
+        let mut code = code;
+        loop {
+            if code.is_scalar() {
+                return Ok(());
+            }
+            let o = img.obj(code)?;
+            if !o.is_ctor() {
+                return self.reads_any(side, code, out);
+            }
+            match (o.tag(), o.num_objs()) {
+                (CODE_LET, 2) => {
+                    // `LetDecl` (`fvarId binderName type value`): what its type and value read.
+                    let d = img.obj(o.field(0)?)?;
+                    for k in 2..d.num_objs() {
+                        self.reads_any(side, d.field(k)?, out)?;
+                    }
+                }
+                (CODE_FUN | CODE_JP, 2) => {
+                    let d = img.obj(o.field(0)?)?;
+                    if d.num_objs() == 5 {
+                        if o.tag() == CODE_JP {
+                            let params: Vec<Ptr> = img.array(d.field(2)?)?.collect();
+                            let order = self.param_order(side, &params, d.field(4)?)?;
+                            if let Some(k) = uniq_number(img, d.field(0)?)? {
+                                self.orders[side].insert(k, order);
+                            }
+                        }
+                        self.reads(side, d.field(4)?, out)?;
+                    }
+                }
+                (CODE_JMP, 2) => {
+                    let args: Vec<Ptr> = img.array(o.field(1)?)?.collect();
+                    for i in self.order_of(side, o.field(0)?, args.len())? {
+                        self.reads_any(side, args[i], out)?;
+                    }
+                    return Ok(());
+                }
+                (CODE_CASES, 1) => {
+                    let c = img.obj(o.field(0)?)?;
+                    if c.num_objs() != 4 {
+                        return self.reads_any(side, code, out);
+                    }
+                    self.reads_any(side, c.field(2)?, out)?;
+                    let alts: Vec<Ptr> = img.array(c.field(3)?)?.collect();
+                    for a in alts {
+                        let oa = img.obj(a)?;
+                        if oa.num_objs() > 0 {
+                            self.reads(side, oa.field(oa.num_objs() - 1)?, out)?;
+                        }
+                    }
+                    return Ok(());
+                }
+                (CODE_RETURN, 1) => return self.reads_any(side, o.field(0)?, out),
+                _ => return self.reads_any(side, code, out),
+            }
+            code = o.field(1)?;
+        }
+    }
+
+    /// The `_uniq` names under `p` on `side`, depth first.
+    fn reads_any(&self, side: usize, p: Ptr, out: &mut Vec<Vec<u64>>) -> Result<()> {
+        let img = self.img(side);
+        let mut todo = vec![p];
+        while let Some(q) = todo.pop() {
+            if q.is_scalar() || img.part_of(q.0).is_none() {
+                continue;
+            }
+            if let Some(k) = uniq_number(img, q)? {
+                out.push(k);
+                continue;
+            }
+            let mut children = img.obj(q)?.children();
+            children.reverse();
+            todo.extend(children);
+        }
+        Ok(())
+    }
 }
 
 /// The numbers of the name `_uniq.<N>` (or `_uniq.<N>.<M>…`, a child generator's: LCNF's fresh
@@ -460,6 +863,124 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(err.contains(&format!("the entries of {ext}")), "{err}");
+    }
+
+    /// The ctor objects reachable from `p` in `img`.
+    fn reachable(img: &Image, p: Ptr) -> Vec<Ptr> {
+        let (mut todo, mut seen, mut out) = (vec![p], FxHashSet::default(), Vec::new());
+        while let Some(q) = todo.pop() {
+            if q.is_scalar() || img.part_of(q.0).is_none() || !seen.insert(q.0) {
+                continue;
+            }
+            let o = img.obj(q).unwrap();
+            if o.is_ctor() {
+                out.push(q);
+            }
+            todo.extend(o.children());
+        }
+        out
+    }
+
+    /// `pick`'s join point (Uniq.lean.txt) in each LCNF entry of `img`, its first two parameters'
+    /// roles swapped as a renumbering does: their variables, types and borrow flags exchanged
+    /// (names stay by position), its arrow type's first two domains exchanged, and every jump to
+    /// it passing its first two arguments the other way round; with `only_jumps`, the jumps alone.
+    fn jp_swapped(img: &Image, only_jumps: bool) -> Image {
+        let part = &img.parts()[0];
+        let mut bytes = part.bytes().to_vec();
+        let at = |p: Ptr| (p.0 - part.base()) as usize;
+        let mut done = FxHashSet::default();
+        let mut swap = |bytes: &mut Vec<u8>, x: usize, y: usize, n: usize| {
+            if done.insert((x, y)) {
+                for k in 0..n {
+                    bytes.swap(x + k, y + k);
+                }
+            }
+        };
+        let m = ModuleData::read(img, img.root()).unwrap();
+        let mut found = 0;
+        for &(n, e) in &m.entries {
+            if !img
+                .name_string(n)
+                .unwrap()
+                .starts_with("Lean.Compiler.LCNF.")
+                || img.name_string(n).unwrap().ends_with("SigExt")
+            {
+                continue;
+            }
+            for d in img.array(e).unwrap() {
+                let sig = img.obj(img.obj(d).unwrap().field(0).unwrap()).unwrap();
+                if img.name_string(sig.field(0).unwrap()).unwrap() != "pick" {
+                    continue;
+                }
+                let objs = reachable(img, d);
+                let jp = objs
+                    .iter()
+                    .map(|&p| img.obj(p).unwrap())
+                    .find(|o| {
+                        o.tag() == CODE_JP
+                            && o.num_objs() == 2
+                            && img
+                                .obj(o.field(0).unwrap())
+                                .is_ok_and(|f| f.is_ctor() && f.num_objs() == 5)
+                    })
+                    .expect("pick's join point");
+                let fd = img.obj(jp.field(0).unwrap()).unwrap();
+                let key = uniq_number(img, fd.field(0).unwrap()).unwrap().unwrap();
+                let ps: Vec<Ptr> = img.array(fd.field(2).unwrap()).unwrap().collect();
+                assert!(ps.len() >= 2);
+                found += 1;
+                if !only_jumps {
+                    let (p0, p1) = (at(ps[0]), at(ps[1]));
+                    swap(&mut bytes, p0 + 8, p1 + 8, 8); // fvarId
+                    swap(&mut bytes, p0 + 24, p1 + 24, 8); // type
+                    swap(&mut bytes, p0 + 32, p1 + 32, 8); // borrow and padding
+                    let f0 = img.obj(fd.field(3).unwrap()).unwrap();
+                    let f1 = img.obj(f0.field(2).unwrap()).unwrap();
+                    assert_eq!((f0.tag(), f1.tag()), (7, 7), "an arrow");
+                    swap(
+                        &mut bytes,
+                        at(fd.field(3).unwrap()) + 16,
+                        at(f0.field(2).unwrap()) + 16,
+                        8,
+                    );
+                    let _ = f1;
+                }
+                for &p in &objs {
+                    let o = img.obj(p).unwrap();
+                    if o.tag() == CODE_JMP
+                        && o.num_objs() == 2
+                        && uniq_number(img, o.field(0).unwrap()).unwrap().as_ref() == Some(&key)
+                    {
+                        let args = at(o.field(1).unwrap());
+                        swap(&mut bytes, args + 24, args + 32, 8);
+                    }
+                }
+            }
+        }
+        assert!(found >= 2, "pick in baseExt and monoExt");
+        Image::from_parts(vec![
+            crate::image::Part::from_vec(PathBuf::from("swapped.olean"), bytes).unwrap(),
+        ])
+        .unwrap()
+    }
+
+    /// spec 001 DEC-9: a join point whose parameters' roles are permuted (as Lean orders them by
+    /// their free variables' names, hash first, so that a renumbering reorders them), with its
+    /// type's domains and its jumps' arguments to match, is the same compiled declaration; the
+    /// jumps' arguments alone permuted are not (positive control).
+    #[test]
+    fn join_points_compare_up_to_their_parameters_order() {
+        let stock = open("uniq.olean");
+        let e = equivalent(&stock, &jp_swapped(&stock, false)).unwrap();
+        assert!(
+            e.uniq_renamed.iter().any(|x| x.ends_with("monoExt")),
+            "{e:?}"
+        );
+        let err = equivalent(&stock, &jp_swapped(&stock, true))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("the entries of Lean.Compiler.LCNF."), "{err}");
     }
 
     /// spec 001 DEC-7: a module whose only difference is a theorem's proof is the reference's
