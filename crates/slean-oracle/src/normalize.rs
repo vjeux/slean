@@ -175,8 +175,9 @@ pub fn measurements(text: &str) -> String {
 /// spec 001 FR1, DEC-9: each side's `?m.<N>`, `?u.<N>`, `_uniq.<N>` and `_fvar.<N>` (the IDs
 /// Lean's name generator mints) renumbered by first appearance, each kind on its own from 1:
 /// outputs that differ only in the generated counters' values read the same, while two IDs merged
-/// into one, or one split into two, still differ. A `_uniq.` or `_fvar.` right after a letter,
-/// digit or `_` is part of another name and stays.
+/// into one, or one split into two, still differ. A `_fvar.` right after a letter,
+/// digit or `_` is part of another name and stays; `_uniq.` is renumbered there too (a completion
+/// item names a free variable `f_uniq.52`: its user name glued to its unique name).
 pub fn alpha_ids(text: &str) -> String {
     let b = text.as_bytes();
     let mut maps: [std::collections::HashMap<&str, usize>; 4] = Default::default();
@@ -188,7 +189,7 @@ pub fn alpha_ids(text: &str) -> String {
             Some((0, 3))
         } else if b[i..].starts_with(b"?u.") {
             Some((1, 3))
-        } else if boundary && b[i..].starts_with(b"_uniq.") {
+        } else if b[i..].starts_with(b"_uniq.") {
             Some((2, 6))
         } else if boundary && b[i..].starts_with(b"_fvar.") {
             Some((3, 6))
@@ -593,7 +594,9 @@ mod tests {
             "?m.1 ?u.1 _fvar.1 _uniq.1"
         );
         assert_eq!(alpha_ids("a_fvar.5"), "a_fvar.5");
-        assert_eq!(alpha_ids("x_uniq.5 a?m.7 ?m.x"), "x_uniq.5 a?m.1 ?m.x");
+        assert_eq!(alpha_ids("x_uniq.5 a?m.7 ?m.x"), "x_uniq.1 a?m.1 ?m.x");
+        // tests/server_interactive/completionPrefixIssue.lean: a completion item's `f_uniq.52`.
+        assert!(same_messages("\"f_uniq.52\"", "\"f_uniq.23\""));
         assert_eq!(
             alpha_ids("?m.9 ?m.10 ?m.9 _uniq.3"),
             "?m.1 ?m.2 ?m.1 _uniq.1"
