@@ -92,6 +92,13 @@ pub trait SynthHost: ArenaCtx {
 
     /// The same for universe metavariables (`getLevelDepth`).
     fn level_mvar_at_depth(chk: &mut Checker<'_, Self>, l: LevelId) -> bool;
+
+    /// `getOutLevelParamPositions? env c`: the universe parameters of class `c` that only output
+    /// parameters use.
+    fn out_level_param_positions(chk: &mut Checker<'_, Self>, c: NameId) -> Option<Vec<u32>>;
+
+    /// `synthInstance.maxSize`: a nested resolution's `maxResultSize`.
+    fn max_result_size(chk: &mut Checker<'_, Self>) -> usize;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1349,4 +1356,221 @@ pub fn main<C: SynthHost>(
     let mctx = snapshot(chk);
     s.new_subgoal(chk, &mctx, key, mvar, Waiter::Root)?;
     s.synth(chk)
+}
+
+// ---------------------------------------------------------------------------------------------
+// `synthInstance?` and `synthPending` for a resolution nested in this one (an instance-typed
+// metavariable `isDefEq` is stuck on): the query preprocessed, resolved at a new metavariable
+// context depth (whose assignments are dropped after, as `withNewMCtxDepth` restores the
+// context), and its answer opened at the current depth.
+
+/// `PreprocessKind`
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum PreprocessKind {
+    NoMVars,
+    MVarsNoOutputParams,
+    MVarsOutputParams,
+}
+
+/// `preprocess type`: the type with its body in weak head normal form, and its kind (the cache key
+/// is not needed: no cache here).
+fn preprocess<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<(ExprId, PreprocessKind)> {
+    forall_telescope_reducing(chk, ty, false, |chk, xs, body| {
+        let body = chk.whnf(body)?;
+        let xs = xs.to_vec();
+        let ty = mk_forall_fvars(chk, &xs, body)?;
+        if !chk.st.expr(ty).has_mvar() {
+            return Ok((ty, PreprocessKind::NoMVars));
+        }
+        let mut args = Vec::new();
+        let f = chk.st.app_spine(body, &mut args);
+        let ExprView::Const(c, _) = chk.st.expr_view(f) else {
+            return Ok((ty, PreprocessKind::MVarsNoOutputParams));
+        };
+        if args.is_empty() {
+            // `typeBody.isConst`
+            return Ok((ty, PreprocessKind::MVarsNoOutputParams));
+        }
+        let Some(out) = C::out_param_positions(chk, c) else {
+            return Ok((ty, PreprocessKind::MVarsNoOutputParams));
+        };
+        let out_levels = C::out_level_param_positions(chk, c).unwrap_or_default();
+        if out.is_empty() && out_levels.is_empty() {
+            return Ok((ty, PreprocessKind::MVarsNoOutputParams));
+        }
+        Ok((ty, PreprocessKind::MVarsOutputParams))
+    })
+}
+
+/// `preprocessOutParam type`: the output parameters (and the universe parameters only they use)
+/// replaced by fresh metavariables.
+fn preprocess_out_param<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<ExprId> {
+    forall_telescope(chk, ty, |chk, xs, body| {
+        let mut args = Vec::new();
+        let f = chk.st.app_spine(body, &mut args);
+        let ExprView::Const(c, ls) = chk.st.expr_view(f) else {
+            return Ok(ty);
+        };
+        if args.is_empty() {
+            return Ok(ty);
+        }
+        let Some(out) = C::out_param_positions(chk, c) else {
+            return Ok(ty);
+        };
+        let out_levels = C::out_level_param_positions(chk, c).unwrap_or_default();
+        if out.is_empty() && out_levels.is_empty() {
+            return Ok(ty);
+        }
+        let xs = xs.to_vec();
+        let f = if out_levels.is_empty() {
+            f
+        } else {
+            let us: Vec<LevelId> = chk.st.levels(ls).to_vec();
+            let us: Vec<LevelId> = us
+                .into_iter()
+                .enumerate()
+                .map(|(i, u)| {
+                    if out_levels.contains(&(i as u32)) {
+                        mk_fresh_level_mvar(chk)
+                    } else {
+                        u
+                    }
+                })
+                .collect();
+            let ls = chk.st.intern_levels(&us);
+            chk.st.mk_const(c, ls)
+        };
+        if out.is_empty() {
+            let e = chk.st.mk_apps(f, &args);
+            return mk_forall_fvars(chk, &xs, e);
+        }
+        // `preprocessArgs (← inferType c) 0 args`
+        let mut t = crate::infer::infer_type(chk, f)?;
+        let scope = C::scope(chk);
+        for i in 0..args.len() {
+            let w = chk.whnf(t)?;
+            let ExprView::Pi(_, d, b, _) = chk.st.expr_view(w) else {
+                return decline("preprocessOutParam: insufficient number of arguments");
+            };
+            if out.contains(&(i as u32)) {
+                args[i] = mk_fresh_expr_mvar(chk, d, scope.clone());
+            }
+            t = chk.instantiate_rev(b, &[args[i]]);
+        }
+        let e = chk.st.mk_apps(f, &args);
+        mk_forall_fvars(chk, &xs, e)
+    })
+}
+
+/// `checkMayHaveSideEffects result`: whether `check` could assign something (a metavariable in
+/// `result`, or in the types and values of its free variables, transitively).
+fn check_may_have_side_effects<C: SynthHost>(chk: &mut Checker<'_, C>, r: ExprId) -> bool {
+    if chk.st.expr(r).has_mvar() {
+        return true;
+    }
+    let mut seen = FxHashSet::default();
+    collect_fvars(chk, r, &mut seen);
+    let mut todo: Vec<ExprId> = seen.iter().copied().collect();
+    while let Some(x) = todo.pop() {
+        let Some(d) = chk.local_decl(x) else {
+            continue;
+        };
+        for e in [Some(d.ty), d.value].into_iter().flatten() {
+            let e = inst(chk, e);
+            if chk.st.expr(e).has_mvar() {
+                return true;
+            }
+            let mut more = FxHashSet::default();
+            collect_fvars(chk, e, &mut more);
+            for y in more {
+                if seen.insert(y) {
+                    todo.push(y);
+                }
+            }
+        }
+    }
+    false
+}
+
+/// `assignOutParams type result`: `isDefEq type (inferType result)` at default transparency,
+/// synthetic opaque metavariables assignable.
+fn assign_out_params<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId, r: ExprId) -> R<bool> {
+    let rt = crate::infer::infer_type(chk, r)?;
+    let mut cfg = chk.ctx.config();
+    cfg.transparency = Transparency::Default;
+    cfg.assign_synthetic_opaque = true;
+    C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, ty, rt))
+}
+
+/// `applyAbstractResult? type abstResult?`
+fn apply_abstract_result<C: SynthHost>(
+    chk: &mut Checker<'_, C>,
+    ty: ExprId,
+    a: Option<AbstractResult>,
+) -> R<Option<ExprId>> {
+    let Some(a) = a else {
+        return Ok(None);
+    };
+    let r = open_abstract_mvars_result(chk, &a)?;
+    if !assign_out_params(chk, ty, r)? {
+        return Ok(None);
+    }
+    let r = inst(chk, r);
+    if check_may_have_side_effects(chk, r) {
+        // `check result` (universe constraints the answer implies): not on the arena yet.
+        return decline("synthInstance?: check of an answer with metavariables");
+    }
+    Ok(Some(r))
+}
+
+/// `synthInstance? type` for a nested resolution.
+pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
+    let ty = inst(chk, ty);
+    let (ty, kind) = preprocess(chk, ty)?;
+    let max = C::max_result_size(chk);
+    // `withNewMCtxDepth (allowLevelAssignments := true)`: a deeper context, restored after.
+    let saved = snapshot(chk);
+    let depth = chk.ctx.mctx().depth;
+    mctx(chk).depth = depth + 1;
+    let r = (|| {
+        let t = if kind == PreprocessKind::MVarsNoOutputParams {
+            ty
+        } else {
+            preprocess_out_param(chk, ty)?
+        };
+        main(chk, t, max)
+    })();
+    restore(chk, &saved);
+    mctx(chk).depth = depth;
+    let r = r?;
+    apply_abstract_result(chk, ty, r)
+}
+
+/// `synthPendingImp m`: a resolution of the metavariable's class type, assigned to it.
+pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
+    let Some(d) = chk.ctx.mctx().decl(m) else {
+        return decline("synthPending: a metavariable the question did not decode");
+    };
+    if d.kind == MVarKind::SyntheticOpaque {
+        return Ok(false);
+    }
+    let ty = d.ty;
+    if is_class(chk, ty)?.is_none() {
+        return Ok(false);
+    }
+    let mut cfg = chk.ctx.config();
+    if cfg.synth_pending_depth > cfg.max_synth_pending_depth {
+        // `recordSynthPendingFailure`: only an error message's detail.
+        return Ok(false);
+    }
+    cfg.synth_pending_depth += 1;
+    let r = C::with_config(chk, cfg, |chk| synth_instance(chk, ty))?;
+    let Some(v) = r else {
+        return Ok(false);
+    };
+    if chk.ctx.mctx().value(m).is_some() {
+        return Ok(false);
+    }
+    assign(chk, m, v);
+    Ok(true)
 }

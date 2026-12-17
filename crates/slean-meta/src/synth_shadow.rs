@@ -53,6 +53,8 @@ pub(crate) struct SynthState {
     /// flip replays.
     fresh_fun_info: u64,
     fresh_infer: u64,
+    /// `synthInstance.maxSize`: a nested resolution's maximum answer size.
+    max_size: usize,
 }
 
 /// The instance index's tree, its root decoded once per question, its nodes on request.
@@ -173,9 +175,9 @@ fn encode_key(chk: &slean_kernel::Checker<'_, MetaCtx>, k: &Key) -> Option<ObjKe
                 nat(*a),
             )
         }
-        Key::Lit(LitKey::Nat(v)) => {
-            ObjKey::lit(Literal::nat_val(lean_obj::Nat::from_limbs(&v.to_u64_digits())))
-        }
+        Key::Lit(LitKey::Nat(v)) => ObjKey::lit(Literal::nat_val(lean_obj::Nat::from_limbs(
+            &v.to_u64_digits(),
+        ))),
         Key::Lit(LitKey::Str(s)) => {
             ObjKey::lit(Literal::str_val(lean_obj::LString::new(chk.st.str(*s))))
         }
@@ -310,6 +312,23 @@ impl SynthHost for MetaCtx {
     fn mvar_at_depth(chk: &mut slean_kernel::Checker<'_, Self>, m: ExprId) -> bool {
         let depth = chk.ctx.arena.depth;
         chk.ctx.arena.decl(m).is_some_and(|d| d.depth == depth)
+    }
+
+    fn out_level_param_positions(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        c: NameId,
+    ) -> Option<Vec<u32>> {
+        let n = chk.ctx.name_obj(&chk.st, c);
+        let pos = slean_env::class::get_out_level_param_positions_q(chk.ctx.env.clone(), &n);
+        pos.get().map(|a| {
+            a.iter()
+                .map(|k| k.to_u64().unwrap_or(u64::MAX) as u32)
+                .collect()
+        })
+    }
+
+    fn max_result_size(chk: &mut slean_kernel::Checker<'_, Self>) -> usize {
+        state(chk).max_size
     }
 
     fn level_mvar_at_depth(chk: &mut slean_kernel::Checker<'_, Self>, l: LevelId) -> bool {
@@ -487,6 +506,12 @@ pub(crate) fn shadow(
         getunify_ns: 0,
         fresh_fun_info: 0,
         fresh_infer: 0,
+        max_size: {
+            let (name, default) = crate::imports::synth_instance_max_size_option();
+            slean_data::data::options::get_nat(&m.inner().options(), &name, default as u64)
+                .to_u64()
+                .map_or(usize::MAX, |v| v as usize)
+        },
     }));
     let menv = ctx.env.clone();
     let fallback = move |n: &Obj| -> Option<Obj> {
@@ -608,7 +633,10 @@ pub(crate) fn shadow(
         let native_ns = t0.elapsed().as_nanos() as u64;
         NATIVE_ALL_NS.fetch_add(native_ns, std::sync::atomic::Ordering::Relaxed);
         GETUNIFY_NS.fetch_add(state(chk).getunify_ns, std::sync::atomic::Ordering::Relaxed);
-        FRESH_FUN_INFO.fetch_add(state(chk).fresh_fun_info, std::sync::atomic::Ordering::Relaxed);
+        FRESH_FUN_INFO.fetch_add(
+            state(chk).fresh_fun_info,
+            std::sync::atomic::Ordering::Relaxed,
+        );
         FRESH_INFER.fetch_add(state(chk).fresh_infer, std::sync::atomic::Ordering::Relaxed);
         QUESTIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let r = match r {

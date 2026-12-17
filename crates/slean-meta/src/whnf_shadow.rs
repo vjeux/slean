@@ -383,6 +383,17 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         synth_shadow::infer_type_cached(chk, e)
     }
 
+    fn synth_pending(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        m: ExprId,
+    ) -> slean_kernel::R<bool> {
+        if chk.ctx.synth.is_some() {
+            slean_meta_arena::synth::synth_pending(chk, m)
+        } else {
+            slean_meta_arena::default_synth_pending(chk, m)
+        }
+    }
+
     fn out_param_positions(
         chk: &mut slean_kernel::Checker<'_, Self>,
         c: NameId,
