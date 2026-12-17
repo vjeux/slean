@@ -629,10 +629,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.tc.set_theorem_values(values);
     }
 
-    /// Bounds the checks that follow ([`Vk::set_limits`]): at most `steps` counted steps, and
-    /// `cancel` polled; past either, a check declines.
+    /// Bounds the checks that follow, both checkers' ([`Vk::set_limits`], [`crate::Checker::set_limits`]):
+    /// at most `steps` counted steps each, and `cancel` polled; past either, a check declines.
     pub fn set_limits(&mut self, steps: Option<u64>, cancel: Option<fn() -> bool>) {
         self.vk.set_limits(steps, cancel);
+        self.tc.set_limits(steps);
     }
 
     /// Declares the room left on the current thread's stack.
