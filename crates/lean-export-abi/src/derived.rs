@@ -270,7 +270,42 @@ pub fn instantiation(item: &syn::Item) -> syn::Result<Option<TokenStream>> {
         .max_by_key(|t| t.len())
         .unwrap_or_default();
     let mut fns = TokenStream::new();
-    for e in exports(item)? {
+    let all = exports(item)?;
+    for e in &all {
+        // An instance that is the closure over its one method: the closure over the method's C
+        // entry (its boxed form when it has one), which the method's `#[lean_export]` glue
+        // defines in this crate.
+        if let DerivedKind::Closure { method } = &e.kind {
+            let Some(m) = all.iter().find(|m| m.lean == *method) else {
+                continue;
+            };
+            let arity = m
+                .sig
+                .inputs
+                .iter()
+                .filter(|i| matches!(i, syn::FnArg::Typed(_)))
+                .count();
+            let sym = format!(
+                "{}{}",
+                crate::mangle(method),
+                if m.args.boxed { "___boxed" } else { "" }
+            );
+            let n = proc_macro2::Literal::usize_unsuffixed(arity);
+            let irust = &e.sig.ident;
+            let closure = format_ident!("{}_closure", irust);
+            let (doc, lean) = (&e.doc, &e.lean);
+            fns.extend(quote! {
+                ::lean_obj::import! {
+                    pap fn #closure() -> ::lean_obj::closure::Closure = #sym / #n;
+                }
+                #[doc = #doc]
+                #[::lean_obj::lean_export(#lean)]
+                pub fn #irust() -> ::lean_obj::Obj {
+                    ::lean_obj::Value::into_obj(#closure())
+                }
+            });
+            continue;
+        }
         let DerivedKind::Fn { rust, extra } = &e.kind else {
             continue;
         };
@@ -1594,6 +1629,15 @@ mod tests {
         );
         assert!(
             m.contains("pubfnlean_inst_inhabited_message_severity_default()->u8{"),
+            "{m}"
+        );
+        // The instance object: the closure over the method's boxed C entry.
+        assert!(
+            m.contains("::lean_obj::import!{papfnlean_inst_beq_message_severity_closure()->::lean_obj::closure::Closure=\"l_Lean_instBEqMessageSeverity_beq___boxed\"/2;}"),
+            "{m}"
+        );
+        assert!(
+            m.contains("#[::lean_obj::lean_export(\"Lean.instBEqMessageSeverity\")]pubfnlean_inst_beq_message_severity()->::lean_obj::Obj{::lean_obj::Value::into_obj(lean_inst_beq_message_severity_closure())}"),
             "{m}"
         );
         // A raw parameter (Lake's), and an extra one of a given type.
