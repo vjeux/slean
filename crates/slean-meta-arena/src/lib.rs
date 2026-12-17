@@ -878,6 +878,15 @@ pub trait ArenaCtx: ReduceCtx {
     /// Records an `inferType` result for a closed term ([`ArenaCtx::infer_memo`]).
     fn infer_memo_insert(_chk: &mut Checker<'_, Self>, _key: (u32, ExprId), _ty: ExprId) {}
 
+    /// The constants the `Nat` offset and literal reductions look at ([`offset`]), interned by an
+    /// earlier question on this store (`None`: made again).
+    fn nat_heads(_chk: &mut Checker<'_, Self>) -> Option<std::rc::Rc<FxHashSet<NameId>>> {
+        None
+    }
+
+    /// Keeps [`ArenaCtx::nat_heads`] for the questions after this one.
+    fn set_nat_heads(_chk: &mut Checker<'_, Self>, _heads: std::rc::Rc<FxHashSet<NameId>>) {}
+
     /// Records a `getFunInfoNArgs` result for a closed function ([`ArenaCtx::fun_info_memo`]).
     fn fun_info_memo_insert(
         _chk: &mut Checker<'_, Self>,

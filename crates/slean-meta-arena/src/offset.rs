@@ -33,6 +33,57 @@ fn const_app<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<(NameId, Ve
     }
 }
 
+/// The constants `evalNat`, `isOffset?` and `reduceNat?` look at.
+const NAT_HEADS: [&str; 29] = [
+    "Nat.succ",
+    "Nat.add",
+    "Nat.sub",
+    "Nat.mul",
+    "Nat.div",
+    "Nat.mod",
+    "Nat.pow",
+    "Nat.gcd",
+    "Nat.beq",
+    "Nat.ble",
+    "Nat.land",
+    "Nat.lor",
+    "Nat.xor",
+    "Nat.shiftLeft",
+    "Nat.shiftRight",
+    "Add.add",
+    "HAdd.hAdd",
+    "Sub.sub",
+    "HSub.hSub",
+    "Mul.mul",
+    "HMul.hMul",
+    "Div.div",
+    "HDiv.hDiv",
+    "Mod.mod",
+    "HMod.hMod",
+    "Pow.pow",
+    "HPow.hPow",
+    "NatPow.pow",
+    "OfNat.ofNat",
+];
+
+/// Whether `e`'s head is one of [`NAT_HEADS`]: no other head is looked at (its name is not
+/// spelled out).
+fn nat_head<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+    let ExprView::Const(c, _) = chk.st.expr_view(chk.st.app_head(e)) else {
+        return false;
+    };
+    let heads = match C::nat_heads(chk) {
+        Some(h) => h,
+        None => {
+            let h: std::rc::Rc<rustc_hash::FxHashSet<NameId>> =
+                std::rc::Rc::new(NAT_HEADS.iter().map(|d| name(chk, d)).collect());
+            C::set_nat_heads(chk, h.clone());
+            h
+        }
+    };
+    heads.contains(&c)
+}
+
 fn is_const<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, dotted: &str) -> bool {
     let n = name(chk, dotted);
     matches!(chk.st.expr_view(strip_mdata(chk, e)), ExprView::Const(c, _) if c == n)
@@ -83,6 +134,9 @@ pub(crate) fn eval_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Opti
         }
         ExprView::App(..) => {}
         _ => return None,
+    }
+    if !nat_head(chk, e) {
+        return None;
     }
     let (c, a) = const_app(chk, e)?;
     let s = chk.st.name_to_string(c);
@@ -212,6 +266,9 @@ fn mk_nat_add(chk: &mut Checker<'_, impl ArenaCtx>, a: ExprId, b: ExprId) -> Exp
 /// `isOffset? e`
 fn is_offset<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<(ExprId, BigUint)>> {
     let e0 = strip_mdata(chk, e);
+    if !nat_head(chk, e0) {
+        return Ok(None);
+    }
     let Some((c, a)) = const_app(chk, e0) else {
         return Ok(None);
     };
@@ -377,6 +434,9 @@ fn gcd(mut a: BigUint, mut b: BigUint) -> BigUint {
 /// `reduceNat? e`: a `Nat` operation on literals evaluated (`Nat.succ`, the arithmetic, the
 /// comparisons `beq`/`ble`, the bitwise operations and shifts).
 pub(crate) fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
+    if !nat_head(chk, e) {
+        return Ok(None);
+    }
     let mut args = Vec::new();
     let f = chk.st.app_spine(e, &mut args);
     let ExprView::Const(c, _) = chk.st.expr_view(f) else {

@@ -555,6 +555,19 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         unfold_proj_inst(chk, e, c)
     }
 
+    fn nat_heads(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+    ) -> Option<std::rc::Rc<slean_meta_arena::FxHashSet<NameId>>> {
+        chk.ctx.imported.borrow().nat_heads.clone()
+    }
+
+    fn set_nat_heads(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        heads: std::rc::Rc<slean_meta_arena::FxHashSet<NameId>>,
+    ) {
+        chk.ctx.imported.borrow_mut().nat_heads = Some(heads);
+    }
+
     fn fun_info_memo(
         chk: &mut slean_kernel::Checker<'_, Self>,
         key: slean_meta_arena::funinfo::FunInfoKey,
@@ -1527,6 +1540,7 @@ pub(crate) struct ConstFacts {
 /// types and values and `_sunfold` bodies at universe levels.
 #[derive(Default)]
 pub(crate) struct ImportedMemo {
+    nat_heads: Option<std::rc::Rc<slean_meta_arena::FxHashSet<NameId>>>,
     facts: FxHashMap<NameId, std::rc::Rc<ConstFacts>>,
     matchers: FxHashMap<(NameId, slean_term::LevelsId), (ExprId, ExprId)>,
     sunfold_values: FxHashMap<(NameId, slean_term::LevelsId), ExprId>,
