@@ -697,9 +697,13 @@ pub(crate) fn shadow(
                 let t0 = std::time::Instant::now();
                 let debug = std::env::var_os("PELAB_SYNTH_DEBUG").is_some();
                 let (r, steps) = if debug {
-                    slean_meta_arena::with_trace(300, || {
-                        slean_meta_arena::synth::main(chk, tid, max_result_size)
-                    })
+                    slean_meta_arena::with_trace(
+                        std::env::var("PELAB_SYNTH_DEBUG_LINES")
+                            .ok()
+                            .and_then(|v| v.parse().ok())
+                            .unwrap_or(300),
+                        || slean_meta_arena::synth::main(chk, tid, max_result_size),
+                    )
                 } else {
                     (
                         slean_meta_arena::synth::main(chk, tid, max_result_size),
