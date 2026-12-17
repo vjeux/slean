@@ -255,17 +255,25 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 /// their own terms (`Checker::check_inductive_block_with`), in the environment Lean's kernel
 /// checks each in: the constants before the block for the types of its types, those and its
 /// inductive types for its constructors' types, the whole block for its recursors' types.
-/// A term the evaluation-based checker declines on is left to the reference port.
+/// A term the evaluation-based checker declines on is left to the reference port. The port's
+/// terms are copied into this checker's overlay first (an export's are the store's, the same in
+/// both).
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     crate::inductive::BlockChecker for Vk<'_, OVERLAY, FLAT, L>
 {
     fn check_block_term(
         &mut self,
+        src: &slean_term::Local<'_>,
         e: ExprId,
         lparams: &[NameId],
         vis: crate::inductive::BlockVis,
     ) -> R<bool> {
-        let saved = self.block_scope(lparams, vis);
+        self.make_room();
+        let Some(e) = self.port_term(src, e) else {
+            return Ok(false);
+        };
+        let lparams = self.port_names(src, lparams);
+        let saved = self.block_scope(&lparams, vis);
         let r = self.infer(e, EnvId::EMPTY, Sub::ID, false);
         (self.limit, self.block_types) = saved;
         match r {
@@ -280,16 +288,29 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    fn begin_block(&mut self, is_unsafe: bool) {
-        self.block_safety = if is_unsafe {
+    fn begin_block(&mut self, src: &slean_term::Local<'_>, d: &crate::inductive::IndDecl) {
+        self.block_safety = if d.is_unsafe {
             DefinitionSafety::Unsafe
         } else {
             DefinitionSafety::Safe
         };
+        // A loader's check holds the block as the port has it; an export's environment holds it.
+        self.port_block = L::LOADS.then(|| (d.clone(), Vec::new()));
+        self.copied_in = u64::MAX;
+        self.sync_port(src);
+    }
+
+    fn declare_generated(&mut self, src: &slean_term::Local<'_>, generated: &[ConstantInfo]) {
+        if let Some((_, g)) = &mut self.port_block {
+            *g = generated.to_vec();
+            self.copied_in = u64::MAX;
+            self.sync_port(src);
+        }
     }
 
     fn params_differ(
         &mut self,
+        src: &slean_term::Local<'_>,
         a: ExprId,
         b: ExprId,
         n: usize,
@@ -297,7 +318,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         lparams: &[NameId],
         vis: crate::inductive::BlockVis,
     ) -> R<Option<Option<usize>>> {
-        let saved = self.block_scope(lparams, vis);
+        self.make_room();
+        let (Some(a), Some(b)) = (self.port_term(src, a), self.port_term(src, b)) else {
+            return Ok(None);
+        };
+        let lparams = self.port_names(src, lparams);
+        let saved = self.block_scope(&lparams, vis);
         let mut opened: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
         let r = self.params_differ_walk(a, b, n, b_whnf, &mut opened);
         for &x in opened.iter().rev() {
@@ -318,7 +344,133 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 }
 
+/// How deep a term of the reference port's overlay is copied (deeper: the port decides).
+const PORT_TERM_DEPTH: usize = 4096;
+
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
+    /// Term `e` of the reference port's overlay `src`, in this checker's (spec 014 FR9); `None`
+    /// when it is too deep to copy.
+    fn port_term(&mut self, src: &slean_term::Local<'_>, e: ExprId) -> Option<ExprId> {
+        if !e.is_local() {
+            return Some(e);
+        }
+        self.sync_port(src);
+        self.copier.expr(src, &mut self.st, e, PORT_TERM_DEPTH)
+    }
+
+    /// A new session when this one is full, before a block's terms are copied into it.
+    fn make_room(&mut self) {
+        if self.session_full() {
+            self.reset_session();
+        }
+    }
+
+    /// Names of the reference port's overlay `src`, in this checker's.
+    fn port_names(&mut self, src: &slean_term::Local<'_>, ns: &[NameId]) -> Vec<NameId> {
+        self.sync_port(src);
+        ns.iter()
+            .map(|&n| self.copier.name(src, &mut self.st, n))
+            .collect()
+    }
+
+    /// Copies made in another session are gone, and the port's block is declared again: its
+    /// inductive types (for [`crate::inductive::BlockVis::Types`]), or every constant it generated
+    /// once it did, at the block's order.
+    fn sync_port(&mut self, src: &slean_term::Local<'_>) {
+        if self.copied_in == self.epoch {
+            return;
+        }
+        self.copier.clear();
+        self.copied_in = self.epoch;
+        let Some(loading) = self.loading else {
+            return;
+        };
+        let Some((d, generated)) = self.port_block.take() else {
+            return;
+        };
+        let mut own: Vec<ConstantInfo> = Vec::new();
+        if generated.is_empty() {
+            let all: Vec<NameId> = d.types.iter().map(|t| t.name).collect();
+            for t in &d.types {
+                own.push(ConstantInfo::Induct(InductiveVal {
+                    cval: ConstantVal {
+                        name: t.name,
+                        level_params: d.lparams.clone(),
+                        ty: t.ty,
+                    },
+                    num_params: d.nparams,
+                    num_indices: 0,
+                    all: all.clone(),
+                    // Its constructors are not declared yet.
+                    ctors: Vec::new(),
+                    num_nested: 0,
+                    is_rec: false,
+                    is_unsafe: d.is_unsafe,
+                    is_reflexive: false,
+                }));
+            }
+        } else {
+            own.extend(
+                generated
+                    .iter()
+                    .filter(|c| matches!(c, ConstantInfo::Induct(_) | ConstantInfo::Ctor(_)))
+                    .cloned(),
+            );
+        }
+        for c in own {
+            // An environment that holds the block has it as it is.
+            if self.env.get(c.name()).is_some() {
+                continue;
+            }
+            if let Some(c) = self.port_constant(src, &c) {
+                self.own_consts
+                    .insert(c.name(), (loading.hold(c), self.block));
+            }
+        }
+        self.port_block = Some((d, generated));
+    }
+
+    /// An inductive type or constructor of the reference port's overlay, in this checker's.
+    fn port_constant(
+        &mut self,
+        src: &slean_term::Local<'_>,
+        c: &ConstantInfo,
+    ) -> Option<ConstantInfo> {
+        let cval = |w: &mut Self, v: &ConstantVal| -> Option<ConstantVal> {
+            Some(ConstantVal {
+                name: w.copier.name(src, &mut w.st, v.name),
+                level_params: v
+                    .level_params
+                    .iter()
+                    .map(|&n| w.copier.name(src, &mut w.st, n))
+                    .collect(),
+                ty: w.copier.expr(src, &mut w.st, v.ty, PORT_TERM_DEPTH)?,
+            })
+        };
+        Some(match c {
+            ConstantInfo::Induct(v) => ConstantInfo::Induct(InductiveVal {
+                cval: cval(self, &v.cval)?,
+                all: v
+                    .all
+                    .iter()
+                    .map(|&n| self.copier.name(src, &mut self.st, n))
+                    .collect(),
+                ctors: v
+                    .ctors
+                    .iter()
+                    .map(|&n| self.copier.name(src, &mut self.st, n))
+                    .collect(),
+                ..v.clone()
+            }),
+            ConstantInfo::Ctor(v) => ConstantInfo::Ctor(ConstructorVal {
+                cval: cval(self, &v.cval)?,
+                induct: self.copier.name(src, &mut self.st, v.induct),
+                ..v.clone()
+            }),
+            _ => return None,
+        })
+    }
+
     /// Sets up a check of an inductive block's term with universe parameters `lparams`, seeing
     /// the constants `vis` names ([`crate::inductive::BlockChecker`]): the visibility it replaces,
     /// for the caller to put back.
@@ -330,9 +482,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             BlockVis::Types => (k, k),
             BlockVis::All => (k.saturating_add(1), u32::MAX),
         };
-        if self.session_full() {
-            self.reset_session();
-        }
         let saved = (self.limit, self.block_types);
         self.limit = limit;
         self.block_types = types;
@@ -582,6 +731,57 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             r
         }
+    }
+
+    /// The reference port, for what a caller sets up and reads around
+    /// [`Worker::add_inductive_decoded`] (its limits, its unfolding counts, the store its generated
+    /// constants are in) and for the quotient package (`Checker::add_quot`).
+    pub fn port(&mut self) -> &mut Checker<'a> {
+        &mut self.tc
+    }
+
+    /// Lean's `add_inductive` for the inductive declaration `decode` writes into the reference
+    /// port's overlay (spec 014 FR9, FR15): the port builds the constants the block generates,
+    /// which it returns, and the evaluation-based checker decides on copies of the block's terms
+    /// (its types', its constructors' and the generated recursors' types, whether their
+    /// parameters match), the port deciding what it declines. Needs a loader
+    /// ([`Worker::with_loader`]).
+    pub fn add_inductive_decoded(
+        &mut self,
+        decode: impl FnOnce(&mut slean_term::Local<'a>) -> crate::inductive::IndDecl,
+    ) -> R<Vec<ConstantInfo>> {
+        let loading = self
+            .vk
+            .loading
+            .expect("add_inductive_decoded needs a worker with a loader (Worker::with_loader)");
+        let d = decode(&mut self.tc.st);
+        // The block is the check's only own declaration, at order 1.
+        self.vk.set_own(&[], loading);
+        self.vk.block = 1;
+        let r = self.add_inductive_on_both(&d);
+        self.vk.port_block = None;
+        r
+    }
+
+    fn add_inductive_on_both(&mut self, d: &crate::inductive::IndDecl) -> R<Vec<ConstantInfo>> {
+        use crate::inductive::BlockChecker;
+        let (generated, deferred) = self.tc.add_inductive_with(d, Some(&mut self.vk))?;
+        if deferred {
+            // The generated recursors' types, which Lean's kernel checks once the whole block is
+            // declared (inductive.cpp's `check_recursors`).
+            self.vk.declare_generated(&self.tc.st, &generated);
+            for c in &generated {
+                if let ConstantInfo::Rec(r) = c {
+                    let (ty, lps) = (r.cval.ty, &r.cval.level_params);
+                    let vis = crate::inductive::BlockVis::All;
+                    if !self.vk.check_block_term(&self.tc.st, ty, lps, vis)? {
+                        self.tc.fresh_for_counts();
+                        self.tc.check(ty, lps)?;
+                    }
+                }
+            }
+        }
+        Ok(generated)
     }
 
     /// Checks declarations `1..` of what `decode` writes into this worker's overlay, each at its
@@ -1383,15 +1583,17 @@ mod tests {
         let store = store.freeze();
         let env = crate::build_env(&store, &[]).expect("an empty environment");
         let mut w: Vk<'_> = Vk::new(&store, &env);
+        // The port's overlay: the terms are the store's, the same in every overlay.
+        let src = store.local();
         let differ = |w: &mut Vk<'_>, b, n| {
-            w.params_differ(a, b, n, false, &[], BlockVis::Before)
+            w.params_differ(&src, a, b, n, false, &[], BlockVis::Before)
                 .expect("no failure")
         };
         assert_eq!(differ(&mut w, good, 1), Some(None));
         assert_eq!(differ(&mut w, bad, 1), Some(Some(0)));
         assert_eq!(differ(&mut w, bad, 0), Some(None));
         // The other kind of read (`b_whnf`) agrees here.
-        let r = w.params_differ(a, bad, 1, true, &[], BlockVis::Before);
+        let r = w.params_differ(&src, a, bad, 1, true, &[], BlockVis::Before);
         assert_eq!(r.expect("no failure"), Some(Some(0)));
     }
 }

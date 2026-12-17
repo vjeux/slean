@@ -947,12 +947,13 @@ fn projection_indices_past_32_bits_are_invalid_projections() {
     assert_eq!(left.len(), 3, "{census}");
 }
 
-/// spec 014 FR31: an inductive block's rejection holds Lean's kernel's environment at the
-/// rejection, with the block's types (and its auxiliary types for a nested occurrence) declared,
-/// so the names it prints resolve there: `E2` and `E3` print shortened inside their namespace, as
-/// with the reference (Aeneas' Data/ListN.lean printed the full name).
+/// spec 014 FR9, FR31: an inductive block whose constructor's type is ill-typed is rejected by
+/// the check that decides, the evaluation-based checker on a copy of the term (Aeneas'
+/// Data/ListN.lean's case: the type names the block's own type, which the check declares), where
+/// Lean's kernel rejects it and with Lean's kind: the reference's diagnostics' first lines, the
+/// terms they print left out (DIFFERENCES.md).
 #[test]
-fn an_inductive_blocks_rejection_holds_its_declared_types() {
+fn an_inductive_blocks_rejection_is_the_deciding_checks() {
     let Some(lean) = lean() else {
         eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
         return;
@@ -968,9 +969,12 @@ fn an_inductive_blocks_rejection_holds_its_declared_types() {
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
     let reference = expected(EXCEPTION_ENV);
-    assert_eq!(nbe, reference);
-    assert!(nbe.contains("Nat.succ (E2 → Nat)"), "{nbe}");
-    assert!(nbe.contains("Nat.succ (E3 → Nat)"), "{nbe}");
+    let firsts: Vec<&str> = reference
+        .lines()
+        .filter(|l| l.contains(": error: (kernel) application type mismatch"))
+        .collect();
+    assert_eq!(firsts.len(), 2, "{reference}");
+    assert_eq!(nbe.lines().collect::<Vec<_>>(), firsts, "{nbe}");
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
     for l in census_lines(&census) {

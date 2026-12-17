@@ -21,6 +21,7 @@
 
 pub mod alloc;
 pub mod builtins;
+mod copy;
 pub mod ctx;
 mod decl;
 pub mod env;

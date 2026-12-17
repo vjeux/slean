@@ -1651,21 +1651,30 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                         );
                     }
                     if kind == DeclKind::Inductive || quot {
-                        let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
-                        tc.set_stack_room(room);
-                        lean_limits(&mut tc);
+                        // spec 014 FR9: the port builds what the block generates, the
+                        // evaluation-based checker deciding on copies of the block's terms.
+                        let mut w =
+                            slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
+                                frozen, env_ref, buffers, &loading,
+                            );
+                        w.set_stack_room(room);
+                        w.set_limits(
+                            crate::interrupt::heartbeat_budget().map(|h| h as u64),
+                            Some(crate::interrupt::cancel_requested),
+                        );
+                        lean_limits(w.port());
                         let r = if quot {
-                            tc.add_quot()
+                            w.port().add_quot()
                         } else {
-                            tc.add_inductive_decoded(|local| {
+                            w.add_inductive_decoded(|local| {
                                 decode_own_into(d, theorems, local, &depth)
                                     .1
                                     .expect("an inductive block")
                             })
                         };
                         // Past the limit, the reference stops at once (the count is past it).
-                        let _ = lean_limits_back(&tc);
-                        return (r.map(|_| ()), Some(buffers), None);
+                        let _ = lean_limits_back(w.port());
+                        return (r.map(|_| ()), Some(w.into_buffers()), None);
                     }
                     let t1 = Instant::now();
                     let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
@@ -2617,45 +2626,61 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             &known.names,
             &known.kvt,
         ));
-        let outcome = {
-            let mut tc = slean_kernel::Checker::with_loader(frozen, &known.env, &loading);
-            // This thread's own stack: a check that needs more declines.
-            tc.set_stack_room(
-                crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN),
+        let buffers = known.buffers.take().unwrap_or_else(|| {
+            let mut b = slean_kernel::nbe::Buffers::small();
+            b.keep_closed_values();
+            b
+        });
+        let (outcome, buffers) = {
+            // spec 014 FR9: the port builds what the block generates, the evaluation-based
+            // checker deciding on copies of the block's terms.
+            let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
+                frozen, &known.env, buffers, &loading,
             );
-            lean_limits(&mut tc);
+            // This thread's own stack: a check that needs more declines.
+            w.set_stack_room(crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN));
+            w.set_limits(
+                crate::interrupt::heartbeat_budget().map(|h| h as u64),
+                Some(crate::interrupt::cancel_requested),
+            );
+            lean_limits(w.port());
             if unfolds {
-                tc.unfolds = Some(FxHashMap::default());
-                tc.v4_36_rec_order = true;
+                w.port().unfolds = Some(FxHashMap::default());
+                w.port().v4_36_rec_order = true;
             }
             // The block's metadata, for the generated constants that hold it (a constructor's type
             // with a `match`, its recursor's minor premise).
             let mut kvs: Vec<Obj> = Vec::new();
-            let r = if kind == DeclKind::Quot {
-                tc.add_quot()
-            } else {
-                tc.add_inductive_decoded(|local| {
-                    let mut dec = Dec::new(local, Memo::default(), theorems);
-                    dec.scratch = true;
-                    dec.mdatas = Some((Vec::new(), FxHashMap::default()));
-                    let (_, ind) = decode_own(d, &mut dec);
-                    depth.set(depth.get().max(dec.max_depth));
-                    if let Some(why) = dec.unsupported {
-                        UNSUPPORTED.with(|c| c.set(Some(why)));
-                    }
-                    kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
-                    ind.expect("an inductive block")
-                })
+            let decode = |local: &mut slean_term::Local<'_>| {
+                let mut dec = Dec::new(local, Memo::default(), theorems);
+                dec.scratch = true;
+                dec.mdatas = Some((Vec::new(), FxHashMap::default()));
+                let (_, ind) = decode_own(d, &mut dec);
+                depth.set(depth.get().max(dec.max_depth));
+                if let Some(why) = dec.unsupported {
+                    UNSUPPORTED.with(|c| c.set(Some(why)));
+                }
+                kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
+                ind.expect("an inductive block")
             };
+            let r = if kind == DeclKind::Quot {
+                w.port().add_quot()
+            } else if unfolds {
+                // Diagnostics count the unfoldings as Lean's kernel makes them: the port's.
+                w.port().add_inductive_decoded(decode)
+            } else {
+                w.add_inductive_decoded(decode)
+            };
+            let tc = w.port();
             // Past one of Lean's kernel's limits, its exception (spec 014 FR31); the port counts its
             // recursion depth as Lean's kernel does.
-            let stopped = lean_limits_back(&tc);
+            let stopped = lean_limits_back(tc);
             let r = if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
                 slean_kernel::tc::decline(why)
             } else {
                 r
             };
-            match r {
+            let outcome = match r {
                 _ if stopped.is_some() => IndOutcome::Stopped(stopped.expect("stopped")),
                 Ok(generated) => {
                     let mut enc = Enc::new(&tc.st);
@@ -2703,8 +2728,15 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                     IndOutcome::Stopped(Box::new(crate::exception::KernelError::DeepRecursion))
                 }
                 Err(e) => IndOutcome::Declined(one_line(&e.msg)),
-            }
+            };
+            (outcome, w.into_buffers())
         };
+        // What one large check grew the buffers to is not kept for every check after it.
+        known.buffers = Some({
+            let mut b = buffers;
+            b.trim();
+            b
+        });
         // What the check loaded goes to the store before the next, as for any other check.
         let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
         let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
