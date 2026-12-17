@@ -217,15 +217,17 @@ fn derived_module_file(root: &Path, path: &str) -> Result<PathBuf, String> {
 
 /// spec 016 FR69: the functions a `derived ::lean_types::m::{"Lean.T", ..}` line's items'
 /// instantiation macros write where the table sits (the crate root): each item's
-/// `derived::instantiation` expanded at this crate's runtime, walked as written there. Their
-/// `#[lean_export]`s are the crate's ports (abi-verify checks them like any attribute).
+/// `derived::instantiation` expanded at this crate's runtime (and the line's `in "Lean.M"`, the
+/// module of its nullary exports), walked as written there. Their `#[lean_export]`s are the
+/// crate's ports (abi-verify checks them like any attribute).
 fn instantiated_items(
     root: &Path,
     dir: &Path,
-    path: &str,
+    line: &DerivedLine,
     items: &[String],
     rt: &str,
 ) -> Result<Vec<FnSite>, String> {
+    let path = line.path.as_str();
     let file = derived_module_file(root, path)?;
     let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
     let parsed = syn::parse_file(&text).map_err(|e| format!("{}: {e}", file.display()))?;
@@ -233,7 +235,11 @@ fn instantiated_items(
         .trim_start_matches("::")
         .split_once("::")
         .map_or("", |(_, m)| m);
-    let input: proc_macro2::TokenStream = format!("{rt}, {module}")
+    let lean_module = line
+        .module
+        .as_ref()
+        .map_or(String::new(), |m| format!(", {m:?}"));
+    let input: proc_macro2::TokenStream = format!("{rt}, {module}{lean_module}")
         .parse()
         .map_err(|e| format!("derived {path}: {e}"))?;
     let lib = dir.join("src/lib.rs");
@@ -301,11 +307,11 @@ pub(crate) fn expand_derived(root: &Path, text: &str, rt: &str) -> Result<String
         };
         // A listed item's functions are its instantiation's attributes (`instantiated_items`),
         // in the port list as such: no port line.
-        let (path, items) = derived_parts(path.trim());
-        if items.is_some() {
+        let line = DerivedLine::parse(path.trim());
+        if line.items.is_some() {
             continue;
         }
-        for (lean, rust) in derived_entries(root, path, rt)? {
+        for (lean, rust) in derived_entries(root, &line.path, rt)? {
             out.push_str(&format!("{prefix}{lean} = {rust}\n"));
         }
     }
@@ -520,31 +526,52 @@ fn collect_renames(items: &[syn::Item], out: &mut HashMap<String, String>) {
     }
 }
 
-/// A `derived` line's text: the module's path, and its listed items if any
-/// (`::lean_types::m::{"Lean.A", "Lean.B"}`).
-pub(crate) fn derived_line(path: &str, items: Option<&[String]>) -> String {
-    match items {
-        None => path.to_string(),
-        Some(items) => {
-            let l: Vec<String> = items.iter().map(|i| format!("{i:?}")).collect();
-            format!("{path}::{{{}}}", l.join(", "))
-        }
-    }
+/// A `derived` line (spec 016 FR69): the module's path, its listed items if any, and the Lean
+/// module their nullary exports belong to (`::lean_types::m::{"Lean.A", "Lean.B"} in "Lean.M"`).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct DerivedLine {
+    pub path: String,
+    pub items: Option<Vec<String>>,
+    pub module: Option<String>,
 }
 
-/// A `derived` line's module path and listed items (`None`: every item).
-pub(crate) fn derived_parts(line: &str) -> (&str, Option<Vec<String>>) {
-    match line.split_once("::{") {
-        Some((path, rest)) => {
-            let items = rest
-                .trim_end_matches('}')
-                .split(',')
-                .map(|s| s.trim().trim_matches('"').to_string())
-                .filter(|s| !s.is_empty())
-                .collect();
-            (path, Some(items))
+impl DerivedLine {
+    /// The line's text, as the table and the derived writer write it.
+    pub fn render(&self) -> String {
+        let mut s = self.path.clone();
+        if let Some(items) = &self.items {
+            let l: Vec<String> = items.iter().map(|i| format!("{i:?}")).collect();
+            s.push_str(&format!("::{{{}}}", l.join(", ")));
         }
-        None => (line, None),
+        if let Some(m) = &self.module {
+            s.push_str(&format!(" in {m:?}"));
+        }
+        s
+    }
+
+    /// The line read back from its text ([`DerivedLine::render`]'s).
+    pub fn parse(line: &str) -> DerivedLine {
+        let (rest, module) = match line.rsplit_once(" in \"") {
+            Some((r, m)) => (r, Some(m.trim_end_matches('"').to_string())),
+            None => (line, None),
+        };
+        let (path, items) = match rest.split_once("::{") {
+            Some((path, list)) => {
+                let items = list
+                    .trim_end_matches('}')
+                    .split(',')
+                    .map(|s| s.trim().trim_matches('"').to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect();
+                (path, Some(items))
+            }
+            None => (rest, None),
+        };
+        DerivedLine {
+            path: path.to_string(),
+            items,
+            module,
+        }
     }
 }
 
@@ -577,10 +604,21 @@ fn parse_table(tokens: proc_macro2::TokenStream, t: &mut PortsTable) -> Result<(
                             .to_string(),
                     );
                 }
-                t.derived.push(derived_line(
-                    &format!("::{}", segs.join("::")),
-                    items.as_deref(),
-                ));
+                // `in "Lean.M"`: the Lean module of the listed items' nullary exports.
+                let module = if input.peek(syn::Token![in]) {
+                    input.parse::<syn::Token![in]>()?;
+                    Some(input.parse::<syn::LitStr>()?.value())
+                } else {
+                    None
+                };
+                t.derived.push(
+                    DerivedLine {
+                        path: format!("::{}", segs.join("::")),
+                        items,
+                        module,
+                    }
+                    .render(),
+                );
                 input.parse::<syn::Token![;]>()?;
                 continue;
             }
@@ -1329,11 +1367,12 @@ pub(crate) fn scan(dir: &Path) -> Result<CrateSource, String> {
     // Its `derived` entries: the functions of the modules whose `#[derive(Lean..)]` items define
     // instances of modules this crate swaps; abi-gen writes their port blocks from the IR.
     let rt = runtime_of(dir);
-    for line in out.table.derived.clone() {
-        match derived_parts(&line) {
-            (path, None) => out.derived.extend(derived_entries(root, path, rt)?),
-            (path, Some(items)) => {
-                let fns = instantiated_items(root, dir, path, &items, rt)?;
+    for text in out.table.derived.clone() {
+        let line = DerivedLine::parse(&text);
+        match &line.items {
+            None => out.derived.extend(derived_entries(root, &line.path, rt)?),
+            Some(items) => {
+                let fns = instantiated_items(root, dir, &line, items, rt)?;
                 out.fns.extend(fns);
             }
         }
@@ -1358,9 +1397,9 @@ pub(crate) fn check_derived_unique(root: &Path) -> Result<(), String> {
         };
         for line in lines {
             // A bare module stands for every item; a listed one for its items (`path "Lean.T"`).
-            let (path, items) = derived_parts(&line);
+            let DerivedLine { path, items, .. } = DerivedLine::parse(&line);
             let keys: Vec<String> = match items {
-                None => vec![path.to_string()],
+                None => vec![path.clone()],
                 Some(items) => items.iter().map(|i| format!("{path} {i:?}")).collect(),
             };
             for key in keys {
@@ -1411,8 +1450,8 @@ pub(crate) fn derived_inputs(root: &Path) -> Vec<String> {
             let Some(path) = l.trim().strip_prefix("derived ::") else {
                 continue;
             };
-            let segs: Vec<&str> = derived_parts(path.trim())
-                .0
+            let module_path = DerivedLine::parse(path.trim()).path;
+            let segs: Vec<&str> = module_path
                 .split("::")
                 .map(|s| s.trim_start_matches("r#"))
                 .collect();
@@ -3085,6 +3124,29 @@ mod tests {
         )
         .unwrap();
         assert_eq!(again.derived, src.table.derived);
+        // The Lean module of the listed items' nullary exports (`in "Lean.M"`) round-trips through
+        // the table, its text canonical.
+        let mut with_module = PortsTable::default();
+        parse_table(
+            "derived ::lean_types::lean::message::{\"Lean.MessageSeverity\"} in \"Lean.Message\";"
+                .parse()
+                .unwrap(),
+            &mut with_module,
+        )
+        .unwrap();
+        let line = DerivedLine::parse(&with_module.derived[0]);
+        assert_eq!(
+            line,
+            DerivedLine {
+                path: "::lean_types::lean::message".into(),
+                items: Some(vec!["Lean.MessageSeverity".into()]),
+                module: Some("Lean.Message".into()),
+            }
+        );
+        assert_eq!(
+            line.render(),
+            "::lean_types::lean::message::{\"Lean.MessageSeverity\"} in \"Lean.Message\""
+        );
         // A second crate listing the same item.
         let d = root.join("crates/d");
         std::fs::create_dir_all(d.join("src/gen")).unwrap();
