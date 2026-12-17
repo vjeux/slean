@@ -126,6 +126,13 @@ struct Stats {
     declines: Option<FxHashMap<String, u64>>,
     /// Questions run on the arena kept from an earlier one ([`Persist`]).
     kept: u64,
+    /// Agreeing questions whose names were compared, and those where the engine's name
+    /// generator ended where Meta's did.
+    names_checked: u64,
+    names_exact: u64,
+    /// Nanoseconds entering the arena (until a question starts) and leaving it.
+    enter_ns: u64,
+    exit_ns: u64,
     last: Option<std::time::Instant>,
 }
 
@@ -147,6 +154,10 @@ impl Stats {
             heads: None,
             declines: None,
             kept: 0,
+            names_checked: 0,
+            names_exact: 0,
+            enter_ns: 0,
+            exit_ns: 0,
             last: None,
         }
     }
@@ -181,10 +192,14 @@ fn report(s: &Stats) {
         eprintln!("{}-shadow declines: {:?}", s.class, why);
     }
     eprintln!(
-        "{}-shadow arena: kept for {} of {} questions",
+        "{}-shadow arena: kept for {} of {} questions (entering {:.1} ms, leaving {:.1} ms); names exact on {} of {} agreeing",
         s.class,
         s.kept,
-        s.agree + s.differ + s.declined + s.skipped
+        s.agree + s.differ + s.declined + s.skipped,
+        s.enter_ns as f64 / 1e6,
+        s.exit_ns as f64 / 1e6,
+        s.names_exact,
+        s.names_checked
     );
     if samples_enabled() {
         for x in &s.samples {
@@ -1718,11 +1733,13 @@ pub fn is_def_eq(
         Class::DefEq
     };
     let before = mvars.then(|| m.mctx());
-    let ngen = Some(current_ngen(m));
+    let ngen = current_ngen(m);
     let (ti, si) = (t.clone(), s.clone());
     let t0 = std::time::Instant::now();
     let r = f(m, t, s);
     let obj_ns = t0.elapsed().as_nanos() as u64;
+    // Where Meta's name generator ended: the engine's names are exact when it ends there too.
+    let ngen_after = current_ngen(m).1;
     if let Ok(b) = &r {
         let b = *b;
         slean_record::unrecorded(|| {
@@ -1733,7 +1750,7 @@ pub fn is_def_eq(
                 Want::Bool(&si, b),
                 obj_ns,
                 before.clone(),
-                ngen.clone(),
+                Some((ngen.clone(), ngen_after)),
             )
         });
     }
@@ -1868,7 +1885,7 @@ fn shadow_at(
     want: Want<'_>,
     obj_ns: u64,
     mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
-    ngen: Option<(Name, u64)>,
+    ngen: Option<((Name, u64), u64)>,
 ) {
     use lean_types::lean::meta::basic::ContextApi as _;
     // A custom `canUnfold?` predicate is a Lean closure in `MetaM`: the checker cannot ask it.
@@ -1916,12 +1933,17 @@ fn shadow_at(
     let Persist { arena, dec } = &mut persist;
     let mut too_big = false;
     let mut was_kept = false;
+    // The arena's own costs: entering it (until the question starts) and leaving it.
+    let t_enter = std::time::Instant::now();
+    let mut enter_ns = 0;
+    let mut t_exit = None;
     let outcome = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
         &kenv,
         &fallback,
         arena,
         ctx,
         |chk, kept| {
+            enter_ns = t_enter.elapsed().as_nanos() as u64;
             was_kept = kept;
             if !kept {
                 *dec = Dec::new(lctx.clone());
@@ -1931,13 +1953,20 @@ fn shadow_at(
             );
             too_big =
                 chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
+            t_exit = Some(std::time::Instant::now());
             out
         },
     );
+    let exit_ns = t_exit.map_or(0, |t| t.elapsed().as_nanos() as u64);
     if !too_big {
         PERSIST.with(|p| *p.borrow_mut() = Some(persist));
     }
     record_outcome(class, input, obj_ns, outcome, was_kept);
+    with_stats(|all| {
+        let s = &mut all[class as usize];
+        s.enter_ns += enter_ns;
+        s.exit_ns += exit_ns;
+    });
 }
 
 /// The overlay's size past which the arena starts over (its terms are never freed otherwise).
@@ -1968,7 +1997,7 @@ fn shadow_question(
     lctx: &lean_types::lean::local_context::LocalContext,
     mctx: &lean_types::lean::metavar_context::MetavarContext,
     after: &lean_types::lean::metavar_context::MetavarContext,
-    ngen: Option<(Name, u64)>,
+    ngen: Option<((Name, u64), u64)>,
     samples: bool,
 ) -> Outcome {
     let out = shadow_question_on(
@@ -1990,9 +2019,13 @@ fn shadow_question_on(
     lctx: &lean_types::lean::local_context::LocalContext,
     mctx: &lean_types::lean::metavar_context::MetavarContext,
     after: &lean_types::lean::metavar_context::MetavarContext,
-    ngen: Option<(Name, u64)>,
+    ngen: Option<((Name, u64), u64)>,
     samples: bool,
 ) -> Outcome {
+    let (ngen, lean_after) = match ngen {
+        Some((b, a)) => (Some(b), Some(a)),
+        None => (None, None),
+    };
     let t0 = std::time::Instant::now();
     dec.begin(lctx.clone(), Some(mctx.clone()));
     let Some(id) = dec.expr(&mut chk.st, input.as_obj()) else {
@@ -2129,6 +2162,7 @@ fn shadow_question_on(
             Ok(b) if b == real => Outcome::Agree {
                 decode_ns,
                 native_ns,
+                names: lean_after.map(|a| a == chk.ctx.arena.ngen.idx),
             },
             Ok(b) => {
                 let sample = samples.then(|| {
@@ -2169,6 +2203,7 @@ fn shadow_question_on(
         Ok(x) if x == rid || eq_mod_mdata(&chk.st, x, rid) => Outcome::Agree {
             decode_ns,
             native_ns,
+            names: None,
         },
         Ok(x) => Outcome::Differ {
             decode_ns,
@@ -2215,7 +2250,12 @@ fn record_outcome(class: Class, input: &Expr, obj_ns: u64, outcome: Outcome, kep
             Outcome::Agree {
                 decode_ns,
                 native_ns,
+                names,
             } => {
+                if let Some(exact) = names {
+                    s.names_checked += 1;
+                    s.names_exact += exact as u64;
+                }
                 s.agree += 1;
                 s.obj_ns += obj_ns;
                 s.native_ns += native_ns;
@@ -2477,6 +2517,8 @@ enum Outcome {
     Agree {
         decode_ns: u64,
         native_ns: u64,
+        /// Whether the engine's name generator ended where Meta's did (`None`: not compared).
+        names: Option<bool>,
     },
     Differ {
         decode_ns: u64,
