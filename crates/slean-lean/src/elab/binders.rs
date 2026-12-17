@@ -1338,8 +1338,8 @@ pub fn mk_let_config(
     let_config: Syntax,
     init_config: lean_types::lean::elab::binders::LetConfig,
 ) -> TermResult<lean_types::lean::elab::binders::LetConfig> {
-    use lean_calls::init::prelude::get_arg;
     use lean_types::lean::elab::binders::LetConfigApi;
+    use slean_init::core_data::init::prelude::syntax_get_arg as get_arg;
     let kind = |s: &str| crate::elab::options::name_of(&["Lean", "Parser", "Term", s]);
     let n = |i: u64| Nat::from_u64(i);
     let mut config = init_config;

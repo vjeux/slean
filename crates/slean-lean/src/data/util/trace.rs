@@ -1579,11 +1579,11 @@ pub fn add_trace_as_messages(
                                 let mut caps = c.to_vec();
                                 caps.push(file_name);
                                 d.bind_with(get_file_map, caps, |c, file_map| {
-                                    let msg = lean_calls::lean::elab::exception::mk_message_core(
+                                    let msg = crate::elab::exception::mk_message_core(
                                         LString::from_obj(c[5].clone()),
                                         Value::from_obj(file_map),
                                         MessageData::from_obj(c[2].clone()),
-                                        0,
+                                        lean_types::lean::message::MessageSeverity::from_repr(0),
                                         lean_types::init::prelude::PosRaw::cast_ref(&c[3]),
                                         lean_types::init::prelude::PosRaw::cast_ref(&c[4]),
                                     );

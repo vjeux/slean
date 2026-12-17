@@ -14,8 +14,8 @@ use lean_types::lean::meta::sym::lit_values::{BitVecValue, FinValue};
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption};
 
-use lean_calls::init::prelude::char_of_nat;
 use slean_init::arith::init::data::rat::basic::{div as rat_div, of_int as rat_of_int};
+use slean_init::core_data::init::prelude::char_of_nat;
 
 name! {
     OF_NAT = "OfNat.ofNat",
@@ -182,7 +182,7 @@ pub fn get_char_value(e: &Expr) -> Option<u32> {
     let [n] = app_of(&head, &args, CHAR_OF_NAT.get(), 1)? else {
         unreachable!()
     };
-    Some(char_of_nat(&lit_nat(n)?))
+    Some(char_of_nat(&lit_nat(n)?) as u32)
 }
 
 /// `getStringValue? e`: `s` for `.lit (.strVal s)`.

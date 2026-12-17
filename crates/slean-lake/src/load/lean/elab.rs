@@ -22,7 +22,6 @@
 
 use crate::load::resolve::join_rel;
 use crate::util::elog::{Failed, Log};
-use lean_calls::init::system::io::{handle_put_str_ln, handle_read_to_end};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::containers::OptionApi;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
@@ -508,7 +507,9 @@ fn elab_config(
     .u64(0, hash)
     .finish();
     let text = json_pretty(trace_to_json(trace), &Obj::boxed(80));
-    log.io(handle_put_str_ln(h, text))?;
+    log.io(slean_init::system::init::system::io::handle_put_str_ln(
+        h, text,
+    ))?;
     log.io(lean_types::externs::init::system::io::flush(h))?;
     log.io(lean_types::externs::init::system::io::truncate(h))?;
     let env = elab_config_file(
@@ -546,7 +547,7 @@ fn validate_trace(
         return elab_with(log, lake_opts);
     }
     log.io(lean_types::externs::init::system::io::lock(&h, false))?;
-    let contents = log.io(handle_read_to_end(&h))?;
+    let contents = log.io(slean_init::system::init::system::io::handle_read_to_end(&h))?;
     let parsed = json_parse(contents);
     let pc = parsed.ctor().expect("an Except");
     if pc.tag() != 1 {

@@ -251,7 +251,7 @@ pub fn compile_exe(
 pub fn download(url: LString, file: FilePath, headers: &LArray<LString>, log: Obj) -> Obj {
     run(log, |log| {
         {
-            if lean_calls::init::system::io::path_exists(&file) {
+            if slean_init::system::init::system::io::path_exists(&file) {
                 log.io(lean_types::externs::init::system::io::remove_file(&file))?;
             } else {
                 create_parent_dirs(log, &file)?;

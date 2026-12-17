@@ -1931,7 +1931,7 @@ fn collect_expr(m: &mut MetaM<'_>, s: CollectState, e: &Expr) -> CollectState {
 }
 
 fn collect_pattern(m: &mut MetaM<'_>, s: CollectState, p: &Pattern) -> CollectState {
-    use lean_calls::lean::util::collect_f_vars::add;
+    use crate::data::util::collect_fvars::state_add as add;
     match p.view() {
         PatternView::Inaccessible { e } | PatternView::Val { e } => collect_expr(m, s, e),
         PatternView::Ctor { params, fields, .. } => {

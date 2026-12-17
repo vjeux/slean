@@ -93,7 +93,7 @@ fn register(ctx: &Obj, caption: LString, job: Obj, optional: bool) -> Obj {
 /// success, non-empty output is logged as `stdout/stderr:` information.
 #[allow(clippy::too_many_arguments)]
 fn with_logged_io(log: Obj, run: impl FnOnce(Obj) -> Obj) -> Obj {
-    use lean_calls::init::system::io::of_buffer;
+    use slean_init::system::init::system::io::of_buffer;
     let empty = Obj::new_ctor(
         0,
         [

@@ -22,8 +22,6 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::core_m::StateApi;
 use lean_types::monad::CoreM;
 
-use lean_calls::init::system::io as sio;
-
 lean_obj::import! {
     /// `Lean.Linter.getAllLints env`
     fn get_all_lints(env: &Obj) -> Obj = "l_Lean_Linter_getAllLints";
@@ -96,7 +94,7 @@ fn name_string(n: &Name) -> String {
 
 /// `IO.println s`.
 fn println(s: &str) -> Result<(), IoError> {
-    sio::stream_put_str_ln(
+    slean_init::system::init::system::io::stream_put_str_ln(
         lean_types::externs::init::system::io::get_stdout(),
         LString::new(s),
     )
@@ -107,16 +105,16 @@ fn println(s: &str) -> Result<(), IoError> {
 fn print(s: &str) -> Result<(), IoError> {
     // `instToStringString`: the identity
     let inst = Closure::from_fn(1, |a: Vec<Obj>| a[0].clone());
-    sio::print(
+    slean_init::system::init::system::io::print(
         lean_types::init::data::to_string::basic::ToString::from_obj(inst.into_obj()),
-        LString::new(s),
+        ::lean_obj::retype(LString::new(s)),
     )
     .map(drop)
 }
 
 /// `IO.eprintln s`.
 fn eprintln(s: &str) -> Result<(), IoError> {
-    sio::stream_put_str_ln(
+    slean_init::system::init::system::io::stream_put_str_ln(
         lean_types::externs::init::system::io::get_stderr(),
         LString::new(s),
     )
@@ -314,7 +312,7 @@ pub fn record_exceptions_to_files(records: &LArray<Obj>) -> Result<Obj, IoError>
                 None => per_line.push((ln.clone(), vec![opt.clone()])),
             }
         }
-        let content = match sio::read_file(&file) {
+        let content = match slean_init::system::init::system::io::read_file(&file) {
             Ok(c) => c,
             Err(_) => {
                 eprintln(&format!(
@@ -344,7 +342,10 @@ pub fn record_exceptions_to_files(records: &LArray<Obj>) -> Result<Obj, IoError>
                 if inserted == 1 { "" } else { "s" },
                 file.to_string().as_str()
             ))?;
-            sio::write_file(&file, &LString::new(&lines.join("\n")))?;
+            slean_init::system::init::system::io::write_file(
+                &file,
+                &LString::new(&lines.join("\n")),
+            )?;
         }
     }
     Ok(Obj::boxed(0))

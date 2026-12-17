@@ -493,7 +493,7 @@ pub fn mk_calc_step_views(
     m: &mut TermM<'_>,
     steps: lean_types::init::prelude::TSyntax,
 ) -> Result<LArray<CalcStepView>> {
-    use lean_calls::init::prelude::get_arg;
+    use slean_init::core_data::init::prelude::syntax_get_arg as get_arg;
     let stx = Syntax::from_obj(steps.into_obj());
     let tsyn = |s: Syntax| lean_types::init::prelude::TSyntax::from_obj(s.into_obj());
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(

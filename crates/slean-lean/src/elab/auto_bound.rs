@@ -2,7 +2,6 @@
 //! 2.0): which names may be auto-bound as implicits, and the auto-bound context. The options and
 //! the context's `Inhabited`/`EmptyCollection` instances are the module's (initializer) constants.
 
-use lean_calls::init::meta::defs::is_sub_script_alnum;
 use lean_obj::{LString, LeanLazy, Value};
 use lean_types::Boxed;
 use lean_types::init::prelude::Except;
@@ -12,6 +11,7 @@ use lean_types::lean::elab::auto_bound::AutoBoundImplicitContext;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
+use slean_init::core_data::init::meta::defs::is_sub_script_alnum;
 
 /// `isValidAutoBoundSuffix s`: every character after the first is a digit, a subscript letter or
 /// digit, `_` or `'`.
@@ -19,7 +19,7 @@ pub fn is_valid_auto_bound_suffix(s: LString) -> bool {
     s.as_str()
         .chars()
         .skip(1)
-        .all(|c| c.is_ascii_digit() || is_sub_script_alnum(c as u32) || c == '_' || c == '\'')
+        .all(|c| c.is_ascii_digit() || is_sub_script_alnum(c) || c == '_' || c == '\'')
 }
 
 fn msg(s: &str) -> MessageData {

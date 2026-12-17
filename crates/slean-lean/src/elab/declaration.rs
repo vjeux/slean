@@ -3,11 +3,11 @@
 //! elaborators and the quotation-built macros stay compiled for now.
 
 use crate::elab::options::name_of;
-use lean_calls::init::prelude::get_arg;
 use lean_obj::{HashEq, LArray, LeanLazy, Nat, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod};
+use slean_init::core_data::init::prelude::syntax_get_arg as get_arg;
 
 fn arg(stx: &Syntax, i: u64) -> Syntax {
     slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
@@ -235,7 +235,7 @@ pub fn set_decl_id_name(decl_id: Syntax, name_new: Name) -> Syntax {
 
 /// `setDeclName stx name`: the declaration with its name replaced (nameless instances unchanged).
 pub fn set_decl_name(stx: Syntax, name: Name) -> Syntax {
-    use lean_calls::init::syntax::set_arg;
+    use slean_init::core_data::init::syntax::syntax_set_arg as set_arg;
     let n = |i: u64| Nat::from_u64(i);
     if is_named_decl(stx.clone()) {
         let s1 = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &n(1));

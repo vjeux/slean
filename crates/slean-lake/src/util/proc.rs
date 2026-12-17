@@ -66,7 +66,7 @@ fn io_output(
     args: SpawnArgs,
     input: &LOption<LString>,
 ) -> Result<Output, lean_types::init::system::io_error::Error> {
-    lean_calls::init::system::io::output(args, input)
+    slean_init::system::init::system::io::output(args, input)
 }
 
 pub(crate) fn raw_proc_in(

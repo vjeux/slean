@@ -1,7 +1,6 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/WhereFinally.lean` (Copyright Lean FRO, Apache 2.0):
 //! the `where ... finally` view.
 
-use lean_calls::init::prelude::is_missing;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{Syntax, TSyntax};
@@ -9,6 +8,7 @@ use lean_types::lean::elab::where_finally::WhereFinallyView;
 use lean_types::lean::exception::MonadError;
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
+use slean_init::core_data::init::prelude::syntax_is_missing as is_missing;
 
 /// `WhereFinallyView.none := { ref := .missing, tactic := ⟨.missing⟩ }`
 pub fn none() -> WhereFinallyView {

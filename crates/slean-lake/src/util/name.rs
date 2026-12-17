@@ -68,15 +68,17 @@ pub fn string_to_legal_or_simple_name(s: LString) -> Name {
 /// head info is made from `ref` with `canonical`. `quote n` (Init/Meta/Defs.lean's `Quote Name`)
 /// is a name literal when every part can be escaped, else `quoteNameMk n`.
 pub fn quote_from(r: Syntax, n: Name, canonical: bool) -> TSyntax {
-    use lean_calls::init::meta::defs as d;
     let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, canonical);
-    let r = d::set_head_info(r, info);
-    let parts = d::get_escaped_name_parts_q(List::nil(), n.clone());
+    let r = slean_init::core_data::init::meta::defs::syntax_set_head_info(r, info);
+    let parts =
+        slean_init::core_data::init::meta::defs::get_escaped_name_parts_q(List::nil(), n.clone());
     let q: Syntax = match parts.get() {
-        None => Syntax::from_obj(d::quote_name_mk(n).into_obj()),
+        None => {
+            Syntax::from_obj(slean_init::core_data::init::meta::defs::quote_name_mk(n).into_obj())
+        }
         Some(ss) => {
             let joined: Vec<&str> = ss.iter().map(|s| s.as_str()).collect();
-            let lit = d::mk_name_lit(
+            let lit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
                 LString::new(&format!("`{}", joined.join("."))),
                 SourceInfo::from_obj(Obj::boxed(2)),
             );
@@ -90,7 +92,9 @@ pub fn quote_from(r: Syntax, n: Name, canonical: bool) -> TSyntax {
             )
         }
     };
-    TSyntax::from_obj(d::copy_head_tail_info_from(q, &r).into_obj())
+    TSyntax::from_obj(
+        slean_init::core_data::init::meta::defs::syntax_copy_head_tail_info_from(q, &r).into_obj(),
+    )
 }
 
 /// `Lake.OrdNameMap.empty`.

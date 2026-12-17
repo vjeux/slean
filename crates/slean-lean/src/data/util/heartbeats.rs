@@ -58,7 +58,7 @@ pub fn report_out_of_heartbeats(
         lean_types::init::data::format::basic::Format::text(LString::new(&text)),
     );
     // `logInfoAt stx msg`: severity `information`, not silent.
-    let act = lean_calls::lean::log::log_at::<Obj>(
+    let act = crate::env::log::log_at(
         crate::lean_globals::lean::core_m::INST_MONAD_CORE_M
             .get()
             .clone(),
@@ -73,7 +73,7 @@ pub fn report_out_of_heartbeats(
             .clone(),
         stx.clone(),
         msg,
-        0,
+        lean_types::lean::message::MessageSeverity::from_repr(0),
         false,
     );
     Closure::from_obj(act)

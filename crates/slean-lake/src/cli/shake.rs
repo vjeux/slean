@@ -20,8 +20,6 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironment};
 
-use lean_calls::init::system::io as sio;
-
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
 }
@@ -775,7 +773,7 @@ impl ParsedHeader {
 
 /// `IO.println s`.
 fn println(s: &str) -> Result<(), IoError> {
-    sio::stream_put_str_ln(
+    slean_init::system::init::system::io::stream_put_str_ln(
         lean_types::externs::init::system::io::get_stdout(),
         LString::new(s),
     )
@@ -784,7 +782,7 @@ fn println(s: &str) -> Result<(), IoError> {
 
 /// `IO.eprintln s`.
 fn eprintln(s: &str) -> Result<(), IoError> {
-    sio::stream_put_str_ln(
+    slean_init::system::init::system::io::stream_put_str_ln(
         lean_types::externs::init::system::io::get_stderr(),
         LString::new(s),
     )
@@ -860,7 +858,7 @@ pub fn parse_header(src_search_path: &Obj, m: &Name) -> Result<ParsedHeader, IoE
             name_string(m)
         ));
     };
-    let text = sio::read_file(&path)?;
+    let text = slean_init::system::init::system::io::read_file(&path)?;
     parse_header_from_string(text, path.to_string().clone())
 }
 
@@ -1832,7 +1830,7 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
             }
         }
         out.push_str(&text[h.insertion.min(text.len())..]);
-        sio::write_file(&h.path, &LString::new(&out))?;
+        slean_init::system::init::system::io::write_file(&h.path, &LString::new(&out))?;
         count += 1;
     }
     if count > 0 {

@@ -6,7 +6,6 @@
 //! `importImageNativeInits` stay compiled; `processHeaderCore` calls the former.
 
 use crate::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
-use lean_calls::init::prelude::get_arg;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{Inhabited, Name, NameView, PosRaw, Syntax, TSyntax};
@@ -19,6 +18,7 @@ use lean_types::lean::setup::{Import, ModuleHeader, Plugin};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption, Prod};
+use slean_init::core_data::init::prelude::syntax_get_arg as get_arg;
 use slean_rt_std::string as rstr;
 
 lean_obj::import! {

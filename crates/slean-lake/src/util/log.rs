@@ -432,7 +432,7 @@ pub fn logger_io_inst_monad_lift_io() -> Obj {
 /// `Lake.LoggerIO.instMonadLiftLogIO`: `⟨ELogT.replayLog⟩`, over `LoggerIO`'s monad
 /// (`ReaderT _ (EIO Unit)`) and its logger's lifted `logEntry`.
 pub fn logger_io_inst_monad_lift_log_io() -> Obj {
-    let m = lean_calls::init::prelude::reader_t_inst_monad(
+    let m = slean_init::core_data::init::prelude::reader_t_inst_monad(
         slean_init::system::init::system::io::inst_monad_eio(),
     )
     .into_obj();
@@ -2083,7 +2083,8 @@ pub fn inst_monad_log_elog_t_of_monad(monad: MonadInst<Obj>) -> Obj {
 
 /// `Lake.instMonadLogLogTOfMonad`: `.ofMonadState` (over `StateT`'s state instance).
 pub fn inst_monad_log_log_t_of_monad(monad: MonadInst<Obj>) -> Obj {
-    let state = lean_calls::init::control::state::inst_monad_state_of_state_t_of_monad(monad);
+    let state =
+        slean_init::core_data::init::control::state::inst_monad_state_of_state_t_of_monad(monad);
     push_log_entry_pap(Obj::boxed(0), state.into_obj()).into_obj()
 }
 

@@ -721,7 +721,7 @@ fn default_state() -> Obj {
 /// output and error redirected into a buffer (restored afterwards); on success, non-empty
 /// output is logged as `stdout/stderr:` information.
 fn with_logged_io(c: &Ctx, act: &Obj, s: Obj) -> Obj {
-    use lean_calls::init::system::io::of_buffer;
+    use slean_init::system::init::system::io::of_buffer;
     let empty = Obj::new_ctor(
         0,
         [

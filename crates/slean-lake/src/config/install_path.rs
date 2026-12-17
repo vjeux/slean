@@ -423,12 +423,11 @@ fn concat(a: &Obj, b: &Obj) -> Obj {
 /// else `lean --githash`), its `ar` (`LEAN_AR`, the bundled `llvm-ar`, `AR`, `ar`) and its C
 /// compiler (`LEAN_CC`, the bundled `clang` with Lean's internal flags, `CC`, `cc`).
 fn lean_install_get(sysroot: &FilePath, collocated: bool) -> Obj {
-    use lean_calls::init::system::io::{output, path_exists};
     let githash = if collocated {
         slean_init::core_data::init::meta::defs::githash()
     } else {
         let args = spawn_args(&s(&lean_exe(sysroot.clone())), &["--githash"]);
-        match output(args, &LOption::none()) {
+        match slean_init::system::init::system::io::output(args, &LOption::none()) {
             Ok(out) => LString::new(trim(out.stdout().as_str())),
             Err(_) => LString::new(""),
         }
@@ -437,7 +436,7 @@ fn lean_install_get(sysroot: &FilePath, collocated: bool) -> Obj {
         path(&ar)
     } else {
         let bundled = lean_ar_exe(sysroot.clone());
-        if path_exists(&bundled) {
+        if slean_init::system::init::system::io::path_exists(&bundled) {
             bundled
         } else {
             path(&get_env("AR").unwrap_or_else(|| "ar".to_string()))
@@ -450,7 +449,7 @@ fn lean_install_get(sysroot: &FilePath, collocated: bool) -> Obj {
         return lean_install(f, true);
     }
     let bundled = lean_cc_exe(sysroot.clone());
-    if path_exists(&bundled) {
+    if slean_init::system::init::system::io::path_exists(&bundled) {
         let link =
             slean_lean::compiler_ir::compiler::ffi::get_internal_linker_flags(sysroot).into_obj();
         f[14] = bundled.into_obj();

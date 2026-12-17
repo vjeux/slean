@@ -5,7 +5,6 @@
 
 use crate::elab::command::{get_scope, run};
 use crate::elab::options::name_of;
-use lean_calls::init::prelude::get_arg;
 use lean_obj::{LString, LeanLazy, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, TSyntax};
 use lean_types::lean::elab::command::StateApi;
@@ -13,6 +12,7 @@ use lean_types::lean::elab::command::scope::{Scope, ScopeApi};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
 use lean_types::{List, ListApi, Option as LOption, OptionApi};
+use slean_init::core_data::init::prelude::syntax_get_arg as get_arg;
 
 type CommandResult<T> = Result<T, Exception>;
 

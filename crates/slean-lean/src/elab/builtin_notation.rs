@@ -482,7 +482,6 @@ pub fn elab_anonymous_ctor(
     stx: Syntax,
     expected_type_q: LOption<Expr>,
 ) -> TermResult<Expr> {
-    use lean_calls::init::prelude::get_arg;
     use lean_types::OptionApi;
     use lean_types::init::prelude::SyntaxApi;
     use lean_types::lean::declaration::{
@@ -490,6 +489,7 @@ pub fn elab_anonymous_ctor(
     };
     use lean_types::lean::expr::ExprView;
     use lean_types::lean::message::MessageDataApi;
+    use slean_init::core_data::init::prelude::syntax_get_arg as get_arg;
     let text =
         |s: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let cat = |parts: Vec<MessageData>| {

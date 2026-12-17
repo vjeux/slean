@@ -693,7 +693,7 @@ fn merge_q(tac1: &TSyntax, tac2: &TSyntax) -> Option<TSyntax> {
 /// `isOnlyAndNonOnly tacs2`: whether `tacs2`, all of one kind, mixes `simp only` with `simp`
 /// (or `grind only` with `grind`), a suboptimal combination.
 fn is_only_and_non_only(tacs2: &[TSyntax]) -> bool {
-    use lean_calls::lean::elab::tactic::grind::main::is_grind_only;
+    use crate::tactic_meta::grind_elab::main_::is_grind_only;
     let Some(first) = tacs2.first() else {
         return false;
     };

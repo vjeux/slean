@@ -2303,8 +2303,8 @@ pub fn reservoir_config_current_schema_version() -> Obj {
 
 /// `Lake.lake.reservoirConfig` (private): the package's Reservoir metadata as JSON.
 fn lake_reservoir_config_cmd(c: &mut Cli) -> R<()> {
-    use lean_calls::init::system::file_path::normalize;
-    use lean_calls::init::system::io::path_exists;
+    use slean_init::system::init::system::file_path::normalize;
+    use slean_init::system::init::system::io::path_exists;
     process_options(c)?;
     let cfg = c.load_config()?;
     // The target schema version (checked, not otherwise used).

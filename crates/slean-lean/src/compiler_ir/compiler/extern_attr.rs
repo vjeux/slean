@@ -32,7 +32,7 @@ pub fn syntax_to_extern_attr_data(
     m: &mut CoreM<'_>,
     stx: &Syntax,
 ) -> Result<ExternAttrData, Exception> {
-    use lean_calls::init::prelude::get_arg;
+    use slean_init::core_data::init::prelude::syntax_get_arg as get_arg;
     let entries_stx =
         slean_init::core_data::init::prelude::syntax_get_args(&get_arg(stx, &Nat::small(1)));
     if entries_stx.is_empty() {

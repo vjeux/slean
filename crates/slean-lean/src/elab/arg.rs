@@ -3,7 +3,6 @@
 //! instances (built from exported Rust functions).
 
 use crate::core::rt::names::name as name_of;
-use lean_calls::init::prelude::get_arg;
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Value};
 use lean_types::Boxed;
 use lean_types::Prod;
@@ -13,6 +12,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
+use slean_init::core_data::init::prelude::syntax_get_arg as get_arg;
 
 type MetaResult<T> = Result<T, Exception>;
 
