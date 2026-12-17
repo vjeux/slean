@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instBEqExternAttrData.beq`.
-pub fn lean_inst_beq_extern_attr_data_beq(a: &lean_types::lean::compiler::extern_attr::ExternAttrData,
-        b: &lean_types::lean::compiler::extern_attr::ExternAttrData) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqExternAttrData.beq`.
     pap fn lean_inst_beq_extern_attr_data_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqExternAttrData_beq___boxed" / 2;
@@ -22,10 +17,6 @@ pub fn lean_inst_beq_extern_attr_data() -> lean_types::init::prelude::BEq<lean_t
     <lean_types::init::prelude::BEq<lean_types::lean::compiler::extern_attr::ExternAttrData> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::extern_attr::ExternAttrData>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_extern_attr_data_closure()))
 }
-/// `Lean.instHashableExternAttrData.hash`.
-pub fn lean_inst_hashable_extern_attr_data_hash(x: &lean_types::lean::compiler::extern_attr::ExternAttrData) -> u64 {
-    Hashable::hash(x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instHashableExternAttrData.hash`.
     pap fn lean_inst_hashable_extern_attr_data_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableExternAttrData_hash___boxed" / 1;
@@ -34,15 +25,6 @@ lean_obj::import! {
 pub fn lean_inst_hashable_extern_attr_data() -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::extern_attr::ExternAttrData> {
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::extern_attr::ExternAttrData> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::extern_attr::ExternAttrData>>::mk(
         lean_obj::Value::into_obj(lean_inst_hashable_extern_attr_data_closure()))
-}
-/// `Lean.instInhabitedExternAttrData.default`.
-pub fn lean_inst_inhabited_extern_attr_data_default() -> lean_types::lean::compiler::extern_attr::ExternAttrData {
-    <lean_types::lean::compiler::extern_attr::ExternAttrData as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedExternAttrData`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_extern_attr_data() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::extern_attr::ExternAttrData> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::extern_attr::ExternAttrData> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::extern_attr::ExternAttrData>>::mk(
-        <lean_types::lean::compiler::extern_attr::ExternAttrData as Inhabited>::default_value())
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqExternEntry.beq`.

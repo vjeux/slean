@@ -45,11 +45,6 @@ pub fn lean_inst_repr_level_mvar_id() -> lean_types::init::data::repr::Repr<lean
     <lean_types::init::data::repr::Repr<lean_types::lean::level::LevelMVarId> as lean_types::init::data::repr::ReprApi<lean_types::lean::level::LevelMVarId>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_level_mvar_id_closure()))
 }
-/// `Lean.instBEqLevelMVarId.beq`.
-pub fn lean_inst_beq_level_mvar_id_beq(a: &lean_types::lean::level::LevelMVarId,
-        b: &lean_types::lean::level::LevelMVarId) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqLevelMVarId.beq`.
     pap fn lean_inst_beq_level_mvar_id_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqLevelMVarId_beq___boxed" / 2;
@@ -59,10 +54,6 @@ pub fn lean_inst_beq_level_mvar_id() -> lean_types::init::prelude::BEq<lean_type
     <lean_types::init::prelude::BEq<lean_types::lean::level::LevelMVarId> as lean_types::init::prelude::BEqApi<lean_types::lean::level::LevelMVarId>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_level_mvar_id_closure()))
 }
-/// `Lean.instHashableLevelMVarId.hash`.
-pub fn lean_inst_hashable_level_mvar_id_hash(x: &lean_types::lean::level::LevelMVarId) -> u64 {
-    Hashable::hash(x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instHashableLevelMVarId.hash`.
     pap fn lean_inst_hashable_level_mvar_id_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableLevelMVarId_hash___boxed" / 1;
@@ -71,15 +62,6 @@ lean_obj::import! {
 pub fn lean_inst_hashable_level_mvar_id() -> lean_types::init::prelude::Hashable<lean_types::lean::level::LevelMVarId> {
     <lean_types::init::prelude::Hashable<lean_types::lean::level::LevelMVarId> as lean_types::init::prelude::HashableApi<lean_types::lean::level::LevelMVarId>>::mk(
         lean_obj::Value::into_obj(lean_inst_hashable_level_mvar_id_closure()))
-}
-/// `Lean.instInhabitedLevelMVarId.default`.
-pub fn lean_inst_inhabited_level_mvar_id_default() -> lean_types::lean::level::LevelMVarId {
-    <lean_types::lean::level::LevelMVarId as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedLevelMVarId`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_level_mvar_id() -> lean_types::init::prelude::Inhabited<lean_types::lean::level::LevelMVarId> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::level::LevelMVarId> as lean_types::init::prelude::InhabitedApi<lean_types::lean::level::LevelMVarId>>::mk(
-        <lean_types::lean::level::LevelMVarId as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Level.max.elim`: an eliminator (its IR's `case`).

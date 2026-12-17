@@ -40,19 +40,6 @@ pub fn lean_inst_repr_expr() -> lean_types::init::data::repr::Repr<lean_types::l
     <lean_types::init::data::repr::Repr<lean_types::lean::expr::Expr> as lean_types::init::data::repr::ReprApi<lean_types::lean::expr::Expr>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_expr_closure()))
 }
-/// `Lean.instInhabitedExprStructEq.default`.
-pub fn lean_inst_inhabited_expr_struct_eq_default() -> lean_types::lean::expr::ExprStructEq {
-    <lean_types::lean::expr::ExprStructEq as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedExprStructEq`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_expr_struct_eq() -> lean_types::init::prelude::Inhabited<lean_types::lean::expr::ExprStructEq> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::expr::ExprStructEq> as lean_types::init::prelude::InhabitedApi<lean_types::lean::expr::ExprStructEq>>::mk(
-        <lean_types::lean::expr::ExprStructEq as Inhabited>::default_value())
-}
-/// `Lean.instBEqFVarId.beq`.
-pub fn lean_inst_beq_fvar_id_beq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqFVarId.beq`.
     pap fn lean_inst_beq_fvar_id_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqFVarId_beq___boxed" / 2;
@@ -62,10 +49,6 @@ pub fn lean_inst_beq_fvar_id() -> lean_types::init::prelude::BEq<lean_types::lea
     <lean_types::init::prelude::BEq<lean_types::lean::expr::FVarId> as lean_types::init::prelude::BEqApi<lean_types::lean::expr::FVarId>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_fvar_id_closure()))
 }
-/// `Lean.instHashableFVarId.hash`.
-pub fn lean_inst_hashable_fvar_id_hash(x: &lean_types::lean::expr::FVarId) -> u64 {
-    Hashable::hash(x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instHashableFVarId.hash`.
     pap fn lean_inst_hashable_fvar_id_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableFVarId_hash___boxed" / 1;
@@ -74,15 +57,6 @@ lean_obj::import! {
 pub fn lean_inst_hashable_fvar_id() -> lean_types::init::prelude::Hashable<lean_types::lean::expr::FVarId> {
     <lean_types::init::prelude::Hashable<lean_types::lean::expr::FVarId> as lean_types::init::prelude::HashableApi<lean_types::lean::expr::FVarId>>::mk(
         lean_obj::Value::into_obj(lean_inst_hashable_fvar_id_closure()))
-}
-/// `Lean.instInhabitedFVarId.default`.
-pub fn lean_inst_inhabited_fvar_id_default() -> lean_types::lean::expr::FVarId {
-    <lean_types::lean::expr::FVarId as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedFVarId`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_fvar_id() -> lean_types::init::prelude::Inhabited<lean_types::lean::expr::FVarId> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::expr::FVarId> as lean_types::init::prelude::InhabitedApi<lean_types::lean::expr::FVarId>>::mk(
-        <lean_types::lean::expr::FVarId as Inhabited>::default_value())
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqLiteral.beq`.
@@ -102,10 +76,6 @@ pub fn lean_inst_repr_literal() -> lean_types::init::data::repr::Repr<lean_types
     <lean_types::init::data::repr::Repr<lean_types::lean::expr::Literal> as lean_types::init::data::repr::ReprApi<lean_types::lean::expr::Literal>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_literal_closure()))
 }
-/// `Lean.instBEqMVarId.beq`.
-pub fn lean_inst_beq_mvar_id_beq(a: &lean_types::lean::expr::MVarId, b: &lean_types::lean::expr::MVarId) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqMVarId.beq`.
     pap fn lean_inst_beq_mvar_id_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqMVarId_beq___boxed" / 2;
@@ -115,10 +85,6 @@ pub fn lean_inst_beq_mvar_id() -> lean_types::init::prelude::BEq<lean_types::lea
     <lean_types::init::prelude::BEq<lean_types::lean::expr::MVarId> as lean_types::init::prelude::BEqApi<lean_types::lean::expr::MVarId>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_mvar_id_closure()))
 }
-/// `Lean.instHashableMVarId.hash`.
-pub fn lean_inst_hashable_mvar_id_hash(x: &lean_types::lean::expr::MVarId) -> u64 {
-    Hashable::hash(x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instHashableMVarId.hash`.
     pap fn lean_inst_hashable_mvar_id_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableMVarId_hash___boxed" / 1;
@@ -127,15 +93,6 @@ lean_obj::import! {
 pub fn lean_inst_hashable_mvar_id() -> lean_types::init::prelude::Hashable<lean_types::lean::expr::MVarId> {
     <lean_types::init::prelude::Hashable<lean_types::lean::expr::MVarId> as lean_types::init::prelude::HashableApi<lean_types::lean::expr::MVarId>>::mk(
         lean_obj::Value::into_obj(lean_inst_hashable_mvar_id_closure()))
-}
-/// `Lean.instInhabitedMVarId.default`.
-pub fn lean_inst_inhabited_mvar_id_default() -> lean_types::lean::expr::MVarId {
-    <lean_types::lean::expr::MVarId as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedMVarId`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_mvar_id() -> lean_types::init::prelude::Inhabited<lean_types::lean::expr::MVarId> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::expr::MVarId> as lean_types::init::prelude::InhabitedApi<lean_types::lean::expr::MVarId>>::mk(
-        <lean_types::lean::expr::MVarId as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Expr.mdata.elim`: an eliminator (its IR's `case`).

@@ -8,22 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-/// `_private.Lake.CLI.Shake.0.Lake.Shake.instDecidableEqBitset.decEq`.
-pub fn _private_lake_cli_shake_0_lake_shake_inst_decidable_eq_bitset_dec_eq(a: &lean_obj::Obj,
-        b: &lean_obj::Obj) -> bool {
-    DecEq::dec_eq(<lean_types::lake::cli::shake::Bitset as lean_obj::Value>::cast_ref(a),
-        <lean_types::lake::cli::shake::Bitset as lean_obj::Value>::cast_ref(b))
-}
-/// `Lake.Shake.instInhabitedBitset.default`.
-pub fn lake_shake_inst_inhabited_bitset_default() -> lean_types::lake::cli::shake::Bitset {
-    <lean_types::lake::cli::shake::Bitset as Inhabited>::default_value()
-}
-/// `_private.Lake.CLI.Shake.0.Lake.Shake.instReprBitset.repr`.
-pub fn _private_lake_cli_shake_0_lake_shake_inst_repr_bitset_repr(x: lean_obj::Obj,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(<lean_types::lake::cli::shake::Bitset as lean_obj::Value>::cast_ref(&x),
-        lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lake.CLI.Shake.0.Lake.Shake.instReprBitset.repr`.
     pap fn _private_lake_cli_shake_0_lake_shake_inst_repr_bitset_closure() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Shake_0__Lake_Shake_instReprBitset_repr___boxed" / 2;

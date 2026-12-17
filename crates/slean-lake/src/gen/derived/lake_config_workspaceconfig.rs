@@ -8,21 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-/// `Lake.instInhabitedWorkspaceConfig.default`.
-pub fn lake_inst_inhabited_workspace_config_default() -> lean_types::lake::config::workspace_config::WorkspaceConfig {
-    <lean_types::lake::config::workspace_config::WorkspaceConfig as Inhabited>::default_value()
-}
-/// `Lake.instInhabitedWorkspaceConfig`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_workspace_config() -> lean_types::init::prelude::Inhabited<lean_types::lake::config::workspace_config::WorkspaceConfig> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::config::workspace_config::WorkspaceConfig> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::workspace_config::WorkspaceConfig>>::mk(
-        <lean_types::lake::config::workspace_config::WorkspaceConfig as Inhabited>::default_value())
-}
-/// `Lake.instReprWorkspaceConfig.repr`.
-pub fn lake_inst_repr_workspace_config_repr(x: lean_obj::Obj,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(<lean_types::lake::config::workspace_config::WorkspaceConfig as lean_obj::Value>::cast_ref(&x),
-        lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instReprWorkspaceConfig.repr`.
     pap fn lake_inst_repr_workspace_config_closure() -> lean_obj::closure::Closure = "l_Lake_instReprWorkspaceConfig_repr___boxed" / 2;

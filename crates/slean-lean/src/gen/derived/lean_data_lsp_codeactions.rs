@@ -62,12 +62,6 @@ pub fn lean_lsp_inst_to_json_code_action_context() -> lean_types::lean::data::js
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::code_actions::CodeActionContext> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::code_actions::CodeActionContext>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_code_action_context_closure()))
 }
-/// `Lean.Lsp.instFromJsonCodeActionDisabled.fromJson`.
-pub fn lean_lsp_inst_from_json_code_action_disabled_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::code_actions::CodeActionDisabled> {
-    except(<lean_types::lean::data::lsp::code_actions::CodeActionDisabled as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonCodeActionDisabled.fromJson`.
     pap fn lean_lsp_inst_from_json_code_action_disabled_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCodeActionDisabled_fromJson" / 1;
@@ -76,11 +70,6 @@ lean_obj::import! {
 pub fn lean_lsp_inst_from_json_code_action_disabled() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::code_actions::CodeActionDisabled> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::code_actions::CodeActionDisabled> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::code_actions::CodeActionDisabled>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_code_action_disabled_closure()))
-}
-/// `Lean.Lsp.instToJsonCodeActionDisabled.toJson`.
-pub fn lean_lsp_inst_to_json_code_action_disabled_to_json(
-        x: lean_types::lean::data::lsp::code_actions::CodeActionDisabled) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonCodeActionDisabled.toJson`.
@@ -91,12 +80,6 @@ pub fn lean_lsp_inst_to_json_code_action_disabled() -> lean_types::lean::data::j
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::code_actions::CodeActionDisabled> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::code_actions::CodeActionDisabled>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_code_action_disabled_closure()))
 }
-/// `Lean.Lsp.instFromJsonCodeActionLiteralSupport.fromJson`.
-pub fn lean_lsp_inst_from_json_code_action_literal_support_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::code_actions::CodeActionLiteralSupport> {
-    except(<lean_types::lean::data::lsp::code_actions::CodeActionLiteralSupport as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonCodeActionLiteralSupport.fromJson`.
     pap fn lean_lsp_inst_from_json_code_action_literal_support_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCodeActionLiteralSupport_fromJson" / 1;
@@ -105,11 +88,6 @@ lean_obj::import! {
 pub fn lean_lsp_inst_from_json_code_action_literal_support() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::code_actions::CodeActionLiteralSupport> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::code_actions::CodeActionLiteralSupport> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::code_actions::CodeActionLiteralSupport>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_code_action_literal_support_closure()))
-}
-/// `Lean.Lsp.instToJsonCodeActionLiteralSupport.toJson`.
-pub fn lean_lsp_inst_to_json_code_action_literal_support_to_json(
-        x: lean_types::lean::data::lsp::code_actions::CodeActionLiteralSupport) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonCodeActionLiteralSupport.toJson`.
@@ -120,13 +98,6 @@ pub fn lean_lsp_inst_to_json_code_action_literal_support() -> lean_types::lean::
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::code_actions::CodeActionLiteralSupport> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::code_actions::CodeActionLiteralSupport>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_code_action_literal_support_closure()))
 }
-/// `Lean.Lsp.instFromJsonCodeActionLiteralSupportValueSet.fromJson`.
-pub fn lean_lsp_inst_from_json_code_action_literal_support_value_set_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::code_actions::CodeActionLiteralSupportValueSet> {
-    except(<lean_types::lean::data::lsp::code_actions::CodeActionLiteralSupportValueSet as FromJson>::from_json::<Rt>(
-        &x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonCodeActionLiteralSupportValueSet.fromJson`.
     pap fn lean_lsp_inst_from_json_code_action_literal_support_value_set_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCodeActionLiteralSupportValueSet_fromJson" / 1;
@@ -135,11 +106,6 @@ lean_obj::import! {
 pub fn lean_lsp_inst_from_json_code_action_literal_support_value_set() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::code_actions::CodeActionLiteralSupportValueSet> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::code_actions::CodeActionLiteralSupportValueSet> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::code_actions::CodeActionLiteralSupportValueSet>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_code_action_literal_support_value_set_closure()))
-}
-/// `Lean.Lsp.instToJsonCodeActionLiteralSupportValueSet.toJson`.
-pub fn lean_lsp_inst_to_json_code_action_literal_support_value_set_to_json(
-        x: lean_types::lean::data::lsp::code_actions::CodeActionLiteralSupportValueSet) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonCodeActionLiteralSupportValueSet.toJson`.

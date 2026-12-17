@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Doc.Data.instReprAttribute.repr`.
-pub fn lean_doc_data_inst_repr_attribute_repr(x: lean_types::lean::elab::doc_string::builtin::Attribute,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Doc.Data.instReprAttribute.repr`.
     pap fn lean_doc_data_inst_repr_attribute_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprAttribute_repr___boxed" / 2;
@@ -21,11 +16,6 @@ lean_obj::import! {
 pub fn lean_doc_data_inst_repr_attribute() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Attribute> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Attribute> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::Attribute>>::mk(
         lean_obj::Value::into_obj(lean_doc_data_inst_repr_attribute_closure()))
-}
-/// `Lean.Doc.Data.instReprAttributes.repr`.
-pub fn lean_doc_data_inst_repr_attributes_repr(x: lean_types::lean::elab::doc_string::builtin::Attributes,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Doc.Data.instReprAttributes.repr`.
@@ -36,11 +26,6 @@ pub fn lean_doc_data_inst_repr_attributes() -> lean_types::init::data::repr::Rep
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Attributes> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::Attributes>>::mk(
         lean_obj::Value::into_obj(lean_doc_data_inst_repr_attributes_closure()))
 }
-/// `Lean.Doc.Data.instReprConst.repr`.
-pub fn lean_doc_data_inst_repr_const_repr(x: lean_types::lean::elab::doc_string::builtin::Const,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Doc.Data.instReprConst.repr`.
     pap fn lean_doc_data_inst_repr_const_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprConst_repr___boxed" / 2;
@@ -50,11 +35,6 @@ pub fn lean_doc_data_inst_repr_const() -> lean_types::init::data::repr::Repr<lea
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Const> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::Const>>::mk(
         lean_obj::Value::into_obj(lean_doc_data_inst_repr_const_closure()))
 }
-/// `Lean.Doc.Data.instReprConvTactic.repr`.
-pub fn lean_doc_data_inst_repr_conv_tactic_repr(x: lean_types::lean::elab::doc_string::builtin::ConvTactic,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Doc.Data.instReprConvTactic.repr`.
     pap fn lean_doc_data_inst_repr_conv_tactic_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprConvTactic_repr___boxed" / 2;
@@ -63,11 +43,6 @@ lean_obj::import! {
 pub fn lean_doc_data_inst_repr_conv_tactic() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::ConvTactic> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::ConvTactic> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::ConvTactic>>::mk(
         lean_obj::Value::into_obj(lean_doc_data_inst_repr_conv_tactic_closure()))
-}
-/// `Lean.Doc.Data.instReprModuleName.repr`.
-pub fn lean_doc_data_inst_repr_module_name_repr(x: lean_types::lean::elab::doc_string::builtin::ModuleName,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Doc.Data.instReprModuleName.repr`.
@@ -96,11 +71,6 @@ pub fn lean_doc_data_inst_repr_syntax() -> lean_types::init::data::repr::Repr<le
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Syntax> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::Syntax>>::mk(
         lean_obj::Value::into_obj(lean_doc_data_inst_repr_syntax_closure()))
 }
-/// `Lean.Doc.Data.instReprSyntaxCat.repr`.
-pub fn lean_doc_data_inst_repr_syntax_cat_repr(x: lean_types::lean::elab::doc_string::builtin::SyntaxCat,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Doc.Data.instReprSyntaxCat.repr`.
     pap fn lean_doc_data_inst_repr_syntax_cat_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprSyntaxCat_repr___boxed" / 2;
@@ -109,11 +79,6 @@ lean_obj::import! {
 pub fn lean_doc_data_inst_repr_syntax_cat() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::SyntaxCat> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::SyntaxCat> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::SyntaxCat>>::mk(
         lean_obj::Value::into_obj(lean_doc_data_inst_repr_syntax_cat_closure()))
-}
-/// `Lean.Doc.Data.instReprTactic.repr`.
-pub fn lean_doc_data_inst_repr_tactic_repr(x: lean_types::lean::elab::doc_string::builtin::Tactic,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Doc.Data.instReprTactic.repr`.

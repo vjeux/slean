@@ -62,11 +62,6 @@ pub fn lean_inst_repr_olean_level() -> lean_types::init::data::repr::Repr<lean_t
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_olean_level_closure()))
 }
-/// `_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey.beq`.
-pub fn _private_lean_environment_0_lean_environment_inst_beq_realize_const_key_beq(
-        a: &lean_types::lean::environment::RealizeConstKey, b: &lean_types::lean::environment::RealizeConstKey) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey.beq`.
     pap fn _private_lean_environment_0_lean_environment_inst_beq_realize_const_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Environment_0__Lean_Environment_instBEqRealizeConstKey_beq___boxed" / 2;
@@ -75,11 +70,6 @@ lean_obj::import! {
 pub fn _private_lean_environment_0_lean_environment_inst_beq_realize_const_key() -> lean_types::init::prelude::BEq<lean_types::lean::environment::RealizeConstKey> {
     <lean_types::init::prelude::BEq<lean_types::lean::environment::RealizeConstKey> as lean_types::init::prelude::BEqApi<lean_types::lean::environment::RealizeConstKey>>::mk(
         lean_obj::Value::into_obj(_private_lean_environment_0_lean_environment_inst_beq_realize_const_key_closure()))
-}
-/// `_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey.hash`.
-pub fn _private_lean_environment_0_lean_environment_inst_hashable_realize_const_key_hash(
-        x: &lean_types::lean::environment::RealizeConstKey) -> u64 {
-    Hashable::hash(x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey.hash`.

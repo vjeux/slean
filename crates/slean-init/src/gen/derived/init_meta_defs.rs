@@ -120,15 +120,4 @@ pub fn lean_syntax_inst_repr_preresolved() -> lean_types::init::data::repr::Repr
     <lean_types::init::data::repr::Repr<lean_types::init::prelude::Preresolved> as lean_types::init::data::repr::ReprApi<lean_types::init::prelude::Preresolved>>::mk(
         lean_obj::Value::into_obj(lean_syntax_inst_repr_preresolved_closure()))
 }
-/// `Lean.Syntax.instReprTSyntax.repr`.
-#[lean_obj::lean_export(
-    "Lean.Syntax.instReprTSyntax.repr",
-    boxed,
-    red_arg(x1),
-    types(x0 = "&lean_types::List<lean_types::init::prelude::Name>")
-)]
-pub fn lean_syntax_inst_repr_tsyntax_repr<P0>(_p0: P0, x: lean_types::init::prelude::TSyntax,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 }

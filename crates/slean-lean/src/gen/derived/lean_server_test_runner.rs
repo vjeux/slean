@@ -152,12 +152,6 @@ pub fn lean_server_test_runner_client_inst_to_json_interactive_goal_core() -> le
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::test::runner::InteractiveGoalCore> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::server::test::runner::InteractiveGoalCore>>::mk(
         lean_obj::Value::into_obj(lean_server_test_runner_client_inst_to_json_interactive_goal_core_closure()))
 }
-/// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoals.fromJson`.
-pub fn lean_server_test_runner_client_inst_from_json_interactive_goals_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::server::test::runner::InteractiveGoals> {
-    except(<lean_types::lean::server::test::runner::InteractiveGoals as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoals.fromJson`.
     pap fn lean_server_test_runner_client_inst_from_json_interactive_goals_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoals_fromJson" / 1;
@@ -166,11 +160,6 @@ lean_obj::import! {
 pub fn lean_server_test_runner_client_inst_from_json_interactive_goals() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::test::runner::InteractiveGoals> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::test::runner::InteractiveGoals> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::server::test::runner::InteractiveGoals>>::mk(
         lean_obj::Value::into_obj(lean_server_test_runner_client_inst_from_json_interactive_goals_closure()))
-}
-/// `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoals.toJson`.
-pub fn lean_server_test_runner_client_inst_to_json_interactive_goals_to_json(
-        x: lean_types::lean::server::test::runner::InteractiveGoals) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoals.toJson`.

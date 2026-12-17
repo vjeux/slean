@@ -26,15 +26,6 @@ pub fn lean_meta_grind_inst_hashable_canon_arg_key() -> lean_types::init::prelud
     <lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::types::CanonArgKey> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::tactic::grind::types::CanonArgKey>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_hashable_canon_arg_key_closure()))
 }
-/// `Lean.Meta.Grind.instInhabitedParentSet.default`.
-pub fn lean_meta_grind_inst_inhabited_parent_set_default() -> lean_types::lean::meta::tactic::grind::types::ParentSet {
-    <lean_types::lean::meta::tactic::grind::types::ParentSet as Inhabited>::default_value()
-}
-/// `Lean.Meta.Grind.instInhabitedParentSet`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_parent_set() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ParentSet> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ParentSet> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::ParentSet>>::mk(
-        <lean_types::lean::meta::tactic::grind::types::ParentSet as Inhabited>::default_value())
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.Grind.instReprSolverTerms.repr`.
     pap fn lean_meta_grind_inst_repr_solver_terms_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprSolverTerms_repr___boxed" / 2;
@@ -43,15 +34,6 @@ lean_obj::import! {
 pub fn lean_meta_grind_inst_repr_solver_terms() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::types::SolverTerms> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::types::SolverTerms> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::types::SolverTerms>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_repr_solver_terms_closure()))
-}
-/// `Lean.Meta.Grind.UnitLike.instInhabitedState.default`.
-pub fn lean_meta_grind_unit_like_inst_inhabited_state_default() -> lean_types::lean::meta::tactic::grind::types::UnitLikeState {
-    <lean_types::lean::meta::tactic::grind::types::UnitLikeState as Inhabited>::default_value()
-}
-/// `Lean.Meta.Grind.UnitLike.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_meta_grind_unit_like_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::UnitLikeState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::UnitLikeState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::UnitLikeState>>::mk(
-        <lean_types::lean::meta::tactic::grind::types::UnitLikeState as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instInhabitedMethods.default._lam_0`: a derived default's closure (its IR, straight-line).
 pub fn lean_meta_grind_inst_inhabited_methods_default_lam_0(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj,

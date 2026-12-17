@@ -8,15 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Elab.instInhabitedCommandInfo.default`.
-pub fn lean_elab_inst_inhabited_command_info_default() -> lean_types::lean::elab::info_tree::types::CommandInfo {
-    <lean_types::lean::elab::info_tree::types::CommandInfo as Inhabited>::default_value()
-}
-/// `Lean.Elab.instInhabitedCommandInfo`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_command_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::CommandInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::CommandInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::CommandInfo>>::mk(
-        <lean_types::lean::elab::info_tree::types::CommandInfo as Inhabited>::default_value())
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Elab.instReprDocElabKind.repr`.
     pap fn lean_elab_inst_repr_doc_elab_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_instReprDocElabKind_repr___boxed" / 2;

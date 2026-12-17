@@ -20,6 +20,7 @@ pub struct ExtensionValue {
 
 #[lean_obj::lean_struct("Std.Http.Trailer", trivial)]
 #[derive(LeanInhabited)]
+#[lean(skip(Inhabited))]
 #[lean(default = <Trailer as TrailerApi>::mk(<crate::lean_std::http::data::headers::Headers as crate::derive::Inhabited>::default_value()))]
 pub struct Trailer {
     headers: crate::lean_std::http::data::headers::Headers,

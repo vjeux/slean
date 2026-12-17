@@ -26,12 +26,6 @@ pub fn lean_lsp_inst_to_json_registration() -> lean_types::lean::data::json::fro
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::client::Registration> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::client::Registration>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_registration_closure()))
 }
-/// `Lean.Lsp.instFromJsonRegistrationParams.fromJson`.
-pub fn lean_lsp_inst_from_json_registration_params_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::client::RegistrationParams> {
-    except(<lean_types::lean::data::lsp::client::RegistrationParams as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonRegistrationParams.fromJson`.
     pap fn lean_lsp_inst_from_json_registration_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonRegistrationParams_fromJson" / 1;
@@ -40,11 +34,6 @@ lean_obj::import! {
 pub fn lean_lsp_inst_from_json_registration_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::client::RegistrationParams> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::client::RegistrationParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::client::RegistrationParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_registration_params_closure()))
-}
-/// `Lean.Lsp.instToJsonRegistrationParams.toJson`.
-pub fn lean_lsp_inst_to_json_registration_params_to_json(
-        x: lean_types::lean::data::lsp::client::RegistrationParams) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonRegistrationParams.toJson`.

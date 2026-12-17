@@ -71,20 +71,6 @@ pub fn lean_inst_to_json_import() -> lean_types::lean::data::json::from_to_json:
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::setup::Import> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::setup::Import>>::mk(
         lean_obj::Value::into_obj(lean_inst_to_json_import_closure()))
 }
-/// `Lean.instInhabitedImportArtifacts.default`.
-pub fn lean_inst_inhabited_import_artifacts_default() -> lean_types::lean::setup::ImportArtifacts {
-    <lean_types::lean::setup::ImportArtifacts as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedImportArtifacts`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_import_artifacts() -> lean_types::init::prelude::Inhabited<lean_types::lean::setup::ImportArtifacts> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::setup::ImportArtifacts> as lean_types::init::prelude::InhabitedApi<lean_types::lean::setup::ImportArtifacts>>::mk(
-        <lean_types::lean::setup::ImportArtifacts as Inhabited>::default_value())
-}
-/// `Lean.instReprImportArtifacts.repr`.
-pub fn lean_inst_repr_import_artifacts_repr(x: lean_types::lean::setup::ImportArtifacts,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprImportArtifacts.repr`.
     pap fn lean_inst_repr_import_artifacts_closure() -> lean_obj::closure::Closure = "l_Lean_instReprImportArtifacts_repr___boxed" / 2;

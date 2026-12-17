@@ -17,29 +17,6 @@ pub fn lake_inst_repr_ansi_mode() -> lean_types::init::data::repr::Repr<lean_typ
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::AnsiMode>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::util::log::AnsiMode>>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_ansi_mode_closure()))
 }
-/// `Lake.instInhabitedLog.default`.
-pub fn lake_inst_inhabited_log_default() -> lean_types::lake::util::log::Log {
-    <lean_types::lake::util::log::Log as Inhabited>::default_value()
-}
-/// `Lake.instInhabitedLog`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_log() -> lean_types::init::prelude::Inhabited<lean_types::lake::util::log::Log> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::util::log::Log> as lean_types::init::prelude::InhabitedApi<lean_types::lake::util::log::Log>>::mk(
-        <lean_types::lake::util::log::Log as Inhabited>::default_value())
-}
-/// `Lake.Log.instDecidableEqPos.decEq`.
-pub fn lake_log_inst_decidable_eq_pos_dec_eq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-    DecEq::dec_eq(<lean_types::lake::util::log::Pos as lean_obj::Value>::cast_ref(a),
-        <lean_types::lake::util::log::Pos as lean_obj::Value>::cast_ref(b))
-}
-/// `Lake.Log.instInhabitedPos.default`.
-pub fn lake_log_inst_inhabited_pos_default() -> lean_types::lake::util::log::Pos {
-    <lean_types::lake::util::log::Pos as Inhabited>::default_value()
-}
-/// `Lake.Log.instInhabitedPos`: its default (a one-field class is its field).
-pub fn lake_log_inst_inhabited_pos() -> lean_types::init::prelude::Inhabited<lean_types::lake::util::log::Pos> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::util::log::Pos> as lean_types::init::prelude::InhabitedApi<lean_types::lake::util::log::Pos>>::mk(
-        <lean_types::lake::util::log::Pos as Inhabited>::default_value())
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instFromJsonLogEntry.fromJson`.
     pap fn lake_inst_from_json_log_entry_closure() -> lean_obj::closure::Closure = "l_Lake_instFromJsonLogEntry_fromJson" / 1;

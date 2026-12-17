@@ -8,12 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Lsp.instFromJsonMessageActionItem.fromJson`.
-pub fn lean_lsp_inst_from_json_message_action_item_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::window::MessageActionItem> {
-    except(<lean_types::lean::data::lsp::window::MessageActionItem as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonMessageActionItem.fromJson`.
     pap fn lean_lsp_inst_from_json_message_action_item_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonMessageActionItem_fromJson" / 1;
@@ -22,11 +16,6 @@ lean_obj::import! {
 pub fn lean_lsp_inst_from_json_message_action_item() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::window::MessageActionItem> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::window::MessageActionItem> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::window::MessageActionItem>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_message_action_item_closure()))
-}
-/// `Lean.Lsp.instToJsonMessageActionItem.toJson`.
-pub fn lean_lsp_inst_to_json_message_action_item_to_json(
-        x: lean_types::lean::data::lsp::window::MessageActionItem) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonMessageActionItem.toJson`.

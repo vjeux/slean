@@ -26,20 +26,6 @@ pub fn lean_inst_repr_data_value() -> lean_types::init::data::repr::Repr<lean_ty
     <lean_types::init::data::repr::Repr<lean_types::lean::data::kv_map::DataValue> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::kv_map::DataValue>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_data_value_closure()))
 }
-/// `Lean.instInhabitedKVMap.default`.
-pub fn lean_inst_inhabited_kvmap_default() -> lean_types::lean::data::kv_map::KVMap {
-    <lean_types::lean::data::kv_map::KVMap as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedKVMap`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_kvmap() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::kv_map::KVMap> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::kv_map::KVMap> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::kv_map::KVMap>>::mk(
-        <lean_types::lean::data::kv_map::KVMap as Inhabited>::default_value())
-}
-/// `Lean.instReprKVMap.repr`.
-pub fn lean_inst_repr_kvmap_repr(x: lean_types::lean::data::kv_map::KVMap,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprKVMap.repr`.
     pap fn lean_inst_repr_kvmap_closure() -> lean_obj::closure::Closure = "l_Lean_instReprKVMap_repr___boxed" / 2;

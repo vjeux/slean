@@ -44,11 +44,6 @@ pub fn lean_html_syntax_inst_repr_tag_view() -> lean_types::init::data::repr::Re
     <lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::TagView> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::html::syntax::TagView>>::mk(
         lean_obj::Value::into_obj(lean_html_syntax_inst_repr_tag_view_closure()))
 }
-/// `Lean.Html.Syntax.instBEqTextCommentsView.beq`.
-pub fn lean_html_syntax_inst_beq_text_comments_view_beq(a: &lean_types::lean::data::html::syntax::TextCommentsView,
-        b: &lean_types::lean::data::html::syntax::TextCommentsView) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Html.Syntax.instBEqTextCommentsView.beq`.
     pap fn lean_html_syntax_inst_beq_text_comments_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instBEqTextCommentsView_beq___boxed" / 2;
@@ -57,20 +52,6 @@ lean_obj::import! {
 pub fn lean_html_syntax_inst_beq_text_comments_view() -> lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::TextCommentsView> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::TextCommentsView> as lean_types::init::prelude::BEqApi<lean_types::lean::data::html::syntax::TextCommentsView>>::mk(
         lean_obj::Value::into_obj(lean_html_syntax_inst_beq_text_comments_view_closure()))
-}
-/// `Lean.Html.Syntax.instInhabitedTextCommentsView.default`.
-pub fn lean_html_syntax_inst_inhabited_text_comments_view_default() -> lean_types::lean::data::html::syntax::TextCommentsView {
-    <lean_types::lean::data::html::syntax::TextCommentsView as Inhabited>::default_value()
-}
-/// `Lean.Html.Syntax.instInhabitedTextCommentsView`: its default (a one-field class is its field).
-pub fn lean_html_syntax_inst_inhabited_text_comments_view() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::TextCommentsView> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::TextCommentsView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::html::syntax::TextCommentsView>>::mk(
-        <lean_types::lean::data::html::syntax::TextCommentsView as Inhabited>::default_value())
-}
-/// `Lean.Html.Syntax.instReprTextCommentsView.repr`.
-pub fn lean_html_syntax_inst_repr_text_comments_view_repr(x: lean_types::lean::data::html::syntax::TextCommentsView,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Html.Syntax.instReprTextCommentsView.repr`.

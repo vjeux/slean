@@ -17,15 +17,6 @@ pub fn lean_inst_repr_metavar_kind() -> lean_types::init::data::repr::Repr<lean_
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::metavar_context::MetavarKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::metavar_context::MetavarKind>>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_metavar_kind_closure()))
 }
-/// `Lean.instInhabitedSynthNormMemoSlot.default`.
-pub fn lean_inst_inhabited_synth_norm_memo_slot_default() -> lean_types::lean::metavar_context::SynthNormMemoSlot {
-    <lean_types::lean::metavar_context::SynthNormMemoSlot as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedSynthNormMemoSlot`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_synth_norm_memo_slot() -> lean_types::init::prelude::Inhabited<lean_types::lean::metavar_context::SynthNormMemoSlot> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::metavar_context::SynthNormMemoSlot> as lean_types::init::prelude::InhabitedApi<lean_types::lean::metavar_context::SynthNormMemoSlot>>::mk(
-        <lean_types::lean::metavar_context::SynthNormMemoSlot as Inhabited>::default_value())
-}
 /// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn _private_lean_metavar_context_0_lean_metavar_context_mk_binding_elim<A1: lean_obj::Value, A2: lean_obj::Value,
         A3: lean_obj::Value, A4: lean_obj::Value>(x_1: &A1, x_2: A2, x_3: &A3, x_4: A4) -> lean_obj::Obj {

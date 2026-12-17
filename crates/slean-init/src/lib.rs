@@ -234,6 +234,7 @@ lean_obj::lean_ports! {
     owns "Init.Data.Range.Polymorphic.SInt";
     owns "Init.Data.Range.Polymorphic.UInt";
     owns "Std.Tactic.BVDecide.LRAT.Internal.Assignment";
+    derived ::lean_types::init::core;
     derived ::lean_types::init::data::ac;
     derived ::lean_types::init::data::dyadic::basic;
     derived ::lean_types::init::data::float::model::unpacked::sign;
@@ -254,6 +255,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::init::omega::linear_combo;
     derived ::lean_types::init::prelude;
     derived ::lean_types::init::r#try;
+    derived ::lean_types::init::system::file_path;
     derived ::lean_types::init::system::io;
     derived ::lean_types::lean_std::internal::parsec::basic;
     derived ::lean_types::lean_std::internal::uv::system;
@@ -267,10 +269,13 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean_std::time::date::unit::weekday;
     derived ::lean_types::lean_std::time::date::unit::year;
     derived ::lean_types::lean_std::time::date_time::plain_date_time;
+    derived ::lean_types::lean_std::time::date_time::timestamp;
+    derived ::lean_types::lean_std::time::date_time::wall_time;
     derived ::lean_types::lean_std::time::duration;
     derived ::lean_types::lean_std::time::format::basic;
     derived ::lean_types::lean_std::time::format::date_format;
     derived ::lean_types::lean_std::time::format::modifier;
+    derived ::lean_types::lean_std::time::internal::unit_val;
     derived ::lean_types::lean_std::time::time::hour_marker;
     derived ::lean_types::lean_std::time::time::plain_time;
     derived ::lean_types::lean_std::time::zoned::database::t_zdb;

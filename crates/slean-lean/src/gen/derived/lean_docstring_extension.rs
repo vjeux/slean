@@ -8,15 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instInhabitedVersoModuleDocs.default`.
-pub fn lean_inst_inhabited_verso_module_docs_default() -> lean_types::lean::doc_string::extension::VersoModuleDocs {
-    <lean_types::lean::doc_string::extension::VersoModuleDocs as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedVersoModuleDocs`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_verso_module_docs() -> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::extension::VersoModuleDocs> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::extension::VersoModuleDocs> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::extension::VersoModuleDocs>>::mk(
-        <lean_types::lean::doc_string::extension::VersoModuleDocs as Inhabited>::default_value())
-}
 /// `Lean.VersoModuleDocs.instReprSnippet`, from its IR.
 pub fn lean_verso_module_docs_inst_repr_snippet() -> lean_obj::Obj {
     K_L_LEAN_VERSOMODULEDOCS_INSTREPRSNIPPET.get().clone()

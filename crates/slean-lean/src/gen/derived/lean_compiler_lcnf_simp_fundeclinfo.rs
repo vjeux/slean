@@ -17,13 +17,4 @@ pub fn lean_compiler_lcnf_simp_inst_repr_fun_decl_info() -> lean_types::init::da
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo>>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_simp_inst_repr_fun_decl_info_closure()))
 }
-/// `Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfoMap.default`.
-pub fn lean_compiler_lcnf_simp_inst_inhabited_fun_decl_info_map_default() -> lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap {
-    <lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap as Inhabited>::default_value()
-}
-/// `Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfoMap`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_simp_inst_inhabited_fun_decl_info_map() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap>>::mk(
-        <lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap as Inhabited>::default_value())
-}
 }

@@ -4690,6 +4690,7 @@ derived ::lean_types::lake::config::lang
 derived ::lean_types::lake::config::lean_config
 derived ::lean_types::lake::config::out_format
 derived ::lean_types::lake::config::pattern
+derived ::lean_types::lake::config::workspace_config
 derived ::lean_types::lake::load::manifest
 derived ::lean_types::lake::load::materialize
 derived ::lean_types::lake::reservoir
@@ -4708,8 +4709,6 @@ Lake.instReprBuildKey = derived::lake_inst_repr_build_key
 Lake.instOrdBuildType = derived::lake_inst_ord_build_type
 Lake.instReprBuildType = derived::lake_inst_repr_build_type
 Lake.BuiltinLint.instBEqMode = derived::lake_builtin_lint_inst_beq_mode
-Lake.instInhabitedCache = derived::lake_inst_inhabited_cache
-Lake.instInhabitedCache.default = derived::lake_inst_inhabited_cache_default
 Lake.Check.instFromJsonConfig = derived::lake_check_inst_from_json_config
 Lake.Check.instToJsonConfig = derived::lake_check_inst_to_json_config
 Lake.instReprComparatorOp = derived::lake_inst_repr_comparator_op
@@ -4724,15 +4723,8 @@ Lake.instReprInitTemplate = derived::lake_inst_repr_init_template
 Lake.instReprInputVer = derived::lake_inst_repr_input_ver
 Lake.instOrdJobAction = derived::lake_inst_ord_job_action
 Lake.instReprJobAction = derived::lake_inst_repr_job_action
-Lake.instInhabitedLakeConfig = derived::lake_inst_inhabited_lake_config
-Lake.instInhabitedLakeConfig.default = derived::lake_inst_inhabited_lake_config_default
 Lake.instReprLakeInstall = derived::lake_inst_repr_lake_install
 Lake.instReprLeanInstall = derived::lake_inst_repr_lean_install
-Lake.instInhabitedLog = derived::lake_inst_inhabited_log
-Lake.instInhabitedLog.default = derived::lake_inst_inhabited_log_default
-Lake.Log.instDecidableEqPos.decEq = derived::lake_log_inst_decidable_eq_pos_dec_eq
-Lake.Log.instInhabitedPos = derived::lake_log_inst_inhabited_pos
-Lake.Log.instInhabitedPos.default = derived::lake_log_inst_inhabited_pos_default
 Lake.instFromJsonLogEntry = derived::lake_inst_from_json_log_entry
 Lake.instToJsonLogEntry = derived::lake_inst_to_json_log_entry
 Lake.instFromJsonLogLevel = derived::lake_inst_from_json_log_level
@@ -4746,16 +4738,10 @@ Lake.instReprVerComparator = derived::lake_inst_repr_ver_comparator
 Lake.instReprVerRange = derived::lake_inst_repr_ver_range
 Lake.instOrdVerbosity = derived::lake_inst_ord_verbosity
 Lake.instReprVerbosity = derived::lake_inst_repr_verbosity
-Lake.instInhabitedWorkspaceConfig = derived::lake_inst_inhabited_workspace_config
-Lake.instInhabitedWorkspaceConfig.default = derived::lake_inst_inhabited_workspace_config_default
-Lake.instReprWorkspaceConfig.repr = derived::lake_inst_repr_workspace_config_repr
 Lake.instReprWorkspaceConfig = derived::lake_inst_repr_workspace_config
 _private.Lake.Build.Module.0.Lake.instReprModuleDeps = derived::_private_lake_build_module_0_lake_inst_repr_module_deps
 _private.Lake.CLI.Check.0.Lake.Check.instHashableModuleKind = derived::_private_lake_cli_check_0_lake_check_inst_hashable_module_kind
 _private.Lake.CLI.Check.0.Lake.Check.instReprModuleKind = derived::_private_lake_cli_check_0_lake_check_inst_repr_module_kind
-_private.Lake.CLI.Shake.0.Lake.Shake.instDecidableEqBitset.decEq = derived::_private_lake_cli_shake_0_lake_shake_inst_decidable_eq_bitset_dec_eq
-Lake.Shake.instInhabitedBitset.default = derived::lake_shake_inst_inhabited_bitset_default
-_private.Lake.CLI.Shake.0.Lake.Shake.instReprBitset.repr = derived::_private_lake_cli_shake_0_lake_shake_inst_repr_bitset_repr
 _private.Lake.CLI.Shake.0.Lake.Shake.instReprBitset = derived::_private_lake_cli_shake_0_lake_shake_inst_repr_bitset
 _private.Lake.CLI.Shake.0.Lake.Shake.instReprNeeds = derived::_private_lake_cli_shake_0_lake_shake_inst_repr_needs
 _private.Lake.CLI.Shake.0.Lake.Shake.instBEqNeedsKind = derived::_private_lake_cli_shake_0_lake_shake_inst_beq_needs_kind

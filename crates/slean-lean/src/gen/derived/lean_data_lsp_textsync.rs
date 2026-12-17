@@ -8,12 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Lsp.instFromJsonDidCloseTextDocumentParams.fromJson`.
-pub fn lean_lsp_inst_from_json_did_close_text_document_params_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::text_sync::DidCloseTextDocumentParams> {
-    except(<lean_types::lean::data::lsp::text_sync::DidCloseTextDocumentParams as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonDidCloseTextDocumentParams.fromJson`.
     pap fn lean_lsp_inst_from_json_did_close_text_document_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDidCloseTextDocumentParams_fromJson" / 1;
@@ -22,11 +16,6 @@ lean_obj::import! {
 pub fn lean_lsp_inst_from_json_did_close_text_document_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::text_sync::DidCloseTextDocumentParams> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::text_sync::DidCloseTextDocumentParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::text_sync::DidCloseTextDocumentParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_did_close_text_document_params_closure()))
-}
-/// `Lean.Lsp.instToJsonDidCloseTextDocumentParams.toJson`.
-pub fn lean_lsp_inst_to_json_did_close_text_document_params_to_json(
-        x: lean_types::lean::data::lsp::text_sync::DidCloseTextDocumentParams) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonDidCloseTextDocumentParams.toJson`.
@@ -37,12 +26,6 @@ pub fn lean_lsp_inst_to_json_did_close_text_document_params() -> lean_types::lea
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::text_sync::DidCloseTextDocumentParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::text_sync::DidCloseTextDocumentParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_did_close_text_document_params_closure()))
 }
-/// `Lean.Lsp.instFromJsonDidOpenTextDocumentParams.fromJson`.
-pub fn lean_lsp_inst_from_json_did_open_text_document_params_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::text_sync::DidOpenTextDocumentParams> {
-    except(<lean_types::lean::data::lsp::text_sync::DidOpenTextDocumentParams as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonDidOpenTextDocumentParams.fromJson`.
     pap fn lean_lsp_inst_from_json_did_open_text_document_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDidOpenTextDocumentParams_fromJson" / 1;
@@ -51,11 +34,6 @@ lean_obj::import! {
 pub fn lean_lsp_inst_from_json_did_open_text_document_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::text_sync::DidOpenTextDocumentParams> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::text_sync::DidOpenTextDocumentParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::text_sync::DidOpenTextDocumentParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_did_open_text_document_params_closure()))
-}
-/// `Lean.Lsp.instToJsonDidOpenTextDocumentParams.toJson`.
-pub fn lean_lsp_inst_to_json_did_open_text_document_params_to_json(
-        x: lean_types::lean::data::lsp::text_sync::DidOpenTextDocumentParams) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonDidOpenTextDocumentParams.toJson`.

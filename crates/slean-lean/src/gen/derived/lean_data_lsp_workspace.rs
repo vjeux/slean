@@ -8,12 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Lsp.instFromJsonDidChangeWatchedFilesParams.fromJson`.
-pub fn lean_lsp_inst_from_json_did_change_watched_files_params_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::workspace::DidChangeWatchedFilesParams> {
-    except(<lean_types::lean::data::lsp::workspace::DidChangeWatchedFilesParams as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonDidChangeWatchedFilesParams.fromJson`.
     pap fn lean_lsp_inst_from_json_did_change_watched_files_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDidChangeWatchedFilesParams_fromJson" / 1;
@@ -22,11 +16,6 @@ lean_obj::import! {
 pub fn lean_lsp_inst_from_json_did_change_watched_files_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::workspace::DidChangeWatchedFilesParams> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::workspace::DidChangeWatchedFilesParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::workspace::DidChangeWatchedFilesParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_did_change_watched_files_params_closure()))
-}
-/// `Lean.Lsp.instToJsonDidChangeWatchedFilesParams.toJson`.
-pub fn lean_lsp_inst_to_json_did_change_watched_files_params_to_json(
-        x: lean_types::lean::data::lsp::workspace::DidChangeWatchedFilesParams) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonDidChangeWatchedFilesParams.toJson`.
@@ -37,14 +26,6 @@ pub fn lean_lsp_inst_to_json_did_change_watched_files_params() -> lean_types::le
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::workspace::DidChangeWatchedFilesParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::workspace::DidChangeWatchedFilesParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_did_change_watched_files_params_closure()))
 }
-/// `Lean.Lsp.instFromJsonDidChangeWatchedFilesRegistrationOptions.fromJson`.
-pub fn lean_lsp_inst_from_json_did_change_watched_files_registration_options_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::workspace::DidChangeWatchedFilesRegistrationOptions> {
-    except(
-        <lean_types::lean::data::lsp::workspace::DidChangeWatchedFilesRegistrationOptions as FromJson>::from_json::<Rt>(
-        &x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonDidChangeWatchedFilesRegistrationOptions.fromJson`.
     pap fn lean_lsp_inst_from_json_did_change_watched_files_registration_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDidChangeWatchedFilesRegistrationOptions_fromJson" / 1;
@@ -53,11 +34,6 @@ lean_obj::import! {
 pub fn lean_lsp_inst_from_json_did_change_watched_files_registration_options() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::workspace::DidChangeWatchedFilesRegistrationOptions> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::workspace::DidChangeWatchedFilesRegistrationOptions> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::workspace::DidChangeWatchedFilesRegistrationOptions>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_did_change_watched_files_registration_options_closure()))
-}
-/// `Lean.Lsp.instToJsonDidChangeWatchedFilesRegistrationOptions.toJson`.
-pub fn lean_lsp_inst_to_json_did_change_watched_files_registration_options_to_json(
-        x: lean_types::lean::data::lsp::workspace::DidChangeWatchedFilesRegistrationOptions) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonDidChangeWatchedFilesRegistrationOptions.toJson`.

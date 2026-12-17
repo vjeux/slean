@@ -18,18 +18,6 @@ pub fn std_time_inst_repr_time_zone() -> lean_types::init::data::repr::Repr<lean
     <lean_types::init::data::repr::Repr<lean_types::lean_std::time::zoned::time_zone::TimeZone> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::zoned::time_zone::TimeZone>>::mk(
         lean_obj::Value::into_obj(std_time_inst_repr_time_zone_closure()))
 }
-/// `Std.Time.TimeZone.instDecidableEqOffset.decEq`.
-#[lean_obj::lean_export("Std.Time.TimeZone.instDecidableEqOffset.decEq", boxed)]
-pub fn std_time_time_zone_inst_decidable_eq_offset_dec_eq(a: &lean_types::lean_std::time::zoned::time_zone::Offset,
-        b: &lean_types::lean_std::time::zoned::time_zone::Offset) -> bool {
-    DecEq::dec_eq(a, b)
-}
-/// `Std.Time.TimeZone.instReprOffset.repr`.
-#[lean_obj::lean_export("Std.Time.TimeZone.instReprOffset.repr", boxed, red_arg(x0 borrowed), red_arg_boxed)]
-pub fn std_time_time_zone_inst_repr_offset_repr(x: &lean_types::lean_std::time::zoned::time_zone::Offset,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.TimeZone.instReprOffset.repr`.
     pap fn std_time_time_zone_inst_repr_offset_closure() -> lean_obj::closure::Closure = "l_Std_Time_TimeZone_instReprOffset_repr___boxed" / 2;
