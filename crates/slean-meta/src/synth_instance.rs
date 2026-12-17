@@ -1281,6 +1281,37 @@ fn synth_instance_search(
             } else {
                 cache::preprocess_out_param(m, ty.clone())?
             };
+            if crate::whnf_shadow::synth_shadow::enabled() {
+                // LOCAL ONLY: the native engine beside this one, on the same question.
+                let before = m.mctx();
+                let ngen = m.inner().with_state(|s| s.ngen().clone());
+                // Lean's FunInfo cache before the search adds to it.
+                let fun_info = m.with_state(|s| {
+                    use lean_types::lean::meta::basic::{CacheApi as _, StateApi as _};
+                    s.cache().fun_info().clone()
+                });
+                let infer_cache = m.with_state(|s| {
+                    use lean_types::lean::meta::basic::{CacheApi as _, StateApi as _};
+                    s.cache().infer_type().clone()
+                });
+                let t0 = std::time::Instant::now();
+                let r = main(m, t.clone(), max_result_size);
+                let obj_ns = t0.elapsed().as_nanos() as u64;
+                if let Ok(res) = &r {
+                    crate::whnf_shadow::synth_shadow::shadow(
+                        m,
+                        &t,
+                        max_result_size,
+                        before,
+                        ngen,
+                        res,
+                        obj_ns,
+                        fun_info,
+                        infer_cache,
+                    );
+                }
+                return r;
+            }
             main(m, t, max_result_size)
         })
     };

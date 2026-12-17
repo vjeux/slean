@@ -24,14 +24,19 @@ pub fn infer_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId>
 fn infer<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
     match chk.st.expr_view(e) {
         ExprView::MData(_, x) => infer(chk, x),
-        ExprView::App(..) => {
+        ExprView::App(..) => check_cache(chk, e, |chk| {
             let mut args = Vec::new();
             let f = chk.st.app_spine(e, &mut args);
             infer_app_type(chk, f, &args)
+        }),
+        ExprView::Pi(..) => check_cache(chk, e, |chk| infer_forall_type(chk, e)),
+        ExprView::Lam(..) | ExprView::Let(..) => {
+            check_cache(chk, e, |chk| infer_lambda_type(chk, e))
         }
-        ExprView::Pi(..) => infer_forall_type(chk, e),
-        ExprView::Lam(..) | ExprView::Let(..) => infer_lambda_type(chk, e),
-        ExprView::Proj(sn, i, x) => infer_proj_type(chk, sn, i, x),
+        ExprView::Proj(sn, i, x) => check_cache(chk, e, |chk| infer_proj_type(chk, sn, i, x)),
+        ExprView::Const(_, ls) if !chk.st.levels(ls).is_empty() => {
+            check_cache(chk, e, |chk| chk.infer(e))
+        }
         ExprView::BVar(_) => decline("inferType: a loose bound variable"),
         // Constants, free variables, metavariables, sorts and literals: the checker's rules are
         // Meta's.
@@ -363,6 +368,256 @@ fn consume_type_annotations<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) ->
             e = args[0];
         } else {
             return e;
+        }
+    }
+}
+
+/// `checkInferTypeCache e k`: a term without metavariables Meta's cache holds (or this question
+/// computed) takes no names: `k` runs and the names it took are given back. Otherwise `k` runs,
+/// and a type without metavariables is cached.
+fn check_cache<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    k: impl FnOnce(&mut Checker<'_, C>) -> R<ExprId>,
+) -> R<ExprId> {
+    if chk.st.expr(e).has_mvar() {
+        return k(chk);
+    }
+    if chk.ctx.mctx().infer_done.contains(&e) || C::infer_type_cached(chk, e) {
+        let (idx, fresh) = (chk.ctx.mctx().ngen.idx, chk.ctx.mctx().fresh_names);
+        chk.ctx.mctx_mut().quiet += 1;
+        let r = k(chk);
+        let m = chk.ctx.mctx_mut();
+        m.quiet -= 1;
+        m.ngen.idx = idx;
+        m.fresh_names = fresh;
+        return r;
+    }
+    let r = k(chk)?;
+    if !chk.st.expr(r).has_mvar() && chk.ctx.mctx().quiet == 0 {
+        chk.ctx.mctx_mut().infer_done.insert(e);
+    }
+    Ok(r)
+}
+
+// ---------------------------------------------------------------------------------------------
+// `isProp`, `isProof` and their quick approximations (`src/Lean/Meta/InferType.lean`): they decide
+// most terms from the head's type without `inferType`, so without the names its telescopes take.
+
+use crate::defeq::LB;
+
+/// `isAlwaysZero u`
+fn is_always_zero<C: ArenaCtx>(chk: &Checker<'_, C>, u: LevelId) -> bool {
+    use slean_term::LevelView as L;
+    match chk.st.level_view(u) {
+        L::Zero => true,
+        L::Max(a, b) => is_always_zero(chk, a) && is_always_zero(chk, b),
+        L::IMax(_, b) => is_always_zero(chk, b),
+        _ => false,
+    }
+}
+
+/// `isArrowProp type n`
+fn is_arrow_prop<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, n: usize) -> LB {
+    match chk.st.expr_view(e) {
+        ExprView::Sort(u) if n == 0 => {
+            let u = crate::inst_level(chk, u);
+            LB::of(is_always_zero(chk, u))
+        }
+        ExprView::Pi(..) if n == 0 => LB::False,
+        ExprView::Pi(_, _, b, _) => is_arrow_prop(chk, b, n - 1),
+        ExprView::Let(_, _, _, b, _) => is_arrow_prop(chk, b, n),
+        ExprView::MData(_, x) => is_arrow_prop(chk, x, n),
+        _ => LB::Undef,
+    }
+}
+
+/// `isPropQuickApp f n`
+fn is_prop_quick_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<LB> {
+    Ok(match chk.st.expr_view(f) {
+        ExprView::Const(..) | ExprView::FVar(_) | ExprView::MVar(_) => {
+            let t = chk.infer(f)?;
+            is_arrow_prop(chk, t, n)
+        }
+        ExprView::App(g, _) => return is_prop_quick_app(chk, g, n + 1),
+        ExprView::MData(_, x) => return is_prop_quick_app(chk, x, n),
+        ExprView::Let(_, _, _, b, _) => return is_prop_quick_app(chk, b, n),
+        ExprView::Lam(..) if n == 0 => LB::False,
+        ExprView::Lam(_, _, b, _) => return is_prop_quick_app(chk, b, n - 1),
+        _ => LB::Undef,
+    })
+}
+
+/// `isPropQuick e`
+pub(crate) fn is_prop_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
+    Ok(match chk.st.expr_view(e) {
+        ExprView::BVar(_) | ExprView::Proj(..) => LB::Undef,
+        ExprView::NatSmall(_)
+        | ExprView::NatBig(_)
+        | ExprView::Str(_)
+        | ExprView::Sort(_)
+        | ExprView::Lam(..) => LB::False,
+        ExprView::Let(_, _, _, b, _) | ExprView::Pi(_, _, b, _) | ExprView::MData(_, b) => {
+            return is_prop_quick(chk, b);
+        }
+        ExprView::Const(..) | ExprView::FVar(_) | ExprView::MVar(_) => {
+            let t = chk.infer(e)?;
+            is_arrow_prop(chk, t, 0)
+        }
+        ExprView::App(..) => {
+            let mut args = Vec::new();
+            let f = chk.st.app_spine(e, &mut args);
+            return is_prop_quick_app(chk, f, args.len());
+        }
+    })
+}
+
+/// `isProp e`: `isPropQuick`, then the sort of `e`'s type.
+pub(crate) fn is_prop<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
+    match is_prop_quick(chk, e)? {
+        LB::True => Ok(true),
+        LB::False => Ok(false),
+        LB::Undef => {
+            let t = infer_type(chk, e)?;
+            let t = crate::funinfo::default_whnf(chk, t)?;
+            Ok(match chk.st.expr_view(t) {
+                ExprView::Sort(u) => {
+                    let u = crate::inst_level(chk, u);
+                    is_always_zero(chk, u)
+                }
+                _ => false,
+            })
+        }
+    }
+}
+
+/// `ArrowPropResult`
+enum ArrowProp {
+    No,
+    Yes,
+    Unknown,
+    /// The result type is bound variable `idx` applied to `num_args` arguments.
+    BVar(u32, usize),
+}
+
+/// `Level.isNeverZero`
+fn is_never_zero<C: ArenaCtx>(chk: &Checker<'_, C>, u: LevelId) -> bool {
+    use slean_term::LevelView as L;
+    match chk.st.level_view(u) {
+        L::Succ(_) => true,
+        L::Max(a, b) => is_never_zero(chk, a) || is_never_zero(chk, b),
+        L::IMax(_, b) => is_never_zero(chk, b),
+        _ => false,
+    }
+}
+
+/// `isArrowProposition'.checkProp e numArgs`
+fn check_prop<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, n: usize) -> ArrowProp {
+    match chk.st.expr_view(e) {
+        ExprView::Sort(u) if n == 0 => {
+            if is_never_zero(chk, u) {
+                ArrowProp::No
+            } else if matches!(chk.st.level_view(u), slean_term::LevelView::Zero) {
+                ArrowProp::Yes
+            } else {
+                ArrowProp::Unknown
+            }
+        }
+        ExprView::Pi(_, _, b, _) if n > 0 => check_prop(chk, b, n - 1),
+        ExprView::MData(_, x) => check_prop(chk, x, n),
+        ExprView::App(f, a) => match chk.st.expr_view(f) {
+            ExprView::Const(c, _) if c == chk.st.mk_name_from_dotted("outParam") => {
+                check_prop(chk, a, n)
+            }
+            _ => ArrowProp::Unknown,
+        },
+        _ => ArrowProp::Unknown,
+    }
+}
+
+/// `isArrowProposition' type n`
+fn is_arrow_proposition_aux<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    n: usize,
+) -> R<ArrowProp> {
+    let process = |chk: &mut Checker<'_, C>, r: ArrowProp, t: ExprId| match r {
+        ArrowProp::BVar(0, k) => check_prop(chk, t, k),
+        ArrowProp::BVar(i, k) => ArrowProp::BVar(i - 1, k),
+        r => r,
+    };
+    match chk.st.expr_view(e) {
+        ExprView::Pi(_, t, b, _) if n > 0 => {
+            let r = is_arrow_proposition_aux(chk, b, n - 1)?;
+            Ok(process(chk, r, t))
+        }
+        ExprView::Let(_, t, _, b, _) => {
+            let r = is_arrow_proposition_aux(chk, b, n)?;
+            Ok(process(chk, r, t))
+        }
+        ExprView::MData(_, x) => is_arrow_proposition_aux(chk, x, n),
+        ExprView::BVar(i) if n == 0 => Ok(ArrowProp::BVar(i, 0)),
+        _ if n == 0 => {
+            let mut args = Vec::new();
+            let f = chk.st.app_spine(e, &mut args);
+            if let ExprView::BVar(i) = chk.st.expr_view(f) {
+                return Ok(ArrowProp::BVar(i, args.len()));
+            }
+            Ok(match is_prop_quick(chk, e)? {
+                LB::True => ArrowProp::Yes,
+                LB::False => ArrowProp::No,
+                LB::Undef => ArrowProp::Unknown,
+            })
+        }
+        _ => Ok(ArrowProp::Unknown),
+    }
+}
+
+/// `isArrowProposition type n`
+fn is_arrow_proposition<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, n: usize) -> R<LB> {
+    Ok(match is_arrow_proposition_aux(chk, e, n)? {
+        ArrowProp::Yes => LB::True,
+        ArrowProp::No => LB::False,
+        _ => LB::Undef,
+    })
+}
+
+/// `isProofQuickApp f n`
+fn is_proof_quick_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<LB> {
+    match chk.st.expr_view(f) {
+        ExprView::Const(..) | ExprView::FVar(_) | ExprView::MVar(_) => {
+            let t = chk.infer(f)?;
+            is_arrow_proposition(chk, t, n)
+        }
+        ExprView::App(g, _) => is_proof_quick_app(chk, g, n + 1),
+        ExprView::MData(_, x) => is_proof_quick_app(chk, x, n),
+        ExprView::Let(_, _, _, b, _) => is_proof_quick_app(chk, b, n),
+        ExprView::Lam(_, _, b, _) if n == 0 => is_proof_quick(chk, b),
+        ExprView::Lam(_, _, b, _) => is_proof_quick_app(chk, b, n - 1),
+        _ => Ok(LB::Undef),
+    }
+}
+
+/// `isProofQuick e`
+pub(crate) fn is_proof_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
+    match chk.st.expr_view(e) {
+        ExprView::BVar(_) | ExprView::Proj(..) => Ok(LB::Undef),
+        ExprView::NatSmall(_)
+        | ExprView::NatBig(_)
+        | ExprView::Str(_)
+        | ExprView::Sort(_)
+        | ExprView::Pi(..) => Ok(LB::False),
+        ExprView::Lam(_, _, b, _) | ExprView::Let(_, _, _, b, _) | ExprView::MData(_, b) => {
+            is_proof_quick(chk, b)
+        }
+        ExprView::Const(..) | ExprView::FVar(_) | ExprView::MVar(_) => {
+            let t = chk.infer(e)?;
+            is_arrow_proposition(chk, t, 0)
+        }
+        ExprView::App(..) => {
+            let mut args = Vec::new();
+            let f = chk.st.app_spine(e, &mut args);
+            is_proof_quick_app(chk, f, args.len())
         }
     }
 }

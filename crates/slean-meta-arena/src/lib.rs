@@ -19,12 +19,14 @@
 
 mod assign;
 pub mod defeq;
+pub mod discr;
 mod funinfo;
 pub mod infer;
 mod level;
 mod offset;
+pub mod synth;
 
-use rustc_hash::{FxHashMap, FxHashSet};
+pub use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::ctx::ReduceCtx;
 use slean_kernel::{Checker, Failure, KernelError, R};
 use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
@@ -270,6 +272,12 @@ pub struct MCtx {
     /// The `getFunInfoNArgs` keys (transparency, function, arguments) this question computed:
     /// Meta's cache holds them afterwards (it outlives rollbacks and snapshots).
     pub(crate) fun_info_done: FxHashSet<(Transparency, ExprId, u32)>,
+    /// The terms whose `inferType` this question computed (no metavariable in the term nor in
+    /// its type): Meta's cache (`checkInferTypeCache`) holds them afterwards.
+    pub(crate) infer_done: FxHashSet<ExprId>,
+    /// Inside a computation Meta answers from its cache: nothing it computes is recorded as
+    /// computed (Meta would not have computed it).
+    pub(crate) quiet: u32,
     instance_typed: FxHashSet<ExprId>,
 }
 
@@ -430,6 +438,7 @@ impl MCtx {
     /// A fresh name from the generator (`mkFreshId`).
     pub fn fresh_name(&mut self, st: &mut slean_term::Local<'_>) -> NameId {
         let n = st.mk_name_num(self.ngen.prefix, self.ngen.idx);
+        name_site(self.ngen.idx);
         self.ngen.idx += 1;
         self.fresh_names += 1;
         n
@@ -438,6 +447,7 @@ impl MCtx {
     /// A name taken from the generator that is never materialized (a free variable's id
     /// abstracted away before the result escapes).
     pub fn bump_fresh(&mut self) {
+        name_site(self.ngen.idx);
         self.ngen.idx += 1;
         self.fresh_names += 1;
     }
@@ -605,6 +615,22 @@ pub trait ArenaCtx: ReduceCtx {
     /// Whether a unification hint may solve `t =?= s` (`tryUnificationHints`): a `false` the
     /// engine reaches is then declined.
     fn may_unify_by_hint(chk: &mut Checker<'_, Self>, t: ExprId, s: ExprId) -> bool;
+
+    /// `Meta.synthPending m` (`synthPendingImp`): instance synthesis for a stuck metavariable,
+    /// `true` when it assigned `m`. The default declines whenever Lean would run a resolution (the
+    /// metavariable may be class-typed) and answers `false` otherwise.
+    fn synth_pending(chk: &mut Checker<'_, Self>, m: ExprId) -> R<bool> {
+        if crate::defeq::synth_pending_declines(chk, m)? {
+            return decline("synthPending: an instance synthesis");
+        }
+        Ok(false)
+    }
+
+    /// Whether Meta's inferType cache (`Meta.Cache.inferType`) holds `e` (no metavariables) under
+    /// `inferType`'s configuration: a hit takes no names (`checkInferTypeCache`).
+    fn infer_type_cached(_chk: &mut Checker<'_, Self>, _e: ExprId) -> bool {
+        false
+    }
 
     /// Whether Meta's FunInfo cache (`Meta.Cache.funInfo`) holds `getFunInfoNArgs f nargs` (or
     /// `getFunInfo f`, `nargs` none) at the current transparency: a hit mints no names.
@@ -787,4 +813,25 @@ fn inst_rec<C: ArenaCtx>(
     };
     memo.insert(e, r);
     r
+}
+
+/// LOCAL debugging aid: when tracing, the engine frames that took name `idx`.
+fn name_site(idx: u64) {
+    if !tracing() {
+        return;
+    }
+    let bt = std::backtrace::Backtrace::force_capture().to_string();
+    let frames: Vec<&str> = bt
+        .lines()
+        .filter_map(|l| {
+            let l = l.trim();
+            let f = l.split_once(": ").map(|(_, f)| f)?;
+            (f.starts_with("slean_meta_arena::")
+                && !f.contains("name_site")
+                && !f.contains("fresh"))
+            .then_some(f)
+        })
+        .take(3)
+        .collect();
+    trace(|| format!("  NAME {idx} at {}", frames.join(" < ")));
 }
