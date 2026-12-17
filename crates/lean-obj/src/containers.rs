@@ -367,16 +367,20 @@ impl LString {
         }
     }
 
+    #[inline]
     fn check(&self) {
         assert!(self.obj.is_string(), "not a string");
     }
 
+    #[inline]
     pub fn as_str(&self) -> &str {
         // SAFETY: a string object holds valid UTF-8 (Lean's invariant).
         unsafe { std::str::from_utf8_unchecked(self.as_bytes()) }
     }
 
-    /// The UTF-8 bytes (without the NUL).
+    /// The UTF-8 bytes (without the NUL). Inline, as the array accessors are: `String` equality
+    /// and hashing call it for every name component they read.
+    #[inline]
     pub fn as_bytes(&self) -> &[u8] {
         self.check();
         // SAFETY: a string object holds `size - 1` bytes then a NUL; they live as long as the

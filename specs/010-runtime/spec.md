@@ -74,7 +74,7 @@ The runtime also has a debug mode (`cargo xtask slean --memcheck`) that turns me
 | FR8 | `write_after_free_is_reported_when_the_block_leaves_the_quarantine` | unit |
 | FR9 | `live_objects_pass_and_freed_blocks_are_reused_after_the_quarantine`; `checks_configured_from_the_environment` (slean-rt-core, run with --features memcheck); `oracle lean-tests-smoke` (run with the toolchain of cargo xtask slean --memcheck) | unit, integration |
 | FR10 | `review: the memcheck code in slean-rt, slean-ir and lean.h is behind the memcheck feature or SLEAN_MEMCHECK` | review |
-| FR11 | `strings_match_the_recorded_results` (tests/golden/strings.txt); `set_writes_in_place_when_exclusive` (slean-rt-std) | unit |
+| FR11 | `strings_match_the_recorded_results` (tests/golden/strings.txt); `set_writes_in_place_when_exclusive`, `equality_sees_a_difference_at_every_position` (slean-rt-std) | unit |
 | FR12 | `runtime_messages_go_to_the_current_stderr_stream` (slean-rt-core's tests/eprintln.rs, linked without Init); `oracle lean-tests` (panics inside evaluated commands and the language server's isolated streams, compared with the reference) | unit, integration |
 | FR13 | `exiting_threads_leave_their_heaps_to_later_threads` (slean-rt-core's tests/heap_reuse.rs: rounds of eight threads that allocate, free locally, hand blocks to another thread and exit, some allocating from their thread-local destructors); `dedicated_task_memory` (slean-rt-std's tests/tasks.rs: 2,000 dedicated tasks after a warm-up grow resident memory by under 4 MiB and the C library's heap by under 2 MiB) | unit |
 | FR14 | `out_of_memory_ends_the_process_at_once` (slean-rt-core's tests/oom.rs: a child limited to 1 GiB of data asks for 4 GiB through the runtime's Rust allocator) | unit |

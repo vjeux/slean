@@ -193,9 +193,34 @@ pub fn append(s: LString, t: &LString) -> LString {
     s.append(t.as_str())
 }
 
-/// `s == t` (`lean_string_eq`).
+/// `s == t` (`lean_string_eq`'s out-of-line part, which its inline part calls once the sizes
+/// agree; any two strings here): by whole words, the last one overlapping the one before, without
+/// a `bcmp` call, since the strings compared are mostly short (name components: `Name.beq` of two
+/// equal names, from different modules' regions, compares every component, 400,000 times in an
+/// image-less `import Lean`).
 pub fn eq(s: &LString, t: &LString) -> bool {
-    s.as_bytes() == t.as_bytes()
+    let (a, b) = (s.as_bytes(), t.as_bytes());
+    let n = a.len();
+    if n != b.len() {
+        return false;
+    }
+    let w8 = |x: &[u8], i: usize| u64::from_ne_bytes(x[i..i + 8].try_into().unwrap_or([0; 8]));
+    let w4 = |x: &[u8], i: usize| u32::from_ne_bytes(x[i..i + 4].try_into().unwrap_or([0; 4]));
+    if n >= 8 {
+        let mut i = 0;
+        while i + 8 < n {
+            if w8(a, i) != w8(b, i) {
+                return false;
+            }
+            i += 8;
+        }
+        w8(a, n - 8) == w8(b, n - 8)
+    } else if n >= 4 {
+        w4(a, 0) == w4(b, 0) && w4(a, n - 4) == w4(b, n - 4)
+    } else {
+        // Three bytes at most: the first, the middle and the last are all of them.
+        n == 0 || a[0] == b[0] && a[n / 2] == b[n / 2] && a[n - 1] == b[n - 1]
+    }
 }
 
 /// `s < t` (`lean_string_lt`): bytewise, which is the order of the scalar values.
@@ -451,4 +476,39 @@ pub fn slice_dec_lt(
     b: &lean_types::init::data::string::defs::Slice,
 ) -> bool {
     slice_bytes(a) < slice_bytes(b)
+}
+
+#[cfg(test)]
+mod eq_tests {
+    use super::*;
+
+    /// spec 010 FR11: string equality, read by whole words, agrees with comparing the bytes at
+    /// every length up to five words and for a difference at every position (the first, the last,
+    /// and those of the overlapping last word), multi-byte characters included.
+    #[test]
+    fn equality_sees_a_difference_at_every_position() {
+        for len in 0..=40usize {
+            let base: String = (0..len)
+                .map(|i| char::from(b'a' + (i % 26) as u8))
+                .collect();
+            let s = LString::new(&base);
+            assert!(eq(&s, &LString::new(&base)), "equal strings of {len} bytes");
+            for at in 0..len {
+                let mut other = base.clone().into_bytes();
+                other[at] = b'Z';
+                let t = LString::new(std::str::from_utf8(&other).unwrap());
+                assert!(!eq(&s, &t), "a difference at byte {at} of {len}");
+            }
+            if len > 0 {
+                assert!(
+                    !eq(&s, &LString::new(&base[1..])),
+                    "lengths {len} and {}",
+                    len - 1
+                );
+            }
+        }
+        let (a, b) = (LString::new("αβγ.δ₁"), LString::new("αβγ.δ₂"));
+        assert!(eq(&a, &LString::new("αβγ.δ₁")));
+        assert!(!eq(&a, &b));
+    }
 }
