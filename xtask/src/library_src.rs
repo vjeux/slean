@@ -390,10 +390,15 @@ fn build_env(
     path: std::ffi::OsString,
     home: Option<std::ffi::OsString>,
     log: Option<std::ffi::OsString>,
+    cache: std::ffi::OsString,
 ) -> Vec<(&'static str, std::ffi::OsString)> {
     let mut env = vec![("PATH", path)];
     env.extend(home.map(|h| ("HOME", h)));
     env.extend(log.map(|l| ("SLEAN_LOG", l)));
+    // The build's caches (its region cache, about 2 GB of the library's modules) are its own, in its
+    // directory: on its drive and removed with it, not in the user's cache (the Windows runner's system
+    // drive, which held the user's cache, filled up during the release's verify on Dec 17).
+    env.push(("XDG_CACHE_HOME", cache));
     // spec 038 FR6: a strict-parity build, with the proof-term cache off: a hit serves a proof an
     // earlier elaboration built, and a module records the entries it stores, so a warm cache
     // changed the library's bytes (NatLemmas: 640 KB against 2.2 MB cold, 509 modules differing
@@ -452,6 +457,7 @@ pub(crate) fn build_and_install(
             path.clone(),
             std::env::var_os("HOME"),
             std::env::var_os("SLEAN_LOG"),
+            out.join("cache").into_os_string(),
         ) {
             cmd.env(k, v);
         }
@@ -557,20 +563,34 @@ pub(crate) fn build_and_install(
 mod tests {
     /// spec 004 FR31, spec 002 FR30, spec 038 FR6: the library build's `lake` sees `PATH`, `HOME` and,
     /// when set, `SLEAN_LOG` (the bootstrap closure's cold-tail trace), and nothing else of the
-    /// caller's; the proof-term cache is off (a strict-parity build).
+    /// caller's; the proof-term cache is off (a strict-parity build); its caches are its own, in its
+    /// directory (`XDG_CACHE_HOME`), not the user's (the Windows runner's system drive filled up on
+    /// Dec 17 with the user's cache on it).
     #[test]
     fn the_library_build_passes_on_slean_log_and_nothing_else() {
         let names = |e: Vec<(&'static str, std::ffi::OsString)>| -> Vec<&'static str> {
             e.into_iter().map(|(k, _)| k).collect()
         };
         assert_eq!(
-            names(super::build_env("/t/bin".into(), None, None)),
-            ["PATH", "SLEAN_PROOF_CACHE", "SLEAN_TUNE"]
+            names(super::build_env(
+                "/t/bin".into(),
+                None,
+                None,
+                "/o/cache".into()
+            )),
+            ["PATH", "XDG_CACHE_HOME", "SLEAN_PROOF_CACHE", "SLEAN_TUNE"]
         );
         let env = super::build_env(
             "/t/bin".into(),
             Some("/h".into()),
             Some("cold-tail-trace=/tmp/trace".into()),
+            "/o/cache".into(),
+        );
+        assert_eq!(
+            env.iter()
+                .find(|(k, _)| *k == "XDG_CACHE_HOME")
+                .map(|(_, v)| v.clone()),
+            Some("/o/cache".into())
         );
         assert_eq!(
             env.iter()
@@ -590,6 +610,7 @@ mod tests {
                 "PATH",
                 "HOME",
                 "SLEAN_LOG",
+                "XDG_CACHE_HOME",
                 "SLEAN_PROOF_CACHE",
                 "SLEAN_TUNE"
             ]

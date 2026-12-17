@@ -2838,6 +2838,15 @@ fn fresh_dir() -> Result<PathBuf, String> {
     Ok(d)
 }
 
+/// spec 035 FR9, spec 038 DEC-2: removes what verify's smoke left in `work` that the bootstrapper's
+/// check does not need: the caches its HOMEs filled (`home`, `home-256`: each about 2 GB of the Lean
+/// core's regions) and the unpacked toolchain `dest`.
+fn free_smoke(work: &Path, dest: &Path) {
+    for d in [work.join("home"), work.join("home-256"), dest.to_path_buf()] {
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
 fn verify(args: &Args) -> Result<(), String> {
     let archive = PathBuf::from(
         args.positional
@@ -2970,6 +2979,13 @@ fn verify(args: &Args) -> Result<(), String> {
     // spec 035 FR9: the bootstrapper beside the archive installs it, as a user's would from the
     // release (its assets copied into a directory with their SHA256SUMS), then runs.
     let boot = archive.with_file_name(bootstrapper_name(platform));
+    // The smoke's caches (each of its HOMEs filled a region cache with the Lean core, about 2 GB) and
+    // the unpacked toolchain are done with: freed before the bootstrapper fills a cache of its own,
+    // so that verify never holds three caches of the Lean core at once (the Windows dry run of Dec 17
+    // filled its runner's disk there: "the region cache is not writable").
+    if boot.is_file() {
+        free_smoke(&work, &dest);
+    }
     let boot_record = if boot.is_file() {
         let t = Instant::now();
         let rel = work.join("release-assets");
@@ -2991,10 +3007,13 @@ fn verify(args: &Args) -> Result<(), String> {
             .output()
             .map_err(|e| format!("{}: {e}", boot.display()))?;
         if !o.status.success() {
-            return Err(format!(
-                "{} could not install {name} (spec 035 FR9): {}",
-                boot.display(),
-                String::from_utf8_lossy(&o.stderr).trim()
+            return Err(with_passed(
+                &steps,
+                format!(
+                    "{} could not install {name} (spec 035 FR9): {}",
+                    boot.display(),
+                    String::from_utf8_lossy(&o.stderr).trim()
+                ),
             ));
         }
         let installed = elan
@@ -3014,12 +3033,16 @@ fn verify(args: &Args) -> Result<(), String> {
             || (core.join(slean_cdn::core::STORE).is_file()
                 && !core.join(slean_cdn::core::MARKER).is_file())
         {
-            return Err(format!(
-                "{name} as {} installed it does not run, or has no Lean core (spec 035 FR9)",
-                boot.display()
+            return Err(with_passed(
+                &steps,
+                format!(
+                    "{name} as {} installed it does not run, or has no Lean core (spec 035 FR9)",
+                    boot.display()
+                ),
             ));
         }
-        let filled = bootstrapped_core_is_cached(&installed, &cache_home)?;
+        let filled = bootstrapped_core_is_cached(&installed, &cache_home)
+            .map_err(|e| with_passed(&steps, e))?;
         let step = format!(
             "ok: {} installs it and it runs ({:.1} s){filled}",
             bootstrapper_name(platform),
@@ -4108,6 +4131,32 @@ mod tests {
             "{e}"
         );
         assert_eq!(with_passed(&[], "first".into()), "first");
+    }
+
+    /// spec 035 FR9, spec 038 DEC-2: before the bootstrapper fills a region cache of its own, verify
+    /// frees the smoke's (each of its HOMEs' about 2 GB) and the unpacked toolchain, and keeps the
+    /// rest of its work directory (the Windows dry run of Dec 17 filled its runner's disk holding
+    /// all three caches at once).
+    #[test]
+    fn verify_frees_the_smokes_caches_before_the_bootstrapper_fills_its_own() {
+        let work = std::env::temp_dir().join(format!("slean-free-smoke-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&work);
+        let dest = work.join("toolchain");
+        for f in [
+            "home/.cache/slean/regions/a",
+            "home-256/.cache/slean/regions/b",
+            "toolchain/lib/lean/.store.slean",
+            "release-assets/SHA256SUMS",
+        ] {
+            let p = work.join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, f).unwrap();
+        }
+        free_smoke(&work, &dest);
+        assert!(!work.join("home").exists() && !work.join("home-256").exists());
+        assert!(!dest.exists());
+        assert!(work.join("release-assets/SHA256SUMS").is_file());
+        let _ = std::fs::remove_dir_all(&work);
     }
 
     /// spec 035 FR4: a stock toolchain whose lib/lean holds one of slean's Lean-core files (a store,
