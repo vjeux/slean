@@ -616,10 +616,10 @@ fn is_eta_unassigned_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> b
 
 /// `isDefEqEtaStruct a b`: `b` a constructor application of a structure, `a` not one.
 fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bool> {
-    let (bf, bargs) = spine(chk, b);
-    let Some((cv, us)) = ctor_of(chk, bf) else {
+    let Some((cv, us)) = ctor_of(chk, chk.st.app_head(b)) else {
         return Ok(false);
     };
+    let (_, bargs) = spine(chk, b);
     if !use_eta_struct(chk, cv.induct) {
         return Ok(false);
     }

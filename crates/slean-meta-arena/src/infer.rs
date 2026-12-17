@@ -624,9 +624,9 @@ pub(crate) fn is_proof_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -
             is_arrow_proposition(chk, t, 0)
         }
         ExprView::App(..) => {
-            let mut args = Vec::new();
-            let f = chk.st.app_spine(e, &mut args);
-            is_proof_quick_app(chk, f, args.len())
+            let f = chk.st.app_head(e);
+            let n = chk.st.app_num_args(e);
+            is_proof_quick_app(chk, f, n)
         }
     }
 }
