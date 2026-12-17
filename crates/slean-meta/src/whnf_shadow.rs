@@ -2050,6 +2050,15 @@ fn apply_write_back(m: &mut MetaM<'_>, wb: WriteBack) {
             s.with_ngen(g)
         });
     }
+    // The context the write-back produced: the next question may start from the engine's
+    // context when Meta's is still this one.
+    WRITTEN_MCTX.with(|w| *w.borrow_mut() = Some(m.mctx().as_obj().clone()));
+}
+
+thread_local! {
+    /// The metavariable context the last promoted question's write-back made (kept, so that its
+    /// address names it).
+    pub(crate) static WRITTEN_MCTX: RefCell<Option<Obj>> = const { RefCell::new(None) };
 }
 
 /// What a native `true` writes into Meta's state ([`WriteBack`]), or why it cannot be written:
@@ -2058,15 +2067,13 @@ fn apply_write_back(m: &mut MetaM<'_>, wb: WriteBack) {
 fn write_back(
     chk: &slean_kernel::Checker<'_, MetaCtx>,
     dec: &Dec,
-    n_mvars: usize,
-    n_lmvars: usize,
 ) -> Result<WriteBack, &'static str> {
     use lean_types::lean::expr::MVarIdApi as _;
     use lean_types::lean::metavar_context::MetavarKind as K;
     let mut memo = FxHashMap::default();
     let a = &chk.ctx.arena;
     let mut mvars = Vec::new();
-    for d in a.mvars_from(n_mvars) {
+    for d in a.created_mvars() {
         if *d.lctx != *a.base_lctx {
             return Err("a metavariable at another local context");
         }
@@ -2090,7 +2097,7 @@ fn write_back(
         ));
     }
     let mut lmvars = Vec::new();
-    for d in a.lmvars_from(n_lmvars) {
+    for d in a.created_lmvars() {
         let TLevelView::MVar(n) = chk.st.level_view(d.level) else {
             return Err("a universe metavariable that is not one");
         };
@@ -2791,7 +2798,6 @@ fn shadow_question_on(
         make_ctx(d, l, e, la, b)
     };
     lap(5, &mut t);
-    let (n_mvars, n_lmvars) = (decls.len(), ldecls.len());
     chk.ctx.arena = make_ctx(decls, ldecls, base.0, base.1, base_lctx);
     lap(6, &mut t);
     chk.ctx.mvar_ids = ids;
@@ -2802,7 +2808,7 @@ fn shadow_question_on(
         let res = slean_meta_arena::defeq::is_def_eq(chk, id, rid);
         let promotion = match res {
             Ok(false) => Promotion::Answer(false, None),
-            Ok(true) => match write_back(chk, dec, n_mvars, n_lmvars) {
+            Ok(true) => match write_back(chk, dec) {
                 Ok(wb) => Promotion::Answer(true, Some(wb)),
                 Err(why) => Promotion::Fallback(why.to_string()),
             },

@@ -363,6 +363,14 @@ pub struct MCtx {
     lmvars: Vec<LMVarDecl>,
     by_term: FxHashMap<ExprId, usize>,
     by_level: FxHashMap<LevelId, usize>,
+    /// The metavariables the engine made, by index (in order).
+    created: Vec<u32>,
+    created_levels: Vec<u32>,
+    /// What was assigned before the engine ran (the base): never rolled back nor restored, so
+    /// that it may grow during a question ([`MCtx::add_decl`]).
+    base_evalue: FxHashMap<ExprId, ExprId>,
+    base_lvalue: FxHashMap<LevelId, LevelId>,
+    /// What the engine assigned.
     evalue: FxHashMap<ExprId, ExprId>,
     lvalue: FxHashMap<LevelId, LevelId>,
     /// The metavariables the engine assigned, in order: [`MCtx::rollback`] unassigns a suffix
@@ -438,8 +446,8 @@ impl MCtx {
             lmvars,
             by_term,
             by_level,
-            evalue: evalue.into_iter().collect(),
-            lvalue: lvalue.into_iter().collect(),
+            base_evalue: evalue.into_iter().collect(),
+            base_lvalue: lvalue.into_iter().collect(),
             ..Default::default()
         }
     }
@@ -454,14 +462,36 @@ impl MCtx {
         &self.ltrail
     }
 
-    /// The metavariables after the first `n` (the question's own): those the engine made.
-    pub fn mvars_from(&self, n: usize) -> &[MVarDecl] {
-        &self.mvars[n.min(self.mvars.len())..]
+    /// The metavariables the engine made, in order.
+    pub fn created_mvars(&self) -> impl Iterator<Item = &MVarDecl> {
+        self.created.iter().map(|&i| &self.mvars[i as usize])
     }
 
-    /// The universe metavariables after the first `n`: those the engine made.
-    pub fn lmvars_from(&self, n: usize) -> &[LMVarDecl] {
-        &self.lmvars[n.min(self.lmvars.len())..]
+    /// The universe metavariables the engine made, in order.
+    pub fn created_lmvars(&self) -> impl Iterator<Item = &LMVarDecl> {
+        self.created_levels
+            .iter()
+            .map(|&i| &self.lmvars[i as usize])
+    }
+
+    /// A metavariable of the question found during it (decoded on demand), with its value
+    /// before the engine ran: part of the base.
+    pub fn add_decl(&mut self, d: MVarDecl, base: Option<ExprId>) {
+        if let Some(v) = base {
+            self.base_evalue.insert(d.term, v);
+        }
+        self.by_term.insert(d.term, self.mvars.len());
+        self.mvars.push(d);
+    }
+
+    /// A universe metavariable of the question found during it, with its value before the
+    /// engine ran: part of the base.
+    pub fn add_level_decl(&mut self, d: LMVarDecl, base: Option<LevelId>) {
+        if let Some(v) = base {
+            self.base_lvalue.insert(d.level, v);
+        }
+        self.by_level.insert(d.level, self.lmvars.len());
+        self.lmvars.push(d);
     }
 
     /// `LocalContext.isSubPrefixOf a b except`: the free variables of `a` but those of `except`
@@ -530,19 +560,33 @@ impl MCtx {
         self.by_term.get(&e).copied()
     }
 
-    /// What the engine assigned metavariable `e`.
+    /// Metavariable `e`'s value: what the engine assigned, or the base.
     pub fn value(&self, e: ExprId) -> Option<ExprId> {
-        self.evalue.get(&e).copied()
+        self.evalue
+            .get(&e)
+            .or_else(|| self.base_evalue.get(&e))
+            .copied()
     }
 
-    /// What the engine assigned universe metavariable `l`.
+    /// Universe metavariable `l`'s value: what the engine assigned, or the base.
     pub fn level_value(&self, l: LevelId) -> Option<LevelId> {
-        self.lvalue.get(&l).copied()
+        self.lvalue
+            .get(&l)
+            .or_else(|| self.base_lvalue.get(&l))
+            .copied()
     }
 
     /// Whether nothing is assigned.
     pub fn nothing_assigned(&self) -> bool {
-        self.evalue.is_empty() && self.lvalue.is_empty()
+        self.evalue.is_empty()
+            && self.lvalue.is_empty()
+            && self.base_evalue.is_empty()
+            && self.base_lvalue.is_empty()
+    }
+
+    /// Whether no universe metavariable is assigned.
+    fn no_level_assigned(&self) -> bool {
+        self.lvalue.is_empty() && self.base_lvalue.is_empty()
     }
 
     /// The assigned expression metavariables, oldest first.
@@ -617,6 +661,7 @@ impl MCtx {
         let n = self.fresh_name(st);
         let term = st.mk_mvar(n);
         self.mvar_counter += 1;
+        self.created.push(self.mvars.len() as u32);
         self.by_term.insert(term, self.mvars.len());
         let scope = std::rc::Rc::new(lctx.iter().copied().collect());
         self.mvars.push(MVarDecl {
@@ -640,6 +685,7 @@ impl MCtx {
     pub(crate) fn mk_fresh_level_mvar_in(&mut self, st: &mut slean_term::Local<'_>) -> LevelId {
         let n = self.fresh_name(st);
         let level = st.mk_level_mvar(n);
+        self.created_levels.push(self.lmvars.len() as u32);
         self.by_level.insert(level, self.lmvars.len());
         self.lmvars.push(LMVarDecl {
             level,
@@ -673,19 +719,19 @@ impl MCtx {
     }
 
     fn assign(&mut self, m: ExprId, v: ExprId) {
-        debug_assert!(!self.evalue.contains_key(&m));
+        debug_assert!(self.value(m).is_none());
         self.evalue.insert(m, v);
         self.etrail.push(m);
     }
 
     fn assign_level(&mut self, m: LevelId, v: LevelId) {
-        debug_assert!(!self.lvalue.contains_key(&m));
+        debug_assert!(self.level_value(m).is_none());
         self.lvalue.insert(m, v);
         self.ltrail.push(m);
     }
 
     fn level_assignable(&self, l: LevelId) -> bool {
-        !self.lvalue.contains_key(&l) && !self.level_read_only(l)
+        self.level_value(l).is_none() && !self.level_read_only(l)
     }
 
     /// `LMVarId.isReadOnly`: the universe metavariable `l`'s depth is below
@@ -847,7 +893,7 @@ pub fn beta_rev<C: ReduceCtx>(
 /// `instantiateLevelMVars` with the context's universe assignments (C++
 /// `lean_instantiate_level_mvars`, as `instantiateMVars` instantiates universes).
 pub fn inst_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId {
-    if chk.ctx.mctx().lvalue.is_empty() || !chk.st.level(l).has_mvar() {
+    if chk.ctx.mctx().no_level_assigned() || !chk.st.level(l).has_mvar() {
         return l;
     }
     // C++ `update_succ`/`update_max` (`lean_instantiate_level_mvars`): rebuilt only when a
