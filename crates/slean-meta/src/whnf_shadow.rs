@@ -2243,10 +2243,63 @@ fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, want: Want<'_>, obj_ns: u64
 }
 
 /// The Meta context of the question `m` is at (its configuration, options and environment).
+/// What the engine reads of Meta's options: `maxSynthPendingDepth`, the option flags,
+/// `smartUnfolding`, `backward.reducibleClassField`.
+#[derive(Clone, Copy)]
+struct OptionValues {
+    max_synth_pending_depth: u32,
+    flags: slean_meta_arena::Flags,
+    smart_unfolding: bool,
+    reducible_class_field: bool,
+}
+
+/// [`OptionValues`] of Meta's options, read again only when the options object changes.
+fn option_values(m: &MetaM<'_>) -> OptionValues {
+    thread_local! {
+        static LAST: RefCell<Option<(Obj, OptionValues)>> = const { RefCell::new(None) };
+    }
+    let opts = m.inner().options();
+    LAST.with(|l| {
+        if let Some((o, v)) = &*l.borrow()
+            && o.addr() == opts.as_obj().addr()
+        {
+            return *v;
+        }
+        let b = slean_core::rt::imports::option_flags_of_options(&opts);
+        let (name, def) = crate::imports::max_synth_pending_depth_option();
+        let v = OptionValues {
+            max_synth_pending_depth: slean_core::rt::options::get_nat(&opts, &name, def) as u32,
+            flags: slean_meta_arena::Flags {
+                respect_transparency: b & 0x001 != 0,
+                respect_transparency_types: b & 0x002 != 0,
+                respect_transparency_instance_search_types: b & 0x004 != 0,
+                implicit_bump: b & 0x008 != 0,
+                reducible_class_field: b & 0x010 != 0,
+                lazy_proj_delta: b & 0x020 != 0,
+                lazy_whnf_core: b & 0x040 != 0,
+                throw_on_stuck_after_app: b & 0x100 != 0,
+            },
+            smart_unfolding: slean_data::data::options::get_bool(
+                &opts,
+                N_SMART_UNFOLDING.get(),
+                true,
+            ),
+            reducible_class_field: slean_data::data::options::get_bool(
+                &opts,
+                N_REDUCIBLE_CLASS_FIELD.get(),
+                true,
+            ),
+        };
+        *l.borrow_mut() = Some((opts.as_obj().clone(), v));
+        v
+    })
+}
+
 fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
     let cfg = m.context().keyed_config().config();
+    let ov = option_values(m);
     // Configurations the checker has no switch for: no beta or iota, another projection
     // reduction.
     use lean_types::lean::meta::basic::ProjReductionKind as PK;
@@ -2299,24 +2352,9 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
                 .to_u64()
                 .unwrap_or(u64::MAX)
                 .min(u32::MAX as u64) as u32,
-            max_synth_pending_depth: {
-                let (name, def) = crate::imports::max_synth_pending_depth_option();
-                slean_core::rt::options::get_nat(&m.inner().options(), &name, def) as u32
-            },
+            max_synth_pending_depth: ov.max_synth_pending_depth,
         },
-        aflags: {
-            let b = slean_core::rt::imports::option_flags_of_options(&m.inner().options());
-            slean_meta_arena::Flags {
-                respect_transparency: b & 0x001 != 0,
-                respect_transparency_types: b & 0x002 != 0,
-                respect_transparency_instance_search_types: b & 0x004 != 0,
-                implicit_bump: b & 0x008 != 0,
-                reducible_class_field: b & 0x010 != 0,
-                lazy_proj_delta: b & 0x020 != 0,
-                lazy_whnf_core: b & 0x040 != 0,
-                throw_on_stuck_after_app: b & 0x100 != 0,
-            }
-        },
+        aflags: ov.flags,
         hints: None,
         hint_tree: None,
         proj: match proj {
@@ -2328,17 +2366,9 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         beta: cfg.beta(),
         iota: cfg.iota(),
         eta_struct: cfg.eta_struct() as u8,
-        smart_unfolding: slean_data::data::options::get_bool(
-            &m.inner().options(),
-            N_SMART_UNFOLDING.get(),
-            true,
-        ),
+        smart_unfolding: ov.smart_unfolding,
         lctx: m.lctx().clone(),
-        reducible_class_field: slean_data::data::options::get_bool(
-            &m.inner().options(),
-            N_REDUCIBLE_CLASS_FIELD.get(),
-            true,
-        ),
+        reducible_class_field: ov.reducible_class_field,
         names: RefCell::new(FxHashMap::default()),
         unfold: RefCell::new(FxHashMap::default()),
         session_kept: false,
