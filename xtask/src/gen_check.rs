@@ -10,11 +10,10 @@ use std::process::Command;
 pub const USAGE: &str = "  gen-check [--all] [--base REV]
       spec 004 FR1: regenerates the generated sources whose inputs or outputs the commits since
       REV (default origin/main) touch (--all: every one) — the globals readers (`abi-gen
-      --globals`), the safe views and glue (`abi-gen --safe`), the port exports
-      (`abi-gen --exports`) and slean-grammar's grammar modules (`grammar-gen --emit`,
-      `--emit-pp`) — runs `cargo fmt --all`, and fails when any file differs from the commit
-      (the regenerated files are left in the tree, to commit). LEAN_SYSROOT defaults to elan's
-      v4.36.0 toolchain.
+      --globals`), the safe views and glue (`abi-gen --safe`) and slean-grammar's grammar modules
+      (`grammar-gen --emit`, `--emit-pp`) — runs `cargo fmt --all`, and fails when any file
+      differs from the commit (the regenerated files are left in the tree, to commit).
+      LEAN_SYSROOT defaults to elan's v4.36.0 toolchain.
 ";
 
 /// A generator: the xtask arguments that regenerate its files, and the paths of its inputs and
@@ -69,11 +68,9 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             name: "globals readers".into(),
             args: strs(&["abi-gen", "--globals"]),
             // spec 016 FR59: each crate's readers of its glue's globals (globals-used.txt, and the
-            // storage its generated exports define) go to its `lean_globals` module.
+            // globals its module-initializer table defines, FR67) go to its `lean_globals` module.
             inputs: with(&[
                 "crates/lean-abi-gen/globals-used.txt",
-                "/src/gen/exports.rs",
-                // spec 016 FR67: the globals a module-initializer table defines.
                 "/src/module_init.rs",
             ]),
             outputs: strs(&["/src/gen/lean_globals.rs"]),
@@ -81,21 +78,14 @@ pub fn generators(root: &Path) -> Vec<Generator> {
         Generator {
             name: "safe views and glue".into(),
             args: strs(&["abi-gen", "--safe"]),
-            // Every crate's port list and generated exports decide which crate a module's derived
-            // instances go to (spec 002 FR17).
+            // Every crate's port list and module-initializer table decide which crate a module's
+            // derived instances go to (spec 002 FR17).
             inputs: with_ports(&[
-                "/src/gen/exports.rs",
                 "/src/module_init.rs",
                 "crates/lean-abi-gen/types-used.txt",
                 "crates/lean-abi-gen/with-used.txt",
             ]),
             outputs: strs(&["crates/lean-types/src/", "crates/lean-glue/src/"]),
-        },
-        Generator {
-            name: "port exports".into(),
-            args: strs(&["abi-gen", "--exports", "--force"]),
-            inputs: with_ports(&[]),
-            outputs: strs(&["/src/gen/exports.rs"]),
         },
     ];
     // Every file grammar-gen wrote, in any crate (`--emit`, `--emit-pp`, `--emit-init`; paths follow
@@ -274,12 +264,7 @@ pub fn check(base: &str, all: bool) -> Result<(), String> {
         eprintln!("gen-check: the pushed commits touch no generator's inputs or outputs");
         return Ok(());
     }
-    let monads = if all {
-        Vec::new()
-    } else {
-        table_monads(&root, &format!("{base}...HEAD"))?
-    };
-    regenerate(&root, &run, if all { &[] } else { &changed }, &monads)
+    regenerate(&root, &run)
 }
 
 /// `cargo xtask push`'s retry after a clean rebase: the full check passed on the previous base,
@@ -301,14 +286,7 @@ pub fn check_sides(ranges: &[String]) -> Result<(), String> {
         eprintln!("gen-check: no two sides of the batch touch the same generator");
         return Ok(());
     }
-    let touched: Vec<&str> = sides.iter().flatten().copied().collect();
-    let mut monads = Vec::new();
-    for r in ranges {
-        monads.extend(table_monads(&root, r)?);
-    }
-    monads.sort();
-    monads.dedup();
-    regenerate(&root, &run, &touched, &monads)
+    regenerate(&root, &run)
 }
 
 /// The generators some two of the path lists select together ([`selected_both`] over each pair).
@@ -326,25 +304,12 @@ pub fn check_retry(base: &str, incoming: &str) -> Result<(), String> {
     let ours = git(&root, &["diff", "--name-only", &format!("{base}...HEAD")])?;
     let theirs = git(&root, &["diff", "--name-only", incoming])?;
     let ours: Vec<&str> = ours.lines().collect();
-    let (run, touched) = retry_plan(&gens, &ours, &theirs.lines().collect::<Vec<_>>());
+    let run = selected_both(&gens, &ours, &theirs.lines().collect::<Vec<_>>());
     if run.is_empty() {
         eprintln!("gen-check: the incoming commits touch no generator the pushed commits touch");
         return Ok(());
     }
-    let monads = table_monads(&root, &format!("{base}...HEAD"))?;
-    regenerate(&root, &run, &touched, &monads)
-}
-
-/// A retry's plan: the generators both sides touch, and the paths their arguments come from, the
-/// pushed commits' own (spec 016 FR28). The exports then regenerate the crates our commits touch,
-/// every crate only when ours touch the generator: the incoming commits' crates were regenerated
-/// by their own push, so an incoming generator change does not make every retry `--force`.
-pub fn retry_plan<'g, 'p>(
-    gens: &'g [Generator],
-    ours: &[&'p str],
-    theirs: &[&str],
-) -> (Vec<&'g Generator>, Vec<&'p str>) {
-    (selected_both(gens, ours, theirs), ours.to_vec())
+    regenerate(&root, &run)
 }
 
 /// The generators both path lists select.
@@ -359,12 +324,12 @@ pub fn selected_both<'a>(
 /// Whether both sides touch `g` in a way that can interact (spec 004 FR13): one side touches a
 /// shared source of it (a prefix pattern: `crates/lean-abi-gen/`, `lean-patches/`, its
 /// outputs' directory) and the other touches any of it, or both touch its per-crate sources (a
-/// suffix pattern: `/src/gen/exports.rs`; an attributed crate's `crates/x/src/`) in the same
-/// crate. Two crates' ports regenerate into their own exports.rs: no interaction.
+/// suffix pattern: `/src/module_init.rs`; an attributed crate's `crates/x/src/`) in the same
+/// crate. Two crates' port lists regenerate their own derived instances: no interaction.
 fn overlap(g: &Generator, ours: &[&str], theirs: &[&str]) -> bool {
     let pats = || g.inputs.iter().chain(&g.outputs);
     // spec 016 FR67: an attributed crate's sources (`crates/x/src/`) are its port list, per crate:
-    // two crates' attributes regenerate into their own exports.
+    // two crates' attributes regenerate their own derived instances.
     let crate_src =
         |q: &str| q.starts_with("crates/") && q.ends_with("/src/") && q.matches('/').count() == 3;
     let shared = |p: &str| {
@@ -372,7 +337,7 @@ fn overlap(g: &Generator, ours: &[&str], theirs: &[&str]) -> bool {
     };
     let any = |p: &str| touches(g, p);
     // The crate directory of a file a per-crate pattern matches (`crates/x` of
-    // `crates/x/src/gen/exports.rs`).
+    // `crates/x/src/module_init.rs`).
     let crate_of = |p: &str| -> Option<String> {
         pats()
             .filter(|q| q.starts_with('/'))
@@ -414,105 +379,19 @@ pub fn lean_sysroot() -> Result<std::path::PathBuf, String> {
         .ok_or_else(|| "gen-check: set LEAN_SYSROOT to Lean v4.36.0's toolchain".to_string())
 }
 
-/// The handle tables: data the port exports read, a change to which regenerates only the crates
-/// with a port in a changed row's monad (spec 016 FR40).
-pub const TABLES: &[&str] = &[
-    "crates/lean-abi-gen/handles.txt",
-    "crates/lean-abi-gen/import-handles.txt",
-];
-
-/// The xtask arguments that rerun `g` for the paths the checked commits touch (spec 016 FR28):
-/// the port exports regenerate only the crates whose sources or generated exports changed
-/// (`--crate`), and every crate (`--force`) when the generator or the Lean patches changed, or
-/// when no crate is named (an empty `touched`: `--all`). `monads` are those whose handle-table
-/// rows the commits changed ([`table_monads`]): their crates regenerate too (`--monads`), not every
-/// crate (spec 016 FR40).
-pub fn run_args(root: &Path, g: &Generator, touched: &[&str], monads: &[String]) -> Vec<String> {
-    if !g.args.iter().any(|a| a == "--exports") {
-        return g.args.clone();
-    }
-    let generator = touched.iter().any(|p| {
-        // `globals-used.txt` only feeds the globals readers, not the port exports, and the handle
-        // tables are covered by `--monads`.
-        let data = *p == GLOBALS_DATA || TABLES.contains(p);
-        !data && ABI_INPUTS.iter().any(|q| p.starts_with(q))
-    });
-    let crates: std::collections::BTreeSet<&str> = touched
-        .iter()
-        .filter_map(|p| {
-            let (c, file) = p.strip_prefix("crates/")?.split_once('/')?;
-            // spec 016 FR67: an attributed crate's ports are in its sources.
-            let attributed = crate::lean_export::is_attributed(&root.join("crates").join(c))
-                && file.starts_with("src/")
-                && file.ends_with(".rs");
-            (file == "src/gen/exports.rs" || attributed).then_some(c)
-        })
-        .filter(|c| crate::lean_export::is_attributed(&root.join("crates").join(c)))
-        .collect();
-    // `--all` (no paths) and generator changes regenerate every crate; otherwise the named crates,
-    // or none: the fingerprints then confirm every crate's exports in a second.
-    if generator || touched.is_empty() {
-        return g.args.clone();
-    }
-    let mut args: Vec<String> = g.args.iter().filter(|a| *a != "--force").cloned().collect();
-    for c in crates {
-        args.push("--crate".into());
-        args.push(c.into());
-    }
-    if !monads.is_empty() {
-        args.push("--monads".into());
-        args.push(monads.join(","));
-    }
-    args
-}
-
-/// spec 016 FR40: the monads whose rows of the handle tables the commits in `range` add, remove
-/// or change (their Lean names, each row's first field).
-pub fn table_monads(root: &Path, range: &str) -> Result<Vec<String>, String> {
-    let mut a = vec!["diff", "-U0", range, "--"];
-    a.extend(TABLES);
-    Ok(changed_table_monads(&git(root, &a)?))
-}
-
-/// The monads of the rows a `git diff -U0` of the handle tables adds or removes.
-pub fn changed_table_monads(diff: &str) -> Vec<String> {
-    let mut out = std::collections::BTreeSet::new();
-    for l in diff.lines() {
-        if l.starts_with("+++") || l.starts_with("---") {
-            continue;
-        }
-        let Some(row) = l.strip_prefix('+').or_else(|| l.strip_prefix('-')) else {
-            continue;
-        };
-        if row.trim().is_empty() || row.starts_with('#') {
-            continue;
-        }
-        if let Some(m) = row.split('\t').next() {
-            out.insert(m.to_string());
-        }
-    }
-    out.into_iter().collect()
-}
-
-/// Reruns `run` (its arguments for the `touched` paths, [`run_args`]), formats, and fails when
-/// the tree then differs from what it was.
-fn regenerate(
-    root: &Path,
-    run: &[&Generator],
-    touched: &[&str],
-    monads: &[String],
-) -> Result<(), String> {
+/// Reruns `run`, formats, and fails when the tree then differs from what it was.
+fn regenerate(root: &Path, run: &[&Generator]) -> Result<(), String> {
     let root = root.to_path_buf();
     let before = git(&root, &["status", "--porcelain", "--untracked-files=all"])?;
     let sysroot = lean_sysroot()?;
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     for g in run {
-        let args = run_args(&root, g, touched, monads);
+        let args = &g.args;
         let t = std::time::Instant::now();
         eprintln!("gen-check: {} (cargo xtask {})", g.name, args.join(" "));
         let o = Command::new(&cargo)
             .arg("xtask")
-            .args(&args)
+            .args(args)
             .current_dir(&root)
             .env("LEAN_SYSROOT", &sysroot)
             .output()
@@ -586,120 +465,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// spec 016 FR40: a change to a handle table's rows regenerates the exports of the crates with
-    /// a port in the changed monads (`--monads`), not every crate: the tables are data, not the
-    /// generator.
-    #[test]
-    fn handle_table_rows_regenerate_their_monads_crates() {
-        let diff = "diff --git a/crates/lean-abi-gen/import-handles.txt b/crates/lean-abi-gen/import-handles.txt\n\
-            --- a/crates/lean-abi-gen/import-handles.txt\n\
-            +++ b/crates/lean-abi-gen/import-handles.txt\n\
-            @@ -3,0 +4,2 @@\n\
-            +# `ReaderT Context TacticM` (tactic-meta).\n\
-            +Lean.Elab.Tactic.TryTacticM\tTryTacticM\t9\t--c-c-c-c\n\
-            @@ -9 +11 @@\n\
-            -Lean.Meta.Grind.GoalM\tGoalM\t10\tr--r-r-c-c\n\
-            +Lean.Meta.Grind.GoalM\tGoalM\t10\tc--r-r-c-c\n";
-        assert_eq!(
-            changed_table_monads(diff),
-            ["Lean.Elab.Tactic.TryTacticM", "Lean.Meta.Grind.GoalM"]
-        );
-        let root = repo_root();
-        let all = generators(&root);
-        let g = all
-            .iter()
-            .find(|g| g.name == "port exports")
-            .expect("the port exports generator");
-        let monads = changed_table_monads(diff);
-        let args = run_args(
-            &root,
-            g,
-            &["crates/lean-abi-gen/import-handles.txt"],
-            &monads,
-        );
-        assert!(!args.iter().any(|a| a == "--force"), "{args:?}");
-        assert!(
-            args.windows(2).any(|w| w[0] == "--monads"
-                && w[1] == "Lean.Elab.Tactic.TryTacticM,Lean.Meta.Grind.GoalM")
-        );
-        // The generator's code itself still regenerates every crate.
-        let code = run_args(
-            &root,
-            g,
-            &["crates/lean-abi-gen/src/calls/skeleton.rs"],
-            &[],
-        );
-        assert!(code.iter().any(|a| a == "--force"), "{code:?}");
-    }
-
-    /// spec 016 FR28: a retry whose incoming commits changed the generator regenerates only the
-    /// crates the pushed commits touch (tactic-meta's retries had each forced every crate).
-    #[test]
-    fn a_retry_regenerates_only_our_crates() {
-        let root = repo_root();
-        let all = generators(&root);
-        let ours = ["crates/slean-lean/src/lib.rs"];
-        let theirs = ["xtask/src/abi_gen.rs", "crates/slean-lake/src/lib.rs"];
-        let (run, touched) = retry_plan(&all, &ours, &theirs);
-        let g = run
-            .iter()
-            .find(|g| g.name == "port exports")
-            .expect("both sides touch the port exports");
-        let args = run_args(&root, g, &touched, &[]);
-        assert!(!args.iter().any(|a| a == "--force"), "{args:?}");
-        assert!(
-            args.windows(2)
-                .any(|w| w[0] == "--crate" && w[1] == "slean-lean")
-        );
-        assert!(!args.iter().any(|a| a == "slean-lake"), "{args:?}");
-    }
-
-    /// spec 016 FR28: gen-check reruns the port exports for the crates whose port list or
-    /// generated exports changed, and for every crate when the generator itself changed.
-    #[test]
-    fn exports_rerun_only_the_touched_crates() {
-        let root = repo_root();
-        let all = generators(&root);
-        let g = all
-            .iter()
-            .find(|g| g.name == "port exports")
-            .expect("the port exports generator");
-        let args = run_args(
-            &root,
-            g,
-            &[
-                "crates/slean-lake/src/lib.rs",
-                "crates/slean-lean/src/gen/exports.rs",
-                "crates/slean-lean/src/meta/mod.rs",
-            ],
-            &[],
-        );
-        assert!(!args.iter().any(|a| a == "--force"), "{args:?}");
-        let named: Vec<&str> = args
-            .windows(2)
-            .filter(|w| w[0] == "--crate")
-            .map(|w| w[1].as_str())
-            .collect();
-        assert_eq!(named, ["slean-lake", "slean-lean"]);
-        let forced = run_args(
-            &root,
-            g,
-            &[
-                "crates/slean-lean/src/lib.rs",
-                "crates/lean-abi-gen/src/calls/sig.rs",
-            ],
-            &[],
-        );
-        assert_eq!(forced, g.args);
-        assert_eq!(run_args(&root, g, &[], &[]), g.args);
-        // globals-used.txt feeds the globals readers only: incremental exports, no crate named.
-        let calls = run_args(&root, g, &["crates/lean-abi-gen/globals-used.txt"], &[]);
-        assert!(
-            !calls.iter().any(|a| a == "--force" || a == "--crate"),
-            "{calls:?}"
-        );
-    }
-
     /// spec 024 FR4: a grammar module reruns when a source holding a port it calls changes (the
     /// module of each path it writes, in its crate or a ported dependency), not for another
     /// source of those crates.
@@ -729,8 +494,8 @@ mod tests {
     }
 
     /// spec 004 FR1: a push reruns the generators whose inputs or outputs it touches: globals-used.txt
-    /// or a `lean_globals` file reruns the globals readers, a port list the exports, a grammar file
-    /// its module; ordinary sources rerun nothing.
+    /// or a `lean_globals` file reruns the globals readers, a port list the safe views (its derived
+    /// instances), a grammar file its module; ordinary sources rerun nothing.
     #[test]
     fn generators_are_selected_by_the_paths_a_push_changes() {
         let root = repo_root();
@@ -754,17 +519,18 @@ mod tests {
         let abi = names(&["crates/lean-abi-gen/src/lib.rs"]);
         assert!(
             abi.contains(&"globals readers".to_string())
-                && abi.contains(&"port exports".to_string())
+                && abi.contains(&"safe views and glue".to_string())
         );
-        // A crate's port list and exports also decide where derived instances go (spec 002 FR17).
+        // A crate's port list also decides where derived instances go (spec 002 FR17).
         assert_eq!(
             names(&["crates/slean-lean/src/lib.rs"]),
-            vec!["safe views and glue", "port exports"]
+            vec!["safe views and glue"]
         );
-        // spec 016 FR59: the storage a crate's exports define decides its `lean_globals` readers.
+        // spec 016 FR59: the storage a crate's module-initializer table defines decides its
+        // `lean_globals` readers.
         assert_eq!(
-            names(&["crates/slean-lean/src/gen/exports.rs"]),
-            vec!["globals readers", "safe views and glue", "port exports"]
+            names(&["crates/slean-lean/src/module_init.rs"]),
+            vec!["globals readers", "safe views and glue"]
         );
         assert!(
             names(&["crates/slean-lean/src/gen/lean_globals.rs"])
@@ -775,16 +541,16 @@ mod tests {
         assert!(names(&["crates/slean-kernel/src/lib.rs", "specs/004-gates/spec.md"]).is_empty());
         assert_eq!(
             names(&["crates/slean-lean/src/meta/infer_type.rs"]),
-            vec!["safe views and glue", "port exports"]
+            vec!["safe views and glue"]
         );
         let level = names(&["crates/slean-lean/src/grammar/level.rs"]);
-        // A generated grammar file of an attributed crate: its generator, the port list its
-        // functions' attributes are part of, and the grammar modules calling its parsers (spec
-        // 024 FR4: Term's).
-        assert_eq!(level[..2], ["safe views and glue", "port exports"]);
+        // A generated grammar file of an attributed crate: the safe views (the port list its
+        // functions' attributes are part of), its generator, and the grammar modules calling its
+        // parsers (spec 024 FR4: Term's).
+        assert_eq!(level[..1], ["safe views and glue"]);
         assert!(level.contains(&"grammar Lean.Parser.Level".to_string()));
         assert!(
-            level[2..].iter().all(|n| n.starts_with("grammar ")),
+            level[1..].iter().all(|n| n.starts_with("grammar ")),
             "{level:?}"
         );
         assert!(
@@ -800,14 +566,14 @@ mod tests {
                 .map(|g| g.name.clone())
                 .collect()
         };
-        // Two crates' ports regenerate into their own exports.rs: no interaction (spec 004
+        // Two crates' port lists regenerate their own derived instances: no interaction (spec 004
         // FR13); the same crate's, or a shared source of the generator, do interact.
         assert!(
             both(
                 &["crates/slean-lean/src/lib.rs"],
                 &[
                     "crates/slean-lake/src/lib.rs",
-                    "crates/slean-lake/src/gen/exports.rs"
+                    "crates/slean-lake/src/module_init.rs"
                 ]
             )
             .is_empty()
@@ -817,14 +583,14 @@ mod tests {
                 &["crates/slean-lean/src/lib.rs"],
                 &["crates/slean-lean/src/lib.rs"]
             ),
-            vec!["safe views and glue", "port exports"]
+            vec!["safe views and glue"]
         );
         assert!(
             both(
                 &["crates/slean-lean/src/lib.rs"],
                 &["crates/lean-abi-gen/src/lib.rs"]
             )
-            .contains(&"port exports".to_string())
+            .contains(&"safe views and glue".to_string())
         );
         assert_eq!(
             both(
@@ -844,9 +610,9 @@ mod tests {
         assert_eq!(
             both(
                 &["crates/slean-lean/src/meta/x.rs"],
-                &["crates/slean-lean/src/gen/exports.rs"]
+                &["crates/slean-lean/src/module_init.rs"]
             ),
-            vec!["safe views and glue", "port exports"]
+            vec!["safe views and glue"]
         );
         assert!(
             both(
@@ -887,7 +653,7 @@ mod tests {
                 &["crates/slean-lean/src/lib.rs"],
                 &["crates/slean-lean/src/lib.rs"]
             ]),
-            vec!["safe views and glue", "port exports"]
+            vec!["safe views and glue"]
         );
     }
 
