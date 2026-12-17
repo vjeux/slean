@@ -695,13 +695,18 @@ fn walk(
                     module.split("::").map(String::from).collect()
                 };
                 for (name, path) in found {
-                    let mut target: Vec<String> = match path.first().map(String::as_str) {
-                        Some("crate") => Vec::new(),
-                        Some("self") => here.clone(),
-                        Some("super") => here[..here.len().saturating_sub(1)].to_vec(),
-                        _ => continue,
-                    };
-                    let mut rest = &path[1..];
+                    let (mut target, mut rest): (Vec<String>, &[String]) =
+                        match path.first().map(String::as_str) {
+                            Some("crate") => (Vec::new(), &path[1..]),
+                            Some("self") => (here.clone(), &path[1..]),
+                            Some("super") => {
+                                (here[..here.len().saturating_sub(1)].to_vec(), &path[1..])
+                            }
+                            // A child module's (`pub use initialize::{init, new};`); another
+                            // crate's path names no function of this one, so it resolves to none.
+                            Some(_) => (here.clone(), &path[..]),
+                            None => continue,
+                        };
                     while rest.first().map(String::as_str) == Some("super") {
                         target.pop();
                         rest = &rest[1..];
@@ -875,8 +880,11 @@ fn macro_named(path: &syn::Path, cx: &WalkCtx) -> Option<MacroDef> {
             .get(name)
             .cloned()
             .or_else(|| crate_macros(own, cx.overlay).get(name).cloned()),
-        [k, name] if k == "crate" => crate_macros(own, cx.overlay).get(name).cloned(),
-        [k, name] => {
+        // `crate::name!`, `crate::a::b::name!` (a `pub(crate) use` re-export): the crate's macro of
+        // that name.
+        [k, .., name] if k == "crate" => crate_macros(own, cx.overlay).get(name).cloned(),
+        // `krate::name!`, `krate::a::name!`: a workspace crate's.
+        [k, .., name] => {
             let dir = own.parent()?.join(k.replace('_', "-"));
             dir.join("src")
                 .is_dir()
@@ -1181,16 +1189,17 @@ pub(crate) fn render_text(c: &CrateSource) -> String {
 /// what the glue's encoding depends on (export! converts an object result through its type's
 /// `Value` impl, whatever the type).
 fn ret_class(r: &str) -> String {
-    let (eio, t) = match r.strip_prefix("eio ") {
-        Some(t) => ("eio ", t),
-        None => ("", r),
-    };
+    // An `EIO` result is the IO result object whatever its value's type (a scalar's boxed in it:
+    // `eio u32` and `eio Boxed<u32>` are one ABI).
+    if r.starts_with("eio ") {
+        return "eio".to_string();
+    }
     // `()` is `box(0)`, an object in C.
-    let c = match t {
-        "u8" | "u16" | "u32" | "u64" | "usize" | "f32" | "f64" => t,
+    let c = match r {
+        "u8" | "u16" | "u32" | "u64" | "usize" | "f32" | "f64" => r,
         _ => "object",
     };
-    format!("{eio}{c}")
+    c.to_string()
 }
 
 fn is_object(k: &str) -> bool {
@@ -2565,7 +2574,7 @@ mod tests {
         .unwrap();
         std::fs::write(
             src.join("impl.rs"),
-            "type Al = AssocList<Obj, Obj>;\n#[lean_obj::lean_export(\"A.f\")]\n#[lean_obj::lean_export(\"A.f._redArg\")]\npub fn f(a: &Al) -> bool { true }\npub fn abs(x: f64) -> f64 { x.abs() }\npub mod exports {\n    pub use super::{f, abs as fabs};\n}\n",
+            "type Al = AssocList<Obj, Obj>;\n#[lean_obj::lean_export(\"A.f\")]\n#[lean_obj::lean_export(\"A.f._redArg\")]\npub fn f(a: &Al) -> bool { true }\npub fn abs(x: f64) -> f64 { x.abs() }\npub mod exports {\n    pub use super::{f, abs as fabs};\n}\nmod inner {\n    pub fn h() {}\n}\npub use inner::h;\n",
         )
         .unwrap();
         let c = scan(&root.join("crates/c")).unwrap();
@@ -2582,6 +2591,7 @@ mod tests {
             [
                 ("r#impl::exports::f", "r#impl::f"),
                 ("r#impl::exports::fabs", "r#impl::abs"),
+                ("r#impl::h", "r#impl::inner::h"),
                 ("g", "r#impl::f")
             ]
         );
@@ -2754,7 +2764,10 @@ mod tests {
         assert!(!param_matches("usize", "Obj"));
         assert!(!param_matches("u8 as Kind", "Kind"));
         assert_eq!(ret_class("eio ()"), ret_class("eio Obj"));
-        assert_ne!(ret_class("eio u8"), ret_class("eio Obj"));
+        // An `EIO` result's value is boxed in the result object, whatever its type (`Lake.Script.run`
+        // returns `Boxed<u32>` for the IR's `eio u32`); a plain scalar result is no object.
+        assert_eq!(ret_class("eio u32"), ret_class("eio Boxed<u32>"));
+        assert_ne!(ret_class("u8"), ret_class("Obj"));
     }
 
     /// spec 016 FR70: an import's ownership is checked against its callee's IR: a borrow of what
