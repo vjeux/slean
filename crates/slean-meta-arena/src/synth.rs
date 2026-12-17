@@ -1642,6 +1642,7 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
     cfg.fo_approx = true;
     cfg.ctx_approx = true;
     cfg.const_approx = false;
+    cfg.config_univ_approx = false;
     cfg.in_type_class_resolution = true;
     cfg.synth_pending_depth += 1;
     // `catchInternalId isDefEqStuckExceptionId (synthInstance? ..) (fun _ => pure none)`
