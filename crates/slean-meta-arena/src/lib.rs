@@ -448,6 +448,21 @@ impl MCtx {
         &self.etrail
     }
 
+    /// The universe metavariables the engine assigned (not the base), in order.
+    pub fn engine_assigned_levels(&self) -> &[LevelId] {
+        &self.ltrail
+    }
+
+    /// The metavariables after the first `n` (the question's own): those the engine made.
+    pub fn mvars_from(&self, n: usize) -> &[MVarDecl] {
+        &self.mvars[n.min(self.mvars.len())..]
+    }
+
+    /// The universe metavariables after the first `n`: those the engine made.
+    pub fn lmvars_from(&self, n: usize) -> &[LMVarDecl] {
+        &self.lmvars[n.min(self.lmvars.len())..]
+    }
+
     /// `LocalContext.isSubPrefixOf a b except`: the free variables of `a` but those of `except`
     /// are a subsequence of `b`'s, in order.
     pub fn lctx_sub_prefix(a: &[u32], b: &[u32], except: &[u32]) -> bool {

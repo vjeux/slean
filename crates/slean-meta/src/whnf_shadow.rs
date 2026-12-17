@@ -78,6 +78,44 @@ enum Class {
 enum Want<'a> {
     Term(&'a Expr),
     Bool(&'a Expr, bool),
+    /// The native engine answers `isDefEq input other` for Meta ([`native_def_eq_on`]).
+    Native(&'a Expr),
+}
+
+/// Whether the native engine answers Meta's outermost `isDefEq` (`SLEAN_DEFEQ_NATIVE`), read
+/// once.
+fn native_def_eq_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("SLEAN_DEFEQ_NATIVE").is_some())
+}
+
+/// A promoted question's native outcome.
+enum Promotion {
+    /// The answer, and for `true` what it writes into Meta's state.
+    Answer(bool, Option<WriteBack>),
+    /// Meta's `isDefEqStuck` exception.
+    Stuck,
+    /// The Obj engine answers instead: a decline, or effects the write-back cannot express.
+    Fallback(String),
+}
+
+/// What a native `true` writes into Meta's state: the metavariables the engine made (at the
+/// question's local context: type, kind, scope arguments), its universe metavariables, its
+/// assignments in order, and its name generator's index.
+struct WriteBack {
+    mvars: Vec<(
+        lean_types::lean::expr::MVarId,
+        Expr,
+        lean_types::lean::metavar_context::MetavarKind,
+        u32,
+    )>,
+    lmvars: Vec<lean_types::lean::level::LevelMVarId>,
+    assigned: Vec<(lean_types::lean::expr::MVarId, Expr)>,
+    lassigned: Vec<(
+        lean_types::lean::level::LevelMVarId,
+        lean_types::lean::level::Level,
+    )>,
+    ngen: u64,
 }
 
 thread_local! {
@@ -131,6 +169,10 @@ struct Stats {
     kept: u64,
     /// Questions continuing the previous one's session ([`GlueSession`]).
     sessions_kept: u64,
+    /// Promoted questions: answered natively, Meta's stuck exception, the Obj engine answering.
+    promoted: [u64; 3],
+    /// Why promoted questions fell back to the Obj engine.
+    fallbacks: Option<FxHashMap<String, u64>>,
     /// Questions whose configuration key (`Config.toKey`) the engine computes differently.
     key_mismatch: u64,
     /// Nanoseconds entering the arena (until a question starts) and leaving it.
@@ -159,6 +201,8 @@ impl Stats {
             declines: None,
             kept: 0,
             sessions_kept: 0,
+            promoted: [0; 3],
+            fallbacks: None,
             key_mismatch: 0,
             enter_ns: 0,
             exit_ns: 0,
@@ -205,6 +249,21 @@ fn report(s: &Stats) {
         s.enter_ns as f64 / 1e6,
         s.exit_ns as f64 / 1e6
     );
+    if s.promoted.iter().any(|&n| n > 0) {
+        let mut why: Vec<(&String, &u64)> = s.fallbacks.iter().flat_map(|m| m.iter()).collect();
+        why.sort_by(|a, b| b.1.cmp(a.1));
+        why.truncate(12);
+        eprintln!(
+            "{}-native: answered {}, stuck {}, Obj engine {} (native {:.1} ms, setup {:.1} ms); falling back: {:?}",
+            s.class,
+            s.promoted[0],
+            s.promoted[1],
+            s.promoted[2],
+            s.native_ns as f64 / 1e6,
+            s.decode_ns as f64 / 1e6,
+            why
+        );
+    }
     SETUP_NS.with(|t| {
         let t = t.borrow();
         eprintln!(
@@ -1852,7 +1911,7 @@ pub fn is_def_eq(
     s: Expr,
     f: impl FnOnce(&mut MetaM<'_>, Expr, Expr) -> crate::imports::MetaResult<bool>,
 ) -> crate::imports::MetaResult<bool> {
-    if !defeq_enabled() {
+    if !defeq_enabled() && !native_def_eq_on() {
         return f(m, t, s);
     }
     let d = DEPTH.with(|d| {
@@ -1878,6 +1937,30 @@ pub fn is_def_eq(
     } else {
         Class::DefEq
     };
+    if native_def_eq_on() && !obj_only(m) {
+        let p = shadow_at(
+            m,
+            class,
+            &t,
+            Want::Native(&s),
+            0,
+            Some(m.mctx()),
+            Some(current_ngen(m)),
+        );
+        match p {
+            Some(Promotion::Answer(b, wb)) => {
+                if let Some(wb) = wb {
+                    apply_write_back(m, wb);
+                }
+                return Ok(b);
+            }
+            Some(Promotion::Stuck) => return crate::basic_misc::throw_is_def_eq_stuck(),
+            Some(Promotion::Fallback(_)) | None => {}
+        }
+        if !defeq_enabled() {
+            return f(m, t, s);
+        }
+    }
     let before = mvars.then(|| m.mctx());
     let ngen = current_ngen(m);
     let (ti, si) = (t.clone(), s.clone());
@@ -1901,6 +1984,232 @@ pub fn is_def_eq(
     r
 }
 
+/// Whether Meta's own engine must answer: a trace of `isDefEq` or diagnostics are on (the native
+/// engine has neither).
+fn obj_only(m: &MetaM<'_>) -> bool {
+    thread_local! {
+        static CLS: Name = Name::str(
+            Name::str(Name::anonymous(), lean_obj::LString::new("Meta")),
+            lean_obj::LString::new("isDefEq"),
+        );
+    }
+    CLS.with(|cls| slean_core::rt::trace::is_tracing_enabled_for(m.inner(), cls))
+        || m.inner().is_diagnostics_enabled()
+}
+
+/// A native `true`'s effects in Meta's state: the engine's metavariables declared (at the
+/// question's local context and local instances), its universe metavariables declared, its
+/// assignments made, Meta's name generator moved past the engine's names.
+fn apply_write_back(m: &mut MetaM<'_>, wb: WriteBack) {
+    use crate::basic::MetaOps as _;
+    let lctx = m.lctx().clone();
+    let insts = m.local_instances().clone();
+    for (id, ty, kind, nsa) in wb.mvars {
+        let (lctx, insts) = (lctx.clone(), insts.clone());
+        m.modify_mctx(|mctx| {
+            slean_data::vocab::metavar_context::add_expr_mvar_decl(
+                mctx,
+                id,
+                Name::anonymous(),
+                lctx,
+                insts,
+                ty,
+                kind,
+                lean_obj::Nat::small(nsa as usize),
+            )
+        });
+    }
+    for id in wb.lmvars {
+        m.modify_mctx(|mctx| slean_data::vocab::metavar_context::add_level_mvar_decl(mctx, id));
+    }
+    for (id, v) in wb.assigned {
+        let _ = crate::imports::mvar_id_assign(m, id, v);
+    }
+    for (id, v) in wb.lassigned {
+        crate::imports::assign_level_mvar(m, id, v);
+    }
+    let after = current_ngen(m).1;
+    if wb.ngen > after {
+        m.inner_mut().state().update(|s| {
+            let g = s.ngen().clone().with_idx(lean_obj::Nat::from_u64(wb.ngen));
+            s.with_ngen(g)
+        });
+    }
+}
+
+/// What a native `true` writes into Meta's state ([`WriteBack`]), or why it cannot be written:
+/// a metavariable the engine made at another local context (under a binder, or a smaller
+/// context) or marked instance-typed, a term the encoding cannot express.
+fn write_back(
+    chk: &slean_kernel::Checker<'_, MetaCtx>,
+    dec: &Dec,
+    n_mvars: usize,
+    n_lmvars: usize,
+) -> Result<WriteBack, &'static str> {
+    use lean_types::lean::expr::MVarIdApi as _;
+    use lean_types::lean::metavar_context::MetavarKind as K;
+    let mut memo = FxHashMap::default();
+    let a = &chk.ctx.arena;
+    let mut mvars = Vec::new();
+    for d in a.mvars_from(n_mvars) {
+        if *d.lctx != *a.base_lctx {
+            return Err("a metavariable at another local context");
+        }
+        if d.instance_typed {
+            return Err("an instance-typed metavariable");
+        }
+        let TExprView::MVar(n) = chk.st.expr_view(d.term) else {
+            return Err("a metavariable that is not one");
+        };
+        let ty = encode(chk, dec, d.ty, &mut memo).ok_or("a type the encoding cannot express")?;
+        let kind = match d.kind {
+            slean_meta_arena::MVarKind::Natural => K::Natural,
+            slean_meta_arena::MVarKind::Synthetic => K::Synthetic,
+            slean_meta_arena::MVarKind::SyntheticOpaque => K::SyntheticOpaque,
+        };
+        mvars.push((
+            lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
+            ty,
+            kind,
+            d.num_scope_args,
+        ));
+    }
+    let mut lmvars = Vec::new();
+    for d in a.lmvars_from(n_lmvars) {
+        let TLevelView::MVar(n) = chk.st.level_view(d.level) else {
+            return Err("a universe metavariable that is not one");
+        };
+        lmvars.push(lean_types::lean::level::LevelMVarId::mk(
+            chk.ctx.name_obj(&chk.st, n),
+        ));
+    }
+    let mut assigned = Vec::new();
+    for &m in a.engine_assigned() {
+        let (Some(v), TExprView::MVar(n)) = (a.value(m), chk.st.expr_view(m)) else {
+            return Err("an assignment the trail lost");
+        };
+        let v = encode(chk, dec, v, &mut memo).ok_or("a value the encoding cannot express")?;
+        assigned.push((
+            lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
+            v,
+        ));
+    }
+    let mut lassigned = Vec::new();
+    for &l in a.engine_assigned_levels() {
+        let (Some(v), TLevelView::MVar(n)) = (a.level_value(l), chk.st.level_view(l)) else {
+            return Err("a universe assignment the trail lost");
+        };
+        lassigned.push((
+            lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n)),
+            encode_level(chk, v),
+        ));
+    }
+    Ok(WriteBack {
+        mvars,
+        lmvars,
+        assigned,
+        lassigned,
+        ngen: a.ngen.idx,
+    })
+}
+
+/// Lean's term for `e`: the object it was decoded from when it was ([`Dec::rev`]), else built
+/// from its parts (a free variable of the question's by its object, a metavariable by its
+/// name). `None`: a variable of the checker's, or metadata the decoder did not keep whole.
+fn encode(
+    chk: &slean_kernel::Checker<'_, MetaCtx>,
+    dec: &Dec,
+    e: ExprId,
+    memo: &mut FxHashMap<ExprId, Expr>,
+) -> Option<Expr> {
+    use lean_types::lean::expr::{
+        BinderInfo as LBI, ExprApi as _, Literal, LiteralApi as _, MVarIdApi as _,
+    };
+    if let Some(o) = dec.rev.get(&e) {
+        return Some(<Expr as Value>::from_obj(o.clone()));
+    }
+    if let Some(x) = memo.get(&e) {
+        return Some(x.clone());
+    }
+    let bi = |b: TBinderInfo| match b {
+        TBinderInfo::Default => LBI::Default,
+        TBinderInfo::Implicit => LBI::Implicit,
+        TBinderInfo::StrictImplicit => LBI::StrictImplicit,
+        TBinderInfo::InstImplicit => LBI::InstImplicit,
+    };
+    let name = |n: NameId| chk.ctx.name_obj(&chk.st, n);
+    let r = match chk.st.expr_view(e) {
+        TExprView::BVar(i) => Expr::bvar(lean_obj::Nat::small(i as usize)),
+        TExprView::FVar(FVarId(i)) if i & FOREIGN_FVAR != 0 => {
+            let o = chk.ctx.fvar_objs.get((i & !FOREIGN_FVAR) as usize)?;
+            Expr::fvar(<lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
+        }
+        TExprView::FVar(_) | TExprView::MData(..) => return None,
+        TExprView::MVar(n) => Expr::mvar(lean_types::lean::expr::MVarId::mk(name(n))),
+        TExprView::Sort(l) => Expr::sort(encode_level(chk, l)),
+        TExprView::Const(c, ls) => {
+            let us: Vec<lean_types::lean::level::Level> = chk
+                .st
+                .levels(ls)
+                .iter()
+                .map(|&l| encode_level(chk, l))
+                .collect();
+            Expr::r#const(name(c), lean_types::List::from_vec(us))
+        }
+        TExprView::App(f, a) => Expr::app(encode(chk, dec, f, memo)?, encode(chk, dec, a, memo)?),
+        TExprView::Lam(n, d, b, i) => Expr::lam(
+            name(n),
+            encode(chk, dec, d, memo)?,
+            encode(chk, dec, b, memo)?,
+            bi(i),
+        ),
+        TExprView::Pi(n, d, b, i) => Expr::forall_e(
+            name(n),
+            encode(chk, dec, d, memo)?,
+            encode(chk, dec, b, memo)?,
+            bi(i),
+        ),
+        TExprView::Let(n, t, v, b, nondep) => Expr::let_e(
+            name(n),
+            encode(chk, dec, t, memo)?,
+            encode(chk, dec, v, memo)?,
+            encode(chk, dec, b, memo)?,
+            nondep,
+        ),
+        TExprView::NatSmall(v) => Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v))),
+        TExprView::NatBig(n) => {
+            let limbs = chk.st.nat(n).to_u64_digits();
+            Expr::lit(Literal::nat_val(lean_obj::Nat::from_limbs(&limbs)))
+        }
+        TExprView::Str(s) => Expr::lit(Literal::str_val(lean_obj::LString::new(chk.st.str(s)))),
+        TExprView::Proj(n, i, x) => Expr::proj(
+            name(n),
+            lean_obj::Nat::small(i as usize),
+            encode(chk, dec, x, memo)?,
+        ),
+    };
+    memo.insert(e, r.clone());
+    Some(r)
+}
+
+/// Lean's universe for `l` (a metavariable by its name).
+fn encode_level(
+    chk: &slean_kernel::Checker<'_, MetaCtx>,
+    l: LevelId,
+) -> lean_types::lean::level::Level {
+    use lean_types::lean::level::{Level, LevelApi as _};
+    match chk.st.level_view(l) {
+        TLevelView::Zero => Level::zero(),
+        TLevelView::Succ(a) => Level::succ(encode_level(chk, a)),
+        TLevelView::Max(a, b) => Level::max(encode_level(chk, a), encode_level(chk, b)),
+        TLevelView::IMax(a, b) => Level::imax(encode_level(chk, a), encode_level(chk, b)),
+        TLevelView::Param(n) => Level::param(chk.ctx.name_obj(&chk.st, n)),
+        TLevelView::MVar(n) => Level::mvar(lean_types::lean::level::LevelMVarId::mk(
+            chk.ctx.name_obj(&chk.st, n),
+        )),
+    }
+}
+
 /// Meta's name generator (`Core.State.ngen`): its prefix and next index.
 fn current_ngen(m: &MetaM<'_>) -> (Name, u64) {
     use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
@@ -1915,7 +2224,7 @@ fn current_ngen(m: &MetaM<'_>) -> (Name, u64) {
 }
 
 fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, want: Want<'_>, obj_ns: u64) {
-    shadow_at(m, class, input, want, obj_ns, None, None)
+    shadow_at(m, class, input, want, obj_ns, None, None);
 }
 
 /// The Meta context of the question `m` is at (its configuration, options and environment).
@@ -2038,7 +2347,7 @@ fn shadow_at(
     obj_ns: u64,
     mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
     ngen: Option<(Name, u64)>,
-) {
+) -> Option<Promotion> {
     use lean_types::lean::meta::basic::ContextApi as _;
     // A custom `canUnfold?` predicate is a Lean closure in `MetaM`: the checker cannot ask it.
     let custom = slean_version::if_else_ge_4_34!({
@@ -2048,7 +2357,7 @@ fn shadow_at(
     });
     if custom {
         with_stats(|s| s[class as usize].skipped_custom += 1);
-        return;
+        return None;
     }
     let kenv = m.inner().with_state(|s| {
         // `Environment.base.private`: the kernel environment of everything this branch added.
@@ -2139,6 +2448,36 @@ fn shadow_at(
     if !too_big {
         PERSIST.with(|p| *p.borrow_mut() = Some(persist));
     }
+    let (outcome, promotion) = match outcome {
+        Outcome::Native {
+            decode_ns,
+            native_ns,
+            promotion,
+        } => {
+            let kind = match &promotion {
+                Promotion::Answer(..) => 0,
+                Promotion::Stuck => 1,
+                Promotion::Fallback(why) => {
+                    with_stats(|all| {
+                        *all[class as usize]
+                            .fallbacks
+                            .get_or_insert_with(FxHashMap::default)
+                            .entry(why.clone())
+                            .or_insert(0) += 1;
+                    });
+                    2
+                }
+            };
+            with_stats(|all| {
+                let s = &mut all[class as usize];
+                s.promoted[kind] += 1;
+                s.decode_ns += decode_ns;
+                s.native_ns += native_ns;
+            });
+            (Outcome::Skipped, Some(promotion))
+        }
+        o => (o, None),
+    };
     record_outcome(class, input, obj_ns, outcome, was_kept);
     with_stats(|all| {
         let s = &mut all[class as usize];
@@ -2146,6 +2485,7 @@ fn shadow_at(
         s.exit_ns += exit_ns;
         s.sessions_kept += session_kept as u64;
     });
+    promotion
 }
 
 /// The key of the checker's caches in the context's reduction settings: what its reductions
@@ -2295,7 +2635,7 @@ fn shadow_question_on(
         return Outcome::Skipped;
     };
     let other = match &want {
-        Want::Term(out) | Want::Bool(out, _) => out,
+        Want::Term(out) | Want::Bool(out, _) | Want::Native(out) => out,
     };
     let Some(rid) = dec.expr(&mut chk.st, other.as_obj()) else {
         return Outcome::Skipped;
@@ -2400,11 +2740,30 @@ fn shadow_question_on(
         make_ctx(d, l, e, la, b)
     };
     lap(5, &mut t);
+    let (n_mvars, n_lmvars) = (decls.len(), ldecls.len());
     chk.ctx.arena = make_ctx(decls, ldecls, base.0, base.1, base_lctx);
     lap(6, &mut t);
     chk.ctx.mvar_ids = ids;
     let decode_ns = t0.elapsed().as_nanos() as u64;
     let t1 = std::time::Instant::now();
+    if let Want::Native(_) = want {
+        // The native engine answers for Meta: its effects written back on `true`.
+        let res = slean_meta_arena::defeq::is_def_eq(chk, id, rid);
+        let promotion = match res {
+            Ok(false) => Promotion::Answer(false, None),
+            Ok(true) => match write_back(chk, dec, n_mvars, n_lmvars) {
+                Ok(wb) => Promotion::Answer(true, Some(wb)),
+                Err(why) => Promotion::Fallback(why.to_string()),
+            },
+            Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
+            Err(e) => Promotion::Fallback(e.msg.clone()),
+        };
+        return Outcome::Native {
+            decode_ns,
+            native_ns: t1.elapsed().as_nanos() as u64,
+            promotion,
+        };
+    }
     if let Want::Bool(_, real) = want {
         // Meta's steps on the checker (slean-meta-arena), assigning.
         let res = slean_meta_arena::defeq::is_def_eq(chk, id, rid);
@@ -2613,6 +2972,7 @@ fn record_outcome(class: Class, input: &Expr, obj_ns: u64, outcome: Outcome, kep
                     .or_insert(0) += 1;
             }
             Outcome::Skipped => s.skipped += 1,
+            Outcome::Native { .. } => {}
         }
         let now = std::time::Instant::now();
         if s.last.is_none_or(|t| now.duration_since(t).as_secs() >= 10) {
@@ -2847,6 +3207,12 @@ enum Outcome {
         sample: Option<String>,
     },
     Skipped,
+    /// A promoted question ([`Want::Native`]).
+    Native {
+        decode_ns: u64,
+        native_ns: u64,
+        promotion: Promotion,
+    },
 }
 
 /// Whether a question much slower natively than in Meta is shown (the first few per thread).
@@ -2932,6 +3298,8 @@ struct Dec {
     lmvars: Vec<LMVarInfo>,
     eassigned: FxHashMap<ExprId, ExprId>,
     lassigned: FxHashMap<LevelId, LevelId>,
+    /// The object each term was first decoded from: what a promoted answer writes back for it.
+    rev: FxHashMap<ExprId, Obj>,
     /// The terms and levels [`Dec::collect`] visited for the question.
     seen: FxHashSet<ExprId>,
     seen_levels: FxHashSet<LevelId>,
@@ -2979,6 +3347,7 @@ impl Dec {
             lmvars: Vec::new(),
             eassigned: FxHashMap::default(),
             lassigned: FxHashMap::default(),
+            rev: FxHashMap::default(),
             seen: FxHashSet::default(),
             seen_levels: FxHashSet::default(),
         }
@@ -3360,6 +3729,7 @@ impl Dec {
             };
             let id = st.intern_expr(v);
             self.exprs.insert(o.addr(), id);
+            self.rev.entry(id).or_insert_with(|| o.clone());
             done.push(id);
         }
         done.pop()
