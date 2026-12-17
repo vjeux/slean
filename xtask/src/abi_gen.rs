@@ -4508,8 +4508,10 @@ fn safe_views(
     // from the IR instead.
     if is_default {
         for m in &modules {
-            match crate::migrate_types::migrated_file(m) {
-                Some(_) => crate::migrate_types::verify(m, code.get(m).map_or("", String::as_str))?,
+            match crate::lean_types_check::migrated_file(m) {
+                Some(_) => {
+                    crate::lean_types_check::verify(m, code.get(m).map_or("", String::as_str))?
+                }
                 None if code.get(m).is_some_and(|c| {
                     c.contains("lean_structure!")
                         || c.contains("lean_inductive!")
@@ -4517,7 +4519,7 @@ fn safe_views(
                 }) =>
                 {
                     return Err(format!(
-                        "abi-gen --safe: {m} has types but no file in crates/lean-types/src (`cargo xtask migrate-types-to-macro {m}`)"
+                        "abi-gen --safe: {m} has types but no file in crates/lean-types/src"
                     ));
                 }
                 None => {}
@@ -5009,7 +5011,7 @@ fn derived_exports(
     // spec 016 FR69: the derived instances a migrated module's `#[derive(Lean..)]` exports itself
     // (lean-export-abi's `derived`): left out here, its crate's section names the module instead
     // (`derived ::lean_types::<module path>`), one line for all of them.
-    let covered = crate::migrate_types::derived_exports_of_migrated(tdb.modules.iter())?;
+    let covered = crate::lean_types_check::derived_exports_of_migrated(tdb.modules.iter())?;
     // The IR translation pass treats them as another generator's (it must not re-add them).
     other_gen.extend(
         covered

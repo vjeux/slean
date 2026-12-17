@@ -46,11 +46,11 @@ mod lander;
 mod lean_export;
 mod lean_scan;
 mod lean_src;
+mod lean_types_check;
 mod library_src;
 mod lsp_replay;
 mod mbe;
 mod merge_lines;
-mod migrate_types;
 mod module_ab;
 mod nightly;
 mod oracle;
@@ -109,7 +109,6 @@ fn usage() -> String {
         lean_src::USAGE,
         compiler_diff::USAGE,
         export_diff::USAGE,
-        migrate_types::USAGE,
         stdlib::USAGE,
         EXTERNS_USAGE,
         oracle::USAGE,
@@ -253,7 +252,6 @@ fn main() {
         Some("verify-batch") => verify_batch::run_cmd(args),
         Some("repl") => repl_diff::run_cmd(args),
         Some("abi-gen") => abi_gen::run(args),
-        Some("migrate-types-to-macro") => migrate_types::run(args),
         Some("abi-verify") => lean_export::verify_cmd(args),
         Some("migrate-ports-to-macro") => lean_export::migrate_cmd(args),
         Some("unsafe-report") => unsafe_report::run(&args.collect::<Vec<_>>()),
