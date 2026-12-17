@@ -1,7 +1,7 @@
 //! spec 016 FR67: a crate's module initializers as one hand-maintained table
 //! (`src/module_init.rs`, `lean_obj::lean_module_init!`), in place of the generated exports'
 //! module tables. `cargo xtask abi-gen --module-init --crate <crate>` writes it from the IR (the
-//! module tables abi-gen derives, read back), and abi-gen --exports and abi-verify check that it
+//! module tables abi-gen derives, read back), and `cargo xtask abi-verify` checks that it
 //! still says what the IR does (each module's imports and phases, the globals its init entries
 //! set, its init steps and its `@[extern]` declarations' boxed forms), naming the first module and
 //! field that differ.

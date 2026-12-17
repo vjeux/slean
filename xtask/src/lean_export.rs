@@ -2,7 +2,7 @@
 //! This module reads a crate's port list from those attributes and its `lean_obj::lean_ports!`
 //! table, in the port-list text format ([`ports_text`], which every reader of a crate's ports
 //! goes through); checks each attribute against the port block abi-gen derives from the
-//! declaration's IR ([`check_items`], run by `abi-gen --exports` and `cargo xtask abi-verify`); and
+//! declaration's IR ([`check_items`], run by `cargo xtask abi-verify` and `abi-gen --module-init`); and
 //! keeps the attributes of the generated files (derived instances, closed constants) canonical.
 
 use lean_export_abi::{ExportArgs, RedItem, Skeleton};
@@ -10,9 +10,12 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use syn::spanned::Spanned;
 
-pub const VERIFY_USAGE: &str = "  abi-verify [--crate NAME]...
-      spec 016 FR70: check every #[lean_export] attribute of the attributed crates against the
-      declaration's IR, as abi-gen --exports does (writes nothing).";
+pub const VERIFY_USAGE: &str = "  abi-verify [--crate NAME]... [--init-gaps]
+      spec 016 FR70: check every #[lean_export] attribute of the attributed crates against its
+      declaration's IR, and each crate's module-initializer table (FR67) and the no-op
+      initializer list against the module tables derived from the IR (writes nothing; `cargo
+      xtask abi-gen --module-init [--crate NAME]...` rewrites what the IR decides). --init-gaps
+      also lists each module's computed constants with no Rust behind them.";
 
 /// One function of a crate, as its source declares it.
 #[derive(Clone)]
@@ -2410,7 +2413,7 @@ pub(crate) fn edited_texts(
 /// spec 016 FR67: a generator's section of an attributed crate (the derived instances', the
 /// generated constants'), rendered as ports.txt's lines between `begin` and `end`, written as the
 /// attributes of the functions it names (just generated, so without one): a function keeps the
-/// ABI arguments its attribute had before (`old`), `abi-gen --exports` sets them for new ones.
+/// ABI arguments its attribute had before (`old`), `abi-gen --module-init` sets them for new ones.
 pub(crate) fn write_section(
     dir: &Path,
     section: &str,
@@ -2732,14 +2735,11 @@ fn import_mismatches(
     errors
 }
 
-/// `cargo xtask abi-verify [--crate <crate>]..`: abi-gen's exports pass with nothing written,
-/// failing on any attribute whose ABI is not the IR's.
+/// `cargo xtask abi-verify [--crate <crate>]..`: abi-gen's module tables with nothing written,
+/// failing on any attribute whose ABI is not the IR's or any table that does not say what the IR
+/// does.
 pub fn verify_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let mut a = vec![
-        "--exports".to_string(),
-        "--verify".to_string(),
-        "--force".to_string(),
-    ];
+    let mut a = vec!["--verify".to_string()];
     a.extend(args);
     crate::abi_gen::run(a.into_iter())
 }

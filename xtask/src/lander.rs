@@ -674,25 +674,6 @@ fn compose(dir: &Path, set: &[&Branch]) -> Result<bool, (usize, String)> {
             }
             Ok((pending, files)) => {
                 generated_conflict |= !pending.is_empty() || !files.is_empty();
-                // Main's side of a generated conflict is only right if the union regenerates it.
-                // A toolchain-only box (no Lean build: target/slean/obj) cannot run the exports
-                // generators, so main's side would silently drop the branch's exports (Dec 11:
-                // frontend's elabAppFn entries): the branch rebases and regenerates instead.
-                let blocked: Vec<&str> = pending
-                    .iter()
-                    .filter(|g| g.args.iter().any(|a| a == "--exports"))
-                    .map(|g| g.name.as_str())
-                    .collect();
-                if !blocked.is_empty() && !dir.join("target/slean/obj").is_dir() {
-                    return Err((
-                        i,
-                        format!(
-                            "a rebase conflict in generated files ({}) needs {} to regenerate, which the lander's box cannot run (no Lean build): rebase onto main and regenerate them (spec 004 FR20)",
-                            files.join(", "),
-                            blocked.join(", ")
-                        ),
-                    ));
-                }
             }
         }
         git(dir, &["checkout", "-q", "--detach", "lander-tmp"]).map_err(e)?;
@@ -1512,16 +1493,16 @@ mod tests {
     /// generated ones as regenerated (positive control: a generated-only output is kept as is).
     #[test]
     fn conflict_bounces_lead_with_the_hand_written_files() {
-        let out = "CONFLICT (content): Merge conflict in crates/slean-lean/src/gen/exports.rs\nCONFLICT (content): Merge conflict in crates/slean-lean/ports.txt\nerror: could not apply 544bd48";
+        let out = "CONFLICT (content): Merge conflict in crates/slean-lean/src/gen/lean_globals.rs\nCONFLICT (content): Merge conflict in crates/slean-lean/src/module_init.rs\nerror: could not apply 544bd48";
         let n = super::conflict_note(out);
         assert!(
             n.starts_with(
-                "hand-written conflict(s), the reason for the bounce: crates/slean-lean/ports.txt\n(generated, the lander would have regenerated them: crates/slean-lean/src/gen/exports.rs)"
+                "hand-written conflict(s), the reason for the bounce: crates/slean-lean/src/module_init.rs\n(generated, the lander would have regenerated them: crates/slean-lean/src/gen/lean_globals.rs)"
             ),
             "{n}"
         );
         assert!(n.ends_with(out), "{n}");
-        let gen_only = "CONFLICT (content): Merge conflict in crates/x/src/gen/exports.rs\n";
+        let gen_only = "CONFLICT (content): Merge conflict in crates/x/src/gen/lean_globals.rs\n";
         assert_eq!(super::conflict_note(gen_only), gen_only);
     }
 
@@ -2011,10 +1992,10 @@ mod main_fault_tests {
     /// (positive control: output without generators names none).
     #[test]
     fn the_regeneration_is_timed_by_generator() {
-        let out = "gen-check: safe views and glue (cargo xtask abi-gen --safe)\nnoise\ngen-check: ok in 312 s\ngen-check: port exports (cargo xtask abi-gen --exports --force)\ngen-check: ok in 71 s\n";
+        let out = "gen-check: safe views and glue (cargo xtask abi-gen --safe)\nnoise\ngen-check: ok in 312 s\ngen-check: lean-calls (cargo xtask abi-gen --calls)\ngen-check: ok in 71 s\n";
         assert_eq!(
             super::generator_timings(out),
-            ["safe views and glue 312 s", "port exports 71 s"]
+            ["safe views and glue 312 s", "lean-calls 71 s"]
         );
         assert!(
             super::generator_timings(
@@ -2084,25 +2065,25 @@ mod main_fault_tests {
             "xtask/src/lander.rs"
         ]));
         let g = vec![crate::gen_check::Generator {
-            name: "port exports".into(),
+            name: "lean globals".into(),
             args: vec![],
-            inputs: vec!["/ports.txt".into()],
-            outputs: vec!["/src/gen/exports.rs".into()],
+            inputs: vec!["/src/module_init.rs".into()],
+            outputs: vec!["/src/gen/lean_globals.rs".into()],
         }];
         assert!(super::sides_disjoint(
             &g,
-            &["crates/a/ports.txt"],
+            &["crates/a/src/module_init.rs"],
             &["crates/b/src/lib.rs"]
         ));
         assert!(super::sides_disjoint(
             &g,
             &["specs/x.md"],
-            &["crates/b/ports.txt"]
+            &["crates/b/src/module_init.rs"]
         ));
         assert!(!super::sides_disjoint(
             &g,
-            &["crates/a/ports.txt"],
-            &["crates/b/ports.txt"]
+            &["crates/a/src/module_init.rs"],
+            &["crates/b/src/module_init.rs"]
         ));
     }
 
