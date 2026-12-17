@@ -19,9 +19,17 @@ slean_core::static_name! {
 }
 
 /// Whether the harness runs (`PELAB_SYNTH_SHADOW=1`), read once.
+pub(crate) fn native() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("PELAB_SYNTH_NATIVE").is_some())
+}
+
 pub(crate) fn enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("PELAB_SYNTH_SHADOW").is_some())
+    *ON.get_or_init(|| {
+        std::env::var_os("PELAB_SYNTH_SHADOW").is_some()
+            || std::env::var_os("PELAB_SYNTH_NATIVE").is_some()
+    })
 }
 
 /// The question's type class resolution state the engine reads through [`SynthHost`].
@@ -43,23 +51,9 @@ pub(crate) struct SynthState {
     fresh_infer: u64,
     /// `synthInstance.maxSize`: a nested resolution's maximum answer size.
     max_size: usize,
-    /// The parts of a nested query's cache key the question fixes, and Meta's resolution cache
-    /// before the search (the environment's tier is in `env`).
-    opts: lean_types::lean::data::options::Options,
-    option_flags: u16,
-    tracing: bool,
-    /// The environment before the search: its resolution cache tier and what entries are
-    /// validated against.
-    synth_env: lean_types::lean::environment::LeanEnvironment,
-    synth_cache: SynthCache,
-    /// The nested queries this question resolved (cached from then on, as Lean caches them).
-    nested_done: FxHashSet<(ExprId, Vec<(NameId, ExprId)>, u32)>,
+    /// The nested resolutions' cache ([`SynthHost::nested_cache`]).
+    nested: slean_meta_arena::FxHashMap<slean_meta_arena::synth::NestedKey, Option<AbstractResult>>,
 }
-
-type SynthCache = lean_types::lean::data::persistent_hash_map::PersistentHashMap<
-    lean_types::lean::meta::basic::SynthInstanceCacheKey,
-    lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
->;
 
 /// The instance index's tree, its root decoded once per question, its nodes on request.
 pub(crate) struct InstTree {
@@ -335,26 +329,13 @@ impl SynthHost for MetaCtx {
         state(chk).max_size
     }
 
-    fn synth_cache_hit(
-        chk: &mut slean_kernel::Checker<'_, Self>,
-        ty: ExprId,
-        no_mvars: bool,
-    ) -> bool {
-        let spd = slean_meta_arena::ArenaCtx::config(&chk.ctx).synth_pending_depth;
-        let li = chk
-            .ctx
-            .synth
-            .as_ref()
-            .expect("a resolution")
-            .local_insts
-            .clone();
-        let done = (ty, li.clone(), spd);
-        if state(chk).nested_done.contains(&done) {
-            return true;
-        }
-        let hit = synth_cache_peek(chk, ty, &li, spd, no_mvars);
-        state(chk).nested_done.insert(done);
-        hit
+    fn nested_cache<'c>(
+        chk: &'c mut slean_kernel::Checker<'_, Self>,
+    ) -> &'c mut slean_meta_arena::FxHashMap<
+        slean_meta_arena::synth::NestedKey,
+        Option<AbstractResult>,
+    > {
+        &mut state(chk).nested
     }
 
     fn level_mvar_at_depth(chk: &mut slean_kernel::Checker<'_, Self>, l: LevelId) -> bool {
@@ -451,12 +432,10 @@ pub(crate) fn shadow(
     max_result_size: usize,
     before: lean_types::lean::metavar_context::MetavarContext,
     ngen_before: lean_types::init::meta_types::NameGenerator,
-    result: &Option<lean_types::lean::meta::basic::AbstractMVarsResult>,
+    want: Want<'_>,
     obj_ns: u64,
     caches: LeanCaches,
-    synth_cache: SynthCache,
-    env_before: lean_types::lean::environment::LeanEnvironment,
-) {
+) -> Option<Native> {
     use lean_types::init::meta_types::NameGeneratorApi as _;
     use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
@@ -467,7 +446,7 @@ pub(crate) fn shadow(
         || m.inner().is_diagnostics_enabled()
     {
         with_counts(|c| c.skipped += 1);
-        return;
+        return None;
     }
     let custom = slean_version::if_else_ge_4_34!({
         m.context().custom_can_unfold_predicate_q().get().is_some()
@@ -476,21 +455,21 @@ pub(crate) fn shadow(
     });
     if custom {
         with_counts(|c| c.skipped += 1);
-        return;
+        return None;
     }
     let ngen_after = m.inner().with_state(|s| s.ngen().idx().clone());
     let globals = match crate::imports::get_global_instances_index(m.inner_mut()) {
         Ok(g) => g,
         Err(_) => {
             with_counts(|c| c.skipped += 1);
-            return;
+            return None;
         }
     };
     let erased = match crate::imports::get_erased_instances(m.inner_mut()) {
         Ok(e) => e,
         Err(_) => {
             with_counts(|c| c.skipped += 1);
-            return;
+            return None;
         }
     };
     let (canon_name, canon_default) = crate::imports::canon_instances_option();
@@ -536,12 +515,7 @@ pub(crate) fn shadow(
                 .to_u64()
                 .map_or(usize::MAX, |v| v as usize)
         },
-        opts: m.inner().options().clone(),
-        option_flags: m.inner().ctx().option_flags(),
-        tracing: crate::synth_instance::synth_tracing(m),
-        synth_cache,
-        synth_env: env_before,
-        nested_done: FxHashSet::default(),
+        nested: slean_meta_arena::FxHashMap::default(),
     }));
     let menv = ctx.env.clone();
     let fallback = move |n: &Obj| -> Option<Obj> {
@@ -569,6 +543,12 @@ pub(crate) fn shadow(
         dec: pdec,
         session,
     } = &mut persist;
+    // The native answer, encoded, and the generator's index after it (when promoted).
+    let mut promoted: Option<(
+        Option<lean_types::lean::meta::basic::AbstractMVarsResult>,
+        u64,
+    )> = None;
+    let mut promoted_stuck = false;
     let mut exit_t0: Option<std::time::Instant> = None;
     let mut too_big = false;
     let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
@@ -732,6 +712,16 @@ pub(crate) fn shadow(
                 let r = match r {
                     Ok(r) => r,
                     Err(e) => {
+                        if slean_meta_arena::is_stuck(&e) {
+                            match want {
+                                Want::Promote => {
+                                    promoted_stuck = true;
+                                    return Out::Agree(true, native_ns);
+                                }
+                                Want::Stuck => return Out::Agree(true, native_ns),
+                                Want::Answer(_) => {}
+                            }
+                        }
                         if debug && std::env::var_os("PELAB_SYNTH_DEBUG_DECLINES").is_some() {
                             eprintln!(
                                 "synth-declined: {} for {}\n    {}",
@@ -741,6 +731,23 @@ pub(crate) fn shadow(
                             );
                         }
                         return Out::Declined(e.msg.clone());
+                    }
+                };
+                let result = match want {
+                    Want::Answer(result) => result,
+                    Want::Stuck => {
+                        return Out::Differ(format!(
+                            "{} | LEAN isDefEqStuck | NATIVE answered",
+                            clip(chk.pp(tid))
+                        ));
+                    }
+                    Want::Promote => {
+                        // The native answer, encoded while the free variables are lent.
+                        let Some(enc) = encode_result(chk, &r) else {
+                            return Out::Declined("encode: the answer".to_string());
+                        };
+                        promoted = Some((enc, chk.ctx.arena.ngen.idx));
+                        return Out::Agree(true, native_ns);
                     }
                 };
                 if moved {
@@ -860,6 +867,20 @@ pub(crate) fn shadow(
         }
         Out::Skipped => c.skipped += 1,
     });
+    // The native answer stands for Lean's: its generator continues past the names the engine took.
+    if let Some((_, idx)) = &promoted
+        && *idx > ngen_after.to_u64().unwrap_or(0)
+    {
+        let idx = *idx;
+        m.inner_mut().state().update(|s| {
+            let g = s.ngen().clone().with_idx(lean_obj::Nat::from_u64(idx));
+            s.with_ngen(g)
+        });
+    }
+    if promoted_stuck {
+        return Some(Native::Stuck);
+    }
+    promoted.map(|(r, _)| Native::Answer(r))
 }
 
 /// Lean's universe level for `l` (the inverse of the decoding: names as Lean's).
@@ -909,9 +930,15 @@ fn encode_head(chk: &slean_kernel::Checker<'_, MetaCtx>, f: ExprId) -> Option<Ex
                 <lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone(),
             ))
         }
-        TExprView::MVar(_) => {
-            let (_, id) = chk.ctx.mvar_ids.iter().find(|(t, _)| *t == f)?;
-            Some(Expr::mvar(id.clone()))
+        TExprView::MVar(n) => {
+            use lean_types::lean::expr::MVarIdApi as _;
+            match chk.ctx.mvar_ids.iter().find(|(t, _)| *t == f) {
+                Some((_, id)) => Some(Expr::mvar(id.clone())),
+                // One the engine made: its name is the generator's.
+                None => Some(Expr::mvar(lean_types::lean::expr::MVarId::mk(
+                    chk.ctx.name_obj(&chk.st, n),
+                ))),
+            }
         }
         _ => None,
     }
@@ -1096,83 +1123,6 @@ pub(super) fn infer_type_cached(chk: &mut slean_kernel::Checker<'_, MetaCtx>, e:
     hit
 }
 
-/// Whether Meta's resolution cache (its transient tier before the search, or the environment's)
-/// holds the raw key of a nested query: `findCachedResult? rawKey` without re-stamping. The
-/// free-variable-normalized key (`normalizeContext?`) is not looked up.
-fn synth_cache_peek(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
-    ty: ExprId,
-    local_insts: &[(NameId, ExprId)],
-    spd: u32,
-    no_mvars: bool,
-) -> bool {
-    if synth_cache_peek_key(chk, ty, local_insts, &[], spd) {
-        return true;
-    }
-    if !no_mvars {
-        return false;
-    }
-    let Some(c) = slean_meta_arena::synth::normalize_context(chk, ty, local_insts) else {
-        return false;
-    };
-    let hit = synth_cache_peek_key(chk, c.norm_type, &c.canon_local_insts, &c.fvar_types, spd);
-    if std::env::var_os("PELAB_SYNTH_DEBUG").is_some() {
-        eprintln!(
-            "      synth-peek normalized {} for {} (norm {} | {} fvars, {} local insts)",
-            if hit { "HIT" } else { "miss" },
-            clip(chk.pp(ty)),
-            clip(chk.pp(c.norm_type)),
-            c.fvar_types.len(),
-            c.canon_local_insts.len()
-        );
-    }
-    hit
-}
-
-/// [`synth_cache_peek`] for one key (`normFVarTypes` = `fvar_types`).
-fn synth_cache_peek_key(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
-    ty: ExprId,
-    local_insts: &[(NameId, ExprId)],
-    fvar_types: &[ExprId],
-    spd: u32,
-) -> bool {
-    use lean_types::lean::meta::basic::SynthInstanceCacheKeyApi as _;
-    use lean_types::lean::metavar_context::LocalInstanceApi as _;
-    let Some(key_ty) = encode_expr(chk, ty, &mut FxHashMap::default()) else {
-        return false;
-    };
-    let mut lis = Vec::with_capacity(local_insts.len());
-    for &(c, x) in local_insts {
-        let Some(fv) = encode_expr(chk, x, &mut FxHashMap::default()) else {
-            return false;
-        };
-        lis.push(lean_types::lean::metavar_context::LocalInstance::mk(
-            chk.ctx.name_obj(&chk.st, c),
-            fv,
-        ));
-    }
-    let mut types = Vec::with_capacity(fvar_types.len());
-    for &t in fvar_types {
-        let Some(t) = encode_expr(chk, t, &mut FxHashMap::default()) else {
-            return false;
-        };
-        types.push(t);
-    }
-    let s = chk.ctx.synth.as_ref().expect("a resolution");
-    let key = lean_types::lean::meta::basic::SynthInstanceCacheKey::mk(
-        lean_obj::LArray::from_vec(lis),
-        key_ty,
-        lean_obj::Nat::small(spd as usize),
-        lean_obj::Nat::small(s.max_size),
-        s.option_flags,
-        s.tracing,
-        s.exporting,
-        lean_obj::LArray::from_vec(types),
-    );
-    crate::synth_instance::cache::peek_cached_result(&s.opts, &s.synth_env, &s.synth_cache, &key)
-}
-
 /// Lean's Meta caches as a question started (before the call adds to them), with the keys of
 /// the question's configuration: a computation Lean answers from them takes no names. Both
 /// shadows fill it ([`MetaCtx::lean_caches`]).
@@ -1302,4 +1252,64 @@ pub(crate) fn lean_name_site(idx: &lean_obj::Nat) {
         idx.to_u64().unwrap_or(0),
         frames.join(" < ")
     ));
+}
+
+/// The native answer as Lean's `AbstractMVarsResult` (`None` when a part cannot be encoded).
+fn encode_result(
+    chk: &slean_kernel::Checker<'_, MetaCtx>,
+    r: &Option<AbstractResult>,
+) -> Option<Option<lean_types::lean::meta::basic::AbstractMVarsResult>> {
+    use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
+    let Some(a) = r else {
+        return Some(None);
+    };
+    let params: Vec<Name> = a
+        .param_names
+        .iter()
+        .map(|&n| chk.ctx.name_obj(&chk.st, n))
+        .collect();
+    let mut memo = FxHashMap::default();
+    let mut mvars = Vec::with_capacity(a.mvars.len());
+    for &mv in &a.mvars {
+        mvars.push(encode_expr(chk, mv, &mut memo)?);
+    }
+    let expr = encode_expr(chk, a.expr, &mut memo)?;
+    Some(Some(
+        lean_types::lean::meta::basic::AbstractMVarsResult::mk(
+            lean_obj::LArray::from_vec(params),
+            lean_obj::LArray::from_vec(mvars),
+            expr,
+        ),
+    ))
+}
+
+/// What Lean's search gave on a question the shadow runs, or `Promote`: the native answer stands
+/// (Lean's search runs only where the engine declines).
+pub(crate) enum Want<'a> {
+    Answer(&'a Option<lean_types::lean::meta::basic::AbstractMVarsResult>),
+    /// Lean's search threw `isDefEqStuck`.
+    Stuck,
+    Promote,
+}
+
+/// A promoted question's native outcome.
+pub(crate) enum Native {
+    Answer(Option<lean_types::lean::meta::basic::AbstractMVarsResult>),
+    /// `isDefEqStuck`, thrown as Lean's.
+    Stuck,
+}
+
+/// Whether `e` is Meta's `isDefEqStuck` exception.
+pub(crate) fn is_lean_stuck(e: &lean_types::lean::exception::Exception) -> bool {
+    use lean_types::lean::exception::ExceptionView;
+    use lean_types::lean::internal_exception_id::InternalExceptionIdApi as _;
+    match e.view() {
+        ExceptionView::Internal { id, .. } => {
+            id.idx()
+                == crate::lean_globals::lean::meta::basic::IS_DEF_EQ_STUCK_EXCEPTION_ID
+                    .get()
+                    .idx()
+        }
+        _ => false,
+    }
 }

@@ -1300,30 +1300,29 @@ fn synth_instance_search(
                 let ngen = m.inner().with_state(|s| s.ngen().clone());
                 // Lean's caches before the search adds to them.
                 let caches = crate::whnf_shadow::synth_shadow::LeanCaches::capture(m);
-                let synth_cache = m.with_state(|s| {
-                    use lean_types::lean::meta::basic::{CacheApi as _, StateApi as _};
-                    s.cache().synth_instance().clone()
-                });
-                // The environment before the search (its resolution cache tier grows during it).
-                let env_before = m.env();
+                if crate::whnf_shadow::synth_shadow::native() {
+                    // The native engine answers; Lean's search runs only where it declines.
+                    use crate::whnf_shadow::synth_shadow::{Native, Want, shadow};
+                    match shadow(m, &t, max_result_size, before, ngen, Want::Promote, 0, caches) {
+                        Some(Native::Answer(res)) => return Ok(res),
+                        Some(Native::Stuck) => return crate::basic_misc::throw_is_def_eq_stuck(),
+                        None => {}
+                    }
+                    return main(m, t, max_result_size);
+                }
                 crate::whnf_shadow::synth_shadow::step_log_push();
                 let t0 = std::time::Instant::now();
                 let r = main(m, t.clone(), max_result_size);
                 crate::whnf_shadow::synth_shadow::step_log_pop();
                 let obj_ns = t0.elapsed().as_nanos() as u64;
-                if let Ok(res) = &r {
-                    crate::whnf_shadow::synth_shadow::shadow(
-                        m,
-                        &t,
-                        max_result_size,
-                        before,
-                        ngen,
-                        res,
-                        obj_ns,
-                        caches,
-                        synth_cache,
-                        env_before,
-                    );
+                use crate::whnf_shadow::synth_shadow::{Want, is_lean_stuck, shadow};
+                let want = match &r {
+                    Ok(res) => Some(Want::Answer(res)),
+                    Err(e) if is_lean_stuck(e) => Some(Want::Stuck),
+                    Err(_) => None,
+                };
+                if let Some(want) = want {
+                    shadow(m, &t, max_result_size, before, ngen, want, obj_ns, caches);
                 }
                 return r;
             }
