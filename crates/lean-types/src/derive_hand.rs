@@ -1811,6 +1811,40 @@ impl Hashable for crate::lean::meta::tactic::grind::theorems::Origin {
     }
 }
 
+use crate::lean::data::lsp::text_sync::{
+    TextDocumentContentChangeEvent, TextDocumentContentChangeEventApi as _,
+    TextDocumentContentChangeEventView,
+};
+/// `TextDocumentContentChangeEvent.hasToJson` (Lean/Data/Lsp/TextSync.lean): `{range, text}` or
+/// `{text}`.
+impl ToJson for TextDocumentContentChangeEvent {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        match self.view() {
+            TextDocumentContentChangeEventView::RangeChange { range, text } => R::mk_obj(vec![
+                (LString::new("range"), range.to_json::<R>()),
+                (LString::new("text"), text.to_json::<R>()),
+            ]),
+            TextDocumentContentChangeEventView::FullChange { text } => {
+                R::mk_obj(vec![(LString::new("text"), text.to_json::<R>())])
+            }
+        }
+    }
+}
+/// `instance : FromJson TextDocumentContentChangeEvent`: a `rangeChange` from `range` and `text`,
+/// `<|>` a `fullChange` from `text` (the second's error when both fail).
+impl FromJson for TextDocumentContentChangeEvent {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        let range_change = || -> Result<Self, LString> {
+            let range = crate::derive::get_obj_val_as::<R, _>(j, "range")?;
+            let text = crate::derive::get_obj_val_as::<R, LString>(j, "text")?;
+            Ok(Self::range_change(range, text))
+        };
+        range_change().or_else(|_| {
+            crate::derive::get_obj_val_as::<R, LString>(j, "text").map(Self::full_change)
+        })
+    }
+}
+
 #[cfg(test)]
 mod float_json_tests {
     use super::float_of_scientific;
