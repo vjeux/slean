@@ -8,17 +8,6 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `instDecidableEqRat.decEq`.
-#[lean_obj::lean_export("instDecidableEqRat.decEq", boxed)]
-pub fn inst_decidable_eq_rat_dec_eq(a: &lean_types::init::data::rat::basic::Rat,
-        b: &lean_types::init::data::rat::basic::Rat) -> bool {
-    DecEq::dec_eq(a, b)
-}
-/// `instHashableRat.hash`.
-#[lean_obj::lean_export("instHashableRat.hash", boxed)]
-pub fn inst_hashable_rat_hash(x: &lean_types::init::data::rat::basic::Rat) -> u64 {
-    Hashable::hash(x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `instHashableRat.hash`.
     pap fn inst_hashable_rat_closure() -> lean_obj::closure::Closure = "l_instHashableRat_hash___boxed" / 1;

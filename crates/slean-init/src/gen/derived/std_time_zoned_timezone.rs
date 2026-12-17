@@ -8,18 +8,6 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Std.Time.instDecidableEqTimeZone.decEq`.
-#[lean_obj::lean_export("Std.Time.instDecidableEqTimeZone.decEq", boxed)]
-pub fn std_time_inst_decidable_eq_time_zone_dec_eq(a: &lean_types::lean_std::time::zoned::time_zone::TimeZone,
-        b: &lean_types::lean_std::time::zoned::time_zone::TimeZone) -> bool {
-    DecEq::dec_eq(a, b)
-}
-/// `Std.Time.instReprTimeZone.repr`.
-#[lean_obj::lean_export("Std.Time.instReprTimeZone.repr", boxed, red_arg(x0))]
-pub fn std_time_inst_repr_time_zone_repr(x: lean_types::lean_std::time::zoned::time_zone::TimeZone,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.instReprTimeZone.repr`.
     pap fn std_time_inst_repr_time_zone_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprTimeZone_repr___boxed" / 2;

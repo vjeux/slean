@@ -8,12 +8,6 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Std.Time.instReprHourMarker.repr`.
-#[lean_obj::lean_export("Std.Time.instReprHourMarker.repr", boxed, repr(x0 = u8))]
-pub fn std_time_inst_repr_hour_marker_repr(x: lean_types::lean_std::time::time::hour_marker::HourMarker,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.instReprHourMarker.repr`.
     pap fn std_time_inst_repr_hour_marker_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprHourMarker_repr___boxed" / 2;

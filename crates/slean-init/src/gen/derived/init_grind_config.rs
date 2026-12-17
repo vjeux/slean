@@ -8,12 +8,6 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Grind.instBEqConfig.beq`.
-#[lean_obj::lean_export("Lean.Grind.instBEqConfig.beq", boxed)]
-pub fn lean_grind_inst_beq_config_beq(a: &lean_types::init::grind::config::Config,
-        b: &lean_types::init::grind::config::Config) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.instBEqConfig.beq`.
     pap fn lean_grind_inst_beq_config_closure() -> lean_obj::closure::Closure = "l_Lean_Grind_instBEqConfig_beq___boxed" / 2;
@@ -23,16 +17,5 @@ lean_obj::import! {
 pub fn lean_grind_inst_beq_config() -> lean_types::init::prelude::BEq<lean_types::init::grind::config::Config> {
     <lean_types::init::prelude::BEq<lean_types::init::grind::config::Config> as lean_types::init::prelude::BEqApi<lean_types::init::grind::config::Config>>::mk(
         lean_obj::Value::into_obj(lean_grind_inst_beq_config_closure()))
-}
-/// `Lean.Grind.instInhabitedConfig.default`.
-#[lean_obj::lean_export("Lean.Grind.instInhabitedConfig.default")]
-pub fn lean_grind_inst_inhabited_config_default() -> lean_types::init::grind::config::Config {
-    <lean_types::init::grind::config::Config as Inhabited>::default_value()
-}
-/// `Lean.Grind.instInhabitedConfig`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Grind.instInhabitedConfig")]
-pub fn lean_grind_inst_inhabited_config() -> lean_types::init::prelude::Inhabited<lean_types::init::grind::config::Config> {
-    <lean_types::init::prelude::Inhabited<lean_types::init::grind::config::Config> as lean_types::init::prelude::InhabitedApi<lean_types::init::grind::config::Config>>::mk(
-        <lean_types::init::grind::config::Config as Inhabited>::default_value())
 }
 }

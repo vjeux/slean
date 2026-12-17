@@ -8,12 +8,6 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Std.Time.instReprFormatPart.repr`.
-#[lean_obj::lean_export("Std.Time.instReprFormatPart.repr", boxed)]
-pub fn std_time_inst_repr_format_part_repr(x: lean_types::lean_std::time::format::basic::FormatPart,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.instReprFormatPart.repr`.
     pap fn std_time_inst_repr_format_part_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprFormatPart_repr___boxed" / 2;
@@ -23,12 +17,6 @@ lean_obj::import! {
 pub fn std_time_inst_repr_format_part() -> lean_types::init::data::repr::Repr<lean_types::lean_std::time::format::basic::FormatPart> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::time::format::basic::FormatPart> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::format::basic::FormatPart>>::mk(
         lean_obj::Value::into_obj(std_time_inst_repr_format_part_closure()))
-}
-/// `_private.Std.Time.Format.Basic.0.Std.Time.instBEqReason.beq`.
-#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.instBEqReason.beq", boxed, repr(x0 = u8, x1 = u8))]
-pub fn _private_std_time_format_basic_0_std_time_inst_beq_reason_beq(a: lean_types::lean_std::time::format::basic::Reason,
-        b: lean_types::lean_std::time::format::basic::Reason) -> bool {
-    BEq::beq(&a, &b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Std.Time.Format.Basic.0.Std.Time.instBEqReason.beq`.

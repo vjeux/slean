@@ -3,7 +3,7 @@
 //! table: its globals, its initializers and forwarders to the original for its other required
 //! symbols, so the module swaps whole (spec 016), and the C entries its attributed functions
 //! define (`keep`, spec 016 FR67).
-//! ports.txt fingerprint: cc4376a6a60f1b0c
+//! ports.txt fingerprint: 173e88c782462379
 
 lean_obj::export! {
     module init = "Init";
@@ -362,16 +362,16 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_GetElem, runtime_initialize_Init_NotationExtra] meta [];
     forward [
+        l_Lean_Data_AC_instBEqExpr_beq___boxed(O, O) -> O; // Lean.Data.AC.instBEqExpr.beq (boxed)
+        l_Lean_Data_AC_instReprExpr_repr___boxed(O, O) -> O; // Lean.Data.AC.instReprExpr.repr (boxed)
     ];
-    aliases [];
+    aliases [l_Lean_Data_AC_instInhabitedExpr, l_Lean_Data_AC_instInhabitedExpr_default];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
     global l_Lean_Data_AC_instBEqExpr = crate::derived::lean_data_ac_inst_beq_expr;
-    global l_Lean_Data_AC_instInhabitedExpr_default = crate::derived::lean_data_ac_inst_inhabited_expr_default;
-    global l_Lean_Data_AC_instInhabitedExpr = crate::derived::lean_data_ac_inst_inhabited_expr;
     global l_Lean_Data_AC_instReprExpr = crate::derived::lean_data_ac_inst_repr_expr;
-    keep [l_Lean_Data_AC_instBEqExpr_beq, l_Lean_Data_AC_instBEqExpr_beq___boxed, l_Lean_Data_AC_instReprExpr_repr, l_Lean_Data_AC_instReprExpr_repr___boxed, l_Lean_Data_AC_Expr_toList, l_Lean_Data_AC_Expr_toList___boxed, l_Lean_Data_AC_evalList, l_Lean_Data_AC_evalList___redArg, l_Lean_Data_AC_eval, l_Lean_Data_AC_eval___redArg, l_Lean_Data_AC_insert, l_Lean_Data_AC_sort_loop, l_Lean_Data_AC_sort, l_Lean_Data_AC_mergeIdem_loop, l_Lean_Data_AC_mergeIdem, l_Lean_Data_AC_removeNeutrals_loop, l_Lean_Data_AC_removeNeutrals_loop___redArg, l_Lean_Data_AC_removeNeutrals, l_Lean_Data_AC_removeNeutrals___redArg, l_Lean_Data_AC_norm, l_Lean_Data_AC_norm___boxed, l_Lean_Data_AC_norm___redArg, l_Lean_Data_AC_norm___redArg___boxed];
+    keep [l_Lean_Data_AC_Expr_toList, l_Lean_Data_AC_Expr_toList___boxed, l_Lean_Data_AC_evalList, l_Lean_Data_AC_evalList___redArg, l_Lean_Data_AC_eval, l_Lean_Data_AC_eval___redArg, l_Lean_Data_AC_insert, l_Lean_Data_AC_sort_loop, l_Lean_Data_AC_sort, l_Lean_Data_AC_mergeIdem_loop, l_Lean_Data_AC_mergeIdem, l_Lean_Data_AC_removeNeutrals_loop, l_Lean_Data_AC_removeNeutrals_loop___redArg, l_Lean_Data_AC_removeNeutrals, l_Lean_Data_AC_removeNeutrals___redArg, l_Lean_Data_AC_norm, l_Lean_Data_AC_norm___boxed, l_Lean_Data_AC_norm___redArg, l_Lean_Data_AC_norm___redArg___boxed];
 }
 
 lean_obj::export! {
@@ -744,7 +744,7 @@ lean_obj::export! {
     global l_Dyadic_instNeg = crate::gen_constants::c_l_dyadic_instneg;
     global l_Dyadic_instPowNat = crate::gen_constants::c_l_dyadic_instpownat;
     global l_Dyadic_instSub = crate::gen_constants::c_l_dyadic_instsub;
-    keep [l_instDecidableEqDyadic_decEq, l_instDecidableEqDyadic_decEq___boxed, l_Dyadic_ofIntWithPrec, l_Dyadic_ofIntWithPrec___boxed, l_Dyadic_ofInt, l_Dyadic_add, l_Dyadic_mul, l_Dyadic_mul___boxed, l_Dyadic_pow, l_Dyadic_neg, l_Dyadic_sub, l_Dyadic_shiftLeft, l_Dyadic_shiftLeft___boxed, l_Dyadic_shiftRight, l_Dyadic_shiftRight___boxed, l_Dyadic_instNatCast___lam__0, l_Dyadic_instHShiftLeftNat___lam__0, l_Dyadic_instHShiftRightNat___lam__0];
+    keep [l_Dyadic_ofIntWithPrec, l_Dyadic_ofIntWithPrec___boxed, l_Dyadic_ofInt, l_Dyadic_add, l_Dyadic_mul, l_Dyadic_mul___boxed, l_Dyadic_pow, l_Dyadic_neg, l_Dyadic_sub, l_Dyadic_shiftLeft, l_Dyadic_shiftLeft___boxed, l_Dyadic_shiftRight, l_Dyadic_shiftRight___boxed, l_Dyadic_instNatCast___lam__0, l_Dyadic_instHShiftLeftNat___lam__0, l_Dyadic_instHShiftRightNat___lam__0];
 }
 
 lean_obj::export! {
@@ -1215,6 +1215,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Int_Basic, runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Ord_Basic] meta [];
     forward [
+        l_Float_Model_UnpackedFloat_instReprSign_repr___boxed(O, O) -> O; // Float.Model.UnpackedFloat.instReprSign.repr (boxed)
     ];
     aliases [];
     globals [];
@@ -1225,7 +1226,7 @@ lean_obj::export! {
     global l_Float_Model_UnpackedFloat_Sign_instMul = crate::gen_constants::c_l_float_model_unpackedfloat_sign_instmul;
     global l_Float_Model_UnpackedFloat_Sign_instNeg = crate::gen_constants::c_l_float_model_unpackedfloat_sign_instneg;
     global l_Float_Model_UnpackedFloat_Sign_instOrd = crate::gen_constants::c_l_float_model_unpackedfloat_sign_instord;
-    keep [l_Float_Model_UnpackedFloat_instReprSign_repr, l_Float_Model_UnpackedFloat_instReprSign_repr___boxed, l_Float_Model_UnpackedFloat_Sign_toBitVec, l_Float_Model_UnpackedFloat_Sign_toBitVec___boxed, l_Float_Model_UnpackedFloat_Sign_instMul___lam__0, l_Float_Model_UnpackedFloat_Sign_instMul___lam__0___boxed, l_Float_Model_UnpackedFloat_Sign_instNeg___lam__0, l_Float_Model_UnpackedFloat_Sign_instNeg___lam__0___boxed, l_Float_Model_UnpackedFloat_Sign_instOrd___lam__0, l_Float_Model_UnpackedFloat_Sign_instOrd___lam__0___boxed];
+    keep [l_Float_Model_UnpackedFloat_Sign_toBitVec, l_Float_Model_UnpackedFloat_Sign_toBitVec___boxed, l_Float_Model_UnpackedFloat_Sign_instMul___lam__0, l_Float_Model_UnpackedFloat_Sign_instMul___lam__0___boxed, l_Float_Model_UnpackedFloat_Sign_instNeg___lam__0, l_Float_Model_UnpackedFloat_Sign_instNeg___lam__0___boxed, l_Float_Model_UnpackedFloat_Sign_instOrd___lam__0, l_Float_Model_UnpackedFloat_Sign_instOrd___lam__0___boxed];
 }
 
 lean_obj::export! {
@@ -1280,19 +1281,14 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Int_Basic, runtime_initialize_Init_Data_String_Bootstrap, runtime_initialize_Init_Control_State] meta [];
     forward [
+        l_Std_Format_instBEqFlattenAllowability_beq___boxed(O, O) -> O; // Std.Format.instBEqFlattenAllowability.beq (boxed)
+        l_Std_Format_instBEqFlattenBehavior_beq___boxed(O, O) -> O; // Std.Format.instBEqFlattenBehavior.beq (boxed)
     ];
-    aliases [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [constant l_Std_Format_instInhabitedFlattenBehavior_default "Std.Format.instInhabitedFlattenBehavior.default" u8, constant l_Std_Format_instInhabitedFlattenBehavior "Std.Format.instInhabitedFlattenBehavior" u8, constant l_Std_instInhabitedFormat_default "Std.instInhabitedFormat.default", constant l_Std_instInhabitedFormat "Std.instInhabitedFormat", constant l_Std_Format_defIndent "Std.Format.defIndent", constant l_Std_Format_defUnicode "Std.Format.defUnicode" u8, constant l_Std_Format_defWidth "Std.Format.defWidth"] meta [];
-    global l_Std_instInhabitedFormat_default = crate::derived::std_inst_inhabited_format_default;
-    global l_Std_instInhabitedFormat = crate::derived::std_inst_inhabited_format;
+    aliases [l_Std_Format_instInhabitedSpaceResult_default];
+    globals [l_Std_instInhabitedFormat, l_Std_instInhabitedFormat_default];
+    scalar_globals [l_Std_Format_instInhabitedFlattenBehavior: u8, l_Std_Format_instInhabitedFlattenBehavior_default: u8];
     global l_Std_Format_instBEqFlattenAllowability = crate::derived::std_format_inst_beq_flatten_allowability;
     global l_Std_Format_instBEqFlattenBehavior = crate::derived::std_format_inst_beq_flatten_behavior;
-    global l_Std_Format_instInhabitedFlattenBehavior_default: u8 = crate::derived::std_format_inst_inhabited_flatten_behavior_default;
-    global l_Std_Format_instInhabitedFlattenBehavior: u8 = crate::derived::std_format_inst_inhabited_flatten_behavior;
-    global l_Std_Format_instInhabitedSpaceResult_default = crate::derived::std_format_inst_inhabited_space_result_default;
-    global l___private_Init_Data_Format_Basic_0__Std_Format_instInhabitedSpaceResult = crate::derived::_private_init_data_format_basic_0_std_format_inst_inhabited_space_result;
     global l_Std_Format_defWidth = crate::core_data::init::data::format::basic::def_width;
     global l_Std_Format_defIndent = crate::gen_constants::c_l_std_format_defindent;
     global l_Std_Format_defUnicode: u8 = crate::gen_constants::c_l_std_format_defunicode;
@@ -1300,7 +1296,7 @@ lean_obj::export! {
     global l_Std_Format_instCoeString = crate::gen_constants::c_l_std_format_instcoestring;
     global l_Std_instToFormatFormat = crate::gen_constants::c_l_std_insttoformatformat;
     global l_Std_instToFormatString = crate::gen_constants::c_l_std_insttoformatstring;
-    keep [l_Std_Format_instBEqFlattenAllowability_beq, l_Std_Format_instBEqFlattenAllowability_beq___boxed, l_Std_Format_instBEqFlattenBehavior_beq, l_Std_Format_instBEqFlattenBehavior_beq___boxed, l_Std_Format_fill, l_Std_Format_bracket, l_Std_Format_paren, l_Std_Format_sbracket, l_Std_Format_bracketFill, l_Std_Format_nestD, l_Std_Format_indentD, l_Std_Format_join, l_Std_Format_prefixJoin, l_Std_Format_prefixJoin___redArg, l_Std_Format_pretty, l_Std_Format_pretty___boxed, l_Std_Format_instAppend___lam__0, l_Std_Format_instCoeString___lam__0, l_Std_instToFormatString___lam__0, l___private_Init_Data_Format_Basic_0__Std_Format_spaceUptoLine_x27, l_Std_Format_prettyM, l_Std_Format_prettyM___redArg, l___private_Init_Data_Format_Basic_0__Std_Format_be, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg, l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup, l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup___boxed, l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup___redArg, l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup___redArg___boxed, l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup___redArg___lam__0, l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup___redArg___lam__0___boxed, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__0, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__0___boxed, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__1, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__2, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__2___boxed, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__3, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__4, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__5, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__5___boxed, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__6, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__6___boxed, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__7, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__7___boxed, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__8, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__9, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__9___boxed, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__12, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__12___boxed, l_Std_Format_joinSep, l_Std_Format_joinSep___redArg, l_Std_instToFormatFormat___lam__0, l_Std_instToFormatFormat___lam__0___boxed];
+    keep [l_Std_Format_fill, l_Std_Format_bracket, l_Std_Format_paren, l_Std_Format_sbracket, l_Std_Format_bracketFill, l_Std_Format_nestD, l_Std_Format_indentD, l_Std_Format_join, l_Std_Format_prefixJoin, l_Std_Format_prefixJoin___redArg, l_Std_Format_pretty, l_Std_Format_pretty___boxed, l_Std_Format_instAppend___lam__0, l_Std_Format_instCoeString___lam__0, l_Std_instToFormatString___lam__0, l___private_Init_Data_Format_Basic_0__Std_Format_spaceUptoLine_x27, l_Std_Format_prettyM, l_Std_Format_prettyM___redArg, l___private_Init_Data_Format_Basic_0__Std_Format_be, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg, l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup, l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup___boxed, l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup___redArg, l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup___redArg___boxed, l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup___redArg___lam__0, l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup___redArg___lam__0___boxed, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__0, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__0___boxed, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__1, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__2, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__2___boxed, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__3, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__4, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__5, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__5___boxed, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__6, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__6___boxed, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__7, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__7___boxed, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__8, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__9, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__9___boxed, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__12, l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__12___boxed, l_Std_Format_joinSep, l_Std_Format_joinSep___redArg, l_Std_instToFormatFormat___lam__0, l_Std_instToFormatFormat___lam__0___boxed];
 }
 
 lean_obj::export! {
@@ -1562,17 +1558,17 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_Int_Pow, runtime_initialize_Init_Data_AC, runtime_initialize_Init_Data_Int_LemmasAux] meta [];
     forward [
+        l_Int_Internal_Linear_instBEqExpr_beq___boxed(O, O) -> O; // Int.Internal.Linear.instBEqExpr.beq (boxed)
+        l_Int_Internal_Linear_instBEqPoly_beq(O, O) -> u8; // Int.Internal.Linear.instBEqPoly.beq def (@& Object, @& Object) : UInt8
+        l_Int_Internal_Linear_instBEqPoly_beq___boxed(O, O) -> O; // Int.Internal.Linear.instBEqPoly.beq (boxed)
     ];
     aliases [];
-    globals [];
+    globals [l_Int_Internal_Linear_instInhabitedExpr, l_Int_Internal_Linear_instInhabitedExpr_default];
     scalar_globals [];
-    init_steps runtime [constant l_Int_Internal_Linear_instInhabitedExpr_default "Int.Internal.Linear.instInhabitedExpr.default", constant l_Int_Internal_Linear_instInhabitedExpr "Int.Internal.Linear.instInhabitedExpr", constant l_Int_Internal_Linear_hugeFuel "Int.Internal.Linear.hugeFuel"] meta [];
     global l_Int_Internal_Linear_instBEqExpr = crate::derived::int_internal_linear_inst_beq_expr;
-    global l_Int_Internal_Linear_instInhabitedExpr_default = crate::derived::int_internal_linear_inst_inhabited_expr_default;
-    global l_Int_Internal_Linear_instInhabitedExpr = crate::derived::int_internal_linear_inst_inhabited_expr;
     global l_Int_Internal_Linear_instBEqPoly = crate::derived::int_internal_linear_inst_beq_poly;
     global l_Int_Internal_Linear_hugeFuel = crate::gen_constants::c_l_int_internal_linear_hugefuel;
-    keep [l_Int_Internal_Linear_instBEqExpr_beq, l_Int_Internal_Linear_instBEqExpr_beq___boxed, l_Int_Internal_Linear_instBEqPoly_beq, l_Int_Internal_Linear_instBEqPoly_beq___boxed, l_Int_Internal_Linear_Poly_addConst, l_Int_Internal_Linear_Poly_addConst___boxed, l_Int_Internal_Linear_Poly_insert, l_Int_Internal_Linear_Poly_norm, l_Int_Internal_Linear_Poly_combine, l_Int_Internal_Linear_Expr_norm, l_Int_Internal_Linear_Expr_norm___boxed, l_Int_Internal_Linear_cdiv, l_Int_Internal_Linear_cdiv___boxed, l_Int_Internal_Linear_Poly_getConst, l_Int_Internal_Linear_Poly_getConst___boxed, l_Int_Internal_Linear_Poly_div, l_Int_Internal_Linear_Poly_div___boxed, l_Int_Internal_Linear_Poly_mul, l_Int_Internal_Linear_Poly_mul___boxed, l_Int_Internal_Linear_Poly_isUnsatEq, l_Int_Internal_Linear_Poly_isUnsatEq___boxed, l_Int_Internal_Linear_Poly_isValidEq, l_Int_Internal_Linear_Poly_isValidEq___boxed, l_Int_Internal_Linear_Poly_isUnsatLe, l_Int_Internal_Linear_Poly_isUnsatLe___boxed, l_Int_Internal_Linear_Poly_isValidLe, l_Int_Internal_Linear_Poly_isValidLe___boxed, l_Int_Internal_Linear_Poly_isUnsatDiseq, l_Int_Internal_Linear_Poly_isUnsatDiseq___boxed, l_Int_Internal_Linear_Poly_gcdCoeffs, l_Int_Internal_Linear_Poly_gcdCoeffs___boxed, l_Int_Internal_Linear_Poly_isUnsatDvd, l_Int_Internal_Linear_Poly_isUnsatDvd___boxed, l_Int_Internal_Linear_Poly_leadCoeff, l_Int_Internal_Linear_Poly_leadCoeff___boxed, l_Int_Internal_Linear_Poly_coeff, l_Int_Internal_Linear_Poly_coeff___boxed, l_Int_Internal_Linear_Poly_tail, l_Int_Internal_Linear_Poly_tail___boxed];
+    keep [l_Int_Internal_Linear_Poly_addConst, l_Int_Internal_Linear_Poly_addConst___boxed, l_Int_Internal_Linear_Poly_insert, l_Int_Internal_Linear_Poly_norm, l_Int_Internal_Linear_Poly_combine, l_Int_Internal_Linear_Expr_norm, l_Int_Internal_Linear_Expr_norm___boxed, l_Int_Internal_Linear_cdiv, l_Int_Internal_Linear_cdiv___boxed, l_Int_Internal_Linear_Poly_getConst, l_Int_Internal_Linear_Poly_getConst___boxed, l_Int_Internal_Linear_Poly_div, l_Int_Internal_Linear_Poly_div___boxed, l_Int_Internal_Linear_Poly_mul, l_Int_Internal_Linear_Poly_mul___boxed, l_Int_Internal_Linear_Poly_isUnsatEq, l_Int_Internal_Linear_Poly_isUnsatEq___boxed, l_Int_Internal_Linear_Poly_isValidEq, l_Int_Internal_Linear_Poly_isValidEq___boxed, l_Int_Internal_Linear_Poly_isUnsatLe, l_Int_Internal_Linear_Poly_isUnsatLe___boxed, l_Int_Internal_Linear_Poly_isValidLe, l_Int_Internal_Linear_Poly_isValidLe___boxed, l_Int_Internal_Linear_Poly_isUnsatDiseq, l_Int_Internal_Linear_Poly_isUnsatDiseq___boxed, l_Int_Internal_Linear_Poly_gcdCoeffs, l_Int_Internal_Linear_Poly_gcdCoeffs___boxed, l_Int_Internal_Linear_Poly_isUnsatDvd, l_Int_Internal_Linear_Poly_isUnsatDvd___boxed, l_Int_Internal_Linear_Poly_leadCoeff, l_Int_Internal_Linear_Poly_leadCoeff___boxed, l_Int_Internal_Linear_Poly_coeff, l_Int_Internal_Linear_Poly_coeff___boxed, l_Int_Internal_Linear_Poly_tail, l_Int_Internal_Linear_Poly_tail___boxed];
 }
 
 lean_obj::export! {
@@ -1908,18 +1904,18 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_GetElem, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_Bool] meta [];
     forward [
+        l_Nat_Internal_Linear_instBEqExpr_beq___boxed(O, O) -> O; // Nat.Internal.Linear.instBEqExpr.beq (boxed)
+        l_Nat_Internal_Linear_instBEqPolyCnstr_beq___boxed(O, O) -> O; // Nat.Internal.Linear.instBEqPolyCnstr.beq (boxed)
     ];
-    aliases [];
+    aliases [l_Nat_Internal_Linear_instInhabitedExpr, l_Nat_Internal_Linear_instInhabitedExpr_default];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Nat_Internal_Linear_fixedVar "Nat.Internal.Linear.fixedVar", constant l_Nat_Internal_Linear_hugeFuel "Nat.Internal.Linear.hugeFuel"] meta [];
     global l_Nat_Internal_Linear_instBEqExpr = crate::derived::nat_internal_linear_inst_beq_expr;
-    global l_Nat_Internal_Linear_instInhabitedExpr_default = crate::derived::nat_internal_linear_inst_inhabited_expr_default;
-    global l_Nat_Internal_Linear_instInhabitedExpr = crate::derived::nat_internal_linear_inst_inhabited_expr;
     global l_Nat_Internal_Linear_instBEqPolyCnstr = crate::derived::nat_internal_linear_inst_beq_poly_cnstr;
     global l_Nat_Internal_Linear_fixedVar = crate::gen_constants::c_l_nat_internal_linear_fixedvar;
     global l_Nat_Internal_Linear_hugeFuel = crate::gen_constants::c_l_nat_internal_linear_hugefuel;
-    keep [l_Nat_Internal_Linear_instBEqExpr_beq, l_Nat_Internal_Linear_instBEqExpr_beq___boxed, l_Nat_Internal_Linear_instBEqPolyCnstr_beq, l_Nat_Internal_Linear_instBEqPolyCnstr_beq___boxed, l_Nat_Internal_Linear_Expr_toPoly, l_Nat_Internal_Linear_Expr_toPoly___boxed, l_Nat_Internal_Linear_Expr_inc, l_Nat_Internal_Linear_Poly_norm, l_Nat_Internal_Linear_ExprCnstr_toPoly, l_Nat_Internal_Linear_PolyCnstr_norm, l_Nat_Internal_Linear_PolyCnstr_isUnsat, l_Nat_Internal_Linear_PolyCnstr_isUnsat___boxed, l_Nat_Internal_Linear_PolyCnstr_isValid, l_Nat_Internal_Linear_PolyCnstr_isValid___boxed, l_Nat_Internal_Linear_Poly_toExpr, l_Nat_Internal_Linear_PolyCnstr_toExpr];
+    keep [l_Nat_Internal_Linear_Expr_toPoly, l_Nat_Internal_Linear_Expr_toPoly___boxed, l_Nat_Internal_Linear_Expr_inc, l_Nat_Internal_Linear_Poly_norm, l_Nat_Internal_Linear_ExprCnstr_toPoly, l_Nat_Internal_Linear_PolyCnstr_norm, l_Nat_Internal_Linear_PolyCnstr_isUnsat, l_Nat_Internal_Linear_PolyCnstr_isUnsat___boxed, l_Nat_Internal_Linear_PolyCnstr_isValid, l_Nat_Internal_Linear_PolyCnstr_isValid___boxed, l_Nat_Internal_Linear_Poly_toExpr, l_Nat_Internal_Linear_PolyCnstr_toExpr];
 }
 
 lean_obj::export! {
@@ -1932,12 +1928,10 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Meta] meta [];
     forward [
     ];
-    aliases [];
+    aliases [l_Nat_Internal_SOM_instInhabitedExpr, l_Nat_Internal_SOM_instInhabitedExpr_default];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
-    global l_Nat_Internal_SOM_instInhabitedExpr_default = crate::derived::nat_internal_som_inst_inhabited_expr_default;
-    global l_Nat_Internal_SOM_instInhabitedExpr = crate::derived::nat_internal_som_inst_inhabited_expr;
     keep [l___private_Init_Data_Nat_Internal_SOM_0__Nat_Internal_SOM_Poly_mulMon_go, l___private_Init_Data_Nat_Internal_SOM_0__Nat_Internal_SOM_Poly_mulMon_go___boxed];
 }
 
@@ -2177,20 +2171,18 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Grind_Tactics, runtime_initialize_Init_RCases, runtime_initialize_Init_NotationExtra] meta [];
     forward [
+        l_instReprOrdering_repr___boxed(O, O) -> O; // instReprOrdering.repr (boxed)
     ];
     aliases [];
     globals [];
-    scalar_globals [];
-    init_steps runtime [constant l_instInhabitedOrdering_default "instInhabitedOrdering.default" u8, constant l_instInhabitedOrdering "instInhabitedOrdering" u8] meta [];
-    global l_instInhabitedOrdering_default: u8 = crate::derived::inst_inhabited_ordering_default;
-    global l_instInhabitedOrdering: u8 = crate::derived::inst_inhabited_ordering;
+    scalar_globals [l_instInhabitedOrdering: u8, l_instInhabitedOrdering_default: u8];
     global l_instReprOrdering = crate::derived::inst_repr_ordering;
     global l_instOrdBool = crate::gen_constants::c_l_instordbool;
     global l_instOrdChar = crate::gen_constants::c_l_instordchar;
     global l_instOrdInt = crate::gen_constants::c_l_instordint;
     global l_instOrdNat = crate::gen_constants::c_l_instordnat;
     global l_instOrdOrdering = crate::gen_constants::c_l_instordordering;
-    keep [l_instReprOrdering_repr, l_instReprOrdering_repr___boxed, l_compareOn, l_compareOn___boxed, l_compareOn___redArg, l_compareOn___redArg___boxed, l_instOrdBool___lam__0, l_instOrdBool___lam__0___boxed, l_instOrdNat___lam__0, l_instOrdNat___lam__0___boxed, l_compareLex, l_compareLex___boxed, l_compareLex___redArg, l_compareLex___redArg___boxed, l_lexOrd, l_lexOrd___redArg, l_instOrdChar___lam__0, l_instOrdChar___lam__0___boxed, l_instOrdInt___lam__0, l_instOrdInt___lam__0___boxed, l_instOrdOrdering___lam__0, l_instOrdOrdering___lam__0___boxed];
+    keep [l_compareOn, l_compareOn___boxed, l_compareOn___redArg, l_compareOn___redArg___boxed, l_instOrdBool___lam__0, l_instOrdBool___lam__0___boxed, l_instOrdNat___lam__0, l_instOrdNat___lam__0___boxed, l_compareLex, l_compareLex___boxed, l_compareLex___redArg, l_compareLex___redArg___boxed, l_lexOrd, l_lexOrd___redArg, l_instOrdChar___lam__0, l_instOrdChar___lam__0___boxed, l_instOrdInt___lam__0, l_instOrdInt___lam__0___boxed, l_instOrdOrdering___lam__0, l_instOrdOrdering___lam__0___boxed];
 }
 
 lean_obj::export! {
@@ -2397,6 +2389,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_ToString_Extra, runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_Nat_Div_Lemmas] meta [];
     forward [
+        l_instDecidableEqRat_decEq(O, O) -> u8; // instDecidableEqRat.decEq def (@& Object, @& Object) : UInt8
+        l_instHashableRat_hash___boxed(O) -> O; // instHashableRat.hash (boxed)
     ];
     aliases [];
     globals [];
@@ -2424,7 +2418,7 @@ lean_obj::export! {
     global l_Rat_instSub = crate::gen_constants::c_l_rat_instsub;
     global l_Rat_normalize___auto__1 = crate::gen_constants::c_l_rat_normalize_auto_1;
     global l_Rat_reduced___autoParam = crate::gen_constants::c_l_rat_reduced_autoparam;
-    keep [l_instDecidableEqRat_decEq, l_instDecidableEqRat_decEq___boxed, l_instHashableRat_hash, l_instHashableRat_hash___boxed, l_mkRat, l_Rat_ofScientific, l_Rat_ofScientific___boxed, l_Rat_ofInt, l_Rat_instNatCast___lam__0, l_Rat_instDecidableLt, l_Rat_instDecidableLt___boxed, l_Rat_instDecidableLe, l_Rat_instDecidableLe___boxed, l_Rat_mul, l_Rat_mul___boxed, l_Rat_inv, l_Rat_pow, l_Rat_pow___boxed, l_Rat_zpow, l_Rat_zpow___boxed, l_Rat_div, l_Rat_div___boxed, l_Rat_add, l_Rat_sub, l_Rat_neg, l_Rat_floor, l_Rat_ceil, l_Rat_instMax___lam__0, l_Rat_instMin___lam__0, l_instToStringRat___lam__0, l_instReprRat___lam__0, l_instReprRat___lam__0___boxed];
+    keep [l_mkRat, l_Rat_ofScientific, l_Rat_ofScientific___boxed, l_Rat_ofInt, l_Rat_instNatCast___lam__0, l_Rat_instDecidableLt, l_Rat_instDecidableLt___boxed, l_Rat_instDecidableLe, l_Rat_instDecidableLe___boxed, l_Rat_mul, l_Rat_mul___boxed, l_Rat_inv, l_Rat_pow, l_Rat_pow___boxed, l_Rat_zpow, l_Rat_zpow___boxed, l_Rat_div, l_Rat_div___boxed, l_Rat_add, l_Rat_sub, l_Rat_neg, l_Rat_floor, l_Rat_ceil, l_Rat_instMax___lam__0, l_Rat_instMin___lam__0, l_instToStringRat___lam__0, l_instReprRat___lam__0, l_instReprRat___lam__0___boxed];
 }
 
 lean_obj::export! {
@@ -3017,12 +3011,10 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_WFExtrinsicFix] meta [];
     forward [
     ];
-    aliases [];
+    aliases [l_String_Slice_instInhabitedByteIterator, l_String_Slice_instInhabitedByteIterator_default];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
-    global l_String_Slice_instInhabitedByteIterator_default = crate::derived::string_slice_inst_inhabited_byte_iterator_default;
-    global l_String_Slice_instInhabitedByteIterator = crate::derived::string_slice_inst_inhabited_byte_iterator;
     global l_String_Slice_instInhabitedRevByteIterator = crate::gen_constants::c_l_string_slice_instinhabitedrevbyteiterator;
     keep [l_String_Slice_instInhabitedPosIterator_default, l_String_Slice_instInhabitedPosIterator_default___boxed, l_String_Slice_instInhabitedPosIterator_default___redArg, l_String_Slice_instInhabitedPosIterator_default___redArg___boxed, l_String_Slice_instInhabitedRevPosIterator_default, l_String_Slice_instInhabitedRevPosIterator_default___boxed, l_String_Slice_instInhabitedRevPosIterator_default___redArg, l_String_Slice_instInhabitedRevPosIterator_default___redArg___boxed, lean_string_foldl];
 }
@@ -3726,21 +3718,23 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Bool] meta [];
     forward [
+        l_Lean_Grind_AC_instBEqExpr_beq(O, O) -> u8; // Lean.Grind.AC.instBEqExpr.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Grind_AC_instBEqExpr_beq___boxed(O, O) -> O; // Lean.Grind.AC.instBEqExpr.beq (boxed)
+        l_Lean_Grind_AC_instBEqSeq_beq(O, O) -> u8; // Lean.Grind.AC.instBEqSeq.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Grind_AC_instBEqSeq_beq___boxed(O, O) -> O; // Lean.Grind.AC.instBEqSeq.beq (boxed)
+        l_Lean_Grind_AC_instReprExpr_repr___boxed(O, O) -> O; // Lean.Grind.AC.instReprExpr.repr (boxed)
+        l_Lean_Grind_AC_instReprSeq_repr___boxed(O, O) -> O; // Lean.Grind.AC.instReprSeq.repr (boxed)
     ];
-    aliases [];
+    aliases [l_Lean_Grind_AC_instInhabitedExpr, l_Lean_Grind_AC_instInhabitedExpr_default, l_Lean_Grind_AC_instInhabitedSeq, l_Lean_Grind_AC_instInhabitedSeq_default];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Grind_AC_hugeFuel "Lean.Grind.AC.hugeFuel"] meta [];
     global l_Lean_Grind_AC_instBEqExpr = crate::derived::lean_grind_ac_inst_beq_expr;
-    global l_Lean_Grind_AC_instInhabitedExpr_default = crate::derived::lean_grind_ac_inst_inhabited_expr_default;
-    global l_Lean_Grind_AC_instInhabitedExpr = crate::derived::lean_grind_ac_inst_inhabited_expr;
     global l_Lean_Grind_AC_instReprExpr = crate::derived::lean_grind_ac_inst_repr_expr;
     global l_Lean_Grind_AC_instBEqSeq = crate::derived::lean_grind_ac_inst_beq_seq;
-    global l_Lean_Grind_AC_instInhabitedSeq_default = crate::derived::lean_grind_ac_inst_inhabited_seq_default;
-    global l_Lean_Grind_AC_instInhabitedSeq = crate::derived::lean_grind_ac_inst_inhabited_seq;
     global l_Lean_Grind_AC_instReprSeq = crate::derived::lean_grind_ac_inst_repr_seq;
     global l_Lean_Grind_AC_hugeFuel = crate::gen_constants::c_l_lean_grind_ac_hugefuel;
-    keep [l_Lean_Grind_AC_instBEqExpr_beq, l_Lean_Grind_AC_instBEqExpr_beq___boxed, l_Lean_Grind_AC_instReprExpr_repr, l_Lean_Grind_AC_instReprExpr_repr___boxed, l_Lean_Grind_AC_instBEqSeq_beq, l_Lean_Grind_AC_instBEqSeq_beq___boxed, l_Lean_Grind_AC_instReprSeq_repr, l_Lean_Grind_AC_instReprSeq_repr___boxed, l_Lean_Grind_AC_Expr_toSeq_x27, l_Lean_Grind_AC_Expr_toSeq_x27___boxed, l_Lean_Grind_AC_Expr_toSeq, l_Lean_Grind_AC_Seq_erase0, l_Lean_Grind_AC_Seq_insert, l_Lean_Grind_AC_Seq_sort_x27, l_Lean_Grind_AC_Seq_sort, l_Lean_Grind_AC_Seq_eraseDup, l_Lean_Grind_AC_Seq_concat, l_Lean_Grind_AC_Seq_unionFuel, l_Lean_Grind_AC_Seq_unionFuel___boxed, l_Lean_Grind_AC_Seq_union];
+    keep [l_Lean_Grind_AC_Expr_toSeq_x27, l_Lean_Grind_AC_Expr_toSeq_x27___boxed, l_Lean_Grind_AC_Expr_toSeq, l_Lean_Grind_AC_Seq_erase0, l_Lean_Grind_AC_Seq_insert, l_Lean_Grind_AC_Seq_sort_x27, l_Lean_Grind_AC_Seq_sort, l_Lean_Grind_AC_Seq_eraseDup, l_Lean_Grind_AC_Seq_concat, l_Lean_Grind_AC_Seq_unionFuel, l_Lean_Grind_AC_Seq_unionFuel___boxed, l_Lean_Grind_AC_Seq_union];
 }
 
 lean_obj::export! {
@@ -3832,15 +3826,13 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Core] meta [];
     forward [
+        l_Lean_Grind_instBEqConfig_beq___boxed(O, O) -> O; // Lean.Grind.instBEqConfig.beq (boxed)
     ];
-    aliases [];
+    aliases [l_Lean_Grind_instInhabitedConfig, l_Lean_Grind_instInhabitedConfig_default];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
     global l_Lean_Grind_instBEqConfig = crate::derived::lean_grind_inst_beq_config;
-    global l_Lean_Grind_instInhabitedConfig_default = crate::derived::lean_grind_inst_inhabited_config_default;
-    global l_Lean_Grind_instInhabitedConfig = crate::derived::lean_grind_inst_inhabited_config;
-    keep [l_Lean_Grind_instBEqConfig_beq, l_Lean_Grind_instBEqConfig_beq___boxed];
 }
 
 lean_obj::export! {
@@ -4519,18 +4511,21 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Grind_Ordered_Ring, runtime_initialize_Init_Grind_Ring_Field, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_AC, runtime_initialize_Init_Data_Int_Repr] meta [];
     forward [
+        l_Lean_Grind_Linarith_instBEqExpr_beq(O, O) -> u8; // Lean.Grind.Linarith.instBEqExpr.beq def (@& TObject, @& TObject) : UInt8
+        l_Lean_Grind_Linarith_instBEqExpr_beq___boxed(O, O) -> O; // Lean.Grind.Linarith.instBEqExpr.beq (boxed)
+        l_Lean_Grind_Linarith_instBEqPoly_beq(O, O) -> u8; // Lean.Grind.Linarith.instBEqPoly.beq def (@& TObject, @& TObject) : UInt8
+        l_Lean_Grind_Linarith_instBEqPoly_beq___boxed(O, O) -> O; // Lean.Grind.Linarith.instBEqPoly.beq (boxed)
+        l_Lean_Grind_Linarith_instReprExpr_repr___boxed(O, O) -> O; // Lean.Grind.Linarith.instReprExpr.repr (boxed)
+        l_Lean_Grind_Linarith_instReprPoly_repr___boxed(O, O) -> O; // Lean.Grind.Linarith.instReprPoly.repr (boxed)
     ];
     aliases [];
-    globals [];
+    globals [l_Lean_Grind_Linarith_instInhabitedExpr, l_Lean_Grind_Linarith_instInhabitedExpr_default];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Grind_Linarith_instInhabitedExpr_default "Lean.Grind.Linarith.instInhabitedExpr.default", constant l_Lean_Grind_Linarith_instInhabitedExpr "Lean.Grind.Linarith.instInhabitedExpr"] meta [];
     global l_Lean_Grind_Linarith_instBEqExpr = crate::derived::lean_grind_linarith_inst_beq_expr;
-    global l_Lean_Grind_Linarith_instInhabitedExpr_default = crate::derived::lean_grind_linarith_inst_inhabited_expr_default;
-    global l_Lean_Grind_Linarith_instInhabitedExpr = crate::derived::lean_grind_linarith_inst_inhabited_expr;
     global l_Lean_Grind_Linarith_instReprExpr = crate::derived::lean_grind_linarith_inst_repr_expr;
     global l_Lean_Grind_Linarith_instBEqPoly = crate::derived::lean_grind_linarith_inst_beq_poly;
     global l_Lean_Grind_Linarith_instReprPoly = crate::derived::lean_grind_linarith_inst_repr_poly;
-    keep [l_Lean_Grind_Linarith_instBEqExpr_beq, l_Lean_Grind_Linarith_instBEqExpr_beq___boxed, l_Lean_Grind_Linarith_instReprExpr_repr, l_Lean_Grind_Linarith_instReprExpr_repr___boxed, l_Lean_Grind_Linarith_instBEqPoly_beq, l_Lean_Grind_Linarith_instBEqPoly_beq___boxed, l_Lean_Grind_Linarith_instReprPoly_repr, l_Lean_Grind_Linarith_instReprPoly_repr___boxed, l_Lean_Grind_Linarith_Poly_coeff, l_Lean_Grind_Linarith_Poly_coeff___boxed, l_Lean_Grind_Linarith_Poly_insert, l_Lean_Grind_Linarith_Poly_norm, l_Lean_Grind_Linarith_Poly_append, l_Lean_Grind_Linarith_Poly_append___boxed, l_Lean_Grind_Linarith_Poly_combine, l_Lean_Grind_Linarith_Expr_toPoly_x27_go, l_Lean_Grind_Linarith_Expr_toPoly_x27, l_Lean_Grind_Linarith_Expr_norm, l_Lean_Grind_Linarith_Poly_mul_x27, l_Lean_Grind_Linarith_Poly_mul_x27___boxed, l_Lean_Grind_Linarith_Poly_mul, l_Lean_Grind_Linarith_Poly_mul___boxed, l_Lean_Grind_Linarith_Poly_leadCoeff, l_Lean_Grind_Linarith_Poly_leadCoeff___boxed];
+    keep [l_Lean_Grind_Linarith_Poly_coeff, l_Lean_Grind_Linarith_Poly_coeff___boxed, l_Lean_Grind_Linarith_Poly_insert, l_Lean_Grind_Linarith_Poly_norm, l_Lean_Grind_Linarith_Poly_append, l_Lean_Grind_Linarith_Poly_append___boxed, l_Lean_Grind_Linarith_Poly_combine, l_Lean_Grind_Linarith_Expr_toPoly_x27_go, l_Lean_Grind_Linarith_Expr_toPoly_x27, l_Lean_Grind_Linarith_Expr_norm, l_Lean_Grind_Linarith_Poly_mul_x27, l_Lean_Grind_Linarith_Poly_mul_x27___boxed, l_Lean_Grind_Linarith_Poly_mul, l_Lean_Grind_Linarith_Poly_mul___boxed, l_Lean_Grind_Linarith_Poly_leadCoeff, l_Lean_Grind_Linarith_Poly_leadCoeff___boxed];
 }
 
 lean_obj::export! {
@@ -4718,33 +4713,40 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Grind_Ring_Field, runtime_initialize_Init_Grind_Ordered_Ring, runtime_initialize_Init_GrindInstances_Ring_Int, runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_Int_Repr] meta [];
     forward [
+        l_Lean_Grind_CommRing_instBEqExpr_beq(O, O) -> u8; // Lean.Grind.CommRing.instBEqExpr.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Grind_CommRing_instBEqExpr_beq___boxed(O, O) -> O; // Lean.Grind.CommRing.instBEqExpr.beq (boxed)
+        l_Lean_Grind_CommRing_instBEqMon_beq___boxed(O, O) -> O; // Lean.Grind.CommRing.instBEqMon.beq (boxed)
+        l_Lean_Grind_CommRing_instBEqPoly_beq(O, O) -> u8; // Lean.Grind.CommRing.instBEqPoly.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Grind_CommRing_instBEqPoly_beq___boxed(O, O) -> O; // Lean.Grind.CommRing.instBEqPoly.beq (boxed)
+        l_Lean_Grind_CommRing_instBEqPower_beq___boxed(O, O) -> O; // Lean.Grind.CommRing.instBEqPower.beq (boxed)
+        l_Lean_Grind_CommRing_instHashableExpr_hash(O) -> u64; // Lean.Grind.CommRing.instHashableExpr.hash def (@& Object) : UInt64
+        l_Lean_Grind_CommRing_instHashableExpr_hash___boxed(O) -> O; // Lean.Grind.CommRing.instHashableExpr.hash (boxed)
+        l_Lean_Grind_CommRing_instHashableMon_hash___boxed(O) -> O; // Lean.Grind.CommRing.instHashableMon.hash (boxed)
+        l_Lean_Grind_CommRing_instHashablePoly_hash(O) -> u64; // Lean.Grind.CommRing.instHashablePoly.hash def (@& Object) : UInt64
+        l_Lean_Grind_CommRing_instHashablePoly_hash___boxed(O) -> O; // Lean.Grind.CommRing.instHashablePoly.hash (boxed)
+        l_Lean_Grind_CommRing_instHashablePower_hash___boxed(O) -> O; // Lean.Grind.CommRing.instHashablePower.hash (boxed)
+        l_Lean_Grind_CommRing_instReprExpr_repr___boxed(O, O) -> O; // Lean.Grind.CommRing.instReprExpr.repr (boxed)
+        l_Lean_Grind_CommRing_instReprMon_repr___boxed(O, O) -> O; // Lean.Grind.CommRing.instReprMon.repr (boxed)
+        l_Lean_Grind_CommRing_instReprPoly_repr___boxed(O, O) -> O; // Lean.Grind.CommRing.instReprPoly.repr (boxed)
+        l_Lean_Grind_CommRing_instReprPower_repr___boxed(O, O) -> O; // Lean.Grind.CommRing.instReprPower.repr (boxed)
     ];
-    aliases [];
-    globals [];
+    aliases [l_Lean_Grind_CommRing_instInhabitedPower, l_Lean_Grind_CommRing_instInhabitedPower_default];
+    globals [l_Lean_Grind_CommRing_instInhabitedExpr, l_Lean_Grind_CommRing_instInhabitedExpr_default, l_Lean_Grind_CommRing_instInhabitedMon, l_Lean_Grind_CommRing_instInhabitedMon_default, l_Lean_Grind_CommRing_instInhabitedPoly, l_Lean_Grind_CommRing_instInhabitedPoly_default];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Grind_CommRing_instInhabitedExpr_default "Lean.Grind.CommRing.instInhabitedExpr.default", constant l_Lean_Grind_CommRing_instInhabitedExpr "Lean.Grind.CommRing.instInhabitedExpr", constant l_Lean_Grind_CommRing_instInhabitedMon_default "Lean.Grind.CommRing.instInhabitedMon.default", constant l_Lean_Grind_CommRing_instInhabitedMon "Lean.Grind.CommRing.instInhabitedMon", constant l_Lean_Grind_CommRing_hugeFuel "Lean.Grind.CommRing.hugeFuel", constant l_Lean_Grind_CommRing_instInhabitedPoly_default "Lean.Grind.CommRing.instInhabitedPoly.default", constant l_Lean_Grind_CommRing_instInhabitedPoly "Lean.Grind.CommRing.instInhabitedPoly"] meta [];
     global l_Lean_Grind_CommRing_instBEqExpr = crate::derived::lean_grind_comm_ring_inst_beq_expr;
     global l_Lean_Grind_CommRing_instHashableExpr = crate::derived::lean_grind_comm_ring_inst_hashable_expr;
-    global l_Lean_Grind_CommRing_instInhabitedExpr_default = crate::derived::lean_grind_comm_ring_inst_inhabited_expr_default;
-    global l_Lean_Grind_CommRing_instInhabitedExpr = crate::derived::lean_grind_comm_ring_inst_inhabited_expr;
     global l_Lean_Grind_CommRing_instReprExpr = crate::derived::lean_grind_comm_ring_inst_repr_expr;
     global l_Lean_Grind_CommRing_instBEqMon = crate::derived::lean_grind_comm_ring_inst_beq_mon;
     global l_Lean_Grind_CommRing_instHashableMon = crate::derived::lean_grind_comm_ring_inst_hashable_mon;
-    global l_Lean_Grind_CommRing_instInhabitedMon_default = crate::derived::lean_grind_comm_ring_inst_inhabited_mon_default;
-    global l_Lean_Grind_CommRing_instInhabitedMon = crate::derived::lean_grind_comm_ring_inst_inhabited_mon;
     global l_Lean_Grind_CommRing_instReprMon = crate::derived::lean_grind_comm_ring_inst_repr_mon;
     global l_Lean_Grind_CommRing_instBEqPoly = crate::derived::lean_grind_comm_ring_inst_beq_poly;
     global l_Lean_Grind_CommRing_instHashablePoly = crate::derived::lean_grind_comm_ring_inst_hashable_poly;
-    global l_Lean_Grind_CommRing_instInhabitedPoly_default = crate::derived::lean_grind_comm_ring_inst_inhabited_poly_default;
-    global l_Lean_Grind_CommRing_instInhabitedPoly = crate::derived::lean_grind_comm_ring_inst_inhabited_poly;
     global l_Lean_Grind_CommRing_instReprPoly = crate::derived::lean_grind_comm_ring_inst_repr_poly;
     global l_Lean_Grind_CommRing_instBEqPower = crate::derived::lean_grind_comm_ring_inst_beq_power;
     global l_Lean_Grind_CommRing_instHashablePower = crate::derived::lean_grind_comm_ring_inst_hashable_power;
-    global l_Lean_Grind_CommRing_instInhabitedPower_default = crate::derived::lean_grind_comm_ring_inst_inhabited_power_default;
-    global l_Lean_Grind_CommRing_instInhabitedPower = crate::derived::lean_grind_comm_ring_inst_inhabited_power;
     global l_Lean_Grind_CommRing_instReprPower = crate::derived::lean_grind_comm_ring_inst_repr_power;
     global l_Lean_Grind_CommRing_hugeFuel = crate::gen_constants::c_l_lean_grind_commring_hugefuel;
-    keep [l_Lean_Grind_CommRing_instBEqExpr_beq, l_Lean_Grind_CommRing_instBEqExpr_beq___boxed, l_Lean_Grind_CommRing_instHashableExpr_hash, l_Lean_Grind_CommRing_instHashableExpr_hash___boxed, l_Lean_Grind_CommRing_instReprExpr_repr, l_Lean_Grind_CommRing_instReprExpr_repr___boxed, l_Lean_Grind_CommRing_instBEqMon_beq, l_Lean_Grind_CommRing_instBEqMon_beq___boxed, l_Lean_Grind_CommRing_instHashableMon_hash, l_Lean_Grind_CommRing_instHashableMon_hash___boxed, l_Lean_Grind_CommRing_instReprMon_repr, l_Lean_Grind_CommRing_instReprMon_repr___boxed, l_Lean_Grind_CommRing_instBEqPoly_beq, l_Lean_Grind_CommRing_instBEqPoly_beq___boxed, l_Lean_Grind_CommRing_instHashablePoly_hash, l_Lean_Grind_CommRing_instHashablePoly_hash___boxed, l_Lean_Grind_CommRing_instReprPoly_repr, l_Lean_Grind_CommRing_instReprPoly_repr___boxed, l_Lean_Grind_CommRing_instBEqPower_beq, l_Lean_Grind_CommRing_instBEqPower_beq___boxed, l_Lean_Grind_CommRing_instHashablePower_hash, l_Lean_Grind_CommRing_instHashablePower_hash___boxed, l_Lean_Grind_CommRing_instReprPower_repr, l_Lean_Grind_CommRing_instReprPower_repr___boxed, l_Lean_Grind_CommRing_instReprPower_repr___redArg, l_Lean_Grind_CommRing_Power_varLt, l_Lean_Grind_CommRing_Power_varLt___boxed, l_Lean_Grind_CommRing_Mon_ofVar, l_Lean_Grind_CommRing_Mon_concat, l_Lean_Grind_CommRing_Mon_concat___boxed, l_Lean_Grind_CommRing_Mon_mulPow, l_Lean_Grind_CommRing_Mon_mulPow__nc, l_Lean_Grind_CommRing_Mon_length, l_Lean_Grind_CommRing_Mon_length___boxed, l_Lean_Grind_CommRing_Mon_mul_go, l_Lean_Grind_CommRing_Mon_mul_go___boxed, l_Lean_Grind_CommRing_Mon_mul, l_Lean_Grind_CommRing_Mon_mul__nc, l_Lean_Grind_CommRing_Mon_degree, l_Lean_Grind_CommRing_Mon_degree___boxed, l_Lean_Grind_CommRing_Var_revlex, l_Lean_Grind_CommRing_Var_revlex___boxed, l_Lean_Grind_CommRing_powerRevlex, l_Lean_Grind_CommRing_powerRevlex___boxed, l_Lean_Grind_CommRing_Power_revlex, l_Lean_Grind_CommRing_Power_revlex___boxed, l_Lean_Grind_CommRing_Mon_revlexWF, l_Lean_Grind_CommRing_Mon_revlexWF___boxed, l_Lean_Grind_CommRing_Mon_revlexFuel, l_Lean_Grind_CommRing_Mon_revlexFuel___boxed, l_Lean_Grind_CommRing_Mon_revlex, l_Lean_Grind_CommRing_Mon_revlex___boxed, l_Lean_Grind_CommRing_Mon_grevlex, l_Lean_Grind_CommRing_Mon_grevlex___boxed, l_Lean_Grind_CommRing_Mon_degreeOf, l_Lean_Grind_CommRing_Mon_degreeOf___boxed, l_Lean_Grind_CommRing_Mon_cancelVar, l_Lean_Grind_CommRing_Mon_cancelVar___boxed, l_Lean_Grind_CommRing_Poly_ofMon, l_Lean_Grind_CommRing_Poly_ofVar, l_Lean_Grind_CommRing_Poly_isSorted, l_Lean_Grind_CommRing_Poly_isSorted___boxed, l_Lean_Grind_CommRing_Poly_addConst_go, l_Lean_Grind_CommRing_Poly_addConst_go___boxed, l_Lean_Grind_CommRing_Poly_addConst, l_Lean_Grind_CommRing_Poly_addConst___boxed, l_Lean_Grind_CommRing_Poly_insert_go, l_Lean_Grind_CommRing_Poly_insert, l_Lean_Grind_CommRing_Poly_concat, l_Lean_Grind_CommRing_Poly_mulConst_go, l_Lean_Grind_CommRing_Poly_mulConst_go___boxed, l_Lean_Grind_CommRing_Poly_mulConst, l_Lean_Grind_CommRing_Poly_mulConst___boxed, l_Lean_Grind_CommRing_Poly_mulMon_go, l_Lean_Grind_CommRing_Poly_mulMon_go___boxed, l_Lean_Grind_CommRing_Poly_mulMon, l_Lean_Grind_CommRing_Poly_mulMon___boxed, l_Lean_Grind_CommRing_Poly_mulMon__nc_go, l_Lean_Grind_CommRing_Poly_mulMon__nc_go___boxed, l_Lean_Grind_CommRing_Poly_mulMon__nc, l_Lean_Grind_CommRing_Poly_mulMon__nc___boxed, l_Lean_Grind_CommRing_Poly_combine_go, l_Lean_Grind_CommRing_Poly_combine, l_Lean_Grind_CommRing_Poly_mul_go, l_Lean_Grind_CommRing_Poly_mul, l_Lean_Grind_CommRing_Poly_mul__nc_go, l_Lean_Grind_CommRing_Poly_mul__nc, l_Lean_Grind_CommRing_Poly_pow, l_Lean_Grind_CommRing_Poly_pow___boxed, l_Lean_Grind_CommRing_Poly_pow__nc, l_Lean_Grind_CommRing_Poly_pow__nc___boxed, l_Lean_Grind_CommRing_Expr_toPoly, l_Lean_Grind_CommRing_Expr_toPoly__nc, l_Lean_Grind_CommRing_Poly_cancelVar_x27, l_Lean_Grind_CommRing_Poly_cancelVar_x27___boxed, l_Lean_Grind_CommRing_Poly_cancelVar, l_Lean_Grind_CommRing_Poly_cancelVar___boxed, l_Lean_Grind_CommRing_Poly_gcdCoeffs_go, l_Lean_Grind_CommRing_Poly_gcdCoeffs_go___boxed, l_Lean_Grind_CommRing_Poly_gcdCoeffs, l_Lean_Grind_CommRing_Poly_gcdCoeffs___boxed, l_Lean_Grind_CommRing_Poly_divConst, l_Lean_Grind_CommRing_Poly_divConst___boxed, l_Lean_Grind_CommRing_Poly_maxDegreeOf_go, l_Lean_Grind_CommRing_Poly_maxDegreeOf_go___boxed, l_Lean_Grind_CommRing_Poly_maxDegreeOf, l_Lean_Grind_CommRing_Poly_maxDegreeOf___boxed, l_Lean_Grind_CommRing_Poly_normEq0, l_Lean_Grind_CommRing_Poly_addConstC, l_Lean_Grind_CommRing_Poly_addConstC___boxed, l_Lean_Grind_CommRing_Poly_insertC_go, l_Lean_Grind_CommRing_Poly_insertC, l_Lean_Grind_CommRing_Poly_insertC___boxed, l_Lean_Grind_CommRing_Poly_mulConstC_go, l_Lean_Grind_CommRing_Poly_mulConstC_go___boxed, l_Lean_Grind_CommRing_Poly_mulConstC, l_Lean_Grind_CommRing_Poly_mulConstC___boxed, l_Lean_Grind_CommRing_Poly_mulMonC_go, l_Lean_Grind_CommRing_Poly_mulMonC_go___boxed, l_Lean_Grind_CommRing_Poly_mulMonC, l_Lean_Grind_CommRing_Poly_mulMonC___boxed, l_Lean_Grind_CommRing_Poly_mulMonC__nc_go, l_Lean_Grind_CommRing_Poly_mulMonC__nc_go___boxed, l_Lean_Grind_CommRing_Poly_mulMonC__nc, l_Lean_Grind_CommRing_Poly_mulMonC__nc___boxed, l_Lean_Grind_CommRing_Poly_combineC, l_Lean_Grind_CommRing_Poly_mulC_go, l_Lean_Grind_CommRing_Poly_mulC, l_Lean_Grind_CommRing_Poly_mulC__nc_go, l_Lean_Grind_CommRing_Poly_mulC__nc, l_Lean_Grind_CommRing_Poly_powC, l_Lean_Grind_CommRing_Poly_powC___boxed, l_Lean_Grind_CommRing_Poly_powC__nc, l_Lean_Grind_CommRing_Poly_powC__nc___boxed, l_Lean_Grind_CommRing_Expr_toPolyC_go, l_Lean_Grind_CommRing_Expr_toPolyC, l_Lean_Grind_CommRing_Expr_toPolyC__nc_go, l_Lean_Grind_CommRing_Expr_toPolyC__nc];
+    keep [l_Lean_Grind_CommRing_Power_varLt, l_Lean_Grind_CommRing_Power_varLt___boxed, l_Lean_Grind_CommRing_Mon_ofVar, l_Lean_Grind_CommRing_Mon_concat, l_Lean_Grind_CommRing_Mon_concat___boxed, l_Lean_Grind_CommRing_Mon_mulPow, l_Lean_Grind_CommRing_Mon_mulPow__nc, l_Lean_Grind_CommRing_Mon_length, l_Lean_Grind_CommRing_Mon_length___boxed, l_Lean_Grind_CommRing_Mon_mul_go, l_Lean_Grind_CommRing_Mon_mul_go___boxed, l_Lean_Grind_CommRing_Mon_mul, l_Lean_Grind_CommRing_Mon_mul__nc, l_Lean_Grind_CommRing_Mon_degree, l_Lean_Grind_CommRing_Mon_degree___boxed, l_Lean_Grind_CommRing_Var_revlex, l_Lean_Grind_CommRing_Var_revlex___boxed, l_Lean_Grind_CommRing_powerRevlex, l_Lean_Grind_CommRing_powerRevlex___boxed, l_Lean_Grind_CommRing_Power_revlex, l_Lean_Grind_CommRing_Power_revlex___boxed, l_Lean_Grind_CommRing_Mon_revlexWF, l_Lean_Grind_CommRing_Mon_revlexWF___boxed, l_Lean_Grind_CommRing_Mon_revlexFuel, l_Lean_Grind_CommRing_Mon_revlexFuel___boxed, l_Lean_Grind_CommRing_Mon_revlex, l_Lean_Grind_CommRing_Mon_revlex___boxed, l_Lean_Grind_CommRing_Mon_grevlex, l_Lean_Grind_CommRing_Mon_grevlex___boxed, l_Lean_Grind_CommRing_Mon_degreeOf, l_Lean_Grind_CommRing_Mon_degreeOf___boxed, l_Lean_Grind_CommRing_Mon_cancelVar, l_Lean_Grind_CommRing_Mon_cancelVar___boxed, l_Lean_Grind_CommRing_Poly_ofMon, l_Lean_Grind_CommRing_Poly_ofVar, l_Lean_Grind_CommRing_Poly_isSorted, l_Lean_Grind_CommRing_Poly_isSorted___boxed, l_Lean_Grind_CommRing_Poly_addConst_go, l_Lean_Grind_CommRing_Poly_addConst_go___boxed, l_Lean_Grind_CommRing_Poly_addConst, l_Lean_Grind_CommRing_Poly_addConst___boxed, l_Lean_Grind_CommRing_Poly_insert_go, l_Lean_Grind_CommRing_Poly_insert, l_Lean_Grind_CommRing_Poly_concat, l_Lean_Grind_CommRing_Poly_mulConst_go, l_Lean_Grind_CommRing_Poly_mulConst_go___boxed, l_Lean_Grind_CommRing_Poly_mulConst, l_Lean_Grind_CommRing_Poly_mulConst___boxed, l_Lean_Grind_CommRing_Poly_mulMon_go, l_Lean_Grind_CommRing_Poly_mulMon_go___boxed, l_Lean_Grind_CommRing_Poly_mulMon, l_Lean_Grind_CommRing_Poly_mulMon___boxed, l_Lean_Grind_CommRing_Poly_mulMon__nc_go, l_Lean_Grind_CommRing_Poly_mulMon__nc_go___boxed, l_Lean_Grind_CommRing_Poly_mulMon__nc, l_Lean_Grind_CommRing_Poly_mulMon__nc___boxed, l_Lean_Grind_CommRing_Poly_combine_go, l_Lean_Grind_CommRing_Poly_combine, l_Lean_Grind_CommRing_Poly_mul_go, l_Lean_Grind_CommRing_Poly_mul, l_Lean_Grind_CommRing_Poly_mul__nc_go, l_Lean_Grind_CommRing_Poly_mul__nc, l_Lean_Grind_CommRing_Poly_pow, l_Lean_Grind_CommRing_Poly_pow___boxed, l_Lean_Grind_CommRing_Poly_pow__nc, l_Lean_Grind_CommRing_Poly_pow__nc___boxed, l_Lean_Grind_CommRing_Expr_toPoly, l_Lean_Grind_CommRing_Expr_toPoly__nc, l_Lean_Grind_CommRing_Poly_cancelVar_x27, l_Lean_Grind_CommRing_Poly_cancelVar_x27___boxed, l_Lean_Grind_CommRing_Poly_cancelVar, l_Lean_Grind_CommRing_Poly_cancelVar___boxed, l_Lean_Grind_CommRing_Poly_gcdCoeffs_go, l_Lean_Grind_CommRing_Poly_gcdCoeffs_go___boxed, l_Lean_Grind_CommRing_Poly_gcdCoeffs, l_Lean_Grind_CommRing_Poly_gcdCoeffs___boxed, l_Lean_Grind_CommRing_Poly_divConst, l_Lean_Grind_CommRing_Poly_divConst___boxed, l_Lean_Grind_CommRing_Poly_maxDegreeOf_go, l_Lean_Grind_CommRing_Poly_maxDegreeOf_go___boxed, l_Lean_Grind_CommRing_Poly_maxDegreeOf, l_Lean_Grind_CommRing_Poly_maxDegreeOf___boxed, l_Lean_Grind_CommRing_Poly_normEq0, l_Lean_Grind_CommRing_Poly_addConstC, l_Lean_Grind_CommRing_Poly_addConstC___boxed, l_Lean_Grind_CommRing_Poly_insertC_go, l_Lean_Grind_CommRing_Poly_insertC, l_Lean_Grind_CommRing_Poly_insertC___boxed, l_Lean_Grind_CommRing_Poly_mulConstC_go, l_Lean_Grind_CommRing_Poly_mulConstC_go___boxed, l_Lean_Grind_CommRing_Poly_mulConstC, l_Lean_Grind_CommRing_Poly_mulConstC___boxed, l_Lean_Grind_CommRing_Poly_mulMonC_go, l_Lean_Grind_CommRing_Poly_mulMonC_go___boxed, l_Lean_Grind_CommRing_Poly_mulMonC, l_Lean_Grind_CommRing_Poly_mulMonC___boxed, l_Lean_Grind_CommRing_Poly_mulMonC__nc_go, l_Lean_Grind_CommRing_Poly_mulMonC__nc_go___boxed, l_Lean_Grind_CommRing_Poly_mulMonC__nc, l_Lean_Grind_CommRing_Poly_mulMonC__nc___boxed, l_Lean_Grind_CommRing_Poly_combineC, l_Lean_Grind_CommRing_Poly_mulC_go, l_Lean_Grind_CommRing_Poly_mulC, l_Lean_Grind_CommRing_Poly_mulC__nc_go, l_Lean_Grind_CommRing_Poly_mulC__nc, l_Lean_Grind_CommRing_Poly_powC, l_Lean_Grind_CommRing_Poly_powC___boxed, l_Lean_Grind_CommRing_Poly_powC__nc, l_Lean_Grind_CommRing_Poly_powC__nc___boxed, l_Lean_Grind_CommRing_Expr_toPolyC_go, l_Lean_Grind_CommRing_Expr_toPolyC, l_Lean_Grind_CommRing_Expr_toPolyC__nc_go, l_Lean_Grind_CommRing_Expr_toPolyC__nc];
 }
 
 lean_obj::export! {
@@ -4787,16 +4789,15 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Grind_Ring_CommSolver, runtime_initialize_Init_Grind_Ordered_Field] meta [];
     forward [
+        l_Lean_Grind_CommRing_instBEqPolyQ_beq___boxed(O, O) -> O; // Lean.Grind.CommRing.instBEqPolyQ.beq (boxed)
+        l_Lean_Grind_CommRing_instReprPolyQ_repr___boxed(O, O) -> O; // Lean.Grind.CommRing.instReprPolyQ.repr (boxed)
     ];
     aliases [];
-    globals [];
+    globals [l_Lean_Grind_CommRing_instInhabitedPolyQ, l_Lean_Grind_CommRing_instInhabitedPolyQ_default];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Grind_CommRing_instInhabitedPolyQ_default "Lean.Grind.CommRing.instInhabitedPolyQ.default", constant l_Lean_Grind_CommRing_instInhabitedPolyQ "Lean.Grind.CommRing.instInhabitedPolyQ"] meta [];
     global l_Lean_Grind_CommRing_instBEqPolyQ = crate::derived::lean_grind_comm_ring_inst_beq_poly_q;
-    global l_Lean_Grind_CommRing_instInhabitedPolyQ_default = crate::derived::lean_grind_comm_ring_inst_inhabited_poly_q_default;
-    global l_Lean_Grind_CommRing_instInhabitedPolyQ = crate::derived::lean_grind_comm_ring_inst_inhabited_poly_q;
     global l_Lean_Grind_CommRing_instReprPolyQ = crate::derived::lean_grind_comm_ring_inst_repr_poly_q;
-    keep [l_Lean_Grind_CommRing_instBEqPolyQ_beq, l_Lean_Grind_CommRing_instBEqPolyQ_beq___boxed, l_Lean_Grind_CommRing_instReprPolyQ_repr, l_Lean_Grind_CommRing_instReprPolyQ_repr___boxed, l_Lean_Grind_CommRing_instReprPolyQ_repr___redArg, l_Lean_Grind_CommRing_Mon_cancelInv, l_Lean_Grind_CommRing_Poly_cancelInv_go, l_Lean_Grind_CommRing_Poly_cancelInv, l_Lean_Grind_CommRing_Poly_cancelInvs, l_Lean_Grind_CommRing_Poly_substInv, l_Lean_Grind_CommRing_Poly_substInv___boxed, l_Lean_Grind_CommRing_PolyQ_substInv, l_Lean_Grind_CommRing_PolyQ_substInv___boxed, l_Lean_Grind_CommRing_PolyQ_reduce, l_Lean_Grind_CommRing_Poly_toPolyQ];
+    keep [l_Lean_Grind_CommRing_Mon_cancelInv, l_Lean_Grind_CommRing_Poly_cancelInv_go, l_Lean_Grind_CommRing_Poly_cancelInv, l_Lean_Grind_CommRing_Poly_cancelInvs, l_Lean_Grind_CommRing_Poly_substInv, l_Lean_Grind_CommRing_Poly_substInv___boxed, l_Lean_Grind_CommRing_PolyQ_substInv, l_Lean_Grind_CommRing_PolyQ_substInv___boxed, l_Lean_Grind_CommRing_PolyQ_reduce, l_Lean_Grind_CommRing_Poly_toPolyQ];
 }
 
 lean_obj::export! {
@@ -4983,32 +4984,24 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Core] meta [];
     forward [
+        l_Lean_Meta_DSimp_instBEqConfig_beq___boxed(O, O) -> O; // Lean.Meta.DSimp.instBEqConfig.beq (boxed)
+        l_Lean_Meta_Simp_instBEqConfig_beq___boxed(O, O) -> O; // Lean.Meta.Simp.instBEqConfig.beq (boxed)
+        l_Lean_Meta_instBEqEtaStructMode_beq___boxed(O, O) -> O; // Lean.Meta.instBEqEtaStructMode.beq (boxed)
+        l_Lean_Meta_instBEqOccurrences_beq___boxed(O, O) -> O; // Lean.Meta.instBEqOccurrences.beq (boxed)
+        l_Lean_Meta_instBEqTransparencyMode_beq___boxed(O, O) -> O; // Lean.Meta.instBEqTransparencyMode.beq (boxed)
     ];
-    aliases [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [constant l_Lean_Meta_instInhabitedTransparencyMode_default "Lean.Meta.instInhabitedTransparencyMode.default" u8, constant l_Lean_Meta_instInhabitedTransparencyMode "Lean.Meta.instInhabitedTransparencyMode" u8, constant l_Lean_Meta_instInhabitedEtaStructMode_default "Lean.Meta.instInhabitedEtaStructMode.default" u8, constant l_Lean_Meta_instInhabitedEtaStructMode "Lean.Meta.instInhabitedEtaStructMode" u8, constant l_Lean_Meta_Simp_defaultMaxSteps "Lean.Meta.Simp.defaultMaxSteps", constant l_Lean_Meta_instInhabitedOccurrences_default "Lean.Meta.instInhabitedOccurrences.default", constant l_Lean_Meta_instInhabitedOccurrences "Lean.Meta.instInhabitedOccurrences"] meta [];
+    aliases [l_Lean_Meta_DSimp_instInhabitedConfig, l_Lean_Meta_DSimp_instInhabitedConfig_default, l_Lean_Meta_Simp_instInhabitedConfig, l_Lean_Meta_Simp_instInhabitedConfig_default, l_Lean_instInhabitedNameGenerator, l_Lean_instInhabitedNameGenerator_default];
+    globals [l_Lean_Meta_instInhabitedOccurrences, l_Lean_Meta_instInhabitedOccurrences_default];
+    scalar_globals [l_Lean_Meta_instInhabitedEtaStructMode: u8, l_Lean_Meta_instInhabitedEtaStructMode_default: u8, l_Lean_Meta_instInhabitedTransparencyMode: u8, l_Lean_Meta_instInhabitedTransparencyMode_default: u8];
     global l_Lean_Meta_DSimp_instBEqConfig = crate::derived::lean_meta_dsimp_inst_beq_config;
-    global l_Lean_Meta_DSimp_instInhabitedConfig_default = crate::derived::lean_meta_dsimp_inst_inhabited_config_default;
-    global l_Lean_Meta_DSimp_instInhabitedConfig = crate::derived::lean_meta_dsimp_inst_inhabited_config;
     global l_Lean_Meta_instBEqEtaStructMode = crate::derived::lean_meta_inst_beq_eta_struct_mode;
-    global l_Lean_Meta_instInhabitedEtaStructMode_default: u8 = crate::derived::lean_meta_inst_inhabited_eta_struct_mode_default;
-    global l_Lean_Meta_instInhabitedEtaStructMode: u8 = crate::derived::lean_meta_inst_inhabited_eta_struct_mode;
     global l_Lean_Meta_instBEqOccurrences = crate::derived::lean_meta_inst_beq_occurrences;
-    global l_Lean_Meta_instInhabitedOccurrences_default = crate::derived::lean_meta_inst_inhabited_occurrences_default;
-    global l_Lean_Meta_instInhabitedOccurrences = crate::derived::lean_meta_inst_inhabited_occurrences;
     global l_Lean_Meta_Simp_instBEqConfig = crate::derived::lean_meta_simp_inst_beq_config;
-    global l_Lean_Meta_Simp_instInhabitedConfig_default = crate::derived::lean_meta_simp_inst_inhabited_config_default;
-    global l_Lean_Meta_Simp_instInhabitedConfig = crate::derived::lean_meta_simp_inst_inhabited_config;
     global l_Lean_Meta_instBEqTransparencyMode = crate::derived::lean_meta_inst_beq_transparency_mode;
-    global l_Lean_Meta_instInhabitedTransparencyMode_default: u8 = crate::derived::lean_meta_inst_inhabited_transparency_mode_default;
-    global l_Lean_Meta_instInhabitedTransparencyMode: u8 = crate::derived::lean_meta_inst_inhabited_transparency_mode;
-    global l_Lean_instInhabitedNameGenerator_default = crate::derived::lean_inst_inhabited_name_generator_default;
-    global l_Lean_instInhabitedNameGenerator = crate::derived::lean_inst_inhabited_name_generator;
     global l_Lean_Meta_Simp_neutralConfig = crate::core_data::init::meta_types::simp_neutral_config;
     global l_Lean_Meta_instCoeListNatOccurrences = crate::gen_constants::c_l_lean_meta_instcoelistnatoccurrences;
     global l_Lean_Meta_Simp_defaultMaxSteps = crate::gen_constants::c_l_lean_meta_simp_defaultmaxsteps;
-    keep [l_Lean_Meta_DSimp_instBEqConfig_beq, l_Lean_Meta_DSimp_instBEqConfig_beq___boxed, l_Lean_Meta_instBEqEtaStructMode_beq, l_Lean_Meta_instBEqEtaStructMode_beq___boxed, l_Lean_Meta_instBEqOccurrences_beq, l_Lean_Meta_instBEqOccurrences_beq___boxed, l_Lean_Meta_Simp_instBEqConfig_beq, l_Lean_Meta_Simp_instBEqConfig_beq___boxed, l_Lean_Meta_instBEqTransparencyMode_beq, l_Lean_Meta_instBEqTransparencyMode_beq___boxed, l_Lean_Meta_instCoeListNatOccurrences___lam__0];
+    keep [l_Lean_Meta_instCoeListNatOccurrences___lam__0];
 }
 
 lean_obj::export! {
@@ -5189,6 +5182,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Omega_Coeffs, runtime_initialize_Init_Omega_Int] meta [];
     forward [
+        l_Lean_Omega_instBEqConstraint_beq___boxed(O, O) -> O; // Lean.Omega.instBEqConstraint.beq (boxed)
+        l_Lean_Omega_instReprConstraint_repr___boxed(O, O) -> O; // Lean.Omega.instReprConstraint.repr (boxed)
     ];
     aliases [];
     globals [];
@@ -5199,7 +5194,7 @@ lean_obj::export! {
     global l_Lean_Omega_Constraint_impossible = crate::gen_constants::c_l_lean_omega_constraint_impossible;
     global l_Lean_Omega_Constraint_instToString = crate::gen_constants::c_l_lean_omega_constraint_insttostring;
     global l_Lean_Omega_Constraint_trivial = crate::gen_constants::c_l_lean_omega_constraint_trivial;
-    keep [l_Lean_Omega_instBEqConstraint_beq, l_Lean_Omega_instBEqConstraint_beq___boxed, l_Lean_Omega_instDecidableEqConstraint_decEq, l_Lean_Omega_instDecidableEqConstraint_decEq___boxed, l_Lean_Omega_instReprConstraint_repr, l_Lean_Omega_instReprConstraint_repr___boxed, l_Lean_Omega_instReprConstraint_repr___redArg, l_Lean_Omega_Constraint_isImpossible, l_Lean_Omega_Constraint_isImpossible___boxed, l_Lean_Omega_Constraint_isExact, l_Lean_Omega_Constraint_isExact___boxed, l_Lean_Omega_Constraint_scale, l_Lean_Omega_Constraint_combo, l_Lean_Omega_Constraint_combine, l_Lean_Omega_tidy_x3f, l_Lean_Omega_tidyConstraint, l_Lean_Omega_tidyCoeffs, l_Lean_Omega_bmod__coeffs, l_Lean_Omega_bmod__coeffs___boxed, l_Lean_Omega_Constraint_instToString___private__1, l_Lean_Omega_Constraint_instToString___private__1___boxed];
+    keep [l_Lean_Omega_Constraint_isImpossible, l_Lean_Omega_Constraint_isImpossible___boxed, l_Lean_Omega_Constraint_isExact, l_Lean_Omega_Constraint_isExact___boxed, l_Lean_Omega_Constraint_scale, l_Lean_Omega_Constraint_combo, l_Lean_Omega_Constraint_combine, l_Lean_Omega_tidy_x3f, l_Lean_Omega_tidyConstraint, l_Lean_Omega_tidyCoeffs, l_Lean_Omega_bmod__coeffs, l_Lean_Omega_bmod__coeffs___boxed, l_Lean_Omega_Constraint_instToString___private__1, l_Lean_Omega_Constraint_instToString___private__1___boxed];
 }
 
 lean_obj::export! {
@@ -5249,6 +5244,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Omega_Coeffs] meta [];
     forward [
+        l_Lean_Omega_instReprLinearCombo_repr___boxed(O, O) -> O; // Lean.Omega.instReprLinearCombo.repr (boxed)
     ];
     aliases [];
     globals [];
@@ -5261,7 +5257,7 @@ lean_obj::export! {
     global l_Lean_Omega_LinearCombo_instNeg = crate::gen_constants::c_l_lean_omega_linearcombo_instneg;
     global l_Lean_Omega_LinearCombo_instSub = crate::gen_constants::c_l_lean_omega_linearcombo_instsub;
     global l_Lean_Omega_LinearCombo_instToString = crate::gen_constants::c_l_lean_omega_linearcombo_insttostring;
-    keep [l_Lean_Omega_instDecidableEqLinearCombo_decEq, l_Lean_Omega_instDecidableEqLinearCombo_decEq___boxed, l_Lean_Omega_instReprLinearCombo_repr, l_Lean_Omega_instReprLinearCombo_repr___boxed, l_Lean_Omega_instReprLinearCombo_repr___redArg, l_Lean_Omega_LinearCombo_coordinate, l_Lean_Omega_LinearCombo_coordinate___boxed, l_Lean_Omega_LinearCombo_add, l_Lean_Omega_LinearCombo_sub, l_Lean_Omega_LinearCombo_neg, l_Lean_Omega_LinearCombo_smul, l_Lean_Omega_LinearCombo_smul___boxed, l_Lean_Omega_LinearCombo_mul, l_Lean_Omega_LinearCombo_instToString___lam__1, l_Lean_Omega_LinearCombo_instHMulInt___lam__0, l_Lean_Omega_LinearCombo_instHMulInt___lam__0___boxed, l_Lean_Omega_LinearCombo_instToString___private__1___lam__0, l_Lean_Omega_LinearCombo_instToString___private__1___lam__0___boxed];
+    keep [l_Lean_Omega_LinearCombo_coordinate, l_Lean_Omega_LinearCombo_coordinate___boxed, l_Lean_Omega_LinearCombo_add, l_Lean_Omega_LinearCombo_sub, l_Lean_Omega_LinearCombo_neg, l_Lean_Omega_LinearCombo_smul, l_Lean_Omega_LinearCombo_smul___boxed, l_Lean_Omega_LinearCombo_mul, l_Lean_Omega_LinearCombo_instToString___lam__1, l_Lean_Omega_LinearCombo_instHMulInt___lam__0, l_Lean_Omega_LinearCombo_instHMulInt___lam__0___boxed, l_Lean_Omega_LinearCombo_instToString___private__1___lam__0, l_Lean_Omega_LinearCombo_instToString___private__1___lam__0___boxed];
 }
 
 lean_obj::export! {
@@ -5352,14 +5348,9 @@ lean_obj::export! {
         l_panicCore___boxed = lean_panic_fn_borrowed(void, O borrowed, O) -> O; // panicCore (boxed, over its extern symbol)
         l_sorryAx___boxed = lean_sorry(void, u8) -> O; // sorryAx (boxed, over its extern symbol)
     ];
-    aliases [];
+    aliases [l_Lean_Macro_instInhabitedState, l_Lean_Macro_instInhabitedState_default];
     globals [];
-    scalar_globals [];
-    init_steps runtime [constant l_Unit_unit "Unit.unit", constant l_instInhabitedSort "instInhabitedSort", constant l_instInhabitedBool_default "instInhabitedBool.default" u8, constant l_instInhabitedBool "instInhabitedBool" u8, constant l_instInhabitedNonemptyType "instInhabitedNonemptyType", constant l_instInhabitedNat "instInhabitedNat", constant l_instLENat "instLENat", constant l_instLTNat "instLTNat", constant l_System_Platform_numBits "System.Platform.numBits", constant l_UInt8_size "UInt8.size", constant l_instInhabitedUInt8 "instInhabitedUInt8" u8, constant l_instLTUInt8 "instLTUInt8", constant l_instLEUInt8 "instLEUInt8", constant l_UInt16_size "UInt16.size", constant l_instInhabitedUInt16 "instInhabitedUInt16" u16, constant l_UInt32_size "UInt32.size", constant l_instInhabitedUInt32 "instInhabitedUInt32" u32, constant l_instLTUInt32 "instLTUInt32", constant l_instLEUInt32 "instLEUInt32", constant l_UInt64_size "UInt64.size", constant l_instInhabitedUInt64 "instInhabitedUInt64" u64, constant l_USize_size "USize.size", constant l_instInhabitedUSize "instInhabitedUSize" usize, constant l_ByteArray_empty "ByteArray.empty", constant l_instInhabitedRaw "instInhabitedRaw", constant l_Lean_Name_anonymous___override "Lean.Name.anonymous._override", constant l_Lean_instInhabitedName "Lean.instInhabitedName", constant l_Lean_defaultMaxRecDepth "Lean.defaultMaxRecDepth", constant l_Lean_instInhabitedSourceInfo "Lean.instInhabitedSourceInfo", constant l_Lean_instInhabitedSyntax "Lean.instInhabitedSyntax", constant l_Lean_reservedMacroScope "Lean.reservedMacroScope", constant l_Lean_firstFrontendMacroScope "Lean.firstFrontendMacroScope", constant l_Lean_Macro_MethodsRefPointed "Lean.Macro.MethodsRefPointed"] meta [];
-    global l_instInhabitedBool_default: u8 = crate::derived::inst_inhabited_bool_default;
-    global l_instInhabitedBool: u8 = crate::derived::inst_inhabited_bool;
-    global l_Lean_Macro_instInhabitedState_default = crate::derived::lean_macro_inst_inhabited_state_default;
-    global l_Lean_Macro_instInhabitedState = crate::derived::lean_macro_inst_inhabited_state;
+    scalar_globals [l_instInhabitedBool: u8, l_instInhabitedBool_default: u8];
     global l_Lean_choiceKind = crate::core_data::init::prelude::choice_kind;
     global l_Lean_nullKind = crate::core_data::init::prelude::null_kind;
     global l_Lean_groupKind = crate::core_data::init::prelude::group_kind;
@@ -5558,6 +5549,17 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Control_Except, runtime_initialize_Init_Control_Option, runtime_initialize_Init_System_IOError, runtime_initialize_Init_System_FilePath, runtime_initialize_Init_Data_String_TakeDrop] meta [];
     forward [
+        l_IO_FS_instBEqFileType_beq___boxed(O, O) -> O; // IO.FS.instBEqFileType.beq (boxed)
+        l_IO_FS_instBEqSystemTime_beq___boxed(O, O) -> O; // IO.FS.instBEqSystemTime.beq (boxed)
+        l_IO_FS_instOrdSystemTime_ord(O, O) -> u8; // IO.FS.instOrdSystemTime.ord def (@& Object, @& Object) : UInt8
+        l_IO_FS_instOrdSystemTime_ord___boxed(O, O) -> O; // IO.FS.instOrdSystemTime.ord (boxed)
+        l_IO_FS_instReprDirEntry_repr___boxed(O, O) -> O; // IO.FS.instReprDirEntry.repr (boxed)
+        l_IO_FS_instReprFileType_repr___boxed(O, O) -> O; // IO.FS.instReprFileType.repr (boxed)
+        l_IO_FS_instReprMetadata_repr___boxed(O, O) -> O; // IO.FS.instReprMetadata.repr (boxed)
+        l_IO_FS_instReprSystemTime_repr___boxed(O, O) -> O; // IO.FS.instReprSystemTime.repr (boxed)
+        l_IO_FS_instReprSystemTime_repr___redArg(O) -> O; // IO.FS.instReprSystemTime.repr._redArg def (@& Object) : TObject
+        l_IO_instOrdTaskState_ord___boxed(O, O) -> O; // IO.instOrdTaskState.ord (boxed)
+        l_IO_instReprTaskState_repr___boxed(O, O) -> O; // IO.instReprTaskState.repr (boxed)
     ];
     extern_boxed [
         l_BaseIO_asTask___boxed = lean_io_as_task(void, O, O, void) -> O; // BaseIO.asTask (boxed, over its extern symbol)
@@ -5627,20 +5629,15 @@ lean_obj::export! {
         l_timeit___boxed = lean_io_timeit(void, O borrowed, O, void) -> O; // timeit (boxed, over its extern symbol)
     ];
     aliases [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [constant l_IO_RealWorld_nonemptyType "IO.RealWorld.nonemptyType", constant l_IO_instInhabitedTaskState_default "IO.instInhabitedTaskState.default" u8, constant l_IO_instInhabitedTaskState "IO.instInhabitedTaskState" u8, constant l_IO_instLTTaskState "IO.instLTTaskState", constant l_IO_instLETaskState "IO.instLETaskState", constant l_IO_FS_instInhabitedSystemTime_default "IO.FS.instInhabitedSystemTime.default", constant l_IO_FS_instInhabitedSystemTime "IO.FS.instInhabitedSystemTime", constant l_IO_FS_instLTSystemTime "IO.FS.instLTSystemTime", constant l_IO_FS_instLESystemTime "IO.FS.instLESystemTime"] meta [constant l_IO_waitAny___auto__1 "IO.waitAny._auto_1", constant l_IO_waitAny_x27___auto__1 "IO.waitAny'._auto_1"];
+    globals [l_IO_FS_instInhabitedSystemTime, l_IO_FS_instInhabitedSystemTime_default];
+    scalar_globals [l_IO_instInhabitedTaskState: u8, l_IO_instInhabitedTaskState_default: u8];
     global l_IO_FS_instReprDirEntry = crate::derived::io_fs_inst_repr_dir_entry;
     global l_IO_FS_instBEqFileType = crate::derived::io_fs_inst_beq_file_type;
     global l_IO_FS_instReprFileType = crate::derived::io_fs_inst_repr_file_type;
     global l_IO_FS_instReprMetadata = crate::derived::io_fs_inst_repr_metadata;
     global l_IO_FS_instBEqSystemTime = crate::derived::io_fs_inst_beq_system_time;
-    global l_IO_FS_instInhabitedSystemTime_default = crate::derived::io_fs_inst_inhabited_system_time_default;
-    global l_IO_FS_instInhabitedSystemTime = crate::derived::io_fs_inst_inhabited_system_time;
     global l_IO_FS_instOrdSystemTime = crate::derived::io_fs_inst_ord_system_time;
     global l_IO_FS_instReprSystemTime = crate::derived::io_fs_inst_repr_system_time;
-    global l_IO_instInhabitedTaskState_default: u8 = crate::derived::io_inst_inhabited_task_state_default;
-    global l_IO_instInhabitedTaskState: u8 = crate::derived::io_inst_inhabited_task_state;
     global l_IO_instOrdTaskState = crate::derived::io_inst_ord_task_state;
     global l_IO_instReprTaskState = crate::derived::io_inst_repr_task_state;
     global l_instMonadAttachBaseIO = crate::gen_constants::c_l_instmonadattachbaseio;
@@ -5659,7 +5656,7 @@ lean_obj::export! {
     global l_IO_RealWorld_nonemptyType = crate::gen_constants::c_l_io_realworld_nonemptytype;
     global l_IO_waitAny___auto__1 = crate::gen_constants::c_l_io_waitany_auto_1;
     global l_IO_waitAny_x27___auto__1 = crate::gen_constants::c_l_io_waitany_x27_auto_1;
-    keep [l_IO_FS_instReprDirEntry_repr, l_IO_FS_instReprDirEntry_repr___boxed, l_IO_FS_instReprDirEntry_repr___redArg, l_IO_FS_instBEqFileType_beq, l_IO_FS_instBEqFileType_beq___boxed, l_IO_FS_instReprFileType_repr, l_IO_FS_instReprFileType_repr___boxed, l_IO_FS_instReprMetadata_repr, l_IO_FS_instReprMetadata_repr___boxed, l_IO_FS_instReprMetadata_repr___redArg, l_IO_FS_instReprMetadata_repr___redArg___boxed, l_IO_FS_instBEqSystemTime_beq, l_IO_FS_instBEqSystemTime_beq___boxed, l_IO_FS_instOrdSystemTime_ord, l_IO_FS_instOrdSystemTime_ord___boxed, l_IO_FS_instReprSystemTime_repr, l_IO_FS_instReprSystemTime_repr___boxed, l_IO_FS_instReprSystemTime_repr___redArg, l_IO_FS_instReprSystemTime_repr___redArg___boxed, l_IO_instOrdTaskState_ord, l_IO_instOrdTaskState_ord___boxed, l_IO_instReprTaskState_repr, l_IO_instReprTaskState_repr___boxed, l_IO_FS_instInhabitedStream_default___lam__1, l_IO_FS_instInhabitedStream_default___lam__1___boxed, l_IO_FS_instInhabitedStream_default___lam__0, l_IO_FS_instInhabitedStream_default___lam__0___boxed, l_IO_FS_instInhabitedStream_default___lam__4, l_IO_FS_instInhabitedStream_default___lam__4___boxed, l_IO_FS_instInhabitedStream_default___lam__2, l_IO_FS_instInhabitedStream_default___lam__2___boxed, l_IO_FS_instInhabitedStream_default___lam__3, l_IO_FS_instInhabitedStream_default___lam__3___boxed, l_IO_FS_instInhabitedStream_default___lam__5, l_IO_FS_instInhabitedStream_default___lam__5___boxed, l_IO_print, l_IO_print___boxed, l_IO_print___redArg, l_IO_print___redArg___boxed, l_IO_println, l_IO_println___boxed, l_IO_println___redArg, l_IO_println___redArg___boxed, l_IO_eprint, l_IO_eprint___boxed, l_IO_eprint___redArg, l_IO_eprint___redArg___boxed, l_IO_eprintln, l_IO_eprintln___boxed, l_IO_eprintln___redArg, l_IO_eprintln___redArg___boxed, l_IO_FS_Stream_putStrLn, l_IO_FS_Stream_putStrLn___boxed, l_IO_FS_Handle_putStrLn, l_IO_FS_Handle_putStrLn___boxed, l_IO_hasFinished, l_IO_hasFinished___boxed, l_IO_hasFinished___redArg, l_IO_hasFinished___redArg___boxed, l_IO_mkRef, l_IO_mkRef___boxed, l_IO_mkRef___redArg, l_IO_mkRef___redArg___boxed, l_IO_sleep, l_IO_sleep___boxed, l_IO_addHeartbeats, l_IO_addHeartbeats___boxed, lean_stream_of_handle, l_IO_FS_Handle_readBinToEndInto, l_IO_FS_Handle_readBinToEndInto___boxed, l_IO_FS_Handle_readBinToEnd, l_IO_FS_Handle_readBinToEnd___boxed, l_IO_FS_Handle_readToEnd, l_IO_FS_Handle_readToEnd___boxed, l_IO_FS_readBinFile, l_IO_FS_readBinFile___boxed, l_IO_FS_readFile, l_IO_FS_readFile___boxed, l_IO_FS_writeFile, l_IO_FS_writeFile___boxed, l_IO_FS_writeBinFile, l_IO_FS_writeBinFile___boxed, l_System_FilePath_isDir, l_System_FilePath_isDir___boxed, l_System_FilePath_pathExists, l_System_FilePath_pathExists___boxed, l_IO_appDir, l_IO_appDir___boxed, l_EIO_asTask, l_EIO_asTask___boxed, l_EIO_asTask___redArg, l_EIO_asTask___redArg___boxed, l_EIO_mapTask, l_EIO_mapTask___boxed, l_EIO_mapTask___redArg, l_EIO_mapTask___redArg___boxed, l_EIO_bindTask, l_EIO_bindTask___boxed, l_EIO_bindTask___redArg, l_EIO_bindTask___redArg___boxed, l_EIO_chainTask, l_EIO_chainTask___boxed, l_EIO_chainTask___redArg, l_EIO_chainTask___redArg___boxed, l_IO_asTask, l_IO_asTask___boxed, l_IO_asTask___redArg, l_IO_asTask___redArg___boxed, l_IO_mapTask, l_IO_mapTask___boxed, l_IO_mapTask___redArg, l_IO_mapTask___redArg___boxed, l_IO_bindTask, l_IO_bindTask___boxed, l_IO_bindTask___redArg, l_IO_bindTask___redArg___boxed, l_IO_chainTask, l_IO_chainTask___boxed, l_IO_chainTask___redArg, l_IO_chainTask___redArg___boxed, l_BaseIO_chainTask, l_BaseIO_chainTask___boxed, l_BaseIO_chainTask___redArg, l_BaseIO_chainTask___redArg___boxed, l_IO_waitAny_x27, l_IO_waitAny_x27___boxed, l_IO_waitAny_x27___redArg, l_IO_waitAny_x27___redArg___boxed, l_IO_FS_Stream_readBinToEndInto, l_IO_FS_Stream_readBinToEndInto___boxed, l_IO_FS_Stream_readBinToEnd, l_IO_FS_Stream_readBinToEnd___boxed, l_IO_FS_Stream_lines, l_IO_FS_Stream_lines___boxed, l_IO_FS_createDirAll, l_IO_FS_createDirAll___boxed, l_IO_FS_removeDirAll, l_IO_FS_removeDirAll___boxed, l_IO_Process_output, l_IO_Process_output___boxed, l_IO_Process_run, l_IO_Process_run___boxed, l_IO_FS_Stream_ofBuffer, l_System_FilePath_walkDir, l_System_FilePath_walkDir___boxed, l_unsafeIO, l_unsafeIO___redArg, l_instMonadEIO, l_instMonadEIO___redArg, l_instMonadEIO___redArg___boxed, l_instMonadEIO___aux__1, l_instMonadEIO___aux__1___boxed, l_instMonadEIO___aux__1___redArg, l_instMonadEIO___aux__1___redArg___boxed, l_instMonadEIO___aux__3, l_instMonadEIO___aux__3___boxed, l_instMonadEIO___aux__3___redArg, l_instMonadEIO___aux__3___redArg___boxed, l_instMonadEIO___aux__7, l_instMonadEIO___aux__7___boxed, l_instMonadEIO___aux__7___redArg, l_instMonadEIO___aux__7___redArg___boxed, l_instMonadEIO___aux__9, l_instMonadEIO___aux__9___boxed, l_instMonadEIO___aux__9___redArg, l_instMonadEIO___aux__9___redArg___boxed, l_instMonadEIO___aux__11, l_instMonadEIO___aux__11___boxed, l_instMonadEIO___aux__11___redArg, l_instMonadEIO___aux__11___redArg___boxed, l_instMonadEIO___aux__5, l_instMonadEIO___aux__5___boxed, l_instMonadEIO___aux__5___redArg, l_instMonadEIO___aux__5___redArg___boxed, l_instMonadEIO___aux__13, l_instMonadEIO___aux__13___boxed, l_instMonadEIO___aux__13___redArg, l_instMonadEIO___aux__13___redArg___boxed, l_instMonadBaseIO___aux__1, l_instMonadBaseIO___aux__1___boxed, l_instMonadBaseIO___aux__1___redArg, l_instMonadBaseIO___aux__1___redArg___boxed, l_instMonadBaseIO___aux__3, l_instMonadBaseIO___aux__3___boxed, l_instMonadBaseIO___aux__3___redArg, l_instMonadBaseIO___aux__3___redArg___boxed, l_instMonadBaseIO___aux__7, l_instMonadBaseIO___aux__7___boxed, l_instMonadBaseIO___aux__7___redArg, l_instMonadBaseIO___aux__7___redArg___boxed, l_instMonadBaseIO___aux__9, l_instMonadBaseIO___aux__9___boxed, l_instMonadBaseIO___aux__9___redArg, l_instMonadBaseIO___aux__9___redArg___boxed, l_instMonadBaseIO___aux__11, l_instMonadBaseIO___aux__11___boxed, l_instMonadBaseIO___aux__11___redArg, l_instMonadBaseIO___aux__11___redArg___boxed, l_instMonadBaseIO___aux__13, l_instMonadBaseIO___aux__13___boxed, l_instMonadBaseIO___aux__13___redArg, l_instMonadBaseIO___aux__13___redArg___boxed, l_instMonadAttachBaseIO___aux__3, l_instMonadAttachBaseIO___aux__3___boxed, l_instMonadAttachBaseIO___aux__3___redArg, l_instMonadAttachBaseIO___aux__3___redArg___boxed, l_instMonadFinallyBaseIO___aux__1, l_instMonadFinallyBaseIO___aux__1___boxed, l_instMonadFinallyBaseIO___aux__1___redArg, l_instMonadFinallyBaseIO___aux__1___redArg___boxed, lean_io_eprint, l___private_Init_System_IO_0__IO_eprintAux___boxed, lean_io_eprintln, l___private_Init_System_IO_0__IO_eprintlnAux___boxed, l_BaseIO_toIO, l_BaseIO_toIO___boxed, l_BaseIO_toIO___redArg, l_BaseIO_toIO___redArg___boxed, l_EIO_toBaseIO, l_EIO_toBaseIO___boxed, l_EIO_toBaseIO___redArg, l_EIO_toBaseIO___redArg___boxed, l_instMonadBaseIO___aux__5, l_instMonadBaseIO___aux__5___boxed, l_instMonadBaseIO___aux__5___redArg, l_instMonadBaseIO___aux__5___redArg___boxed, l_instInhabitedEIO___aux__1, l_instInhabitedEIO___aux__1___boxed, l_instInhabitedEIO___aux__1___redArg, l_instInhabitedEIO___aux__1___redArg___boxed, l_instMonadExceptOfEIO___aux__1, l_instMonadExceptOfEIO___aux__1___boxed, l_instMonadExceptOfEIO___aux__1___redArg, l_instMonadExceptOfEIO___aux__1___redArg___boxed, l_instMonadExceptOfEIO___aux__3, l_instMonadExceptOfEIO___aux__3___boxed, l_instMonadExceptOfEIO___aux__3___redArg, l_instMonadExceptOfEIO___aux__3___redArg___boxed, l_instMonadExceptOfEIO, l_instMonadExceptOfEIO___redArg, l_instMonadExceptOfEIO___redArg___boxed, l_IO_TaskState_toString, l_IO_TaskState_toString___boxed, l_IO_FS_DirEntry_path, l_IO_instMaxTaskState___lam__0, l_IO_instMaxTaskState___lam__0___boxed, l_IO_instMinTaskState___lam__0, l_IO_instMinTaskState___lam__0___boxed, l_IO_instMonadLiftSTRealWorldBaseIO___lam__0, l_IO_instMonadLiftSTRealWorldBaseIO___lam__0___boxed, l_instMonadLiftBaseIOEIO___redArg___lam__0, l_instMonadLiftBaseIOEIO___redArg___lam__0___boxed];
+    keep [l_IO_FS_instInhabitedStream_default___lam__1, l_IO_FS_instInhabitedStream_default___lam__1___boxed, l_IO_FS_instInhabitedStream_default___lam__0, l_IO_FS_instInhabitedStream_default___lam__0___boxed, l_IO_FS_instInhabitedStream_default___lam__4, l_IO_FS_instInhabitedStream_default___lam__4___boxed, l_IO_FS_instInhabitedStream_default___lam__2, l_IO_FS_instInhabitedStream_default___lam__2___boxed, l_IO_FS_instInhabitedStream_default___lam__3, l_IO_FS_instInhabitedStream_default___lam__3___boxed, l_IO_FS_instInhabitedStream_default___lam__5, l_IO_FS_instInhabitedStream_default___lam__5___boxed, l_IO_print, l_IO_print___boxed, l_IO_print___redArg, l_IO_print___redArg___boxed, l_IO_println, l_IO_println___boxed, l_IO_println___redArg, l_IO_println___redArg___boxed, l_IO_eprint, l_IO_eprint___boxed, l_IO_eprint___redArg, l_IO_eprint___redArg___boxed, l_IO_eprintln, l_IO_eprintln___boxed, l_IO_eprintln___redArg, l_IO_eprintln___redArg___boxed, l_IO_FS_Stream_putStrLn, l_IO_FS_Stream_putStrLn___boxed, l_IO_FS_Handle_putStrLn, l_IO_FS_Handle_putStrLn___boxed, l_IO_hasFinished, l_IO_hasFinished___boxed, l_IO_hasFinished___redArg, l_IO_hasFinished___redArg___boxed, l_IO_mkRef, l_IO_mkRef___boxed, l_IO_mkRef___redArg, l_IO_mkRef___redArg___boxed, l_IO_sleep, l_IO_sleep___boxed, l_IO_addHeartbeats, l_IO_addHeartbeats___boxed, lean_stream_of_handle, l_IO_FS_Handle_readBinToEndInto, l_IO_FS_Handle_readBinToEndInto___boxed, l_IO_FS_Handle_readBinToEnd, l_IO_FS_Handle_readBinToEnd___boxed, l_IO_FS_Handle_readToEnd, l_IO_FS_Handle_readToEnd___boxed, l_IO_FS_readBinFile, l_IO_FS_readBinFile___boxed, l_IO_FS_readFile, l_IO_FS_readFile___boxed, l_IO_FS_writeFile, l_IO_FS_writeFile___boxed, l_IO_FS_writeBinFile, l_IO_FS_writeBinFile___boxed, l_System_FilePath_isDir, l_System_FilePath_isDir___boxed, l_System_FilePath_pathExists, l_System_FilePath_pathExists___boxed, l_IO_appDir, l_IO_appDir___boxed, l_EIO_asTask, l_EIO_asTask___boxed, l_EIO_asTask___redArg, l_EIO_asTask___redArg___boxed, l_EIO_mapTask, l_EIO_mapTask___boxed, l_EIO_mapTask___redArg, l_EIO_mapTask___redArg___boxed, l_EIO_bindTask, l_EIO_bindTask___boxed, l_EIO_bindTask___redArg, l_EIO_bindTask___redArg___boxed, l_EIO_chainTask, l_EIO_chainTask___boxed, l_EIO_chainTask___redArg, l_EIO_chainTask___redArg___boxed, l_IO_asTask, l_IO_asTask___boxed, l_IO_asTask___redArg, l_IO_asTask___redArg___boxed, l_IO_mapTask, l_IO_mapTask___boxed, l_IO_mapTask___redArg, l_IO_mapTask___redArg___boxed, l_IO_bindTask, l_IO_bindTask___boxed, l_IO_bindTask___redArg, l_IO_bindTask___redArg___boxed, l_IO_chainTask, l_IO_chainTask___boxed, l_IO_chainTask___redArg, l_IO_chainTask___redArg___boxed, l_BaseIO_chainTask, l_BaseIO_chainTask___boxed, l_BaseIO_chainTask___redArg, l_BaseIO_chainTask___redArg___boxed, l_IO_waitAny_x27, l_IO_waitAny_x27___boxed, l_IO_waitAny_x27___redArg, l_IO_waitAny_x27___redArg___boxed, l_IO_FS_Stream_readBinToEndInto, l_IO_FS_Stream_readBinToEndInto___boxed, l_IO_FS_Stream_readBinToEnd, l_IO_FS_Stream_readBinToEnd___boxed, l_IO_FS_Stream_lines, l_IO_FS_Stream_lines___boxed, l_IO_FS_createDirAll, l_IO_FS_createDirAll___boxed, l_IO_FS_removeDirAll, l_IO_FS_removeDirAll___boxed, l_IO_Process_output, l_IO_Process_output___boxed, l_IO_Process_run, l_IO_Process_run___boxed, l_IO_FS_Stream_ofBuffer, l_System_FilePath_walkDir, l_System_FilePath_walkDir___boxed, l_unsafeIO, l_unsafeIO___redArg, l_instMonadEIO, l_instMonadEIO___redArg, l_instMonadEIO___redArg___boxed, l_instMonadEIO___aux__1, l_instMonadEIO___aux__1___boxed, l_instMonadEIO___aux__1___redArg, l_instMonadEIO___aux__1___redArg___boxed, l_instMonadEIO___aux__3, l_instMonadEIO___aux__3___boxed, l_instMonadEIO___aux__3___redArg, l_instMonadEIO___aux__3___redArg___boxed, l_instMonadEIO___aux__7, l_instMonadEIO___aux__7___boxed, l_instMonadEIO___aux__7___redArg, l_instMonadEIO___aux__7___redArg___boxed, l_instMonadEIO___aux__9, l_instMonadEIO___aux__9___boxed, l_instMonadEIO___aux__9___redArg, l_instMonadEIO___aux__9___redArg___boxed, l_instMonadEIO___aux__11, l_instMonadEIO___aux__11___boxed, l_instMonadEIO___aux__11___redArg, l_instMonadEIO___aux__11___redArg___boxed, l_instMonadEIO___aux__5, l_instMonadEIO___aux__5___boxed, l_instMonadEIO___aux__5___redArg, l_instMonadEIO___aux__5___redArg___boxed, l_instMonadEIO___aux__13, l_instMonadEIO___aux__13___boxed, l_instMonadEIO___aux__13___redArg, l_instMonadEIO___aux__13___redArg___boxed, l_instMonadBaseIO___aux__1, l_instMonadBaseIO___aux__1___boxed, l_instMonadBaseIO___aux__1___redArg, l_instMonadBaseIO___aux__1___redArg___boxed, l_instMonadBaseIO___aux__3, l_instMonadBaseIO___aux__3___boxed, l_instMonadBaseIO___aux__3___redArg, l_instMonadBaseIO___aux__3___redArg___boxed, l_instMonadBaseIO___aux__7, l_instMonadBaseIO___aux__7___boxed, l_instMonadBaseIO___aux__7___redArg, l_instMonadBaseIO___aux__7___redArg___boxed, l_instMonadBaseIO___aux__9, l_instMonadBaseIO___aux__9___boxed, l_instMonadBaseIO___aux__9___redArg, l_instMonadBaseIO___aux__9___redArg___boxed, l_instMonadBaseIO___aux__11, l_instMonadBaseIO___aux__11___boxed, l_instMonadBaseIO___aux__11___redArg, l_instMonadBaseIO___aux__11___redArg___boxed, l_instMonadBaseIO___aux__13, l_instMonadBaseIO___aux__13___boxed, l_instMonadBaseIO___aux__13___redArg, l_instMonadBaseIO___aux__13___redArg___boxed, l_instMonadAttachBaseIO___aux__3, l_instMonadAttachBaseIO___aux__3___boxed, l_instMonadAttachBaseIO___aux__3___redArg, l_instMonadAttachBaseIO___aux__3___redArg___boxed, l_instMonadFinallyBaseIO___aux__1, l_instMonadFinallyBaseIO___aux__1___boxed, l_instMonadFinallyBaseIO___aux__1___redArg, l_instMonadFinallyBaseIO___aux__1___redArg___boxed, lean_io_eprint, l___private_Init_System_IO_0__IO_eprintAux___boxed, lean_io_eprintln, l___private_Init_System_IO_0__IO_eprintlnAux___boxed, l_BaseIO_toIO, l_BaseIO_toIO___boxed, l_BaseIO_toIO___redArg, l_BaseIO_toIO___redArg___boxed, l_EIO_toBaseIO, l_EIO_toBaseIO___boxed, l_EIO_toBaseIO___redArg, l_EIO_toBaseIO___redArg___boxed, l_instMonadBaseIO___aux__5, l_instMonadBaseIO___aux__5___boxed, l_instMonadBaseIO___aux__5___redArg, l_instMonadBaseIO___aux__5___redArg___boxed, l_instInhabitedEIO___aux__1, l_instInhabitedEIO___aux__1___boxed, l_instInhabitedEIO___aux__1___redArg, l_instInhabitedEIO___aux__1___redArg___boxed, l_instMonadExceptOfEIO___aux__1, l_instMonadExceptOfEIO___aux__1___boxed, l_instMonadExceptOfEIO___aux__1___redArg, l_instMonadExceptOfEIO___aux__1___redArg___boxed, l_instMonadExceptOfEIO___aux__3, l_instMonadExceptOfEIO___aux__3___boxed, l_instMonadExceptOfEIO___aux__3___redArg, l_instMonadExceptOfEIO___aux__3___redArg___boxed, l_instMonadExceptOfEIO, l_instMonadExceptOfEIO___redArg, l_instMonadExceptOfEIO___redArg___boxed, l_IO_TaskState_toString, l_IO_TaskState_toString___boxed, l_IO_FS_DirEntry_path, l_IO_instMaxTaskState___lam__0, l_IO_instMaxTaskState___lam__0___boxed, l_IO_instMinTaskState___lam__0, l_IO_instMinTaskState___lam__0___boxed, l_IO_instMonadLiftSTRealWorldBaseIO___lam__0, l_IO_instMonadLiftSTRealWorldBaseIO___lam__0___boxed, l_instMonadLiftBaseIOEIO___redArg___lam__0, l_instMonadLiftBaseIOEIO___redArg___lam__0___boxed];
 }
 
 lean_obj::export! {
@@ -6080,12 +6077,10 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Init_Tactics] meta [];
     forward [
     ];
-    aliases [];
+    aliases [l_Lean_Try_instInhabitedConfig, l_Lean_Try_instInhabitedConfig_default];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [constant l_Lean_Parser_Tactic_tryTrace "Lean.Parser.Tactic.tryTrace", constant l_Lean_Parser_Tactic_tryTraceWith "Lean.Parser.Tactic.tryTraceWith"];
-    global l_Lean_Try_instInhabitedConfig_default = crate::derived::lean_try_inst_inhabited_config_default;
-    global l_Lean_Try_instInhabitedConfig = crate::derived::lean_try_inst_inhabited_config;
     global l_Lean_Parser_Command_registerTryTactic = crate::gen_constants::c_l_lean_parser_command_registertrytactic;
     global l_Lean_Parser_Tactic_attemptAll = crate::gen_constants::c_l_lean_parser_tactic_attemptall;
     global l_Lean_Parser_Tactic_attemptAllPar = crate::gen_constants::c_l_lean_parser_tactic_attemptallpar;
@@ -6530,6 +6525,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_NotationExtra] meta [];
     forward [
+        l_Std_Internal_Parsec_instReprError_repr___boxed(O, O) -> O; // Std.Internal.Parsec.instReprError.repr (boxed)
     ];
     aliases [];
     globals [];
@@ -6537,7 +6533,7 @@ lean_obj::export! {
     init_steps runtime [] meta [];
     global l_Std_Internal_Parsec_instReprError = crate::derived::std_internal_parsec_inst_repr_error;
     global l_Std_Internal_Parsec_instToStringError = crate::gen_constants::c_l_std_internal_parsec_insttostringerror;
-    keep [l_Std_Internal_Parsec_instReprError_repr, l_Std_Internal_Parsec_instReprError_repr___boxed, l_Std_Internal_Parsec_tryCatch, l_Std_Internal_Parsec_tryCatch___boxed, l_Std_Internal_Parsec_tryCatch___redArg, l_Std_Internal_Parsec_instToStringError___lam__0, l_Std_Internal_Parsec_instToStringError___lam__0___boxed];
+    keep [l_Std_Internal_Parsec_tryCatch, l_Std_Internal_Parsec_tryCatch___boxed, l_Std_Internal_Parsec_tryCatch___redArg, l_Std_Internal_Parsec_instToStringError___lam__0, l_Std_Internal_Parsec_instToStringError___lam__0___boxed];
 }
 
 lean_obj::export! {
@@ -6588,6 +6584,12 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_System_Promise, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Std_Net_Addr] meta [];
     forward [
+        l_Std_Internal_UV_System_instReprCPUInfo_repr___boxed(O, O) -> O; // Std.Internal.UV.System.instReprCPUInfo.repr (boxed)
+        l_Std_Internal_UV_System_instReprCPUTimes_repr___boxed(O, O) -> O; // Std.Internal.UV.System.instReprCPUTimes.repr (boxed)
+        l_Std_Internal_UV_System_instReprGroupInfo_repr___boxed(O, O) -> O; // Std.Internal.UV.System.instReprGroupInfo.repr (boxed)
+        l_Std_Internal_UV_System_instReprPasswdInfo_repr___boxed(O, O) -> O; // Std.Internal.UV.System.instReprPasswdInfo.repr (boxed)
+        l_Std_Internal_UV_System_instReprRUsage_repr___boxed(O, O) -> O; // Std.Internal.UV.System.instReprRUsage.repr (boxed)
+        l_Std_Internal_UV_System_instReprUnameInfo_repr___boxed(O, O) -> O; // Std.Internal.UV.System.instReprUnameInfo.repr (boxed)
     ];
     extern_boxed [
         l_Std_Internal_UV_System_availableMemory___boxed = lean_uv_get_available_memory(void) -> O; // Std.Internal.UV.System.availableMemory (boxed, over its extern symbol)
@@ -6619,29 +6621,16 @@ lean_obj::export! {
         l_Std_Internal_UV_System_totalMemory___boxed = lean_uv_get_total_memory(void) -> O; // Std.Internal.UV.System.totalMemory (boxed, over its extern symbol)
         l_Std_Internal_UV_System_uptime___boxed = lean_uv_uptime(void) -> O; // Std.Internal.UV.System.uptime (boxed, over its extern symbol)
     ];
-    aliases [];
+    aliases [l_Std_Internal_UV_System_instInhabitedCPUInfo, l_Std_Internal_UV_System_instInhabitedCPUInfo_default, l_Std_Internal_UV_System_instInhabitedCPUTimes, l_Std_Internal_UV_System_instInhabitedCPUTimes_default, l_Std_Internal_UV_System_instInhabitedGroupInfo, l_Std_Internal_UV_System_instInhabitedGroupInfo_default, l_Std_Internal_UV_System_instInhabitedPasswdInfo, l_Std_Internal_UV_System_instInhabitedPasswdInfo_default, l_Std_Internal_UV_System_instInhabitedRUsage, l_Std_Internal_UV_System_instInhabitedRUsage_default, l_Std_Internal_UV_System_instInhabitedUnameInfo, l_Std_Internal_UV_System_instInhabitedUnameInfo_default];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
-    global l_Std_Internal_UV_System_instInhabitedCPUInfo_default = crate::derived::std_internal_uv_system_inst_inhabited_cpuinfo_default;
-    global l_Std_Internal_UV_System_instInhabitedCPUInfo = crate::derived::std_internal_uv_system_inst_inhabited_cpuinfo;
     global l_Std_Internal_UV_System_instReprCPUInfo = crate::derived::std_internal_uv_system_inst_repr_cpuinfo;
-    global l_Std_Internal_UV_System_instInhabitedCPUTimes_default = crate::derived::std_internal_uv_system_inst_inhabited_cputimes_default;
-    global l_Std_Internal_UV_System_instInhabitedCPUTimes = crate::derived::std_internal_uv_system_inst_inhabited_cputimes;
     global l_Std_Internal_UV_System_instReprCPUTimes = crate::derived::std_internal_uv_system_inst_repr_cputimes;
-    global l_Std_Internal_UV_System_instInhabitedGroupInfo_default = crate::derived::std_internal_uv_system_inst_inhabited_group_info_default;
-    global l_Std_Internal_UV_System_instInhabitedGroupInfo = crate::derived::std_internal_uv_system_inst_inhabited_group_info;
     global l_Std_Internal_UV_System_instReprGroupInfo = crate::derived::std_internal_uv_system_inst_repr_group_info;
-    global l_Std_Internal_UV_System_instInhabitedPasswdInfo_default = crate::derived::std_internal_uv_system_inst_inhabited_passwd_info_default;
-    global l_Std_Internal_UV_System_instInhabitedPasswdInfo = crate::derived::std_internal_uv_system_inst_inhabited_passwd_info;
     global l_Std_Internal_UV_System_instReprPasswdInfo = crate::derived::std_internal_uv_system_inst_repr_passwd_info;
-    global l_Std_Internal_UV_System_instInhabitedRUsage_default = crate::derived::std_internal_uv_system_inst_inhabited_rusage_default;
-    global l_Std_Internal_UV_System_instInhabitedRUsage = crate::derived::std_internal_uv_system_inst_inhabited_rusage;
     global l_Std_Internal_UV_System_instReprRUsage = crate::derived::std_internal_uv_system_inst_repr_rusage;
-    global l_Std_Internal_UV_System_instInhabitedUnameInfo_default = crate::derived::std_internal_uv_system_inst_inhabited_uname_info_default;
-    global l_Std_Internal_UV_System_instInhabitedUnameInfo = crate::derived::std_internal_uv_system_inst_inhabited_uname_info;
     global l_Std_Internal_UV_System_instReprUnameInfo = crate::derived::std_internal_uv_system_inst_repr_uname_info;
-    keep [l_Std_Internal_UV_System_instReprCPUInfo_repr, l_Std_Internal_UV_System_instReprCPUInfo_repr___boxed, l_Std_Internal_UV_System_instReprCPUInfo_repr___redArg, l_Std_Internal_UV_System_instReprCPUTimes_repr, l_Std_Internal_UV_System_instReprCPUTimes_repr___boxed, l_Std_Internal_UV_System_instReprCPUTimes_repr___redArg, l_Std_Internal_UV_System_instReprCPUTimes_repr___redArg___boxed, l_Std_Internal_UV_System_instReprGroupInfo_repr, l_Std_Internal_UV_System_instReprGroupInfo_repr___boxed, l_Std_Internal_UV_System_instReprGroupInfo_repr___redArg, l_Std_Internal_UV_System_instReprPasswdInfo_repr, l_Std_Internal_UV_System_instReprPasswdInfo_repr___boxed, l_Std_Internal_UV_System_instReprPasswdInfo_repr___redArg, l_Std_Internal_UV_System_instReprRUsage_repr, l_Std_Internal_UV_System_instReprRUsage_repr___boxed, l_Std_Internal_UV_System_instReprRUsage_repr___redArg, l_Std_Internal_UV_System_instReprRUsage_repr___redArg___boxed, l_Std_Internal_UV_System_instReprUnameInfo_repr, l_Std_Internal_UV_System_instReprUnameInfo_repr___boxed, l_Std_Internal_UV_System_instReprUnameInfo_repr___redArg];
 }
 
 lean_obj::export! {
@@ -6672,7 +6661,7 @@ lean_obj::export! {
     global l_Std_Sat_AIG_instInhabitedFanin = crate::derived::std_sat_aig_inst_inhabited_fanin;
     global l_Std_Sat_AIG_instReprFanin = crate::derived::std_sat_aig_inst_repr_fanin;
     global l_Std_Sat_AIG_Cache_empty___auto__1 = crate::gen_constants::c_l_std_sat_aig_cache_empty_auto_1;
-    keep [l_Std_Sat_AIG_instDecidableEqFanin_decEq, l_Std_Sat_AIG_instDecidableEqFanin_decEq___boxed, l_Std_Sat_AIG_instHashableFanin_hash, l_Std_Sat_AIG_instHashableFanin_hash___boxed, l_Std_Sat_AIG_instReprFanin_repr, l_Std_Sat_AIG_instReprFanin_repr___boxed, l_Std_Sat_AIG_instReprFanin_repr___redArg, l_Std_Sat_AIG_instHashableDecl_hash, l_Std_Sat_AIG_instHashableDecl_hash___boxed, l_Std_Sat_AIG_instHashableDecl_hash___redArg, l_Std_Sat_AIG_instHashableDecl_hash___redArg___boxed, l_Std_Sat_AIG_instDecidableEqDecl_decEq, l_Std_Sat_AIG_instDecidableEqDecl_decEq___boxed, l_Std_Sat_AIG_instDecidableEqDecl_decEq___redArg, l_Std_Sat_AIG_instDecidableEqDecl_decEq___redArg___boxed, l_Std_Sat_AIG_empty, l_Std_Sat_AIG_empty___boxed, l_Std_Sat_AIG_empty___redArg, l_Std_Sat_AIG_empty___redArg___boxed, l_Std_Sat_AIG_toGraphviz, l_Std_Sat_AIG_toGraphviz___boxed, l_Std_Sat_AIG_toGraphviz___redArg];
+    keep [l_Std_Sat_AIG_instDecidableEqFanin_decEq, l_Std_Sat_AIG_instDecidableEqFanin_decEq___boxed, l_Std_Sat_AIG_instHashableFanin_hash, l_Std_Sat_AIG_instHashableFanin_hash___boxed, l_Std_Sat_AIG_instReprFanin_repr, l_Std_Sat_AIG_instReprFanin_repr___boxed, l_Std_Sat_AIG_instReprFanin_repr___redArg, l_Std_Sat_AIG_empty, l_Std_Sat_AIG_empty___boxed, l_Std_Sat_AIG_empty___redArg, l_Std_Sat_AIG_empty___redArg___boxed, l_Std_Sat_AIG_toGraphviz, l_Std_Sat_AIG_toGraphviz___boxed, l_Std_Sat_AIG_toGraphviz___redArg];
 }
 
 lean_obj::export! {
@@ -6787,6 +6776,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Core, runtime_initialize_Std_Data_DHashMap_Internal_Defs, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_Array_Subarray_Split, runtime_initialize_Std_Data_DTreeMap_Slice, runtime_initialize_Std_Data_TreeMap_Slice, runtime_initialize_Std_Data_TreeSet_Slice, runtime_initialize_Std_Tactic_Do, runtime_initialize_Init_Data_Vector_OfFn, runtime_initialize_Init_Data_Vector_Range, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Init_Data_Random, runtime_initialize_Init_System_Promise] meta [];
     forward [
+        l_Std_Broadcast_instHashableError_hash___boxed(O) -> O; // Std.Broadcast.instHashableError.hash (boxed)
+        l_Std_Broadcast_instReprError_repr___boxed(O, O) -> O; // Std.Broadcast.instReprError.repr (boxed)
     ];
     aliases [];
     globals [];
@@ -6799,7 +6790,7 @@ lean_obj::export! {
     global l_Std_Broadcast_Sync_new___auto__3 = crate::gen_constants::c_l_std_broadcast_sync_new_auto_3;
     global l_Std_instMonadLiftBroadcastIO = crate::gen_constants::c_l_std_instmonadliftbroadcastio;
     global l_Std_instToStringBroadcastError = crate::gen_constants::c_l_std_insttostringbroadcasterror;
-    keep [l_Std_Broadcast_instHashableError_hash, l_Std_Broadcast_instHashableError_hash___boxed, l_Std_Broadcast_instReprError_repr, l_Std_Broadcast_instReprError_repr___boxed, l_Std_instToStringBroadcastError___lam__0, l_Std_instToStringBroadcastError___lam__0___boxed, l_Std_instMonadLiftBroadcastIO___lam__0, l_Std_instMonadLiftBroadcastIO___lam__0___boxed];
+    keep [l_Std_instToStringBroadcastError___lam__0, l_Std_instToStringBroadcastError___lam__0___boxed, l_Std_instMonadLiftBroadcastIO___lam__0, l_Std_instMonadLiftBroadcastIO___lam__0___boxed];
 }
 
 lean_obj::export! {
@@ -6847,6 +6838,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Core, runtime_initialize_Std_Data_DHashMap_Internal_Defs, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_Array_Subarray_Split, runtime_initialize_Std_Data_DTreeMap_Slice, runtime_initialize_Std_Data_TreeMap_Slice, runtime_initialize_Std_Data_TreeSet_Slice, runtime_initialize_Std_Tactic_Do, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Init_Data_Random, runtime_initialize_Init_System_Promise] meta [];
     forward [
+        l_Std_instBEqCancellationReason_beq___boxed(O, O) -> O; // Std.instBEqCancellationReason.beq (boxed)
+        l_Std_instReprCancellationReason_repr___boxed(O, O) -> O; // Std.instReprCancellationReason.repr (boxed)
     ];
     aliases [];
     globals [];
@@ -6855,7 +6848,7 @@ lean_obj::export! {
     global l_Std_instBEqCancellationReason = crate::derived::std_inst_beq_cancellation_reason;
     global l_Std_instReprCancellationReason = crate::derived::std_inst_repr_cancellation_reason;
     global l_Std_instToStringCancellationReason = crate::gen_constants::c_l_std_insttostringcancellationreason;
-    keep [l_Std_instBEqCancellationReason_beq, l_Std_instBEqCancellationReason_beq___boxed, l_Std_instReprCancellationReason_repr, l_Std_instReprCancellationReason_repr___boxed, l_Std_instToStringCancellationReason___lam__0, l_Std_instToStringCancellationReason___lam__0___boxed];
+    keep [l_Std_instToStringCancellationReason___lam__0, l_Std_instToStringCancellationReason___lam__0___boxed];
 }
 
 lean_obj::export! {
@@ -6869,6 +6862,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_List_Control, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Init_Data_Random, runtime_initialize_Init_System_Promise] meta [];
     forward [
+        l_Std_CloseableChannel_instHashableError_hash___boxed(O) -> O; // Std.CloseableChannel.instHashableError.hash (boxed)
+        l_Std_CloseableChannel_instReprError_repr___boxed(O, O) -> O; // Std.CloseableChannel.instReprError.repr (boxed)
     ];
     aliases [];
     globals [];
@@ -6878,7 +6873,7 @@ lean_obj::export! {
     global l_Std_CloseableChannel_instReprError = crate::derived::std_closeable_channel_inst_repr_error;
     global l_Std_CloseableChannel_instMonadLiftEIOErrorIO = crate::gen_constants::c_l_std_closeablechannel_instmonadlifteioerrorio;
     global l_Std_CloseableChannel_instToStringError = crate::gen_constants::c_l_std_closeablechannel_insttostringerror;
-    keep [l_Std_CloseableChannel_instHashableError_hash, l_Std_CloseableChannel_instHashableError_hash___boxed, l_Std_CloseableChannel_instReprError_repr, l_Std_CloseableChannel_instReprError_repr___boxed, l_Std_Channel_new, l_Std_Channel_new___boxed, l_Std_Channel_new___redArg, l_Std_Channel_new___redArg___boxed, l_Std_Channel_send, l_Std_Channel_send___boxed, l_Std_Channel_send___redArg, l_Std_Channel_send___redArg___boxed, l_Std_Channel_recv, l_Std_Channel_recv___boxed, l_Std_Channel_recv___redArg, l_Std_Channel_recv___redArg___boxed, l_Std_Channel_sync, l_Std_Channel_sync___boxed, l_Std_Channel_sync___redArg, l_Std_Channel_sync___redArg___boxed, l_Std_Channel_Sync_send, l_Std_Channel_Sync_send___boxed, l_Std_Channel_Sync_send___redArg, l_Std_Channel_Sync_send___redArg___boxed, l_Std_Channel_forAsync, l_Std_Channel_forAsync___boxed, l_Std_Channel_forAsync___redArg, l_Std_Channel_forAsync___redArg___boxed, l_Std_CloseableChannel_instToStringError___lam__0, l_Std_CloseableChannel_instToStringError___lam__0___boxed, l_Std_CloseableChannel_instMonadLiftEIOErrorIO___lam__0, l_Std_CloseableChannel_instMonadLiftEIOErrorIO___lam__0___boxed];
+    keep [l_Std_Channel_new, l_Std_Channel_new___boxed, l_Std_Channel_new___redArg, l_Std_Channel_new___redArg___boxed, l_Std_Channel_send, l_Std_Channel_send___boxed, l_Std_Channel_send___redArg, l_Std_Channel_send___redArg___boxed, l_Std_Channel_recv, l_Std_Channel_recv___boxed, l_Std_Channel_recv___redArg, l_Std_Channel_recv___redArg___boxed, l_Std_Channel_sync, l_Std_Channel_sync___boxed, l_Std_Channel_sync___redArg, l_Std_Channel_sync___redArg___boxed, l_Std_Channel_Sync_send, l_Std_Channel_Sync_send___boxed, l_Std_Channel_Sync_send___redArg, l_Std_Channel_Sync_send___redArg___boxed, l_Std_Channel_forAsync, l_Std_Channel_forAsync___boxed, l_Std_Channel_forAsync___redArg, l_Std_Channel_forAsync___redArg___boxed, l_Std_CloseableChannel_instToStringError___lam__0, l_Std_CloseableChannel_instToStringError___lam__0___boxed, l_Std_CloseableChannel_instMonadLiftEIOErrorIO___lam__0, l_Std_CloseableChannel_instMonadLiftEIOErrorIO___lam__0___boxed];
 }
 
 lean_obj::export! {
@@ -6967,15 +6962,16 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_String_Basic] meta [];
     forward [
+        l_Std_Tactic_BVDecide_instHashableBVBinOp_hash___boxed(O) -> O; // Std.Tactic.BVDecide.instHashableBVBinOp.hash (boxed)
+        l_Std_Tactic_BVDecide_instHashableBVBinPred_hash___boxed(O) -> O; // Std.Tactic.BVDecide.instHashableBVBinPred.hash (boxed)
+        l_Std_Tactic_BVDecide_instHashableBVUnOp_hash___boxed(O) -> O; // Std.Tactic.BVDecide.instHashableBVUnOp.hash (boxed)
     ];
-    aliases [];
+    aliases [l_Std_Tactic_BVDecide_BVExpr_instInhabitedPackedBitVec, l_Std_Tactic_BVDecide_BVExpr_instInhabitedPackedBitVec_default];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
     global l_Std_Tactic_BVDecide_instHashableBVBinOp = crate::derived::std_tactic_bvdecide_inst_hashable_bvbin_op;
     global l_Std_Tactic_BVDecide_instHashableBVBinPred = crate::derived::std_tactic_bvdecide_inst_hashable_bvbin_pred;
-    global l_Std_Tactic_BVDecide_BVExpr_instInhabitedPackedBitVec_default = crate::derived::std_tactic_bvdecide_bvexpr_inst_inhabited_packed_bit_vec_default;
-    global l_Std_Tactic_BVDecide_BVExpr_instInhabitedPackedBitVec = crate::derived::std_tactic_bvdecide_bvexpr_inst_inhabited_packed_bit_vec;
     global l_Std_Tactic_BVDecide_instHashableBVUnOp = crate::derived::std_tactic_bvdecide_inst_hashable_bvun_op;
     global l_Std_Tactic_BVDecide_instHashableBVBit = crate::derived::std_tactic_bvdecide_inst_hashable_bvbit;
     global l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec = crate::derived::std_tactic_bvdecide_bvexpr_inst_hashable_packed_bit_vec;
@@ -6987,7 +6983,7 @@ lean_obj::export! {
     global l_Std_Tactic_BVDecide_BVUnOp_instToString = crate::gen_constants::c_l_std_tactic_bvdecide_bvunop_insttostring;
     global l_Std_Tactic_BVDecide_instInhabitedBVBit = crate::gen_constants::c_l_std_tactic_bvdecide_instinhabitedbvbit;
     global l_Std_Tactic_BVDecide_instToStringBVBit = crate::gen_constants::c_l_std_tactic_bvdecide_insttostringbvbit;
-    keep [l_Std_Tactic_BVDecide_instHashableBVBinOp_hash, l_Std_Tactic_BVDecide_instHashableBVBinOp_hash___boxed, l_Std_Tactic_BVDecide_instHashableBVBinPred_hash, l_Std_Tactic_BVDecide_instHashableBVBinPred_hash___boxed, l_Std_Tactic_BVDecide_instDecidableEqBVUnOp_decEq, l_Std_Tactic_BVDecide_instDecidableEqBVUnOp_decEq___boxed, l_Std_Tactic_BVDecide_instHashableBVUnOp_hash, l_Std_Tactic_BVDecide_instHashableBVUnOp_hash___boxed, l_Std_Tactic_BVDecide_instHashableBVBit_hash, l_Std_Tactic_BVDecide_instHashableBVBit_hash___boxed, l_Std_Tactic_BVDecide_instDecidableEqBVBit_decEq, l_Std_Tactic_BVDecide_instDecidableEqBVBit_decEq___boxed, l_Std_Tactic_BVDecide_instDecidableEqBVBit, l_Std_Tactic_BVDecide_instDecidableEqBVBit___boxed, l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec_hash, l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec_hash___boxed, l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec_decEq, l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec_decEq___boxed, l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec, l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec___boxed, l_Std_Tactic_BVDecide_instHashableBVPred_hash, l_Std_Tactic_BVDecide_instHashableBVPred_hash___boxed, l_Std_Tactic_BVDecide_instReprBVBit_repr, l_Std_Tactic_BVDecide_instReprBVBit_repr___boxed, l_Std_Tactic_BVDecide_instReprBVBit_repr___redArg, l_Std_Tactic_BVDecide_BVBinOp_toString, l_Std_Tactic_BVDecide_BVBinOp_toString___boxed, l_Std_Tactic_BVDecide_BVBinPred_toString, l_Std_Tactic_BVDecide_BVBinPred_toString___boxed, l_Std_Tactic_BVDecide_BVUnOp_toString, l_Std_Tactic_BVDecide_BVPred_toString, l_Std_Tactic_BVDecide_instToStringBVBit___lam__0, l_Std_Tactic_BVDecide_BVExpr_var___override, l_Std_Tactic_BVDecide_BVExpr_const___override, l_Std_Tactic_BVDecide_BVExpr_extract___override, l_Std_Tactic_BVDecide_BVExpr_bin___override, l_Std_Tactic_BVDecide_BVExpr_bin___override___boxed, l_Std_Tactic_BVDecide_BVExpr_un___override, l_Std_Tactic_BVDecide_BVExpr_append___override, l_Std_Tactic_BVDecide_BVExpr_append___override___redArg, l_Std_Tactic_BVDecide_BVExpr_replicate___override, l_Std_Tactic_BVDecide_BVExpr_replicate___override___redArg, l_Std_Tactic_BVDecide_BVExpr_shiftLeft___override, l_Std_Tactic_BVDecide_BVExpr_shiftRight___override, l_Std_Tactic_BVDecide_BVExpr_arithShiftRight___override];
+    keep [l_Std_Tactic_BVDecide_instHashableBVBit_hash, l_Std_Tactic_BVDecide_instHashableBVBit_hash___boxed, l_Std_Tactic_BVDecide_instDecidableEqBVBit_decEq, l_Std_Tactic_BVDecide_instDecidableEqBVBit_decEq___boxed, l_Std_Tactic_BVDecide_instDecidableEqBVBit, l_Std_Tactic_BVDecide_instDecidableEqBVBit___boxed, l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec_hash, l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec_hash___boxed, l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec_decEq, l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec_decEq___boxed, l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec, l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec___boxed, l_Std_Tactic_BVDecide_instHashableBVPred_hash, l_Std_Tactic_BVDecide_instHashableBVPred_hash___boxed, l_Std_Tactic_BVDecide_instReprBVBit_repr, l_Std_Tactic_BVDecide_instReprBVBit_repr___boxed, l_Std_Tactic_BVDecide_instReprBVBit_repr___redArg, l_Std_Tactic_BVDecide_BVBinOp_toString, l_Std_Tactic_BVDecide_BVBinOp_toString___boxed, l_Std_Tactic_BVDecide_BVBinPred_toString, l_Std_Tactic_BVDecide_BVBinPred_toString___boxed, l_Std_Tactic_BVDecide_BVUnOp_toString, l_Std_Tactic_BVDecide_BVPred_toString, l_Std_Tactic_BVDecide_instToStringBVBit___lam__0, l_Std_Tactic_BVDecide_BVExpr_var___override, l_Std_Tactic_BVDecide_BVExpr_const___override, l_Std_Tactic_BVDecide_BVExpr_extract___override, l_Std_Tactic_BVDecide_BVExpr_bin___override, l_Std_Tactic_BVDecide_BVExpr_bin___override___boxed, l_Std_Tactic_BVDecide_BVExpr_un___override, l_Std_Tactic_BVDecide_BVExpr_append___override, l_Std_Tactic_BVDecide_BVExpr_append___override___redArg, l_Std_Tactic_BVDecide_BVExpr_replicate___override, l_Std_Tactic_BVDecide_BVExpr_replicate___override___redArg, l_Std_Tactic_BVDecide_BVExpr_shiftLeft___override, l_Std_Tactic_BVDecide_BVExpr_shiftRight___override, l_Std_Tactic_BVDecide_BVExpr_arithShiftRight___override];
 }
 
 lean_obj::export! {
@@ -7126,16 +7122,14 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Do_SPred_SVal, runtime_initialize_Init_RCases, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Std_Do_Triple_SpecLemmas, runtime_initialize_Std_WP_Tactic, runtime_initialize_Std_Tactic_Do_ProofMode] meta [];
     forward [
+        l_Lean_Parser_Tactic_instReprMCasesPat_repr___boxed(O, O) -> O; // Lean.Parser.Tactic.instReprMCasesPat.repr (boxed)
+        l_Lean_Parser_Tactic_instReprMRefinePat_repr___boxed(O, O) -> O; // Lean.Parser.Tactic.instReprMRefinePat.repr (boxed)
     ];
-    aliases [];
+    aliases [l_Lean_Parser_Tactic_instInhabitedMCasesPat, l_Lean_Parser_Tactic_instInhabitedMCasesPat_default, l_Lean_Parser_Tactic_instInhabitedMRefinePat, l_Lean_Parser_Tactic_instInhabitedMRefinePat_default];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [constant l_Lean_Parser_Tactic_mrenameI "Lean.Parser.Tactic.mrenameI", constant l_Lean_Parser_Category_mcasesPat "Lean.Parser.Category.mcasesPat", constant l_Lean_Parser_Tactic_mcasesPat__ "Lean.Parser.Tactic.mcasesPat_", constant l_Lean_Parser_Tactic_mcasesPat_u231c___u231d "Lean.Parser.Tactic.«mcasesPat⌜_⌝»", constant l_Lean_Parser_Tactic_mcasesPat_u25a1__ "Lean.Parser.Tactic.«mcasesPat□_»", constant l_Lean_Parser_Tactic_mcasesPat_x25__ "Lean.Parser.Tactic.«mcasesPat%_»", constant l_Lean_Parser_Tactic_mcasesPat_x23__ "Lean.Parser.Tactic.«mcasesPat#_»", constant l_Lean_Parser_Category_mrefinePat "Lean.Parser.Category.mrefinePat", constant l_Lean_Parser_Tactic_mrefinePat__ "Lean.Parser.Tactic.mrefinePat_", constant l_Lean_Parser_Tactic_mrefinePat_u25a1__ "Lean.Parser.Tactic.«mrefinePat□_»", constant l_Lean_Parser_Tactic_mrefinePat_x3f__ "Lean.Parser.Tactic.mrefinePat?_", constant l_Lean_Parser_Tactic_mrefinePat_x23__ "Lean.Parser.Tactic.«mrefinePat#_»", constant l_Lean_Parser_Category_mintroPat "Lean.Parser.Category.mintroPat", constant l_Lean_Parser_Tactic_mintroPat_u2200__ "Lean.Parser.Tactic.«mintroPat∀_»", constant l_Lean_Parser_Category_mrevertPat "Lean.Parser.Category.mrevertPat", constant l_Lean_Parser_Tactic_vcAlt "Lean.Parser.Tactic.vcAlt", constant l_Lean_Parser_Tactic_vcAlts "Lean.Parser.Tactic.vcAlts", constant l_Lean_Parser_Tactic_mvcgen "Lean.Parser.Tactic.mvcgen", constant l_Lean_Parser_Tactic_mvcgenHint "Lean.Parser.Tactic.mvcgenHint"];
-    global l_Lean_Parser_Tactic_instInhabitedMCasesPat_default = crate::derived::lean_parser_tactic_inst_inhabited_mcases_pat_default;
-    global l_Lean_Parser_Tactic_instInhabitedMCasesPat = crate::derived::lean_parser_tactic_inst_inhabited_mcases_pat;
     global l_Lean_Parser_Tactic_instReprMCasesPat = crate::derived::lean_parser_tactic_inst_repr_mcases_pat;
-    global l_Lean_Parser_Tactic_instInhabitedMRefinePat_default = crate::derived::lean_parser_tactic_inst_inhabited_mrefine_pat_default;
-    global l_Lean_Parser_Tactic_instInhabitedMRefinePat = crate::derived::lean_parser_tactic_inst_inhabited_mrefine_pat;
     global l_Lean_Parser_Tactic_instReprMRefinePat = crate::derived::lean_parser_tactic_inst_repr_mrefine_pat;
     global l_Lean_Parser_Category_mcasesPat = crate::gen_constants::c_l_lean_parser_category_mcasespat;
     global l_Lean_Parser_Category_mintroPat = crate::gen_constants::c_l_lean_parser_category_mintropat;
@@ -7208,7 +7202,7 @@ lean_obj::export! {
     global l_Lean_Parser_Tactic_tacticMvcgen__trivial__extensible = crate::gen_constants::c_l_lean_parser_tactic_tacticmvcgen_trivial_extensible;
     global l_Lean_Parser_Tactic_vcAlt = crate::gen_constants::c_l_lean_parser_tactic_vcalt;
     global l_Lean_Parser_Tactic_vcAlts = crate::gen_constants::c_l_lean_parser_tactic_vcalts;
-    keep [l_Lean_Parser_Tactic_instReprMCasesPat_repr, l_Lean_Parser_Tactic_instReprMCasesPat_repr___boxed, l_Lean_Parser_Tactic_instReprMRefinePat_repr, l_Lean_Parser_Tactic_instReprMRefinePat_repr___boxed, l_Lean_Parser_Tactic_MCasesPat_parse, l_Lean_Parser_Tactic_MCasesPat_parse___boxed, l_Lean_Parser_Tactic_MRefinePat_parse, l_Lean_Parser_Tactic_MRefinePat_parse___boxed];
+    keep [l_Lean_Parser_Tactic_MCasesPat_parse, l_Lean_Parser_Tactic_MCasesPat_parse___boxed, l_Lean_Parser_Tactic_MRefinePat_parse, l_Lean_Parser_Tactic_MRefinePat_parse___boxed];
 }
 
 lean_obj::export! {
@@ -7355,6 +7349,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time_Date_Basic] meta [];
     forward [
+        l_Std_Time_instReprPlainDate_repr___boxed(O, O) -> O; // Std.Time.instReprPlainDate.repr (boxed)
     ];
     aliases [];
     globals [];
@@ -7368,7 +7363,7 @@ lean_obj::export! {
     global l_Std_Time_PlainDate_instHSubOffset = crate::gen_constants::c_l_std_time_plaindate_insthsuboffset;
     global l_Std_Time_PlainDate_instHSubOffset__1 = crate::gen_constants::c_l_std_time_plaindate_insthsuboffset_1;
     global l_Std_Time_PlainDate_instInhabited = crate::gen_constants::c_l_std_time_plaindate_instinhabited;
-    keep [l_Std_Time_instReprPlainDate_repr, l_Std_Time_instReprPlainDate_repr___boxed, l_Std_Time_instReprPlainDate_repr___redArg, l_Std_Time_instReprPlainDate_repr___redArg___boxed, l_Std_Time_PlainDate_addDays, l_Std_Time_PlainDate_addDays___boxed, l_Std_Time_PlainDate_subDays, l_Std_Time_PlainDate_subDays___boxed, l_Std_Time_PlainDate_addWeeks, l_Std_Time_PlainDate_addWeeks___boxed, l_Std_Time_PlainDate_subWeeks, l_Std_Time_PlainDate_subWeeks___boxed, l_Std_Time_instOrdPlainDate___lam__0, l_Std_Time_instOrdPlainDate___lam__0___boxed, l_Std_Time_instOrdPlainDate___lam__1, l_Std_Time_instOrdPlainDate___lam__1___boxed, l_Std_Time_instOrdPlainDate___lam__2, l_Std_Time_instOrdPlainDate___lam__2___boxed, l___private_Std_Time_Date_PlainDate_0__Std_Time_PlainDate_localizedDayOfWeek, l___private_Std_Time_Date_PlainDate_0__Std_Time_PlainDate_localizedDayOfWeek___boxed];
+    keep [l_Std_Time_PlainDate_addDays, l_Std_Time_PlainDate_addDays___boxed, l_Std_Time_PlainDate_subDays, l_Std_Time_PlainDate_subDays___boxed, l_Std_Time_PlainDate_addWeeks, l_Std_Time_PlainDate_addWeeks___boxed, l_Std_Time_PlainDate_subWeeks, l_Std_Time_PlainDate_subWeeks___boxed, l_Std_Time_instOrdPlainDate___lam__0, l_Std_Time_instOrdPlainDate___lam__0___boxed, l_Std_Time_instOrdPlainDate___lam__1, l_Std_Time_instOrdPlainDate___lam__1___boxed, l_Std_Time_instOrdPlainDate___lam__2, l_Std_Time_instOrdPlainDate___lam__2___boxed, l___private_Std_Time_Date_PlainDate_0__Std_Time_PlainDate_localizedDayOfWeek, l___private_Std_Time_Date_PlainDate_0__Std_Time_PlainDate_localizedDayOfWeek___boxed];
 }
 
 lean_obj::export! {
@@ -7520,13 +7515,11 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time_Date_Unit_Day] meta [];
     forward [
+        l_Std_Time_instReprWeekday_repr___boxed(O, O) -> O; // Std.Time.instReprWeekday.repr (boxed)
     ];
     aliases [];
     globals [];
-    scalar_globals [];
-    init_steps runtime [constant l_Std_Time_instInhabitedWeekday_default "Std.Time.instInhabitedWeekday.default" u8, constant l_Std_Time_instInhabitedWeekday "Std.Time.instInhabitedWeekday" u8, constant l_Std_Time_Weekday_instLTOrdinal "Std.Time.Weekday.instLTOrdinal", constant l_Std_Time_Weekday_instLEOrdinal "Std.Time.Weekday.instLEOrdinal", constant l_Std_Time_Weekday_instInhabitedOrdinal "Std.Time.Weekday.instInhabitedOrdinal"] meta [];
-    global l_Std_Time_instInhabitedWeekday_default: u8 = crate::derived::std_time_inst_inhabited_weekday_default;
-    global l_Std_Time_instInhabitedWeekday: u8 = crate::derived::std_time_inst_inhabited_weekday;
+    scalar_globals [l_Std_Time_instInhabitedWeekday: u8, l_Std_Time_instInhabitedWeekday_default: u8];
     global l_Std_Time_instReprWeekday = crate::derived::std_time_inst_repr_weekday;
     global l_Std_Time_Weekday_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_weekday_instinhabitedordinal;
     global l_Std_Time_Weekday_instLEOrdinal = crate::gen_constants::c_l_std_time_weekday_instleordinal;
@@ -7534,7 +7527,7 @@ lean_obj::export! {
     global l_Std_Time_Weekday_instOrd = crate::gen_constants::c_l_std_time_weekday_instord;
     global l_Std_Time_Weekday_instOrdOrdinal = crate::gen_constants::c_l_std_time_weekday_instordordinal;
     global l_Std_Time_Weekday_instReprOrdinal = crate::gen_constants::c_l_std_time_weekday_instreprordinal;
-    keep [l_Std_Time_instReprWeekday_repr, l_Std_Time_instReprWeekday_repr___boxed, l_Std_Time_Weekday_instOrdOrdinal___aux__1, l_Std_Time_Weekday_instOrdOrdinal___aux__1___boxed, l_Std_Time_Weekday_toOrdinal, l_Std_Time_Weekday_toOrdinal___boxed, l_Std_Time_Weekday_instReprOrdinal___lam__0, l_Std_Time_Weekday_instReprOrdinal___lam__0___boxed];
+    keep [l_Std_Time_Weekday_instOrdOrdinal___aux__1, l_Std_Time_Weekday_instOrdOrdinal___aux__1___boxed, l_Std_Time_Weekday_toOrdinal, l_Std_Time_Weekday_toOrdinal___boxed, l_Std_Time_Weekday_instReprOrdinal___lam__0, l_Std_Time_Weekday_instReprOrdinal___lam__0___boxed];
 }
 
 lean_obj::export! {
@@ -7545,13 +7538,11 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time_Date_Unit_Month] meta [];
     forward [
+        l_Std_Time_Year_instReprEra_repr___boxed(O, O) -> O; // Std.Time.Year.instReprEra.repr (boxed)
     ];
     aliases [];
     globals [];
-    scalar_globals [];
-    init_steps runtime [constant l_Std_Time_Year_instInhabitedEra_default "Std.Time.Year.instInhabitedEra.default" u8, constant l_Std_Time_Year_instInhabitedEra "Std.Time.Year.instInhabitedEra" u8, constant l_Std_Time_Year_instInhabitedOffset___aux__1 "Std.Time.Year.instInhabitedOffset._aux_1", constant l_Std_Time_Year_instInhabitedOffset "Std.Time.Year.instInhabitedOffset", constant l_Std_Time_Year_instLEOffset "Std.Time.Year.instLEOffset", constant l_Std_Time_Year_instLTOffset "Std.Time.Year.instLTOffset"] meta [];
-    global l_Std_Time_Year_instInhabitedEra_default: u8 = crate::derived::std_time_year_inst_inhabited_era_default;
-    global l_Std_Time_Year_instInhabitedEra: u8 = crate::derived::std_time_year_inst_inhabited_era;
+    scalar_globals [l_Std_Time_Year_instInhabitedEra: u8, l_Std_Time_Year_instInhabitedEra_default: u8];
     global l_Std_Time_Year_instReprEra = crate::derived::std_time_year_inst_repr_era;
     global l_Std_Time_Year_instAddOffset = crate::gen_constants::c_l_std_time_year_instaddoffset;
     global l_Std_Time_Year_instInhabitedOffset = crate::gen_constants::c_l_std_time_year_instinhabitedoffset;
@@ -7564,7 +7555,7 @@ lean_obj::export! {
     global l_Std_Time_Year_instSubOffset = crate::gen_constants::c_l_std_time_year_instsuboffset;
     global l_Std_Time_Year_instToStringEra = crate::gen_constants::c_l_std_time_year_insttostringera;
     global l_Std_Time_Year_instToStringOffset = crate::gen_constants::c_l_std_time_year_insttostringoffset;
-    keep [l_Std_Time_Year_instReprEra_repr, l_Std_Time_Year_instReprEra_repr___boxed, l_Std_Time_Year_instOrdOffset___aux__1, l_Std_Time_Year_instOrdOffset___aux__1___boxed, l_Std_Time_Year_instToStringEra___lam__0, l_Std_Time_Year_instToStringEra___lam__0___boxed, l_Std_Time_Year_instReprOffset___lam__0, l_Std_Time_Year_instReprOffset___lam__0___boxed, l_Std_Time_Year_instToStringOffset___aux__1, l_Std_Time_Year_instToStringOffset___aux__1___boxed];
+    keep [l_Std_Time_Year_instOrdOffset___aux__1, l_Std_Time_Year_instOrdOffset___aux__1___boxed, l_Std_Time_Year_instToStringEra___lam__0, l_Std_Time_Year_instToStringEra___lam__0___boxed, l_Std_Time_Year_instReprOffset___lam__0, l_Std_Time_Year_instReprOffset___lam__0___boxed, l_Std_Time_Year_instToStringOffset___aux__1, l_Std_Time_Year_instToStringOffset___aux__1___boxed];
 }
 
 lean_obj::export! {
@@ -7626,6 +7617,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time_DateTime_WallTime] meta [];
     forward [
+        l_Std_Time_instReprPlainDateTime_repr___boxed(O, O) -> O; // Std.Time.instReprPlainDateTime.repr (boxed)
     ];
     aliases [];
     globals [];
@@ -7652,7 +7644,7 @@ lean_obj::export! {
     global l_Std_Time_PlainDateTime_instHSubOffset__4 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_4;
     global l_Std_Time_PlainDateTime_instHSubOffset__5 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_5;
     global l_Std_Time_PlainDateTime_instHSubOffset__6 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_6;
-    keep [l_Std_Time_instReprPlainDateTime_repr, l_Std_Time_instReprPlainDateTime_repr___boxed, l_Std_Time_instReprPlainDateTime_repr___redArg, l_Std_Time_PlainDateTime_addNanoseconds, l_Std_Time_PlainDateTime_addNanoseconds___boxed, l_Std_Time_PlainDateTime_subNanoseconds, l_Std_Time_PlainDateTime_subNanoseconds___boxed, l_Std_Time_PlainDateTime_addMilliseconds, l_Std_Time_PlainDateTime_addMilliseconds___boxed, l_Std_Time_PlainDateTime_subMilliseconds, l_Std_Time_PlainDateTime_subMilliseconds___boxed, l_Std_Time_PlainDateTime_addSeconds, l_Std_Time_PlainDateTime_addSeconds___boxed, l_Std_Time_PlainDateTime_subSeconds, l_Std_Time_PlainDateTime_subSeconds___boxed, l_Std_Time_PlainDateTime_addMinutes, l_Std_Time_PlainDateTime_addMinutes___boxed, l_Std_Time_PlainDateTime_subMinutes, l_Std_Time_PlainDateTime_subMinutes___boxed, l_Std_Time_PlainDateTime_addHours, l_Std_Time_PlainDateTime_addHours___boxed, l_Std_Time_PlainDateTime_subHours, l_Std_Time_PlainDateTime_subHours___boxed, l_Std_Time_PlainDateTime_addDays, l_Std_Time_PlainDateTime_addDays___boxed, l_Std_Time_PlainDateTime_subDays, l_Std_Time_PlainDateTime_subDays___boxed, l_Std_Time_PlainDateTime_addWeeks, l_Std_Time_PlainDateTime_addWeeks___boxed, l_Std_Time_PlainDateTime_subWeeks, l_Std_Time_PlainDateTime_subWeeks___boxed, l_Std_Time_instOrdPlainDateTime___lam__0, l_Std_Time_instOrdPlainDateTime___lam__0___boxed, l_Std_Time_instOrdPlainDateTime___lam__1, l_Std_Time_instOrdPlainDateTime___lam__1___boxed, l_Std_Time_PlainDate_instHSubDuration___lam__0, l_Std_Time_PlainDateTime_instHAddDuration___lam__0, l_Std_Time_PlainDateTime_instHAddDuration___lam__0___boxed, l_Std_Time_PlainDateTime_instHSubDuration___lam__0];
+    keep [l_Std_Time_PlainDateTime_addNanoseconds, l_Std_Time_PlainDateTime_addNanoseconds___boxed, l_Std_Time_PlainDateTime_subNanoseconds, l_Std_Time_PlainDateTime_subNanoseconds___boxed, l_Std_Time_PlainDateTime_addMilliseconds, l_Std_Time_PlainDateTime_addMilliseconds___boxed, l_Std_Time_PlainDateTime_subMilliseconds, l_Std_Time_PlainDateTime_subMilliseconds___boxed, l_Std_Time_PlainDateTime_addSeconds, l_Std_Time_PlainDateTime_addSeconds___boxed, l_Std_Time_PlainDateTime_subSeconds, l_Std_Time_PlainDateTime_subSeconds___boxed, l_Std_Time_PlainDateTime_addMinutes, l_Std_Time_PlainDateTime_addMinutes___boxed, l_Std_Time_PlainDateTime_subMinutes, l_Std_Time_PlainDateTime_subMinutes___boxed, l_Std_Time_PlainDateTime_addHours, l_Std_Time_PlainDateTime_addHours___boxed, l_Std_Time_PlainDateTime_subHours, l_Std_Time_PlainDateTime_subHours___boxed, l_Std_Time_PlainDateTime_addDays, l_Std_Time_PlainDateTime_addDays___boxed, l_Std_Time_PlainDateTime_subDays, l_Std_Time_PlainDateTime_subDays___boxed, l_Std_Time_PlainDateTime_addWeeks, l_Std_Time_PlainDateTime_addWeeks___boxed, l_Std_Time_PlainDateTime_subWeeks, l_Std_Time_PlainDateTime_subWeeks___boxed, l_Std_Time_instOrdPlainDateTime___lam__0, l_Std_Time_instOrdPlainDateTime___lam__0___boxed, l_Std_Time_instOrdPlainDateTime___lam__1, l_Std_Time_instOrdPlainDateTime___lam__1___boxed, l_Std_Time_PlainDate_instHSubDuration___lam__0, l_Std_Time_PlainDateTime_instHAddDuration___lam__0, l_Std_Time_PlainDateTime_instHAddDuration___lam__0___boxed, l_Std_Time_PlainDateTime_instHSubDuration___lam__0];
 }
 
 lean_obj::export! {
@@ -7753,6 +7745,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time_Date, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_Length] meta [];
     forward [
+        l_Std_Time_instReprDuration_repr___boxed(O, O) -> O; // Std.Time.instReprDuration.repr (boxed)
     ];
     aliases [];
     globals [];
@@ -7791,7 +7784,7 @@ lean_obj::export! {
     global l_Std_Time_instOrdDuration = crate::gen_constants::c_l_std_time_instordduration;
     global l_Std_Time_instReprDuration__1 = crate::gen_constants::c_l_std_time_instreprduration_1;
     global l_Std_Time_instToStringDuration = crate::gen_constants::c_l_std_time_insttostringduration;
-    keep [l_Std_Time_instReprDuration_repr, l_Std_Time_instReprDuration_repr___boxed, l_Std_Time_instReprDuration_repr___redArg, l_Std_Time_Duration_addNanoseconds, l_Std_Time_Duration_addNanoseconds___boxed, l_Std_Time_Duration_subNanoseconds, l_Std_Time_Duration_subNanoseconds___boxed, l_Std_Time_Duration_addMilliseconds, l_Std_Time_Duration_addMilliseconds___boxed, l_Std_Time_Duration_subMilliseconds, l_Std_Time_Duration_subMilliseconds___boxed, l_Std_Time_Duration_addSeconds, l_Std_Time_Duration_addSeconds___boxed, l_Std_Time_Duration_subSeconds, l_Std_Time_Duration_subSeconds___boxed, l_Std_Time_Duration_addMinutes, l_Std_Time_Duration_addMinutes___boxed, l_Std_Time_Duration_subMinutes, l_Std_Time_Duration_subMinutes___boxed, l_Std_Time_Duration_addHours, l_Std_Time_Duration_addHours___boxed, l_Std_Time_Duration_subHours, l_Std_Time_Duration_subHours___boxed, l_Std_Time_Duration_addDays, l_Std_Time_Duration_addDays___boxed, l_Std_Time_Duration_subDays, l_Std_Time_Duration_subDays___boxed, l_Std_Time_Duration_addWeeks, l_Std_Time_Duration_addWeeks___boxed, l_Std_Time_Duration_subWeeks, l_Std_Time_Duration_subWeeks___boxed, l_Std_Time_Duration_add, l_Std_Time_Duration_add___boxed, l_Std_Time_Duration_sub, l_Std_Time_Duration_sub___boxed, l_Std_Time_Duration_ofSeconds, l_Std_Time_Duration_ofNanoseconds, l_Std_Time_Duration_ofNanoseconds___boxed, l_Std_Time_instOrdDuration___lam__0, l_Std_Time_instOrdDuration___lam__0___boxed, l_Std_Time_instOrdDuration___lam__1, l_Std_Time_instOrdDuration___lam__1___boxed, l_Std_Time_Duration_instHMulInt___lam__0, l_Std_Time_Duration_instHMulInt___lam__0___boxed, l_Std_Time_Duration_instHMulInt__1___lam__0, l_Std_Time_Duration_instHMulInt__1___lam__0___boxed, l_Std_Time_Duration_instHAddPlainTime___lam__0, l_Std_Time_Duration_instHAddPlainTime___lam__0___boxed, l_Std_Time_Duration_instHSubPlainTime___lam__0, l_Std_Time_Duration_instHSubPlainTime___lam__0___boxed, l_Std_Time_instToStringDuration___lam__0, l_Std_Time_instReprDuration__1___lam__0, l_Std_Time_instReprDuration__1___lam__0___boxed];
+    keep [l_Std_Time_Duration_addNanoseconds, l_Std_Time_Duration_addNanoseconds___boxed, l_Std_Time_Duration_subNanoseconds, l_Std_Time_Duration_subNanoseconds___boxed, l_Std_Time_Duration_addMilliseconds, l_Std_Time_Duration_addMilliseconds___boxed, l_Std_Time_Duration_subMilliseconds, l_Std_Time_Duration_subMilliseconds___boxed, l_Std_Time_Duration_addSeconds, l_Std_Time_Duration_addSeconds___boxed, l_Std_Time_Duration_subSeconds, l_Std_Time_Duration_subSeconds___boxed, l_Std_Time_Duration_addMinutes, l_Std_Time_Duration_addMinutes___boxed, l_Std_Time_Duration_subMinutes, l_Std_Time_Duration_subMinutes___boxed, l_Std_Time_Duration_addHours, l_Std_Time_Duration_addHours___boxed, l_Std_Time_Duration_subHours, l_Std_Time_Duration_subHours___boxed, l_Std_Time_Duration_addDays, l_Std_Time_Duration_addDays___boxed, l_Std_Time_Duration_subDays, l_Std_Time_Duration_subDays___boxed, l_Std_Time_Duration_addWeeks, l_Std_Time_Duration_addWeeks___boxed, l_Std_Time_Duration_subWeeks, l_Std_Time_Duration_subWeeks___boxed, l_Std_Time_Duration_add, l_Std_Time_Duration_add___boxed, l_Std_Time_Duration_sub, l_Std_Time_Duration_sub___boxed, l_Std_Time_Duration_ofSeconds, l_Std_Time_Duration_ofNanoseconds, l_Std_Time_Duration_ofNanoseconds___boxed, l_Std_Time_instOrdDuration___lam__0, l_Std_Time_instOrdDuration___lam__0___boxed, l_Std_Time_instOrdDuration___lam__1, l_Std_Time_instOrdDuration___lam__1___boxed, l_Std_Time_Duration_instHMulInt___lam__0, l_Std_Time_Duration_instHMulInt___lam__0___boxed, l_Std_Time_Duration_instHMulInt__1___lam__0, l_Std_Time_Duration_instHMulInt__1___lam__0___boxed, l_Std_Time_Duration_instHAddPlainTime___lam__0, l_Std_Time_Duration_instHAddPlainTime___lam__0___boxed, l_Std_Time_Duration_instHSubPlainTime___lam__0, l_Std_Time_Duration_instHSubPlainTime___lam__0___boxed, l_Std_Time_instToStringDuration___lam__0, l_Std_Time_instReprDuration__1___lam__0, l_Std_Time_instReprDuration__1___lam__0___boxed];
 }
 
 lean_obj::export! {
@@ -7853,6 +7846,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time_Zoned, runtime_initialize_Std_Time_Format_Modifier, runtime_initialize_Std_Time_Format_DateFormat] meta [];
     forward [
+        l_Std_Time_instReprFormatPart_repr___boxed(O, O) -> O; // Std.Time.instReprFormatPart.repr (boxed)
     ];
     aliases [];
     globals [];
@@ -7868,7 +7862,7 @@ lean_obj::export! {
     global l_Std_Time_instCoeStringFormatPart = crate::gen_constants::c_l_std_time_instcoestringformatpart;
     global l_Std_Time_instInhabitedFormatConfig = crate::gen_constants::c_l_std_time_instinhabitedformatconfig;
     global l_Std_Time_instInhabitedFormatConfig_default = crate::gen_constants::c_l_std_time_instinhabitedformatconfig_default;
-    keep [l_Std_Time_instReprFormatPart_repr, l_Std_Time_instReprFormatPart_repr___boxed, l___private_Std_Time_Format_Basic_0__Std_Time_instBEqReason_beq, l___private_Std_Time_Format_Basic_0__Std_Time_instBEqReason_beq___boxed, l_Std_Time_instInhabitedGenericFormat, l_Std_Time_instInhabitedGenericFormat___boxed, l_Std_Time_instInhabitedGenericFormat___redArg, l_Std_Time_instInhabitedGenericFormat___redArg___boxed, l_Std_Time_instInhabitedGenericFormat_default, l_Std_Time_instInhabitedGenericFormat_default___boxed, l_Std_Time_instInhabitedGenericFormat_default___redArg, l_Std_Time_instInhabitedGenericFormat_default___redArg___boxed, l_Std_Time_Awareness_instCoeTimeZone___lam__0, l_Std_Time_instCoeStringFormatPart___lam__0, l_Std_Time_instCoeModifierFormatPart___lam__0, l___private_Std_Time_Format_Basic_0__Std_Time_parseNum, l___private_Std_Time_Format_Basic_0__Std_Time_parseNum___boxed, l___private_Std_Time_Format_Basic_0__Std_Time_parseNum___lam__0, l___private_Std_Time_Format_Basic_0__Std_Time_parseFlexibleNum, l___private_Std_Time_Format_Basic_0__Std_Time_parseFlexibleNum___boxed, l___private_Std_Time_Format_Basic_0__Std_Time_parseNatToBounded, l___private_Std_Time_Format_Basic_0__Std_Time_parseSigned, l___private_Std_Time_Format_Basic_0__Std_Time_exactlyChars_go, l___private_Std_Time_Format_Basic_0__Std_Time_exactlyChars_go___boxed, l___private_Std_Time_Format_Basic_0__Std_Time_parseWith, l___private_Std_Time_Format_Basic_0__Std_Time_GenericFormat_builderParser_go, l___private_Std_Time_Format_Basic_0__Std_Time_GenericFormat_builderParser_go___redArg, l_Std_Time_GenericFormat_parseBuilder___redArg___lam__0, l_Std_Time_GenericFormat_parseBuilder, l_Std_Time_GenericFormat_parseBuilder___boxed, l_Std_Time_GenericFormat_parseBuilder___redArg];
+    keep [l_Std_Time_instInhabitedGenericFormat, l_Std_Time_instInhabitedGenericFormat___boxed, l_Std_Time_instInhabitedGenericFormat___redArg, l_Std_Time_instInhabitedGenericFormat___redArg___boxed, l_Std_Time_instInhabitedGenericFormat_default, l_Std_Time_instInhabitedGenericFormat_default___boxed, l_Std_Time_instInhabitedGenericFormat_default___redArg, l_Std_Time_instInhabitedGenericFormat_default___redArg___boxed, l_Std_Time_Awareness_instCoeTimeZone___lam__0, l_Std_Time_instCoeStringFormatPart___lam__0, l_Std_Time_instCoeModifierFormatPart___lam__0, l___private_Std_Time_Format_Basic_0__Std_Time_parseNum, l___private_Std_Time_Format_Basic_0__Std_Time_parseNum___boxed, l___private_Std_Time_Format_Basic_0__Std_Time_parseNum___lam__0, l___private_Std_Time_Format_Basic_0__Std_Time_parseFlexibleNum, l___private_Std_Time_Format_Basic_0__Std_Time_parseFlexibleNum___boxed, l___private_Std_Time_Format_Basic_0__Std_Time_parseNatToBounded, l___private_Std_Time_Format_Basic_0__Std_Time_parseSigned, l___private_Std_Time_Format_Basic_0__Std_Time_exactlyChars_go, l___private_Std_Time_Format_Basic_0__Std_Time_exactlyChars_go___boxed, l___private_Std_Time_Format_Basic_0__Std_Time_parseWith, l___private_Std_Time_Format_Basic_0__Std_Time_GenericFormat_builderParser_go, l___private_Std_Time_Format_Basic_0__Std_Time_GenericFormat_builderParser_go___redArg, l_Std_Time_GenericFormat_parseBuilder___redArg___lam__0, l_Std_Time_GenericFormat_parseBuilder, l_Std_Time_GenericFormat_parseBuilder___boxed, l_Std_Time_GenericFormat_parseBuilder___redArg];
 }
 
 lean_obj::export! {
@@ -7880,17 +7874,15 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Std_Time_Date_Unit_Weekday] meta [];
     forward [
+        l_Std_Time_instReprDayPeriodSymbols_repr___boxed(O, O) -> O; // Std.Time.instReprDayPeriodSymbols.repr (boxed)
     ];
-    aliases [];
+    aliases [l_Std_Time_instInhabitedDayPeriodSymbols, l_Std_Time_instInhabitedDayPeriodSymbols_default];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Std_Time_DateFormat_enUS "Std.Time.DateFormat.enUS"] meta [];
-    global l_Std_Time_instInhabitedDayPeriodSymbols_default = crate::derived::std_time_inst_inhabited_day_period_symbols_default;
-    global l_Std_Time_instInhabitedDayPeriodSymbols = crate::derived::std_time_inst_inhabited_day_period_symbols;
     global l_Std_Time_instReprDayPeriodSymbols = crate::derived::std_time_inst_repr_day_period_symbols;
     global l_Std_Time_DateFormat_enUS = crate::gen_constants::c_l_std_time_dateformat_enus;
     global l_Std_Time_DateFormatSymbols_enUS = crate::gen_constants::c_l_std_time_dateformatsymbols_enus;
-    keep [l_Std_Time_instReprDayPeriodSymbols_repr, l_Std_Time_instReprDayPeriodSymbols_repr___boxed, l_Std_Time_instReprDayPeriodSymbols_repr___redArg];
 }
 
 lean_obj::export! {
@@ -7901,48 +7893,36 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time_Zoned] meta [];
     forward [
+        l_Std_Time_instReprDayPeriod_repr___boxed(O, O) -> O; // Std.Time.instReprDayPeriod.repr (boxed)
+        l_Std_Time_instReprExtendedDayPeriod_repr___boxed(O, O) -> O; // Std.Time.instReprExtendedDayPeriod.repr (boxed)
+        l_Std_Time_instReprFraction_repr___boxed(O, O) -> O; // Std.Time.instReprFraction.repr (boxed)
+        l_Std_Time_instReprModifier_repr___boxed(O, O) -> O; // Std.Time.instReprModifier.repr (boxed)
+        l_Std_Time_instReprOffsetO_repr___boxed(O, O) -> O; // Std.Time.instReprOffsetO.repr (boxed)
+        l_Std_Time_instReprOffsetX_repr___boxed(O, O) -> O; // Std.Time.instReprOffsetX.repr (boxed)
+        l_Std_Time_instReprOffsetZ_repr___boxed(O, O) -> O; // Std.Time.instReprOffsetZ.repr (boxed)
+        l_Std_Time_instReprText_repr___boxed(O, O) -> O; // Std.Time.instReprText.repr (boxed)
+        l_Std_Time_instReprYear_repr___boxed(O, O) -> O; // Std.Time.instReprYear.repr (boxed)
+        l_Std_Time_instReprZoneId_repr___boxed(O, O) -> O; // Std.Time.instReprZoneId.repr (boxed)
+        l_Std_Time_instReprZoneName_repr___boxed(O, O) -> O; // Std.Time.instReprZoneName.repr (boxed)
     ];
-    aliases [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [constant l_Std_Time_instInhabitedText_default "Std.Time.instInhabitedText.default" u8, constant l_Std_Time_instInhabitedText "Std.Time.instInhabitedText" u8, constant l_Std_Time_instInhabitedNumber_default "Std.Time.instInhabitedNumber.default", constant l_Std_Time_instInhabitedNumber "Std.Time.instInhabitedNumber", constant l_Std_Time_instInhabitedFraction_default "Std.Time.instInhabitedFraction.default", constant l_Std_Time_instInhabitedFraction "Std.Time.instInhabitedFraction", constant l_Std_Time_instInhabitedYear_default "Std.Time.instInhabitedYear.default", constant l_Std_Time_instInhabitedYear "Std.Time.instInhabitedYear", constant l_Std_Time_instInhabitedZoneId_default "Std.Time.instInhabitedZoneId.default" u8, constant l_Std_Time_instInhabitedZoneId "Std.Time.instInhabitedZoneId" u8, constant l_Std_Time_instInhabitedZoneName_default "Std.Time.instInhabitedZoneName.default" u8, constant l_Std_Time_instInhabitedZoneName "Std.Time.instInhabitedZoneName" u8, constant l_Std_Time_instInhabitedOffsetX_default "Std.Time.instInhabitedOffsetX.default" u8, constant l_Std_Time_instInhabitedOffsetX "Std.Time.instInhabitedOffsetX" u8, constant l_Std_Time_instInhabitedOffsetO_default "Std.Time.instInhabitedOffsetO.default" u8, constant l_Std_Time_instInhabitedOffsetO "Std.Time.instInhabitedOffsetO" u8, constant l_Std_Time_instInhabitedOffsetZ_default "Std.Time.instInhabitedOffsetZ.default" u8, constant l_Std_Time_instInhabitedOffsetZ "Std.Time.instInhabitedOffsetZ" u8, constant l_Std_Time_instInhabitedDayPeriod_default "Std.Time.instInhabitedDayPeriod.default" u8, constant l_Std_Time_instInhabitedDayPeriod "Std.Time.instInhabitedDayPeriod" u8, constant l_Std_Time_instInhabitedExtendedDayPeriod_default "Std.Time.instInhabitedExtendedDayPeriod.default" u8, constant l_Std_Time_instInhabitedExtendedDayPeriod "Std.Time.instInhabitedExtendedDayPeriod" u8] meta [];
-    global l_Std_Time_instInhabitedDayPeriod_default: u8 = crate::derived::std_time_inst_inhabited_day_period_default;
-    global l_Std_Time_instInhabitedDayPeriod: u8 = crate::derived::std_time_inst_inhabited_day_period;
+    aliases [l_Std_Time_instInhabitedModifier, l_Std_Time_instInhabitedModifier_default];
+    globals [l_Std_Time_instInhabitedFraction, l_Std_Time_instInhabitedFraction_default, l_Std_Time_instInhabitedYear, l_Std_Time_instInhabitedYear_default];
+    scalar_globals [l_Std_Time_instInhabitedDayPeriod: u8, l_Std_Time_instInhabitedDayPeriod_default: u8, l_Std_Time_instInhabitedExtendedDayPeriod: u8, l_Std_Time_instInhabitedExtendedDayPeriod_default: u8, l_Std_Time_instInhabitedOffsetO: u8, l_Std_Time_instInhabitedOffsetO_default: u8, l_Std_Time_instInhabitedOffsetX: u8, l_Std_Time_instInhabitedOffsetX_default: u8, l_Std_Time_instInhabitedOffsetZ: u8, l_Std_Time_instInhabitedOffsetZ_default: u8, l_Std_Time_instInhabitedText: u8, l_Std_Time_instInhabitedText_default: u8, l_Std_Time_instInhabitedZoneId: u8, l_Std_Time_instInhabitedZoneId_default: u8, l_Std_Time_instInhabitedZoneName: u8, l_Std_Time_instInhabitedZoneName_default: u8];
     global l_Std_Time_instReprDayPeriod = crate::derived::std_time_inst_repr_day_period;
-    global l_Std_Time_instInhabitedExtendedDayPeriod_default: u8 = crate::derived::std_time_inst_inhabited_extended_day_period_default;
-    global l_Std_Time_instInhabitedExtendedDayPeriod: u8 = crate::derived::std_time_inst_inhabited_extended_day_period;
     global l_Std_Time_instReprExtendedDayPeriod = crate::derived::std_time_inst_repr_extended_day_period;
-    global l_Std_Time_instInhabitedFraction_default = crate::derived::std_time_inst_inhabited_fraction_default;
-    global l_Std_Time_instInhabitedFraction = crate::derived::std_time_inst_inhabited_fraction;
     global l_Std_Time_instReprFraction = crate::derived::std_time_inst_repr_fraction;
-    global l_Std_Time_instInhabitedModifier_default = crate::derived::std_time_inst_inhabited_modifier_default;
-    global l_Std_Time_instInhabitedModifier = crate::derived::std_time_inst_inhabited_modifier;
     global l_Std_Time_instReprModifier = crate::derived::std_time_inst_repr_modifier;
     global l_Std_Time_instInhabitedNumber_default = crate::derived::std_time_inst_inhabited_number_default;
     global l_Std_Time_instInhabitedNumber = crate::derived::std_time_inst_inhabited_number;
     global l_Std_Time_instReprNumber = crate::derived::std_time_inst_repr_number;
-    global l_Std_Time_instInhabitedOffsetO_default: u8 = crate::derived::std_time_inst_inhabited_offset_o_default;
-    global l_Std_Time_instInhabitedOffsetO: u8 = crate::derived::std_time_inst_inhabited_offset_o;
     global l_Std_Time_instReprOffsetO = crate::derived::std_time_inst_repr_offset_o;
-    global l_Std_Time_instInhabitedOffsetX_default: u8 = crate::derived::std_time_inst_inhabited_offset_x_default;
-    global l_Std_Time_instInhabitedOffsetX: u8 = crate::derived::std_time_inst_inhabited_offset_x;
     global l_Std_Time_instReprOffsetX = crate::derived::std_time_inst_repr_offset_x;
-    global l_Std_Time_instInhabitedOffsetZ_default: u8 = crate::derived::std_time_inst_inhabited_offset_z_default;
-    global l_Std_Time_instInhabitedOffsetZ: u8 = crate::derived::std_time_inst_inhabited_offset_z;
     global l_Std_Time_instReprOffsetZ = crate::derived::std_time_inst_repr_offset_z;
-    global l_Std_Time_instInhabitedText_default: u8 = crate::derived::std_time_inst_inhabited_text_default;
-    global l_Std_Time_instInhabitedText: u8 = crate::derived::std_time_inst_inhabited_text;
     global l_Std_Time_instReprText = crate::derived::std_time_inst_repr_text;
-    global l_Std_Time_instInhabitedYear_default = crate::derived::std_time_inst_inhabited_year_default;
-    global l_Std_Time_instInhabitedYear = crate::derived::std_time_inst_inhabited_year;
     global l_Std_Time_instReprYear = crate::derived::std_time_inst_repr_year;
-    global l_Std_Time_instInhabitedZoneId_default: u8 = crate::derived::std_time_inst_inhabited_zone_id_default;
-    global l_Std_Time_instInhabitedZoneId: u8 = crate::derived::std_time_inst_inhabited_zone_id;
     global l_Std_Time_instReprZoneId = crate::derived::std_time_inst_repr_zone_id;
-    global l_Std_Time_instInhabitedZoneName_default: u8 = crate::derived::std_time_inst_inhabited_zone_name_default;
-    global l_Std_Time_instInhabitedZoneName: u8 = crate::derived::std_time_inst_inhabited_zone_name;
     global l_Std_Time_instReprZoneName = crate::derived::std_time_inst_repr_zone_name;
-    keep [l_Std_Time_instReprDayPeriod_repr, l_Std_Time_instReprDayPeriod_repr___boxed, l_Std_Time_instReprExtendedDayPeriod_repr, l_Std_Time_instReprExtendedDayPeriod_repr___boxed, l_Std_Time_instReprFraction_repr, l_Std_Time_instReprFraction_repr___boxed, l_Std_Time_instReprModifier_repr, l_Std_Time_instReprModifier_repr___boxed, l_Std_Time_instReprNumber_repr, l_Std_Time_instReprNumber_repr___boxed, l_Std_Time_instReprNumber_repr___redArg, l_Std_Time_instReprOffsetO_repr, l_Std_Time_instReprOffsetO_repr___boxed, l_Std_Time_instReprOffsetX_repr, l_Std_Time_instReprOffsetX_repr___boxed, l_Std_Time_instReprOffsetZ_repr, l_Std_Time_instReprOffsetZ_repr___boxed, l_Std_Time_instReprText_repr, l_Std_Time_instReprText_repr___boxed, l_Std_Time_instReprYear_repr, l_Std_Time_instReprYear_repr___boxed, l_Std_Time_instReprZoneId_repr, l_Std_Time_instReprZoneId_repr___boxed, l_Std_Time_instReprZoneName_repr, l_Std_Time_instReprZoneName_repr___boxed];
+    keep [l_Std_Time_instReprNumber_repr, l_Std_Time_instReprNumber_repr___boxed, l_Std_Time_instReprNumber_repr___redArg];
 }
 
 lean_obj::export! {
@@ -8084,6 +8064,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time_Time_Basic] meta [];
     forward [
+        l_Std_Time_instReprHourMarker_repr___boxed(O, O) -> O; // Std.Time.instReprHourMarker.repr (boxed)
     ];
     aliases [];
     globals [];
@@ -8091,7 +8072,7 @@ lean_obj::export! {
     init_steps runtime [] meta [];
     global l_Std_Time_instReprHourMarker = crate::derived::std_time_inst_repr_hour_marker;
     global l_Std_Time_instOrdHourMarker = crate::gen_constants::c_l_std_time_instordhourmarker;
-    keep [l_Std_Time_instReprHourMarker_repr, l_Std_Time_instReprHourMarker_repr___boxed, l_Std_Time_instOrdHourMarker___lam__0, l_Std_Time_instOrdHourMarker___lam__0___boxed];
+    keep [l_Std_Time_instOrdHourMarker___lam__0, l_Std_Time_instOrdHourMarker___lam__0___boxed];
 }
 
 lean_obj::export! {
@@ -8102,6 +8083,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time_Time_Basic] meta [];
     forward [
+        l_Std_Time_instReprPlainTime_repr___boxed(O, O) -> O; // Std.Time.instReprPlainTime.repr (boxed)
     ];
     aliases [];
     globals [];
@@ -8121,7 +8103,7 @@ lean_obj::export! {
     global l_Std_Time_PlainTime_instHSubOffset__3 = crate::gen_constants::c_l_std_time_plaintime_insthsuboffset_3;
     global l_Std_Time_PlainTime_instHSubOffset__4 = crate::gen_constants::c_l_std_time_plaintime_insthsuboffset_4;
     global l_Std_Time_PlainTime_midnight = crate::gen_constants::c_l_std_time_plaintime_midnight;
-    keep [l_Std_Time_instReprPlainTime_repr, l_Std_Time_instReprPlainTime_repr___boxed, l_Std_Time_instReprPlainTime_repr___redArg, l_Std_Time_instReprPlainTime_repr___redArg___boxed, l_Std_Time_PlainTime_addSeconds, l_Std_Time_PlainTime_addSeconds___boxed, l_Std_Time_PlainTime_subSeconds, l_Std_Time_PlainTime_subSeconds___boxed, l_Std_Time_PlainTime_addMinutes, l_Std_Time_PlainTime_addMinutes___boxed, l_Std_Time_PlainTime_subMinutes, l_Std_Time_PlainTime_subMinutes___boxed, l_Std_Time_PlainTime_addHours, l_Std_Time_PlainTime_addHours___boxed, l_Std_Time_PlainTime_subHours, l_Std_Time_PlainTime_subHours___boxed, l_Std_Time_PlainTime_addNanoseconds, l_Std_Time_PlainTime_addNanoseconds___boxed, l_Std_Time_PlainTime_subNanoseconds, l_Std_Time_PlainTime_subNanoseconds___boxed, l_Std_Time_PlainTime_addMilliseconds, l_Std_Time_PlainTime_addMilliseconds___boxed, l_Std_Time_PlainTime_subMilliseconds, l_Std_Time_PlainTime_subMilliseconds___boxed, l_Std_Time_instOrdPlainTime___lam__0, l_Std_Time_instOrdPlainTime___lam__0___boxed, l_Std_Time_instOrdPlainTime___lam__1, l_Std_Time_instOrdPlainTime___lam__1___boxed, l_Std_Time_instOrdPlainTime___lam__2, l_Std_Time_instOrdPlainTime___lam__2___boxed, l_Std_Time_instOrdPlainTime___lam__3, l_Std_Time_instOrdPlainTime___lam__3___boxed];
+    keep [l_Std_Time_PlainTime_addSeconds, l_Std_Time_PlainTime_addSeconds___boxed, l_Std_Time_PlainTime_subSeconds, l_Std_Time_PlainTime_subSeconds___boxed, l_Std_Time_PlainTime_addMinutes, l_Std_Time_PlainTime_addMinutes___boxed, l_Std_Time_PlainTime_subMinutes, l_Std_Time_PlainTime_subMinutes___boxed, l_Std_Time_PlainTime_addHours, l_Std_Time_PlainTime_addHours___boxed, l_Std_Time_PlainTime_subHours, l_Std_Time_PlainTime_subHours___boxed, l_Std_Time_PlainTime_addNanoseconds, l_Std_Time_PlainTime_addNanoseconds___boxed, l_Std_Time_PlainTime_subNanoseconds, l_Std_Time_PlainTime_subNanoseconds___boxed, l_Std_Time_PlainTime_addMilliseconds, l_Std_Time_PlainTime_addMilliseconds___boxed, l_Std_Time_PlainTime_subMilliseconds, l_Std_Time_PlainTime_subMilliseconds___boxed, l_Std_Time_instOrdPlainTime___lam__0, l_Std_Time_instOrdPlainTime___lam__0___boxed, l_Std_Time_instOrdPlainTime___lam__1, l_Std_Time_instOrdPlainTime___lam__1___boxed, l_Std_Time_instOrdPlainTime___lam__2, l_Std_Time_instOrdPlainTime___lam__2___boxed, l_Std_Time_instOrdPlainTime___lam__3, l_Std_Time_instOrdPlainTime___lam__3___boxed];
 }
 
 lean_obj::export! {
@@ -8379,6 +8361,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time_Zoned_Database_Basic] meta [];
     forward [
+        l_Std_Time_Database_TZdb_instBEqTZSpec_beq___boxed(O, O) -> O; // Std.Time.Database.TZdb.instBEqTZSpec.beq (boxed)
+        l_Std_Time_Database_TZdb_instReprTZSpec_repr___boxed(O, O) -> O; // Std.Time.Database.TZdb.instReprTZSpec.repr (boxed)
     ];
     aliases [];
     globals [];
@@ -8388,7 +8372,7 @@ lean_obj::export! {
     global l_Std_Time_Database_TZdb_instReprTZSpec = crate::derived::std_time_database_tzdb_inst_repr_tzspec;
     global l_Std_Time_Database_TZdb_default = crate::gen_constants::c_l_std_time_database_tzdb_default;
     global l_Std_Time_Database_TZdb_inst = crate::gen_constants::c_l_std_time_database_tzdb_inst;
-    keep [l_Std_Time_Database_TZdb_instBEqTZSpec_beq, l_Std_Time_Database_TZdb_instBEqTZSpec_beq___boxed, l_Std_Time_Database_TZdb_instReprTZSpec_repr, l_Std_Time_Database_TZdb_instReprTZSpec_repr___boxed, l_Std_Time_Database_TZdb_getLocalZoneRules, l_Std_Time_Database_TZdb_getLocalZoneRules___boxed, l_Std_Time_Database_TZdb_getZoneRules, l_Std_Time_Database_TZdb_getZoneRules___boxed];
+    keep [l_Std_Time_Database_TZdb_getLocalZoneRules, l_Std_Time_Database_TZdb_getLocalZoneRules___boxed, l_Std_Time_Database_TZdb_getZoneRules, l_Std_Time_Database_TZdb_getZoneRules___boxed];
 }
 
 lean_obj::export! {
@@ -8407,31 +8391,23 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Std_Internal_Parsec, runtime_initialize_Init_Data_ByteArray_Extra] meta [];
     forward [
+        l_Std_Time_TimeZone_TZif_instReprHeader_repr___boxed(O, O) -> O; // Std.Time.TimeZone.TZif.instReprHeader.repr (boxed)
+        l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr___boxed(O, O) -> O; // Std.Time.TimeZone.TZif.instReprLeapSecond.repr (boxed)
+        l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___boxed(O, O) -> O; // Std.Time.TimeZone.TZif.instReprLocalTimeType.repr (boxed)
+        l_Std_Time_TimeZone_TZif_instReprTZifV1_repr___boxed(O, O) -> O; // Std.Time.TimeZone.TZif.instReprTZifV1.repr (boxed)
+        l_Std_Time_TimeZone_TZif_instReprTZifV2_repr___boxed(O, O) -> O; // Std.Time.TimeZone.TZif.instReprTZifV2.repr (boxed)
+        l_Std_Time_TimeZone_TZif_instReprTZif_repr___boxed(O, O) -> O; // Std.Time.TimeZone.TZif.instReprTZif.repr (boxed)
     ];
-    aliases [];
-    globals [];
+    aliases [l_Std_Time_TimeZone_TZif_instInhabitedHeader, l_Std_Time_TimeZone_TZif_instInhabitedHeader_default, l_Std_Time_TimeZone_TZif_instInhabitedTZif, l_Std_Time_TimeZone_TZif_instInhabitedTZifV1, l_Std_Time_TimeZone_TZif_instInhabitedTZifV1_default, l_Std_Time_TimeZone_TZif_instInhabitedTZifV2, l_Std_Time_TimeZone_TZif_instInhabitedTZifV2_default, l_Std_Time_TimeZone_TZif_instInhabitedTZif_default];
+    globals [l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond, l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond_default, l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType, l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType_default];
     scalar_globals [];
-    init_steps runtime [constant l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType_default "Std.Time.TimeZone.TZif.instInhabitedLocalTimeType.default", constant l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType "Std.Time.TimeZone.TZif.instInhabitedLocalTimeType", constant l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond_default "Std.Time.TimeZone.TZif.instInhabitedLeapSecond.default", constant l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond "Std.Time.TimeZone.TZif.instInhabitedLeapSecond", constant l_panic___at___00__private_Std_Time_Zoned_Database_TzIf_0__Std_Time_TimeZone_TZif_toUInt32_spec__0___boxed__const__1 "panic._at_._private.Std.Time.Zoned.Database.TzIf.0.Std.Time.TimeZone.TZif.toUInt32.spec_0._boxed_const_1" box u32 0] meta [];
-    global l_Std_Time_TimeZone_TZif_instInhabitedHeader_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_header_default;
-    global l_Std_Time_TimeZone_TZif_instInhabitedHeader = crate::derived::std_time_time_zone_tzif_inst_inhabited_header;
     global l_Std_Time_TimeZone_TZif_instReprHeader = crate::derived::std_time_time_zone_tzif_inst_repr_header;
-    global l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_leap_second_default;
-    global l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond = crate::derived::std_time_time_zone_tzif_inst_inhabited_leap_second;
     global l_Std_Time_TimeZone_TZif_instReprLeapSecond = crate::derived::std_time_time_zone_tzif_inst_repr_leap_second;
-    global l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_local_time_type_default;
-    global l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType = crate::derived::std_time_time_zone_tzif_inst_inhabited_local_time_type;
     global l_Std_Time_TimeZone_TZif_instReprLocalTimeType = crate::derived::std_time_time_zone_tzif_inst_repr_local_time_type;
-    global l_Std_Time_TimeZone_TZif_instInhabitedTZif_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_default;
-    global l_Std_Time_TimeZone_TZif_instInhabitedTZif = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif;
     global l_Std_Time_TimeZone_TZif_instReprTZif = crate::derived::std_time_time_zone_tzif_inst_repr_tzif;
-    global l_Std_Time_TimeZone_TZif_instInhabitedTZifV1_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_v1_default;
-    global l_Std_Time_TimeZone_TZif_instInhabitedTZifV1 = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_v1;
     global l_Std_Time_TimeZone_TZif_instReprTZifV1 = crate::derived::std_time_time_zone_tzif_inst_repr_tzif_v1;
-    global l_Std_Time_TimeZone_TZif_instInhabitedTZifV2_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_v2_default;
-    global l_Std_Time_TimeZone_TZif_instInhabitedTZifV2 = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_v2;
     global l_Std_Time_TimeZone_TZif_instReprTZifV2 = crate::derived::std_time_time_zone_tzif_inst_repr_tzif_v2;
     global l_panic___at___00__private_Std_Time_Zoned_Database_TzIf_0__Std_Time_TimeZone_TZif_toUInt32_spec__0___boxed__const__1 = crate::gen_constants::c_l_panic_at_00_private_std_time_zoned_database_tzif_0_std_time_timezone_tzif_touint32_spec_0_boxed_const_1;
-    keep [l_Std_Time_TimeZone_TZif_instReprHeader_repr, l_Std_Time_TimeZone_TZif_instReprHeader_repr___boxed, l_Std_Time_TimeZone_TZif_instReprHeader_repr___redArg, l_Std_Time_TimeZone_TZif_instReprHeader_repr___redArg___boxed, l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr, l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr___boxed, l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr___redArg, l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr, l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___boxed, l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___redArg, l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___redArg___boxed, l_Std_Time_TimeZone_TZif_instReprTZif_repr, l_Std_Time_TimeZone_TZif_instReprTZif_repr___boxed, l_Std_Time_TimeZone_TZif_instReprTZif_repr___redArg, l_Std_Time_TimeZone_TZif_instReprTZifV1_repr, l_Std_Time_TimeZone_TZif_instReprTZifV1_repr___boxed, l_Std_Time_TimeZone_TZif_instReprTZifV1_repr___redArg, l_Std_Time_TimeZone_TZif_instReprTZifV2_repr, l_Std_Time_TimeZone_TZif_instReprTZifV2_repr___boxed, l_Std_Time_TimeZone_TZif_instReprTZifV2_repr___redArg];
 }
 
 lean_obj::export! {
@@ -8469,6 +8445,10 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time_Date_Unit_Month, runtime_initialize_Std_Time_Date_Unit_Week, runtime_initialize_Std_Time_Date_Unit_Weekday, runtime_initialize_Std_Time_Zoned_TimeZone] meta [];
     forward [
+        l_Std_Time_TimeZone_instReprDaylightSavingRule_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprDaylightSavingRule.repr (boxed)
+        l_Std_Time_TimeZone_instReprRecurringRule_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprRecurringRule.repr (boxed)
+        l_Std_Time_TimeZone_instReprTransitionRule_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprTransitionRule.repr (boxed)
+        l_Std_Time_TimeZone_instReprTransitionSpec_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprTransitionSpec.repr (boxed)
     ];
     aliases [];
     globals [];
@@ -8478,7 +8458,7 @@ lean_obj::export! {
     global l_Std_Time_TimeZone_instReprRecurringRule = crate::derived::std_time_time_zone_inst_repr_recurring_rule;
     global l_Std_Time_TimeZone_instReprTransitionRule = crate::derived::std_time_time_zone_inst_repr_transition_rule;
     global l_Std_Time_TimeZone_instReprTransitionSpec = crate::derived::std_time_time_zone_inst_repr_transition_spec;
-    keep [l_Std_Time_TimeZone_instReprDaylightSavingRule_repr, l_Std_Time_TimeZone_instReprDaylightSavingRule_repr___boxed, l_Std_Time_TimeZone_instReprDaylightSavingRule_repr___redArg, l_Std_Time_TimeZone_instReprRecurringRule_repr, l_Std_Time_TimeZone_instReprRecurringRule_repr___boxed, l_Std_Time_TimeZone_instReprRecurringRule_repr___redArg, l_Std_Time_TimeZone_instReprTransitionRule_repr, l_Std_Time_TimeZone_instReprTransitionRule_repr___boxed, l_Std_Time_TimeZone_instReprTransitionRule_repr___redArg, l_Std_Time_TimeZone_instReprTransitionSpec_repr, l_Std_Time_TimeZone_instReprTransitionSpec_repr___boxed, l_Std_Time_TimeZone_TransitionSpec_toEpochDay];
+    keep [l_Std_Time_TimeZone_TransitionSpec_toEpochDay];
 }
 
 lean_obj::export! {
@@ -8490,6 +8470,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time_Time, runtime_initialize_Std_Time_DateTime_Timestamp] meta [];
     forward [
+        l_Std_Time_instReprTimeZone_repr___boxed(O, O) -> O; // Std.Time.instReprTimeZone.repr (boxed)
     ];
     aliases [];
     globals [];
@@ -8504,7 +8485,7 @@ lean_obj::export! {
     global l_Std_Time_TimeZone_instOrdOffset = crate::gen_constants::c_l_std_time_timezone_instordoffset;
     global l_Std_Time_TimeZone_Offset_zero = crate::gen_constants::c_l_std_time_timezone_offset_zero;
     global l_Std_Time_TimeZone_UTC = crate::gen_constants::c_l_std_time_timezone_utc;
-    keep [l_Std_Time_instDecidableEqTimeZone_decEq, l_Std_Time_instDecidableEqTimeZone_decEq___boxed, l_Std_Time_instReprTimeZone_repr, l_Std_Time_instReprTimeZone_repr___boxed, l_Std_Time_instReprTimeZone_repr___redArg, l_Std_Time_TimeZone_instDecidableEqOffset_decEq, l_Std_Time_TimeZone_instDecidableEqOffset_decEq___boxed, l_Std_Time_TimeZone_instReprOffset_repr, l_Std_Time_TimeZone_instReprOffset_repr___boxed, l_Std_Time_TimeZone_instReprOffset_repr___redArg, l_Std_Time_TimeZone_instReprOffset_repr___redArg___boxed, l_Std_Time_TimeZone_instOrdOffset___lam__0, l_Std_Time_TimeZone_instOrdOffset___lam__0___boxed, l_Std_Time_TimeZone_Offset_toIsoString, l_Std_Time_TimeZone_Offset_toIsoString___boxed];
+    keep [l_Std_Time_TimeZone_instDecidableEqOffset_decEq, l_Std_Time_TimeZone_instDecidableEqOffset_decEq___boxed, l_Std_Time_TimeZone_instReprOffset_repr, l_Std_Time_TimeZone_instReprOffset_repr___boxed, l_Std_Time_TimeZone_instReprOffset_repr___redArg, l_Std_Time_TimeZone_instReprOffset_repr___redArg___boxed, l_Std_Time_TimeZone_instOrdOffset___lam__0, l_Std_Time_TimeZone_instOrdOffset___lam__0___boxed, l_Std_Time_TimeZone_Offset_toIsoString, l_Std_Time_TimeZone_Offset_toIsoString___boxed];
 }
 
 lean_obj::export! {
@@ -8516,18 +8497,18 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time_Zoned_TimeZone, runtime_initialize_Std_Time_Zoned_RecurringRule] meta [];
     forward [
+        l_Std_Time_TimeZone_instReprLocalTimeType_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprLocalTimeType.repr (boxed)
+        l_Std_Time_TimeZone_instReprStdWall_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprStdWall.repr (boxed)
+        l_Std_Time_TimeZone_instReprTransition_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprTransition.repr (boxed)
+        l_Std_Time_TimeZone_instReprUTLocal_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprUTLocal.repr (boxed)
+        l_Std_Time_TimeZone_instReprZoneRules_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprZoneRules.repr (boxed)
     ];
     aliases [];
     globals [];
-    scalar_globals [];
-    init_steps runtime [constant l_Std_Time_TimeZone_instInhabitedUTLocal_default "Std.Time.TimeZone.instInhabitedUTLocal.default" u8, constant l_Std_Time_TimeZone_instInhabitedUTLocal "Std.Time.TimeZone.instInhabitedUTLocal" u8, constant l_Std_Time_TimeZone_instInhabitedStdWall_default "Std.Time.TimeZone.instInhabitedStdWall.default" u8, constant l_Std_Time_TimeZone_instInhabitedStdWall "Std.Time.TimeZone.instInhabitedStdWall" u8, constant l_Std_Time_TimeZone_instInhabitedLocalTimeType_default "Std.Time.TimeZone.instInhabitedLocalTimeType.default", constant l_Std_Time_TimeZone_instInhabitedLocalTimeType "Std.Time.TimeZone.instInhabitedLocalTimeType", constant l_Std_Time_TimeZone_instInhabitedTransition_default "Std.Time.TimeZone.instInhabitedTransition.default", constant l_Std_Time_TimeZone_instInhabitedTransition "Std.Time.TimeZone.instInhabitedTransition", constant l_Std_Time_TimeZone_instInhabitedZoneRules_default "Std.Time.TimeZone.instInhabitedZoneRules.default", constant l_Std_Time_TimeZone_instInhabitedZoneRules "Std.Time.TimeZone.instInhabitedZoneRules", constant l_Std_Time_TimeZone_ZoneRules_UTC "Std.Time.TimeZone.ZoneRules.UTC"] meta [];
+    scalar_globals [l_Std_Time_TimeZone_instInhabitedStdWall: u8, l_Std_Time_TimeZone_instInhabitedStdWall_default: u8, l_Std_Time_TimeZone_instInhabitedUTLocal: u8, l_Std_Time_TimeZone_instInhabitedUTLocal_default: u8];
     global l_Std_Time_TimeZone_instReprLocalTimeType = crate::derived::std_time_time_zone_inst_repr_local_time_type;
-    global l_Std_Time_TimeZone_instInhabitedStdWall_default: u8 = crate::derived::std_time_time_zone_inst_inhabited_std_wall_default;
-    global l_Std_Time_TimeZone_instInhabitedStdWall: u8 = crate::derived::std_time_time_zone_inst_inhabited_std_wall;
     global l_Std_Time_TimeZone_instReprStdWall = crate::derived::std_time_time_zone_inst_repr_std_wall;
     global l_Std_Time_TimeZone_instReprTransition = crate::derived::std_time_time_zone_inst_repr_transition;
-    global l_Std_Time_TimeZone_instInhabitedUTLocal_default: u8 = crate::derived::std_time_time_zone_inst_inhabited_utlocal_default;
-    global l_Std_Time_TimeZone_instInhabitedUTLocal: u8 = crate::derived::std_time_time_zone_inst_inhabited_utlocal;
     global l_Std_Time_TimeZone_instReprUTLocal = crate::derived::std_time_time_zone_inst_repr_utlocal;
     global l_Std_Time_TimeZone_instReprZoneRules = crate::derived::std_time_time_zone_inst_repr_zone_rules;
     global l_Std_Time_TimeZone_instInhabitedLocalTimeType = crate::gen_constants::c_l_std_time_timezone_instinhabitedlocaltimetype;
@@ -8537,7 +8518,7 @@ lean_obj::export! {
     global l_Std_Time_TimeZone_instInhabitedZoneRules = crate::gen_constants::c_l_std_time_timezone_instinhabitedzonerules;
     global l_Std_Time_TimeZone_instInhabitedZoneRules_default = crate::gen_constants::c_l_std_time_timezone_instinhabitedzonerules_default;
     global l_Std_Time_TimeZone_ZoneRules_UTC = crate::gen_constants::c_l_std_time_timezone_zonerules_utc;
-    keep [l_Std_Time_TimeZone_instReprLocalTimeType_repr, l_Std_Time_TimeZone_instReprLocalTimeType_repr___boxed, l_Std_Time_TimeZone_instReprLocalTimeType_repr___redArg, l_Std_Time_TimeZone_instReprStdWall_repr, l_Std_Time_TimeZone_instReprStdWall_repr___boxed, l_Std_Time_TimeZone_instReprTransition_repr, l_Std_Time_TimeZone_instReprTransition_repr___boxed, l_Std_Time_TimeZone_instReprTransition_repr___redArg, l_Std_Time_TimeZone_instReprUTLocal_repr, l_Std_Time_TimeZone_instReprUTLocal_repr___boxed, l_Std_Time_TimeZone_instReprZoneRules_repr, l_Std_Time_TimeZone_instReprZoneRules_repr___boxed, l_Std_Time_TimeZone_instReprZoneRules_repr___redArg, l___private_Std_Time_Zoned_ZoneRules_0__Std_Time_TimeZone_RecurringRule_transitionUtcSeconds, l___private_Std_Time_Zoned_ZoneRules_0__Std_Time_TimeZone_RecurringRule_transitionUtcSeconds___boxed, l_Std_Time_TimeZone_ZoneRules_fixedOffsetZone];
+    keep [l___private_Std_Time_Zoned_ZoneRules_0__Std_Time_TimeZone_RecurringRule_transitionUtcSeconds, l___private_Std_Time_Zoned_ZoneRules_0__Std_Time_TimeZone_RecurringRule_transitionUtcSeconds___boxed, l_Std_Time_TimeZone_ZoneRules_fixedOffsetZone];
 }
 
 lean_obj::export! {
