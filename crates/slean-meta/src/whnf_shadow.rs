@@ -2167,11 +2167,28 @@ fn shadow_question_on(
             return Outcome::Differ { decode_ns, sample };
         }
         return match res {
-            Ok(b) if b == real => Outcome::Agree {
-                decode_ns,
-                native_ns,
-                names: lean_after.map(|a| a == chk.ctx.arena.ngen.idx),
-            },
+            Ok(b) if b == real => {
+                let names = lean_after.map(|a| a == chk.ctx.arena.ngen.idx);
+                // The first questions whose names differ, with the engine's steps (where it
+                // took names).
+                let name_sample = (samples && names == Some(false) && name_sampled()).then(|| {
+                    let native = chk.ctx.arena.fresh_names;
+                    let lean = lean_after.unwrap_or(0) as i64
+                        - (chk.ctx.arena.ngen.idx as i64 - native as i64);
+                    let head = format!(
+                        "IN {} =?= {} | NAMES Lean {lean} native {native}",
+                        clip(chk.pp(id)),
+                        clip(chk.pp(rid))
+                    );
+                    head + &steps(chk)
+                });
+                Outcome::Agree {
+                    decode_ns,
+                    native_ns,
+                    names,
+                    name_sample,
+                }
+            }
             Ok(b) => {
                 let sample = samples.then(|| {
                     let head = format!(
@@ -2212,6 +2229,7 @@ fn shadow_question_on(
             decode_ns,
             native_ns,
             names: None,
+            name_sample: None,
         },
         Ok(x) => Outcome::Differ {
             decode_ns,
@@ -2259,10 +2277,16 @@ fn record_outcome(class: Class, input: &Expr, obj_ns: u64, outcome: Outcome, kep
                 decode_ns,
                 native_ns,
                 names,
+                name_sample,
             } => {
                 if let Some(exact) = names {
                     s.names_checked += 1;
                     s.names_exact += exact as u64;
+                }
+                if let Some(x) = name_sample
+                    && s.samples.len() < 80
+                {
+                    s.samples.push(format!("NAMES {}: {x}", head_name(input)));
                 }
                 s.agree += 1;
                 s.obj_ns += obj_ns;
@@ -2527,6 +2551,8 @@ enum Outcome {
         native_ns: u64,
         /// Whether the engine's name generator ended where Meta's did (`None`: not compared).
         names: Option<bool>,
+        /// The question and the engine's steps, for the first ones whose names differ.
+        name_sample: Option<String>,
     },
     Differ {
         decode_ns: u64,
@@ -2538,6 +2564,18 @@ enum Outcome {
         sample: Option<String>,
     },
     Skipped,
+}
+
+/// Whether a question whose names differ is shown (the first few per thread).
+fn name_sampled() -> bool {
+    thread_local! {
+        static SHOWN: Cell<u32> = const { Cell::new(0) };
+    }
+    SHOWN.with(|c| {
+        let n = c.get();
+        c.set(n + 1);
+        n < 4
+    })
 }
 
 /// The name of `e`'s head constant, or its kind.
