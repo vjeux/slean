@@ -1433,13 +1433,14 @@ fn delta_candidate<C: ArenaCtx>(
     }
 }
 
-/// `ReducibilityHints.lt a b`
+/// `ReducibilityHints.lt a b` (Lean/Declaration.lean): `a` unfolds first, an abbreviation before
+/// all and the greater height before the smaller.
 fn hints_lt(a: ReducibilityHints, b: ReducibilityHints) -> bool {
     use ReducibilityHints::*;
     match (a, b) {
         (Abbrev, Abbrev) => false,
         (Abbrev, _) => true,
-        (Regular(d1), Regular(d2)) => d1 < d2,
+        (Regular(d1), Regular(d2)) => d1 > d2,
         (Regular(_), Opaque) => true,
         _ => false,
     }
