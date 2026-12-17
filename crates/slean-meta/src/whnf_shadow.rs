@@ -717,12 +717,15 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         induct: NameId,
         i: u32,
     ) -> Option<NameId> {
+        // `mkProjFn`: `getStructureInfo?` (an inductive with one constructor need not be a
+        // structure: `getStructureFields` would panic), then `getProjFn? i`.
         let n = chk.ctx.name_obj(&chk.st, induct);
-        let fields = slean_env::structure::get_structure_fields(chk.ctx.env.clone(), n.clone());
-        let f = fields.iter().nth(i as usize)?.clone();
-        let fi = slean_env::structure::get_field_info_q(chk.ctx.env.clone(), n, f);
-        use lean_types::lean::structure::StructureFieldInfoApi as _;
-        let pf = fi.get()?.proj_fn().clone();
+        let info = slean_env::structure::get_structure_info_q(chk.ctx.env.clone(), n)
+            .get()
+            .cloned()?;
+        let pf = slean_env::structure::get_proj_fn_q(&info, &lean_obj::Nat::small(i as usize))
+            .get()
+            .cloned()?;
         Some(chk.ctx.name_id(&mut chk.st, &pf))
     }
 
@@ -1217,14 +1220,33 @@ impl ReduceCtx for MetaCtx {
             }
         };
         let e1 = beta(chk, v, &args);
-        match smart_unfolding_reduce(chk, e1)? {
-            Some(r) => Ok(Delta::To(r)),
-            None => Ok(Delta::Stop),
+        let Some(r) = smart_unfolding_reduce(chk, e1)? else {
+            return Ok(Delta::Stop);
+        };
+        // `getStructuralRecArgPos?`: the argument the structural recursion recurses on must
+        // reduce to a constructor (`whnfMatcher`, `isConstructorApp`), else no unfolding
+        // (lean4#1081: a `match` may reduce while that argument does not).
+        let cname = chk.ctx.name_obj(&chk.st, c);
+        let Some(pos) = structural_rec_arg_pos(&chk.ctx.env, &cname) else {
+            return Ok(Delta::To(r));
+        };
+        let Some(&rec_arg) = args.get(pos) else {
+            return Ok(Delta::Stop);
+        };
+        use crate::basic::TransparencyMode as T;
+        let t = chk.ctx.transparency;
+        let at_matcher =
+            chk.ctx.at_matcher || matches!(t, T::Reducible | T::Instances | T::Implicit);
+        let w = MetaCtx::with_transparency(chk, t, at_matcher, |chk| chk.whnf(rec_arg))?;
+        if is_constructor_app(chk, w)? {
+            Ok(Delta::To(r))
+        } else {
+            Ok(Delta::Stop)
         }
     }
 
     /// Meta's `proj` setting: `whnfCore` of the structure, or `whnfAtMostI` (`whnf` at
-    /// `instances` transparency when the current one is `default` or `all`).
+    /// `instances` transparency when the current one is `default`, `all` or `implicit`).
     fn proj_struct(
         chk: &mut slean_kernel::Checker<'_, Self>,
         x: ExprId,
@@ -1234,7 +1256,7 @@ impl ReduceCtx for MetaCtx {
             ProjMode::Whnf | ProjMode::No => Ok(None),
             ProjMode::WhnfCore => chk.whnf_core(x, false, false).map(Some),
             ProjMode::AtMostInstances => {
-                if matches!(chk.ctx.transparency, T::All | T::Default) {
+                if matches!(chk.ctx.transparency, T::All | T::Default | T::Implicit) {
                     let m = chk.ctx.at_matcher;
                     MetaCtx::with_transparency(chk, T::Instances, m, |chk| chk.whnf(x)).map(Some)
                 } else {
@@ -2109,6 +2131,97 @@ fn reduce_matcher_core(
     Ok(Matched::Stuck(r))
 }
 
+/// `getStructuralRecArgPos? c` (`eqnInfoExt.find? env c`'s `recArgPos`, Lean's
+/// `getStructuralRecArgPosImp?`): the extension, which another crate's glue defines, found by
+/// its name once per thread.
+fn structural_rec_arg_pos(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    c: &Name,
+) -> Option<usize> {
+    use lean_types::lean::elab::pre_definition::structural::eqns::EqnInfoApi as _;
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    thread_local! {
+        static EXT: RefCell<Option<Option<Obj>>> = const { RefCell::new(None) };
+    }
+    let ext = EXT.with(|x| {
+        x.borrow_mut()
+            .get_or_insert_with(|| {
+                let n = Name::str(
+                    Name::str(
+                        Name::str(
+                            Name::str(Name::anonymous(), lean_obj::LString::new("Lean")),
+                            lean_obj::LString::new("Elab"),
+                        ),
+                        lean_obj::LString::new("Structural"),
+                    ),
+                    lean_obj::LString::new("eqnInfoExt"),
+                );
+                slean_env::module_data::persistent_env_extension_named(&n)
+                    .map(lean_obj::Value::into_obj)
+            })
+            .clone()
+    })?;
+    let ext: lean_types::lean::env_extension::MapDeclarationExtension<Obj> =
+        lean_obj::Value::from_obj(ext);
+    use lean_types::lean::env_extension::MapDeclarationExtensionApi as _;
+    let mode = ext
+        .to_persistent_env_extension()
+        .to_env_extension()
+        .async_mode()
+        .clone();
+    slean_env::env_extension::map_find_with(
+        &ext,
+        env,
+        c,
+        &mode,
+        lean_types::lean::environment::OLeanLevel::from_repr(0),
+        |v| {
+            v.map(|info| {
+                <lean_types::lean::elab::pre_definition::structural::eqns::EqnInfo as Value>::cast_ref(info)
+                    .rec_arg_pos()
+                    .to_small()
+                    .unwrap_or(usize::MAX)
+            })
+        },
+    )
+}
+
+/// `isConstructorApp e` (`isConstructorAppCore? (← litToCtor e)`): a constructor applied to its
+/// parameters and fields, or a `Nat` literal; a literal `litToCtor` turns into a constructor
+/// otherwise (`Int`, `Fin`, bit vectors, ...) is declined.
+fn is_constructor_app(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    e: ExprId,
+) -> slean_kernel::R<bool> {
+    let mut args = Vec::new();
+    let h = chk.st.app_spine(e, &mut args);
+    match chk.st.expr_view(h) {
+        TExprView::NatSmall(_) | TExprView::NatBig(_) => Ok(args.is_empty()),
+        TExprView::Str(_) => slean_meta_arena::decline("isConstructorApp: a string literal"),
+        TExprView::Const(c, _) => {
+            if let Some(info) = chk.find_or_load_const(c)
+                && let slean_term::decl::ConstantInfo::Ctor(cv) = &*info
+            {
+                return Ok(cv.num_params as usize + cv.num_fields as usize == args.len());
+            }
+            use slean_meta_arena::ArenaCtx as _;
+            for lit in [
+                "OfNat.ofNat",
+                "Neg.neg",
+                "Int.negSucc",
+                "BitVec.ofNat",
+                "Char.ofNat",
+            ] {
+                if c == MetaCtx::static_name(chk, lit) {
+                    return slean_meta_arena::decline("isConstructorApp: a literal (litToCtor)");
+                }
+            }
+            Ok(false)
+        }
+        _ => Ok(false),
+    }
+}
+
 /// A matcher's value (at its universe levels) with its alternatives' variables in place:
 /// `fun params motive discrs => body[alts := alts]`, the alternatives being placeholder variables
 /// ([`PLACEHOLDER_FVAR`]) that live as long as the overlay. `whnf` of it applied to a prefix
@@ -2364,17 +2477,12 @@ thread_local! {
     static NATIVE_READS: Cell<u8> = const { Cell::new(0) };
 }
 
-/// Whether Meta's own engine must answer: a trace of `isDefEq` or diagnostics are on (the native
-/// engine has neither).
+/// Whether Meta's own engine must answer: a trace option or diagnostics are on (`Options.hasTrace`:
+/// the native engine writes no trace, of `isDefEq` or of what it runs, a type class search by
+/// `synthPending` among them).
 fn obj_only(m: &MetaM<'_>) -> bool {
-    thread_local! {
-        static CLS: Name = Name::str(
-            Name::str(Name::anonymous(), lean_obj::LString::new("Meta")),
-            lean_obj::LString::new("isDefEq"),
-        );
-    }
     use lean_types::lean::meta::basic::ContextApi as _;
-    CLS.with(|cls| slean_core::rt::trace::is_tracing_enabled_for(m.inner(), cls))
+    m.inner().options().has_trace()
         || m.inner().is_diagnostics_enabled()
         // `trackZetaDelta`: a `let` variable unfolded is recorded in Meta's state.
         || m.context().track_zeta_delta()
@@ -2849,8 +2957,13 @@ fn shadow_at(
     } else {
         m.context().can_unfold_q().get().is_some()
     });
+    // A promoted question is counted and reported only when asked (`defeq-native-stats`): a
+    // promoted run writes nothing of its own on standard error.
+    let quiet = matches!(want, Want::Native(_)) && !native_stats_on();
     if custom {
-        with_stats(|s| s[class as usize].skipped_custom += 1);
+        if !quiet {
+            with_stats(|s| s[class as usize].skipped_custom += 1);
+        }
         return None;
     }
     let kenv = m.inner().with_state(|s| {
@@ -2870,8 +2983,10 @@ fn shadow_at(
         // The engine's cache keys are Meta's only if its configuration is Meta's.
         use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
         use slean_meta_arena::ArenaCtx as _;
-        let (native, lean) = (ctx.config().lean_key(), m.context().keyed_config().key());
-        if native != lean {
+        // `canUnfoldPredicateConfig` (bit 23) is the context's `at_matcher`.
+        let native = ctx.config().lean_key() | (ctx.at_matcher as u64) << 23;
+        let lean = m.context().keyed_config().key();
+        if native != lean && !quiet {
             with_stats(|s| {
                 let s = &mut s[class as usize];
                 if s.key_mismatch == 0 {
@@ -2998,6 +3113,7 @@ fn shadow_at(
             });
             (Outcome::Skipped, Some(promotion))
         }
+        _ if quiet => return None,
         o => (o, None),
     };
     record_outcome(class, input, obj_ns, outcome, was_kept);

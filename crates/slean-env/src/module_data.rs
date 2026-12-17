@@ -35,6 +35,18 @@ pub(crate) fn persistent_env_extensions() -> LArray<Ext> {
     .get()
 }
 
+/// The persistent environment extension registered under `name` (`persistentEnvExtensionsRef`):
+/// for a crate that reads an extension another crate's glue defines.
+pub fn persistent_env_extension_named(name: &Name) -> Option<Ext> {
+    persistent_env_extensions()
+        .iter()
+        .find(|e| {
+            use lean_types::lean::environment::PersistentEnvExtensionApi as _;
+            lean_calls::init::prelude::name_beq(e.name(), name)
+        })
+        .cloned()
+}
+
 /// `OLeanLevel.adjustFileName base level`.
 pub fn adjust_file_name(base: FilePath, level: OLeanLevel) -> FilePath {
     match level {
