@@ -2414,8 +2414,9 @@ struct Dec {
     /// The free variables' declarations by index (`None`: not decoded, as for a variable only a
     /// metavariable's local context names).
     fvar_decls: Vec<Option<LocalDecl>>,
-    /// The declaration object each free variable had where it was first seen (kept): another
-    /// variable of the same name has another one ([`Dec::fvar_ordinal`]).
+    /// The declaration object each of [`Dec::fvar_decls`] was decoded from (kept): a variable's
+    /// declaration can change under the same id (`changeLocalDecl`), and a name can name another
+    /// variable later (pretty printing's `_pp_uniq` names): [`Dec::collect`] reads the question's.
     fvar_decl_objs: Vec<Option<Obj>>,
     /// The decoded metavariables (universe metavariables) by name: their ids in Meta.
     mvar_ids: FxHashMap<NameId, lean_types::lean::expr::MVarId>,
@@ -2517,19 +2518,10 @@ impl Dec {
             match st.expr_view(e) {
                 TExprView::MVar(n) => self.register_mvar(st, e, n, &mut stack)?,
                 TExprView::FVar(FVarId(k)) if k & FOREIGN_FVAR != 0 => {
-                    // Its declaration (decoded once), whose metavariables the question reads too.
+                    // Its declaration in the question's local context (decoded again when that
+                    // is another object), whose metavariables the question reads too.
                     let k = (k & !FOREIGN_FVAR) as usize;
-                    let d = match self.fvar_decls.get(k).copied().flatten() {
-                        Some(d) => d,
-                        None => {
-                            let d = self.fvar_decl(st, k)?;
-                            if self.fvar_decls.len() <= k {
-                                self.fvar_decls.resize(k + 1, None);
-                            }
-                            self.fvar_decls[k] = Some(d);
-                            d
-                        }
-                    };
+                    let d = self.fvar_decl(st, k)?;
                     stack.push(d.ty);
                     stack.extend(d.value);
                 }
@@ -2651,7 +2643,7 @@ impl Dec {
             .flatten()
             .map(|d| match d.view() {
                 LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
-                    self.fvar_ordinal(st, fvar_id.as_obj(), Some(d.as_obj()))
+                    self.fvar_ordinal(st, fvar_id.as_obj())
                 }
                 LocalDeclView::_Phantom(..) => unreachable!(),
             })
@@ -2879,41 +2871,24 @@ impl Dec {
 
     /// The number of free variable `fv`, registered when new (without a declaration: for a
     /// variable a metavariable's local context names).
-    fn fvar_ordinal(&mut self, st: &mut Local<'_>, fv: &Obj, decl: Option<&Obj>) -> u32 {
+    fn fvar_ordinal(&mut self, st: &mut Local<'_>, fv: &Obj) -> u32 {
         if let Some(&k) = self.fvars.get(&fv.addr()) {
             return k;
         }
         // One free variable may be several objects (an `FVarId` built again from its name): it
-        // is the same variable when its name is and its declaration the same object. A name
-        // can name another variable later (pretty printing's `_pp_uniq` names, a cache's own
-        // name generator): that one gets a number of its own. The object is kept: it is
-        // recorded by address.
+        // is the same variable when its name is, as `LocalContext.isSubPrefixOf` compares
+        // them. The object is kept: it is recorded by address.
         self.roots.push(fv.clone());
         let n = self.name(st, fv);
-        let known = self.fvar_names.get(&n).copied().filter(|&k| {
-            match (
-                self.fvar_decl_objs.get(k as usize).and_then(|o| o.as_ref()),
-                decl,
-            ) {
-                (Some(o), Some(d)) => o.ptr_eq(d),
-                _ => true,
-            }
-        });
-        let k = match known {
-            Some(k) => k,
+        let k = match self.fvar_names.get(&n) {
+            Some(&k) => k,
             None => {
                 let k = self.fvar_objs.len() as u32;
                 self.fvar_objs.push(fv.clone());
-                self.fvar_decl_objs.push(None);
                 self.fvar_names.insert(n, k);
                 k
             }
         };
-        if let Some(d) = decl
-            && self.fvar_decl_objs[k as usize].is_none()
-        {
-            self.fvar_decl_objs[k as usize] = Some(d.clone());
-        }
         self.fvars.insert(fv.addr(), k);
         k
     }
@@ -2925,22 +2900,47 @@ impl Dec {
         }
         self.roots.push(fv.clone());
         let n = self.name(st, fv);
-        let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(fv);
-        let d = self.lctx.fvar_id_to_decl().find(id).cloned();
-        if d.is_none() && !self.fvar_names.contains_key(&n) {
-            return None;
+        if !self.fvar_names.contains_key(&n) {
+            let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(fv);
+            self.lctx.fvar_id_to_decl().find(id)?;
         }
-        Some(self.fvar_ordinal(st, fv, d.as_ref().map(|d| d.as_obj())))
+        Some(self.fvar_ordinal(st, fv))
     }
 
-    /// The declaration of free variable `k`, decoded from the local context (`None` when it
-    /// lacks the variable).
+    /// The declaration of free variable `k` in the question's local context: decoded when it is
+    /// another object than the one decoded before; the one decoded before when the context
+    /// lacks the variable (`None` when there is none).
     fn fvar_decl(&mut self, st: &mut Local<'_>, k: usize) -> Option<LocalDecl> {
         let fv = self.fvar_objs.get(k)?.clone();
         let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(&fv);
-        let d = self.lctx.fvar_id_to_decl().find(id)?.clone();
+        if self.fvar_decls.len() <= k {
+            self.fvar_decls.resize(k + 1, None);
+        }
+        if self.fvar_decl_objs.len() <= k {
+            self.fvar_decl_objs.resize(k + 1, None);
+        }
+        let Some(d) = self.lctx.fvar_id_to_decl().find(id).cloned() else {
+            return self.fvar_decls[k];
+        };
+        if let (Some(old), Some(o)) = (self.fvar_decls[k], &self.fvar_decl_objs[k])
+            && o.ptr_eq(d.as_obj())
+        {
+            return Some(old);
+        }
         // Kept: its user name is recorded by address.
         self.roots.push(d.as_obj().clone());
+        let decl = self.decode_local_decl(st, &d)?;
+        self.fvar_decls[k] = Some(decl);
+        self.fvar_decl_objs[k] = Some(d.as_obj().clone());
+        Some(decl)
+    }
+
+    /// The local declaration `d`, decoded.
+    fn decode_local_decl(
+        &mut self,
+        st: &mut Local<'_>,
+        d: &lean_types::lean::local_context::LocalDecl,
+    ) -> Option<LocalDecl> {
         Some(match d.view() {
             LocalDeclView::Cdecl {
                 user_name,
