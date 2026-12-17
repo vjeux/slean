@@ -2024,6 +2024,10 @@ pub fn is_def_eq(
         Class::DefEq
     };
     if native_def_eq_on() && !obj_only(m) {
+        // `isDefEqQuick`'s `t == s` on the same object: true, with no effect.
+        if t.as_obj().addr() == s.as_obj().addr() {
+            return Ok(true);
+        }
         let p = shadow_at(
             m,
             class,
@@ -2043,9 +2047,10 @@ pub fn is_def_eq(
             Some(Promotion::Stuck) => return crate::basic_misc::throw_is_def_eq_stuck(),
             Some(Promotion::Fallback(_)) | None => {}
         }
-        if !defeq_enabled() {
-            return f(m, t, s);
-        }
+    }
+    // Meta answers; the shadow compares only when asked.
+    if !defeq_enabled() {
+        return f(m, t, s);
     }
     let before = mvars.then(|| m.mctx());
     let ngen = current_ngen(m);
