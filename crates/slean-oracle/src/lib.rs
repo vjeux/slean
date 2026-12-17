@@ -18,6 +18,7 @@ pub mod cache;
 pub mod corpora;
 pub mod corpus;
 pub mod deferred;
+pub mod diff_shim;
 pub mod edits;
 pub mod export;
 pub mod fetch;

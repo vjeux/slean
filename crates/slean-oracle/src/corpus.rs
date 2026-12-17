@@ -886,6 +886,9 @@ pub struct ScriptSide {
     pub bin: PathBuf,
     /// Tools supplied for the tests, next on `PATH` (see [`crate::tools`]).
     pub tools_bin: PathBuf,
+    /// On slean's side, a directory before [`ScriptSide::tools_bin`] holding the `diff` that
+    /// compares Lean's test outputs by spec 040 FR45 and spec 001 DEC-9 ([`crate::diff_shim`]).
+    pub shim_bin: Option<PathBuf>,
     /// Identity of the side (reference toolchain, or slean binary and reference toolchain).
     pub id: H,
     pub is_slean: bool,
@@ -1418,6 +1421,9 @@ fn script_key(
         k.str(addr).str(name);
     }
     // The supplied tools are part of the environment.
+    if side.shim_bin.is_some() {
+        k.str("diff-shim").u64(crate::diff_shim::VERSION);
+    }
     for tool in ["python3", "curl"] {
         let p = side.tools_bin.join(tool);
         k.str(tool).str(
@@ -1542,6 +1548,10 @@ fn run_script_once(
     // The side's toolchain first, then the supplied tools, then elan (some tests need it), then
     // the oracle's PATH.
     let mut path = std::ffi::OsString::from(&side.bin);
+    if let Some(shim) = &side.shim_bin {
+        path.push(":");
+        path.push(shim);
+    }
     path.push(":");
     path.push(&side.tools_bin);
     let elan_bin = toolchain::elan_home().join("bin");
