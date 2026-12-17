@@ -1269,7 +1269,7 @@ pub(crate) fn step_log_pop() {
     STEP_LAST.with(|l| *l.borrow_mut() = f);
 }
 
-fn step_log_take() -> Vec<String> {
+pub(crate) fn step_log_take() -> Vec<String> {
     STEP_LAST.with(|l| std::mem::take(&mut *l.borrow_mut()))
 }
 

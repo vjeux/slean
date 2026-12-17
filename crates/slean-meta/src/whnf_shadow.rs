@@ -1779,7 +1779,15 @@ pub fn is_def_eq(
     let caches = synth_shadow::LeanCaches::capture(m);
     let (ti, si) = (t.clone(), s.clone());
     let t0 = std::time::Instant::now();
+    // LOCAL debugging: Lean's name sites in the step log (`PELAB_SYNTH_DEBUG_STEPS`).
+    let steps_on = synth_shadow::step_log_on();
+    if steps_on {
+        synth_shadow::step_log_push();
+    }
     let r = f(m, t, s);
+    if steps_on {
+        synth_shadow::step_log_pop();
+    }
     let obj_ns = t0.elapsed().as_nanos() as u64;
     // Where Meta's name generator ended: the engine's names are exact when it ends there too.
     let ngen_after = current_ngen(m).1;
@@ -2316,7 +2324,13 @@ fn shadow_question_on(
                         clip(chk.pp(id)),
                         clip(chk.pp(rid))
                     );
-                    head + &steps(chk)
+                    let lean_steps = synth_shadow::step_log_take();
+                    let lean_steps = if lean_steps.is_empty() {
+                        String::new()
+                    } else {
+                        format!("\n    LEAN STEPS:\n      {}", lean_steps.join("\n      "))
+                    };
+                    head + &steps(chk) + &lean_steps
                 });
                 Outcome::Agree {
                     decode_ns,
