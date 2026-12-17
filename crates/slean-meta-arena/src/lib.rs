@@ -376,12 +376,12 @@ pub struct MCtx {
     pub ngen: NameGen,
     /// `mvarCounter`, restored with a snapshot (a `MetavarContext` field).
     pub mvar_counter: u64,
-    /// The `getFunInfoNArgs` keys (transparency, function, arguments) this question computed:
-    /// Meta's cache holds them afterwards (it outlives rollbacks and snapshots).
-    pub(crate) fun_info_done: FxHashSet<(Transparency, ExprId, u32)>,
-    /// The terms whose `inferType` this question computed (no metavariable in the term nor in
-    /// its type): Meta's cache (`checkInferTypeCache`) holds them afterwards.
-    pub(crate) infer_done: FxHashSet<ExprId>,
+    /// The question's `getFunInfoNArgs` results (transparency, function, arguments): they outlive
+    /// rollbacks and snapshots.
+    pub(crate) fun_info_done: FxHashMap<funinfo::FunInfoKey, std::rc::Rc<[funinfo::ParamInfo]>>,
+    /// The question's `inferType` results for terms without metavariables (none in the type
+    /// either).
+    pub(crate) infer_done: FxHashMap<ExprId, ExprId>,
     /// `Meta.Cache.defEqPerm` (the pair ordered by id, and the configuration key): it outlives
     /// rollbacks and snapshots, and every `isDefEq` empties it (`resetDefEqPermCaches`).
     pub(crate) def_eq_perm: FxHashMap<(ExprId, ExprId, u64), bool>,

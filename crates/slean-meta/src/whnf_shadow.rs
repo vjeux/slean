@@ -126,10 +126,6 @@ struct Stats {
     declines: Option<FxHashMap<String, u64>>,
     /// Questions run on the arena kept from an earlier one ([`Persist`]).
     kept: u64,
-    /// Agreeing questions whose names were compared, and those where the engine's name
-    /// generator ended where Meta's did.
-    names_checked: u64,
-    names_exact: u64,
     /// Questions continuing the previous one's session ([`GlueSession`]).
     sessions_kept: u64,
     /// Questions whose configuration key (`Config.toKey`) the engine computes differently.
@@ -158,8 +154,6 @@ impl Stats {
             heads: None,
             declines: None,
             kept: 0,
-            names_checked: 0,
-            names_exact: 0,
             sessions_kept: 0,
             key_mismatch: 0,
             enter_ns: 0,
@@ -198,16 +192,14 @@ fn report(s: &Stats) {
         eprintln!("{}-shadow declines: {:?}", s.class, why);
     }
     eprintln!(
-        "{}-shadow arena: kept for {} of {} questions, session for {}, configuration key differs on {} (entering {:.1} ms, leaving {:.1} ms); names exact on {} of {} agreeing",
+        "{}-shadow arena: kept for {} of {} questions, session for {}, configuration key differs on {} (entering {:.1} ms, leaving {:.1} ms)",
         s.class,
         s.kept,
         s.agree + s.differ + s.declined + s.skipped,
         s.sessions_kept,
         s.key_mismatch,
         s.enter_ns as f64 / 1e6,
-        s.exit_ns as f64 / 1e6,
-        s.names_exact,
-        s.names_checked
+        s.exit_ns as f64 / 1e6
     );
     if samples_enabled() {
         for x in &s.samples {
@@ -1641,22 +1633,13 @@ fn reduce_matcher(
     let Some(aux) = chk.unfold_head_definition(partial) else {
         return Ok(None);
     };
-    // `inferType auxApp` (Meta's, with its cache and the names it takes), then
-    // `forallBoundedTelescope auxAppType numAlts` (a fresh variable per alternative).
-    let mut ty = slean_meta_arena::infer::infer_type(chk, aux)?;
+    let mut ty = chk.infer(aux)?;
     let mut hs = Vec::with_capacity(num_alts);
-    // `withNewLocalInstancesImp hs j` before each `whnf` of the rest and at the end.
-    let mut j = 0;
     for _ in 0..num_alts {
-        if !matches!(chk.st.expr_view(ty), TExprView::Pi(..)) {
-            slean_meta_arena::synth::with_new_local_instances(chk, &hs, j, None)?;
-            j = hs.len();
-        }
         let t = chk.whnf(ty)?;
         let TExprView::Pi(n, dom, body, bi) = chk.st.expr_view(t) else {
             return Ok(None);
         };
-        chk.ctx.arena.bump_fresh();
         let k = chk.ctx.fvars.len() as u32;
         chk.ctx.fvars.push(Some(LocalDecl {
             name: n,
@@ -1668,7 +1651,6 @@ fn reduce_matcher(
         hs.push(h);
         ty = chk.instantiate_body(body, h);
     }
-    slean_meta_arena::synth::with_new_local_instances(chk, &hs, j, None)?;
     let app = chk.st.mk_apps(aux, &hs);
     let t = chk.ctx.transparency;
     let at_matcher = chk.ctx.at_matcher || matches!(t, T::Reducible | T::Instances | T::Implicit);
@@ -1782,22 +1764,10 @@ pub fn is_def_eq(
     };
     let before = mvars.then(|| m.mctx());
     let ngen = current_ngen(m);
-    // Meta's caches before the call: what it answers from them takes no names.
-    let caches = synth_shadow::LeanCaches::capture(m);
     let (ti, si) = (t.clone(), s.clone());
     let t0 = std::time::Instant::now();
-    // LOCAL debugging: Lean's name sites in the step log (`PELAB_SYNTH_DEBUG_STEPS`).
-    let steps_on = synth_shadow::step_log_on();
-    if steps_on {
-        synth_shadow::step_log_push();
-    }
     let r = f(m, t, s);
-    if steps_on {
-        synth_shadow::step_log_pop();
-    }
     let obj_ns = t0.elapsed().as_nanos() as u64;
-    // Where Meta's name generator ended: the engine's names are exact when it ends there too.
-    let ngen_after = current_ngen(m).1;
     if let Ok(b) = &r {
         let b = *b;
         slean_record::unrecorded(|| {
@@ -1808,8 +1778,7 @@ pub fn is_def_eq(
                 Want::Bool(&si, b),
                 obj_ns,
                 before.clone(),
-                Some((ngen.clone(), ngen_after)),
-                Some(caches),
+                Some(ngen.clone()),
             )
         });
     }
@@ -1830,7 +1799,7 @@ fn current_ngen(m: &MetaM<'_>) -> (Name, u64) {
 }
 
 fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, want: Want<'_>, obj_ns: u64) {
-    shadow_at(m, class, input, want, obj_ns, None, None, None)
+    shadow_at(m, class, input, want, obj_ns, None, None)
 }
 
 /// The Meta context of the question `m` is at (its configuration, options and environment).
@@ -1949,8 +1918,7 @@ fn shadow_at(
     want: Want<'_>,
     obj_ns: u64,
     mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
-    ngen: Option<((Name, u64), u64)>,
-    caches: Option<synth_shadow::LeanCaches>,
+    ngen: Option<(Name, u64)>,
 ) {
     use lean_types::lean::meta::basic::ContextApi as _;
     // A custom `canUnfold?` predicate is a Lean closure in `MetaM`: the checker cannot ask it.
@@ -1975,7 +1943,7 @@ fn shadow_at(
         base.ctor().expect("a visibility map").field(0).clone()
     });
     let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
-    let mut ctx = new_meta_ctx(m);
+    let ctx = new_meta_ctx(m);
     {
         // The engine's cache keys are Meta's only if its configuration is Meta's.
         use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
@@ -1994,7 +1962,6 @@ fn shadow_at(
             });
         }
     }
-    ctx.lean_caches = caches.map(Box::new);
     let lctx = m.lctx().clone();
     // The context after the call: what Meta assigned.
     let after = m.mctx();
@@ -2147,7 +2114,7 @@ fn shadow_question(
     lctx: &lean_types::lean::local_context::LocalContext,
     mctx: &lean_types::lean::metavar_context::MetavarContext,
     after: &lean_types::lean::metavar_context::MetavarContext,
-    ngen: Option<((Name, u64), u64)>,
+    ngen: Option<(Name, u64)>,
     samples: bool,
 ) -> Outcome {
     let out = shadow_question_on(
@@ -2171,13 +2138,9 @@ fn shadow_question_on(
     lctx: &lean_types::lean::local_context::LocalContext,
     mctx: &lean_types::lean::metavar_context::MetavarContext,
     after: &lean_types::lean::metavar_context::MetavarContext,
-    ngen: Option<((Name, u64), u64)>,
+    ngen: Option<(Name, u64)>,
     samples: bool,
 ) -> Outcome {
-    let (ngen, lean_after) = match ngen {
-        Some((b, a)) => (Some(b), Some(a)),
-        None => (None, None),
-    };
     let t0 = std::time::Instant::now();
     dec.begin(lctx.clone(), Some(mctx.clone()));
     let Some(id) = dec.expr(&mut chk.st, input.as_obj()) else {
@@ -2318,34 +2281,10 @@ fn shadow_question_on(
             return Outcome::Differ { decode_ns, sample };
         }
         return match res {
-            Ok(b) if b == real => {
-                let names = lean_after.map(|a| a == chk.ctx.arena.ngen.idx);
-                // The first questions whose names differ, with the engine's steps (where it
-                // took names).
-                let name_sample = (samples && names == Some(false) && name_sampled()).then(|| {
-                    let native = chk.ctx.arena.fresh_names;
-                    let lean = lean_after.unwrap_or(0) as i64
-                        - (chk.ctx.arena.ngen.idx as i64 - native as i64);
-                    let head = format!(
-                        "IN {} =?= {} | NAMES Lean {lean} native {native}",
-                        clip(chk.pp(id)),
-                        clip(chk.pp(rid))
-                    );
-                    let lean_steps = synth_shadow::step_log_take();
-                    let lean_steps = if lean_steps.is_empty() {
-                        String::new()
-                    } else {
-                        format!("\n    LEAN STEPS:\n      {}", lean_steps.join("\n      "))
-                    };
-                    head + &steps(chk) + &lean_steps
-                });
-                Outcome::Agree {
-                    decode_ns,
-                    native_ns,
-                    names,
-                    name_sample,
-                }
-            }
+            Ok(b) if b == real => Outcome::Agree {
+                decode_ns,
+                native_ns,
+            },
             Ok(b) => {
                 let sample = samples.then(|| {
                     let head = format!(
@@ -2385,8 +2324,6 @@ fn shadow_question_on(
         Ok(x) if x == rid || eq_mod_mdata(&chk.st, x, rid) => Outcome::Agree {
             decode_ns,
             native_ns,
-            names: None,
-            name_sample: None,
         },
         Ok(x) => Outcome::Differ {
             decode_ns,
@@ -2433,18 +2370,7 @@ fn record_outcome(class: Class, input: &Expr, obj_ns: u64, outcome: Outcome, kep
             Outcome::Agree {
                 decode_ns,
                 native_ns,
-                names,
-                name_sample,
             } => {
-                if let Some(exact) = names {
-                    s.names_checked += 1;
-                    s.names_exact += exact as u64;
-                }
-                if let Some(x) = name_sample
-                    && s.samples.len() < 80
-                {
-                    s.samples.push(format!("NAMES {}: {x}", head_name(input)));
-                }
                 s.agree += 1;
                 s.obj_ns += obj_ns;
                 s.native_ns += native_ns;
@@ -2706,10 +2632,6 @@ enum Outcome {
     Agree {
         decode_ns: u64,
         native_ns: u64,
-        /// Whether the engine's name generator ended where Meta's did (`None`: not compared).
-        names: Option<bool>,
-        /// The question and the engine's steps, for the first ones whose names differ.
-        name_sample: Option<String>,
     },
     Differ {
         decode_ns: u64,
@@ -2721,18 +2643,6 @@ enum Outcome {
         sample: Option<String>,
     },
     Skipped,
-}
-
-/// Whether a question whose names differ is shown (the first few per thread).
-fn name_sampled() -> bool {
-    thread_local! {
-        static SHOWN: Cell<u32> = const { Cell::new(0) };
-    }
-    SHOWN.with(|c| {
-        let n = c.get();
-        c.set(n + 1);
-        n < 4
-    })
 }
 
 /// The name of `e`'s head constant, or its kind.

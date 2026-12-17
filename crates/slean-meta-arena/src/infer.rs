@@ -230,13 +230,10 @@ fn infer_forall_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
     let mut xs = Vec::new();
     let mut t = e;
     while let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t) {
-        chk.ctx.mctx_mut().bump_fresh();
         let x = chk.mk_local_decl(n, d, bi);
         xs.push(x);
         t = chk.instantiate_body(b, x);
     }
-    // `withNewLocalInstancesImp xs 0`: `isClass?` on each variable's type.
-    crate::synth::with_new_local_instances(chk, &xs, 0, None)?;
     let mut lvl = get_level(chk, t)?;
     for &x in xs.iter().rev() {
         let xt = infer(chk, x)?;
@@ -256,14 +253,12 @@ fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
     loop {
         match chk.st.expr_view(t) {
             ExprView::Lam(n, d, b, bi) => {
-                chk.ctx.mctx_mut().bump_fresh();
                 let x = chk.mk_local_decl(n, d, bi);
                 xs.push(x);
                 nondep.push(false);
                 t = chk.instantiate_body(b, x);
             }
             ExprView::Let(n, ty, v, b, nd) => {
-                chk.ctx.mctx_mut().bump_fresh();
                 let x = chk.mk_let_decl(n, ty, v);
                 xs.push(x);
                 nondep.push(nd);
@@ -272,8 +267,6 @@ fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
             _ => break,
         }
     }
-    // `withNewLocalInstancesImp xs 0`: `isClass?` on each variable's type.
-    crate::synth::with_new_local_instances(chk, &xs, 0, None)?;
     let body = infer(chk, t)?;
     mk_forall_fvars(chk, &xs, &nondep, body)
 }
@@ -386,9 +379,8 @@ fn consume_type_annotations<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) ->
     }
 }
 
-/// `checkInferTypeCache e k`: a term without metavariables Meta's cache holds (or this question
-/// computed) takes no names: `k` runs and the names it took are given back. Otherwise `k` runs,
-/// and a type without metavariables is cached.
+/// `checkInferTypeCache e k`: the type of a term without metavariables, cached for the question
+/// and, for a closed term, for the session ([`ArenaCtx::infer_memo`]).
 fn check_cache<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
@@ -397,33 +389,22 @@ fn check_cache<C: ArenaCtx>(
     if chk.st.expr(e).has_mvar() {
         return k(chk);
     }
-    // A closed term's type an earlier question computed (it depends on the environment and the
-    // reduction settings alone).
+    if let Some(&ty) = chk.ctx.mctx().infer_done.get(&e) {
+        return Ok(ty);
+    }
     let memo_key = (!chk.st.expr(e).has_fvar()).then(|| (chk.ctx.config().reduction_key(), e));
-    if chk.ctx.mctx().infer_done.contains(&e) || C::infer_type_cached(chk, e) {
-        if let Some(key) = memo_key
-            && let Some(ty) = C::infer_memo(chk, key)
-        {
-            return Ok(ty);
-        }
-        let (idx, fresh) = (chk.ctx.mctx().ngen.idx, chk.ctx.mctx().fresh_names);
-        chk.ctx.mctx_mut().quiet += 1;
-        let r = k(chk);
-        let m = chk.ctx.mctx_mut();
-        m.quiet -= 1;
-        m.ngen.idx = idx;
-        m.fresh_names = fresh;
-        if let (Some(key), Ok(ty)) = (memo_key, &r) {
-            C::infer_memo_insert(chk, key, *ty);
-        }
-        return r;
+    if let Some(key) = memo_key
+        && let Some(ty) = C::infer_memo(chk, key)
+    {
+        chk.ctx.mctx_mut().infer_done.insert(e, ty);
+        return Ok(ty);
     }
     let r = k(chk)?;
-    if !chk.st.expr(r).has_mvar() && chk.ctx.mctx().quiet == 0 {
-        chk.ctx.mctx_mut().infer_done.insert(e);
-    }
-    if let Some(key) = memo_key {
-        C::infer_memo_insert(chk, key, r);
+    if !chk.st.expr(r).has_mvar() {
+        chk.ctx.mctx_mut().infer_done.insert(e, r);
+        if let Some(key) = memo_key {
+            C::infer_memo_insert(chk, key, r);
+        }
     }
     Ok(r)
 }

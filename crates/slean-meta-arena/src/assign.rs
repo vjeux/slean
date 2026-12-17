@@ -775,13 +775,10 @@ fn check_types_for_instance_typed<C: ArenaCtx>(
     let mut ty = mty;
     let mut xs = Vec::new();
     while let ExprView::Pi(n, dom, body, bi) = chk.st.expr_view(ty) {
-        chk.ctx.mctx_mut().bump_fresh();
         let x = chk.mk_local_decl(n, dom, bi);
         xs.push(x);
         ty = chk.instantiate_body(body, x);
     }
-    // `withNewLocalInstancesImp xs 0`: `isClass?` on each variable's type.
-    crate::synth::with_new_local_instances(chk, &xs, 0, None)?;
     let app = chk.st.mk_apps(v, &xs);
     let app_ty = crate::infer::infer_type(chk, app)?;
     let cfg = instances_config(chk.ctx.config());
@@ -858,12 +855,8 @@ pub(crate) fn forall_bounded_telescope<C: ArenaCtx>(
 ) -> R<Vec<ExprId>> {
     let mut xs = Vec::new();
     let mut t = ty;
-    // `withNewLocalInstancesImp xs j` before each `whnf` of the rest and at the end.
-    let mut j = 0;
     while xs.len() < n {
         if !matches!(chk.st.expr_view(t), ExprView::Pi(..)) {
-            crate::synth::with_new_local_instances(chk, &xs, j, None)?;
-            j = xs.len();
             let w = chk.whnf(t)?;
             if !matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
                 break;
@@ -873,12 +866,10 @@ pub(crate) fn forall_bounded_telescope<C: ArenaCtx>(
         let ExprView::Pi(name, d, b, bi) = chk.st.expr_view(t) else {
             unreachable!()
         };
-        chk.ctx.mctx_mut().bump_fresh();
         let x = chk.mk_local_decl(name, d, bi);
         xs.push(x);
         t = chk.instantiate_body(b, x);
     }
-    crate::synth::with_new_local_instances(chk, &xs, j, None)?;
     Ok(xs)
 }
 

@@ -234,9 +234,7 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     let r = is_expr_def_eq_expensive(chk, t, s)?;
     // `cacheResult` (no postponed constraint: the engine declines on them). A transient key is
     // made again from the terms instantiated now.
-    if chk.ctx.mctx().quiet != 0 {
-        // A computation Meta does not run caches nothing.
-    } else if permanent {
+    if permanent {
         chk.ctx.mctx_mut().def_eq_perm.insert(pair(t, s), r);
     } else {
         let (t, s) = (inst(chk, t), inst(chk, s));
@@ -463,7 +461,6 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
         let d1 = instantiate_rev(chk, d1, &fvars);
         let d2 = instantiate_rev(chk, d2, &fvars);
         // `mkFreshFVarId`; `lctx.mkLocalDecl fvarId n d₁` (default binder info).
-        chk.ctx.mctx_mut().bump_fresh();
         let x = chk.mk_local_decl(n, d1, BinderInfo::Default);
         fvars.push(x);
         ds2.push(d2);
