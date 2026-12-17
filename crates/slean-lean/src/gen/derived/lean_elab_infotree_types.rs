@@ -7,16 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-/// `Lean.Elab.instInhabitedCommandInfo.default`.
-#[lean_obj::lean_export("Lean.Elab.instInhabitedCommandInfo.default")]
-pub fn lean_elab_inst_inhabited_command_info_default() -> lean_types::lean::elab::info_tree::types::CommandInfo {
-    <lean_types::lean::elab::info_tree::types::CommandInfo as Inhabited>::default_value()
-}
-/// `Lean.Elab.instInhabitedCommandInfo`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Elab.instInhabitedCommandInfo")]
-pub fn lean_elab_inst_inhabited_command_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::CommandInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::CommandInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::CommandInfo>>::mk(
-        <lean_types::lean::elab::info_tree::types::CommandInfo as Inhabited>::default_value())
-}
-}

@@ -8,17 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-/// `Lake.instInhabitedCache.default`.
-#[lean_obj::lean_export("Lake.instInhabitedCache.default")]
-pub fn lake_inst_inhabited_cache_default() -> lean_types::lake::config::cache::Cache {
-    <lean_types::lake::config::cache::Cache as Inhabited>::default_value()
-}
-/// `Lake.instInhabitedCache`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lake.instInhabitedCache")]
-pub fn lake_inst_inhabited_cache() -> lean_types::init::prelude::Inhabited<lean_types::lake::config::cache::Cache> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::config::cache::Cache> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::cache::Cache>>::mk(
-        <lean_types::lake::config::cache::Cache as Inhabited>::default_value())
-}
 /// `_private.Lake.Config.Cache.0.Lake.CacheService.TransferKind.put.elim`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheService.TransferKind.put.elim", erased = [0, 2], boxed, red_arg(x3 borrowed), red_arg_boxed, types(x1 = "u8", x3 = "&lean_obj::Obj"))]
 pub fn _private_lake_config_cache_0_lake_cache_service_transfer_kind_put_elim<A2, A4: lean_obj::Value>(_x_2: A2,

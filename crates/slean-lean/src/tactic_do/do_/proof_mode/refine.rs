@@ -74,7 +74,10 @@ pub fn m_refine_core(
             match binder_ident_ident(&raw(name)) {
                 Some(name) => {
                     let Some(prf) = mgoal_exact(m, goal, &name)? else {
-                        let r = slean_init::derived::lean_syntax_inst_repr_tsyntax_repr(
+                        let r = ::lean_types::init::prelude::lean_syntax_inst_repr_tsyntax_repr::<
+                            crate::data::derive_rt::Rt,
+                            _,
+                        >(
                             &List::cons(IDENT.get().clone(), List::nil()),
                             TSyntax::mk(name.clone()),
                             &lean_obj::Nat::small(0),

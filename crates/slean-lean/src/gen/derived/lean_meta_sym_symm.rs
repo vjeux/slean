@@ -8,17 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.Sym.instInhabitedProofInstInfo.default`.
-#[lean_obj::lean_export("Lean.Meta.Sym.instInhabitedProofInstInfo.default")]
-pub fn lean_meta_sym_inst_inhabited_proof_inst_info_default() -> lean_types::lean::meta::sym::sym_m::ProofInstInfo {
-    <lean_types::lean::meta::sym::sym_m::ProofInstInfo as Inhabited>::default_value()
-}
-/// `Lean.Meta.Sym.instInhabitedProofInstInfo`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Meta.Sym.instInhabitedProofInstInfo")]
-pub fn lean_meta_sym_inst_inhabited_proof_inst_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::sym_m::ProofInstInfo>>::mk(
-        <lean_types::lean::meta::sym::sym_m::ProofInstInfo as Inhabited>::default_value())
-}
 /// `Lean.Meta.Sym.instInhabitedSymExtension`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export("Lean.Meta.Sym.instInhabitedSymExtension", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_meta_sym_inst_inhabited_sym_extension() -> lean_obj::Obj {

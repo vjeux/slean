@@ -22,6 +22,7 @@ pub enum IPAddr {
 
 #[lean_obj::lean_struct("Std.Net.IPv4Addr", trivial)]
 #[derive(LeanInhabited)]
+#[lean(skip(Inhabited))]
 #[lean(default = <IPv4Addr as IPv4AddrApi>::mk(<crate::init::data::vector::basic::Vector<crate::Boxed<u8>> as crate::init::data::vector::basic::VectorApi<crate::Boxed<u8>>>::mk(lean_obj::LArray::from_vec(vec![<crate::Boxed<u8> as crate::BoxedApi<_>>::new(0u8); 4]))))]
 pub struct IPv4Addr {
     octets: crate::init::data::vector::basic::Vector<crate::Boxed<u8>>,
@@ -29,6 +30,7 @@ pub struct IPv4Addr {
 
 #[lean_obj::lean_struct("Std.Net.IPv6Addr", trivial)]
 #[derive(LeanInhabited)]
+#[lean(skip(Inhabited))]
 #[lean(default = <IPv6Addr as IPv6AddrApi>::mk(<crate::init::data::vector::basic::Vector<crate::Boxed<u16>> as crate::init::data::vector::basic::VectorApi<crate::Boxed<u16>>>::mk(lean_obj::LArray::from_vec(vec![<crate::Boxed<u16> as crate::BoxedApi<_>>::new(0u16); 8]))))]
 pub struct IPv6Addr {
     segments: crate::init::data::vector::basic::Vector<crate::Boxed<u16>>,
@@ -48,6 +50,7 @@ pub struct InterfaceAddress {
 
 #[lean_obj::lean_struct("Std.Net.MACAddr", trivial)]
 #[derive(LeanInhabited)]
+#[lean(skip(Inhabited))]
 #[lean(default = <MACAddr as MACAddrApi>::mk(<crate::init::data::vector::basic::Vector<crate::Boxed<u8>> as crate::init::data::vector::basic::VectorApi<crate::Boxed<u8>>>::mk(lean_obj::LArray::from_vec(vec![<crate::Boxed<u8> as crate::BoxedApi<_>>::new(0u8); 6]))))]
 pub struct MACAddr {
     octets: crate::init::data::vector::basic::Vector<crate::Boxed<u8>>,

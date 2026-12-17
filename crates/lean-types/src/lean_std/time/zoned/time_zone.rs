@@ -19,6 +19,7 @@ pub struct TimeZone {
 )]
 #[derive(LeanRepr, LeanDecidableEq)]
 #[lean(reprfield = "second", get = second, inst = "Std.Time.Second.instReprOffset")]
+#[lean(borrowed(Repr))]
 pub struct Offset {
     second: crate::lean_std::time::internal::unit_val::UnitVal,
 }

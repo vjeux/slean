@@ -8,17 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instInhabitedSynthNormMemoSlot.default`.
-#[lean_obj::lean_export("Lean.instInhabitedSynthNormMemoSlot.default")]
-pub fn lean_inst_inhabited_synth_norm_memo_slot_default() -> lean_types::lean::metavar_context::SynthNormMemoSlot {
-    <lean_types::lean::metavar_context::SynthNormMemoSlot as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedSynthNormMemoSlot`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.instInhabitedSynthNormMemoSlot")]
-pub fn lean_inst_inhabited_synth_norm_memo_slot() -> lean_types::init::prelude::Inhabited<lean_types::lean::metavar_context::SynthNormMemoSlot> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::metavar_context::SynthNormMemoSlot> as lean_types::init::prelude::InhabitedApi<lean_types::lean::metavar_context::SynthNormMemoSlot>>::mk(
-        <lean_types::lean::metavar_context::SynthNormMemoSlot as Inhabited>::default_value())
-}
 /// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elim`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
     "_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elim",

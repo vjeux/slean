@@ -8,34 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-/// `Lake.instInhabitedLog.default`.
-#[lean_obj::lean_export("Lake.instInhabitedLog.default")]
-pub fn lake_inst_inhabited_log_default() -> lean_types::lake::util::log::Log {
-    <lean_types::lake::util::log::Log as Inhabited>::default_value()
-}
-/// `Lake.instInhabitedLog`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lake.instInhabitedLog")]
-pub fn lake_inst_inhabited_log() -> lean_types::init::prelude::Inhabited<lean_types::lake::util::log::Log> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::util::log::Log> as lean_types::init::prelude::InhabitedApi<lean_types::lake::util::log::Log>>::mk(
-        <lean_types::lake::util::log::Log as Inhabited>::default_value())
-}
-/// `Lake.Log.instDecidableEqPos.decEq`.
-#[lean_obj::lean_export("Lake.Log.instDecidableEqPos.decEq", boxed)]
-pub fn lake_log_inst_decidable_eq_pos_dec_eq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-    DecEq::dec_eq(<lean_types::lake::util::log::Pos as lean_obj::Value>::cast_ref(a),
-        <lean_types::lake::util::log::Pos as lean_obj::Value>::cast_ref(b))
-}
-/// `Lake.Log.instInhabitedPos.default`.
-#[lean_obj::lean_export("Lake.Log.instInhabitedPos.default")]
-pub fn lake_log_inst_inhabited_pos_default() -> lean_types::lake::util::log::Pos {
-    <lean_types::lake::util::log::Pos as Inhabited>::default_value()
-}
-/// `Lake.Log.instInhabitedPos`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lake.Log.instInhabitedPos")]
-pub fn lake_log_inst_inhabited_pos() -> lean_types::init::prelude::Inhabited<lean_types::lake::util::log::Pos> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::util::log::Pos> as lean_types::init::prelude::InhabitedApi<lean_types::lake::util::log::Pos>>::mk(
-        <lean_types::lake::util::log::Pos as Inhabited>::default_value())
-}
 lean_types::lean_elim! {
     /// `Lake.OutStream.stderr.elim`: an eliminator (its IR's `case`).
     #[lean_obj::lean_export("Lake.OutStream.stderr.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn lake_out_stream_stderr_elim<A2, A4>(x_2: A2, x_4: A4);

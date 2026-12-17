@@ -403,7 +403,11 @@ static INST_INHABITED_UNIFICATION_HINTS: lean_obj::LeanLazy<
     lean_types::init::prelude::Inhabited<
         lean_types::lean::meta::unification_hint::UnificationHints,
     >,
-> = lean_obj::LeanLazy::new(crate::derived::lean_meta_inst_inhabited_unification_hints);
+> = lean_obj::LeanLazy::new(
+    ::lean_types::lean::meta::unification_hint::lean_meta_inst_inhabited_unification_hints::<
+        crate::data::derive_rt::Rt,
+    >,
+);
 
 /// `getRecordedHints` (private, UnificationHint.lean:104): the extension's generation recorded
 /// (`recordExtGenAccess`, inside a recording computation), then its state read with

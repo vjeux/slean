@@ -7,27 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-/// `Lean.instInhabitedStructureResolutionState.default`.
-#[lean_obj::lean_export("Lean.instInhabitedStructureResolutionState.default")]
-pub fn lean_inst_inhabited_structure_resolution_state_default() -> lean_types::lean::structure::StructureResolutionState {
-    <lean_types::lean::structure::StructureResolutionState as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedStructureResolutionState`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.instInhabitedStructureResolutionState")]
-pub fn lean_inst_inhabited_structure_resolution_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureResolutionState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureResolutionState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::structure::StructureResolutionState>>::mk(
-        <lean_types::lean::structure::StructureResolutionState as Inhabited>::default_value())
-}
-/// `Lean.instInhabitedStructureState.default`.
-#[lean_obj::lean_export("Lean.instInhabitedStructureState.default")]
-pub fn lean_inst_inhabited_structure_state_default() -> lean_types::lean::structure::StructureState {
-    <lean_types::lean::structure::StructureState as Inhabited>::default_value()
-}
-/// `_private.Lean.Structure.0.Lean.instInhabitedStructureState`: its default (a one-field class is its field).
-#[lean_obj::lean_export("_private.Lean.Structure.0.Lean.instInhabitedStructureState")]
-pub fn _private_lean_structure_0_lean_inst_inhabited_structure_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::structure::StructureState>>::mk(
-        <lean_types::lean::structure::StructureState as Inhabited>::default_value())
-}
-}

@@ -824,7 +824,7 @@ pub fn print_imports_json(file_names: LArray<LString>) -> Result<Obj, IoError> {
             ),
         });
     }
-    let j = crate::derived::lean_inst_to_json_print_imports_result_to_json(PrintImportsResult::mk(
+    let j = ::lean_types::lean::elab::parse_imports_fast::lean_inst_to_json_print_imports_result_to_json::<crate::data::derive_rt::Rt>(PrintImportsResult::mk(
         LArray::from_vec(rs),
     ));
     println(crate::data::data::json::compress(j))

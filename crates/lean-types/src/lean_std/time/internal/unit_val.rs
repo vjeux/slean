@@ -9,6 +9,7 @@
 )]
 #[derive(LeanInhabited, LeanDecidableEq)]
 #[lean(default = <UnitVal as UnitValApi>::mk(lean_obj::Int::from_i64(0)))]
+#[lean(extra(Inhabited = [&::lean_obj::Obj], DecidableEq = [&::lean_obj::Obj]))]
 pub struct UnitVal {
     val: lean_obj::Int,
 }

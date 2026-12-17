@@ -7,27 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-/// `Lean.Meta.Grind.instInhabitedCasesTypes.default`.
-#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedCasesTypes.default")]
-pub fn lean_meta_grind_inst_inhabited_cases_types_default() -> lean_types::lean::meta::tactic::grind::extension::CasesTypes {
-    <lean_types::lean::meta::tactic::grind::extension::CasesTypes as Inhabited>::default_value()
-}
-/// `Lean.Meta.Grind.instInhabitedCasesTypes`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedCasesTypes")]
-pub fn lean_meta_grind_inst_inhabited_cases_types() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::CasesTypes> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::CasesTypes> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::extension::CasesTypes>>::mk(
-        <lean_types::lean::meta::tactic::grind::extension::CasesTypes as Inhabited>::default_value())
-}
-/// `Lean.Meta.Grind.instInhabitedSymbolPriorities.default`.
-#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedSymbolPriorities.default")]
-pub fn lean_meta_grind_inst_inhabited_symbol_priorities_default() -> lean_types::lean::meta::tactic::grind::extension::SymbolPriorities {
-    <lean_types::lean::meta::tactic::grind::extension::SymbolPriorities as Inhabited>::default_value()
-}
-/// `Lean.Meta.Grind.instInhabitedSymbolPriorities`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedSymbolPriorities")]
-pub fn lean_meta_grind_inst_inhabited_symbol_priorities() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::SymbolPriorities> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::SymbolPriorities> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::extension::SymbolPriorities>>::mk(
-        <lean_types::lean::meta::tactic::grind::extension::SymbolPriorities as Inhabited>::default_value())
-}
-}

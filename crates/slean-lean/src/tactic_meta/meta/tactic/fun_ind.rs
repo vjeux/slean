@@ -103,7 +103,7 @@ fn contains_fvar(e: &Expr, fvar: &FVarId) -> bool {
 
 /// `e.isFVarOf fvarId`.
 fn is_fvar_of(e: &Expr, fvar: &FVarId) -> bool {
-    matches!(e.view(), ExprView::Fvar { fvar_id } if crate::derived::lean_inst_beq_fvar_id_beq(fvar_id, fvar))
+    matches!(e.view(), ExprView::Fvar { fvar_id } if ::lean_types::lean::expr::lean_inst_beq_fvar_id_beq::<crate::data::derive_rt::Rt>(fvar_id, fvar))
 }
 
 /// `e.fvarId!`.
@@ -241,9 +241,11 @@ fn with_erased_fvars<R>(
         .iter()
         .filter(|li| {
             let f = fvar_id_bang(li.fvar());
-            !fvar_ids
-                .iter()
-                .any(|x| crate::derived::lean_inst_beq_fvar_id_beq(x, &f))
+            !fvar_ids.iter().any(|x| {
+                ::lean_types::lean::expr::lean_inst_beq_fvar_id_beq::<crate::data::derive_rt::Rt>(
+                    x, &f,
+                )
+            })
         })
         .cloned()
         .collect();
@@ -802,7 +804,9 @@ fn fold_and_collect_core(
             Ok(Expr::proj(type_name.clone(), idx.clone(), s))
         }
         ExprView::Fvar { fvar_id } => {
-            if !crate::derived::lean_inst_beq_fvar_id_beq(fvar_id, old_ih) {
+            if !::lean_types::lean::expr::lean_inst_beq_fvar_id_beq::<crate::data::derive_rt::Rt>(
+                fvar_id, old_ih,
+            ) {
                 let _: MetaResult<()> = panic_at(
                     m,
                     "foldAndCollect",

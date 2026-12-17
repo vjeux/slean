@@ -8,6 +8,7 @@
     trivial
 )]
 #[derive(LeanBEq, LeanRepr)]
+#[lean(no_red(Repr))]
 pub struct Op {
     w: crate::lean::expr::Expr,
 }

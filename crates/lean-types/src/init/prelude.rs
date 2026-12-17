@@ -444,6 +444,7 @@ pub struct TSepArray {
 
 #[lean_obj::lean_struct("Lean.TSyntax", trivial)]
 #[derive(LeanRepr)]
+#[lean(inst(Repr = "Lean.Syntax.instReprTSyntax"), no_inst(Repr), extra(Repr = [&::lean_obj::Obj]))]
 pub struct TSyntax {
     raw: Syntax,
 }
@@ -595,6 +596,7 @@ pub struct SeqRight<T0> {
 
 #[lean_obj::lean_struct("String.Pos.Raw", trivial)]
 #[derive(LeanHashable)]
+#[lean(inst(Hashable = "String.instHashableRaw"))]
 pub struct PosRaw {
     byte_idx: lean_obj::Nat,
 }

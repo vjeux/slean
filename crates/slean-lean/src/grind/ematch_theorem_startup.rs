@@ -53,7 +53,7 @@ pub fn init_fn_symbol_prio_ext() -> IoResult<Obj> {
     use lean_types::lean::scoped_env_extension::{
         SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
     };
-    let initial = crate::derived::lean_meta_grind_inst_inhabited_symbol_priorities_default();
+    let initial = ::lean_types::lean::meta::tactic::grind::extension::lean_meta_grind_inst_inhabited_symbol_priorities_default::<crate::data::derive_rt::Rt>();
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         ext_name(),
         add_entry_pap().into_obj(),

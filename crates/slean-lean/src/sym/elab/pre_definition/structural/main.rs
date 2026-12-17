@@ -627,7 +627,7 @@ pub fn infer_rec_arg_pos(
                         for ind_param in r.ind_group_inst().params().iter() {
                             for y in to_erase.iter() {
                                 if crate::meta::expr_def_eq::expr_depends_on(m, ind_param, y)? {
-                                    let is_fvar_of = matches!(ind_param.view(), ExprView::Fvar { fvar_id } if crate::derived::lean_inst_beq_fvar_id_beq(fvar_id, y));
+                                    let is_fvar_of = matches!(ind_param.view(), ExprView::Fvar { fvar_id } if ::lean_types::lean::expr::lean_inst_beq_fvar_id_beq::<crate::data::derive_rt::Rt>(fvar_id, y));
                                     let msg = if is_fvar_of {
                                         c(
                                             c(
@@ -675,9 +675,11 @@ pub fn infer_rec_arg_pos(
                     .filter(|li| {
                         use lean_types::lean::metavar_context::LocalInstanceApi;
                         let fv = crate::data::vocab::expr::fvar_id_bang(li.fvar());
-                        !to_erase
-                            .iter()
-                            .any(|f| crate::derived::lean_inst_beq_fvar_id_beq(f, &fv))
+                        !to_erase.iter().any(|f| {
+                            ::lean_types::lean::expr::lean_inst_beq_fvar_id_beq::<
+                                crate::data::derive_rt::Rt,
+                            >(f, &fv)
+                        })
                     })
                     .cloned()
                     .collect();

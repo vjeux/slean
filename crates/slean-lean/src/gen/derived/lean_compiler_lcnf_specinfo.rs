@@ -7,16 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-/// `Lean.Compiler.LCNF.instInhabitedSpecState.default`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedSpecState.default")]
-pub fn lean_compiler_lcnf_inst_inhabited_spec_state_default() -> lean_types::lean::compiler::lcnf::spec_info::SpecState {
-    <lean_types::lean::compiler::lcnf::spec_info::SpecState as Inhabited>::default_value()
-}
-/// `Lean.Compiler.LCNF.instInhabitedSpecState`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedSpecState")]
-pub fn lean_compiler_lcnf_inst_inhabited_spec_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::spec_info::SpecState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::spec_info::SpecState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::spec_info::SpecState>>::mk(
-        <lean_types::lean::compiler::lcnf::spec_info::SpecState as Inhabited>::default_value())
-}
-}

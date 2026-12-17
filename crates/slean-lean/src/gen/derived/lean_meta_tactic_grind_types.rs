@@ -8,28 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.Grind.instInhabitedParentSet.default`.
-#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedParentSet.default")]
-pub fn lean_meta_grind_inst_inhabited_parent_set_default() -> lean_types::lean::meta::tactic::grind::types::ParentSet {
-    <lean_types::lean::meta::tactic::grind::types::ParentSet as Inhabited>::default_value()
-}
-/// `Lean.Meta.Grind.instInhabitedParentSet`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedParentSet")]
-pub fn lean_meta_grind_inst_inhabited_parent_set() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ParentSet> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ParentSet> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::ParentSet>>::mk(
-        <lean_types::lean::meta::tactic::grind::types::ParentSet as Inhabited>::default_value())
-}
-/// `Lean.Meta.Grind.UnitLike.instInhabitedState.default`.
-#[lean_obj::lean_export("Lean.Meta.Grind.UnitLike.instInhabitedState.default")]
-pub fn lean_meta_grind_unit_like_inst_inhabited_state_default() -> lean_types::lean::meta::tactic::grind::types::UnitLikeState {
-    <lean_types::lean::meta::tactic::grind::types::UnitLikeState as Inhabited>::default_value()
-}
-/// `Lean.Meta.Grind.UnitLike.instInhabitedState`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Meta.Grind.UnitLike.instInhabitedState")]
-pub fn lean_meta_grind_unit_like_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::UnitLikeState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::UnitLikeState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::UnitLikeState>>::mk(
-        <lean_types::lean::meta::tactic::grind::types::UnitLikeState as Inhabited>::default_value())
-}
 /// `Lean.Meta.Grind.instInhabitedMethods.default._lam_0`: a derived default's closure (its IR, straight-line).
 #[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedMethods.default._lam_0", world, boxed)]
 pub fn lean_meta_grind_inst_inhabited_methods_default_lam_0(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj,

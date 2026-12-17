@@ -7,16 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-/// `Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfoMap.default`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfoMap.default")]
-pub fn lean_compiler_lcnf_simp_inst_inhabited_fun_decl_info_map_default() -> lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap {
-    <lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap as Inhabited>::default_value()
-}
-/// `Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfoMap`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfoMap")]
-pub fn lean_compiler_lcnf_simp_inst_inhabited_fun_decl_info_map() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap>>::mk(
-        <lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap as Inhabited>::default_value())
-}
-}

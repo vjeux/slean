@@ -31,8 +31,6 @@ mod init_data_repr;
 pub use init_data_repr::*;
 mod init_data_string_hashable;
 pub use init_data_string_hashable::*;
-mod init_data_string_iterate;
-pub use init_data_string_iterate::*;
 mod init_grind_ac;
 pub use init_grind_ac::*;
 mod init_grind_config;

@@ -6765,16 +6765,30 @@ fn write_derived(
 /// generator lays them out (one statement a line, broken past 120 columns): rustfmt leaves a
 /// macro invocation as written, and the macro expands to the items unchanged.
 fn compact_items(text: &str) -> String {
+    // A doc comment left with no item after it (its item dropped) is no item either.
+    let mut lines: Vec<&str> = text.lines().collect();
+    while lines
+        .last()
+        .is_some_and(|l| l.trim_start().starts_with("///") || l.trim().is_empty())
+    {
+        lines.pop();
+    }
+    let text = if lines.is_empty() {
+        String::new()
+    } else {
+        format!("{}\n", lines.join("\n"))
+    };
     if text.trim().is_empty() {
-        return text.to_string();
+        return text;
     }
     format!(
         "lean_types::lean_items! {{\n{}}}\n",
-        crate::grammar_gen_pp::wrap_long_lines_with(text, 120, true)
+        crate::grammar_gen_pp::wrap_long_lines_with(&text, 120, true)
     )
 }
 
-/// Removes the top-level function `f` (its doc comment included) from generated code.
+/// Removes the top-level function `f` (its doc comment and attributes included) from generated
+/// code.
 fn remove_fn(text: &mut String, f: &str) {
     let Some(at) = [format!("\npub fn {f}("), format!("\npub fn {f}<")]
         .iter()
@@ -6785,7 +6799,8 @@ fn remove_fn(text: &mut String, f: &str) {
     };
     let mut start = at + 1;
     while let Some(prev) = text[..start - 1].rfind('\n').map(|i| i + 1) {
-        if text[prev..start].starts_with("///") {
+        // Its doc comment, and an attributed crate's `#[lean_export(..)]` before it.
+        if text[prev..start].starts_with("///") || text[prev..start].starts_with("#[") {
             start = prev;
         } else {
             break;
@@ -7403,11 +7418,11 @@ mod tests {
     /// spec 016 FR22: a module whose computed constants are all derived globals (Grind.Arith.Types)
     /// interprets nothing at init, so `abi-gen --safe` does not hold its globals; one constant
     /// without Rust holds them.
-    /// spec 002 FR17: an entry the callee guard drops loses its code, doc comment included, and
-    /// nothing else.
+    /// spec 002 FR17: an entry the callee guard drops loses its code, doc comment and attributes
+    /// included (an attributed crate's `#[lean_export]`), and nothing else.
     #[test]
     fn a_dropped_entrys_function_is_removed() {
-        let mut text = "/// `a`.\npub fn a() -> u8 {\n    1\n}\n/// `b`, from its IR.\n/// More.\npub fn b(x: u8) -> u8 {\n    x\n}\n/// `c`.\npub fn c() {}\n".to_string();
+        let mut text = "/// `a`.\npub fn a() -> u8 {\n    1\n}\n/// `b`, from its IR.\n/// More.\n#[lean_obj::lean_export(\"b\")]\npub fn b(x: u8) -> u8 {\n    x\n}\n/// `c`.\npub fn c() {}\n".to_string();
         super::remove_fn(&mut text, "b");
         assert_eq!(
             text,

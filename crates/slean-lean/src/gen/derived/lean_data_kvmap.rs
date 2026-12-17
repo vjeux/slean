@@ -8,33 +8,7 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instInhabitedKVMap.default`.
-#[lean_obj::lean_export("Lean.instInhabitedKVMap.default")]
-pub fn lean_inst_inhabited_kvmap_default() -> lean_types::lean::data::kv_map::KVMap {
-    <lean_types::lean::data::kv_map::KVMap as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedKVMap`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.instInhabitedKVMap")]
-pub fn lean_inst_inhabited_kvmap() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::kv_map::KVMap> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::kv_map::KVMap> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::kv_map::KVMap>>::mk(
-        <lean_types::lean::data::kv_map::KVMap as Inhabited>::default_value())
-}
-/// `Lean.instReprKVMap.repr`.
-#[lean_obj::lean_export("Lean.instReprKVMap.repr", boxed, red_arg(x0))]
-pub fn lean_inst_repr_kvmap_repr(x: lean_types::lean::data::kv_map::KVMap,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprKVMap.repr`.
-    pap fn lean_inst_repr_kvmap_closure() -> lean_obj::closure::Closure = "l_Lean_instReprKVMap_repr___boxed" / 2;
-}
-/// `Lean.instReprKVMap`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instReprKVMap")]
-pub fn lean_inst_repr_kvmap() -> lean_types::init::data::repr::Repr<lean_types::lean::data::kv_map::KVMap> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::data::kv_map::KVMap> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::kv_map::KVMap>>::mk(
-        lean_obj::Value::into_obj(lean_inst_repr_kvmap_closure()))
-}
+/// `Lean.instReprKVMap.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
 /// `Prod.repr._at_.List.repr._at_.Lean.instReprKVMap.repr.spec_0.spec_0._redArg`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
     "Prod.repr._at_.List.repr._at_.Lean.instReprKVMap.repr.spec_0.spec_0._redArg",

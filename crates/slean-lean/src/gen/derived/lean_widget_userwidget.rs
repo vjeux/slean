@@ -8,50 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Widget.instFromJsonWidgetSource.fromJson`.
-#[lean_obj::lean_export("Lean.Widget.instFromJsonWidgetSource.fromJson")]
-pub fn lean_widget_inst_from_json_widget_source_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::widget::user_widget::WidgetSource> {
-    except(<lean_types::lean::widget::user_widget::WidgetSource as FromJson>::from_json::<Rt>(&x))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Widget.instFromJsonWidgetSource.fromJson`.
-    pap fn lean_widget_inst_from_json_widget_source_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonWidgetSource_fromJson" / 1;
-}
-/// `Lean.Widget.instFromJsonWidgetSource`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Widget.instFromJsonWidgetSource")]
-pub fn lean_widget_inst_from_json_widget_source() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::widget::user_widget::WidgetSource> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::widget::user_widget::WidgetSource> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::widget::user_widget::WidgetSource>>::mk(
-        lean_obj::Value::into_obj(lean_widget_inst_from_json_widget_source_closure()))
-}
-/// `Lean.Widget.instInhabitedWidgetSource.default`.
-#[lean_obj::lean_export("Lean.Widget.instInhabitedWidgetSource.default")]
-pub fn lean_widget_inst_inhabited_widget_source_default() -> lean_types::lean::widget::user_widget::WidgetSource {
-    <lean_types::lean::widget::user_widget::WidgetSource as Inhabited>::default_value()
-}
-/// `Lean.Widget.instInhabitedWidgetSource`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Widget.instInhabitedWidgetSource")]
-pub fn lean_widget_inst_inhabited_widget_source() -> lean_types::init::prelude::Inhabited<lean_types::lean::widget::user_widget::WidgetSource> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::widget::user_widget::WidgetSource> as lean_types::init::prelude::InhabitedApi<lean_types::lean::widget::user_widget::WidgetSource>>::mk(
-        <lean_types::lean::widget::user_widget::WidgetSource as Inhabited>::default_value())
-}
-/// `Lean.Widget.instToJsonWidgetSource.toJson`.
-#[lean_obj::lean_export("Lean.Widget.instToJsonWidgetSource.toJson")]
-pub fn lean_widget_inst_to_json_widget_source_to_json(
-        x: lean_types::lean::widget::user_widget::WidgetSource) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Widget.instToJsonWidgetSource.toJson`.
-    pap fn lean_widget_inst_to_json_widget_source_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instToJsonWidgetSource_toJson" / 1;
-}
-/// `Lean.Widget.instToJsonWidgetSource`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Widget.instToJsonWidgetSource")]
-pub fn lean_widget_inst_to_json_widget_source() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::widget::user_widget::WidgetSource> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::widget::user_widget::WidgetSource> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::widget::user_widget::WidgetSource>>::mk(
-        lean_obj::Value::into_obj(lean_widget_inst_to_json_widget_source_closure()))
-}
 /// `Lean.Widget.instRpcEncodableGetWidgetsResponse.enc._@.Lean.Widget.UserWidget.577854155._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.GetWidgetsResponse`'s `enc`.
 #[lean_obj::lean_export(
     "Lean.Widget.instRpcEncodableGetWidgetsResponse.enc._@.Lean.Widget.UserWidget.577854155._hygCtx._hyg.1"

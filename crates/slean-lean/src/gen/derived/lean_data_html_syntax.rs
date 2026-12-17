@@ -8,49 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Html.Syntax.instBEqTextCommentsView.beq`.
-#[lean_obj::lean_export("Lean.Html.Syntax.instBEqTextCommentsView.beq", boxed)]
-pub fn lean_html_syntax_inst_beq_text_comments_view_beq(a: &lean_types::lean::data::html::syntax::TextCommentsView,
-        b: &lean_types::lean::data::html::syntax::TextCommentsView) -> bool {
-    BEq::beq(a, b)
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Html.Syntax.instBEqTextCommentsView.beq`.
-    pap fn lean_html_syntax_inst_beq_text_comments_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instBEqTextCommentsView_beq___boxed" / 2;
-}
-/// `Lean.Html.Syntax.instBEqTextCommentsView`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Html.Syntax.instBEqTextCommentsView")]
-pub fn lean_html_syntax_inst_beq_text_comments_view() -> lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::TextCommentsView> {
-    <lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::TextCommentsView> as lean_types::init::prelude::BEqApi<lean_types::lean::data::html::syntax::TextCommentsView>>::mk(
-        lean_obj::Value::into_obj(lean_html_syntax_inst_beq_text_comments_view_closure()))
-}
-/// `Lean.Html.Syntax.instInhabitedTextCommentsView.default`.
-#[lean_obj::lean_export("Lean.Html.Syntax.instInhabitedTextCommentsView.default")]
-pub fn lean_html_syntax_inst_inhabited_text_comments_view_default() -> lean_types::lean::data::html::syntax::TextCommentsView {
-    <lean_types::lean::data::html::syntax::TextCommentsView as Inhabited>::default_value()
-}
-/// `Lean.Html.Syntax.instInhabitedTextCommentsView`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Html.Syntax.instInhabitedTextCommentsView")]
-pub fn lean_html_syntax_inst_inhabited_text_comments_view() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::TextCommentsView> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::TextCommentsView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::html::syntax::TextCommentsView>>::mk(
-        <lean_types::lean::data::html::syntax::TextCommentsView as Inhabited>::default_value())
-}
-/// `Lean.Html.Syntax.instReprTextCommentsView.repr`.
-#[lean_obj::lean_export("Lean.Html.Syntax.instReprTextCommentsView.repr", boxed, red_arg(x0))]
-pub fn lean_html_syntax_inst_repr_text_comments_view_repr(x: lean_types::lean::data::html::syntax::TextCommentsView,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Html.Syntax.instReprTextCommentsView.repr`.
-    pap fn lean_html_syntax_inst_repr_text_comments_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instReprTextCommentsView_repr___boxed" / 2;
-}
-/// `Lean.Html.Syntax.instReprTextCommentsView`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Html.Syntax.instReprTextCommentsView")]
-pub fn lean_html_syntax_inst_repr_text_comments_view() -> lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::TextCommentsView> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::TextCommentsView> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::html::syntax::TextCommentsView>>::mk(
-        lean_obj::Value::into_obj(lean_html_syntax_inst_repr_text_comments_view_closure()))
-}
 /// `Lean.Html.Syntax.instInhabitedInterpView`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
     "Lean.Html.Syntax.instInhabitedInterpView",

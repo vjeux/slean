@@ -411,7 +411,6 @@ pub fn instantiation(item: &syn::Item) -> syn::Result<Option<TokenStream>> {
 /// The parts of `#[lean_struct("Lean.Name", ..)]`/`#[lean_enum(..)]` this module reads.
 struct ItemHead {
     lean: String,
-    trivial: bool,
     inductive: bool,
     structure: bool,
 }
@@ -419,7 +418,7 @@ struct ItemHead {
 impl Parse for ItemHead {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let lean = input.parse::<LitStr>()?.value();
-        let (mut trivial, mut inductive, mut structure) = (false, false, false);
+        let (mut inductive, mut structure) = (false, false);
         while !input.is_empty() {
             input.parse::<Token![,]>()?;
             if input.is_empty() {
@@ -427,7 +426,8 @@ impl Parse for ItemHead {
             }
             let k: Ident = input.parse()?;
             match k.to_string().as_str() {
-                "trivial" => trivial = true,
+                // A one-field structure's instances are a structure's.
+                "trivial" => {}
                 "inductive" => inductive = true,
                 "structure" => structure = true,
                 _ => {
@@ -439,7 +439,6 @@ impl Parse for ItemHead {
         }
         Ok(ItemHead {
             lean,
-            trivial,
             inductive,
             structure,
         })
@@ -502,11 +501,11 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
         return Ok(Vec::new());
     };
     let head: ItemHead = head.parse_args()?;
-    // One-field structures keep abi-gen's instances (FR69's later steps). A parametric type's
-    // instances take its type parameters' instances first (stage 3c), and its eliminators are
-    // the same as a monomorphic type's (its parameters are erased).
+    // A parametric type's instances take its type parameters' instances first (stage 3c), and its
+    // eliminators are the same as a monomorphic type's (its parameters are erased). A one-field
+    // structure's are a structure's: its handle is its field's object.
     let type_params: Vec<&Ident> = generics.type_params().map(|p| &p.ident).collect();
-    let instances = !head.trivial && generics.params.len() == type_params.len();
+    let instances = generics.params.len() == type_params.len();
     // An enumeration: an enum of nullary constructors not marked an inductive or a structure.
     let enum_repr = match enumeration {
         Some(Some(n)) if !head.inductive && !head.structure => Some(if n < 1 << 8 {
@@ -1732,7 +1731,8 @@ impl Cx<'_> {
                                 <#t as ::lean_types::derive::Inhabited>::default_value(),
                             )
                         ),
-                        0,
+                        // Over the type's value parameters too (`Std.Time.Internal.UnitVal`'s).
+                        self.extra,
                         doc_inst,
                     );
                 }

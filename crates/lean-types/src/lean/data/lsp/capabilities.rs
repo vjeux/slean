@@ -4,6 +4,7 @@
 
 #[lean_obj::lean_struct("Lean.Lsp.ChangeAnnotationSupport", trivial)]
 #[derive(LeanToJson, LeanFromJson)]
+#[lean(borrowed(ToJson))]
 pub struct ChangeAnnotationSupport {
     #[lean("groupsOnLabel?")]
     groups_on_label_q: crate::Option<crate::Boxed<bool>>,
@@ -25,6 +26,7 @@ pub struct ClientCapabilities {
 #[lean_obj::lean_struct("Lean.Lsp.CompletionClientCapabilities", trivial)]
 #[derive(LeanToJson, LeanFromJson)]
 #[lean(field = "completionItem?", get = completion_item_q, ty = crate::Option<CompletionItemCapabilities>)]
+#[lean(borrowed(ToJson))]
 pub struct CompletionClientCapabilities {
     #[lean("completionItem?")]
     completion_item_q: crate::Option<CompletionItemCapabilities>,
@@ -32,6 +34,7 @@ pub struct CompletionClientCapabilities {
 
 #[lean_obj::lean_struct("Lean.Lsp.CompletionItemCapabilities", trivial)]
 #[derive(LeanToJson, LeanFromJson)]
+#[lean(borrowed(ToJson))]
 pub struct CompletionItemCapabilities {
     #[lean("insertReplaceSupport?")]
     insert_replace_support_q: crate::Option<crate::Boxed<bool>>,
@@ -134,6 +137,7 @@ pub struct TextDocumentClientCapabilities {
 #[lean_obj::lean_struct("Lean.Lsp.WindowClientCapabilities", trivial)]
 #[derive(LeanToJson, LeanFromJson)]
 #[lean(field = "showDocument?", get = show_document_q, ty = crate::Option<crate::Boxed<bool>>, via_opt = ShowDocumentClientCapabilitiesJson)]
+#[lean(borrowed(ToJson))]
 pub struct WindowClientCapabilities {
     #[lean("showDocument?")]
     show_document_q: crate::Option<crate::Boxed<bool>>,

@@ -7,32 +7,3 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-/// `Std.Time.instInhabitedNumber.default`.
-#[lean_obj::lean_export("Std.Time.instInhabitedNumber.default")]
-pub fn std_time_inst_inhabited_number_default() -> lean_types::lean_std::time::format::modifier::Number {
-    <lean_types::lean_std::time::format::modifier::Number as Inhabited>::default_value()
-}
-/// `Std.Time.instInhabitedNumber`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Std.Time.instInhabitedNumber")]
-pub fn std_time_inst_inhabited_number() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::time::format::modifier::Number> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean_std::time::format::modifier::Number> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::time::format::modifier::Number>>::mk(
-        <lean_types::lean_std::time::format::modifier::Number as Inhabited>::default_value())
-}
-/// `Std.Time.instReprNumber.repr`.
-#[lean_obj::lean_export("Std.Time.instReprNumber.repr", boxed, red_arg(x0))]
-pub fn std_time_inst_repr_number_repr(x: lean_types::lean_std::time::format::modifier::Number,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Std.Time.instReprNumber.repr`.
-    pap fn std_time_inst_repr_number_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprNumber_repr___boxed" / 2;
-}
-/// `Std.Time.instReprNumber`: the closure over its one method.
-#[lean_obj::lean_export("Std.Time.instReprNumber")]
-pub fn std_time_inst_repr_number() -> lean_types::init::data::repr::Repr<lean_types::lean_std::time::format::modifier::Number> {
-    <lean_types::init::data::repr::Repr<lean_types::lean_std::time::format::modifier::Number> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::format::modifier::Number>>::mk(
-        lean_obj::Value::into_obj(std_time_inst_repr_number_closure()))
-}
-}

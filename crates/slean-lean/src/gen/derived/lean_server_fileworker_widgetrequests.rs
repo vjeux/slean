@@ -8,52 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams.fromJson`.
-#[lean_obj::lean_export("Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams.fromJson")]
-pub fn lean_widget_inst_from_json_get_interactive_diagnostics_params_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams> {
-    except(
-        <lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams as FromJson>::from_json::<Rt>(
-        &x))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams.fromJson`.
-    pap fn lean_widget_inst_from_json_get_interactive_diagnostics_params_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonGetInteractiveDiagnosticsParams_fromJson" / 1;
-}
-/// `Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams")]
-pub fn lean_widget_inst_from_json_get_interactive_diagnostics_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams>>::mk(
-        lean_obj::Value::into_obj(lean_widget_inst_from_json_get_interactive_diagnostics_params_closure()))
-}
-/// `Lean.Widget.instInhabitedGetInteractiveDiagnosticsParams.default`.
-#[lean_obj::lean_export("Lean.Widget.instInhabitedGetInteractiveDiagnosticsParams.default")]
-pub fn lean_widget_inst_inhabited_get_interactive_diagnostics_params_default() -> lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams {
-    <lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams as Inhabited>::default_value()
-}
-/// `Lean.Widget.instInhabitedGetInteractiveDiagnosticsParams`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Widget.instInhabitedGetInteractiveDiagnosticsParams")]
-pub fn lean_widget_inst_inhabited_get_interactive_diagnostics_params() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams>>::mk(
-        <lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams as Inhabited>::default_value())
-}
-/// `Lean.Widget.instToJsonGetInteractiveDiagnosticsParams.toJson`.
-#[lean_obj::lean_export("Lean.Widget.instToJsonGetInteractiveDiagnosticsParams.toJson")]
-pub fn lean_widget_inst_to_json_get_interactive_diagnostics_params_to_json(
-        x: lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Widget.instToJsonGetInteractiveDiagnosticsParams.toJson`.
-    pap fn lean_widget_inst_to_json_get_interactive_diagnostics_params_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instToJsonGetInteractiveDiagnosticsParams_toJson" / 1;
-}
-/// `Lean.Widget.instToJsonGetInteractiveDiagnosticsParams`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Widget.instToJsonGetInteractiveDiagnosticsParams")]
-pub fn lean_widget_inst_to_json_get_interactive_diagnostics_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams>>::mk(
-        lean_obj::Value::into_obj(lean_widget_inst_to_json_get_interactive_diagnostics_params_closure()))
-}
 /// `Lean.Widget.instRpcEncodableGetGoToLocationParams.enc._@.Lean.Server.FileWorker.WidgetRequests.1564534894._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.GetGoToLocationParams`'s `enc`.
 #[lean_obj::lean_export(
     "Lean.Widget.instRpcEncodableGetGoToLocationParams.enc._@.Lean.Server.FileWorker.WidgetRequests.1564534894._hygCtx._hyg.1",

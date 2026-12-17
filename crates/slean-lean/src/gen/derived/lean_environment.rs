@@ -8,45 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey.beq`.
-#[lean_obj::lean_export(
-    "_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey.beq",
-    boxed
-)]
-pub fn _private_lean_environment_0_lean_environment_inst_beq_realize_const_key_beq(
-        a: &lean_types::lean::environment::RealizeConstKey, b: &lean_types::lean::environment::RealizeConstKey) -> bool {
-    BEq::beq(a, b)
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey.beq`.
-    pap fn _private_lean_environment_0_lean_environment_inst_beq_realize_const_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Environment_0__Lean_Environment_instBEqRealizeConstKey_beq___boxed" / 2;
-}
-/// `_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey`: the closure over its one method.
-#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey")]
-pub fn _private_lean_environment_0_lean_environment_inst_beq_realize_const_key() -> lean_types::init::prelude::BEq<lean_types::lean::environment::RealizeConstKey> {
-    <lean_types::init::prelude::BEq<lean_types::lean::environment::RealizeConstKey> as lean_types::init::prelude::BEqApi<lean_types::lean::environment::RealizeConstKey>>::mk(
-        lean_obj::Value::into_obj(_private_lean_environment_0_lean_environment_inst_beq_realize_const_key_closure()))
-}
-/// `_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey.hash`.
-#[lean_obj::lean_export(
-    "_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey.hash",
-    boxed
-)]
-pub fn _private_lean_environment_0_lean_environment_inst_hashable_realize_const_key_hash(
-        x: &lean_types::lean::environment::RealizeConstKey) -> u64 {
-    Hashable::hash(x)
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey.hash`.
-    pap fn _private_lean_environment_0_lean_environment_inst_hashable_realize_const_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Environment_0__Lean_Environment_instHashableRealizeConstKey_hash___boxed" / 1;
-}
-/// `_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey`: the closure over its one method.
-#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey")]
-pub fn _private_lean_environment_0_lean_environment_inst_hashable_realize_const_key() -> lean_types::init::prelude::Hashable<lean_types::lean::environment::RealizeConstKey> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::environment::RealizeConstKey> as lean_types::init::prelude::HashableApi<lean_types::lean::environment::RealizeConstKey>>::mk(
-        lean_obj::Value::into_obj(
-        _private_lean_environment_0_lean_environment_inst_hashable_realize_const_key_closure()))
-}
 /// `_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2375967707._hygCtx._hyg.33`: `deriving TypeName`'s name of `_private.Lean.Environment.0.Lean.Environment.RealizeConstResult`.
 #[lean_obj::lean_export(
     "_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2375967707._hygCtx._hyg.33"

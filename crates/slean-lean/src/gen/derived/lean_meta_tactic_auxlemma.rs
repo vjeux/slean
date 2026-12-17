@@ -7,16 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-/// `Lean.Meta.instInhabitedAuxLemmas.default`.
-#[lean_obj::lean_export("Lean.Meta.instInhabitedAuxLemmas.default")]
-pub fn lean_meta_inst_inhabited_aux_lemmas_default() -> lean_types::lean::meta::tactic::aux_lemma::AuxLemmas {
-    <lean_types::lean::meta::tactic::aux_lemma::AuxLemmas as Inhabited>::default_value()
-}
-/// `Lean.Meta.instInhabitedAuxLemmas`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Meta.instInhabitedAuxLemmas")]
-pub fn lean_meta_inst_inhabited_aux_lemmas() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::aux_lemma::AuxLemmas> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::aux_lemma::AuxLemmas> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::aux_lemma::AuxLemmas>>::mk(
-        <lean_types::lean::meta::tactic::aux_lemma::AuxLemmas as Inhabited>::default_value())
-}
-}

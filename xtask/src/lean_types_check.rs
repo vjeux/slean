@@ -979,6 +979,27 @@ fn verify_derives(module: &str, generated: &str, text: &str, file: &str) -> Resu
             .flatten()
         })
     }
+    fn skipped_classes(attrs: &[Attribute]) -> Vec<String> {
+        let mut out = Vec::new();
+        for a in attrs.iter().filter(|a| a.path().is_ident("lean")) {
+            let _ = a.parse_nested_meta(|m| {
+                if m.path.is_ident("skip") {
+                    m.parse_nested_meta(|c| {
+                        if let Some(id) = c.path.get_ident() {
+                            out.push(id.to_string());
+                        }
+                        Ok(())
+                    })?;
+                } else if m.input.peek(syn::token::Paren) {
+                    let _ = m.parse_nested_meta(|_| Ok(()));
+                } else if m.input.peek(Token![=]) {
+                    let _: proc_macro2::TokenStream = m.value()?.parse()?;
+                }
+                Ok(())
+            });
+        }
+        out
+    }
     fn derives(attrs: &[Attribute]) -> Vec<String> {
         let mut out = Vec::new();
         for a in attrs.iter().filter(|a| a.path().is_ident("derive")) {
@@ -1040,8 +1061,14 @@ fn verify_derives(module: &str, generated: &str, text: &str, file: &str) -> Resu
             continue;
         };
         let allowed = model.get(&lean).cloned().unwrap_or_default();
+        // A `skip(C)` derive exports nothing: its impl serves other types' derives, which the
+        // model judges on their own.
+        let skipped = skipped_classes(attrs);
         for c in derives(attrs) {
-            if INSTANCE_CLASSES.contains(&c.as_str()) && !allowed.contains(&c) {
+            if INSTANCE_CLASSES.contains(&c.as_str())
+                && !allowed.contains(&c)
+                && !skipped.contains(&c)
+            {
                 refused.push(format!("{lean}: Lean{c}"));
             }
         }

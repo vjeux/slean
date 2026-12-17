@@ -49,8 +49,6 @@ mod lake_config_glob;
 pub use lake_config_glob::*;
 mod lake_config_installpath;
 pub use lake_config_installpath::*;
-mod lake_config_lakeconfig;
-pub use lake_config_lakeconfig::*;
 mod lake_config_lang;
 pub use lake_config_lang::*;
 mod lake_config_leanconfig;

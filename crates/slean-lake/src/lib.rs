@@ -678,18 +678,19 @@ lean_obj::lean_ports! {
     derived ::lean_types::lake::cli::check::{"Lake.Check.Config", "_private.Lake.CLI.Check.0.Lake.Check.ModuleKind"};
     derived ::lean_types::lake::cli::error::{"Lake.CliError"};
     derived ::lean_types::lake::cli::init::{"Lake.InitTemplate"};
-    derived ::lean_types::lake::cli::shake::{"_private.Lake.CLI.Shake.0.Lake.Shake.Needs", "_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind"};
+    derived ::lean_types::lake::cli::shake::{"_private.Lake.CLI.Shake.0.Lake.Shake.Bitset", "_private.Lake.CLI.Shake.0.Lake.Shake.Needs", "_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind"};
     derived ::lean_types::lake::config::artifact::{"Lake.Artifact", "Lake.ArtifactDescr"};
-    derived ::lean_types::lake::config::cache::{"Lake.CacheOutput", "_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl"};
+    derived ::lean_types::lake::config::cache::{"Lake.Cache", "Lake.CacheOutput", "_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl"};
     derived ::lean_types::lake::config::dependency::{"Lake.Dependency", "Lake.DependencySrc", "Lake.InputVer"};
     derived ::lean_types::lake::config::dynlib::{"Lake.Dynlib"};
     derived ::lean_types::lake::config::glob::{"Lake.Glob"};
     derived ::lean_types::lake::config::install_path::{"Lake.ElanInstall", "Lake.LakeInstall", "Lake.LeanInstall"};
-    derived ::lean_types::lake::config::lake_config::{"Lake.CacheConfig", "Lake.CacheServiceConfig", "Lake.CacheServiceKind"};
+    derived ::lean_types::lake::config::lake_config::{"Lake.CacheConfig", "Lake.CacheServiceConfig", "Lake.CacheServiceKind", "Lake.LakeConfig"};
     derived ::lean_types::lake::config::lang::{"Lake.ConfigLang"};
     derived ::lean_types::lake::config::lean_config::{"Lake.Backend", "Lake.BuildType", "Lake.LeanConfig"};
     derived ::lean_types::lake::config::out_format::{"Lake.OutFormat"};
     derived ::lean_types::lake::config::pattern::{"Lake.PathPatDescr", "Lake.PatternDescr", "Lake.StrPatDescr"};
+    derived ::lean_types::lake::config::workspace_config::{"Lake.WorkspaceConfig"};
     derived ::lean_types::lake::load::lean::elab::{"_private.Lake.Load.Lean.Elab.0.Lake.ConfigTrace"};
     derived ::lean_types::lake::load::manifest::{"Lake.PackageEntry", "Lake.PackageEntrySrc", "_private.Lake.Load.Manifest.0.Lake.PackageEntryV6"};
     derived ::lean_types::lake::load::materialize::{"Lake.MaterializedDep"};
@@ -699,6 +700,6 @@ lean_obj::lean_ports! {
     derived ::lean_types::lake::toml::elab::expression::{"_private.Lake.Toml.Elab.Expression.0.Lake.Toml.ElabState", "_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy"};
     derived ::lean_types::lake::util::binder::{"Lake.BinderSyntaxView"};
     derived ::lean_types::lake::util::date::{"Lake.Date"};
-    derived ::lean_types::lake::util::log::{"Lake.AnsiMode", "Lake.LogEntry", "Lake.LogLevel", "Lake.Verbosity"};
+    derived ::lean_types::lake::util::log::{"Lake.AnsiMode", "Lake.Log", "Lake.Log.Pos", "Lake.LogEntry", "Lake.LogLevel", "Lake.Verbosity"};
     derived ::lean_types::lake::util::version::{"Lake.ComparatorOp", "Lake.SemVerCore", "Lake.StdVer", "Lake.VerComparator", "Lake.VerRange"};
 }

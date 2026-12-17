@@ -8,39 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoals.fromJson`.
-#[lean_obj::lean_export("Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoals.fromJson")]
-pub fn lean_server_test_runner_client_inst_from_json_interactive_goals_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::server::test::runner::InteractiveGoals> {
-    except(<lean_types::lean::server::test::runner::InteractiveGoals as FromJson>::from_json::<Rt>(&x))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoals.fromJson`.
-    pap fn lean_server_test_runner_client_inst_from_json_interactive_goals_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoals_fromJson" / 1;
-}
-/// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoals`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoals")]
-pub fn lean_server_test_runner_client_inst_from_json_interactive_goals() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::test::runner::InteractiveGoals> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::test::runner::InteractiveGoals> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::server::test::runner::InteractiveGoals>>::mk(
-        lean_obj::Value::into_obj(lean_server_test_runner_client_inst_from_json_interactive_goals_closure()))
-}
-/// `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoals.toJson`.
-#[lean_obj::lean_export("Lean.Server.Test.Runner.Client.instToJsonInteractiveGoals.toJson")]
-pub fn lean_server_test_runner_client_inst_to_json_interactive_goals_to_json(
-        x: lean_types::lean::server::test::runner::InteractiveGoals) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoals.toJson`.
-    pap fn lean_server_test_runner_client_inst_to_json_interactive_goals_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoals_toJson" / 1;
-}
-/// `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoals`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Server.Test.Runner.Client.instToJsonInteractiveGoals")]
-pub fn lean_server_test_runner_client_inst_to_json_interactive_goals() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::test::runner::InteractiveGoals> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::test::runner::InteractiveGoals> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::server::test::runner::InteractiveGoals>>::mk(
-        lean_obj::Value::into_obj(lean_server_test_runner_client_inst_to_json_interactive_goals_closure()))
-}
 /// `Lean.Server.Test.Runner.Client.instFromJsonStrictOrLazy`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export("Lean.Server.Test.Runner.Client.instFromJsonStrictOrLazy", erased = [0, 1], red_arg(x2, x3), types(x2 = "lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>", x3 = "lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>"))]
 pub fn lean_server_test_runner_client_inst_from_json_strict_or_lazy<A3: lean_obj::Value, A4: lean_obj::Value>(x_3: A3,
