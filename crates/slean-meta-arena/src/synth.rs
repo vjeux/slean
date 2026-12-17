@@ -104,7 +104,10 @@ pub trait SynthHost: ArenaCtx {
     /// the raw key: the current local instances, `cache_key_type`, the configuration's
     /// `synthPendingDepth` and `maxResultSize`), the queries this question resolved counting as
     /// cached afterwards. A hit takes none of the names a search takes.
-    fn synth_cache_hit(chk: &mut Checker<'_, Self>, cache_key_type: ExprId) -> bool;
+    /// With `no_mvars` (a `.noMVars` query), a raw miss looks the free-variable-normalized key up
+    /// ([`normalize_context`]).
+    fn synth_cache_hit(chk: &mut Checker<'_, Self>, cache_key_type: ExprId, no_mvars: bool)
+    -> bool;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1572,7 +1575,7 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
     let max = C::max_result_size(chk);
     // A query Meta's cache answers runs no search: the native search still gives the answer, the
     // names it takes given back and nothing it computes recorded as computed.
-    let hit = C::synth_cache_hit(chk, key);
+    let hit = C::synth_cache_hit(chk, key, kind == PreprocessKind::NoMVars);
     let (idx, fresh) = (chk.ctx.mctx().ngen.idx, chk.ctx.mctx().fresh_names);
     if hit {
         mctx(chk).quiet += 1;
@@ -1633,4 +1636,130 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
     }
     assign(chk, m, v);
     Ok(true)
+}
+
+// ---------------------------------------------------------------------------------------------
+// `SynthNorm`: the free-variable-normalized cache key of a `.noMVars` query (the query's and its
+// local instances' free variables, with their types transitively, abstracted by canonical
+// position), which Lean looks up when the raw key misses.
+
+/// `collectFVars {} e`'s variables in its order (first occurrences, a function before its
+/// argument, a binder's type before its body).
+fn collect_fvars_ordered<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Vec<ExprId> {
+    fn go<C: ArenaCtx>(
+        chk: &mut Checker<'_, C>,
+        e: ExprId,
+        seen: &mut FxHashSet<ExprId>,
+        out: &mut Vec<ExprId>,
+    ) {
+        if !chk.st.expr(e).has_fvar() || !seen.insert(e) {
+            return;
+        }
+        match chk.st.expr_view(e) {
+            ExprView::FVar(_) => out.push(e),
+            ExprView::App(f, a) => {
+                go(chk, f, seen, out);
+                go(chk, a, seen, out);
+            }
+            ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => {
+                go(chk, d, seen, out);
+                go(chk, b, seen, out);
+            }
+            ExprView::Let(_, t, v, b, _) => {
+                go(chk, t, seen, out);
+                go(chk, v, seen, out);
+                go(chk, b, seen, out);
+            }
+            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => go(chk, x, seen, out),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    go(chk, e, &mut FxHashSet::default(), &mut out);
+    out
+}
+
+/// `SynthNorm.State`
+#[derive(Default)]
+struct NormState {
+    set: FxHashSet<ExprId>,
+    idx2fvar: Vec<ExprId>,
+    types: Vec<ExprId>,
+    bail: bool,
+}
+
+/// `SynthNorm.addFVars e`: the free variables of `e` added to the closure after those of their
+/// types; a let variable, or one whose type has an unassigned metavariable, bails.
+fn add_fvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, st: &mut NormState) {
+    if !chk.st.expr(e).has_fvar() {
+        return;
+    }
+    for x in collect_fvars_ordered(chk, e) {
+        if st.bail {
+            return;
+        }
+        if st.set.contains(&x) {
+            continue;
+        }
+        let Some(d) = chk.local_decl(x) else {
+            st.bail = true;
+            return;
+        };
+        if d.value.is_some() {
+            st.bail = true;
+            return;
+        }
+        let mut ty = d.ty;
+        if chk.st.expr(ty).has_mvar() {
+            ty = inst(chk, ty);
+            if chk.st.expr(ty).has_mvar() {
+                st.bail = true;
+                return;
+            }
+        }
+        add_fvars(chk, ty, st);
+        if st.bail {
+            return;
+        }
+        st.set.insert(x);
+        let t = chk.abstract_fvars(ty, &st.idx2fvar);
+        st.types.push(t);
+        st.idx2fvar.push(x);
+    }
+}
+
+/// `SynthNorm.Context`: the normalized key's parts.
+pub struct NormContext {
+    pub norm_type: ExprId,
+    pub canon_local_insts: Vec<(NameId, ExprId)>,
+    pub fvar_types: Vec<ExprId>,
+}
+
+/// `normalizeContext? cacheKeyType localInsts` (`none` when it bails or there is no free
+/// variable).
+pub fn normalize_context<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    key_ty: ExprId,
+    local_insts: &[(NameId, ExprId)],
+) -> Option<NormContext> {
+    let mut st = NormState::default();
+    for &(_, x) in local_insts {
+        add_fvars(chk, x, &mut st);
+        if st.bail {
+            return None;
+        }
+    }
+    add_fvars(chk, key_ty, &mut st);
+    if st.bail || st.idx2fvar.is_empty() {
+        return None;
+    }
+    let canon_local_insts = local_insts
+        .iter()
+        .map(|&(c, x)| (c, chk.abstract_fvars(x, &st.idx2fvar)))
+        .collect();
+    Some(NormContext {
+        norm_type: chk.abstract_fvars(key_ty, &st.idx2fvar),
+        canon_local_insts,
+        fvar_types: st.types,
+    })
 }

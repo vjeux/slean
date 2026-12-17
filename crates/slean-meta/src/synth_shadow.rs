@@ -48,6 +48,9 @@ pub(crate) struct SynthState {
     opts: lean_types::lean::data::options::Options,
     option_flags: u16,
     tracing: bool,
+    /// The environment before the search: its resolution cache tier and what entries are
+    /// validated against.
+    synth_env: lean_types::lean::environment::LeanEnvironment,
     synth_cache: SynthCache,
     /// The nested queries this question resolved (cached from then on, as Lean caches them).
     nested_done: FxHashSet<(ExprId, Vec<(NameId, ExprId)>, u32)>,
@@ -332,7 +335,11 @@ impl SynthHost for MetaCtx {
         state(chk).max_size
     }
 
-    fn synth_cache_hit(chk: &mut slean_kernel::Checker<'_, Self>, ty: ExprId) -> bool {
+    fn synth_cache_hit(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        ty: ExprId,
+        no_mvars: bool,
+    ) -> bool {
         let spd = slean_meta_arena::ArenaCtx::config(&chk.ctx).synth_pending_depth;
         let li = chk
             .ctx
@@ -345,7 +352,7 @@ impl SynthHost for MetaCtx {
         if state(chk).nested_done.contains(&done) {
             return true;
         }
-        let hit = synth_cache_peek(chk, ty, &li, spd);
+        let hit = synth_cache_peek(chk, ty, &li, spd, no_mvars);
         state(chk).nested_done.insert(done);
         hit
     }
@@ -448,6 +455,7 @@ pub(crate) fn shadow(
     obj_ns: u64,
     caches: LeanCaches,
     synth_cache: SynthCache,
+    env_before: lean_types::lean::environment::LeanEnvironment,
 ) {
     use lean_types::init::meta_types::NameGeneratorApi as _;
     use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
@@ -532,6 +540,7 @@ pub(crate) fn shadow(
         option_flags: m.inner().ctx().option_flags(),
         tracing: crate::synth_instance::synth_tracing(m),
         synth_cache,
+        synth_env: env_before,
         nested_done: FxHashSet::default(),
     }));
     let menv = ctx.env.clone();
@@ -1051,6 +1060,38 @@ fn synth_cache_peek(
     ty: ExprId,
     local_insts: &[(NameId, ExprId)],
     spd: u32,
+    no_mvars: bool,
+) -> bool {
+    if synth_cache_peek_key(chk, ty, local_insts, &[], spd) {
+        return true;
+    }
+    if !no_mvars {
+        return false;
+    }
+    let Some(c) = slean_meta_arena::synth::normalize_context(chk, ty, local_insts) else {
+        return false;
+    };
+    let hit = synth_cache_peek_key(chk, c.norm_type, &c.canon_local_insts, &c.fvar_types, spd);
+    if std::env::var_os("PELAB_SYNTH_DEBUG").is_some() {
+        eprintln!(
+            "      synth-peek normalized {} for {} (norm {} | {} fvars, {} local insts)",
+            if hit { "HIT" } else { "miss" },
+            clip(chk.pp(ty)),
+            clip(chk.pp(c.norm_type)),
+            c.fvar_types.len(),
+            c.canon_local_insts.len()
+        );
+    }
+    hit
+}
+
+/// [`synth_cache_peek`] for one key (`normFVarTypes` = `fvar_types`).
+fn synth_cache_peek_key(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    ty: ExprId,
+    local_insts: &[(NameId, ExprId)],
+    fvar_types: &[ExprId],
+    spd: u32,
 ) -> bool {
     use lean_types::lean::meta::basic::SynthInstanceCacheKeyApi as _;
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
@@ -1059,13 +1100,20 @@ fn synth_cache_peek(
     };
     let mut lis = Vec::with_capacity(local_insts.len());
     for &(c, x) in local_insts {
-        let Some(fv) = encode_head(chk, x) else {
+        let Some(fv) = encode_expr(chk, x, &mut FxHashMap::default()) else {
             return false;
         };
         lis.push(lean_types::lean::metavar_context::LocalInstance::mk(
             chk.ctx.name_obj(&chk.st, c),
             fv,
         ));
+    }
+    let mut types = Vec::with_capacity(fvar_types.len());
+    for &t in fvar_types {
+        let Some(t) = encode_expr(chk, t, &mut FxHashMap::default()) else {
+            return false;
+        };
+        types.push(t);
     }
     let s = chk.ctx.synth.as_ref().expect("a resolution");
     let key = lean_types::lean::meta::basic::SynthInstanceCacheKey::mk(
@@ -1076,9 +1124,9 @@ fn synth_cache_peek(
         s.option_flags,
         s.tracing,
         s.exporting,
-        lean_obj::LArray::new(),
+        lean_obj::LArray::from_vec(types),
     );
-    crate::synth_instance::cache::peek_cached_result(&s.opts, &s.env, &s.synth_cache, &key)
+    crate::synth_instance::cache::peek_cached_result(&s.opts, &s.synth_env, &s.synth_cache, &key)
 }
 
 /// Lean's Meta caches as a question started (before the call adds to them), with the keys of

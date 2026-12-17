@@ -1291,6 +1291,8 @@ fn synth_instance_search(
                     use lean_types::lean::meta::basic::{CacheApi as _, StateApi as _};
                     s.cache().synth_instance().clone()
                 });
+                // The environment before the search (its resolution cache tier grows during it).
+                let env_before = m.env();
                 let t0 = std::time::Instant::now();
                 let r = main(m, t.clone(), max_result_size);
                 let obj_ns = t0.elapsed().as_nanos() as u64;
@@ -1305,6 +1307,7 @@ fn synth_instance_search(
                         obj_ns,
                         caches,
                         synth_cache,
+                        env_before,
                     );
                 }
                 return r;
