@@ -12,7 +12,7 @@
 //! - `good_issue5_nat_literals`: literals of the built-in `Nat`, accepted.
 
 use slean_kernel::nbe::check_export_nbe;
-use slean_kernel::{CheckError, CheckOptions, check_export_with};
+use slean_kernel::{CheckError, CheckOptions};
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -44,8 +44,8 @@ const BAD: &[(&str, &str)] = &[
 
 const GOOD: &[(&str, &str)] = &[export!("good_issue5_nat_literals")];
 
-/// The verdict of the evaluation-based kernel (`nbe`) or of the reference port.
-fn verdict(text: &'static str, nbe: bool) -> Result<(), CheckError> {
+/// The kernel's verdict.
+fn verdict(text: &'static str) -> Result<(), CheckError> {
     let (tx, rx) = mpsc::channel();
     std::thread::Builder::new()
         .stack_size(64 << 20)
@@ -55,12 +55,8 @@ fn verdict(text: &'static str, nbe: bool) -> Result<(), CheckError> {
                 threads: 2,
                 ..CheckOptions::default()
             };
-            let report = if nbe {
-                check_export_nbe(&ex.store, &ex.decls, &opts)
-            } else {
-                check_export_with(&ex.store, &ex.decls, &opts)
-            };
-            tx.send(report.result).ok();
+            tx.send(check_export_nbe(&ex.store, &ex.decls, &opts).result)
+                .ok();
         })
         .expect("spawn");
     rx.recv_timeout(Duration::from_secs(60))
@@ -68,26 +64,21 @@ fn verdict(text: &'static str, nbe: bool) -> Result<(), CheckError> {
 }
 
 /// spec 014 FR20: a literal of a `Nat` or `String` that is not the built-in, and a name of the
-/// quotient package declared as anything but its quotient constant, are rejected by both
-/// kernels: no theorem of `False` or `0 = 1` gets through.
+/// quotient package declared as anything but its quotient constant, are rejected: no theorem of `False` or `0 = 1` gets through.
 #[test]
 fn literals_and_quotients_need_the_built_ins() {
     for &(name, text) in BAD {
-        for nbe in [true, false] {
-            let r = verdict(text, nbe);
-            assert!(r.is_err(), "{name} (nbe = {nbe}) is accepted");
-        }
+        let r = verdict(text);
+        assert!(r.is_err(), "{name} is accepted");
     }
 }
 
-/// spec 014 FR20: literals of the built-in `Nat` are accepted by both kernels.
+/// spec 014 FR20: literals of the built-in `Nat` are accepted.
 #[test]
 fn literals_of_the_built_ins_are_accepted() {
     for &(name, text) in GOOD {
-        for nbe in [true, false] {
-            let r = verdict(text, nbe);
-            assert!(r.is_ok(), "{name} (nbe = {nbe}): {r:?}");
-        }
+        let r = verdict(text);
+        assert!(r.is_ok(), "{name}: {r:?}");
     }
 }
 
@@ -202,14 +193,7 @@ fn the_quotient_package_may_come_references_first() {
             threads: 1,
             ..CheckOptions::default()
         };
-        let nbe = check_export_nbe(&ex.store, &decls, &opts).result;
-        let reference = check_export_with(&ex.store, &decls, &opts).result;
-        assert_eq!(
-            nbe.is_ok(),
-            reference.is_ok(),
-            "{order:?}: {nbe:?} {reference:?}"
-        );
-        nbe.is_ok()
+        check_export_nbe(&ex.store, &decls, &opts).result.is_ok()
     };
     assert!(check(&["Quot", "Quot.mk", "Quot.lift", "Quot.ind"]));
     assert!(check(&["Quot", "Quot.lift", "Quot.mk", "Quot.ind"]));

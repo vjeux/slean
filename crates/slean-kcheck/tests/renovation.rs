@@ -8,9 +8,9 @@
 //! projection, eta or large elimination the flags forbid).
 
 use slean_kernel::nbe::check_export_nbe;
-use slean_kernel::{CheckOptions, Failure, check_export_with};
+use slean_kernel::{CheckOptions, Failure};
 
-/// spec 014 FR27: both kernels accept every `good_*` and reject every `bad_*` of gruszka's
+/// spec 014 FR27: the kernel accepts every `good_*` and rejects every `bad_*` of gruszka's
 /// tests of Lean 4.38's inductive flags.
 #[test]
 fn lean_4_38s_inductive_flags_are_checked_and_obeyed() {
@@ -43,28 +43,20 @@ fn lean_4_38s_inductive_flags_are_checked_and_obeyed() {
             ..CheckOptions::default()
         };
         let (store, decls) = (&ex.store, &ex.decls);
-        let (nbe, reference) = std::thread::scope(|s| {
-            let nbe = std::thread::Builder::new()
+        let r = std::thread::scope(|s| {
+            std::thread::Builder::new()
                 .stack_size(256 << 20)
                 .spawn_scoped(s, || check_export_nbe(store, decls, &opts).result)
-                .expect("spawn");
-            let reference = std::thread::Builder::new()
-                .stack_size(256 << 20)
-                .spawn_scoped(s, || check_export_with(store, decls, &opts).result)
-                .expect("spawn");
-            (
-                nbe.join().expect("nbe"),
-                reference.join().expect("reference"),
-            )
+                .expect("spawn")
+                .join()
+                .expect("the check")
         });
-        for (kernel, r) in [("nbe", &nbe), ("reference", &reference)] {
-            match (good, r) {
-                (true, Ok(())) => {}
-                (false, Err(e)) if e.error.failure == Failure::Reject => {}
-                (true, Err(e)) => wrong.push(format!("{name}: {kernel} refuses: {e}")),
-                (false, Ok(())) => wrong.push(format!("{name}: {kernel} accepts")),
-                (false, Err(e)) => wrong.push(format!("{name}: {kernel} declines: {e}")),
-            }
+        match (good, &r) {
+            (true, Ok(())) => {}
+            (false, Err(e)) if e.error.failure == Failure::Reject => {}
+            (true, Err(e)) => wrong.push(format!("{name}: refused: {e}")),
+            (false, Ok(())) => wrong.push(format!("{name}: accepted")),
+            (false, Err(e)) => wrong.push(format!("{name}: declined: {e}")),
         }
         n += 1;
     }
