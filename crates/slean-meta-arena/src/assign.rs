@@ -51,10 +51,13 @@ fn simp_assignment_arg<C: ArenaCtx>(chk: &mut Checker<'_, C>, arg: ExprId) -> Ex
     loop {
         match chk.st.expr_view(e) {
             ExprView::MData(_, x) => e = x,
-            ExprView::FVar(_) => match chk.local_decl(e).and_then(|d| d.value) {
-                Some(v) => e = v,
-                None => return e,
-            },
+            // `FVarId.getValue?`: a `have` has none (`LocalDecl.value?`, `allowNondep := false`).
+            ExprView::FVar(_) if !C::is_nondep_let(chk, e) => {
+                match chk.local_decl(e).and_then(|d| d.value) {
+                    Some(v) => e = v,
+                    None => return e,
+                }
+            }
             _ => return e,
         }
     }

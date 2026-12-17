@@ -383,8 +383,9 @@ fn is_def_eq_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) 
             if t == s {
                 return Ok(LB::True);
             }
-            let is_let = |chk: &Checker<'_, C>, e: ExprId| {
-                chk.local_decl(e).is_some_and(|d| d.value.is_some())
+            // `FVarId.isLetVar`: a `have` is not one (`LocalDecl.isLet`, `allowNondep := false`).
+            let is_let = |chk: &mut Checker<'_, C>, e: ExprId| {
+                chk.local_decl(e).is_some_and(|d| d.value.is_some()) && !C::is_nondep_let(chk, e)
             };
             if is_let(chk, t) || is_let(chk, s) {
                 return Ok(LB::Undef);
