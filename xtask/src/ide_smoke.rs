@@ -681,10 +681,7 @@ fn cache_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
         let plain = repl_answers(
             bin,
             dir,
-            &[
-                (cache.0.clone(), cache.1.clone()),
-                ("SLEAN_OFF".to_string(), "repl-proof-cache".to_string()),
-            ],
+            &[("SLEAN_PROOF_CACHE".to_string(), "0".to_string())],
         )?;
         let served = repl_answers(
             bin,

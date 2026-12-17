@@ -250,16 +250,8 @@ pub const OFF_FEATURES: &[Entry] = &[
         "The language server's fast reports of edits inside one command (spec 006 FR9).",
     ),
     e(
-        "repl-header-cache",
-        "The REPL's cache of imported headers: every request imports again.",
-    ),
-    e(
         "server-proof-cache",
         "The language server's reads of the proof-term cache: every theorem is elaborated (spec 038 FR6).",
-    ),
-    e(
-        "repl-proof-cache",
-        "The REPL's reads of the proof-term cache: every theorem is elaborated (spec 038 FR6).",
     ),
     e(
         "repl-fork",

@@ -591,11 +591,9 @@ pub fn main(args: &[String]) -> i32 {
 }
 
 /// spec 038 FR6: the REPL reads the proof-term cache (a theorem whose entry the kernel accepts is not
-/// elaborated; nothing is written), unless `SLEAN_OFF=repl-proof-cache`.
+/// elaborated; nothing is written).
 fn read_proof_cache() {
-    if !slean_config::off("repl-proof-cache") {
-        slean_lean::elab::proof_cache::set_read_only();
-    }
+    slean_lean::elab::proof_cache::set_read_only();
 }
 
 /// The reference REPL's `main`: `initSearchPath (← Lean.findSysroot)`, then the loop. An

@@ -752,7 +752,6 @@ const PREFETCH_THREADS: usize = 8;
 /// (`fresh_realizations`), the one mutable part a new import makes. The rest is what importing
 /// the same modules again would build: the oleans cannot change during a session, and each
 /// module's initializers run once a process (`interpretedModInits`) either way.
-/// `SLEAN_OFF=repl-header-cache` imports every time.
 static HEADER_CACHE: std::sync::Mutex<
     Vec<(
         String,
@@ -763,14 +762,7 @@ static HEADER_CACHE: std::sync::Mutex<
 /// How many headers the cache keeps (the oldest goes first).
 const HEADER_CACHE_SIZE: usize = 8;
 
-fn header_cache_enabled() -> bool {
-    !slean_config::off("repl-header-cache")
-}
-
 fn header_cache_get(text: &str) -> Option<lean_types::lean::environment::LeanEnvironment> {
-    if !header_cache_enabled() {
-        return None;
-    }
     let env = HEADER_CACHE
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -783,9 +775,6 @@ fn header_cache_get(text: &str) -> Option<lean_types::lean::environment::LeanEnv
 }
 
 fn header_cache_put(text: String, env: &lean_types::lean::environment::LeanEnvironment) {
-    if !header_cache_enabled() {
-        return;
-    }
     let mut cache = HEADER_CACHE.lock().unwrap_or_else(|e| e.into_inner());
     if cache.iter().any(|(t, _)| *t == text) {
         return;
