@@ -47,24 +47,33 @@ pub(crate) fn fun_info<C: ArenaCtx>(
     if cfg.transparency < Transparency::Default {
         cfg.transparency = Transparency::Default;
     }
-    let r = C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n, mint))?;
+    // A computation Meta answers from its cache takes no names: it runs quietly and gives back
+    // the names it took.
+    let (idx, fresh) = (chk.ctx.mctx().ngen.idx, chk.ctx.mctx().fresh_names);
+    if !mint {
+        chk.ctx.mctx_mut().quiet += 1;
+    }
+    let r = C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n));
+    if !mint {
+        let m = chk.ctx.mctx_mut();
+        m.quiet -= 1;
+        m.ngen.idx = idx;
+        m.fresh_names = fresh;
+    }
+    let r = r?;
     if chk.ctx.mctx().quiet == 0 {
         chk.ctx.mctx_mut().fun_info_done.insert(key);
     }
     Ok(r)
 }
 
-fn fun_info_at<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    f: ExprId,
-    n: usize,
-    mint: bool,
-) -> R<Vec<ParamInfo>> {
+/// `getFunInfoAux`: the telescope (`forallBoundedTelescope fnType n`, a fresh variable per
+/// binder), then per parameter `isClass?`, `isProp` and `isDecInst` (a `forallTelescopeReducing`
+/// of its type), in Lean's order: the names they take are Meta's.
+fn fun_info_at<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<Vec<ParamInfo>> {
     let mut ty = crate::infer::infer_type(chk, f)?;
     let mut fvars: Vec<ExprId> = Vec::new();
-    let mut types: Vec<ExprId> = Vec::new();
-    let mut infos: Vec<ParamInfo> = Vec::new();
-    let mut ho: Vec<ExprId> = Vec::new();
+    let mut params: Vec<(ExprId, BinderInfo)> = Vec::new();
     while fvars.len() < n {
         if !matches!(chk.st.expr_view(ty), ExprView::Pi(..)) {
             let w = chk.whnf(ty)?;
@@ -76,23 +85,20 @@ fn fun_info_at<C: ArenaCtx>(
         let ExprView::Pi(name, dom, body, bi) = chk.st.expr_view(ty) else {
             unreachable!()
         };
-        // `forallBoundedTelescope` mints a fresh free variable per binder.
-        if mint {
-            chk.ctx.mctx_mut().bump_fresh();
-        }
+        chk.ctx.mctx_mut().bump_fresh();
         let x = chk.mk_local_decl(name, dom, bi);
+        fvars.push(x);
+        params.push((dom, bi));
+        ty = chk.instantiate_body(body, x);
+    }
+    let mut infos: Vec<ParamInfo> = Vec::with_capacity(params.len());
+    let mut ho: Vec<ExprId> = Vec::new();
+    for &(dom, bi) in &params {
         let dep_ho_out = !ho.is_empty() && mentions_any(chk, dom, &ho);
-        // `isClass? decl.type`: the names its telescope takes count only when Meta runs this
-        // computation here (`mint`).
-        let saved = chk.ctx.mctx().ngen.idx;
         let class = crate::synth::is_class(chk, dom)?;
-        if !mint {
-            let m = chk.ctx.mctx_mut();
-            m.fresh_names -= m.ngen.idx - saved;
-            m.ngen.idx = saved;
-        }
         let is_instance = class.is_some() && bi != BinderInfo::Default;
         let is_prop = is_prop_type(chk, dom)?;
+        is_dec_inst_telescope(chk, dom)?;
         infos.push(ParamInfo {
             bi,
             is_prop,
@@ -123,11 +129,25 @@ fn fun_info_at<C: ArenaCtx>(
                 }
             }
         }
-        fvars.push(x);
-        types.push(dom);
-        ty = chk.instantiate_body(body, x);
     }
     Ok(infos)
+}
+
+/// `isDecInst`'s `forallTelescopeReducing ty`: a fresh variable per binder of `ty` after `whnf`
+/// (what definitional equality reads of the parameter does not depend on it; its names do).
+fn is_dec_inst_telescope<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<()> {
+    let mut t = ty;
+    loop {
+        if !matches!(chk.st.expr_view(t), ExprView::Pi(..)) {
+            t = chk.whnf(t)?;
+        }
+        let ExprView::Pi(name, dom, body, bi) = chk.st.expr_view(t) else {
+            return Ok(());
+        };
+        chk.ctx.mctx_mut().bump_fresh();
+        let x = chk.mk_local_decl(name, dom, bi);
+        t = chk.instantiate_body(body, x);
+    }
 }
 
 /// Whether `e` mentions one of the free variables `xs`.
