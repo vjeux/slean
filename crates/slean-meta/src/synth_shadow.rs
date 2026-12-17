@@ -707,6 +707,7 @@ pub(crate) fn shadow(
                     // The decoder's tables back before decoding Lean's answer.
                     dec.fvar_objs = std::mem::take(&mut chk.ctx.fvar_objs);
                     dec.fvar_decls = std::mem::take(&mut chk.ctx.fvars);
+                    dec.fvar_decls.truncate(dec.fvar_objs.len());
                     moved = false;
                 }
                 let names_agree = Some(chk.ctx.arena.ngen.idx) == ngen_after.to_u64();
@@ -775,6 +776,7 @@ pub(crate) fn shadow(
                 // The decoder's tables back from the checker (which may have added variables).
                 dec.fvar_objs = std::mem::take(&mut chk.ctx.fvar_objs);
                 dec.fvar_decls = std::mem::take(&mut chk.ctx.fvars);
+                dec.fvar_decls.truncate(dec.fvar_objs.len());
             }
             too_big =
                 chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
