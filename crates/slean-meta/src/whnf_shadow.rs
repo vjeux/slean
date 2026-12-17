@@ -282,6 +282,8 @@ struct MetaCtx {
     unfold: RefCell<FxHashMap<NameId, bool>>,
     /// Whether the question continues the previous one's session ([`GlueSession`]).
     session_kept: bool,
+    /// Matchers' types and values at universe levels ([`reduce_matcher`]).
+    matchers: RefCell<FxHashMap<(NameId, slean_term::LevelsId), (ExprId, ExprId)>>,
     /// `inferType` results for closed terms ([`slean_meta_arena::ArenaCtx::infer_memo`]).
     infer_memo: RefCell<FxHashMap<(u32, ExprId), ExprId>>,
     /// `getFunInfoNArgs` results for closed functions ([`slean_meta_arena::ArenaCtx::fun_info_memo`]).
@@ -1658,36 +1660,58 @@ fn reduce_matcher(
     if args.len() < prefix.saturating_add(num_alts) {
         return Ok(None);
     }
-    let partial = chk.st.mk_apps(f, &args[..prefix]);
-    let Some(aux) = chk.unfold_head_definition(partial) else {
+    // The matcher's type and value at its universe levels (closed terms, kept for the session).
+    let TExprView::Const(c, us_id) = chk.st.expr_view(f) else {
         return Ok(None);
     };
-    // `inferType auxApp`: the matcher's type (its value's), instantiated by the prefix (not
-    // its value inferred again).
-    let TExprView::Const(c, us) = chk.st.expr_view(f) else {
-        return Ok(None);
-    };
-    let Some(ci) = chk.find_or_load_const(c) else {
-        return Ok(None);
-    };
-    let (ps, cty) = (ci.cval().level_params.clone(), ci.cval().ty);
-    let us = chk.st.levels(us).to_vec();
-    let mut ty = chk.instantiate_level_params(cty, &ps, &us);
-    for &a in &args[..prefix] {
-        if !matches!(chk.st.expr_view(ty), TExprView::Pi(..)) {
-            ty = chk.whnf(ty)?;
+    let known = chk.ctx.matchers.borrow().get(&(c, us_id)).copied();
+    let (cty, cval) = match known {
+        Some(x) => x,
+        None => {
+            let Some(ci) = chk.find_or_load_const(c) else {
+                return Ok(None);
+            };
+            let (ps, ty) = (ci.cval().level_params.clone(), ci.cval().ty);
+            let us = chk.st.levels(us_id).to_vec();
+            if ps.len() != us.len() {
+                return Ok(None);
+            }
+            let Some(value) = chk.constant_value(c) else {
+                return Ok(None);
+            };
+            let x = (
+                chk.instantiate_level_params(ty, &ps, &us),
+                chk.instantiate_level_params(value, &ps, &us),
+            );
+            chk.ctx.matchers.borrow_mut().insert((c, us_id), x);
+            x
         }
-        let TExprView::Pi(_, _, body, _) = chk.st.expr_view(ty) else {
-            return Ok(None);
+    };
+    // `auxApp`: the value applied to the prefix.
+    let aux = chk.st.mk_apps(cval, &args[..prefix]);
+    // `inferType auxApp`: the type's first `prefix` binders instantiated by the prefix at once.
+    let mut ty = cty;
+    let mut peeled = 0;
+    while peeled < prefix {
+        let TExprView::Pi(_, _, b, _) = chk.st.expr_view(ty) else {
+            break;
         };
-        ty = chk.instantiate_body(body, a);
+        ty = b;
+        peeled += 1;
     }
-    let mut hs = Vec::with_capacity(num_alts);
+    if peeled < prefix {
+        return Ok(None);
+    }
+    let ty = chk.instantiate_rev(ty, &args[..prefix]);
+    // `forallBoundedTelescope auxAppType numAlts`: each alternative's type instantiated by the
+    // ones opened before it.
+    let mut rest = ty;
+    let mut hs: Vec<ExprId> = Vec::with_capacity(num_alts);
     for _ in 0..num_alts {
-        let t = chk.whnf(ty)?;
-        let TExprView::Pi(n, dom, body, bi) = chk.st.expr_view(t) else {
+        let TExprView::Pi(n, dom, body, bi) = chk.st.expr_view(rest) else {
             return Ok(None);
         };
+        let dom = chk.instantiate_rev(dom, &hs);
         let k = chk.ctx.fvars.len() as u32;
         chk.ctx.fvars.push(Some(LocalDecl {
             name: n,
@@ -1695,9 +1719,8 @@ fn reduce_matcher(
             value: None,
             bi,
         }));
-        let h = chk.st.mk_fvar(FVarId(FOREIGN_FVAR | k));
-        hs.push(h);
-        ty = chk.instantiate_body(body, h);
+        hs.push(chk.st.mk_fvar(FVarId(FOREIGN_FVAR | k)));
+        rest = body;
     }
     let app = chk.st.mk_apps(aux, &hs);
     let t = chk.ctx.transparency;
@@ -1952,6 +1975,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         session_kept: false,
         fun_infos: RefCell::new(FxHashMap::default()),
         infer_memo: RefCell::new(FxHashMap::default()),
+        matchers: RefCell::new(FxHashMap::default()),
         cache_sets: FxHashMap::default(),
         synth: None,
         lean_caches: None,
@@ -2108,6 +2132,7 @@ struct GlueSession {
         std::rc::Rc<[slean_meta_arena::funinfo::ParamInfo]>,
     >,
     infer_memo: FxHashMap<(u32, ExprId), ExprId>,
+    matchers: FxHashMap<(NameId, slean_term::LevelsId), (ExprId, ExprId)>,
     env: usize,
 }
 
@@ -2119,6 +2144,7 @@ impl GlueSession {
             names: std::mem::take(&mut *chk.ctx.names.borrow_mut()),
             fun_infos: std::mem::take(&mut *chk.ctx.fun_infos.borrow_mut()),
             infer_memo: std::mem::take(&mut *chk.ctx.infer_memo.borrow_mut()),
+            matchers: std::mem::take(&mut *chk.ctx.matchers.borrow_mut()),
             env: chk.ctx.env.as_obj().addr(),
         }
     }
@@ -2129,6 +2155,7 @@ impl GlueSession {
         *chk.ctx.names.borrow_mut() = self.names;
         *chk.ctx.fun_infos.borrow_mut() = self.fun_infos;
         *chk.ctx.infer_memo.borrow_mut() = self.infer_memo;
+        *chk.ctx.matchers.borrow_mut() = self.matchers;
     }
 }
 
