@@ -113,6 +113,40 @@ pub struct Config {
 }
 
 impl Config {
+    /// `Config.toKey` (`src/Lean/Meta/Basic.lean`): the key Meta's caches file results under
+    /// (`configKey`), outside a matcher's reduction (`canUnfoldPredicateConfig` off).
+    pub fn lean_key(&self) -> u64 {
+        // `TransparencyMode`'s constructors: all, default, reducible, instances, none, implicit.
+        let transparency: u64 = match self.transparency {
+            Transparency::All => 0,
+            Transparency::Default => 1,
+            Transparency::Reducible => 2,
+            Transparency::Instances => 3,
+            Transparency::None => 4,
+            Transparency::Implicit => 5,
+        };
+        let b = |x: bool| x as u64;
+        transparency
+            | b(self.fo_approx) << 3
+            | b(self.ctx_approx) << 4
+            | b(self.quasi_pattern_approx) << 5
+            | b(self.const_approx) << 6
+            | b(self.is_def_eq_stuck_ex) << 7
+            | b(self.unification_hints) << 8
+            | b(self.proof_irrelevance) << 9
+            | b(self.assign_synthetic_opaque) << 10
+            | b(self.offset_cnstrs) << 11
+            | b(self.iota) << 12
+            | b(self.beta) << 13
+            | b(self.zeta) << 14
+            | b(self.zeta_delta) << 15
+            | b(self.univ_approx) << 16
+            | (self.eta_struct as u64) << 17
+            | (self.proj as u64) << 19
+            | b(self.zeta_have) << 21
+            | b(self.zeta_unused) << 22
+    }
+
     /// What `withConfigWithKey c` sees: it replaces the whole `Meta.Config`, so every field of it
     /// is at Lean's default (`src/Lean/Meta/Basic.lean`, `structure Config`); the context's
     /// fields stay.
@@ -345,6 +379,12 @@ pub struct MCtx {
     /// The terms whose `inferType` this question computed (no metavariable in the term nor in
     /// its type): Meta's cache (`checkInferTypeCache`) holds them afterwards.
     pub(crate) infer_done: FxHashSet<ExprId>,
+    /// `Meta.Cache.defEqPerm` entries this question added (the pair ordered by id, and the
+    /// configuration key): they outlive rollbacks and snapshots. Meta's own from before the
+    /// question come from [`ArenaCtx::def_eq_cached`].
+    pub(crate) def_eq_perm: FxHashMap<(ExprId, ExprId, u64), bool>,
+    /// `Meta.Cache.defEqTrans`: emptied by every `checkpointDefEq`.
+    pub(crate) def_eq_trans: FxHashMap<(ExprId, ExprId, u64), bool>,
     /// Inside a computation Meta answers from its cache: nothing it computes is recorded as
     /// computed (Meta would not have computed it).
     pub quiet: u32,
@@ -718,6 +758,18 @@ pub trait ArenaCtx: ReduceCtx {
     /// An `inferType` result an earlier question computed for a closed term (no free variable,
     /// no metavariable), by the reduction settings it ran with ([`Config::reduction_key`]).
     fn infer_memo(_chk: &mut Checker<'_, Self>, _key: (u32, ExprId)) -> Option<ExprId> {
+        None
+    }
+
+    /// Meta's `isDefEq` cache before the question (`Meta.Cache.defEqPerm`) for `t =?= s` under
+    /// the configuration key `key` ([`Config::lean_key`]): the answer Meta gives without
+    /// computing.
+    fn def_eq_cached(
+        _chk: &mut Checker<'_, Self>,
+        _t: ExprId,
+        _s: ExprId,
+        _key: u64,
+    ) -> Option<bool> {
         None
     }
 

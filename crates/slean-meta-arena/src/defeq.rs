@@ -67,6 +67,8 @@ pub(crate) fn check_point<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     f: impl FnOnce(&mut Checker<'_, C>) -> R<bool>,
 ) -> R<bool> {
+    // `checkpointDefEq` empties the transient cache.
+    chk.ctx.mctx_mut().def_eq_trans.clear();
     let cp = chk.ctx.mctx().checkpoint();
     let r = f(chk)?;
     if !r {
@@ -207,7 +209,41 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     }
     let t = inst(chk, t);
     let s = inst(chk, s);
-    is_expr_def_eq_expensive(chk, t, s)
+    // `mkCacheKey t s` / `getCachedResult`: a term with a metavariable goes to the transient
+    // cache, others to the permanent one (Meta's from before the question, or this question's).
+    let key = chk.ctx.config().lean_key();
+    let permanent = !chk.st.expr(t).has_mvar() && !chk.st.expr(s).has_mvar();
+    let pair = |t: ExprId, s: ExprId| {
+        if t.raw() <= s.raw() {
+            (t, s, key)
+        } else {
+            (s, t, key)
+        }
+    };
+    let cached = if permanent {
+        match chk.ctx.mctx().def_eq_perm.get(&pair(t, s)) {
+            Some(&r) => Some(r),
+            None => C::def_eq_cached(chk, t, s, key),
+        }
+    } else {
+        chk.ctx.mctx().def_eq_trans.get(&pair(t, s)).copied()
+    };
+    if let Some(r) = cached {
+        crate::trace(|| format!("  cache {r}"));
+        return Ok(r);
+    }
+    let r = is_expr_def_eq_expensive(chk, t, s)?;
+    // `cacheResult` (no postponed constraint: the engine declines on them). A transient key is
+    // made again from the terms instantiated now.
+    if chk.ctx.mctx().quiet != 0 {
+        // A computation Meta does not run caches nothing.
+    } else if permanent {
+        chk.ctx.mctx_mut().def_eq_perm.insert(pair(t, s), r);
+    } else {
+        let (t, s) = (inst(chk, t), inst(chk, s));
+        chk.ctx.mctx_mut().def_eq_trans.insert(pair(t, s), r);
+    }
+    Ok(r)
 }
 
 /// `whnfCoreAtDefEq e`

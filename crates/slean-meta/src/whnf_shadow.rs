@@ -132,6 +132,8 @@ struct Stats {
     names_exact: u64,
     /// Questions continuing the previous one's session ([`GlueSession`]).
     sessions_kept: u64,
+    /// Questions whose configuration key (`Config.toKey`) the engine computes differently.
+    key_mismatch: u64,
     /// Nanoseconds entering the arena (until a question starts) and leaving it.
     enter_ns: u64,
     exit_ns: u64,
@@ -159,6 +161,7 @@ impl Stats {
             names_checked: 0,
             names_exact: 0,
             sessions_kept: 0,
+            key_mismatch: 0,
             enter_ns: 0,
             exit_ns: 0,
             last: None,
@@ -195,11 +198,12 @@ fn report(s: &Stats) {
         eprintln!("{}-shadow declines: {:?}", s.class, why);
     }
     eprintln!(
-        "{}-shadow arena: kept for {} of {} questions, session for {} (entering {:.1} ms, leaving {:.1} ms); names exact on {} of {} agreeing",
+        "{}-shadow arena: kept for {} of {} questions, session for {}, configuration key differs on {} (entering {:.1} ms, leaving {:.1} ms); names exact on {} of {} agreeing",
         s.class,
         s.kept,
         s.agree + s.differ + s.declined + s.skipped,
         s.sessions_kept,
+        s.key_mismatch,
         s.enter_ns as f64 / 1e6,
         s.exit_ns as f64 / 1e6,
         s.names_exact,
@@ -257,6 +261,8 @@ struct MetaCtx {
     unfold: RefCell<FxHashMap<NameId, bool>>,
     /// Whether the question continues the previous one's session ([`GlueSession`]).
     session_kept: bool,
+    /// The question's terms encoded as Lean's ([`synth_shadow::def_eq_cached`]).
+    encoded: FxHashMap<ExprId, Expr>,
     /// `inferType` results for closed terms ([`slean_meta_arena::ArenaCtx::infer_memo`]).
     infer_memo: RefCell<FxHashMap<(u32, ExprId), ExprId>>,
     /// `getFunInfoNArgs` results for closed functions ([`slean_meta_arena::ArenaCtx::fun_info_memo`]).
@@ -467,6 +473,15 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         key: slean_meta_arena::funinfo::FunInfoKey,
     ) -> Option<std::rc::Rc<[slean_meta_arena::funinfo::ParamInfo]>> {
         chk.ctx.fun_infos.borrow().get(&key).cloned()
+    }
+
+    fn def_eq_cached(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        t: ExprId,
+        s: ExprId,
+        key: u64,
+    ) -> Option<bool> {
+        synth_shadow::def_eq_cached(chk, t, s, key)
     }
 
     fn infer_memo(chk: &mut slean_kernel::Checker<'_, Self>, key: (u32, ExprId)) -> Option<ExprId> {
@@ -1912,6 +1927,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         session_kept: false,
         fun_infos: RefCell::new(FxHashMap::default()),
         infer_memo: RefCell::new(FxHashMap::default()),
+        encoded: FxHashMap::default(),
         cache_sets: FxHashMap::default(),
         synth: None,
         lean_caches: None,
@@ -1953,6 +1969,24 @@ fn shadow_at(
     });
     let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
     let mut ctx = new_meta_ctx(m);
+    {
+        // The engine's cache keys are Meta's only if its configuration is Meta's.
+        use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
+        use slean_meta_arena::ArenaCtx as _;
+        let (native, lean) = (ctx.config().lean_key(), m.context().keyed_config().key());
+        if native != lean {
+            with_stats(|s| {
+                let s = &mut s[class as usize];
+                if s.key_mismatch == 0 {
+                    eprintln!(
+                        "{}-shadow: configuration key native {native:#x} Lean {lean:#x}",
+                        s.class
+                    );
+                }
+                s.key_mismatch += 1;
+            });
+        }
+    }
     ctx.lean_caches = caches.map(Box::new);
     let lctx = m.lctx().clone();
     // The context after the call: what Meta assigned.

@@ -911,6 +911,30 @@ pub(super) fn fun_info_cached(
     hit || realize
 }
 
+/// [`slean_meta_arena::ArenaCtx::def_eq_cached`]: Lean's `defEqPerm` entry for `t =?= s` under
+/// `key` (`mkDefEqCacheKey`: the pair ordered by `Expr.quickLt`).
+pub(super) fn def_eq_cached(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    t: ExprId,
+    s: ExprId,
+    key: u64,
+) -> Option<bool> {
+    use lean_types::lean::meta::basic::DefEqCacheKeyApi as _;
+    chk.ctx.lean_caches.as_ref()?;
+    let mut memo = std::mem::take(&mut chk.ctx.encoded);
+    let pair = encode_expr(chk, t, &mut memo).zip(encode_expr(chk, s, &mut memo));
+    chk.ctx.encoded = memo;
+    let (a, b) = pair?;
+    let (lhs, rhs) = if slean_leanobj::expr_lt::quick_lt(&a, &b) {
+        (a, b)
+    } else {
+        (b, a)
+    };
+    let k = lean_types::lean::meta::basic::DefEqCacheKey::mk(lhs, rhs, key);
+    let caches = chk.ctx.lean_caches.as_ref()?;
+    caches.def_eq_perm.find(&k).map(|v| v.get())
+}
+
 /// The first subterms where `a` and `b` differ (walking both in parallel), for the report.
 fn first_diff(chk: &slean_kernel::Checker<'_, MetaCtx>, a: ExprId, b: ExprId) -> (ExprId, ExprId) {
     use TExprView as V;
@@ -1098,6 +1122,11 @@ pub(crate) struct LeanCaches {
         Expr,
     >,
     infer_key: u64,
+    /// `Meta.Cache.defEqPerm` (`isDefEq`'s permanent cache).
+    def_eq_perm: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+        lean_types::lean::meta::basic::DefEqCacheKey,
+        lean_types::Boxed<bool>,
+    >,
 }
 
 impl LeanCaches {
@@ -1106,13 +1135,19 @@ impl LeanCaches {
         use lean_types::lean::meta::basic::{
             CacheApi as _, ConfigWithKeyApi as _, ContextApi as _, StateApi as _,
         };
-        let (fun_info, infer_cache) =
-            m.with_state(|s| (s.cache().fun_info().clone(), s.cache().infer_type().clone()));
+        let (fun_info, infer_cache, def_eq_perm) = m.with_state(|s| {
+            (
+                s.cache().fun_info().clone(),
+                s.cache().infer_type().clone(),
+                s.cache().def_eq_perm().clone(),
+            )
+        });
         LeanCaches {
             fun_info,
             config_key: m.context().keyed_config().key(),
             infer_cache,
             infer_key: infer_type_config_key(m),
+            def_eq_perm,
         }
     }
 }
