@@ -443,18 +443,44 @@ pub(crate) fn forwarding_insertions(m: &Macro) -> Vec<((usize, usize), String)> 
                             && matches!(&toks[j - 2], TokenTree::Group(g) if g.delimiter() == Delimiter::Parenthesis && g.stream().to_string().starts_with('#'))
                             && matches!(&toks[j - 3], TokenTree::Punct(d) if d.as_char() == '$')
                     };
-                    // A visibility binding right before (`$vis:vis $name:ident`): attributes go
-                    // before it (nothing but an identifier, type or path may follow a `vis`).
-                    let vis = i >= 4
-                        && matches!(&toks[i - 1], TokenTree::Ident(v) if v == "vis")
-                        && matches!(&toks[i - 2], TokenTree::Punct(c) if c.as_char() == ':')
-                        && matches!(&toks[i - 3], TokenTree::Ident(_))
-                        && matches!(&toks[i - 4], TokenTree::Punct(d) if d.as_char() == '$');
-                    let (at, forwarded) = if vis {
-                        (toks[i - 4].span().start(), attrs_before(i - 4))
-                    } else {
-                        (p.span().start(), attrs_before(i))
-                    };
+                    // The function's qualifiers right before its name in the matcher, written
+                    // (`pub fn $f:ident`, `pub(crate) unsafe fn`) or bound (`$vis:vis $name:ident`,
+                    // `$v:vis fn $f:ident`): attributes go before them (nothing but an identifier,
+                    // type or path may follow a `vis`).
+                    let mut j = i;
+                    loop {
+                        let is_vis_binding = j >= 4
+                            && matches!(&toks[j - 1], TokenTree::Ident(v) if v == "vis")
+                            && matches!(&toks[j - 2], TokenTree::Punct(c) if c.as_char() == ':')
+                            && matches!(&toks[j - 3], TokenTree::Ident(_))
+                            && matches!(&toks[j - 4], TokenTree::Punct(d) if d.as_char() == '$');
+                        if is_vis_binding {
+                            j -= 4;
+                            continue;
+                        }
+                        let qualifier = j >= 1
+                            && match &toks[j - 1] {
+                                TokenTree::Ident(q) => matches!(
+                                    q.to_string().as_str(),
+                                    "fn" | "pub" | "unsafe" | "const" | "async" | "extern"
+                                ),
+                                TokenTree::Group(g) => {
+                                    g.delimiter() == Delimiter::Parenthesis
+                                        && matches!(toks.get(j.wrapping_sub(2)), Some(TokenTree::Ident(p)) if p == "pub")
+                                }
+                                TokenTree::Literal(l) => {
+                                    l.to_string().starts_with('"')
+                                        && matches!(toks.get(j.wrapping_sub(2)), Some(TokenTree::Ident(e)) if e == "extern")
+                                }
+                                _ => false,
+                            };
+                        if !qualifier {
+                            break;
+                        }
+                        j -= 1;
+                    }
+                    let at = toks[j].span().start();
+                    let forwarded = attrs_before(j);
                     out.insert(n.to_string(), ((at.line, at.column), forwarded));
                 }
             }

@@ -557,6 +557,8 @@ fn objectify(ty: &Type, generics: &[String]) -> Type {
         {
             syn::parse_quote!(::lean_obj::Obj)
         }
+        // An argument-position `impl Value` is a type parameter too: the glue passes it an object.
+        Type::ImplTrait(_) => syn::parse_quote!(::lean_obj::Obj),
         Type::Reference(r) => {
             let mut r = r.clone();
             r.lifetime = None;
@@ -1130,5 +1132,21 @@ mod tests {
         let b = port_block(&io, &g.sig, &quote!(crate::g)).unwrap().unwrap();
         let sk = Skeleton::parse(&b.to_string(), &|s| s.to_string()).unwrap();
         assert_eq!(sk.ret, "eio Name");
+    }
+
+    /// spec 016 FR67: an argument-position `impl Trait` is a type parameter: the glue passes the
+    /// function an object (`impl Trait` names no type its C argument could take).
+    #[test]
+    fn an_impl_trait_argument_takes_an_object() {
+        let f: syn::ItemFn =
+            syn::parse_str("fn of_build(to_json: impl Value, trace: &Obj) -> Obj { todo!() }")
+                .unwrap();
+        let a: ExportArgs = syn::parse_str(r#""Lake.f""#).unwrap();
+        let b = port_block(&a, &f.sig, &quote!(crate::of_build))
+            .unwrap()
+            .unwrap();
+        assert!(!b.to_string().contains("impl"), "{b}");
+        let sk = Skeleton::parse(&b.to_string(), &|s| s.to_string()).unwrap();
+        assert_eq!(sk.params, ["Obj", "&Obj"]);
     }
 }

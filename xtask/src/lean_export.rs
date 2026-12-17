@@ -37,6 +37,10 @@ pub(crate) struct FnSite {
     /// A function a crate's own macro writes (`mbe`): its attribute is written in the
     /// invocation, inline before the function's name there.
     pub inline: Option<Inline>,
+    /// A function `#[derive(lean_derive::LakeConfig)]` writes (spec 016 FR50, FR51): where its
+    /// item's `export` flag goes (line, column just inside `#[lake(`). The derive writes its
+    /// attribute under that flag (lean-export-abi `lake_config::exports`).
+    pub lake: Option<(usize, usize)>,
 }
 
 /// Where a macro-written function's attribute is, in its macro's invocation.
@@ -286,6 +290,22 @@ fn is_lean_export(a: &syn::Attribute) -> bool {
         .segments
         .last()
         .is_some_and(|s| s.ident == "lean_export")
+}
+
+/// Whether an item derives `lean_derive::LakeConfig` (spec 016 FR50, FR51).
+fn derives_lake_config(attrs: &[syn::Attribute]) -> bool {
+    attrs
+        .iter()
+        .filter(|a| a.path().is_ident("derive"))
+        .any(|a| {
+            a.parse_args_with(
+                syn::punctuated::Punctuated::<syn::Path, syn::Token![,]>::parse_terminated,
+            )
+            .is_ok_and(|ps| {
+                ps.iter()
+                    .any(|p| p.segments.last().is_some_and(|s| s.ident == "LakeConfig"))
+            })
+        })
 }
 
 /// Whether a macro of items compiles its body on the default Lean version: a version gate
@@ -574,10 +594,23 @@ fn walk(
                     cx.invocation
                         .is_some_and(|(a, b)| (s.line, s.column) >= a && (s.line, s.column) <= b)
                 };
+                // Whether a token is this file's text, there: a token a macro defined in another
+                // file transcribes carries a position in that file (spans do not say which file),
+                // which may fall inside this invocation by chance (`lean_items! { … }` wrapping a
+                // whole file, a `lean_types::lean_elim!` inside it).
+                let written_here = |s: proc_macro2::LineColumn, text: &str| {
+                    inside(s)
+                        && cx.lines.get(s.line.wrapping_sub(1)).is_some_and(|l| {
+                            let rest: String = l.chars().skip(s.column).collect();
+                            rest.starts_with(text)
+                                && !rest[text.len()..]
+                                    .starts_with(|c: char| c.is_alphanumeric() || c == '_')
+                        })
+                };
                 // A function written out in a macro's invocation (`lean_items! { pub fn … }`) is
                 // edited as written; one the macro writes takes its attribute inline before its
                 // name, when the name is the invocation's (the macro's own name takes none).
-                let written_out = cx.depth == 0 || inside(f.sig.fn_token.span.start());
+                let written_out = cx.depth == 0 || written_here(f.sig.fn_token.span.start(), "fn");
                 let (line, indent, at) = if written_out {
                     let (l, i) = fn_start(f, cx.lines);
                     (l, i, None)
@@ -588,27 +621,50 @@ fn walk(
                     // `$(#[$m:meta])* $vis:vis $name:ident`).
                     let col = cx.lines.get(s.line - 1).map_or(s.column, |l| {
                         let before: String = l.chars().take(s.column).collect();
-                        let t = before.trim_end();
-                        let word_start = |b: usize| {
-                            t[..b]
-                                .chars()
-                                .last()
-                                .is_none_or(|c| !c.is_alphanumeric() && c != '_')
-                        };
-                        let vis = if t.ends_with(')') {
-                            t.rfind("pub(")
-                                .filter(|&b| word_start(b) && !t[b..t.len() - 1].contains(')'))
-                        } else {
-                            t.strip_suffix("pub")
-                                .map(str::len)
-                                .filter(|&b| word_start(b))
-                        };
-                        vis.map_or(s.column, |b| t[..b].chars().count())
+                        // Back over the qualifiers the invocation writes before the name
+                        // (`pub`, `pub(crate)`, `unsafe`, `const`, `extern "C"`, `fn`): an
+                        // attribute precedes them (a matcher's `$(#[$m:meta])* pub fn $f:ident`,
+                        // `$(#[$m:meta])* $vis:vis $name:ident`).
+                        let mut t = before.trim_end();
+                        loop {
+                            let word_start = |s: &str, b: usize| {
+                                s[..b]
+                                    .chars()
+                                    .last()
+                                    .is_none_or(|c| !c.is_alphanumeric() && c != '_')
+                            };
+                            let next = if t.ends_with(')') {
+                                t.rfind("pub(").filter(|&b| {
+                                    word_start(t, b) && !t[b..t.len() - 1].contains(')')
+                                })
+                            } else if t.ends_with('"') {
+                                t[..t.len() - 1]
+                                    .rfind('"')
+                                    .map(|q| t[..q].trim_end())
+                                    .and_then(|u| u.strip_suffix("extern"))
+                                    .map(str::len)
+                                    .filter(|&b| word_start(t, b))
+                            } else {
+                                ["fn", "pub", "unsafe", "const", "async", "extern"]
+                                    .iter()
+                                    .find_map(|w| t.strip_suffix(w).map(str::len))
+                                    .filter(|&b| word_start(t, b))
+                            };
+                            match next {
+                                Some(b) => t = t[..b].trim_end(),
+                                None => break,
+                            }
+                        }
+                        let b = t.len()
+                            + before[t.len()..]
+                                .find(|c: char| !c.is_whitespace())
+                                .unwrap_or(before.len() - t.len());
+                        before[..b].chars().count()
                     });
                     (
                         s.line,
                         String::new(),
-                        Some(inside(s).then_some((s.line, col))),
+                        Some(written_here(s, &f.sig.ident.to_string()).then_some((s.line, col))),
                     )
                 };
                 // One site per `#[lean_export]` (a function may port several declarations: its
@@ -652,6 +708,52 @@ fn walk(
                         attr: attr.map(|(a, _)| a),
                         renames: cx.renames.clone(),
                         inline,
+                        lake: None,
+                    });
+                }
+            }
+            // `#[derive(lean_derive::LakeConfig)]` (spec 016 FR50, FR51): the functions the derive
+            // writes, described by lean-export-abi's `lake_config::exports`; under the item's
+            // `export` flag the derive writes their `#[lean_export]` too.
+            syn::Item::Struct(s) if derives_lake_config(&s.attrs) => {
+                let input = syn::DeriveInput::from(s.clone());
+                let err = |e: syn::Error| {
+                    format!(
+                        "{}:{}: #[derive(LakeConfig)]: {e}",
+                        file.display(),
+                        s.span().start().line
+                    )
+                };
+                let exported = lean_export_abi::lake_config::exported(&input).map_err(err)?;
+                // Just inside `#[lake(`: where the migrator writes `export, `.
+                let flag = s
+                    .attrs
+                    .iter()
+                    .find(|a| a.path().is_ident("lake"))
+                    .and_then(|a| match &a.meta {
+                        syn::Meta::List(l) => Some(l.delimiter.span().open().end()),
+                        _ => None,
+                    })
+                    .map(|p| (p.line, p.column));
+                let line = s.span().start().line;
+                for e in lean_export_abi::lake_config::exports(&input).map_err(err)? {
+                    let lean_export_abi::derived::DerivedKind::Fn { rust, .. } = &e.kind else {
+                        continue;
+                    };
+                    out.fns.push(FnSite {
+                        file: file.to_path_buf(),
+                        rust: if module.is_empty() {
+                            rust.to_string()
+                        } else {
+                            format!("{module}::{rust}")
+                        },
+                        line,
+                        indent: String::new(),
+                        sig: e.sig.clone(),
+                        attr: exported.then(|| ((line, line), e.args.clone())),
+                        renames: cx.renames.clone(),
+                        inline: None,
+                        lake: flag,
                     });
                 }
             }
@@ -878,9 +980,13 @@ fn macro_named(path: &syn::Path, cx: &WalkCtx) -> Option<MacroDef> {
             .get(name)
             .cloned()
             .or_else(|| crate_macros(own, cx.overlay).get(name).cloned()),
-        // `crate::name!`, `crate::a::b::name!` (a `pub(crate) use` re-export): the crate's macro of
-        // that name.
-        [k, .., name] if k == "crate" => crate_macros(own, cx.overlay).get(name).cloned(),
+        // `crate::name!`, `crate::a::b::name!`, `super::name!`, `self::name!` (a `pub(crate) use`
+        // re-export): the file's or the crate's macro of that name.
+        [k, .., name] if matches!(k.as_str(), "crate" | "super" | "self") => cx
+            .macros
+            .get(name)
+            .cloned()
+            .or_else(|| crate_macros(own, cx.overlay).get(name).cloned()),
         // `krate::name!`, `krate::a::name!`: a workspace crate's.
         [k, .., name] => {
             let dir = own.parent()?.join(k.replace('_', "-"));
@@ -1785,7 +1891,36 @@ pub(crate) fn edited_texts(
         let line_start = |line: usize| starts.get(line - 1).copied().unwrap_or(text.len());
         // (start, end, replacement), applied from the last.
         let mut spans: Vec<(usize, usize, String)> = Vec::new();
+        // Each `#[derive(LakeConfig)]` item's `export(..)` flag: per function it writes, the options
+        // the IR's block asks for beyond its declaration (`mk_decl_fields(boxed, red_arg(x2, x3))`).
+        let mut lake_flags: BTreeMap<(usize, usize), Vec<String>> = BTreeMap::new();
         for (f, a) in es {
+            if let Some(pos) = f.lake {
+                if f.attr.is_some() {
+                    continue;
+                }
+                let flags = lake_flags.entry(pos).or_default();
+                let kind = ["mk_decl_fields", "to_toml", "decode_toml"]
+                    .into_iter()
+                    .find(|k| f.rust.ends_with(&format!("_{k}")))
+                    .ok_or_else(|| {
+                        format!(
+                            "{}: {} ({}): not a function #[derive(LakeConfig)] writes",
+                            file.display(),
+                            a.lean,
+                            f.rust
+                        )
+                    })?;
+                let r = a.render();
+                let opts = r
+                    .strip_prefix(&format!("{:?}", a.lean))
+                    .unwrap_or("")
+                    .trim_start_matches(", ");
+                if !opts.is_empty() {
+                    flags.push(format!("{kind}({opts})"));
+                }
+                continue;
+            }
             match &f.inline {
                 Some(inl) => {
                     let attr = format!("#[lean_obj::lean_export({})]", a.render());
@@ -1842,6 +1977,15 @@ pub(crate) fn edited_texts(
                     }
                 }
             }
+        }
+        for (pos, flags) in lake_flags {
+            let p = at(pos);
+            let flag = if flags.is_empty() {
+                "export, ".to_string()
+            } else {
+                format!("export({}), ", flags.join(", "))
+            };
+            spans.push((p, p, flag));
         }
         for (f, pos, s) in extra {
             if f.as_path() == file {
@@ -2410,22 +2554,48 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
             }
         }
     }
+    // One macro reached twice (from its own file and from the crate's other files: two parses of
+    // one definition) is taught once.
+    forwarding.sort();
+    forwarding.dedup();
     let texts = edited_texts(&edits, &forwarding)?;
-    if edits.iter().any(|(f, _)| f.inline.is_some()) {
+    if edits
+        .iter()
+        .any(|(f, _)| f.inline.is_some() || f.lake.is_some())
+    {
         let after = scan_overlay(dir, &texts)?;
-        let got: std::collections::HashSet<(&str, &str)> = after
+        let got: HashMap<(&str, &str), &ExportArgs> = after
             .exports()
-            .map(|f| (f.rust.as_str(), f.args().lean.as_str()))
+            .map(|f| ((f.rust.as_str(), f.args().lean.as_str()), f.args()))
             .collect();
         for (f, a) in &edits {
-            if f.inline.is_some() && !got.contains(&(f.rust.as_str(), a.lean.as_str())) {
-                errors.push(format!(
+            match got.get(&(f.rust.as_str(), a.lean.as_str())) {
+                // The derive's attribute carries what the flag says: the block's options.
+                Some(g) if f.lake.is_some() && *g != a => errors.push(format!(
+                    "{} ({}, {}:{}): its #[derive(LakeConfig)] writes `{}`, the IR's block needs `{}`",
+                    a.lean,
+                    f.rust,
+                    f.file.display(),
+                    f.line,
+                    g.render(),
+                    a.render()
+                )),
+                Some(_) => {}
+                None if f.lake.is_some() => errors.push(format!(
+                    "{} ({}, {}:{}): its #[derive(LakeConfig)] exports the function under another declaration (lean-export-abi `lake_config::exports`)",
+                    a.lean,
+                    f.rust,
+                    f.file.display(),
+                    f.line
+                )),
+                None if f.inline.is_some() => errors.push(format!(
                     "{} ({}, {}:{}): its macro does not forward the attribute to the function, and cannot be taught to (its name is no `$x:ident` binding)",
                     a.lean,
                     f.rust,
                     f.file.display(),
                     f.line
-                ));
+                )),
+                None => {}
             }
         }
     }
@@ -2440,6 +2610,9 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
     for (file, text) in &texts {
         std::fs::write(file, text).map_err(|e| format!("{}: {e}", file.display()))?;
     }
+    // The macros just taught to forward are read afresh by the scans that follow (the exports
+    // written below), not from before the edits.
+    CRATE_MACROS.with(|c| c.borrow_mut().clear());
     remove_unused_aliases(dir, &used_aliases)?;
     let table_empty = |t: &PortsTable| {
         t.modules.is_empty()
@@ -2643,6 +2816,7 @@ mod tests {
             attr: None,
             renames: Default::default(),
             inline: None,
+            lake: None,
         }
     }
 
@@ -2804,6 +2978,66 @@ mod tests {
         let sa = scan(&root.join("crates/a")).unwrap();
         let own: Vec<&str> = sa.exports().map(|f| f.args().lean.as_str()).collect();
         assert_eq!(own, ["A.own"]);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// spec 016 FR50, FR51, FR67: the functions `#[derive(LakeConfig)]` writes are scanned from the
+    /// item's description; migrating one writes the item's `export` flag, under which the derive
+    /// writes their attributes, read back before anything is written.
+    #[test]
+    fn a_lake_configuration_s_functions_take_the_export_flag() {
+        let root = std::env::temp_dir().join(format!("lean-lakecfg-{}", std::process::id()));
+        let src = root.join("crates/c/src");
+        std::fs::create_dir_all(&src).unwrap();
+        let lib = src.join("lib.rs");
+        std::fs::write(
+            &lib,
+            "#[derive(lean_derive::LakeConfig)]\n#[lake(config = \"Lake.XConfig\", to_toml(x_1: Name, cfg: Obj, acc: Obj))]\nstruct XConfig {}\n",
+        )
+        .unwrap();
+        let dir = root.join("crates/c");
+        let c = scan(&dir).unwrap();
+        assert_eq!(c.fns.len(), 1);
+        let f = &c.fns[0];
+        assert_eq!(f.rust, "x_config_to_toml");
+        assert!(f.attr.is_none());
+        assert_eq!(f.lake, Some((2, 7)));
+        let lean = "_private.Lake.CLI.Translate.Toml.0.Lake.XConfig.toToml";
+        let edits = [(
+            f.clone(),
+            ExportArgs {
+                lean: lean.into(),
+                ..Default::default()
+            },
+        )];
+        let texts = edited_texts(&edits, &[]).unwrap();
+        assert!(
+            texts[&lib].contains("#[lake(export, config = \"Lake.XConfig\""),
+            "{}",
+            texts[&lib]
+        );
+        let after = scan_overlay(&dir, &texts).unwrap();
+        let leans: Vec<(&str, &str)> = after
+            .exports()
+            .map(|f| (f.rust.as_str(), f.args().lean.as_str()))
+            .collect();
+        assert_eq!(leans, [("x_config_to_toml", lean)]);
+        // Options the IR's block asks for go in the flag, per function (`export(to_toml(boxed))`),
+        // and the derive's attribute carries them.
+        let boxed_args = ExportArgs {
+            lean: lean.into(),
+            boxed: true,
+            ..Default::default()
+        };
+        let boxed = [(f.clone(), boxed_args.clone())];
+        let texts = edited_texts(&boxed, &[]).unwrap();
+        assert!(
+            texts[&lib].contains("#[lake(export(to_toml(boxed)), config = \"Lake.XConfig\""),
+            "{}",
+            texts[&lib]
+        );
+        let after = scan_overlay(&dir, &texts).unwrap();
+        assert_eq!(after.exports().next().map(|f| f.args()), Some(&boxed_args));
         std::fs::remove_dir_all(&root).unwrap();
     }
 
