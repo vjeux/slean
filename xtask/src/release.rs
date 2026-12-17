@@ -1896,6 +1896,28 @@ fn machine_path<'a>(
     None
 }
 
+/// The files of Lean's sources whose `__FILE__`, as Lean's release builds name it (GitHub's runners
+/// check leanprover/lean4 out at `$HOME/work/lean4/lean4`), slean's binaries hold byte for byte
+/// (slean-rt-core's `RELEASE_LLVM_CPP`: llvm.cpp's `unreachable` report, as stock Lean prints it).
+const LEAN_RELEASE_FILES: [&str; 1] = ["src/library/llvm.cpp"];
+
+/// spec 035 FR4: [`LEAN_RELEASE_FILES`] under each of `needles` (this machine's directories) as Lean's
+/// CI checkout there: they name the machine Lean's release was built on, a runner whose home the
+/// release workflow's shares, not this build, whose checkout is elsewhere. With no stock toolchain
+/// to read them from ([`stock_paths`]), these are the paths slean's binaries hold on purpose.
+fn leans_release_paths(needles: &[String]) -> BTreeSet<Vec<u8>> {
+    let ours = util::repo_root();
+    needles
+        .iter()
+        .filter(|n| !ours.starts_with(format!("{n}work/lean4/lean4")))
+        .flat_map(|n| {
+            LEAN_RELEASE_FILES
+                .iter()
+                .map(move |f| format!("{n}work/lean4/lean4/{f}").into_bytes())
+        })
+        .collect()
+}
+
 /// spec 035 FR4: the paths into `needles` that the stock toolchain's binaries hold (its `bin` and
 /// its `.a`, `.so` and `.dylib` libraries). They name the machine Lean's release was built on:
 /// GitHub's runners, whose home is ours in the release workflow (DEC-7), and slean's binaries hold
@@ -1981,7 +2003,8 @@ fn check_unpacked_with(
         .iter()
         .map(|d| format!("{}/", d.display()))
         .collect();
-    let lean_paths = stock_paths(stock, &needles);
+    let mut lean_paths = stock_paths(stock, &needles);
+    lean_paths.extend(leans_release_paths(&needles));
     for rel in &all {
         let p = dir.join(rel);
         let md = std::fs::symlink_metadata(&p).map_err(|e| e.to_string())?;
@@ -3811,6 +3834,13 @@ mod tests {
             ("/u/runner/", "/u/runner/work/slean/slean/crates/a.rs")
         );
         assert!(machine_path(&held, &needles, &BTreeSet::new()).is_some());
+        // With no stock toolchain (a release assembled with nothing from stock): Lean's CI path of
+        // llvm.cpp, which slean's runtime reproduces, is still Lean's, and a path past it is not.
+        let release = leans_release_paths(&needles);
+        assert_eq!(machine_path(&held, &needles, &release), None);
+        assert_eq!(machine_path(jammed, &needles, &release), None);
+        assert!(machine_path(extended, &needles, &release).is_some());
+        assert!(machine_path(&ours, &needles, &release).is_some());
         let _ = std::fs::remove_dir_all(&stock);
     }
 
