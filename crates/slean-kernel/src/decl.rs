@@ -475,7 +475,12 @@ impl Checker<'_> {
         // checker checks them, with the whole block visible.
         if deferred && let Some(nbe) = reborrow(&mut nbe) {
             for r in recs {
-                if !nbe.check_block_term(r.cval.ty, &r.cval.level_params, BlockVis::All)? {
+                if !nbe.check_block_term(
+                    &self.st,
+                    r.cval.ty,
+                    &r.cval.level_params,
+                    BlockVis::All,
+                )? {
                     // Not checked there (it declined): check the whole block here.
                     return self.check_inductive_block_with(types, ctors, recs, None);
                 }

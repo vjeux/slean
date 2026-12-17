@@ -535,6 +535,14 @@ pub(crate) struct Vk<
     safety: DefinitionSafety,
     /// The safety mode of the inductive block the reference port is checking.
     block_safety: DefinitionSafety,
+    /// Copies of the reference port's terms in this checker's overlay (spec 014 FR9), made in
+    /// session `copied_in`.
+    copier: crate::copy::Copier,
+    copied_in: u64,
+    /// The block the reference port is checking and the constants it generated, as the port has
+    /// them: where the environment does not hold the block (a loader's check), they are this
+    /// check's own constants, declared again after a session reset.
+    port_block: Option<(crate::inductive::IndDecl, Vec<ConstantInfo>)>,
     /// Bumped by a use of a constant only the declaration's safety mode or block allows: a
     /// check that made one holds for that declaration alone.
     mode_uses: u64,
@@ -1008,6 +1016,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             block_defs: smallvec::SmallVec::new(),
             safety: DefinitionSafety::Safe,
             block_safety: DefinitionSafety::Safe,
+            copier: crate::copy::Copier::default(),
+            copied_in: u64::MAX,
+            port_block: None,
             mode_uses: 0,
             scoped: 0,
             eager: false,
@@ -1665,7 +1676,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             && !self.own_consts.is_empty()
             && let Some(&(c, order)) = self.own_consts.get(&n)
         {
-            return (order < self.limit || self.block_defs.contains(&n)).then_some(c);
+            return (order < self.limit
+                || (order == self.block_types && matches!(c, ConstantInfo::Induct(_)))
+                || self.block_defs.contains(&n))
+            .then_some(c);
         }
         let env: &'a Env = self.env;
         match env.get(n) {

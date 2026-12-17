@@ -626,3 +626,144 @@ fn the_reference_port_loads_values_when_it_unfolds() {
     }
     assert!(asked_values > 0, "the port unfolds some loaded definition");
 }
+
+/// `And`'s block of the `AND` export as Lean's elaborator gives it to the kernel (an
+/// `inductive_decl`), its terms copied into the overlay `l`; with `break_ctor`, its constructor's
+/// type ill-typed (`And a b` applied to one more argument).
+fn and_block(
+    l: &mut Local<'_>,
+    ex: &slean_ndjson::Export,
+    k: usize,
+    break_ctor: bool,
+) -> slean_kernel::inductive::IndDecl {
+    use slean_kernel::inductive::{IndCtor, IndDecl, IndType};
+    let ExportDecl::Inductive {
+        types: ind_types,
+        ctors,
+        ..
+    } = &ex.decls[k]
+    else {
+        unreachable!()
+    };
+    let mut memo = HashMap::new();
+    let types = ind_types
+        .iter()
+        .map(|t| IndType {
+            name: t.cval.name,
+            ty: copy(l, t.cval.ty, &mut memo),
+            ctors: t
+                .ctors
+                .iter()
+                .map(|&cn| {
+                    let c = ctors
+                        .iter()
+                        .find(|c| c.cval.name == cn)
+                        .expect("a constructor");
+                    let mut ty = copy(l, c.cval.ty, &mut memo);
+                    if break_ctor {
+                        // The innermost result, applied to one more argument.
+                        let mut binders = Vec::new();
+                        while let ExprView::Pi(n, d, b, bi) = l.expr_view(ty) {
+                            binders.push((n, d, bi));
+                            ty = b;
+                        }
+                        let extra = l.mk_bvar(0);
+                        ty = l.mk_app(ty, extra);
+                        for (n, d, bi) in binders.into_iter().rev() {
+                            ty = l.mk_pi(n, d, ty, bi);
+                        }
+                    }
+                    IndCtor { name: cn, ty }
+                })
+                .collect(),
+            flags: None,
+        })
+        .collect();
+    let first = &ind_types[0];
+    IndDecl {
+        lparams: first.cval.level_params.clone(),
+        nparams: first.num_params,
+        types,
+        is_unsafe: false,
+    }
+}
+
+/// spec 014 FR9: Lean's `add_inductive` on a worker with a loader (the kernel on `addDecl`): the
+/// block is decoded into the reference port's overlay, which builds what it generates, and the
+/// evaluation-based checker decides on copies of its terms. `And`'s block, out of the
+/// environment: the export's constants generated; its constructor made ill-typed, rejected by the
+/// evaluation-based checker (a rejection without the port's detail), where the port alone rejects
+/// it too.
+#[test]
+fn a_worker_adds_an_inductive_block_its_evaluation_based_checker_decides() {
+    std::thread::Builder::new()
+        .stack_size(64 << 20)
+        .spawn(|| {
+            let ex = slean_ndjson::read_bytes(AND.as_bytes(), 1).expect("read the export");
+            let k = ex
+                .decls
+                .iter()
+                .position(|d| {
+                    matches!(d, ExportDecl::Inductive { types, .. }
+                        if ex.store.name_to_string(types[0].cval.name) == "And")
+                })
+                .expect("And's block");
+            let others: Vec<ExportDecl> = ex
+                .decls
+                .iter()
+                .enumerate()
+                .filter(|&(i, _)| i != k)
+                .map(|(_, d)| d.clone())
+                .collect();
+            let env = slean_kernel::build_env(&ex.store, &others).expect("the environment");
+            let loader = || Copying {
+                env: &env,
+                asked: RefCell::new(Vec::new()),
+                refuse: None,
+                fail: None,
+                lazy: false,
+                values: RefCell::new(Vec::new()),
+            };
+            let empty = Env::new();
+            for break_ctor in [false, true] {
+                let loading = Loading::new(loader());
+                let mut w = Worker::<true, false, Copying>::with_loader(
+                    &ex.store,
+                    &empty,
+                    Buffers::new(),
+                    &loading,
+                );
+                w.set_stack_room(64 << 20);
+                let got = w.add_inductive_decoded(|l| and_block(l, &ex, k, break_ctor));
+                let port_loading = Loading::new(loader());
+                let mut tc = slean_kernel::Checker::with_loader(&ex.store, &empty, &port_loading);
+                tc.set_stack_room(64 << 20);
+                let port = tc.add_inductive_decoded(|l| and_block(l, &ex, k, break_ctor));
+                if break_ctor {
+                    let (got, port) = (got.expect_err("rejected"), port.expect_err("rejected"));
+                    assert_eq!(
+                        (got.failure, port.failure),
+                        (Failure::Reject, Failure::Reject)
+                    );
+                    assert!(
+                        got.detail.is_none(),
+                        "the evaluation-based checker's: {}",
+                        got.msg
+                    );
+                    assert!(port.detail.is_some(), "the port's: {}", port.msg);
+                } else {
+                    let got = got.expect("accepted");
+                    let port = port.expect("accepted by the port");
+                    let names = |g: &[ConstantInfo], st: &Local<'_>| -> Vec<String> {
+                        g.iter().map(|c| st.name_to_string(c.name())).collect()
+                    };
+                    let want = vec!["And", "And.intro", "And.rec"];
+                    assert_eq!(names(&got, &w.port().st), want);
+                    assert_eq!(names(&port, &tc.st), want);
+                }
+            }
+        })
+        .expect("spawn")
+        .join()
+        .expect("the check thread");
+}
