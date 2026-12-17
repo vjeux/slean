@@ -11,12 +11,18 @@ pub struct GetWidgetSourceParams {
 
 #[lean_obj::lean_struct("Lean.Widget.GetWidgetsResponse", trivial)]
 #[derive(LeanRpcEncodable)]
+#[lean(inst(
+    RpcEncodable = "Lean.Widget.instRpcEncodableGetWidgetsResponse._@.Lean.Widget.UserWidget.577854155._hygCtx._hyg.1"
+))]
 pub struct GetWidgetsResponse {
     widgets: lean_obj::LArray<PanelWidgetInstance>,
 }
 
 #[lean_obj::lean_struct("Lean.Widget.PanelWidgetInstance")]
 #[derive(LeanRpcEncodable)]
+#[lean(inst(
+    RpcEncodable = "Lean.Widget.instRpcEncodablePanelWidgetInstance._@.Lean.Widget.UserWidget.3433604829._hygCtx._hyg.1"
+))]
 #[lean(field = "id", get = to_widget_instance.id, ty = crate::init::prelude::Name)]
 #[lean(field = "javascriptHash", get = to_widget_instance.javascript_hash, ty = u64)]
 #[lean(field = "props", get = to_widget_instance.props, ty = lean_obj::Obj, cast = crate::derive_rpc::StateMJson)]

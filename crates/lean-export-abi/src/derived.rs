@@ -518,6 +518,7 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
         _ => None,
     };
     let mut derives = Vec::new();
+    let mut rpc = false;
     for a in attrs.iter().filter(|a| a.path().is_ident("derive")) {
         let paths = a.parse_args_with(
             syn::punctuated::Punctuated::<syn::Path, Token![,]>::parse_terminated,
@@ -528,6 +529,7 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
             {
                 derives.push(*c);
             }
+            rpc |= p.is_ident("LeanRpcEncodable");
         }
     }
     let o = Overrides::read(attrs)?;
@@ -645,6 +647,19 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
             },
         };
         cx.emit(&mut out);
+    }
+    // `deriving RpcEncodable`'s `enc` and `dec`, named after the instance (its macro scopes).
+    if rpc
+        && instances
+        && type_params.is_empty()
+        && let Some(inst) = Overrides::named(&o.inst, "RpcEncodable")
+    {
+        rpc_encodable(
+            ident,
+            &inst,
+            o.borrowed.iter().any(|c| c == "RpcEncodable"),
+            &mut out,
+        );
     }
     // The eliminators Lean generates for a type of several constructors (`T.c.elim`,
     // `T.ctorElim`: `Lean.Meta.Constructions.CtorElim`), unless `skip(Elim)`.
@@ -781,6 +796,72 @@ pub fn elim_vals(fields: &syn::Fields) -> syn::Result<Vec<ElimVal>> {
             (Place::Scalar { offset, .. }, None) => ElimVal::Small("u8", *offset),
         })
         .collect())
+}
+
+/// `deriving RpcEncodable` (Lean/Server/Rpc/Deriving.lean): the instance's `enc` and `dec`, local
+/// definitions the handler names after the instance, before its macro scopes
+/// (`<ns>.instRpcEncodable<T>.enc._@…`), from `inst(RpcEncodable = "<ns>.instRpcEncodable<T>._@…")`.
+/// Each runs lean-derive's impl at the runtime `R`. `enc` takes the value (borrowed under
+/// `borrowed(RpcEncodable)`, where Lean's borrow inference only reads it) and the store, and
+/// returns the pair of the JSON and the store; `dec` takes the JSON and the store (borrowed), and
+/// returns `Except String α`. The instance object is a closed constant (spec 016 FR70).
+fn rpc_encodable(ty: &Ident, inst: &str, borrowed: bool, out: &mut Vec<DerivedExport>) {
+    let store = quote!(::lean_types::lean::server::rpc::basic::RpcObjectStore);
+    let json = quote!(::lean_types::lean::data::json::basic::Json);
+    let class = quote!(::lean_types::derive_rpc::RpcEncodable);
+    let rt = quote!(R: ::lean_types::derive_rpc::RpcRt);
+    let enc = scoped(inst, "enc");
+    let rust = format_ident!("{}", snake(&enc));
+    let (a_ty, a) = if borrowed {
+        (quote!(&#ty), quote!(a))
+    } else {
+        (quote!(#ty), quote!(&a))
+    };
+    out.push(DerivedExport {
+        lean: enc.clone(),
+        kind: DerivedKind::Fn {
+            rust: rust.clone(),
+            extra: 0,
+        },
+        sig: syn::parse_quote!(fn #rust<#rt>(a: #a_ty, st: #store) -> ::lean_obj::Obj),
+        args: ExportArgs {
+            lean: enc.clone(),
+            boxed: borrowed,
+            ..ExportArgs::default()
+        },
+        body: quote!({
+            let mut st = st;
+            let j = <#ty as #class>::rpc_encode::<R>(#a, &mut st);
+            ::lean_obj::Obj::new_ctor(
+                0,
+                [::lean_obj::Value::into_obj(j), ::lean_obj::Value::into_obj(st)],
+                0,
+            )
+            .finish()
+        }),
+        doc: format!("`{enc}`: `deriving RpcEncodable`'s `enc` (spec 002 FR17)."),
+    });
+    let dec = scoped(inst, "dec");
+    let rust = format_ident!("{}", snake(&dec));
+    out.push(DerivedExport {
+        lean: dec.clone(),
+        kind: DerivedKind::Fn {
+            rust: rust.clone(),
+            extra: 0,
+        },
+        sig: syn::parse_quote!(fn #rust<#rt>(j: #json, st: &#store) -> ::lean_obj::Obj),
+        args: ExportArgs {
+            lean: dec.clone(),
+            boxed: true,
+            ..ExportArgs::default()
+        },
+        body: quote!({
+            ::lean_obj::Value::into_obj(::lean_types::derive::except(
+                <#ty as #class>::rpc_decode::<R>(&j, st),
+            ))
+        }),
+        doc: format!("`{dec}`: `deriving RpcEncodable`'s `dec` (spec 002 FR17)."),
+    });
 }
 
 /// The eliminators of `e` (Lean name `lean`): `T.c.elim` per constructor and `T.ctorElim`, as

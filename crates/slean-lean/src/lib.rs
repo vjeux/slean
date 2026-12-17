@@ -2795,7 +2795,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::server::file_worker::semantic_highlighting::{"Lean.Server.FileWorker.AbsoluteLspSemanticToken", "Lean.Server.FileWorker.SemanticTokensState", "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState"};
     derived ::lean_types::lean::server::file_worker::setup_file::{"Lean.Server.FileWorker.FileSetupResult"};
     derived ::lean_types::lean::server::file_worker::signature_help::{"Lean.Server.FileWorker.SignatureHelp.CandidateKind", "Lean.Server.FileWorker.SignatureHelp.SearchControl"};
-    derived ::lean_types::lean::server::file_worker::widget_requests::{"Lean.Widget.GetInteractiveDiagnosticsParams", "Lean.Widget.HighlightedMsgEmbed", "Lean.Widget.HighlightedSubexprInfo", "Lean.Widget.InfoPopup", "Lean.Widget.MsgToInteractive"};
+    derived ::lean_types::lean::server::file_worker::widget_requests::{"Lean.Widget.GetGoToLocationParams", "Lean.Widget.GetInteractiveDiagnosticsParams", "Lean.Widget.HighlightMatchesParams", "Lean.Widget.HighlightedMsgEmbed", "Lean.Widget.HighlightedSubexprInfo", "Lean.Widget.InfoPopup", "Lean.Widget.MsgToInteractive"};
     derived ::lean_types::lean::server::go_to::{"Lean.Server.GoToKind"};
     derived ::lean_types::lean::server::logging::{"Lean.Server.Logging.MessageMethod", "_private.Lean.Server.Logging.0.Lean.Server.Logging.LogEntry"};
     derived ::lean_types::lean::server::protocol_overview::{"_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.MessageOverview", "_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.ProtocolExtensionKind"};
@@ -2818,9 +2818,10 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::util::profiler::{"Lean.Firefox.Category", "Lean.Firefox.FrameTable", "Lean.Firefox.FuncTable", "Lean.Firefox.Profile", "Lean.Firefox.ProfileMeta", "Lean.Firefox.RawMarkerTable", "Lean.Firefox.ResourceTable", "Lean.Firefox.SampleUnits", "Lean.Firefox.SamplesTable", "Lean.Firefox.StackTable", "Lean.Firefox.Thread"};
     derived ::lean_types::lean::util::trace::{"Lean.TraceElem", "Lean.TraceState"};
     derived ::lean_types::lean::widget::diff::{"_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiffTag"};
-    derived ::lean_types::lean::widget::interactive_code::{"Lean.Widget.DiffTag"};
+    derived ::lean_types::lean::widget::interactive_code::{"Lean.Widget.DiffTag", "Lean.Widget.SubexprInfo"};
     derived ::lean_types::lean::widget::interactive_diagnostic::{"Lean.Widget.MsgEmbed", "Lean.Widget.StrictOrLazy", "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.EmbedFmt"};
-    derived ::lean_types::lean::widget::interactive_goal::{"Lean.Widget.InteractiveHypothesisBundle"};
+    derived ::lean_types::lean::widget::interactive_goal::{"Lean.Widget.InteractiveGoal", "Lean.Widget.InteractiveGoals", "Lean.Widget.InteractiveHypothesisBundle", "Lean.Widget.InteractiveTermGoal"};
     derived ::lean_types::lean::widget::tagged_text::{"Lean.Widget.TaggedText", "_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.TaggedState"};
-    derived ::lean_types::lean::widget::user_widget::{"Lean.Widget.GetWidgetSourceParams", "Lean.Widget.PanelWidgetsExtEntry", "Lean.Widget.UserWidgetDefinition", "Lean.Widget.WidgetSource"};
+    derived ::lean_types::lean::widget::types::{"Lean.Widget.WidgetInstance"};
+    derived ::lean_types::lean::widget::user_widget::{"Lean.Widget.GetWidgetSourceParams", "Lean.Widget.GetWidgetsResponse", "Lean.Widget.PanelWidgetInstance", "Lean.Widget.PanelWidgetsExtEntry", "Lean.Widget.UserWidgetDefinition", "Lean.Widget.WidgetSource"};
 }

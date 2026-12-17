@@ -421,12 +421,8 @@ mod lean_widget_interactivecode;
 pub use lean_widget_interactivecode::*;
 mod lean_widget_interactivediagnostic;
 pub use lean_widget_interactivediagnostic::*;
-mod lean_widget_interactivegoal;
-pub use lean_widget_interactivegoal::*;
 mod lean_widget_taggedtext;
 pub use lean_widget_taggedtext::*;
-mod lean_widget_types;
-pub use lean_widget_types::*;
 mod lean_widget_userwidget;
 pub use lean_widget_userwidget::*;
 lean_types::lean_items! {

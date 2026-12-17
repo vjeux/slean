@@ -7,29 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-/// `Lean.Widget.instRpcEncodableSubexprInfo.enc._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.SubexprInfo`'s `enc`.
-#[lean_obj::lean_export(
-    "Lean.Widget.instRpcEncodableSubexprInfo.enc._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1"
-)]
-pub fn lean_widget_inst_rpc_encodable_subexpr_info_enc_lean_widget_interactive_code_3233133395_hyg_ctx_hyg_1(
-        a: lean_types::lean::widget::interactive_code::SubexprInfo,
-        st: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
-    let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
-    let j = <lean_types::lean::widget::interactive_code::SubexprInfo as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::server::derive_rpc_rt::Rt>(
-        &a, &mut st);
-    lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)], 0).finish()
-}
-/// `Lean.Widget.instRpcEncodableSubexprInfo.dec._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.SubexprInfo`'s `dec`.
-#[lean_obj::lean_export(
-    "Lean.Widget.instRpcEncodableSubexprInfo.dec._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1",
-    boxed
-)]
-pub fn lean_widget_inst_rpc_encodable_subexpr_info_dec_lean_widget_interactive_code_3233133395_hyg_ctx_hyg_1(
-        j: lean_types::lean::data::json::basic::Json,
-        st: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
-    let r = <lean_types::lean::widget::interactive_code::SubexprInfo as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::server::derive_rpc_rt::Rt>(
-        &j, st);
-    lean_obj::Value::into_obj(except(r))
-}
-}

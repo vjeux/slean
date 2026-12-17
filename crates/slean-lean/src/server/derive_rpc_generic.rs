@@ -31,7 +31,7 @@ use lean_types::lean::widget::interactive_diagnostic::{
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption};
 
-type Rt = crate::server::derive_rpc_rt::Rt;
+type Rt = crate::data::derive_rt::Rt;
 type R<T> = Result<T, LString>;
 
 /// `ctor_0[Lean.Server.RpcEncodable.mk] rpcEncode rpcDecode`.
