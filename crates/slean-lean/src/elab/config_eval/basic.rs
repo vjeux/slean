@@ -1073,17 +1073,9 @@ pub fn eval_term_or_expr_with_elab(
     })
 }
 
-mod eval_imports {
-    lean_obj::import! {
-        /// `throwError msg` at `TermElabM`.
-        pub fn throw_error(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_throwError___at___00Lean_Elab_Term_throwErrorIfErrors_spec__0___redArg"(msg, m..6);
-    }
-}
-
+/// `throwError msg` at `TermElabM`.
 fn throw_error_term<T>(m: &mut TermM<'_>, msg: MessageData) -> R<T> {
-    eval_imports::throw_error(m, msg)?;
-    unreachable!("throwError returned")
+    crate::elab::term::term_elab_m::throw_error(m, msg)
 }
 
 /// Port entries of the value evaluators.

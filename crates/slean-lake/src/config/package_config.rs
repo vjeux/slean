@@ -366,3 +366,163 @@ pub fn inst_empty_collection(_p: &Name, _n: &Name) -> lean_types::init::core::Em
         crate::derived::lake_inst_inhabited_package_config_default_red_arg(),
     )
 }
+
+/// `{}`'s `StdVer` (`v!"0.0.0"`): version `0.0.0` with no special descriptor.
+pub fn default_std_ver() -> Obj {
+    let zero = || lean_obj::Nat::from_u64(0).into_obj();
+    let core = lean_obj::Obj::new_ctor(0, [zero(), zero(), zero()], 0).finish();
+    lean_obj::Obj::new_ctor(0, [core, LString::new("").into_obj()], 0).finish()
+}
+
+/// The default `LeanConfig` (`{}`): every argument and library array empty,
+/// `platformIndependent := none`, `buildType := .release`, `backend := .default` and the flags
+/// `false`.
+pub fn default_lean_config() -> Obj {
+    let e = || LArray::<Obj>::new().into_obj();
+    lean_obj::Obj::new_ctor(
+        0,
+        [
+            e(),
+            e(),
+            e(),
+            e(),
+            e(),
+            e(),
+            e(),
+            e(),
+            e(),
+            e(),
+            Obj::boxed(0),
+            e(),
+            e(),
+        ],
+        5,
+    )
+    .u8(0, 3)
+    .u8(1, 2)
+    .finish()
+}
+
+/// The `PackageConfig` fields' closures (`_proj._redArg._lam_0` get, `_lam_1` set, `_lam_2`
+/// modify, `_lam_3` default), exported for the `_proj` paps (an image's closure finds its
+/// function by symbol): objects `toWorkspaceConfig` 0 … `checks` 27, bytes `bootstrap` 0 …
+/// `fixedToolchain` 6.
+pub mod package_config_lams {
+    use crate::config::lean_config::{obj_field_lams, u8_field_lams};
+    use lean_obj::{LArray, LString, Obj, Value};
+
+    obj_field_lams!("PackageConfig.toWorkspaceConfig": to_workspace_config_get, to_workspace_config_set, to_workspace_config_modify = 0);
+    obj_field_lams!("PackageConfig.toLeanConfig": to_lean_config_get, to_lean_config_set, to_lean_config_modify = 1);
+    obj_field_lams!("PackageConfig.extraDepTargets": extra_dep_targets_get, extra_dep_targets_set, extra_dep_targets_modify = 2);
+    obj_field_lams!("PackageConfig.moreGlobalServerArgs": more_global_server_args_get, more_global_server_args_set, more_global_server_args_modify = 3);
+    obj_field_lams!("PackageConfig.srcDir": src_dir_get, src_dir_set, src_dir_modify = 4);
+    obj_field_lams!("PackageConfig.buildDir": build_dir_get, build_dir_set, build_dir_modify = 5);
+    obj_field_lams!("PackageConfig.leanLibDir": lean_lib_dir_get, lean_lib_dir_set, lean_lib_dir_modify = 6);
+    obj_field_lams!("PackageConfig.nativeLibDir": native_lib_dir_get, native_lib_dir_set, native_lib_dir_modify = 7);
+    obj_field_lams!("PackageConfig.binDir": bin_dir_get, bin_dir_set, bin_dir_modify = 8);
+    obj_field_lams!("PackageConfig.irDir": ir_dir_get, ir_dir_set, ir_dir_modify = 9);
+    obj_field_lams!("PackageConfig.releaseRepo": release_repo_get, release_repo_set, release_repo_modify = 10);
+    obj_field_lams!("PackageConfig.buildArchive": build_archive_get, build_archive_set, build_archive_modify = 11);
+    obj_field_lams!("PackageConfig.testDriver": test_driver_get, test_driver_set, test_driver_modify = 12);
+    obj_field_lams!("PackageConfig.testDriverArgs": test_driver_args_get, test_driver_args_set, test_driver_args_modify = 13);
+    obj_field_lams!("PackageConfig.lintDriver": lint_driver_get, lint_driver_set, lint_driver_modify = 14);
+    obj_field_lams!("PackageConfig.lintDriverArgs": lint_driver_args_get, lint_driver_args_set, lint_driver_args_modify = 15);
+    obj_field_lams!("PackageConfig.version": version_get, version_set, version_modify = 16);
+    obj_field_lams!("PackageConfig.versionTags": version_tags_get, version_tags_set, version_tags_modify = 17);
+    obj_field_lams!("PackageConfig.description": description_get, description_set, description_modify = 18);
+    obj_field_lams!("PackageConfig.keywords": keywords_get, keywords_set, keywords_modify = 19);
+    obj_field_lams!("PackageConfig.homepage": homepage_get, homepage_set, homepage_modify = 20);
+    obj_field_lams!("PackageConfig.license": license_get, license_set, license_modify = 21);
+    obj_field_lams!("PackageConfig.licenseFiles": license_files_get, license_files_set, license_files_modify = 22);
+    obj_field_lams!("PackageConfig.readmeFile": readme_file_get, readme_file_set, readme_file_modify = 23);
+    obj_field_lams!("PackageConfig.enableArtifactCache?": enable_artifact_cache_q_get, enable_artifact_cache_q_set, enable_artifact_cache_q_modify = 24);
+    obj_field_lams!("PackageConfig.restoreAllArtifacts?": restore_all_artifacts_q_get, restore_all_artifacts_q_set, restore_all_artifacts_q_modify = 25);
+    obj_field_lams!("PackageConfig.builtinLint?": builtin_lint_q_get, builtin_lint_q_set, builtin_lint_q_modify = 26);
+    obj_field_lams!("PackageConfig.checks": checks_get, checks_set, checks_modify = 27);
+    u8_field_lams!("PackageConfig.bootstrap": bootstrap_get, bootstrap_set, bootstrap_modify = 0);
+    u8_field_lams!("PackageConfig.precompileModules": precompile_modules_get, precompile_modules_set, precompile_modules_modify = 1);
+    u8_field_lams!("PackageConfig.preferReleaseBuild": prefer_release_build_get, prefer_release_build_set, prefer_release_build_modify = 2);
+    u8_field_lams!("PackageConfig.reservoir": reservoir_get, reservoir_set, reservoir_modify = 3);
+    u8_field_lams!("PackageConfig.libPrefixOnWindows": lib_prefix_on_windows_get, lib_prefix_on_windows_set, lib_prefix_on_windows_modify = 4);
+    u8_field_lams!("PackageConfig.allowImportAll": allow_import_all_get, allow_import_all_set, allow_import_all_modify = 5);
+    u8_field_lams!("PackageConfig.fixedToolchain": fixed_toolchain_get, fixed_toolchain_set, fixed_toolchain_modify = 6);
+
+    /// `PackageConfig.binDir`'s default (`defaultBinDir`).
+    pub fn bin_dir_default(_cfg: &Obj) -> Obj {
+        crate::config::defaults::default_bin_dir().into_obj()
+    }
+    /// `PackageConfig.bootstrap`'s default (`false`).
+    pub fn bootstrap_default(_cfg: &Obj) -> u8 {
+        0
+    }
+    /// `PackageConfig.buildDir`'s default (`defaultBuildDir`).
+    pub fn build_dir_default(_cfg: &Obj) -> Obj {
+        crate::config::defaults::default_build_dir().into_obj()
+    }
+    /// `PackageConfig.extraDepTargets`'s default (`#[]`).
+    pub fn extra_dep_targets_default(_cfg: &Obj) -> Obj {
+        LArray::<Obj>::new().into_obj()
+    }
+    /// `PackageConfig.irDir`'s default (`defaultIrDir`).
+    pub fn ir_dir_default(_cfg: &Obj) -> Obj {
+        crate::config::defaults::default_ir_dir().into_obj()
+    }
+    /// `PackageConfig.leanLibDir`'s default (`defaultLeanLibDir`).
+    pub fn lean_lib_dir_default(_cfg: &Obj) -> Obj {
+        crate::config::defaults::default_lean_lib_dir().into_obj()
+    }
+    /// `PackageConfig.licenseFiles`'s default (`#["LICENSE"]`).
+    pub fn license_files_default(_cfg: &Obj) -> Obj {
+        LArray::<Obj>::new()
+            .push(LString::new("LICENSE").into_obj())
+            .into_obj()
+    }
+    /// `PackageConfig.moreGlobalServerArgs`'s default (`#[]`).
+    pub fn more_global_server_args_default(_cfg: &Obj) -> Obj {
+        LArray::<Obj>::new().into_obj()
+    }
+    /// `PackageConfig.nativeLibDir`'s default (`defaultNativeLibDir`).
+    pub fn native_lib_dir_default(_cfg: &Obj) -> Obj {
+        crate::config::defaults::default_native_lib_dir().into_obj()
+    }
+    /// `PackageConfig.readmeFile`'s default (`"README.md"`).
+    pub fn readme_file_default(_cfg: &Obj) -> Obj {
+        LString::new("README.md").into_obj()
+    }
+    /// `PackageConfig.releaseRepo`'s default (`none`).
+    pub fn release_repo_default(_cfg: &Obj) -> Obj {
+        Obj::boxed(0)
+    }
+    /// `PackageConfig.reservoir`'s default (`true`).
+    pub fn reservoir_default(_cfg: &Obj) -> u8 {
+        1
+    }
+    /// `PackageConfig.srcDir`'s default (`"."`).
+    pub fn src_dir_default(_cfg: &Obj) -> Obj {
+        LString::new(".").into_obj()
+    }
+    /// `PackageConfig.testDriver`'s default (`""`).
+    pub fn test_driver_default(_cfg: &Obj) -> Obj {
+        LString::new("").into_obj()
+    }
+    /// `PackageConfig.toLeanConfig`'s default (the default `LeanConfig` (`{}`)).
+    pub fn to_lean_config_default(_cfg: &Obj) -> Obj {
+        crate::config::package_config::default_lean_config()
+    }
+    /// `PackageConfig.toWorkspaceConfig`'s default (`{ packagesDir := defaultPackagesDir }` (a structure of one field, represented as it)).
+    pub fn to_workspace_config_default(_cfg: &Obj) -> Obj {
+        crate::config::defaults::default_packages_dir().into_obj()
+    }
+    /// `PackageConfig.version`'s default (`{}` (`v!"0.0.0"`)).
+    pub fn version_default(_cfg: &Obj) -> Obj {
+        crate::config::package_config::default_std_ver()
+    }
+    /// `PackageConfig.versionTags`'s default (`defaultVersionTags`).
+    pub fn version_tags_default(_cfg: &Obj) -> Obj {
+        crate::config::pattern::default_version_tags()
+    }
+    /// `PackageConfig.enableArtifactCache?`'s default (`none`).
+    pub fn enable_artifact_cache_q_default(_cfg: &Obj) -> Obj {
+        Obj::boxed(0)
+    }
+}

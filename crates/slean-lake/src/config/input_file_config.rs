@@ -103,3 +103,36 @@ pub fn file_inst_empty_collection(name: Name) -> EmptyCollection<Obj> {
     let path = name_to_string(name, 0).into_obj();
     EmptyCollection::from_obj(Obj::new_ctor(0, [path], 1).u8(0, 0).finish())
 }
+
+/// The input file and directory configurations' field closures (`_proj` / `_proj._redArg`'s
+/// `_lam_0` get, `_lam_1` set, `_lam_2` modify, `_lam_3` default), exported for the paps above (an
+/// image's closure finds its function by symbol): `InputFileConfig` holds `path` (object 0) and
+/// `text` (byte 0), `InputDirConfig` `path` (object 0), `filter` (object 1) and `text` (byte 0).
+pub mod input_config_lams {
+    use crate::config::lean_config::{obj_field_lams, u8_field_lams};
+    use lean_obj::{Obj, Value};
+    use lean_types::init::prelude::Name;
+
+    obj_field_lams!("InputDirConfig.path": dir_path_get, dir_path_set, dir_path_modify = 0);
+    obj_field_lams!("InputDirConfig.filter": dir_filter_get, dir_filter_set, dir_filter_modify = 1);
+    u8_field_lams!("InputDirConfig.text": dir_text_get, dir_text_set, dir_text_modify = 0);
+    obj_field_lams!("InputFileConfig.path": file_path_get, file_path_set, file_path_modify = 0);
+    u8_field_lams!("InputFileConfig.text": file_text_get, file_text_set, file_text_modify = 0);
+
+    /// `path`'s default, both configurations' (`name.toString (escape := false)`, over the
+    /// target's name).
+    pub fn path_default(name: Obj, _cfg: &Obj) -> Obj {
+        let name = Name::from_obj(name);
+        slean_init::core_data::init::data::to_string::name::name_to_string(name, false).into_obj()
+    }
+
+    /// `InputDirConfig.filter`'s default (`Pattern.star`: every path).
+    pub fn dir_filter_default(_cfg: &Obj) -> Obj {
+        crate::config::pattern::pattern_star_red_arg()
+    }
+
+    /// `text`'s default, both configurations' (`false`).
+    pub fn text_default(_cfg: &Obj) -> u8 {
+        0
+    }
+}

@@ -42,11 +42,4 @@ pub fn lean_inst_inhabited_option_default<A2: lean_obj::Value>(x_2: A2) -> lean_
         [i1_2.clone(), i1_1.clone()], 0).finish(); i1_3 };
     x_3
 }
-/// `Lean.instInhabitedOption.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_inhabited_option_default_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-}
 }

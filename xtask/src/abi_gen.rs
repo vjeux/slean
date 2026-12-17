@@ -1752,21 +1752,14 @@ fn write_exports(
         String,
         std::collections::HashMap<String, String>,
     > = Default::default();
-    // spec 016 FR53: the Lean-core symbols compiled code downstream calls, by module.
-    let downstream = downstream_refs(std::path::Path::new("porting/downstream-refs.tsv"))?;
     // spec 016 FR53: the C symbols slean's Rust imports (`import!`, `global!`, `pap`).
     let rust_refs = rust_referenced_symbols(std::path::Path::new("crates"));
     // spec 016 FR62: internal symbols (private / `_lam_` / `spec_` / `_hyg`) that MUST remain
     // C-ABI exported in `exports.rs` (referenced by Rust crates, generated constants/derived/
-    // encoders/decoders/lean-calls, `#[lean_obj::builtin_*]` attributes, `downstream-refs.tsv`,
-    // or cross-module `.ir` calls).
+    // encoders/decoders/lean-calls, `#[lean_obj::builtin_*]` attributes, or cross-module `.ir`
+    // calls). No compiled code downstream names another (spec 016 FR53).
     let (live_internal_syms, live_internal_decls) = if is_default && !constants {
-        collect_live_internal_symbols(
-            std::path::Path::new("crates"),
-            &search[0],
-            &env,
-            &downstream,
-        )?
+        collect_live_internal_symbols(std::path::Path::new("crates"), &search[0], &env)?
     } else {
         Default::default()
     };
@@ -2474,9 +2467,6 @@ fn write_exports(
                         let is_needed = is_public
                             || sym.ends_with("___proj")
                             || rust_refs.contains(&sym)
-                            || downstream
-                                .get(module.as_str())
-                                .is_some_and(|v| v.iter().any(|s| s == &sym))
                             || name.to_string().contains(".instImpl._@.");
                         if is_needed && !skip.contains(&sym) && !targets.contains(&sym) {
                             targets.push(sym);
@@ -2576,15 +2566,10 @@ fn write_exports(
                         }
                     }
                 }
-                // spec 016 FR53: the functions compiled code downstream of Lean calls (Mathlib's
-                // and its packages': `porting/downstream-refs.tsv`) that nothing else of the
-                // module provides (a port with its boxed and `_redArg` forms, an extern's boxed
-                // form, a generated constant) are translated from their IR and ported, always on.
-                // ... and the compiler-made functions of the module that slean's Rust (hand-written or
+                // The compiler-made functions of the module that slean's Rust (hand-written or
                 // generated glue) imports by symbol, which the all-Rust binary has no other provider
-                // for.
-                let mut syms: Vec<String> =
-                    downstream.get(module.as_str()).cloned().unwrap_or_default();
+                // for. Compiled code downstream of Lean names none (spec 016 FR53).
+                let mut syms: Vec<String> = Vec::new();
                 {
                     use lean_abi_gen::calls::constants::Callees as _;
                     for d in &ir.decls {
@@ -6674,23 +6659,15 @@ fn derived_exports(
     // spec 016 FR64: a compiler-made function written above (a `_redArg` form, an `_at_`
     // specialization) that nothing in the all-Rust link calls goes, entry and code: no kept
     // written function's callee, no symbol slean's Rust names outside the derived functions and
-    // the export blocks (an `import!`, a `global!`, a string), no symbol downstream compiled code
-    // calls (porting/downstream-refs.tsv). Its IR stays in its module's .olean, which interpreted
+    // the export blocks (an `import!`, a `global!`, a string); compiled code downstream names none
+    // (spec 016 FR53). Its IR stays in its module's .olean, which interpreted
     // code calling it runs. Lambdas stay: an image's serialized closure finds its function by
     // symbol.
     {
         let named = derived_free_references(std::path::Path::new("crates"));
-        let downstream: std::collections::BTreeSet<String> =
-            downstream_refs(std::path::Path::new("porting/downstream-refs.tsv"))?
-                .into_values()
-                .flatten()
-                .collect();
         let needed = |sym: &str| {
             let boxed = format!("{sym}___boxed");
-            named.contains(sym)
-                || named.contains(&boxed)
-                || downstream.contains(sym)
-                || downstream.contains(&boxed)
+            named.contains(sym) || named.contains(&boxed)
         };
         let mut decls: Vec<String> = callees.keys().cloned().collect();
         decls.sort();
@@ -8577,31 +8554,6 @@ fn add_derived_module(c: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// spec 016 FR53: `porting/downstream-refs.tsv`, the Lean-core symbols compiled code downstream of
-/// Lean (Mathlib and its packages) calls, `module<TAB>symbol` a line (`#` comments), by module; no
-/// file is no symbols.
-fn downstream_refs(
-    path: &std::path::Path,
-) -> Result<std::collections::BTreeMap<String, Vec<String>>, String> {
-    let mut out: std::collections::BTreeMap<String, Vec<String>> = Default::default();
-    let Ok(text) = std::fs::read_to_string(path) else {
-        return Ok(out);
-    };
-    for (i, line) in text.lines().enumerate() {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let (m, s) = line
-            .split_once('\t')
-            .ok_or_else(|| format!("{}:{}: not `module<TAB>symbol`", path.display(), i + 1))?;
-        out.entry(m.trim().to_string())
-            .or_default()
-            .push(s.trim().to_string());
-    }
-    Ok(out)
-}
-
 /// spec 016 FR64: the Lean C symbols (`l_…`) slean's Rust names as string literals under `crates`
 /// outside the derived functions (`src/gen/derived/`, whose calls the derived pass knows) and the
 /// export blocks (`src/gen/exports.rs`, which define them): hand-written code and the other
@@ -8619,15 +8571,12 @@ fn derived_free_references(crates: &std::path::Path) -> std::collections::BTreeS
         let Ok(text) = std::fs::read_to_string(f) else {
             continue;
         };
-        for piece in text.split("\"l_").skip(1) {
-            let sym: String = piece
-                .chars()
-                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
-                .collect();
-            if piece[sym.len()..].starts_with('"') {
-                out.insert(format!("l_{sym}"));
-            }
-        }
+        // Only what the default Lean version compiles (a `slean_version` gate's other versions
+        // name symbols no default build needs).
+        let Ok(tokens) = text.parse::<proc_macro2::TokenStream>() else {
+            continue;
+        };
+        default_version_symbols(tokens, &mut out);
     }
     out
 }
@@ -8648,17 +8597,84 @@ fn rust_referenced_symbols(crates: &std::path::Path) -> std::collections::BTreeS
         let Ok(text) = std::fs::read_to_string(f) else {
             continue;
         };
-        for piece in text.split("\"l_").skip(1) {
-            let sym: String = piece
-                .chars()
-                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
-                .collect();
-            if piece[sym.len()..].starts_with('"') {
-                out.insert(format!("l_{sym}"));
-            }
-        }
+        // Only what the default Lean version compiles: a `slean_version` gate's other versions
+        // name symbols no default build needs (v4.37's `resolveLocalName` specialization named
+        // 24 compiler-made functions, spec 016 FR53).
+        let Ok(tokens) = text.parse::<proc_macro2::TokenStream>() else {
+            continue;
+        };
+        default_version_symbols(tokens, &mut out);
     }
     out
+}
+
+/// The `"l_…"` symbol literals of `tokens` that the default Lean version compiles: a
+/// `slean_version` gate (`if_ge_4_m!`, `if_lt_4_m!`, `if_else_ge_4_m!({ … } else { … })`) keeps
+/// the default version's code only.
+fn default_version_symbols(
+    tokens: proc_macro2::TokenStream,
+    out: &mut std::collections::BTreeSet<String>,
+) {
+    use proc_macro2::TokenTree;
+    let default_minor: u32 = slean_version::LeanMinor::V4_36
+        .minor_str()
+        .parse()
+        .unwrap_or(36);
+    let toks: Vec<TokenTree> = tokens.into_iter().collect();
+    let mut i = 0;
+    while i < toks.len() {
+        if let TokenTree::Ident(id) = &toks[i]
+            && let Some(TokenTree::Punct(bang)) = toks.get(i + 1)
+            && bang.as_char() == '!'
+            && let Some(TokenTree::Group(g)) = toks.get(i + 2)
+        {
+            let name = id.to_string();
+            let minor = |p: &str| name.strip_prefix(p).and_then(|m| m.parse::<u32>().ok());
+            if let Some(m) = minor("if_else_ge_4_") {
+                // `({ first } else { second })`: the first block from 4.m, the second before.
+                let blocks: Vec<proc_macro2::Group> = g
+                    .stream()
+                    .into_iter()
+                    .filter_map(|t| match t {
+                        TokenTree::Group(b) if b.delimiter() == proc_macro2::Delimiter::Brace => {
+                            Some(b)
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                let pick = if default_minor >= m { 0 } else { 1 };
+                if let Some(b) = blocks.get(pick) {
+                    default_version_symbols(b.stream(), out);
+                }
+                i += 3;
+                continue;
+            }
+            let gate = minor("if_ge_4_")
+                .map(|m| default_minor >= m)
+                .or_else(|| minor("if_lt_4_").map(|m| default_minor < m));
+            if let Some(compiled) = gate {
+                if compiled {
+                    default_version_symbols(g.stream(), out);
+                }
+                i += 3;
+                continue;
+            }
+        }
+        match &toks[i] {
+            TokenTree::Group(g) => default_version_symbols(g.stream(), out),
+            TokenTree::Literal(l) => {
+                let lit = l.to_string();
+                if let Some(sym) = lit.strip_prefix('"').and_then(|l| l.strip_suffix('"'))
+                    && sym.starts_with("l_")
+                    && sym.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+                {
+                    out.insert(sym.to_string());
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
 }
 
 /// spec 016 FR62: whether `decl` is a module-internal Lean declaration whose C-ABI export in
@@ -8678,7 +8694,7 @@ fn is_internal_export_decl(decl: &str) -> bool {
 /// spec 016 FR62: whether a `ports.txt` entry should emit a C-ABI `port`/`global` export in
 /// `exports.rs`. Public declarations, explicit `@[export]`/`@[extern]`/pending entries, `initFn`,
 /// `._auto*`, `init_schedule` steps, and any internal symbol referenced by Rust crates,
-/// `#[lean_obj::builtin_*]`, `downstream-refs.tsv`, or cross-module `.ir` stay.
+/// `#[lean_obj::builtin_*]`, or cross-module `.ir` stay.
 fn should_keep_export(
     decl: &str,
     always_keep: bool,
@@ -8707,13 +8723,11 @@ fn should_keep_export(
 
 /// spec 016 FR62: collect every base C symbol (`___boxed` and `___redArg` stripped) and dotted
 /// Lean declaration name that internal C-ABI exports must preserve across `crates/` (excluding
-/// `src/gen/exports.rs`), `downstream-refs.tsv` and cross-module `.ir` calls in
-/// `lib_dir`.
+/// `src/gen/exports.rs`) and cross-module `.ir` calls in `lib_dir`.
 fn collect_live_internal_symbols(
     crates: &std::path::Path,
     lib_dir: &std::path::Path,
     env: &slean_ir::fileenv::FileEnv,
-    downstream: &std::collections::BTreeMap<String, Vec<String>>,
 ) -> Result<
     (
         std::collections::HashSet<String>,
@@ -8731,11 +8745,6 @@ fn collect_live_internal_symbols(
             live_syms.insert(r.to_string());
         }
     };
-
-    // 1. Downstream (Mathlib + packages) symbols.
-    for s in downstream.values().flatten() {
-        add_sym(s);
-    }
 
     // 2. All `.rs` files under `crates/` EXCEPT `src/gen/exports.rs`:
     //    - `"l_..."`, `"lean_..."`, `"lake_..."` C symbol string literals (imports, globals, PAPs,

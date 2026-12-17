@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d6c281d6ffd7d80f
+//! ports.txt fingerprint: 410fc4b928eab1d3
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -5670,82 +5670,82 @@ lean_obj::export! {
     port "Lake.InputFileConfig.instConfigInfo._lam_0" = crate::config::meta_classes::config_info_field_map_insert {
         fn l_Lake_InputFileConfig_instConfigInfo___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
+    port "Lake.InputDirConfig.path._proj._lam_0" = crate::config::input_file_config::input_config_lams::dir_path_get {
+        fn l_Lake_InputDirConfig_path___proj___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_InputDirConfig_path___proj___lam__0___boxed;
+    }
+    port "Lake.InputDirConfig.path._proj._lam_1" = crate::config::input_file_config::input_config_lams::dir_path_set {
+        fn l_Lake_InputDirConfig_path___proj___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.InputDirConfig.path._proj._lam_2" = crate::config::input_file_config::input_config_lams::dir_path_modify {
+        fn l_Lake_InputDirConfig_path___proj___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.InputDirConfig.path._proj._lam_3" = crate::config::input_file_config::input_config_lams::path_default {
+        fn l_Lake_InputDirConfig_path___proj___lam__3(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_InputDirConfig_path___proj___lam__3___boxed;
+    }
+    port "Lake.InputDirConfig.filter._proj._redArg._lam_0" = crate::config::input_file_config::input_config_lams::dir_filter_get {
+        fn l_Lake_InputDirConfig_filter___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_InputDirConfig_filter___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.InputDirConfig.filter._proj._redArg._lam_1" = crate::config::input_file_config::input_config_lams::dir_filter_set {
+        fn l_Lake_InputDirConfig_filter___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.InputDirConfig.filter._proj._redArg._lam_2" = crate::config::input_file_config::input_config_lams::dir_filter_modify {
+        fn l_Lake_InputDirConfig_filter___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.InputDirConfig.filter._proj._redArg._lam_3" = crate::config::input_file_config::input_config_lams::dir_filter_default {
+        fn l_Lake_InputDirConfig_filter___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_InputDirConfig_filter___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.InputDirConfig.text._proj._redArg._lam_0" = crate::config::input_file_config::input_config_lams::dir_text_get {
+        fn l_Lake_InputDirConfig_text___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_InputDirConfig_text___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.InputDirConfig.text._proj._redArg._lam_1" = crate::config::input_file_config::input_config_lams::dir_text_set {
+        fn l_Lake_InputDirConfig_text___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_InputDirConfig_text___proj___redArg___lam__1___boxed;
+    }
+    port "Lake.InputDirConfig.text._proj._redArg._lam_2" = crate::config::input_file_config::input_config_lams::dir_text_modify {
+        fn l_Lake_InputDirConfig_text___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.InputDirConfig.text._proj._redArg._lam_3" = crate::config::input_file_config::input_config_lams::text_default {
+        fn l_Lake_InputDirConfig_text___proj___redArg___lam__3(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_InputDirConfig_text___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.InputFileConfig.path._proj._lam_0" = crate::config::input_file_config::input_config_lams::file_path_get {
+        fn l_Lake_InputFileConfig_path___proj___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_InputFileConfig_path___proj___lam__0___boxed;
+    }
+    port "Lake.InputFileConfig.path._proj._lam_1" = crate::config::input_file_config::input_config_lams::file_path_set {
+        fn l_Lake_InputFileConfig_path___proj___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.InputFileConfig.path._proj._lam_2" = crate::config::input_file_config::input_config_lams::file_path_modify {
+        fn l_Lake_InputFileConfig_path___proj___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.InputFileConfig.path._proj._lam_3" = crate::config::input_file_config::input_config_lams::path_default {
+        fn l_Lake_InputFileConfig_path___proj___lam__3(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_InputFileConfig_path___proj___lam__3___boxed;
+    }
+    port "Lake.InputFileConfig.text._proj._redArg._lam_0" = crate::config::input_file_config::input_config_lams::file_text_get {
+        fn l_Lake_InputFileConfig_text___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_InputFileConfig_text___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.InputFileConfig.text._proj._redArg._lam_1" = crate::config::input_file_config::input_config_lams::file_text_set {
+        fn l_Lake_InputFileConfig_text___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_InputFileConfig_text___proj___redArg___lam__1___boxed;
+    }
+    port "Lake.InputFileConfig.text._proj._redArg._lam_2" = crate::config::input_file_config::input_config_lams::file_text_modify {
+        fn l_Lake_InputFileConfig_text___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.InputFileConfig.text._proj._redArg._lam_3" = crate::config::input_file_config::input_config_lams::text_default {
+        fn l_Lake_InputFileConfig_text___proj___redArg___lam__3(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_InputFileConfig_text___proj___redArg___lam__3___boxed;
+    }
     global l_Lake_InputDirConfig_instConfigInfo = crate::gen_constants::c_l_lake_inputdirconfig_instconfiginfo;
     global l_Lake_InputFileConfig_instConfigInfo = crate::gen_constants::c_l_lake_inputfileconfig_instconfiginfo;
     global l_Lake_InputFileConfig___fields = crate::gen_constants::c_l_lake_inputfileconfig_fields;
     global l_Lake_InputDirConfig___fields = crate::gen_constants::c_l_lake_inputdirconfig_fields;
-    port "Lake.InputDirConfig.filter._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_inputdirconfig_filter_proj_redarg_lam_3 {
-        fn l_Lake_InputDirConfig_filter___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_InputDirConfig_filter___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.InputDirConfig.path._proj._lam_3" = crate::gen_constants::d_l_lake_inputdirconfig_path_proj_lam_3 {
-        fn l_Lake_InputDirConfig_path___proj___lam__3(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_InputDirConfig_path___proj___lam__3___boxed;
-    }
-    port "Lake.InputFileConfig.path._proj._lam_2" = crate::gen_constants::d_l_lake_inputfileconfig_path_proj_lam_2 {
-        fn l_Lake_InputFileConfig_path___proj___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.InputDirConfig.text._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_inputdirconfig_text_proj_redarg_lam_1 {
-        fn l_Lake_InputDirConfig_text___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_InputDirConfig_text___proj___redArg___lam__1___boxed;
-    }
-    port "Lake.InputFileConfig.path._proj._lam_3" = crate::gen_constants::d_l_lake_inputfileconfig_path_proj_lam_3 {
-        fn l_Lake_InputFileConfig_path___proj___lam__3(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_InputFileConfig_path___proj___lam__3___boxed;
-    }
-    port "Lake.InputFileConfig.text._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_inputfileconfig_text_proj_redarg_lam_3 {
-        fn l_Lake_InputFileConfig_text___proj___redArg___lam__3(x0: &lean_obj::Obj) -> u8;
-        boxed l_Lake_InputFileConfig_text___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.InputDirConfig.path._proj._lam_0" = crate::gen_constants::d_l_lake_inputdirconfig_path_proj_lam_0 {
-        fn l_Lake_InputDirConfig_path___proj___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_InputDirConfig_path___proj___lam__0___boxed;
-    }
-    port "Lake.InputFileConfig.text._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_inputfileconfig_text_proj_redarg_lam_2 {
-        fn l_Lake_InputFileConfig_text___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.InputDirConfig.text._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_inputdirconfig_text_proj_redarg_lam_0 {
-        fn l_Lake_InputDirConfig_text___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
-        boxed l_Lake_InputDirConfig_text___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.InputFileConfig.path._proj._lam_0" = crate::gen_constants::d_l_lake_inputfileconfig_path_proj_lam_0 {
-        fn l_Lake_InputFileConfig_path___proj___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_InputFileConfig_path___proj___lam__0___boxed;
-    }
-    port "Lake.InputDirConfig.filter._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_inputdirconfig_filter_proj_redarg_lam_1 {
-        fn l_Lake_InputDirConfig_filter___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.InputFileConfig.text._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_inputfileconfig_text_proj_redarg_lam_1 {
-        fn l_Lake_InputFileConfig_text___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_InputFileConfig_text___proj___redArg___lam__1___boxed;
-    }
-    port "Lake.InputDirConfig.filter._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_inputdirconfig_filter_proj_redarg_lam_0 {
-        fn l_Lake_InputDirConfig_filter___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_InputDirConfig_filter___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.InputFileConfig.text._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_inputfileconfig_text_proj_redarg_lam_0 {
-        fn l_Lake_InputFileConfig_text___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
-        boxed l_Lake_InputFileConfig_text___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.InputFileConfig.path._proj._lam_1" = crate::gen_constants::d_l_lake_inputfileconfig_path_proj_lam_1 {
-        fn l_Lake_InputFileConfig_path___proj___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.InputDirConfig.text._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_inputdirconfig_text_proj_redarg_lam_2 {
-        fn l_Lake_InputDirConfig_text___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.InputDirConfig.path._proj._lam_2" = crate::gen_constants::d_l_lake_inputdirconfig_path_proj_lam_2 {
-        fn l_Lake_InputDirConfig_path___proj___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.InputDirConfig.filter._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_inputdirconfig_filter_proj_redarg_lam_2 {
-        fn l_Lake_InputDirConfig_filter___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.InputDirConfig.text._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_inputdirconfig_text_proj_redarg_lam_3 {
-        fn l_Lake_InputDirConfig_text___proj___redArg___lam__3(x0: &lean_obj::Obj) -> u8;
-        boxed l_Lake_InputDirConfig_text___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.InputDirConfig.path._proj._lam_1" = crate::gen_constants::d_l_lake_inputdirconfig_path_proj_lam_1 {
-        fn l_Lake_InputDirConfig_path___proj___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
     port "Lake.InputDirConfig.filter._proj._redArg" = crate::config::input_file_config::dir_filter_proj_red_arg {
         fn l_Lake_InputDirConfig_filter___proj___redArg(x0: void) -> lean_obj::Obj;
         boxed l_Lake_InputDirConfig_filter___proj___redArg___boxed;
@@ -9000,438 +9000,438 @@ lean_obj::export! {
     }
     global l_Lake_instTypeNamePackageDecl = crate::config::package_config::inst_type_name_package_decl;
     global l_Lake_instImpl_00___x40_Lake_Config_PackageConfig_1370621153____hygCtx___hyg_18_ = crate::config::package_config::inst_type_name_package_decl;
-    port "Lake.PackageConfig.bootstrap._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_bootstrap_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_bootstrap___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
-        boxed l_Lake_PackageConfig_bootstrap___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.srcDir._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_srcdir_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_srcDir___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_srcDir___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_enableartifactcache_x3f_proj_redarg_lam_3 {
-        fn l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.PackageConfig.restoreAllArtifacts?._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_restoreallartifacts_x3f_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_restoreAllArtifacts_x3f___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.buildDir._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_builddir_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_buildDir___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_buildDir___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.irDir._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_irdir_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_irDir___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_irDir___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.extraDepTargets._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_extradeptargets_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_extraDepTargets___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.keywords._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_keywords_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_keywords___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_keywords___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.buildArchive._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_buildarchive_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_buildArchive___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.versionTags._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_versiontags_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_versionTags___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.toWorkspaceConfig._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_toworkspaceconfig_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_toWorkspaceConfig___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.fixedToolchain._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_fixedtoolchain_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_fixedToolchain___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_fixedToolchain___proj___redArg___lam__1___boxed;
-    }
-    port "Lake.PackageConfig.version._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_version_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_version___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.nativeLibDir._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_nativelibdir_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_nativeLibDir___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.moreGlobalServerArgs._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_moreglobalserverargs_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.testDriverArgs._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_testdriverargs_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_testDriverArgs___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_testDriverArgs___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.builtinLint?._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_builtinlint_x3f_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_builtinLint_x3f___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.toWorkspaceConfig._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_toworkspaceconfig_proj_redarg_lam_0 {
+    port "Lake.PackageConfig.toWorkspaceConfig._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::to_workspace_config_get {
         fn l_Lake_PackageConfig_toWorkspaceConfig___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_PackageConfig_toWorkspaceConfig___proj___redArg___lam__0___boxed;
     }
-    port "Lake.PackageConfig.extraDepTargets._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_extradeptargets_proj_redarg_lam_3 {
-        fn l_Lake_PackageConfig_extraDepTargets___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_extraDepTargets___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.PackageConfig.releaseRepo._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_releaserepo_proj_redarg_lam_3 {
-        fn l_Lake_PackageConfig_releaseRepo___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_releaseRepo___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.PackageConfig.restoreAllArtifacts?._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_restoreallartifacts_x3f_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_restoreAllArtifacts_x3f___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_restoreAllArtifacts_x3f___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.preferReleaseBuild._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_preferreleasebuild_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_preferReleaseBuild___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
-        boxed l_Lake_PackageConfig_preferReleaseBuild___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.builtinLint?._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_builtinlint_x3f_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_builtinLint_x3f___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_builtinLint_x3f___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.builtinLint?._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_builtinlint_x3f_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_builtinLint_x3f___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.srcDir._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_srcdir_proj_redarg_lam_3 {
-        fn l_Lake_PackageConfig_srcDir___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_srcDir___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.PackageConfig.preferReleaseBuild._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_preferreleasebuild_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_preferReleaseBuild___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_preferReleaseBuild___proj___redArg___lam__1___boxed;
-    }
-    port "Lake.PackageConfig.buildDir._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_builddir_proj_redarg_lam_3 {
-        fn l_Lake_PackageConfig_buildDir___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_buildDir___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.PackageConfig.irDir._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_irdir_proj_redarg_lam_3 {
-        fn l_Lake_PackageConfig_irDir___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_irDir___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.PackageConfig.license._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_license_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_license___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_enableartifactcache_x3f_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.lintDriverArgs._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_lintdriverargs_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_lintDriverArgs___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_lintDriverArgs___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.reservoir._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_reservoir_proj_redarg_lam_3 {
-        fn l_Lake_PackageConfig_reservoir___proj___redArg___lam__3(x0: &lean_obj::Obj) -> u8;
-        boxed l_Lake_PackageConfig_reservoir___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.PackageConfig.licenseFiles._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_licensefiles_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_licenseFiles___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_licenseFiles___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.license._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_license_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_license___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_license___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.bootstrap._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_bootstrap_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_bootstrap___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_bootstrap___proj___redArg___lam__1___boxed;
-    }
-    port "Lake.PackageConfig.releaseRepo._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_releaserepo_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_releaseRepo___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_releaseRepo___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.bootstrap._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_bootstrap_proj_redarg_lam_3 {
-        fn l_Lake_PackageConfig_bootstrap___proj___redArg___lam__3(x0: &lean_obj::Obj) -> u8;
-        boxed l_Lake_PackageConfig_bootstrap___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.PackageConfig.testDriverArgs._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_testdriverargs_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_testDriverArgs___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.toWorkspaceConfig._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_toworkspaceconfig_proj_redarg_lam_1 {
+    port "Lake.PackageConfig.toWorkspaceConfig._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::to_workspace_config_set {
         fn l_Lake_PackageConfig_toWorkspaceConfig___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lake.PackageConfig.leanLibDir._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_leanlibdir_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_leanLibDir___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.toWorkspaceConfig._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::to_workspace_config_modify {
+        fn l_Lake_PackageConfig_toWorkspaceConfig___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lake.PackageConfig.binDir._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_bindir_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_binDir___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.testDriver._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_testdriver_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_testDriver___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.readmeFile._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_readmefile_proj_redarg_lam_3 {
-        fn l_Lake_PackageConfig_readmeFile___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_readmeFile___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.PackageConfig.extraDepTargets._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_extradeptargets_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_extraDepTargets___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_extraDepTargets___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.homepage._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_homepage_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_homepage___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.irDir._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_irdir_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_irDir___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.leanLibDir._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_leanlibdir_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_leanLibDir___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_leanLibDir___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.buildDir._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_builddir_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_buildDir___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.preferReleaseBuild._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_preferreleasebuild_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_preferReleaseBuild___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.homepage._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_homepage_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_homepage___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_homepage___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.version._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_version_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_version___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_version___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.versionTags._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_versiontags_proj_redarg_lam_3 {
-        fn l_Lake_PackageConfig_versionTags___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_versionTags___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.PackageConfig.moreGlobalServerArgs._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_moreglobalserverargs_proj_redarg_lam_3 {
-        fn l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.PackageConfig.binDir._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_bindir_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_binDir___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.nativeLibDir._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_nativelibdir_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_nativeLibDir___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.allowImportAll._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_allowimportall_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_allowImportAll___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_allowImportAll___proj___redArg___lam__1___boxed;
-    }
-    port "Lake.PackageConfig.releaseRepo._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_releaserepo_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_releaseRepo___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.nativeLibDir._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_nativelibdir_proj_redarg_lam_3 {
-        fn l_Lake_PackageConfig_nativeLibDir___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_nativeLibDir___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.PackageConfig.readmeFile._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_readmefile_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_readmeFile___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.testDriver._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_testdriver_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_testDriver___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.fixedToolchain._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_fixedtoolchain_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_fixedToolchain___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
-        boxed l_Lake_PackageConfig_fixedToolchain___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.lintDriverArgs._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_lintdriverargs_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_lintDriverArgs___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.toLeanConfig._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_toleanconfig_proj_redarg_lam_3 {
-        fn l_Lake_PackageConfig_toLeanConfig___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_toLeanConfig___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.PackageConfig.lintDriver._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_lintdriver_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_lintDriver___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_lintDriver___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.binDir._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_bindir_proj_redarg_lam_3 {
-        fn l_Lake_PackageConfig_binDir___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_binDir___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.PackageConfig.reservoir._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_reservoir_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_reservoir___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
-        boxed l_Lake_PackageConfig_reservoir___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.moreGlobalServerArgs._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_moreglobalserverargs_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.srcDir._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_srcdir_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_srcDir___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.leanLibDir._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_leanlibdir_proj_redarg_lam_3 {
-        fn l_Lake_PackageConfig_leanLibDir___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_leanLibDir___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.PackageConfig.libPrefixOnWindows._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_libprefixonwindows_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_libPrefixOnWindows___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.versionTags._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_versiontags_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_versionTags___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_versionTags___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.checks._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_checks_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_checks___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_checks___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.description._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_description_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_description___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_description___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.extraDepTargets._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_extradeptargets_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_extraDepTargets___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.lintDriver._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_lintdriver_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_lintDriver___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.releaseRepo._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_releaserepo_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_releaseRepo___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.testDriver._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_testdriver_proj_redarg_lam_3 {
-        fn l_Lake_PackageConfig_testDriver___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_testDriver___proj___redArg___lam__3___boxed;
-    }
-    port "Lake.PackageConfig.precompileModules._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_precompilemodules_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_precompileModules___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
-        boxed l_Lake_PackageConfig_precompileModules___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_enableartifactcache_x3f_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.checks._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_checks_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_checks___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.precompileModules._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_precompilemodules_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_precompileModules___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_precompileModules___proj___redArg___lam__1___boxed;
-    }
-    port "Lake.PackageConfig.version._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_version_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_version___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.libPrefixOnWindows._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_libprefixonwindows_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_libPrefixOnWindows___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_libPrefixOnWindows___proj___redArg___lam__1___boxed;
-    }
-    port "Lake.PackageConfig.libPrefixOnWindows._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_libprefixonwindows_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_libPrefixOnWindows___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
-        boxed l_Lake_PackageConfig_libPrefixOnWindows___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.allowImportAll._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_allowimportall_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_allowImportAll___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
-        boxed l_Lake_PackageConfig_allowImportAll___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.buildArchive._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_buildarchive_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_buildArchive___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.srcDir._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_srcdir_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_srcDir___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.precompileModules._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_precompilemodules_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_precompileModules___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.toLeanConfig._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_toleanconfig_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_toLeanConfig___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_toLeanConfig___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.readmeFile._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_readmefile_proj_redarg_lam_0 {
-        fn l_Lake_PackageConfig_readmeFile___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_readmeFile___proj___redArg___lam__0___boxed;
-    }
-    port "Lake.PackageConfig.description._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_description_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_description___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.fixedToolchain._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_fixedtoolchain_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_fixedToolchain___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.keywords._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_keywords_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_keywords___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.PackageConfig.toWorkspaceConfig._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_toworkspaceconfig_proj_redarg_lam_3 {
+    port "Lake.PackageConfig.toWorkspaceConfig._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::to_workspace_config_default {
         fn l_Lake_PackageConfig_toWorkspaceConfig___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_PackageConfig_toWorkspaceConfig___proj___redArg___lam__3___boxed;
     }
-    port "Lake.PackageConfig.nativeLibDir._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_nativelibdir_proj_redarg_lam_0 {
+    port "Lake.PackageConfig.toLeanConfig._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::to_lean_config_get {
+        fn l_Lake_PackageConfig_toLeanConfig___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_toLeanConfig___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.toLeanConfig._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::to_lean_config_set {
+        fn l_Lake_PackageConfig_toLeanConfig___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.toLeanConfig._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::to_lean_config_modify {
+        fn l_Lake_PackageConfig_toLeanConfig___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.toLeanConfig._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::to_lean_config_default {
+        fn l_Lake_PackageConfig_toLeanConfig___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_toLeanConfig___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.PackageConfig.extraDepTargets._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::extra_dep_targets_get {
+        fn l_Lake_PackageConfig_extraDepTargets___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_extraDepTargets___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.extraDepTargets._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::extra_dep_targets_set {
+        fn l_Lake_PackageConfig_extraDepTargets___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.extraDepTargets._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::extra_dep_targets_modify {
+        fn l_Lake_PackageConfig_extraDepTargets___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.extraDepTargets._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::extra_dep_targets_default {
+        fn l_Lake_PackageConfig_extraDepTargets___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_extraDepTargets___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.PackageConfig.moreGlobalServerArgs._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::more_global_server_args_get {
+        fn l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.moreGlobalServerArgs._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::more_global_server_args_set {
+        fn l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.moreGlobalServerArgs._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::more_global_server_args_modify {
+        fn l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.moreGlobalServerArgs._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::more_global_server_args_default {
+        fn l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.PackageConfig.srcDir._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::src_dir_get {
+        fn l_Lake_PackageConfig_srcDir___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_srcDir___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.srcDir._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::src_dir_set {
+        fn l_Lake_PackageConfig_srcDir___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.srcDir._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::src_dir_modify {
+        fn l_Lake_PackageConfig_srcDir___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.srcDir._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::src_dir_default {
+        fn l_Lake_PackageConfig_srcDir___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_srcDir___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.PackageConfig.buildDir._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::build_dir_get {
+        fn l_Lake_PackageConfig_buildDir___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_buildDir___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.buildDir._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::build_dir_set {
+        fn l_Lake_PackageConfig_buildDir___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.buildDir._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::build_dir_modify {
+        fn l_Lake_PackageConfig_buildDir___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.buildDir._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::build_dir_default {
+        fn l_Lake_PackageConfig_buildDir___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_buildDir___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.PackageConfig.leanLibDir._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::lean_lib_dir_get {
+        fn l_Lake_PackageConfig_leanLibDir___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_leanLibDir___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.leanLibDir._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::lean_lib_dir_set {
+        fn l_Lake_PackageConfig_leanLibDir___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.leanLibDir._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::lean_lib_dir_modify {
+        fn l_Lake_PackageConfig_leanLibDir___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.leanLibDir._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::lean_lib_dir_default {
+        fn l_Lake_PackageConfig_leanLibDir___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_leanLibDir___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.PackageConfig.nativeLibDir._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::native_lib_dir_get {
         fn l_Lake_PackageConfig_nativeLibDir___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_PackageConfig_nativeLibDir___proj___redArg___lam__0___boxed;
     }
-    port "Lake.PackageConfig.binDir._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_bindir_proj_redarg_lam_0 {
+    port "Lake.PackageConfig.nativeLibDir._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::native_lib_dir_set {
+        fn l_Lake_PackageConfig_nativeLibDir___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.nativeLibDir._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::native_lib_dir_modify {
+        fn l_Lake_PackageConfig_nativeLibDir___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.nativeLibDir._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::native_lib_dir_default {
+        fn l_Lake_PackageConfig_nativeLibDir___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_nativeLibDir___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.PackageConfig.binDir._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::bin_dir_get {
         fn l_Lake_PackageConfig_binDir___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_PackageConfig_binDir___proj___redArg___lam__0___boxed;
     }
-    port "Lake.PackageConfig.licenseFiles._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_licensefiles_proj_redarg_lam_3 {
-        fn l_Lake_PackageConfig_licenseFiles___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_licenseFiles___proj___redArg___lam__3___boxed;
+    port "Lake.PackageConfig.binDir._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::bin_dir_set {
+        fn l_Lake_PackageConfig_binDir___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lake.PackageConfig.toLeanConfig._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_toleanconfig_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_toLeanConfig___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.binDir._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::bin_dir_modify {
+        fn l_Lake_PackageConfig_binDir___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lake.PackageConfig.buildDir._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_builddir_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_buildDir___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.binDir._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::bin_dir_default {
+        fn l_Lake_PackageConfig_binDir___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_binDir___proj___redArg___lam__3___boxed;
     }
-    port "Lake.PackageConfig.licenseFiles._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_licensefiles_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_licenseFiles___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.irDir._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::ir_dir_get {
+        fn l_Lake_PackageConfig_irDir___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_irDir___proj___redArg___lam__0___boxed;
     }
-    port "Lake.PackageConfig.toLeanConfig._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_toleanconfig_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_toLeanConfig___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.irDir._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::ir_dir_set {
+        fn l_Lake_PackageConfig_irDir___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lake.PackageConfig.restoreAllArtifacts?._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_restoreallartifacts_x3f_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_restoreAllArtifacts_x3f___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.irDir._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::ir_dir_modify {
+        fn l_Lake_PackageConfig_irDir___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lake.PackageConfig.homepage._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_homepage_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_homepage___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.irDir._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::ir_dir_default {
+        fn l_Lake_PackageConfig_irDir___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_irDir___proj___redArg___lam__3___boxed;
     }
-    port "Lake.PackageConfig.lintDriver._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_lintdriver_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_lintDriver___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.releaseRepo._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::release_repo_get {
+        fn l_Lake_PackageConfig_releaseRepo___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_releaseRepo___proj___redArg___lam__0___boxed;
     }
-    port "Lake.PackageConfig.bootstrap._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_bootstrap_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_bootstrap___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.releaseRepo._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::release_repo_set {
+        fn l_Lake_PackageConfig_releaseRepo___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lake.PackageConfig.buildArchive._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_buildarchive_proj_redarg_lam_0 {
+    port "Lake.PackageConfig.releaseRepo._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::release_repo_modify {
+        fn l_Lake_PackageConfig_releaseRepo___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.releaseRepo._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::release_repo_default {
+        fn l_Lake_PackageConfig_releaseRepo___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_releaseRepo___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.PackageConfig.buildArchive._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::build_archive_get {
         fn l_Lake_PackageConfig_buildArchive___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_PackageConfig_buildArchive___proj___redArg___lam__0___boxed;
     }
-    port "Lake.PackageConfig.testDriver._proj._redArg._lam_0" = crate::gen_constants::d_l_lake_packageconfig_testdriver_proj_redarg_lam_0 {
+    port "Lake.PackageConfig.buildArchive._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::build_archive_set {
+        fn l_Lake_PackageConfig_buildArchive___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.buildArchive._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::build_archive_modify {
+        fn l_Lake_PackageConfig_buildArchive___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.testDriver._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::test_driver_get {
         fn l_Lake_PackageConfig_testDriver___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_PackageConfig_testDriver___proj___redArg___lam__0___boxed;
     }
-    port "Lake.PackageConfig.reservoir._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_reservoir_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_reservoir___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_PackageConfig_reservoir___proj___redArg___lam__1___boxed;
+    port "Lake.PackageConfig.testDriver._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::test_driver_set {
+        fn l_Lake_PackageConfig_testDriver___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lake.PackageConfig.moreGlobalServerArgs._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_moreglobalserverargs_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.testDriver._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::test_driver_modify {
+        fn l_Lake_PackageConfig_testDriver___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lake.PackageConfig.license._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_license_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_license___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.testDriver._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::test_driver_default {
+        fn l_Lake_PackageConfig_testDriver___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_testDriver___proj___redArg___lam__3___boxed;
     }
-    port "Lake.PackageConfig.version._proj._redArg._lam_3" = crate::gen_constants::d_l_lake_packageconfig_version_proj_redarg_lam_3 {
+    port "Lake.PackageConfig.testDriverArgs._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::test_driver_args_get {
+        fn l_Lake_PackageConfig_testDriverArgs___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_testDriverArgs___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.testDriverArgs._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::test_driver_args_set {
+        fn l_Lake_PackageConfig_testDriverArgs___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.testDriverArgs._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::test_driver_args_modify {
+        fn l_Lake_PackageConfig_testDriverArgs___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.lintDriver._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::lint_driver_get {
+        fn l_Lake_PackageConfig_lintDriver___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_lintDriver___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.lintDriver._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::lint_driver_set {
+        fn l_Lake_PackageConfig_lintDriver___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.lintDriver._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::lint_driver_modify {
+        fn l_Lake_PackageConfig_lintDriver___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.lintDriverArgs._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::lint_driver_args_get {
+        fn l_Lake_PackageConfig_lintDriverArgs___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_lintDriverArgs___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.lintDriverArgs._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::lint_driver_args_set {
+        fn l_Lake_PackageConfig_lintDriverArgs___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.lintDriverArgs._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::lint_driver_args_modify {
+        fn l_Lake_PackageConfig_lintDriverArgs___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.version._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::version_get {
+        fn l_Lake_PackageConfig_version___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_version___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.version._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::version_set {
+        fn l_Lake_PackageConfig_version___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.version._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::version_modify {
+        fn l_Lake_PackageConfig_version___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.version._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::version_default {
         fn l_Lake_PackageConfig_version___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_PackageConfig_version___proj___redArg___lam__3___boxed;
     }
-    port "Lake.PackageConfig.versionTags._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_versiontags_proj_redarg_lam_1 {
+    port "Lake.PackageConfig.versionTags._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::version_tags_get {
+        fn l_Lake_PackageConfig_versionTags___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_versionTags___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.versionTags._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::version_tags_set {
         fn l_Lake_PackageConfig_versionTags___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lake.PackageConfig.allowImportAll._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_allowimportall_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_allowImportAll___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.versionTags._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::version_tags_modify {
+        fn l_Lake_PackageConfig_versionTags___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lake.PackageConfig.keywords._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_keywords_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_keywords___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.versionTags._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::version_tags_default {
+        fn l_Lake_PackageConfig_versionTags___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_versionTags___proj___redArg___lam__3___boxed;
     }
-    port "Lake.PackageConfig.description._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_description_proj_redarg_lam_2 {
+    port "Lake.PackageConfig.description._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::description_get {
+        fn l_Lake_PackageConfig_description___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_description___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.description._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::description_set {
+        fn l_Lake_PackageConfig_description___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.description._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::description_modify {
         fn l_Lake_PackageConfig_description___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lake.PackageConfig.checks._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_checks_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_checks___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.keywords._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::keywords_get {
+        fn l_Lake_PackageConfig_keywords___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_keywords___proj___redArg___lam__0___boxed;
     }
-    port "Lake.PackageConfig.lintDriverArgs._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_lintdriverargs_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_lintDriverArgs___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.keywords._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::keywords_set {
+        fn l_Lake_PackageConfig_keywords___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lake.PackageConfig.readmeFile._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_readmefile_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_readmeFile___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.keywords._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::keywords_modify {
+        fn l_Lake_PackageConfig_keywords___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lake.PackageConfig.irDir._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_irdir_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_irDir___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.homepage._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::homepage_get {
+        fn l_Lake_PackageConfig_homepage___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_homepage___proj___redArg___lam__0___boxed;
     }
-    port "Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_enableartifactcache_x3f_proj_redarg_lam_2 {
-        fn l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.homepage._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::homepage_set {
+        fn l_Lake_PackageConfig_homepage___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lake.PackageConfig.licenseFiles._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_licensefiles_proj_redarg_lam_1 {
+    port "Lake.PackageConfig.homepage._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::homepage_modify {
+        fn l_Lake_PackageConfig_homepage___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.license._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::license_get {
+        fn l_Lake_PackageConfig_license___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_license___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.license._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::license_set {
+        fn l_Lake_PackageConfig_license___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.license._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::license_modify {
+        fn l_Lake_PackageConfig_license___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.licenseFiles._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::license_files_get {
+        fn l_Lake_PackageConfig_licenseFiles___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_licenseFiles___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.licenseFiles._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::license_files_set {
         fn l_Lake_PackageConfig_licenseFiles___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lake.PackageConfig.testDriverArgs._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_testdriverargs_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_testDriverArgs___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.licenseFiles._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::license_files_modify {
+        fn l_Lake_PackageConfig_licenseFiles___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lake.PackageConfig.leanLibDir._proj._redArg._lam_1" = crate::gen_constants::d_l_lake_packageconfig_leanlibdir_proj_redarg_lam_1 {
-        fn l_Lake_PackageConfig_leanLibDir___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lake.PackageConfig.licenseFiles._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::license_files_default {
+        fn l_Lake_PackageConfig_licenseFiles___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_licenseFiles___proj___redArg___lam__3___boxed;
     }
-    port "Lake.PackageConfig.reservoir._proj._redArg._lam_2" = crate::gen_constants::d_l_lake_packageconfig_reservoir_proj_redarg_lam_2 {
+    port "Lake.PackageConfig.readmeFile._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::readme_file_get {
+        fn l_Lake_PackageConfig_readmeFile___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_readmeFile___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.readmeFile._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::readme_file_set {
+        fn l_Lake_PackageConfig_readmeFile___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.readmeFile._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::readme_file_modify {
+        fn l_Lake_PackageConfig_readmeFile___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.readmeFile._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::readme_file_default {
+        fn l_Lake_PackageConfig_readmeFile___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_readmeFile___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::enable_artifact_cache_q_get {
+        fn l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::enable_artifact_cache_q_set {
+        fn l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::enable_artifact_cache_q_modify {
+        fn l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::enable_artifact_cache_q_default {
+        fn l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.PackageConfig.restoreAllArtifacts?._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::restore_all_artifacts_q_get {
+        fn l_Lake_PackageConfig_restoreAllArtifacts_x3f___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_restoreAllArtifacts_x3f___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.restoreAllArtifacts?._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::restore_all_artifacts_q_set {
+        fn l_Lake_PackageConfig_restoreAllArtifacts_x3f___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.restoreAllArtifacts?._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::restore_all_artifacts_q_modify {
+        fn l_Lake_PackageConfig_restoreAllArtifacts_x3f___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.builtinLint?._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::builtin_lint_q_get {
+        fn l_Lake_PackageConfig_builtinLint_x3f___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_builtinLint_x3f___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.builtinLint?._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::builtin_lint_q_set {
+        fn l_Lake_PackageConfig_builtinLint_x3f___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.builtinLint?._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::builtin_lint_q_modify {
+        fn l_Lake_PackageConfig_builtinLint_x3f___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.checks._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::checks_get {
+        fn l_Lake_PackageConfig_checks___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_checks___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.checks._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::checks_set {
+        fn l_Lake_PackageConfig_checks___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.checks._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::checks_modify {
+        fn l_Lake_PackageConfig_checks___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.bootstrap._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::bootstrap_get {
+        fn l_Lake_PackageConfig_bootstrap___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_PackageConfig_bootstrap___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.bootstrap._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::bootstrap_set {
+        fn l_Lake_PackageConfig_bootstrap___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_bootstrap___proj___redArg___lam__1___boxed;
+    }
+    port "Lake.PackageConfig.bootstrap._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::bootstrap_modify {
+        fn l_Lake_PackageConfig_bootstrap___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.bootstrap._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::bootstrap_default {
+        fn l_Lake_PackageConfig_bootstrap___proj___redArg___lam__3(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_PackageConfig_bootstrap___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.PackageConfig.precompileModules._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::precompile_modules_get {
+        fn l_Lake_PackageConfig_precompileModules___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_PackageConfig_precompileModules___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.precompileModules._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::precompile_modules_set {
+        fn l_Lake_PackageConfig_precompileModules___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_precompileModules___proj___redArg___lam__1___boxed;
+    }
+    port "Lake.PackageConfig.precompileModules._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::precompile_modules_modify {
+        fn l_Lake_PackageConfig_precompileModules___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.preferReleaseBuild._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::prefer_release_build_get {
+        fn l_Lake_PackageConfig_preferReleaseBuild___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_PackageConfig_preferReleaseBuild___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.preferReleaseBuild._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::prefer_release_build_set {
+        fn l_Lake_PackageConfig_preferReleaseBuild___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_preferReleaseBuild___proj___redArg___lam__1___boxed;
+    }
+    port "Lake.PackageConfig.preferReleaseBuild._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::prefer_release_build_modify {
+        fn l_Lake_PackageConfig_preferReleaseBuild___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.reservoir._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::reservoir_get {
+        fn l_Lake_PackageConfig_reservoir___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_PackageConfig_reservoir___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.reservoir._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::reservoir_set {
+        fn l_Lake_PackageConfig_reservoir___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_reservoir___proj___redArg___lam__1___boxed;
+    }
+    port "Lake.PackageConfig.reservoir._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::reservoir_modify {
         fn l_Lake_PackageConfig_reservoir___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.reservoir._proj._redArg._lam_3" = crate::config::package_config::package_config_lams::reservoir_default {
+        fn l_Lake_PackageConfig_reservoir___proj___redArg___lam__3(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_PackageConfig_reservoir___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.PackageConfig.libPrefixOnWindows._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::lib_prefix_on_windows_get {
+        fn l_Lake_PackageConfig_libPrefixOnWindows___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_PackageConfig_libPrefixOnWindows___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.libPrefixOnWindows._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::lib_prefix_on_windows_set {
+        fn l_Lake_PackageConfig_libPrefixOnWindows___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_libPrefixOnWindows___proj___redArg___lam__1___boxed;
+    }
+    port "Lake.PackageConfig.libPrefixOnWindows._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::lib_prefix_on_windows_modify {
+        fn l_Lake_PackageConfig_libPrefixOnWindows___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.allowImportAll._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::allow_import_all_get {
+        fn l_Lake_PackageConfig_allowImportAll___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_PackageConfig_allowImportAll___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.allowImportAll._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::allow_import_all_set {
+        fn l_Lake_PackageConfig_allowImportAll___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_allowImportAll___proj___redArg___lam__1___boxed;
+    }
+    port "Lake.PackageConfig.allowImportAll._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::allow_import_all_modify {
+        fn l_Lake_PackageConfig_allowImportAll___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.PackageConfig.fixedToolchain._proj._redArg._lam_0" = crate::config::package_config::package_config_lams::fixed_toolchain_get {
+        fn l_Lake_PackageConfig_fixedToolchain___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_PackageConfig_fixedToolchain___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.PackageConfig.fixedToolchain._proj._redArg._lam_1" = crate::config::package_config::package_config_lams::fixed_toolchain_set {
+        fn l_Lake_PackageConfig_fixedToolchain___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_fixedToolchain___proj___redArg___lam__1___boxed;
+    }
+    port "Lake.PackageConfig.fixedToolchain._proj._redArg._lam_2" = crate::config::package_config::package_config_lams::fixed_toolchain_modify {
+        fn l_Lake_PackageConfig_fixedToolchain___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lake.PackageConfig.allowImportAll.instConfigField" = crate::config::package_config::allow_import_all_inst_config_field {
         fn l_Lake_PackageConfig_allowImportAll_instConfigField(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name) -> lean_obj::Obj;

@@ -1419,8 +1419,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let lean_c = value("--lean-c")
             .map(PathBuf::from)
             .unwrap_or_else(|| root.join("target/lean4/build/release/stage1/lib/temp"));
-        let refs_out = value("--refs-out").map(PathBuf::from);
-        return downstream_report(&root, Path::new(&dir), &lean_c, refs_out.as_deref());
+        return downstream_report(&root, Path::new(&dir), &lean_c);
     }
     let run_tests = args.iter().any(|a| a == "--run-tests");
     let discover = args.iter().any(|a| a == "--discover");
@@ -2280,12 +2279,7 @@ mod registry_tests {
 /// binary provides: a port's function, a glue global, or a swapped module's initializer. Init and
 /// Std stay compiled in every binary; any other module's symbol without a Rust provider is missing
 /// (the coordinator, Dec 12: downstream code calls `Lean.*` by symbol and nothing checked it).
-fn downstream_report(
-    root: &Path,
-    dir: &Path,
-    lean_c: &Path,
-    refs_out: Option<&Path>,
-) -> Result<(), String> {
+fn downstream_report(root: &Path, dir: &Path, lean_c: &Path) -> Result<(), String> {
     let mut core: BTreeMap<String, String> = BTreeMap::new();
     for f in walk_following(lean_c) {
         if f.extension().is_none_or(|e| e != "c") {
@@ -2323,17 +2317,6 @@ fn downstream_report(
         }));
     }
     let missing = missing_downstream(&needed, &provided);
-    // `--refs-out FILE`: every Lean-core symbol the downstream objects call (module, symbol), the
-    // input of abi-gen's downstream exports (compiler-ir, Dec 12).
-    if let Some(p) = refs_out {
-        let mut t = String::from(
-            "# Lean-core symbols downstream compiled objects call (link-check --downstream --refs-out): module, symbol\n",
-        );
-        for s in &needed {
-            t.push_str(&format!("{}\t{s}\n", core[s]));
-        }
-        std::fs::write(p, t).map_err(|e| format!("{}: {e}", p.display()))?;
-    }
     let head = git_head(root);
     let mut tsv = String::new();
     let mut by_owner: BTreeMap<String, [usize; 3]> = BTreeMap::new();

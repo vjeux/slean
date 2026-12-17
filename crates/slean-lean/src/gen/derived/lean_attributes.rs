@@ -236,9 +236,4 @@ pub fn lean_attribute_application_time_ctor_elim<A2: lean_obj::Value, A3, A5: le
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
-/// `Lean.instInhabitedParametricAttribute.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_inhabited_parametric_attribute_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPARAMETRICATTRIBUTE_DEFAULT___REDARG___CLOSED__5.get().clone();
-    x_2
-}
 }
