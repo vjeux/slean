@@ -2634,9 +2634,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let value = self.def_value(d.name(), d.value()?).ok()?;
         let f = if ls.is_empty() {
             value
+        } else if let Some(&r) = self.unfold_cache.get(&f0.raw()) {
+            r
         } else {
             let ps = d.cval().level_params.clone();
-            instantiate_lparams(&mut self.st, value, &ps, &ls)
+            let r = instantiate_lparams(&mut self.st, value, &ps, &ls);
+            self.unfold_cache.insert(f0.raw(), r);
+            r
         };
         Some(self.st.mk_apps(f, &args))
     }
