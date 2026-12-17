@@ -531,6 +531,71 @@ pub fn parse(s: LString) -> Except<LString, Json> {
     }
 }
 
+/// spec 031 FR85 step 2.1: Lean's JSON parser read one step at a time, for a caller that decodes
+/// a known shape straight into its own values (Lake's traces) without the tree [`parse`] builds.
+/// Its steps are [`parse`]'s own (whitespace, strings with their escapes, any value as `Json`), so
+/// it accepts and decodes as `Json.parse` does. `None` is a step that failed: the caller then reads
+/// the whole text with [`parse`], for its error.
+pub struct Reader<'a> {
+    p: P<'a>,
+}
+
+impl<'a> Reader<'a> {
+    pub fn new(s: &'a str) -> Reader<'a> {
+        Reader { p: P { s, pos: 0 } }
+    }
+
+    /// The next byte, past whitespace.
+    pub fn peek(&mut self) -> Option<u8> {
+        self.p.ws();
+        self.p.s.as_bytes().get(self.p.pos).copied()
+    }
+
+    /// The byte `c`, past whitespace.
+    pub fn eat(&mut self, c: u8) -> Option<()> {
+        (self.peek()? == c).then(|| self.p.pos += 1)
+    }
+
+    /// A string, past whitespace: its text itself when it holds no escape (the run up to the
+    /// closing quote searched for over the bytes), else what `Json.Parser.str` decodes.
+    pub fn string(&mut self) -> Option<std::borrow::Cow<'a, str>> {
+        self.eat(b'"')?;
+        let (s, start) = (self.p.s, self.p.pos);
+        let rest = &s.as_bytes()[start..];
+        let n = rest
+            .iter()
+            .position(|&c| c == b'"' || c == b'\\' || c < 0x20)?;
+        if rest[n] == b'"' {
+            self.p.pos = start + n + 1;
+            return Some(std::borrow::Cow::Borrowed(&s[start..start + n]));
+        }
+        self.p.str().ok().map(std::borrow::Cow::Owned)
+    }
+
+    /// `true` or `false`, past whitespace.
+    pub fn boolean(&mut self) -> Option<bool> {
+        self.p.ws();
+        for (lit, b) in [("true", true), ("false", false)] {
+            if self.p.skip_string(lit).is_ok() {
+                return Some(b);
+            }
+        }
+        None
+    }
+
+    /// Any value, past whitespace, as `Json.parse` reads it.
+    pub fn value(&mut self) -> Option<Json> {
+        self.p.ws();
+        self.p.any_core().ok()
+    }
+
+    /// Whether only whitespace is left.
+    pub fn at_end(&mut self) -> bool {
+        self.p.ws();
+        self.p.is_eof()
+    }
+}
+
 // The parser's combinators as entries: `Parser α` runs on `(s : String) × s.Pos`, a string and
 // a valid position in it.
 
@@ -721,7 +786,33 @@ const TOP_DEPTH: usize = if slean_version::LEAN_MINOR >= 37 {
 
 #[cfg(test)]
 mod str_tests {
-    use super::{E, P};
+    use super::{E, P, Reader};
+
+    /// spec 031 FR85 step 2.1: a [`Reader`]'s steps are the parser's: strings borrowed without
+    /// escapes and decoded with them, booleans, any value, whitespace between, and a failed step
+    /// (a control character in a string, another byte than the one expected).
+    #[test]
+    fn a_reader_reads_as_the_parser() {
+        let mut r = Reader::new(" { \"a\" : \"x\\ny\", \"b\": [1, true] , \"c\":false } ");
+        assert_eq!(r.eat(b'{'), Some(()));
+        assert!(matches!(r.string(), Some(std::borrow::Cow::Borrowed("a"))));
+        assert_eq!(r.eat(b':'), Some(()));
+        assert_eq!(r.string().as_deref(), Some("x\ny"));
+        assert_eq!(r.eat(b','), Some(()));
+        assert_eq!(r.string().as_deref(), Some("b"));
+        assert_eq!(r.eat(b':'), Some(()));
+        assert!(r.value().is_some());
+        assert_eq!(r.peek(), Some(b','));
+        assert_eq!(r.eat(b','), Some(()));
+        assert_eq!(r.string().as_deref(), Some("c"));
+        assert_eq!(r.eat(b':'), Some(()));
+        assert_eq!(r.boolean(), Some(false));
+        assert_eq!(r.eat(b']'), None);
+        assert_eq!(r.eat(b'}'), Some(()));
+        assert!(r.at_end());
+        assert_eq!(Reader::new("\"a\u{1}\"").string(), None);
+        assert!(Reader::new("nul").value().is_none());
+    }
 
     fn str_of(s: &str) -> (Result<String, String>, usize) {
         let mut p = P { s, pos: 0 };
