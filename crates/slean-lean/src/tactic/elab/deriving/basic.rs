@@ -80,8 +80,119 @@ lean_obj::global! {
     pub static DERIVING_HANDLERS_REF: lean_obj::Obj = "l_Lean_Elab_derivingHandlersRef";
 }
 
+/// spec 011 FR32: per class (by its name's hash), the module whose initializers registered each of
+/// its handlers, in registration order (the handler list holds them newest first); `None` for a
+/// builtin one.
+type HandlerTags = rustc_hash::FxHashMap<u64, Vec<Option<u64>>>;
+
+static HANDLER_TAGS: std::sync::Mutex<Option<HandlerTags>> = std::sync::Mutex::new(None);
+
+fn handler_tags() -> std::sync::MutexGuard<'static, Option<HandlerTags>> {
+    HANDLER_TAGS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Notes a handler of `class_name` registered now, tagged with the module whose initializers run.
+fn note_handler(class_name: &Name) {
+    static PARTICIPATES: std::sync::Once = std::sync::Once::new();
+    PARTICIPATES.call_once(|| {
+        lean_obj::init_snapshot::participate(lean_obj::init_snapshot::Participant {
+            name: "deriving-handler-modules",
+            save: save_handler_tags,
+            restore: restore_handler_tags,
+        })
+    });
+    handler_tags()
+        .get_or_insert_with(Default::default)
+        .entry(crate::env::environment::name_hash(class_name))
+        .or_default()
+        .push(crate::env::environment::initializing_module());
+}
+
+/// The handler tags in an import image's initializers' state: per class, its hash, then its tags.
+fn save_handler_tags() -> Vec<u8> {
+    let mut out = Vec::new();
+    if let Some(m) = handler_tags().as_ref() {
+        for (class, tags) in m {
+            let b = lean_obj::init_snapshot::encode_tags(tags);
+            out.extend_from_slice(&class.to_le_bytes());
+            out.extend_from_slice(&(b.len() as u32).to_le_bytes());
+            out.extend_from_slice(&b);
+        }
+    }
+    out
+}
+
+/// Puts saved handler tags back in a process where no module's initializers ran (an image hit
+/// replaces the handler lists too).
+fn restore_handler_tags(b: &[u8]) -> bool {
+    let mut m = HandlerTags::default();
+    let mut rest = b;
+    while !rest.is_empty() {
+        let Some((class, r)) = rest.split_at_checked(8) else {
+            return false;
+        };
+        let Some((len, r)) = r.split_at_checked(4) else {
+            return false;
+        };
+        let len = u32::from_le_bytes(len.try_into().unwrap_or_default()) as usize;
+        let Some((tags, r)) = r.split_at_checked(len) else {
+            return false;
+        };
+        let Some(tags) = lean_obj::init_snapshot::decode_tags(tags) else {
+            return false;
+        };
+        m.insert(
+            u64::from_le_bytes(class.try_into().unwrap_or_default()),
+            tags,
+        );
+        rest = r;
+    }
+    let mut cur = handler_tags();
+    if cur
+        .as_ref()
+        .is_some_and(|c| c.values().flatten().any(Option::is_some))
+    {
+        return false;
+    }
+    *cur = Some(m);
+    true
+}
+
+/// `handlers` (a class's handler list, newest first) as `env` sees them: the builtin ones and its
+/// imports', newest first as a fresh process importing its modules holds them.
+fn visible_handlers(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    class_name: &Name,
+    handlers: &lean_types::List<lean_obj::Obj>,
+) -> Vec<lean_obj::Obj> {
+    let hs: Vec<lean_obj::Obj> = handlers.iter().cloned().collect();
+    let tags = handler_tags()
+        .as_ref()
+        .and_then(|m| {
+            m.get(&crate::env::environment::name_hash(class_name))
+                .cloned()
+        })
+        .unwrap_or_default();
+    let n = hs.len();
+    // The tags in registration order, the list's last handler first; a handler registered before
+    // any tag (none, through `registerDerivingHandler`) counts as builtin.
+    match crate::env::environment::visible_order(
+        &tags,
+        n,
+        crate::env::environment::closure_rank(env),
+    ) {
+        None => hs,
+        Some(order) => order
+            .into_iter()
+            .rev()
+            .map(|i| hs[n - 1 - i].clone())
+            .collect(),
+    }
+}
+
 /// `registerDerivingHandler className handler`: during initialization only, `className` made
-/// derivable and `handler` put first in its handler list.
+/// derivable and `handler` put first in its handler list, tagged with the module whose
+/// initializers register it (spec 011 FR32).
 pub fn register_deriving_handler(
     class_name: Name,
     handler: lean_obj::Obj,
@@ -95,6 +206,7 @@ pub fn register_deriving_handler(
         ));
     }
     crate::elab::term::term_elab_m::register_derivable_class(class_name.clone())?;
+    note_handler(&class_name);
     let r = lean_obj::monad::LeanRef::<lean_obj::Obj>::new(DERIVING_HANDLERS_REF.get().clone())
         .expect("IO.Ref");
     r.modify(|m| {
@@ -257,7 +369,16 @@ pub fn apply_deriving_handlers(
                         ::lean_obj::retype(crate::data::data::name_map::basic::name_map_find_q(
                             &map, class_name,
                         ));
-                    let Some(handlers) = found.get() else {
+                    // The handlers the command's environment sees (spec 011 FR32).
+                    let env = {
+                        use lean_types::lean::elab::command::StateApi as _;
+                        m.with_state(|s| s.env().clone())
+                    };
+                    let handlers = found
+                        .get()
+                        .map(|hs| visible_handlers(&env, class_name, hs))
+                        .filter(|hs| !hs.is_empty());
+                    let Some(handlers) = handlers else {
                         return crate::elab::syntax::throw_error_cmd(
                             m,
                             crate::m!(

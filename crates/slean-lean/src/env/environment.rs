@@ -2624,7 +2624,7 @@ thread_local! {
 static DEFINED_BY: std::sync::Mutex<Vec<Option<u64>>> = std::sync::Mutex::new(Vec::new());
 
 /// `Name.hash n`: the cached hash at scalar offset 0 (the anonymous name hashes to 1723).
-fn name_hash(n: &Name) -> u64 {
+pub(crate) fn name_hash(n: &Name) -> u64 {
     n.as_obj().ctor().map_or(1723, |c| c.u64(0))
 }
 

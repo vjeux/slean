@@ -2855,7 +2855,8 @@ pub fn synthesize_inst_mvar_core(
                         ExprView::Const { decl_name: cls, .. },
                         ExprView::Const { decl_name: typ, .. },
                     ) => {
-                        if crate::elab::term::term_elab_m::has_deriving_handler(cls)
+                        let env = crate::core::rt::core_m::CoreOps::env(m.inner().inner());
+                        if crate::elab::term::term_elab_m::derivable(Some(&env), cls)
                             .unwrap_or(false)
                         {
                             let hint = [
@@ -5174,14 +5175,30 @@ fn derivable_ref() -> lean_obj::monad::LeanRef<NameSet> {
     .expect("derivableRef is a reference")
 }
 
-/// `hasDerivingHandler className`: whether `className` was registered as derivable.
+// spec 011 FR32: the modules whose initializers registered each derivable class (builtin ones stay
+// visible everywhere), so that an environment sees only its imports' deriving handlers.
+crate::env::environment::keyed_tags! {
+    static DERIVABLE_TAGS = "derivable-class-modules";
+}
+
+/// `hasDerivingHandler className`: whether `className` was registered as derivable (an `IO` caller
+/// has no environment: every registration counts).
 pub fn has_deriving_handler(
+    class_name: &Name,
+) -> core::result::Result<bool, lean_types::init::system::io_error::Error> {
+    derivable(None, class_name)
+}
+
+/// [`has_deriving_handler`] as `env` sees the registrations, when there is one (spec 011 FR32).
+pub fn derivable(
+    env: Option<&lean_types::lean::environment::LeanEnvironment>,
     class_name: &Name,
 ) -> core::result::Result<bool, lean_types::init::system::io_error::Error> {
     use lean_containers::tree_set::TreeSetExt as _;
     Ok(derivable_ref()
         .get()
-        .contains(lean_containers::name::quick_cmp, class_name))
+        .contains(lean_containers::name::quick_cmp, class_name)
+        && env.is_none_or(|env| DERIVABLE_TAGS.visible(env, class_name)))
 }
 
 /// `registerDerivableClass className`: `className` registered as derivable, only while initializing or
@@ -5198,6 +5215,7 @@ pub fn register_derivable_class(
             ),
         ));
     }
+    DERIVABLE_TAGS.note(&class_name);
     let r = derivable_ref();
     let s = r.get();
     r.set(s.insert(lean_containers::name::quick_cmp, class_name));
