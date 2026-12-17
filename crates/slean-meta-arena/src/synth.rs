@@ -514,13 +514,15 @@ impl Abst {
                 let v = self.level(chk, v);
                 chk.st.mk_succ(v)
             }
+            // `updateMax!`/`updateIMax!`: `mkLevelMax'`, and `simpLevelMax'` when neither side
+            // changed (the node kept unless a simplification applies).
             LevelView::Max(v, w) => {
                 let (v, w) = (self.level(chk, v), self.level(chk, w));
-                chk.st.mk_max(v, w)
+                crate::level::mk_level_max_prime(chk, v, w)
             }
             LevelView::IMax(v, w) => {
                 let (v, w) = (self.level(chk, v), self.level(chk, w));
-                chk.st.mk_imax(v, w)
+                crate::level::mk_level_imax_prime(chk, v, w)
             }
             LevelView::MVar(_) => {
                 if !C::level_mvar_at_depth(chk, u) {
@@ -782,13 +784,14 @@ impl TableKey {
                 let a = self.level(chk, a);
                 chk.st.mk_succ(a)
             }
+            // `updateMax!`/`updateIMax!` (`mkLevelMax'`; `simpLevelMax'` when unchanged).
             LevelView::Max(a, b) => {
                 let (a, b) = (self.level(chk, a), self.level(chk, b));
-                chk.st.mk_max(a, b)
+                crate::level::mk_level_max_prime(chk, a, b)
             }
             LevelView::IMax(a, b) => {
                 let (a, b) = (self.level(chk, a), self.level(chk, b));
-                chk.st.mk_imax(a, b)
+                crate::level::mk_level_imax_prime(chk, a, b)
             }
             LevelView::MVar(_) => {
                 if !C::level_mvar_at_depth(chk, u) {
