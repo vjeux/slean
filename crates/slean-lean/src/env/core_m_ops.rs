@@ -5,10 +5,7 @@
 
 use crate::env::environment::instantiate_level_params_call;
 use crate::env::environment::{contains_on_branch, set_exporting};
-use lean_calls::init::meta::defs::append_index_after;
-use lean_calls::init::prelude::{
-    erase_macro_scopes, has_macro_scopes, lean_add_macro_scope, name_append,
-};
+use lean_calls::init::prelude::has_macro_scopes;
 use lean_containers::name::quick_cmp;
 use lean_containers::{PersistentHashMapExt, TreeSetExt};
 use lean_obj::{LArray, Nat, Obj};
@@ -42,10 +39,9 @@ fn unit() -> Obj {
 fn curr(env: &LeanEnvironment, g: &DeclNameGenerator, base: &Name) -> Name {
     let mut idxs: Vec<Nat> = vec![g.idx().clone()];
     idxs.extend(g.parent_idxs().iter().cloned());
-    let mut n = idxs
-        .iter()
-        .rev()
-        .fold(base.clone(), |n, i| append_index_after(n, i.clone()));
+    let mut n = idxs.iter().rev().fold(base.clone(), |n, i| {
+        slean_init::core_data::init::meta::defs::name_append_index_after(n, i.clone())
+    });
     if crate::env::environment::header_ref(env).is_module()
         && !env.is_exporting()
         && !crate::core::private_name::is_private_name(&n)
@@ -75,12 +71,14 @@ pub fn mk_unique_name(
     g: DeclNameGenerator,
     infix: Name,
 ) -> Prod<Name, DeclNameGenerator> {
-    let infix = if has_macro_scopes(g.name_prefix()) && has_macro_scopes(&infix) {
-        erase_macro_scopes(&infix)
+    let infix = if slean_init::core_data::init::prelude::name_has_macro_scopes(g.name_prefix())
+        && has_macro_scopes(&infix)
+    {
+        slean_init::core_data::init::prelude::name_erase_macro_scopes(&infix)
     } else {
         infix
     };
-    let base = name_append(g.name_prefix().clone(), infix);
+    let base = slean_init::core_data::init::prelude::name_append(g.name_prefix().clone(), infix);
     let private_env = set_exporting(env.clone(), false);
     let env = &env;
     let mut g = g;
@@ -119,7 +117,9 @@ pub fn mk_fresh_user_name(m: &mut CoreM<'_>, n: Name) -> CoreResult<Name> {
         s.with_next_macro_scope(next)
     });
     let ctx = m.ctx().to_cold().quot_context().clone();
-    Ok(lean_add_macro_scope(ctx, n, fresh))
+    Ok(slean_init::core_data::init::prelude::add_macro_scope(
+        ctx, n, fresh,
+    ))
 }
 static X: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| Name::str(Name::anonymous(), lean_obj::LString::new("x")));

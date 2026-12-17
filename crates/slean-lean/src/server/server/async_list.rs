@@ -170,7 +170,7 @@ pub fn get_finished_prefix_with_timeout(
         server_task::pure(Sum::<Obj, Obj>::inl(Obj::boxed(0)).into_obj())
     } else {
         let act = crate::server::support::closure_fn(1, move |_world| {
-            let _ = io_calls::sleep(timeout_ms);
+            let _ = slean_init::system::init::system::io::sleep(timeout_ms);
             Sum::<Obj, Obj>::inl(Obj::boxed(0)).into_obj()
         });
         base_io_as_task(act.into_obj())
@@ -273,7 +273,7 @@ pub fn get_finished_prefix_with_consistent_latency_sleep_with_cancellation(
         return;
     }
     if cancel_tks.is_nil() {
-        let _ = io_calls::sleep(sleep_duration_ms);
+        let _ = slean_init::system::init::system::io::sleep(sleep_duration_ms);
         return;
     }
     if cancel_tks.iter().any(has_finished) {

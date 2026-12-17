@@ -11,7 +11,7 @@ use lean_types::init::system::promise::Promise;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption};
 
-use lean_calls::init::system::{cancel_token as tk, promise as pr};
+use lean_calls::init::system::promise as pr;
 
 /// `ST.Ref.modifyGet r f`: `f` runs on the value taken out of the reference.
 fn modify_get<T: Value, R>(r: &LeanRef<T>, f: impl FnOnce(T) -> (R, T)) -> R {
@@ -47,7 +47,7 @@ impl KeyOps for StrKeyOps {
 
 /// `getUnblockedCancelTk`: the shared token `unblock` sets, created on first use.
 pub fn get_unblocked_cancel_tk() -> CancelToken {
-    let fresh = tk::new();
+    let fresh = slean_init::system::init::system::cancel_token::new();
     let r: LeanRef<LOption<CancelToken>> =
         lean_ref(crate::lean_globals::lean::server::test::cancel::UNBLOCKED_CANCEL_TK_REF.get());
     modify_get(&r, |old| match old.get() {
@@ -176,7 +176,7 @@ pub fn elab_unblock(_t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
     }
     // `dbg_trace "unblocking!"`
     let _ = slean_init::system::init::system::io::eprintln_aux(LString::new("unblocking!"));
-    tk::set(&get_unblocked_cancel_tk());
+    slean_init::system::init::system::cancel_token::set(&get_unblocked_cancel_tk());
     Ok(Obj::boxed(0))
 }
 
@@ -395,7 +395,7 @@ fn unreachable_at<T>(elab: &str, line: usize, col: usize) -> TResult<T> {
 /// `Option (Task Unit)`).
 fn take_once(r: &Obj, prom: &Promise<Obj>) -> LOption<Task<Obj>> {
     let r: LeanRef<LOption<Task<Obj>>> = lean_ref(r);
-    let res = pr::result_bang(prom);
+    let res = slean_init::system::init::system::promise::result_bang(prom);
     modify_get(&r, |old| {
         let new = old.get().cloned().unwrap_or(res);
         (old, LOption::some(new))
@@ -405,7 +405,7 @@ fn take_once(r: &Obj, prom: &Promise<Obj>) -> LOption<Task<Obj>> {
 /// `IO.sleep 30` until `tk` is set.
 fn wait_until_set(tk: impl Fn() -> CancelToken) {
     loop {
-        if tk::is_set(&tk()) {
+        if slean_init::system::init::system::cancel_token::is_set(&tk()) {
             break;
         }
         slean_init::system::init::system::io::sleep(30);
@@ -521,7 +521,7 @@ pub fn elab_wait_for_unblock(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
     log_meta(meta(t), "blocked")?;
     resolve_tac_snap(t, ELAB, 89, 37)?;
     wait_until_set(get_unblocked_cancel_tk);
-    if tk::is_set(&cancel_tk) {
+    if slean_init::system::init::system::cancel_token::is_set(&cancel_tk) {
         eprintln_t(t, "cancelled!".into())?;
         log_meta(meta(t), "cancelled (should never be visible)")?;
     }
@@ -554,7 +554,7 @@ pub fn elab_wait_for_unblock_async(t: &mut TacticM<'_>, stx: Syntax) -> TResult<
     ) {
         return unsupported_syntax();
     }
-    let cancel_tk = tk::new();
+    let cancel_tk = slean_init::system::init::system::cancel_token::new();
     let body = Closure::from_monadic_fn::<TermFamily>(1, |m, _| {
         let r: TResult<()> = (|| {
             let Some(cancel_tk) = m
@@ -569,7 +569,7 @@ pub fn elab_wait_for_unblock_async(t: &mut TacticM<'_>, stx: Syntax) -> TResult<
                 return unreachable_at(ELAB, 113, 41);
             };
             wait_until_set(get_unblocked_cancel_tk);
-            if tk::is_set(&cancel_tk) {
+            if slean_init::system::init::system::cancel_token::is_set(&cancel_tk) {
                 eprintln_term(m, "cancelled!")?;
                 log_meta(m.inner_mut(), "cancelled (should never be visible)")?;
             }
@@ -647,7 +647,7 @@ pub fn elab_wait_for_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) -> TRes
         let _: Obj = lean_calls::init::system::io::io_wait(task.clone());
         return Ok(Obj::boxed(0));
     }
-    let cancel_tk = tk::new();
+    let cancel_tk = slean_init::system::init::system::cancel_token::new();
     let act = crate::elab::term::term_elab_m::wrap_async_as_snapshot(
         t.inner_mut(),
         cancel_once_body(prom, None).into_obj(),

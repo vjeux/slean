@@ -1931,14 +1931,14 @@ fn run_tactic_exporting(
                                     lean_calls::lean::elab::tactic::basic::eval_tactic(t, stx)
                                         .map_err(|e| e.into_obj())
                                 });
-                                lean_calls::lean::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse_at_tactic(
+                                crate::tactic::elab::tactic::builtin_tactic::exports::with_narrowed_arg_tactic_reuse_spec(
                                     t,
-                                    lean_obj::Nat::small(1),
+                                    ::lean_obj::retype(lean_obj::Nat::small(1)),
                                     eval.into_obj(),
-                                    code3.clone(),
+                                    ::lean_obj::retype(code3.clone()),
                                 )
                             });
-                            lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Obj>(
+                            crate::tactic::elab::tactic::basic::exports::with_tactic_info_context(
                                 t,
                                 slean_init::core_data::init::prelude::syntax_get_arg(
                                     &code2,
@@ -1947,7 +1947,7 @@ fn run_tactic_exporting(
                                 by_kw,
                             )
                         });
-                        lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Obj>(
+                        crate::tactic::elab::tactic::basic::exports::with_tactic_info_context(
                             t,
                             code.clone(),
                             inner,
@@ -1962,12 +1962,12 @@ fn run_tactic_exporting(
                         Ok(Obj::boxed(0))
                     })
                 });
-                lean_calls::lean::elab::tactic::basic::run(m, mv2.clone(), x)
+                crate::tactic::elab::tactic::basic::exports::tactic_run(m, mv2.clone(), x)
             })?;
             if remaining_goals.iter().next().is_some() {
                 if report {
                     tactic_mvar_kind_log_error(m, tactic_code, kind.clone())?;
-                    lean_calls::lean::elab::tactic::basic::report_unsolved_goals(
+                    crate::tactic::elab::tactic::basic::exports::report_unsolved_goals(
                         m.inner_mut(),
                         remaining_goals,
                     )?;
@@ -1976,7 +1976,7 @@ fn run_tactic_exporting(
                         crate::data::vocab::message_format::string_to_message_data_port(
                             lean_obj::LString::new("unsolved goals\n"),
                         ),
-                        lean_calls::lean::elab::tactic::basic::goals_to_message_data(
+                        crate::tactic::elab::tactic::basic::exports::goals_to_message_data(
                             remaining_goals,
                         ),
                     );

@@ -7,7 +7,6 @@
 //! `TypeName LinterInfoGroup` instance.
 
 use lean_calls::init::prelude::panic_core;
-use lean_calls::init::util::mk_panic_message_with_decl;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -112,7 +111,7 @@ pub(crate) fn panic_at<T: Value>(
     msg: &str,
     default: T,
 ) -> T {
-    let msg = mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new(module),
         &LString::new(decl),
         Nat::from_u64(line),

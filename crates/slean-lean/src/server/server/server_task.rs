@@ -147,15 +147,16 @@ pub fn base_io_bind_task_costly(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
 
 /// `Lean.Server.ServerTask.EIO.asTask act`: `EIO.asTask (prio := .dedicated) act`.
 pub fn eio_as_task(act: Obj) -> ServerTask<Obj> {
-    let t: Task<Obj> = io_calls::eio_as_task::<Obj, Obj>(act, Nat::small(PRIO_DEDICATED as usize))
-        .into_obj()
-        .pipe(Task::from_obj);
+    let t: Task<Obj> =
+        slean_init::system::init::system::io::eio_as_task(act, Nat::small(PRIO_DEDICATED as usize))
+            .into_obj()
+            .pipe(Task::from_obj);
     ServerTask::mk(t)
 }
 
 /// `Lean.Server.ServerTask.EIO.mapTaskCheap f t`.
 pub fn eio_map_task_cheap(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
-    let r = io_calls::eio_map_task::<Obj, Obj, Obj>(
+    let r = slean_init::system::init::system::io::eio_map_task(
         f,
         task_of(t),
         Nat::small(PRIO_DEFAULT as usize),
@@ -166,7 +167,7 @@ pub fn eio_map_task_cheap(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
 
 /// `Lean.Server.ServerTask.EIO.mapTaskCostly f t`.
 pub fn eio_map_task_costly(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
-    let r = io_calls::eio_map_task::<Obj, Obj, Obj>(
+    let r = slean_init::system::init::system::io::eio_map_task(
         f,
         task_of(t),
         Nat::small(PRIO_DEDICATED as usize),
@@ -177,7 +178,7 @@ pub fn eio_map_task_costly(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
 
 /// `Lean.Server.ServerTask.EIO.bindTaskCheap t f`.
 pub fn eio_bind_task_cheap(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
-    let r = io_calls::eio_bind_task::<Obj, Obj, Obj>(
+    let r = slean_init::system::init::system::io::eio_bind_task(
         task_of(t),
         f,
         Nat::small(PRIO_DEFAULT as usize),
@@ -188,7 +189,7 @@ pub fn eio_bind_task_cheap(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
 
 /// `Lean.Server.ServerTask.EIO.bindTaskCostly t f`.
 pub fn eio_bind_task_costly(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
-    let r = io_calls::eio_bind_task::<Obj, Obj, Obj>(
+    let r = slean_init::system::init::system::io::eio_bind_task(
         task_of(t),
         f,
         Nat::small(PRIO_DEDICATED as usize),
@@ -199,20 +200,25 @@ pub fn eio_bind_task_costly(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
 
 /// `Lean.Server.ServerTask.IO.asTask act`: `IO.asTask (prio := .dedicated) act`.
 pub fn io_as_task(act: Obj) -> ServerTask<Obj> {
-    let r = io_calls::io_as_task::<Obj>(act, Nat::small(PRIO_DEDICATED as usize));
+    let r =
+        slean_init::system::init::system::io::io_as_task(act, Nat::small(PRIO_DEDICATED as usize));
     ServerTask::mk(Task::from_obj(r.into_obj()))
 }
 
 /// `Lean.Server.ServerTask.IO.mapTaskCheap f t`.
 pub fn io_map_task_cheap(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
-    let r =
-        io_calls::io_map_task::<Obj, Obj>(f, task_of(t), Nat::small(PRIO_DEFAULT as usize), true);
+    let r = slean_init::system::init::system::io::io_map_task(
+        f,
+        task_of(t),
+        Nat::small(PRIO_DEFAULT as usize),
+        true,
+    );
     ServerTask::mk(Task::from_obj(r.into_obj()))
 }
 
 /// `Lean.Server.ServerTask.IO.mapTaskCostly f t`.
 pub fn io_map_task_costly(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
-    let r = io_calls::io_map_task::<Obj, Obj>(
+    let r = slean_init::system::init::system::io::io_map_task(
         f,
         task_of(t),
         Nat::small(PRIO_DEDICATED as usize),
@@ -223,14 +229,18 @@ pub fn io_map_task_costly(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
 
 /// `Lean.Server.ServerTask.IO.bindTaskCheap t f`.
 pub fn io_bind_task_cheap(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
-    let r =
-        io_calls::io_bind_task::<Obj, Obj>(task_of(t), f, Nat::small(PRIO_DEFAULT as usize), true);
+    let r = slean_init::system::init::system::io::io_bind_task(
+        task_of(t),
+        f,
+        Nat::small(PRIO_DEFAULT as usize),
+        true,
+    );
     ServerTask::mk(Task::from_obj(r.into_obj()))
 }
 
 /// `Lean.Server.ServerTask.IO.bindTaskCostly t f`.
 pub fn io_bind_task_costly(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
-    let r = io_calls::io_bind_task::<Obj, Obj>(
+    let r = slean_init::system::init::system::io::io_bind_task(
         task_of(t),
         f,
         Nat::small(PRIO_DEDICATED as usize),

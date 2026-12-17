@@ -475,21 +475,28 @@ pub fn get_parent_struct_type(
 
 /// `mkProjStx s fieldName`: `@s.fieldName` with `s`'s source information.
 pub fn mk_proj_stx(s: Syntax, field_name: Name) -> Syntax {
-    use lean_calls::init::prelude::{mk_atom_from, mk_node};
-    let proj = mk_node(
+    let proj = slean_init::core_data::init::prelude::mk_node(
         TERM_PROJ.get().clone(),
         lean_obj::LArray::from_vec(vec![
             s.clone(),
-            mk_atom_from(&s, lean_obj::LString::new("."), false),
+            slean_init::core_data::init::prelude::mk_atom_from(
+                &s,
+                lean_obj::LString::new("."),
+                false,
+            ),
             slean_init::core_data::init::meta::defs::mk_ident_from(&s, field_name, false)
                 .raw()
                 .clone(),
         ]),
     );
-    mk_node(
+    slean_init::core_data::init::prelude::mk_node(
         TERM_EXPLICIT.get().clone(),
         lean_obj::LArray::from_vec(vec![
-            mk_atom_from(&s, lean_obj::LString::new("@"), false),
+            slean_init::core_data::init::prelude::mk_atom_from(
+                &s,
+                lean_obj::LString::new("@"),
+                false,
+            ),
             proj.raw().clone(),
         ]),
     )
@@ -612,15 +619,18 @@ fn kind_is(stx: &Syntax, k: &Name) -> bool {
 
 /// `mkSourcesWithSyntax sources`: the `s₁, ..., sₙ with` part of structure instance notation.
 pub fn mk_sources_with_syntax(sources: &lean_obj::LArray<Syntax>) -> Syntax {
-    use lean_calls::init::prelude::{mk_atom_from, mk_null_node};
     let r = sources.get(0).cloned().unwrap_or_else(Syntax::missing);
     let stx = slean_init::core_data::init::meta::defs::syntax_mk_sep(
         sources,
-        mk_atom_from(&r, lean_obj::LString::new(", "), false),
+        slean_init::core_data::init::prelude::mk_atom_from(&r, lean_obj::LString::new(", "), false),
     );
-    mk_null_node(lean_obj::LArray::from_vec(vec![
+    slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::from_vec(vec![
         stx,
-        mk_atom_from(&r, lean_obj::LString::new("with "), false),
+        slean_init::core_data::init::prelude::mk_atom_from(
+            &r,
+            lean_obj::LString::new("with "),
+            false,
+        ),
     ]))
 }
 
@@ -1233,11 +1243,14 @@ pub fn field_lhs_to_syntax(
     first: bool,
     lhs: lean_types::lean::elab::struct_inst::FieldLHS,
 ) -> Syntax {
-    use lean_calls::init::prelude::mk_atom_from;
     use lean_types::lean::elab::struct_inst::FieldLHSView;
     let dot_group = |r: &Syntax, s: Syntax| {
         slean_init::core_data::init::meta::defs::mk_group_node(lean_obj::LArray::from_vec(vec![
-            mk_atom_from(r, lean_obj::LString::new("."), false),
+            slean_init::core_data::init::prelude::mk_atom_from(
+                r,
+                lean_obj::LString::new("."),
+                false,
+            ),
             s,
         ]))
     };
@@ -1271,16 +1284,16 @@ pub fn field_lhs_to_syntax(
 /// `FieldView.toSyntax field`: a `structInstField` from the field's syntax with its value and
 /// left-hand side replaced.
 pub fn field_view_to_syntax(field: lean_types::lean::elab::struct_inst::FieldView) -> Syntax {
-    use lean_calls::init::syntax::set_arg;
     use lean_types::ListApi;
     use lean_types::lean::elab::struct_inst::FieldViewApi;
     let n = |i: u64| lean_obj::Nat::from_u64(i);
     let stx = field.r#ref().clone();
     let a1 = sarg(&stx, 1);
     let a12 = sarg(&a1, 2);
-    let a12 = set_arg(a12, &n(2), field.val().raw().clone());
-    let a1 = set_arg(a1, &n(2), a12);
-    let stx = set_arg(stx, &n(1), a1);
+    let a12 =
+        slean_init::core_data::init::syntax::syntax_set_arg(a12, &n(2), field.val().raw().clone());
+    let a1 = slean_init::core_data::init::syntax::syntax_set_arg(a1, &n(2), a12);
+    let stx = slean_init::core_data::init::syntax::syntax_set_arg(stx, &n(1), a1);
     let lhs: Vec<lean_types::lean::elab::struct_inst::FieldLHS> =
         field.lhs().iter().cloned().collect();
     let (first, rest) = lhs
@@ -1297,7 +1310,7 @@ pub fn field_view_to_syntax(field: lean_types::lean::elab::struct_inst::FieldVie
             slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::from_vec(rest)),
         ]),
     );
-    set_arg(stx, &n(0), lval.raw().clone())
+    slean_init::core_data::init::syntax::syntax_set_arg(stx, &n(0), lval.raw().clone())
 }
 
 /// `addStructField fieldView e`: `e` as the next field, with field info at each of the field's

@@ -13,10 +13,6 @@ use lean_types::prelude::*;
 
 use std::cmp::Ordering;
 
-use lean_calls::init::grind::ring::comm_solver::{
-    combine, combine_c, degree as mon_degree, mul_const, mul_const_c, mul_mon, mul_mon_c,
-};
-
 fn nat(n: usize) -> Nat {
     Nat::small(n)
 }
@@ -122,24 +118,30 @@ pub fn mon_coprime(mut m1: &Mon, mut m2: &Mon) -> bool {
 /// `Poly.mulConst' p k char?`.
 pub fn poly_mul_const_c(p: Poly, k: &Int, char: &LOption<Nat>) -> Poly {
     match char.get() {
-        Some(c) => mul_const_c(k, p, c.clone()),
-        None => mul_const(k, p),
+        Some(c) => {
+            slean_init::tactics::init::grind::ring::comm_solver::mul_const_c(k, p, c.clone())
+        }
+        None => slean_init::tactics::init::grind::ring::comm_solver::mul_const(k, p),
     }
 }
 
 /// `Poly.mulMon' p k m char?`.
 pub fn poly_mul_mon_c(p: Poly, k: &Int, m: Mon, char: &LOption<Nat>) -> Poly {
     match char.get() {
-        Some(c) => mul_mon_c(k, m, p, c.clone()),
-        None => mul_mon(k, m, p),
+        Some(c) => {
+            slean_init::tactics::init::grind::ring::comm_solver::mul_mon_c(k, m, p, c.clone())
+        }
+        None => slean_init::tactics::init::grind::ring::comm_solver::mul_mon(k, m, p),
     }
 }
 
 /// `Poly.combine' p₁ p₂ char?`.
 pub fn poly_combine_c(p1: Poly, p2: Poly, char: &LOption<Nat>) -> Poly {
     match char.get() {
-        Some(c) => combine_c(p1, p2, c.clone()),
-        None => combine(p1, p2),
+        Some(c) => {
+            slean_init::tactics::init::grind::ring::comm_solver::combine_c(p1, p2, c.clone())
+        }
+        None => slean_init::tactics::init::grind::ring::comm_solver::combine(p1, p2),
     }
 }
 
@@ -176,7 +178,7 @@ pub fn poly_spol(p1: &Poly, p2: &Poly, char: &LOption<Nat>) -> SPolResult {
 pub fn poly_degree(p: &Poly) -> Nat {
     match p.view() {
         PolyView::Num { .. } => nat(0),
-        PolyView::Add { v, .. } => mon_degree(v),
+        PolyView::Add { v, .. } => slean_init::tactics::init::grind::ring::comm_solver::degree(v),
     }
 }
 

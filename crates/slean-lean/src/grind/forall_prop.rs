@@ -15,7 +15,6 @@ use crate::grind::meta_calls::{get_level, is_prop};
 use crate::m;
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
-use lean_calls::init::meta::defs::append_index_after;
 use lean_containers::PersistentArrayExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
@@ -242,7 +241,9 @@ fn get_origin(g: &mut GoalM<'_>, proof: &Expr) -> Res<Origin> {
             },
         )
     });
-    Ok(Origin::local(append_index_after(LOCAL.get().clone(), idx)))
+    Ok(Origin::local(
+        slean_init::core_data::init::meta::defs::name_append_index_after(LOCAL.get().clone(), idx),
+    ))
 }
 
 fn meta_of<'b, 'a>(g: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {

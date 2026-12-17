@@ -109,7 +109,6 @@ fn split_words_aux(
     r: LArray<LString>,
     ws: LArray<LString>,
 ) -> Prod<LArray<LString>, LArray<LString>> {
-    use lean_calls::init::data::string::basic::raw_extract;
     use lean_types::init::prelude::{PosRaw, PosRawApi as _};
     let text = s.as_str();
     let pos = |p: &PosRaw| {
@@ -122,7 +121,11 @@ fn split_words_aux(
     loop {
         let at = pos(&i);
         if at >= text.len() {
-            r.push(raw_extract(s, &b, &i));
+            r.push(slean_rt_std::string::utf8_extract(
+                s,
+                ::lean_obj::retype_ref(&b),
+                ::lean_obj::retype_ref(&i),
+            ));
             return Prod::new(LArray::from_vec(r), LArray::from_vec(ws));
         }
         // `i.get s` on a char boundary (as splitWords' scan stays).
@@ -133,8 +136,16 @@ fn split_words_aux(
                 .find(|(_, c)| !is_whitespace(*c))
                 .map_or(text.len(), |(k, _)| at + k);
             let i2 = mk(end);
-            r.push(raw_extract(s, &b, &i));
-            ws.push(raw_extract(s, &i, &i2));
+            r.push(slean_rt_std::string::utf8_extract(
+                s,
+                ::lean_obj::retype_ref(&b),
+                ::lean_obj::retype_ref(&i),
+            ));
+            ws.push(slean_rt_std::string::utf8_extract(
+                s,
+                ::lean_obj::retype_ref(&i),
+                ::lean_obj::retype_ref(&i2),
+            ));
             b = i2.clone();
             i = i2;
         } else {

@@ -402,11 +402,10 @@ fn eval_shift(
                 let (Some(va), Some(vb)) = (get_int_value(a), get_nat_value(b)) else {
                     return Ok(rfl());
                 };
-                use lean_calls::init::data::int::bitwise::basic as ib;
                 let r = if left {
-                    ib::shift_left(&va, &vb)
+                    slean_init::arith::init::data::int::bitwise::basic::shift_left(&va, &vb)
                 } else {
-                    ib::shift_right(&va, &vb)
+                    slean_init::arith::init::data::int::bitwise::basic::shift_right(&va, &vb)
                 };
                 let e = share(sym(d), to_expr(&Val::Int(r)))?;
                 Ok(done(e.clone(), refl(alpha.clone(), &e)))
@@ -1415,12 +1414,11 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
             let (Some(a), Some(b)) = (get_int_value(&x[0]), get_int_value(&x[1])) else {
                 r!(Ok(rfl()))
             };
-            use lean_calls::init::data::int::div_mod::basic as dm;
             let v = match head.as_str() {
                 "Int.tdiv" => a.div(&b),
-                "Int.fdiv" => dm::fdiv(&a, &b),
+                "Int.fdiv" => slean_init::arith::init::data::int::div_mod::basic::fdiv(&a, &b),
                 "Int.tmod" => a.modulo(&b),
-                _ => dm::fmod(&a, &b),
+                _ => slean_init::arith::init::data::int::div_mod::basic::fmod(&a, &b),
             };
             r!(step_val(d, &Val::Int(v)))
         }

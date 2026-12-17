@@ -6,7 +6,6 @@ use crate::elab::options::name_of;
 use crate::elab::term::term_elab_m::{
     elab_type, register_custom_error_if_mvar, register_level_mvar_error_expr_info,
 };
-use lean_calls::init::prelude::get_arg;
 use lean_obj::closure::Closure;
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::Option as LOption;
@@ -23,7 +22,7 @@ use lean_types::prelude::*;
 type TermResult<T> = Result<T, Exception>;
 
 fn arg(stx: &Syntax, i: u64) -> Syntax {
-    get_arg(stx, &Nat::from_u64(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
 }
 
 fn text(s: &str) -> MessageData {
@@ -1339,25 +1338,47 @@ pub fn mk_let_config(
     let_config: Syntax,
     init_config: lean_types::lean::elab::binders::LetConfig,
 ) -> TermResult<lean_types::lean::elab::binders::LetConfig> {
-    use lean_calls::init::prelude::{get_arg, get_args, is_of_kind};
+    use lean_calls::init::prelude::get_arg;
     use lean_types::lean::elab::binders::LetConfigApi;
     let kind = |s: &str| crate::elab::options::name_of(&["Lean", "Parser", "Term", s]);
     let n = |i: u64| Nat::from_u64(i);
     let mut config = init_config;
-    if !is_of_kind(let_config.clone(), &kind("letConfig")) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        let_config.clone(),
+        &kind("letConfig"),
+    ) {
         return Ok(config);
     }
-    for item in get_args(&get_arg(&let_config, &n(0))).iter() {
-        let pos = is_of_kind(item.clone(), &kind("letPosOpt"));
-        if pos || is_of_kind(item.clone(), &kind("letNegOpt")) {
+    for item in
+        slean_init::core_data::init::prelude::syntax_get_args(&get_arg(&let_config, &n(0))).iter()
+    {
+        let pos = slean_init::core_data::init::prelude::syntax_is_of_kind(
+            item.clone(),
+            &kind("letPosOpt"),
+        );
+        if pos
+            || slean_init::core_data::init::prelude::syntax_is_of_kind(
+                item.clone(),
+                &kind("letNegOpt"),
+            )
+        {
             let opt = get_arg(item, &n(1));
-            if is_of_kind(opt.clone(), &kind("letOpts")) {
+            if slean_init::core_data::init::prelude::syntax_is_of_kind(
+                opt.clone(),
+                &kind("letOpts"),
+            ) {
                 config =
                     crate::elab::binders::let_config_set_from(config, get_arg(&opt, &n(0)), pos);
             }
-        } else if is_of_kind(item.clone(), &kind("letOptEq")) {
+        } else if slean_init::core_data::init::prelude::syntax_is_of_kind(
+            item.clone(),
+            &kind("letOptEq"),
+        ) {
             let b = get_arg(item, &n(3));
-            let id = if is_of_kind(b.clone(), &crate::elab::options::name_of(&["ident"])) {
+            let id = if slean_init::core_data::init::prelude::syntax_is_of_kind(
+                b.clone(),
+                &crate::elab::options::name_of(&["ident"]),
+            ) {
                 lean_types::init::prelude::TSyntax::from_obj(b.into_obj())
             } else {
                 let h = crate::meta::meta_tactic::intro::exports::mk_fresh_binder_name_for_tactic(

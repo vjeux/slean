@@ -437,7 +437,13 @@ pub mod entries {
             crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_HASHABLE_DECISION.get(),
         );
         let cap = Nat::from_u64(cs.alts().len() as u64 + 1);
-        let mut map = hm::empty_with_capacity(beq, hash, &cap);
+        let mut map = ::lean_obj::retype(
+            slean_init::core_data::lean_std::data::hash_map::basic::hash_map_empty_with_capacity(
+                ::lean_obj::retype_ref(beq),
+                ::lean_obj::retype_ref(hash),
+                &cap,
+            ),
+        );
         map = hm::insert(
             beq.clone(),
             hash.clone(),

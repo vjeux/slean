@@ -1652,11 +1652,15 @@ fn write_record(
 /// ratchet does not count it (`// lean-calls: the Rust entry takes an untyped array`).
 pub const MARKER: &str = "// lean-calls:";
 
-/// The counted lean-calls prefixes: Lean's and Lake's declarations (Init and Std stay).
-pub(crate) const PREFIXES: [&str; 3] = [
+/// The counted lean-calls prefixes: every compiled declaration lean-calls imports, Init's and Std's
+/// included, now that slean-lean holds the Lean ports and slean-init the Init/Std ones (spec 006
+/// FR11: lean-calls goes once nothing crosses it).
+pub(crate) const PREFIXES: [&str; 5] = [
     "lean_calls::lean::",
     "lean_calls::lake::",
     "lean_calls::lean_export::",
+    "lean_calls::init::",
+    "lean_calls::lean_std::",
 ];
 
 /// Whether `path` (no trailing `::`) is a counted lean-calls path or one of its modules.
@@ -3066,8 +3070,8 @@ mod tests {
     fn aliased_crossings_count_as_written_out() {
         let aliased = "use lean_calls::lean::meta::basic as cm;\nuse lean_calls::lean::meta::{\n    self as lcm,\n    whnf::{whnf, whnf_r as wr},\n};\nuse lean_calls::init::prelude as ip;\nuse lean_calls::lean::expr;\n\nfn f() {\n    let a = cm::get_lctx(m)?;\n    let b = lcm::infer_type::infer(m, e)?;\n    let c = whnf(m, e)? + wr(m, e)?;\n    let d = ip::hash(s);\n    let e = expr::app(f, x) + x.cm + calc::f() + other::cm::g();\n    let expr = e.clone();\n    g(expr, &expr);\n}\n";
         let written = "fn f() {\n    let a = lean_calls::lean::meta::basic::get_lctx(m)?;\n    let b = lean_calls::lean::meta::infer_type::infer(m, e)?;\n    let c = lean_calls::lean::meta::whnf::whnf(m, e)? + lean_calls::lean::meta::whnf::whnf_r(m, e)?;\n    let d = lean_calls::init::prelude::hash(s);\n    let e = lean_calls::lean::expr::app(f, x) + x.cm + calc::f() + other::cm::g();\n}\n";
-        assert_eq!(crossings_in(written), 5);
-        assert_eq!(crossings_in(aliased), 5, "the aliased form counts the same");
+        assert_eq!(crossings_in(written), 6);
+        assert_eq!(crossings_in(aliased), 6, "the aliased form counts the same");
         let uses = lc_uses(aliased);
         let names: Vec<(&str, &str)> = uses
             .iter()
@@ -3080,6 +3084,7 @@ mod tests {
                 ("lcm", "lean_calls::lean::meta"),
                 ("whnf", "lean_calls::lean::meta::whnf::whnf"),
                 ("wr", "lean_calls::lean::meta::whnf::whnf_r"),
+                ("ip", "lean_calls::init::prelude"),
                 ("expr", "lean_calls::lean::expr"),
             ]
         );
@@ -3353,13 +3358,13 @@ mod tests {
         assert_eq!(call_extent(text, 2, "crate::a::f"), None);
     }
 
-    /// spec 016 FR55: crossings into Lean and Lake are counted (not Init's, not in comments, not
-    /// on a line marked as necessary) in crates' sources outside lean-calls and abi-gen's
+    /// spec 016 FR55: every lean-calls crossing is counted, Init's and Std's included (not in comments,
+    /// not on a line marked as necessary) in crates' sources outside lean-calls and abi-gen's
     /// src/gen/; a crate holding more than at the base fails the check, whatever its count.
     #[test]
     fn crossings_only_go_down() {
         let src = "let a = lean_calls::lean::expr::app(f, x);\n// lean_calls::lean::expr::app\nlet b = lean_calls::init::prelude::hash(s) + lean_calls::lake::a::b(c);\nlet c = lean_calls::lean_export::x::y();\nlet d = lean_calls::lean::e::f(x); // lean-calls: untyped entry\n";
-        assert_eq!(crossings_in(src), 3);
+        assert_eq!(crossings_in(src), 4);
         assert_eq!(
             counted("crates/slean-lean/src/elab/a/b.rs").as_deref(),
             Some("slean-lean")

@@ -15,7 +15,6 @@ use crate::server::server::snapshots::{
     snapshot_end_pos, snapshot_run_command_elab_m, snapshot_run_core_m, snapshot_run_term_elab_m,
 };
 use crate::server::support;
-use lean_calls::init::prelude as prelude_calls;
 use lean_calls::init::system::io as io_calls;
 
 use lean_obj::closure::{Closure, decode_est_out, est_out};
@@ -473,7 +472,9 @@ fn string_instances() -> (BEq<LString>, Hashable<LString>) {
     });
     (
         BEq::from_obj(BEQ.get().clone()),
-        prelude_calls::INST_HASHABLE_STRING.get().clone(),
+        slean_init::lean_globals::init::prelude::INST_HASHABLE_STRING
+            .get()
+            .clone(),
     )
 }
 

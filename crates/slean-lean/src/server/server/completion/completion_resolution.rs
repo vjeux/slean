@@ -4,7 +4,6 @@
 
 use crate::meta::basic::MetaOps;
 use crate::server::support;
-use lean_calls::init::data::format::basic as format_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Shared, Value};
 use lean_types::Option as LOption;
@@ -88,7 +87,7 @@ pub fn completion_item_resolve(
             Some(ty) => {
                 let s = consume_implicit_prefix_with(m, ty, &mut |m, t| {
                     let f = crate::meta::basic_misc::exports::pp_expr(m, t)?;
-                    Ok(format_calls::pretty(
+                    Ok(slean_init::core_data::init::data::format::basic::pretty(
                         f,
                         &Nat::small(120),
                         Nat::small(0),

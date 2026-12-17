@@ -16,7 +16,6 @@ use crate::grind::meta_calls::infer_type;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::name;
-use lean_calls::init::meta::defs::append_index_after;
 use lean_containers::HashMapExt;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
@@ -218,7 +217,10 @@ fn mk_lambda_with_body_and_var_type(var_types: &[Expr], b: Expr) -> Expr {
             let _ = i;
             0
         };
-        let name = append_index_after(X.get().clone(), Nat::from_u64(i as u64));
+        let name = slean_init::core_data::init::meta::defs::name_append_index_after(
+            X.get().clone(),
+            Nat::from_u64(i as u64),
+        );
         Expr::lam(name, t.clone(), f, BinderInfo::Default)
     })
 }

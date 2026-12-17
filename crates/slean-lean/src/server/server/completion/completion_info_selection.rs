@@ -5,7 +5,6 @@
 //! `Std.HashMap`.
 
 use crate::server::support;
-use lean_calls::init::prelude as prelude_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::{PosRaw, Syntax};
@@ -218,7 +217,9 @@ pub fn find_completion_infos_at_go(
 pub fn find_completion_infos_at_contains_hover_pos(hover_pos: &PosRaw, i: CompletionInfo) -> bool {
     match i.view() {
         CompletionInfoView::Option { stx }
-            if prelude_calls::is_missing(&prelude_calls::get_arg(stx, &Nat::small(1))) =>
+            if slean_init::core_data::init::prelude::syntax_is_missing(
+                &slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(1)),
+            ) =>
         {
             let Some(range) = crate::data::vocab::syntax::get_range_with_trailing_q(stx, true)
                 .get()

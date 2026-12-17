@@ -3321,49 +3321,59 @@ pub fn elab_explicit(
     stx: Syntax,
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
-    use lean_calls::init::prelude::{get_arg, is_of_kind, matches_ident};
     let term = |s: &str| crate::elab::options::name_of(&["Lean", "Parser", "Term", s]);
     let ident = crate::elab::options::name_of(&["ident"]);
     let n = |i: u64| Nat::from_u64(i);
-    if !is_of_kind(stx.clone(), &term("explicit")) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &term("explicit")) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    let a = get_arg(&stx, &n(1));
-    let is = |s: &Syntax, k: &Name| is_of_kind(s.clone(), k);
+    let a = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &n(1));
+    let is = |s: &Syntax, k: &Name| {
+        slean_init::core_data::init::prelude::syntax_is_of_kind(s.clone(), k)
+    };
     // Whether `@a` names a constant (an atom); otherwise `Some(t)` is the term to elaborate.
     let atom: bool;
     let mut inner = a.clone();
     if is(&a, &ident) {
         atom = true;
     } else if is(&a, &term("explicitUniv")) {
-        let b = get_arg(&a, &n(0));
+        let b = slean_init::core_data::init::prelude::syntax_get_arg(&a, &n(0));
         atom = if is(&b, &ident) {
             true
         } else if is(&b, &term("proj")) {
-            is(&get_arg(&b, &n(2)), &ident)
+            is(
+                &slean_init::core_data::init::prelude::syntax_get_arg(&b, &n(2)),
+                &ident,
+            )
         } else if is(&b, &term("dotIdent")) {
-            is(&get_arg(&b, &n(1)), &ident)
+            is(
+                &slean_init::core_data::init::prelude::syntax_get_arg(&b, &n(1)),
+                &ident,
+            )
         } else {
             false
         };
     } else if is(&a, &term("proj")) {
-        let c = get_arg(&a, &n(2));
+        let c = slean_init::core_data::init::prelude::syntax_get_arg(&a, &n(2));
         atom = is(&c, &crate::elab::options::name_of(&["fieldIdx"])) || is(&c, &ident);
     } else if is(&a, &term("dotIdent")) {
-        atom = is(&get_arg(&a, &n(1)), &ident);
+        atom = is(
+            &slean_init::core_data::init::prelude::syntax_get_arg(&a, &n(1)),
+            &ident,
+        );
     } else {
         atom = false;
         if is(&a, &term("paren")) {
-            let p0 = get_arg(&a, &n(0));
+            let p0 = slean_init::core_data::init::prelude::syntax_get_arg(&a, &n(0));
             if is(&p0, &term("hygienicLParen")) {
-                let h = get_arg(&p0, &n(1));
+                let h = slean_init::core_data::init::prelude::syntax_get_arg(&p0, &n(1));
                 if is(&h, &crate::elab::options::name_of(&["hygieneInfo"]))
-                    && matches_ident(
-                        &get_arg(&h, &n(0)),
+                    && slean_init::core_data::init::prelude::syntax_matches_ident(
+                        &slean_init::core_data::init::prelude::syntax_get_arg(&h, &n(0)),
                         &<Name as lean_types::init::prelude::NameApi>::anonymous(),
                     )
                 {
-                    inner = get_arg(&a, &n(1));
+                    inner = slean_init::core_data::init::prelude::syntax_get_arg(&a, &n(1));
                 }
             }
         }

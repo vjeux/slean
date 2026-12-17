@@ -283,17 +283,19 @@ pub fn elab_wait_for_expected_type(
 
 /// `isEmptyByBlock stx`: a `by` block whose tactic sequence is empty (not missing).
 pub fn is_empty_by_block(stx: &Syntax) -> bool {
-    use lean_calls::init::prelude::{get_num_args, is_missing, is_of_kind};
-    let n = |s: &Syntax| get_num_args(s);
+    let n = |s: &Syntax| slean_init::core_data::init::prelude::syntax_get_num_args(s);
     let s1 = arg(stx, 1);
     let s10 = arg(&s1, 0);
     let s100 = arg(&s10, 0);
     n(stx) == Nat::from_u64(2)
         && n(&s1) >= Nat::from_u64(1)
-        && is_of_kind(s10.clone(), TACTIC_SEQ1_INDENTED.get())
+        && slean_init::core_data::init::prelude::syntax_is_of_kind(
+            s10.clone(),
+            TACTIC_SEQ1_INDENTED.get(),
+        )
         && n(&s10) >= Nat::from_u64(1)
         && n(&s100) == Nat::from_u64(0)
-        && !is_missing(&s100)
+        && !slean_init::core_data::init::prelude::syntax_is_missing(&s100)
 }
 
 /// `elabByTactic`: a tactic block, run later as a synthetic metavariable.

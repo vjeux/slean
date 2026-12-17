@@ -6,7 +6,6 @@
 //! On lean-types' handles (SAFETY.md), calling compiled Lean through lean-calls; entries from
 //! export!.
 
-use lean_calls::init::grind::ac::inst_b_eq_seq_beq;
 use lean_obj::Nat;
 use lean_types::containers::ListView;
 use lean_types::init::grind::ac::{Seq, SeqView};
@@ -125,7 +124,7 @@ fn starts_with(mut s1: &Seq, mut s2: &Seq) -> StartsWith {
 pub fn subseq(s1: &Seq, s2: &Seq) -> SubseqResult {
     match s2.view() {
         SeqView::Var { .. } => {
-            if inst_b_eq_seq_beq(s1, s2) {
+            if slean_init::derived::lean_grind_ac_inst_beq_seq_beq(s1, s2) {
                 SubseqResult::exact()
             } else {
                 SubseqResult::r#false()
@@ -144,7 +143,7 @@ fn subseq_go(s1: &Seq, mut s2: &Seq, mut acc: Seq) -> SubseqResult {
     loop {
         match s2.view() {
             SeqView::Var { .. } => {
-                return if inst_b_eq_seq_beq(s1, s2) {
+                return if slean_init::derived::lean_grind_ac_inst_beq_seq_beq(s1, s2) {
                     SubseqResult::suffix(reverse(&acc))
                 } else {
                     SubseqResult::r#false()

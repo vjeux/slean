@@ -14,7 +14,6 @@ pub use crate::core::rt::monad_env::AddErrorContext;
 use crate::core::rt::trace::{MetaStack, TraceM};
 use crate::data::data::name::{components_rev, get_prefix, is_prefix_of};
 use crate::data::vocab::local_context as ld;
-use lean_calls::init::prelude::{extract_macro_scopes, has_macro_scopes, name_append, review};
 use lean_obj::{LString, Value};
 use lean_types::init::prelude::{
     MacroScopesView, Name, NameView, PreresolvedView, Syntax, SyntaxView,
@@ -92,19 +91,21 @@ pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
     )
     .clone();
     let curr_ns = h.trace_core().ctx().to_cold().curr_namespace().clone();
-    let view = extract_macro_scopes(n);
+    let view = slean_init::core_data::init::prelude::extract_macro_scopes(n);
     let decls = lctx.decls().clone();
     // `matchAuxRecDecl? localDecl fullDeclName givenNameView`
     let match_aux_rec = |d: &LocalDecl, full: Name, given: &MacroScopesView| -> bool {
-        let full_view = extract_macro_scopes(full);
+        let full_view = slean_init::core_data::init::prelude::extract_macro_scopes(full);
         let user = crate::core::private_name::private_to_user_name_q(full_view.name().clone())
             .get()
             .cloned()
             .unwrap_or_else(|| full_view.name().clone());
         let full_view = full_view.with_name(user);
-        let full_name = review_view(full_view.clone());
+        let full_name =
+            slean_init::core_data::init::prelude::macro_scopes_view_review(full_view.clone());
         if is_prefix_of(&curr_ns, &full_name) {
-            let local_view = extract_macro_scopes(ld::user_name(d));
+            let local_view =
+                slean_init::core_data::init::prelude::extract_macro_scopes(ld::user_name(d));
             crate::data::data::name_map::basic::macro_scopes_view_is_suffix_of(&local_view, given)
                 && crate::data::data::name_map::basic::macro_scopes_view_is_suffix_of(
                     given, &full_view,
@@ -124,7 +125,8 @@ pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
     // declarations in place (a lookup and a clone per index made a 2000-binder signature 3x
     // slower than Lean).
     let find_local_decl = |given: &MacroScopesView, skip_aux: bool| {
-        let given_name = review_view(given.clone());
+        let given_name =
+            slean_init::core_data::init::prelude::macro_scopes_view_review(given.clone());
         let found = crate::data::data::persistent_array::find_map_rev_ref(&decls, &mut |o| {
             let d: &LocalDecl = o.get()?;
             let hit = if ld::is_aux_decl(d) {
@@ -203,7 +205,10 @@ pub type Filter<'f, H> = &'f mut dyn FnMut(&mut H, &Name) -> CoreResult<bool>;
 
 /// `_root_ ++ n`.
 fn root_namespace_append(n: &Name) -> Name {
-    name_append(super::ROOT_NAMESPACE.get().clone(), n.clone())
+    slean_init::core_data::init::prelude::name_append(
+        super::ROOT_NAMESPACE.get().clone(),
+        n.clone(),
+    )
 }
 
 /// `unresolveNameGlobal?.tryResolve view? n`: `n` with `view?`'s macro scopes, when it resolves
@@ -216,7 +221,9 @@ fn try_resolve<'a, H: TraceM<'a>>(
     n: Name,
 ) -> CoreResult<Option<Name>> {
     let n2 = match view {
-        Some(v) => review(v.clone().with_name(n)),
+        Some(v) => {
+            slean_init::core_data::init::prelude::macro_scopes_view_review(v.clone().with_name(n))
+        }
         None => n,
     };
     let rs = resolve_global_name(h, &n2, false)?;
@@ -239,7 +246,7 @@ fn unresolve_name_core<'a, H: TraceM<'a>>(
     view: Option<&MacroScopesView>,
     n: Name,
 ) -> CoreResult<Option<Name>> {
-    if has_macro_scopes(&n) {
+    if slean_init::core_data::init::prelude::name_has_macro_scopes(&n) {
         return Ok(None);
     }
     let n = crate::core::private_name::private_to_user_name(n);
@@ -264,7 +271,7 @@ pub fn unresolve_name_global_q<'a, H: TraceM<'a>>(
     allow_horiz_aliases: bool,
     filter: Filter<'_, H>,
 ) -> CoreResult<Option<Name>> {
-    let view = extract_macro_scopes(n0.clone());
+    let view = slean_init::core_data::init::prelude::extract_macro_scopes(n0.clone());
     let n1 = crate::core::private_name::private_to_user_name(view.name().clone());
     if full_names {
         if let Some(r) = try_resolve(h, n0, &mut *filter, Some(&view), n1.clone())? {

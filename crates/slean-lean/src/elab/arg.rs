@@ -3,7 +3,7 @@
 //! instances (built from exported Rust functions).
 
 use crate::core::rt::names::name as name_of;
-use lean_calls::init::prelude::{erase_macro_scopes, get_arg, get_args, get_id, get_kind};
+use lean_calls::init::prelude::get_arg;
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Value};
 use lean_types::Boxed;
 use lean_types::Prod;
@@ -65,18 +65,24 @@ pub fn expand_args(
     m: &mut MetaM<'_>,
     args: LArray<Syntax>,
 ) -> MetaResult<Prod<LArray<NamedArg>, Prod<LArray<Arg>, Boxed<bool>>>> {
-    let ellipsis = args
-        .iter()
-        .last()
-        .is_some_and(|a| name_beq(&get_kind(a.clone()), ELLIPSIS.get()));
+    let ellipsis = args.iter().last().is_some_and(|a| {
+        name_beq(
+            &slean_init::core_data::init::prelude::syntax_get_kind(a.clone()),
+            ELLIPSIS.get(),
+        )
+    });
     let n = args.len() - ellipsis as usize;
     let mut named_args = LArray::new();
     let mut positional = LArray::new();
     for stx in args.iter().take(n) {
-        let kind = get_kind(stx.clone());
+        let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
         if name_beq(&kind, NAMED_ARGUMENT.get()) {
-            let name = erase_macro_scopes(&get_id(&get_arg(stx, &Nat::from_u64(1))));
-            let val = get_arg(stx, &Nat::from_u64(3));
+            let name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                &slean_init::core_data::init::prelude::syntax_get_id(
+                    &slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(1)),
+                ),
+            );
+            let val = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(3));
             let arg = NamedArg::mk(stx.clone(), name, Arg::stx(val), Nat::from_u64(0));
             named_args = add_named_arg(m, named_args, arg)?;
         } else if name_beq(&kind, ELLIPSIS.get()) {
@@ -102,8 +108,14 @@ pub fn expand_app(
     m: &mut MetaM<'_>,
     stx: &Syntax,
 ) -> MetaResult<Prod<Syntax, Prod<LArray<NamedArg>, Prod<LArray<Arg>, Boxed<bool>>>>> {
-    let r = expand_args(m, get_args(&get_arg(stx, &Nat::from_u64(1))))?;
-    Ok(Prod::new(get_arg(stx, &Nat::from_u64(0)), r))
+    let r = expand_args(
+        m,
+        slean_init::core_data::init::prelude::syntax_get_args(&get_arg(stx, &Nat::from_u64(1))),
+    )?;
+    Ok(Prod::new(
+        slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(0)),
+        r,
+    ))
 }
 
 fn arg_to_string(a: &Arg) -> LString {

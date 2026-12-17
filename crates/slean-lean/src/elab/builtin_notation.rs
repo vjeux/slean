@@ -306,7 +306,6 @@ pub fn elab_type_ascription(
     stx: Syntax,
     expected_type_q: LOption<Expr>,
 ) -> TermResult<Expr> {
-    use lean_calls::init::prelude::{matches_ident, matches_null};
     let unsupported = || Err(crate::elab::exception::unsupported_syntax_exception());
     if !is_of_kind(&stx, TERM_TYPE_ASCRIPTION.get()) {
         return unsupported();
@@ -317,13 +316,16 @@ pub fn elab_type_ascription(
     }
     let hygiene = arg(&lparen, 1);
     if !is_of_kind(&hygiene, HYGIENE_INFO.get())
-        || !matches_ident(&arg(&hygiene, 0), &Name::anonymous())
+        || !slean_init::core_data::init::prelude::syntax_matches_ident(
+            &arg(&hygiene, 0),
+            &Name::anonymous(),
+        )
     {
         return unsupported();
     }
     let e = arg(&stx, 1);
     let ty = arg(&stx, 3);
-    if matches_null(ty.clone(), &Nat::from_u64(1)) {
+    if slean_init::core_data::init::prelude::syntax_matches_null(ty.clone(), &Nat::from_u64(1)) {
         let ty_stx = arg(&ty, 0);
         let ty = crate::elab::synthetic_m_vars::with_synthesize(m, |m| elab_type(m, ty_stx), 0)?;
         let e = elab_term(m, e, LOption::some(ty.clone()), true, true)?;
@@ -334,7 +336,7 @@ pub fn elab_type_ascription(
             LOption::none(),
             LOption::none(),
         )
-    } else if matches_null(ty, &Nat::from_u64(0)) {
+    } else if slean_init::core_data::init::prelude::syntax_matches_null(ty, &Nat::from_u64(0)) {
         let e = crate::elab::synthetic_m_vars::with_synthesize(
             m,
             |m| elab_term(m, e, LOption::none(), true, true),
@@ -480,7 +482,7 @@ pub fn elab_anonymous_ctor(
     stx: Syntax,
     expected_type_q: LOption<Expr>,
 ) -> TermResult<Expr> {
-    use lean_calls::init::prelude::{get_arg, get_args, is_of_kind};
+    use lean_calls::init::prelude::get_arg;
     use lean_types::OptionApi;
     use lean_types::init::prelude::SyntaxApi;
     use lean_types::lean::declaration::{
@@ -497,15 +499,19 @@ pub fn elab_anonymous_ctor(
             .expect("nonempty")
     };
     let term_kind = |s: &str| name_of(&["Lean", "Parser", "Term", s]);
-    if !is_of_kind(stx.clone(), &term_kind("anonymousCtor")) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        &term_kind("anonymousCtor"),
+    ) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
     // `$args,*`: the elements of the separated list.
-    let elems: Vec<Syntax> = get_args(&get_arg(&stx, &Nat::from_u64(1)))
-        .iter()
-        .step_by(2)
-        .cloned()
-        .collect();
+    let elems: Vec<Syntax> =
+        slean_init::core_data::init::prelude::syntax_get_args(&get_arg(&stx, &Nat::from_u64(1)))
+            .iter()
+            .step_by(2)
+            .cloned()
+            .collect();
     try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
     let usage_note = crate::data::vocab::message::message_note(text(
         "This notation can only be used when the expected type is an inductive type with a single constructor",
@@ -776,14 +782,16 @@ pub fn elab_panic(
     stx: Syntax,
     expected_type_q: LOption<Expr>,
 ) -> TermResult<Expr> {
-    use lean_calls::init::prelude::{get_arg, is_of_kind, node2, node4, node5};
     use lean_types::init::prelude::{SourceInfo, SourceInfoApi};
     use lean_types::lean::core_m::{ContextApi as _, StateApi as _};
     use lean_types::lean::data::position::PositionApi;
-    if !is_of_kind(stx.clone(), &name_of(&["Lean", "Parser", "Term", "panic"])) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        &name_of(&["Lean", "Parser", "Term", "panic"]),
+    ) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    let arg = get_arg(&stx, &Nat::from_u64(1));
+    let arg = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(1));
     // `getRefPosition`: the file map's position of the reference's start (0 without one).
     let pos = {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
@@ -826,11 +834,18 @@ pub fn elab_panic(
                 &["panicWithPos"],
                 true,
             );
-            node2(
+            slean_init::core_data::init::prelude::syntax_node2(
                 info.clone(),
                 app,
                 f,
-                node4(info.clone(), null, main, line, col, arg),
+                slean_init::core_data::init::prelude::syntax_node4(
+                    info.clone(),
+                    null,
+                    main,
+                    line,
+                    col,
+                    arg,
+                ),
             )
         }
         Some(d) => {
@@ -844,11 +859,19 @@ pub fn elab_panic(
                 slean_init::core_data::init::data::to_string::name::name_to_string(d, true),
                 none.clone(),
             ));
-            node2(
+            slean_init::core_data::init::prelude::syntax_node2(
                 info.clone(),
                 app,
                 f,
-                node5(info.clone(), null, main, d, line, col, arg),
+                slean_init::core_data::init::prelude::syntax_node5(
+                    info.clone(),
+                    null,
+                    main,
+                    d,
+                    line,
+                    col,
+                    arg,
+                ),
             )
         }
     };
@@ -879,21 +902,23 @@ pub fn elab_show(
     stx: Syntax,
     expected_type_q: LOption<Expr>,
 ) -> TermResult<Expr> {
-    use lean_calls::init::prelude::{get_arg, is_of_kind, node1, node2, node5};
     use lean_types::OptionApi;
     use lean_types::init::prelude::SyntaxApi;
     use lean_types::lean::core_m::ContextApi as _;
     let term_kind = |s: &str| name_of(&["Lean", "Parser", "Term", s]);
     let n = |i: u64| Nat::from_u64(i);
-    if !is_of_kind(stx.clone(), &term_kind("show")) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &term_kind("show")) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    let from = get_arg(&stx, &n(2));
-    if !is_of_kind(from.clone(), &term_kind("fromTerm")) {
+    let from = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &n(2));
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        from.clone(),
+        &term_kind("fromTerm"),
+    ) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    let type_stx = get_arg(&stx, &n(1));
-    let val = get_arg(&from, &n(1));
+    let type_stx = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &n(1));
+    let val = slean_init::core_data::init::prelude::syntax_get_arg(&from, &n(1));
     let et = expected_type_q.clone();
     let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
         0,
@@ -924,11 +949,25 @@ pub fn elab_show(
     let null = name_of(&["null"]);
     let atom = |s: &str| Syntax::atom(info.clone(), LString::new(s));
     let empty = Syntax::node(info.clone(), null.clone(), LArray::new());
-    let let_config = node1(info.clone(), term_kind("letConfig"), empty.clone());
-    let let_id = node1(info.clone(), term_kind("letId"), this_id.clone());
-    let type_spec = node2(info.clone(), term_kind("typeSpec"), atom(":"), type_new);
-    let opt_type = node1(info.clone(), null, type_spec);
-    let let_id_decl = node5(
+    let let_config = slean_init::core_data::init::prelude::syntax_node1(
+        info.clone(),
+        term_kind("letConfig"),
+        empty.clone(),
+    );
+    let let_id = slean_init::core_data::init::prelude::syntax_node1(
+        info.clone(),
+        term_kind("letId"),
+        this_id.clone(),
+    );
+    let type_spec = slean_init::core_data::init::prelude::syntax_node2(
+        info.clone(),
+        term_kind("typeSpec"),
+        atom(":"),
+        type_new,
+    );
+    let opt_type =
+        slean_init::core_data::init::prelude::syntax_node1(info.clone(), null, type_spec);
+    let let_id_decl = slean_init::core_data::init::prelude::syntax_node5(
         info.clone(),
         term_kind("letIdDecl"),
         let_id,
@@ -937,8 +976,12 @@ pub fn elab_show(
         atom(":="),
         val,
     );
-    let let_decl = node1(info.clone(), term_kind("letDecl"), let_id_decl);
-    let val_new = node5(
+    let let_decl = slean_init::core_data::init::prelude::syntax_node1(
+        info.clone(),
+        term_kind("letDecl"),
+        let_id_decl,
+    );
+    let val_new = slean_init::core_data::init::prelude::syntax_node5(
         info.clone(),
         term_kind("have"),
         atom("have"),
@@ -967,14 +1010,17 @@ pub fn elab_debug_assert(
         move |m, args| {
             let stx = Syntax::from_obj(args[0].clone());
             (|| -> TermResult<Syntax> {
-                use lean_calls::init::prelude::{get_arg, is_of_kind, node4};
                 use lean_types::init::prelude::SyntaxApi;
                 use lean_types::lean::core_m::ContextApi as _;
                 let term_kind = |s: &str| name_of(&["Lean", "Parser", "Term", s]);
-                if !is_of_kind(stx.clone(), &term_kind("debugAssert")) {
+                if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+                    stx.clone(),
+                    &term_kind("debugAssert"),
+                ) {
                     return Err(crate::elab::exception::unsupported_syntax_exception());
                 }
-                let body = get_arg(&stx, &Nat::from_u64(3));
+                let body =
+                    slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(3));
                 let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
                 if !crate::elab::options::get_bool_option(
                     &opts,
@@ -986,8 +1032,9 @@ pub fn elab_debug_assert(
                 let r#ref = m.inner().inner().ctx().r#ref().clone();
                 let info =
                     slean_init::core_data::init::prelude::source_info_from_ref(&r#ref, false);
-                let cond = get_arg(&stx, &Nat::from_u64(1));
-                Ok(node4(
+                let cond =
+                    slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(1));
+                Ok(slean_init::core_data::init::prelude::syntax_node4(
                     info.clone(),
                     term_kind("assert"),
                     Syntax::atom(info.clone(), LString::new("assert!")),
@@ -1018,7 +1065,6 @@ pub fn elab_unsafe(
     expected_type_q: LOption<Expr>,
 ) -> TermResult<Expr> {
     use crate::core::rt::core_m::CoreOps as _;
-    use lean_calls::init::prelude::{get_arg, is_of_kind};
     use lean_types::OptionApi;
     use lean_types::lean::declaration::{
         ConstantInfoView, ConstantVal, ConstantValApi, Declaration, DeclarationApi,
@@ -1026,10 +1072,13 @@ pub fn elab_unsafe(
     };
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     use lean_types::lean::expr::ExprView;
-    if !is_of_kind(stx.clone(), &name_of(&["Lean", "Parser", "Term", "unsafe"])) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        &name_of(&["Lean", "Parser", "Term", "unsafe"]),
+    ) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    let t = get_arg(&stx, &Nat::from_u64(1));
+    let t = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(1));
     let t = crate::elab::synthetic_m_vars::elab_term_and_synthesize(m, t, expected_type_q)?;
     let mvars = crate::meta::collect_mvars::exports::get_mvars(m.inner_mut(), t.clone())?;
     if crate::elab::term::term_elab_m::log_unassigned_using_error_infos(m, &mvars, LOption::none())?
@@ -1199,7 +1248,6 @@ fn elab_subst_mk_motive(
 
 /// The `by subst $heqStx; exact $hStx` syntax of `elabSubst`.
 fn elab_subst_by_subst(m: &TermM<'_>, heq_stx: Syntax, h_stx: Syntax) -> Syntax {
-    use lean_calls::init::prelude::{node1, node2, node3};
     use lean_types::init::prelude::SyntaxApi;
     use lean_types::lean::core_m::ContextApi as _;
     let r#ref = m.inner().inner().ctx().r#ref().clone();
@@ -1207,18 +1255,34 @@ fn elab_subst_by_subst(m: &TermM<'_>, heq_stx: Syntax, h_stx: Syntax) -> Syntax 
     let tactic = |s: &str| name_of(&["Lean", "Parser", "Tactic", s]);
     let atom = |s: &str| Syntax::atom(info.clone(), LString::new(s));
     let null = name_of(&["null"]);
-    let subst = node2(
+    let subst = slean_init::core_data::init::prelude::syntax_node2(
         info.clone(),
         tactic("subst"),
         atom("subst"),
-        node1(info.clone(), null.clone(), heq_stx),
+        slean_init::core_data::init::prelude::syntax_node1(info.clone(), null.clone(), heq_stx),
     );
-    let exact = node2(info.clone(), tactic("exact"), atom("exact"), h_stx);
-    let seq = node3(info.clone(), null, subst, atom(";"), exact);
-    let seq1 = node1(info.clone(), tactic("tacticSeq1Indented"), seq);
-    let tseq = node1(info.clone(), tactic("tacticSeq"), seq1);
+    let exact = slean_init::core_data::init::prelude::syntax_node2(
+        info.clone(),
+        tactic("exact"),
+        atom("exact"),
+        h_stx,
+    );
+    let seq = slean_init::core_data::init::prelude::syntax_node3(
+        info.clone(),
+        null,
+        subst,
+        atom(";"),
+        exact,
+    );
+    let seq1 = slean_init::core_data::init::prelude::syntax_node1(
+        info.clone(),
+        tactic("tacticSeq1Indented"),
+        seq,
+    );
+    let tseq =
+        slean_init::core_data::init::prelude::syntax_node1(info.clone(), tactic("tacticSeq"), seq1);
     let by = atom("by");
-    node2(
+    slean_init::core_data::init::prelude::syntax_node2(
         info.clone(),
         name_of(&["Lean", "Parser", "Term", "byTactic"]),
         by,
@@ -1240,7 +1304,6 @@ pub fn elab_subst(
     stx: Syntax,
     expected_type_q: LOption<Expr>,
 ) -> TermResult<Expr> {
-    use lean_calls::init::prelude::{get_arg, is_of_kind};
     use lean_types::init::meta_types::{Occurrences, OccurrencesApi};
     use lean_types::lean::elab::synthetic_m_vars::PostponeBehavior;
     use lean_types::{OptionApi, ProdApi};
@@ -1258,11 +1321,14 @@ pub fn elab_subst(
     };
     let expected_type_q =
         crate::elab::term::term_elab_m::try_postpone_if_has_mvars_q(m, expected_type_q)?;
-    if !is_of_kind(stx.clone(), &name_of(&["Lean", "Parser", "Term", "subst"])) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        &name_of(&["Lean", "Parser", "Term", "subst"]),
+    ) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    let heq_stx = get_arg(&stx, &Nat::from_u64(0));
-    let h_stx = get_arg(&stx, &Nat::from_u64(2));
+    let heq_stx = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(0));
+    let h_stx = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(2));
     crate::elab::synthetic_m_vars::synthesize_synthetic_mvars(m, PostponeBehavior::Yes, false)?;
     let hs = heq_stx.clone();
     let elab_heq = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
@@ -1538,7 +1604,6 @@ pub fn elab_t_parser_macro_aux(
     lhs_prec: lean_types::init::prelude::TSyntax,
     e: lean_types::init::prelude::TSyntax,
 ) -> TermResult<Syntax> {
-    use lean_calls::init::prelude::{node2, node4};
     use lean_types::lean::core_m::ContextApi as _;
     let Some(decl_name) = crate::elab::term::term_elab_m::get_decl_name_q(m)?
         .get()
@@ -1565,7 +1630,7 @@ pub fn elab_t_parser_macro_aux(
         &["Lean", "Parser", "trailingNode"],
         true,
     );
-    let args = node4(
+    let args = slean_init::core_data::init::prelude::syntax_node4(
         info.clone(),
         name_of(&["null"]),
         kind,
@@ -1573,7 +1638,7 @@ pub fn elab_t_parser_macro_aux(
         Syntax::from_obj(lhs_prec.into_obj()),
         Syntax::from_obj(e.into_obj()),
     );
-    Ok(node2(
+    Ok(slean_init::core_data::init::prelude::syntax_node2(
         info,
         name_of(&["Lean", "Parser", "Term", "app"]),
         f,
@@ -1600,27 +1665,36 @@ pub fn elab_trailing_parser_macro(
         |m, args| {
             let stx = Syntax::from_obj(args[0].clone());
             (|| -> TermResult<Syntax> {
-                use lean_calls::init::prelude::{get_arg, is_of_kind, matches_null};
                 let tsyn = |s: Syntax| lean_types::init::prelude::TSyntax::from_obj(s.into_obj());
-                if !is_of_kind(
+                if !slean_init::core_data::init::prelude::syntax_is_of_kind(
                     stx.clone(),
                     &name_of(&["Lean", "Parser", "Term", "trailing_parser"]),
                 ) {
                     return Err(crate::elab::exception::unsupported_syntax_exception());
                 }
                 let opt = |i: u64| -> TermResult<Option<Syntax>> {
-                    let a = get_arg(&stx, &Nat::from_u64(i));
+                    let a = slean_init::core_data::init::prelude::syntax_get_arg(
+                        &stx,
+                        &Nat::from_u64(i),
+                    );
                     if slean_init::core_data::init::meta::defs::syntax_is_none(&a) {
                         Ok(None)
-                    } else if matches_null(a.clone(), &Nat::from_u64(2)) {
-                        Ok(Some(get_arg(&a, &Nat::from_u64(1))))
+                    } else if slean_init::core_data::init::prelude::syntax_matches_null(
+                        a.clone(),
+                        &Nat::from_u64(2),
+                    ) {
+                        Ok(Some(slean_init::core_data::init::prelude::syntax_get_arg(
+                            &a,
+                            &Nat::from_u64(1),
+                        )))
                     } else {
                         Err(crate::elab::exception::unsupported_syntax_exception())
                     }
                 };
                 let prec_q = opt(1)?;
                 let lhs_prec_q = opt(2)?;
-                let e = get_arg(&stx, &Nat::from_u64(3));
+                let e =
+                    slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(3));
                 let num = |s: &str| {
                     use lean_types::init::prelude::{SourceInfo, SourceInfoApi};
                     Syntax::from_obj(

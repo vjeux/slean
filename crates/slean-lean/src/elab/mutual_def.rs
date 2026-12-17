@@ -144,12 +144,17 @@ pub fn register_failed_to_infer_def_type_info(
     r#type: &Expr,
     view: DefView,
 ) -> Result<()> {
-    use lean_calls::init::prelude::get_arg;
     let r#ref = match view.type_q().get() {
         Some(t) => t.clone(),
         None => match view.kind() {
-            DefKind::Example => get_arg(view.r#ref(), &Nat::from_u64(0)),
-            DefKind::Instance => get_arg(view.r#ref(), &Nat::from_u64(1)),
+            DefKind::Example => slean_init::core_data::init::prelude::syntax_get_arg(
+                view.r#ref(),
+                &Nat::from_u64(0),
+            ),
+            DefKind::Instance => slean_init::core_data::init::prelude::syntax_get_arg(
+                view.r#ref(),
+                &Nat::from_u64(1),
+            ),
             _ => view.decl_id().clone(),
         },
     };

@@ -7,7 +7,6 @@
 //! `mkTagDeclarationExtension`, `mkMapDeclarationExtension`), `replayOfFilter` and the
 //! `Inhabited` instances stay Lean's (forwarded by the generated exports).
 
-use lean_calls::init::data::to_string::name::to_string as name_to_string;
 use lean_calls::init::prelude::panic_core;
 use lean_calls::lean::environment as env;
 use lean_containers::{TreeMapExt, TreeSetExt, name::quick_cmp};
@@ -118,7 +117,9 @@ fn panic_env(
 }
 
 fn name_str(n: &Name) -> String {
-    name_to_string(n.clone(), true).as_str().to_string()
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
+        .as_str()
+        .to_string()
 }
 
 /// `Name.quickLt` as an ordering test.

@@ -6,7 +6,6 @@
 //! Safe code over lean-types handles and lean-containers, calling compiled Lean through
 //! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
-use lean_calls::init::prelude::panic;
 use lean_containers::{PersistentHashMapExt, PersistentHashSetExt};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Value};
@@ -140,7 +139,10 @@ fn unreachable_insert() -> Theorems<Obj> {
     let msg = LString::new(
         "PANIC at Lean.Meta.Grind.Theorems.insert Lean.Meta.Tactic.Grind.Theorems:83:6: unreachable code has been reached",
     );
-    panic(&Inhabited::mk(mk_empty()), msg)
+    ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
+        &Inhabited::mk(::lean_obj::retype(mk_empty())),
+        msg,
+    ))
 }
 
 /// `Theorems.contains s origin`.

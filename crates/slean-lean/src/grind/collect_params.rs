@@ -6,7 +6,6 @@
 //! Safe code over CoreM and lean-types syntax views.
 
 use crate::grind::handles::Res;
-use lean_calls::init::prelude::{get_arg, is_of_kind, matches_null};
 use lean_obj::{LArray, LString, Nat};
 use lean_types::List;
 use lean_types::init::prelude::{Name, SourceInfo, Syntax, SyntaxApi, SyntaxView, TSyntax};
@@ -55,15 +54,15 @@ trait Pipe: Sized {
 impl<T> Pipe for T {}
 
 fn kind(s: &Syntax, k: &Name) -> bool {
-    is_of_kind(s.clone(), k)
+    slean_init::core_data::init::prelude::syntax_is_of_kind(s.clone(), k)
 }
 
 fn arg(s: &Syntax, i: usize) -> Syntax {
-    get_arg(s, &Nat::small(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(s, &Nat::small(i))
 }
 
 fn null_with(s: &Syntax, n: usize) -> bool {
-    matches_null(s.clone(), &Nat::small(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::small(n))
 }
 
 /// `Syntax.isNone`.

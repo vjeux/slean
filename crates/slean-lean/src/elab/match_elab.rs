@@ -3615,7 +3615,6 @@ pub fn expand_simple_match(
     rhs: lean_types::init::prelude::TSyntax,
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
-    use lean_calls::init::prelude::{node1, node5};
     let (discr, lhs_var, rhs) = (
         discr.raw().clone(),
         lhs_var.raw().clone(),
@@ -3629,9 +3628,17 @@ pub fn expand_simple_match(
         false,
     );
     let empty = <Syntax as SyntaxApi>::node(info.clone(), NULL_KIND.get().clone(), LArray::new());
-    let let_config = node1(info.clone(), TERM_LET_CONFIG.get().clone(), empty.clone());
-    let let_id = node1(info.clone(), TERM_LET_ID.get().clone(), lhs_var);
-    let let_id_decl = node5(
+    let let_config = slean_init::core_data::init::prelude::syntax_node1(
+        info.clone(),
+        TERM_LET_CONFIG.get().clone(),
+        empty.clone(),
+    );
+    let let_id = slean_init::core_data::init::prelude::syntax_node1(
+        info.clone(),
+        TERM_LET_ID.get().clone(),
+        lhs_var,
+    );
+    let let_id_decl = slean_init::core_data::init::prelude::syntax_node5(
         info.clone(),
         TERM_LET_ID_DECL.get().clone(),
         let_id,
@@ -3640,8 +3647,12 @@ pub fn expand_simple_match(
         Syntax::atom(info.clone(), LString::new(":=")),
         discr,
     );
-    let let_decl = node1(info.clone(), TERM_LET_DECL.get().clone(), let_id_decl);
-    let new_stx = node5(
+    let let_decl = slean_init::core_data::init::prelude::syntax_node1(
+        info.clone(),
+        TERM_LET_DECL.get().clone(),
+        let_id_decl,
+    );
+    let new_stx = slean_init::core_data::init::prelude::syntax_node5(
         info.clone(),
         TERM_LET.get().clone(),
         Syntax::atom(info.clone(), LString::new("let")),
@@ -3736,7 +3747,6 @@ fn expand_non_atomic_discrs_loop(
     discrs: &[Syntax],
     mut discrs_new: Vec<Syntax>,
 ) -> Result<Syntax> {
-    use lean_calls::init::prelude::node2;
     let Some((discr, rest)) = discrs.split_first() else {
         let sep = Syntax::atom(
             slean_init::core_data::init::prelude::source_info_from_ref(match_stx, false),
@@ -3759,7 +3769,7 @@ fn expand_non_atomic_discrs_loop(
     }
     with_fresh_macro_scope_t(m, |m| {
         let (info, q, id) = quote_synthetic_hole_x(m);
-        let hole = node2(
+        let hole = slean_init::core_data::init::prelude::syntax_node2(
             info.clone(),
             TERM_SYNTHETIC_HOLE_KIND.get().clone(),
             q.clone(),
@@ -3877,7 +3887,6 @@ fn elab_no_match_loop(
     discrs: &[Syntax],
     mut discrs_new: Vec<Syntax>,
 ) -> Result<Syntax> {
-    use lean_calls::init::prelude::node2;
     let Some((discr, rest)) = discrs.split_first() else {
         let sep = Syntax::atom(
             slean_init::core_data::init::prelude::source_info_from_ref(stx, false),
@@ -3899,7 +3908,7 @@ fn elab_no_match_loop(
     }
     with_fresh_macro_scope_t(m, |m| {
         let (info, q, id) = quote_synthetic_hole_x(m);
-        let discr_new = node2(
+        let discr_new = slean_init::core_data::init::prelude::syntax_node2(
             info.clone(),
             TERM_SYNTHETIC_HOLE_KIND.get().clone(),
             q.clone(),
@@ -3931,7 +3940,6 @@ fn elab_no_match_loop(
 )]
 pub fn elab_no_fun(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     use crate::core::rt::CoreOps;
-    use lean_calls::init::prelude::{node2, node4};
     use lean_types::init::prelude::SyntaxApi;
     use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
     if !is_of_kind(&stx, TERM_NOFUN.get()) {
@@ -3989,13 +3997,13 @@ pub fn elab_no_fun(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr
     let discrs =
         slean_init::core_data::init::meta::defs::mk_sep_array(&LArray::from_vec(binders), sep);
     let discrs_node = null_node(info.clone(), discrs.iter().cloned().collect());
-    let nomatch = node2(
+    let nomatch = slean_init::core_data::init::prelude::syntax_node2(
         info.clone(),
         TERM_NOMATCH.get().clone(),
         nomatch_atom,
         discrs_node,
     );
-    let basic_fun = node4(
+    let basic_fun = slean_init::core_data::init::prelude::syntax_node4(
         info.clone(),
         TERM_BASIC_FUN.get().clone(),
         binders_node,
@@ -4003,7 +4011,12 @@ pub fn elab_no_fun(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr
         arrow,
         nomatch,
     );
-    let stx_new = node2(info, TERM_FUN.get().clone(), fun_atom, basic_fun);
+    let stx_new = slean_init::core_data::init::prelude::syntax_node2(
+        info,
+        TERM_FUN.get().clone(),
+        fun_atom,
+        basic_fun,
+    );
     let sn = stx_new.clone();
     with_macro_expansion_t(m, stx, stx_new, move |m| {
         tem::elab_term(m, sn, expected_type_q, true, true)

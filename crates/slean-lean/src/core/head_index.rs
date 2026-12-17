@@ -3,7 +3,6 @@
 //! stays compiled.
 
 use lean_calls::init::prelude::panic_core;
-use lean_calls::init::util::mk_panic_message_with_decl;
 use lean_obj::{HashEq, LString, Lean, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Inhabited;
@@ -146,7 +145,7 @@ pub fn to_head_index_slow(e: Expr) -> HeadIndex {
             }
             ExprView::Mdata { expr, .. } => expr.clone(),
             ExprView::Bvar { .. } => {
-                let msg = mk_panic_message_with_decl(
+                let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.HeadIndex"),
                     &LString::new("_private.Lean.HeadIndex.0.Lean.Expr.toHeadIndexSlow"),
                     Nat::from_u64(104),

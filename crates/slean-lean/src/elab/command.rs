@@ -319,37 +319,56 @@ pub fn get_bracketed_binder_ids(
     _m: &mut CommandM<'_>,
     stx: Syntax,
 ) -> CommandResult<lean_obj::LArray<Name>> {
-    use lean_calls::init::prelude::{get_arg, get_args, get_id, is_of_kind, matches_null};
+    use lean_calls::init::prelude::{get_arg, get_id};
     let n = |i: u64| Nat::from_u64(i);
     let ids = |s: &Syntax| -> lean_obj::LArray<Name> {
-        lean_obj::LArray::from_vec(get_args(&get_arg(s, &n(1))).iter().map(get_id).collect())
+        lean_obj::LArray::from_vec(
+            slean_init::core_data::init::prelude::syntax_get_args(&get_arg(s, &n(1)))
+                .iter()
+                .map(get_id)
+                .collect(),
+        )
     };
     let opt_ok = |a: &Syntax| {
-        slean_init::core_data::init::meta::defs::syntax_is_none(a) || matches_null(a.clone(), &n(2))
+        slean_init::core_data::init::meta::defs::syntax_is_none(a)
+            || slean_init::core_data::init::prelude::syntax_matches_null(a.clone(), &n(2))
     };
-    if is_of_kind(stx.clone(), K_EXPLICIT_BINDER.get())
-        || is_of_kind(stx.clone(), K_IMPLICIT_BINDER.get())
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), K_EXPLICIT_BINDER.get())
+        || slean_init::core_data::init::prelude::syntax_is_of_kind(
+            stx.clone(),
+            K_IMPLICIT_BINDER.get(),
+        )
     {
-        if !opt_ok(&get_arg(&stx, &n(2))) {
+        if !opt_ok(&slean_init::core_data::init::prelude::syntax_get_arg(
+            &stx,
+            &n(2),
+        )) {
             return Err(crate::elab::exception::unsupported_syntax_exception());
         }
         return Ok(ids(&stx));
     }
-    if is_of_kind(stx.clone(), K_STRICT_IMPLICIT_BINDER.get()) {
-        if !matches_null(get_arg(&stx, &n(2)), &n(2)) {
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        K_STRICT_IMPLICIT_BINDER.get(),
+    ) {
+        if !slean_init::core_data::init::prelude::syntax_matches_null(
+            slean_init::core_data::init::prelude::syntax_get_arg(&stx, &n(2)),
+            &n(2),
+        ) {
             return Err(crate::elab::exception::unsupported_syntax_exception());
         }
         return Ok(ids(&stx));
     }
-    if is_of_kind(stx.clone(), K_INST_BINDER.get()) {
-        let a1 = get_arg(&stx, &n(1));
-        if matches_null(a1.clone(), &n(2)) {
-            return Ok(lean_obj::LArray::from_vec(vec![get_id(&get_arg(
-                &a1,
-                &n(0),
-            ))]));
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), K_INST_BINDER.get()) {
+        let a1 = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &n(1));
+        if slean_init::core_data::init::prelude::syntax_matches_null(a1.clone(), &n(2)) {
+            return Ok(lean_obj::LArray::from_vec(vec![
+                slean_init::core_data::init::prelude::syntax_get_id(
+                    &slean_init::core_data::init::prelude::syntax_get_arg(&a1, &n(0)),
+                ),
+            ]));
         }
-        if matches_null(a1, &n(0)) {
+        if slean_init::core_data::init::prelude::syntax_matches_null(a1, &n(0)) {
             return Ok(lean_obj::LArray::from_vec(vec![
                 <Name as lean_types::init::prelude::NameApi>::anonymous(),
             ]));

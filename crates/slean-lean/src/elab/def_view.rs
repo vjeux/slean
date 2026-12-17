@@ -4,7 +4,6 @@
 
 use crate::elab::decl_util::{expand_decl_sig, expand_opt_decl_sig};
 use crate::elab::options::name_of;
-use lean_calls::init::prelude::{get_arg, mk_null_node};
 use lean_obj::{HashEq, LArray, LeanLazy, Nat, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntaxApi};
 use lean_types::lean::attributes::AttributeKind;
@@ -19,7 +18,7 @@ use lean_types::{Option as LOption, OptionApi};
 type CommandResult<T> = Result<T, Exception>;
 
 fn arg(stx: &Syntax, i: u64) -> Syntax {
-    get_arg(stx, &Nat::from_u64(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
 }
 
 fn name_beq(a: &Name, b: &Name) -> bool {
@@ -86,7 +85,7 @@ pub fn def_view_mark_def_eq(view: DefView) -> DefView {
 fn header_ref(stx: &Syntax, n: usize) -> Syntax {
     let args = slean_init::core_data::init::prelude::syntax_get_args(stx);
     let v: Vec<Syntax> = args.iter().take(n).cloned().collect();
-    mk_null_node(LArray::from_vec(v))
+    slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(v))
 }
 
 fn doc_string_q(modifiers: &Modifiers) -> LOption<lean_types::init::prelude::TSyntax> {
@@ -194,7 +193,10 @@ pub fn mk_def_view_of_example(modifiers: Modifiers, stx: Syntax) -> DefView {
     .clone();
     let decl_id = slean_init::core_data::init::prelude::mk_node(
         DECL_ID.get().clone(),
-        LArray::from_vec(vec![id, mk_null_node(LArray::new())]),
+        LArray::from_vec(vec![
+            id,
+            slean_init::core_data::init::prelude::mk_null_node(LArray::new()),
+        ]),
     )
     .raw()
     .clone();
@@ -507,7 +509,7 @@ pub fn mk_def_view_of_instance(
                 DECL_ID.get().clone(),
                 LArray::from_vec(vec![
                     ident.raw().clone(),
-                    mk_null_node(LArray::from_vec(vec![])),
+                    slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![])),
                 ]),
             )
         }

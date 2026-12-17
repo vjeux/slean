@@ -5,8 +5,7 @@
 //! `initSearchPath` (the search path and cache references),
 //! `forEachModuleInDir` and `getLibDir` stay Lean's.
 
-use lean_calls::init::data::to_string::name::to_string as name_to_string;
-use lean_calls::init::system::io::{app_dir, current_dir, get_env, is_dir, path_exists, real_path};
+use lean_calls::init::system::io::{current_dir, get_env, real_path};
 use lean_obj::LString;
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameApi, NameView};
@@ -174,7 +173,9 @@ fn heap_root(n: &Name) -> Name {
 }
 
 fn root_string(m: &Name) -> String {
-    name_to_string(get_root(m), false).as_str().to_owned()
+    slean_init::core_data::init::data::to_string::name::name_to_string(get_root(m), false)
+        .as_str()
+        .to_owned()
 }
 /// Lean's `panic! msg` in a declaration returning a path: the message for `decl` at `module`
 /// `line:col`, then the default path `""`.
@@ -243,8 +244,8 @@ fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
     sp.iter()
         .find(|p| {
             let d = join(p.to_string().as_str(), &pkg);
-            is_dir(&fp(&d))
-                || path_exists(&fp(&add_extension(&d, ext)))
+            slean_init::system::init::system::io::is_dir(&fp(&d))
+                || slean_init::system::init::system::io::path_exists(&fp(&add_extension(&d, ext)))
                 || (ext == "slean"
                     && STORE_ROOT_HOOK
                         .get()
@@ -284,7 +285,7 @@ pub fn find_module_with_ext(
 ) -> Result<LOption<FilePath>, IoError> {
     let r = find_with_ext(sp, ext, m)?;
     Ok(match r.get() {
-        Some(p) if path_exists(p) => LOption::some(p.clone()),
+        Some(p) if slean_init::system::init::system::io::path_exists(p) => LOption::some(p.clone()),
         _ => LOption::none(),
     })
 }
@@ -329,7 +330,7 @@ pub fn get_src_search_path() -> Result<List<FilePath>, IoError> {
         Some(v) => parse_search_path(v.as_str()),
         None => Vec::new(),
     };
-    let dir = app_dir()?;
+    let dir = slean_init::system::init::system::io::app_dir()?;
     let src = join(&join(&join(dir.to_string().as_str(), ".."), "src"), "lean");
     all.push(fp(&join(&src, "lake")));
     all.push(fp(&src));
@@ -337,7 +338,7 @@ pub fn get_src_search_path() -> Result<List<FilePath>, IoError> {
 }
 /// `getBuildDir`: the parent of the binary's directory.
 pub fn get_build_dir() -> Result<FilePath, IoError> {
-    let dir = app_dir()?;
+    let dir = slean_init::system::init::system::io::app_dir()?;
     match parent(dir.to_string().as_str()) {
         Some(p) => Ok(fp(p)),
         // `.get!` on a root directory (`Option.get!`, BasicAux.lean 22:14): `""`.
@@ -568,7 +569,7 @@ pub fn find_all_with_ext(
     let mut paths = Vec::new();
     let mut held: Vec<String> = Vec::new();
     for p in sp.iter() {
-        if !is_dir(p) {
+        if !slean_init::system::init::system::io::is_dir(p) {
             continue;
         }
         if native && let Some(list) = STORE_MODULES_HOOK.get() {
@@ -731,9 +732,9 @@ fn module_entry_step(
         .to_owned();
     let path = fp(&join(&root, LString::cast_ref(e.field(1)).as_str())).into_obj();
     let dir_q = lift_io(&c[0], path.clone(), |p| {
-        Ok(lean_obj::Obj::boxed(usize::from(is_dir(
-            FilePath::cast_ref(p),
-        ))))
+        Ok(lean_obj::Obj::boxed(usize::from(
+            slean_init::system::init::system::io::is_dir(FilePath::cast_ref(p)),
+        )))
     });
     let caps = vec![d.inst(), c[0].clone(), c[1].clone(), entry.clone(), path];
     d.bind_with(dir_q, caps, |c, is_dir_b| {

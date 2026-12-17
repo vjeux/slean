@@ -436,7 +436,7 @@ fn new_facts(p: &MetaProblem, facts: &List<Expr>) -> List<Expr> {
 }
 
 fn lc_string(lc: &lean_types::init::omega::linear_combo::LinearCombo) -> String {
-    let inst = lean_calls::init::omega::linear_combo::INST_TO_STRING.get();
+    let inst = slean_init::lean_globals::init::omega::linear_combo::INST_TO_STRING.get();
     let s = Closure::from_obj(
         lean_types::init::data::to_string::basic::ToStringApi::to_string(inst).clone(),
     )
@@ -1019,12 +1019,12 @@ pub fn as_linear_combo(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult> {
     let mut st = m.state();
     let (k, lc2) = (e.clone(), lc.clone());
     st.update(|c| {
-        hm::insert(
-            expr_beq(),
-            expr_hashable(),
-            CacheMap::from_obj(c),
-            k,
-            Prod::new(lc2, run_prime.into_obj()),
+        slean_init::core_data::lean_std::data::hash_map::basic::hash_map_insert(
+            ::lean_obj::retype(expr_beq()),
+            ::lean_obj::retype(expr_hashable()),
+            ::lean_obj::retype(CacheMap::from_obj(c)),
+            ::lean_obj::retype(k),
+            ::lean_obj::retype(Prod::new(lc2, run_prime.into_obj())),
         )
         .into_obj()
     });

@@ -7,7 +7,6 @@
 
 use crate::server::server::server_task::{PRIO_DEFAULT, task_map};
 use crate::server::support;
-use lean_calls::init::system::cancel_token as tk_calls;
 use lean_calls::init::system::promise as promise_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
@@ -22,8 +21,8 @@ use lean_types::{List, Option as LOption};
 /// `Lean.Server.RequestCancellationToken.new` (BaseIO).
 pub fn request_cancellation_token_new() -> RequestCancellationToken {
     RequestCancellationToken::mk(
-        tk_calls::new(),
-        tk_calls::new(),
+        slean_init::system::init::system::cancel_token::new(),
+        slean_init::system::init::system::cancel_token::new(),
         promise_calls::new(),
         promise_calls::new(),
     )
@@ -31,13 +30,13 @@ pub fn request_cancellation_token_new() -> RequestCancellationToken {
 
 /// `Lean.Server.RequestCancellationToken.cancelByCancelRequest tk` (BaseIO).
 pub fn request_cancellation_token_cancel_by_cancel_request(tk: &RequestCancellationToken) {
-    let _ = tk_calls::set(tk.cancelled_by_cancel_request());
+    let _ = slean_init::system::init::system::cancel_token::set(tk.cancelled_by_cancel_request());
     let _ = promise_calls::resolve(Obj::boxed(0), tk.request_cancellation_promise());
 }
 
 /// `Lean.Server.RequestCancellationToken.cancelByEdit tk` (BaseIO).
 pub fn request_cancellation_token_cancel_by_edit(tk: &RequestCancellationToken) {
-    let _ = tk_calls::set(tk.cancelled_by_edit());
+    let _ = slean_init::system::init::system::cancel_token::set(tk.cancelled_by_edit());
     let _ = promise_calls::resolve(Obj::boxed(0), tk.edit_cancellation_promise());
 }
 
@@ -88,12 +87,12 @@ pub fn request_cancellation_token_cancellation_tasks(
 pub fn request_cancellation_token_was_cancelled_by_cancel_request(
     tk: &RequestCancellationToken,
 ) -> bool {
-    tk_calls::is_set(tk.cancelled_by_cancel_request())
+    slean_init::system::init::system::cancel_token::is_set(tk.cancelled_by_cancel_request())
 }
 
 /// `Lean.Server.RequestCancellationToken.wasCancelledByEdit tk` (BaseIO).
 pub fn request_cancellation_token_was_cancelled_by_edit(tk: &RequestCancellationToken) -> bool {
-    tk_calls::is_set(tk.cancelled_by_edit())
+    slean_init::system::init::system::cancel_token::is_set(tk.cancelled_by_edit())
 }
 
 /// `Lean.Server.RequestCancellationToken.wasCancelled tk` (BaseIO).

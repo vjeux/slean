@@ -10,7 +10,7 @@
 //! defaults stay compiled.
 
 use lean_calls::init::meta::defs::{is_id_first as lean_is_id_first, is_letter_like};
-use lean_calls::init::system::io::{get_stdout, read_file};
+use lean_calls::init::system::io::get_stdout;
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::Option as LOption;
@@ -777,7 +777,7 @@ pub(crate) fn println(s: LString) -> Result<Obj, IoError> {
 pub fn print_imports_json(file_names: LArray<LString>) -> Result<Obj, IoError> {
     let mut rs = Vec::with_capacity(file_names.len());
     for file_name in file_names.iter() {
-        let r = read_file(&FilePath::mk(file_name.clone()))
+        let r = slean_init::system::init::system::io::read_file(&FilePath::mk(file_name.clone()))
             .and_then(|input| parse_imports_prime(input, file_name.clone()));
         rs.push(match r {
             Ok(res) => PrintImportResult::mk(LOption::some(res), LArray::new()),

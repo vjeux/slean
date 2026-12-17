@@ -4,7 +4,6 @@ use crate::server::server::requests::{
     request_m_check_cancelled, request_m_map_task_costly, request_task_pure,
 };
 use crate::server::support;
-use lean_calls::init::prelude as p;
 use lean_obj::closure::est_out;
 use lean_obj::{LArray, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::{PosRaw, Syntax};
@@ -23,19 +22,19 @@ fn command(k: &str) -> lean_types::init::prelude::Name {
 }
 
 fn arg(s: &Syntax, i: usize) -> Syntax {
-    p::get_arg(s, &Nat::small(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(s, &Nat::small(i))
 }
 
 fn num_parts(id: &Syntax) -> Nat {
-    crate::data::data::name::get_num_parts(&p::get_id(id))
+    crate::data::data::name::get_num_parts(&slean_init::core_data::init::prelude::syntax_get_id(id))
 }
 
 /// `handleFoldingRange.isImport stx`: a module header or an `open`.
 pub fn handle_folding_range_is_import(stx: Syntax) -> bool {
-    p::is_of_kind(
+    slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
         &support::name(&["Lean", "Parser", "Module", "header"]),
-    ) || p::is_of_kind(stx, &command("open"))
+    ) || slean_init::core_data::init::prelude::syntax_is_of_kind(stx, &command("open"))
 }
 
 fn add_range_rs(
@@ -67,24 +66,30 @@ fn add_range_from_syntax_rs(
     add_range_rs(
         text,
         kind,
-        &p::syntax_get_pos_q(stx, false),
-        &p::syntax_get_tail_pos_q(stx, false),
+        &slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false),
+        &slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false),
         st,
     );
 }
 
 fn add_command_range_rs(text: &FileMap, stx: &Syntax, st: &mut Vec<FoldingRange>) {
-    let kind = p::get_kind(stx.clone());
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     if kind == command("moduleDoc") {
         add_range_from_syntax_rs(text, FoldingRangeKind::Comment, stx, st);
     } else if kind == command("declaration") {
         // A declaration's doc comment folds separately from the definition; other modifiers
         // never fold.
         let dm = arg(stx, 0);
-        if p::is_of_kind(stx.clone(), &command("declaration"))
-            && p::is_of_kind(dm.clone(), &command("declModifiers"))
-        {
-            if let Some(comment) = p::get_optional_q(&arg(&dm, 0)).get() {
+        if slean_init::core_data::init::prelude::syntax_is_of_kind(
+            stx.clone(),
+            &command("declaration"),
+        ) && slean_init::core_data::init::prelude::syntax_is_of_kind(
+            dm.clone(),
+            &command("declModifiers"),
+        ) {
+            if let Some(comment) =
+                slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(&dm, 0)).get()
+            {
                 add_range_from_syntax_rs(text, FoldingRangeKind::Comment, comment, st);
             }
             add_range_from_syntax_rs(text, FoldingRangeKind::Region, &arg(stx, 1), st);
@@ -98,19 +103,19 @@ fn add_command_range_rs(text: &FileMap, stx: &Syntax, st: &mut Vec<FoldingRange>
 
 /// `end $[$id $[.$_]?]?`: the number of name parts the `end` closes.
 fn end_parts(stx: &Syntax) -> Option<Nat> {
-    if !p::is_of_kind(stx.clone(), &command("end")) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &command("end")) {
         return None;
     }
     let a = arg(stx, 1);
     if slean_init::core_data::init::meta::defs::syntax_is_none(&a) {
         return Some(Nat::small(1));
     }
-    if !p::matches_null(a.clone(), &Nat::small(2)) {
+    if !slean_init::core_data::init::prelude::syntax_matches_null(a.clone(), &Nat::small(2)) {
         return None;
     }
     let tail = arg(&a, 1);
     if !slean_init::core_data::init::meta::defs::syntax_is_none(&tail)
-        && !p::matches_null(tail, &Nat::small(2))
+        && !slean_init::core_data::init::prelude::syntax_matches_null(tail, &Nat::small(2))
     {
         return None;
     }
@@ -132,7 +137,7 @@ fn pop_ranges_rs(
                 text,
                 FoldingRangeKind::Region,
                 start,
-                &p::syntax_get_tail_pos_q(stx, false),
+                &slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false),
                 st,
             );
             sections.pop();
@@ -147,7 +152,7 @@ fn pop_ranges_rs(
                 text,
                 FoldingRangeKind::Region,
                 start,
-                &p::syntax_get_tail_pos_q(stx, false),
+                &slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false),
                 st,
             );
             n = n.sub(size);
@@ -183,30 +188,46 @@ fn add_ranges_rs(
         let stx = &stxs[i];
         i += 1;
         request_m_check_cancelled(rc)?;
-        if p::is_of_kind(stx.clone(), &command("namespace")) {
+        if slean_init::core_data::init::prelude::syntax_is_of_kind(
+            stx.clone(),
+            &command("namespace"),
+        ) {
             sections.push(Prod::new(
                 num_parts(&arg(stx, 1)),
-                p::syntax_get_pos_q(stx, false),
+                slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false),
             ));
             continue;
         }
-        if p::is_of_kind(stx.clone(), &command("section"))
-            && p::is_of_kind(arg(stx, 0), &command("sectionHeader"))
+        if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &command("section"))
+            && slean_init::core_data::init::prelude::syntax_is_of_kind(
+                arg(stx, 0),
+                &command("sectionHeader"),
+            )
         {
-            let n = match p::get_optional_q(&arg(stx, 2)).get() {
+            let n = match slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(stx, 2))
+                .get()
+            {
                 Some(id) => num_parts(id),
                 None => Nat::small(1),
             };
-            sections.push(Prod::new(n, p::syntax_get_pos_q(stx, false)));
+            sections.push(Prod::new(
+                n,
+                slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false),
+            ));
             continue;
         }
         if let Some(n) = end_parts(stx) {
             pop_ranges_rs(text, stx, n, &mut sections, st);
             continue;
         }
-        if p::is_of_kind(stx.clone(), &command("mutual")) {
+        if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &command("mutual"))
+        {
             add_range_from_syntax_rs(text, FoldingRangeKind::Region, stx, st);
-            let body: Vec<Syntax> = p::get_args(&arg(stx, 1)).iter().cloned().collect();
+            let body: Vec<Syntax> =
+                slean_init::core_data::init::prelude::syntax_get_args(&arg(stx, 1))
+                    .iter()
+                    .cloned()
+                    .collect();
             add_ranges_rs(text, Vec::new(), &body, st, rc)?;
             continue;
         }
@@ -219,8 +240,8 @@ fn add_ranges_rs(
             add_range_rs(
                 text,
                 FoldingRangeKind::Imports,
-                &p::syntax_get_pos_q(stx, false),
-                &p::syntax_get_tail_pos_q(last, false),
+                &slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false),
+                &slean_init::core_data::init::prelude::syntax_get_tail_pos_q(last, false),
                 st,
             );
             i += n;
@@ -1801,9 +1822,12 @@ pub mod handlers {
         stack: Vec<NamespaceEntry>,
         rc: &RequestContext,
     ) -> Result<Vec<DocumentSymbol>, RequestError> {
-        use lean_calls::init::prelude::{get_arg, is_of_kind, matches_null};
-        let arg = |s: &Syntax, i: usize| get_arg(s, &Nat::small(i));
-        let is_none = |s: &Syntax| matches_null(s.clone(), &Nat::small(0));
+        let arg = |s: &Syntax, i: usize| {
+            slean_init::core_data::init::prelude::syntax_get_arg(s, &Nat::small(i))
+        };
+        let is_none = |s: &Syntax| {
+            slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::small(0))
+        };
         let (mut stxs, mut syms, mut stack) = (stxs, syms, stack);
         loop {
             requests::request_m_check_cancelled(rc)?;
@@ -1816,7 +1840,10 @@ pub mod handlers {
             };
             stxs = rest;
             // `` `(namespace $id) ``
-            if is_of_kind(stx.clone(), DS_NAMESPACE.get()) {
+            if slean_init::core_data::init::prelude::syntax_is_of_kind(
+                stx.clone(),
+                DS_NAMESPACE.get(),
+            ) {
                 let id = arg(stx, 1);
                 let name =
                     components_rev(&slean_init::core_data::init::prelude::syntax_get_id(&id));
@@ -1833,9 +1860,13 @@ pub mod handlers {
                 continue;
             }
             // `` `($_:sectionHeader section $(id)?) ``
-            if is_of_kind(stx.clone(), DS_SECTION.get())
-                && is_of_kind(arg(stx, 0), DS_SECTION_HEADER.get())
-            {
+            if slean_init::core_data::init::prelude::syntax_is_of_kind(
+                stx.clone(),
+                DS_SECTION.get(),
+            ) && slean_init::core_data::init::prelude::syntax_is_of_kind(
+                arg(stx, 0),
+                DS_SECTION_HEADER.get(),
+            ) {
                 // `$(id)?` splices `stx[2].getOptional?`: this alternative always matches.
                 let id = slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(stx, 2))
                     .get()
@@ -1860,13 +1891,21 @@ pub mod handlers {
                 continue;
             }
             // `` `(end $[$id $[.$_]?]?) ``
-            if is_of_kind(stx.clone(), DS_END.get()) {
+            if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), DS_END.get()) {
                 let a1 = arg(stx, 1);
                 let n = if is_none(&a1) {
                     Some(1)
-                } else if matches_null(a1.clone(), &Nat::small(2)) {
+                } else if slean_init::core_data::init::prelude::syntax_matches_null(
+                    a1.clone(),
+                    &Nat::small(2),
+                ) {
                     let inner = arg(&a1, 1);
-                    if is_none(&inner) || matches_null(inner, &Nat::small(2)) {
+                    if is_none(&inner)
+                        || slean_init::core_data::init::prelude::syntax_matches_null(
+                            inner,
+                            &Nat::small(2),
+                        )
+                    {
                         let id = arg(&a1, 0);
                         Some(
                             crate::data::data::name::get_num_parts(
@@ -1887,7 +1926,10 @@ pub mod handlers {
                 }
             }
             // `| _ =>`
-            if !is_of_kind(stx.clone(), DS_DECLARATION.get()) {
+            if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+                stx.clone(),
+                DS_DECLARATION.get(),
+            ) {
                 continue;
             }
             if let Some(stx_range) = crate::data::vocab::syntax::get_range_q(stx, false).get() {
@@ -1956,9 +1998,12 @@ pub mod handlers {
     /// The name and selection of a declaration command (the `instance` pattern, else its `declId`,
     /// else `stx[1][0]`).
     pub(crate) fn decl_name_and_selection(stx: &Syntax) -> (LString, Syntax) {
-        use lean_calls::init::prelude::{get_arg, is_of_kind, matches_null};
-        let arg = |s: &Syntax, i: usize| get_arg(s, &Nat::small(i));
-        let is_none = |s: &Syntax| matches_null(s.clone(), &Nat::small(0));
+        let arg = |s: &Syntax, i: usize| {
+            slean_init::core_data::init::prelude::syntax_get_arg(s, &Nat::small(i))
+        };
+        let is_none = |s: &Syntax| {
+            slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::small(0))
+        };
         let id_to_string = |id: &Syntax| {
             slean_init::core_data::init::data::to_string::name::name_to_string(
                 slean_init::core_data::init::prelude::syntax_get_id(id),
@@ -1968,7 +2013,9 @@ pub mod handlers {
         // `$[$id$[.{$ls,*}]?]?` contents (or a `declId`): `(id, levels)` when well-formed.
         let decl_id_like = |d: &Syntax| -> Option<Syntax> {
             let ls = arg(d, 1);
-            if is_none(&ls) || matches_null(ls, &Nat::small(3)) {
+            if is_none(&ls)
+                || slean_init::core_data::init::prelude::syntax_matches_null(ls, &Nat::small(3))
+            {
                 Some(arg(d, 0))
             } else {
                 None
@@ -1976,29 +2023,47 @@ pub mod handlers {
         };
         // `` `($_:declModifiers $_:attrKind instance $[$np:namedPrio]? $[$id$[.{$ls,*}]?]? $sig:declSig $_) ``
         let instance = (|| -> Option<(LString, Syntax)> {
-            if !is_of_kind(arg(stx, 0), DS_DECL_MODIFIERS.get()) {
+            if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+                arg(stx, 0),
+                DS_DECL_MODIFIERS.get(),
+            ) {
                 return None;
             }
             let inst = arg(stx, 1);
-            if !is_of_kind(inst.clone(), DS_INSTANCE.get())
-                || !is_of_kind(arg(&inst, 0), DS_ATTR_KIND.get())
-            {
+            if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+                inst.clone(),
+                DS_INSTANCE.get(),
+            ) || !slean_init::core_data::init::prelude::syntax_is_of_kind(
+                arg(&inst, 0),
+                DS_ATTR_KIND.get(),
+            ) {
                 return None;
             }
             let np = arg(&inst, 2);
             if !(is_none(&np)
-                || (matches_null(np.clone(), &Nat::small(1))
-                    && is_of_kind(arg(&np, 0), DS_NAMED_PRIO.get())))
+                || (slean_init::core_data::init::prelude::syntax_matches_null(
+                    np.clone(),
+                    &Nat::small(1),
+                ) && slean_init::core_data::init::prelude::syntax_is_of_kind(
+                    arg(&np, 0),
+                    DS_NAMED_PRIO.get(),
+                )))
             {
                 return None;
             }
             let opt_id = arg(&inst, 3);
             let id = if is_none(&opt_id) {
                 None
-            } else if matches_null(opt_id.clone(), &Nat::small(1)) {
+            } else if slean_init::core_data::init::prelude::syntax_matches_null(
+                opt_id.clone(),
+                &Nat::small(1),
+            ) {
                 // The optional holds one `declId` node.
                 let d = arg(&opt_id, 0);
-                if !is_of_kind(d.clone(), DS_DECL_ID.get()) {
+                if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+                    d.clone(),
+                    DS_DECL_ID.get(),
+                ) {
                     return None;
                 }
                 Some(decl_id_like(&d)?)
@@ -2006,7 +2071,10 @@ pub mod handlers {
                 return None;
             };
             let sig = arg(&inst, 4);
-            if !is_of_kind(sig.clone(), DS_DECL_SIG.get()) {
+            if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+                sig.clone(),
+                DS_DECL_SIG.get(),
+            ) {
                 return None;
             }
             Some(match id {
@@ -2023,7 +2091,7 @@ pub mod handlers {
         }
         let a11 = arg(&arg(stx, 1), 1);
         // `` `(declId|$id$[.{$ls,*}]?) ``
-        if is_of_kind(a11.clone(), DS_DECL_ID.get())
+        if slean_init::core_data::init::prelude::syntax_is_of_kind(a11.clone(), DS_DECL_ID.get())
             && let Some(id) = decl_id_like(&a11)
         {
             return (id_to_string(&id), id);

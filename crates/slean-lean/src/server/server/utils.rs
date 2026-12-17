@@ -2,11 +2,7 @@
 //! metadata and edits, notification builders and the module/URI mapping. The derived
 //! `Inhabited DocumentMeta` is lean-derive's.
 
-use lean_calls::init::data::string::basic as string_calls;
-use lean_calls::init::data::string::extra as string_extra;
-use lean_calls::init::system::file_path as file_path_calls;
 use lean_calls::init::system::io as io_calls;
-use lean_calls::init::system::uri as uri_calls;
 use lean_obj::closure::{Closure, decode_est_out, est_out};
 use lean_obj::{Int, LArray, LString, LeanLazy, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::{Name, NameView, PosRaw};
@@ -176,10 +172,20 @@ pub fn replace_lsp_range(text: &FileMap, r: Range, new_text: &LString) -> FileMa
     let start = crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(text, r.start().clone());
     let end = crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(text, r.end().clone());
     let src = text.source();
-    let pre = string_calls::raw_extract(src, &PosRaw::mk(Nat::small(0)), &start);
-    let post = string_calls::raw_extract(src, &end, &PosRaw::mk(Nat::small(src.as_bytes().len())));
+    let pre = slean_rt_std::string::utf8_extract(
+        src,
+        ::lean_obj::retype_ref(&PosRaw::mk(Nat::small(0))),
+        ::lean_obj::retype_ref(&start),
+    );
+    let post = slean_rt_std::string::utf8_extract(
+        src,
+        ::lean_obj::retype_ref(&end),
+        ::lean_obj::retype_ref(&PosRaw::mk(Nat::small(src.as_bytes().len()))),
+    );
     let s = pre
-        .append(string_extra::crlf_to_lf(new_text).as_str())
+        .append(
+            slean_init::core_data::init::data::string::extra::string_crlf_to_lf(new_text).as_str(),
+        )
         .append(post.as_str());
     crate::data::data::position::string_to_file_map(s)
 }
@@ -194,7 +200,9 @@ pub fn apply_document_change(
             replace_lsp_range(old_text, range.clone(), text)
         }
         TextDocumentContentChangeEventView::FullChange { text } => {
-            crate::data::data::position::string_to_file_map(string_extra::crlf_to_lf(text))
+            crate::data::data::position::string_to_file_map(
+                slean_init::core_data::init::data::string::extra::string_crlf_to_lf(text),
+            )
         }
         _ => unreachable!(),
     }
@@ -311,7 +319,9 @@ pub fn document_uri_from_module_q(mod_name: Name) -> Result<LOption<LString>, Io
     // Resolve symlinks (such as `src` in the build dir) so that files are opened in the right
     // folder.
     let path = io_calls::real_path(path)?;
-    Ok(LOption::some(uri_calls::path_to_uri(path)))
+    Ok(LOption::some(
+        slean_init::system::init::system::uri::path_to_uri(path),
+    ))
 }
 
 /// `Lean.Server.moduleFromDocumentUri uri`: the module the URI's file is in the source search
@@ -323,7 +333,7 @@ pub fn module_from_document_uri(uri: LString) -> Result<Name, IoError> {
     else {
         return Ok(external_uri_to_name(&uri));
     };
-    let is_lean = file_path_calls::extension(path.clone())
+    let is_lean = slean_init::system::init::system::file_path::extension(path.clone())
         .get()
         .is_some_and(|e| e.as_str() == "lean");
     if !is_lean {

@@ -5,7 +5,6 @@
 //! symbols.
 
 use crate::meta::basic::MetaOps;
-use lean_calls::init::meta::defs as meta_defs_calls;
 use lean_obj::except::try_catch;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::{Name, NameView, PosRaw};
@@ -220,7 +219,11 @@ pub fn minimize_global_identifier_in_context_shorten_in_open_namespace(
     if *open_namespace == id {
         id
     } else {
-        meta_defs_calls::replace_prefix(id, open_namespace, &Name::anonymous())
+        slean_init::core_data::init::meta::defs::name_replace_prefix(
+            id,
+            open_namespace,
+            &Name::anonymous(),
+        )
     }
 }
 

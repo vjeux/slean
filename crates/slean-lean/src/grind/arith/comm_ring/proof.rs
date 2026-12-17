@@ -250,26 +250,41 @@ fn caching(pm: &mut PM<'_>, c: &Obj, k: impl FnOnce(&mut PM<'_>) -> Res<Expr>) -
 
 /// The `BEq`/`Hashable` instances of the declaration maps' keys.
 fn poly_inst() -> (Obj, Obj) {
-    use lean_calls::init::grind::ring::comm_solver as cs;
     (
-        cs::INST_B_EQ_POLY.get().as_obj().clone(),
-        cs::INST_HASHABLE_POLY.get().as_obj().clone(),
+        slean_init::lean_globals::init::grind::ring::comm_solver::INST_B_EQ_POLY
+            .get()
+            .as_obj()
+            .clone(),
+        slean_init::lean_globals::init::grind::ring::comm_solver::INST_HASHABLE_POLY
+            .get()
+            .as_obj()
+            .clone(),
     )
 }
 
 fn mon_inst() -> (Obj, Obj) {
-    use lean_calls::init::grind::ring::comm_solver as cs;
     (
-        cs::INST_B_EQ_MON.get().as_obj().clone(),
-        cs::INST_HASHABLE_MON.get().as_obj().clone(),
+        slean_init::lean_globals::init::grind::ring::comm_solver::INST_B_EQ_MON
+            .get()
+            .as_obj()
+            .clone(),
+        slean_init::lean_globals::init::grind::ring::comm_solver::INST_HASHABLE_MON
+            .get()
+            .as_obj()
+            .clone(),
     )
 }
 
 fn expr_inst() -> (Obj, Obj) {
-    use lean_calls::init::grind::ring::comm_solver as cs;
     (
-        cs::INST_B_EQ_EXPR.get().as_obj().clone(),
-        cs::INST_HASHABLE_EXPR.get().as_obj().clone(),
+        slean_init::lean_globals::init::grind::ring::comm_solver::INST_B_EQ_EXPR
+            .get()
+            .as_obj()
+            .clone(),
+        slean_init::lean_globals::init::grind::ring::comm_solver::INST_HASHABLE_EXPR
+            .get()
+            .as_obj()
+            .clone(),
     )
 }
 

@@ -5,7 +5,6 @@ use crate::env::environment::{find_q, is_constructor};
 use crate::env::namespace::register_namespace;
 use crate::env::resolve_name::is_reserved_name;
 use crate::env::structure::is_subobject_field_q;
-use lean_calls::init::prelude::has_macro_scopes;
 use lean_obj::LString;
 use lean_types::init::prelude::{Name, NameApi, NameView};
 use lean_types::lean::declaration::ConstantInfoView;
@@ -26,7 +25,9 @@ fn is_induct(env: &LeanEnvironment, n: &Name) -> bool {
     )
 }
 fn is_auto(env: &LeanEnvironment, decl: &Name) -> bool {
-    if has_macro_scopes(decl) || crate::data::data::name::is_internal(decl) {
+    if slean_init::core_data::init::prelude::name_has_macro_scopes(decl)
+        || crate::data::data::name::is_internal(decl)
+    {
         return true;
     }
     if is_reserved_name(env.clone(), decl.clone()) {

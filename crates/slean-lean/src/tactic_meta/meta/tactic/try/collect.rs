@@ -559,12 +559,21 @@ pub mod ord_set_entries {
         s: OrdSet<Obj>,
         a: Obj,
     ) -> OrdSet<Obj> {
-        use lean_calls::lean_std::data::hash_set::basic as hs;
-        if hs::contains(inst_beq.clone(), inst_hash.clone(), s.set(), a.clone()) {
+        if slean_init::core_data::lean_std::data::hash_set::basic::hash_set_contains(
+            inst_beq.clone(),
+            inst_hash.clone(),
+            s.set(),
+            a.clone(),
+        ) {
             return s;
         }
         let elems = s.elems().clone().push(a.clone());
-        let set = hs::insert(inst_beq, inst_hash, s.set().clone(), a);
+        let set = slean_init::core_data::lean_std::data::hash_set::basic::hash_set_insert(
+            inst_beq,
+            inst_hash,
+            s.set().clone(),
+            a,
+        );
         OrdSet::mk(elems, set)
     }
 

@@ -4,7 +4,6 @@
 //! and `identComponents?` stay Lean's.
 
 use super::closed::mk_name;
-use lean_calls::init::prelude::name_append;
 use lean_obj::{LArray, LString, LeanLazy, Nat};
 use lean_types::init::prelude::{
     Name, NameApi, NameView, PosRaw, PosRawApi, Preresolved, PreresolvedView, SourceInfo,
@@ -378,7 +377,10 @@ pub fn get_antiquot_suffix_splice_inner(stx: &Syntax) -> Syntax {
 }
 /// `Syntax.mkAntiquotSuffixSpliceNode kind inner suffix`.
 pub fn mk_antiquot_suffix_splice_node(kind: Name, inner: Syntax, suffix: LString) -> Syntax {
-    let k = name_append(kind, ANTIQUOT_SUFFIX_SPLICE.get().clone());
+    let k = slean_init::core_data::init::prelude::name_append(
+        kind,
+        ANTIQUOT_SUFFIX_SPLICE.get().clone(),
+    );
     let atom = Syntax::atom(SourceInfo::none(), suffix);
     Syntax::node(SourceInfo::none(), k, LArray::from_vec(vec![inner, atom]))
 }
@@ -787,11 +789,11 @@ pub fn mk_antiquot_node(
         None => null_node(LArray::from_vec(Vec::new())),
     };
     let k = if is_pseudo_kind {
-        name_append(kind, PSEUDO.get().clone())
+        slean_init::core_data::init::prelude::name_append(kind, PSEUDO.get().clone())
     } else {
-        name_append(kind, Name::anonymous())
+        slean_init::core_data::init::prelude::name_append(kind, Name::anonymous())
     };
-    let k = name_append(k, ANTIQUOT.get().clone());
+    let k = slean_init::core_data::init::prelude::name_append(k, ANTIQUOT.get().clone());
     Syntax::node(
         SourceInfo::none(),
         k,
@@ -806,7 +808,7 @@ pub fn mk_antiquot_splice_node(
     nesting: Nat,
 ) -> Syntax {
     let nest = nesting_node(&nesting);
-    let k = name_append(kind, ANTIQUOT_SPLICE.get().clone());
+    let k = slean_init::core_data::init::prelude::name_append(kind, ANTIQUOT_SPLICE.get().clone());
     Syntax::node(
         SourceInfo::none(),
         k,
@@ -823,10 +825,6 @@ pub fn mk_antiquot_splice_node(
 
 // ----- Ranges, trailing info, reprinting, stacks, leading info, identifier components -----
 
-use lean_calls::init::meta::defs::{
-    get_tail_info_q, get_trailing_tail_pos_q, set_tail_info, split_name_lit,
-};
-use lean_calls::init::prelude::{erase_macro_scopes, syntax_get_pos_q, syntax_get_tail_pos_q};
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 
@@ -852,8 +850,8 @@ fn empty_sub() -> SubstringRaw {
 /// `Syntax.getRange? stx canonicalOnly`.
 pub fn get_range_q(stx: &Syntax, canonical_only: bool) -> LOption<Range> {
     match (
-        syntax_get_pos_q(stx, canonical_only).get(),
-        syntax_get_tail_pos_q(stx, canonical_only).get(),
+        slean_init::core_data::init::prelude::syntax_get_pos_q(stx, canonical_only).get(),
+        slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, canonical_only).get(),
     ) {
         (Some(a), Some(b)) => LOption::some(mk_range(a, b)),
         _ => LOption::none(),
@@ -862,15 +860,21 @@ pub fn get_range_q(stx: &Syntax, canonical_only: bool) -> LOption<Range> {
 /// `Syntax.getRangeWithTrailing? stx canonicalOnly`.
 pub fn get_range_with_trailing_q(stx: &Syntax, canonical_only: bool) -> LOption<Range> {
     match (
-        syntax_get_pos_q(stx, canonical_only).get(),
-        get_trailing_tail_pos_q(stx, canonical_only).get(),
+        slean_init::core_data::init::prelude::syntax_get_pos_q(stx, canonical_only).get(),
+        slean_init::core_data::init::meta::defs::syntax_get_trailing_tail_pos_q(
+            stx,
+            canonical_only,
+        )
+        .get(),
     ) {
         (Some(a), Some(b)) => LOption::some(mk_range(a, b)),
         _ => LOption::none(),
     }
 }
 fn add_trailing_u(stx: &Syntax, trailing: &SubstringRaw) -> Option<Syntax> {
-    let info = get_tail_info_q(stx).get()?.clone();
+    let info = slean_init::core_data::init::meta::defs::syntax_get_tail_info_q(stx)
+        .get()?
+        .clone();
     let SourceInfoView::Original {
         leading,
         pos: p,
@@ -888,10 +892,12 @@ fn add_trailing_u(stx: &Syntax, trailing: &SubstringRaw) -> Option<Syntax> {
         inner.start_pos().clone(),
         trailing.stop_pos().clone(),
     );
-    Some(set_tail_info(
-        stx.clone(),
-        SourceInfo::original(leading.clone(), p.clone(), t, end_pos.clone()),
-    ))
+    Some(
+        slean_init::core_data::init::meta::defs::syntax_set_tail_info(
+            stx.clone(),
+            SourceInfo::original(leading.clone(), p.clone(), t, end_pos.clone()),
+        ),
+    )
 }
 /// `Syntax.addTrailing? stx trailing`: when `trailing` starts where the tail's trailing stops.
 pub fn add_trailing_q(stx: Syntax, trailing: SubstringRaw) -> LOption<Syntax> {
@@ -1117,14 +1123,18 @@ pub fn as_node(stx: &Syntax) -> lean_types::init::prelude::Subtype<Syntax, Obj> 
 /// (showInfo := true)} !=\n{stx2.formatStx (showInfo := true)}"` (each format printed at the
 /// default width).
 fn trace_reuse_stopped(a: &Syntax, b: &Syntax) {
-    use lean_calls::init::data::format::basic::{DEF_WIDTH, pretty};
     let show = |s: &Syntax| {
         let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
             s.clone(),
             LOption::none(),
             true,
         );
-        pretty(f, DEF_WIDTH.get(), Nat::small(0), Nat::small(0))
+        slean_init::core_data::init::data::format::basic::pretty(
+            f,
+            slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
+            Nat::small(0),
+            Nat::small(0),
+        )
     };
     let msg = LString::new(&format!(
         "reuse stopped:\n{} !=\n{}",
@@ -1176,9 +1186,9 @@ fn name_comps(n: &Name, n_fields: Option<usize>) -> Vec<Name> {
     match n_fields {
         Some(k) => {
             let n_prefix = comps.len().saturating_sub(k);
-            let prefix = comps[..n_prefix]
-                .iter()
-                .fold(Name::anonymous(), |acc, c| name_append(acc, c.clone()));
+            let prefix = comps[..n_prefix].iter().fold(Name::anonymous(), |acc, c| {
+                slean_init::core_data::init::prelude::name_append(acc, c.clone())
+            });
             let mut out = vec![prefix];
             out.extend(comps[n_prefix..].iter().cloned());
             out
@@ -1205,9 +1215,13 @@ fn ident_components_u(stx: &Syntax, n_fields: Option<usize>) -> Option<(Vec<Synt
     else {
         return None;
     };
-    let val = erase_macro_scopes(val);
+    let val = slean_init::core_data::init::prelude::name_erase_macro_scopes(val);
     let name_cs = name_comps(&val, n_fields);
-    let mut raw_cs: Vec<SubstringRaw> = split_name_lit(raw_val.clone()).iter().cloned().collect();
+    let mut raw_cs: Vec<SubstringRaw> =
+        slean_init::core_data::init::meta::defs::syntax_split_name_lit(raw_val.clone())
+            .iter()
+            .cloned()
+            .collect();
     if raw_cs.is_empty() {
         return None;
     }
@@ -1321,7 +1335,7 @@ pub fn ident_components(stx: Syntax, n_fields: &LOption<Nat>) -> List<Syntax> {
         return syntax_unreachable("Lean.Syntax.identComponents", 377, 9, List::nil());
     };
     let k = n_fields_of(n_fields);
-    let val = erase_macro_scopes(val);
+    let val = slean_init::core_data::init::prelude::name_erase_macro_scopes(val);
     let parts = crate::data::data::name::get_num_parts(&val);
     if parts <= Nat::small(1) {
         return List::from_vec(vec![Syntax::ident(

@@ -853,7 +853,6 @@ fn name_to_string(n: &Name) -> String {
 /// x), v)))`: `Array.repr` of `(String × Value)` pairs (`Prod`'s `Format.bracket "(" … ")"`,
 /// `String.quote`, `Value.toFormat`), pretty-printed at the default width.
 fn assignment_repr(m: &mut CompilerM<'_>, assignment: &Assignment) -> Res<String> {
-    use lean_calls::init::data::format::basic as fmt;
     use lean_types::init::data::format::basic::{Format, FormatApi};
     let entries: Vec<(FVarId, Value)> = assignment.fold(Vec::new(), |mut acc, k, v| {
         acc.push((k.clone(), v.clone()));
@@ -876,15 +875,26 @@ fn assignment_repr(m: &mut CompilerM<'_>, assignment: &Assignment) -> Res<String
             let s = LString::new(&name_to_string(&name));
             let quoted = Format::text(slean_init::core_data::init::data::repr::string_quote(s));
             let pair = join(vec![quoted, entries::value_to_format(v)]);
-            items.push(fmt::bracket(LString::new("("), pair, LString::new(")")));
+            items.push(slean_init::core_data::init::data::format::basic::bracket(
+                LString::new("("),
+                pair,
+                LString::new(")"),
+            ));
         }
-        fmt::bracket_fill(LString::new("#["), join(items), LString::new("]"))
+        slean_init::core_data::init::data::format::basic::bracket_fill(
+            LString::new("#["),
+            join(items),
+            LString::new("]"),
+        )
     };
-    Ok(
-        fmt::pretty(f, &Nat::from_u64(120), Nat::from_u64(0), Nat::from_u64(0))
-            .as_str()
-            .to_string(),
+    Ok(slean_init::core_data::init::data::format::basic::pretty(
+        f,
+        &Nat::from_u64(120),
+        Nat::from_u64(0),
+        Nat::from_u64(0),
     )
+    .as_str()
+    .to_string())
 }
 
 /// `elimDead.go`.
@@ -1196,7 +1206,6 @@ pub mod entries {
 
     /// `Value.toFormat`.
     pub fn value_to_format(v: Value) -> Format {
-        use lean_calls::init::data::format::basic as fmt;
         match v.view() {
             ValueView::Bot => crate::compiler::closed!(Format, Format::text(LString::new("⊥"))),
             ValueView::Top => crate::compiler::closed!(Format, Format::text(LString::new("⊤"))),
@@ -1211,7 +1220,12 @@ pub mod entries {
                         .iter()
                         .map(|x| Format::append(space(), value_to_format(x.clone())))
                         .collect();
-                    fmt::paren(Format::append(name, fmt::join(List::from_vec(parts))))
+                    slean_init::core_data::init::data::format::basic::paren(Format::append(
+                        name,
+                        slean_init::core_data::init::data::format::basic::join(List::from_vec(
+                            parts,
+                        )),
+                    ))
                 }
             }
             ValueView::Choice { vs } => {
@@ -1224,7 +1238,7 @@ pub mod entries {
                         Format::append(Format::append(r, sep.clone()), x)
                     }),
                 };
-                fmt::paren(joined)
+                slean_init::core_data::init::data::format::basic::paren(joined)
             }
         }
     }

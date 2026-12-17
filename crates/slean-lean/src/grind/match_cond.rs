@@ -17,7 +17,6 @@ use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
-use lean_calls::init::meta::defs::append_index_after;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
@@ -180,9 +179,15 @@ pub fn collect_match_cond_lhss_and_abstract(
             let (lhs, alpha) = lhss[i].clone();
             if let Some(alpha) = alpha {
                 let t = infer_type(meta(g), alpha.clone())?;
-                let n_ty = append_index_after(TY.get().clone(), Nat::small(i));
+                let n_ty = slean_init::core_data::init::meta::defs::name_append_index_after(
+                    TY.get().clone(),
+                    Nat::small(i),
+                );
                 return with_local_decl_goal(g, n_ty, BinderInfo::Default, t, |g, ty| {
-                    let n_x = append_index_after(X.get().clone(), Nat::small(i));
+                    let n_x = slean_init::core_data::init::meta::defs::name_append_index_after(
+                        X.get().clone(),
+                        Nat::small(i),
+                    );
                     with_local_decl_goal(g, n_x, BinderInfo::Default, ty.clone(), |g, x| {
                         let (mut xs, mut tys, mut tysxs, mut args) = (xs, tys, tysxs, args);
                         xs.push(x.clone());
@@ -196,7 +201,10 @@ pub fn collect_match_cond_lhss_and_abstract(
                 });
             }
             let t = infer_type(meta(g), lhs.clone())?;
-            let n_x = append_index_after(X.get().clone(), Nat::small(i));
+            let n_x = slean_init::core_data::init::meta::defs::name_append_index_after(
+                X.get().clone(),
+                Nat::small(i),
+            );
             return with_local_decl_goal(g, n_x, BinderInfo::Default, t, |g, x| {
                 let (mut xs, mut tys, mut tysxs, mut args) = (xs, tys, tysxs, args);
                 xs.push(x.clone());

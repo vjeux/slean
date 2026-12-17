@@ -267,7 +267,7 @@ fn ir_parts(arts: &lean_types::lean::setup::ModuleArtifacts) -> Vec<FilePath> {
 pub fn regions_to_module_artifacts(
     regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>,
 ) -> LArray<lean_types::lean::setup::ModuleArtifacts> {
-    use lean_calls::init::system::file_path::{extension, with_extension};
+    use lean_calls::init::system::file_path::with_extension;
     use lean_types::lean::setup::ModuleArtifacts;
     let none = || LOption::<FilePath>::none();
     let empty = || {
@@ -288,7 +288,7 @@ pub fn regions_to_module_artifacts(
         std::collections::HashMap::new();
     for region in regions.iter() {
         let p = region.file_path().clone();
-        let ext = extension(p.clone());
+        let ext = slean_init::system::init::system::file_path::extension(p.clone());
         let ext = ext.get().map(|e| e.as_str().to_string());
         let (base, upd): (
             FilePath,
@@ -297,28 +297,39 @@ pub fn regions_to_module_artifacts(
             Some("server") => {
                 let q = p.clone();
                 (
-                    with_extension(p, &LString::new("")),
+                    slean_init::system::init::system::file_path::with_extension(
+                        p,
+                        &LString::new(""),
+                    ),
                     Box::new(move |a| a.with_olean_server_q(LOption::some(q))),
                 )
             }
             Some("private") => {
                 let q = p.clone();
                 (
-                    with_extension(p, &LString::new("")),
+                    slean_init::system::init::system::file_path::with_extension(
+                        p,
+                        &LString::new(""),
+                    ),
                     Box::new(move |a| a.with_olean_private_q(LOption::some(q))),
                 )
             }
             Some("ir") => {
                 let q = p.clone();
                 (
-                    with_extension(p, &LString::new("olean")),
+                    slean_init::system::init::system::file_path::with_extension(
+                        p,
+                        &LString::new("olean"),
+                    ),
                     Box::new(move |a| a.with_ir_q(LOption::some(q))),
                 )
             }
             Some("sig") => {
                 let q = p.clone();
-                let b =
-                    with_extension(with_extension(p, &LString::new("")), &LString::new("olean"));
+                let b = slean_init::system::init::system::file_path::with_extension(
+                    with_extension(p, &LString::new("")),
+                    &LString::new("olean"),
+                );
                 (b, Box::new(move |a| a.with_ir_sig_q(LOption::some(q))))
             }
             _ => {
@@ -874,7 +885,7 @@ pub fn run_frontend(
                 .iter()
                 .filter_map(|s| s.info_tree_q().get().cloned())
                 .collect();
-        let references = lean_calls::lean::server::references::find_module_refs(
+        let references = crate::server::server::references::find_module_refs(
             input_ctx.file_map().clone(),
             &LArray::from_vec(trees),
             false,

@@ -46,14 +46,13 @@ fn emit_trailing(out: &mut Code, info: &SourceInfo) {
 
 /// `isLitKind k`.
 fn is_lit_kind(k: &Name) -> bool {
-    use lean_calls::init::prelude as p;
     use lean_containers::name::quick_cmp;
     [
-        p::STR_LIT_KIND.get(),
-        p::NUM_LIT_KIND.get(),
-        p::CHAR_LIT_KIND.get(),
-        p::NAME_LIT_KIND.get(),
-        p::SCIENTIFIC_LIT_KIND.get(),
+        slean_init::lean_globals::init::prelude::STR_LIT_KIND.get(),
+        slean_init::lean_globals::init::prelude::NUM_LIT_KIND.get(),
+        slean_init::lean_globals::init::prelude::CHAR_LIT_KIND.get(),
+        slean_init::lean_globals::init::prelude::NAME_LIT_KIND.get(),
+        slean_init::lean_globals::init::prelude::SCIENTIFIC_LIT_KIND.get(),
     ]
     .iter()
     .any(|n| quick_cmp(n, k) == std::cmp::Ordering::Equal)

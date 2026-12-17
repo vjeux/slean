@@ -10,7 +10,7 @@ use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod};
 
 fn arg(stx: &Syntax, i: u64) -> Syntax {
-    get_arg(stx, &Nat::from_u64(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
 }
 
 fn name_beq(a: &Name, b: &Name) -> bool {
@@ -238,12 +238,15 @@ pub fn set_decl_name(stx: Syntax, name: Name) -> Syntax {
     use lean_calls::init::syntax::set_arg;
     let n = |i: u64| Nat::from_u64(i);
     if is_named_decl(stx.clone()) {
-        let s1 = get_arg(&stx, &n(1));
-        let id = set_decl_id_name(get_arg(&s1, &n(1)), name);
-        set_arg(stx, &n(1), set_arg(s1, &n(1), id))
+        let s1 = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &n(1));
+        let id = set_decl_id_name(
+            slean_init::core_data::init::prelude::syntax_get_arg(&s1, &n(1)),
+            name,
+        );
+        slean_init::core_data::init::syntax::syntax_set_arg(stx, &n(1), set_arg(s1, &n(1), id))
     } else if is_instance_decl(stx.clone()) {
-        let s1 = get_arg(&stx, &n(1));
-        let s13 = get_arg(&s1, &n(3));
+        let s1 = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &n(1));
+        let s13 = slean_init::core_data::init::prelude::syntax_get_arg(&s1, &n(3));
         if slean_init::core_data::init::meta::defs::syntax_is_none(&s13) {
             return assertion_panic(
                 "_private.Lean.Elab.Declaration.0.Lean.Elab.Command.setDeclName",
@@ -252,8 +255,15 @@ pub fn set_decl_name(stx: Syntax, name: Name) -> Syntax {
                 "assertion violation: !stx[1][3].isNone\n    ",
             );
         }
-        let id = set_decl_id_name(get_arg(&s13, &n(0)), name);
-        set_arg(stx, &n(1), set_arg(s1, &n(3), set_arg(s13, &n(0), id)))
+        let id = set_decl_id_name(
+            slean_init::core_data::init::prelude::syntax_get_arg(&s13, &n(0)),
+            name,
+        );
+        slean_init::core_data::init::syntax::syntax_set_arg(
+            stx,
+            &n(1),
+            set_arg(s1, &n(3), set_arg(s13, &n(0), id)),
+        )
     } else {
         stx
     }
@@ -267,8 +277,10 @@ pub fn elab_axiom(
     stx: Syntax,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
     use lean_types::ProdApi;
-    let decl_id = get_arg(&stx, &Nat::from_u64(1));
-    let sig = crate::elab::decl_util::expand_decl_sig(&get_arg(&stx, &Nat::from_u64(2)));
+    let decl_id = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(1));
+    let sig = crate::elab::decl_util::expand_decl_sig(
+        &slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(2)),
+    );
     let (binders, type_stx) = (sig.fst().clone(), sig.snd().clone());
     let ax = SharedAxiom {
         modifiers: lean_obj::Shared::new(modifiers),

@@ -10,7 +10,6 @@ use crate::server::server::rpc::basic::with_rpc_ref_mk;
 use crate::server::support;
 use crate::server::widget::interactive_code::pp_expr_tagged;
 use crate::server::widget::tagged_text::strip_tags;
-use lean_calls::init::prelude as prelude_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatView};
@@ -397,9 +396,11 @@ pub fn goal_to_interactive(
         let goal_fmt = pp_expr_tagged(m, goal_tp, default_delab())?;
         let user_name_q = match mvar_decl.user_name().view() {
             NameView::Anonymous => LOption::none(),
-            _ => LOption::some(support::name_to_string(&prelude_calls::erase_macro_scopes(
-                mvar_decl.user_name(),
-            ))),
+            _ => LOption::some(support::name_to_string(
+                &slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                    mvar_decl.user_name(),
+                ),
+            )),
         };
         let cci = support::save_command_context_info(m);
         let ctx = ContextInfo::mk(cci, LOption::none(), LArray::new());

@@ -534,7 +534,6 @@ pub fn mk_const_with_level_params(m: &mut MetaM<'_>, c: &Name) -> MetaResult<Exp
 mod calls {
     use crate::meta::basic::{MetaM, MetaOps};
     use crate::meta::imports::MetaResult;
-    use lean_calls::init::prelude as init_prelude;
     use lean_obj::{LArray, Value};
     use lean_types::init::prelude::Name;
     use lean_types::lean::data::persistent_array::{PersistentArrayNode, PersistentArrayNodeView};
@@ -610,16 +609,16 @@ mod calls {
 
     /// `n.eraseMacroScopes`.
     pub fn erase_macro_scopes(n: &Name) -> Name {
-        init_prelude::erase_macro_scopes(n)
+        slean_init::core_data::init::prelude::name_erase_macro_scopes(n)
     }
 
     /// `n.modifyBase f` (Init/Meta/Defs.lean): `f` on the name under its macro scopes.
     pub fn modify_base(n: &Name, f: impl Fn(&Name) -> Name) -> Name {
         use lean_types::init::prelude::MacroScopesViewApi;
-        if init_prelude::has_macro_scopes(n) {
-            let view = init_prelude::extract_macro_scopes(n.clone());
+        if slean_init::core_data::init::prelude::name_has_macro_scopes(n) {
+            let view = slean_init::core_data::init::prelude::extract_macro_scopes(n.clone());
             let base = f(view.name());
-            init_prelude::review(view.with_name(base))
+            slean_init::core_data::init::prelude::macro_scopes_view_review(view.with_name(base))
         } else {
             f(n)
         }
@@ -627,7 +626,7 @@ mod calls {
 
     /// `a ++ b` for names (`Name.append`, macro scopes included).
     pub fn name_append(a: &Name, b: &Name) -> Name {
-        init_prelude::name_append(a.clone(), b.clone())
+        slean_init::core_data::init::prelude::name_append(a.clone(), b.clone())
     }
 
     /// `MessageData.note msg`.

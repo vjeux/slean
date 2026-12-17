@@ -2,23 +2,20 @@
 //! 2.0): declaration signatures and universe-parameter order. `forallTelescopeCompatible`
 //! (`[MonadControlT MetaM m]`-generic, with a continuation) stays compiled.
 
-use lean_calls::init::data::to_string::name::to_string as name_to_string;
-use lean_calls::init::meta::defs::is_none;
-use lean_calls::init::prelude::get_arg;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::{Except, Name, Syntax};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 
 fn arg(stx: &Syntax, i: u64) -> Syntax {
-    get_arg(stx, &Nat::from_u64(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
 }
 
 /// `expandOptDeclSig stx`: the binders and the optional type.
 pub fn expand_opt_decl_sig(stx: &Syntax) -> Prod<Syntax, LOption<Syntax>> {
     let binders = arg(stx, 0);
     let opt_type = arg(stx, 1);
-    if is_none(&opt_type) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(&opt_type) {
         Prod::new(binders, LOption::none())
     } else {
         let type_spec = arg(&opt_type, 0);
@@ -50,7 +47,8 @@ pub fn sort_decl_level_params(
     {
         let s = format!(
             "unused universe parameter '{}'",
-            name_to_string(u.clone(), true).as_str()
+            slean_init::core_data::init::data::to_string::name::name_to_string(u.clone(), true)
+                .as_str()
         );
         return Except::error(LString::new(&s));
     }

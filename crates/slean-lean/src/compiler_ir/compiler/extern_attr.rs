@@ -32,22 +32,24 @@ pub fn syntax_to_extern_attr_data(
     m: &mut CoreM<'_>,
     stx: &Syntax,
 ) -> Result<ExternAttrData, Exception> {
-    use lean_calls::init::meta::defs::{is_none, is_str_lit_q};
-    use lean_calls::init::prelude::{get_arg, get_args, get_id};
-    let entries_stx = get_args(&get_arg(stx, &Nat::small(1)));
+    use lean_calls::init::prelude::get_arg;
+    let entries_stx =
+        slean_init::core_data::init::prelude::syntax_get_args(&get_arg(stx, &Nat::small(1)));
     if entries_stx.is_empty() {
         return Ok(ADHOC_ALL.get().clone());
     }
     let mut entries: Vec<ExternEntry> = Vec::with_capacity(entries_stx.len());
     for entry_stx in entries_stx.iter() {
-        let s0 = get_arg(entry_stx, &Nat::small(0));
-        let backend = if is_none(&s0) {
+        let s0 = slean_init::core_data::init::prelude::syntax_get_arg(entry_stx, &Nat::small(0));
+        let backend = if slean_init::core_data::init::meta::defs::syntax_is_none(&s0) {
             all_name()
         } else {
-            get_id(&get_arg(&s0, &Nat::small(0)))
+            slean_init::core_data::init::prelude::syntax_get_id(
+                &slean_init::core_data::init::prelude::syntax_get_arg(&s0, &Nat::small(0)),
+            )
         };
-        let s2 = get_arg(entry_stx, &Nat::small(2));
-        let str = match is_str_lit_q(&s2).get() {
+        let s2 = slean_init::core_data::init::prelude::syntax_get_arg(entry_stx, &Nat::small(2));
+        let str = match slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(&s2).get() {
             None => {
                 return crate::compiler_ir::throw_error_at(
                     m,
@@ -57,7 +59,9 @@ pub fn syntax_to_extern_attr_data(
             }
             Some(str) => str.clone(),
         };
-        if is_none(&get_arg(entry_stx, &Nat::small(1))) {
+        if slean_init::core_data::init::meta::defs::syntax_is_none(
+            &slean_init::core_data::init::prelude::syntax_get_arg(entry_stx, &Nat::small(1)),
+        ) {
             entries.push(ExternEntry::standard(backend, str));
         } else {
             entries.push(ExternEntry::inline(backend, str));

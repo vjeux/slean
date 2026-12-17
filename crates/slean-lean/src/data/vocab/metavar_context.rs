@@ -949,7 +949,9 @@ pub mod instantiate {
         mctx: MetavarContext,
         e: Expr,
     ) -> lean_types::Prod<Expr, MetavarContext> {
-        st::run_st(core_lam_0_pap(mctx.into_obj(), e.into_obj()).into_obj())
+        ::lean_obj::retype(slean_init::system::init::system::st::run_st(
+            core_lam_0_pap(mctx.into_obj(), e.into_obj()).into_obj(),
+        ))
     }
 
     /// `instantiateMVarsCore`'s `_lam_0`: the state and cache references, then

@@ -7,7 +7,6 @@
 use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps as _};
 use crate::meta::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::OptionApi as _;
@@ -225,7 +224,10 @@ fn log_realization_snapshot(m: &mut MetaM<'_>, snap: SnapshotTree) -> MetaResult
         let end_pos = crate::data::data::position::to_position(file_map, range.stop());
         snap = set_all_diag_ranges(&snap, &pos, &end_pos);
     }
-    let task = lc::language::basic::finished(lean_types::Option::none(), snap);
+    let task = ::lean_obj::retype(crate::elab::language::basic::finished(
+        lean_types::Option::none(),
+        ::lean_obj::retype(snap),
+    ));
     crate::env::core_m_ops::log_snapshot_task(m.inner_mut(), task)?;
     Ok(())
 }
@@ -493,11 +495,17 @@ fn with_isolated_streams<T>(
         )
         .finish()
     };
-    let b_in = io::mk_ref(buffer());
-    let b_out = io::mk_ref(buffer());
-    let old_in = io::set_stdin(io::of_buffer(b_in));
-    let old_out = io::set_stdout(io::of_buffer(b_out.clone()));
-    let old_err = isolate_stderr.then(|| io::set_stderr(io::of_buffer(b_out.clone())));
+    let b_in = slean_init::system::init::system::io::mk_ref(buffer());
+    let b_out = slean_init::system::init::system::io::mk_ref(buffer());
+    let old_in = io::set_stdin(slean_init::system::init::system::io::of_buffer(b_in));
+    let old_out = io::set_stdout(slean_init::system::init::system::io::of_buffer(
+        b_out.clone(),
+    ));
+    let old_err = isolate_stderr.then(|| {
+        io::set_stderr(slean_init::system::init::system::io::of_buffer(
+            b_out.clone(),
+        ))
+    });
     let r = x(m);
     if let Some(e) = old_err {
         io::set_stderr(e);

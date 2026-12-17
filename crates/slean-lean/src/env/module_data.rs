@@ -171,16 +171,16 @@ pub fn mk_module_data(
         constants,
         // v4.37: every olean part carries the same IR, so a module lists the exported level's
         // extra constants in each (the `.ir` part lists the rest).
-        lean_calls::lean::environment::get_ir_extra_const_names(
+        crate::compiler_ir::compiler::ir::compiler_m::get_ir_extra_const_names(
             env.clone(),
             if slean_version::TARGET.minor() >= 37 {
                 if header.is_module() {
-                    OLeanLevel::Exported as u8
+                    OLeanLevel::Exported
                 } else {
-                    OLeanLevel::Private as u8
+                    OLeanLevel::Private
                 }
             } else {
-                level as u8
+                lean_types::lean::environment::OLeanLevel::from_repr(level as u8)
             },
             false,
         ),
@@ -197,12 +197,12 @@ pub fn mk_ir_data(env: LeanEnvironment) -> ModuleData {
         header.imports().clone(),
         LArray::new(),
         LArray::new(),
-        lean_calls::lean::environment::get_ir_extra_const_names(
+        crate::compiler_ir::compiler::ir::compiler_m::get_ir_extra_const_names(
             env.clone(),
-            OLeanLevel::Private as u8,
+            OLeanLevel::Private,
             true,
         ),
-        lean_calls::lean::environment::export_ir_entries(env.clone()),
+        crate::compiler_ir::compiler::ir::compiler_m::export_ir_entries(env.clone()),
     )
 }
 
@@ -745,7 +745,7 @@ pub fn read_module_data_parts_of_mod(
     if let Some(parts) = crate::env::native_slean::read_store(&m, &m_file, false) {
         return parts;
     }
-    if !lean_calls::init::system::io::path_exists(&m_file) {
+    if !slean_init::system::init::system::io::path_exists(&m_file) {
         // spec 038 FR1: a module held in its own `.slean`, else in another directory's store.
         if let Some(parts) = crate::env::native_slean::read_own(&m, &m_file, false)
             .or_else(|| crate::env::native_slean::read_any_store(&m, &m_file, false))
@@ -772,7 +772,7 @@ fn read_parts_of_mod_summarized(m: Name) -> Result<(Parts, PartSummaries), IoErr
     if let Some(parts) = crate::env::native_slean::read_store(&m, &m_file, false) {
         return Ok((parts?, Vec::new()));
     }
-    if !lean_calls::init::system::io::path_exists(&m_file) {
+    if !slean_init::system::init::system::io::path_exists(&m_file) {
         return Ok((read_module_data_parts_of_mod(m)?, Vec::new()));
     }
     read_parts_summarized(&m_file)
@@ -880,10 +880,10 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
         return parts;
     }
     let ir_sig_file = crate::data::util::path::file_path_with_extension(&m_file, "ir.sig");
-    if !lean_calls::init::system::io::path_exists(&ir_sig_file) {
+    if !slean_init::system::init::system::io::path_exists(&ir_sig_file) {
         // spec 038 FR1: a module held in its own `.slean` (its `.olean` missing too), else in
         // another directory's store.
-        if !lean_calls::init::system::io::path_exists(&m_file)
+        if !slean_init::system::init::system::io::path_exists(&m_file)
             && let Some(parts) = crate::env::native_slean::read_own(&m, &m_file, true)
                 .or_else(|| crate::env::native_slean::read_any_store(&m, &m_file, true))
         {
@@ -901,7 +901,7 @@ pub(crate) fn user_error(msg: &str) -> IoError {
 }
 
 pub(crate) fn name_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_owned()
 }
@@ -2502,7 +2502,7 @@ fn finalize_loop(
         if descr.name() == &init_attr {
             // `[init]` attributes run once `regularInitAttr`'s entries are set, before later
             // (user-defined) extensions use the declarations they initialize
-            lean_calls::lean::environment::run_init_attrs(env.clone(), opts.clone())?;
+            crate::compiler_ir::compiler::init_attr::run_init_attrs(env.clone(), opts.clone())?;
         }
         env = crate::env::environment::ensure_extensions_array_size(env)?;
         if persistent_env_extensions().len() > prev_size
@@ -2548,7 +2548,9 @@ pub fn throw_already_imported(
     // `const2ModIdx[cname]!` (Std's `HashMap.get!`)
     let const_mod_idx = lean_calls::lean_std::data::hash_map::basic::get_bang(
         lean_calls::init::prelude::INST_B_EQ.get().clone(),
-        lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone(),
+        slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
+            .get()
+            .clone(),
         // `instInhabitedNat`: `⟨Nat.zero⟩`
         &lean_types::init::prelude::Inhabited::<Nat>::mk(Nat::small(0)),
         const2mod_idx,
@@ -2583,7 +2585,8 @@ pub fn throw_already_imported_v4_37(
     };
     let mod_name = name_at(mod_idx);
     let const_mod_name = name_at(prev_mod_idx);
-    let show = |n: Name| lean_calls::init::data::to_string::name::to_string(n, true);
+    let show =
+        |n: Name| slean_init::core_data::init::data::to_string::name::name_to_string(n, true);
     Err(user_error(&format!(
         "import {} failed, environment already contains '{}' from {}",
         show(mod_name).as_str(),

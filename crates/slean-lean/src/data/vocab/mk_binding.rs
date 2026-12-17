@@ -14,7 +14,6 @@ use super::local_context::{
 };
 use super::metavar_context::add_expr_mvar_decl;
 use crate::data::data::persistent_array as pa;
-use lean_calls::init::prelude::lean_add_macro_scope;
 use lean_containers::name::quick_cmp;
 use lean_containers::{PersistentHashMapExt, TreeSetExt};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -458,7 +457,11 @@ impl Mk<'_> {
     fn mk_fresh_binder_name(&mut self) -> Name {
         let fresh = self.st.next_macro_scope.clone();
         self.st.next_macro_scope = fresh.add(&nat(1));
-        lean_add_macro_scope(self.ctx.quot_context.clone(), X.get().clone(), fresh)
+        slean_init::core_data::init::prelude::add_macro_scope(
+            self.ctx.quot_context.clone(),
+            X.get().clone(),
+            fresh,
+        )
     }
     /// `withFreshCache x`: `x` with an empty cache, the outer one restored after it returns. On an
     /// exception Lean's state keeps the inner cache, which matters when it is the state's own.
@@ -1487,7 +1490,11 @@ pub mod helpers {
         let fresh = s.next_macro_scope().clone();
         let s = s.with_next_macro_scope(fresh.add(&nat(1)));
         EResult::ok(
-            lean_add_macro_scope(ctx.quot_context().clone(), n, fresh),
+            slean_init::core_data::init::prelude::add_macro_scope(
+                ctx.quot_context().clone(),
+                n,
+                fresh,
+            ),
             s,
         )
     }

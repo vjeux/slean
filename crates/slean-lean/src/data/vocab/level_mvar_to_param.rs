@@ -6,7 +6,6 @@ use super::expr::{get_app_args, get_app_fn, has_mvar, mk_app_n};
 use super::expr2::head_beta;
 use super::expr3::{update_forall_e_bang, update_lambda_e_bang, update_let_e_bang};
 use super::mk_binding::StructCache;
-use lean_calls::init::meta::defs::append_index_after;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
@@ -33,7 +32,10 @@ impl M<'_> {
     /// `mkParamName`: the first `prefix_i` (from `nextParamIdx`) not already used.
     fn mk_param_name(&mut self) -> Name {
         loop {
-            let n = append_index_after(self.prefix.clone(), self.next_param_idx.clone());
+            let n = slean_init::core_data::init::meta::defs::name_append_index_after(
+                self.prefix.clone(),
+                self.next_param_idx.clone(),
+            );
             self.next_param_idx = self.next_param_idx.add(&Nat::small(1));
             if self.already_used.apply1(n.clone().into_obj()).unbox() != Some(1) {
                 self.param_names.push(n.clone());

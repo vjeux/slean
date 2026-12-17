@@ -1866,7 +1866,7 @@ fn max_height(env: &LeanEnvironment, e: &Expr) -> u32 {
 // ----- AsyncContext and AsyncConsts (the asynchronous constants of an environment branch) -----
 
 fn name_str_of(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_owned()
 }
@@ -1877,7 +1877,7 @@ pub fn async_context_may_contain(
     n: &Name,
 ) -> bool {
     use lean_types::lean::environment::AsyncContextApi;
-    let erased = lean_calls::init::prelude::erase_macro_scopes(n);
+    let erased = slean_init::core_data::init::prelude::name_erase_macro_scopes(n);
     crate::data::data::name::is_prefix_of(ctx.decl_prefix(), &private_to_user_name(&erased))
 }
 /// `AsyncContext.descr ctx`.
@@ -2288,7 +2288,7 @@ fn with_async_ctx(
 /// `Environment.enterAsync declName env`: an asynchronous branch for `declName`'s user name.
 pub fn enter_async(decl_name: &Name, env: LeanEnvironment) -> LeanEnvironment {
     use lean_types::lean::environment::{AsyncContext, AsyncContextApi};
-    let erased = lean_calls::init::prelude::erase_macro_scopes(decl_name);
+    let erased = slean_init::core_data::init::prelude::name_erase_macro_scopes(decl_name);
     let ctx = AsyncContext::mk(private_to_user_name(&erased), realizing_stack(&env));
     with_async_ctx(env, Some(ctx))
 }
@@ -3076,7 +3076,10 @@ pub fn eval_const(
 ) -> StrExcept {
     use lean_types::init::prelude::{ExceptApi, ExceptView};
     if check_meta {
-        let r = lean_calls::lean::environment::eval_check_meta(env.clone(), const_name.clone());
+        let r = crate::compiler_ir::compiler::ir::meta::eval_check_meta(
+            env.clone(),
+            const_name.clone(),
+        );
         if let ExceptView::Error { a0 } = r.view() {
             return StrExcept::error(a0.clone());
         }
@@ -3085,7 +3088,7 @@ pub fn eval_const(
 }
 
 fn name_to_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_owned()
 }
@@ -3477,15 +3480,18 @@ pub fn add_const_async(
                 let msg = format!(
                     "{}{} to environment as it is restricted to the prefix {}",
                     M_CANNOT_ADD_DECL.get().as_str(),
-                    lean_calls::init::data::to_string::name::to_string(const_name.clone(), true)
-                        .as_str(),
-                    lean_calls::init::data::to_string::name::to_string(
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
+                        const_name.clone(),
+                        true
+                    )
+                    .as_str(),
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
                         ctx.decl_prefix().clone(),
                         true
                     )
                     .as_str(),
                 );
-                return Err(lean_calls::init::system::io_error::user_error(
+                return Err(slean_init::system::init::system::io_error::user_error(
                     lean_obj::LString::new(&msg),
                 ));
             }
@@ -3607,12 +3613,12 @@ pub fn add_const_async(
 // ----- AddConstAsyncResult commits (Lean source: src/Lean/Environment.lean) -----
 
 fn name_str(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }
 fn commit_error(msg: String) -> lean_types::init::system::io_error::Error {
-    lean_calls::init::system::io_error::user_error(lean_obj::LString::new(&msg))
+    slean_init::system::init::system::io_error::user_error(lean_obj::LString::new(&msg))
 }
 /// `toString` of a level-parameter list (`List.toString`): `[u, v]`.
 fn names_str(l: &List<Name>) -> String {
@@ -3625,9 +3631,9 @@ fn kind_repr(k: ConstantKind) -> String {
         lean_types::lean::environment::ConstantKind::from_repr(k as u8),
         &Nat::small(0),
     );
-    lean_calls::init::data::format::basic::pretty(
+    slean_init::core_data::init::data::format::basic::pretty(
         f,
-        lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+        slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
         Nat::small(0),
         Nat::small(0),
     )
@@ -3715,9 +3721,13 @@ pub fn commit_const(
             kind_repr(res_kind)
         )));
     }
-    let sig: ConstantVal = lean_calls::init::system::promise::result_bang(&sig_promise)
+    let sig: ConstantVal = ::lean_obj::retype(
+        slean_init::system::init::system::promise::result_bang(::lean_obj::retype_ref(
+            &sig_promise,
+        ))
         .get()
-        .clone();
+        .clone(),
+    );
     let lps = val.level_params();
     if !(lps.len() == sig.level_params().len()
         && lps
@@ -3809,11 +3819,13 @@ pub fn commit_check_env(
         env.clone().into_obj(),
         then.into_obj(),
     );
-    if !lean_calls::init::system::promise::is_resolved(res.const_promise()) {
+    if !slean_init::system::init::system::promise::is_resolved(::lean_obj::retype_ref(
+        res.const_promise(),
+    )) {
         commit_const(res.clone(), env.clone(), LOption::none(), LOption::none())?;
     }
-    lean_calls::init::system::io::base_io_chain_task(
-        env.checked().clone(),
+    slean_init::system::init::system::io::base_io_chain_task(
+        ::lean_obj::retype(env.checked().clone()),
         chain.into_obj(),
         Nat::small(0),
         true,
@@ -4056,7 +4068,7 @@ impl RealizeParts {
         }
         let prom: lean_types::init::system::promise::Promise<Obj> =
             lean_calls::init::system::promise::new();
-        let t = lean_calls::init::system::promise::result_bang(&prom);
+        let t = slean_init::system::init::system::promise::result_bang(&prom);
         entries.push(RealizeEntry {
             type_name: lean_obj::Shared::new(type_name.clone()),
             key: lean_obj::Shared::new(key.clone()),
@@ -4247,8 +4259,14 @@ pub fn realize_value(
                 return Err(ext_io_user_error(&format!(
                     "trying to realize `{}` value but `enableRealizationsForConst` must be called \
                      for {q}{}{q} first",
-                    lean_calls::init::data::to_string::name::to_string(type_name, true).as_str(),
-                    lean_calls::init::data::to_string::name::to_string(for_const, true).as_str()
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
+                        type_name, true
+                    )
+                    .as_str(),
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
+                        for_const, true
+                    )
+                    .as_str()
                 )));
             }
         }
@@ -4323,7 +4341,7 @@ pub fn realize_value(
         PersistentHashMap::<Obj, Obj>::from_obj(PersistentHashMap::<Name, Obj>::empty().into_obj())
     };
     let with_key = |m: Obj, m2: PersistentHashMap<Obj, Obj>| -> Obj {
-        let t = lean_calls::init::system::promise::result_bang(&prom);
+        let t = slean_init::system::init::system::promise::result_bang(&prom);
         let m2 = crate::data::data::persistent_hash_map::insert(
             inst_beq.clone(),
             inst_hashable.clone(),
@@ -5628,7 +5646,7 @@ pub fn kernel_is_def_eq_guarded(
 
 /// `toString n` of an extension's name, for the panic messages below.
 pub(crate) fn ext_name_string<S: Value>(ext: &EnvExtension<S>) -> String {
-    lean_calls::init::data::to_string::name::to_string(env_ext_name(ext), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(env_ext_name(ext), true)
         .as_str()
         .to_string()
 }
@@ -5735,7 +5753,10 @@ pub fn list_to_string_names(xs: lean_obj::Obj) -> lean_obj::LString {
         if i > 0 {
             s.push_str(", ");
         }
-        s.push_str(lean_calls::init::data::to_string::name::to_string(n.clone(), true).as_str());
+        s.push_str(
+            slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
+                .as_str(),
+        );
     }
     s.push(']');
     lean_obj::LString::new(&s)
@@ -5757,7 +5778,7 @@ pub fn display_stats(
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     use lean_types::lean::setup::ImportApi as _;
     let println = |s: String| {
-        lean_calls::init::system::io::stream_put_str_ln(
+        slean_init::system::init::system::io::stream_put_str_ln(
             lean_calls::init::system::io::get_stdout(),
             lean_obj::LString::new(&s),
         )
@@ -5784,8 +5805,11 @@ pub fn display_stats(
                 if i.is_exported() { "public " } else { "" },
                 if i.is_meta() { "meta " } else { "" },
                 if i.import_all() { "all " } else { "" },
-                lean_calls::init::data::to_string::name::to_string(i.module().clone(), true)
-                    .as_str()
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    i.module().clone(),
+                    true
+                )
+                .as_str()
             )
         })
         .collect();
@@ -5838,7 +5862,7 @@ pub fn display_stats(
         let name = Name::from_obj(field(descr, 1));
         println(format!(
             "extension '{}'",
-            lean_calls::init::data::to_string::name::to_string(name, true).as_str()
+            slean_init::core_data::init::data::to_string::name::name_to_string(name, true).as_str()
         ))?;
         // `.async _` read as `.sync`
         let mode = field(ext.as_obj(), 2);
@@ -5859,9 +5883,9 @@ pub fn display_stats(
         let fmt = Format::from_obj(fmt);
         if !matches!(fmt.view(), FormatView::Nil) {
             let nested = Format::nest(lean_obj::Int::from_i64(2), fmt);
-            let text = lean_calls::init::data::format::basic::pretty(
+            let text = slean_init::core_data::init::data::format::basic::pretty(
                 nested,
-                lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+                slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
                 Nat::small(0),
                 Nat::small(0),
             );
@@ -5880,20 +5904,24 @@ pub fn display_stats(
 /// kernel environment's `map₂`, each rendered as `repr` gives it (`Std.Format.pretty` at the default
 /// width), as the compiled code builds them.
 pub fn dbg_format_async_state(env: LeanEnvironment) -> lean_obj::LString {
-    use lean_calls::init::data::format::basic::{DEF_WIDTH, pretty};
     use lean_types::init::data::format::basic::Format;
     use lean_types::lean::environment::{
         AsyncContextApi as _, KernelEnvironmentApi as _, VisibilityMapApi as _,
     };
     let render = |f: Format| -> String {
-        pretty(f, DEF_WIDTH.get(), Nat::from_u64(0), Nat::from_u64(0))
-            .as_str()
-            .to_owned()
+        slean_init::core_data::init::data::format::basic::pretty(
+            f,
+            slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
+            Nat::from_u64(0),
+            Nat::from_u64(0),
+        )
+        .as_str()
+        .to_owned()
     };
     let names_repr = |names: Vec<Name>| -> String {
         let list = List::from_vec(names);
         render(Format::from_obj(list_repr_names(
-            lean_calls::init::meta::defs::NAME_INST_REPR
+            slean_init::lean_globals::init::meta::defs::NAME_INST_REPR
                 .get()
                 .clone()
                 .into_obj(),
@@ -5903,10 +5931,10 @@ pub fn dbg_format_async_state(env: LeanEnvironment) -> lean_obj::LString {
     // `repr (env.asyncCtx?.map (·.declPrefix))`: `Option.repr` at precedence 0.
     let prefix = match env.async_ctx_q().get() {
         None => "none".to_owned(),
-        Some(ctx) => render(lean_calls::init::data::repr::add_app_paren(
+        Some(ctx) => render(slean_init::core_data::init::data::repr::repr_add_app_paren(
             Format::append(
                 Format::text(lean_obj::LString::new("some ")),
-                lean_calls::init::meta::defs::repr_prec(
+                slean_init::core_data::init::meta::defs::name_repr_prec(
                     ctx.decl_prefix().clone(),
                     &Nat::from_u64(1024),
                 ),

@@ -74,9 +74,11 @@ pub fn determine_candidate_kind(
     stx: Syntax,
     parent: Syntax,
 ) -> KindControl {
-    use lean_calls::init::prelude as p;
     let c = |k: Option<CandidateKind>| kc(k, SearchControl::Continue);
-    let Some(tail_pos) = p::syntax_get_tail_pos_q(&stx, true).get().cloned() else {
+    let Some(tail_pos) = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&stx, true)
+        .get()
+        .cloned()
+    else {
         return kc(None, SearchControl::Continue);
     };
     if requested_pos.byte_idx() < tail_pos.byte_idx() {
@@ -95,20 +97,28 @@ pub fn determine_candidate_kind(
     if !is_manual_trigger && !is_retrigger && is_cursor_after_tail_pos_line {
         return kc(None, SearchControl::Continue);
     }
-    let arg = |s: &Syntax, i: usize| p::get_arg(s, &Nat::small(i));
+    let arg = |s: &Syntax, i: usize| {
+        slean_init::core_data::init::prelude::syntax_get_arg(s, &Nat::small(i))
+    };
     let term = |k: &str| crate::server::support::name(&["Lean", "Parser", "Term", k]);
     let ident = crate::server::support::name(&["ident"]);
-    let is_ident = |s: Syntax| p::is_of_kind(s, &ident);
+    let is_ident = |s: Syntax| slean_init::core_data::init::prelude::syntax_is_of_kind(s, &ident);
     // `($_ |>.$_:ident $_*)
     let pipe_proj = |s: &Syntax| {
-        p::is_of_kind(s.clone(), &term("pipeProj"))
+        slean_init::core_data::init::prelude::syntax_is_of_kind(s.clone(), &term("pipeProj"))
             && is_ident(arg(s, 2))
-            && p::matches_null(arg(s, 3), &Nat::small(0))
+            && slean_init::core_data::init::prelude::syntax_matches_null(arg(s, 3), &Nat::small(0))
     };
     // `($_.$_:ident)
-    let proj = |s: &Syntax| p::is_of_kind(s.clone(), &term("proj")) && is_ident(arg(s, 2));
+    let proj = |s: &Syntax| {
+        slean_init::core_data::init::prelude::syntax_is_of_kind(s.clone(), &term("proj"))
+            && is_ident(arg(s, 2))
+    };
     // `(.$_:ident)
-    let dot_ident = |s: &Syntax| p::is_of_kind(s.clone(), &term("dotIdent")) && is_ident(arg(s, 1));
+    let dot_ident = |s: &Syntax| {
+        slean_init::core_data::init::prelude::syntax_is_of_kind(s.clone(), &term("dotIdent"))
+            && is_ident(arg(s, 1))
+    };
     match stx.view() {
         SyntaxView::Ident { .. } => {
             // Not `f` of `_ |>.f`, `_.f` or `.f`: `f` has its own `TermInfo` there.
@@ -125,9 +135,13 @@ pub fn determine_candidate_kind(
             if *kind == term("app") {
                 return c(Some(CandidateKind::AppArg));
             }
-            if p::is_of_kind(stx.clone(), &crate::server::support::name(&["term_<|_"]))
-                || p::is_of_kind(stx.clone(), &crate::server::support::name(&["term_$__"]))
-                || pipe_proj(&stx)
+            if slean_init::core_data::init::prelude::syntax_is_of_kind(
+                stx.clone(),
+                &crate::server::support::name(&["term_<|_"]),
+            ) || slean_init::core_data::init::prelude::syntax_is_of_kind(
+                stx.clone(),
+                &crate::server::support::name(&["term_$__"]),
+            ) || pipe_proj(&stx)
             {
                 return c(Some(CandidateKind::PipeArg));
             }

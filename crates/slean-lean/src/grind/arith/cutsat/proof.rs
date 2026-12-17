@@ -329,16 +329,27 @@ fn mk_expr_decl(m: &mut PM<'_>, e: &lean_types::init::data::int::linear::Expr) -
 /// `mkRingPolyDecl p` / `mkRingExprDecl e` (private, `declare!`): one declaration per ring
 /// polynomial or expression, across epochs.
 fn mk_ring_decl(m: &mut PM<'_>, k: &lean_obj::Obj, poly: bool) -> Res<Expr> {
-    use lean_calls::init::grind::ring::comm_solver as cs;
     let inst = if poly {
         (
-            cs::INST_B_EQ_POLY.get().as_obj().clone(),
-            cs::INST_HASHABLE_POLY.get().as_obj().clone(),
+            slean_init::lean_globals::init::grind::ring::comm_solver::INST_B_EQ_POLY
+                .get()
+                .as_obj()
+                .clone(),
+            slean_init::lean_globals::init::grind::ring::comm_solver::INST_HASHABLE_POLY
+                .get()
+                .as_obj()
+                .clone(),
         )
     } else {
         (
-            cs::INST_B_EQ_EXPR.get().as_obj().clone(),
-            cs::INST_HASHABLE_EXPR.get().as_obj().clone(),
+            slean_init::lean_globals::init::grind::ring::comm_solver::INST_B_EQ_EXPR
+                .get()
+                .as_obj()
+                .clone(),
+            slean_init::lean_globals::init::grind::ring::comm_solver::INST_HASHABLE_EXPR
+                .get()
+                .as_obj()
+                .clone(),
         )
     };
     let found = m.inner_mut().with_state(|s| {

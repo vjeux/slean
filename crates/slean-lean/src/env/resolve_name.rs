@@ -5,8 +5,7 @@
 
 use crate::env::env_extension::{is_tagged, simple_state_ref};
 use crate::env::environment::{contains, contains_off_branch, contains_on_branch};
-use lean_calls::init::meta::defs::replace_prefix;
-use lean_calls::init::prelude::{extract_macro_scopes, name_append, review};
+use lean_calls::init::prelude::{extract_macro_scopes, review};
 
 use crate::data::data::name::{is_atomic, is_prefix_of};
 use lean_containers::SMapExt;
@@ -213,7 +212,7 @@ fn resolve_qualified_name(
     ns: &Name,
     id: &Name,
 ) -> Vec<Name> {
-    let resolved = name_append(ns.clone(), id.clone());
+    let resolved = slean_init::core_data::init::prelude::name_append(ns.clone(), id.clone());
     let atomic = is_atomic(id);
     let mut ids = aliases(env, &resolved, atomic);
     if !atomic || !is_protected(env, &resolved) {
@@ -248,7 +247,11 @@ fn resolve_exact(env: &LeanEnvironment, opts: &Options, id: &Name) -> Option<Nam
     if is_atomic(id) {
         return None;
     }
-    let resolved = replace_prefix(id.clone(), ROOT_NAMESPACE.get(), &Name::anonymous());
+    let resolved = slean_init::core_data::init::meta::defs::name_replace_prefix(
+        id.clone(),
+        ROOT_NAMESPACE.get(),
+        &Name::anonymous(),
+    );
     if contains_decl_or_reserved(env, &resolved) {
         Some(resolved)
     } else {
@@ -279,7 +282,11 @@ fn resolve_open_decls(
                 if opened == id {
                     resolved.insert(0, target.clone());
                 } else if is_prefix_of(opened, id) {
-                    let candidate = replace_prefix(id.clone(), opened, target);
+                    let candidate = slean_init::core_data::init::meta::defs::name_replace_prefix(
+                        id.clone(),
+                        opened,
+                        target,
+                    );
                     if contains(env.clone(), candidate.clone(), true) {
                         resolved.insert(0, candidate);
                     }
@@ -491,7 +498,7 @@ fn resolve_global_name_uncached(
     open_decls: List<OpenDecl>,
     id: Name,
 ) -> List<Prod<Name, List<LString>>> {
-    let view = extract_macro_scopes(id);
+    let view = slean_init::core_data::init::prelude::extract_macro_scopes(id);
     let cur = view.name().clone();
     resolve_global_name_loop(env, opts, ns, open_decls, &view, cur, Vec::new())
 }
@@ -514,7 +521,9 @@ fn resolve_global_name_loop(
             NameView::Str { pre, str } => (pre.clone(), str.clone()),
             _ => return List::nil(),
         };
-        let id = review(view.clone().with_name(cur.clone()));
+        let id = slean_init::core_data::init::prelude::macro_scopes_view_review(
+            view.clone().with_name(cur.clone()),
+        );
         let pair = |ids: Vec<Name>, projs: &Vec<LString>| {
             let ps = List::from_vec(projs.clone());
             List::from_vec(
@@ -560,14 +569,18 @@ fn using_scope(env: &LeanEnvironment, n: &Name, ns: &Name) -> Option<Name> {
     loop {
         match ns.view() {
             NameView::Str { pre, .. } => {
-                let c = name_append(ns.clone(), n.clone());
+                let c = slean_init::core_data::init::prelude::name_append(ns.clone(), n.clone());
                 if is_namespace(env, &c) {
                     return Some(c);
                 }
                 ns = pre.clone();
             }
             NameView::Anonymous => {
-                let n = replace_prefix(n.clone(), ROOT_NAMESPACE.get(), &Name::anonymous());
+                let n = slean_init::core_data::init::meta::defs::name_replace_prefix(
+                    n.clone(),
+                    ROOT_NAMESPACE.get(),
+                    &Name::anonymous(),
+                );
                 return is_namespace(env, &n).then_some(n);
             }
             // `unreachable!` on a numeric component (Lean/ResolveName.lean:230): its panic,
@@ -596,7 +609,7 @@ fn using_open_decls(env: &LeanEnvironment, n: &Name, decls: &List<OpenDecl>) -> 
         .iter()
         .filter_map(|d| match d.view() {
             OpenDeclView::Simple { ns, except } => {
-                let c = name_append(ns.clone(), n.clone());
+                let c = slean_init::core_data::init::prelude::name_append(ns.clone(), n.clone());
                 (is_namespace(env, &c) && !except.iter().any(|x| x == n)).then_some(c)
             }
             _ => None,
@@ -765,8 +778,12 @@ pub mod exports {
     ) -> lean_types::Option<LocalDecl> {
         let mut ns = ns;
         loop {
-            let name = name_append(ns.clone(), given.name().clone());
-            if review(given.clone().with_name(name)) == *full_decl_name {
+            let name =
+                slean_init::core_data::init::prelude::name_append(ns.clone(), given.name().clone());
+            if slean_init::core_data::init::prelude::macro_scopes_view_review(
+                given.clone().with_name(name),
+            ) == *full_decl_name
+            {
                 return lean_types::Option::from_option(Some(local_decl));
             }
             match ns.view() {
@@ -2675,14 +2692,16 @@ pub mod unresolve {
         lean_types::Option::<Obj>::cast_ref(o).get().is_some()
     }
     fn root_namespace_append(n: &Name) -> Name {
-        name_append(ROOT_NAMESPACE.get().clone(), n.clone())
+        slean_init::core_data::init::prelude::name_append(ROOT_NAMESPACE.get().clone(), n.clone())
     }
 
     /// `tryResolve view? n`: `n` with `view?`'s macro scopes, when it resolves to exactly `n₀`
     /// and passes `filter`.
     fn try_resolve_d(d: &D, n0: &Obj, filter: &Obj, view_q: &Obj, n: Name) -> Obj {
         let n2 = match lean_types::Option::<MacroScopesView>::cast_ref(view_q).get() {
-            Some(v) => review(v.clone().with_name(n)),
+            Some(v) => slean_init::core_data::init::prelude::macro_scopes_view_review(
+                v.clone().with_name(n),
+            ),
             None => n,
         };
         let x = d.resolve_global_name(n2.clone());
@@ -2818,7 +2837,7 @@ pub mod unresolve {
         allow_horiz: bool,
         filter: Obj,
     ) -> Obj {
-        let view = extract_macro_scopes(n0.clone());
+        let view = slean_init::core_data::init::prelude::extract_macro_scopes(n0.clone());
         let n1 = crate::core::private_name::private_to_user_name(view.name().clone());
         let view_q = lean_types::Option::<MacroScopesView>::from_option(Some(view)).into_obj();
         let n0 = n0.into_obj();

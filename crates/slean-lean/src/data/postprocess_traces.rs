@@ -401,7 +401,7 @@ pub fn contains_string(
     t: TraceTree,
 ) -> CoreResult<bool> {
     if let Some(c) = cls_q(&t).get() {
-        let s = lean_calls::init::data::to_string::name::to_string(c.clone(), true);
+        let s = slean_init::core_data::init::data::to_string::name::name_to_string(c.clone(), true);
         if s.as_str().contains(pat.as_str()) {
             return Ok(true);
         }
@@ -626,14 +626,17 @@ lean_obj::import! {
 /// scope and the declarations and open namespaces its site preresolves.
 fn postprocessor_syntax(m: &mut TermM<'_>, post: Syntax) -> Syntax {
     let core = m.inner().inner().ctx();
-    let info: SourceInfo = lean_calls::init::prelude::from_ref(core.r#ref(), false);
+    let info: SourceInfo =
+        slean_init::core_data::init::prelude::source_info_from_ref(core.r#ref(), false);
     let quot = core.to_cold().quot_context().clone();
     let scope = core.to_cold().curr_macro_scope().clone();
     let atom = |s: &str| Syntax::atom(info.clone(), lean_obj::LString::new(s));
     let ident = |raw: &str, val: Name, pre: Vec<Preresolved>| {
         Syntax::ident(
             info.clone(),
-            lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(raw)),
+            slean_init::core_data::init::prelude::string_to_raw_substring_prime(
+                lean_obj::LString::new(raw),
+            ),
             add_macro_scope(quot.clone(), val, scope.clone()),
             lean_types::List::from_vec(pre),
         )
@@ -697,7 +700,7 @@ fn internal_exception(
 /// `Exception.internal abortTermExceptionId`: what `throwAbortTerm` throws.
 fn abort_term() -> Exception {
     internal_exception(
-        lean_calls::lean::elab::exception::ABORT_TERM_EXCEPTION_ID
+        crate::lean_globals::lean::elab::exception::ABORT_TERM_EXCEPTION_ID
             .get()
             .clone(),
     )
@@ -720,10 +723,10 @@ pub fn eval_postprocessor(
     // `withoutModifyingEnv`: `withEnv (← getEnv).unlockAsync`, TermElabM's `setEnv` (MetaM's
     // `modifyEnv`) before and after.
     let saved = m.inner().inner().with_state(|s| s.env().clone());
-    let unlocked = lean_calls::lean::environment::unlock_async(saved.clone());
+    let unlocked = crate::env::environment::unlock_async(saved.clone());
     meta_set_env(m, unlocked);
     let r = (|| -> CoreResult<Obj> {
-        let e = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+        let e = crate::elab::term::term_elab_m::elab_term_ensuring_type(
             m,
             stx,
             lean_types::Option::some(ty.clone()),
@@ -731,9 +734,7 @@ pub fn eval_postprocessor(
             true,
             lean_types::Option::none(),
         )?;
-        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(
-            m, false,
-        )?;
+        crate::elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
         // `instantiateMVars e`
         let e = if crate::data::vocab::expr::has_mvar(&e) {
             use lean_types::lean::meta::basic::StateApi as _;
@@ -749,8 +750,8 @@ pub fn eval_postprocessor(
         if expr_has_synthetic_sorry(&e) {
             return Err(abort_term());
         }
-        let mvars = lean_calls::lean::meta::collect_m_vars::get_m_vars(m.inner_mut(), e.clone())?;
-        if lean_calls::lean::elab::term::term_elab_m::log_unassigned_using_error_infos(
+        let mvars = crate::meta::collect_mvars::exports::get_mvars(m.inner_mut(), e.clone())?;
+        if crate::elab::term::term_elab_m::log_unassigned_using_error_infos(
             m,
             &mvars,
             lean_types::Option::none(),
@@ -758,7 +759,13 @@ pub fn eval_postprocessor(
             return Err(abort_term());
         }
         // the cast is sound: `e` was elaborated at `TracePostprocessor`
-        lean_calls::lean::meta::eval::eval_expr::<Obj>(m.inner_mut(), ty, e, 1, true)
+        crate::meta::eval::exports::eval_expr(
+            m.inner_mut(),
+            ty,
+            e,
+            lean_types::lean::declaration::DefinitionSafety::from_repr(1),
+            true,
+        )
     })();
     meta_set_env(m, saved);
     r
@@ -769,14 +776,14 @@ pub fn eval_postprocessor(
 fn meta_set_env(m: &mut TermM<'_>, env: lean_types::lean::environment::LeanEnvironment) {
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::meta::basic::StateApi as _;
-    let core_cache = lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+    let core_cache = crate::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
         .get()
         .clone();
     m.inner_mut()
         .inner_mut()
         .state()
         .update(|s| s.with_env(env).with_cache(core_cache));
-    let meta_cache = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+    let meta_cache = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
         .get()
         .clone();
     m.inner_mut().state().update(|s| s.with_cache(meta_cache));
@@ -800,7 +807,7 @@ pub fn eval_postprocessor_top_level(
             .map_err(Value::into_obj)
         },
     );
-    let r = lean_calls::lean::elab::command::run_term_elab_m::<Obj>(m, f.into_obj());
+    let r = crate::elab::command::run_term_elab_m(m, f.into_obj());
     m.state().update(|s| s.with_trace_state(saved));
     r
 }
@@ -827,7 +834,7 @@ pub fn run_and_collect_messages(m: &mut CommandM<'_>, cmd: Syntax) -> CoreResult
         let mut from_tasks = empty();
         for t in tasks.iter() {
             let tree = t.task().get();
-            let inner = lean_calls::lean::language::basic::get_all(tree.clone())
+            let inner = crate::elab::language::basic::get_all(tree.clone())
                 .iter()
                 .fold(empty(), |acc, snap| {
                     crate::data::vocab::message::message_log_append(
@@ -879,7 +886,7 @@ pub fn elab_postprocess_traces(m: &mut CommandM<'_>, stx: Syntax) -> CoreResult<
     };
     let (Some(post), Some(cmd)) = (post, cmd) else {
         return Err(internal_exception(
-            lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
+            crate::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
                 .get()
                 .clone(),
         ));
@@ -890,7 +897,7 @@ pub fn elab_postprocess_traces(m: &mut CommandM<'_>, stx: Syntax) -> CoreResult<
     ) {
         Ok(p) => p,
         // CommandElabM's `catch` rethrows an interrupt.
-        Err(ex) if lean_calls::lean::exception::is_interrupt(&ex) => return Err(ex),
+        Err(ex) if crate::env::exception::is_interrupt(&ex) => return Err(ex),
         Err(ex) => {
             log_exception(m, ex)?;
             // `fun roots => return roots`

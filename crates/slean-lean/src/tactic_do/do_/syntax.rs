@@ -354,13 +354,15 @@ impl UnpackQuot {
 /// `stx[0]` is the quotation pattern's `(`: a `hygienicLParen` whose `hygieneInfo` is an
 /// anonymous identifier.
 fn is_hygienic_lparen(stx: &Syntax) -> bool {
-    use lean_calls::init::prelude::is_of_kind;
     let lp = arg(stx, 0);
-    if !is_of_kind(lp.clone(), UNPACK_HYGIENIC_LPAREN.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        lp.clone(),
+        UNPACK_HYGIENIC_LPAREN.get(),
+    ) {
         return false;
     }
     let hyg = arg(&lp, 1);
-    is_of_kind(hyg.clone(), UNPACK_HYGIENE_INFO.get())
+    slean_init::core_data::init::prelude::syntax_is_of_kind(hyg.clone(), UNPACK_HYGIENE_INFO.get())
         && slean_init::core_data::init::prelude::syntax_matches_ident(
             &arg(&hyg, 0),
             &lean_types::init::prelude::Name::anonymous(),
@@ -368,12 +370,11 @@ fn is_hygienic_lparen(stx: &Syntax) -> bool {
 }
 
 fn unpack_go(q: &UnpackQuot, stx: Syntax) -> Syntax {
-    use lean_calls::init::prelude::{get_args, is_of_kind, matches_null};
-    if is_of_kind(stx.clone(), UNPACK_SPRED.get()) {
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), UNPACK_SPRED.get()) {
         // `spred($P) => $P`
         return arg(&stx, 1);
     }
-    if is_of_kind(stx.clone(), UNPACK_PAREN.get()) {
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), UNPACK_PAREN.get()) {
         // `(($P)) => (($(← unpack P)))`
         if !is_hygienic_lparen(&stx) {
             return stx;
@@ -381,7 +382,7 @@ fn unpack_go(q: &UnpackQuot, stx: Syntax) -> Syntax {
         let p = unpack_go(q, arg(&stx, 1));
         return q.node(UNPACK_PAREN.get(), vec![q.lparen(), p, q.atom(")")]);
     }
-    if is_of_kind(stx.clone(), UNPACK_ITE.get()) {
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), UNPACK_ITE.get()) {
         // `(if $c then $t else $e) => (if $c then $(← unpack t) else $(← unpack e))`
         let c = arg(&stx, 1);
         let t = unpack_go(q, arg(&stx, 3));
@@ -391,15 +392,22 @@ fn unpack_go(q: &UnpackQuot, stx: Syntax) -> Syntax {
             vec![q.atom("if"), c, q.atom("then"), t, q.atom("else"), e],
         );
     }
-    if is_of_kind(stx.clone(), UNPACK_FUN.get()) {
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), UNPACK_FUN.get()) {
         // `(fun $xs* => $b) => (fun $xs* => $(← unpack b))`
         let b = arg(&stx, 1);
-        if !is_of_kind(b.clone(), UNPACK_BASIC_FUN.get())
-            || !matches_null(arg(&b, 1), &lean_obj::Nat::small(0))
-        {
+        if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+            b.clone(),
+            UNPACK_BASIC_FUN.get(),
+        ) || !slean_init::core_data::init::prelude::syntax_matches_null(
+            arg(&b, 1),
+            &lean_obj::Nat::small(0),
+        ) {
             return stx;
         }
-        let xs: Vec<Syntax> = get_args(&arg(&b, 0)).iter().cloned().collect();
+        let xs: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&arg(&b, 0))
+            .iter()
+            .cloned()
+            .collect();
         let body = unpack_go(q, arg(&b, 3));
         let basic = q.node(
             UNPACK_BASIC_FUN.get(),
@@ -412,13 +420,19 @@ fn unpack_go(q: &UnpackQuot, stx: Syntax) -> Syntax {
         );
         return q.node(UNPACK_FUN.get(), vec![q.atom("fun"), basic]);
     }
-    if is_of_kind(stx.clone(), UNPACK_TYPE_ASCRIPTION.get()) {
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        UNPACK_TYPE_ASCRIPTION.get(),
+    ) {
         // `(($P : $t)) => ``(($(← unpack P) : $t))`
         if !is_hygienic_lparen(&stx) {
             return stx;
         }
         let ty = arg(&stx, 3);
-        if !matches_null(ty.clone(), &lean_obj::Nat::small(1)) {
+        if !slean_init::core_data::init::prelude::syntax_matches_null(
+            ty.clone(),
+            &lean_obj::Nat::small(1),
+        ) {
             return stx;
         }
         let t = arg(&ty, 0);

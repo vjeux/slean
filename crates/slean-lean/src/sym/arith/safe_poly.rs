@@ -11,7 +11,6 @@ use crate::sym::arith::eval_num::check_exp;
 use crate::sym::arith::poly::{poly_degree, poly_num_terms};
 use crate::sym::pattern::with_inc_rec_depth_sym;
 use crate::sym::sym_m::report_issue_if_verbose;
-use lean_calls::init::grind::ring::comm_solver as cs;
 use lean_obj::{Int, Nat};
 use lean_types::Option as LOption;
 use lean_types::init::grind::ring::comm_solver::{
@@ -76,26 +75,34 @@ fn check_budget(s: &mut SymM<'_>, cfg: &PolyConfig, p: &Poly) -> PolyRes<()> {
 /// `addConst p k`.
 pub fn add_const(cfg: &PolyConfig, p: Poly, k: &Int) -> Poly {
     match cfg.char_q().get() {
-        Some(c) => cs::add_const_c(p, k, c.clone()),
-        None => cs::add_const(p, k),
+        Some(c) => {
+            slean_init::tactics::init::grind::ring::comm_solver::add_const_c(p, k, c.clone())
+        }
+        None => slean_init::tactics::init::grind::ring::comm_solver::add_const(p, k),
     }
 }
 
 /// `mulConst k p`.
 pub fn mul_const(cfg: &PolyConfig, k: &Int, p: Poly) -> Poly {
     match cfg.char_q().get() {
-        Some(c) => cs::mul_const_c(k, p, c.clone()),
-        None => cs::mul_const(k, p),
+        Some(c) => {
+            slean_init::tactics::init::grind::ring::comm_solver::mul_const_c(k, p, c.clone())
+        }
+        None => slean_init::tactics::init::grind::ring::comm_solver::mul_const(k, p),
     }
 }
 
 /// `mulMon k m p`.
 pub fn mul_mon(cfg: &PolyConfig, k: &Int, m: Mon, p: Poly) -> Poly {
     match (cfg.commutative(), cfg.char_q().get()) {
-        (true, None) => cs::mul_mon(k, m, p),
-        (true, Some(c)) => cs::mul_mon_c(k, m, p, c.clone()),
-        (false, None) => cs::mul_mon_nc(k, m, p),
-        (false, Some(c)) => cs::mul_mon_c_nc(k, m, p, c.clone()),
+        (true, None) => slean_init::tactics::init::grind::ring::comm_solver::mul_mon(k, m, p),
+        (true, Some(c)) => {
+            slean_init::tactics::init::grind::ring::comm_solver::mul_mon_c(k, m, p, c.clone())
+        }
+        (false, None) => slean_init::tactics::init::grind::ring::comm_solver::mul_mon_nc(k, m, p),
+        (false, Some(c)) => {
+            slean_init::tactics::init::grind::ring::comm_solver::mul_mon_c_nc(k, m, p, c.clone())
+        }
     }
 }
 
@@ -118,7 +125,7 @@ fn combine_core(s: &mut SymM<'_>, cfg: &PolyConfig, p1: &Poly, p2: &Poly) -> Res
                 v: m2,
                 p: q2,
             },
-        ) => match cs::grevlex(m1, m2) {
+        ) => match slean_init::tactics::init::grind::ring::comm_solver::grevlex(m1, m2) {
             1 => {
                 let k = apply_char(cfg, k1.add(k2));
                 if k == Int::from_i64(0) {
@@ -218,10 +225,12 @@ fn mk_pow_var(s: &mut SymM<'_>, cfg: &PolyConfig, x: &Nat, k: &Nat) -> PolyRes<P
         report_issue_if_verbose(s, msg)?;
         return Ok(None);
     }
-    Ok(Some(cs::of_mon(Mon::mult(
-        Power::mk(x.clone(), k.clone()),
-        Mon::unit(),
-    ))))
+    Ok(Some(
+        slean_init::tactics::init::grind::ring::comm_solver::of_mon(Mon::mult(
+            Power::mk(x.clone(), k.clone()),
+            Mon::unit(),
+        )),
+    ))
 }
 
 /// `n ^ k` on integers.
@@ -292,7 +301,9 @@ fn to_poly_ring(s: &mut SymM<'_>, cfg: &PolyConfig, e: &RingExpr) -> PolyRes<Pol
             Ok(Some(Poly::num(apply_char(cfg, n.clone()))))
         }
         ExprView::NatCast { k: n } => Ok(Some(Poly::num(apply_char(cfg, Int::of_nat(&n.clone()))))),
-        ExprView::Var { i: x } => Ok(Some(cs::poly_of_var(x.clone()))),
+        ExprView::Var { i: x } => Ok(Some(
+            slean_init::tactics::init::grind::ring::comm_solver::poly_of_var(x.clone()),
+        )),
         ExprView::Add { a, b } => {
             let pa = tryp!(to_poly_ring(s, cfg, a));
             let pb = tryp!(to_poly_ring(s, cfg, b));
@@ -338,7 +349,9 @@ fn to_poly_semiring(s: &mut SymM<'_>, cfg: &PolyConfig, e: &RingExpr) -> PolyRes
     match e.view() {
         ExprView::Num { k: n } => Ok(Some(Poly::num(Int::of_nat(&n.nat_abs())))),
         ExprView::NatCast { k: n } => Ok(Some(Poly::num(Int::of_nat(&n.clone())))),
-        ExprView::Var { i: x } => Ok(Some(cs::poly_of_var(x.clone()))),
+        ExprView::Var { i: x } => Ok(Some(
+            slean_init::tactics::init::grind::ring::comm_solver::poly_of_var(x.clone()),
+        )),
         ExprView::Add { a, b } => {
             let pa = tryp!(to_poly_semiring(s, cfg, a));
             let pb = tryp!(to_poly_semiring(s, cfg, b));

@@ -449,30 +449,29 @@ pub fn mk_calc_first_step_view(
     m: &mut TermM<'_>,
     step0: lean_types::init::prelude::TSyntax,
 ) -> Result<CalcStepView> {
-    use lean_calls::init::prelude::{get_arg, is_of_kind, matches_null, node1, node3};
     use lean_types::init::prelude::SyntaxApi;
     use lean_types::lean::core_m::ContextApi as _;
     let stx = Syntax::from_obj(step0.into_obj());
     let tsyn = |s: Syntax| lean_types::init::prelude::TSyntax::from_obj(s.into_obj());
-    if !is_of_kind(
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
         &crate::elab::options::name_of(&["Lean", "calcFirstStep"]),
     ) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    let term = get_arg(&stx, &Nat::from_u64(0));
-    let rest = get_arg(&stx, &Nat::from_u64(1));
-    if matches_null(rest.clone(), &Nat::from_u64(0)) {
+    let term = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(0));
+    let rest = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(1));
+    if slean_init::core_data::init::prelude::syntax_matches_null(rest.clone(), &Nat::from_u64(0)) {
         // `withRef step0`: `$term = _` and ``(rfl)``.
         let old = m.inner().inner().ctx().r#ref().clone();
         let r#ref = slean_init::core_data::init::prelude::replace_ref(&stx, &old);
         let info = slean_init::core_data::init::prelude::source_info_from_ref(&r#ref, false);
-        let hole = node1(
+        let hole = slean_init::core_data::init::prelude::syntax_node1(
             info.clone(),
             crate::elab::options::name_of(&["Lean", "Parser", "Term", "hole"]),
             Syntax::atom(info.clone(), LString::new("_")),
         );
-        let eq = node3(
+        let eq = slean_init::core_data::init::prelude::syntax_node3(
             info.clone(),
             crate::elab::options::name_of(&["term_=_"]),
             term,
@@ -482,8 +481,8 @@ pub fn mk_calc_first_step_view(
         let rfl = crate::elab::term::term_elab_m::quoted_ident(m, info, &["rfl"], true);
         return Ok(CalcStepView::mk(stx, tsyn(eq), tsyn(rfl)));
     }
-    if matches_null(rest.clone(), &Nat::from_u64(2)) {
-        let proof = get_arg(&rest, &Nat::from_u64(1));
+    if slean_init::core_data::init::prelude::syntax_matches_null(rest.clone(), &Nat::from_u64(2)) {
+        let proof = slean_init::core_data::init::prelude::syntax_get_arg(&rest, &Nat::from_u64(1));
         return Ok(CalcStepView::mk(stx, tsyn(term), tsyn(proof)));
     }
     Err(crate::elab::exception::unsupported_syntax_exception())
@@ -494,33 +493,34 @@ pub fn mk_calc_step_views(
     m: &mut TermM<'_>,
     steps: lean_types::init::prelude::TSyntax,
 ) -> Result<LArray<CalcStepView>> {
-    use lean_calls::init::prelude::{get_arg, get_args, is_of_kind};
+    use lean_calls::init::prelude::get_arg;
     let stx = Syntax::from_obj(steps.into_obj());
     let tsyn = |s: Syntax| lean_types::init::prelude::TSyntax::from_obj(s.into_obj());
-    if !is_of_kind(
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
         &crate::elab::options::name_of(&["Lean", "calcSteps"]),
     ) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    let step0 = get_arg(&stx, &Nat::from_u64(0));
-    if !is_of_kind(
+    let step0 = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(0));
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
         step0.clone(),
         &crate::elab::options::name_of(&["Lean", "calcFirstStep"]),
     ) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    let rest = get_args(&get_arg(&stx, &Nat::from_u64(1)));
+    let rest =
+        slean_init::core_data::init::prelude::syntax_get_args(&get_arg(&stx, &Nat::from_u64(1)));
     let mut views = vec![mk_calc_first_step_view(m, tsyn(step0))?];
     for step in rest.iter() {
-        if !is_of_kind(
+        if !slean_init::core_data::init::prelude::syntax_is_of_kind(
             step.clone(),
             &crate::elab::options::name_of(&["Lean", "calcStep"]),
         ) {
             return Err(crate::elab::exception::unsupported_syntax_exception());
         }
-        let term = get_arg(step, &Nat::from_u64(0));
-        let proof = get_arg(step, &Nat::from_u64(2));
+        let term = slean_init::core_data::init::prelude::syntax_get_arg(step, &Nat::from_u64(0));
+        let proof = slean_init::core_data::init::prelude::syntax_get_arg(step, &Nat::from_u64(2));
         views.push(CalcStepView::mk(step.clone(), tsyn(term), tsyn(proof)));
     }
     Ok(LArray::from_vec(views))
@@ -559,7 +559,6 @@ fn annotate_first_hole_go(
     t: Syntax,
     annotate: &mut bool,
 ) -> Result<Syntax> {
-    use lean_calls::init::prelude::{node1, node2, node5};
     use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxApi, SyntaxView};
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     if !*annotate {
@@ -604,19 +603,27 @@ fn annotate_first_hole_go(
         hyg_name,
         pre,
     );
-    let lparen = node2(
+    let lparen = slean_init::core_data::init::prelude::syntax_node2(
         info.clone(),
         name_of(&["Lean", "Parser", "Term", "hygienicLParen"]),
         atom("("),
-        node1(info.clone(), name_of(&["hygieneInfo"]), hyg),
+        slean_init::core_data::init::prelude::syntax_node1(
+            info.clone(),
+            name_of(&["hygieneInfo"]),
+            hyg,
+        ),
     );
-    Ok(node5(
+    Ok(slean_init::core_data::init::prelude::syntax_node5(
         info.clone(),
         name_of(&["Lean", "Parser", "Term", "typeAscription"]),
         lparen,
         t,
         atom(":"),
-        node1(info.clone(), name_of(&["null"]), ty_stx),
+        slean_init::core_data::init::prelude::syntax_node1(
+            info.clone(),
+            name_of(&["null"]),
+            ty_stx,
+        ),
         atom(")"),
     ))
 }

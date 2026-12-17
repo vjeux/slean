@@ -626,7 +626,7 @@ pub fn suggest_tactic_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
     let as_string = crate::parser::safe::doc_syntax::entries::get_verso_code(&code);
     let as_name = slean_init::core_data::init::meta::defs::string_to_name(as_string.clone());
     let all = ds::lift(m, |t| {
-        lean_calls::lean::elab::tactic::doc::all_tactic_docs(t.inner_mut(), true)
+        crate::tactic::elab::tactic::doc::exports::all_tactic_docs(t.inner_mut(), true)
     })?;
     let found = all
         .iter()
@@ -2176,7 +2176,7 @@ pub fn tactic(m: &mut DocM<'_>, checked: u8, xs: Obj) -> R<Inl> {
         let as_string = code.clone();
         let as_name = slean_init::core_data::init::meta::defs::string_to_name(as_string.clone());
         let all = ds::lift(m, |t| {
-            lean_calls::lean::elab::tactic::doc::all_tactic_docs(t.inner_mut(), true)
+            crate::tactic::elab::tactic::doc::exports::all_tactic_docs(t.inner_mut(), true)
         })?;
         let found: Vec<TacticDoc> = all
             .iter()
@@ -3782,7 +3782,7 @@ fn cmd_log_info(
 /// empty buffer and stdout (and stderr, when isolated) a buffer, whose contents (`String.fromUTF8!`)
 /// are returned with `x`'s result; the previous streams restored, innermost first.
 fn with_isolated_streams<T>(isolate_stderr: bool, x: impl FnOnce() -> T) -> (LString, T) {
-    use lean_calls::init::system::io::{mk_ref, of_buffer, set_stderr, set_stdin, set_stdout};
+    use lean_calls::init::system::io::{set_stderr, set_stdin, set_stdout};
     use lean_types::init::system::io::{Buffer, BufferApi as _};
     let empty = || {
         Buffer::mk(
@@ -3792,11 +3792,17 @@ fn with_isolated_streams<T>(isolate_stderr: bool, x: impl FnOnce() -> T) -> (LSt
             lean_obj::Nat::small(0),
         )
     };
-    let b_in = mk_ref(empty());
-    let b_out = mk_ref(empty());
-    let prev_in = set_stdin(of_buffer(b_in));
-    let prev_out = set_stdout(of_buffer(b_out.clone()));
-    let prev_err = isolate_stderr.then(|| set_stderr(of_buffer(b_out.clone())));
+    let b_in = slean_init::system::init::system::io::mk_ref(::lean_obj::retype(empty()));
+    let b_out = slean_init::system::init::system::io::mk_ref(::lean_obj::retype(empty()));
+    let prev_in = set_stdin(slean_init::system::init::system::io::of_buffer(b_in));
+    let prev_out = set_stdout(slean_init::system::init::system::io::of_buffer(
+        b_out.clone(),
+    ));
+    let prev_err = isolate_stderr.then(|| {
+        set_stderr(slean_init::system::init::system::io::of_buffer(
+            b_out.clone(),
+        ))
+    });
     let r = x();
     if let Some(p) = prev_err {
         set_stderr(p);

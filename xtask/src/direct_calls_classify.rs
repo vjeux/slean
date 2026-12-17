@@ -716,7 +716,8 @@ mod tests {
             [
                 "lean::meta::infer_type",
                 "lean::meta::basic::whnf",
-                "lean::parser::types::MAX_PREC"
+                "lean::parser::types::MAX_PREC",
+                "init::prelude::h"
             ]
         );
     }

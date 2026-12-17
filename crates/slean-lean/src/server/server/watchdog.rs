@@ -235,12 +235,12 @@ pub fn request_data_mutex_get_request_queue(
 
 /// `Lean.Server.Watchdog.FileWorker.stdin fw`: `FS.Stream.ofHandle fw.proc.stdin`.
 pub fn file_worker_stdin(fw: FileWorker) -> Stream {
-    io_calls::of_handle(fw.proc().stdin().clone())
+    slean_init::system::init::system::io::of_handle(fw.proc().stdin().clone())
 }
 
 /// `Lean.Server.Watchdog.FileWorker.stdout fw`.
 pub fn file_worker_stdout(fw: FileWorker) -> Stream {
-    io_calls::of_handle(fw.proc().stdout().clone())
+    slean_init::system::init::system::io::of_handle(fw.proc().stdout().clone())
 }
 
 /// `Lean.Server.Watchdog.FileWorker.waitForProc fw` (IO): the worker's exit code, waited for once.
@@ -1284,7 +1284,9 @@ pub fn forward_messages_loop(fw: FileWorker, ctx: &ServerContext) -> Result<Work
             v
         }) {
             let task = entry.view().0;
-            if io_calls::has_finished(&lean_types::Task::<Obj>::from_obj(task.clone().into_obj())) {
+            if slean_init::system::init::system::io::has_finished(
+                &lean_types::Task::<Obj>::from_obj(task.clone().into_obj()),
+            ) {
                 continue;
             }
             pending = pending.insert(cmp_id, id, entry);
@@ -2672,16 +2674,21 @@ pub fn main_loop(
 /// `Lean.Server.Watchdog.findWorkerPath` (IO): this executable, `$LEAN_SYSROOT/bin/lean` or
 /// `$LEAN_WORKER_PATH`.
 pub fn find_worker_path() -> Result<lean_types::init::system::file_path::FilePath, IoError> {
-    use lean_calls::init::system::file_path as fp_calls;
     use lean_types::init::system::file_path::FilePath;
     let mut worker_path = io_calls::app_path()?;
     if let Some(path) = io_calls::get_env(&LString::new("LEAN_SYSROOT")).get() {
-        let p = fp_calls::join(
+        let p = slean_init::system::init::system::file_path::join(
             FilePath::mk(path.clone()),
             FilePath::mk(LString::new("bin")),
         );
-        let p = fp_calls::join(p, FilePath::mk(LString::new("lean")));
-        worker_path = fp_calls::add_extension(p, fp_calls::EXE_EXTENSION.get());
+        let p = slean_init::system::init::system::file_path::join(
+            p,
+            FilePath::mk(LString::new("lean")),
+        );
+        worker_path = slean_init::system::init::system::file_path::add_extension(
+            p,
+            slean_init::lean_globals::init::system::file_path::EXE_EXTENSION.get(),
+        );
     }
     if let Some(path) = io_calls::get_env(&LString::new("LEAN_WORKER_PATH")).get() {
         worker_path = FilePath::mk(path.clone());
@@ -3427,8 +3434,11 @@ pub fn watchdog_main(args: lean_types::List<LString>) -> Result<u32, IoError> {
         Ok(_) => io_calls::force_exit::<lean_types::Boxed<u32>>(0).map(|b| b.get()),
         Err(err) => {
             let s = lean_calls::init::system::io_error::to_string(err);
-            io_calls::stream_put_str_ln(e, LString::new(&format!("Watchdog error: {}", s.as_str())))
-                .and_then(|_| io_calls::force_exit::<lean_types::Boxed<u32>>(1).map(|b| b.get()))
+            slean_init::system::init::system::io::stream_put_str_ln(
+                e,
+                LString::new(&format!("Watchdog error: {}", s.as_str())),
+            )
+            .and_then(|_| io_calls::force_exit::<lean_types::Boxed<u32>>(1).map(|b| b.get()))
         }
     };
     // `finally`
@@ -4142,8 +4152,16 @@ pub mod hashed {
             ModuleImport::cast_ref(&a[0]).module().clone().into_obj()
         });
         let grouped = slean_init::core_data::lean_std::data::hash_map::basic::array_group_by_key(
-            ::lean_obj::retype(lean_calls::init::prelude::INST_B_EQ.get().clone()),
-            ::lean_obj::retype(lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone()),
+            ::lean_obj::retype(
+                slean_init::lean_globals::init::prelude::INST_B_EQ
+                    .get()
+                    .clone(),
+            ),
+            ::lean_obj::retype(
+                slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
+                    .get()
+                    .clone(),
+            ),
             key.into_obj(),
             ::lean_obj::retype(direct),
         );
@@ -4213,7 +4231,7 @@ pub mod hashed {
                 .then_with(|| a.character().cmp(b.character()))
         };
         let ops = StrKeyOps {
-            hash: lean_calls::init::prelude::INST_HASHABLE_STRING
+            hash: slean_init::lean_globals::init::prelude::INST_HASHABLE_STRING
                 .get()
                 .clone()
                 .into_obj(),

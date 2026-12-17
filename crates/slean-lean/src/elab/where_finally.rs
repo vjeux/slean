@@ -17,7 +17,8 @@ pub fn none() -> WhereFinallyView {
 
 /// `WhereFinallyView.isNone o := o.ref.isMissing && o.tactic.raw.isMissing`
 pub fn is_none(o: &WhereFinallyView) -> bool {
-    is_missing(o.r#ref()) && is_missing(o.tactic().raw())
+    slean_init::core_data::init::prelude::syntax_is_missing(o.r#ref())
+        && is_missing(o.tactic().raw())
 }
 
 fn arg(stx: &Syntax, i: usize) -> Syntax {
@@ -48,11 +49,11 @@ pub fn mk_where_finally_view(
     let stx = Syntax::from_obj(stx.into_obj());
     let to_pure = monad.to_applicative().to_pure().pure().clone();
     let where_finally = arg(&arg(&stx, 2), 0);
-    if is_missing(&where_finally) {
+    if slean_init::core_data::init::prelude::syntax_is_missing(&where_finally) {
         let view = WhereFinallyView::mk(stx, TSyntax::mk(Syntax::missing()));
         return Closure::from_obj(to_pure).apply(vec![Obj::boxed(0), view.into_obj()]);
     }
-    if is_missing(&arg(&arg(&where_finally, 2), 0)) {
+    if slean_init::core_data::init::prelude::syntax_is_missing(&arg(&arg(&where_finally, 2), 0)) {
         return pure_view(&to_pure, &where_finally);
     }
     let to_bind = monad.to_bind().bind().clone();

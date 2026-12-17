@@ -17,7 +17,7 @@ use lean_types::{List, ListApi, Option as LOption, OptionApi};
 type CommandResult<T> = Result<T, Exception>;
 
 fn arg(stx: &Syntax, i: u64) -> Syntax {
-    get_arg(stx, &Nat::from_u64(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
 }
 
 static NAMESPACE: LeanLazy<Name> =
@@ -350,7 +350,7 @@ pub fn elab_end(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), COMMAND_END.get()) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    let a1 = get_arg(&stx, &n(1));
+    let a1 = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &n(1));
     let (header_q, dangling_dot, end_size) =
         if slean_init::core_data::init::meta::defs::syntax_is_none(&a1) {
             (None, false, n(1))
@@ -358,8 +358,8 @@ pub fn elab_end(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
             if !slean_init::core_data::init::prelude::syntax_matches_null(a1.clone(), &n(2)) {
                 return Err(crate::elab::exception::unsupported_syntax_exception());
             }
-            let ident = get_arg(&a1, &n(0));
-            let t = get_arg(&a1, &n(1));
+            let ident = slean_init::core_data::init::prelude::syntax_get_arg(&a1, &n(0));
+            let t = slean_init::core_data::init::prelude::syntax_get_arg(&a1, &n(1));
             let has_dot = if slean_init::core_data::init::meta::defs::syntax_is_none(&t) {
                 false
             } else {
@@ -470,7 +470,7 @@ pub fn elab_open(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), COMMAND_OPEN.get()) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    let decl = get_arg(&stx, &Nat::from_u64(1));
+    let decl = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(1));
     let open_decls = crate::elab::open::elab_open_decl(m, &decl)?;
     modify_scope_r(m, move |scope| scope.with_open_decls(open_decls));
     Ok(())
@@ -487,8 +487,8 @@ pub fn elab_open(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
 )]
 pub fn elab_set_option(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     let (a1, a3) = (
-        get_arg(stx, &Nat::from_u64(1)),
-        get_arg(stx, &Nat::from_u64(3)),
+        slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(1)),
+        slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(3)),
     );
     let (options, decl) = crate::elab::set_option::elab_set_option(m, &a1, &a3)?;
     let id = slean_init::core_data::init::prelude::name_erase_macro_scopes(
@@ -570,8 +570,9 @@ pub fn has_no_error_messages(m: &mut CommandM<'_>) -> CommandResult<bool> {
     lean_src = "Lean/Elab/BuiltinCommand.lean:120"
 )]
 pub fn elab_end_local_scope(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
-    let depth =
-        slean_init::core_data::init::meta::defs::syntax_to_nat(&get_arg(stx, &Nat::from_u64(1)));
+    let depth = slean_init::core_data::init::meta::defs::syntax_to_nat(
+        &slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(1)),
+    );
     crate::elab::log::set_delimits_local(m, &depth);
     Ok(())
 }
@@ -786,7 +787,10 @@ pub fn elab_with_exporting(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<(
     ) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    let cmd = lean_obj::Shared::new(get_arg(&stx, &Nat::from_u64(1)));
+    let cmd = lean_obj::Shared::new(slean_init::core_data::init::prelude::syntax_get_arg(
+        &stx,
+        &Nat::from_u64(1),
+    ));
     let k = crate::elab::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(
         0,
         move |m, _args| {
@@ -816,7 +820,7 @@ pub fn elab_export(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     ) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    let ns = get_arg(&stx, &Nat::from_u64(1));
+    let ns = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(1));
     let ids =
         slean_init::core_data::init::prelude::syntax_get_args(&get_arg(&stx, &Nat::from_u64(3)));
     let nss = crate::elab::log::resolve_namespace(m, &ns)?;
@@ -876,7 +880,10 @@ pub fn elab_check(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     selection = "454:36-454:45"
 )]
 pub fn elab_synth(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
-    let term = lean_obj::Shared::new(get_arg(stx, &Nat::from_u64(1)));
+    let term = lean_obj::Shared::new(slean_init::core_data::init::prelude::syntax_get_arg(
+        stx,
+        &Nat::from_u64(1),
+    ));
     let body = crate::elab::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(
         0,
         move |m, _args| {
@@ -948,8 +955,14 @@ pub fn elab_check_core(
     ) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    let tk = lean_obj::Shared::new(get_arg(&stx, &Nat::from_u64(0)));
-    let term = lean_obj::Shared::new(get_arg(&stx, &Nat::from_u64(1)));
+    let tk = lean_obj::Shared::new(slean_init::core_data::init::prelude::syntax_get_arg(
+        &stx,
+        &Nat::from_u64(0),
+    ));
+    let term = lean_obj::Shared::new(slean_init::core_data::init::prelude::syntax_get_arg(
+        &stx,
+        &Nat::from_u64(1),
+    ));
     let body = crate::elab::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(
         0,
         move |m, _args| {
@@ -1796,7 +1809,9 @@ pub fn fail_if_succeeds(m: &mut CommandM<'_>, x: Obj) -> CommandResult<()> {
 )]
 pub fn elab_version(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     use lean_calls::init::system::platform as p;
-    let mut target = p::TARGET.get().clone();
+    let mut target = slean_init::lean_globals::init::system::platform::TARGET
+        .get()
+        .clone();
     if target.as_str().is_empty() {
         target = LString::new("unknown");
     }

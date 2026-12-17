@@ -447,24 +447,28 @@ pub fn collect_syntax_based_semantic_tokens(
     // spec 036 FR4: held on <= v4.35 (Verso docstring highlighting predates Lean.DocString.View).
 
     use lean_calls::init::prelude as p;
-    let arg = |s: &Syntax, i: usize| p::get_arg(s, &Nat::small(i));
+    let arg = |s: &Syntax, i: usize| {
+        slean_init::core_data::init::prelude::syntax_get_arg(s, &Nat::small(i))
+    };
     let term = |k: &str| support::name(&["Lean", "Parser", "Term", k]);
     let ident_kind = support::name(&["ident"]);
     // `($e.$id:ident)
-    if p::is_of_kind(stx.clone(), &term("proj")) && p::is_of_kind(arg(&stx, 2), &ident_kind) {
-        let tokens = collect_syntax_based_semantic_tokens(text, arg(&stx, 0));
-        return tokens.push(semantic_token(arg(&stx, 2), SemanticTokenType::Property));
-    }
-    // `($e |>.$field:ident)
-    if p::is_of_kind(stx.clone(), &term("pipeProj"))
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &term("proj"))
         && p::is_of_kind(arg(&stx, 2), &ident_kind)
-        && p::matches_null(arg(&stx, 3), &Nat::small(0))
-        && p::matches_null(arg(&stx, 4), &Nat::small(0))
     {
         let tokens = collect_syntax_based_semantic_tokens(text, arg(&stx, 0));
         return tokens.push(semantic_token(arg(&stx, 2), SemanticTokenType::Property));
     }
-    let kind = p::get_kind(stx.clone());
+    // `($e |>.$field:ident)
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &term("pipeProj"))
+        && slean_init::core_data::init::prelude::syntax_is_of_kind(arg(&stx, 2), &ident_kind)
+        && slean_init::core_data::init::prelude::syntax_matches_null(arg(&stx, 3), &Nat::small(0))
+        && slean_init::core_data::init::prelude::syntax_matches_null(arg(&stx, 4), &Nat::small(0))
+    {
+        let tokens = collect_syntax_based_semantic_tokens(text, arg(&stx, 0));
+        return tokens.push(semantic_token(arg(&stx, 2), SemanticTokenType::Property));
+    }
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     if crate::lean_globals::lean::server::file_worker::semantic_highlighting::NO_HIGHLIGHT_KINDS
         .get()
         .iter()
@@ -479,7 +483,7 @@ pub fn collect_syntax_based_semantic_tokens(
     {
         // Docs are only highlighted in Verso format.
         let body = arg(&stx, 1);
-        if p::is_of_kind(
+        if slean_init::core_data::init::prelude::syntax_is_of_kind(
             body.clone(),
             &support::name(&["Lean", "Parser", "Command", "versoCommentBody"]),
         ) {
@@ -502,11 +506,14 @@ pub fn collect_syntax_based_semantic_tokens(
         }
         return LArray::new();
     }
-    let tokens = if p::is_of_kind(stx.clone(), &support::name(&["choice"])) {
+    let tokens = if slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        &support::name(&["choice"]),
+    ) {
         collect_syntax_based_semantic_tokens(text, arg(&stx, 0))
     } else {
         let mut v = Vec::new();
-        for a in p::get_args(&stx).iter() {
+        for a in slean_init::core_data::init::prelude::syntax_get_args(&stx).iter() {
             v.extend(
                 collect_syntax_based_semantic_tokens(text.clone(), a.clone())
                     .iter()
@@ -560,20 +567,21 @@ pub fn collect_info_based_semantic_tokens(
 fn collect_info_based_semantic_tokens_lam_0(
     info: &lean_types::lean::elab::info_tree::types::Info,
 ) -> lean_types::Option<LeanSemanticToken> {
-    use lean_calls::init::prelude as p;
     use lean_types::lean::elab::info_tree::types::InfoView;
     let InfoView::OfTermInfo { i: ti } = info.view() else {
         return lean_types::Option::none();
     };
     let stx = ti.to_elab_info().stx().clone();
     if !matches!(
-        p::get_head_info(&stx).view(),
+        slean_init::core_data::init::prelude::syntax_get_head_info(&stx).view(),
         lean_types::init::prelude::SourceInfoView::Original { .. }
     ) {
         return lean_types::Option::none();
     }
-    if p::is_of_kind(stx.clone(), &support::name(&["ident"]))
-        && let lean_types::lean::expr::ExprView::Fvar { fvar_id } = ti.expr().view()
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        &support::name(&["ident"]),
+    ) && let lean_types::lean::expr::ExprView::Fvar { fvar_id } = ti.expr().view()
         && let Some(local_decl) =
             crate::data::vocab::local_context::find_q(ti.lctx().clone(), fvar_id.clone()).get()
     {
@@ -586,7 +594,9 @@ fn collect_info_based_semantic_tokens_lam_0(
             return lean_types::Option::some(semantic_token(stx, SemanticTokenType::Variable));
         }
     }
-    if p::get_kind(stx.clone()) == *crate::lean_globals::lean::parser::term::IDENT_PROJ_KIND.get() {
+    if slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
+        == *crate::lean_globals::lean::parser::term::IDENT_PROJ_KIND.get()
+    {
         return lean_types::Option::some(semantic_token(stx, SemanticTokenType::Property));
     }
     lean_types::Option::none()

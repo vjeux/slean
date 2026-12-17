@@ -51,7 +51,7 @@ fn pair(o: &Obj) -> (Obj, Obj) {
 
 /// `CoreM.asTask t`.
 pub fn core_as_task(m: &mut CoreM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
-    let cancel_token = cancel_token::new();
+    let cancel_token = slean_init::system::init::system::cancel_token::new();
     // `fun () => do let a ← t; let s ← get; return (a, s)`.
     let act = Closure::from_fn_with(vec![t], 1, |caps, _| {
         Closure::from_monadic_fn_with::<CoreFamily>(vec![caps[0].clone()], 0, |m, caps, _| {
@@ -73,7 +73,8 @@ pub fn core_as_task(m: &mut CoreM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
     // The parent's cancellation sets the child's token too.
     let set = set_hook(&cancel_token);
     if let Some(parent) = m.ctx().to_cold().cancel_tk_q().get() {
-        let _ = cancel_token::on_set(parent, set.clone().into_obj());
+        let _ =
+            slean_init::system::init::system::cancel_token::on_set(parent, set.clone().into_obj());
     }
     // `task.map (sync := true) fun result => match result with | .ok (a, s) => do set s; return a
     // | .error e => throw e`.

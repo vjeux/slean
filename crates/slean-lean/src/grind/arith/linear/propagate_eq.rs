@@ -22,7 +22,6 @@ use crate::core::rt::message::of_text;
 use crate::grind::handles::{Res, panic_m, trace, with_inc_rec_depth};
 use crate::m;
 use crate::name;
-use lean_calls::init::grind::ordered::linarith::inst_b_eq_poly_beq;
 use lean_containers::PersistentArrayExt;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat, Value};
@@ -827,7 +826,7 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 
 #[allow(dead_code)]
 fn _beq(a: &Poly, b: &Poly) -> bool {
-    inst_b_eq_poly_beq(a, b)
+    slean_init::derived::lean_grind_linarith_inst_beq_poly_beq(a, b)
 }
 
 fn split_result<T: Value>(

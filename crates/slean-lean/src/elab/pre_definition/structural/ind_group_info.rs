@@ -2,7 +2,6 @@
 //! Microsoft Corporation, Apache 2.0): mutual inductive groups and their instances.
 //! `IndGroupInst.isDefEq` and `nestedTypeFormers` (MetaM over closures) stay compiled.
 
-use lean_calls::init::meta::defs::append_index_after;
 use lean_obj::{HashEq, LArray, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{InductiveVal, InductiveValApi};
@@ -36,7 +35,10 @@ pub fn brec_on_name(info: &IndGroupInfo, idx: &Nat) -> Name {
     let j = idx
         .sub(&Nat::from_u64(info.all().len() as u64))
         .add(&Nat::from_u64(1));
-    append_index_after(brec_on_name(info, &Nat::from_u64(0)), j)
+    slean_init::core_data::init::meta::defs::name_append_index_after(
+        brec_on_name(info, &Nat::from_u64(0)),
+        j,
+    )
 }
 
 /// The derived `BEq IndGroupInfo`.

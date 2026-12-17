@@ -11,7 +11,6 @@ use crate::server::server::server_task::{bind_cheap, map_cheap};
 use crate::server::server::utils::mk_publish_diagnostics_notification;
 use crate::server::support;
 use crate::server::widget::interactive_diagnostic::interactive_diagnostic_to_diagnostic;
-use lean_calls::init::data::byte_array::extra as byte_array_calls;
 use lean_calls::init::system::io as io_calls;
 use lean_calls::lean_std::sync::mutex as mutex_calls;
 use lean_containers::persistent_array::PersistentArrayExt;
@@ -225,7 +224,9 @@ pub fn editable_document_core_update(
         false,
         Nat::small(0),
     );
-    let mutex = mutex_calls::mutex_new(ds);
+    let mutex = ::lean_obj::retype(slean_init::system::lean_std::sync::mutex::mutex_new(
+        ::lean_obj::retype(ds),
+    ));
     let cmd_snaps = mk_cmd_snaps(new_init_snap.clone());
     EditableDocumentCore::mk(new_meta, new_init_snap, cmd_snaps, mutex)
 }
@@ -304,7 +305,8 @@ pub fn rpc_session_new(
 ) -> Result<Prod<Boxed<u64>, RpcSession>, IoError> {
     // A random id, so that ids do not repeat across re-initializations and worker restarts.
     let bytes = io_calls::get_random_bytes(8)?;
-    let new_id = byte_array_calls::to_u_int64_le_bang(&bytes);
+    let new_id =
+        slean_init::core_data::init::data::byte_array::extra::byte_array_to_uint64_le_bang(&bytes);
     let objects = RpcObjectStore::mk(
         lean_obj::retype(crate::data::data::persistent_hash_map::empty(
             lean_obj::retype_ref(&rpc_ref_beq()),

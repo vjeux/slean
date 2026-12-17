@@ -12,11 +12,6 @@ use super::basic::{
     Trees, apply_bool, completion_info_lctx, empty_lctx, info_stx, merge_into_outer_q, pa_find_map,
     pa_for_each, panic_at, to_elab_info_q, update_context_q,
 };
-use lean_calls::init::meta::defs::{get_trailing_size, is_token, struct_eq};
-use lean_calls::init::prelude::get_kind;
-use lean_calls::init::prelude::{
-    NULL_KIND, get_arg, get_num_args, is_ident, is_of_kind, syntax_get_pos_q, syntax_get_tail_pos_q,
-};
 use lean_containers::TreeMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -244,12 +239,12 @@ pub fn lctx(i: &Info) -> LocalContext {
 
 /// `Info.pos? i := i.stx.getPos? (canonicalOnly := true)`.
 pub fn pos_q(i: &Info) -> LOption<PosRaw> {
-    syntax_get_pos_q(&info_stx(i), true)
+    slean_init::core_data::init::prelude::syntax_get_pos_q(&info_stx(i), true)
 }
 
 /// `Info.tailPos? i := i.stx.getTailPos? (canonicalOnly := true)`.
 pub fn tail_pos_q(i: &Info) -> LOption<PosRaw> {
-    syntax_get_tail_pos_q(&info_stx(i), true)
+    slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&info_stx(i), true)
 }
 
 /// `Info.range? i := i.stx.getRange? (canonicalOnly := true)`.
@@ -451,10 +446,12 @@ fn hover_node(
     }
     let stx = info_stx(info);
     let elab = to_elab_info_q(info.clone());
-    let is_aux = is_of_kind(stx.clone(), NULL_KIND.get())
-        || elab
-            .get()
-            .is_some_and(|e| e.elaborator() == EVAL_WITH_ANNOTATE_STATE.get());
+    let is_aux = slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        slean_init::lean_globals::init::prelude::NULL_KIND.get(),
+    ) || elab
+        .get()
+        .is_some_and(|e| e.elaborator() == EVAL_WITH_ANNOTATE_STATE.get());
     if is_aux {
         return None;
     }
@@ -491,10 +488,19 @@ fn hover_node(
 pub fn term_goal_at_q(t: InfoTree, hover_pos: PosRaw) -> LOption<InfoWithCtx> {
     let filter = |info: &Info, results: Vec<Hover>| {
         let stx = info_stx(info);
-        if is_of_kind(stx.clone(), TERM_APP.get()) && is_ident(&get_arg(&stx, &Nat::small(0))) {
+        if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), TERM_APP.get())
+            && slean_init::core_data::init::prelude::syntax_is_ident(
+                &slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::small(0)),
+            )
+        {
             results
                 .into_iter()
-                .filter(|r| !struct_eq(&info_stx(r.1.info()), &get_arg(&stx, &Nat::small(0))))
+                .filter(|r| {
+                    !slean_init::core_data::init::meta::defs::syntax_struct_eq(
+                        &info_stx(r.1.info()),
+                        &slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::small(0)),
+                    )
+                })
                 .collect()
         } else {
             results
@@ -508,9 +514,12 @@ pub fn term_goal_at_q(t: InfoTree, hover_pos: PosRaw) -> LOption<InfoWithCtx> {
 /// `InfoTree.goalsAt?.isByBlock stx` (private in Lean): a `by` token, or a node of two arguments
 /// whose first is one.
 pub fn is_by_block(stx: Syntax) -> bool {
-    is_token(LString::new("by"), stx.clone())
-        || (get_num_args(&stx) == Nat::small(2)
-            && is_token(LString::new("by"), get_arg(&stx, &Nat::small(0))))
+    slean_init::core_data::init::meta::defs::syntax_is_token(LString::new("by"), stx.clone())
+        || (slean_init::core_data::init::prelude::syntax_get_num_args(&stx) == Nat::small(2)
+            && slean_init::core_data::init::meta::defs::syntax_is_token(
+                LString::new("by"),
+                slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::small(0)),
+            ))
 }
 
 /// `InfoTree.goalsAt?.hasNestedTactic hoverPos pos tailPos t` (private in Lean): a tactic node
@@ -533,7 +542,8 @@ pub fn has_nested_tactic(
     };
     match i.view() {
         InfoView::OfTacticInfo { .. } => {
-            if is_of_kind(info_stx(i), BY_TACTIC.get()) {
+            if slean_init::core_data::init::prelude::syntax_is_of_kind(info_stx(i), BY_TACTIC.get())
+            {
                 return false;
             }
             if let (Some(pos2), Some(tail_pos2)) =
@@ -589,7 +599,8 @@ pub fn goals_at_q(text: FileMap, t: InfoTree, hover_pos: PosRaw) -> List<GoalsAt
                 return List::from_vec(gs);
             }
             let stx = info_stx(i);
-            let trail_size = get_trailing_size(&stx);
+            let trail_size =
+                slean_init::core_data::init::meta::defs::syntax_get_trailing_size(&stx);
             let tail_trail = tail_i.add(&trail_size);
             let at_eof = tail_trail == Nat::from_u64(text.source().as_bytes().len() as u64);
             let max_trail = if one <= trail_size {
@@ -781,13 +792,21 @@ pub fn doc_string_q(m: &mut MetaM<'_>, i: Info) -> Result<LOption<LString>, Exce
             ));
         }
         InfoView::OfDocInfo { i: di } => {
-            return find_doc(m, get_kind(di.to_elab_info().stx().clone()));
+            return find_doc(
+                m,
+                slean_init::core_data::init::prelude::syntax_get_kind(
+                    di.to_elab_info().stx().clone(),
+                ),
+            );
         }
         InfoView::OfDocElabInfo { i: dei } => return find_doc(m, dei.name().clone()),
         _ => {}
     }
     if let Some(ei) = to_elab_info_q(i).get() {
-        let doc = find_doc(m, get_kind(ei.stx().clone()))?;
+        let doc = find_doc(
+            m,
+            slean_init::core_data::init::prelude::syntax_get_kind(ei.stx().clone()),
+        )?;
         if doc.get().is_some() {
             return Ok(doc);
         }

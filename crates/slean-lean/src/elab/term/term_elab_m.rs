@@ -2,7 +2,6 @@
 //! Apache 2.0): the term elaborator's monad, its state accessors and the metavariable error
 //! registry. The rest of the module stays compiled for now.
 
-use lean_calls::init::prelude::{mk_atom, mk_node, mk_null_node};
 use lean_obj::closure::Closure;
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
@@ -140,18 +139,23 @@ static EXPLICIT_BINDER: LeanLazy<Name> = LeanLazy::new(|| {
 /// `mkExplicitBinder ident type`: the syntax `(ident : type)`.
 pub fn mk_explicit_binder(ident: TSyntax, r#type: TSyntax) -> Syntax {
     let args = vec![
-        mk_atom(LString::new("(")),
-        mk_null_node(LArray::from_vec(vec![ident.raw().clone()])),
-        mk_null_node(LArray::from_vec(vec![
-            mk_atom(LString::new(":")),
+        slean_init::core_data::init::prelude::mk_atom(LString::new("(")),
+        slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![
+            ident.raw().clone(),
+        ])),
+        slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![
+            slean_init::core_data::init::prelude::mk_atom(LString::new(":")),
             r#type.raw().clone(),
         ])),
-        mk_null_node(LArray::new()),
-        mk_atom(LString::new(")")),
+        slean_init::core_data::init::prelude::mk_null_node(LArray::new()),
+        slean_init::core_data::init::prelude::mk_atom(LString::new(")")),
     ];
-    mk_node(EXPLICIT_BINDER.get().clone(), LArray::from_vec(args))
-        .raw()
-        .clone()
+    slean_init::core_data::init::prelude::mk_node(
+        EXPLICIT_BINDER.get().clone(),
+        LArray::from_vec(args),
+    )
+    .raw()
+    .clone()
 }
 
 /// Runs the action `x` (a Lean `TermElabM` closure) in `m`.

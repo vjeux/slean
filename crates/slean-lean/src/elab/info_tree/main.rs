@@ -746,13 +746,14 @@ pub fn info_tree_format(
     tree: InfoTree,
     ctx_q: LOption<lean_types::lean::elab::info_tree::types::ContextInfo>,
 ) -> IoResult<Format> {
-    use lean_calls::init::data::format::basic::nest_d;
     use lean_types::init::data::format::basic::FormatApi as _;
     use lean_types::lean::elab::info_tree::types::InfoTreeView;
     match tree.view() {
         InfoTreeView::Hole { mvar_id } => {
             let n = Name::from_obj(mvar_id.clone().into_obj());
-            Ok(nest_d(fapp(ftext("• ?"), fname(n))))
+            Ok(slean_init::core_data::init::data::format::basic::nest_d(
+                fapp(ftext("• ?"), fname(n)),
+            ))
         }
         InfoTreeView::Context { i, t } => info_tree_format(
             t.clone(),
@@ -765,7 +766,9 @@ pub fn info_tree_format(
             let fmt = info_format(ctx, i.clone())?;
             let children = crate::data::data::persistent_array::to_array(children);
             if children.is_empty() {
-                return Ok(nest_d(fapp(ftext("• "), fmt)));
+                return Ok(slean_init::core_data::init::data::format::basic::nest_d(
+                    fapp(ftext("• "), fmt),
+                ));
             }
             let ctx_q = crate::elab::info_tree::basic::update_context_q(ctx_q, i);
             let mut joined: Option<Format> = None;
@@ -777,7 +780,9 @@ pub fn info_tree_format(
                 });
             }
             let joined = joined.expect("children are nonempty");
-            Ok(nest_d(fapp(fapp(ftext("• "), fmt), joined)))
+            Ok(slean_init::core_data::init::data::format::basic::nest_d(
+                fapp(fapp(ftext("• "), fmt), joined),
+            ))
         }
         _ => unreachable!("InfoTree has three constructors"),
     }

@@ -5,7 +5,6 @@
 //! stay Lean's.
 
 use crate::env::environment::{contains, find_q, get_module_entries, get_module_idx_for_q};
-use lean_calls::init::prelude::name_append;
 use lean_containers::PersistentHashMapExt;
 use lean_containers::name::quick_cmp;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -250,7 +249,7 @@ pub fn find_parent_proj_struct_q(env: LeanEnvironment, s: Name, proj: &Name) -> 
 }
 /// `mkFlatCtorOfStructCtorName structCtorName`.
 pub fn mk_flat_ctor_of_struct_ctor_name(n: Name) -> Name {
-    name_append(n, FLAT_CTOR.get().clone())
+    slean_init::core_data::init::prelude::name_append(n, FLAT_CTOR.get().clone())
 }
 fn flattened(env: &LeanEnvironment, s: &Name, acc: &mut Vec<Name>, include: bool) {
     for f in info_or_panic(env, s).field_names().iter() {
@@ -288,15 +287,15 @@ pub fn get_proj_fn_for_field_q(env: LeanEnvironment, s: Name, f: Name) -> LOptio
 }
 /// `mkDefaultFnOfProjFn projFn`.
 pub fn mk_default_fn_of_proj_fn(p: Name) -> Name {
-    name_append(p, DEFAULT.get().clone())
+    slean_init::core_data::init::prelude::name_append(p, DEFAULT.get().clone())
 }
 /// `mkInheritedDefaultFnOfProjFn projFn`.
 pub fn mk_inherited_default_fn_of_proj_fn(p: Name) -> Name {
-    name_append(p, INHERITED_DEFAULT.get().clone())
+    slean_init::core_data::init::prelude::name_append(p, INHERITED_DEFAULT.get().clone())
 }
 /// `mkAutoParamFnOfProjFn projFn`.
 pub fn mk_auto_param_fn_of_proj_fn(p: Name) -> Name {
-    name_append(p, AUTO_PARAM.get().clone())
+    slean_init::core_data::init::prelude::name_append(p, AUTO_PARAM.get().clone())
 }
 /// `getFnForFieldUsing? mkName env structName fieldName`.
 fn fn_for_field_using(
@@ -307,7 +306,10 @@ fn fn_for_field_using(
 ) -> Option<Name> {
     let def_fn = match proj_fn_for_field(env, s, f) {
         Some(p) => mk(p),
-        None => mk(name_append(s.clone(), f.clone())),
+        None => mk(slean_init::core_data::init::prelude::name_append(
+            s.clone(),
+            f.clone(),
+        )),
     };
     contains(env.clone(), def_fn.clone(), true).then_some(def_fn)
 }
@@ -567,7 +569,9 @@ pub mod exports {
         let mk = lean_obj::closure::Closure::cast_ref(&mk_name);
         let def_fn = match proj_fn_for_field(&env, &s, &f) {
             Some(p) => Name::from_obj(mk.apply1(p.into_obj())),
-            None => Name::from_obj(mk.apply1(name_append(s, f).into_obj())),
+            None => Name::from_obj(
+                mk.apply1(slean_init::core_data::init::prelude::name_append(s, f).into_obj()),
+            ),
         };
         LOption::from_option(contains(env, def_fn.clone(), true).then_some(def_fn))
     }

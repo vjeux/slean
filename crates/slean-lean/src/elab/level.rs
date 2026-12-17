@@ -3,8 +3,6 @@
 //! State)`. Its entries take the context and state and return the `EStateM.Result`.
 
 use crate::elab::options::{get_bool_option, get_nat_option, name_of};
-use lean_calls::init::meta::defs::{curr, is_nat_lit_q, lean_mk_ident, next};
-use lean_calls::init::prelude::{get_arg, get_args, get_id, get_kind};
 use lean_calls::lean::level::{mk_level_i_max_prime, mk_level_max_prime};
 use lean_obj::{HashEq, LString, LeanLazy, Nat, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
@@ -44,8 +42,10 @@ fn throw<T>(ctx: &Context, st: State, msg: MessageData) -> LRes<T> {
 /// `mkFreshLevelMVar`: a fresh universe metavariable, declared in the metavariable context.
 fn mk_fresh_level_mvar_r(st: State) -> (Level, State) {
     let ngen = st.ngen().clone();
-    let id = LevelMVarId::from_obj(curr(ngen.clone()).into_obj());
-    let ngen = next(ngen);
+    let id = LevelMVarId::from_obj(
+        slean_init::core_data::init::meta::defs::name_generator_curr(ngen.clone()).into_obj(),
+    );
+    let ngen = slean_init::core_data::init::meta::defs::name_generator_next(ngen);
     let mctx =
         crate::data::vocab::metavar_context::add_level_mvar_decl(st.mctx().clone(), id.clone());
     (
@@ -82,7 +82,7 @@ fn check_universe_offset(ctx: &Context, st: State, n: &Nat) -> LRes<()> {
 }
 
 fn arg(stx: &Syntax, i: u64) -> Syntax {
-    get_arg(stx, &Nat::from_u64(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
 }
 
 /// The `max`/`imax` fold: the last argument first, then the others right to left.
@@ -92,7 +92,7 @@ fn elab_fold(
     st: State,
     combine: fn(Level, Level) -> Level,
 ) -> LRes<Level> {
-    let args = get_args(&arg(stx, 1));
+    let args = slean_init::core_data::init::prelude::syntax_get_args(&arg(stx, 1));
     let n = args.len();
     let last = args
         .get(n - 1)
@@ -110,7 +110,7 @@ fn elab_fold(
 /// `elabLevel stx`.
 fn elab_level_r(stx: &Syntax, ctx: &Context, st: State) -> LRes<Level> {
     let ctx = &ctx.clone().with_ref(stx.clone());
-    let kind = get_kind(stx.clone());
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     if name_beq(&kind, PAREN.get()) {
         elab_level_r(&arg(stx, 1), ctx, st)
     } else if name_beq(&kind, MAX.get()) {
@@ -120,7 +120,10 @@ fn elab_level_r(stx: &Syntax, ctx: &Context, st: State) -> LRes<Level> {
     } else if name_beq(&kind, HOLE.get()) {
         Ok(mk_fresh_level_mvar_r(st))
     } else if name_beq(&kind, NUM.get()) {
-        match is_nat_lit_q(stx).get().cloned() {
+        match slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(stx)
+            .get()
+            .cloned()
+        {
             Some(val) => {
                 let ((), st) = check_universe_offset(ctx, st, &val)?;
                 Ok((crate::data::vocab::level::of_nat(&val), st))
@@ -128,7 +131,7 @@ fn elab_level_r(stx: &Syntax, ctx: &Context, st: State) -> LRes<Level> {
             None => throw(ctx, st, text("ill-formed syntax")),
         }
     } else if name_beq(&kind, IDENT.get()) {
-        let param_name = get_id(stx);
+        let param_name = slean_init::core_data::init::prelude::syntax_get_id(stx);
         let mut st = st;
         if !st.level_names().iter().any(|n| name_beq(n, &param_name)) {
             let relaxed = get_bool_option(ctx.options(), RELAXED_AUTO_IMPLICIT.get(), true);
@@ -141,7 +144,9 @@ fn elab_level_r(stx: &Syntax, ctx: &Context, st: State) -> LRes<Level> {
                 let names = List::cons(param_name.clone(), st.level_names().clone());
                 st = st.with_level_names(names);
             } else {
-                let ident = lean_mk_ident(param_name).raw().clone();
+                let ident = slean_init::core_data::init::meta::defs::mk_ident(param_name)
+                    .raw()
+                    .clone();
                 let msg = MessageData::compose(
                     MessageData::compose(
                         text("unknown universe level `"),
@@ -155,7 +160,10 @@ fn elab_level_r(stx: &Syntax, ctx: &Context, st: State) -> LRes<Level> {
         Ok((crate::data::vocab::level::mk_level_param(param_name), st))
     } else if name_beq(&kind, ADD_LIT.get()) {
         let (lvl, st) = elab_level_r(&arg(stx, 0), ctx, st)?;
-        match is_nat_lit_q(&arg(stx, 2)).get().cloned() {
+        match slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(&arg(stx, 2))
+            .get()
+            .cloned()
+        {
             Some(val) => {
                 let ((), st) = check_universe_offset(ctx, st, &val)?;
                 Ok((crate::data::vocab::level::add_offset(lvl, val), st))

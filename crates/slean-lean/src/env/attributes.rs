@@ -384,15 +384,16 @@ pub fn ensure_no_args(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: lean_types::init::prelude::Syntax,
 ) -> CoreResult<()> {
-    use lean_calls::init::prelude::{get_arg, get_kind};
     use lean_types::init::prelude::SyntaxView;
-    let k = get_kind(stx.clone());
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     let eq = |a: &Name, s: &str| lean_calls::init::prelude::name_beq(a, &name_of(s));
     let none_at = |i: u64| {
-        slean_init::core_data::init::meta::defs::syntax_is_none(&get_arg(
-            &stx,
-            &lean_obj::Nat::from_u64(i),
-        ))
+        slean_init::core_data::init::meta::defs::syntax_is_none(
+            &slean_init::core_data::init::prelude::syntax_get_arg(
+                &stx,
+                &lean_obj::Nat::from_u64(i),
+            ),
+        )
     };
     if eq(&k, "Lean.Parser.Attr.simple") && none_at(1) && none_at(2) {
         return Ok(());
@@ -415,25 +416,25 @@ pub fn get_ident_q(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: lean_types::init::prelude::Syntax,
 ) -> CoreResult<lean_types::Option<lean_types::init::prelude::Syntax>> {
-    use lean_calls::init::prelude::{get_arg, get_kind, is_ident};
     use lean_types::OptionApi;
-    let k = get_kind(stx.clone());
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     let eq = |a: &Name, s: &str| lean_calls::init::prelude::name_beq(a, &name_of(s));
     if eq(&k, "Lean.Parser.Attr.simple") {
-        let a1 = get_arg(&stx, &lean_obj::Nat::small(1));
+        let a1 =
+            slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::small(1));
         if !slean_init::core_data::init::meta::defs::syntax_is_none(&a1) {
-            let a10 = get_arg(&a1, &lean_obj::Nat::small(0));
-            if is_ident(&a10) {
+            let a10 =
+                slean_init::core_data::init::prelude::syntax_get_arg(&a1, &lean_obj::Nat::small(0));
+            if slean_init::core_data::init::prelude::syntax_is_ident(&a10) {
                 return Ok(lean_types::Option::some(a10));
             }
         }
         return Ok(lean_types::Option::none());
     }
     if eq(&k, "Lean.Parser.Attr.macro") || eq(&k, "Lean.Parser.Attr.export") {
-        return Ok(lean_types::Option::some(get_arg(
-            &stx,
-            &lean_obj::Nat::small(1),
-        )));
+        return Ok(lean_types::Option::some(
+            slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::small(1)),
+        ));
     }
     crate::core::rt::monad_env::throw_error_at(
         m,
@@ -474,10 +475,12 @@ pub fn get_prio(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: lean_types::init::prelude::Syntax,
 ) -> CoreResult<lean_obj::Nat> {
-    use lean_calls::init::prelude::{get_arg, get_kind};
-    let k = get_kind(stx.clone());
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     if lean_calls::init::prelude::name_beq(&k, &name_of("Lean.Parser.Attr.simple")) {
-        return get_attr_param_opt_prio(m, get_arg(&stx, &lean_obj::Nat::small(1)));
+        return get_attr_param_opt_prio(
+            m,
+            slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::small(1)),
+        );
     }
     let msg = crate::m!(
         "Unexpected attribute argument: Expected an optional priority, but found",

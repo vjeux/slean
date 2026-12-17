@@ -2,7 +2,6 @@
 //! 2.0): private names. A declaration `n` marked private in module `M` is named
 //! `_private.M.0 ++ n`; `_private.M.0` is its private prefix.
 
-use lean_calls::init::prelude::name_append;
 use lean_obj::{LString, LeanLazy, Nat};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, NameView};
@@ -25,8 +24,11 @@ pub fn mk_private_name_core(main_module: Name, n: Name) -> Name {
             &n,
         );
     }
-    name_append(
-        Name::num(name_append(private_header(), main_module), Nat::small(0)),
+    slean_init::core_data::init::prelude::name_append(
+        Name::num(
+            slean_init::core_data::init::prelude::name_append(private_header(), main_module),
+            Nat::small(0),
+        ),
         n,
     )
 }

@@ -4,7 +4,6 @@
 
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_calls::init::meta::defs as init_meta_defs;
 use lean_calls::init::prelude as init_prelude;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -226,16 +225,16 @@ pub fn set_type(m: &mut MetaM<'_>, id: &MVarId, ty: Expr) {
 
 /// `n.eraseMacroScopes`.
 pub fn erase_macro_scopes(n: &Name) -> Name {
-    init_prelude::erase_macro_scopes(n)
+    slean_init::core_data::init::prelude::name_erase_macro_scopes(n)
 }
 
 /// `n.modifyBase f` (Init/Meta/Defs.lean): `f` on the name under its macro scopes.
 pub fn modify_base(n: &Name, f: impl Fn(&Name) -> Name) -> Name {
     use lean_types::init::prelude::MacroScopesViewApi;
-    if init_prelude::has_macro_scopes(n) {
-        let view = init_prelude::extract_macro_scopes(n.clone());
+    if slean_init::core_data::init::prelude::name_has_macro_scopes(n) {
+        let view = slean_init::core_data::init::prelude::extract_macro_scopes(n.clone());
         let base = f(view.name());
-        init_prelude::review(view.with_name(base))
+        slean_init::core_data::init::prelude::macro_scopes_view_review(view.with_name(base))
     } else {
         f(n)
     }
@@ -243,7 +242,7 @@ pub fn modify_base(n: &Name, f: impl Fn(&Name) -> Name) -> Name {
 
 /// `a ++ b` for names (`Name.append`, macro scopes included).
 pub fn name_append(a: &Name, b: &Name) -> Name {
-    init_prelude::name_append(a.clone(), b.clone())
+    slean_init::core_data::init::prelude::name_append(a.clone(), b.clone())
 }
 
 /// `a == b` for names (`Name.beq`).
@@ -624,7 +623,7 @@ pub fn beta(e: Expr, args: &[Expr]) -> Expr {
 
 /// `n.appendIndexAfter idx`.
 pub fn name_append_index_after(n: &Name, idx: usize) -> Name {
-    init_meta_defs::append_index_after(n.clone(), Nat::small(idx))
+    slean_init::core_data::init::meta::defs::name_append_index_after(n.clone(), Nat::small(idx))
 }
 
 /// `toString n` (`Name.toString n (escape := true)`).
@@ -808,12 +807,14 @@ pub fn qsort<T>(mut xs: Vec<T>, lt: impl Fn(&T, &T) -> bool) -> Vec<T> {
 
 /// `stx.toNat`: a numeral's value, 0 otherwise (sizes in tactic syntax always fit).
 pub fn syntax_to_nat(stx: &lean_types::init::prelude::Syntax) -> usize {
-    init_meta_defs::to_nat(stx).to_small().unwrap_or(usize::MAX)
+    slean_init::core_data::init::meta::defs::syntax_to_nat(stx)
+        .to_small()
+        .unwrap_or(usize::MAX)
 }
 
 /// `stx.isStrLit?`.
 pub fn is_str_lit_q(stx: &lean_types::init::prelude::Syntax) -> Option<String> {
-    init_meta_defs::is_str_lit_q(stx)
+    slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(stx)
         .get()
         .map(|s| s.as_str().to_owned())
 }

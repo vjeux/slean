@@ -39,45 +39,45 @@ fn table(t: BuiltinTable) -> &'static KeyedDeclsAttribute<Obj> {
             crate::lean_globals::lean::elab::command::COMMAND_ELAB_ATTRIBUTE.get()
         }
         BuiltinTable::GrindTactic => {
-            lean_calls::lean::elab::tactic::grind::basic::GRIND_TAC_ELAB_ATTRIBUTE.get()
+            crate::lean_globals::lean::elab::tactic::grind::basic::GRIND_TAC_ELAB_ATTRIBUTE.get()
         }
-        BuiltinTable::Macro => lean_calls::lean::elab::util::MACRO_ATTRIBUTE.get(),
+        BuiltinTable::Macro => crate::lean_globals::lean::elab::util::MACRO_ATTRIBUTE.get(),
         BuiltinTable::SymSimproc => {
-            lean_calls::lean::elab::tactic::grind::simproc_dsl::SYM_SIMPROC_ELAB_ATTRIBUTE.get()
+            crate::lean_globals::lean::elab::tactic::grind::simproc_dsl::SYM_SIMPROC_ELAB_ATTRIBUTE.get()
         }
         BuiltinTable::SymDSimproc => {
-            lean_calls::lean::elab::tactic::grind::d_simproc_dsl::SYM_D_SIMPROC_ELAB_ATTRIBUTE.get()
+            crate::lean_globals::lean::elab::tactic::grind::d_simproc_dsl::SYM_D_SIMPROC_ELAB_ATTRIBUTE.get()
         }
         BuiltinTable::SymDischarger => {
-            lean_calls::lean::elab::tactic::grind::simproc_dsl::SYM_DISCHARGER_ELAB_ATTRIBUTE.get()
+            crate::lean_globals::lean::elab::tactic::grind::simproc_dsl::SYM_DISCHARGER_ELAB_ATTRIBUTE.get()
         }
         BuiltinTable::Formatter => {
-            lean_calls::lean::pretty_printer::formatter::FORMATTER_ATTRIBUTE.get()
+            crate::lean_globals::lean::pretty_printer::formatter::FORMATTER_ATTRIBUTE.get()
         }
         BuiltinTable::Parenthesizer => {
-            lean_calls::lean::pretty_printer::parenthesizer::PARENTHESIZER_ATTRIBUTE.get()
+            crate::lean_globals::lean::pretty_printer::parenthesizer::PARENTHESIZER_ATTRIBUTE.get()
         }
         BuiltinTable::CategoryParenthesizer => {
-            lean_calls::lean::pretty_printer::parenthesizer::CATEGORY_PARENTHESIZER_ATTRIBUTE.get()
+            crate::lean_globals::lean::pretty_printer::parenthesizer::CATEGORY_PARENTHESIZER_ATTRIBUTE.get()
         }
         BuiltinTable::Delab => {
-            lean_calls::lean::pretty_printer::delaborator::basic::DELAB_ATTRIBUTE.get()
+            crate::lean_globals::lean::pretty_printer::delaborator::basic::DELAB_ATTRIBUTE.get()
         }
         BuiltinTable::QuotPrecheck => {
-            lean_calls::lean::elab::quotation::precheck::PRECHECK_ATTRIBUTE.get()
+            crate::lean_globals::lean::elab::quotation::precheck::PRECHECK_ATTRIBUTE.get()
         }
-        BuiltinTable::DoElem => lean_calls::lean::elab::r#do::basic::DO_ELEM_ELAB_ATTRIBUTE.get(),
+        BuiltinTable::DoElem => crate::lean_globals::lean::elab::r#do::basic::DO_ELEM_ELAB_ATTRIBUTE.get(),
         BuiltinTable::ControlInfoElem => {
-            lean_calls::lean::elab::r#do::infer_control_info::CONTROL_INFO_ELEM_ATTRIBUTE.get()
+            crate::lean_globals::lean::elab::r#do::infer_control_info::CONTROL_INFO_ELEM_ATTRIBUTE.get()
         }
         BuiltinTable::TryTactic => {
-            lean_calls::lean::elab::tactic::r#try::TRY_TACTIC_ELAB_ATTRIBUTE.get()
+            crate::lean_globals::lean::elab::tactic::r#try::TRY_TACTIC_ELAB_ATTRIBUTE.get()
         }
         BuiltinTable::InductiveElab => {
             // A table of descriptors (`InductiveElabDescr`), read as any table's objects.
             use lean_obj::Value as _;
             KeyedDeclsAttribute::<Obj>::cast_ref(
-                lean_calls::lean::elab::mutual_inductive::INDUCTIVE_ELAB_ATTR
+                crate::lean_globals::lean::elab::mutual_inductive::INDUCTIVE_ELAB_ATTR
                     .get()
                     .as_obj(),
             )

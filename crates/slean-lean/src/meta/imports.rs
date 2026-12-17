@@ -405,7 +405,7 @@ pub fn environment_contains(env: &Environment, n: &Name, skip_realize: bool) -> 
 
 /// `Lean.Elab.Term.saveState`.
 pub fn term_save_state(m: &mut TermM<'_>) -> MetaResult<TermSavedState> {
-    lc::elab::term::term_elab_m::save_state(m)
+    crate::elab::term::term_elab_m::save_state(m)
 }
 
 /// `Lean.Elab.Term.SavedState.restore s restoreInfo`.
@@ -414,7 +414,7 @@ pub fn term_saved_state_restore(
     s: TermSavedState,
     restore_info: bool,
 ) -> MetaResult<()> {
-    lc::elab::term::term_elab_m::restore(m, s, restore_info).map(drop)
+    crate::elab::term::term_elab_m::saved_state_restore(m, s, restore_info).map(drop)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1084,15 +1084,18 @@ pub fn get_matcher_info_q(
     if !may_be_matcher_name(n) {
         return None;
     }
-    lc::meta::r#match::matcher_info::extension_get_matcher_info_q(env.clone(), n.clone())
-        .get()
-        .cloned()
+    crate::meta_match::match_::matcher_info::env_entries::extension_get_matcher_info_q(
+        env.clone(),
+        n.clone(),
+    )
+    .get()
+    .cloned()
 }
 
 /// `isMatcherCore env declName`.
 pub fn is_matcher_core(env: &Environment, n: &Name) -> bool {
     may_be_matcher_name(n)
-        && lc::meta::r#match::matcher_info::is_matcher_core(env.clone(), n.clone())
+        && crate::meta_match::match_::matcher_info::exports::is_matcher_core(env.clone(), n.clone())
 }
 
 /// `modifyEnv f` in `MetaM`: the Core and Meta caches are reset, as `MonadEnv MetaM` does.
@@ -1156,7 +1159,10 @@ pub fn eval_const_meta(
     let opts = m.inner().options().clone();
     // `Environment.evalConst α env opts constName checkMeta`.
     if check_meta {
-        let r = lc::environment::eval_check_meta(env.clone(), const_name.clone());
+        let r = crate::compiler_ir::compiler::ir::meta::eval_check_meta(
+            env.clone(),
+            const_name.clone(),
+        );
         if let ExceptView::Error { a0 } = r.view() {
             let msg = crate::core::rt::message::of_str(a0.as_str());
             return throw_error_meta(m, msg);

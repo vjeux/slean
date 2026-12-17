@@ -745,7 +745,7 @@ pub fn univ_out_params_add(
     kind: u8,
 ) -> CoreRes {
     use crate::core::rt::core_m::CoreOps as _;
-    use lean_calls::init::prelude::{get_arg, get_args, get_id, name_beq};
+    use lean_calls::init::prelude::{get_arg, get_id, name_beq};
     use lean_types::lean::class::{ClassEntry, ClassEntryApi as _};
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
@@ -779,9 +779,12 @@ pub fn univ_out_params_add(
             .collect()
     };
     let stx = lean_types::init::prelude::Syntax::cast_ref(stx);
-    let args = get_args(&get_arg(stx, &lean_obj::Nat::from_u64(1)));
+    let args = slean_init::core_data::init::prelude::syntax_get_args(&get_arg(
+        stx,
+        &lean_obj::Nat::from_u64(1),
+    ));
     for arg in args.iter() {
-        let id = get_id(arg);
+        let id = slean_init::core_data::init::prelude::syntax_get_id(arg);
         if !us.iter().any(|u| name_beq(&id, u)) {
             let msg = MessageData::compose(
                 MessageData::compose(

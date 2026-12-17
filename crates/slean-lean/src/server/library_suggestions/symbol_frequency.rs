@@ -58,9 +58,9 @@ fn base_io(f: impl Fn() + Send + Sync + 'static) -> Obj {
 
 /// `waitInterruptibly t`: `t`'s value, or an interrupt as soon as the caller is cancelled.
 fn wait_interruptibly(c: &mut CoreM<'_>, t: lean_types::Task<LOption<Obj>>) -> R<LOption<Obj>> {
-    use lean_calls::init::system::{cancel_token, io, promise};
+    use lean_calls::init::system::{io, promise};
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    if io::has_finished(&t) {
+    if slean_init::system::init::system::io::has_finished(::lean_obj::retype_ref(&t)) {
         return Ok(t.get().clone());
     }
     let Some(tk) = c.ctx().to_cold().cancel_tk_q().get().cloned() else {
@@ -69,7 +69,7 @@ fn wait_interruptibly(c: &mut CoreM<'_>, t: lean_types::Task<LOption<Obj>>) -> R
     let result = promise::new::<LOption<LOption<Obj>>>();
     // The callbacks run on other threads: what they capture is marked multi-threaded first.
     let r1 = Shared::new(result.clone());
-    cancel_token::on_set(
+    slean_init::system::init::system::cancel_token::on_set(
         &tk,
         base_io(move || {
             promise::resolve(LOption::none(), r1.get());
@@ -83,7 +83,12 @@ fn wait_interruptibly(c: &mut CoreM<'_>, t: lean_types::Task<LOption<Obj>>) -> R
         );
         Obj::boxed(0)
     });
-    io::base_io_chain_task(t, k.into_obj(), Nat::small(0), true);
+    slean_init::system::init::system::io::base_io_chain_task(
+        ::lean_obj::retype(t),
+        k.into_obj(),
+        Nat::small(0),
+        true,
+    );
     // `IO.wait (result.resultD none)`.
     match io::io_wait(promise::result_q(&result))
         .get()
@@ -148,7 +153,7 @@ pub(super) fn get_or_compute(
             );
             promise::resolve(LOption::some(v.clone()), &p);
         }
-        if !promise::is_resolved(&p) {
+        if !slean_init::system::init::system::promise::is_resolved(::lean_obj::retype_ref(&p)) {
             r.set(Obj::boxed(0));
             promise::resolve(LOption::none(), &p);
         }

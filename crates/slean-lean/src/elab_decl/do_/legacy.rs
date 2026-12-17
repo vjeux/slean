@@ -514,21 +514,20 @@ pub fn get_do_id_decl_var(do_id_decl: &Syntax) -> Syntax {
 
 /// `mkDoSeq doElems`: a `doSeqIndent` of the elements.
 pub fn mk_do_seq(do_elems: LArray<Syntax>) -> Syntax {
-    use lean_calls::init::prelude::mk_null_node;
     let items: Vec<Syntax> = do_elems
         .iter()
         .map(|e| {
-            mk_null_node(
-                LArray::new()
-                    .push(e.clone())
-                    .push(mk_null_node(LArray::new())),
-            )
+            slean_init::core_data::init::prelude::mk_null_node(LArray::new().push(e.clone()).push(
+                slean_init::core_data::init::prelude::mk_null_node(LArray::new()),
+            ))
         })
         .collect();
     Syntax::from_obj(
         slean_init::core_data::init::prelude::mk_node(
             name_of(&["Lean", "Parser", "Term", "doSeqIndent"]),
-            LArray::new().push(mk_null_node(larray(items))),
+            LArray::new().push(slean_init::core_data::init::prelude::mk_null_node(larray(
+                items,
+            ))),
         )
         .into_obj(),
     )

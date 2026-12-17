@@ -10,7 +10,6 @@ use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::message::{MessageData, of_str, of_text};
 use crate::core::rt::trace::{TraceM, default_trace_result, trace, with_trace_node};
 use crate::sym::bv_decide::lrat::trim::{IntAction, trim};
-use lean_calls::lean_std::tactic::bv_decide::lrat::parser as lrat_parser;
 use lean_obj::{LArray, LString};
 use lean_types::init::prelude::ExceptView;
 use lean_types::init::system::file_path::FilePath;
@@ -67,7 +66,11 @@ fn load_input(
         META_TACTIC_SAT.get(),
         default_trace_result,
         |_, _| Ok(of_text("Parsing LRAT file")),
-        |m| match lrat_parser::parse_lrat_proof(proof_input).view() {
+        |m| match slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::parse_lrat_proof(
+            proof_input,
+        )
+        .view()
+        {
             ExceptView::Ok { a0 } => Ok(a0.clone()),
             ExceptView::Error { a0 } => {
                 let err = a0.clone();
@@ -151,7 +154,7 @@ pub fn of_file(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Re
         return Ok(LString::new(&cert.text));
     }
     let proof = load_input(m, proof_input, trim_proofs)?;
-    Ok(lrat_parser::lrat_proof_to_string(&proof))
+    Ok(slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::lrat_proof_to_string(&proof))
 }
 
 // ----- C entries (the compiled signatures' argument forms)

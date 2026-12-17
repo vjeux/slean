@@ -486,7 +486,7 @@ fn bool_option(
 /// `IO.FS.withIsolatedStreams x isolateStderr` at `BaseIO`: `x` with stdin an empty buffer and
 /// stdout (and stderr, when isolated) a buffer, whose contents are returned with `x`'s result.
 fn with_isolated_streams<R>(isolate_stderr: bool, x: impl FnOnce() -> R) -> (LString, R) {
-    use lean_calls::init::system::io::{mk_ref, of_buffer, set_stderr, set_stdin, set_stdout};
+    use lean_calls::init::system::io::{set_stderr, set_stdin, set_stdout};
     use lean_types::init::system::io::Buffer;
     let empty = || {
         Buffer::mk(
@@ -496,13 +496,19 @@ fn with_isolated_streams<R>(isolate_stderr: bool, x: impl FnOnce() -> R) -> (LSt
             Nat::small(0),
         )
     };
-    let b_in = mk_ref(empty());
-    let b_out = mk_ref(empty());
+    let b_in = slean_init::system::init::system::io::mk_ref(::lean_obj::retype(empty()));
+    let b_out = slean_init::system::init::system::io::mk_ref(::lean_obj::retype(empty()));
     // `withStdin`, `withStdout` and (when isolated) `withStderr`, each restoring the previous
     // stream after `x`, innermost first.
-    let prev_in = set_stdin(of_buffer(b_in));
-    let prev_out = set_stdout(of_buffer(b_out.clone()));
-    let prev_err = isolate_stderr.then(|| set_stderr(of_buffer(b_out.clone())));
+    let prev_in = set_stdin(slean_init::system::init::system::io::of_buffer(b_in));
+    let prev_out = set_stdout(slean_init::system::init::system::io::of_buffer(
+        b_out.clone(),
+    ));
+    let prev_err = isolate_stderr.then(|| {
+        set_stderr(slean_init::system::init::system::io::of_buffer(
+            b_out.clone(),
+        ))
+    });
     let r = x();
     if let Some(p) = prev_err {
         set_stderr(p);

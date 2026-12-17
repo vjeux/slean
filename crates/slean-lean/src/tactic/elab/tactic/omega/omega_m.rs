@@ -220,7 +220,7 @@ pub fn ground_nat_q(e: &Expr) -> Option<Nat> {
             Op::Mul => x.mul(&y),
             Op::Sub => x.sub(&y),
             Op::Div => x.div(&y),
-            Op::Pow => lean_calls::init::prelude::pow(&x, &y),
+            Op::Pow => slean_rt_std::nat::pow(&x, &y),
         });
     }
     nat_q(e)

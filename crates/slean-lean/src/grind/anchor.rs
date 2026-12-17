@@ -8,8 +8,6 @@
 
 use crate::grind::handles::Res;
 use crate::meta::basic::MetaOps;
-use lean_calls::init::meta::defs::is_inaccessible_user_name;
-use lean_calls::init::prelude::has_macro_scopes;
 use lean_containers::{Key, PersistentHashMapExt};
 use lean_obj::{Nat, Value};
 use lean_types::expr_data::ExprDataApi;
@@ -30,8 +28,8 @@ pub(crate) use slean_hash::mix_hash;
 /// `hashName n`: `0` for names that are not stable (macro scopes, inaccessible, implementation
 /// details, internal names); a private name hashes as its user name.
 pub fn hash_name(n: &Name) -> u64 {
-    if has_macro_scopes(n)
-        || is_inaccessible_user_name(n.clone())
+    if slean_init::core_data::init::prelude::name_has_macro_scopes(n)
+        || slean_init::core_data::init::meta::defs::name_is_inaccessible_user_name(n.clone())
         || crate::data::data::name::is_implementation_detail(n)
     {
         0

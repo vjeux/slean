@@ -3,7 +3,6 @@
 //! `noConfusion` declarations, as tag and map extensions.
 
 use lean_calls::init::prelude::panic_core;
-use lean_calls::init::util::mk_panic_message_with_decl;
 use lean_obj::{LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, Name, NameView};
 use lean_types::lean::aux_recursor::{NoConfusionInfo, NoConfusionInfoView};
@@ -244,7 +243,7 @@ pub fn get_no_confusion_info(env: LeanEnvironment, n: Name) -> NoConfusionInfo {
     match found.get() {
         Some(info) => info.clone(),
         None => {
-            let msg = mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Init.Data.Option.BasicAux"),
                 &LString::new("Option.get!"),
                 Nat::from_u64(22),

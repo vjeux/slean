@@ -685,8 +685,8 @@ pub fn elab_bin_rel_core(
     stx: Syntax,
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
-    use lean_calls::init::prelude::get_arg;
-    let arg = |i: u64| get_arg(&stx, &Nat::from_u64(i));
+    let arg =
+        |i: u64| slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(i));
     let f_stx = arg(1);
     let Some(f) = tem::resolve_id_q(m, f_stx.clone(), LString::new("term"), false)?
         .get()

@@ -9,7 +9,6 @@ use crate::core::ext_calls;
 use crate::meta::basic::MetaOps;
 use crate::server::server::utils::{document_uri_from_module_q, syntax_range_to_lsp_range};
 use crate::server::support;
-use lean_calls::init::prelude as prelude_calls;
 use lean_containers::tree_map::TreeMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::monad::{LeanRef, MonadHandle, ReaderLayer};
@@ -180,15 +179,17 @@ pub fn is_instance_projection_info_for(
     if kind == GoToKind::Type {
         return Ok(false);
     }
-    let Some(start1) = prelude_calls::syntax_get_pos_q(ti1.to_elab_info().stx(), true)
-        .get()
-        .cloned()
+    let Some(start1) =
+        slean_init::core_data::init::prelude::syntax_get_pos_q(ti1.to_elab_info().stx(), true)
+            .get()
+            .cloned()
     else {
         return Ok(false);
     };
-    let Some(start2) = prelude_calls::syntax_get_pos_q(ti2.to_elab_info().stx(), true)
-        .get()
-        .cloned()
+    let Some(start2) =
+        slean_init::core_data::init::prelude::syntax_get_pos_q(ti2.to_elab_info().stx(), true)
+            .get()
+            .cloned()
     else {
         return Ok(false);
     };
@@ -315,7 +316,7 @@ pub fn location_links_from_decl(m: &mut GoToM<'_>, decl_name: Name) -> MResult<L
         crate::data::data::lsp_utf16::to_lsp_range(ranges.selection_range().clone()),
         LOption::some(LeanDeclIdent::mk(
             decl_mod_name.clone(),
-            prelude_calls::erase_macro_scopes(&decl_name),
+            slean_init::core_data::init::prelude::name_erase_macro_scopes(&decl_name),
         )),
         false,
     );
@@ -440,7 +441,7 @@ pub fn location_links_default_default_decl_names(m: &mut GoToM<'_>) -> MResult<L
     if crate::env::environment::contains(env.clone(), e.clone(), true) {
         names.push(e.clone());
     }
-    let kind = prelude_calls::get_kind(ei.stx().clone());
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(ei.stx().clone());
     if ctx.kind() == GoToKind::Declaration
         && crate::env::environment::contains(env, kind.clone(), true)
     {
@@ -629,12 +630,15 @@ pub fn location_links_from_command_info(m: &mut GoToM<'_>, i: CommandInfo) -> MR
 
 /// `stx[i]` for an optional `$[k]?`: absent, or one node of kind `k`.
 fn optional_of_kind(stx: &lean_types::init::prelude::Syntax, i: usize, k: &Name) -> bool {
-    let a = prelude_calls::get_arg(stx, &lean_obj::Nat::small(i));
+    let a = slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::small(i));
     if slean_init::core_data::init::meta::defs::syntax_is_none(&a) {
         return true;
     }
-    prelude_calls::matches_null(a.clone(), &lean_obj::Nat::small(1))
-        && prelude_calls::is_of_kind(prelude_calls::get_arg(&a, &lean_obj::Nat::small(0)), k)
+    slean_init::core_data::init::prelude::syntax_matches_null(a.clone(), &lean_obj::Nat::small(1))
+        && slean_init::core_data::init::prelude::syntax_is_of_kind(
+            slean_init::core_data::init::prelude::syntax_get_arg(&a, &lean_obj::Nat::small(0)),
+            k,
+        )
 }
 
 /// `Lean.Server.locationLinksFromImport i`: the imported module (the pattern
@@ -642,21 +646,26 @@ fn optional_of_kind(stx: &lean_types::init::prelude::Syntax, i: usize, k: &Name)
 pub fn location_links_from_import(m: &mut GoToM<'_>, i: CommandInfo) -> MResult<Links> {
     let stx = i.to_elab_info().stx().clone();
     let k = |s: &str| support::name(&["Lean", "Parser", "Module", s]);
-    let matches = prelude_calls::is_of_kind(stx.clone(), &k("import"))
-        && optional_of_kind(&stx, 0, &k("public"))
-        && optional_of_kind(&stx, 1, &k("meta"))
-        && optional_of_kind(&stx, 3, &k("all"))
-        && prelude_calls::matches_null(
-            prelude_calls::get_arg(&stx, &lean_obj::Nat::small(5)),
-            &lean_obj::Nat::small(0),
-        );
+    let matches =
+        slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &k("import"))
+            && optional_of_kind(&stx, 0, &k("public"))
+            && optional_of_kind(&stx, 1, &k("meta"))
+            && optional_of_kind(&stx, 3, &k("all"))
+            && slean_init::core_data::init::prelude::syntax_matches_null(
+                slean_init::core_data::init::prelude::syntax_get_arg(
+                    &stx,
+                    &lean_obj::Nat::small(5),
+                ),
+                &lean_obj::Nat::small(0),
+            );
     if !matches {
         return Ok(LArray::new());
     }
-    let r#mod = prelude_calls::get_arg(&stx, &lean_obj::Nat::small(4));
+    let r#mod =
+        slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::small(4));
     let Some(mod_uri) = lift_io(
         m.inner(),
-        document_uri_from_module_q(prelude_calls::get_id(&r#mod)),
+        document_uri_from_module_q(slean_init::core_data::init::prelude::syntax_get_id(&r#mod)),
     )?
     .get()
     .cloned() else {

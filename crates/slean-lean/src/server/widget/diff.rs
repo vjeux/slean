@@ -11,7 +11,6 @@ use crate::server::support;
 use crate::server::widget::interactive_code::subexpr_info_with_diff_tag;
 use crate::server::widget::interactive_goal::sanitize_names;
 use lean_calls::init::data::list::basic as list_calls;
-use lean_calls::init::prelude as prelude_calls;
 use lean_containers::tree_map::raw as tree_raw;
 use lean_obj::except::try_catch;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -330,7 +329,9 @@ pub fn expr_diff_core_pi_diff(
     // is intros.
     let names_after = crate::data::vocab::expr::get_forall_binder_names(after.expr());
     let names_before = crate::data::vocab::expr::get_forall_binder_names(before.expr());
-    let beq = prelude_calls::INST_B_EQ.get().clone();
+    let beq = slean_init::lean_globals::init::prelude::INST_B_EQ
+        .get()
+        .clone();
     if let Some(s) = list_calls::is_suffix_of_q(beq, names_after, names_before)
         .get()
         .cloned()
@@ -457,7 +458,7 @@ pub fn diff_hypotheses_bundle(
 ) -> Result<InteractiveHypothesisBundle, Exception> {
     for (pp_name, fvid) in h1.names().iter().zip(h1.fvar_ids().iter()) {
         if !crate::data::vocab::local_context::contains(ctx0, fvid) {
-            let n = prelude_calls::mk_simple(pp_name.clone());
+            let n = slean_init::core_data::init::prelude::name_mk_simple(pp_name.clone());
             if let Some(decl0) =
                 crate::data::vocab::local_context::find_from_user_name_q(ctx0, &n).get()
             {

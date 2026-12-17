@@ -8,8 +8,6 @@ use crate::server::support;
 use crate::server::widget::interactive_code::tag_code_infos;
 use crate::server::widget::interactive_goal::{goal_to_interactive, interactive_goal_pretty};
 use crate::server::widget::tagged_text::{pretty_tagged, strip_tags};
-use lean_calls::init::data::format::basic as format_calls;
-use lean_calls::init::dynamic as dynamic_calls;
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{Int, LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{FlattenBehavior, Format};
@@ -61,7 +59,7 @@ pub fn interactive_diagnostic_to_diagnostic_pretty_tt(tt: InteractiveMessage) ->
                 }
                 MsgEmbedView::Goal { a0: g } => {
                     let f = interactive_goal_pretty(g.clone());
-                    TaggedText::text(format_calls::pretty(
+                    TaggedText::text(slean_init::core_data::init::data::format::basic::pretty(
                         f,
                         &Nat::small(120),
                         Nat::small(0),
@@ -229,7 +227,9 @@ fn msg_to_interactive_aux_go(
             };
             let dyn_ = support::run_base_io(f, vec![pp.into_obj()]);
             let tn: TypeName<MessageData> = message_data_type_name();
-            match dynamic_calls::get_q_impl(&dyn_, &tn).get() {
+            match slean_init::system::init::dynamic::get_q_impl(&dyn_, ::lean_obj::retype_ref(&tn))
+                .get()
+            {
                 Some(m) => msg_to_interactive_aux_go(
                     st,
                     n_ctx,

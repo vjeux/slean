@@ -5,7 +5,6 @@
 //! callees at `TermElabM` (what `expandDeclId` specializes) are here.
 
 use crate::m;
-use lean_calls::init::prelude::{get_arg, get_id, is_ident, mk_null_node};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::Prod;
@@ -119,11 +118,19 @@ pub fn modifiers_any_attr(modifiers: &Modifiers, p: Obj) -> bool {
 /// `expandDeclIdCore declId`: a declaration identifier's name and its universe parameter syntax
 /// (a bare identifier has none).
 pub fn expand_decl_id_core(decl_id: &Syntax) -> Prod<Name, Syntax> {
-    if is_ident(decl_id) {
-        Prod::new(get_id(decl_id), mk_null_node(LArray::new()))
+    if slean_init::core_data::init::prelude::syntax_is_ident(decl_id) {
+        Prod::new(
+            slean_init::core_data::init::prelude::syntax_get_id(decl_id),
+            slean_init::core_data::init::prelude::mk_null_node(LArray::new()),
+        )
     } else {
-        let id = get_id(&get_arg(decl_id, &Nat::from_u64(0)));
-        Prod::new(id, get_arg(decl_id, &Nat::from_u64(1)))
+        let id = slean_init::core_data::init::prelude::syntax_get_id(
+            &slean_init::core_data::init::prelude::syntax_get_arg(decl_id, &Nat::from_u64(0)),
+        );
+        Prod::new(
+            id,
+            slean_init::core_data::init::prelude::syntax_get_arg(decl_id, &Nat::from_u64(1)),
+        )
     }
 }
 
@@ -157,7 +164,7 @@ pub fn expand_decl_id(
         );
         let mut level_names = curr_level_names;
         for id_stx in args.iter().step_by(2) {
-            let id = get_id(id_stx);
+            let id = slean_init::core_data::init::prelude::syntax_get_id(id_stx);
             if level_names
                 .iter()
                 .any(|n| lean_calls::init::prelude::name_beq(n, &id))

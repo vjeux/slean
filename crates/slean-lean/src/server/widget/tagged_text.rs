@@ -7,8 +7,6 @@
 //! Tags are erased (`α` values are `Obj`); the functions `map` and `rewrite` take are Lean
 //! closures.
 
-use lean_calls::init::control::{id as id_calls, state as state_calls};
-use lean_calls::init::data::format::basic as format_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::Format;
@@ -196,7 +194,12 @@ pub fn inst_rpc_encodable(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
 /// `Monad (StateM TaggedState)`: `StateT.instMonad` over `Id.instMonad`, built once.
 fn state_m_monad() -> lean_types::init::prelude::Monad<Obj> {
     static M: LeanLazy<Obj> = LeanLazy::new(|| {
-        state_calls::inst_monad::<Obj>(id_calls::INST_MONAD.get().clone()).into_obj()
+        slean_init::core_data::init::control::state::inst_monad(
+            slean_init::lean_globals::init::control::id::INST_MONAD
+                .get()
+                .clone(),
+        )
+        .into_obj()
     });
     lean_types::init::prelude::Monad::from_obj(M.get().clone())
 }
@@ -291,7 +294,7 @@ pub fn inst_monad_pretty_format_state_m_tagged_state()
 /// `indent`, each tag of the output `(tag, indent)` with the indentation where it starts:
 /// `(f.prettyM w indent : StateM TaggedState Unit).run {} |>.snd.out`.
 pub fn pretty_tagged(f: Format, indent: Nat, w: &Nat) -> TaggedText<Prod<Nat, Nat>> {
-    let act = format_calls::pretty_m::<Obj>(
+    let act = slean_init::core_data::init::data::format::basic::pretty_m(
         f,
         w.clone(),
         indent,

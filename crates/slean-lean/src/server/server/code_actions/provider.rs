@@ -6,7 +6,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::init::prelude as prelude_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, SourceInfoView, Syntax};
@@ -27,29 +26,29 @@ fn pos_le(a: &PosRaw, b: &PosRaw) -> bool {
 }
 
 fn get_pos(stx: &Syntax, canonical_only: bool) -> Option<PosRaw> {
-    prelude_calls::syntax_get_pos_q(stx, canonical_only)
+    slean_init::core_data::init::prelude::syntax_get_pos_q(stx, canonical_only)
         .get()
         .cloned()
 }
 
 fn get_tail_pos(stx: &Syntax, canonical_only: bool) -> Option<PosRaw> {
-    prelude_calls::syntax_get_tail_pos_q(stx, canonical_only)
+    slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, canonical_only)
         .get()
         .cloned()
 }
 
 fn kind(stx: &Syntax) -> Name {
-    prelude_calls::get_kind(stx.clone())
+    slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
 }
 
 fn num_args(stx: &Syntax) -> usize {
-    prelude_calls::get_num_args(stx)
+    slean_init::core_data::init::prelude::syntax_get_num_args(stx)
         .to_u64()
         .unwrap_or(u64::MAX) as usize
 }
 
 fn arg(stx: &Syntax, i: usize) -> Syntax {
-    prelude_calls::get_arg(stx, &Nat::small(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
 }
 
 fn push(stack: &Stack, stx: &Syntax, i: usize) -> Stack {
@@ -77,7 +76,7 @@ pub fn visit(range: &Range, stx: &Syntax, prev: Option<&PosRaw>) -> Option<bool>
     else {
         return None;
     };
-    let trailing_size = prelude_calls::bsize(trailing);
+    let trailing_size = slean_init::core_data::init::prelude::substring_raw_bsize(trailing);
     if byte_idx(right).add(&trailing_size) < byte_idx(range.stop()) {
         return None;
     }

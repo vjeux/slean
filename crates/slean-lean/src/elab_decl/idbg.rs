@@ -428,7 +428,7 @@ pub fn expr_from_json_q(j: Json) -> JR<Expr> {
 
 /// `idbgPort siteId`: the site's deterministic port in [10000, 65535].
 pub fn idbg_port(site_id: &LString) -> u16 {
-    let h = lean_calls::init::prelude::hash(site_id);
+    let h = slean_rt_std::string::hash(site_id);
     (h % 55535).wrapping_add(10000) as u16
 }
 // ------------------------------------------------------------------ the `idbg` elaborators
@@ -601,8 +601,7 @@ pub fn elab_idbg_core(
         LString::from_obj(file_name.into_obj()).as_str(),
         slean_init::core_data::init::data::repr::nat_repr_fast(pos).as_str()
     );
-    let site_id =
-        LString::new(&lean_calls::init::prelude::hash(&LString::new(&site_key)).to_string());
+    let site_id = LString::new(&slean_rt_std::string::hash(&LString::new(&site_key)).to_string());
     // every local declaration but the auxiliary ones
     let lctx = m.inner().ctx().lctx().clone();
     let mut local_decls: Vec<lean_types::lean::local_context::LocalDecl> = Vec::new();
@@ -1447,7 +1446,7 @@ pub fn idbg_client_loop_impl(
             let msg = slean_init::system::init::system::io_error::to_string(e);
             if !msg.as_str().contains("connection refused") {
                 let line = LString::new(&format!("idbg client: {}", msg.as_str()));
-                let _ = lean_calls::init::system::io::eprintln_aux(line);
+                let _ = slean_init::system::init::system::io::eprintln_aux(line);
             }
             io_sleep(500);
         }

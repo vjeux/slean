@@ -1,7 +1,6 @@
 //! Port of `Lean.Server.Snapshots` (`src/Lean/Server/Snapshots.lean`): the world after the header
 //! and each command, and running elaboration monads on it.
 
-use lean_calls::init::prelude as prelude_calls;
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LString, Nat, Obj, Value};
@@ -107,10 +106,11 @@ pub fn snapshot_run_command_elab_m(
     doc: &DocumentMeta,
     c: Obj,
 ) -> Result<Obj, Exception> {
-    let cmd_pos = match prelude_calls::syntax_get_pos_q(snap.stx(), false).get() {
-        Some(p) => p.clone(),
-        None => PosRaw::mk(Nat::small(0)),
-    };
+    let cmd_pos =
+        match slean_init::core_data::init::prelude::syntax_get_pos_q(snap.stx(), false).get() {
+            Some(p) => p.clone(),
+            None => PosRaw::mk(Nat::small(0)),
+        };
     // `firstFrontendMacroScope` is `reservedMacroScope + 1 = 1`.
     // v4.37 adds `checkDeprecated := .all`, the field's default.
     let ctx = CommandContext::mk(

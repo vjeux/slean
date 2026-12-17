@@ -2,9 +2,6 @@
 //! (`sanitizeName`, `sanitizeSyntax`) with their spelling (`x✝`, `x✝¹`, `x✝⁻¹`, or
 //! `x._inaccessible.1` without unicode).
 
-use lean_calls::init::data::repr::to_superscript_string;
-use lean_calls::init::meta::defs::mk_ident_from;
-use lean_calls::init::prelude::{erase_macro_scopes, has_macro_scopes, name_append};
 use lean_containers::TreeMapExt;
 use lean_containers::name::quick_cmp;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -33,11 +30,13 @@ pub fn get_sanitize_names(o: &Options) -> bool {
 // ----- sanitizeName / sanitizeSyntax -----
 
 fn sup(n: &Nat) -> String {
-    to_superscript_string(n.clone()).as_str().to_string()
+    slean_init::core_data::init::data::repr::nat_to_superscript_string(n.clone())
+        .as_str()
+        .to_string()
 }
 /// `Name.appendAfter n suffix`; a name with macro scopes goes through Init's `modifyBase`.
 fn append_after(n: &Name, suffix: &str) -> Name {
-    if has_macro_scopes(n) {
+    if slean_init::core_data::init::prelude::name_has_macro_scopes(n) {
         return slean_init::core_data::init::meta::defs::name_append_after(
             n.clone(),
             LString::new(suffix),
@@ -64,7 +63,7 @@ fn mk_aux(unicode: bool, name: &Name, idx: &Nat) -> Name {
             Name::str(Name::anonymous(), LString::new("_inaccessible")),
             idx.clone(),
         );
-        name_append(name.clone(), inacc)
+        slean_init::core_data::init::prelude::name_append(name.clone(), inacc)
     }
 }
 /// `mkInaccessibleUserName unicode n`.
@@ -137,7 +136,7 @@ fn fresh(user_name: &Name, idx: Nat, s: &mut St) -> Name {
 }
 /// `sanitizeName userName`.
 fn sanitize(user_name: &Name, s: &mut St) -> Name {
-    let stem = erase_macro_scopes(user_name);
+    let stem = slean_init::core_data::init::prelude::name_erase_macro_scopes(user_name);
     let idx = s
         .stem2idx
         .get(quick_cmp, &stem)
@@ -161,10 +160,14 @@ fn sanitize_syntax_aux(stx: &Syntax, s: &mut St) -> Syntax {
         SyntaxView::Ident { val: n, .. } => {
             let n = match s.user2san.get(quick_cmp, n) {
                 Some(n2) => Name::cast_ref(n2).clone(),
-                None if has_macro_scopes(n) => sanitize(n, s),
+                None if slean_init::core_data::init::prelude::name_has_macro_scopes(n) => {
+                    sanitize(n, s)
+                }
                 None => n.clone(),
             };
-            Syntax::from_obj(mk_ident_from(stx, n, false).into_obj())
+            Syntax::from_obj(
+                slean_init::core_data::init::meta::defs::mk_ident_from(stx, n, false).into_obj(),
+            )
         }
         SyntaxView::Node { info, kind, args } => {
             let mut out = Vec::with_capacity(args.len());

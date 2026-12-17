@@ -7,8 +7,6 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::names::name;
-use lean_calls::init::meta::defs as mdefs;
-use lean_calls::init::prelude as cp;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::containers::Prod;
 use lean_types::init::prelude::{
@@ -31,15 +29,15 @@ fn pk(parts: &[&str]) -> Name {
 }
 
 fn of_kind(stx: &Syntax, k: &Name) -> bool {
-    cp::is_of_kind(stx.clone(), k)
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
 }
 
 fn arg(stx: &Syntax, i: usize) -> Syntax {
-    cp::get_arg(stx, &Nat::small(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
 }
 
 fn args(stx: &Syntax) -> lean_obj::Obj {
-    cp::get_args(stx).into_obj()
+    slean_init::core_data::init::prelude::syntax_get_args(stx).into_obj()
 }
 
 fn ts(stx: Syntax) -> TSyntax {
@@ -47,7 +45,7 @@ fn ts(stx: Syntax) -> TSyntax {
 }
 
 fn matches_null(stx: &Syntax, n: usize) -> bool {
-    cp::matches_null(stx.clone(), &Nat::small(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(stx.clone(), &Nat::small(n))
 }
 
 fn ident_kind() -> Name {
@@ -71,14 +69,14 @@ pub fn arg_val_view_of(stx: &Syntax) -> Option<ArgValView> {
         if !of_kind(&n, &name(&["num"])) {
             return None;
         }
-        let v = mdefs::get_nat(&ts(n.clone()));
+        let v = slean_init::core_data::init::meta::defs::tsyntax_get_nat(&ts(n.clone()));
         Some(ArgValView::num(ts(n), v))
     } else if of_kind(stx, &pk(&["ArgVal", "str"])) {
         let s = arg(stx, 0);
         if !of_kind(&s, &name(&["str"])) {
             return None;
         }
-        let v = mdefs::get_string(&ts(s.clone()));
+        let v = slean_init::core_data::init::meta::defs::tsyntax_get_string(&ts(s.clone()));
         Some(ArgValView::str(ts(s), v))
     } else {
         None
@@ -429,7 +427,10 @@ fn items<T: Value>(
     if !of_kind(stx, &pk(kind)) {
         return None;
     }
-    cp::get_args(&arg(stx, 0)).iter().map(|i| f(i)).collect()
+    slean_init::core_data::init::prelude::syntax_get_args(&arg(stx, 0))
+        .iter()
+        .map(|i| f(i))
+        .collect()
 }
 
 /// `UnorderedListView.of`.
@@ -472,8 +473,11 @@ pub fn blockquote_view_of(stx: &Syntax) -> Option<BlockquoteView> {
 
 /// `emptyContentInfo tok` (private): an empty range at the token's start.
 fn empty_content_info(tok: &Syntax) -> SourceInfo {
-    let info = cp::get_head_info(tok);
-    let Some(b) = cp::syntax_get_pos_q(tok, false).get().cloned() else {
+    let info = slean_init::core_data::init::prelude::syntax_get_head_info(tok);
+    let Some(b) = slean_init::core_data::init::prelude::syntax_get_pos_q(tok, false)
+        .get()
+        .cloned()
+    else {
         return SourceInfo::none();
     };
     match info.view() {
@@ -499,7 +503,7 @@ pub fn code_block_view_of(stx: &Syntax) -> Option<CodeBlockView> {
         return None;
     }
     let x1 = arg(stx, 1);
-    let (name_q, args_v) = if mdefs::is_none(&x1) {
+    let (name_q, args_v) = if slean_init::core_data::init::meta::defs::syntax_is_none(&x1) {
         (
             lean_types::Option::none(),
             LArray::<Syntax>::from_vec(Vec::new()).into_obj(),
@@ -521,10 +525,13 @@ pub fn code_block_view_of(stx: &Syntax) -> Option<CodeBlockView> {
     if !of_kind(&close, &fence) {
         return None;
     }
-    let content = if cp::syntax_get_pos_q(&s, false).get().is_some() {
+    let content = if slean_init::core_data::init::prelude::syntax_get_pos_q(&s, false)
+        .get()
+        .is_some()
+    {
         s
     } else {
-        mdefs::set_info(empty_content_info(&close), s)
+        slean_init::core_data::init::meta::defs::syntax_set_info(empty_content_info(&close), s)
     };
     Some(CodeBlockView::mk(
         ts(stx.clone()),
@@ -681,7 +688,7 @@ pub fn escape_verso_text(value: &str) -> String {
 }
 
 fn from_ref(src: &Syntax, canonical: bool) -> SourceInfo {
-    cp::from_ref(src, canonical)
+    slean_init::core_data::init::prelude::source_info_from_ref(src, canonical)
 }
 
 /// `mkVersoTextFrom src value canonical`.
@@ -751,7 +758,9 @@ pub fn code_lines_from(info: &SourceInfo, value: &str) -> Vec<Syntax> {
 
 fn code_node(src: &Syntax, value: &str, canonical: bool, kind: Name) -> Syntax {
     let info = from_ref(src, canonical);
-    let lines = cp::mk_null_node(LArray::from_vec(code_lines_from(&info, value)));
+    let lines = slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(
+        code_lines_from(&info, value),
+    ));
     Syntax::node(info, kind, LArray::from_vec(vec![lines]))
 }
 
@@ -782,7 +791,9 @@ pub fn mk_verso_linebreak_from(src: &Syntax, canonical: bool) -> Syntax {
 }
 
 fn lit(kind: Name, val: LString, info: SourceInfo) -> Syntax {
-    mdefs::mk_lit(kind, val, info).raw().clone()
+    slean_init::core_data::init::meta::defs::syntax_mk_lit(kind, val, info)
+        .raw()
+        .clone()
 }
 
 /// Port entries of `Lean.DocString.View`, with abi-gen's signatures.

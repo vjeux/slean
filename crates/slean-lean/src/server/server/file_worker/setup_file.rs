@@ -59,7 +59,10 @@ pub fn run_lake_setup_file(
     };
     drop(pr);
     let j = crate::derived::lean_inst_to_json_module_header_to_json(header);
-    io_calls::handle_put_str_ln(&stdin, crate::data::data::json::compress(j))?;
+    slean_init::system::init::system::io::handle_put_str_ln(
+        &stdin,
+        crate::data::data::json::compress(j),
+    )?;
     // The last reference to the pipe: dropping it closes it, so that `lake` sees the end of its
     // input (Lean frees it here too).
     drop(stdin);
@@ -83,7 +86,7 @@ pub fn run_lake_setup_file(
         )
     });
     let stderr_task = io_as_task(act.into_obj());
-    let out = io_calls::handle_read_to_end(lake_proc.stdout())?;
+    let out = slean_init::system::init::system::io::handle_read_to_end(lake_proc.stdout())?;
     let stdout = LString::new(out.as_str().trim_matches(is_whitespace));
     let stderr = match Except::<IoError, LString>::from_obj(wait(stderr_task)).view() {
         ExceptView::Ok { a0 } => a0.clone(),
@@ -137,7 +140,7 @@ pub fn setup_file(
         return Ok(FileSetupResult::no_lakefile());
     };
     let lake_path = crate::data::util::misc::determine_lake_path()?;
-    if !io_calls::path_exists(&lake_path) {
+    if !slean_init::system::init::system::io::path_exists(&lake_path) {
         return Ok(FileSetupResult::no_lakefile());
     }
     let result = run_lake_setup_file(&m, lake_path, file_path, header, handle_stderr)?;

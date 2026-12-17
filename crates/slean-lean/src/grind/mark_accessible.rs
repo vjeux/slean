@@ -6,7 +6,6 @@
 
 use crate::grind::handles::Res;
 use crate::meta::basic::MetaOps;
-use lean_calls::init::prelude::has_macro_scopes;
 use lean_obj::{LString, Nat};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, NameView};
@@ -51,7 +50,7 @@ pub fn mvar_id_mark_accessible(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId
                 continue;
             }
             let user_name = crate::data::vocab::local_context::user_name(&local_decl);
-            if has_macro_scopes(&user_name) {
+            if slean_init::core_data::init::prelude::name_has_macro_scopes(&user_name) {
                 continue;
             }
             lctx = crate::data::vocab::local_context::lctx_set_user_name(

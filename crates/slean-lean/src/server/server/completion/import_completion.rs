@@ -3,7 +3,6 @@
 //! header.
 
 use crate::server::support;
-use lean_calls::init::prelude as prelude_calls;
 use lean_calls::init::system::io as io_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -49,11 +48,11 @@ pub fn is_import_completion_request(
         params.to_text_document_position_params().position().clone(),
     );
     let raw = header_stx.raw();
-    let header_start = prelude_calls::syntax_get_pos_q(raw, false)
+    let header_start = slean_init::core_data::init::prelude::syntax_get_pos_q(raw, false)
         .get()
         .cloned()
         .unwrap_or_else(|| PosRaw::mk(Nat::small(0)));
-    let header_end = prelude_calls::syntax_get_tail_pos_q(raw, false)
+    let header_end = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(raw, false)
         .get()
         .cloned()
         .unwrap_or(header_start);
@@ -76,7 +75,7 @@ pub fn collect_available_imports_from_lake() -> Result<LOption<LArray<Name>>, Io
         false,
     );
     let lake_proc = io_calls::spawn(spawn_args)?;
-    let out = io_calls::handle_read_to_end(lake_proc.stdout())?;
+    let out = slean_init::system::init::system::io::handle_read_to_end(lake_proc.stdout())?;
     let stdout = LString::new(
         out.as_str()
             .trim_matches(|c| matches!(c, ' ' | '\t' | '\r' | '\n')),
@@ -227,9 +226,9 @@ fn module_kind(k: &str) -> Name {
 /// `$[k]?`: an absent optional, or one node of kind `Lean.Parser.Module.k`.
 fn optional_of_kind(stx: &lean_types::init::prelude::Syntax, k: &str) -> bool {
     slean_init::core_data::init::meta::defs::syntax_is_none(stx)
-        || (prelude_calls::matches_null(stx.clone(), &Nat::small(1))
-            && prelude_calls::is_of_kind(
-                prelude_calls::get_arg(stx, &Nat::small(0)),
+        || (slean_init::core_data::init::prelude::syntax_matches_null(stx.clone(), &Nat::small(1))
+            && slean_init::core_data::init::prelude::syntax_is_of_kind(
+                slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(0)),
                 &module_kind(k),
             ))
 }
@@ -237,18 +236,21 @@ fn optional_of_kind(stx: &lean_types::init::prelude::Syntax, k: &str) -> bool {
 /// The header's imports, when `headerStx` matches the header pattern.
 fn header_imports(header_stx: &TSyntax) -> Option<LArray<lean_types::init::prelude::Syntax>> {
     let stx = header_stx.raw();
-    if !prelude_calls::is_of_kind(stx.clone(), &module_kind("header")) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &module_kind("header"))
+    {
         return None;
     }
-    let arg = |i: usize| prelude_calls::get_arg(stx, &Nat::small(i));
+    let arg = |i: usize| slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i));
     if !optional_of_kind(&arg(0), "moduleTk") || !optional_of_kind(&arg(1), "prelude") {
         return None;
     }
-    Some(prelude_calls::get_args(&arg(2)))
+    Some(slean_init::core_data::init::prelude::syntax_get_args(&arg(
+        2,
+    )))
 }
 
 fn tail_pos(stx: &lean_types::init::prelude::Syntax) -> Option<PosRaw> {
-    prelude_calls::syntax_get_tail_pos_q(stx, false)
+    slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false)
         .get()
         .cloned()
 }
@@ -261,14 +263,18 @@ pub fn is_import_name_completion_request(header_stx: TSyntax, completion_pos: &P
     };
     imports.iter().any(|import_stx| {
         // `importStx[0]` is `private`?, `importStx[1]` is `meta`?.
-        let arg = |i: usize| prelude_calls::get_arg(import_stx, &Nat::small(i));
+        let arg = |i: usize| {
+            slean_init::core_data::init::prelude::syntax_get_arg(import_stx, &Nat::small(i))
+        };
         let import_cmd = arg(2);
-        let all_tk_q = prelude_calls::get_optional_q(&arg(3)).get().cloned();
+        let all_tk_q = slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(3))
+            .get()
+            .cloned();
         let import_id = arg(4);
         let keywords_tail_pos = all_tk_q
             .and_then(|t| tail_pos(&t))
             .or_else(|| tail_pos(&import_cmd));
-        prelude_calls::is_missing(&import_id)
+        slean_init::core_data::init::prelude::syntax_is_missing(&import_id)
             && keywords_tail_pos
                 .is_some_and(|p| completion_pos.byte_idx() == &p.byte_idx().add(&Nat::small(1)))
     })
@@ -281,17 +287,21 @@ pub fn is_import_cmd_completion_request(header_stx: TSyntax, completion_pos: &Po
         return false;
     };
     !imports.iter().any(|import_stx| {
-        prelude_calls::get_args(import_stx).iter().any(|arg| {
-            let pos = prelude_calls::syntax_get_pos_q(arg, false).get().cloned();
-            let tail = tail_pos(arg);
-            match (pos, tail) {
-                (Some(pos), Some(tail)) => {
-                    pos.byte_idx() <= completion_pos.byte_idx()
-                        && completion_pos.byte_idx() <= tail.byte_idx()
+        slean_init::core_data::init::prelude::syntax_get_args(import_stx)
+            .iter()
+            .any(|arg| {
+                let pos = slean_init::core_data::init::prelude::syntax_get_pos_q(arg, false)
+                    .get()
+                    .cloned();
+                let tail = tail_pos(arg);
+                match (pos, tail) {
+                    (Some(pos), Some(tail)) => {
+                        pos.byte_idx() <= completion_pos.byte_idx()
+                            && completion_pos.byte_idx() <= tail.byte_idx()
+                    }
+                    _ => false,
                 }
-                _ => false,
-            }
-        })
+            })
     })
 }
 
@@ -314,10 +324,14 @@ fn partial_import_at(
     completion_pos: &PosRaw,
 ) -> Option<(Name, LString)> {
     use lean_types::init::prelude::NameView;
-    if !prelude_calls::is_of_kind(import_stx.clone(), &module_kind("import")) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        import_stx.clone(),
+        &module_kind("import"),
+    ) {
         return unreachable_import();
     }
-    let arg = |i: usize| prelude_calls::get_arg(import_stx, &Nat::small(i));
+    let arg =
+        |i: usize| slean_init::core_data::init::prelude::syntax_get_arg(import_stx, &Nat::small(i));
     if !optional_of_kind(&arg(0), "public")
         || !optional_of_kind(&arg(1), "meta")
         || !optional_of_kind(&arg(3), "all")
@@ -331,20 +345,25 @@ fn partial_import_at(
         if tail.byte_idx() != completion_pos.byte_idx() {
             return None;
         }
-        return match prelude_calls::get_id(&import_id).view() {
+        return match slean_init::core_data::init::prelude::syntax_get_id(&import_id).view() {
             NameView::Str { pre, str } => Some((pre.clone(), str.clone())),
             _ => None,
         };
     }
-    if !prelude_calls::matches_null(trailing.clone(), &Nat::small(2)) {
+    if !slean_init::core_data::init::prelude::syntax_matches_null(trailing.clone(), &Nat::small(2))
+    {
         return unreachable_import();
     }
-    let trailing_dot_tk = prelude_calls::get_arg(&trailing, &Nat::small(0));
+    let trailing_dot_tk =
+        slean_init::core_data::init::prelude::syntax_get_arg(&trailing, &Nat::small(0));
     let tail = tail_pos(&trailing_dot_tk)?;
     if tail.byte_idx() != completion_pos.byte_idx() {
         return None;
     }
-    Some((prelude_calls::get_id(&import_id), LString::new("")))
+    Some((
+        slean_init::core_data::init::prelude::syntax_get_id(&import_id),
+        LString::new(""),
+    ))
 }
 
 /// `Lean.Lsp.ImportCompletion.computePartialImportCompletions headerStx completionPos
@@ -392,7 +411,7 @@ pub fn compute_partial_import_completions(
 pub fn collect_available_imports_from_src_search_path() -> Result<LArray<Name>, IoError> {
     let mut mods: Vec<Name> = Vec::new();
     for p in crate::data::util::path::get_src_search_path()?.iter() {
-        if !io_calls::is_dir(p) {
+        if !slean_init::system::init::system::io::is_dir(p) {
             continue;
         }
         modules_in_dir(p, &Name::anonymous(), &mut mods)?;
@@ -419,7 +438,7 @@ fn modules_in_dir(
             entry.root().clone(),
             lean_types::init::system::file_path::FilePath::mk(name.clone()),
         );
-        if io_calls::is_dir(&path) {
+        if slean_init::system::init::system::io::is_dir(&path) {
             modules_in_dir(&path, &Name::str(pre.clone(), name), out)?;
         } else if slean_init::system::init::system::file_path::extension(path.clone())
             .get()

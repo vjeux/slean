@@ -17,7 +17,7 @@ pub fn with_isolated_streams_with<H, T>(
     isolate_stderr: bool,
     x: impl FnOnce(&mut H) -> Result<T, Exception>,
 ) -> Result<(LString, T), Exception> {
-    use lean_calls::init::system::io::{of_buffer, set_stderr, set_stdin, set_stdout};
+    use lean_calls::init::system::io::{set_stderr, set_stdin, set_stdout};
     use lean_obj::Value as _;
     // `{ : Stream.Buffer }`: `⟨ByteArray.empty, 0⟩`.
     let empty = || {
@@ -36,8 +36,8 @@ pub fn with_isolated_streams_with<H, T>(
     };
     let b_in = lean_calls::init::system::st::prim_mk_ref::<lean_obj::Obj, lean_obj::Obj>(empty());
     let b_out = lean_calls::init::system::st::prim_mk_ref::<lean_obj::Obj, lean_obj::Obj>(empty());
-    let s_in = of_buffer(b_in.into_obj());
-    let s_out = of_buffer(b_out.clone().into_obj());
+    let s_in = slean_init::system::init::system::io::of_buffer(b_in.into_obj());
+    let s_out = slean_init::system::init::system::io::of_buffer(b_out.clone().into_obj());
     let prev_in = set_stdin(s_in);
     let prev_out = set_stdout(s_out.clone());
     let prev_err = isolate_stderr.then(|| set_stderr(s_out));

@@ -6,13 +6,7 @@
 //! `importImageNativeInits` stay compiled; `processHeaderCore` calls the former.
 
 use crate::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
-use lean_calls::init::data::to_string::name::to_string as name_to_string;
-use lean_calls::init::meta::defs::{get_id, get_trailing_q, is_none};
-use lean_calls::init::prelude::{
-    get_arg, get_args, is_of_kind, matches_null, panic_core, syntax_get_pos_q,
-};
-use lean_calls::init::system::io_error::to_string as io_error_to_string;
-use lean_calls::init::util::mk_panic_message_with_decl;
+use lean_calls::init::prelude::{get_arg, panic_core};
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{Inhabited, Name, NameView, PosRaw, Syntax, TSyntax};
@@ -823,7 +817,7 @@ fn message(
 
 /// `stx.getTrailing?.any (·.toString.contains "deprecated_module: ignore")`
 fn trailing_ignores_deprecation(stx: &Syntax) -> bool {
-    match get_trailing_q(stx).get() {
+    match slean_init::core_data::init::meta::defs::syntax_get_trailing_q(stx).get() {
         Some(t) => {
             let s = rstr::utf8_extract(t.str(), t.start_pos().byte_idx(), t.stop_pos().byte_idx());
             s.as_str().contains("deprecated_module: ignore")
@@ -835,29 +829,32 @@ fn trailing_ignores_deprecation(stx: &Syntax) -> bool {
 /// `$[k%$tk]?` at argument `i` of `stx`: `Some(None)` when absent, `Some(Some(tk))` for a node of
 /// kind `kind`, `None` when the syntax does not match.
 fn optional_atom(stx: &Syntax, i: usize, kind: &Name) -> Option<Option<Syntax>> {
-    let a = get_arg(stx, &nat(i));
-    if is_none(&a) {
+    let a = slean_init::core_data::init::prelude::syntax_get_arg(stx, &nat(i));
+    if slean_init::core_data::init::meta::defs::syntax_is_none(&a) {
         return Some(None);
     }
-    if !matches_null(a.clone(), &nat(1)) {
+    if !slean_init::core_data::init::prelude::syntax_matches_null(a.clone(), &nat(1)) {
         return None;
     }
-    let t = get_arg(&a, &nat(0));
-    if !is_of_kind(t.clone(), kind) {
+    let t = slean_init::core_data::init::prelude::syntax_get_arg(&a, &nat(0));
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(t.clone(), kind) {
         return None;
     }
-    Some(Some(get_arg(&t, &nat(0))))
+    Some(Some(slean_init::core_data::init::prelude::syntax_get_arg(
+        &t,
+        &nat(0),
+    )))
 }
 
 /// The parts of `` `(Parser.Module.header| $[module%$moduleTk]? $[prelude%$preludeTk]?
 /// $importsStx*) ``: the two optional atoms and the imports.
 fn match_header(stx: &Syntax) -> Option<(Option<Syntax>, Option<Syntax>, LArray<Syntax>)> {
-    if !is_of_kind(stx.clone(), HEADER.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), HEADER.get()) {
         return None;
     }
     let module_tk = optional_atom(stx, 0, MODULE_TK.get())?;
     let prelude_tk = optional_atom(stx, 1, PRELUDE.get())?;
-    let imports = get_args(&get_arg(stx, &nat(2)));
+    let imports = slean_init::core_data::init::prelude::syntax_get_args(&get_arg(stx, &nat(2)));
     Some((module_tk, prelude_tk, imports))
 }
 
@@ -866,21 +863,29 @@ fn match_header(stx: &Syntax) -> Option<(Option<Syntax>, Option<Syntax>, LArray<
 type ImportParts = (Option<Syntax>, Option<Syntax>, Option<Syntax>, Syntax);
 
 fn match_import(stx: &Syntax) -> Option<ImportParts> {
-    if !is_of_kind(stx.clone(), IMPORT.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), IMPORT.get()) {
         return None;
     }
     let public_tk = optional_atom(stx, 0, PUBLIC.get())?;
     let meta_tk = optional_atom(stx, 1, META.get())?;
     let all_tk = optional_atom(stx, 3, ALL.get())?;
-    if !matches_null(get_arg(stx, &nat(5)), &nat(0)) {
+    if !slean_init::core_data::init::prelude::syntax_matches_null(
+        slean_init::core_data::init::prelude::syntax_get_arg(stx, &nat(5)),
+        &nat(0),
+    ) {
         return None;
     }
-    Some((public_tk, meta_tk, all_tk, get_arg(stx, &nat(4))))
+    Some((
+        public_tk,
+        meta_tk,
+        all_tk,
+        slean_init::core_data::init::prelude::syntax_get_arg(stx, &nat(4)),
+    ))
 }
 
 /// `unreachable!` in `HeaderSyntax.imports`, at Lean's line and column, with the default `d`.
 fn unreachable<T: Value>(line: u64, col: u64, d: T) -> T {
-    let msg = mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new("Lean.Elab.Import"),
         &LString::new("Lean.Elab.HeaderSyntax.imports"),
         Nat::from_u64(line),
@@ -892,7 +897,7 @@ fn unreachable<T: Value>(line: u64, col: u64, d: T) -> T {
 
 /// `HeaderSyntax.startPos header := header.raw.getPos?.getD 0`
 pub fn header_start_pos(header: &TSyntax) -> PosRaw {
-    match syntax_get_pos_q(header.raw(), false).get() {
+    match slean_init::core_data::init::prelude::syntax_get_pos_q(header.raw(), false).get() {
         Some(p) => p.clone(),
         None => PosRaw::mk(nat(0)),
     }
@@ -900,7 +905,9 @@ pub fn header_start_pos(header: &TSyntax) -> PosRaw {
 
 /// `HeaderSyntax.isModule header := !header.raw[0].isNone`
 pub fn header_is_module(header: &TSyntax) -> bool {
-    !is_none(&get_arg(header.raw(), &nat(0)))
+    !slean_init::core_data::init::meta::defs::syntax_is_none(
+        &slean_init::core_data::init::prelude::syntax_get_arg(header.raw(), &nat(0)),
+    )
 }
 
 /// `HeaderSyntax.imports stx includeInit`: `Init` (also as `meta`) unless `prelude` or not
@@ -919,7 +926,9 @@ pub fn header_imports(stx: TSyntax, include_init: bool) -> LArray<Import> {
     for imp in imports_stx.iter() {
         let i = match match_import(imp) {
             Some((public_tk, meta_tk, all_tk, n)) => Import::mk(
-                get_id(TSyntax::cast_ref(n.as_obj())),
+                slean_init::core_data::init::meta::defs::tsyntax_get_id(TSyntax::cast_ref(
+                    n.as_obj(),
+                )),
                 all_tk.is_some(),
                 public_tk.is_some() || module_tk.is_none(),
                 meta_tk.is_some(),
@@ -1009,12 +1018,17 @@ pub fn check_deprecated_imports(
             };
             let n = TSyntax::cast_ref(n.as_obj());
             if trailing_ignores_deprecation(imp) {
-                ignore = crate::data::data::name_map::basic::name_set_insert(ignore, get_id(n));
+                ignore = crate::data::data::name_map::basic::name_set_insert(
+                    ignore,
+                    slean_init::core_data::init::meta::defs::tsyntax_get_id(n),
+                );
             }
-            if let Some(pos) = syntax_get_pos_q(imp, false).get() {
+            if let Some(pos) =
+                slean_init::core_data::init::prelude::syntax_get_pos_q(imp, false).get()
+            {
                 positions = crate::data::data::name_map::basic::name_map_insert(
                     positions,
-                    get_id(n),
+                    slean_init::core_data::init::meta::defs::tsyntax_get_id(n),
                     ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(pos.clone())),
                 )
                 .into_obj();
@@ -1128,7 +1142,11 @@ pub fn check_module_name_portability_go(
                 if let Some(reason) = check_component_portability(str.clone()).get() {
                     let text = format!(
                         "module name '{}' is not portable: {}",
-                        name_to_string(main_module.clone(), true).as_str(),
+                        slean_init::core_data::init::data::to_string::name::name_to_string(
+                            main_module.clone(),
+                            true
+                        )
+                        .as_str(),
                         reason.as_str()
                     );
                     let msg = message(
@@ -1257,7 +1275,7 @@ pub fn process_header_core(
                 input_ctx.file_name().clone(),
                 pos,
                 MessageSeverity::Error,
-                string_message(io_error_to_string(e)),
+                string_message(slean_init::system::init::system::io_error::to_string(e)),
             );
             (env, crate::data::vocab::message::add(msg, messages))
         }

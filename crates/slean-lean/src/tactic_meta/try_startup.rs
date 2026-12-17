@@ -139,7 +139,6 @@ pub fn try_suggestion_attr_add(
     stx: Obj,
     kind: u8,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
-    use lean_calls::init::prelude::{get_arg, is_of_kind, matches_ident, matches_null};
     use lean_obj::Value as _;
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use lean_types::lean::elab::tactic::r#try::{TrySuggestionEntry, TrySuggestionEntryApi as _};
@@ -158,26 +157,29 @@ pub fn try_suggestion_attr_add(
         let n = Name::str(n, lean_obj::LString::new("Attr"));
         Name::str(n, lean_obj::LString::new("simple"))
     };
-    if !is_of_kind(stx.clone(), &simple) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &simple) {
         return invalid(m);
     }
-    if !matches_ident(
-        &get_arg(&stx, zero),
+    if !slean_init::core_data::init::prelude::syntax_matches_ident(
+        &slean_init::core_data::init::prelude::syntax_get_arg(&stx, zero),
         lean_types::init::prelude::Name::cast_ref(attr),
     ) {
         return invalid(m);
     }
     let one = lean_obj::Nat::from_u64(1);
-    let a1 = get_arg(&stx, &one);
-    let prio = if matches_null(a1.clone(), &one) {
-        let n = get_arg(&a1, zero);
-        if !is_of_kind(n.clone(), &crate::core::rt::names::name(&["num"])) {
+    let a1 = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &one);
+    let prio = if slean_init::core_data::init::prelude::syntax_matches_null(a1.clone(), &one) {
+        let n = slean_init::core_data::init::prelude::syntax_get_arg(&a1, zero);
+        if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+            n.clone(),
+            &crate::core::rt::names::name(&["num"]),
+        ) {
             return invalid(m);
         }
         slean_init::core_data::init::meta::defs::tsyntax_get_nat(lean_obj::Value::cast_ref(
             n.as_obj(),
         ))
-    } else if matches_null(a1, zero) {
+    } else if slean_init::core_data::init::prelude::syntax_matches_null(a1, zero) {
         lean_obj::Nat::from_u64(1000)
     } else {
         return invalid(m);

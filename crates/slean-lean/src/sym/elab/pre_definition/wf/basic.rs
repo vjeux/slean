@@ -17,7 +17,6 @@ crate::name! {
 
 /// `applyCleanWfTactic`: `all_goals clean_wf`, unless `debug.rawDecreasingByGoal` is set.
 pub fn apply_clean_wf_tactic(m: &mut TacticM<'_>) -> Res<()> {
-    use lean_calls::init::prelude::{node1, node2};
     use lean_types::lean::core_m::ContextApi;
     let core = m.inner().inner().inner().ctx().clone();
     let opts = crate::env::core_m_ops::checked_options(&core);
@@ -27,21 +26,25 @@ pub fn apply_clean_wf_tactic(m: &mut TacticM<'_>) -> Res<()> {
     // `(tactic| all_goals clean_wf)`
     let info = slean_init::core_data::init::prelude::source_info_from_ref(core.r#ref(), false);
     let atom = |s: &str| Syntax::atom(info.clone(), LString::new(s));
-    let clean_wf = node1(
+    let clean_wf = slean_init::core_data::init::prelude::syntax_node1(
         info.clone(),
         TACTIC_CLEAN_WF.get().clone(),
         atom("clean_wf"),
     );
-    let seq = node1(
+    let seq = slean_init::core_data::init::prelude::syntax_node1(
         info.clone(),
         TACTIC_SEQ.get().clone(),
-        node1(
+        slean_init::core_data::init::prelude::syntax_node1(
             info.clone(),
             TACTIC_SEQ1_INDENTED.get().clone(),
-            node1(info.clone(), NULL_KIND.get().clone(), clean_wf),
+            slean_init::core_data::init::prelude::syntax_node1(
+                info.clone(),
+                NULL_KIND.get().clone(),
+                clean_wf,
+            ),
         ),
     );
-    let stx = node2(
+    let stx = slean_init::core_data::init::prelude::syntax_node2(
         info.clone(),
         ALL_GOALS.get().clone(),
         atom("all_goals"),

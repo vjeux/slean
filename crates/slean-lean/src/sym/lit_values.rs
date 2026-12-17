@@ -14,7 +14,7 @@ use lean_types::lean::meta::sym::lit_values::{BitVecValue, FinValue};
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption};
 
-use lean_calls::init::prelude::{bit_vec_of_nat as bitvec_of_nat, char_of_nat};
+use lean_calls::init::prelude::char_of_nat;
 use slean_init::arith::init::data::rat::basic::{div as rat_div, of_int as rat_of_int};
 
 name! {
@@ -74,7 +74,7 @@ pub fn get_rat_value(e: &Expr) -> Option<Rat> {
 
 /// `⟨n, BitVec.ofNat n v⟩` (`BitVecValue`).
 fn bitvec_value(n: Nat, v: &Nat) -> BitVecValue {
-    let val = bitvec_of_nat(&n, v);
+    let val = slean_init::core_data::init::prelude::bit_vec_of_nat(&n, v);
     BitVecValue::mk(n, val)
 }
 

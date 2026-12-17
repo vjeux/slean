@@ -5,8 +5,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::init::meta::defs as defs_calls;
-use lean_calls::init::prelude as prelude_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, Syntax, SyntaxView};
@@ -43,31 +41,34 @@ fn pos(n: u64) -> PosRaw {
 }
 
 fn get_pos(stx: &Syntax, canonical_only: bool) -> Option<PosRaw> {
-    prelude_calls::syntax_get_pos_q(stx, canonical_only)
+    slean_init::core_data::init::prelude::syntax_get_pos_q(stx, canonical_only)
         .get()
         .cloned()
 }
 
 fn get_tail_pos(stx: &Syntax, canonical_only: bool) -> Option<PosRaw> {
-    prelude_calls::syntax_get_tail_pos_q(stx, canonical_only)
+    slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, canonical_only)
         .get()
         .cloned()
 }
 
 fn trailing_size(stx: &Syntax) -> u64 {
-    nat_u64(&defs_calls::get_trailing_size(stx))
+    nat_u64(&slean_init::core_data::init::meta::defs::syntax_get_trailing_size(stx))
 }
 
 fn kind_is(stx: &Syntax, parts: &[&str]) -> bool {
-    prelude_calls::get_kind(stx.clone()) == name(parts)
+    slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()) == name(parts)
 }
 
 fn arg(stx: &Syntax, i: usize) -> Syntax {
-    prelude_calls::get_arg(stx, &Nat::small(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
 }
 
 fn args(stx: &Syntax) -> Vec<Syntax> {
-    prelude_calls::get_args(stx).iter().cloned().collect()
+    slean_init::core_data::init::prelude::syntax_get_args(stx)
+        .iter()
+        .cloned()
+        .collect()
 }
 
 fn is_ident(stx: &Syntax) -> bool {
@@ -252,7 +253,9 @@ fn find_stack(root: &Syntax, hover: u64) -> Option<Vec<(Syntax, usize)>> {
         stack: Vec<(Syntax, usize)>,
         stx: &Syntax,
     ) -> Option<Vec<(Syntax, usize)>> {
-        let n = nat_u64(&prelude_calls::get_num_args(stx)) as usize;
+        let n = nat_u64(&slean_init::core_data::init::prelude::syntax_get_num_args(
+            stx,
+        )) as usize;
         if n == 0 {
             // `accept := fun stx => !stx.hasArgs`.
             let mut s = vec![(stx.clone(), 0)];
@@ -409,8 +412,10 @@ impl TacticCompletion<'_> {
                 let Some(tail_pos) = get_tail_pos(tactic, false) else {
                     return false;
                 };
-                defs_calls::is_token(LString::new(";"), tactic.clone())
-                    && idx(&tail_pos) <= self.hover
+                slean_init::core_data::init::meta::defs::syntax_is_token(
+                    LString::new(";"),
+                    tactic.clone(),
+                ) && idx(&tail_pos) <= self.hover
                     && self.hover <= idx(&tail_pos) + trailing_size(tactic)
             })
     }
@@ -683,14 +688,17 @@ pub fn is_synthetic_struct_field_completion(
         let Some(outer_start) = get_tail_pos(leading, true) else {
             return false;
         };
-        let outer_stop = defs_calls::get_trailing_tail_pos_q(stx, true)
-            .get()
-            .cloned()
-            .or_else(|| {
-                defs_calls::get_trailing_tail_pos_q(leading, true)
+        let outer_stop =
+            slean_init::core_data::init::meta::defs::syntax_get_trailing_tail_pos_q(stx, true)
+                .get()
+                .cloned()
+                .or_else(|| {
+                    slean_init::core_data::init::meta::defs::syntax_get_trailing_tail_pos_q(
+                        leading, true,
+                    )
                     .get()
                     .cloned()
-            });
+                });
         let Some(outer_stop) = outer_stop else {
             return false;
         };

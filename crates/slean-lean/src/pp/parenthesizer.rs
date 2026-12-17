@@ -1319,7 +1319,6 @@ pub mod entries_quotation {
     }
 
     static INSTANCE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
-        use lean_calls::init::control::state_ref as st;
         use lean_types::init::prelude::{MonadQuotation, MonadQuotationApi as _};
         let e = || Obj::boxed(0);
         // `MonadQuotation ParenthesizerM` lifted from `CoreM`'s through `StateRefT` and `ReaderT`:
@@ -1330,7 +1329,11 @@ pub mod entries_quotation {
         let st_q = lean_calls::init::prelude::inst_monad_quotation_of_monad_functor_of_monad_lift::<
             Obj,
             Obj,
-        >(st::inst_monad_functor(), st::inst_monad_lift(), core);
+        >(
+            slean_init::system::init::control::state_ref::inst_monad_functor(),
+            slean_init::core_data::init::control::state_ref::inst_monad_lift(),
+            core,
+        );
         let rd_q = lean_calls::init::prelude::inst_monad_quotation_of_monad_functor_of_monad_lift::<
             Obj,
             Obj,
@@ -1341,7 +1344,7 @@ pub mod entries_quotation {
         );
         let to_monad_ref = rd_q.to_monad_ref().clone();
         // `pure default` in `ReaderT Context (StateRefT State CoreM)`
-        let st_monad = st::inst_monad::<Obj>(
+        let st_monad = slean_init::system::init::control::state_ref::inst_monad(
             crate::lean_globals::lean::core_m::INST_MONAD_CORE_M
                 .get()
                 .clone(),

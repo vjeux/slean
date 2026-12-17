@@ -125,10 +125,14 @@ fn buffer_bytes(r: &Obj) -> Vec<u8> {
 /// Runs `f` (an `addImportedFn`, its `ImportM` context unread) on `entries` on this thread, with
 /// what it prints captured.
 fn run(f: &Obj, entries: Obj) -> Done {
-    use lean_calls::init::system::io::{of_buffer, set_stderr, set_stdout};
+    use lean_calls::init::system::io::{set_stderr, set_stdout};
     let (out_ref, err_ref) = (buffer_ref(), buffer_ref());
-    let old_out = set_stdout(of_buffer(out_ref.clone()));
-    let old_err = set_stderr(of_buffer(err_ref.clone()));
+    let old_out = set_stdout(slean_init::system::init::system::io::of_buffer(
+        out_ref.clone(),
+    ));
+    let old_err = set_stderr(slean_init::system::init::system::io::of_buffer(
+        err_ref.clone(),
+    ));
     let r = decode_est_out(Closure::cast_ref(f).apply3(
         entries,
         crate::env::lazy_import::dummy_import_ctx(),

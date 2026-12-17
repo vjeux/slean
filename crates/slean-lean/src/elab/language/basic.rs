@@ -8,9 +8,7 @@
 //! options and `Snapshot.desc`'s auto-param syntax.
 
 use crate::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
-use lean_calls::init::data::to_string::name::to_string as name_to_string;
-use lean_calls::init::system::io::{base_io_as_task, base_io_bind_task, get_task_state, mk_ref};
-use lean_calls::init::system::io_error::to_string as io_error_to_string;
+use lean_calls::init::system::io::{base_io_as_task, base_io_bind_task, get_task_state};
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, LString, LTask, LeanLazy, Nat, Obj, Value};
 use lean_types::containers::ListView;
@@ -346,7 +344,8 @@ pub fn run_and_report(
 /// `Snapshot.Diagnostics.ofMessageLog msgLog`: with a fresh cell for the server's interactive
 /// diagnostics.
 pub fn of_message_log(msg_log: MessageLog) -> Diagnostics {
-    let r = mk_ref(LOption::<Obj>::none());
+    let r =
+        slean_init::system::init::system::io::mk_ref(::lean_obj::retype(LOption::<Obj>::none()));
     Diagnostics::mk(msg_log, LOption::some(r))
 }
 
@@ -377,7 +376,10 @@ pub fn diagnostics_of_header_error(msg: LString, ctx: &ProcessingContext) -> Dia
 static WITH_HEADER_EXCEPTIONS_DESC: LeanLazy<LString> = LeanLazy::new(|| {
     let n = Name::str(Name::anonymous(), LString::new("Lean"));
     let n = Name::str(n, LString::new("Language"));
-    name_to_string(Name::str(n, LString::new("withHeaderExceptions")), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(
+        Name::str(n, LString::new("withHeaderExceptions")),
+        true,
+    )
 });
 
 /// `withHeaderExceptions ex act`: `act`, or `ex` of a snapshot with its exception as a header
@@ -387,7 +389,7 @@ pub fn with_header_exceptions(ex: Obj, act: Obj, ctx: &ProcessingContext) -> Obj
     match decode_est_out(r) {
         Ok(a) => a,
         Err(e) => {
-            let msg = io_error_to_string(IoError::from_obj(e));
+            let msg = slean_init::system::init::system::io_error::to_string(IoError::from_obj(e));
             let diagnostics = diagnostics_of_header_error(msg, ctx);
             let snap = Snapshot::mk(
                 WITH_HEADER_EXCEPTIONS_DESC.get().clone(),
@@ -407,7 +409,8 @@ pub fn with_header_exceptions(ex: Obj, act: Obj, ctx: &ProcessingContext) -> Obj
 /// `Language.mkIncrementalProcessor process`: a processor that passes each call the previous
 /// call's snapshot.
 pub fn mk_incremental_processor(process: Obj) -> Obj {
-    let old_ref = mk_ref(LOption::<Obj>::none());
+    let old_ref =
+        slean_init::system::init::system::io::mk_ref(::lean_obj::retype(LOption::<Obj>::none()));
     mk_incremental_processor_lam_0_pap(old_ref, process).into_obj()
 }
 
@@ -645,7 +648,7 @@ pub fn inst_inhabited_dynamic_snapshot() -> lean_types::lean::language::basic::D
             |n, s| <Name as lean_types::init::prelude::NameApi>::str(n, LString::new(s)),
         );
     let leaf = Snapshot::mk(
-        name_to_string(n, true),
+        slean_init::core_data::init::data::to_string::name::name_to_string(n, true),
         diagnostics_empty(),
         LOption::none(),
         trace_state_default(),

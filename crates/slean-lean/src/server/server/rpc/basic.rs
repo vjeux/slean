@@ -7,7 +7,6 @@
 //! `ReaderT RpcObjectStore (ExceptT String Id) α` ones take it borrowed and return an
 //! `Except String α`. `RpcRef` is a structure of one `USize`: a `usize`, boxed in maps.
 
-use lean_calls::init::dynamic as dynamic_calls;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -163,7 +162,7 @@ pub fn rpc_store_ref(inst: TypeName<Obj>, obj: &WithRpcRef<Obj>, st: RpcObjectSt
         }
         None => {
             let r = st.next_ref();
-            let dynamic = dynamic_calls::mk_impl(inst, obj.val().clone());
+            let dynamic = slean_init::system::init::dynamic::mk_impl(inst, obj.val().clone());
             let referenced = ReferencedObject::mk(dynamic, obj.id(), Nat::small(1));
             let alive = alive_insert(st.alive_refs().clone(), r, referenced);
             let by_id = by_id_insert(st.refs_by_id().clone(), obj.id(), r);
@@ -200,9 +199,9 @@ pub fn rpc_get_ref(inst: TypeName<Obj>, r: usize, st: &RpcObjectStore) -> Obj {
         return Except::<LString, Obj>::error(LString::new(&msg)).into_obj();
     };
     let dynamic = referenced.obj_();
-    let expected = dynamic_calls::type_name_type_name_impl(&inst);
-    let got = dynamic_calls::dynamic_type_name_impl(dynamic);
-    match dynamic_calls::get_q_impl(dynamic, &inst).get() {
+    let expected = slean_init::system::init::dynamic::type_name_type_name_impl(&inst);
+    let got = slean_init::system::init::dynamic::dynamic_type_name_impl(dynamic);
+    match slean_init::system::init::dynamic::get_q_impl(dynamic, &inst).get() {
         Some(val) => {
             Except::<LString, Obj>::ok(WithRpcRef::mk(val.clone(), referenced.id()).into_obj())
                 .into_obj()

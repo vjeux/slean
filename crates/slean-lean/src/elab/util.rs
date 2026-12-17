@@ -3,7 +3,6 @@
 //! `expandOptNamedPrio`, `checkSyntaxNodeKindAtCurrentNamespaces` and `syntaxNodeKindOfAttrParam`. The
 //! rest of the module stays compiled.
 
-use lean_calls::init::prelude::syntax_get_pos_q;
 use lean_obj::{HashEq, Value};
 use lean_types::init::prelude::{MacroScopesView, MacroScopesViewApi, Name, Syntax};
 use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi};
@@ -28,12 +27,19 @@ pub fn macro_scopes_view_equal_scope(a: &MacroScopesView, b: &MacroScopesView) -
 /// `getBetterRef ref macroStack`: `ref`, or when it has no position the first macro expansion
 /// input that has one.
 pub fn get_better_ref(r#ref: &Syntax, macro_stack: &List<MacroStackElem>) -> Syntax {
-    if syntax_get_pos_q(r#ref, false).get().is_some() {
+    if slean_init::core_data::init::prelude::syntax_get_pos_q(r#ref, false)
+        .get()
+        .is_some()
+    {
         return r#ref.clone();
     }
     macro_stack
         .iter()
-        .find(|e| syntax_get_pos_q(e.before(), false).get().is_some())
+        .find(|e| {
+            slean_init::core_data::init::prelude::syntax_get_pos_q(e.before(), false)
+                .get()
+                .is_some()
+        })
         .map(|e| e.before().clone())
         .unwrap_or_else(|| r#ref.clone())
 }

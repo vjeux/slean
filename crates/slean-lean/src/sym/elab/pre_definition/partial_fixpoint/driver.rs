@@ -397,8 +397,7 @@ fn fail_k_body(m: &mut MetaM<'_>, mono_thms: &LArray<Name>, t: Expr) -> R<Obj> {
     };
     let p = lean_obj::closure::Closure::from_fn_with(Vec::new(), 1, |_caps, args| {
         Obj::boxed(
-            lean_calls::lean::elab::rec_app_syntax::has_rec_app_syntax(Expr::cast_ref(&args[0]))
-                as usize,
+            crate::elab::rec_app_syntax::has_rec_app_syntax(Expr::cast_ref(&args[0])) as usize,
         )
     });
     match crate::data::util::find_expr::find_q(p.as_obj(), &t)
@@ -406,7 +405,7 @@ fn fail_k_body(m: &mut MetaM<'_>, mono_thms: &LArray<Name>, t: Expr) -> R<Obj> {
         .cloned()
     {
         Some(rec_app) => {
-            let Some(syn) = lean_calls::lean::elab::rec_app_syntax::get_rec_app_syntax_q(&rec_app)
+            let Some(syn) = crate::elab::rec_app_syntax::get_rec_app_syntax_entry(&rec_app)
                 .get()
                 .cloned()
             else {
@@ -495,14 +494,14 @@ pub fn partial_fixpoint(
     let decl_names = LArray::from_vec(pre_defs.iter().map(|p| p.decl_name().clone()).collect());
     let fixed_param_perms = without_modifying_env(m, |m| {
         for p in pre_defs.iter() {
-            lean_calls::lean::elab::pre_definition::basic::add_as_axiom(m.inner_mut(), p)?;
+            crate::elab::pre_definition::basic::add_as_axiom(m.inner_mut(), p)?;
         }
         crate::meta::fixed_params::get_fixed_param_perms(m.inner_mut(), pre_defs.clone())
     })?;
     let perms: Vec<LArray<LOption<Nat>>> = fixed_param_perms.perms().iter().cloned().collect();
     let perm0 = get_bang(&perms, 0, LArray::new);
     let pre_def0 = get_bang(&pre_defs.iter().cloned().collect::<Vec<_>>(), 0, || {
-        lean_calls::lean::elab::pre_definition::basic::DEFAULT
+        crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
             .get()
             .clone()
     });
@@ -618,7 +617,7 @@ fn partial_fixpoint_body(
                     meta_set_env(mm, |_| unlocked);
                     let r = (|| -> R<Expr> {
                         for p in pre_defs.iter() {
-                            lean_calls::lean::elab::pre_definition::basic::add_as_axiom(mm, p)?;
+                            crate::elab::pre_definition::basic::add_as_axiom(mm, p)?;
                         }
                         replace_rec_apps(
                             mm,
@@ -679,7 +678,7 @@ fn partial_fixpoint_body(
                     |m, caps, _| {
                         let stx = Syntax::from_obj(caps[0].clone());
                         let g = Expr::from_obj(caps[1].clone());
-                        lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+                        crate::elab::term::term_elab_m::elab_term_ensuring_type(
                             m,
                             stx,
                             LOption::some(g),
@@ -702,7 +701,7 @@ fn partial_fixpoint_body(
                 if mvars.is_empty() {
                     hmonos.push(Prod::new(goal, hmono));
                 } else {
-                    lean_calls::lean::elab::term::term_elab_m::log_unassigned_using_error_infos(
+                    crate::elab::term::term_elab_m::log_unassigned_using_error_infos(
                         m,
                         &mvars,
                         LOption::none(),
@@ -724,7 +723,7 @@ fn partial_fixpoint_body(
                     text("' to be monotone in its recursive calls:"),
                 ]);
                 let fk = fail_k(&pre_defs, &fixed_param_perms, &fixed_args);
-                if let Err(ex) = lean_calls::lean::elab::tactic::monotonicity::solve_mono(
+                if let Err(ex) = crate::tactic::elab::tactic::monotonicity::exports::solve_mono(
                     m.inner_mut(),
                     fk,
                     crate::data::vocab::expr::mvar_id_bang(&hmono),
@@ -765,7 +764,7 @@ fn partial_fixpoint_body(
     let pv = packed_value.clone();
     trace_pf(m, || msg_cat(vec![text("packedValue: "), of_expr(pv)]))?;
     let pre_def0 = get_bang(&pre_defs.iter().cloned().collect::<Vec<_>>(), 0, || {
-        lean_calls::lean::elab::pre_definition::basic::DEFAULT
+        crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
             .get()
             .clone()
     });
@@ -842,7 +841,7 @@ fn partial_fixpoint_body(
         )?;
         pre_defs_nonrec.push(pre_def.clone().with_value(v));
     }
-    lean_calls::lean::elab::pre_definition::mutual::add_pre_defs_from_unary(
+    crate::elab::pre_definition::mutual::add_pre_defs_from_unary(
         m,
         doc_ctx.clone(),
         pre_defs.clone(),
@@ -850,20 +849,14 @@ fn partial_fixpoint_body(
         pre_def_non_rec.clone(),
         true,
     )?;
-    lean_calls::lean::elab::pre_definition::basic::add_and_compile_partial_rec(
-        m,
-        doc_ctx,
-        pre_defs.clone(),
-    )?;
+    crate::elab::pre_definition::basic::add_and_compile_partial_rec(m, doc_ctx, pre_defs.clone())?;
     let mut cleaned = Vec::with_capacity(pre_defs.len());
     for p in pre_defs.iter() {
-        cleaned.push(
-            lean_calls::lean::elab::pre_definition::mutual::clean_pre_def(
-                m.inner_mut(),
-                p.clone(),
-                true,
-            )?,
-        );
+        cleaned.push(crate::elab::pre_definition::mutual::clean_pre_def(
+            m.inner_mut(),
+            p.clone(),
+            true,
+        )?);
     }
     let cleaned = LArray::from_vec(cleaned);
     let fixpoint_types: Vec<Obj> = hints
@@ -877,7 +870,7 @@ fn partial_fixpoint_body(
         fixed_param_perms,
         LArray::from_vec(fixpoint_types),
     )?;
-    lean_calls::lean::elab::pre_definition::mutual::add_pre_def_attributes(m, cleaned)?;
+    crate::elab::pre_definition::mutual::add_pre_def_attributes(m, cleaned)?;
     Ok(())
 }
 
