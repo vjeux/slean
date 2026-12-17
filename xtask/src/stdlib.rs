@@ -1198,25 +1198,49 @@ fn write_pure_rust_link_args(
     }
     lines.extend(pure_rust_link_flags(Linker::host()));
     // spec 002 FR29: the export glue's calls to initializers pure Rust needs none of resolve to a
-    // no-op (an ELF linker script's PROVIDE only binds a symbol nothing else defines).
-    if matches!(Linker::host(), Linker::Gnu) {
-        let list = crate::util::repo_root().join(crate::abi_gen::NOOP_INITIALIZERS);
-        let text = std::fs::read_to_string(&list).unwrap_or_default();
-        let script: String = text
-            .lines()
-            .filter(|l| !l.is_empty() && !l.starts_with('#'))
-            .map(|s| format!("PROVIDE({s} = slean_noop_module_initializer);\n"))
-            .collect();
-        let ld = out.join("noop-initializers.ld");
-        write_if_changed(&ld, &script)?;
-        // The no-op lives in slean-rt-core's rlib, which nothing else references by that name.
-        lines.push("-Wl,-u,slean_noop_module_initializer".into());
-        lines.push(ld.display().to_string());
-    }
+    // no-op, bound only where nothing else defines them ([`noop_initializer_args`]).
+    let list = crate::util::repo_root().join(crate::abi_gen::NOOP_INITIALIZERS);
+    let text = std::fs::read_to_string(&list).unwrap_or_default();
+    let syms: Vec<&str> = text
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .collect();
+    lines.extend(noop_initializer_args(Linker::host(), &syms, out)?);
     let link_file = out.join("link-args.txt");
     write_if_changed(&link_file, &(lines.join("\n") + "\n"))?;
     write_if_changed(&out.join("ported.txt"), "")?;
     Ok(link_file)
+}
+
+/// The no-op module initializer every initializer of `syms` (the initializers pure Rust needs
+/// none of, spec 002 FR29) resolves to when nothing else defines it: an ELF linker script's
+/// `PROVIDE`, written beside the link arguments in `out`; on Windows lld's `/alternatename`, the
+/// same rule for a COFF link (lld's MinGW driver has no linker scripts); on macOS ld64's `-alias`
+/// (Mach-O names: a leading underscore), which binds unconditionally, as no Rust code defines
+/// these initializers (abi-gen lists only those); each with the no-op pulled out of
+/// slean-rt-core's archive, which nothing else references by that name.
+fn noop_initializer_args(linker: Linker, syms: &[&str], out: &Path) -> Result<Vec<String>, String> {
+    const NOOP: &str = "slean_noop_module_initializer";
+    match linker {
+        Linker::Gnu => {
+            let script: String = syms
+                .iter()
+                .map(|s| format!("PROVIDE({s} = {NOOP});\n"))
+                .collect();
+            let ld = out.join("noop-initializers.ld");
+            write_if_changed(&ld, &script)?;
+            Ok(vec![format!("-Wl,-u,{NOOP}"), ld.display().to_string()])
+        }
+        Linker::LldMingw => Ok(std::iter::once(format!("-Wl,-u,{NOOP}"))
+            .chain(
+                syms.iter()
+                    .map(|s| format!("-Wl,-Xlink=-alternatename:{s}={NOOP}")),
+            )
+            .collect()),
+        Linker::Ld64 => Ok(std::iter::once(format!("-Wl,-u,_{NOOP}"))
+            .chain(syms.iter().map(|s| format!("-Wl,-alias,_{NOOP},_{s}")))
+            .collect()),
+    }
 }
 
 /// spec 004 FR31, spec 035 DEC-9: assembles a standalone slean toolchain directory with ZERO stock
@@ -2327,6 +2351,44 @@ mod tests {
         let release_debug = section("release-debug");
         assert!(release_debug.contains("inherits = \"release\""));
         assert!(release_debug.contains("debug = 1"));
+    }
+
+    /// spec 002 FR29: the initializers pure Rust needs none of resolve to the no-op: an ELF linker
+    /// script's `PROVIDE` and lld's `/alternatename` on Windows (lld's MinGW driver has no linker
+    /// scripts) where nothing else defines them, ld64's `-alias` on macOS, with the no-op pulled out
+    /// of its archive.
+    #[test]
+    fn noop_initializers_resolve_where_nothing_defines_them() {
+        use super::{Linker, noop_initializer_args};
+        let tmp = std::env::temp_dir().join(format!("slean-noop-inits-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        let syms = ["initialize_Init_RCases", "runtime_initialize_Init_RCases"];
+        let gnu = noop_initializer_args(Linker::Gnu, &syms, &tmp).unwrap();
+        assert_eq!(gnu[0], "-Wl,-u,slean_noop_module_initializer");
+        assert_eq!(
+            std::fs::read_to_string(&gnu[1]).unwrap(),
+            "PROVIDE(initialize_Init_RCases = slean_noop_module_initializer);\n\
+             PROVIDE(runtime_initialize_Init_RCases = slean_noop_module_initializer);\n"
+        );
+        assert_eq!(
+            noop_initializer_args(Linker::LldMingw, &syms, &tmp).unwrap(),
+            [
+                "-Wl,-u,slean_noop_module_initializer",
+                "-Wl,-Xlink=-alternatename:initialize_Init_RCases=slean_noop_module_initializer",
+                "-Wl,-Xlink=-alternatename:runtime_initialize_Init_RCases=\
+                 slean_noop_module_initializer",
+            ]
+        );
+        assert_eq!(
+            noop_initializer_args(Linker::Ld64, &syms, &tmp).unwrap(),
+            [
+                "-Wl,-u,_slean_noop_module_initializer",
+                "-Wl,-alias,_slean_noop_module_initializer,_initialize_Init_RCases",
+                "-Wl,-alias,_slean_noop_module_initializer,_runtime_initialize_Init_RCases",
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     /// spec 004 FR31, spec 035 DEC-9: `--no-stock` links `slean` with host system flags only (zero
