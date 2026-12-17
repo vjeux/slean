@@ -1044,6 +1044,16 @@ mod tests {
     /// A stand-in for an exported object global: its slot.
     static SLOT: AtomicUsize = AtomicUsize::new(0);
 
+    /// An object an image cannot hold, as Rust code is (Mathlib's `Std.Mutex.new`, Lean's
+    /// `envExtensionsRef` entries): an external object of a class with no compaction. A closure of
+    /// a plain Rust function is no longer one: `Closure::from_fn` makes it an ordinary Lean
+    /// closure (spec 003 FR13).
+    fn external_object() -> Obj {
+        struct Opaque;
+        impl lean_obj::external::ExternalValue for Opaque {}
+        lean_obj::external::ExternalClass::<Opaque>::of().wrap(Opaque)
+    }
+
     fn cell_value(c: &LeanRef<Obj>) -> Option<usize> {
         c.get().unbox()
     }
@@ -1165,10 +1175,11 @@ mod tests {
         assert!(end_with(&slots, &[]).is_ok());
         assert!(take_pending().is_some());
 
-        // a value holding an external object: kept by the recording (no walk of the values, which
-        // reach the whole environment); the save then fails on it and names the entry
+        // a value holding an external object, two objects deep: kept by the recording (no walk of
+        // the values, which reach the whole environment); the save then fails on it and names the
+        // entry
         assert!(begin());
-        let rust = lean_obj::closure::Closure::from_fn(1, |a| a[0].clone()).into_obj();
+        let rust = Obj::new_ctor(0, [external_object()], 0).finish();
         cell.set(Obj::new_ctor(0, [Obj::boxed(7), rust], 0).finish());
         assert!(end_with(&slots, &[]).is_ok());
         let state = take_pending().unwrap();
@@ -1178,7 +1189,8 @@ mod tests {
         );
         // a state whose values hold no external object is kept as it is
         assert!(without_refused(&state_of_plain(), &[]).unwrap().is_none());
-        // within a visit budget too small to reach the external object: nothing named
+        // within a visit budget too small to reach the external object (two objects above it):
+        // nothing named
         assert!(refused_entries(&state, 2, &[]).is_empty());
         // a cell holding one cannot be left out
         let why = without_refused(&state, &[]).unwrap_err();
@@ -1195,7 +1207,7 @@ mod tests {
         // an `[init]` value holding an external object (Mathlib's `Std.Mutex.new`), whose declaration
         // wrote no cell: left out of the state, its declaration run again on a hit
         let external = || {
-            let rust = lean_obj::closure::Closure::from_fn(1, |a| a[0].clone()).into_obj();
+            let rust = external_object();
             Obj::new_ctor(0, [rust], 0).finish()
         };
         let state_of = |named: Vec<Obj>| {
@@ -1257,7 +1269,7 @@ mod tests {
         // initializer appends to: the state refers to the older elements instead of holding them, and a
         // hit resolves the references against its own registry
         let rust = |i: usize| {
-            let f = lean_obj::closure::Closure::from_fn(1, |a| a[0].clone()).into_obj();
+            let f = external_object();
             Obj::new_ctor(0, [Obj::boxed(i), f], 0).finish()
         };
         let registry = |n: usize| LArray::from_vec((0..n).map(rust).collect::<Vec<_>>()).into_obj();

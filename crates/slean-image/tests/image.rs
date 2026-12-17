@@ -15,43 +15,6 @@ use std::ffi::{CStr, c_void};
 use std::path::{Path, PathBuf};
 use std::sync::Once;
 
-// Lean's `Init` exports that slean-rt's runtime refers to (the tests link no compiled Lean code).
-
-/// `IO.userError s`.
-///
-/// # Safety
-/// `s` must be an owned Lean string.
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        let e = lean_alloc_ctor(18, 1, 0);
-        lean_ctor_set(e, 0, s);
-        e
-    }
-}
-
-/// `IO.eprintln s`.
-///
-/// # Safety
-/// `s` must be an owned Lean string.
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_io_eprintln(s: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        eprintln!("{}", str_of(s));
-        lean_dec(s);
-        lean_io_result_mk_ok(lean_box(0))
-    }
-}
-
-/// `IO.FS.Stream.ofHandle h` (the handle itself here).
-///
-/// # Safety
-/// `h` must be an owned Lean object.
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *mut lean_object {
-    h
-}
-
 fn init() {
     static INIT: Once = Once::new();
     // SAFETY: initializes slean-rt once for the test process; the configuration home (so slean's
