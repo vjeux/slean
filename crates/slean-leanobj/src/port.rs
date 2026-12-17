@@ -1,7 +1,6 @@
-//! The plumbing of the Rust port's entry points: every ported
-//! module is always in use (the port switch, `SLEAN_RUST`, and the cross-checks against the
-//! compiled originals, `SLEAN_RUST_CHECK` and `SLEAN_BUILTIN_CHECK`, were deleted with the hybrid
-//! build, PLAN Phase 1 #4, Dec 13).
+//! The plumbing of the Rust port's entry points: every ported module is always in use (the port
+//! switch and the cross-checks against the compiled originals were deleted with the hybrid build,
+//! PLAN Phase 1 #4, Dec 13).
 //!
 //! The compiled originals that stay linked (Init's, Std's and Lake's, whose compiled callers read
 //! the ported modules' globals) are still resolved by name: [`set_original_global`] shares a

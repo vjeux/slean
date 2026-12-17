@@ -1,10 +1,7 @@
 //! `corpus bench` (spec 041 FR10): one command timed in one tree with each of several
 //! toolchains, alternating their order every round, in the environment the corpus builds use.
 //! It measures what a no-op `lake build` costs (loading, planning, trace checks) for a change to
-//! Lake's code paths, before against after. With `--rust-bisect`, it finds which of slean's
-//! ports cost user-space instructions on the command (`cargo xtask perf --rust-bisect`'s search,
-//! spec 040 FR24, over a command instead of benchmark items): instruction counts do not depend
-//! on the machine's load.
+//! Lake's code paths, before against after.
 
 use super::prepare;
 use slean_oracle::process::{self, Exit, Usage};
@@ -128,92 +125,6 @@ pub fn summary(runs: &Runs) -> String {
         ),
         _ => "no runs".into(),
     }
-}
-
-/// `--rust-bisect`: the ports (Lake's included) whose cost on `cmd` exceeds `threshold_pct` of
-/// what every port together costs, by instructions with every port on against every port but
-/// the group on.
-pub fn rust_bisect(
-    tree: &Path,
-    toolchain: &Path,
-    jobs: usize,
-    env: &[(String, String)],
-    cmd: &[String],
-    fanout: usize,
-    threshold_pct: f64,
-    always_on: &[String],
-) -> Result<(), String> {
-    let lean = toolchain.join("bin").join("lean");
-    // Ports that cannot be switched off alone stay on in every configuration.
-    let ported: Vec<String> = super::bisect::ported_modules_with(&lean, true)?
-        .into_iter()
-        .filter(|m| !always_on.contains(m))
-        .collect();
-    let on_always: Vec<String> = always_on.to_vec();
-    let scratch = scratch_dir()?;
-    let counter = std::sync::atomic::AtomicUsize::new(0);
-    let measure = |configs: &[Vec<String>]| -> Result<Vec<u64>, String> {
-        let results = crate::util::par_map(configs, 4, |on| {
-            let n = counter.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let mut own = env.to_vec();
-            let all_on: Vec<String> = on.iter().chain(&on_always).cloned().collect();
-            let rust = if all_on.is_empty() {
-                "none".to_string()
-            } else {
-                all_on.join(",")
-            };
-            own.push(("SLEAN_RUST".to_string(), rust));
-            run_once(
-                tree,
-                toolchain,
-                jobs,
-                &own,
-                cmd,
-                true,
-                &scratch,
-                &format!("b{n}"),
-            )
-            .and_then(|u| {
-                u.instructions
-                    .ok_or_else(|| "no instruction count".to_string())
-            })
-            .map_err(|e| {
-                // A configuration that fails names the ports it had off.
-                let off: Vec<&str> = ported
-                    .iter()
-                    .filter(|m| !on.contains(m))
-                    .map(|s| s.as_str())
-                    .collect();
-                format!(
-                    "{e}\n  with these {} ports off: {}",
-                    off.len(),
-                    off.join(",")
-                )
-            })
-        });
-        results.into_iter().collect()
-    };
-    // The threshold in instructions, from what every port costs on the command.
-    let base = measure(&[ported.clone(), vec![]])?;
-    let threshold = ((base[0] as f64 - base[1] as f64).abs() * threshold_pct / 100.0) as i64;
-    let (total, costs, savings) =
-        crate::perf_bisect::search(&ported, fanout, threshold.max(1), &measure, &|l| {
-            eprintln!("{l}")
-        })?;
-    println!(
-        "every port together: {:+.3} G instructions on `{}`",
-        total as f64 / 1e9,
-        cmd.join(" ")
-    );
-    for c in costs.iter().chain(&savings) {
-        println!(
-            "{:+.3} G\t{}",
-            c.instructions as f64 / 1e9,
-            c.ports.join(", ")
-        );
-    }
-    let _ = std::fs::remove_dir_all(&scratch);
-    Ok(())
 }
 
 #[cfg(test)]

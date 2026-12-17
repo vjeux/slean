@@ -35,10 +35,10 @@ slean runs Lean's Meta core in Rust (crates/slean-meta): type inference (`Lean.M
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `oracle lean-tests`; `oracle lean-tests --rust-check Lean.Meta.InferType,Lean.Meta.WHNF,Lean.Meta.GetUnfoldableConst,Lean.Meta.Basic,Lean.Meta.ExprDefEq,Lean.Meta.LevelDefEq` (the whnf, defeq, unification, tc, universe, matcher and projection tests) | integration |
-| FR2 | `oracle lean-tests --rust-check Lean.Meta.InferType,Lean.Meta.WHNF,Lean.Meta.Basic,Lean.Meta.ExprDefEq` (state digests, which include the caches' effects on later results) | integration |
+| FR1 | `oracle lean-tests` (the whnf, defeq, unification, tc, universe, matcher and projection tests) | integration |
+| FR2 | `oracle lean-tests` (the caches' effects show in later results) | integration |
 | FR3 | `oracle lean-tests` (etaReducedMvarAssignments, isDefEqCheckAssignmentBug and the other trace.Meta.isDefEq tests) | integration |
-| FR4 | `oracle slean-tests --rust-check Lean.Meta.Basic` (tests/lean/meta/unknown_constant_context.lean); `oracle lean-tests --rust-check Lean.Meta.Basic` (ppMVars) | integration |
+| FR4 | `oracle slean-tests` (tests/lean/meta/unknown_constant_context.lean); `oracle lean-tests` (ppMVars) | integration |
 | FR5 | `oracle slean-tests` (tests/lean/meta/match_expr_annotations.lean: mdata, optParam and outParam discriminants, an annotated function prefix and an annotated argument, through ported let_expr/match_expr recognizers; tests/lean/tactic/omega_let_mvar_type.lean: omega's pushNot on a tactic let whose relation keeps its type as an assigned metavariable) | integration |
 | FR6 | `oracle lean-tests`, run twice with SLEAN_TUNE=exact-index-dir naming one directory (the second run maps the indexes the first one saved; the library search tests' outputs are the reference's) | integration |
 | FR7 | `plain_cli_runs_never_save`; `index_directories_keep_under_their_budget`; `indexes_and_slices_share_the_directory_budget`; `saving_an_index_removes_its_sets_older_ones`; `oracle lean-tests` with SLEAN_TUNE=exact-index-dir naming a directory (its first runs save while later ones map, every result the reference's) | unit, integration |

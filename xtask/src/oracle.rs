@@ -39,8 +39,7 @@ struct OracleArgs {
     /// regressions (spec 040 FR23), with `mathlib-modules`.
     #[arg(long)]
     canary: bool,
-    /// Don't write `<corpus>-latest.json` (runs that are not the corpus's latest state, such as
-    /// `xtask corpus bisect`'s).
+    /// Don't write `<corpus>-latest.json` (runs that are not the corpus's latest state).
     #[arg(long)]
     no_latest: bool,
     /// Skip items whose id contains one of these substrings.

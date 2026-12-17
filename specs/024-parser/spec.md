@@ -14,7 +14,6 @@ Code and data are ported differently (SAFETY.md §4). The combinators and the pa
 
 - **Combinator**: a function that builds or runs parsers (`andthen`, `orelse`, `many`, `symbol`, `leadingNode`, the Pratt loop), defined in `Parser.Types`, `Parser.Basic` and `Parser.Extra`.
 - **Grammar definition**: a declaration whose value is a parser built from combinators, such as `Lean.Parser.Term.paren`, together with its formatter and parenthesizer.
-- **Off**: a port disabled with `SLEAN_RUST`, so that Lean's compiled module runs instead.
 
 ## Requirements
 
@@ -23,7 +22,7 @@ Code and data are ported differently (SAFETY.md §4). The combinators and the pa
 - **FR3 — Combinators ported from source.** *(review)* Each combinator MUST be ported by hand from its Lean definition, naming its source file. No combinator may be generated from compiled code.
 - **FR4 — Grammars generated from definitions.** Built-in grammar modules MUST be generated from their definitions in the .olean files, as calls to the ported combinators in tier-3 code, and generated in Lean's initialization order. Formatters and parenthesizers are generated the same way. Until a module is generated this way it MUST stay compiled. The IR MUST NOT be the source of any generated grammar.
 - **FR5 — Extension entries in Lean's order.** Parser extension entries (tokens, kinds, categories, parsers) MUST be rebuilt at import in Lean's order, so token tables and category tables, and with them every longest-match and priority decision, are Lean's.
-- **FR6 — Switchable.** Each ported module MUST be switchable off with `SLEAN_RUST`. With it on, off, or any one module off, outcomes MUST be identical.
+- **FR6 — Switchable (retired Dec 16 2026).** *(review)* The port switch went with the hybrid build (spec 004 FR27): every port is always in use.
 - **FR7 — No unsafe.** `slean-parser` MUST compile under `#![forbid(unsafe_code)]` (spec 003 FR1).
 - **FR8 — Every global initialized.** A ported module's initializers MUST set every global Lean's initializers of that module set, auto parameters' syntax included (`meta_initialize_*`). A global left unset is read as null by compiled code or the interpreter, and slean crashes.
 - **FR9 — Check mode agrees.** In check mode (spec 004 FR2), every ported parser function's results MUST compare with Lean's by value, with no mismatch. That includes the parsers they build: closures are compared by arity and fixed arguments, so a port builds the closures Lean's compiled code builds, with the same fixed arguments.
@@ -41,11 +40,11 @@ Code and data are ported differently (SAFETY.md §4). The combinators and the pa
 | FR3 | `review: each ported function's comment names its Lean source` | review |
 | FR4 | `cargo xtask grammar-gen` reads definitions from the .olean (Decoder, never the IR); `grammar_terms_become_safe_calls`, `signatures_and_names`, `formatters_become_handle_calls_and_closures` (xtask; `grammar-gen --emit-pp` writes the parser modules' formatters and parenthesizers into slean-grammar's src/gen_pp); Lean.Parser.Level generated into slean-grammar (`#![forbid(unsafe_code)]`), its constants exported through export!'s `global` form and levelParser through a port entry: `oracle slean-tests` (tests/lean/parser/level_grammar.lean: the generated parsers' infos and the syntax each parses, read from outside the module); the built-in grammar modules Extra, Attr, Do, Syntax, Tactic and Module.Syntax generated the same way and switched on (point-free definitions eta-expanded from their types, compiled Lean's borrowed parameters taken by reference in `_entry` functions): `oracle lean-tests --landing-gate`; Term.Basic, Term and Command generated but off (`# pending` in ports.txt) until the constants their initializers compute that no generated definition covers are ported, which init! would otherwise run in slean-ir's interpreter; TODO: the module's own registrations reach the generated values (init!), formatters and parenthesizers generated (import!'s `pap`) | unit, integration |
 | FR5 | `oracle slean-tests` (tests/lean/parser/token_and_category_tables.lean: the token table and every category's keys, parsers and priorities in order, after `import Lean`) | integration |
-| FR6 | `oracle lean-tests`; `oracle lean-tests-smoke --rust none`, `--rust all`, `--rust Lean.Parser.Types`, `--rust Lean.Parser.Basic` (each port alone) | integration |
+| FR6 | `review: retired with the port switch (spec 004 FR27)` | review |
 | FR7 | `xtask unsafe-report`: slean-parser is on its forbid list (Lean.Parser.Types and Lean.Parser.Basic on lean-obj, lean-types and lean-calls; closures through import!'s `pap` form) | CI |
 | FR8 | `oracle slean-tests` (tests/lean/parser/input_context_auto_param.lean); `oracle lean-tests` | integration |
-| FR9 | `oracle lean-tests --landing-gate --gate-check Lean.Parser.Types,Lean.Parser.Basic`: the safe port builds the closures compiled Lean builds (import!'s `pap` over the same functions and lambdas, with the same fixed arguments) | integration |
-| FR10 | `oracle lean-tests --landing-gate --gate-check Lean.PrettyPrinter.Formatter` and `--gate-check Lean.PrettyPrinter.Parenthesizer` (check mode compares each call's result and state with Lean's); `oracle lean-tests`; `oracle lean-tests-smoke --rust all` | integration |
+| FR9 | `oracle lean-tests --landing-gate`: the safe port builds the closures compiled Lean builds (import!'s `pap` over the same functions and lambdas, with the same fixed arguments) | integration |
+| FR10 | `oracle lean-tests --landing-gate`; `oracle lean-tests` | integration |
 | FR11 | `oracle slean-tests` (tests/lean/parser/alias_registration_importing.lean: a registration under `withImporting` succeeds, one outside initialization and importing is refused with Lean's message) | integration |
 | FR12 | `adapt_context_fns_release_their_function_before_the_parser` (slean-parser tests/safe_units.rs: while `p` runs, the object `f` captured has only the test's references) | unit |
 | FR13 | xtask `grammar_gen_pp::wrap_tests::long_lines_break_outside_literals`; gen-check (the printers regenerate as committed); `cargo check --workspace`; the landing gate's formatter and parenthesizer tests | unit, integration |

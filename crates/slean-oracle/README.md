@@ -120,19 +120,6 @@ core programs, the runtime track's `#hb` probe, and test files for ported code i
   image must hit it when run again), each compared with the reference and with
   images off.
 
-## Rust ports of Lean's implementation
-
-slean replaces Lean's Lean-written implementation module by module. The oracle
-checks each port on its own:
-- `--rust <all|none|modules>` runs slean with exactly those ports switched in
-  (`SLEAN_RUST`); `--rust each` runs the corpus once with every port off, then once per port
-  alone, and lists each port's regressions against the run with every port off (any
-  regression fails);
-- `--rust-check <all|modules>` runs the Lean original and the Rust port side by side at
-  every call (`SLEAN_RUST_CHECK`) and reports the mismatches by module and function (any
-  mismatch fails); `--crosscheck` does the same for the C++ replacements
-  (`SLEAN_CROSSCHECK`, which aborts on the first difference).
-
 ## What slean must do for the oracle
 
 Documented in [`src/slean.rs`](src/slean.rs):

@@ -12,7 +12,6 @@
 #![forbid(unsafe_code)]
 
 pub mod bench;
-pub mod bisect;
 pub mod census;
 pub mod closure;
 pub mod compare;
@@ -40,8 +39,7 @@ pub const USAGE: &str =
       toolchain from the same prepared tree (spec 041); compare exit codes, messages and every
       file each build writes, with wall time and peak RSS; write <out>/report.{json,md}.
       `corpus list` prints a selection, `corpus report FILE` reprints a report's table, and
-      `corpus import --harvest FILE --out FILE` makes a manifest from a harvested package list,
-      `corpus bisect REPORT --package P` finds the port behind a differing module, and
+      `corpus import --harvest FILE --out FILE` makes a manifest from a harvested package list, and
       `corpus bench TREE --toolchain A --toolchain B --rounds N -- lake build …` times a command.
       `cargo xtask corpus --help` lists the options.
 ";
@@ -56,21 +54,16 @@ const RESULT_VERSION: u64 = 5;
     about = "Build real-world Lake packages with the reference Lean v4.36.0 and with slean, and compare (spec 041)"
 )]
 struct CorpusArgs {
-    /// `run` (the default), `list`, `report FILE`, `bisect FILE --package NAME`, `closure DIR...`
-    /// or `import`.
+    /// `run` (the default), `list`, `report FILE`, `closure DIR...` or `import`.
     #[arg(default_value = "run")]
     command: String,
-    /// The report `report` prints, or `bisect` reads.
+    /// The report `report` prints (or `closure`'s directories, `bench`'s tree).
     files: Vec<PathBuf>,
     /// `bench`: the toolchains to time the command with (each `bin/` first on PATH).
     #[arg(long)]
     toolchain: Vec<PathBuf>,
-    /// `bisect`: seconds one compilation may run (one that runs longer counts as differing).
-    #[arg(long, default_value_t = 900)]
-    compile_timeout: u64,
     /// Explain differing `.olean` files declaration by declaration (the oracle's `diff-builds`:
-    /// an export of each side's module, minutes apiece on Mathlib dependents; `corpus bisect`
-    /// is usually the faster lead).
+    /// an export of each side's module, minutes apiece on Mathlib dependents).
     #[arg(long)]
     explain_oleans: bool,
     /// `slice`: packages with more modules than this build a slice of them.
@@ -101,24 +94,10 @@ struct CorpusArgs {
     /// user-space instructions and cycles (FR19), which a loaded shared machine does not skew.
     #[arg(long)]
     instructions: bool,
-    /// `bench`: find the ports that cost instructions on the command (one slean `--toolchain`).
-    #[arg(long)]
-    rust_bisect: bool,
-    /// `bench --rust-bisect`: ports kept on in every configuration (one that crashes when
-    /// switched off alone).
-    #[arg(long)]
-    always_on: Vec<String>,
-    /// `bench --rust-bisect`: report ports costing more than this percentage of what every
-    /// port together costs.
-    #[arg(long, default_value_t = 2.0)]
-    threshold_pct: f64,
     /// `bench`: the command to time, after `--` (its program is the toolchain's).
     #[arg(last = true)]
     command_args: Vec<String>,
-    /// `bisect`: the package (its name, or the part after its owner).
-    #[arg(long)]
-    package: Option<String>,
-    /// `bisect`: only these differing modules (default: every module whose outputs differ).
+    /// `closure`: only these modules' closures.
     #[arg(long)]
     module: Vec<String>,
     /// `closure`: only modules whose names start with this.
@@ -130,9 +109,6 @@ struct CorpusArgs {
     /// `closure`: the largest closure listed.
     #[arg(long, default_value_t = 300)]
     max: usize,
-    /// `bisect`: groups each group of ports is split into.
-    #[arg(long, default_value_t = 8)]
-    fanout: usize,
     /// The tier: smoke, reservoir or mega.
     #[arg(long, default_value = "smoke")]
     tier: String,
@@ -297,7 +273,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Ok(())
         }
         "run" => run_corpus(&a),
-        "bisect" => run_bisect(&a),
         "olean-diff" => {
             let (Some(x), Some(y)) = (a.files.first(), a.files.get(1)) else {
                 return Err("usage: cargo xtask corpus olean-diff <a.olean> <b.olean>".into());
@@ -393,22 +368,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .filter_map(|kv| kv.split_once('='))
                 .map(|(k, v)| (k.to_string(), v.to_string()))
                 .collect();
-            if a.rust_bisect {
-                let tc = a
-                    .toolchain
-                    .first()
-                    .ok_or("corpus bench --rust-bisect: one --toolchain (slean's)")?;
-                return bench::rust_bisect(
-                    tree,
-                    tc,
-                    a.jobs,
-                    &env,
-                    &a.command_args,
-                    a.fanout,
-                    a.threshold_pct,
-                    &a.always_on,
-                );
-            }
             bench::run(
                 tree,
                 &a.toolchain,
@@ -1028,7 +987,7 @@ fn run_package(
         res.olean_diffs = olean_diffs(cache, reference, &prepared, &r0, &s0);
     }
     // Trees: slean's of an agreeing package go; everything goes with --prune, except the first
-    // round's trees of a package that differs, which `corpus bisect` replays.
+    // round's trees of a package that differs, kept to look into.
     let agree = res.verdict.agrees();
     let differs = matches!(
         res.verdict,
@@ -1141,57 +1100,6 @@ fn free_gb(dir: &Path) -> Option<u64> {
         .parse()
         .ok()?;
     Some(kb / (1024 * 1024))
-}
-
-/// `corpus bisect <report.json> --package NAME [--module M]...` (spec 041 FR8).
-fn run_bisect(a: &CorpusArgs) -> Result<(), String> {
-    process::install_signal_handlers();
-    let f = a
-        .files
-        .first()
-        .ok_or("usage: cargo xtask corpus bisect <report.json> --package NAME [--module M]...")?;
-    let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
-    let r: Report = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-    let pkg = a
-        .package
-        .as_ref()
-        .ok_or("corpus bisect needs --package NAME")?;
-    let (tree, work, mut modules) = bisect::from_report(&r, pkg)?;
-    if !a.module.is_empty() {
-        modules.retain(|(_, m)| a.module.contains(m));
-    }
-    if modules.is_empty() {
-        return Err(format!(
-            "{pkg}: no module's outputs differ (or none of --module)"
-        ));
-    }
-    let scratch = work.with_extension("bisect");
-    let reference = Reference::locate(a.reference.as_deref(), false, &scratch.join("logs"))?;
-    let slean = slean_toolchain(a.slean.as_deref())?;
-    eprintln!(
-        "corpus bisect: {} module(s) of {pkg}: {}",
-        modules.len(),
-        modules
-            .iter()
-            .map(|(_, m)| m.as_str())
-            .collect::<Vec<_>>()
-            .join(", ")
-    );
-    let b = bisect::Bisect {
-        reference_lean: reference.bin("lean"),
-        slean_lean: slean.join("bin").join("lean"),
-        cwd: &work,
-        scratch: &scratch,
-        jobs: (a.jobs / 4).max(1),
-        last_failure: Default::default(),
-        compile_timeout: std::time::Duration::from_secs(a.compile_timeout),
-    };
-    let lines = bisect::bisect(&tree, &work, &modules, &b, a.fanout.max(2));
-    let _ = prepare::remove(&scratch);
-    for l in lines? {
-        println!("{l}");
-    }
-    Ok(())
 }
 
 /// A package's verdict and problems from its runs (FR3–FR5, FR9): the first rounds compared, the

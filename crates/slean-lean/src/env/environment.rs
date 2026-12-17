@@ -4385,16 +4385,6 @@ impl RealizeParts {
     }
 }
 
-/// Whether the imported constants' context may keep its values in parts: only when no compiled
-/// code can read `realizeMapRef`. Lean's `realizeValue` is its only reader in the source, but its
-/// compiled code is copied into specializations elsewhere (`realizeConst`'s, `Eqns.mkEqns`'s,
-/// `FunInfo.getFunInfoAux`'s), which read the reference as Lean's map. Those copies ran only with
-/// a port switched off (`SLEAN_RUST`) or cross-checked (`SLEAN_RUST_CHECK`), both deleted with the
-/// hybrid build (PLAN Phase 1 #4, Dec 13): always.
-fn parts_allowed() -> bool {
-    true
-}
-
 /// The class of the parts' external objects.
 fn realize_class() -> lean_obj::external::ExternalClass<RealizeParts> {
     static CLASS: std::sync::LazyLock<lean_obj::external::ExternalClass<RealizeParts>> =
@@ -4582,8 +4572,10 @@ pub fn realize_value(
     };
     let r = lean_types::init::system::st::Ref::<Obj, Obj>::cast_ref(ctx.realize_map_ref().as_obj());
     // The imported constants' context keeps its values in parts (`RealizeParts`), unless Lean's
-    // code already filled its map, or compiled code may read the reference ([`parts_allowed`]).
-    if imported && parts_allowed() {
+    // code already filled its map. (Lean's `realizeValue` is the reference's only reader in the
+    // source; the copies of its compiled code in other specializations ran only with a port
+    // switched off or cross-checked, both deleted with the hybrid build, PLAN Phase 1 #4.)
+    if imported {
         let slot = match realize_slot(r, &inst_beq, &inst_hashable, &type_name, &key) {
             Some(s) => Some(s),
             None => realize_parts_of(r)

@@ -4,8 +4,7 @@ open Lean Meta
 /-!
 spec 027 FR4: `mkConstWithFreshMVarLevels` on a constant the environment does not have throws
 MetaM's unknown-constant error, whose message context carries the metavariable and local contexts
-(MetaM's `addMessageContext`), not CoreM's empty ones. Check mode (`--rust-check Lean.Meta.Basic`)
-compares the exception, context included.
+(MetaM's `addMessageContext`), not CoreM's empty ones.
 -/
 
 #eval show MetaM Unit from do

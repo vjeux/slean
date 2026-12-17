@@ -109,8 +109,7 @@ pub const USAGE: &str =
       builds target/slean-pgo-toolchain with a merged profile; --pgo does both, training on every
       eighth file of lean4's tests/elab and merging with rustup's llvm-profdata (llvm-tools).
       --pgo builds the release and benchmark toolchain (the nightly's; ~10% fewer cycles than
-      --lto), with the port switches compiled out (SLEAN_RUST and SLEAN_RUST_CHECK ignored);
-      --lto is the quick build for A/B loops and keeps them.
+      --lto); --lto is the quick build for A/B loops.
       The thin-LTO builds have no debug info (the `release` profile); --debuginfo (with --lto
       or --pgo) builds them with line tables (`release-debug`, for perf annotate or a symbolized
       backtrace), as are the --memcheck and --asan builds.
@@ -1554,12 +1553,6 @@ fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo) -> Vec<String>
         Pgo::Generate => flags.push("-Cprofile-generate".to_string()),
         Pgo::Use(p) => flags.push(format!("-Cprofile-use={}", p.display())),
     }
-    // spec 004 FR23: the release toolchain (both PGO builds, so the profile matches the code it
-    // optimizes) has no port switches.
-    if *pgo != Pgo::Off {
-        flags.push("--cfg".to_string());
-        flags.push("slean_release".to_string());
-    }
     // spec 004 FR27: `--cfg slean_no_crosscheck` on every build but the PGO ones. A no-op since
     // check mode went (Phase 1B step 4), it keeps the gate builds' codegen flags, and so their
     // target directory (target/<triple>/gate), as they were: drop it only with a change that
@@ -2401,23 +2394,6 @@ mod tests {
             binary_rustflags("release", false, &Pgo::Use(p))[static_reloc.len()],
             "-Cprofile-use=/t/slean.profdata"
         );
-    }
-
-    /// spec 004 FR23: the release toolchain (both PGO builds) compiles the port switches out
-    /// (`--cfg slean_release`); `--lto`, the gate and the instrumented builds keep them.
-    #[test]
-    fn release_toolchain_compiles_out_the_port_switches() {
-        use super::{Pgo, binary_rustflags};
-        let release = |f: &[String]| {
-            f.windows(2)
-                .any(|w| w[0] == "--cfg" && w[1] == "slean_release")
-        };
-        let p = std::path::PathBuf::from("/t/slean.profdata");
-        assert!(release(&binary_rustflags("release", false, &Pgo::Generate)));
-        assert!(release(&binary_rustflags("release", false, &Pgo::Use(p))));
-        assert!(!release(&binary_rustflags("release", false, &Pgo::Off)));
-        assert!(!release(&binary_rustflags("gate", false, &Pgo::Off)));
-        assert!(!release(&binary_rustflags("release", true, &Pgo::Off)));
     }
 
     /// spec 004 FR18: the gate build's symbol scan builds the libraries under the binaries' own

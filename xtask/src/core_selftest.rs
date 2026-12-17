@@ -38,30 +38,7 @@ pub fn run_tactic(_args: impl Iterator<Item = String>) -> Result<(), String> {
     run_dir(Path::new("crates/slean-lean/tests/tactic/lean"))
 }
 
-/// The runs a test file asks for: one per `-- env: KEY=VALUE ...` line, in that environment; a
-/// file without one runs once. A differential test whose Lean side calls a swapped-in port's
-/// Lean name runs with `SLEAN_RUST=none` (that side is then the compiled original, while its
-/// probes call the port directly) and with the ports on (that side is the generated entry).
-fn file_runs(text: &str) -> Vec<Vec<(String, String)>> {
-    let runs: Vec<Vec<(String, String)>> = text
-        .lines()
-        .filter_map(|l| l.strip_prefix("-- env:"))
-        .map(|l| {
-            l.split_whitespace()
-                .filter_map(|kv| kv.split_once('='))
-                .map(|(k, v)| (k.to_string(), v.to_string()))
-                .collect()
-        })
-        .collect();
-    if runs.is_empty() {
-        vec![Vec::new()]
-    } else {
-        runs
-    }
-}
-
-/// Runs each `.lean` file of `dir` with the slean toolchain's `lean --run`, once per `-- env:`
-/// line; each run must exit 0.
+/// Runs each `.lean` file of `dir` with the slean toolchain's `lean --run`; each run must exit 0.
 pub fn run_dir(dir: &Path) -> Result<(), String> {
     run_dir_with(Path::new("target/slean-toolchain/bin/lean"), dir)
 }
@@ -82,30 +59,21 @@ pub fn run_dir_with(lean: &Path, dir: &Path) -> Result<(), String> {
     files.sort();
     let mut failed = Vec::new();
     for f in &files {
-        let source = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
-        for envs in file_runs(&source) {
-            let out = Command::new(lean.canonicalize().map_err(|e| e.to_string())?)
-                .arg("--run")
-                .arg(f.file_name().unwrap())
-                .current_dir(dir)
-                .env("LEAN_PATH", Path::new(&root).join("lib").join("lean"))
-                // spec 040 FR54: the oracle's parity defaults (proof cache and CDN off).
-                .envs(slean_oracle::slean::PARITY_DEFAULTS.iter().copied())
-                .envs(envs.iter().map(|(k, v)| (k, v)))
-                .output()
-                .map_err(|e| format!("{}: {e}", f.display()))?;
-            let label: Vec<String> = envs.iter().map(|(k, v)| format!("{k}={v}")).collect();
-            let name = if label.is_empty() {
-                f.display().to_string()
-            } else {
-                format!("{} [{}]", f.display(), label.join(" "))
-            };
-            let text = String::from_utf8_lossy(&out.stdout);
-            println!("{name}: {}", text.trim_end().lines().last().unwrap_or(""));
-            if !out.status.success() {
-                print!("{text}{}", String::from_utf8_lossy(&out.stderr));
-                failed.push(name);
-            }
+        let out = Command::new(lean.canonicalize().map_err(|e| e.to_string())?)
+            .arg("--run")
+            .arg(f.file_name().unwrap())
+            .current_dir(dir)
+            .env("LEAN_PATH", Path::new(&root).join("lib").join("lean"))
+            // spec 040 FR54: the oracle's parity defaults (proof cache and CDN off).
+            .envs(slean_oracle::slean::PARITY_DEFAULTS.iter().copied())
+            .output()
+            .map_err(|e| format!("{}: {e}", f.display()))?;
+        let name = f.display().to_string();
+        let text = String::from_utf8_lossy(&out.stdout);
+        println!("{name}: {}", text.trim_end().lines().last().unwrap_or(""));
+        if !out.status.success() {
+            print!("{text}{}", String::from_utf8_lossy(&out.stderr));
+            failed.push(name);
         }
     }
     if failed.is_empty() {
@@ -152,17 +120,9 @@ pub fn gate_selftests(lean: &Path) -> Result<(), String> {
     }
     let sysroot = std::env::var("LEAN_SYSROOT").map_err(|_| "set LEAN_SYSROOT")?;
     let lean = lean.canonicalize().map_err(|e| e.to_string())?;
-    // spec 004 FR2 (perf-sat, Dec 12, Phase 1B step 3): an all-Rust link has no compiled
-    // originals, so the differential runs against them are skipped, each one printed and counted.
-    let all_rust = all_rust_link(&lean);
-    let mut skipped = 0usize;
     // Every directory's runs (file and environment), at once: each is its own process (spec 004
     // FR2: the gate within 5 minutes; one after another they took 114 s).
-    let mut jobs: Vec<(
-        std::path::PathBuf,
-        std::path::PathBuf,
-        Vec<(String, String)>,
-    )> = vec![];
+    let mut jobs: Vec<(std::path::PathBuf, std::path::PathBuf)> = vec![];
     for d in GATE_SELFTEST_DIRS {
         let dir = root.join(d);
         if !dir.is_dir() {
@@ -175,24 +135,7 @@ pub fn gate_selftests(lean: &Path) -> Result<(), String> {
             .collect();
         files.sort();
         for f in files {
-            let source =
-                std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
-            for envs in file_runs(&source) {
-                let rel = f
-                    .strip_prefix(&root)
-                    .map(|p| p.to_string_lossy().to_string())
-                    .unwrap_or_default();
-                if all_rust && needs_originals(&envs) {
-                    let label: Vec<String> = envs.iter().map(|(k, v)| format!("{k}={v}")).collect();
-                    println!(
-                        "{rel} [{}]: skipped (all-Rust link: needs the compiled originals)",
-                        label.join(" ")
-                    );
-                    skipped += 1;
-                    continue;
-                }
-                jobs.push((dir.clone(), f.clone(), envs));
-            }
+            jobs.push((dir.clone(), f));
         }
     }
     let workers = std::thread::available_parallelism()
@@ -207,15 +150,10 @@ pub fn gate_selftests(lean: &Path) -> Result<(), String> {
             s.spawn(|| {
                 loop {
                     let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let Some((dir, f, envs)) = jobs.get(i) else {
+                    let Some((dir, f)) = jobs.get(i) else {
                         break;
                     };
-                    let label: Vec<String> = envs.iter().map(|(k, v)| format!("{k}={v}")).collect();
-                    let name = if label.is_empty() {
-                        f.display().to_string()
-                    } else {
-                        format!("{} [{}]", f.display(), label.join(" "))
-                    };
+                    let name = f.display().to_string();
                     let r = match Command::new(&lean)
                         .arg("--run")
                         .arg(f.file_name().unwrap_or_default())
@@ -223,7 +161,6 @@ pub fn gate_selftests(lean: &Path) -> Result<(), String> {
                         .env("LEAN_PATH", Path::new(&sysroot).join("lib").join("lean"))
                         // spec 040 FR54: the oracle's parity defaults (proof cache and CDN off).
                         .envs(slean_oracle::slean::PARITY_DEFAULTS.iter().copied())
-                        .envs(envs.iter().map(|(k, v)| (k, v)))
                         .output()
                     {
                         Ok(out) => (
@@ -259,13 +196,8 @@ pub fn gate_selftests(lean: &Path) -> Result<(), String> {
     }
     if failed.is_empty() {
         println!(
-            "landing gate: selftests passed ({} runs{}; {})",
+            "landing gate: selftests passed ({} runs; {})",
             jobs.len(),
-            if skipped > 0 {
-                format!(", {skipped} skipped: all-Rust link")
-            } else {
-                String::new()
-            },
             GATE_SELFTEST_DIRS.join(", ")
         );
         Ok(())
@@ -285,56 +217,5 @@ mod gate_tests {
             assert!(root.join(d).is_dir(), "{d}");
         }
         assert!(super::gate_selftests(std::path::Path::new("/nonexistent/lean")).is_err());
-    }
-}
-
-/// Whether a selftest run needs the compiled originals: a run with `SLEAN_RUST` other than `all`
-/// (its other side is the compiled original). The abi skeleton compares the glue with Lean's own
-/// functions in one binary, which the all-Rust link runs too.
-pub fn needs_originals(envs: &[(String, String)]) -> bool {
-    envs.iter().any(|(k, v)| k == "SLEAN_RUST" && v != "all")
-}
-
-/// Whether the toolchain of `lean` (`<toolchain>/bin/lean`) links all-Rust: its build stamp's
-/// `"link"` is `"all-rust"` (absent: the hybrid link, which carries the originals).
-pub fn all_rust_link(lean: &Path) -> bool {
-    lean.parent()
-        .and_then(|b| b.parent())
-        .and_then(|tc| std::fs::read_to_string(tc.join(crate::util::BUILD_STAMP)).ok())
-        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-        .is_some_and(|v| v["link"].as_str() == Some("all-rust"))
-}
-
-#[cfg(test)]
-mod all_rust_tests {
-    use super::*;
-
-    /// spec 004 FR2: on an all-Rust link the runs against compiled originals are skipped
-    /// (`SLEAN_RUST` other than `all`); the `all` runs and plain files are not (positive control);
-    /// the link is read from the build stamp, a missing field being hybrid.
-    #[test]
-    fn all_rust_links_skip_only_the_runs_against_originals() {
-        let e = |v: &str| vec![("SLEAN_RUST".to_string(), v.to_string())];
-        assert!(needs_originals(&e("none")));
-        assert!(needs_originals(&e("all,-X")));
-        assert!(!needs_originals(&e("all")));
-        assert!(!needs_originals(&[]));
-        let d = std::env::temp_dir().join(format!("slean-link-stamp-{}", std::process::id()));
-        std::fs::create_dir_all(d.join("bin")).unwrap();
-        let lean = d.join("bin/lean");
-        assert!(!all_rust_link(&lean));
-        std::fs::write(
-            d.join(crate::util::BUILD_STAMP),
-            r#"{"source":"x","link":"hybrid"}"#,
-        )
-        .unwrap();
-        assert!(!all_rust_link(&lean));
-        std::fs::write(
-            d.join(crate::util::BUILD_STAMP),
-            r#"{"source":"x","link":"all-rust"}"#,
-        )
-        .unwrap();
-        assert!(all_rust_link(&lean));
-        let _ = std::fs::remove_dir_all(&d);
     }
 }

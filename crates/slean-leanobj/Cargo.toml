@@ -30,5 +30,5 @@ slean-rt = { path = "../slean-rt", features = ["abi"] }
 slean-db = { path = "../slean-db" }
 
 [lints.rust]
-# `cargo xtask slean`'s release (PGO) builds pass `--cfg slean_release` (spec 004 FR23).
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(slean_release)", "cfg(slean_no_crosscheck)"] }
+# `cargo xtask slean`'s builds but the PGO ones pass the no-op `--cfg slean_no_crosscheck` (spec 004 FR27).
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(slean_no_crosscheck)"] }

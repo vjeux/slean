@@ -59,7 +59,6 @@ mod pantograph;
 #[cfg(test)]
 mod pap_check;
 mod perf;
-mod perf_bisect;
 mod perf_tests;
 mod port_drift;
 mod ports_check;
@@ -73,7 +72,6 @@ mod repl_bench;
 mod repl_diff;
 mod repl_serve_mem;
 mod rt;
-mod rust_bisect;
 mod scoreboard;
 mod shared_lib;
 mod slean_format;

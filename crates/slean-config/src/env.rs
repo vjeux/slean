@@ -826,8 +826,7 @@ mod tests {
 /// `cargo xtask env-check` refuses them anywhere in crates/ (tests included), xtask/src and tests/,
 /// so that a check or a test setting one does not silently stop doing what it says. Each one's
 /// setting, if it has one, is now a SLEAN_LOG area, SLEAN_OFF feature, SLEAN_TUNE key, SLEAN_DEBUG
-/// flag or SLEAN_INTERNAL_* variable above. (The port switches SLEAN_RUST* and
-/// SLEAN_BUILTIN_CHECK went with the hybrid build; xtask corpus still names them in its history.)
+/// flag or SLEAN_INTERNAL_* variable above.
 pub const RETIRED: &[&str] = &[
     // olean/db's (bb602d9a1: the store and region cache's variables into the lists).
     "SLEAN_COMPACT_DEBUG",
@@ -946,4 +945,11 @@ pub const RETIRED: &[&str] = &[
     "SLEAN_TRACE",
     "SLEAN_TRACE_DELTA",
     "SLEAN_TRACE_PP",
+    // The port switches and cross-checks, which nothing reads since the hybrid build went (PLAN
+    // Phase 1 #4), and the perf runs' log tag of the port bisection that went with them.
+    "SLEAN_BUILTIN_CHECK",
+    "SLEAN_CROSSCHECK",
+    "SLEAN_PERF_LOG_TAG",
+    "SLEAN_RUST",
+    "SLEAN_RUST_CHECK",
 ];

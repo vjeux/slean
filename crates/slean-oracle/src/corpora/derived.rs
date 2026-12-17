@@ -47,19 +47,11 @@ impl Corpus for SleanTests {
         "slean's own Lean tests (tests/lean/**/*.lean of the slean checkout), output compared"
     }
 
-    fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
+    fn prepare(&self, _ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
         let root = repo_root();
         let mut files = vec![];
         lean_files(&root.join("tests").join("lean"), &mut files)?;
         files.sort();
-        // spec 040 FR46: on an all-Rust link (the toolchain's build stamp), a test that runs
-        // children with some ports switched off needs the compiled originals: it is left out, named
-        // in a note.
-        let all_rust = ctx
-            .slean
-            .as_ref()
-            .is_some_and(|s| crate::slean::all_rust_link(&s.bin));
-        let mut skipped = vec![];
         let mut items = vec![];
         for f in files {
             let id = f
@@ -68,12 +60,6 @@ impl Corpus for SleanTests {
                 .to_string_lossy()
                 .to_string();
             if !opts.selects(&id) {
-                continue;
-            }
-            if all_rust
-                && std::fs::read_to_string(&f).is_ok_and(|t| crate::slean::switches_ports_off(&t))
-            {
-                skipped.push(id);
                 continue;
             }
             let file = f.file_name().unwrap().to_string_lossy().to_string();
@@ -102,16 +88,10 @@ impl Corpus for SleanTests {
                 serial: false,
             });
         }
-        let mut notes = vec![format!(
+        let notes = vec![format!(
             "the files of {}: each run as `lean -o F.olean F.lean` in a fresh copy of its directory, output and .olean bytes compared",
             root.join("tests").join("lean").display()
         )];
-        if !skipped.is_empty() {
-            notes.push(format!(
-                "left out on the all-Rust link (they run children with ports switched off, which needs the compiled originals): {}",
-                skipped.join(", ")
-            ));
-        }
         Ok(Prepared {
             items,
             script_tree: None,

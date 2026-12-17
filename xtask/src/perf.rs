@@ -39,7 +39,7 @@ struct PerfArgs {
     /// Rounds: each side runs this many times per item, alternating; the best is kept.
     #[arg(long, default_value_t = 3)]
     runs: u32,
-    /// Extra environment of slean's measured runs, `KEY=VALUE` (repeatable), e.g. `SLEAN_RUST=none`.
+    /// Extra environment of slean's measured runs, `KEY=VALUE` (repeatable), e.g. `SLEAN_IMAGES=1`.
     #[arg(long)]
     slean_env: Vec<String>,
     /// The slean binary (default: build `slean` in release mode).
@@ -125,7 +125,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Some(p) => p,
             None => build_slean()?,
         };
-        // `--slean-env KEY=VALUE`: measured with that environment (e.g. SLEAN_RUST=none).
+        // `--slean-env KEY=VALUE`: measured with that environment (e.g. SLEAN_IMAGES=1).
         let env = a
             .slean_env
             .iter()

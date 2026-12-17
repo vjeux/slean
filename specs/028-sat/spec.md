@@ -34,7 +34,7 @@ The checker and the parsers live in `slean-sat`, plain Rust with no Lean objects
 | FR1 | `lrat_random_cases_match_the_model`; `lrat_random_cases_match_lean`; `lrat_unit_propagation_reads_literals_in_order`; `lrat_id_zero_names_clause_one`; `lrat_rat_groups`; `lrat_numbers_beyond_the_buffer` | unit, integration |
 | FR2 | `lrat_text_format_cases`; `lrat_binary_format_cases`; `lrat_formats_round_trip`; `lrat_random_bytes_parse_or_reject`; `lrat_parser_matches_lean` | unit, integration |
 | FR3 | `refused_inputs_are_rejected`; `oracle lean-tests` (the bv_decide tests) | unit, integration |
-| FR4 | `lrat_trim_cases`; `lrat_trim_refuses`; `lrat_trim_matches_lean`; `oracle lean-tests` (the bv_decide tests, with --rust-check Lean.Meta.Tactic.BVDecide.LRAT.Cert) | unit, integration |
+| FR4 | `lrat_trim_cases`; `lrat_trim_refuses`; `lrat_trim_matches_lean`; `oracle lean-tests` (the bv_decide tests) | unit, integration |
 | FR5 | `oracle lean-tests` (the whole corpus); `the_bindings_answer_as_lean_s`, `the_terminator_asks_the_closure`, `the_app_answers_as_lean_s_cadical_binary`, `the_app_solves_as_bv_decide_runs_it`, `the_witness_is_printed_as_cadical_prints_it` (slean-cadical); `oracle slean-tests` on tests/lean/runtime/cadical_api.lean (Lean.Cadical.Internal through the IR interpreter) | integration |
 | FR6 | `review: retired with the portfolio (DEC-8)` | review |
 | FR7 | `dimacs_writer_cases`; `dimacs_writer_atoms_of_any_size`; `oracle lean-tests` (the bv_decide tests) | unit, integration |

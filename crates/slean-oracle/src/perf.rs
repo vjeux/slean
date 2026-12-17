@@ -285,8 +285,7 @@ fn run_specs(ctx: &Ctx, item: &Item, slean_side: bool) -> Result<(Vec<Spec>, Spe
             let dir = corpus::cmd_dir(ctx, item, t, slean_side)?;
             // The environment the oracle's check gives each side (corpus::run_cmd_side): slean's
             // switches (`--slean-env`, SLEAN_IMAGES=0 for timing) and both sides' padding.
-            // Without it a measured slean ran with every port on and import images on, whatever
-            // --slean-env said (Dec 8: SLEAN_RUST=none measured the same as all ports).
+            // Without it a measured slean ran with import images on, whatever --slean-env said.
             let padding = corpus::reference_padding(ctx, true);
             let side_env = |spec: Spec| side_env(ctx.slean.as_ref(), &padding, spec, slean_side);
             let setup = t
@@ -424,14 +423,9 @@ pub fn measure_sides(
             out[k].id
         );
         let (setup, mut spec, expected) = run_specs(ctx, item, s == 1)?;
-        // SLEAN_PERF_LOG_TAG: concurrent measurements of one item (`perf --rust-bisect`) each
-        // need their own logs and `perf stat` output.
-        let tag = std::env::var("SLEAN_PERF_LOG_TAG")
-            .map(|t| format!("-{t}"))
-            .unwrap_or_default();
         let log = ctx.log(
             "perf",
-            &format!("{}-{}-{side}-{}{tag}", out[k].corpus, out[k].id, round + 1),
+            &format!("{}-{}-{side}-{}", out[k].corpus, out[k].id, round + 1),
         );
         std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
         let mut failed = None;

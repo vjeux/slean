@@ -51,7 +51,7 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 | FR6 | `oracle slean-tests` (tests/lean/tactic/fallback.lean, recovery.lean); `oracle lean-tests` (tc_cache_check_hits_stale) | integration |
 | FR7 | `closure_call_passes_the_world` | unit |
 | FR8 | `closure_reentrant_application`; `ci check` (the Fn + 'static bound on Closure::from_fn) | unit, CI |
-| FR9 | `oracle tc-unifier-traces`; `oracle slean-tests` (tests/lean/tactic/messages_and_traces.lean); `oracle lean-tests --rust-check Lean.Meta.SynthInstance` (tests/elab/366.lean and 815b.lean trace during recording queries) | integration |
+| FR9 | `oracle tc-unifier-traces`; `oracle slean-tests` (tests/lean/tactic/messages_and_traces.lean); `oracle lean-tests` (tests/elab/366.lean and 815b.lean trace during recording queries) | integration |
 | FR10 | `est_out_reuses_the_decoded_cell`; `lean_lazy_is_heartbeat_neutral`; `lean_lazy_with_builds_from_its_data_once` | unit |
 | FR11 | `state_layer_run_owns_a_fresh_cell`; `layer_run_owns_a_fresh_cell` | unit |
 | FR12 | `lean_ref_gets_sets_and_modifies` | unit |
