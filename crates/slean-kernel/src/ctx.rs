@@ -129,6 +129,16 @@ pub trait ReduceCtx: Sized {
         Ok(None)
     }
 
+    /// One more definition unfolded by the same `whnf` (`steps` so far): Meta's `whnfImp` recurses
+    /// once per unfolding (`withIncRecDepth`), where the kernel's loops; a context counting
+    /// Meta's recursion depth may refuse it.
+    fn whnf_step(_chk: &mut Checker<'_, Self>, _steps: u32) -> R<()>
+    where
+        Self: Sized,
+    {
+        Ok(())
+    }
+
     /// Whether a reduction, type or definitional equality fact may be cached now: a context
     /// whose `let` variables' values have metavariables answers `false` once one was unfolded
     /// (what it reduced to depends on their assignments, which change).

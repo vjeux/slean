@@ -1245,6 +1245,16 @@ impl ReduceCtx for MetaCtx {
         }
     }
 
+    /// `whnfImp` recurses once per definition it unfolds (`withIncRecDepth`): a chain past
+    /// [`MAX_WHNF_STEPS`] is declined, so that Meta answers, and throws `maxRecDepth` where it
+    /// would (binderNameHintDefEq's `W 100000`).
+    fn whnf_step(_chk: &mut slean_kernel::Checker<'_, Self>, steps: u32) -> slean_kernel::R<()> {
+        if steps > MAX_WHNF_STEPS {
+            return slean_meta_arena::decline("whnf: as deep as Meta's maxRecDepth");
+        }
+        Ok(())
+    }
+
     /// `whnfImp`'s `reduceNat?`, not the kernel's literal reduction (`withNatValue` leaves an
     /// argument with free variables alone: `hasNotBit`'s `Nat.shiftRight 8 [x].ctorIdx`).
     fn reduce_nat(
@@ -2242,6 +2252,10 @@ pub(crate) struct MatcherBody {
     lam: ExprId,
     alts: Vec<ExprId>,
 }
+
+/// The most definitions one native `whnf` unfolds in a row ([`MetaCtx::whnf_step`]): Meta's
+/// default `maxRecDepth` is 512, from which its callers' depth is already taken.
+const MAX_WHNF_STEPS: u32 = 256;
 
 /// The first index of the placeholder variables ([`MatcherBody`]) among the foreign ones: far
 /// past any question's own.

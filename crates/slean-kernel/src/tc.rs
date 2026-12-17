@@ -2131,6 +2131,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     fn whnf_loop(&mut self, e: ExprId) -> R<ExprId> {
         let mut t = e;
+        let mut steps = 0u32;
         loop {
             let t1 = self.whnf_core(t, false, false)?;
             let nat = match C::reduce_nat(self, t1)? {
@@ -2143,12 +2144,18 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             match C::delta(self, t1)? {
                 crate::ctx::Delta::Kernel => {
                     if let Some(next) = self.unfold_definition(t1) {
+                        steps += 1;
+                        C::whnf_step(self, steps)?;
                         t = next;
                     } else {
                         return Ok(t1);
                     }
                 }
-                crate::ctx::Delta::To(next) => t = next,
+                crate::ctx::Delta::To(next) => {
+                    steps += 1;
+                    C::whnf_step(self, steps)?;
+                    t = next;
+                }
                 crate::ctx::Delta::Stop => return Ok(t1),
             }
         }
