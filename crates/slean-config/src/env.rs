@@ -94,6 +94,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "Marks the child process of slean-compiler-ir's LLVM natives test.",
     ),
     e(
+        "SLEAN_INTERNAL_PANIC_EXPORT_CHILD",
+        "Marks the child process of slean-panic's test of a panic in an export (spec 003 FR9).",
+    ),
+    e(
         "SLEAN_INTERNAL_EPOCH_ROLE",
         "Marks the child processes of slean-image's build-epoch test.",
     ),

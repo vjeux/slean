@@ -135,6 +135,66 @@ fn a_corrupted_olean_is_refused_cleanly() {
     }
 }
 
+/// The tag of compiled Lean's closures (`LeanClosure`): code a region file may never hold.
+const CLOSURE_TAG: u8 = 245;
+
+/// spec 003 FR14, spec 017 FR22: a module's IR part (`.ir`, read after its `.ir.sig` part, as an
+/// import's `readIRPartsOfMod` reads them) is validated as an `.olean` is: a pristine copy reads;
+/// with an object's tag made unknown, or made a closure's, it is refused with a message carrying
+/// `REFUSED`, and nothing crashes.
+#[test]
+fn a_corrupted_ir_part_is_refused_cleanly() {
+    let _serial = serial();
+    init();
+    let lib = lib_lean();
+    let sig = std::fs::read(lib.join("Init/Prelude.ir.sig")).unwrap();
+    let ir = std::fs::read(lib.join("Init/Prelude.ir")).unwrap();
+    let d = temp_dir().join("ir");
+    std::fs::create_dir_all(&d).unwrap();
+    let write = |name: &str, b: &[u8]| {
+        let p = d.join(name);
+        std::fs::write(&p, b).unwrap();
+        p
+    };
+    // SAFETY: the externs on region files of this test.
+    unsafe {
+        let sig_region =
+            region_of(read(&write("Prelude.ir.sig", &sig), &[]).expect("the signature part reads"));
+        let ok = read(&write("Prelude.ir", &ir), &[sig_region]).expect("a pristine copy reads");
+        free(region_of(ok));
+        let mut tag = ir.clone();
+        tag[HEADER + 8 + 7] = 255;
+        let e = read(&write("Tag.ir", &tag), &[sig_region]).unwrap_err();
+        assert!(e.contains(REFUSED), "{e}");
+        let mut closure = ir.clone();
+        closure[HEADER + 8 + 7] = CLOSURE_TAG;
+        let e = read(&write("Closure.ir", &closure), &[sig_region]).unwrap_err();
+        assert!(e.contains(REFUSED), "{e}");
+        free(sig_region);
+    }
+}
+
+/// spec 003 FR14, spec 027 FR7: the exact index's caches (its saved trees and module slices, under
+/// the cache directory) are region files read through `lean_compacted_region_read`, refused as an
+/// `.olean` is when one holds a closure: a cache can hold no code.
+#[test]
+fn an_exact_index_cache_holding_a_closure_is_refused() {
+    let _serial = serial();
+    init();
+    let bytes = std::fs::read(lib_lean().join("Init/Prelude.olean")).unwrap();
+    let d = temp_dir().join("exact-index");
+    std::fs::create_dir_all(&d).unwrap();
+    let mut closure = bytes.clone();
+    closure[HEADER + 8 + 7] = CLOSURE_TAG;
+    let p = d.join("0123456789abcdef.slice");
+    std::fs::write(&p, &closure).unwrap();
+    // SAFETY: the externs on region files of this test.
+    unsafe {
+        let e = read(&p, &[]).unwrap_err();
+        assert!(e.contains(REFUSED), "{e}");
+    }
+}
+
 /// spec 017 FR22: Prelude's main part, validated once (and so recorded), is read again without a
 /// walk; a fresh copy of its server part read with it as a dependency is validated, its pointers
 /// into the main part checked against the main part's object starts, walked on demand: the copy
