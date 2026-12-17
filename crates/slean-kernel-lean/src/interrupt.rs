@@ -66,18 +66,6 @@ fn token_addr(tk: Option<&Obj>) -> usize {
     tk.map_or(0, Obj::addr)
 }
 
-/// The heartbeat count a checking entry point with `cancel_tk` starts from (see the module
-/// documentation), without entering it.
-pub fn entry_heartbeat(cancel_tk: Option<&Obj>) -> usize {
-    if runtime_resets()
-        || LAST_TK.with(|l| token_addr(l.borrow().as_ref())) == token_addr(cancel_tk)
-    {
-        HEARTBEAT.with(|h| h.get())
-    } else {
-        0
-    }
-}
-
 /// `check_heartbeat`.
 fn check_heartbeat() -> R<()> {
     let hb = HEARTBEAT.with(|h| {
@@ -193,10 +181,6 @@ pub fn check_system(_component: &str, do_check_interrupted: bool) -> R<()> {
     }
     Ok(())
 }
-
-/// `check_system("level constraints")` in `is_equivalent`: stack only. A stack overflow there
-/// is reported by the next checked call.
-pub fn check_system_level() {}
 
 /// `scope_rec_depth`.
 pub struct RecDepthGuard(());

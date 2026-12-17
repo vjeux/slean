@@ -100,9 +100,4 @@ impl Nat<'_> {
     binop!(shiftl);
     binop!(shiftr);
     binop!(pow);
-
-    /// `nat_eq`.
-    pub fn eq(a: &Obj, b: &Obj) -> bool {
-        lean_obj::Nat::cast_ref(a) == lean_obj::Nat::cast_ref(b)
-    }
 }

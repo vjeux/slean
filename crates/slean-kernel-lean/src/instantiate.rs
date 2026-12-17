@@ -114,27 +114,6 @@ pub fn lift_loose_bvars(e: &Obj, s: u32, d: u32) -> Obj {
     ))
 }
 
-/// `for_each(e, f(e, offset))`.
-pub fn for_each_offset(e: &Obj, f: &mut impl FnMut(&Obj, u32) -> bool) {
-    slean_leanobj::for_each::for_each_offset(as_expr(e), |m, offset| f(as_obj(m), offset));
-}
-
-/// `find(e, p)`: a copy of the first subterm satisfying `p`.
-pub fn find_offset(e: &Obj, p: &mut impl FnMut(&Obj, u32) -> bool) -> Option<Obj> {
-    let mut result: Option<Obj> = None;
-    for_each_offset(e, &mut |e, offset| {
-        if result.is_some() {
-            false
-        } else if p(e, offset) {
-            result = Some(e.clone());
-            false
-        } else {
-            true
-        }
-    });
-    result
-}
-
 /// `has_loose_bvar(e, i)`.
 pub fn has_loose_bvar(e: &Obj, i: u32) -> bool {
     slean_leanobj::loose_bvars::has_loose_bvar(as_expr(e), i)

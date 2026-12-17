@@ -188,9 +188,6 @@ impl<'a> Val<'a> {
     pub fn rec_nminors(&self) -> usize {
         nat_small(self.0.field(5))
     }
-    pub fn rec_major_idx(&self) -> usize {
-        self.rec_nparams() + self.rec_nmotives() + self.rec_nminors() + self.rec_nindices()
-    }
     pub fn rec_rules(&self) -> &'a Obj {
         self.0.field(6)
     }

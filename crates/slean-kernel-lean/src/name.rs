@@ -13,11 +13,6 @@ pub fn name_mk_str(prefix: &Obj, s: &str) -> Obj {
     Name::str(Name::cast_ref(prefix).clone(), LString::new(s)).into_obj()
 }
 
-/// `name(prefix, string_ref)`.
-pub fn name_mk_string_obj(prefix: &Obj, s: &Obj) -> Obj {
-    Name::str(Name::cast_ref(prefix).clone(), LString::cast_ref(s).clone()).into_obj()
-}
-
 /// `name(prefix, unsigned k)`.
 pub fn name_mk_num(prefix: &Obj, k: u32) -> Obj {
     Name::num(
@@ -145,49 +140,5 @@ impl NameGenerator {
         let r = name_mk_num(&self.prefix, self.next_idx);
         self.next_idx += 1;
         r
-    }
-}
-
-/// `is_atomic`.
-pub fn name_is_atomic(n: &Obj) -> bool {
-    name_is_anonymous(n) || name_is_anonymous(name_prefix(n))
-}
-
-/// `operator+` (name concatenation).
-pub fn name_concat(n1: &Obj, n2: &Obj) -> Obj {
-    if name_is_anonymous(n2) {
-        n1.clone()
-    } else if name_is_anonymous(n1) {
-        n2.clone()
-    } else {
-        let prefix = if !name_is_atomic(n2) {
-            name_concat(n1, name_prefix(n2))
-        } else {
-            n1.clone()
-        };
-        if name_is_string(n2) {
-            name_mk_string_obj(&prefix, name_string(n2))
-        } else {
-            name_mk_num_obj(&prefix, name_numeral(n2))
-        }
-    }
-}
-
-/// `replace_prefix`.
-pub fn name_replace_prefix(n: &Obj, prefix: &Obj, new_prefix: &Obj) -> Obj {
-    if name_eq(n, prefix) {
-        return new_prefix.clone();
-    }
-    if name_is_anonymous(n) {
-        return n.clone();
-    }
-    let p = name_replace_prefix(name_prefix(n), prefix, new_prefix);
-    if p.ptr_eq(n) {
-        return n.clone();
-    }
-    if name_is_string(n) {
-        name_mk_string_obj(&p, name_string(n))
-    } else {
-        name_mk_num_obj(&p, name_numeral(n))
     }
 }
