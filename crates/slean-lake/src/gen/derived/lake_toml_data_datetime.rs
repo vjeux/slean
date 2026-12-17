@@ -9,6 +9,11 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.Toml.instDecidableEqDateTime`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.Toml.instDecidableEqDateTime",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn lake_toml_inst_decidable_eq_date_time<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1, x_2: A2) -> bool {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
@@ -16,6 +21,11 @@ pub fn lake_toml_inst_decidable_eq_date_time<A1: lean_obj::Value, A2: lean_obj::
     (x_3) != 0
 }
 /// `Lake.Toml.instDecidableEqTime`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.Toml.instDecidableEqTime",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn lake_toml_inst_decidable_eq_time<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);

@@ -15,6 +15,7 @@ const IS_WINDOWS: bool = cfg!(target_os = "windows");
 const IS_OSX: bool = cfg!(target_os = "macos");
 
 /// `Lake.sharedLibExt`: `dll` on Windows, `dylib` on macOS, `so` on Linux.
+#[lean_obj::lean_export("Lake.sharedLibExt")]
 pub fn shared_lib_ext() -> LString {
     LString::new(if IS_WINDOWS {
         "dll"
@@ -27,6 +28,7 @@ pub fn shared_lib_ext() -> LString {
 
 /// `Lake.nameToStaticLib name libPrefixOnWindows`: `lib<name>.a` (or `<name>.a` on Windows when
 /// `libPrefixOnWindows` is false).
+#[lean_obj::lean_export("Lake.nameToStaticLib", boxed)]
 pub fn name_to_static_lib(name: LString, lib_prefix_on_windows: bool) -> LString {
     let prefix = if lib_prefix_on_windows || !IS_WINDOWS {
         "lib"
@@ -38,6 +40,7 @@ pub fn name_to_static_lib(name: LString, lib_prefix_on_windows: bool) -> LString
 
 /// `Lake.nameToSharedLib name libPrefixOnWindows`: `lib<name>.<sharedLibExt>` (or
 /// `<name>.dll` on Windows when `libPrefixOnWindows` is false).
+#[lean_obj::lean_export("Lake.nameToSharedLib", boxed)]
 pub fn name_to_shared_lib(name: &LString, lib_prefix_on_windows: bool) -> LString {
     let prefix = if lib_prefix_on_windows || !IS_WINDOWS {
         "lib"
@@ -54,6 +57,7 @@ pub fn name_to_shared_lib(name: &LString, lib_prefix_on_windows: bool) -> LStrin
 /// `Lake.getSearchPath envVar`: the variable's value split at `SearchPath.separator` (`;` on
 /// Windows, `:` on Unix), empty entries kept as `String.split` keeps them (`SearchPath.parse`), or
 /// `[]` when it is unset.
+#[lean_obj::lean_export("Lake.getSearchPath", world, boxed)]
 pub fn get_search_path(env_var: &LString) -> List<FilePath> {
     let sep = if IS_WINDOWS { ';' } else { ':' };
     match lean_types::externs::init::system::io::get_env(env_var).get() {
@@ -69,6 +73,7 @@ pub fn get_search_path(env_var: &LString) -> List<FilePath> {
 
 /// `Lake.sharedLibPathEnvVar`: `PATH` on Windows, `DYLD_LIBRARY_PATH` on macOS, `LD_LIBRARY_PATH`
 /// on Linux.
+#[lean_obj::lean_export("Lake.sharedLibPathEnvVar")]
 pub fn shared_lib_path_env_var() -> LString {
     LString::new(if IS_WINDOWS {
         "PATH"

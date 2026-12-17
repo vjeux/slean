@@ -28,6 +28,7 @@ fn time_obj(h: Nat, m: Nat, s: Nat, fe: Nat, fm: Nat) -> Obj {
 }
 
 /// `Lake.Toml.Time.zero`: midnight.
+#[lean_obj::lean_export("Lake.Toml.Time.zero")]
 pub fn time_zero() -> Obj {
     let z = || Nat::from_u64(0);
     time_obj(z(), z(), z(), z(), z())
@@ -44,6 +45,7 @@ fn of_valid(h: Nat, m: Nat, s: Nat) -> Option<Obj> {
 }
 
 /// `Lake.Toml.Time.ofValid?`.
+#[lean_obj::lean_export("Lake.Toml.Time.ofValid?")]
 pub fn time_of_valid_q(h: Nat, m: Nat, s: Nat) -> LOption<Obj> {
     LOption::from_option(of_valid(h, m, s))
 }
@@ -70,6 +72,7 @@ fn time_of_str(t: &str) -> Option<Obj> {
 }
 
 /// `Lake.Toml.Time.ofString?`.
+#[lean_obj::lean_export("Lake.Toml.Time.ofString?")]
 pub fn time_of_string_q(t: LString) -> LOption<Obj> {
     LOption::from_option(time_of_str(t.as_str()))
 }
@@ -92,6 +95,7 @@ fn time_string(t: &Obj) -> String {
 }
 
 /// `Lake.Toml.Time.toString`: `HH:MM:SS`, then the fraction (at least 3 digits) when non-zero.
+#[lean_obj::lean_export("Lake.Toml.Time.toString")]
 pub fn time_to_string(t: Obj) -> LString {
     LString::new(&time_string(&t))
 }
@@ -159,11 +163,13 @@ fn date_time_of_str(s: &str) -> Option<Obj> {
 }
 
 /// `Lake.Toml.DateTime.ofString?`.
+#[lean_obj::lean_export("Lake.Toml.DateTime.ofString?")]
 pub fn date_time_of_string_q(s: LString) -> LOption<Obj> {
     LOption::from_option(date_time_of_str(s.as_str()))
 }
 
 /// `Lake.Toml.DateTime.toString`.
+#[lean_obj::lean_export("Lake.Toml.DateTime.toString")]
 pub fn date_time_to_string(d: Obj) -> LString {
     let c = d.ctor().expect("a DateTime");
     let s = match c.tag() {
@@ -197,27 +203,32 @@ lean_obj::import! {
 }
 
 /// `Lake.Toml.DateTime.instToString`: `⟨DateTime.toString⟩`.
+#[lean_obj::lean_export("Lake.Toml.DateTime.instToString")]
 pub fn date_time_inst_to_string() -> Obj {
     date_time_to_string_pap().into_obj()
 }
 
 /// `Lake.Toml.Time.instToString`: `⟨Time.toString⟩`.
+#[lean_obj::lean_export("Lake.Toml.Time.instToString")]
 pub fn time_inst_to_string() -> Obj {
     time_to_string_pap().into_obj()
 }
 
 /// `Lake.Toml.instCoeDateDateTime`: `⟨DateTime.localDate⟩`.
+#[lean_obj::lean_export("Lake.Toml.instCoeDateDateTime")]
 pub fn inst_coe_date_date_time() -> Obj {
     coe_date_pap().into_obj()
 }
 
 /// `Lake.Toml.instCoeTimeDateTime`: `⟨DateTime.localTime⟩`.
+#[lean_obj::lean_export("Lake.Toml.instCoeTimeDateTime")]
 pub fn inst_coe_time_date_time() -> Obj {
     coe_time_pap().into_obj()
 }
 
 /// `Lake.Toml.instInhabitedTime.default` and `Lake.Toml.instInhabitedTime`: the derived
 /// `⟨0, 0, 0, 0, 0⟩`; also `Lake.Toml.Time.instOfNat` (`⟨Time.zero⟩`, the same time).
+#[lean_obj::lean_export("Lake.Toml.Time.instOfNat")]
 pub fn inst_inhabited_time() -> Obj {
     time_zero()
 }
@@ -240,11 +251,13 @@ pub fn inst_inhabited_date_time() -> Obj {
 // ----- The instances' lambdas (the closures' code, exported for the instance paps).
 
 /// `Lake.Toml.instCoeDateDateTime._lam_0`: `DateTime.localDate`.
+#[lean_obj::lean_export("Lake.Toml.instCoeDateDateTime._lam_0")]
 pub fn inst_coe_date_date_time_lam_0(d: Obj) -> Obj {
     Obj::new_ctor(2, [d], 0).finish()
 }
 
 /// `Lake.Toml.instCoeTimeDateTime._lam_0`: `DateTime.localTime`.
+#[lean_obj::lean_export("Lake.Toml.instCoeTimeDateTime._lam_0")]
 pub fn inst_coe_time_date_time_lam_0(t: Obj) -> Obj {
     Obj::new_ctor(3, [t], 0).finish()
 }

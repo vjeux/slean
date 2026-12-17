@@ -205,6 +205,7 @@ pub fn used_axioms(env: &Obj) -> LArray<Obj> {
 /// `Lake.Check.checkAxioms solution theoremTargets definitionTargets legalAxioms`: the targets
 /// (theorems, then definitions, of those kinds in the solution) checked to use only legal
 /// axioms.
+#[lean_obj::lean_export("Lake.Check.checkAxioms", boxed)]
 pub fn check_axioms(
     solution: lean_types::lean_export::parse::ExportedEnv,
     theorems: &LArray<Name>,
@@ -263,6 +264,7 @@ pub fn definition_hole_matches(challenge: &Obj, solution: &Obj) -> bool {
 /// theorem targets' statements (theorems or axioms on both sides) and the definition targets'
 /// holes compared, then every constant they reach checked equal between challenge and solution
 /// (only the types of the targets' solutions).
+#[lean_obj::lean_export("Lake.Check.compareAt", boxed)]
 pub fn compare_at(
     challenge: lean_types::lean_export::parse::ExportedEnv,
     solution: lean_types::lean_export::parse::ExportedEnv,
@@ -400,6 +402,7 @@ fn compare_loop(
 }
 
 /// `Lake.Check.usedAxioms` export.
+#[lean_obj::lean_export("Lake.Check.usedAxioms")]
 pub fn used_axioms_port(
     env: lean_types::lean_export::parse::ExportedEnv,
 ) -> LArray<lean_types::Prod<Name, Name>> {
@@ -408,6 +411,7 @@ pub fn used_axioms_port(
 }
 
 /// `Lake.Check.definitionHoleMatches` export.
+#[lean_obj::lean_export("Lake.Check.definitionHoleMatches", boxed)]
 pub fn definition_hole_matches_port(
     challenge: &lean_types::lean::declaration::DefinitionVal,
     solution: &lean_types::lean::declaration::DefinitionVal,

@@ -76,6 +76,11 @@ fn fetch_info(
 
 /// `InputFile.recFetch t`: the input file job (`inputFile`), registered under the target's name.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.InputFile.0.Lake.InputFile.recFetch",
+    world,
+    boxed
+)]
 pub fn input_file_rec_fetch(
     t: Obj,
     fetch: Obj,
@@ -118,6 +123,11 @@ pub fn input_file_rec_fetch(
 /// `ExternLib.recBuildStatic lib`: the library's `<name>:static` target fetched, mapped by the
 /// configuration's `getPath`, registered as `<static target>:static`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.ExternLib.0.Lake.ExternLib.recBuildStatic",
+    world,
+    boxed
+)]
 pub fn extern_lib_rec_build_static(
     lib: Obj,
     fetch: Obj,
@@ -203,6 +213,7 @@ fn shared_of_static_in(
 
 /// `Lake.buildLeanSharedLibOfStatic staticLibJob weakArgs traceArgs`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildLeanSharedLibOfStatic", world, boxed)]
 pub fn build_lean_shared_lib_of_static(
     static_lib_job: Obj,
     weak_args: LArray<LString>,
@@ -224,6 +235,11 @@ pub fn build_lean_shared_lib_of_static(
 /// `ExternLib.recBuildShared lib`: the static library's shared form, registered as
 /// `<static target>:shared`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.ExternLib.0.Lake.ExternLib.recBuildShared",
+    world,
+    boxed
+)]
 pub fn extern_lib_rec_build_shared(
     lib: Obj,
     fetch: Obj,
@@ -266,6 +282,11 @@ pub fn extern_lib_rec_build_shared(
 /// `computeDynlibOfShared sharedLibTarget`: the shared library as a `Dynlib` named by its stem
 /// without `lib` (the whole stem on Windows).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.ExternLib.0.Lake.computeDynlibOfShared",
+    world,
+    boxed
+)]
 pub fn compute_dynlib_of_shared(
     shared: Obj,
     fetch: Obj,
@@ -316,6 +337,11 @@ pub fn compute_dynlib_of_shared(
 /// `ExternLib.recComputeDynlib lib`: the shared library's `Dynlib`, registered as
 /// `<static target>:dynlib`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.ExternLib.0.Lake.ExternLib.recComputeDynlib",
+    world,
+    boxed
+)]
 pub fn extern_lib_rec_compute_dynlib(
     lib: Obj,
     fetch: Obj,
@@ -354,6 +380,11 @@ pub fn extern_lib_rec_compute_dynlib(
 
 /// `ExternLib.recBuildDefault lib`: its static library.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.ExternLib.0.Lake.ExternLib.recBuildDefault",
+    world,
+    boxed
+)]
 pub fn extern_lib_rec_build_default(
     lib: Obj,
     fetch: Obj,
@@ -372,6 +403,11 @@ pub fn extern_lib_rec_build_default(
 /// executable-only arguments (traced) before the link information's; registered as
 /// `<name>:exe`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Executable.0.Lake.LeanExe.recBuildExe",
+    world,
+    boxed
+)]
 pub fn lean_exe_rec_build_exe(
     exe: Obj,
     fetch: Obj,
@@ -438,6 +474,11 @@ pub fn lean_exe_rec_build_exe(
 
 /// `LeanExe.recBuildDefault lib`: its executable.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Executable.0.Lake.LeanExe.recBuildDefault",
+    world,
+    boxed
+)]
 pub fn lean_exe_rec_build_default(
     exe: Obj,
     fetch: Obj,
@@ -454,6 +495,7 @@ pub fn lean_exe_rec_build_default(
 /// `InputDir.recFetch t`: the directory's files (`inputDir` over its path, text mode and
 /// filter), registered under the target's name.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.InputFile.0.Lake.InputDir.recFetch", world, boxed)]
 pub fn input_dir_rec_fetch(
     t: Obj,
     fetch: Obj,

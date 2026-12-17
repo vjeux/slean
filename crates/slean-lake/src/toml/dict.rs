@@ -65,16 +65,19 @@ pub(crate) fn empty_dict() -> Obj {
 }
 
 /// `Lake.Toml.RBDict.empty`.
+#[lean_obj::lean_export("Lake.Toml.RBDict.empty", erased = [0, 1], boxed)]
 pub fn empty(_cmp: &Obj) -> Obj {
     empty_dict()
 }
 
 /// `Lake.Toml.RBDict.mkEmpty capacity`.
+#[lean_obj::lean_export("Lake.Toml.RBDict.mkEmpty", erased = [0, 1], boxed, red_arg(x3 borrowed), red_arg_boxed)]
 pub fn mk_empty(_cmp: &Obj, _capacity: &Nat) -> Obj {
     empty_dict()
 }
 
 /// `Lake.Toml.RBDict.ofArray items`: the indices of the items (a later equal key wins).
+#[lean_obj::lean_export("Lake.Toml.RBDict.ofArray", erased = [0, 1], red_arg(x2, x3))]
 pub fn of_array(cmp: Obj, items: LArray<Prod<Obj, Obj>>) -> Obj {
     let ord = order(&cmp);
     let mut indices = Indices::empty();
@@ -85,6 +88,7 @@ pub fn of_array(cmp: Obj, items: LArray<Prod<Obj, Obj>>) -> Obj {
 }
 
 /// `Lake.Toml.RBDict.beq self other`: the items are equal (the pairs' `BEq` instance, a closure).
+#[lean_obj::lean_export("Lake.Toml.RBDict.beq", erased = [0, 1], boxed, red_arg(x3, x4 borrowed, x5 borrowed), red_arg_boxed)]
 pub fn beq(
     _cmp: &Obj,
     inst: lean_types::init::prelude::BEq<Prod<Obj, Obj>>,
@@ -103,26 +107,31 @@ pub fn beq(
 }
 
 /// `Lake.Toml.RBDict.size`.
+#[lean_obj::lean_export("Lake.Toml.RBDict.size", erased = [0, 1], boxed)]
 pub fn size(_cmp: &Obj, t: &Obj) -> Nat {
     Nat::from_u64(parts(t).0.len() as u64)
 }
 
 /// `Lake.Toml.RBDict.isEmpty`.
+#[lean_obj::lean_export("Lake.Toml.RBDict.isEmpty", erased = [0, 1], boxed)]
 pub fn is_empty(_cmp: &Obj, t: &Obj) -> bool {
     parts(t).0.is_empty()
 }
 
 /// `Lake.Toml.RBDict.keys`.
+#[lean_obj::lean_export("Lake.Toml.RBDict.keys", erased = [0, 1], boxed, red_arg(x3))]
 pub fn keys(_cmp: &Obj, t: Obj) -> LArray<Obj> {
     parts(&t).0.iter().map(|kv| kv.fst().clone()).collect()
 }
 
 /// `Lake.Toml.RBDict.values`.
+#[lean_obj::lean_export("Lake.Toml.RBDict.values", erased = [0, 1], boxed, red_arg(x3))]
 pub fn values(_cmp: &Obj, t: Obj) -> LArray<Obj> {
     parts(&t).0.iter().map(|kv| kv.snd().clone()).collect()
 }
 
 /// `Lake.Toml.RBDict.contains k`.
+#[lean_obj::lean_export("Lake.Toml.RBDict.contains", erased = [0, 1], boxed, red_arg(x2, x3, x4), red_arg_boxed)]
 pub fn contains(cmp: Obj, k: Obj, t: Obj) -> bool {
     parts(&t).1.contains(order(&cmp), &k)
 }
@@ -135,12 +144,14 @@ pub(crate) fn find_idx_by(ord: Order<'_>, k: &Obj, t: &Obj) -> Option<usize> {
 }
 
 /// `Lake.Toml.RBDict.findIdx? k`.
+#[lean_obj::lean_export("Lake.Toml.RBDict.findIdx?", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn find_idx_q(cmp: Obj, k: Obj, t: Obj) -> LOption<Nat> {
     let i = find_idx_by(&order(&cmp), &k, &t);
     LOption::from_option(i.map(|i| Nat::from_u64(i as u64)))
 }
 
 /// `Lake.Toml.RBDict.findEntry? k`.
+#[lean_obj::lean_export("Lake.Toml.RBDict.findEntry?", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn find_entry_q(cmp: Obj, k: Obj, t: Obj) -> LOption<Prod<Obj, Obj>> {
     let i = find_idx_by(&order(&cmp), &k, &t);
     LOption::from_option(i.map(|i| parts(&t).0.get(i).cloned().expect("in range")))
@@ -152,6 +163,7 @@ pub(crate) fn find_by(ord: Order<'_>, k: &Obj, t: &Obj) -> Option<Obj> {
 }
 
 /// `Lake.Toml.RBDict.find? k`.
+#[lean_obj::lean_export("Lake.Toml.RBDict.find?", erased = [0, 1])]
 pub fn find_q(cmp: Obj, k: Obj, t: Obj) -> LOption<Obj> {
     LOption::from_option(find_by(&order(&cmp), &k, &t))
 }
@@ -183,6 +195,7 @@ pub(crate) fn push_by(ord: Order<'_>, k: Obj, v: Obj, t: Obj) -> Obj {
 }
 
 /// `Lake.Toml.RBDict.push k v`: the pair at the end (the index of an equal key replaced).
+#[lean_obj::lean_export("Lake.Toml.RBDict.push", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn push(cmp: Obj, k: Obj, v: Obj, t: Obj) -> Obj {
     push_by(&order(&cmp), k, v, t)
 }
@@ -208,6 +221,7 @@ pub(crate) fn alter_by(ord: Order<'_>, k: Obj, f: impl FnOnce(Option<Obj>) -> Ob
 
 /// `Lake.Toml.RBDict.alter k f`: the key's value updated by `f` (its old key kept), or `f none`
 /// pushed.
+#[lean_obj::lean_export("Lake.Toml.RBDict.alter", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn alter(cmp: Obj, k: Obj, f: Obj, t: Obj) -> Obj {
     let f = Closure::from_obj(f);
     alter_by(
@@ -230,6 +244,7 @@ pub(crate) fn insert_by(ord: Order<'_>, k: Obj, v: Obj, t: Obj) -> Obj {
 }
 
 /// `Lake.Toml.RBDict.insert k v`: the pair replaces an equal key's, or is pushed.
+#[lean_obj::lean_export("Lake.Toml.RBDict.insert", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn insert(cmp: Obj, k: Obj, v: Obj, t: Obj) -> Obj {
     insert_by(&order(&cmp), k, v, t)
 }
@@ -242,16 +257,19 @@ pub(crate) fn append_array_by(ord: Order<'_>, t: Obj, other: &LArray<Prod<Obj, O
 }
 
 /// `Lake.Toml.RBDict.appendArray other`: each pair of `other` inserted in order.
+#[lean_obj::lean_export("Lake.Toml.RBDict.appendArray", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed), red_arg_boxed)]
 pub fn append_array(cmp: Obj, t: Obj, other: &LArray<Prod<Obj, Obj>>) -> Obj {
     append_array_by(&order(&cmp), t, other)
 }
 
 /// `Lake.Toml.RBDict.append other`: the items of `other` inserted in order.
+#[lean_obj::lean_export("Lake.Toml.RBDict.append", erased = [0, 1], boxed)]
 pub fn append(cmp: Obj, t: Obj, other: &Obj) -> Obj {
     append_array_by(&order(&cmp), t, parts(other).0)
 }
 
 /// `Lake.Toml.RBDict.map f`: each value mapped by `f k v`.
+#[lean_obj::lean_export("Lake.Toml.RBDict.map", erased = [0, 1, 2], boxed)]
 pub fn map(_cmp: &Obj, f: Obj, t: Obj) -> Obj {
     let f = Closure::from_obj(f);
     let (items, indices) = into_parts(t);
@@ -266,6 +284,7 @@ pub fn map(_cmp: &Obj, f: Obj, t: Obj) -> Obj {
 }
 
 /// `Lake.Toml.RBDict.filter p`: the pairs satisfying `p k v`, pushed in order.
+#[lean_obj::lean_export("Lake.Toml.RBDict.filter", erased = [0, 1])]
 pub fn filter(cmp: Obj, p: Obj, t: Obj) -> Obj {
     let (ord, p) = (order(&cmp), Closure::from_obj(p));
     let (mut items, mut indices) = (LArray::new(), Indices::empty());
@@ -282,6 +301,7 @@ pub fn filter(cmp: Obj, p: Obj, t: Obj) -> Obj {
 }
 
 /// `Lake.Toml.RBDict.filterMap f`: the values `f k v` gives, pushed in order.
+#[lean_obj::lean_export("Lake.Toml.RBDict.filterMap", erased = [0, 1, 2])]
 pub fn filter_map(cmp: Obj, f: Obj, t: Obj) -> Obj {
     let (ord, f) = (order(&cmp), Closure::from_obj(f));
     let (mut items, mut indices) = (LArray::new(), Indices::empty());
@@ -296,6 +316,7 @@ pub fn filter_map(cmp: Obj, f: Obj, t: Obj) -> Obj {
 }
 
 /// `Lake.Toml.RBDict.fold f init`: `f` over the pairs in order.
+#[lean_obj::lean_export("Lake.Toml.RBDict.fold", erased = [0, 1, 2], boxed)]
 pub fn fold(_cmp: &Obj, f: Obj, init: Obj, t: Obj) -> Obj {
     let f = Closure::from_obj(f);
     parts(&t).0.iter().fold(init, |s, kv| {
@@ -304,46 +325,55 @@ pub fn fold(_cmp: &Obj, f: Obj, init: Obj, t: Obj) -> Obj {
 }
 
 /// `Lake.Toml.RBDict.empty._redArg`: without the comparison.
+#[lean_obj::lean_export("Lake.Toml.RBDict.empty._redArg", world, boxed)]
 pub fn empty_red_arg() -> Obj {
     empty(&Obj::boxed(0))
 }
 
 /// `Lake.Toml.RBDict.size._redArg`: without the comparison.
+#[lean_obj::lean_export("Lake.Toml.RBDict.size._redArg", boxed)]
 pub fn size_red_arg(t: &Obj) -> Nat {
     size(&Obj::boxed(0), t)
 }
 
 /// `Lake.Toml.RBDict.isEmpty._redArg`: without the comparison.
+#[lean_obj::lean_export("Lake.Toml.RBDict.isEmpty._redArg", boxed)]
 pub fn is_empty_red_arg(t: &Obj) -> u8 {
     u8::from(is_empty(&Obj::boxed(0), t))
 }
 
 /// `Lake.Toml.RBDict.map._redArg f t`: without the comparison.
+#[lean_obj::lean_export("Lake.Toml.RBDict.map._redArg")]
 pub fn map_red_arg(f: Obj, t: Obj) -> Obj {
     map(&Obj::boxed(0), f, t)
 }
 
 /// `Lake.Toml.RBDict.fold._redArg f init t`: without the comparison.
+#[lean_obj::lean_export("Lake.Toml.RBDict.fold._redArg")]
 pub fn fold_red_arg(f: Obj, init: Obj, t: Obj) -> Obj {
     fold(&Obj::boxed(0), f, init, t)
 }
 
 /// `Lake.Toml.RBDict.find?._redArg cmp k t`: [`find_q`] without the erased types.
+#[lean_obj::lean_export("Lake.Toml.RBDict.find?._redArg")]
 pub fn find_q_red_arg(cmp: Obj, k: Obj, t: Obj) -> Obj {
     find_q(cmp, k, t).into_obj()
 }
 
 /// `Lake.Toml.RBDict.append._redArg`: [`append`] without the erased types.
+#[lean_obj::lean_export("Lake.Toml.RBDict.append._redArg", boxed)]
 pub fn append_red_arg(cmp: Obj, t: Obj, other: &Obj) -> Obj {
     append(cmp, t, other)
 }
 
 /// `Lake.Toml.RBDict.filter._redArg`: [`filter`] without the erased types.
+#[lean_obj::lean_export("Lake.Toml.RBDict.filter._redArg")]
 pub fn filter_red_arg(cmp: Obj, p: Obj, t: Obj) -> Obj {
     filter(cmp, p, t)
 }
 
 /// `Lake.Toml.RBDict.filterMap._redArg`: [`filter_map`] without the erased types.
+#[lean_obj::lean_export("Lake.Toml.RBDict.filterMap._redArg")]
 pub fn filter_map_red_arg(cmp: Obj, f: Obj, t: Obj) -> Obj {
     filter_map(cmp, f, t)
 }
@@ -380,26 +410,31 @@ lean_obj::import! {
 }
 
 /// `Lake.Toml.RBDict.instEmptyCollection`: `⟨RBDict.empty⟩`.
+#[lean_obj::lean_export("Lake.Toml.RBDict.instEmptyCollection", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
 pub fn inst_empty_collection(cmp: &Obj) -> Obj {
     empty(cmp)
 }
 
 /// `Lake.Toml.RBDict.instBEqOfProd`: `⟨RBDict.beq⟩`.
+#[lean_obj::lean_export("Lake.Toml.RBDict.instBEqOfProd", erased = [0, 1], red_arg(x2, x3))]
 pub fn inst_beq_of_prod(cmp: Obj, inst: lean_types::init::prelude::BEq<Prod<Obj, Obj>>) -> Obj {
     beq_pap(Obj::boxed(0), Obj::boxed(0), cmp, inst.into_obj()).into_obj()
 }
 
 /// `Lake.Toml.RBDict.instHAppendArrayProd`: `⟨RBDict.appendArray⟩`.
+#[lean_obj::lean_export("Lake.Toml.RBDict.instHAppendArrayProd", erased = [0, 1], red_arg(x2))]
 pub fn inst_h_append_array_prod(cmp: Obj) -> Obj {
     append_array_pap(Obj::boxed(0), Obj::boxed(0), cmp).into_obj()
 }
 
 /// `Lake.Toml.RBDict.instAppend`: `⟨RBDict.append⟩`.
+#[lean_obj::lean_export("Lake.Toml.RBDict.instAppend", erased = [0, 1], red_arg(x2))]
 pub fn inst_append(cmp: Obj) -> Obj {
     append_pap(Obj::boxed(0), Obj::boxed(0), cmp).into_obj()
 }
 
 /// `Lake.Toml.RBDict.foldM f init t`: `t.items.foldlM (init := init) fun s ⟨k, v⟩ => f s k v`.
+#[lean_obj::lean_export("Lake.Toml.RBDict.foldM", erased = [0, 1, 2, 3], boxed, red_arg(x5, x6, x7, x8))]
 pub fn fold_m(
     _cmp: &Obj,
     monad: lean_types::init::prelude::Monad<Obj>,
@@ -436,6 +471,7 @@ pub fn fold_m(
 }
 
 /// `Lake.Toml.RBDict.foldM._redArg._lam_0 f s kv`: `f s kv.1 kv.2`.
+#[lean_obj::lean_export("Lake.Toml.RBDict.foldM._redArg._lam_0")]
 pub fn fold_m_lam_0(f: Obj, s: Obj, kv: Obj) -> Obj {
     let c = kv.ctor().expect("a pair");
     let (k, v) = (c.field(0).clone(), c.field(1).clone());

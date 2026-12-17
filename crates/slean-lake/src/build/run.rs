@@ -51,6 +51,7 @@ fn stream_flush(out: &Stream) -> Result<(), Obj> {
 }
 
 /// `_private.Lake.Build.Run.0.Lake.flush out`: flush, ignoring errors.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.flush", world, boxed)]
 pub fn lake_flush(out: Stream) {
     let _ = stream_flush(&out);
 }
@@ -76,6 +77,7 @@ fn print_str(out: &Stream, s: &str) {
 }
 
 /// `_private.Lake.Build.Run.0.Lake.print! out s`.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.print!", world, boxed)]
 pub fn print_bang(out: Stream, s: LString) {
     print_str(&out, s.as_str());
 }
@@ -184,6 +186,7 @@ impl State {
 const SPINNER_FRAMES: [char; 8] = ['⣾', '⣷', '⣯', '⣟', '⡿', '⢿', '⣻', '⣽'];
 
 /// `_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames`.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames")]
 pub fn spinner_frames() -> LArray<Boxed<u32>> {
     LArray::from_vec(
         SPINNER_FRAMES
@@ -197,17 +200,20 @@ pub fn spinner_frames() -> LArray<Boxed<u32>> {
 const RESET_LINE: &str = "\x1B[2K\r";
 
 /// `_private.Lake.Build.Run.0.Lake.Ansi.resetLine`.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Ansi.resetLine")]
 pub fn reset_line() -> LString {
     LString::new(RESET_LINE)
 }
 
 /// `_private.Lake.Build.Run.0.Lake.Monitor.print s`.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.print", world, boxed)]
 pub fn print(s: LString, ctx: &Obj, st: Obj) -> Prod<PUnit, Obj> {
     print_str(ctx_of(ctx).out, s.as_str());
     Prod::new(PUnit::unit(), st)
 }
 
 /// `_private.Lake.Build.Run.0.Lake.Monitor.flush`.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.flush", world, boxed)]
 pub fn monitor_flush(ctx: &Obj, st: Obj) -> Prod<PUnit, Obj> {
     let _ = stream_flush(ctx_of(ctx).out);
     Prod::new(PUnit::unit(), st)
@@ -245,6 +251,7 @@ fn render_progress_core(running: &LArray<Obj>, unfinished: &LArray<Obj>, ctx: &C
 }
 
 /// `_private.Lake.Build.Run.0.Lake.Monitor.renderProgress running unfinished h`.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.renderProgress", erased = [2], world, boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, x4, void), red_arg_boxed)]
 pub fn render_progress(
     running: &LArray<Obj>,
     unfinished: &LArray<Obj>,
@@ -268,6 +275,7 @@ fn format_time_str(ms: &Nat) -> String {
 }
 
 /// `_private.Lake.Build.Run.0.Lake.Monitor.reportJob.formatTime ms`.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.reportJob.formatTime")]
 pub fn format_time(ms: Nat) -> LString {
     LString::new(&format_time_str(&ms))
 }
@@ -345,6 +353,7 @@ fn report_job_core(j: &Obj, ctx: &Ctx, s: &mut State) {
 }
 
 /// `_private.Lake.Build.Run.0.Lake.Monitor.reportJob job`.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.reportJob", world, boxed)]
 pub fn report_job(j: Obj, ctx: &Obj, st: Obj) -> Prod<PUnit, Obj> {
     let mut s = state_of(st);
     report_job_core(&j, &ctx_of(ctx), &mut s);
@@ -358,6 +367,7 @@ fn drain_queue_core(ctx: &Ctx, s: &mut State) -> LArray<Obj> {
 }
 
 /// `_private.Lake.Build.Run.0.Lake.Monitor.drainQueue`: take the newly registered jobs.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.drainQueue", world, boxed)]
 pub fn drain_queue(ctx: &Obj, st: Obj) -> Prod<LArray<Obj>, Obj> {
     let mut s = state_of(st);
     let new = drain_queue_core(&ctx_of(ctx), &mut s);
@@ -391,6 +401,7 @@ fn scan_jobs_core(
 
 /// `_private.Lake.Build.Run.0.Lake.Monitor.scanJobs new unfinished`: report the finished jobs;
 /// the running ones and the unfinished ones.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.scanJobs", world, boxed)]
 pub fn scan_jobs(
     new: &LArray<Obj>,
     unfinished: &LArray<Obj>,
@@ -452,6 +463,7 @@ fn sleep_until(ms: u64, done: impl Fn() -> bool) {
 }
 
 /// `_private.Lake.Build.Run.0.Lake.Monitor.sleep`: wait out the rest of the update period.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.sleep", world, boxed)]
 pub fn sleep(ctx: &Obj, st: Obj) -> Prod<PUnit, Obj> {
     let mut s = state_of(st);
     sleep_core(&ctx_of(ctx), &mut s);
@@ -488,6 +500,7 @@ fn loop_core(mut new: LArray<Obj>, mut unfinished: LArray<Obj>, ctx: &Ctx, s: &m
 }
 
 /// `_private.Lake.Build.Run.0.Lake.Monitor.loop new unfinished`: poll until every job is done.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.loop", world, boxed)]
 pub fn r_loop(new: LArray<Obj>, unfinished: LArray<Obj>, ctx: &Obj, st: Obj) -> Prod<PUnit, Obj> {
     let mut s = state_of(st);
     loop_core(new, unfinished, &ctx_of(ctx), &mut s);
@@ -505,6 +518,7 @@ fn main_core(init: LArray<Obj>, ctx: &Ctx, s: &mut State) {
 }
 
 /// `_private.Lake.Build.Run.0.Lake.Monitor.main init`.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.main", world, boxed)]
 pub fn main(init: LArray<Obj>, ctx: &Obj, st: Obj) -> Prod<PUnit, Obj> {
     let mut s = state_of(st);
     main_core(init, &ctx_of(ctx), &mut s);
@@ -520,16 +534,19 @@ fn monitor_result(failures: LArray<LString>, num_jobs: Nat, wants_rebuild: bool)
 }
 
 /// `_private.Lake.Build.Run.0.Lake.MonitorResult.isOk`: no failures.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.MonitorResult.isOk", boxed)]
 pub fn monitor_result_is_ok(r: &Obj) -> bool {
     LArray::<Obj>::cast_ref(field(r, 0)).is_empty()
 }
 
 /// `_private.Lake.Build.Run.0.Lake.BuildResult.isOk`: its `out` is `ok`.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.BuildResult.isOk", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn build_result_is_ok(r: &Obj) -> bool {
     field(r, 1).ctor().is_some_and(|c| c.tag() == 1)
 }
 
 /// `_private.Lake.Build.Run.0.Lake.MonitorContext.logger ctx`: the stream logger of its output.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.MonitorContext.logger")]
 pub fn logger(ctx: Obj) -> Obj {
     let c = ctx_of(&ctx);
     // `MonadLog.stream out outLv useAnsi`: its `logEntry` (the instance itself), applied to an
@@ -548,6 +565,7 @@ fn show_progress(cfg: &Obj) -> bool {
 }
 
 /// `_private.Lake.Build.Run.0.Lake.mkMonitorContext cfg jobs cancelTk?`.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.mkMonitorContext", world, boxed)]
 pub fn mk_monitor_context(cfg: &Obj, jobs: Obj, cancel_tk_q: LOption<CancelToken>) -> Obj {
     let log_cfg = field(cfg, 0);
     let out = crate::util::log::out_stream_get(field(log_cfg, 0));
@@ -599,6 +617,7 @@ fn run_monitor(
 }
 
 /// `_private.Lake.Build.Run.0.Lake.monitorJobs' ctx initJobs initFailures resetCtrl`.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.monitorJobs'", world, boxed)]
 pub fn monitor_jobs_prime(
     ctx: &Obj,
     init_jobs: LArray<Obj>,
@@ -610,6 +629,7 @@ pub fn monitor_jobs_prime(
 
 /// `Lake.monitorJobs` (deprecated): a context of these settings, then `monitorJobs'`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.monitorJobs", world, boxed)]
 pub fn monitor_jobs(
     init_jobs: LArray<Obj>,
     jobs: Obj,
@@ -649,6 +669,7 @@ pub fn monitor_jobs(
 
 /// `_private.Lake.Build.Run.0.Lake.reportResult cfg out result`: the build's closing line, or
 /// its failures.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.reportResult", world, boxed)]
 pub fn report_result(cfg: &Obj, out: Stream, result: Obj) {
     let failures = LArray::<LString>::cast_ref(field(&result, 0));
     if failures.is_empty() {
@@ -713,12 +734,14 @@ fn monitor_job_core(ctx: &Obj, j: &Obj) -> Obj {
 
 /// `_private.Lake.Build.Run.0.Lake.monitorJob ctx job`: monitor the job and its dependencies,
 /// then its value.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.monitorJob", erased = [0], world, boxed, red_arg(x1 borrowed, x2, void), red_arg_boxed)]
 pub fn monitor_job(ctx: &Obj, j: Obj) -> Obj {
     monitor_job_core(ctx, &j)
 }
 
 /// `_private.Lake.Build.Run.0.Lake.monitorBuild mctx job`: `monitorJob`, then the inner job's
 /// value.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.monitorBuild", erased = [0], world, boxed, red_arg(x1 borrowed, x2, void), red_arg_boxed)]
 pub fn monitor_build(mctx: &Obj, j: Obj) -> Obj {
     let r = monitor_job_core(mctx, &j);
     let (result, out) = (field(&r, 0).clone(), field(&r, 1));
@@ -809,6 +832,7 @@ fn lean_include_dir_of(pkg: &Obj) -> Obj {
 /// packages' include directories, the job queue, an outputs map when `-o` names a tracked
 /// package, and the cancellation token. A `BuildContext` holds `[toBuildConfig, opaqueWs,
 /// leanTrace, leanIncludeDirs, registeredJobs, outputsRef?, cancelTk?]`.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.mkBuildContext", world, boxed)]
 pub fn mk_build_context(ws: Obj, cfg: Obj, jobs: Obj, cancel_tk_q: LOption<CancelToken>) -> Obj {
     let mut cfg = cfg;
     if cfg!(target_os = "macos")
@@ -865,6 +889,7 @@ pub fn mk_build_context(ws: Obj, cfg: Obj, jobs: Obj, cancel_tk_q: LOption<Cance
 /// `Workspace.startBuild bctx build caption`: `build` run asynchronously as a job (its log the
 /// job's) with the index's fetch function, no current package, an empty call stack and a fresh
 /// build store, in the build context.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Workspace.startBuild", erased = [0], world, boxed, red_arg(x1 borrowed, x2, x3, void), red_arg_boxed)]
 pub fn start_build(bctx: &Obj, build: Obj, caption: LString) -> Obj {
     let fetch = Closure::from_fn(7, |args| {
         let pkg = LOption::<Obj>::cast_ref(&args[1]);
@@ -924,6 +949,11 @@ lean_obj::import! {
 /// `BuildContext.saveOutputs bctx out outputsFile` (with the monitor's logger): the build's
 /// input-to-output mappings written to the file for the tracked package (warning when its
 /// artifact cache is off), any issues printed and, when verbose, replayed through the logger.
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Run.0.Lake.BuildContext.saveOutputs",
+    world,
+    boxed
+)]
 pub fn save_outputs(
     logger: Obj,
     bctx: Obj,
@@ -1012,6 +1042,7 @@ pub fn save_outputs(
 /// `finalizeBuild cfg bctx mctx result`: the result reported, the outputs saved when `-o` was
 /// given, then its value; a failure exits with `noBuildCode` (3) when `--no-build` wanted a
 /// rebuild, else is thrown as a user error. A `BuildResult` holds `[toMonitorResult, out]`.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.finalizeBuild", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
 pub fn finalize_build(
     cfg: Obj,
     bctx: Obj,
@@ -1053,6 +1084,7 @@ fn cancel_token_for(cfg: &Obj) -> LOption<CancelToken> {
 
 /// `Lake.Workspace.runFetchM ws build cfg caption`: the build run in a fresh build context and
 /// monitored, its result reported and returned.
+#[lean_obj::lean_export("Lake.Workspace.runFetchM", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
 pub fn workspace_run_fetch_m(
     ws: Obj,
     build: Obj,
@@ -1070,6 +1102,7 @@ pub fn workspace_run_fetch_m(
 
 /// `Lake.Workspace.runBuild ws build cfg`: like `runFetchM` over a build returning a job, whose
 /// value is awaited (`monitorBuild`).
+#[lean_obj::lean_export("Lake.Workspace.runBuild", erased = [0], io, boxed, red_arg(x1, x2, x3, void), red_arg_boxed)]
 pub fn workspace_run_build(
     ws: Obj,
     build: Obj,
@@ -1114,6 +1147,7 @@ pub(crate) fn no_build_config() -> Obj {
 
 /// `Lake.Workspace.checkNoBuild ws build`: whether the build succeeds with `--no-build` (no
 /// failures).
+#[lean_obj::lean_export("Lake.Workspace.checkNoBuild", erased = [0], world, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn workspace_check_no_build(ws: Obj, build: Obj) -> bool {
     let jobs = crate::build::context::mk_job_queue();
     let cfg = no_build_config();
@@ -1127,6 +1161,7 @@ pub fn workspace_check_no_build(ws: Obj, build: Obj) -> bool {
 
 /// `Lake.runBuild build cfg` in `LakeT IO`: the workspace's `runBuild` (the `Lake.Context`'s
 /// workspace, field 1).
+#[lean_obj::lean_export("Lake.runBuild", erased = [0], io, boxed)]
 pub fn lake_run_build(
     build: Obj,
     cfg: Obj,
@@ -1182,38 +1217,39 @@ mod tests {
 pub mod lean_consts {
     use lean_obj::cst::boxed;
     /// `Lake.noBuildCode`
+    #[lean_obj::lean_export("Lake.noBuildCode")]
     pub fn c_l_lake_nobuildcode() -> u32 {
         3u32
     }
-    lean_obj::lean_const! { pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_1 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_1")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_1 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_1" = {
         let x_1 = 10493u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_2 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_2" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_2")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_2 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_2" = {
         let x_1 = 10491u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_3 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_3" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_3")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_3 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_3" = {
         let x_1 = 10431u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_4 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_4" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_4")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_4 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_4" = {
         let x_1 = 10367u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_5 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_5" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_5")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_5 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_5" = {
         let x_1 = 10463u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_6 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_6" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_6")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_6 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_6" = {
         let x_1 = 10479u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_7 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_7" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_7")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_7 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_7" = {
         let x_1 = 10487u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_8 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_8" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_8")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_8 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_8" = {
         let x_1 = 10494u32;
         boxed(x_1 as usize)
     } }

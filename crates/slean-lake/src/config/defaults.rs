@@ -12,56 +12,67 @@ fn path(s: &str) -> FilePath {
 }
 
 /// `Lake.defaultLakeDir`.
+#[lean_obj::lean_export("Lake.defaultLakeDir")]
 pub fn default_lake_dir() -> FilePath {
     path(".lake")
 }
 
 /// `Lake.defaultPackagesDir`.
+#[lean_obj::lean_export("Lake.defaultPackagesDir")]
 pub fn default_packages_dir() -> FilePath {
     path(&join(".lake", "packages"))
 }
 
 /// `Lake.defaultConfigFile`.
+#[lean_obj::lean_export("Lake.defaultConfigFile")]
 pub fn default_config_file() -> FilePath {
     path("lakefile")
 }
 
 /// `Lake.defaultLeanConfigFile`.
+#[lean_obj::lean_export("Lake.defaultLeanConfigFile")]
 pub fn default_lean_config_file() -> FilePath {
     path("lakefile.lean")
 }
 
 /// `Lake.defaultTomlConfigFile`.
+#[lean_obj::lean_export("Lake.defaultTomlConfigFile")]
 pub fn default_toml_config_file() -> FilePath {
     path("lakefile.toml")
 }
 
 /// `Lake.defaultManifestFile`.
+#[lean_obj::lean_export("Lake.defaultManifestFile")]
 pub fn default_manifest_file() -> FilePath {
     path("lake-manifest.json")
 }
 
 /// `Lake.defaultBuildDir`.
+#[lean_obj::lean_export("Lake.defaultBuildDir")]
 pub fn default_build_dir() -> FilePath {
     path(&join(".lake", "build"))
 }
 
 /// `Lake.defaultLeanLibDir`.
+#[lean_obj::lean_export("Lake.defaultLeanLibDir")]
 pub fn default_lean_lib_dir() -> FilePath {
     path(&join("lib", "lean"))
 }
 
 /// `Lake.defaultNativeLibDir`.
+#[lean_obj::lean_export("Lake.defaultNativeLibDir")]
 pub fn default_native_lib_dir() -> FilePath {
     path("lib")
 }
 
 /// `Lake.defaultBinDir`.
+#[lean_obj::lean_export("Lake.defaultBinDir")]
 pub fn default_bin_dir() -> FilePath {
     path("bin")
 }
 
 /// `Lake.defaultIrDir`.
+#[lean_obj::lean_export("Lake.defaultIrDir")]
 pub fn default_ir_dir() -> FilePath {
     path("ir")
 }

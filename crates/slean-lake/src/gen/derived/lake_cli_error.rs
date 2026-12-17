@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lake_inst_repr_cli_error_closure() -> lean_obj::closure::Closure = "l_Lake_instReprCliError_repr___boxed" / 2;
 }
 /// `Lake.instReprCliError`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instReprCliError")]
 pub fn lake_inst_repr_cli_error() -> lean_types::init::data::repr::Repr<lean_types::lake::cli::error::CliError> {
     <lean_types::init::data::repr::Repr<lean_types::lake::cli::error::CliError> as lean_types::init::data::repr::ReprApi<lean_types::lake::cli::error::CliError>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_cli_error_closure()))

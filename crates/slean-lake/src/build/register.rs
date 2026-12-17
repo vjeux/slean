@@ -35,6 +35,7 @@ lean_obj::import! {
 
 /// `Lake.JobState.renew s`: a new state (empty log, unknown action, no flags, no build time) with
 /// the trace without its inputs.
+#[lean_obj::lean_export("Lake.JobState.renew")]
 pub fn job_state_renew(s: Obj) -> Obj {
     let trace = crate::build::trace::without_inputs(field(&s, 1).clone());
     crate::build::job_basic::job_state(
@@ -58,6 +59,7 @@ fn map_result_sync(job: Obj, f: impl Fn(Obj) -> Obj + Send + Sync + 'static) -> 
 }
 
 /// `Lake.Job.renew self`: the job whose result's state is renewed (an error at position 0).
+#[lean_obj::lean_export("Lake.Job.renew", erased = [0], red_arg(x1))]
 pub fn job_renew(job: Obj) -> Obj {
     map_result_sync(job, |r| {
         let c = r.ctor().expect("a JobResult");
@@ -192,6 +194,7 @@ fn ensure(kind: Obj, log: Obj, run: impl FnOnce(Obj) -> Obj) -> (Obj, Obj) {
 
 /// `Lake.ensureJob x`: never fails; a failure of `x` is a failed job.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.ensureJob", erased = [0], world, boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8, void), red_arg_boxed)]
 pub fn ensure_job(
     kind: Obj,
     x: Obj,
@@ -210,6 +213,7 @@ pub fn ensure_job(
 
 /// `Lake.withRegisterJob caption x optional`: `ensureJob x`, registered under the caption.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.withRegisterJob", erased = [0], world, boxed)]
 pub fn with_register_job(
     kind: Obj,
     caption: LString,
@@ -230,6 +234,7 @@ pub fn with_register_job(
 
 /// `Lake.maybeRegisterJob caption job`: registered under the caption unless it already has one.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.maybeRegisterJob", erased = [0], world, boxed)]
 pub fn maybe_register_job(
     caption: LString,
     job: Obj,
@@ -301,6 +306,7 @@ lean_obj::import! {
 /// build context (`MonadBuild`, whose `read` is the instance itself): the job, captioned and
 /// marked optional, pushed (opaque) onto the context's registered jobs, then renewed.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.registerJob", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5, x6, x7), red_arg_boxed, types(x2 = "lean_types::init::prelude::Monad<lean_obj::Obj>", x3 = "lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>", x4 = "lean_obj::Obj"))]
 pub fn register_job_m(
     monad: impl Value,
     lift: impl Value,

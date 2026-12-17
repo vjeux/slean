@@ -13,11 +13,13 @@ lean_obj::import! {
     pap fn _private_lake_build_module_0_lake_inst_repr_module_deps_closure() -> lean_obj::closure::Closure = "l___private_Lake_Build_Module_0__Lake_instReprModuleDeps_repr___boxed" / 2;
 }
 /// `_private.Lake.Build.Module.0.Lake.instReprModuleDeps`: the closure over its one method.
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.instReprModuleDeps")]
 pub fn _private_lake_build_module_0_lake_inst_repr_module_deps() -> lean_types::init::data::repr::Repr<lean_types::lake::build::module::ModuleDeps> {
     <lean_types::init::data::repr::Repr<lean_types::lake::build::module::ModuleDeps> as lean_types::init::data::repr::ReprApi<lean_types::lake::build::module::ModuleDeps>>::mk(
         lean_obj::Value::into_obj(_private_lake_build_module_0_lake_inst_repr_module_deps_closure()))
 }
 /// `_private.Lake.Build.Module.0.Lake.ModuleOutputs.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.ModuleOutputs.ctorElim", erased = [0, 3], boxed, red_arg(x2, x4), types(x1 = "&lean_obj::Nat", x2 = "lean_obj::Obj", x4 = "lean_obj::Obj"))]
 pub fn _private_lake_build_module_0_lake_module_outputs_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value,
         A5: lean_obj::Value>(_x_2: &A2, x_3: A3, x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -30,11 +32,12 @@ pub fn _private_lake_build_module_0_lake_module_outputs_ctor_elim<A2: lean_obj::
 }
 lean_types::lean_elim! {
     /// `_private.Lake.Build.Module.0.Lake.ModuleFetchState.complete.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lake_build_module_0_lake_module_fetch_state_complete_elim<A2, A4>(x_2: A2, x_4: A4);
+    #[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.ModuleFetchState.complete.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn _private_lake_build_module_0_lake_module_fetch_state_complete_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0), 1 => (0, 1), _ => unreachable
 }
 /// `_private.Lake.Build.Module.0.Lake.ModuleOutputs.ltar.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.ModuleOutputs.ltar.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))]
 pub fn _private_lake_build_module_0_lake_module_outputs_ltar_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
         x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
@@ -46,6 +49,7 @@ pub fn _private_lake_build_module_0_lake_module_outputs_ltar_elim<A2: lean_obj::
     x_5
 }
 /// `_private.Lake.Build.Module.0.Lake.ModuleOutputs.arts.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.ModuleOutputs.arts.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))]
 pub fn _private_lake_build_module_0_lake_module_outputs_arts_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
         x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
@@ -58,13 +62,13 @@ pub fn _private_lake_build_module_0_lake_module_outputs_arts_elim<A2: lean_obj::
 }
 lean_types::lean_elim! {
     /// `_private.Lake.Build.Module.0.Lake.ModuleFetchState.incomplete.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lake_build_module_0_lake_module_fetch_state_incomplete_elim<A2, A4>(x_2: A2, x_4: A4);
+    #[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.ModuleFetchState.incomplete.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn _private_lake_build_module_0_lake_module_fetch_state_incomplete_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0), 1 => (0, 1), _ => unreachable
 }
 lean_types::lean_elim! {
     /// `_private.Lake.Build.Module.0.Lake.ModuleFetchState.ctorElim`: an eliminator (its IR's `case`).
-    pub fn _private_lake_build_module_0_lake_module_fetch_state_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    #[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.ModuleFetchState.ctorElim", erased = [0, 3], boxed, red_arg(x2, x4), types(x1 = "&lean_obj::Nat", x2 = "lean_obj::Obj", x4 = "lean_obj::Obj"))] pub fn _private_lake_build_module_0_lake_module_fetch_state_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => (0), 1 => (0, 1), _ => unreachable
 }

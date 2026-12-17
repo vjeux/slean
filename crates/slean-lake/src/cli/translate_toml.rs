@@ -73,6 +73,7 @@ fn table_is_empty(t: &Obj) -> bool {
 }
 
 /// `Lake.Toml.encodeLeanOptionValue v`: the string, boolean or integer.
+#[lean_obj::lean_export("Lake.Toml.encodeLeanOptionValue")]
 pub fn encode_lean_option_value(v: LeanOptionValue) -> Obj {
     let v = v.into_obj();
     let c = v.ctor().expect("a LeanOptionValue");
@@ -87,6 +88,7 @@ pub fn encode_lean_option_value(v: LeanOptionValue) -> Obj {
 }
 
 /// `Lake.Toml.encodeLeanOptions opts`: each option's value under its name.
+#[lean_obj::lean_export("Lake.Toml.encodeLeanOptions", boxed)]
 pub fn encode_lean_options(opts: &LArray<LeanOption>) -> Obj {
     opts.iter().fold(empty(), |t, opt| {
         let c = opt.as_obj().ctor().expect("a LeanOption");
@@ -99,6 +101,7 @@ pub fn encode_lean_options(opts: &LArray<LeanOption>) -> Obj {
 }
 
 /// `Lake.StrPatDescr.toToml p`: the strings, or `{startsWith = …}`/`{endsWith = …}`.
+#[lean_obj::lean_export("Lake.StrPatDescr.toToml")]
 pub fn str_pat_descr_to_toml(p: Obj) -> Obj {
     let c = p.ctor().expect("a StrPatDescr");
     match c.tag() {
@@ -168,6 +171,7 @@ fn str_pattern_descr_to_toml(p: &Obj) -> Option<Obj> {
 
 /// `Lake.PathPatDescr.toToml? p`: `{path = …}`, `{extension = …}` or `{fileName = …}` of the
 /// string pattern, none when it has no encoding.
+#[lean_obj::lean_export("Lake.PathPatDescr.toToml?")]
 pub fn path_pat_descr_to_toml_q(p: Obj) -> lean_types::Option<Obj> {
     use lean_types::containers::OptionApi;
     let c = p.ctor().expect("a PathPatDescr");
@@ -180,6 +184,7 @@ pub fn path_pat_descr_to_toml_q(p: Obj) -> lean_types::Option<Obj> {
 }
 
 /// `Lake.encodeFacets facets`: the facet names without their head.
+#[lean_obj::lean_export("Lake.encodeFacets")]
 pub fn encode_facets(facets: LArray<Name>) -> Obj {
     array(
         facets
@@ -190,6 +195,7 @@ pub fn encode_facets(facets: LArray<Name>) -> Obj {
 }
 
 /// `Lake.Dependency.toToml dep t`: the dependency's `require` entry.
+#[lean_obj::lean_export("Lake.Dependency.toToml")]
 pub fn dependency_to_toml(dep: Obj, t: Obj) -> Obj {
     use lean_types::containers::OptionApi;
     let c = dep.ctor().expect("a Dependency");
@@ -311,6 +317,7 @@ fn toml_targets(pkg: &Obj, kind: &str, to_toml: impl Fn(Name, Obj, Obj) -> Obj) 
 
 /// `_private.Lake.CLI.Translate.Toml.0.Lake.Package.mkTomlTargets pkg kind toToml`: `toToml` of
 /// each target of `kind`.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Toml.0.Lake.Package.mkTomlTargets")]
 pub fn package_mk_toml_targets(pkg: Obj, kind: Name, to_toml: Obj) -> LArray<Obj> {
     let decls = LArray::<Obj>::cast_ref(pkg.ctor().expect("a Package").field(15));
     let f = lean_obj::closure::Closure::cast_ref(&to_toml);
@@ -326,6 +333,7 @@ pub fn package_mk_toml_targets(pkg: Obj, kind: Name, to_toml: Obj) -> LArray<Obj
 
 /// `Lake.Package.mkTomlConfig pkg t`: a TOML table that encodes the package's declarative
 /// configuration.
+#[lean_obj::lean_export("Lake.Package.mkTomlConfig")]
 pub fn package_mk_toml_config(pkg: Obj, t: Obj) -> Obj {
     let c = pkg.ctor().expect("a Package");
     // `{pkg.config with testDriver := pkg.testDriver, lintDriver := pkg.lintDriver}`
@@ -378,39 +386,46 @@ pub mod lams {
     use super::*;
 
     /// `instToTomlBackend`'s `toToml` (`_lam_0`): the backend's name as a string.
+    #[lean_obj::lean_export("Lake.instToTomlBackend._lam_0", boxed)]
     pub fn inst_to_toml_backend(b: u8) -> Obj {
         string(crate::config::lean_config::backend_to_string(b))
     }
 
     /// `instToTomlBuildType`'s `toToml` (`_lam_0`): the build type's name as a string.
+    #[lean_obj::lean_export("Lake.instToTomlBuildType._lam_0", boxed)]
     pub fn inst_to_toml_build_type(t: u8) -> Obj {
         string(crate::config::lean_config::build_type_to_string(t))
     }
 
     /// `instToTomlDependency`'s `toToml` (`_lam_0`, `⟨(toToml ·.toToml)⟩`): the dependency's
     /// table (`Dependency.toToml dep {}`) as a value.
+    #[lean_obj::lean_export("Lake.instToTomlDependency._lam_0")]
     pub fn inst_to_toml_dependency(dep: Obj) -> Obj {
         table(dependency_to_toml(dep, empty()))
     }
 
     /// `instToTomlGlob`'s `toToml` (`_lam_0`, `⟨(toToml ·.toString)⟩`): the glob as a string.
+    #[lean_obj::lean_export("Lake.instToTomlGlob._lam_0")]
     pub fn inst_to_toml_glob(g: Obj) -> Obj {
         string(crate::config::glob::to_string_port(g))
     }
 
     /// `instToTomlLeanVer`'s `toToml` (`_lam_0`, `⟨(toToml <| toString ·)⟩`): the version as a
     /// string (`LeanVer` is `StdVer`, whose `ToString` is `StdVer.toString`).
+    #[lean_obj::lean_export("Lake.instToTomlLeanVer._lam_0")]
     pub fn inst_to_toml_lean_ver(v: Obj) -> Obj {
         string(crate::util::version::std_ver_to_string(v))
     }
 
     /// `instToTomlArrayLeanOption`'s `toToml` (`_lam_0`): the options as a table.
+    #[lean_obj::lean_export("Lake.instToTomlArrayLeanOption._lam_0", boxed)]
     pub fn inst_to_toml_array_lean_option(opts: &Obj) -> Obj {
         table(encode_lean_options(&LArray::from_obj(opts.clone())))
     }
 
     /// `instSmartInsertBackend`'s `smartInsert k b t` (`_lam_0`): `t` for `.default`
     /// (constructor 2), else `b` as a string under `k`.
+    #[lean_obj::lean_export("Lake.instSmartInsertBackend._lam_0", boxed)]
     pub fn inst_smart_insert_backend(k: Obj, b: u8, t: Obj) -> Obj {
         if b == 2 {
             t
@@ -440,43 +455,56 @@ lean_obj::import! {
 }
 
 /// `instBEqFilePath_lake` (the local `BEq FilePath`: `a.normalize == b.normalize`).
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Toml.0.Lake.instBEqFilePath_lake")]
 pub fn inst_beq_file_path() -> Obj {
     beq_file_path_lam().into_obj()
 }
 
 /// `instEncodeFieldLeanLibConfigMkStr1ArrayName n`, the `defaultFacets` field's encoder:
 /// `⟨encodeFacets⟩`.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Toml.0.Lake.instEncodeFieldLeanLibConfigMkStr1ArrayName",
+    boxed,
+    red_arg(void),
+    red_arg_boxed
+)]
 pub fn inst_encode_field_lean_lib_config_default_facets(_n: &Name) -> Obj {
     encode_facets_pap().into_obj()
 }
 
 /// `instEncodeFieldOfToToml` (`encodeField := toToml`): the `ToToml` instance itself.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Toml.0.Lake.instEncodeFieldOfToToml", erased = [0, 1], boxed, red_arg(x3 borrowed), red_arg_boxed)]
 pub fn inst_encode_field_of_to_toml(_name: &Name, inst: &Obj) -> Obj {
     inst.clone()
 }
 
 /// `instToTomlPartialBuildKey` (`toToml k := k.toString`).
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Toml.0.Lake.instToTomlPartialBuildKey")]
 pub fn inst_to_toml_partial_build_key() -> Obj {
     to_toml_partial_build_key_lam().into_obj()
 }
 
 /// `instToTomlStrPatDescr` (`⟨StrPatDescr.toToml⟩`).
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Toml.0.Lake.instToTomlStrPatDescr")]
 pub fn inst_to_toml_str_pat_descr() -> Obj {
     str_pat_descr_to_toml_pap().into_obj()
 }
 
 /// `instToTomlTarget` (`⟨(·.key.toString)⟩`): the compiler's closure is
 /// `instToTomlPartialBuildKey`'s.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Toml.0.Lake.instToTomlTarget", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn inst_to_toml_target() -> Obj {
     inst_to_toml_partial_build_key()
 }
 
 /// `instToToml?PathPatDescr` (`⟨PathPatDescr.toToml?⟩`).
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Toml.0.Lake.instToToml?PathPatDescr")]
 pub fn inst_to_toml_q_path_pat_descr() -> Obj {
     path_pat_descr_to_toml_q_pap().into_obj()
 }
 
 /// `Lake.instToToml?Pattern` (`⟨Pattern.toToml?⟩`), over the `ToToml? β` instance.
+#[lean_obj::lean_export("Lake.instToToml?Pattern", erased = [0, 1], red_arg(x2))]
 pub fn inst_to_toml_q_pattern(inst: Obj) -> Obj {
     pattern_to_toml_q_pap(inst).into_obj()
 }
@@ -484,6 +512,7 @@ pub fn inst_to_toml_q_pattern(inst: Obj) -> Obj {
 /// `Lake.Pattern.toToml? p`, over the leaves' `ToToml? β` instance `inst` (a closure): the
 /// description's encoding (an anonymous pattern), none (`default`), `"*"` (`star`) or
 /// `{preset = name}` (`str_pattern_to_toml`'s, generic; `PatternDescr.toToml?` with it).
+#[lean_obj::lean_export("Lake.Pattern.toToml?", erased = [0, 1], red_arg(x2, x3))]
 pub fn pattern_to_toml_q(inst: Obj, p: Obj) -> lean_types::Option<Obj> {
     use lean_types::containers::OptionApi;
     lean_types::Option::from_option(pattern_to_toml(&inst, &p))
@@ -536,6 +565,7 @@ fn pattern_descr_to_toml(inst: &Obj, p: &Obj) -> Option<Obj> {
 
 /// `instToTomlPartialBuildKey`'s `toToml k` (ported, spec 016 FR53; exported for its pap): the
 /// key's string, `.string .missing k.toString`.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Toml.0.Lake.instToTomlPartialBuildKey._lam_0")]
 pub fn to_toml_partial_build_key(k: Obj) -> Obj {
     let s = crate::build::key::partial_to_string(k);
     Obj::new_ctor(0, [Obj::boxed(0), s.into_obj()], 0).finish()
@@ -555,12 +585,12 @@ pub mod lean_consts {
         pap fn p_l_lake_insttotomlleanver_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlLeanVer___lam__0" / 1;
         pap fn p_l_lake_toml_encodeleanoptionvalue_0() -> lean_obj::closure::Closure = "l_Lake_Toml_encodeLeanOptionValue" / 1;
     }
-    lean_obj::lean_const! { pub c_l_lake_instsmartinsertbackend "Lake.instSmartInsertBackend" = { obj(p_l_lake_instsmartinsertbackend_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { pub c_l_lake_insttotomlarrayleanoption "Lake.instToTomlArrayLeanOption" = { obj(p_l_lake_insttotomlarrayleanoption_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { pub c_l_lake_insttotomlbackend "Lake.instToTomlBackend" = { obj(p_l_lake_insttotomlbackend_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { pub c_l_lake_insttotomlbuildtype "Lake.instToTomlBuildType" = { obj(p_l_lake_insttotomlbuildtype_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { pub c_l_lake_insttotomldependency "Lake.instToTomlDependency" = { obj(p_l_lake_insttotomldependency_lam_0_0()) } }
-    lean_obj::lean_const! { pub c_l_lake_insttotomlglob "Lake.instToTomlGlob" = { obj(p_l_lake_insttotomlglob_lam_0_0()) } }
-    lean_obj::lean_const! { pub c_l_lake_insttotomlleanoptionvalue "Lake.instToTomlLeanOptionValue" = { obj(p_l_lake_toml_encodeleanoptionvalue_0()) } }
-    lean_obj::lean_const! { pub c_l_lake_insttotomlleanver "Lake.instToTomlLeanVer" = { obj(p_l_lake_insttotomlleanver_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instSmartInsertBackend")] pub c_l_lake_instsmartinsertbackend "Lake.instSmartInsertBackend" = { obj(p_l_lake_instsmartinsertbackend_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlArrayLeanOption")] pub c_l_lake_insttotomlarrayleanoption "Lake.instToTomlArrayLeanOption" = { obj(p_l_lake_insttotomlarrayleanoption_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlBackend")] pub c_l_lake_insttotomlbackend "Lake.instToTomlBackend" = { obj(p_l_lake_insttotomlbackend_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlBuildType")] pub c_l_lake_insttotomlbuildtype "Lake.instToTomlBuildType" = { obj(p_l_lake_insttotomlbuildtype_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlDependency")] pub c_l_lake_insttotomldependency "Lake.instToTomlDependency" = { obj(p_l_lake_insttotomldependency_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlGlob")] pub c_l_lake_insttotomlglob "Lake.instToTomlGlob" = { obj(p_l_lake_insttotomlglob_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlLeanOptionValue")] pub c_l_lake_insttotomlleanoptionvalue "Lake.instToTomlLeanOptionValue" = { obj(p_l_lake_toml_encodeleanoptionvalue_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlLeanVer")] pub c_l_lake_insttotomlleanver "Lake.instToTomlLeanVer" = { obj(p_l_lake_insttotomlleanver_lam_0_0()) } }
 }

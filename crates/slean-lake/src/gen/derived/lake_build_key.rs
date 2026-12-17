@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lake_inst_hashable_build_key_closure() -> lean_obj::closure::Closure = "l_Lake_instHashableBuildKey_hash___boxed" / 1;
 }
 /// `Lake.instHashableBuildKey`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instHashableBuildKey")]
 pub fn lake_inst_hashable_build_key() -> lean_types::init::prelude::Hashable<lean_types::lake::build::key::BuildKey> {
     <lean_types::init::prelude::Hashable<lean_types::lake::build::key::BuildKey> as lean_types::init::prelude::HashableApi<lean_types::lake::build::key::BuildKey>>::mk(
         lean_obj::Value::into_obj(lake_inst_hashable_build_key_closure()))
@@ -22,11 +23,17 @@ lean_obj::import! {
     pap fn lake_inst_repr_build_key_closure() -> lean_obj::closure::Closure = "l_Lake_instReprBuildKey_repr___boxed" / 2;
 }
 /// `Lake.instReprBuildKey`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instReprBuildKey")]
 pub fn lake_inst_repr_build_key() -> lean_types::init::data::repr::Repr<lean_types::lake::build::key::BuildKey> {
     <lean_types::init::data::repr::Repr<lean_types::lake::build::key::BuildKey> as lean_types::init::data::repr::ReprApi<lean_types::lake::build::key::BuildKey>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_build_key_closure()))
 }
 /// `Lake.instDecidableEqBuildKey`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instDecidableEqBuildKey",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn lake_inst_decidable_eq_build_key<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);

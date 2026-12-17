@@ -13,11 +13,13 @@ lean_obj::import! {
     pap fn lake_inst_repr_init_template_closure() -> lean_obj::closure::Closure = "l_Lake_instReprInitTemplate_repr___boxed" / 2;
 }
 /// `Lake.instReprInitTemplate`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instReprInitTemplate")]
 pub fn lake_inst_repr_init_template() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::cli::init::InitTemplate>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::cli::init::InitTemplate>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::cli::init::InitTemplate>>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_init_template_closure()))
 }
 /// `Lake.InitTemplate.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.InitTemplate.ofNat", boxed, types(x0 = "&lean_obj::Nat"))]
 pub fn lake_init_template_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(1);
@@ -38,6 +40,7 @@ pub fn lake_init_template_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lake.instDecidableEqInitTemplate`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instDecidableEqInitTemplate", boxed, types(x0 = "u8", x1 = "u8"))]
 pub fn lake_inst_decidable_eq_init_template<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(x_1: A1,
         x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;

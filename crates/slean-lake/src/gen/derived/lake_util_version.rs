@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lake_inst_repr_comparator_op_closure() -> lean_obj::closure::Closure = "l_Lake_instReprComparatorOp_repr___boxed" / 2;
 }
 /// `Lake.instReprComparatorOp`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instReprComparatorOp")]
 pub fn lake_inst_repr_comparator_op() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::version::ComparatorOp>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::version::ComparatorOp>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::util::version::ComparatorOp>>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_comparator_op_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lake_inst_ord_sem_ver_core_closure() -> lean_obj::closure::Closure = "l_Lake_instOrdSemVerCore_ord___boxed" / 2;
 }
 /// `Lake.instOrdSemVerCore`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instOrdSemVerCore")]
 pub fn lake_inst_ord_sem_ver_core() -> lean_types::init::data::ord::basic::Ord<lean_types::lake::util::version::SemVerCore> {
     <lean_types::init::data::ord::basic::Ord<lean_types::lake::util::version::SemVerCore> as lean_types::init::data::ord::basic::OrdApi<lean_types::lake::util::version::SemVerCore>>::mk(
         lean_obj::Value::into_obj(lake_inst_ord_sem_ver_core_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lake_inst_repr_sem_ver_core_closure() -> lean_obj::closure::Closure = "l_Lake_instReprSemVerCore_repr___boxed" / 2;
 }
 /// `Lake.instReprSemVerCore`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instReprSemVerCore")]
 pub fn lake_inst_repr_sem_ver_core() -> lean_types::init::data::repr::Repr<lean_types::lake::util::version::SemVerCore> {
     <lean_types::init::data::repr::Repr<lean_types::lake::util::version::SemVerCore> as lean_types::init::data::repr::ReprApi<lean_types::lake::util::version::SemVerCore>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_sem_ver_core_closure()))
@@ -40,6 +43,7 @@ lean_obj::import! {
     pap fn lake_inst_repr_std_ver_closure() -> lean_obj::closure::Closure = "l_Lake_instReprStdVer_repr___boxed" / 2;
 }
 /// `Lake.instReprStdVer`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instReprStdVer")]
 pub fn lake_inst_repr_std_ver() -> lean_types::init::data::repr::Repr<lean_types::lake::util::version::StdVer> {
     <lean_types::init::data::repr::Repr<lean_types::lake::util::version::StdVer> as lean_types::init::data::repr::ReprApi<lean_types::lake::util::version::StdVer>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_std_ver_closure()))
@@ -49,6 +53,7 @@ lean_obj::import! {
     pap fn lake_inst_repr_ver_comparator_closure() -> lean_obj::closure::Closure = "l_Lake_instReprVerComparator_repr___boxed" / 2;
 }
 /// `Lake.instReprVerComparator`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instReprVerComparator")]
 pub fn lake_inst_repr_ver_comparator() -> lean_types::init::data::repr::Repr<lean_types::lake::util::version::VerComparator> {
     <lean_types::init::data::repr::Repr<lean_types::lake::util::version::VerComparator> as lean_types::init::data::repr::ReprApi<lean_types::lake::util::version::VerComparator>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_ver_comparator_closure()))
@@ -58,65 +63,71 @@ lean_obj::import! {
     pap fn lake_inst_repr_ver_range_closure() -> lean_obj::closure::Closure = "l_Lake_instReprVerRange_repr___boxed" / 2;
 }
 /// `Lake.instReprVerRange`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instReprVerRange")]
 pub fn lake_inst_repr_ver_range() -> lean_types::init::data::repr::Repr<lean_types::lake::util::version::VerRange> {
     <lean_types::init::data::repr::Repr<lean_types::lake::util::version::VerRange> as lean_types::init::data::repr::ReprApi<lean_types::lake::util::version::VerRange>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_ver_range_closure()))
 }
 lean_types::lean_elim! {
     /// `Lake.ToolchainVer.pr.elim`: an eliminator (its IR's `case`).
-    pub fn lake_toolchain_ver_pr_elim<A2, A4>(x_2: A2, x_4: A4);
+    #[lean_obj::lean_export("Lake.ToolchainVer.pr.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn lake_toolchain_ver_pr_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     1 => (0, 1), 2 => (0), _ => (0)
 }
 lean_types::lean_elim! {
     /// `_private.Lake.Util.Version.0.Lake.VerComponent.nat.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lake_util_version_0_lake_ver_component_nat_elim<A2, A4>(x_2: A2, x_4: A4);
+    #[lean_obj::lean_export("_private.Lake.Util.Version.0.Lake.VerComponent.nat.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn _private_lake_util_version_0_lake_ver_component_nat_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     2 => (0), _ => k
 }
 lean_types::lean_elim! {
     /// `_private.Lake.Util.Version.0.Lake.VerComponent.ctorElim`: an eliminator (its IR's `case`).
-    pub fn _private_lake_util_version_0_lake_ver_component_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    #[lean_obj::lean_export("_private.Lake.Util.Version.0.Lake.VerComponent.ctorElim", erased = [0, 3], boxed, red_arg(x2, x4), types(x1 = "&lean_obj::Nat", x2 = "lean_obj::Obj", x4 = "lean_obj::Obj"))] pub fn _private_lake_util_version_0_lake_ver_component_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     2 => (0), _ => k
 }
 lean_types::lean_elim! {
     /// `_private.Lake.Util.Version.0.Lake.VerComponent.none.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lake_util_version_0_lake_ver_component_none_elim<A2, A4>(x_2: A2, x_4: A4);
+    #[lean_obj::lean_export("_private.Lake.Util.Version.0.Lake.VerComponent.none.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn _private_lake_util_version_0_lake_ver_component_none_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     2 => (0), _ => k
 }
 lean_types::lean_elim! {
     /// `Lake.ToolchainVer.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lake_toolchain_ver_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    #[lean_obj::lean_export("Lake.ToolchainVer.ctorElim", erased = [0, 3], boxed, red_arg(x2, x4), types(x1 = "&lean_obj::Nat", x2 = "lean_obj::Obj", x4 = "lean_obj::Obj"))] pub fn lake_toolchain_ver_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     1 => (0, 1), 2 => (0), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lake.ToolchainVer.other.elim`: an eliminator (its IR's `case`).
-    pub fn lake_toolchain_ver_other_elim<A2, A4>(x_2: A2, x_4: A4);
+    #[lean_obj::lean_export("Lake.ToolchainVer.other.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn lake_toolchain_ver_other_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     1 => (0, 1), 2 => (0), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lake.ToolchainVer.release.elim`: an eliminator (its IR's `case`).
-    pub fn lake_toolchain_ver_release_elim<A2, A4>(x_2: A2, x_4: A4);
+    #[lean_obj::lean_export("Lake.ToolchainVer.release.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn lake_toolchain_ver_release_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     1 => (0, 1), 2 => (0), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lake.ToolchainVer.nightly.elim`: an eliminator (its IR's `case`).
-    pub fn lake_toolchain_ver_nightly_elim<A2, A4>(x_2: A2, x_4: A4);
+    #[lean_obj::lean_export("Lake.ToolchainVer.nightly.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn lake_toolchain_ver_nightly_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     1 => (0, 1), 2 => (0), _ => (0)
 }
 lean_types::lean_elim! {
     /// `_private.Lake.Util.Version.0.Lake.VerComponent.wild.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lake_util_version_0_lake_ver_component_wild_elim<A2, A4>(x_2: A2, x_4: A4);
+    #[lean_obj::lean_export("_private.Lake.Util.Version.0.Lake.VerComponent.wild.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn _private_lake_util_version_0_lake_ver_component_wild_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     2 => (0), _ => k
 }
 /// `Lake.instDecidableEqSemVerCore`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instDecidableEqSemVerCore",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn lake_inst_decidable_eq_sem_ver_core<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
@@ -124,6 +135,11 @@ pub fn lake_inst_decidable_eq_sem_ver_core<A1: lean_obj::Value, A2: lean_obj::Va
     (x_3) != 0
 }
 /// `Lake.instDecidableEqStdVer`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instDecidableEqStdVer",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn lake_inst_decidable_eq_std_ver<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
@@ -131,6 +147,11 @@ pub fn lake_inst_decidable_eq_std_ver<A1: lean_obj::Value, A2: lean_obj::Value>(
     (x_3) != 0
 }
 /// `Lake.instDecidableEqToolchainVer`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instDecidableEqToolchainVer",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn lake_inst_decidable_eq_toolchain_ver<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1, x_2: A2) -> bool {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
@@ -138,6 +159,11 @@ pub fn lake_inst_decidable_eq_toolchain_ver<A1: lean_obj::Value, A2: lean_obj::V
     (x_3) != 0
 }
 /// `Lake.instDecidableEqToolchainVer.decEq`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instDecidableEqToolchainVer.decEq",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn lake_inst_decidable_eq_toolchain_ver_dec_eq<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1, x_2: A2) -> bool {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
@@ -179,6 +205,7 @@ pub fn lake_inst_decidable_eq_toolchain_ver_dec_eq<A1: lean_obj::Value, A2: lean
         x_22 } } } _ => unreachable!("a constructor the case lists") }) != 0
 }
 /// `Lake.instReprStdVer.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instReprStdVer.repr._redArg", types(x0 = "lean_obj::Obj"))]
 pub fn lake_inst_repr_std_ver_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
@@ -261,10 +288,16 @@ pub fn lake_inst_repr_std_ver_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean
         x_34) } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lake.instReprToolchainVer`, from its IR.
+#[lean_obj::lean_export("Lake.instReprToolchainVer")]
 pub fn lake_inst_repr_toolchain_ver() -> lean_obj::Obj {
     K_L_LAKE_INSTREPRTOOLCHAINVER.get().clone()
 }
 /// `Lake.instReprToolchainVer.repr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instReprToolchainVer.repr",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Nat")
+)]
 pub fn lake_inst_repr_toolchain_ver_repr<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1, x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);

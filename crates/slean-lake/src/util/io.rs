@@ -22,6 +22,7 @@ pub fn read_file(path: &FilePath) -> Result<LString, IoError> {
 }
 
 /// `Lake.createParentDirs path`: `IO.FS.createDirAll` of the parent, if there is one.
+#[lean_obj::lean_export("Lake.createParentDirs", io, boxed)]
 pub fn create_parent_dirs(path: FilePath) -> Result<(), IoError> {
     match crate::util::path_ops::parent(path.to_string().as_str()) {
         Some(dir) => {
@@ -33,6 +34,7 @@ pub fn create_parent_dirs(path: FilePath) -> Result<(), IoError> {
 }
 
 /// `Lake.removeFileIfExists path`: `IO.FS.removeFile`, a missing file being no error.
+#[lean_obj::lean_export("Lake.removeFileIfExists", io, boxed)]
 pub fn remove_file_if_exists(path: &FilePath) -> Result<(), IoError> {
     match lean_types::externs::init::system::io::remove_file(path) {
         Ok(_) => Ok(()),
@@ -42,6 +44,7 @@ pub fn remove_file_if_exists(path: &FilePath) -> Result<(), IoError> {
 }
 
 /// `Lake.resolvePath path`: the normalized real path of an existing file, else `""`.
+#[lean_obj::lean_export("Lake.resolvePath", world, boxed)]
 pub fn resolve_path(path: FilePath) -> FilePath {
     match lean_types::externs::init::system::io::real_path(path) {
         Ok(p) if slean_init::system::init::system::io::path_exists(&p) => {
@@ -52,6 +55,7 @@ pub fn resolve_path(path: FilePath) -> FilePath {
 }
 
 /// `Lake.resolvePath? path`: the resolved path of an existing file.
+#[lean_obj::lean_export("Lake.resolvePath?", world, boxed)]
 pub fn resolve_path_q(path: FilePath) -> lean_types::Option<FilePath> {
     use lean_types::containers::OptionApi;
     let p = resolve_path(path);
@@ -75,6 +79,7 @@ fn create_new(path: &FilePath) -> Result<Option<lean_obj::Obj>, IoError> {
 }
 
 /// `Lake.writeFileIfNew path content`: write the file unless it exists.
+#[lean_obj::lean_export("Lake.writeFileIfNew", io, boxed)]
 pub fn write_file_if_new(path: &FilePath, content: &LString) -> Result<(), IoError> {
     if let Some(h) = create_new(path)? {
         lean_types::externs::init::system::io::put_str(&h, content)?;
@@ -83,6 +88,7 @@ pub fn write_file_if_new(path: &FilePath, content: &LString) -> Result<(), IoErr
 }
 
 /// `Lake.writeBinFileIfNew path content`: write the file unless it exists.
+#[lean_obj::lean_export("Lake.writeBinFileIfNew", io, boxed)]
 pub fn write_bin_file_if_new(
     path: &FilePath,
     content: &lean_types::ByteArray,
@@ -108,6 +114,7 @@ fn entry_path(e: &lean_types::init::system::io::DirEntry) -> FilePath {
 
 /// `Lake.removeDirAllIfExists path`: remove the directory and its contents (not following
 /// symlinks), tolerating entries that disappear meanwhile.
+#[lean_obj::lean_export("Lake.removeDirAllIfExists", io, boxed)]
 pub fn remove_dir_all_if_exists(path: &FilePath) -> Result<(), IoError> {
     use lean_types::init::system::io::MetadataApi;
     let ents = match lean_types::externs::init::system::io::read_dir(path) {
@@ -136,12 +143,14 @@ pub fn remove_dir_all_if_exists(path: &FilePath) -> Result<(), IoError> {
 }
 
 /// `Lake.copyFile src dst`.
+#[lean_obj::lean_export("Lake.copyFile", io, boxed)]
 pub fn copy_file(src: &FilePath, dst: &FilePath) -> Result<(), IoError> {
     let contents = slean_init::system::init::system::io::read_bin_file(src)?;
     slean_init::system::init::system::io::write_bin_file(dst, &contents).map(|_| ())
 }
 
 /// `Lake.copyDirAll src dst`: copy the directory tree.
+#[lean_obj::lean_export("Lake.copyDirAll", io, boxed)]
 pub fn copy_dir_all(src: FilePath, dst: FilePath) -> Result<(), IoError> {
     use lean_types::init::system::io::DirEntryApi;
     slean_init::system::init::system::io::create_dir_all(dst.clone())?;

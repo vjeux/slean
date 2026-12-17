@@ -57,11 +57,13 @@ pub fn build_info_key(info: &Obj) -> Obj {
 }
 
 /// `Lake.BuildInfo.key` (owned).
+#[lean_obj::lean_export("Lake.BuildInfo.key")]
 pub fn build_info_key_port(info: Obj) -> Obj {
     build_info_key(&info)
 }
 
 /// `Lake.buildCycleError cycle`: `build cycle detected:` and each key on its own indented line.
+#[lean_obj::lean_export("Lake.buildCycleError")]
 pub fn build_cycle_error(cycle: Obj) -> LString {
     let cycle = lean_types::List::<Obj>::from_obj(cycle);
     use lean_types::containers::ListApi;
@@ -79,6 +81,7 @@ pub fn build_cycle_error(cycle: Obj) -> LString {
 
 /// `Lake.FetchM.ofFn f`: `f` applied to the context and the log.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.FetchM.ofFn", erased = [0], world, boxed)]
 pub fn fetch_m_of_fn(
     f: Obj,
     fetch: Obj,
@@ -101,6 +104,7 @@ pub fn fetch_m_of_fn(
 
 /// `Lake.FetchM.toFn self`: the action applied to the context and the log.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.FetchM.toFn", erased = [0], world, boxed)]
 pub fn fetch_m_to_fn(
     x: Obj,
     fetch: Obj,
@@ -124,6 +128,7 @@ pub fn fetch_m_to_fn(
 /// `Lake.BuildInfo.fetch self`: the index build function applied to the info (a `RecBuildM`
 /// action of the package, stack, store, context and log).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.BuildInfo.fetch", erased = [0, 2], world, boxed)]
 pub fn build_info_fetch(
     info: Obj,
     fetch: Obj,
@@ -147,6 +152,7 @@ pub fn build_info_fetch(
 /// `Lake.ModuleFacet.fetch self mod`: the module's facet (`mod.facetCore self.name`; a
 /// `ModuleFacet` is its name) fetched.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.ModuleFacet.fetch", erased = [0], world, boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8, void), red_arg_boxed)]
 pub fn module_facet_fetch(
     facet: Obj,
     m: Obj,
@@ -195,6 +201,7 @@ fn fetch_or_create(key: Obj, create: impl FnOnce(Obj) -> Obj, store: &Store, log
 /// `facet` key unless the facet opts out), with Lake's errors for unknown targets, facets and
 /// mismatched kinds.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Index.0.Lake.recBuildWithIndex", world, boxed)]
 pub fn rec_build_with_index(
     info: Obj,
     fetch: Obj,
@@ -293,6 +300,7 @@ pub fn rec_build_with_index(
 /// otherwise the info is built with the key pushed, and its fetches recurse with that stack
 /// whatever stack they are given.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Index.0.Lake.recFetchWithIndex", world, boxed)]
 pub fn rec_fetch_with_index(
     info: Obj,
     pkg: &LOption<Obj>,
@@ -375,6 +383,17 @@ pub(crate) fn rec_fetch_closure() -> Obj {
 }
 
 /// `Lake.FetchT.run x`: `x` with the index's fetch function, over the readers.
+#[lean_obj::lean_export(
+    "Lake.FetchT.run._redArg",
+    boxed,
+    types(
+        x1 = "&lean_obj::Obj",
+        x2 = "&lean_obj::Obj",
+        x3 = "&lean_obj::Obj",
+        x4 = "&lean_obj::Obj"
+    )
+)]
+#[lean_obj::lean_export("Lake.FetchT.run", erased = [0, 1], boxed, types(x3 = "&lean_types::Option<lean_obj::Obj>", x4 = "&lean_obj::Obj", x5 = "&lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>", x6 = "&lean_obj::Obj"))]
 pub fn fetch_t_run(
     x: Obj,
     pkg: &impl Value,
@@ -411,6 +430,7 @@ fn m_lift(lift: &Obj, x: Obj) -> Obj {
 
 /// `Lake.RecBuildT.run stack store build`: `build none stack |>.run store` — a reference made
 /// with the store, the build run over it, then the store read back: `(a, store')`.
+#[lean_obj::lean_export("Lake.RecBuildT.run", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5, x6, x7 borrowed), red_arg_boxed, types(x2 = "lean_types::init::prelude::Monad<lean_obj::Obj>", x3 = "lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>", x4 = "lean_obj::Obj", x5 = "lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>"))]
 pub fn rec_build_t_run(
     monad: impl Value,
     lift: impl Value,
@@ -469,6 +489,7 @@ pub fn rec_build_t_run(
 }
 
 /// `Lake.RecBuildT.run' build`: `(·.1) <$> build.run {} {}`.
+#[lean_obj::lean_export("Lake.RecBuildT.run'", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5 borrowed), red_arg_boxed, types(x2 = "lean_types::init::prelude::Monad<lean_obj::Obj>", x3 = "lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>"))]
 pub fn rec_build_t_run_p(monad: impl Value, lift: impl Value, build: Obj, ctx: &Obj) -> Obj {
     let monad = monad.into_obj();
     let map = monad
@@ -508,6 +529,7 @@ lean_obj::import! {
 /// `Lake.instMonadCycleOfBuildKeyRecBuildT…`: the call stack of `RecBuildT m` (through
 /// `ReaderT`, `StateRefT'` and `CallStackT`), and `throwCycle cycle := error (buildCycleError
 /// cycle)` through the `MonadError` instance (the readers unused).
+#[lean_obj::lean_export("Lake.instMonadCycleOfBuildKeyRecBuildTOfMonadOfMonadError", erased = [0], red_arg(x1, x2), types(x1 = "lean_types::init::prelude::Monad<lean_obj::Obj>", x2 = "lean_obj::Obj"))]
 pub fn inst_monad_cycle_rec_build_t(monad: impl Value, err: impl Value) -> Obj {
     let stack = lifted_call_stack_inst(
         reader_t_monad_lift_pap().into_obj(),

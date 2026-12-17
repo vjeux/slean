@@ -22,6 +22,7 @@ fn flush(stream: &Stream) -> Result<(), IoError> {
 }
 
 /// `Lake.busyAcquireLockFile lockFile`: `busyLoop true`.
+#[lean_obj::lean_export("Lake.busyAcquireLockFile", io, boxed, types(ret = "()"))]
 pub fn busy_acquire_lock_file(lock_file: FilePath) -> Result<Obj, IoError> {
     busy_acquire_lock_file_busy_loop(lock_file, true)
 }
@@ -39,6 +40,12 @@ fn create(lock_file: &FilePath) -> Result<Obj, IoError> {
 
 /// `busyAcquireLockFile.busyLoop lockFile firstTime` (private): the lock file created, or, while
 /// it exists, a wait of 300 ms before the next try (warning once on standard error).
+#[lean_obj::lean_export(
+    "_private.Lake.Util.Lock.0.Lake.busyAcquireLockFile.busyLoop",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn busy_acquire_lock_file_busy_loop(
     lock_file: FilePath,
     first_time: bool,
@@ -90,6 +97,7 @@ fn wl_app(f: &Obj, args: Vec<Obj>) -> Obj {
 
 /// `Lake.withLockFile lockFile act`: `act` under the lock file (busily acquired), the lock file
 /// removed afterwards (`try … finally`), a warning on stderr when it was already deleted.
+#[lean_obj::lean_export("Lake.withLockFile", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn with_lock_file(
     monad: lean_types::init::prelude::Monad<Obj>,
     finally: lean_types::init::control::except::MonadFinally<Obj>,
@@ -130,22 +138,26 @@ pub fn with_lock_file(
 }
 
 /// `Lake.withLockFile._redArg._lam_0 act _`: `act`.
+#[lean_obj::lean_export("Lake.withLockFile._redArg._lam_0", boxed)]
 pub fn with_lock_file_lam_0(act: &Obj, _u: Obj) -> Obj {
     act.clone()
 }
 
 /// `Lake.withLockFile._redArg._lam_1 p`: `p.1`.
+#[lean_obj::lean_export("Lake.withLockFile._redArg._lam_1", boxed)]
 pub fn with_lock_file_lam_1(p: &Obj) -> Obj {
     wl_field(p, 0)
 }
 
 /// `Lake.withLockFile._redArg._lam_3 fin _`: the release action.
+#[lean_obj::lean_export("Lake.withLockFile._redArg._lam_3", boxed)]
 pub fn with_lock_file_lam_3(fin: &Obj, _r: &Obj) -> Obj {
     fin.clone()
 }
 
 /// `Lake.withLockFile._redArg._lam_2 lockFile toString e`: the release's handler: a warning on
 /// stderr when the lock file was already deleted (`noFileOrDirectory`), else `e` rethrown.
+#[lean_obj::lean_export("Lake.withLockFile._redArg._lam_2", world, boxed)]
 pub fn with_lock_file_lam_2(lock_file: &Obj, to_string: Obj, e: Obj) -> Obj {
     let err = IoError::from_obj(e);
     if !matches!(err.view(), ErrorView::NoFileOrDirectory { .. }) {

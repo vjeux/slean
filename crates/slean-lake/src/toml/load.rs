@@ -191,6 +191,7 @@ pub(crate) fn core_context(file_name: Obj, file_map: Obj) -> Obj {
 
 /// `Lake.Toml.loadToml ictx`: the TOML table of the input, or the messages of its parse or
 /// elaboration errors.
+#[lean_obj::lean_export("Lake.Toml.loadToml", io, boxed)]
 pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
     let ictx_obj = ictx.as_obj().clone();
     let env = match slean_lean::env::environment::mk_empty_environment(0) {

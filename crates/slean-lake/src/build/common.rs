@@ -167,12 +167,14 @@ fn decode_log(j: &Obj) -> Decoded<Obj> {
 // ----- `platformTrace` and the trace steps.
 
 /// `Lake.platformTrace`: the hash of the platform's target triple, captioned by it.
+#[lean_obj::lean_export("Lake.platformTrace")]
 pub fn platform_trace() -> Obj {
     let t = PLATFORM_TARGET.get().clone();
     trace::of_hash(trace::of_string(&t), t)
 }
 
 /// `Lake.addPlatformTrace`.
+#[lean_obj::lean_export("Lake.addPlatformTrace", world, boxed)]
 pub fn add_platform_trace(
     fetch: &Obj,
     pkg: &LOption<Obj>,
@@ -187,6 +189,7 @@ pub fn add_platform_trace(
 }
 
 /// `Lake.addLeanTrace`.
+#[lean_obj::lean_export("Lake.addLeanTrace", world, boxed)]
 pub fn add_lean_trace(
     fetch: &Obj,
     pkg: &LOption<Obj>,
@@ -217,12 +220,14 @@ fn empty_array() -> Obj {
 }
 
 /// `Lake.BuildMetadata.schemaVersion`.
+#[lean_obj::lean_export("_private.Lake.Build.Common.0.Lake.BuildMetadata.schemaVersion")]
 pub fn schema_version() -> LString {
     LString::new(SCHEMA_VERSION)
 }
 
 /// `Lake.BuildMetadata.toJson`: the schema version, `depHash`, `inputs`, `outputs`, `log` and
 /// `synthetic`.
+#[lean_obj::lean_export("Lake.BuildMetadata.toJson")]
 pub fn metadata_to_json(m: Obj) -> Json {
     let c = m.ctor().expect("a BuildMetadata");
     let inputs: Vec<Json> = LArray::<Prod<LString, Json>>::cast_ref(c.field(0))
@@ -250,11 +255,13 @@ pub fn metadata_to_json(m: Obj) -> Json {
 }
 
 /// `Lake.BuildMetadata.ofStub hash`.
+#[lean_obj::lean_export("Lake.BuildMetadata.ofStub", boxed)]
 pub fn of_stub(hash: u64) -> Obj {
     metadata(empty_array(), LOption::none(), empty_array(), hash, false)
 }
 
 /// `Lake.BuildMetadata.ofFetch inputHash outputs`: a synthetic trace.
+#[lean_obj::lean_export("Lake.BuildMetadata.ofFetch", boxed)]
 pub fn of_fetch(input_hash: u64, outputs: Json) -> Obj {
     metadata(
         empty_array(),
@@ -287,11 +294,13 @@ fn serialize(inputs: &LArray<Obj>) -> LArray<Prod<LString, Json>> {
 }
 
 /// `Lake.serializeInputs inputs`: each input's caption with its hash, or its own inputs.
+#[lean_obj::lean_export("_private.Lake.Build.Common.0.Lake.serializeInputs", boxed)]
 pub fn serialize_inputs(inputs: &LArray<Obj>) -> LArray<Prod<LString, Json>> {
     serialize(inputs)
 }
 
 /// `Lake.BuildMetadata.ofBuildCore depTrace outputs log`.
+#[lean_obj::lean_export("_private.Lake.Build.Common.0.Lake.BuildMetadata.ofBuildCore", boxed)]
 pub fn of_build_core(dep_trace: &Obj, outputs: Json, log: Obj) -> Obj {
     let (_, inputs, _, hash) = trace::fields(dep_trace);
     let inputs = serialize(LArray::cast_ref(inputs)).into_obj();
@@ -340,6 +349,7 @@ fn from_json_object(obj: &Obj) -> Decoded<Obj> {
 }
 
 /// `Lake.BuildMetadata.fromJsonObject? obj`.
+#[lean_obj::lean_export("Lake.BuildMetadata.fromJsonObject?", boxed)]
 pub fn from_json_object_q(obj: &Raw<LString, Json>) -> Except<LString, Obj> {
     except(from_json_object(obj.as_obj()))
 }
@@ -372,6 +382,7 @@ fn from_json(j: &Obj) -> Decoded<Obj> {
 }
 
 /// `Lake.BuildMetadata.fromJson? json`: a hash stub or a metadata object.
+#[lean_obj::lean_export("Lake.BuildMetadata.fromJson?", boxed)]
 pub fn from_json_q(j: &Json) -> Except<LString, Obj> {
     except(from_json(j.obj()))
 }
@@ -543,12 +554,14 @@ fn parse_metadata_fast(text: &str) -> Option<Obj> {
 }
 
 /// `Lake.BuildMetadata.parse contents`.
+#[lean_obj::lean_export("Lake.BuildMetadata.parse")]
 pub fn parse(contents: LString) -> Except<LString, Obj> {
     except(parse_metadata(contents))
 }
 
 /// `Lake.readTraceFile path`: the saved trace, `missing` without a file, `invalid` (with a
 /// warning) when it does not decode.
+#[lean_obj::lean_export("Lake.readTraceFile", world, boxed)]
 pub fn read_trace_file(p: FilePath, log: Obj) -> Obj {
     let mut log = Log::of(log);
     let r = match crate::util::io::read_file(&p) {
@@ -573,6 +586,7 @@ pub fn read_trace_file(p: FilePath, log: Obj) -> Obj {
 }
 
 /// `Lake.BuildMetadata.writeFile path data`: the metadata's JSON, pretty-printed.
+#[lean_obj::lean_export("Lake.BuildMetadata.writeFile", io, boxed)]
 pub fn write_metadata(p: FilePath, data: Obj) -> Result<(), IoError> {
     create_parent_dirs(p.clone())?;
     let text = pretty(&metadata_to_json(data));
@@ -580,6 +594,7 @@ pub fn write_metadata(p: FilePath, data: Obj) -> Result<(), IoError> {
 }
 
 /// `Lake.writeFetchTrace path inputHash outputs`.
+#[lean_obj::lean_export("Lake.writeFetchTrace", io, boxed)]
 pub fn write_fetch_trace(p: FilePath, input_hash: u64, outputs: Json) -> Result<(), IoError> {
     write_metadata(p, of_fetch(input_hash, outputs))
 }
@@ -587,21 +602,25 @@ pub fn write_fetch_trace(p: FilePath, input_hash: u64, outputs: Json) -> Result<
 // ----- `OutputStatus`.
 
 /// `Lake.OutputStatus.ofHashCheck`.
+#[lean_obj::lean_export("Lake.OutputStatus.ofHashCheck", boxed)]
 pub fn of_hash_check(up_to_date: bool) -> u8 {
     if up_to_date { 2 } else { 0 }
 }
 
 /// `Lake.OutputStatus.ofMTimeCheck`.
+#[lean_obj::lean_export("Lake.OutputStatus.ofMTimeCheck", boxed)]
 pub fn of_m_time_check(up_to_date: bool) -> u8 {
     if up_to_date { 1 } else { 0 }
 }
 
 /// `Lake.OutputStatus.isUpToDate`.
+#[lean_obj::lean_export("Lake.OutputStatus.isUpToDate", boxed)]
 pub fn is_up_to_date(status: u8) -> bool {
     status != 0
 }
 
 /// `Lake.OutputStatus.isCacheable`.
+#[lean_obj::lean_export("Lake.OutputStatus.isCacheable", boxed)]
 pub fn is_cacheable(status: u8) -> bool {
     status != 1
 }
@@ -642,6 +661,7 @@ pub(crate) fn load_hash_file(hash_file: &str) -> std::option::Option<u64> {
 }
 
 /// `Lake.writeFileHash file hash`: `file.hash` holds the hash.
+#[lean_obj::lean_export("Lake.writeFileHash", io, boxed)]
 pub fn write_file_hash(file: FilePath, hash: u64) -> Result<(), IoError> {
     let hf = hash_file(&file);
     create_parent_dirs(hf.clone())?;
@@ -649,12 +669,14 @@ pub fn write_file_hash(file: FilePath, hash: u64) -> Result<(), IoError> {
 }
 
 /// `Lake.cacheFileHash file text`.
+#[lean_obj::lean_export("Lake.cacheFileHash", io, boxed)]
 pub fn cache_file_hash(file: FilePath, text: bool) -> Result<(), IoError> {
     let hash = trace::compute_file_hash(&file, text)?;
     write_file_hash(file, hash)
 }
 
 /// `Lake.cacheFileHashIfExists file text`: nothing for a missing file.
+#[lean_obj::lean_export("Lake.cacheFileHashIfExists", io, boxed)]
 pub fn cache_file_hash_if_exists(file: FilePath, text: bool) -> Result<(), IoError> {
     match trace::compute_file_hash(&file, text) {
         Ok(hash) => write_file_hash(file, hash),
@@ -664,6 +686,7 @@ pub fn cache_file_hash_if_exists(file: FilePath, text: bool) -> Result<(), IoErr
 }
 
 /// `Lake.clearFileHash file`.
+#[lean_obj::lean_export("Lake.clearFileHash", io, boxed)]
 pub fn clear_file_hash(file: FilePath) -> Result<(), IoError> {
     remove_file_if_exists(&hash_file(&file))
 }
@@ -687,6 +710,7 @@ fn fetch_hash_in(m: &mut JobM<'_>, file: &FilePath, text: bool) -> Result<u64, F
 /// `Lake.fetchFileHash file text`: the trusted `.hash` file's hash, else the computed one
 /// (written to it).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.fetchFileHash", world, boxed, red_arg(x0, x1, x6 borrowed, x7, void), red_arg_boxed)]
 pub fn fetch_file_hash(
     file: FilePath,
     text: bool,
@@ -704,6 +728,7 @@ pub fn fetch_file_hash(
 
 /// `Lake.fetchFileTrace file text`: the file's hash and modification time, captioned by it.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.fetchFileTrace", world, boxed, red_arg(x0, x1, x6 borrowed, x7, void), red_arg_boxed)]
 pub fn fetch_file_trace(
     file: FilePath,
     text: bool,
@@ -797,6 +822,7 @@ pub(crate) fn save_artifact_in(
 /// `Lake.Cache.saveArtifact cache file ext text exe useLocalFile`: the file's content in the
 /// cache's artifact directory (text normalized to LF, binaries hard-linked when possible), both
 /// marked read-only, its hash written beside it.
+#[lean_obj::lean_export("Lake.Cache.saveArtifact", io, boxed)]
 pub fn save_artifact(
     cache: Obj,
     file: FilePath,
@@ -816,6 +842,7 @@ pub fn save_artifact(
 
 /// `Lake.computeArtifact path ext text`: the file's artifact by its (fetched) hash.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.computeArtifact", world, boxed, red_arg(x0, x1, x2, x7 borrowed, x8, void), red_arg_boxed)]
 pub fn compute_artifact(
     p: FilePath,
     ext: LString,
@@ -839,6 +866,7 @@ pub fn compute_artifact(
 
 /// `Lake.restoreArtifact file art exe`: hard-link (else copy) the cached artifact to `file` when
 /// it is missing, then use the local file.
+#[lean_obj::lean_export("Lake.restoreArtifact", world, boxed)]
 pub fn restore_artifact(file: FilePath, art: Obj, exe: bool, log: Obj) -> Obj {
     let mut log = Log::of(log);
     let r = (|| {
@@ -886,6 +914,7 @@ pub fn restore_artifact(file: FilePath, art: Obj, exe: bool, log: Obj) -> Obj {
 /// `Lake.SavedTrace.replayCachedIfUpToDate inputHash self`: whether the saved trace matches the
 /// input hash, replaying its log (a synthetic trace with no log is a reuse).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.SavedTrace.replayCachedIfUpToDate", world, boxed, red_arg(x0, x1 borrowed, x7, void), red_arg_boxed)]
 pub fn replay_cached_if_up_to_date(
     input_hash: u64,
     saved: &Obj,
@@ -980,6 +1009,7 @@ fn opt_hash(h: &LOption<lean_types::Boxed<u64>>) -> Option<u64> {
 /// `_private.Lake.Build.Common.0.Lake.checkHashUpToDate' info depTrace depHash oldTrace`: up to
 /// date by hash (if the output exists), else by modification time in old mode.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Common.0.Lake.checkHashUpToDate'", erased = [0], world, boxed, red_arg(x1, x2, x3, x4 borrowed, x5, x6 borrowed, x11 borrowed, x12, void), red_arg_boxed)]
 pub fn check_hash_up_to_date_prime(
     ce: Obj,
     gm: Obj,
@@ -1001,6 +1031,7 @@ pub fn check_hash_up_to_date_prime(
 
 /// `Lake.checkHashUpToDate info depTrace depHash oldTrace` (deprecated): whether it is up to date.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.checkHashUpToDate", erased = [0], world, boxed)]
 pub fn check_hash_up_to_date(
     ce: Obj,
     gm: Obj,
@@ -1052,6 +1083,7 @@ pub(crate) fn replay_if_in(
 
 /// `Lake.SavedTrace.replayIfUpToDate' info depTrace savedTrace oldTrace`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.SavedTrace.replayIfUpToDate'", erased = [0], world, boxed, red_arg(x1, x2, x3, x4 borrowed, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12, void), red_arg_boxed)]
 pub fn replay_if_up_to_date_prime(
     ce: Obj,
     gm: Obj,
@@ -1073,6 +1105,7 @@ pub fn replay_if_up_to_date_prime(
 
 /// `Lake.SavedTrace.replayIfUpToDate info depTrace savedTrace oldTrace`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.SavedTrace.replayIfUpToDate", erased = [0], world, boxed)]
 pub fn replay_if_up_to_date(
     ce: Obj,
     gm: Obj,
@@ -1141,6 +1174,7 @@ pub(crate) fn build_action_in(
 /// input trace, the output's JSON and the log it added) saved to `traceFile`; with `--no-build`,
 /// the error that the target needs a rebuild instead (and a `.nobuild` trace, if one existed).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildAction", erased = [0], world, boxed, red_arg(x1, x2 borrowed, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11, void), red_arg_boxed)]
 pub fn build_action(
     to_output_json: Obj,
     dep_trace: &Obj,
@@ -1195,6 +1229,7 @@ pub(crate) fn build_unless_in(
 /// `Lake.buildUnlessUpToDate? info depTrace traceFile build action oldTrace`: whether the info
 /// was already up to date (its saved trace replayed); else `build` is run as a build action.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildUnlessUpToDate?", erased = [0], world, boxed)]
 pub fn build_unless_up_to_date_q(
     ce: Obj,
     gm: Obj,
@@ -1229,6 +1264,7 @@ pub fn build_unless_up_to_date_q(
 
 /// `Lake.buildUnlessUpToDate info depTrace traceFile build action oldTrace`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildUnlessUpToDate", erased = [0], world, boxed)]
 pub fn build_unless_up_to_date(
     ce: Obj,
     gm: Obj,
@@ -1265,6 +1301,7 @@ pub fn build_unless_up_to_date(
 /// unless the file is up to date with the job's trace (`<file>.trace`); then the file's trace as
 /// the job's. A file's `CheckExists` is `pathExists`, its `GetMTime` `getFileMTime`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildFileUnlessUpToDate'", world, boxed)]
 pub fn build_file_unless_up_to_date_prime(
     file: FilePath,
     build: Obj,
@@ -1462,6 +1499,7 @@ pub(crate) fn resolve_artifact_in(
 /// it is missing and has a cache service, it is downloaded (the action becomes `fetch`) and
 /// marked read-only.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.resolveArtifact", world, boxed)]
 pub fn resolve_artifact(
     descr: Obj,
     service_q: LOption<Obj>,
@@ -1483,6 +1521,7 @@ pub fn resolve_artifact(
 /// resolved with its service and scope. A `CacheOutput` holds its `data`, `service?` and
 /// `scope?`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.resolveArtifactOutput", world, boxed)]
 pub fn resolve_artifact_output(
     out: Obj,
     exe: bool,
@@ -1596,6 +1635,7 @@ pub(crate) fn get_artifacts_using_trace_in(
 /// same input hash) records, resolved; written to the package's cache mapping when the cache is
 /// writable. A failure to resolve them drops its log and gives nothing.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.getArtifactsUsingTrace?", erased = [0], world, boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10, void), red_arg_boxed)]
 pub fn get_artifacts_using_trace_q(
     inst: Obj,
     input_hash: u64,
@@ -1664,6 +1704,7 @@ pub(crate) fn get_artifacts_using_cache_in(
 
 /// `_private.Lake.Build.Common.0.Lake.getArtifactsUsingCache? inputHash pkg`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Common.0.Lake.getArtifactsUsingCache?", erased = [0], world, boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9, void), red_arg_boxed)]
 pub fn get_artifacts_using_cache_q(
     inst: Obj,
     input_hash: u64,
@@ -1683,6 +1724,7 @@ pub fn get_artifacts_using_cache_q(
 
 /// `Lake.getArtifacts? inputHash savedTrace pkg`: from the saved trace, else from the cache.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.getArtifacts?", erased = [0], world, boxed)]
 pub fn get_artifacts_q(
     inst: Obj,
     input_hash: u64,
@@ -1781,6 +1823,7 @@ fn file_instances() -> (Obj, Obj) {
 /// `file` when asked), else built by `build` (unless up to date with its trace file) and saved
 /// to the cache when it is writable. The artifact's trace becomes the job's.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildArtifactUnlessUpToDate", world, boxed)]
 pub fn build_artifact_unless_up_to_date(
     file: FilePath,
     build: Obj,
@@ -2020,6 +2063,7 @@ lean_obj::global! {
 /// extra trace added to the job's, then the file's artifact built from the dependency's value
 /// (`buildArtifactUnlessUpToDate`), giving its path.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildFileAfterDep", erased = [0], world, boxed)]
 pub fn build_file_after_dep(
     file: FilePath,
     dep: Obj,
@@ -2080,6 +2124,7 @@ pub fn build_file_after_dep(
 /// `Lake.addPureTrace a caption`: the value's pure hash (its `ComputeHash α Id` instance) and
 /// `<caption>: <toString a>` mixed into the job's trace.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.addPureTrace", erased = [0], world, boxed)]
 pub fn add_pure_trace(
     to_string: lean_types::init::data::to_string::basic::ToString<Obj>,
     compute_hash: Obj,
@@ -2243,6 +2288,7 @@ pub(crate) fn map_job_kind_sync(
 /// the platform, `traceArgs` and extra traces added, the object file built by `compiler -c -o
 /// oFile srcFile weakArgs traceArgs` (an `o` artifact), giving its path.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildO", world, boxed)]
 pub fn build_o(
     o_file: FilePath,
     src_job: Obj,
@@ -2292,6 +2338,7 @@ pub fn build_o(
 /// the object file compiled with the toolchain's C compiler (`-I <include>`, its flags, the
 /// arguments).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Internal.buildLeanO", world, boxed)]
 pub fn internal_build_lean_o(
     o_file: FilePath,
     src_job: Obj,
@@ -2352,6 +2399,7 @@ pub fn internal_build_lean_o(
 
 /// `Lake.buildLeanO oFile srcJob weakArgs traceArgs`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildLeanO", world, boxed)]
 pub fn build_lean_o(
     o_file: FilePath,
     src_job: Obj,
@@ -2382,6 +2430,7 @@ pub fn build_lean_o(
 /// `Lake.buildStaticLib libFile oFileJobs thin`: once the object files (`collectArray` "objs")
 /// are built, the static library archived by the toolchain's `ar` (an `a` artifact, restored).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildStaticLib", world, boxed)]
 pub fn build_static_lib(
     lib_file: FilePath,
     o_file_jobs: &LArray<Obj>,
@@ -2549,6 +2598,7 @@ fn build_shared_lib_sync_in(
 /// macosxDeploymentTarget?`: the platform (and deployment target) traces, then the shared
 /// library linked by `linker` (a restored artifact), as a `Dynlib`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildSharedLibSync", world, boxed)]
 pub fn build_shared_lib_sync(
     lib_name: LString,
     lib_file: FilePath,
@@ -2661,6 +2711,7 @@ fn lean_link_args_in(
 /// macosxDeploymentTarget?`: Lean's and the platform's traces, then the shared library linked
 /// by the toolchain's cc with Lean's link arguments.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildLeanSharedLibSync", world, boxed)]
 pub fn build_lean_shared_lib_sync(
     lib_name: LString,
     lib_file: FilePath,
@@ -2744,6 +2795,7 @@ pub(crate) fn build_lean_exe_sync_in(
 /// Lean's, the platform's (and the deployment target's) traces, then the executable linked by the
 /// toolchain's cc (an executable artifact, restored), giving its path.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildLeanExeSync", world, boxed)]
 pub fn build_lean_exe_sync(
     exe_file: FilePath,
     link_objs: LArray<FilePath>,
@@ -2851,6 +2903,7 @@ fn link_job(
 /// `Lake.buildSharedLib libName libFile linkObjs linkLibs weakArgs traceArgs linker
 /// extraDepTrace plugin linkDeps macosxDeploymentTarget?`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildSharedLib", world, boxed)]
 pub fn build_shared_lib(
     lib_name: LString,
     lib_file: FilePath,
@@ -2916,6 +2969,7 @@ pub fn build_shared_lib(
 /// `Lake.buildLeanSharedLib libName libFile linkObjs linkLibs weakArgs traceArgs plugin linkDeps
 /// macosxDeploymentTarget?`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildLeanSharedLib", world, boxed)]
 pub fn build_lean_shared_lib(
     lib_name: LString,
     lib_file: FilePath,
@@ -2972,6 +3026,7 @@ pub fn build_lean_shared_lib(
 /// `Lake.buildLeanExe exeFile linkObjs linkLibs weakArgs traceArgs sharedLean
 /// macosxDeploymentTarget?`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildLeanExe", world, boxed)]
 pub fn build_lean_exe(
     exe_file: FilePath,
     link_objs: &LArray<Obj>,
@@ -3073,6 +3128,7 @@ pub(crate) fn st_ref_put_pub(r: &Obj, a: Obj) -> Obj {
 // ----- Generic helpers (`[ToJson α]`, `[Functor m] [MonadBuild m]`) and deprecated aliases.
 
 /// `Lake.BuildMetadata.ofBuild depTrace outputs log` (with the `ToJson` instance's function).
+#[lean_obj::lean_export("Lake.BuildMetadata.ofBuild", erased = [0], boxed, types(x1 = "lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>"))]
 pub fn of_build(to_json: impl Value, dep_trace: &Obj, outputs: Obj, log: Obj) -> Obj {
     let j = Json::from_obj(lean_obj::closure::Closure::cast_ref(to_json.as_obj()).apply1(outputs));
     of_build_core(dep_trace, j, log)
@@ -3080,6 +3136,7 @@ pub fn of_build(to_json: impl Value, dep_trace: &Obj, outputs: Obj, log: Obj) ->
 
 /// `Lake.writeBuildTrace path depTrace outputs log`: the metadata of the build written to the
 /// trace file.
+#[lean_obj::lean_export("Lake.writeBuildTrace", erased = [0], io, boxed, types(x1 = "lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>"))]
 pub fn write_build_trace(
     to_json: impl Value,
     path: FilePath,
@@ -3092,6 +3149,7 @@ pub fn write_build_trace(
 
 /// `Lake.Internal.getOutputsRef? pkg`: the build context's outputs map when the package is the
 /// tracked one, mapped over `readThe BuildContext` with the `Functor` instance.
+#[lean_obj::lean_export("Lake.Internal.getOutputsRef?", erased = [0], types(x1 = "lean_types::init::prelude::Functor<lean_obj::Obj>"))]
 pub fn get_outputs_ref_q(functor: impl Value, inst: Obj, pkg: Obj) -> Obj {
     let ps = lean_obj::Shared::new(pkg);
     let f = lean_obj::closure::Closure::from_fn(1, move |args| {
@@ -3111,6 +3169,7 @@ pub fn get_outputs_ref_q(functor: impl Value, inst: Obj, pkg: Obj) -> Obj {
 
 /// `Lake.SavedTrace.replayOrFetchIfUpToDate inputHash self` (deprecated): `replayCachedIfUpToDate`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.SavedTrace.replayOrFetchIfUpToDate", world, boxed)]
 pub fn replay_or_fetch_if_up_to_date(
     input_hash: u64,
     saved: &Obj,
@@ -3136,6 +3195,7 @@ lean_obj::import! {
 /// `Lake.cacheArtifact file ext text exe useLocalFile` in a monad with a workspace and a lift of
 /// `IO`: `(← getLakeCache).saveArtifact file ext text exe useLocalFile`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.cacheArtifact", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8), red_arg_boxed, types(x1 = "lean_obj::Obj", x2 = "lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>", x3 = "lean_types::init::prelude::Monad<lean_obj::Obj>", x4 = "lean_types::init::system::file_path::FilePath", x5 = "lean_obj::LString"))]
 pub fn cache_artifact_m(
     ws: impl Value,
     lift: impl Value,
@@ -3190,6 +3250,15 @@ pub fn cache_artifact_m(
 /// `SavedTrace.replayIfUpToDate'.replay log` (`log.replay` in `JobM`): each entry of the saved log
 /// pushed onto the job's log.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Common.0.Lake.SavedTrace.replayIfUpToDate'.replay",
+    world,
+    boxed,
+    types(
+        x2 = "&lean_types::Option<lean_obj::Obj>",
+        x4 = "&lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>"
+    )
+)]
 pub fn replay_if_up_to_date_replay(
     log: &Obj,
     _fetch: &Obj,
@@ -3315,5 +3384,5 @@ mod tests {
 /// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
-    lean_obj::lean_const! { pub c_l_lake_buildo_lam_2_boxed_const_1 "Lake.buildO._lam_2._boxed_const_1" = { let x_1 = { 1723u64 }; lean_obj::ffi::IntoBoxed::into_boxed(x_1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.buildO._lam_2._boxed_const_1")] pub c_l_lake_buildo_lam_2_boxed_const_1 "Lake.buildO._lam_2._boxed_const_1" = { let x_1 = { 1723u64 }; lean_obj::ffi::IntoBoxed::into_boxed(x_1) } }
 }

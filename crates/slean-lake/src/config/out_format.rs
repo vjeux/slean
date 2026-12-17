@@ -11,6 +11,7 @@ use lean_types::containers::ListApi;
 use lean_types::lean::setup::{Import, ImportApi, ModuleHeader, ModuleHeaderApi};
 
 /// `Lake.nullFormat fmt _`: nothing for text, `null` for JSON (`OutFormat`: 0 `text`, 1 `json`).
+#[lean_obj::lean_export("Lake.nullFormat", erased = [0], boxed, red_arg(x1), red_arg_boxed)]
 pub fn null_format(fmt: u8, _a: &Obj) -> LString {
     LString::new(if fmt == 0 { "" } else { "null" })
 }
@@ -29,11 +30,13 @@ fn to_lines<'a>(items: impl Iterator<Item = &'a Obj>, f: Obj) -> LString {
 }
 
 /// `Lake.arrayToLines as f`.
+#[lean_obj::lean_export("Lake.arrayToLines", erased = [0])]
 pub fn array_to_lines(items: LArray<Obj>, f: Obj) -> LString {
     to_lines(items.iter(), f)
 }
 
 /// `Lake.listToLines as f`.
+#[lean_obj::lean_export("Lake.listToLines", erased = [0])]
 pub fn list_to_lines(items: List<Obj>, f: Obj) -> LString {
     to_lines(items.iter(), f)
 }
@@ -60,11 +63,13 @@ fn import_string(imp: &Import, is_module: bool, init: &str) -> String {
 
 /// `Lake.ppImport imp isModule init`: `init`, then `public `, `meta `, `import `, `all ` as they
 /// apply, then the module's name.
+#[lean_obj::lean_export("Lake.ppImport", boxed)]
 pub fn pp_import(imp: Import, is_module: bool, init: LString) -> LString {
     LString::new(&import_string(&imp, is_module, init.as_str()))
 }
 
 /// `Lake.ppModuleHeader header`: `module prelude` or `prelude`, then each import on its own line.
+#[lean_obj::lean_export("Lake.ppModuleHeader", boxed)]
 pub fn pp_module_header(header: &ModuleHeader) -> LString {
     let is_module = header.is_module();
     let mut s = String::from(if is_module {
@@ -80,11 +85,13 @@ pub fn pp_module_header(header: &ModuleHeader) -> LString {
 }
 
 /// `Lake.arrayToLines._redArg`: [`array_to_lines`] on untyped objects.
+#[lean_obj::lean_export("Lake.arrayToLines._redArg")]
 pub fn array_to_lines_red_arg(items: Obj, f: Obj) -> Obj {
     array_to_lines(LArray::from_obj(items), f).into_obj()
 }
 
 /// `Lake.listToLines._redArg`: [`list_to_lines`] on untyped objects.
+#[lean_obj::lean_export("Lake.listToLines._redArg")]
 pub fn list_to_lines_red_arg(items: Obj, f: Obj) -> Obj {
     list_to_lines(List::from_obj(items), f).into_obj()
 }
@@ -98,16 +105,19 @@ lean_obj::import! {
 }
 
 /// `Lake.instQueryJsonUnit`: `⟨fun _ => .null⟩`.
+#[lean_obj::lean_export("Lake.instQueryJsonUnit")]
 pub fn inst_query_json_unit() -> Obj {
     query_json_unit_pap().into_obj()
 }
 
 /// `Lake.instQueryTextUnit`: `⟨fun _ => ""⟩`.
+#[lean_obj::lean_export("Lake.instQueryTextUnit")]
 pub fn inst_query_text_unit() -> Obj {
     query_text_unit_pap().into_obj()
 }
 
 /// `Lake.instToTextJson`: `⟨Json.compress⟩`.
+#[lean_obj::lean_export("Lake.instToTextJson")]
 pub fn inst_to_text_json() -> Obj {
     json_compress_pap().into_obj()
 }
@@ -115,11 +125,13 @@ pub fn inst_to_text_json() -> Obj {
 // ----- The instances' lambdas (the closures' code, exported for the instance paps).
 
 /// `Lake.instQueryJsonUnit._lam_0`: `fun _ => .null`.
+#[lean_obj::lean_export("Lake.instQueryJsonUnit._lam_0")]
 pub fn inst_query_json_unit_lam_0(_u: Obj) -> Obj {
     Obj::boxed(0)
 }
 
 /// `Lake.instQueryTextUnit._lam_0`: `fun _ => ""`.
+#[lean_obj::lean_export("Lake.instQueryTextUnit._lam_0")]
 pub fn inst_query_text_unit_lam_0(_u: Obj) -> Obj {
     LString::new("").into_obj()
 }
@@ -146,6 +158,7 @@ fn drop_last(s: LString) -> LString {
 }
 
 /// `Lake.instToTextList._redArg._lam_0` (also `listToLines`'): `s!"{acc}{f a}\n"`.
+#[lean_obj::lean_export("Lake.instToTextList._redArg._lam_0")]
 pub fn line_step(f: Obj, acc: Obj, a: Obj) -> Obj {
     let line = Closure::cast_ref(&f).apply1(a);
     let s = format!(
@@ -158,6 +171,7 @@ pub fn line_step(f: Obj, acc: Obj, a: Obj) -> Obj {
 
 /// `Lake.instToTextList._redArg._lam_1`: the list's lines (`step` folded), without the last
 /// newline.
+#[lean_obj::lean_export("Lake.instToTextList._redArg._lam_1")]
 pub fn text_list(step: Obj, items: Obj) -> Obj {
     let step = Closure::from_obj(step);
     let items = List::<Obj>::from_obj(items);
@@ -168,6 +182,7 @@ pub fn text_list(step: Obj, items: Obj) -> Obj {
 }
 
 /// `Lake.instToTextArray._redArg._lam_1`: the array's lines, without the last newline.
+#[lean_obj::lean_export("Lake.instToTextArray._redArg._lam_1")]
 pub fn text_array(step: Obj, items: Obj) -> Obj {
     let step = Closure::from_obj(step);
     let items = LArray::<Obj>::from_obj(items);
@@ -178,6 +193,7 @@ pub fn text_array(step: Obj, items: Obj) -> Obj {
 }
 
 /// `Lake.instQueryJsonList._redArg._lam_0`: `queryJson a`.
+#[lean_obj::lean_export("Lake.instQueryJsonList._redArg._lam_0")]
 pub fn json_apply(f: Obj, a: Obj) -> Obj {
     Closure::cast_ref(&f).apply1(a)
 }
@@ -190,58 +206,69 @@ fn json_arr(f: &Obj, items: impl Iterator<Item = Obj>) -> Obj {
 }
 
 /// `Lake.instQueryJsonList._redArg._lam_1`: `Json.arr (as.toArray.map queryJson)`.
+#[lean_obj::lean_export("Lake.instQueryJsonList._redArg._lam_1")]
 pub fn json_list(f: Obj, items: Obj) -> Obj {
     let items = List::<Obj>::from_obj(items);
     json_arr(&f, items.iter().cloned())
 }
 
 /// `Lake.instQueryJsonArray._redArg._lam_1`: `Json.arr (as.map queryJson)`.
+#[lean_obj::lean_export("Lake.instQueryJsonArray._redArg._lam_1")]
 pub fn json_array(f: Obj, items: Obj) -> Obj {
     let items = LArray::<Obj>::from_obj(items);
     json_arr(&f, items.iter().cloned())
 }
 
 /// `Lake.instQueryText._redArg._lam_0`: `fun _ => ""`.
+#[lean_obj::lean_export("Lake.instQueryText._redArg._lam_0", boxed)]
 pub fn query_text_none(_a: &Obj) -> Obj {
     LString::new("").into_obj()
 }
 
 /// `Lake.instQueryJson._redArg._lam_0`: `fun _ => .null`.
+#[lean_obj::lean_export("Lake.instQueryJson._redArg._lam_0", boxed)]
 pub fn query_json_none(_a: &Obj) -> Obj {
     Obj::boxed(0)
 }
 
 /// `instance [ToText α] : ToText (List α)`.
+#[lean_obj::lean_export("Lake.instToTextList", erased = [0], red_arg(x1))]
 pub fn inst_to_text_list(to_text: Obj) -> Obj {
     text_list_pap(line_step_pap(to_text).into_obj()).into_obj()
 }
 
 /// `instance [ToText α] : ToText (Array α)`.
+#[lean_obj::lean_export("Lake.instToTextArray", erased = [0], red_arg(x1))]
 pub fn inst_to_text_array(to_text: Obj) -> Obj {
     text_array_pap(line_step_pap(to_text).into_obj()).into_obj()
 }
 
 /// `instance [QueryText α] : QueryText (List α)`.
+#[lean_obj::lean_export("Lake.instQueryTextList", erased = [0], red_arg(x1))]
 pub fn inst_query_text_list(query_text: Obj) -> Obj {
     inst_to_text_list(query_text)
 }
 
 /// `instance [QueryText α] : QueryText (Array α)`.
+#[lean_obj::lean_export("Lake.instQueryTextArray", erased = [0], red_arg(x1))]
 pub fn inst_query_text_array(query_text: Obj) -> Obj {
     inst_to_text_array(query_text)
 }
 
 /// `instance [QueryJson α] : QueryJson (List α)`.
+#[lean_obj::lean_export("Lake.instQueryJsonList", erased = [0], red_arg(x1))]
 pub fn inst_query_json_list(query_json: Obj) -> Obj {
     json_list_pap(json_apply_pap(query_json).into_obj()).into_obj()
 }
 
 /// `instance [QueryJson α] : QueryJson (Array α)`.
+#[lean_obj::lean_export("Lake.instQueryJsonArray", erased = [0], red_arg(x1))]
 pub fn inst_query_json_array(query_json: Obj) -> Obj {
     json_array_pap(json_apply_pap(query_json).into_obj()).into_obj()
 }
 
 /// `instance [ToString α] : ToText α := ⟨toString⟩` (the same function).
+#[lean_obj::lean_export("Lake.instToTextOfToString", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn inst_to_text_of_to_string(
     inst: &lean_types::init::data::to_string::basic::ToString<Obj>,
 ) -> Obj {
@@ -249,11 +276,13 @@ pub fn inst_to_text_of_to_string(
 }
 
 /// `instance [ToText α] : QueryText α := ⟨toText⟩`.
+#[lean_obj::lean_export("Lake.instQueryTextOfToText", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn inst_query_text_of_to_text(inst: &Obj) -> Obj {
     inst.clone()
 }
 
 /// `instance [ToJson α] : QueryJson α := ⟨toJson⟩`.
+#[lean_obj::lean_export("Lake.instQueryJsonOfToJson", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn inst_query_json_of_to_json(
     inst: &lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
 ) -> Obj {
@@ -261,21 +290,25 @@ pub fn inst_query_json_of_to_json(
 }
 
 /// `instance : QueryText α := ⟨fun _ => ""⟩`.
+#[lean_obj::lean_export("Lake.instQueryText", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn inst_query_text() -> Obj {
     query_text_none_pap().into_obj()
 }
 
 /// `instance : QueryJson α := ⟨fun _ => .null⟩`.
+#[lean_obj::lean_export("Lake.instQueryJson", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn inst_query_json() -> Obj {
     query_json_none_pap().into_obj()
 }
 
 /// `instance [QueryText α] [QueryJson α] : FormatQuery α`.
+#[lean_obj::lean_export("Lake.instFormatQueryOfQueryTextOfQueryJson", erased = [0], red_arg(x1, x2))]
 pub fn inst_format_query(query_text: Obj, query_json: Obj) -> Obj {
     Obj::new_ctor(0, [query_text, query_json], 0).finish()
 }
 
 /// `Lake.formatQuery fmt a`: `queryText a`, or `(queryJson a).compress`.
+#[lean_obj::lean_export("Lake.formatQuery", erased = [0], boxed, red_arg(x1, x2, x3), red_arg_boxed)]
 pub fn format_query(inst: Obj, fmt: u8, a: Obj) -> LString {
     let c = inst.ctor().expect("a FormatQuery");
     if fmt == 0 {
@@ -287,11 +320,13 @@ pub fn format_query(inst: Obj, fmt: u8, a: Obj) -> LString {
 }
 
 /// `instance : QueryText ModuleHeader := ⟨ppModuleHeader⟩` (private).
+#[lean_obj::lean_export("_private.Lake.Config.OutFormat.0.Lake.instQueryTextModuleHeader")]
 pub fn inst_query_text_module_header() -> Obj {
     pp_module_header_pap().into_obj()
 }
 
 /// `Lake.listToLines._redArg._lam_0`: `s!"{acc}{f a}\n"` (as `instToTextList`'s).
+#[lean_obj::lean_export("Lake.listToLines._redArg._lam_0")]
 pub fn list_to_lines_lam_0(f: Obj, acc: Obj, a: Obj) -> Obj {
     line_step(f, acc, a)
 }

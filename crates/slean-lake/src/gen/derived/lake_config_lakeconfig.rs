@@ -9,10 +9,12 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.instInhabitedLakeConfig.default`.
+#[lean_obj::lean_export("Lake.instInhabitedLakeConfig.default")]
 pub fn lake_inst_inhabited_lake_config_default() -> lean_types::lake::config::lake_config::LakeConfig {
     <lean_types::lake::config::lake_config::LakeConfig as Inhabited>::default_value()
 }
 /// `Lake.instInhabitedLakeConfig`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lake.instInhabitedLakeConfig")]
 pub fn lake_inst_inhabited_lake_config() -> lean_types::init::prelude::Inhabited<lean_types::lake::config::lake_config::LakeConfig> {
     <lean_types::init::prelude::Inhabited<lean_types::lake::config::lake_config::LakeConfig> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::lake_config::LakeConfig>>::mk(
         <lean_types::lake::config::lake_config::LakeConfig as Inhabited>::default_value())

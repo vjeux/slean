@@ -9,15 +9,18 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.instInhabitedWorkspaceConfig.default`.
+#[lean_obj::lean_export("Lake.instInhabitedWorkspaceConfig.default")]
 pub fn lake_inst_inhabited_workspace_config_default() -> lean_types::lake::config::workspace_config::WorkspaceConfig {
     <lean_types::lake::config::workspace_config::WorkspaceConfig as Inhabited>::default_value()
 }
 /// `Lake.instInhabitedWorkspaceConfig`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lake.instInhabitedWorkspaceConfig")]
 pub fn lake_inst_inhabited_workspace_config() -> lean_types::init::prelude::Inhabited<lean_types::lake::config::workspace_config::WorkspaceConfig> {
     <lean_types::init::prelude::Inhabited<lean_types::lake::config::workspace_config::WorkspaceConfig> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::workspace_config::WorkspaceConfig>>::mk(
         <lean_types::lake::config::workspace_config::WorkspaceConfig as Inhabited>::default_value())
 }
 /// `Lake.instReprWorkspaceConfig.repr`.
+#[lean_obj::lean_export("Lake.instReprWorkspaceConfig.repr", boxed, red_arg(x0))]
 pub fn lake_inst_repr_workspace_config_repr(x: lean_obj::Obj,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(<lean_types::lake::config::workspace_config::WorkspaceConfig as lean_obj::Value>::cast_ref(&x),
@@ -28,6 +31,7 @@ lean_obj::import! {
     pap fn lake_inst_repr_workspace_config_closure() -> lean_obj::closure::Closure = "l_Lake_instReprWorkspaceConfig_repr___boxed" / 2;
 }
 /// `Lake.instReprWorkspaceConfig`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instReprWorkspaceConfig")]
 pub fn lake_inst_repr_workspace_config() -> lean_types::init::data::repr::Repr<lean_types::lake::config::workspace_config::WorkspaceConfig> {
     <lean_types::init::data::repr::Repr<lean_types::lake::config::workspace_config::WorkspaceConfig> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::workspace_config::WorkspaceConfig>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_workspace_config_closure()))

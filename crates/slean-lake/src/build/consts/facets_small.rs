@@ -104,16 +104,19 @@ static EXE_DEFAULT: LeanLazy<Obj> = LeanLazy::new(|| {
 });
 
 /// `Lake.LeanExe.exeFacetConfig`: `mkFacetJobConfig recBuildExe`.
+#[lean_obj::lean_export("Lake.LeanExe.exeFacetConfig")]
 pub fn lean_exe_exe_facet_config() -> Obj {
     EXE.get().clone()
 }
 
 /// `Lake.LeanExe.defaultFacetConfig`: `mkFacetJobConfig recBuildDefault (memoize := false)`.
+#[lean_obj::lean_export("Lake.LeanExe.defaultFacetConfig")]
 pub fn lean_exe_default_facet_config() -> Obj {
     EXE_DEFAULT.get().clone()
 }
 
 /// `Lake.LeanExe.initFacetConfigs`: the default and `exe` facets.
+#[lean_obj::lean_export("Lake.LeanExe.initFacetConfigs")]
 pub fn lean_exe_init_facet_configs() -> Obj {
     let m = insert_exe(
         g(&LEAN_EXE_DEFAULT_FACET),
@@ -165,26 +168,31 @@ static EXTERN_DEFAULT: LeanLazy<Obj> = LeanLazy::new(|| {
 });
 
 /// `Lake.ExternLib.staticFacetConfig`: `mkFacetJobConfig recBuildStatic`.
+#[lean_obj::lean_export("Lake.ExternLib.staticFacetConfig")]
 pub fn extern_lib_static_facet_config() -> Obj {
     STATIC.get().clone()
 }
 
 /// `Lake.ExternLib.sharedFacetConfig`: `mkFacetJobConfig recBuildShared`.
+#[lean_obj::lean_export("Lake.ExternLib.sharedFacetConfig")]
 pub fn extern_lib_shared_facet_config() -> Obj {
     SHARED.get().clone()
 }
 
 /// `Lake.ExternLib.dynlibFacetConfig`: `mkFacetJobConfig recComputeDynlib`.
+#[lean_obj::lean_export("Lake.ExternLib.dynlibFacetConfig")]
 pub fn extern_lib_dynlib_facet_config() -> Obj {
     DYNLIB.get().clone()
 }
 
 /// `Lake.ExternLib.defaultFacetConfig`: `mkFacetJobConfig recBuildDefault (memoize := false)`.
+#[lean_obj::lean_export("Lake.ExternLib.defaultFacetConfig")]
 pub fn extern_lib_default_facet_config() -> Obj {
     EXTERN_DEFAULT.get().clone()
 }
 
 /// `Lake.ExternLib.initFacetConfigs`: the default, `static`, `shared` and `dynlib` facets.
+#[lean_obj::lean_export("Lake.ExternLib.initFacetConfigs")]
 pub fn extern_lib_init_facet_configs() -> Obj {
     let m = insert_extern_lib(
         g(&EXTERN_LIB_DEFAULT_FACET),
@@ -218,11 +226,13 @@ static INPUT_DIR: LeanLazy<Obj> = LeanLazy::new(|| {
 });
 
 /// `Lake.InputFile.defaultFacetConfig`: `mkFacetJobConfig recFetch`.
+#[lean_obj::lean_export("Lake.InputFile.defaultFacetConfig")]
 pub fn input_file_default_facet_config() -> Obj {
     INPUT_FILE.get().clone()
 }
 
 /// `Lake.InputFile.initFacetConfigs`: the default facet.
+#[lean_obj::lean_export("Lake.InputFile.initFacetConfigs")]
 pub fn input_file_init_facet_configs() -> Obj {
     insert_input(
         g(&INPUT_FILE_DEFAULT_FACET),
@@ -232,11 +242,13 @@ pub fn input_file_init_facet_configs() -> Obj {
 }
 
 /// `Lake.InputDir.defaultFacetConfig`: `mkFacetJobConfig recFetch` (an opaque output kind).
+#[lean_obj::lean_export("Lake.InputDir.defaultFacetConfig")]
 pub fn input_dir_default_facet_config() -> Obj {
     INPUT_DIR.get().clone()
 }
 
 /// `Lake.InputDir.initFacetConfigs`: the default facet.
+#[lean_obj::lean_export("Lake.InputDir.initFacetConfigs")]
 pub fn input_dir_init_facet_configs() -> Obj {
     insert_input(
         g(&INPUT_DIR_DEFAULT_FACET),

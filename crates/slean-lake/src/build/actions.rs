@@ -81,6 +81,7 @@ fn unit(r: Result<(), Failed>) -> Result<Obj, Failed> {
 }
 
 /// `Lake.compileLeanIR setupFile irFile cFile leanPath leanir`.
+#[lean_obj::lean_export("Lake.compileLeanIR", world, boxed)]
 pub fn compile_lean_ir(
     setup: FilePath,
     ir: FilePath,
@@ -102,6 +103,7 @@ pub fn compile_lean_ir(
 }
 
 /// `Lake.compileO oFile srcFile moreArgs compiler`.
+#[lean_obj::lean_export("Lake.compileO", world, boxed)]
 pub fn compile_o(
     o: FilePath,
     src: FilePath,
@@ -150,6 +152,7 @@ fn mk_args_in<'a>(
 }
 
 /// `Lake.mkArgs basePath args`.
+#[lean_obj::lean_export("Lake.mkArgs", world, boxed)]
 pub fn mk_args(base: FilePath, args: &LArray<LString>, log: Obj) -> Obj {
     run(log, |log| {
         let r = mk_args_in(log, &base, args.iter().map(|a| a.as_str()))?;
@@ -159,6 +162,7 @@ pub fn mk_args(base: FilePath, args: &LArray<LString>, log: Obj) -> Obj {
 }
 
 /// `Lake.compileStaticLib libFile oFiles ar thin`: `ar rcs [--thin]` of a fresh archive.
+#[lean_obj::lean_export("Lake.compileStaticLib", world, boxed)]
 pub fn compile_static_lib(
     lib: FilePath,
     o_files: LArray<FilePath>,
@@ -208,6 +212,7 @@ fn link(
 }
 
 /// `Lake.compileSharedLib libFile linkArgs linker macosxDeploymentTarget?`.
+#[lean_obj::lean_export("Lake.compileSharedLib", world, boxed)]
 pub fn compile_shared_lib(
     lib: FilePath,
     link_args: &LArray<LString>,
@@ -224,6 +229,7 @@ pub fn compile_shared_lib(
 /// `Lake.compileExe binFile linkArgs linker macosxDeploymentTarget?`, the link planned for slean's
 /// toolchain first (spec 035 FR10: a program importing Lean or Lake on slean's `libleanshared`,
 /// with its shim beside it).
+#[lean_obj::lean_export("Lake.compileExe", world, boxed)]
 pub fn compile_exe(
     bin: FilePath,
     link_args: &LArray<LString>,
@@ -248,6 +254,7 @@ pub fn compile_exe(
 }
 
 /// `Lake.download url file headers`: `curl` (or `CURL`) into a fresh file.
+#[lean_obj::lean_export("Lake.download", world, boxed)]
 pub fn download(url: LString, file: FilePath, headers: &LArray<LString>, log: Obj) -> Obj {
     run(log, |log| {
         {
@@ -275,6 +282,7 @@ pub fn download(url: LString, file: FilePath, headers: &LArray<LString>, log: Ob
 }
 
 /// `Lake.untar file dir gzip`.
+#[lean_obj::lean_export("Lake.untar", world, boxed)]
 pub fn untar(file: FilePath, dir: FilePath, gzip: bool, log: Obj) -> Obj {
     run(log, |log| {
         log.io(slean_init::system::init::system::io::create_dir_all(
@@ -298,6 +306,7 @@ pub fn untar(file: FilePath, dir: FilePath, gzip: bool, log: Obj) -> Obj {
 }
 
 /// `Lake.tar dir file gzip excludePaths`.
+#[lean_obj::lean_export("Lake.tar", world, boxed)]
 pub fn tar(dir: FilePath, file: FilePath, gzip: bool, exclude: &LArray<FilePath>, log: Obj) -> Obj {
     run(log, |log| {
         create_parent_dirs(log, &file)?;
@@ -364,6 +373,7 @@ fn bool_option(opts: &Obj, opt: &Obj) -> bool {
 /// `plugins` and `options`, then the byte `isModule`; `ModuleArtifacts` its optional `lean?`,
 /// `olean?`, `oleanServer?`, `oleanPrivate?`, `ilean?`, `irSig?`, `ir?`, `c?` and `bc?` paths.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.compileLeanModule", world, boxed)]
 pub fn compile_lean_module(
     lean_file: FilePath,
     rel_lean_file: FilePath,

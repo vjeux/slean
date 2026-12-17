@@ -67,6 +67,7 @@ pub(crate) fn set_search_path(cfg: &Obj) {
 
 /// `Lake.loadWorkspaceRoot config`: the workspace of the root package alone (its configuration
 /// file elaborated, dependencies not resolved), a `LogIO` computation.
+#[lean_obj::lean_export("Lake.loadWorkspaceRoot", world, boxed)]
 pub fn load_workspace_root(config: Obj, log: Obj) -> Obj {
     let r = (|| -> Result<Obj, Obj> {
         set_search_path(&config);
@@ -115,6 +116,7 @@ fn root_lio(lg: &Logger, config: Obj) -> Result<Obj, ()> {
 
 /// `Lake.loadWorkspace config`: the workspace with its dependencies resolved, from the manifest,
 /// or updated when `updateDeps` is set or there is no manifest.
+#[lean_obj::lean_export("Lake.loadWorkspace", io, boxed)]
 pub fn load_workspace(config: Obj, logger: &Obj) -> Result<Obj, Obj> {
     let lg = Logger(logger);
     let c = config.ctor().expect("a LoadConfig");
@@ -151,6 +153,7 @@ pub fn load_workspace(config: Obj, logger: &Obj) -> Result<Obj, Obj> {
 }
 
 /// `Lake.updateManifest config toUpdate`: the manifest updated (see `updateAndMaterialize`).
+#[lean_obj::lean_export("Lake.updateManifest", io, boxed, types(ret = "()"))]
 pub fn update_manifest(config: Obj, to_update: TreeSet<Name>, logger: &Obj) -> Result<Obj, Obj> {
     let lg = Logger(logger);
     let c = config.ctor().expect("a LoadConfig");

@@ -198,55 +198,55 @@ fn fixed_fetch(facet: &str) -> Obj {
 }
 
 macro_rules! configs {
-    ($($f:ident / $st:ident: $facet:literal = $fetch:expr, $out:expr, $fmt:expr, $b:literal, $m:expr;)*) => {$(
+    ($($(#[$f_lean:meta])* $f:ident / $st:ident: $facet:literal = $fetch:expr, $out:expr, $fmt:expr, $b:literal, $m:expr;)*) => {$(
         static $st: LeanLazy<Obj> = LeanLazy::new(|| facet_config(g(&MODULE_KEYWORD), $fetch, $out, $fmt, $b, $m));
         #[doc = concat!("`Lake.Module.", $facet, "FacetConfig`.")]
-        pub fn $f() -> Obj {
+        $(#[$f_lean])* pub fn $f() -> Obj {
             $st.get().clone()
         }
     )*};
 }
 
 configs! {
-    module_input_facet_config / CONFIG_INPUT: "input" = fetch_rec_fetch_input().into_obj(), Obj::boxed(0), format_input_facet_config_lam_0().into_obj(), false, true;
-    module_lean_facet_config / CONFIG_LEAN: "lean" = fixed_fetch("lean"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
-    module_header_facet_config / CONFIG_HEADER: "header" = fixed_fetch("header"), Obj::boxed(0), format_q_header_facet_config().into_obj(), false, true;
-    module_imports_facet_config / CONFIG_IMPORTS: "imports" = fetch_rec_parse_imports().into_obj(), Obj::boxed(0), format_q_imports_facet_config().into_obj(), false, true;
-    module_trans_imports_facet_config / CONFIG_TRANS_IMPORTS: "transImports" = fetch_rec_compute_trans_imports().into_obj(), Obj::boxed(0), format_q_imports_facet_config().into_obj(), false, true;
-    module_precompile_imports_facet_config / CONFIG_PRECOMPILE_IMPORTS: "precompileImports" = fetch_rec_compute_precompile_imports().into_obj(), Obj::boxed(0), format_q_imports_facet_config().into_obj(), false, true;
-    module_export_info_facet_config / CONFIG_EXPORT_INFO: "exportInfo" = fetch_compute_export_info().into_obj(), Obj::boxed(0), format_export_info_facet_config_lam_0().into_obj(), false, true;
-    module_meta_export_info_facet_config / CONFIG_META_EXPORT_INFO: "metaExportInfo" = fetch_compute_meta_export_info().into_obj(), Obj::boxed(0), format_meta_export_info_facet_config_lam_0().into_obj(), false, true;
-    module_import_arts_facet_config / CONFIG_IMPORT_ARTS: "importArts" = fixed_fetch("importArts"), Obj::boxed(0), format_q_import_arts_facet_config().into_obj(), true, true;
-    module_import_all_arts_facet_config / CONFIG_IMPORT_ALL_ARTS: "importAllArts" = fixed_fetch("importAllArts"), Obj::boxed(0), format_q_import_arts_facet_config().into_obj(), true, true;
-    module_presetup_facet_config / CONFIG_PRESETUP: "presetup" = fetch_rec_fetch_pre_setup().into_obj(), Obj::boxed(0), format_presetup_facet_config_lam_0().into_obj(), false, true;
-    module_dep_trace_facet_config / CONFIG_DEP_TRACE: "depTrace" = fixed_fetch("depTrace"), Obj::boxed(0), format_dep_trace_facet_config_lam_0().into_obj(), false, true;
-    module_dep_hash_facet_config / CONFIG_DEP_HASH: "depHash" = fixed_fetch("depHash"), Obj::boxed(0), format_q_dep_hash_facet_config().into_obj(), false, true;
-    module_deps_facet_config / CONFIG_DEPS: "deps" = fetch_deps().into_obj(), Obj::boxed(0), format_deps_facet_config_lam_1().into_obj(), true, true;
-    module_setup_facet_config / CONFIG_SETUP: "setup" = fetch_rec_fetch_setup().into_obj(), Obj::boxed(0), format_q_setup_facet_config().into_obj(), false, true;
-    module_ltar_facet_config / CONFIG_LTAR: "ltar" = fetch_rec_build_ltar().into_obj(), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
-    module_elab_arts_facet_config / CONFIG_ELAB_ARTS: "elabArts" = fetch_rec_build_elab_arts().into_obj(), Obj::boxed(0), format_elab_arts_facet_config_lam_0().into_obj(), true, true;
-    module_olean_facet_config / CONFIG_OLEAN: "olean" = fixed_fetch("olean"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
-    module_olean_server_facet_config / CONFIG_OLEAN_SERVER: "oleanServer" = fixed_fetch("oleanServer"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
-    module_olean_private_facet_config / CONFIG_OLEAN_PRIVATE: "oleanPrivate" = fixed_fetch("oleanPrivate"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
-    module_ilean_facet_config / CONFIG_ILEAN: "ilean" = fixed_fetch("ilean"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
-    module_ir_arts_facet_config / CONFIG_IR_ARTS: "irArts" = fetch_rec_build_i_r_arts().into_obj(), Obj::boxed(0), format_elab_arts_facet_config_lam_0().into_obj(), true, true;
-    module_lean_arts_facet_config / CONFIG_LEAN_ARTS: "leanArts" =
+    #[lean_obj::lean_export("Lake.Module.inputFacetConfig")] module_input_facet_config / CONFIG_INPUT: "input" = fetch_rec_fetch_input().into_obj(), Obj::boxed(0), format_input_facet_config_lam_0().into_obj(), false, true;
+    #[lean_obj::lean_export("Lake.Module.leanFacetConfig")] module_lean_facet_config / CONFIG_LEAN: "lean" = fixed_fetch("lean"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.headerFacetConfig")] module_header_facet_config / CONFIG_HEADER: "header" = fixed_fetch("header"), Obj::boxed(0), format_q_header_facet_config().into_obj(), false, true;
+    #[lean_obj::lean_export("Lake.Module.importsFacetConfig")] module_imports_facet_config / CONFIG_IMPORTS: "imports" = fetch_rec_parse_imports().into_obj(), Obj::boxed(0), format_q_imports_facet_config().into_obj(), false, true;
+    #[lean_obj::lean_export("Lake.Module.transImportsFacetConfig")] module_trans_imports_facet_config / CONFIG_TRANS_IMPORTS: "transImports" = fetch_rec_compute_trans_imports().into_obj(), Obj::boxed(0), format_q_imports_facet_config().into_obj(), false, true;
+    #[lean_obj::lean_export("Lake.Module.precompileImportsFacetConfig")] module_precompile_imports_facet_config / CONFIG_PRECOMPILE_IMPORTS: "precompileImports" = fetch_rec_compute_precompile_imports().into_obj(), Obj::boxed(0), format_q_imports_facet_config().into_obj(), false, true;
+    #[lean_obj::lean_export("Lake.Module.exportInfoFacetConfig")] module_export_info_facet_config / CONFIG_EXPORT_INFO: "exportInfo" = fetch_compute_export_info().into_obj(), Obj::boxed(0), format_export_info_facet_config_lam_0().into_obj(), false, true;
+    #[lean_obj::lean_export("Lake.Module.metaExportInfoFacetConfig")] module_meta_export_info_facet_config / CONFIG_META_EXPORT_INFO: "metaExportInfo" = fetch_compute_meta_export_info().into_obj(), Obj::boxed(0), format_meta_export_info_facet_config_lam_0().into_obj(), false, true;
+    #[lean_obj::lean_export("Lake.Module.importArtsFacetConfig")] module_import_arts_facet_config / CONFIG_IMPORT_ARTS: "importArts" = fixed_fetch("importArts"), Obj::boxed(0), format_q_import_arts_facet_config().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.importAllArtsFacetConfig")] module_import_all_arts_facet_config / CONFIG_IMPORT_ALL_ARTS: "importAllArts" = fixed_fetch("importAllArts"), Obj::boxed(0), format_q_import_arts_facet_config().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.presetupFacetConfig")] module_presetup_facet_config / CONFIG_PRESETUP: "presetup" = fetch_rec_fetch_pre_setup().into_obj(), Obj::boxed(0), format_presetup_facet_config_lam_0().into_obj(), false, true;
+    #[lean_obj::lean_export("Lake.Module.depTraceFacetConfig")] module_dep_trace_facet_config / CONFIG_DEP_TRACE: "depTrace" = fixed_fetch("depTrace"), Obj::boxed(0), format_dep_trace_facet_config_lam_0().into_obj(), false, true;
+    #[lean_obj::lean_export("Lake.Module.depHashFacetConfig")] module_dep_hash_facet_config / CONFIG_DEP_HASH: "depHash" = fixed_fetch("depHash"), Obj::boxed(0), format_q_dep_hash_facet_config().into_obj(), false, true;
+    #[lean_obj::lean_export("Lake.Module.depsFacetConfig")] module_deps_facet_config / CONFIG_DEPS: "deps" = fetch_deps().into_obj(), Obj::boxed(0), format_deps_facet_config_lam_1().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.setupFacetConfig")] module_setup_facet_config / CONFIG_SETUP: "setup" = fetch_rec_fetch_setup().into_obj(), Obj::boxed(0), format_q_setup_facet_config().into_obj(), false, true;
+    #[lean_obj::lean_export("Lake.Module.ltarFacetConfig")] module_ltar_facet_config / CONFIG_LTAR: "ltar" = fetch_rec_build_ltar().into_obj(), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.elabArtsFacetConfig")] module_elab_arts_facet_config / CONFIG_ELAB_ARTS: "elabArts" = fetch_rec_build_elab_arts().into_obj(), Obj::boxed(0), format_elab_arts_facet_config_lam_0().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.oleanFacetConfig")] module_olean_facet_config / CONFIG_OLEAN: "olean" = fixed_fetch("olean"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.oleanServerFacetConfig")] module_olean_server_facet_config / CONFIG_OLEAN_SERVER: "oleanServer" = fixed_fetch("oleanServer"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.oleanPrivateFacetConfig")] module_olean_private_facet_config / CONFIG_OLEAN_PRIVATE: "oleanPrivate" = fixed_fetch("oleanPrivate"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.ileanFacetConfig")] module_ilean_facet_config / CONFIG_ILEAN: "ilean" = fixed_fetch("ilean"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.irArtsFacetConfig")] module_ir_arts_facet_config / CONFIG_IR_ARTS: "irArts" = fetch_rec_build_i_r_arts().into_obj(), Obj::boxed(0), format_elab_arts_facet_config_lam_0().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.leanArtsFacetConfig")] module_lean_arts_facet_config / CONFIG_LEAN_ARTS: "leanArts" =
         fetch_lean_arts().into_obj()
     , Obj::boxed(0), format_elab_arts_facet_config_lam_0().into_obj(), true,  false ;
-    module_ir_sig_facet_config / CONFIG_IR_SIG: "irSig" = fixed_fetch("irSig"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
-    module_ir_facet_config / CONFIG_IR: "ir" = fixed_fetch("ir"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
-    module_c_facet_config / CONFIG_C: "c" = fixed_fetch("c"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
-    module_bc_facet_config / CONFIG_BC: "bc" = fixed_fetch("bc"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
-    module_co_export_facet_config / CONFIG_CO_EXPORT: "coExport" = fetch_rec_build_lean_c_to_o_export().into_obj(), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
-    module_co_no_export_facet_config / CONFIG_CO_NO_EXPORT: "coNoExport" = fetch_rec_build_lean_c_to_o_no_export().into_obj(), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
-    module_co_facet_config / CONFIG_CO: "co" = fetch_co().into_obj(), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, false;
-    module_bco_facet_config / CONFIG_BCO: "bco" = fetch_rec_build_lean_bc_to_o().into_obj(), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
-    module_o_export_facet_config / CONFIG_O_EXPORT: "oExport" = fetch_o_export().into_obj(), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, false;
-    module_o_no_export_facet_config / CONFIG_O_NO_EXPORT: "oNoExport" = fetch_o_no_export().into_obj(), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, false;
-    module_o_facet_config / CONFIG_O: "o" = fetch_o().into_obj(), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, false;
-    module_link_info_export_facet_config / CONFIG_LINK_INFO_EXPORT: "linkInfoExport" = fetch_link_info_export().into_obj(), Obj::boxed(0), format_link_info_export_facet_config_lam_1().into_obj(), false, true;
-    module_link_info_no_export_facet_config / CONFIG_LINK_INFO_NO_EXPORT: "linkInfoNoExport" = fetch_link_info_no_export().into_obj(), Obj::boxed(0), format_link_info_export_facet_config_lam_1().into_obj(), false, true;
-    module_dynlib_facet_config / CONFIG_DYNLIB: "dynlib" = fetch_rec_build_dynlib().into_obj(), g(&DATA_KIND_DYNLIB), format_q_dynlib_facet_config().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.irSigFacetConfig")] module_ir_sig_facet_config / CONFIG_IR_SIG: "irSig" = fixed_fetch("irSig"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.irFacetConfig")] module_ir_facet_config / CONFIG_IR: "ir" = fixed_fetch("ir"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.cFacetConfig")] module_c_facet_config / CONFIG_C: "c" = fixed_fetch("c"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.bcFacetConfig")] module_bc_facet_config / CONFIG_BC: "bc" = fixed_fetch("bc"), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.coExportFacetConfig")] module_co_export_facet_config / CONFIG_CO_EXPORT: "coExport" = fetch_rec_build_lean_c_to_o_export().into_obj(), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.coNoExportFacetConfig")] module_co_no_export_facet_config / CONFIG_CO_NO_EXPORT: "coNoExport" = fetch_rec_build_lean_c_to_o_no_export().into_obj(), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.coFacetConfig")] module_co_facet_config / CONFIG_CO: "co" = fetch_co().into_obj(), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, false;
+    #[lean_obj::lean_export("Lake.Module.bcoFacetConfig")] module_bco_facet_config / CONFIG_BCO: "bco" = fetch_rec_build_lean_bc_to_o().into_obj(), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.oExportFacetConfig")] module_o_export_facet_config / CONFIG_O_EXPORT: "oExport" = fetch_o_export().into_obj(), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, false;
+    #[lean_obj::lean_export("Lake.Module.oNoExportFacetConfig")] module_o_no_export_facet_config / CONFIG_O_NO_EXPORT: "oNoExport" = fetch_o_no_export().into_obj(), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, false;
+    #[lean_obj::lean_export("Lake.Module.oFacetConfig")] module_o_facet_config / CONFIG_O: "o" = fetch_o().into_obj(), g(&DATA_KIND_FILE_PATH), format_q_lean_facet_config().into_obj(), true, false;
+    #[lean_obj::lean_export("Lake.Module.linkInfoExportFacetConfig")] module_link_info_export_facet_config / CONFIG_LINK_INFO_EXPORT: "linkInfoExport" = fetch_link_info_export().into_obj(), Obj::boxed(0), format_link_info_export_facet_config_lam_1().into_obj(), false, true;
+    #[lean_obj::lean_export("Lake.Module.linkInfoNoExportFacetConfig")] module_link_info_no_export_facet_config / CONFIG_LINK_INFO_NO_EXPORT: "linkInfoNoExport" = fetch_link_info_no_export().into_obj(), Obj::boxed(0), format_link_info_export_facet_config_lam_1().into_obj(), false, true;
+    #[lean_obj::lean_export("Lake.Module.dynlibFacetConfig")] module_dynlib_facet_config / CONFIG_DYNLIB: "dynlib" = fetch_rec_build_dynlib().into_obj(), g(&DATA_KIND_DYNLIB), format_q_dynlib_facet_config().into_obj(), true, true;
 }
 
 static MAP: LeanLazy<Obj> = LeanLazy::new(|| {
@@ -303,11 +303,13 @@ static MAP: LeanLazy<Obj> = LeanLazy::new(|| {
 });
 
 /// `Lake.Module.initFacetConfigs`: the module's facets, in the source's order.
+#[lean_obj::lean_export("Lake.Module.initFacetConfigs")]
 pub fn module_init_facet_configs() -> Obj {
     MAP.get().clone()
 }
 
 /// `Lake.initModuleFacetConfigs`: `Module.initFacetConfigs`.
+#[lean_obj::lean_export("Lake.initModuleFacetConfigs")]
 pub fn init_module_facet_configs() -> Obj {
     MAP.get().clone()
 }
@@ -378,5 +380,5 @@ lean_obj::import! {
     pap fn format_import_info_facet_config_lam_1() -> Closure = "l_Lake_Module_importInfoFacetConfig___lam__1___boxed" / 2;
 }
 configs! {
-    module_import_info_facet_config / CONFIG_IMPORT_INFO: "importInfo" = fetch_import_info().into_obj(), Obj::boxed(0), format_import_info_facet_config_lam_1().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.importInfoFacetConfig")] module_import_info_facet_config / CONFIG_IMPORT_INFO: "importInfo" = fetch_import_info().into_obj(), Obj::boxed(0), format_import_info_facet_config_lam_1().into_obj(), true, true;
 }

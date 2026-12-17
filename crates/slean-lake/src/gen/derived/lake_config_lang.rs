@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lake_inst_repr_config_lang_closure() -> lean_obj::closure::Closure = "l_Lake_instReprConfigLang_repr___boxed" / 2;
 }
 /// `Lake.instReprConfigLang`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instReprConfigLang")]
 pub fn lake_inst_repr_config_lang() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::config::lang::ConfigLang>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::config::lang::ConfigLang>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::config::lang::ConfigLang>>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_config_lang_closure()))

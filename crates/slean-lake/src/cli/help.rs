@@ -51,6 +51,7 @@ lean_obj::global! {
 }
 
 /// `Lake.usage`.
+#[lean_obj::lean_export("Lake.usage")]
 pub fn usage() -> LString {
     let mut s = UI_VERSION_STRING.get().as_str().to_string();
     s.push_str(
@@ -127,6 +128,7 @@ See `lake help <command>` for more information on a specific command.",
 }
 
 /// `Lake.newInitHelp` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.newInitHelp")]
 pub fn new_init_help() -> LString {
     LString::new(
         "If you are using Lake through Elan (which is standard), you can create a
@@ -146,6 +148,7 @@ version of the configuration file, respectively. The default is TOML.",
 }
 
 /// `Lake.helpNew` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpNew")]
 pub fn help_new() -> LString {
     LString::new(
         &[
@@ -163,6 +166,7 @@ USAGE:
 }
 
 /// `Lake.helpInit` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpInit")]
 pub fn help_init() -> LString {
     LString::new(
         &[
@@ -183,6 +187,7 @@ or a bare `lake init`.",
 }
 
 /// `Lake.helpBuild` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpBuild")]
 pub fn help_build() -> LString {
     LString::new(
         "Build targets
@@ -246,6 +251,7 @@ from the covered targets. Other targets in the package will not be tracked.",
 }
 
 /// `Lake.helpQuery` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpQuery")]
 pub fn help_query() -> LString {
     LString::new(
         "Build targets and output results
@@ -264,6 +270,7 @@ See `lake help build` for information on and examples of targets.",
 }
 
 /// `Lake.helpCheckBuild` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpCheckBuild")]
 pub fn help_check_build() -> LString {
     LString::new(
         "Check if any default build targets are configured
@@ -281,6 +288,7 @@ It merely verifies that some are specified.
 }
 
 /// `Lake.helpUpdate` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpUpdate")]
 pub fn help_update() -> LString {
     LString::new(
         "Update dependencies and save them to the manifest
@@ -305,6 +313,7 @@ A bare `lake update` will upgrade all dependencies.",
 }
 
 /// `Lake.helpTest` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpTest")]
 pub fn help_test() -> LString {
     LString::new(
         "Test the workspace's root package using its configured test driver
@@ -325,6 +334,7 @@ built and then run like a script. A library test driver will just be built.
 }
 
 /// `Lake.helpCheckTest` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpCheckTest")]
 pub fn help_check_test() -> LString {
     LString::new(
         "Check if there is a properly configured test driver
@@ -342,6 +352,7 @@ package or its dependencies. It merely verifies that one is specified.
 }
 
 /// `Lake.helpLint` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpLint")]
 pub fn help_lint() -> LString {
     LString::new(
         "Lint the workspace's root package
@@ -408,6 +419,7 @@ built and then run like a script.
 }
 
 /// `Lake.helpCheckLint` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpCheckLint")]
 pub fn help_check_lint() -> LString {
     LString::new(
         "Check if there is a properly configured lint driver
@@ -425,6 +437,7 @@ package or its dependencies. It merely verifies that one is specified.
 }
 
 /// `Lake.helpPack` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpPack")]
 pub fn help_pack() -> LString {
     LString::new(
         "Pack build artifacts into an archive for distribution
@@ -441,6 +454,7 @@ Does NOT build any artifacts. It just packs the existing ones.",
 }
 
 /// `Lake.helpUnpack` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpUnpack")]
 pub fn help_unpack() -> LString {
     LString::new(
         "Unpack build artifacts from a distributed archive
@@ -455,6 +469,7 @@ the package's `buildArchive` in its Lake directory (`.lake`).",
 }
 
 /// `Lake.helpUpload` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpUpload")]
 pub fn help_upload() -> LString {
     LString::new(
         "Upload build artifacts to a GitHub release
@@ -468,6 +483,7 @@ then uploads the asset to the pre-existing GitHub release `tag` using `gh`.",
 }
 
 /// `Lake.helpClean` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpClean")]
 pub fn help_clean() -> LString {
     LString::new(
         "Remove build outputs
@@ -481,6 +497,7 @@ the workspace. Otherwise, just deletes those of the specified packages.",
 }
 
 /// `Lake.helpShake` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpShake")]
 pub fn help_shake() -> LString {
     LString::new(
         "Minimize imports in Lean source files
@@ -533,6 +550,7 @@ ANNOTATIONS:
 }
 
 /// `Lake.helpComparator` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpComparator")]
 pub fn help_comparator() -> LString {
     LString::new(
         "Judge a solution against a challenge
@@ -635,6 +653,7 @@ HARDENING:
 }
 
 /// `Lake.helpCheck` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpCheck")]
 pub fn help_check() -> LString {
     LString::new(
         "Check this project against external checker(s)
@@ -701,6 +720,7 @@ See `lake help comparator` to judge a solution against a challenge instead.",
 }
 
 /// `Lake.helpCacheCli` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpCacheCli")]
 pub fn help_cache_cli() -> LString {
     LString::new(
         "Manage the Lake cache
@@ -725,6 +745,7 @@ See `lake cache help <command>` for more information on a specific command.",
 }
 
 /// `Lake.helpCacheGet` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpCacheGet")]
 pub fn help_cache_get() -> LString {
     LString::new(
         "Download build outputs from a remote service into the Lake cache
@@ -785,6 +806,7 @@ if any download failed, Lake will exit with a nonzero status code.",
 }
 
 /// `Lake.helpCachePut` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpCachePut")]
 pub fn help_cache_put() -> LString {
     LString::new(
         "Upload build outputs from the Lake cache to a remote service
@@ -827,6 +849,7 @@ has changes.",
 }
 
 /// `Lake.helpCacheAdd` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpCacheAdd")]
 pub fn help_cache_add() -> LString {
     LString::new(
         "Add input-to-output mappings to the Lake cache
@@ -860,6 +883,7 @@ are synonymous.",
 }
 
 /// `Lake.helpCacheStage` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpCacheStage")]
 pub fn help_cache_stage() -> LString {
     LString::new(
         "Copy build outputs from the cache to a staging directory
@@ -876,6 +900,7 @@ described cannot be found in the cache.",
 }
 
 /// `Lake.helpCacheUnstage` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpCacheUnstage")]
 pub fn help_cache_unstage() -> LString {
     LString::new(
         "Cache build outputs from a staging directory
@@ -895,6 +920,7 @@ is specified.",
 }
 
 /// `Lake.helpCachePutStaged` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpCachePutStaged")]
 pub fn help_cache_put_staged() -> LString {
     LString::new(
         "Upload build outputs from a staging directory to a remote service
@@ -922,6 +948,7 @@ the outputs correspond to must be manually specified via `--rev`.",
 }
 
 /// `Lake.helpCacheClean` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpCacheClean")]
 pub fn help_cache_clean() -> LString {
     LString::new(
         "Removes ALL files from the local Lake cache
@@ -936,6 +963,7 @@ delete the default Lake cache directory for the system.",
 }
 
 /// `Lake.helpCacheServices` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpCacheServices")]
 pub fn help_cache_services() -> LString {
     LString::new(
         "Print configured remote cache services
@@ -964,6 +992,7 @@ If no `cache.defaultService` is configured, Lake will use Reservoir by default."
 }
 
 /// `Lake.helpScriptCli` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpScriptCli")]
 pub fn help_script_cli() -> LString {
     LString::new(
         "Manage Lake scripts
@@ -981,6 +1010,7 @@ See `lake script help <command>` for more information on a specific command.",
 }
 
 /// `Lake.helpScriptList` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpScriptList")]
 pub fn help_script_list() -> LString {
     LString::new(
         "List available scripts
@@ -995,6 +1025,7 @@ This command prints the list of all available scripts in the workspace.",
 }
 
 /// `Lake.helpScriptRun` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpScriptRun")]
 pub fn help_script_run() -> LString {
     LString::new(
         "Run a script
@@ -1013,6 +1044,7 @@ A bare `lake run` command will run the default script(s) of the root package
 }
 
 /// `Lake.helpScriptDoc` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpScriptDoc")]
 pub fn help_script_doc() -> LString {
     LString::new(
         "Print a script's docstring
@@ -1025,6 +1057,7 @@ Print the docstring of `script` in the workspace or the specific `package`.",
 }
 
 /// `Lake.helpServe` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpServe")]
 pub fn help_serve() -> LString {
     LString::new(
         "Start the Lean language server
@@ -1039,6 +1072,7 @@ with the package configuration's `moreServerArgs` field and `args`.
 }
 
 /// `Lake.helpEnv` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpEnv")]
 pub fn help_env() -> LString {
     LString::new(
         "Execute a command in Lake's environment
@@ -1070,6 +1104,7 @@ using the form NAME=VALUE like the POSIX `env` command.",
 }
 
 /// `Lake.helpExe` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpExe")]
 pub fn help_exe() -> LString {
     LString::new(
         "Build an executable target and run it in Lake's environment
@@ -1087,6 +1122,7 @@ the environment is set up).",
 }
 
 /// `Lake.helpSamply` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpSamply")]
 pub fn help_samply() -> LString {
     LString::new(
         "Profile an executable target with samply and demangle Lean names
@@ -1122,6 +1158,7 @@ Open the output file in Firefox Profiler at https://profiler.firefox.com/from-fi
 }
 
 /// `Lake.helpLean` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpLean")]
 pub fn help_lean() -> LString {
     LString::new(
         "Elaborate a Lean file in the context of the Lake workspace
@@ -1137,6 +1174,7 @@ the workspace's root package's additional Lean arguments and the given args
 }
 
 /// `Lake.helpTranslateConfig` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Help.0.Lake.helpTranslateConfig")]
 pub fn help_translate_config() -> LString {
     LString::new(
         "Translate a Lake configuration file into a different language
@@ -1156,6 +1194,7 @@ non-declarative configuration will be discarded.",
 }
 
 /// `Lake.helpScript cmd`.
+#[lean_obj::lean_export("Lake.helpScript", boxed)]
 pub fn help_script(cmd: &LString) -> LString {
     match cmd.as_str() {
         "list" => &HELP_SCRIPT_LIST,
@@ -1168,6 +1207,7 @@ pub fn help_script(cmd: &LString) -> LString {
 }
 
 /// `Lake.helpCache cmd`.
+#[lean_obj::lean_export("Lake.helpCache", boxed)]
 pub fn help_cache(cmd: &LString) -> LString {
     match cmd.as_str() {
         "get" => &HELP_CACHE_GET,
@@ -1185,6 +1225,7 @@ pub fn help_cache(cmd: &LString) -> LString {
 }
 
 /// `Lake.help cmd`: the command's help, else the usage.
+#[lean_obj::lean_export("Lake.help", boxed)]
 pub fn help(cmd: &LString) -> LString {
     match cmd.as_str() {
         "new" => &HELP_NEW,

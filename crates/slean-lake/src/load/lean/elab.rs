@@ -131,6 +131,11 @@ lean_obj::import! {
 /// `builtin_initialize importEnvCache : IO.Ref (Std.HashMap (Array Import) Environment) ←
 /// IO.mkRef {}` (`Lake/Load/Lean/Elab.lean`): its `initFn`, an empty map (`emptyWithCapacity 8`)
 /// in a new reference. The all-Rust binary has no compiled initializer to resolve it from.
+#[lean_obj::lean_export(
+    "_private.Lake.Load.Lean.Elab.0.Lake.initFn._@.Lake.Load.Lean.Elab.851604885._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_import_env_cache() -> Result<Obj, IoError> {
     Ok(st_mk_ref_cache(lean_containers::hash_map::raw::empty(8)))
 }
@@ -320,6 +325,7 @@ fn cache_entries() -> Vec<Obj> {
 
 /// `Lake.importModulesUsingCache imports opts trustLevel`: `importModules` (with the environment
 /// extensions loaded), or the environment a previous call imported for the same imports.
+#[lean_obj::lean_export("Lake.importModulesUsingCache", io, boxed)]
 pub fn import_modules_using_cache(
     imports: LArray<lean_types::lean::setup::Import>,
     opts: lean_types::lean::data::options::Options,
@@ -408,6 +414,7 @@ fn acquire_trace(p: &Paths, h: &Obj) -> Result<Obj, IoError> {
 }
 
 /// `Lake.importConfigFile cfg`, a `LogIO` computation.
+#[lean_obj::lean_export("Lake.importConfigFile", world, boxed)]
 pub fn import_config_file(cfg: Obj, log: Obj) -> Obj {
     // spec 031 FR85: elaborating a `lakefile.lean` needs Lean's frontend.
     crate::lake_main::ensure_frontend();
@@ -589,6 +596,7 @@ fn validate_trace(
 
 /// `Lake.processHeader header opts inputCtx` (private, `StateT MessageLog IO Environment`): see
 /// [`process_header`].
+#[lean_obj::lean_export("_private.Lake.Load.Lean.Elab.0.Lake.processHeader", io, boxed)]
 pub fn process_header_port(
     header: lean_types::init::prelude::TSyntax,
     opts: lean_types::lean::data::options::Options,
@@ -607,6 +615,7 @@ pub fn process_header_port(
 /// `Lake.elabConfigFile pkgIdx pkgName pkgDir lakeOpts leanOpts configFile` (private, `LogIO`):
 /// see [`elab_config_file`].
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Load.Lean.Elab.0.Lake.elabConfigFile", world, boxed)]
 pub fn elab_config_file_port(
     pkg_idx: Nat,
     pkg_name: lean_types::init::prelude::Name,
@@ -631,6 +640,7 @@ pub fn elab_config_file_port(
 
 /// `Lake.importConfigFileCore olean leanOpts` (private, `IO Environment`): see
 /// [`import_config_file_core`].
+#[lean_obj::lean_export("_private.Lake.Load.Lean.Elab.0.Lake.importConfigFileCore", io, boxed)]
 pub fn import_config_file_core_port(
     olean: &FilePath,
     lean_opts: lean_types::lean::data::options::Options,

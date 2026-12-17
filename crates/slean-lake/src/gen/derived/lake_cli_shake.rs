@@ -9,16 +9,23 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `_private.Lake.CLI.Shake.0.Lake.Shake.instDecidableEqBitset.decEq`.
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.instDecidableEqBitset.decEq", boxed)]
 pub fn _private_lake_cli_shake_0_lake_shake_inst_decidable_eq_bitset_dec_eq(a: &lean_obj::Obj,
         b: &lean_obj::Obj) -> bool {
     DecEq::dec_eq(<lean_types::lake::cli::shake::Bitset as lean_obj::Value>::cast_ref(a),
         <lean_types::lake::cli::shake::Bitset as lean_obj::Value>::cast_ref(b))
 }
 /// `Lake.Shake.instInhabitedBitset.default`.
+#[lean_obj::lean_export("Lake.Shake.instInhabitedBitset.default")]
 pub fn lake_shake_inst_inhabited_bitset_default() -> lean_types::lake::cli::shake::Bitset {
     <lean_types::lake::cli::shake::Bitset as Inhabited>::default_value()
 }
 /// `_private.Lake.CLI.Shake.0.Lake.Shake.instReprBitset.repr`.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Shake.0.Lake.Shake.instReprBitset.repr",
+    boxed,
+    red_arg(x0)
+)]
 pub fn _private_lake_cli_shake_0_lake_shake_inst_repr_bitset_repr(x: lean_obj::Obj,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(<lean_types::lake::cli::shake::Bitset as lean_obj::Value>::cast_ref(&x),
@@ -29,6 +36,7 @@ lean_obj::import! {
     pap fn _private_lake_cli_shake_0_lake_shake_inst_repr_bitset_closure() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Shake_0__Lake_Shake_instReprBitset_repr___boxed" / 2;
 }
 /// `_private.Lake.CLI.Shake.0.Lake.Shake.instReprBitset`: the closure over its one method.
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.instReprBitset")]
 pub fn _private_lake_cli_shake_0_lake_shake_inst_repr_bitset() -> lean_types::init::data::repr::Repr<lean_types::lake::cli::shake::Bitset> {
     <lean_types::init::data::repr::Repr<lean_types::lake::cli::shake::Bitset> as lean_types::init::data::repr::ReprApi<lean_types::lake::cli::shake::Bitset>>::mk(
         lean_obj::Value::into_obj(_private_lake_cli_shake_0_lake_shake_inst_repr_bitset_closure()))
@@ -38,6 +46,7 @@ lean_obj::import! {
     pap fn _private_lake_cli_shake_0_lake_shake_inst_repr_needs_closure() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Shake_0__Lake_Shake_instReprNeeds_repr___boxed" / 2;
 }
 /// `_private.Lake.CLI.Shake.0.Lake.Shake.instReprNeeds`: the closure over its one method.
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.instReprNeeds")]
 pub fn _private_lake_cli_shake_0_lake_shake_inst_repr_needs() -> lean_types::init::data::repr::Repr<lean_types::lake::cli::shake::Needs> {
     <lean_types::init::data::repr::Repr<lean_types::lake::cli::shake::Needs> as lean_types::init::data::repr::ReprApi<lean_types::lake::cli::shake::Needs>>::mk(
         lean_obj::Value::into_obj(_private_lake_cli_shake_0_lake_shake_inst_repr_needs_closure()))
@@ -47,6 +56,7 @@ lean_obj::import! {
     pap fn _private_lake_cli_shake_0_lake_shake_inst_beq_needs_kind_closure() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Shake_0__Lake_Shake_instBEqNeedsKind_beq___boxed" / 2;
 }
 /// `_private.Lake.CLI.Shake.0.Lake.Shake.instBEqNeedsKind`: the closure over its one method.
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.instBEqNeedsKind")]
 pub fn _private_lake_cli_shake_0_lake_shake_inst_beq_needs_kind() -> lean_types::init::prelude::BEq<lean_types::lake::cli::shake::NeedsKind> {
     <lean_types::init::prelude::BEq<lean_types::lake::cli::shake::NeedsKind> as lean_types::init::prelude::BEqApi<lean_types::lake::cli::shake::NeedsKind>>::mk(
         lean_obj::Value::into_obj(_private_lake_cli_shake_0_lake_shake_inst_beq_needs_kind_closure()))
@@ -56,6 +66,7 @@ lean_obj::import! {
     pap fn _private_lake_cli_shake_0_lake_shake_inst_hashable_needs_kind_closure() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Shake_0__Lake_Shake_instHashableNeedsKind_hash___boxed" / 1;
 }
 /// `_private.Lake.CLI.Shake.0.Lake.Shake.instHashableNeedsKind`: the closure over its one method.
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.instHashableNeedsKind")]
 pub fn _private_lake_cli_shake_0_lake_shake_inst_hashable_needs_kind() -> lean_types::init::prelude::Hashable<lean_types::lake::cli::shake::NeedsKind> {
     <lean_types::init::prelude::Hashable<lean_types::lake::cli::shake::NeedsKind> as lean_types::init::prelude::HashableApi<lean_types::lake::cli::shake::NeedsKind>>::mk(
         lean_obj::Value::into_obj(_private_lake_cli_shake_0_lake_shake_inst_hashable_needs_kind_closure()))
@@ -65,11 +76,17 @@ lean_obj::import! {
     pap fn _private_lake_cli_shake_0_lake_shake_inst_repr_needs_kind_closure() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Shake_0__Lake_Shake_instReprNeedsKind_repr___boxed" / 2;
 }
 /// `_private.Lake.CLI.Shake.0.Lake.Shake.instReprNeedsKind`: the closure over its one method.
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.instReprNeedsKind")]
 pub fn _private_lake_cli_shake_0_lake_shake_inst_repr_needs_kind() -> lean_types::init::data::repr::Repr<lean_types::lake::cli::shake::NeedsKind> {
     <lean_types::init::data::repr::Repr<lean_types::lake::cli::shake::NeedsKind> as lean_types::init::data::repr::ReprApi<lean_types::lake::cli::shake::NeedsKind>>::mk(
         lean_obj::Value::into_obj(_private_lake_cli_shake_0_lake_shake_inst_repr_needs_kind_closure()))
 }
 /// `_private.Lake.CLI.Shake.0.Lake.Shake.instDecidableEqBitset`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Shake.0.Lake.Shake.instDecidableEqBitset",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn _private_lake_cli_shake_0_lake_shake_inst_decidable_eq_bitset<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1,
         x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);

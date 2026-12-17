@@ -9,12 +9,20 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.instInhabitedLeanLibConfig`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instInhabitedLeanLibConfig",
+    types(x0 = "lean_types::init::prelude::Name")
+)]
 pub fn lake_inst_inhabited_lean_lib_config<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = call_l_lake_instinhabitedleanlibconfig_default(x_1.clone());
     x_2
 }
 /// `Lake.instInhabitedLeanLibConfig.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instInhabitedLeanLibConfig.default",
+    types(x0 = "lean_types::init::prelude::Name")
+)]
 pub fn lake_inst_inhabited_lean_lib_config_default<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDLEANLIBCONFIG_DEFAULT___CLOSED__0.get().clone();
@@ -55,6 +63,7 @@ pub fn lake_inst_inhabited_lean_lib_config_default<A1: lean_obj::Value>(x_1: A1)
     x_15
 }
 /// `Lake.instInhabitedLeanLibConfig.default._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instInhabitedLeanLibConfig.default._lam_0", boxed, types(x0 = "u8"))]
 pub fn lake_inst_inhabited_lean_lib_config_default_lam_0<A1: lean_types::BoxedScalar>(x_1: A1) -> lean_obj::Obj {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let jp_1 = |x_2: lean_obj::Obj| { let _x_3: lean_obj::Obj = lean_obj::Obj::boxed(1);
@@ -66,6 +75,11 @@ pub fn lake_inst_inhabited_lean_lib_config_default_lam_0<A1: lean_types::BoxedSc
         x_7.clone()) } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lake.instInhabitedLeanLibConfig.default.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lake.instInhabitedLeanLibConfig.default.spec_0",
+    boxed,
+    types(x0 = "usize", x1 = "usize", x2 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lake_inst_inhabited_lean_lib_config_default_spec_0<A1: lean_types::BoxedScalar,
         A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;

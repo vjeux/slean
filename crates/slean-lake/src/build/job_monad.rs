@@ -17,6 +17,7 @@ use lean_types::containers::{ListApi, OptionApi};
 use lean_types::init::prelude::InhabitedApi;
 
 /// `Lake.updateAction action`: the larger of the job's action and `action`.
+#[lean_obj::lean_export("Lake.updateAction", world, boxed)]
 pub fn update_action(
     action: u8,
     fetch: &Obj,
@@ -32,6 +33,7 @@ pub fn update_action(
 }
 
 /// `Lake.getTrace`.
+#[lean_obj::lean_export("Lake.getTrace", world, boxed)]
 pub fn get_trace(
     fetch: &Obj,
     pkg: &LOption<Obj>,
@@ -46,6 +48,7 @@ pub fn get_trace(
 }
 
 /// `Lake.setTrace trace`.
+#[lean_obj::lean_export("Lake.setTrace", world, boxed)]
 pub fn set_trace(
     trace: Obj,
     fetch: &Obj,
@@ -61,6 +64,7 @@ pub fn set_trace(
 }
 
 /// `Lake.newTrace caption`: `BuildTrace.nil caption`.
+#[lean_obj::lean_export("Lake.newTrace", world, boxed)]
 pub fn new_trace(
     caption: LString,
     fetch: &Obj,
@@ -76,6 +80,7 @@ pub fn new_trace(
 }
 
 /// `Lake.modifyTrace f`.
+#[lean_obj::lean_export("Lake.modifyTrace", world, boxed)]
 pub fn modify_trace(
     f: Obj,
     fetch: &Obj,
@@ -92,6 +97,7 @@ pub fn modify_trace(
 }
 
 /// `Lake.setTraceCaption caption`: the trace's caption replaced.
+#[lean_obj::lean_export("Lake.setTraceCaption", world, boxed)]
 pub fn set_trace_caption(
     caption: LString,
     fetch: &Obj,
@@ -108,6 +114,7 @@ pub fn set_trace_caption(
 }
 
 /// `Lake.takeTrace`: the trace, replaced by `nilTrace` (`BuildTrace.nil "<nil>"`).
+#[lean_obj::lean_export("Lake.takeTrace", world, boxed)]
 pub fn take_trace(
     fetch: &Obj,
     pkg: &LOption<Obj>,
@@ -123,6 +130,7 @@ pub fn take_trace(
 }
 
 /// `Lake.swapTrace trace`: the old trace, replaced by `trace`.
+#[lean_obj::lean_export("Lake.swapTrace", world, boxed)]
 pub fn swap_trace(
     trace: Obj,
     fetch: &Obj,
@@ -139,6 +147,7 @@ pub fn swap_trace(
 }
 
 /// `Lake.addTrace trace`: mixed into the job's trace.
+#[lean_obj::lean_export("Lake.addTrace", world, boxed)]
 pub fn add_trace(
     trace: Obj,
     fetch: &Obj,
@@ -154,6 +163,7 @@ pub fn add_trace(
 }
 
 /// `Lake.addSubTrace caption x`: `x` under a new trace, which is then mixed into the old one.
+#[lean_obj::lean_export("Lake.addSubTrace", erased = [0], world, boxed)]
 pub fn add_sub_trace(
     caption: LString,
     x: Obj,
@@ -176,6 +186,7 @@ pub fn add_sub_trace(
 }
 
 /// `Lake.Job.cancelJob`: the job marked canceled, then `failure` (at the log's end).
+#[lean_obj::lean_export("Lake.Job.cancelJob", erased = [0], world, boxed, red_arg(x6, void), red_arg_boxed)]
 pub fn cancel_job(
     fetch: &Obj,
     pkg: &LOption<Obj>,
@@ -201,6 +212,7 @@ fn with_log(s: &Obj, log: Obj) -> Obj {
 }
 
 /// `Lake.JobM.runFetchM x`: `x` run on the job's log.
+#[lean_obj::lean_export("Lake.JobM.runFetchM", erased = [0], world, boxed)]
 pub fn run_fetch_m(
     x: Obj,
     fetch: Obj,
@@ -231,6 +243,7 @@ pub fn run_fetch_m(
 
 /// `Lake.FetchM.runJobM x`: `x` run in a job state of the log (the other fields at their
 /// defaults), keeping its log.
+#[lean_obj::lean_export("Lake.FetchM.runJobM", erased = [0], world, boxed)]
 pub fn run_job_m(
     x: Obj,
     fetch: Obj,
@@ -264,6 +277,7 @@ pub fn run_job_m(
 }
 
 /// `Lake.JobM.runSpawnM x`: `x` run with the job's trace.
+#[lean_obj::lean_export("Lake.JobM.runSpawnM", erased = [0], world, boxed)]
 pub fn run_spawn_m(
     x: Obj,
     fetch: Obj,
@@ -288,6 +302,7 @@ pub fn run_spawn_m(
 }
 
 /// `Lake.JobM.ofFn f`: `f` applied to the context and state.
+#[lean_obj::lean_export("Lake.JobM.ofFn", erased = [0], world, boxed)]
 pub fn job_m_of_fn(
     f: Obj,
     fetch: Obj,
@@ -310,6 +325,7 @@ pub fn job_m_of_fn(
 }
 
 /// `Lake.JobM.toFn self`: the action applied to the context and state.
+#[lean_obj::lean_export("Lake.JobM.toFn", erased = [0], world, boxed)]
 pub fn job_m_to_fn(
     x: Obj,
     fetch: Obj,
@@ -454,6 +470,7 @@ fn zip_with_result(f: &Obj, rx: Obj, ry: Obj) -> Obj {
 }
 
 /// `Lake.Job.zipResultWith f self other prio sync`.
+#[lean_obj::lean_export("Lake.Job.zipResultWith", erased = [0, 1, 2], boxed)]
 pub fn zip_result_with(kind: Obj, f: Obj, x: Obj, y: Obj, prio: Nat, sync: bool) -> Obj {
     let f = lean_obj::Shared::new(f);
     let t = zip_tasks(
@@ -467,6 +484,7 @@ pub fn zip_result_with(kind: Obj, f: Obj, x: Obj, y: Obj, prio: Nat, sync: bool)
 }
 
 /// `Lake.Job.zipWith f self other prio sync`.
+#[lean_obj::lean_export("Lake.Job.zipWith", erased = [0, 1, 2], boxed)]
 pub fn zip_with(kind: Obj, f: Obj, x: Obj, y: Obj, prio: Nat, sync: bool) -> Obj {
     let f = lean_obj::Shared::new(f);
     let t = zip_tasks(
@@ -480,6 +498,7 @@ pub fn zip_with(kind: Obj, f: Obj, x: Obj, y: Obj, prio: Nat, sync: bool) -> Obj
 }
 
 /// `Lake.Job.add self other`: `self`'s value and trace, after both jobs.
+#[lean_obj::lean_export("Lake.Job.add", erased = [0, 1], red_arg(x2, x3))]
 pub fn add(x: Obj, y: Obj) -> Obj {
     let kind = job_field(&x, 1);
     let t = zip_tasks(take_task(x), job_field(&y, 0), 0, false, |rx, ry| {
@@ -511,6 +530,7 @@ fn mix_core(x: Obj, y: &Obj) -> Obj {
 }
 
 /// `Lake.Job.mix self other`.
+#[lean_obj::lean_export("Lake.Job.mix", erased = [0, 1], red_arg(x2, x3))]
 pub fn mix(x: Obj, y: Obj) -> Obj {
     mix_core(x, &y)
 }
@@ -531,6 +551,7 @@ fn trace_root(a: Obj, caption: LString) -> Obj {
 }
 
 /// `Lake.Job.mixList jobs traceCaption`: `jobs.foldr (·.mix ·) (traceRoot () traceCaption)`.
+#[lean_obj::lean_export("Lake.Job.mixList", erased = [0], red_arg(x1, x2))]
 pub fn mix_list(jobs: lean_types::List<Obj>, caption: LString) -> Obj {
     let all: Vec<Obj> = jobs.iter().cloned().collect();
     all.iter()
@@ -589,6 +610,7 @@ pub(crate) fn zip_fold(
 }
 
 /// `Lake.Job.mixArray jobs traceCaption`: `jobs.foldl (·.mix ·) (traceRoot () traceCaption)`.
+#[lean_obj::lean_export("Lake.Job.mixArray", erased = [0], boxed, red_arg(x1 borrowed, x2), red_arg_boxed)]
 pub fn mix_array(jobs: &LArray<Obj>, caption: LString) -> Obj {
     let init = trace_root(Obj::boxed(0), caption);
     if jobs.is_empty() {
@@ -620,6 +642,7 @@ fn collect_step(x: Obj, y: &Obj, g: fn(Obj, Obj) -> Obj) -> Obj {
 
 /// `Lake.Job.collectList jobs traceCaption`: `jobs.foldr (zipWith (sync := true) List.cons)
 /// (traceRoot [] traceCaption)`.
+#[lean_obj::lean_export("Lake.Job.collectList", erased = [0], red_arg(x1, x2))]
 pub fn collect_list(jobs: lean_types::List<Obj>, caption: LString) -> Obj {
     let all: Vec<Obj> = jobs.iter().cloned().collect();
     all.iter()
@@ -631,6 +654,7 @@ pub fn collect_list(jobs: lean_types::List<Obj>, caption: LString) -> Obj {
 
 /// `Lake.Job.collectArray jobs traceCaption`: `jobs.foldl (zipWith (sync := true) Array.push)
 /// (traceRoot (Array.mkEmpty jobs.size) traceCaption)`.
+#[lean_obj::lean_export("Lake.Job.collectArray", erased = [0], boxed, red_arg(x1 borrowed, x2), red_arg_boxed)]
 pub fn collect_array(jobs: &LArray<Obj>, caption: LString) -> Obj {
     let init = trace_root(LArray::<Obj>::new().into_obj(), caption);
     let jobs: Vec<Obj> = jobs.iter().cloned().collect();
@@ -640,6 +664,7 @@ pub fn collect_array(jobs: &LArray<Obj>, caption: LString) -> Obj {
 }
 
 /// `Lake.Job.wait self`: the job's result, once its task has finished.
+#[lean_obj::lean_export("Lake.Job.wait", erased = [0], world, boxed)]
 pub fn wait(j: Obj) -> Obj {
     let task = lean_types::Task::<Obj>::from_obj(job_field(&j, 0));
     lean_types::externs::init::system::io::io_wait(task)
@@ -785,6 +810,7 @@ fn job_with(task: Obj, kind: Obj, caption: Obj) -> Obj {
 
 /// `Lake.Job.sync act caption`: `act` run now, in a new job state.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Job.sync", erased = [0], world, boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn sync(
     kind: Obj,
     act: Obj,
@@ -804,6 +830,7 @@ pub fn sync(
 
 /// `Lake.Job.async act prio caption`: `act` run as a task of the priority, in a new job state.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Job.async", erased = [0], world, boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn job_async(
     kind: Obj,
     act: Obj,
@@ -828,6 +855,7 @@ pub fn job_async(
 
 /// `_private.Lake.Build.Job.Monad.0.Lake.Job.canceledResult s`: an error at the log's end, with
 /// the `canceled after earlier build failure` trace entry and the canceled flag.
+#[lean_obj::lean_export("_private.Lake.Build.Job.Monad.0.Lake.Job.canceledResult", erased = [0], red_arg(x1))]
 pub fn canceled_result(s: Obj) -> Obj {
     let pos = s.ctor().expect("a JobState").field(0).clone();
     let pos = Nat::from_u64(LArray::<Obj>::cast_ref(&pos).len() as u64).into_obj();
@@ -860,6 +888,7 @@ fn mixed_state(trace: &Obj, s: Obj) -> Obj {
 /// `Lake.Job.mapM self f prio sync`: `f` on the job's value, in a task once it has finished
 /// (an error passes through; a set cancellation token cancels the continuation).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Job.mapM", erased = [0, 1], world, boxed, red_arg(x2, x3, x4, x5, x6, x7, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn map_m(
     kind: Obj,
     j: Obj,
@@ -897,6 +926,7 @@ pub fn map_m(
 /// `Lake.Job.bindM self f prio sync`: the job `f` makes of the job's value, its result merged
 /// into the first job's state (its error position offset by the first log's size).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Job.bindM", erased = [0, 1], world, boxed, red_arg(x2, x3, x4, x5, x6, x7, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn bind_m(
     kind: Obj,
     j: Obj,
@@ -953,6 +983,7 @@ pub fn bind_m(
 
 /// `Lake.Job.await self`: the job's log replayed into the current one, then its value (or its
 /// error position thrown).
+#[lean_obj::lean_export("Lake.Job.await", erased = [0], world, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn job_await(j: Obj, log: Obj) -> Obj {
     let r = wait(j);
     let (tag, a, s) = result_parts(&r);
@@ -971,6 +1002,7 @@ pub fn job_await(j: Obj, log: Obj) -> Obj {
 
 /// `Lake.Job.waitUnlessCanceled? self`: the job's value, `none` if it failed, or (if it was
 /// canceled) the current job canceled too.
+#[lean_obj::lean_export("Lake.Job.waitUnlessCanceled?", erased = [0], world, boxed, red_arg(x1, x7, void), red_arg_boxed)]
 pub fn wait_unless_canceled_q(
     j: Obj,
     fetch: &Obj,
@@ -1035,6 +1067,7 @@ fn input_file_action(path: lean_types::init::system::file_path::FilePath, text: 
 
 /// `Lake.inputFile path text`: `inputTextFile` or `inputBinFile`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.inputFile", world, boxed)]
 pub fn input_file(
     path: lean_types::init::system::file_path::FilePath,
     text: bool,
@@ -1060,6 +1093,7 @@ pub fn input_file(
 }
 
 /// `Lake.inputBinFile path`: a job of the binary file's trace (byte-identical content).
+#[lean_obj::lean_export("Lake.inputBinFile", world, boxed, red_arg(x0, x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn input_bin_file(
     path: lean_types::init::system::file_path::FilePath,
     fetch: Obj,
@@ -1073,6 +1107,7 @@ pub fn input_bin_file(
 }
 
 /// `Lake.inputTextFile path`: a job of the text file's trace (line endings normalized).
+#[lean_obj::lean_export("Lake.inputTextFile", world, boxed, red_arg(x0, x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn input_text_file(
     path: lean_types::init::system::file_path::FilePath,
     fetch: Obj,
@@ -1089,6 +1124,7 @@ pub fn input_text_file(
 /// recursively, without directories, kept by `filter`, sorted by path), then the collection of
 /// their input file jobs (caption: the directory).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.inputDir", world, boxed)]
 pub fn input_dir(
     path: lean_types::init::system::file_path::FilePath,
     text: bool,
@@ -1191,6 +1227,7 @@ fn dynlib_name(lib: &Obj) -> &LString {
 
 /// `_private.Lake.Build.Common.0.Lake.mkLinkObjArgs objs libs`: the objects, then `-L<dir>`
 /// (when the library has a directory) and `-l<name>` of each library.
+#[lean_obj::lean_export("_private.Lake.Build.Common.0.Lake.mkLinkObjArgs", boxed)]
 pub fn mk_link_obj_args(
     objs: &LArray<lean_types::init::system::file_path::FilePath>,
     libs: &LArray<Obj>,
@@ -1259,6 +1296,7 @@ fn mk_link_order_in(
 
 /// `Lake.mkLinkOrder libs`: the libraries before their dependencies (by name); a dependency
 /// cycle is an error.
+#[lean_obj::lean_export("Lake.mkLinkOrder", world, boxed, red_arg(x0 borrowed, x6, void), red_arg_boxed)]
 pub fn mk_link_order(
     libs: &LArray<Obj>,
     fetch: &Obj,
@@ -1291,6 +1329,7 @@ pub(crate) fn mk_link_args_in(
 /// `Lake.mkLinkArgs objs libs linkDeps`: the objects' link arguments, with the libraries (in link
 /// order) only when `linkDeps`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.mkLinkArgs", world, boxed)]
 pub fn mk_link_args(
     objs: &LArray<lean_types::init::system::file_path::FilePath>,
     libs: &LArray<Obj>,
@@ -1312,6 +1351,7 @@ pub fn mk_link_args(
 /// flags. The Lean installation is the workspace's (`BuildContext.toContext`, field 1; its
 /// `lakeEnv`, field 0; its `lean`, field 1).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Common.0.Lake.mkLeanLinkArgs", world, boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3, x4, x9 borrowed, x10, void), red_arg_boxed)]
 pub fn mk_lean_link_args(
     objs: &LArray<lean_types::init::system::file_path::FilePath>,
     libs: &LArray<Obj>,
@@ -1360,6 +1400,7 @@ fn job_with_task(this: &Obj, task: Obj, kind: Obj) -> Obj {
 }
 
 /// `Lake.Job.mapResult f self prio sync`: the job with its task mapped by `f` and the kind.
+#[lean_obj::lean_export("Lake.Job.mapResult", erased = [0, 1], boxed)]
 pub fn job_map_result(kind: Obj, f: Obj, this: Obj, prio: Nat, sync: bool) -> Obj {
     let task = this.ctor().expect("a Job").field(0).clone();
     let t = task_map_core(f, task, prio_u32(&prio), u8::from(sync), 0);
@@ -1368,6 +1409,7 @@ pub fn job_map_result(kind: Obj, f: Obj, this: Obj, prio: Nat, sync: bool) -> Ob
 
 /// `Lake.Job.mapOk f self prio sync`: `f` on a successful result's value and state; errors
 /// kept.
+#[lean_obj::lean_export("Lake.Job.mapOk", erased = [0, 1], boxed)]
 pub fn job_map_ok(kind: Obj, f: Obj, this: Obj, prio: Nat, sync: bool) -> Obj {
     let fs = lean_obj::Shared::new(f);
     let g = Closure::from_fn(1, move |args| {
@@ -1383,6 +1425,7 @@ pub fn job_map_ok(kind: Obj, f: Obj, this: Obj, prio: Nat, sync: bool) -> Obj {
 }
 
 /// `Lake.Job.map f self prio sync`: `f` on a successful result's value.
+#[lean_obj::lean_export("Lake.Job.map", erased = [0, 1], boxed)]
 pub fn job_map(kind: Obj, f: Obj, this: Obj, prio: Nat, sync: bool) -> Obj {
     let fs = lean_obj::Shared::new(f);
     let g = Closure::from_fn(1, move |args| {
@@ -1399,6 +1442,7 @@ pub fn job_map(kind: Obj, f: Obj, this: Obj, prio: Nat, sync: bool) -> Obj {
 }
 
 /// `Lake.Job.pure a log caption`: a finished job of `a` with the log.
+#[lean_obj::lean_export("Lake.Job.pure", erased = [0])]
 pub fn job_pure(kind: Obj, a: Obj, log: Obj, caption: LString) -> Obj {
     let st = crate::build::job_basic::job_state(
         log,
@@ -1414,6 +1458,7 @@ pub fn job_pure(kind: Obj, a: Obj, log: Obj, caption: LString) -> Obj {
 
 /// `Lake.Job.traceRoot a caption`: a finished job of `a` whose trace is `caption`'s nil trace
 /// (anonymous, uncaptioned).
+#[lean_obj::lean_export("Lake.Job.traceRoot", erased = [0])]
 pub fn job_trace_root(a: Obj, caption: LString) -> Obj {
     let st = crate::build::job_basic::job_state(
         LArray::<Obj>::new().into_obj(),
@@ -1432,6 +1477,8 @@ pub fn job_trace_root(a: Obj, caption: LString) -> Obj {
 }
 
 /// `Lake.Job.wait? self`: the job's value once finished, if it succeeded.
+#[lean_obj::lean_export("Lake.Job.wait?._redArg", world, boxed)]
+#[lean_obj::lean_export("Lake.Job.wait?", erased = [0], world, boxed)]
 pub fn job_wait_q(this: Obj) -> Obj {
     let r = wait(this);
     let c = r.ctor().expect("a JobResult");
@@ -1444,6 +1491,19 @@ pub fn job_wait_q(this: Obj) -> Obj {
 
 /// `Lake.SpawnM.ofFn f`: `f` over the readers and the trace.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "Lake.SpawnM.ofFn._redArg",
+    world,
+    boxed,
+    types(
+        x2 = "&lean_obj::Obj",
+        x3 = "&lean_obj::Obj",
+        x4 = "&lean_obj::Obj",
+        x5 = "&lean_obj::Obj",
+        x6 = "&lean_obj::Obj"
+    )
+)]
+#[lean_obj::lean_export("Lake.SpawnM.ofFn", erased = [0], world, boxed, types(x3 = "&lean_types::Option<lean_obj::Obj>", x4 = "&lean_obj::Obj", x5 = "&lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>", x6 = "&lean_obj::Obj", x7 = "&lean_obj::Obj"))]
 pub fn spawn_m_of_fn(
     f: Obj,
     fetch: Obj,
@@ -1466,6 +1526,19 @@ pub fn spawn_m_of_fn(
 
 /// `Lake.SpawnM.toFn self`: the action over the readers and the trace.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "Lake.SpawnM.toFn._redArg",
+    world,
+    boxed,
+    types(
+        x2 = "lean_obj::Obj",
+        x3 = "lean_obj::Obj",
+        x4 = "lean_obj::Obj",
+        x5 = "lean_obj::Obj",
+        x6 = "lean_obj::Obj"
+    )
+)]
+#[lean_obj::lean_export("Lake.SpawnM.toFn", erased = [0], world, boxed, types(x3 = "lean_types::Option<lean_obj::Obj>", x4 = "lean_obj::Obj", x5 = "lean_obj::Obj", x6 = "lean_obj::Obj", x7 = "lean_obj::Obj"))]
 pub fn spawn_m_to_fn(
     x: Obj,
     fetch: Obj,
@@ -1488,6 +1561,11 @@ pub fn spawn_m_to_fn(
 
 /// `Lake.Job.bindTask f self` in a monad (`[toApplicative, toBind]`): `f` on the job's task,
 /// then the job with the new task and the kind, through `bind` and `pure`.
+#[lean_obj::lean_export(
+    "Lake.Job.bindTask._redArg",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
+#[lean_obj::lean_export("Lake.Job.bindTask", erased = [0, 1, 2], types(x3 = "lean_types::init::prelude::Monad<lean_obj::Obj>", x4 = "lean_obj::Obj"))]
 pub fn job_bind_task(monad: impl Value, kind: impl Value, f: Obj, this: Obj) -> Obj {
     let m = monad.as_obj().ctor().expect("a Monad");
     let bind = m.field(1).clone();
@@ -1509,6 +1587,7 @@ pub fn job_bind_task(monad: impl Value, kind: impl Value, f: Obj, this: Obj) -> 
 
 /// `Lake.Job.collectVector jobs traceCaption`: a job of the jobs' values, folded from a root
 /// job of placeholders, each value set in place by a synchronous `zipWith`.
+#[lean_obj::lean_export("Lake.Job.collectVector", erased = [1, 2], red_arg(x0, x3, x4), types(x3 = "lean_types::init::data::vector::basic::Vector<lean_obj::Obj>"))]
 pub fn job_collect_vector(n: Nat, jobs: impl Value, caption: LString) -> Obj {
     let n = n.to_u64().unwrap_or(0) as usize;
     let placeholders = LArray::from_vec(vec![Obj::boxed(0); n]).into_obj();

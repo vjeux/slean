@@ -32,12 +32,14 @@ fn lstr(s: String) -> LString {
 }
 
 /// `Lake.defaultExeRoot`: `` `Main ``.
+#[lean_obj::lean_export("Lake.defaultExeRoot")]
 pub fn default_exe_root() -> Name {
     use lean_types::init::prelude::NameApi;
     Name::str(Name::anonymous(), LString::new("Main"))
 }
 
 /// `Lake.gitignoreContents` (private): the Lake directory, ignored.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.gitignoreContents")]
 pub fn gitignore_contents() -> LString {
     use lean_types::init::system::file_path::FilePathApi;
     let dir = crate::config::defaults::default_lake_dir();
@@ -45,11 +47,13 @@ pub fn gitignore_contents() -> LString {
 }
 
 /// `Lake.basicFileContents` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.basicFileContents")]
 pub fn basic_file_contents() -> LString {
     LString::new("def hello := \"world\"\n")
 }
 
 /// `Lake.mainFileName` (private): `<defaultExeRoot>.lean`.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.mainFileName")]
 pub fn main_file_name() -> lean_types::init::system::file_path::FilePath {
     use lean_types::init::system::file_path::{FilePath, FilePathApi};
     FilePath::mk(lstr(format!(
@@ -59,6 +63,7 @@ pub fn main_file_name() -> lean_types::init::system::file_path::FilePath {
 }
 
 /// `Lake.exeFileContents` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.exeFileContents")]
 pub fn exe_file_contents() -> LString {
     LString::new("def main : IO Unit :=\n  IO.println s!\"Hello, world!\"\n")
 }
@@ -72,16 +77,19 @@ fn lib_root_file(lib_name: &str, lib_root: &str) -> String {
 }
 
 /// `Lake.libRootFileContents libName libRoot`.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.libRootFileContents", boxed)]
 pub fn lib_root_file_contents(lib_name: &LString, lib_root: Name) -> LString {
     lstr(lib_root_file(lib_name.as_str(), &name_str(&lib_root, true)))
 }
 
 /// `Lake.mathLibRootFileContents libRoot`.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.mathLibRootFileContents")]
 pub fn math_lib_root_file_contents(lib_root: Name) -> LString {
     lstr(format!("import {}.Basic\n", name_str(&lib_root, true)))
 }
 
 /// `Lake.mainFileContents libRoot`.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.mainFileContents")]
 pub fn main_file_contents(lib_root: Name) -> LString {
     lstr(format!(
         "import {}\n\ndef main : IO Unit :=\n  IO.println s!\"Hello, {{hello}}!\"\n",
@@ -194,36 +202,43 @@ fn math_toml(pkg: &str, lib_root: &str, rev: &str) -> String {
 }
 
 /// `Lake.stdLeanConfigFileContents pkgName libRoot exeName`.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.stdLeanConfigFileContents", boxed)]
 pub fn std_lean_config_file_contents(pkg: LString, lib_root: &LString, exe: LString) -> LString {
     lstr(std_lean(pkg.as_str(), lib_root.as_str(), exe.as_str()))
 }
 
 /// `Lake.stdTomlConfigFileContents pkgName libRoot exeName`.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.stdTomlConfigFileContents")]
 pub fn std_toml_config_file_contents(pkg: LString, lib_root: LString, exe: LString) -> LString {
     lstr(std_toml(pkg.as_str(), lib_root.as_str(), exe.as_str()))
 }
 
 /// `Lake.exeLeanConfigFileContents pkgName exeName`.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.exeLeanConfigFileContents")]
 pub fn exe_lean_config_file_contents(pkg: LString, exe: LString) -> LString {
     lstr(exe_lean(pkg.as_str(), exe.as_str()))
 }
 
 /// `Lake.exeTomlConfigFileContents pkgName exeName`.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.exeTomlConfigFileContents")]
 pub fn exe_toml_config_file_contents(pkg: LString, exe: LString) -> LString {
     lstr(exe_toml(pkg.as_str(), exe.as_str()))
 }
 
 /// `Lake.libLeanConfigFileContents pkgName libRoot`.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.libLeanConfigFileContents", boxed)]
 pub fn lib_lean_config_file_contents(pkg: LString, lib_root: &LString) -> LString {
     lstr(lib_lean(pkg.as_str(), lib_root.as_str()))
 }
 
 /// `Lake.libTomlConfigFileContents pkgName libRoot`.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.libTomlConfigFileContents")]
 pub fn lib_toml_config_file_contents(pkg: LString, lib_root: LString) -> LString {
     lstr(lib_toml(pkg.as_str(), lib_root.as_str()))
 }
 
 /// `Lake.mathLaxLeanConfigFileContents pkgName libRoot rev`.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.mathLaxLeanConfigFileContents", boxed)]
 pub fn math_lax_lean_config_file_contents(
     pkg: LString,
     lib_root: &LString,
@@ -233,6 +248,7 @@ pub fn math_lax_lean_config_file_contents(
 }
 
 /// `Lake.mathLaxTomlConfigFileContents pkgName libRoot rev`.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.mathLaxTomlConfigFileContents")]
 pub fn math_lax_toml_config_file_contents(
     pkg: LString,
     lib_root: LString,
@@ -242,21 +258,25 @@ pub fn math_lax_toml_config_file_contents(
 }
 
 /// `Lake.mathLeanConfigFileContents pkgName libRoot rev`.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.mathLeanConfigFileContents", boxed)]
 pub fn math_lean_config_file_contents(pkg: LString, lib_root: &LString, rev: LString) -> LString {
     lstr(math_lean(pkg.as_str(), lib_root.as_str(), rev.as_str()))
 }
 
 /// `Lake.mathTomlConfigFileContents pkgName libRoot rev`.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.mathTomlConfigFileContents")]
 pub fn math_toml_config_file_contents(pkg: LString, lib_root: LString, rev: LString) -> LString {
     lstr(math_toml(pkg.as_str(), lib_root.as_str(), rev.as_str()))
 }
 
 /// `Lake.readmeFileContents pkgName`.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.readmeFileContents", boxed)]
 pub fn readme_file_contents(pkg: &LString) -> LString {
     lstr(format!("# {}", pkg.as_str()))
 }
 
 /// `Lake.mathReadmeFileContents pkgName`.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.mathReadmeFileContents", boxed)]
 pub fn math_readme_file_contents(pkg: &LString) -> LString {
     lstr(format!(
         "# {}\n\n## GitHub configuration\n\n\
@@ -272,6 +292,7 @@ pub fn math_readme_file_contents(pkg: &LString) -> LString {
 }
 
 /// `Lake.leanActionWorkflowContents` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.leanActionWorkflowContents")]
 pub fn lean_action_workflow_contents() -> LString {
     LString::new(
         "name: Lean Action CI
@@ -293,6 +314,7 @@ jobs:
 }
 
 /// `Lake.mathBuildActionWorkflowContents` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.mathBuildActionWorkflowContents")]
 pub fn math_build_action_workflow_contents() -> LString {
     LString::new(
         "name: Lean Action CI
@@ -321,6 +343,7 @@ jobs:
 }
 
 /// `Lake.mathUpdateActionWorkflowContents` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.mathUpdateActionWorkflowContents")]
 pub fn math_update_action_workflow_contents() -> LString {
     LString::new("name: Update Dependencies
 
@@ -367,6 +390,7 @@ jobs:
 }
 
 /// `Lake.createReleaseActionWorkflowContents` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.createReleaseActionWorkflowContents")]
 pub fn create_release_action_workflow_contents() -> LString {
     LString::new(
         "name: Create Release
@@ -396,6 +420,7 @@ jobs:
 }
 
 /// `Lake.InitTemplate.ofString?`.
+#[lean_obj::lean_export("Lake.InitTemplate.ofString?", boxed)]
 pub fn init_template_of_string_q(s: &LString) -> LOption<Obj> {
     let t = match s.as_str() {
         "std" => 0,
@@ -413,6 +438,7 @@ fn escape_ident(id: &str) -> String {
 }
 
 /// `Lake.escapeIdent id`: the identifier between `«` and `»`.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.escapeIdent", boxed)]
 pub fn escape_ident_port(id: &LString) -> LString {
     lstr(escape_ident(id.as_str()))
 }
@@ -445,6 +471,7 @@ fn escape_name(n: &Name) -> String {
 }
 
 /// `Lake.escapeName!`: each component of a string name escaped, dot-separated.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.escapeName!", boxed)]
 pub fn escape_name_port(n: &Name) -> LString {
     lstr(escape_name(n))
 }
@@ -454,11 +481,13 @@ fn dotless(n: &Name) -> String {
 }
 
 /// `Lake.dotlessName name`: the unescaped name with `-` for its dots.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.dotlessName")]
 pub fn dotless_name(n: Name) -> LString {
     lstr(dotless(&n))
 }
 
 /// `Lake.InitTemplate.configFileContents tmp lang pkgName root leanVer?`.
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.InitTemplate.configFileContents", boxed)]
 pub fn config_file_contents(
     tmp: u8,
     lang: u8,
@@ -823,6 +852,7 @@ mod initialize {
     /// `Lake.init name tmp lang env cwd offline`: a new package in `cwd` (named after it for
     /// `.`).
     /// `validatePkgName pkgName` (private), as an entry (`LogIO`).
+    #[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.validatePkgName", world, boxed)]
     pub fn validate_pkg_name_port(name: LString, log: Obj) -> Obj {
         let mut log = Log::of(log);
         let r = validate_pkg_name(&mut log, name.as_str()).map(|()| Obj::boxed(0));
@@ -830,6 +860,7 @@ mod initialize {
     }
 
     /// `createLeanActionWorkflow dir tmp` (private), as an entry (`LogIO`).
+    #[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.createLeanActionWorkflow", world, boxed)]
     pub fn create_lean_action_workflow_port(dir: FilePath, tmp: u8, log: Obj) -> Obj {
         let mut log = Log::of(log);
         let dir = path_str(dir.as_obj());
@@ -839,6 +870,7 @@ mod initialize {
 
     /// `initPkg dir name tmp lang env offline` (private), as an entry (`LoggerIO`).
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.initPkg", io, boxed, types(ret = "()"))]
     pub fn init_pkg_port(
         dir: FilePath,
         name: lean_types::init::prelude::Name,
@@ -855,6 +887,7 @@ mod initialize {
             .map_err(|()| Obj::boxed(0))
     }
 
+    #[lean_obj::lean_export("Lake.init", io, boxed, types(ret = "()"))]
     pub fn init(
         name: LString,
         tmp: u8,
@@ -900,6 +933,7 @@ mod initialize {
     }
 
     /// `Lake.new name tmp lang env cwd offline`: a new package in `cwd/<name without dots>`.
+    #[lean_obj::lean_export("Lake.new", io, boxed, types(ret = "()"))]
     pub fn new(
         name: LString,
         tmp: u8,
@@ -937,14 +971,15 @@ pub use initialize::{
 pub mod lean_consts {
     use lean_obj::cst::boxed;
     /// `Lake.instInhabitedInitTemplate`
+    #[lean_obj::lean_export("Lake.instInhabitedInitTemplate")]
     pub fn c_l_lake_instinhabitedinittemplate() -> u8 {
         0u8
     }
-    lean_obj::lean_const! { pub c_l_wellfounded_opaquefix_u2083_at_00string_slice_contains_at_00_private_lake_cli_init_0_lake_validatepkgname_spec_2_spec_2_redarg_closed_0_boxed_const_1 "WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_0._boxed_const_1")] pub c_l_wellfounded_opaquefix_u2083_at_00string_slice_contains_at_00_private_lake_cli_init_0_lake_validatepkgname_spec_2_spec_2_redarg_closed_0_boxed_const_1 "WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_0._boxed_const_1" = {
         let x_1 = 92u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_wellfounded_opaquefix_u2083_at_00string_slice_contains_at_00_private_lake_cli_init_0_lake_validatepkgname_spec_2_spec_2_redarg_closed_1_boxed_const_1 "WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_1._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_1._boxed_const_1")] pub c_l_wellfounded_opaquefix_u2083_at_00string_slice_contains_at_00_private_lake_cli_init_0_lake_validatepkgname_spec_2_spec_2_redarg_closed_1_boxed_const_1 "WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_1._boxed_const_1" = {
         let x_1 = 47u32;
         boxed(x_1 as usize)
     } }

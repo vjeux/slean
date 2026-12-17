@@ -10,7 +10,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
     }
-    lean_obj::lean_const! { pub c_l_lake_hydrateopaquetypecmd "Lake.hydrateOpaqueTypeCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.hydrateOpaqueTypeCmd")] pub c_l_lake_hydrateopaquetypecmd "Lake.hydrateOpaqueTypeCmd" = {
         let v176_x_1 = c_l_lake_nonemptytypecmd_closed_21();
         let v176_x_2 = c_l_lake_nonemptytypecmd_closed_24();
         let v177_x_1 = ctor(1, [v176_x_2.clone(), v176_x_1.clone()], 0).finish();
@@ -33,7 +33,7 @@ pub mod lean_consts {
         let v178_x_3 = f_l_lean_name_mkstr2(v170_x_2.clone(), v170_x_1.clone());
         ctor(3, [v178_x_3.clone(), v178_x_2.clone(), v178_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lake_nonemptytypecmd "Lake.nonemptyTypeCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.nonemptyTypeCmd")] pub c_l_lake_nonemptytypecmd "Lake.nonemptyTypeCmd" = {
         let v334_x_1 = s("binder");
         let v334_x_2 = c_l_lake_nonemptytypecmd_closed_0();
         let v335_x_1 = f_l_lean_name_mkstr2(v334_x_2.clone(), v334_x_1.clone());

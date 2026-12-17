@@ -13,11 +13,17 @@ lean_obj::import! {
     pap fn lake_inst_repr_glob_closure() -> lean_obj::closure::Closure = "l_Lake_instReprGlob_repr___boxed" / 2;
 }
 /// `Lake.instReprGlob`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instReprGlob")]
 pub fn lake_inst_repr_glob() -> lean_types::init::data::repr::Repr<lean_types::lake::config::glob::Glob> {
     <lean_types::init::data::repr::Repr<lean_types::lake::config::glob::Glob> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::glob::Glob>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_glob_closure()))
 }
 /// `Lake.instDecidableEqGlob`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instDecidableEqGlob",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn lake_inst_decidable_eq_glob<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);

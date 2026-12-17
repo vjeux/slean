@@ -14,6 +14,7 @@ lean_obj::import! {
 
 /// `Target.repr x prec`: `Repr.addAppParen (.group (.nest indent ("Lake.Target.mk" ++ .line ++
 /// reprArg x.key))) prec`, `indent` 1 at `max_prec` and above, else 2.
+#[lean_obj::lean_export("Lake.Target.repr", erased = [0], boxed)]
 pub fn target_repr(x: Obj, prec: &Nat) -> Format {
     let max_prec = Nat::small(1024);
     let indent = if *prec >= max_prec { 1 } else { 2 };
@@ -29,6 +30,7 @@ pub fn target_repr(x: Obj, prec: &Nat) -> Format {
 }
 
 /// `Lake.Target.repr._redArg` (raw objects): `Target.repr`.
+#[lean_obj::lean_export("Lake.Target.repr._redArg", boxed)]
 pub fn target_repr_red_arg(x: Obj, prec: &Obj) -> Obj {
     use lean_obj::Value as _;
     target_repr(x, Nat::cast_ref(prec)).into_obj()

@@ -84,6 +84,7 @@ fn mk_str_lit(s: LString, info: lean_types::init::prelude::SourceInfo) -> Syntax
     decl = "_private.Lake.DSL.Config.0.Lake.DSL.elabNameConst",
     lean_src = "Lake/DSL/Config.lean:18"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Config.0.Lake.DSL.elabNameConst", boxed)]
 pub fn elab_name_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<Expr> {
     let expected = expected.into_obj();
     let env = term_env(m);
@@ -113,6 +114,7 @@ pub fn elab_name_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R
     decl = "_private.Lake.DSL.Config.0.Lake.DSL.elabDirConst",
     lean_src = "Lake/DSL/Config.lean:36"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Config.0.Lake.DSL.elabDirConst", boxed)]
 pub fn elab_dir_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<Expr> {
     let expected = expected.into_obj();
     let env = term_env(m);
@@ -191,6 +193,7 @@ pub(crate) fn quote_name(n: Name) -> Syntax {
     decl = "_private.Lake.DSL.Config.0.Lake.DSL.elabGetConfig",
     lean_src = "Lake/DSL/Config.lean:53"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Config.0.Lake.DSL.elabGetConfig", boxed)]
 pub fn elab_get_config(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<Expr> {
     let expected = expected.into_obj();
     try_postpone_if_none_or_mvar(m, expected.clone())?;
@@ -292,12 +295,14 @@ fn with_macro_expansion(
 }
 
 /// `Lake.DSL.dummyDir`: the `opaque`'s default (`__dir__` outside a Lakefile elaboration).
+#[lean_obj::lean_export("Lake.DSL.dummyDir")]
 pub fn dummy_dir() -> lean_types::init::system::file_path::FilePath {
     use lean_types::init::system::file_path::FilePathApi;
     lean_types::init::system::file_path::FilePath::mk(LString::new(""))
 }
 
 /// `Lake.DSL.dummyGetConfig? key`: the `opaque`'s default, `none`.
+#[lean_obj::lean_export("Lake.DSL.dummyGetConfig?", boxed, red_arg(void), red_arg_boxed)]
 pub fn dummy_get_config_q(_key: &Name) -> Opt<LString> {
     use lean_types::OptionApi as _;
     Opt::none()

@@ -87,6 +87,7 @@ fn quick_cmp(k: &Obj, k2: &Obj) -> Ordering {
 }
 
 /// `Lake.BuildKey.quickCmp`.
+#[lean_obj::lean_export("Lake.BuildKey.quickCmp", boxed, ret_repr = u8)]
 pub fn quick_cmp_port(k: &Obj, k2: &Obj) -> LeanOrdering {
     match quick_cmp(k, k2) {
         Ordering::Less => LeanOrdering::Lt,
@@ -113,31 +114,37 @@ pub fn hash_port(k: &Obj) -> u64 {
 }
 
 /// `Lake.BuildKey.customTarget p t := .packageTarget p t`.
+#[lean_obj::lean_export("Lake.BuildKey.customTarget")]
 pub fn custom_target(p: Name, t: Name) -> Obj {
     key(3, [p.into_obj(), t.into_obj()])
 }
 
 /// `Lake.BuildKey.moduleFacet m f := .facet (.module m) f`.
+#[lean_obj::lean_export("Lake.BuildKey.moduleFacet")]
 pub fn module_facet(m: Name, f: Name) -> Obj {
     key(4, [key(0, [m.into_obj()]), f.into_obj()])
 }
 
 /// `Lake.BuildKey.packageFacet p f := .facet (.package p) f`.
+#[lean_obj::lean_export("Lake.BuildKey.packageFacet")]
 pub fn package_facet(p: Name, f: Name) -> Obj {
     key(4, [key(1, [p.into_obj()]), f.into_obj()])
 }
 
 /// `Lake.BuildKey.packageModuleFacet p m f := .facet (.packageModule p m) f`.
+#[lean_obj::lean_export("Lake.BuildKey.packageModuleFacet")]
 pub fn package_module_facet(p: Name, m: Name, f: Name) -> Obj {
     key(4, [key(2, [p.into_obj(), m.into_obj()]), f.into_obj()])
 }
 
 /// `Lake.BuildKey.targetFacet p t f := .facet (.packageTarget p t) f`.
+#[lean_obj::lean_export("Lake.BuildKey.targetFacet")]
 pub fn target_facet(p: Name, t: Name, f: Name) -> Obj {
     key(4, [key(3, [p.into_obj(), t.into_obj()]), f.into_obj()])
 }
 
 /// `Lake.PartialBuildKey.mk key := key`.
+#[lean_obj::lean_export("Lake.PartialBuildKey.mk", boxed)]
 pub fn partial_mk(k: &Obj) -> Obj {
     k.clone()
 }
@@ -191,11 +198,13 @@ fn key_string(k: &Obj, simple: bool) -> String {
 
 /// `Lake.BuildKey.toString`: `+m`, `@p`, `p/+m`, `p/t`, `target:facet` (package names without
 /// their last component, facets without their first).
+#[lean_obj::lean_export("Lake.BuildKey.toString")]
 pub fn to_string_port(k: Obj) -> LString {
     LString::new(&key_string(&k, false))
 }
 
 /// `Lake.BuildKey.toSimpleString`: as `toString`, without the `+` and `@` markers.
+#[lean_obj::lean_export("Lake.BuildKey.toSimpleString")]
 pub fn to_simple_string(k: Obj) -> LString {
     LString::new(&key_string(&k, true))
 }
@@ -254,6 +263,7 @@ fn partial_string(k: &Obj) -> String {
 }
 
 /// `Lake.PartialBuildKey.toString`.
+#[lean_obj::lean_export("Lake.PartialBuildKey.toString")]
 pub fn partial_to_string(k: Obj) -> LString {
     LString::new(&partial_string(&k))
 }
@@ -315,6 +325,7 @@ fn parse_target(s: &str) -> Result<Obj, String> {
 }
 
 /// `Lake.PartialBuildKey.parse s`: a target, then `:`-separated facets.
+#[lean_obj::lean_export("Lake.PartialBuildKey.parse")]
 pub fn parse(s: LString) -> Except<LString, Obj> {
     let s = s.as_str();
     let r = (|| {
@@ -338,6 +349,7 @@ pub fn parse(s: LString) -> Except<LString, Obj> {
 }
 
 /// `_private.Lake.Build.Key.0.Lake.PartialBuildKey.parse.parseTarget s`.
+#[lean_obj::lean_export("_private.Lake.Build.Key.0.Lake.PartialBuildKey.parse.parseTarget")]
 pub fn parse_target_port(s: LString) -> Except<LString, Obj> {
     match parse_target(s.as_str()) {
         Ok(k) => Except::ok(k),
@@ -347,6 +359,10 @@ pub fn parse_target_port(s: LString) -> Except<LString, Obj> {
 
 /// `_private.Lake.Build.Key.0.Lake.PartialBuildKey.toString.getPkgName p`: a package's base
 /// name from its key name.
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Key.0.Lake.PartialBuildKey.toString.getPkgName",
+    boxed
+)]
 pub fn get_pkg_name_port(p: &Name) -> Name {
     pkg_name(p)
 }
@@ -368,6 +384,10 @@ fn slice_text(s: &lean_types::init::data::string::defs::Slice) -> String {
 }
 
 /// `_private.Lake.Build.Key.0.Lake.PartialBuildKey.parse.parsePackageTarget pkg target`.
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Key.0.Lake.PartialBuildKey.parse.parsePackageTarget",
+    boxed
+)]
 pub fn parse_package_target_port(
     pkg: Name,
     target: &lean_types::init::data::string::defs::Slice,

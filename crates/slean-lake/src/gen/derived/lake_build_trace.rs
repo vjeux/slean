@@ -9,6 +9,7 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.instDecidableEqHash`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instDecidableEqHash", boxed, types(x0 = "u64", x1 = "u64"))]
 pub fn lake_inst_decidable_eq_hash<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(x_1: A1, x_2: A2) -> bool {
     let x_1: u64 = lean_types::BoxedScalar::to_bits(x_1) as u64;
     let x_2: u64 = lean_types::BoxedScalar::to_bits(x_2) as u64;
@@ -16,6 +17,7 @@ pub fn lake_inst_decidable_eq_hash<A1: lean_types::BoxedScalar, A2: lean_types::
     (x_3) != 0
 }
 /// `Lake.instDecidableEqHash.decEq`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instDecidableEqHash.decEq", boxed, types(x0 = "u64", x1 = "u64"))]
 pub fn lake_inst_decidable_eq_hash_dec_eq<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(x_1: A1,
         x_2: A2) -> bool {
     let x_1: u64 = lean_types::BoxedScalar::to_bits(x_1) as u64;
@@ -24,16 +26,23 @@ pub fn lake_inst_decidable_eq_hash_dec_eq<A1: lean_types::BoxedScalar, A2: lean_
     (x_3) != 0
 }
 /// `Lake.instReprBuildTrace`, from its IR.
+#[lean_obj::lean_export("Lake.instReprBuildTrace")]
 pub fn lake_inst_repr_build_trace() -> lean_obj::Obj {
     K_L_LAKE_INSTREPRBUILDTRACE.get().clone()
 }
 /// `Lake.instReprBuildTrace.repr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instReprBuildTrace.repr",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Nat")
+)]
 pub fn lake_inst_repr_build_trace_repr<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1, _x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_3: lean_obj::Obj = call_l_lake_instreprbuildtrace_repr_redarg(x_1.clone());
     x_3
 }
 /// `Lake.instReprBuildTrace.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instReprBuildTrace.repr._redArg", types(x0 = "lean_obj::Obj"))]
 pub fn lake_inst_repr_build_trace_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
@@ -112,10 +121,18 @@ pub fn lake_inst_repr_build_trace_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> 
     x_53
 }
 /// `Lake.instReprHash`, from its IR.
+#[lean_obj::lean_export("Lake.instReprHash")]
 pub fn lake_inst_repr_hash() -> lean_obj::Obj {
     K_L_LAKE_INSTREPRHASH.get().clone()
 }
 /// `Lake.instReprHash.repr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instReprHash.repr",
+    boxed,
+    red_arg(x0),
+    red_arg_boxed,
+    types(x0 = "u64", x1 = "&lean_obj::Nat")
+)]
 pub fn lake_inst_repr_hash_repr<A1: lean_types::BoxedScalar, A2: lean_obj::Value>(x_1: A1, _x_2: &A2) -> lean_obj::Obj {
     let x_1: u64 = lean_types::BoxedScalar::to_bits(x_1) as u64;
     let x_3: lean_obj::Obj = { let (i1_1,): (u64,) = (x_1,);
@@ -138,6 +155,10 @@ pub fn lake_inst_repr_hash_repr<A1: lean_types::BoxedScalar, A2: lean_obj::Value
     x_3
 }
 /// `Array.repr._at_.Lake.instReprBuildTrace.repr.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.repr._at_.Lake.instReprBuildTrace.repr.spec_0",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn array_repr_at_lake_inst_repr_build_trace_repr_spec_0<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
@@ -202,6 +223,10 @@ pub fn array_repr_at_lake_inst_repr_build_trace_repr_spec_0<A1: lean_obj::Value>
         x_15 } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprBuildTrace.repr.spec_0.spec_0.spec_1.spec_2`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprBuildTrace.repr.spec_0.spec_0.spec_1.spec_2",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lake_inst_repr_build_trace_repr_spec_0_spec_0_spec_1_spec_2<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

@@ -17,6 +17,7 @@ fn field(o: &Obj, i: usize) -> &Obj {
 }
 
 /// `Lake.JobAction.merge a b`: the larger action.
+#[lean_obj::lean_export("Lake.JobAction.merge", boxed)]
 pub fn job_action_merge(a: u8, b: u8) -> u8 {
     a.max(b)
 }
@@ -40,6 +41,7 @@ pub(crate) fn verb_str(failed: bool, action: u8) -> &'static str {
 }
 
 /// `Lake.JobAction.verb failed self`.
+#[lean_obj::lean_export("Lake.JobAction.verb", boxed)]
 pub fn job_action_verb(failed: bool, action: u8) -> LString {
     LString::new(verb_str(failed, action))
 }
@@ -68,6 +70,7 @@ pub(crate) fn state_flags(s: &Obj) -> (u8, bool, bool) {
 
 /// `Lake.JobState.merge a b`: both logs, the larger action, either flag, the mixed trace and
 /// the total build time.
+#[lean_obj::lean_export("Lake.JobState.merge")]
 pub fn job_state_merge(a: Obj, b: Obj) -> Obj {
     let (aa, aw, ac) = state_flags(&a);
     let (ba, bw, bc) = state_flags(&b);
@@ -106,6 +109,7 @@ pub(crate) fn with_log(s: &Obj, log: Obj) -> Obj {
 }
 
 /// `Lake.JobState.logEntry e s`: the entry pushed on the state's log.
+#[lean_obj::lean_export("Lake.JobState.logEntry")]
 pub fn job_state_log_entry(e: Obj, s: Obj) -> Obj {
     let log = crate::util::log::log_push(field(&s, 0).clone(), e);
     with_log(&s, log.into_obj())
@@ -113,6 +117,7 @@ pub fn job_state_log_entry(e: Obj, s: Obj) -> Obj {
 
 /// `Lake.JobResult.prependLog log self`: `log` before the result's log; an error's position
 /// shifts by its size.
+#[lean_obj::lean_export("Lake.JobResult.prependLog", erased = [0], red_arg(x1, x2))]
 pub fn job_result_prepend_log(log: Obj, r: Obj) -> Obj {
     let c = r.ctor().expect("a JobResult");
     let s = c.field(1);
@@ -128,6 +133,7 @@ pub fn job_result_prepend_log(log: Obj, r: Obj) -> Obj {
 }
 
 /// `Lake.JobResult.isCanceled`: an error whose state was canceled.
+#[lean_obj::lean_export("Lake.JobResult.isCanceled", erased = [0], boxed)]
 pub fn job_result_is_canceled(r: &Obj) -> bool {
     let c = r.ctor().expect("a JobResult");
     c.tag() == 1 && state_flags(c.field(1)).2
@@ -145,6 +151,7 @@ pub(crate) fn job_optional(j: &Obj) -> bool {
 }
 
 /// `Lake.Job.setCaption caption job`.
+#[lean_obj::lean_export("Lake.Job.setCaption", erased = [0])]
 pub fn set_caption(caption: LString, j: Obj) -> Obj {
     job(
         field(&j, 0).clone(),
@@ -155,6 +162,7 @@ pub fn set_caption(caption: LString, j: Obj) -> Obj {
 }
 
 /// `Lake.Job.setCaption? caption job`: only an empty caption is replaced.
+#[lean_obj::lean_export("Lake.Job.setCaption?", erased = [0])]
 pub fn set_caption_q(caption: LString, j: Obj) -> Obj {
     if LString::cast_ref(field(&j, 2)).as_str().is_empty() {
         set_caption(caption, j)
@@ -169,6 +177,7 @@ pub(crate) fn task_result(task: &Obj) -> &Obj {
 }
 
 /// `Lake.Job.getTrace job`: the trace of the job's finished state.
+#[lean_obj::lean_export("Lake.Job.getTrace", erased = [0])]
 pub fn get_trace(j: Obj) -> Obj {
     let r = task_result(field(&j, 0));
     field(field(r, 1), 1).clone()
@@ -192,6 +201,7 @@ fn empty_state(log: Obj) -> Obj {
 }
 
 /// `Lake.Job.error log caption`: a failed job (at log position 0).
+#[lean_obj::lean_export("Lake.Job.error", erased = [0])]
 pub fn job_error(kind: Obj, log: Obj, caption: LString) -> Obj {
     let r = Obj::new_ctor(1, [Nat::from_u64(0).into_obj(), empty_state(log)], 0).finish();
     of_result(kind, r, caption)
@@ -204,11 +214,13 @@ fn job_pure(kind: Obj, a: Obj, log: Obj, caption: LString) -> Obj {
 }
 
 /// `Lake.Job.nop log caption`: `Job.pure ()`.
+#[lean_obj::lean_export("Lake.Job.nop")]
 pub fn nop(log: Obj, caption: LString) -> Obj {
     job_pure(unit_kind(), Obj::boxed(0), log, caption)
 }
 
 /// `Lake.Job.nil traceCaption`: a unit job whose trace is `BuildTrace.nil traceCaption`.
+#[lean_obj::lean_export("Lake.Job.nil")]
 pub fn nil(trace_caption: LString) -> Obj {
     let s = job_state(
         LArray::<Obj>::new().into_obj(),
@@ -228,6 +240,7 @@ fn unit_kind() -> Obj {
 }
 
 /// `Lake.Job.toOpaque job`: the same task under the anonymous kind.
+#[lean_obj::lean_export("Lake.Job.toOpaque", erased = [0], red_arg(x1))]
 pub fn to_opaque(j: Obj) -> Obj {
     job(
         field(&j, 0).clone(),
@@ -246,22 +259,26 @@ pub(crate) fn wait_q(j: &Obj) -> Option<Obj> {
 }
 
 /// `Lake.Job.ofTask task caption`.
+#[lean_obj::lean_export("Lake.Job.ofTask", erased = [0])]
 pub fn of_task(kind: Obj, task: Obj, caption: LString) -> Obj {
     job(task, kind, caption.into_obj(), false)
 }
 
 /// `Lake.JobState.modifyLog f s`.
+#[lean_obj::lean_export("Lake.JobState.modifyLog")]
 pub fn modify_log(f: Obj, s: Obj) -> Obj {
     let log = lean_obj::closure::Closure::cast_ref(&f).apply1(field(&s, 0).clone());
     with_log(&s, log)
 }
 
 /// `Lake.Job.cast self h`: the job itself.
+#[lean_obj::lean_export("Lake.Job.cast", erased = [0, 2], boxed)]
 pub fn cast(j: &Obj) -> Obj {
     j.clone()
 }
 
 /// `Lake.JobTask.toOpaqueImpl`: the task itself (`unsafeCast`).
+#[lean_obj::lean_export("_private.Lake.Build.Job.Basic.0.Lake.JobTask.toOpaqueImpl", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn to_opaque_impl(t: &Obj) -> Obj {
     t.clone()
 }

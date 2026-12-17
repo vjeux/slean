@@ -272,6 +272,10 @@ pub fn is_indent_char(c: u32) -> bool {
 }
 
 /// `Lake.BuiltinLint.leadingWhitespace line` (private).
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.leadingWhitespace",
+    boxed
+)]
 pub fn leading_whitespace(line: &LString) -> LString {
     let s: String = line
         .as_str()
@@ -283,6 +287,12 @@ pub fn leading_whitespace(line: &LString) -> LString {
 
 /// `Lake.BuiltinLint.recordExceptionsToFiles records` (private): before every flagged declaration
 /// a `set_option <linter> false in <marker>` line per option (deduplicated, sorted by name).
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.recordExceptionsToFiles",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn record_exceptions_to_files(records: &LArray<Obj>) -> Result<Obj, IoError> {
     // `byFile`: the records per file, in the `HashMap`'s order (by the file's string hash).
     let mut by_file: Vec<(String, FilePath, Vec<(Nat, Name)>)> = Vec::new();
@@ -1048,6 +1058,7 @@ fn import_of(m: Name) -> Obj {
 }
 
 /// `Lake.BuiltinLint.run args`: builtin linting of the root modules, by mode; the exit code.
+#[lean_obj::lean_export("Lake.BuiltinLint.run", io, boxed)]
 pub fn run(args: Obj) -> Result<u32, IoError> {
     let mods: Vec<Name> = LArray::<Name>::cast_ref(field(&args, 1))
         .iter()
@@ -1269,11 +1280,16 @@ use lean_types::lean::linter::init::LinterOptions;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 
 /// `Lake.BuiltinLint.leanOptOverrides args`.
+#[lean_obj::lean_export("Lake.BuiltinLint.leanOptOverrides", boxed)]
 pub fn lean_opt_overrides_port(args: &Obj) -> lean_types::lean::util::lean_options::LeanOptions {
     lean_types::lean::util::lean_options::LeanOptions::from_obj(lean_opt_overrides(args))
 }
 
 /// `Lake.BuiltinLint.collectTextLints env pkgRoot` (private).
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.collectTextLints",
+    boxed
+)]
 pub fn collect_text_lints_port(
     env: &LeanEnvironment,
     pkg_root: &Name,
@@ -1284,6 +1300,10 @@ pub fn collect_text_lints_port(
 
 /// `Lake.BuiltinLint.collectRecordedCodeQuality args linterOpts env mod collectedModules`
 /// (private).
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.collectRecordedCodeQuality",
+    boxed
+)]
 pub fn collect_recorded_code_quality_port(
     args: &Obj,
     linter_opts: &LinterOptions,
@@ -1301,16 +1321,26 @@ pub fn collect_recorded_code_quality_port(
 }
 
 /// `Lake.BuiltinLint.getIsModule modData` (private).
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.getIsModule",
+    world,
+    boxed
+)]
 pub fn get_is_module_port(mod_data: &ModuleData) -> bool {
     get_is_module(mod_data.as_obj())
 }
 
 /// `Lake.BuiltinLint.isIndentChar c` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.isIndentChar", boxed)]
 pub fn is_indent_char_port(c: char) -> bool {
     is_indent_char(u32::from(c))
 }
 
 /// `Lake.BuiltinLint.deferredSitePos? failMod site` (private, `CoreM`).
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.deferredSitePos?",
+    boxed
+)]
 pub fn deferred_site_pos_q_port(
     m: &mut CoreM<'_>,
     fail_mod: &Name,
@@ -1323,6 +1353,7 @@ pub fn deferred_site_pos_q_port(
 }
 
 /// `Lake.BuiltinLint.describeSite site` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.describeSite")]
 pub fn describe_site_typed(
     site: lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
 ) -> LString {
@@ -1331,6 +1362,11 @@ pub fn describe_site_typed(
 
 /// `Lake.BuiltinLint.runDeferredChecks args linterOpts sp env pkgRoot docCheckedModules`
 /// (private).
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.runDeferredChecks",
+    io,
+    boxed
+)]
 pub fn run_deferred_checks_port(
     args: &Obj,
     linter_opts: &LinterOptions,
@@ -1350,6 +1386,11 @@ pub fn run_deferred_checks_port(
 }
 
 /// `Lake.BuiltinLint.runTextLinters args linterOpts env mod` (private).
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.runTextLinters",
+    io,
+    boxed
+)]
 pub fn run_text_linters_port(
     args: &Obj,
     linter_opts: &LinterOptions,
@@ -1360,6 +1401,11 @@ pub fn run_text_linters_port(
 }
 
 /// `Lake.BuiltinLint.runEnvironmentLinters args linterOpts sp env mod` (private).
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.runEnvironmentLinters",
+    io,
+    boxed
+)]
 pub fn run_environment_linters_port(
     args: &Obj,
     linter_opts: LinterOptions,
@@ -1377,6 +1423,11 @@ pub fn run_environment_linters_port(
 }
 
 /// `Lake.BuiltinLint.runPackageCodeQualityChecks sp env mod` (private).
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.runPackageCodeQualityChecks",
+    io,
+    boxed
+)]
 pub fn run_package_code_quality_checks_port(
     sp: lean_types::List<FilePath>,
     env: LeanEnvironment,
@@ -1389,6 +1440,6 @@ pub fn run_package_code_quality_checks_port(
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_lake_builtinlint_run_boxed_const_1 "Lake.BuiltinLint.run._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_lake_builtinlint_run_boxed_const_2 "Lake.BuiltinLint.run._boxed_const_2" = { let x_1 = 1u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.BuiltinLint.run._boxed_const_1")] pub c_l_lake_builtinlint_run_boxed_const_1 "Lake.BuiltinLint.run._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.BuiltinLint.run._boxed_const_2")] pub c_l_lake_builtinlint_run_boxed_const_2 "Lake.BuiltinLint.run._boxed_const_2" = { let x_1 = 1u32; boxed(x_1 as usize) } }
 }

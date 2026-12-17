@@ -39,6 +39,7 @@ pub(crate) fn cmd_log(args: &SpawnArgs) -> String {
 
 /// `Lake.mkCmdLog args`: `{cwd}> {env}{cmd args}`, each variable as `K=V ` (`PATH ` alone, as it
 /// is too big), the working directory `.` when unset.
+#[lean_obj::lean_export("Lake.mkCmdLog")]
 pub fn mk_cmd_log(args: SpawnArgs) -> LString {
     LString::new(&cmd_log(&args))
 }
@@ -96,6 +97,7 @@ pub(crate) fn raw_proc_in(
 
 /// `Lake.rawProc args quiet input?`: run the command (logging it unless `quiet`), its spawn
 /// failure an error.
+#[lean_obj::lean_export("Lake.rawProc", world, boxed)]
 pub fn raw_proc(args: SpawnArgs, quiet: bool, input: &LOption<LString>, log: Obj) -> Obj {
     let mut log = Log::of(log);
     let r = raw_proc_in(&mut log, &args, quiet, input).map(Output::into_obj);
@@ -104,6 +106,7 @@ pub fn raw_proc(args: SpawnArgs, quiet: bool, input: &LOption<LString>, log: Obj
 
 /// `Lake.proc args quiet input?`: run the command; its output logged (verbosely when `quiet`
 /// and it succeeds), a non-zero exit code an error.
+#[lean_obj::lean_export("Lake.proc", world, boxed)]
 pub fn proc(args: SpawnArgs, quiet: bool, input: &LOption<LString>, log: Obj) -> Obj {
     let mut log = Log::of(log);
     let r = proc_in(&mut log, &args, quiet, input).map(|()| Obj::boxed(0));
@@ -131,6 +134,7 @@ pub(crate) fn proc_in(
 
 /// `Lake.captureProc' args`: the command's output; on a non-zero exit code, its command line,
 /// output and exit code are logged as an error.
+#[lean_obj::lean_export("Lake.captureProc'", world, boxed)]
 pub fn capture_proc_prime(args: SpawnArgs, log: Obj) -> Obj {
     let mut log = Log::of(log);
     let r = capture_proc_prime_in(&mut log, &args).map(Output::into_obj);
@@ -152,6 +156,7 @@ pub(crate) fn capture_proc_prime_in(log: &mut Log, args: &SpawnArgs) -> Result<O
 }
 
 /// `Lake.captureProc? args`: the trimmed standard output of a successful run, else nothing.
+#[lean_obj::lean_export("Lake.captureProc?", world, boxed)]
 pub fn capture_proc_q(args: SpawnArgs) -> LOption<LString> {
     match io_output(args, &LOption::none()) {
         Ok(out) if out.exit_code() == 0 => {
@@ -162,6 +167,7 @@ pub fn capture_proc_q(args: SpawnArgs) -> LOption<LString> {
 }
 
 /// `Lake.testProc args`: whether the command, run with null standard streams, exits with 0.
+#[lean_obj::lean_export("Lake.testProc", world, boxed)]
 pub fn test_proc(args: SpawnArgs) -> bool {
     let cfg = StdioConfig::mk(Stdio::Null, Stdio::Null, Stdio::Null);
     let args = args.with_to_stdio_config(cfg.clone());
@@ -211,6 +217,7 @@ pub(crate) fn capture_proc_opt(args: SpawnArgs) -> Option<String> {
 }
 
 /// `Lake.captureProc args`: the command's trimmed standard output (`captureProc'`).
+#[lean_obj::lean_export("Lake.captureProc", world, boxed)]
 pub fn capture_proc(args: SpawnArgs, log: Obj) -> Obj {
     let mut log = Log::of(log);
     let r = capture_proc_prime_in(&mut log, &args)
@@ -236,6 +243,7 @@ fn lo_field(o: &Obj, i: usize) -> Obj {
 /// `Lake.logOutput out log` (the monad-generic declaration; `log_output` is its `LogIO` form for
 /// the ports that inline it): the process's stdout and stderr logged (each trimmed, with a
 /// `stdout:`/`stderr:` header) unless empty.
+#[lean_obj::lean_export("Lake.logOutput", erased = [0], red_arg(x1, x2, x3))]
 pub fn log_output_m(
     monad: lean_types::init::prelude::Monad<Obj>,
     out: lean_types::init::system::io::Output,
@@ -265,6 +273,7 @@ pub fn log_output_m(
 }
 
 /// `Lake.logOutput._redArg._lam_0 stderr log pure _`: stderr logged unless empty.
+#[lean_obj::lean_export("Lake.logOutput._redArg._lam_0")]
 pub fn log_output_lam_0(stderr: Obj, log: Obj, pure: Obj, _u: Obj) -> Obj {
     let s = LString::cast_ref(&stderr).as_str();
     if s.is_empty() {
@@ -277,6 +286,7 @@ pub fn log_output_lam_0(stderr: Obj, log: Obj, pure: Obj, _u: Obj) -> Obj {
 }
 
 /// `Lake.logOutput._redArg._lam_1 k u`: `k u`.
+#[lean_obj::lean_export("Lake.logOutput._redArg._lam_1")]
 pub fn log_output_lam_1(k: Obj, u: Obj) -> Obj {
     lo_app(&k, vec![u])
 }

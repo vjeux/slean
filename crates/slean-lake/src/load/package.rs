@@ -53,6 +53,7 @@ fn extension(p: &str) -> Option<&str> {
 }
 
 /// `Lake.mkPackage loadCfg fileCfg wsIdx`.
+#[lean_obj::lean_export("Lake.mkPackage", boxed)]
 pub fn mk_package(load_cfg: &Obj, file_cfg: Obj, ws_idx: Nat) -> Obj {
     let decl = field(&file_cfg, 0);
     let config = field(decl, 3);
@@ -103,6 +104,7 @@ fn exists(p: &str) -> bool {
 }
 
 /// `Lake.configFileExists cfgFile`: the file, or without an extension the `.lean` or `.toml` one.
+#[lean_obj::lean_export("Lake.configFileExists", world, boxed)]
 pub fn config_file_exists(cfg_file: FilePath) -> bool {
     let f = s(&cfg_file);
     if extension(&f).is_some() {
@@ -114,6 +116,7 @@ pub fn config_file_exists(cfg_file: FilePath) -> bool {
 
 /// `Lake.realConfigFile cfgFile`: its resolved path (without an extension, the `.lean` one,
 /// else the `.toml` one).
+#[lean_obj::lean_export("Lake.realConfigFile", world, boxed)]
 pub fn real_config_file(cfg_file: FilePath) -> FilePath {
     let f = s(&cfg_file);
     if extension(&f).is_some() {
@@ -194,6 +197,7 @@ fn resolve_in(log: &mut Log, name: &str, cfg: &Obj) -> Result<Obj, Failed> {
 
 /// `Lake.resolveConfigFile name cfg`: the configuration file (and its language) of the load
 /// configuration.
+#[lean_obj::lean_export("Lake.resolveConfigFile", world, boxed)]
 pub fn resolve_config_file(name: LString, cfg: Obj, log: Obj) -> Obj {
     let mut log = Log::of(log);
     let r = resolve_in(&mut log, name.as_str(), &cfg);
@@ -201,6 +205,7 @@ pub fn resolve_config_file(name: LString, cfg: Obj, log: Obj) -> Obj {
 }
 
 /// `Lake.loadConfigFile cfg h`: the configuration language's loader.
+#[lean_obj::lean_export("Lake.loadConfigFile", erased = [1], world, boxed, red_arg(x0, x2, void), red_arg_boxed)]
 pub fn load_config_file(cfg: Obj, log: Obj) -> Obj {
     let lang = LOption::<Obj>::cast_ref(field(&cfg, 9))
         .get()
@@ -224,6 +229,7 @@ lean_obj::import! {
 
 /// `Lake.loadPackage cfg` (oracle's port): the package alone, without its dependencies, a
 /// `LogIO` computation (an `EResult`: 0 `ok a log`, 1 `error pos log`).
+#[lean_obj::lean_export("Lake.loadPackage", world, boxed)]
 pub fn load_package(cfg: Obj, log: Obj) -> Obj {
     crate::load::workspace::set_search_path(&cfg);
     let r = resolve_config_file_sym(LString::new("[root]"), cfg, log);

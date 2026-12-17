@@ -9,33 +9,43 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.instInhabitedCache.default`.
+#[lean_obj::lean_export("Lake.instInhabitedCache.default")]
 pub fn lake_inst_inhabited_cache_default() -> lean_types::lake::config::cache::Cache {
     <lean_types::lake::config::cache::Cache as Inhabited>::default_value()
 }
 /// `Lake.instInhabitedCache`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lake.instInhabitedCache")]
 pub fn lake_inst_inhabited_cache() -> lean_types::init::prelude::Inhabited<lean_types::lake::config::cache::Cache> {
     <lean_types::init::prelude::Inhabited<lean_types::lake::config::cache::Cache> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::cache::Cache>>::mk(
         <lean_types::lake::config::cache::Cache as Inhabited>::default_value())
 }
 /// `_private.Lake.Config.Cache.0.Lake.CacheService.TransferKind.put.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheService.TransferKind.put.elim", erased = [0, 2], boxed, red_arg(x3 borrowed), red_arg_boxed, types(x1 = "u8", x3 = "&lean_obj::Obj"))]
 pub fn _private_lake_config_cache_0_lake_cache_service_transfer_kind_put_elim<A2, A4: lean_obj::Value>(_x_2: A2,
         x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `_private.Lake.Config.Cache.0.Lake.CacheService.TransferKind.get.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheService.TransferKind.get.elim", erased = [0, 2], boxed, red_arg(x3 borrowed), red_arg_boxed, types(x1 = "u8", x3 = "&lean_obj::Obj"))]
 pub fn _private_lake_config_cache_0_lake_cache_service_transfer_kind_get_elim<A2, A4: lean_obj::Value>(_x_2: A2,
         x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `_private.Lake.Config.Cache.0.Lake.CacheService.TransferKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheService.TransferKind.ctorElim", erased = [0, 3], boxed, red_arg(x4 borrowed), red_arg_boxed, types(x1 = "&lean_obj::Nat", x2 = "u8", x4 = "&lean_obj::Obj"))]
 pub fn _private_lake_config_cache_0_lake_cache_service_transfer_kind_ctor_elim<A2: lean_obj::Value, A3,
         A5: lean_obj::Value>(_x_2: &A2, _x_3: A3, x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `_private.Lake.Config.Cache.0.Lake.CacheService.TransferKind.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.CacheService.TransferKind.ofNat",
+    boxed,
+    types(x0 = "&lean_obj::Nat")
+)]
 pub fn _private_lake_config_cache_0_lake_cache_service_transfer_kind_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
@@ -45,6 +55,11 @@ pub fn _private_lake_config_cache_0_lake_cache_service_transfer_kind_of_nat<A1: 
         "a constructor the case lists") }
 }
 /// `_private.Lake.Config.Cache.0.Lake.CacheService.instDecidableEqTransferKind`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.CacheService.instDecidableEqTransferKind",
+    boxed,
+    types(x0 = "u8", x1 = "u8")
+)]
 pub fn _private_lake_config_cache_0_lake_cache_service_inst_decidable_eq_transfer_kind<A1: lean_types::BoxedScalar,
         A2: lean_types::BoxedScalar>(x_1: A1, x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;

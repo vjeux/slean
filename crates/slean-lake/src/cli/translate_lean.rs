@@ -63,6 +63,7 @@ fn quote_name(n: Name) -> Syntax {
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.addDeclFieldCore name val fs`: `fs` with
 /// `$(mkIdent name) := $val`.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.addDeclFieldCore")]
 pub fn add_decl_field_core(n: Name, val: TSyntax, fs: LArray<TSyntax>) -> LArray<TSyntax> {
     let field = node(
         "Lake.DSL.declField",
@@ -73,6 +74,7 @@ pub fn add_decl_field_core(n: Name, val: TSyntax, fs: LArray<TSyntax>) -> LArray
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.mkDeclValWhere? fields`: `where $fields*`, none
 /// without fields.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.mkDeclValWhere?", boxed)]
 pub fn mk_decl_val_where_q(fields: &LArray<TSyntax>) -> lean_types::Option<TSyntax> {
     use lean_types::containers::OptionApi;
     if fields.is_empty() {
@@ -93,6 +95,7 @@ pub fn mk_decl_val_where_q(fields: &LArray<TSyntax>) -> lean_types::Option<TSynt
 }
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.BuildType.toLean`: the build type's constant.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.BuildType.toLean", boxed)]
 pub fn build_type_to_lean(t: u8) -> TSyntax {
     ts(mk_c_ident(match t {
         0 => "Lake.BuildType.debug",
@@ -103,6 +106,7 @@ pub fn build_type_to_lean(t: u8) -> TSyntax {
 }
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.Backend.toLean`: the backend's constant.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.Backend.toLean", boxed)]
 pub fn backend_to_lean(b: u8) -> TSyntax {
     ts(mk_c_ident(match b {
         0 => "Lake.Backend.c",
@@ -113,6 +117,7 @@ pub fn backend_to_lean(b: u8) -> TSyntax {
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.quoteLeanOptionValue`: the string, `true`/`false` or
 /// number.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.quoteLeanOptionValue")]
 pub fn quote_lean_option_value(v: LeanOptionValue) -> TSyntax {
     let v = v.into_obj();
     let c = v.ctor().expect("a LeanOptionValue");
@@ -130,6 +135,7 @@ pub fn quote_lean_option_value(v: LeanOptionValue) -> TSyntax {
 }
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.quoteLeanOption opt`: `⟨name, value⟩`.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.quoteLeanOption")]
 pub fn quote_lean_option(opt: LeanOption) -> TSyntax {
     let opt = opt.into_obj();
     let c = opt.ctor().expect("a LeanOption");
@@ -144,6 +150,7 @@ pub fn quote_lean_option(opt: LeanOption) -> TSyntax {
 }
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.LeanVer.toLean v`: `v!"…"`.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.LeanVer.toLean")]
 pub fn lean_ver_to_lean(v: Obj) -> TSyntax {
     let s = crate::util::version::std_ver_to_string(v);
     let quoted = slean_init::core_data::init::data::repr::string_quote(s);
@@ -161,6 +168,7 @@ pub fn lean_ver_to_lean(v: Obj) -> TSyntax {
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.getEscapedNameParts? acc n`: the escaped string
 /// parts of `n` before `acc`, none for an anonymous or numeric name.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.getEscapedNameParts?")]
 pub fn get_escaped_name_parts_q(
     acc: lean_types::List<LString>,
     n: Name,
@@ -192,6 +200,7 @@ pub fn get_escaped_name_parts_q(
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.mkNameLit? n`: `` `n `` when its parts need no
 /// escaping beyond `«»`.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.mkNameLit?")]
 pub fn mk_name_lit_q(n: Name) -> lean_types::Option<TSyntax> {
     use lean_types::ListApi;
     use lean_types::containers::OptionApi;
@@ -227,6 +236,7 @@ fn glob_kind_parts(op: &str) -> [String; 2] {
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.Glob.toLean`: `` `Mod ``, `` `Mod.+ ``,
 /// `` `Mod.* `` (or `Glob.submodules`/`Glob.andSubmodules` of the quoted name).
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.Glob.toLean")]
 pub fn glob_to_lean(g: Obj) -> TSyntax {
     use lean_types::containers::OptionApi;
     let c = g.ctor().expect("a Glob");
@@ -274,6 +284,7 @@ fn array_lit(xs: Vec<Syntax>) -> Syntax {
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.StrPatDescr.toLean`: `∅`, `#["…", …]`,
 /// `.startsWith "…"` or `.endsWith "…"`.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.StrPatDescr.toLean")]
 pub fn str_pat_descr_to_lean(p: Obj) -> TSyntax {
     let c = p.ctor().expect("a StrPatDescr");
     match c.tag() {
@@ -298,6 +309,9 @@ pub fn str_pat_descr_to_lean(p: Obj) -> TSyntax {
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.PartialBuildKey.toLean.mkSuffixes facets`: `:f` for
 /// each facet.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.PartialBuildKey.toLean.mkSuffixes"
+)]
 pub fn partial_build_key_to_lean_mk_suffixes(facets: lean_types::List<Name>) -> LArray<TSyntax> {
     use lean_types::ListApi;
     LArray::from_vec(
@@ -315,6 +329,7 @@ pub fn partial_build_key_to_lean_mk_suffixes(facets: lean_types::List<Name>) -> 
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.PartialBuildKey.toLean.go k fs`: the key literal of
 /// `k` with the facets `fs`.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.PartialBuildKey.toLean.go")]
 pub fn partial_build_key_to_lean_go(k: Obj, fs: lean_types::List<Name>) -> TSyntax {
     use lean_types::ListApi;
     let c = k.ctor().expect("a BuildKey");
@@ -384,6 +399,7 @@ pub fn partial_build_key_to_lean_go(k: Obj, fs: lean_types::List<Name>) -> TSynt
 }
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.PartialBuildKey.toLean k`: the key's literal.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.PartialBuildKey.toLean")]
 pub fn partial_build_key_to_lean(k: Obj) -> TSyntax {
     use lean_types::ListApi;
     partial_build_key_to_lean_go(k, lean_types::List::nil())
@@ -436,6 +452,7 @@ fn str_pattern_to_lean(p: &Obj) -> Option<Syntax> {
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.PathPatDescr.toLean?`: `.path $p`, `.extension $p`
 /// or `.fileName $p` of the string pattern, none when it has no encoding.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.PathPatDescr.toLean?")]
 pub fn path_pat_descr_to_lean_q(p: Obj) -> lean_types::Option<TSyntax> {
     use lean_types::containers::OptionApi;
     let c = p.ctor().expect("a PathPatDescr");
@@ -452,6 +469,7 @@ pub fn path_pat_descr_to_lean_q(p: Obj) -> lean_types::Option<TSyntax> {
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.Dependency.mkRequire cfg`:
 /// `require $[$scope? /]? $name $[@ $ver?]? $[from $src?]? $[with $opts?]?`.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.Dependency.mkRequire")]
 pub fn dependency_mk_require(cfg: Obj) -> TSyntax {
     use lean_types::containers::OptionApi;
     let c = cfg.ctor().expect("a Dependency");
@@ -610,6 +628,11 @@ fn opt_config(decl_val: lean_types::Option<TSyntax>) -> Syntax {
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.PackageConfig.mkCommand n cfg`:
 /// `package $n $[$declVal?]?`.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.PackageConfig.mkCommand",
+    boxed,
+    red_arg(x1, x2)
+)]
 pub fn package_config_mk_command(_p: &Name, n: Name, cfg: Obj) -> TSyntax {
     let decl_val = mk_decl_val_where_q(&package_config_mk_decl_fields(cfg, LArray::new()));
     ts(node(
@@ -671,6 +694,10 @@ fn target_command(
 }
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.LeanLibConfig.mkCommand cfg defaultTarget`.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.LeanLibConfig.mkCommand",
+    boxed
+)]
 pub fn lean_lib_config_mk_command(n: Name, cfg: Obj, default_target: bool) -> TSyntax {
     let fields = lean_lib_config_mk_decl_fields(n.clone(), cfg, LArray::new());
     target_command(
@@ -683,6 +710,10 @@ pub fn lean_lib_config_mk_command(n: Name, cfg: Obj, default_target: bool) -> TS
 }
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.LeanExeConfig.mkCommand cfg defaultTarget`.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.LeanExeConfig.mkCommand",
+    boxed
+)]
 pub fn lean_exe_config_mk_command(n: Name, cfg: Obj, default_target: bool) -> TSyntax {
     let fields = lean_exe_config_mk_decl_fields(n.clone(), cfg, LArray::new());
     target_command(
@@ -695,6 +726,10 @@ pub fn lean_exe_config_mk_command(n: Name, cfg: Obj, default_target: bool) -> TS
 }
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.InputFileConfig.mkCommand cfg defaultTarget`.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.InputFileConfig.mkCommand",
+    boxed
+)]
 pub fn input_file_config_mk_command(n: Name, cfg: Obj, default_target: bool) -> TSyntax {
     let fields = input_file_config_mk_decl_fields(n.clone(), cfg, LArray::new());
     target_command(
@@ -707,6 +742,10 @@ pub fn input_file_config_mk_command(n: Name, cfg: Obj, default_target: bool) -> 
 }
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.InputDirConfig.mkCommand cfg defaultTarget`.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.InputDirConfig.mkCommand",
+    boxed
+)]
 pub fn input_dir_config_mk_command(n: Name, cfg: Obj, default_target: bool) -> TSyntax {
     let fields = input_dir_config_mk_decl_fields(n.clone(), cfg, LArray::new());
     target_command(
@@ -748,6 +787,7 @@ fn target_commands(
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.Package.mkTargetCommands pkg defaultTargets kind
 /// mkCommand`: `mkCommand` of each target of `kind`, with whether it is a default target.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.Package.mkTargetCommands")]
 pub fn package_mk_target_commands(
     pkg: Obj,
     default_targets: NameSet,
@@ -776,6 +816,7 @@ pub fn package_mk_target_commands(
 
 /// `Lake.Package.mkLeanConfig pkg`: a Lean module that encodes the package's declarative
 /// configuration.
+#[lean_obj::lean_export("Lake.Package.mkLeanConfig")]
 pub fn package_mk_lean_config(pkg: Obj) -> TSyntax {
     let c = pkg.ctor().expect("a Package");
     // `{pkg.config with testDriver := pkg.testDriver, lintDriver := pkg.lintDriver}`
@@ -914,86 +955,103 @@ lean_obj::import! {
 }
 
 /// `instBEqFilePath_lake` (the local `BEq FilePath`: `a.normalize == b.normalize`).
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instBEqFilePath_lake")]
 pub fn inst_beq_file_path() -> Obj {
     beq_file_path_lam().into_obj()
 }
 
 /// `instToLeanArrayMkStr1` (`toLean xs := `(#[$(xs.map toLean),*])`), over the element's.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanArrayMkStr1", erased = [0], red_arg(x1))]
 pub fn inst_to_lean_array(inst: Obj) -> Obj {
     to_lean_array_lam_1(to_lean_array_lam_0(inst).into_obj()).into_obj()
 }
 
 /// `instToLeanBackendMkStr1` (`⟨Backend.toLean⟩`).
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBackendMkStr1")]
 pub fn inst_to_lean_backend() -> Obj {
     backend_to_lean_pap().into_obj()
 }
 
 /// `instToLeanBoolMkStr1` (`mkIdent` of `true` or `false`).
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBoolMkStr1")]
 pub fn inst_to_lean_bool() -> Obj {
     to_lean_bool_lam().into_obj()
 }
 
 /// `instToLeanBuildTypeMkStr1` (`⟨BuildType.toLean⟩`).
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBuildTypeMkStr1")]
 pub fn inst_to_lean_build_type() -> Obj {
     build_type_to_lean_pap().into_obj()
 }
 
 /// `instToLeanFilePathMkStr1` (`toLean path.toString`).
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanFilePathMkStr1")]
 pub fn inst_to_lean_file_path() -> Obj {
     to_lean_file_path_lam().into_obj()
 }
 
 /// `instToLeanGlobMkStr1` (`⟨Glob.toLean⟩`).
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanGlobMkStr1")]
 pub fn inst_to_lean_glob() -> Obj {
     glob_to_lean_pap().into_obj()
 }
 
 /// `instToLeanLeanOptionMkStr1` (`⟨quoteLeanOption⟩`).
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanLeanOptionMkStr1")]
 pub fn inst_to_lean_lean_option() -> Obj {
     quote_lean_option_pap().into_obj()
 }
 
 /// `instToLeanLeanVerMkStr1` (`⟨LeanVer.toLean⟩`).
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanLeanVerMkStr1")]
 pub fn inst_to_lean_lean_ver() -> Obj {
     lean_ver_to_lean_pap().into_obj()
 }
 
 /// `instToLeanOfQuote` (`toLean := quote`): the `Quote` instance itself.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanOfQuote", erased = [0], boxed, red_arg(x2 borrowed), red_arg_boxed)]
 pub fn inst_to_lean_of_quote(_k: &Name, inst: &lean_types::init::meta::defs::Quote<Obj>) -> Obj {
     inst.as_obj().clone()
 }
 
 /// `instToLeanPartialBuildKeyMkStr1` (`⟨PartialBuildKey.toLean⟩`).
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanPartialBuildKeyMkStr1")]
 pub fn inst_to_lean_partial_build_key() -> Obj {
     partial_build_key_to_lean_pap().into_obj()
 }
 
 /// `instToLeanStrPatDescrMkStr1` (`⟨StrPatDescr.toLean⟩`).
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanStrPatDescrMkStr1")]
 pub fn inst_to_lean_str_pat_descr() -> Obj {
     str_pat_descr_to_lean_pap().into_obj()
 }
 
 /// `instToLeanTargetMkStr1` (`⟨(·.key.toLean)⟩`).
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanTargetMkStr1", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn inst_to_lean_target() -> Obj {
     to_lean_target_lam().into_obj()
 }
 
 /// `instToLean?OfToLeanMkStr1` (`toLean? a := some (toLean a)`), over the `ToLean` instance.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLean?OfToLeanMkStr1", erased = [0], red_arg(x1))]
 pub fn inst_to_lean_q_of_to_lean(inst: Obj) -> Obj {
     to_lean_q_of_to_lean_lam(inst).into_obj()
 }
 
 /// `instToLean?PathPatDescr` (`⟨PathPatDescr.toLean?⟩`).
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLean?PathPatDescr")]
 pub fn inst_to_lean_q_path_pat_descr() -> Obj {
     path_pat_descr_to_lean_q_pap().into_obj()
 }
 
 /// `instToLean?PatternDescr` (`⟨PatternDescr.toLean?⟩`), over the `ToLean? β` instance.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLean?PatternDescr", erased = [0, 1], red_arg(x2))]
 pub fn inst_to_lean_q_pattern_descr(inst: Obj) -> Obj {
     pattern_descr_to_lean_q_pap(inst).into_obj()
 }
 
 /// `instToLean?PatternOfPatternDescr` (`⟨Pattern.toLean?⟩`), over the description's instance.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLean?PatternOfPatternDescr", erased = [0, 1], red_arg(x2))]
 pub fn inst_to_lean_q_pattern_of_pattern_descr(inst: Obj) -> Obj {
     pattern_to_lean_q_pap(inst).into_obj()
 }
@@ -1001,6 +1059,7 @@ pub fn inst_to_lean_q_pattern_of_pattern_descr(inst: Obj) -> Obj {
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.Pattern.toLean? p`, over the description's
 /// `ToLean?` instance `inst` (a closure): the description's encoding (an anonymous pattern), none
 /// (`default`), or `.name` for a named pattern (`str_pattern_to_lean`'s, generic).
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.Pattern.toLean?", erased = [0, 1], red_arg(x2, x3))]
 pub fn pattern_to_lean_q(inst: Obj, p: Obj) -> lean_types::Option<TSyntax> {
     use lean_types::containers::OptionApi;
     let c = p.ctor().expect("a Pattern");
@@ -1028,6 +1087,14 @@ pub fn pattern_to_lean_q(inst: Obj, p: Obj) -> lean_types::Option<TSyntax> {
 
 /// `instBEqFilePath_lake`'s `beq` (this module's and Translate/Toml.lean's alike): the paths are
 /// equal once normalized.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Toml.0.Lake.instBEqFilePath_lake._lam_0",
+    boxed
+)]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.instBEqFilePath_lake._lam_0",
+    boxed
+)]
 pub fn beq_file_path(a: Obj, b: Obj) -> u8 {
     use lean_types::init::system::file_path::FilePath;
     let normal = |p: Obj| {
@@ -1038,17 +1105,26 @@ pub fn beq_file_path(a: Obj, b: Obj) -> u8 {
 }
 
 /// `instToLean?OfToLeanMkStr1`'s `toLean? a`: `some (toLean a)`.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.instToLean?OfToLeanMkStr1._redArg._lam_0"
+)]
 pub fn to_lean_q_of_to_lean(inst: Obj, a: Obj) -> Obj {
     let t = lean_obj::closure::Closure::from_obj(inst).apply1(a);
     Obj::new_ctor(1, [t], 0).finish()
 }
 
 /// `instToLeanArrayMkStr1`'s encoding of an element: `toLean x`.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanArrayMkStr1._redArg._lam_0"
+)]
 pub fn to_lean_array_elem(inst: Obj, x: Obj) -> Obj {
     lean_obj::closure::Closure::from_obj(inst).apply1(x)
 }
 
 /// `instToLeanArrayMkStr1`'s `toLean xs`: `#[$(xs.map toLean),*]`.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanArrayMkStr1._redArg._lam_1"
+)]
 pub fn to_lean_array(f: Obj, xs: Obj) -> Obj {
     let f = lean_obj::closure::Closure::from_obj(f);
     let items: Vec<Syntax> = LArray::<Obj>::from_obj(xs)
@@ -1059,17 +1135,25 @@ pub fn to_lean_array(f: Obj, xs: Obj) -> Obj {
 }
 
 /// `instToLeanBoolMkStr1`'s `toLean b`: `mkIdent` of `true` or `false`.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBoolMkStr1._lam_0",
+    boxed
+)]
 pub fn to_lean_bool(b: u8) -> Obj {
     mk_ident(name(if b != 0 { "true" } else { "false" })).into_obj()
 }
 
 /// `instToLeanFilePathMkStr1`'s `toLean path`: its string literal.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanFilePathMkStr1._lam_0")]
 pub fn to_lean_file_path(path: Obj) -> Obj {
     str_lit(LString::from_obj(path)).into_obj()
 }
 
 /// `instToLeanTargetMkStr1`'s `toLean t`: its key's encoding (`(·.key.toLean)`; a `Target` is its
 /// key).
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanTargetMkStr1._redArg._lam_0"
+)]
 pub fn to_lean_target(key: Obj) -> Obj {
     use lean_types::ListApi;
     partial_build_key_to_lean_go(key, lean_types::List::nil()).into_obj()
@@ -1078,6 +1162,7 @@ pub fn to_lean_target(key: Obj) -> Obj {
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.PatternDescr.toLean? p` (`_redArg`), over the
 /// `ToLean? β` instance: `.not`, `.all` or `.any` of its patterns' encodings (`Pattern.toLean?`
 /// over this very function, arrays by `quoteArray?`), or the underlying description's.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.PatternDescr.toLean?._redArg")]
 pub fn pattern_descr_to_lean_q(inst: Obj, p: Obj) -> Obj {
     use lean_types::containers::OptionApi;
     let descr_inst = pattern_descr_to_lean_q_pap(inst.clone()).into_obj();

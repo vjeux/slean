@@ -116,10 +116,10 @@ fn lean_lib_kind() -> Name {
 }
 
 macro_rules! facet_infos {
-    ($key:ident, $kind:expr; $($fname:ident => $facet:ident),* $(,)?) => {
+    ($key:ident, $kind:expr; $($(#[$fname_lean:meta])* $fname:ident => $facet:ident),* $(,)?) => {
         $(
             #[doc = concat!("The `", stringify!($facet), "` facet's build info.")]
-            pub fn $fname(t: Obj) -> Obj {
+            $(#[$fname_lean])* pub fn $fname(t: Obj) -> Obj {
                 let key = $key(&t);
                 info(key, $kind, t, $facet.get())
             }
@@ -128,49 +128,49 @@ macro_rules! facet_infos {
 }
 
 facet_infos!(module_key, MODULE_KEYWORD.get().clone();
-    module_bc => MODULE_BC, module_bco => MODULE_BCO, module_c => MODULE_C,
-    module_co_export => MODULE_CO_EXPORT, module_co => MODULE_CO,
-    module_co_no_export => MODULE_CO_NO_EXPORT, module_dep_hash => MODULE_DEP_HASH,
-    module_deps => MODULE_DEPS, module_dep_trace => MODULE_DEP_TRACE,
-    module_elab_arts => MODULE_ELAB_ARTS, module_export_info => MODULE_EXPORT_INFO,
-    module_header => MODULE_HEADER, module_ilean => MODULE_ILEAN,
-    module_import_all_arts => MODULE_IMPORT_ALL_ARTS, module_import_arts => MODULE_IMPORT_ARTS,
-    module_import_info => MODULE_IMPORT_INFO, module_ir_arts => MODULE_IR_ARTS,
-    module_ir => MODULE_IR, module_ir_sig => MODULE_IR_SIG, module_lean_arts => MODULE_LEAN_ARTS,
-    module_lean => MODULE_LEAN, module_link_info_export => MODULE_LINK_INFO_EXPORT,
-    module_link_info_no_export => MODULE_LINK_INFO_NO_EXPORT, module_ltar => MODULE_LTAR,
-    module_meta_export_info => MODULE_META_EXPORT_INFO, module_o_export => MODULE_O_EXPORT,
-    module_olean => MODULE_OLEAN, module_olean_private => MODULE_OLEAN_PRIVATE,
-    module_olean_server => MODULE_OLEAN_SERVER, module_o => MODULE_O,
-    module_o_no_export => MODULE_O_NO_EXPORT, module_setup => MODULE_SETUP,
+    #[lean_obj::lean_export("Lake.Module.bc")] module_bc => MODULE_BC, #[lean_obj::lean_export("Lake.Module.bco")] module_bco => MODULE_BCO, #[lean_obj::lean_export("Lake.Module.c")] module_c => MODULE_C,
+    #[lean_obj::lean_export("Lake.Module.coExport")] module_co_export => MODULE_CO_EXPORT, #[lean_obj::lean_export("Lake.Module.co")] module_co => MODULE_CO,
+    #[lean_obj::lean_export("Lake.Module.coNoExport")] module_co_no_export => MODULE_CO_NO_EXPORT, #[lean_obj::lean_export("Lake.Module.depHash")] module_dep_hash => MODULE_DEP_HASH,
+    #[lean_obj::lean_export("Lake.Module.deps")] module_deps => MODULE_DEPS, #[lean_obj::lean_export("Lake.Module.depTrace")] module_dep_trace => MODULE_DEP_TRACE,
+    #[lean_obj::lean_export("Lake.Module.elabArts")] module_elab_arts => MODULE_ELAB_ARTS, #[lean_obj::lean_export("Lake.Module.exportInfo")] module_export_info => MODULE_EXPORT_INFO,
+    #[lean_obj::lean_export("Lake.Module.header")] module_header => MODULE_HEADER, #[lean_obj::lean_export("Lake.Module.ilean")] module_ilean => MODULE_ILEAN,
+    #[lean_obj::lean_export("Lake.Module.importAllArts")] module_import_all_arts => MODULE_IMPORT_ALL_ARTS, #[lean_obj::lean_export("Lake.Module.importArts")] module_import_arts => MODULE_IMPORT_ARTS,
+    #[lean_obj::lean_export("Lake.Module.importInfo")] module_import_info => MODULE_IMPORT_INFO, #[lean_obj::lean_export("Lake.Module.irArts")] module_ir_arts => MODULE_IR_ARTS,
+    #[lean_obj::lean_export("Lake.Module.ir")] module_ir => MODULE_IR, #[lean_obj::lean_export("Lake.Module.irSig")] module_ir_sig => MODULE_IR_SIG, #[lean_obj::lean_export("Lake.Module.leanArts")] module_lean_arts => MODULE_LEAN_ARTS,
+    #[lean_obj::lean_export("Lake.Module.lean")] module_lean => MODULE_LEAN, #[lean_obj::lean_export("Lake.Module.linkInfoExport")] module_link_info_export => MODULE_LINK_INFO_EXPORT,
+    #[lean_obj::lean_export("Lake.Module.linkInfoNoExport")] module_link_info_no_export => MODULE_LINK_INFO_NO_EXPORT, #[lean_obj::lean_export("Lake.Module.ltar")] module_ltar => MODULE_LTAR,
+    #[lean_obj::lean_export("Lake.Module.metaExportInfo")] module_meta_export_info => MODULE_META_EXPORT_INFO, #[lean_obj::lean_export("Lake.Module.oExport")] module_o_export => MODULE_O_EXPORT,
+    #[lean_obj::lean_export("Lake.Module.olean")] module_olean => MODULE_OLEAN, #[lean_obj::lean_export("Lake.Module.oleanPrivate")] module_olean_private => MODULE_OLEAN_PRIVATE,
+    #[lean_obj::lean_export("Lake.Module.oleanServer")] module_olean_server => MODULE_OLEAN_SERVER, #[lean_obj::lean_export("Lake.Module.o")] module_o => MODULE_O,
+    #[lean_obj::lean_export("Lake.Module.oNoExport")] module_o_no_export => MODULE_O_NO_EXPORT, #[lean_obj::lean_export("Lake.Module.setup")] module_setup => MODULE_SETUP,
 );
 
 facet_infos!(package_key, PACKAGE_KEYWORD.get().clone();
-    package_build_cache => PACKAGE_BUILD_CACHE, package_extra_dep => PACKAGE_EXTRA_DEP,
-    package_git_hub_release => PACKAGE_GIT_HUB_RELEASE,
-    package_opt_build_cache => PACKAGE_OPT_BUILD_CACHE,
-    package_opt_git_hub_release => PACKAGE_OPT_GIT_HUB_RELEASE,
-    package_opt_reservoir_barrel => PACKAGE_OPT_RESERVOIR_BARREL,
-    package_reservoir_barrel => PACKAGE_RESERVOIR_BARREL,
+    #[lean_obj::lean_export("Lake.Package.buildCache")] package_build_cache => PACKAGE_BUILD_CACHE, #[lean_obj::lean_export("Lake.Package.extraDep")] package_extra_dep => PACKAGE_EXTRA_DEP,
+    #[lean_obj::lean_export("Lake.Package.gitHubRelease")] package_git_hub_release => PACKAGE_GIT_HUB_RELEASE,
+    #[lean_obj::lean_export("Lake.Package.optBuildCache")] package_opt_build_cache => PACKAGE_OPT_BUILD_CACHE,
+    #[lean_obj::lean_export("Lake.Package.optGitHubRelease")] package_opt_git_hub_release => PACKAGE_OPT_GIT_HUB_RELEASE,
+    #[lean_obj::lean_export("Lake.Package.optReservoirBarrel")] package_opt_reservoir_barrel => PACKAGE_OPT_RESERVOIR_BARREL,
+    #[lean_obj::lean_export("Lake.Package.reservoirBarrel")] package_reservoir_barrel => PACKAGE_RESERVOIR_BARREL,
 );
 
 facet_infos!(target_key, lean_lib_kind();
-    lean_lib_default => LEAN_LIB_DEFAULT, lean_lib_elab_arts => LEAN_LIB_ELAB_ARTS,
-    lean_lib_extra_dep => LEAN_LIB_EXTRA_DEP, lean_lib_ir_arts => LEAN_LIB_IR_ARTS,
-    lean_lib_lean_arts => LEAN_LIB_LEAN_ARTS, lean_lib_shared => LEAN_LIB_SHARED,
-    lean_lib_static_export => LEAN_LIB_STATIC_EXPORT, lean_lib_static => LEAN_LIB_STATIC,
+    #[lean_obj::lean_export("Lake.LeanLib.default")] lean_lib_default => LEAN_LIB_DEFAULT, #[lean_obj::lean_export("Lake.LeanLib.elabArts")] lean_lib_elab_arts => LEAN_LIB_ELAB_ARTS,
+    #[lean_obj::lean_export("Lake.LeanLib.extraDep")] lean_lib_extra_dep => LEAN_LIB_EXTRA_DEP, #[lean_obj::lean_export("Lake.LeanLib.irArts")] lean_lib_ir_arts => LEAN_LIB_IR_ARTS,
+    #[lean_obj::lean_export("Lake.LeanLib.leanArts")] lean_lib_lean_arts => LEAN_LIB_LEAN_ARTS, #[lean_obj::lean_export("Lake.LeanLib.shared")] lean_lib_shared => LEAN_LIB_SHARED,
+    #[lean_obj::lean_export("Lake.LeanLib.staticExport")] lean_lib_static_export => LEAN_LIB_STATIC_EXPORT, #[lean_obj::lean_export("Lake.LeanLib.static")] lean_lib_static => LEAN_LIB_STATIC,
 );
 
-facet_infos!(target_key, LEAN_EXE_KEYWORD.get().clone(); lean_exe_exe => LEAN_EXE_EXE);
+facet_infos!(target_key, LEAN_EXE_KEYWORD.get().clone(); #[lean_obj::lean_export("Lake.LeanExe.exe")] lean_exe_exe => LEAN_EXE_EXE);
 
 facet_infos!(target_key, EXTERN_LIB_KEYWORD.get().clone();
-    extern_lib_dynlib => EXTERN_LIB_DYNLIB, extern_lib_shared => EXTERN_LIB_SHARED,
-    extern_lib_static => EXTERN_LIB_STATIC,
+    #[lean_obj::lean_export("Lake.ExternLib.dynlib")] extern_lib_dynlib => EXTERN_LIB_DYNLIB, #[lean_obj::lean_export("Lake.ExternLib.shared")] extern_lib_shared => EXTERN_LIB_SHARED,
+    #[lean_obj::lean_export("Lake.ExternLib.static")] extern_lib_static => EXTERN_LIB_STATIC,
 );
 
-facet_infos!(target_key, INPUT_FILE_KEYWORD.get().clone(); input_file_default => INPUT_FILE_DEFAULT);
+facet_infos!(target_key, INPUT_FILE_KEYWORD.get().clone(); #[lean_obj::lean_export("Lake.InputFile.default")] input_file_default => INPUT_FILE_DEFAULT);
 
-facet_infos!(target_key, INPUT_DIR_KEYWORD.get().clone(); input_dir_default => INPUT_DIR_DEFAULT);
+facet_infos!(target_key, INPUT_DIR_KEYWORD.get().clone(); #[lean_obj::lean_export("Lake.InputDir.default")] input_dir_default => INPUT_DIR_DEFAULT);
 
 // ----- The facets of the internal module, library and package facets, the generic facet infos
 // and the build keys.
@@ -189,24 +189,26 @@ lean_obj::global! {
 }
 
 facet_infos!(module_key, MODULE_KEYWORD.get().clone();
-    input => MODULE_INPUT, imports => MODULE_IMPORTS, trans_imports => MODULE_TRANS_IMPORTS,
-    precompile_imports => MODULE_PRECOMPILE_IMPORTS, presetup => MODULE_PRESETUP,
-    module_dynlib => MODULE_DYNLIB,
+    #[lean_obj::lean_export("Lake.Module.input")] input => MODULE_INPUT, #[lean_obj::lean_export("Lake.Module.imports")] imports => MODULE_IMPORTS, #[lean_obj::lean_export("Lake.Module.transImports")] trans_imports => MODULE_TRANS_IMPORTS,
+    #[lean_obj::lean_export("Lake.Module.precompileImports")] precompile_imports => MODULE_PRECOMPILE_IMPORTS, #[lean_obj::lean_export("Lake.Module.presetup")] presetup => MODULE_PRESETUP,
+    #[lean_obj::lean_export("Lake.Module.dynlib")] module_dynlib => MODULE_DYNLIB,
 );
 
-facet_infos!(target_key, lean_lib_kind(); modules => LEAN_LIB_MODULES);
+facet_infos!(target_key, lean_lib_kind(); #[lean_obj::lean_export("Lake.LeanLib.modules")] modules => LEAN_LIB_MODULES);
 
 facet_infos!(package_key, PACKAGE_KEYWORD.get().clone();
-    package_deps => PACKAGE_DEPS, trans_deps => PACKAGE_TRANS_DEPS,
-    default_modules => PACKAGE_DEFAULT_MODULES,
+    #[lean_obj::lean_export("Lake.Package.deps")] package_deps => PACKAGE_DEPS, #[lean_obj::lean_export("Lake.Package.transDeps")] trans_deps => PACKAGE_TRANS_DEPS,
+    #[lean_obj::lean_export("Lake.Package.defaultModules")] default_modules => PACKAGE_DEFAULT_MODULES,
 );
 
 /// `Lake.Module.key`: `.packageModule pkg.keyName name`.
+#[lean_obj::lean_export("Lake.Module.key")]
 pub fn module_key_port(m: Obj) -> Obj {
     module_key(&m)
 }
 
 /// `Lake.ConfigTarget.key`: `.packageTarget pkg.keyName name`.
+#[lean_obj::lean_export("Lake.ConfigTarget.key", boxed)]
 pub fn config_target_key(_kind: &Name, t: &Obj) -> Obj {
     target_key(t)
 }
@@ -217,26 +219,31 @@ fn facet_key(target: Obj, facet: &Name) -> Obj {
 }
 
 /// `Lake.LeanExe.exeBuildKey`.
+#[lean_obj::lean_export("Lake.LeanExe.exeBuildKey", boxed)]
 pub fn exe_build_key(t: &Obj) -> Obj {
     facet_key(target_key(t), LEAN_EXE_EXE.get())
 }
 
 /// `Lake.ExternLib.staticBuildKey`.
+#[lean_obj::lean_export("Lake.ExternLib.staticBuildKey", boxed)]
 pub fn static_build_key(t: &Obj) -> Obj {
     facet_key(target_key(t), EXTERN_LIB_STATIC.get())
 }
 
 /// `Lake.ExternLib.sharedBuildKey`.
+#[lean_obj::lean_export("Lake.ExternLib.sharedBuildKey", boxed)]
 pub fn shared_build_key(t: &Obj) -> Obj {
     facet_key(target_key(t), EXTERN_LIB_SHARED.get())
 }
 
 /// `Lake.ExternLib.dynlibBuildKey`.
+#[lean_obj::lean_export("Lake.ExternLib.dynlibBuildKey", boxed)]
 pub fn dynlib_build_key(t: &Obj) -> Obj {
     facet_key(target_key(t), EXTERN_LIB_DYNLIB.get())
 }
 
 /// `Lake.Module.facetCore facet self`.
+#[lean_obj::lean_export("Lake.Module.facetCore")]
 pub fn module_facet_core(facet: Name, m: Obj) -> Obj {
     let key = module_key(&m);
     info(key, MODULE_KEYWORD.get().clone(), m, &facet)
@@ -248,22 +255,26 @@ fn qualified(kind: &Name, facet: Name) -> Name {
 }
 
 /// `Lake.Module.facet facet self`: the facet qualified by `module`.
+#[lean_obj::lean_export("Lake.Module.facet")]
 pub fn module_facet(facet: Name, m: Obj) -> Obj {
     module_facet_core(qualified(MODULE_KEYWORD.get(), facet), m)
 }
 
 /// `Lake.Package.target target self`: `BuildInfo.target` (constructor 0).
+#[lean_obj::lean_export("Lake.Package.target")]
 pub fn target(t: Name, pkg: Obj) -> Obj {
     Obj::new_ctor(0, [pkg, t.into_obj()], 0).finish()
 }
 
 /// `Lake.Package.facetCore facet self`.
+#[lean_obj::lean_export("Lake.Package.facetCore")]
 pub fn package_facet_core(facet: Name, pkg: Obj) -> Obj {
     let key = package_key(&pkg);
     info(key, PACKAGE_KEYWORD.get().clone(), pkg, &facet)
 }
 
 /// `Lake.Package.facet facet self`.
+#[lean_obj::lean_export("Lake.Package.facet")]
 pub fn package_facet(facet: Name, pkg: Obj) -> Obj {
     package_facet_core(qualified(PACKAGE_KEYWORD.get(), facet), pkg)
 }
@@ -274,31 +285,37 @@ fn target_facet_core(kind: Name, facet: Name, t: Obj) -> Obj {
 }
 
 /// `Lake.LeanLib.facetCore facet self`.
+#[lean_obj::lean_export("Lake.LeanLib.facetCore")]
 pub fn lean_lib_facet_core(facet: Name, t: Obj) -> Obj {
     target_facet_core(lean_lib_kind(), facet, t)
 }
 
 /// `Lake.LeanLib.facet facet self`.
+#[lean_obj::lean_export("Lake.LeanLib.facet")]
 pub fn lean_lib_facet(facet: Name, t: Obj) -> Obj {
     lean_lib_facet_core(qualified(&lean_lib_kind(), facet), t)
 }
 
 /// `Lake.LeanExe.facetCore facet self`.
+#[lean_obj::lean_export("Lake.LeanExe.facetCore")]
 pub fn lean_exe_facet_core(facet: Name, t: Obj) -> Obj {
     target_facet_core(LEAN_EXE_KEYWORD.get().clone(), facet, t)
 }
 
 /// `Lake.ExternLib.facetCore facet self`.
+#[lean_obj::lean_export("Lake.ExternLib.facetCore")]
 pub fn extern_lib_facet_core(facet: Name, t: Obj) -> Obj {
     target_facet_core(EXTERN_LIB_KEYWORD.get().clone(), facet, t)
 }
 
 /// `Lake.InputFile.facetCore facet self`.
+#[lean_obj::lean_export("Lake.InputFile.facetCore")]
 pub fn input_file_facet_core(facet: Name, t: Obj) -> Obj {
     target_facet_core(INPUT_FILE_KEYWORD.get().clone(), facet, t)
 }
 
 /// `Lake.InputDir.facetCore facet self`.
+#[lean_obj::lean_export("Lake.InputDir.facetCore")]
 pub fn input_dir_facet_core(facet: Name, t: Obj) -> Obj {
     target_facet_core(INPUT_DIR_KEYWORD.get().clone(), facet, t)
 }

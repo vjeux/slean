@@ -9,21 +9,25 @@ use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 
 /// `get cfg := cfg.packagesDir` (`packagesDir._proj._lam_0`).
+#[lean_obj::lean_export("Lake.WorkspaceConfig.packagesDir._proj._lam_0", boxed)]
 pub fn packages_dir_get(cfg: &Obj) -> Obj {
     cfg.clone()
 }
 
 /// `set val cfg := {cfg with packagesDir := val}` (`packagesDir._proj._lam_1`).
+#[lean_obj::lean_export("Lake.WorkspaceConfig.packagesDir._proj._lam_1", boxed)]
 pub fn packages_dir_set(val: &Obj, _cfg: &Obj) -> Obj {
     val.clone()
 }
 
 /// `modify f cfg := {cfg with packagesDir := f cfg.packagesDir}` (`packagesDir._proj._lam_2`).
+#[lean_obj::lean_export("Lake.WorkspaceConfig.packagesDir._proj._lam_2")]
 pub fn packages_dir_modify(f: Obj, cfg: Obj) -> Obj {
     Closure::from_obj(f).apply1(cfg)
 }
 
 /// `mkDefault := fun {..} => defaultPackagesDir` (`packagesDir._proj._lam_3`).
+#[lean_obj::lean_export("Lake.WorkspaceConfig.packagesDir._proj._lam_3", boxed)]
 pub fn packages_dir_default(_cfg: &Obj) -> Obj {
     crate::config::defaults::default_packages_dir().into_obj()
 }
@@ -51,7 +55,7 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LAKE_DEFAULTPACKAGESDIR: lean_obj::Obj = "l_Lake_defaultPackagesDir";
     }
-    lean_obj::lean_const! { pub c_l_lake_workspaceconfig_fields "Lake.WorkspaceConfig._fields" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.WorkspaceConfig._fields")] pub c_l_lake_workspaceconfig_fields "Lake.WorkspaceConfig._fields" = {
         let v384_x_1 = 0u8;
         let v384_x_2 = 1u8;
         let v383_x_1 = s("packagesDir");
@@ -61,8 +65,8 @@ pub mod lean_consts {
         let v385_x_2 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
         obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v385_x_2.clone()).push(v385_x_1.clone()))
     } }
-    lean_obj::lean_const! { pub c_l_lake_workspaceconfig_instconfigfields "Lake.WorkspaceConfig.instConfigFields" = { c_l_lake_workspaceconfig_fields() } }
-    lean_obj::lean_const! { pub c_l_lake_workspaceconfig_instconfiginfo "Lake.WorkspaceConfig.instConfigInfo" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.WorkspaceConfig.instConfigFields")] pub c_l_lake_workspaceconfig_instconfigfields "Lake.WorkspaceConfig.instConfigFields" = { c_l_lake_workspaceconfig_fields() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.WorkspaceConfig.instConfigInfo")] pub c_l_lake_workspaceconfig_instconfiginfo "Lake.WorkspaceConfig.instConfigInfo" = {
         let x_1 = c_l_lake_workspaceconfig_instconfiginfo_closed_11();
         match x_1 {
         0 => {
@@ -113,9 +117,9 @@ pub mod lean_consts {
         let x_3 = c_l_lake_workspaceconfig_fields();
         ctor(0, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lake_workspaceconfig_instemptycollection "Lake.WorkspaceConfig.instEmptyCollection" = { G_L_LAKE_DEFAULTPACKAGESDIR.get().clone() } }
-    lean_obj::lean_const! { pub c_l_lake_workspaceconfig_packagesdir_instconfigfield "Lake.WorkspaceConfig.packagesDir.instConfigField" = { c_l_lake_workspaceconfig_packagesdir_proj() } }
-    lean_obj::lean_const! { pub c_l_lake_workspaceconfig_packagesdir_proj "Lake.WorkspaceConfig.packagesDir._proj" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.WorkspaceConfig.instEmptyCollection")] pub c_l_lake_workspaceconfig_instemptycollection "Lake.WorkspaceConfig.instEmptyCollection" = { G_L_LAKE_DEFAULTPACKAGESDIR.get().clone() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.WorkspaceConfig.packagesDir.instConfigField")] pub c_l_lake_workspaceconfig_packagesdir_instconfigfield "Lake.WorkspaceConfig.packagesDir.instConfigField" = { c_l_lake_workspaceconfig_packagesdir_proj() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.WorkspaceConfig.packagesDir._proj")] pub c_l_lake_workspaceconfig_packagesdir_proj "Lake.WorkspaceConfig.packagesDir._proj" = {
         let v405_x_1 = obj(p_l_lake_workspaceconfig_packagesdir_proj_lam_3_boxed_0());
         let v405_x_2 = obj(p_l_lake_workspaceconfig_packagesdir_proj_lam_2_0());
         let v405_x_3 = obj(p_l_lake_workspaceconfig_packagesdir_proj_lam_1_boxed_0());

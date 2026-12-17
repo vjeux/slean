@@ -114,6 +114,7 @@ fn except(e: Obj) -> Result<Obj, String> {
 }
 
 /// `Lake.LakefileConfig.loadFromEnv env opts`, a `LogIO` computation.
+#[lean_obj::lean_export("Lake.LakefileConfig.loadFromEnv", world, boxed)]
 pub fn load_from_env(
     env: lean_types::lean::environment::LeanEnvironment,
     opts: lean_types::lean::data::options::Options,
@@ -365,6 +366,7 @@ fn load(log: &mut Log, env: &Obj, opts: &Obj) -> Result<Obj, Failed> {
 /// `Lake.unsafeEvalConstCheck env opts α const` (private; the implementation of
 /// `evalConstCheck`): the value of `const`, whose type must be the constant
 /// `TypeName.typeName α`.
+#[lean_obj::lean_export("_private.Lake.Load.Lean.Eval.0.Lake.unsafeEvalConstCheck", erased = [2], boxed, red_arg(x0, x1 borrowed, x3, x4), red_arg_boxed)]
 pub fn unsafe_eval_const_check(
     env: lean_types::lean::environment::LeanEnvironment,
     opts: &lean_types::lean::data::options::Options,
@@ -394,6 +396,7 @@ pub fn unsafe_eval_const_check(
 }
 
 /// `Lake.unsafeEvalConstCheck.throwUnexpectedType` (private): "unexpected type at …".
+#[lean_obj::lean_export("_private.Lake.Load.Lean.Eval.0.Lake.unsafeEvalConstCheck.throwUnexpectedType", erased = [0], red_arg(x1, x2))]
 pub fn throw_unexpected_type(
     inst: lean_types::init::dynamic::TypeName<Obj>,
     name: Name,
@@ -410,6 +413,7 @@ pub fn throw_unexpected_type(
 
 /// `Lake.PackageDecl.loadFromEnv env opts` (private): the value of the one declaration tagged
 /// `package`.
+#[lean_obj::lean_export("_private.Lake.Load.Lean.Eval.0.Lake.PackageDecl.loadFromEnv", boxed)]
 pub fn package_decl_load_from_env(
     env: lean_types::lean::environment::LeanEnvironment,
     opts: &lean_types::lean::data::options::Options,

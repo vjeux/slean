@@ -10,6 +10,7 @@ use lean_types::init::prelude::{Name, Syntax, TSyntax};
 
 /// `_private.Lake.DSL.Meta.0.Lake.DSL.expandCmdDo`: the commands of `do $cmds*` (a `group`
 /// child), or the one command.
+#[lean_obj::lean_export("_private.Lake.DSL.Meta.0.Lake.DSL.expandCmdDo")]
 pub fn expand_cmd_do(stx: TSyntax) -> LArray<TSyntax> {
     let stx = Syntax::from_obj(stx.into_obj());
     if !quote::is_of_kind(&stx, &name("Lake.DSL.cmdDo")) {
@@ -41,6 +42,7 @@ lean_obj::import! {
     decl = "_private.Lake.DSL.Meta.0.Lake.DSL.elabMetaIf",
     lean_src = "Lake/DSL/Meta.lean:27"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Meta.0.Lake.DSL.elabMetaIf", boxed)]
 pub fn elab_meta_if(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: Syntax,
@@ -125,6 +127,7 @@ fn text_msg(s: lean_obj::LString) -> lean_types::lean::message::MessageData {
     decl = "_private.Lake.DSL.Meta.0.Lake.DSL.elabRunIO",
     lean_src = "Lake/DSL/Meta.lean:43"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Meta.0.Lake.DSL.elabRunIO", boxed)]
 pub fn elab_run_io(
     m: &mut lean_types::monad::TermM<'_>,
     stx: Syntax,
@@ -315,6 +318,7 @@ fn throw_abort_term(
 }
 
 /// `Lake.DSL.toExprIO x`: `toExpr <$> x` (`run_io`'s action, run by `evalExpr`).
+#[lean_obj::lean_export("Lake.DSL.toExprIO", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn to_expr_io(
     inst: lean_types::lean::to_expr::ToExpr<Obj>,
     x: Obj,

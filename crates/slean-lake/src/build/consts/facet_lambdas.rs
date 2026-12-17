@@ -20,31 +20,33 @@ macro_rules! null_formats {
 
 null_formats! {
     /// `Lake.Module.inputFacetConfig._lam_0`: the input's format.
-    module_input_format_lam_0;
+    #[lean_obj::lean_export("Lake.Module.inputFacetConfig._lam_0", boxed)] module_input_format_lam_0;
     /// `Lake.Module.depsFacetConfig._lam_1`: the dependencies' format.
-    module_deps_format_lam_1;
+    #[lean_obj::lean_export("Lake.Module.depsFacetConfig._lam_1", boxed)] module_deps_format_lam_1;
     /// `Lake.Module.depTraceFacetConfig._lam_0`: the dependency trace's format.
-    module_dep_trace_format_lam_0;
+    #[lean_obj::lean_export("Lake.Module.depTraceFacetConfig._lam_0", boxed)] module_dep_trace_format_lam_0;
     /// `Lake.Module.elabArtsFacetConfig._lam_0`: the elaboration artifacts' format.
-    module_elab_arts_format_lam_0;
+    #[lean_obj::lean_export("Lake.Module.elabArtsFacetConfig._lam_0", boxed)] module_elab_arts_format_lam_0;
     /// `Lake.Module.exportInfoFacetConfig._lam_0`: the export info's format.
-    module_export_info_format_lam_0;
+    #[lean_obj::lean_export("Lake.Module.exportInfoFacetConfig._lam_0", boxed)] module_export_info_format_lam_0;
     /// `Lake.Module.importInfoFacetConfig._lam_1`: the import info's format.
-    module_import_info_format_lam_1;
+    #[lean_obj::lean_export("Lake.Module.importInfoFacetConfig._lam_1", boxed)] module_import_info_format_lam_1;
     /// `Lake.Module.linkInfoExportFacetConfig._lam_1`: the link info's format.
-    module_link_info_format_lam_1;
+    #[lean_obj::lean_export("Lake.Module.linkInfoExportFacetConfig._lam_1", boxed)] module_link_info_format_lam_1;
     /// `Lake.Module.metaExportInfoFacetConfig._lam_0`: the meta export info's format.
-    module_meta_export_info_format_lam_0;
+    #[lean_obj::lean_export("Lake.Module.metaExportInfoFacetConfig._lam_0", boxed)] module_meta_export_info_format_lam_0;
     /// `Lake.Module.presetupFacetConfig._lam_0`: the pre-setup's format.
-    module_presetup_format_lam_0;
+    #[lean_obj::lean_export("Lake.Module.presetupFacetConfig._lam_0", boxed)] module_presetup_format_lam_0;
 }
 
 /// `Lake.LeanLib.elabArtsFacetConfig._lam_0`: a library's `Unit` output's format.
+#[lean_obj::lean_export("Lake.LeanLib.elabArtsFacetConfig._lam_0", boxed)]
 pub fn lean_lib_unit_format_lam_0(fmt: u8, _a: Obj) -> LString {
     format_null(fmt)
 }
 
 /// `Lake.Package.extraDepFacetConfig._lam_0`: a package's `Unit` output's format.
+#[lean_obj::lean_export("Lake.Package.extraDepFacetConfig._lam_0", boxed)]
 pub fn package_unit_format_lam_0(fmt: u8, _a: Obj) -> LString {
     format_null(fmt)
 }
@@ -74,21 +76,25 @@ fn with_trace(mut s: Obj, trace: Obj) -> Obj {
 }
 
 /// `Lake.Module.leanFacetConfig._lam_0`: the input's path (`(·.path)`).
+#[lean_obj::lean_export("Lake.Module.leanFacetConfig._lam_0")]
 pub fn module_lean_map_lam_0(r: Obj) -> Obj {
     map_ok(r, |a| field(a, 0), |s, _| s)
 }
 
 /// `Lake.Module.headerFacetConfig._lam_0`: the input's header (`(·.header)`).
+#[lean_obj::lean_export("Lake.Module.headerFacetConfig._lam_0")]
 pub fn module_header_map_lam_0(r: Obj) -> Obj {
     map_ok(r, |a| field(a, 2), |s, _| s)
 }
 
 /// `Lake.Module.depTraceFacetConfig._lam_1`: the pre-setup's trace (`(·.trace)`).
+#[lean_obj::lean_export("Lake.Module.depTraceFacetConfig._lam_1")]
 pub fn module_dep_trace_map_lam_1(r: Obj) -> Obj {
     map_ok(r, |a| field(a, 0), |s, _| s)
 }
 
 /// `Lake.Module.depHashFacetConfig._lam_0`: the pre-setup's trace's hash (`(·.trace.hash)`).
+#[lean_obj::lean_export("Lake.Module.depHashFacetConfig._lam_0")]
 pub fn module_dep_hash_map_lam_0(r: Obj) -> Obj {
     map_ok(
         r,
@@ -102,6 +108,7 @@ pub fn module_dep_hash_map_lam_0(r: Obj) -> Obj {
 
 /// `Lake.Module.importArtsFacetConfig._lam_0`: `fun i s => .ok i.arts {s with trace :=
 /// i.artsTrace}`.
+#[lean_obj::lean_export("Lake.Module.importArtsFacetConfig._lam_0")]
 pub fn module_import_arts_map_lam_0(r: Obj) -> Obj {
     map_ok(r, |i| field(i, 1), |s, i| with_trace(s, field(i, 2)))
 }
@@ -109,6 +116,7 @@ pub fn module_import_arts_map_lam_0(r: Obj) -> Obj {
 /// `Lake.Module.importAllArtsFacetConfig._lam_0`: `fun i s => .ok i.arts {s with trace :=
 /// i.allArtsTrace}` (the arts of the meta export info's export info on >= v4.36, or exportInfo
 /// directly on <= v4.35).
+#[lean_obj::lean_export("Lake.Module.importAllArtsFacetConfig._lam_0")]
 pub fn module_import_all_arts_map_lam_0(r: Obj) -> Obj {
     map_ok(
         r,
@@ -174,17 +182,17 @@ macro_rules! fetch_mapped_lambdas {
 
 fetch_mapped_lambdas! {
     /// `Lake.Module.leanFacetConfig._lam_1`: the input's path.
-    module_lean_fetch_lam_1 = crate::build::infos::MODULE_INPUT.get();
+    #[lean_obj::lean_export("Lake.Module.leanFacetConfig._lam_1", world, boxed)] module_lean_fetch_lam_1 = crate::build::infos::MODULE_INPUT.get();
     /// `Lake.Module.headerFacetConfig._lam_1`: the input's header.
-    module_header_fetch_lam_1 = crate::build::infos::MODULE_INPUT.get();
+    #[lean_obj::lean_export("Lake.Module.headerFacetConfig._lam_1", world, boxed)] module_header_fetch_lam_1 = crate::build::infos::MODULE_INPUT.get();
     /// `Lake.Module.depTraceFacetConfig._lam_2`: the pre-setup's trace.
-    module_dep_trace_fetch_lam_2 = MODULE_PRESETUP.get();
+    #[lean_obj::lean_export("Lake.Module.depTraceFacetConfig._lam_2", world, boxed)] module_dep_trace_fetch_lam_2 = MODULE_PRESETUP.get();
     /// `Lake.Module.depHashFacetConfig._lam_1`: the pre-setup's trace's hash.
-    module_dep_hash_fetch_lam_1 = MODULE_PRESETUP.get();
+    #[lean_obj::lean_export("Lake.Module.depHashFacetConfig._lam_1", world, boxed)] module_dep_hash_fetch_lam_1 = MODULE_PRESETUP.get();
     /// `Lake.Module.importArtsFacetConfig._lam_1`: the export info's artifacts.
-    module_import_arts_fetch_lam_1 = crate::build::infos::MODULE_EXPORT_INFO.get();
+    #[lean_obj::lean_export("Lake.Module.importArtsFacetConfig._lam_1", world, boxed)] module_import_arts_fetch_lam_1 = crate::build::infos::MODULE_EXPORT_INFO.get();
     /// `Lake.Module.importAllArtsFacetConfig._lam_1`: the meta export info's artifacts.
-    module_import_all_arts_fetch_lam_1 =
+    #[lean_obj::lean_export("Lake.Module.importAllArtsFacetConfig._lam_1", world, boxed)] module_import_all_arts_fetch_lam_1 =
         crate::build::infos::MODULE_META_EXPORT_INFO.get()
     ;
 }
@@ -320,6 +328,7 @@ use crate::build::infos::{MODULE_ELAB_ARTS, MODULE_IR_ARTS};
 /// `Lake.Module.oleanFacetConfig._lam_1`: `fetchOLeanCore "olean" (·.olean) "No olean
 /// generated. This is likely an error in Lean or Lake."`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Module.oleanFacetConfig._lam_1", world, boxed)]
 pub fn module_olean_fetch_lam_1(
     _ext: Obj,
     _kind: Obj,
@@ -363,17 +372,18 @@ macro_rules! art_fetches {
 
 art_fetches! {
     /// `Lake.Module.oleanServerFacetConfig._lam_1`: `fetchOLeanCore "olean.server" (·.oleanServer?)`.
-    module_olean_server_fetch_lam_1 = MODULE_ELAB_ARTS, "olean.server", olean_server;
+    #[lean_obj::lean_export("Lake.Module.oleanServerFacetConfig._lam_1", world, boxed)] module_olean_server_fetch_lam_1 = MODULE_ELAB_ARTS, "olean.server", olean_server;
     /// `Lake.Module.oleanPrivateFacetConfig._lam_1`: `fetchOLeanCore "olean.private" (·.oleanPrivate?)`.
-    module_olean_private_fetch_lam_1 = MODULE_ELAB_ARTS, "olean.private", olean_private;
+    #[lean_obj::lean_export("Lake.Module.oleanPrivateFacetConfig._lam_1", world, boxed)] module_olean_private_fetch_lam_1 = MODULE_ELAB_ARTS, "olean.private", olean_private;
     /// `Lake.Module.irSigFacetConfig._lam_1`: `fetchIRArtCore "ir.sig" (·.irSig?)`.
-    module_ir_sig_fetch_lam_1 = MODULE_IR_ARTS, "ir.sig", ir_sig;
+    #[lean_obj::lean_export("Lake.Module.irSigFacetConfig._lam_1", world, boxed)] module_ir_sig_fetch_lam_1 = MODULE_IR_ARTS, "ir.sig", ir_sig;
     /// `Lake.Module.irFacetConfig._lam_1`: `fetchIRArtCore "ir" (·.ir?)`.
-    module_ir_fetch_lam_1 = MODULE_IR_ARTS, "ir", ir;
+    #[lean_obj::lean_export("Lake.Module.irFacetConfig._lam_1", world, boxed)] module_ir_fetch_lam_1 = MODULE_IR_ARTS, "ir", ir;
 }
 
 /// `Lake.Module.ileanFacetConfig._lam_1`: the elaboration's `.ilean`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Module.ileanFacetConfig._lam_1", world, boxed)]
 pub fn module_ilean_fetch_lam_1(
     dk: Obj,
     m: Obj,
@@ -403,6 +413,7 @@ pub fn module_ilean_fetch_lam_1(
 
 /// `Lake.Module.cFacetConfig._lam_1`: the IR's `.c`, with Lean's trace.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Module.cFacetConfig._lam_1", world, boxed)]
 pub fn module_c_fetch_lam_1(
     dk: Obj,
     m: Obj,
@@ -433,6 +444,7 @@ pub fn module_c_fetch_lam_1(
 
 /// `Lake.Module.bcFacetConfig._lam_1`: the IR's LLVM bitcode.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Module.bcFacetConfig._lam_1", world, boxed)]
 pub fn module_bc_fetch_lam_1(
     dk: Obj,
     m: Obj,
@@ -489,6 +501,7 @@ use crate::build::infos::{MODULE_BCO, MODULE_CO, MODULE_CO_EXPORT, MODULE_CO_NO_
 
 /// `Lake.Module.coFacetConfig._lam_0`: `coNoExport` on Windows, else `coExport`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Module.coFacetConfig._lam_0", world, boxed)]
 pub fn module_co_fetch_lam_0(
     m: Obj,
     fetch: Obj,
@@ -512,6 +525,7 @@ fn is_llvm(m: &Obj) -> bool {
 
 /// `Lake.Module.oExportFacetConfig._lam_0`: `bco` for the LLVM backend, else `coExport`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Module.oExportFacetConfig._lam_0", world, boxed)]
 pub fn module_o_export_fetch_lam_0(
     m: Obj,
     fetch: Obj,
@@ -531,6 +545,7 @@ pub fn module_o_export_fetch_lam_0(
 
 /// `Lake.Module.oFacetConfig._lam_0`: `bco` for the LLVM backend, else `co`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Module.oFacetConfig._lam_0", world, boxed)]
 pub fn module_o_fetch_lam_0(
     m: Obj,
     fetch: Obj,
@@ -551,6 +566,7 @@ pub fn module_o_fetch_lam_0(
 /// `Lake.Module.oNoExportFacetConfig._lam_0`: `coNoExport`, or for the LLVM backend the error
 /// "the LLVM backend only supports exporting Lean symbols" (logged, failing at its position).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Module.oNoExportFacetConfig._lam_0", world, boxed)]
 pub fn module_o_no_export_fetch_lam_0(
     m: Obj,
     fetch: Obj,
@@ -582,6 +598,7 @@ pub fn module_o_no_export_fetch_lam_0(
 
 /// `Lake.Module.leanArtsFacetConfig._lam_0`: `(·.irArts.fetch)`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Module.leanArtsFacetConfig._lam_0", world, boxed)]
 pub fn module_lean_arts_fetch_lam_0(
     m: Obj,
     fetch: Obj,
@@ -596,6 +613,7 @@ pub fn module_lean_arts_fetch_lam_0(
 
 /// `Lake.Module.depsFacetConfig._lam_0`: `(·.toOpaque) <$> mod.presetup.fetch`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Module.depsFacetConfig._lam_0", world, boxed)]
 pub fn module_deps_fetch_lam_0(
     m: Obj,
     fetch: Obj,
@@ -616,6 +634,7 @@ pub fn module_deps_fetch_lam_0(
 
 /// `Lake.Module.linkInfoExportFacetConfig._lam_0`: `recComputeModuleLinkInfo (shouldExport := true)`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Module.linkInfoExportFacetConfig._lam_0", world, boxed)]
 pub fn module_link_info_export_fetch_lam_0(
     m: Obj,
     fetch: Obj,
@@ -638,6 +657,7 @@ pub fn module_link_info_export_fetch_lam_0(
 /// `Lake.Module.linkInfoNoExportFacetConfig._lam_0`: `recComputeModuleLinkInfo (shouldExport :=
 /// false)`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Module.linkInfoNoExportFacetConfig._lam_0", world, boxed)]
 pub fn module_link_info_no_export_fetch_lam_0(
     m: Obj,
     fetch: Obj,
@@ -661,6 +681,7 @@ pub fn module_link_info_no_export_fetch_lam_0(
 
 /// `Lake.LeanLib.leanArtsFacetConfig._lam_0`: `(·.irArts.fetch)`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.LeanLib.leanArtsFacetConfig._lam_0", world, boxed)]
 pub fn lean_lib_lean_arts_fetch_lam_0(
     lib: Obj,
     fetch: Obj,
@@ -682,6 +703,7 @@ pub fn lean_lib_lean_arts_fetch_lam_0(
 
 /// `Lake.LeanLib.staticFacetConfig._lam_0`: `(LeanLib.recBuildStatic · false)`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.LeanLib.staticFacetConfig._lam_0", world, boxed)]
 pub fn lean_lib_static_fetch_lam_0(
     lib: Obj,
     fetch: Obj,
@@ -701,6 +723,7 @@ pub fn lean_lib_static_fetch_lam_0(
 
 /// `Lake.LeanLib.staticExportFacetConfig._lam_0`: `(LeanLib.recBuildStatic · true)`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.LeanLib.staticExportFacetConfig._lam_0", world, boxed)]
 pub fn lean_lib_static_export_fetch_lam_0(
     lib: Obj,
     fetch: Obj,
@@ -872,6 +895,7 @@ type LOpt = lean_types::Option<Obj>;
 /// `Lake.Package.optBarrelFacetConfig._lam_2`: the Reservoir barrel (`barrelFile`,
 /// `getBarrelUrl`, Reservoir's headers).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Package.optBarrelFacetConfig._lam_2", world, boxed)]
 pub fn package_opt_barrel_fetch_lam_2(
     headers: Obj,
     facet: Obj,
@@ -892,6 +916,7 @@ pub fn package_opt_barrel_fetch_lam_2(
 /// `Lake.Package.optGitHubReleaseFacetConfig._lam_2`: the GitHub release archive
 /// (`buildArchiveFile`, `getReleaseUrl`, no headers).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Package.optGitHubReleaseFacetConfig._lam_2", world, boxed)]
 pub fn package_opt_github_release_fetch_lam_2(
     headers: Obj,
     facet: Obj,
@@ -1021,6 +1046,7 @@ fn build_archive(
 /// `Lake.Package.buildCacheFacetConfig._lam_2`: `mkBuildArchiveFacetConfig optBuildCacheFacet
 /// "build cache"`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Package.buildCacheFacetConfig._lam_2", world, boxed)]
 pub fn package_build_cache_fetch_lam_2(
     opt: Obj,
     facet: Obj,
@@ -1051,6 +1077,7 @@ pub fn package_build_cache_fetch_lam_2(
 /// `Lake.Package.barrelFacetConfig._lam_2`: `mkBuildArchiveFacetConfig optReservoirBarrelFacet
 /// "Reservoir build"`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Package.barrelFacetConfig._lam_2", world, boxed)]
 pub fn package_barrel_fetch_lam_2(
     opt: Obj,
     facet: Obj,
@@ -1081,6 +1108,7 @@ pub fn package_barrel_fetch_lam_2(
 /// `Lake.Package.gitHubReleaseFacetConfig._lam_2`: `mkBuildArchiveFacetConfig
 /// optGitHubReleaseFacet "GitHub release"`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Package.gitHubReleaseFacetConfig._lam_2", world, boxed)]
 pub fn package_github_release_fetch_lam_2(
     opt: Obj,
     facet: Obj,
@@ -1112,6 +1140,7 @@ pub fn package_github_release_fetch_lam_2(
 /// info fetched (`fetchImportInfo mod.relLeanFile.toString mod.pkg.keyName mod.name header
 /// (allowNonModules := mod.allowNonModules)`).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Module.importInfoFacetConfig._lam_0", world, boxed)]
 pub fn module_import_info_fetch_lam_0(
     m: Obj,
     fetch: Obj,

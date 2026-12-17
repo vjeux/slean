@@ -48,6 +48,7 @@ fn target_decls(pkg: &Obj) -> &LArray<Obj> {
 }
 
 /// `Lake.Package.findTargetDecl? name self`.
+#[lean_obj::lean_export("Lake.Package.findTargetDecl?", boxed)]
 pub fn find_target_decl_q(n: &Name, pkg: &Obj) -> LOption<Obj> {
     LOption::from_option(name_map_get(field(pkg, 16), n).cloned())
 }
@@ -57,6 +58,7 @@ fn config_target(pkg: Obj, n: Obj, config: Obj) -> Obj {
 }
 
 /// `Lake.PConfigDecl.mkConfigTarget pkg self`.
+#[lean_obj::lean_export("Lake.PConfigDecl.mkConfigTarget", boxed)]
 pub fn mk_config_target(pkg: Obj, decl: &Obj) -> Obj {
     config_target(pkg, field(decl, 1).clone(), field(decl, 3).clone())
 }
@@ -74,6 +76,7 @@ fn config_targets_of(kind: &Name, pkg: &Obj) -> Vec<Obj> {
 }
 
 /// `Lake.Package.configTargets kind self`: the package's targets of that kind, in order.
+#[lean_obj::lean_export("Lake.Package.configTargets")]
 pub fn config_targets(kind: Name, pkg: Obj) -> LArray<Obj> {
     LArray::from_vec(config_targets_of(&kind, &pkg))
 }
@@ -84,6 +87,7 @@ fn find_config_target(kind: &Name, n: &Name, pkg: &Obj) -> Option<Obj> {
 }
 
 /// `Lake.Package.findConfigTarget? kind name self`.
+#[lean_obj::lean_export("Lake.Package.findConfigTarget?", boxed)]
 pub fn find_config_target_q(kind: &Name, n: &Name, pkg: Obj) -> LOption<Obj> {
     LOption::from_option(find_config_target(kind, n, &pkg))
 }
@@ -103,46 +107,55 @@ fn extern_lib_kind() -> Name {
 }
 
 /// `Lake.Package.leanLibs`.
+#[lean_obj::lean_export("Lake.Package.leanLibs")]
 pub fn lean_libs(pkg: Obj) -> LArray<Obj> {
     LArray::from_vec(config_targets_of(&lean_lib_kind(), &pkg))
 }
 
 /// `Lake.Package.findLeanLib? name self`.
+#[lean_obj::lean_export("Lake.Package.findLeanLib?", boxed)]
 pub fn find_lean_lib_q(n: &Name, pkg: Obj) -> LOption<Obj> {
     LOption::from_option(find_config_target(&lean_lib_kind(), n, &pkg))
 }
 
 /// `Lake.Package.leanExes`.
+#[lean_obj::lean_export("Lake.Package.leanExes")]
 pub fn lean_exes(pkg: Obj) -> LArray<Obj> {
     LArray::from_vec(config_targets_of(&lean_exe_kind(), &pkg))
 }
 
 /// `Lake.Package.findLeanExe? name self`.
+#[lean_obj::lean_export("Lake.Package.findLeanExe?", boxed)]
 pub fn find_lean_exe_q(n: &Name, pkg: Obj) -> LOption<Obj> {
     LOption::from_option(find_config_target(&lean_exe_kind(), n, &pkg))
 }
 
 /// `Lake.Package.externLibs`.
+#[lean_obj::lean_export("Lake.Package.externLibs")]
 pub fn extern_libs(pkg: Obj) -> LArray<Obj> {
     LArray::from_vec(config_targets_of(&extern_lib_kind(), &pkg))
 }
 
 /// `Lake.Package.findExternLib? name self`.
+#[lean_obj::lean_export("Lake.Package.findExternLib?", boxed)]
 pub fn find_extern_lib_q(n: &Name, pkg: Obj) -> LOption<Obj> {
     LOption::from_option(find_config_target(&extern_lib_kind(), n, &pkg))
 }
 
 /// `Lake.ExternLib.config`.
+#[lean_obj::lean_export("Lake.ExternLib.config", boxed)]
 pub fn extern_lib_config(lib: &Obj) -> Obj {
     field(lib, 2).clone()
 }
 
 /// `Lake.ExternLib.linkArgs`: the package's `moreLinkArgs`.
+#[lean_obj::lean_export("Lake.ExternLib.linkArgs", boxed)]
 pub fn extern_lib_link_args(lib: &Obj) -> LArray<LString> {
     LArray::cast_ref(field(field(field(field(lib, 0), 6), 1), 8)).clone()
 }
 
 /// `Lake.ExternLib.staticTargetName`: `<name>.static`.
+#[lean_obj::lean_export("Lake.ExternLib.staticTargetName")]
 pub fn static_target_name(lib: Obj) -> Name {
     Name::str(name(field(&lib, 1)).clone(), LString::new("static"))
 }
@@ -152,22 +165,26 @@ pub fn static_target_name(lib: Obj) -> Name {
 // `supportInterpreter`.
 
 /// `Lake.LeanExe.config`.
+#[lean_obj::lean_export("Lake.LeanExe.config", boxed)]
 pub fn lean_exe_config(exe: &Obj) -> Obj {
     field(exe, 2).clone()
 }
 
 /// `Lake.LeanExeConfig.name` (`src/lake/Lake/Config/LeanExeConfig.lean`): the executable's name,
 /// the configuration's index.
+#[lean_obj::lean_export("Lake.LeanExeConfig.name", boxed)]
 pub fn lean_exe_config_name(n: &Name, _cfg: &Obj) -> Name {
     n.clone()
 }
 
 /// `Lake.LeanExeConfig.name._redArg`: the name alone.
+#[lean_obj::lean_export("Lake.LeanExeConfig.name._redArg", boxed)]
 pub fn lean_exe_config_name_red_arg(n: &Obj) -> Obj {
     n.clone()
 }
 
 /// `Lake.LeanExeConfig.toLeanLibConfig`: a library of no roots named after the executable.
+#[lean_obj::lean_export("Lake.LeanExeConfig.toLeanLibConfig", boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn to_lean_lib_config(_n: &Name, cfg: &Obj) -> Obj {
     let leanarts = Name::str(lean_lib_kind(), LString::new("leanArts"));
     Obj::new_ctor(
@@ -198,6 +215,7 @@ fn to_lean_lib_of(exe: &Obj) -> Obj {
 }
 
 /// `Lake.LeanExe.toLeanLib`.
+#[lean_obj::lean_export("Lake.LeanExe.toLeanLib")]
 pub fn to_lean_lib(exe: Obj) -> Obj {
     to_lean_lib_of(&exe)
 }
@@ -208,11 +226,13 @@ fn root_of(exe: &Obj) -> Obj {
 }
 
 /// `Lake.LeanExe.root`: the executable's root module.
+#[lean_obj::lean_export("Lake.LeanExe.root")]
 pub fn root(exe: Obj) -> Obj {
     root_of(&exe)
 }
 
 /// `Lake.LeanExe.isRoot? name self`.
+#[lean_obj::lean_export("Lake.LeanExe.isRoot?", boxed)]
 pub fn is_root_q(n: &Name, exe: Obj) -> LOption<Obj> {
     let r = lean_types::externs::init::prelude::name_beq(n, name(field(field(&exe, 2), 2)));
     LOption::from_option(r.then(|| root_of(&exe)))
@@ -227,6 +247,7 @@ fn src_path_noext(m: &Obj) -> String {
 
 /// `Lake.LeanExe.isRootSrc? path self`: the root module if `path` without its extension is
 /// the root's source path.
+#[lean_obj::lean_export("Lake.LeanExe.isRootSrc?")]
 pub fn is_root_src_q(path: FilePath, exe: Obj) -> LOption<Obj> {
     let root = root_of(&exe);
     let p = with_extension_str(path.to_string().as_str(), "");
@@ -235,16 +256,19 @@ pub fn is_root_src_q(path: FilePath, exe: Obj) -> LOption<Obj> {
 }
 
 /// `Lake.LeanExe.supportInterpreter`.
+#[lean_obj::lean_export("Lake.LeanExe.supportInterpreter", boxed)]
 pub fn support_interpreter(exe: &Obj) -> bool {
     field(exe, 2).ctor().expect("a LeanExeConfig").u8(0) != 0
 }
 
 /// `Lake.LeanExe.sharedLean`: Windows only.
+#[lean_obj::lean_export("Lake.LeanExe.sharedLean", boxed)]
 pub fn shared_lean(exe: &Obj) -> bool {
     cfg!(windows) && support_interpreter(exe)
 }
 
 /// `Lake.LeanExe.weakLinkArgs`: the package's, then the executable's.
+#[lean_obj::lean_export("Lake.LeanExe.weakLinkArgs")]
 pub fn weak_link_args(exe: Obj) -> LArray<LString> {
     let pkg_args = LArray::<LString>::cast_ref(field(field(field(field(&exe, 0), 6), 1), 9));
     let own = LArray::<LString>::cast_ref(field(field(field(&exe, 2), 0), 9));
@@ -252,11 +276,13 @@ pub fn weak_link_args(exe: Obj) -> LArray<LString> {
 }
 
 /// `Lake.LeanExe.moreLinkObjs`.
+#[lean_obj::lean_export("Lake.LeanExe.moreLinkObjs", boxed)]
 pub fn more_link_objs(exe: &Obj) -> Obj {
     field(field(field(exe, 2), 0), 6).clone()
 }
 
 /// `Lake.LeanExe.moreLinkLibs`.
+#[lean_obj::lean_export("Lake.LeanExe.moreLinkLibs", boxed)]
 pub fn more_link_libs(exe: &Obj) -> Obj {
     field(field(field(exe, 2), 0), 7).clone()
 }
@@ -281,6 +307,7 @@ fn package_find_module(m: &Name, pkg: &Obj) -> Option<Obj> {
 
 /// `Lake.Package.findModule? mod self`: the module in the package's libraries (the last
 /// library first).
+#[lean_obj::lean_export("Lake.Package.findModule?")]
 pub fn package_find_module_q(m: Name, pkg: Obj) -> LOption<Obj> {
     LOption::from_option(package_find_module(&m, &pkg))
 }
@@ -302,6 +329,7 @@ fn lib_find_module_by_src(path: &FilePath, lib: &Obj) -> Option<Obj> {
 }
 
 /// `Lake.LeanLib.findModuleBySrc? path self`.
+#[lean_obj::lean_export("Lake.LeanLib.findModuleBySrc?")]
 pub fn lean_lib_find_module_by_src_q(path: FilePath, lib: Obj) -> LOption<Obj> {
     LOption::from_option(lib_find_module_by_src(&path, &lib))
 }
@@ -317,6 +345,7 @@ fn package_find_module_by_src(path: &FilePath, pkg: &Obj) -> Option<Obj> {
 }
 
 /// `Lake.Package.findModuleBySrc? path self`: in the libraries, then the executables' roots.
+#[lean_obj::lean_export("Lake.Package.findModuleBySrc?")]
 pub fn package_find_module_by_src_q(path: FilePath, pkg: Obj) -> LOption<Obj> {
     LOption::from_option(package_find_module_by_src(&path, &pkg))
 }
@@ -328,16 +357,19 @@ fn package_find_target_module(m: &Name, pkg: &Obj) -> Option<Obj> {
 }
 
 /// `Lake.Package.findTargetModule? mod self`: an executable's root, else a library's module.
+#[lean_obj::lean_export("Lake.Package.findTargetModule?")]
 pub fn package_find_target_module_q(m: Name, pkg: Obj) -> LOption<Obj> {
     LOption::from_option(package_find_target_module(&m, &pkg))
 }
 
 /// `Lake.Module.keyName`: the module's name.
+#[lean_obj::lean_export("Lake.Module.keyName", boxed)]
 pub fn module_key_name(m: &Obj) -> Name {
     name(field(m, 1)).clone()
 }
 
 /// `Lake.Package.isLocalModule mod self`: some library of the package holds it.
+#[lean_obj::lean_export("Lake.Package.isLocalModule", boxed)]
 pub fn is_local_module(m: &Name, pkg: &Obj) -> bool {
     target_decls(pkg).iter().any(|d| {
         crate::config::config_decl::config_decl_lean_lib_config_q(d)
@@ -350,6 +382,7 @@ pub fn is_local_module(m: &Name, pkg: &Obj) -> bool {
 
 /// `Lake.Package.isBuildableModule mod self`: a library can build it, or it is an
 /// executable's root.
+#[lean_obj::lean_export("Lake.Package.isBuildableModule", boxed)]
 pub fn is_buildable_module(m: &Name, pkg: &Obj) -> bool {
     target_decls(pkg).iter().any(|d| {
         crate::config::config_decl::config_decl_lean_lib_config_q(d)
@@ -369,6 +402,7 @@ pub fn is_buildable_module(m: &Name, pkg: &Obj) -> bool {
 // `TargetConfig` when it is an opaque target.
 
 /// `Lake.Package.findTargetConfig? name self`.
+#[lean_obj::lean_export("Lake.Package.findTargetConfig?", boxed)]
 pub fn find_target_config_q(n: &Name, pkg: &Obj) -> LOption<Obj> {
     let r = name_map_get(field(pkg, 16), n).and_then(|d| {
         crate::config::config_decl::n_config_decl_opaque_target_config_q(name(field(pkg, 2)), n, d)
@@ -383,6 +417,7 @@ pub fn find_target_config_q(n: &Name, pkg: &Obj) -> LOption<Obj> {
 // function), then the byte `text`.
 
 /// `Lake.InputFile.path`: relative to the package's directory.
+#[lean_obj::lean_export("Lake.InputFile.path")]
 pub fn input_file_path(f: Obj) -> FilePath {
     let dir = FilePath::cast_ref(field(field(&f, 0), 4)).clone();
     let p = FilePath::cast_ref(field(field(&f, 2), 0)).clone();
@@ -390,21 +425,25 @@ pub fn input_file_path(f: Obj) -> FilePath {
 }
 
 /// `Lake.InputFile.text`.
+#[lean_obj::lean_export("Lake.InputFile.text", boxed)]
 pub fn input_file_text(f: &Obj) -> bool {
     field(f, 2).ctor().expect("an InputFileConfig").u8(0) != 0
 }
 
 /// `Lake.InputDir.path`.
+#[lean_obj::lean_export("Lake.InputDir.path")]
 pub fn input_dir_path(d: Obj) -> FilePath {
     input_file_path(d)
 }
 
 /// `Lake.InputDir.text`.
+#[lean_obj::lean_export("Lake.InputDir.text", boxed)]
 pub fn input_dir_text(d: &Obj) -> bool {
     field(d, 2).ctor().expect("an InputDirConfig").u8(0) != 0
 }
 
 /// `Lake.InputDir.filter self path`: the directory's pattern applied to `path`.
+#[lean_obj::lean_export("Lake.InputDir.filter", boxed)]
 pub fn input_dir_filter(d: Obj, path: FilePath) -> bool {
     let filter = field(field(field(&d, 2), 1), 0);
     let r = lean_obj::closure::Closure::cast_ref(filter).apply1(path.into_obj());
@@ -445,11 +484,13 @@ fn find_some_pkg(ws: &Obj, f: impl Fn(&Obj) -> Option<Obj>) -> LOption<Obj> {
 }
 
 /// `Lake.Workspace.findModule? mod self`.
+#[lean_obj::lean_export("Lake.Workspace.findModule?", boxed)]
 pub fn workspace_find_module_q(m: Name, ws: &Obj) -> LOption<Obj> {
     find_some_pkg(ws, |p| package_find_module(&m, p))
 }
 
 /// `Lake.Workspace.findModules mod self`: the module in every package that has it.
+#[lean_obj::lean_export("Lake.Workspace.findModules", boxed)]
 pub fn workspace_find_modules(m: Name, ws: &Obj) -> LArray<Obj> {
     LArray::from_vec(
         packages(ws)
@@ -460,26 +501,31 @@ pub fn workspace_find_modules(m: Name, ws: &Obj) -> LArray<Obj> {
 }
 
 /// `Lake.Workspace.findTargetModule? mod self`.
+#[lean_obj::lean_export("Lake.Workspace.findTargetModule?", boxed)]
 pub fn workspace_find_target_module_q(m: Name, ws: &Obj) -> LOption<Obj> {
     find_some_pkg(ws, |p| package_find_target_module(&m, p))
 }
 
 /// `Lake.Workspace.findModuleBySrc? path self`.
+#[lean_obj::lean_export("Lake.Workspace.findModuleBySrc?", boxed)]
 pub fn workspace_find_module_by_src_q(path: FilePath, ws: &Obj) -> LOption<Obj> {
     find_some_pkg(ws, |p| package_find_module_by_src(&path, p))
 }
 
 /// `Lake.Workspace.findLeanLib? name self`.
+#[lean_obj::lean_export("Lake.Workspace.findLeanLib?", boxed)]
 pub fn workspace_find_lean_lib_q(n: &Name, ws: &Obj) -> LOption<Obj> {
     find_some_pkg(ws, |p| find_config_target(&lean_lib_kind(), n, p))
 }
 
 /// `Lake.Workspace.findLeanExe? name self`.
+#[lean_obj::lean_export("Lake.Workspace.findLeanExe?", boxed)]
 pub fn workspace_find_lean_exe_q(n: &Name, ws: &Obj) -> LOption<Obj> {
     find_some_pkg(ws, |p| find_config_target(&lean_exe_kind(), n, p))
 }
 
 /// `Lake.Workspace.findExternLib? name self`.
+#[lean_obj::lean_export("Lake.Workspace.findExternLib?", boxed)]
 pub fn workspace_find_extern_lib_q(n: &Name, ws: &Obj) -> LOption<Obj> {
     find_some_pkg(ws, |p| find_config_target(&extern_lib_kind(), n, p))
 }
@@ -490,6 +536,7 @@ fn sigma(a: Obj, b: Obj) -> Obj {
 
 /// `Lake.Workspace.findTargetConfig? name self`: the first package with that target, and its
 /// configuration.
+#[lean_obj::lean_export("Lake.Workspace.findTargetConfig?", boxed)]
 pub fn workspace_find_target_config_q(n: &Name, ws: &Obj) -> LOption<Obj> {
     find_some_pkg(ws, |p| {
         find_target_config_q(n, p)
@@ -499,6 +546,7 @@ pub fn workspace_find_target_config_q(n: &Name, ws: &Obj) -> LOption<Obj> {
 }
 
 /// `Lake.Workspace.findTargetDecl? name self`.
+#[lean_obj::lean_export("Lake.Workspace.findTargetDecl?", boxed)]
 pub fn workspace_find_target_decl_q(n: &Name, ws: &Obj) -> LOption<Obj> {
     find_some_pkg(ws, |p| {
         name_map_get(field(p, 16), n).map(|d| sigma(p.clone(), d.clone()))
@@ -506,31 +554,37 @@ pub fn workspace_find_target_decl_q(n: &Name, ws: &Obj) -> LOption<Obj> {
 }
 
 /// `Lake.Workspace.findScript? script self`: the first package's script of that name.
+#[lean_obj::lean_export("Lake.Workspace.findScript?", boxed)]
 pub fn workspace_find_script_q(script: &Name, ws: &Obj) -> LOption<Obj> {
     find_some_pkg(ws, |p| name_map_get(field(p, 18), script).cloned())
 }
 
 /// `Lake.Workspace.isLocalModule mod self`.
+#[lean_obj::lean_export("Lake.Workspace.isLocalModule", boxed)]
 pub fn workspace_is_local_module(m: &Name, ws: &Obj) -> bool {
     packages(ws).iter().any(|p| is_local_module(m, p))
 }
 
 /// `Lake.Workspace.isBuildableModule mod self`.
+#[lean_obj::lean_export("Lake.Workspace.isBuildableModule", boxed)]
 pub fn workspace_is_buildable_module(m: &Name, ws: &Obj) -> bool {
     packages(ws).iter().any(|p| is_buildable_module(m, p))
 }
 
 /// `Lake.Workspace.findPackageByKey? keyName self`.
+#[lean_obj::lean_export("Lake.Workspace.findPackageByKey?")]
 pub fn find_package_by_key_q(key: Name, ws: Obj) -> LOption<Obj> {
     LOption::from_option(name_map_get(field(&ws, 5), &key).cloned())
 }
 
 /// `Lake.Workspace.findPackage?` (deprecated): `findPackageByKey?`.
+#[lean_obj::lean_export("Lake.Workspace.findPackage?")]
 pub fn find_package_q(n: Name, ws: Obj) -> LOption<Obj> {
     find_package_by_key_q(n, ws)
 }
 
 /// `Lake.Workspace.findCacheService? ws service`: the configured service of that name.
+#[lean_obj::lean_export("Lake.Workspace.findCacheService?", boxed)]
 pub fn find_cache_service_q(ws: &Obj, service: LString) -> LOption<Obj> {
     let services = field(field(ws, 1), 3);
     let key = Name::str(Name::anonymous(), service);
@@ -538,6 +592,7 @@ pub fn find_cache_service_q(ws: &Obj, service: LString) -> LOption<Obj> {
 }
 
 /// `Lake.Workspace.findFacetConfig? name self`.
+#[lean_obj::lean_export("Lake.Workspace.findFacetConfig?", boxed)]
 pub fn find_facet_config_q(n: &Name, ws: &Obj) -> LOption<Obj> {
     LOption::from_option(name_map_get(field(ws, 6), n).cloned())
 }
@@ -553,22 +608,26 @@ fn facet_of_kind(n: &Name, ws: &Obj, kind: &str) -> LOption<Obj> {
 }
 
 /// `Lake.Workspace.findModuleFacetConfig? name self`.
+#[lean_obj::lean_export("Lake.Workspace.findModuleFacetConfig?", boxed)]
 pub fn find_module_facet_config_q(n: &Name, ws: &Obj) -> LOption<Obj> {
     facet_of_kind(n, ws, "module")
 }
 
 /// `Lake.Workspace.findPackageFacetConfig? name self`.
+#[lean_obj::lean_export("Lake.Workspace.findPackageFacetConfig?", boxed)]
 pub fn find_package_facet_config_q(n: &Name, ws: &Obj) -> LOption<Obj> {
     facet_of_kind(n, ws, "package")
 }
 
 /// `Lake.Workspace.findLibraryFacetConfig? name self`.
+#[lean_obj::lean_export("Lake.Workspace.findLibraryFacetConfig?", boxed)]
 pub fn find_library_facet_config_q(n: &Name, ws: &Obj) -> LOption<Obj> {
     facet_of_kind(n, ws, "lean_lib")
 }
 
 /// `Lake.Package.defaultTargetRoots`: the root modules of the default targets that are
 /// libraries or executables.
+#[lean_obj::lean_export("Lake.Package.defaultTargetRoots", boxed)]
 pub fn package_default_target_roots(pkg: &Obj) -> LArray<Name> {
     let mut out = Vec::new();
     for t in LArray::<Name>::cast_ref(field(pkg, 17)).iter() {
@@ -582,6 +641,7 @@ pub fn package_default_target_roots(pkg: &Obj) -> LArray<Name> {
 }
 
 /// `Lake.Workspace.defaultTargetRoots`: the root package's.
+#[lean_obj::lean_export("Lake.Workspace.defaultTargetRoots", boxed)]
 pub fn workspace_default_target_roots(ws: &Obj) -> LArray<Name> {
     let root = packages(ws)
         .iter()
@@ -591,11 +651,19 @@ pub fn workspace_default_target_roots(ws: &Obj) -> LArray<Name> {
 }
 
 /// `OpaqueWorkspace.unsafeGet` and `unsafeMk`: the workspace itself.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Workspace.0.Lake.OpaqueWorkspace.unsafeGet",
+    boxed
+)]
 pub fn opaque_workspace_unsafe_get(w: &Obj) -> Obj {
     w.clone()
 }
 
 /// `OpaqueWorkspace.unsafeMk`.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Workspace.0.Lake.OpaqueWorkspace.unsafeMk",
+    boxed
+)]
 pub fn opaque_workspace_unsafe_mk(w: &Obj) -> Obj {
     w.clone()
 }
@@ -618,32 +686,38 @@ fn name_map_insert(map: &Obj, k: Name, v: Obj) -> Obj {
 }
 
 /// `Lake.FacetConfigMap.insert cfg self`: the configuration under its name.
+#[lean_obj::lean_export("Lake.FacetConfigMap.insert")]
 pub fn facet_config_map_insert(n: Name, cfg: Obj, map: Obj) -> Obj {
     name_map_insert(&map, n, cfg)
 }
 
 /// `Lake.Workspace.addFacetConfig cfg self`.
+#[lean_obj::lean_export("Lake.Workspace.addFacetConfig")]
 pub fn add_facet_config(n: Name, cfg: Obj, ws: Obj) -> Obj {
     let map = name_map_insert(field(&ws, 6), n, cfg);
     with_field(&ws, 6, map)
 }
 
 /// `Lake.Workspace.addModuleFacetConfig cfg self` (its `FacetConfig` is the configuration).
+#[lean_obj::lean_export("Lake.Workspace.addModuleFacetConfig")]
 pub fn add_module_facet_config(n: Name, cfg: Obj, ws: Obj) -> Obj {
     add_facet_config(n, cfg, ws)
 }
 
 /// `Lake.Workspace.addPackageFacetConfig cfg self`.
+#[lean_obj::lean_export("Lake.Workspace.addPackageFacetConfig")]
 pub fn add_package_facet_config(n: Name, cfg: Obj, ws: Obj) -> Obj {
     add_facet_config(n, cfg, ws)
 }
 
 /// `Lake.Workspace.addLibraryFacetConfig cfg self`.
+#[lean_obj::lean_export("Lake.Workspace.addLibraryFacetConfig")]
 pub fn add_library_facet_config(n: Name, cfg: Obj, ws: Obj) -> Obj {
     add_facet_config(n, cfg, ws)
 }
 
 /// `Lake.Workspace.addPackage' pkg self`: the package pushed and mapped by its key name.
+#[lean_obj::lean_export("Lake.Workspace.addPackage'", erased = [2, 3])]
 pub fn add_package_prime(pkg: Obj, ws: Obj) -> Obj {
     let key = name(field(&pkg, 2)).clone();
     let pkgs = LArray::<Obj>::cast_ref(field(&ws, 4))
@@ -655,6 +729,7 @@ pub fn add_package_prime(pkg: Obj, ws: Obj) -> Obj {
 
 /// `Lake.Workspace.addPackage pkg self`: the package at the next index, with no dependencies
 /// indexed yet (`wsIdx` is field 0, `depIdxs` field 13).
+#[lean_obj::lean_export("Lake.Workspace.addPackage")]
 pub fn add_package(pkg: Obj, ws: Obj) -> Obj {
     let idx = lean_obj::Nat::from_u64(packages(&ws).len() as u64).into_obj();
     let pkg = with_field(
@@ -666,6 +741,7 @@ pub fn add_package(pkg: Obj, ws: Obj) -> Obj {
 }
 
 /// `Lake.Workspace.addPackage'._redArg`: [`add_package_prime`] without the erased proofs.
+#[lean_obj::lean_export("Lake.Workspace.addPackage'._redArg")]
 pub fn add_package_prime_red_arg(pkg: Obj, ws: Obj) -> Obj {
     add_package_prime(pkg, ws)
 }
@@ -757,26 +833,29 @@ mod exe_defaults {
 pub mod lean_exe_config_lams {
     use lean_obj::{LArray, LString, Obj, Value};
 
-    crate::config::lean_config::obj_field_lams!("LeanExeConfig.toLeanConfig": to_lean_config_get, to_lean_config_set, to_lean_config_modify = 0);
-    crate::config::lean_config::obj_field_lams!("LeanExeConfig.srcDir": src_dir_get, src_dir_set, src_dir_modify = 1);
-    crate::config::lean_config::obj_field_lams!("LeanExeConfig.root": root_get, root_set, root_modify = 2);
-    crate::config::lean_config::obj_field_lams!("LeanExeConfig.exeName": exe_name_get, exe_name_set, exe_name_modify = 3);
-    crate::config::lean_config::obj_field_lams!("LeanExeConfig.needs": needs_get, needs_set, needs_modify = 4);
-    crate::config::lean_config::obj_field_lams!("LeanExeConfig.extraDepTargets": extra_dep_targets_get, extra_dep_targets_set, extra_dep_targets_modify = 5);
-    crate::config::lean_config::u8_field_lams!("LeanExeConfig.supportInterpreter": support_interpreter_get, support_interpreter_set, support_interpreter_modify = 0);
+    crate::config::lean_config::obj_field_lams!("LeanExeConfig.toLeanConfig": #[lean_obj::lean_export("Lake.LeanExeConfig.toLeanConfig._proj._redArg._lam_0", boxed)] to_lean_config_get, #[lean_obj::lean_export("Lake.LeanExeConfig.toLeanConfig._proj._redArg._lam_1")] to_lean_config_set, #[lean_obj::lean_export("Lake.LeanExeConfig.toLeanConfig._proj._redArg._lam_2")] to_lean_config_modify = 0);
+    crate::config::lean_config::obj_field_lams!("LeanExeConfig.srcDir": #[lean_obj::lean_export("Lake.LeanExeConfig.srcDir._proj._redArg._lam_0", boxed)] src_dir_get, #[lean_obj::lean_export("Lake.LeanExeConfig.srcDir._proj._redArg._lam_1")] src_dir_set, #[lean_obj::lean_export("Lake.LeanExeConfig.srcDir._proj._redArg._lam_2")] src_dir_modify = 1);
+    crate::config::lean_config::obj_field_lams!("LeanExeConfig.root": #[lean_obj::lean_export("Lake.LeanExeConfig.root._proj._lam_0", boxed)] root_get, #[lean_obj::lean_export("Lake.LeanExeConfig.root._proj._lam_1")] root_set, #[lean_obj::lean_export("Lake.LeanExeConfig.root._proj._lam_2")] root_modify = 2);
+    crate::config::lean_config::obj_field_lams!("LeanExeConfig.exeName": #[lean_obj::lean_export("Lake.LeanExeConfig.exeName._proj._lam_0", boxed)] exe_name_get, #[lean_obj::lean_export("Lake.LeanExeConfig.exeName._proj._lam_1")] exe_name_set, #[lean_obj::lean_export("Lake.LeanExeConfig.exeName._proj._lam_2")] exe_name_modify = 3);
+    crate::config::lean_config::obj_field_lams!("LeanExeConfig.needs": #[lean_obj::lean_export("Lake.LeanExeConfig.needs._proj._redArg._lam_0", boxed)] needs_get, #[lean_obj::lean_export("Lake.LeanExeConfig.needs._proj._redArg._lam_1")] needs_set, #[lean_obj::lean_export("Lake.LeanExeConfig.needs._proj._redArg._lam_2")] needs_modify = 4);
+    crate::config::lean_config::obj_field_lams!("LeanExeConfig.extraDepTargets": #[lean_obj::lean_export("Lake.LeanExeConfig.extraDepTargets._proj._redArg._lam_0", boxed)] extra_dep_targets_get, #[lean_obj::lean_export("Lake.LeanExeConfig.extraDepTargets._proj._redArg._lam_1")] extra_dep_targets_set, #[lean_obj::lean_export("Lake.LeanExeConfig.extraDepTargets._proj._redArg._lam_2")] extra_dep_targets_modify = 5);
+    crate::config::lean_config::u8_field_lams!("LeanExeConfig.supportInterpreter": #[lean_obj::lean_export("Lake.LeanExeConfig.supportInterpreter._proj._redArg._lam_0", boxed)] support_interpreter_get, #[lean_obj::lean_export("Lake.LeanExeConfig.supportInterpreter._proj._redArg._lam_1", boxed)] support_interpreter_set, #[lean_obj::lean_export("Lake.LeanExeConfig.supportInterpreter._proj._redArg._lam_2")] support_interpreter_modify = 0);
 
     /// The set closure of `nativeFacets` (`_proj._redArg._lam_1`).
+    #[lean_obj::lean_export("Lake.LeanExeConfig.nativeFacets._proj._redArg._lam_1")]
     pub fn native_facets_set(v: Obj, cfg: Obj) -> Obj {
         crate::config::lean_config::proj_set_obj(v, cfg, 6)
     }
 
     /// The modify closure of `nativeFacets` (`_proj._redArg._lam_2`).
+    #[lean_obj::lean_export("Lake.LeanExeConfig.nativeFacets._proj._redArg._lam_2")]
     pub fn native_facets_modify(f: Obj, cfg: Obj) -> Obj {
         crate::config::lean_config::proj_modify_obj(f, cfg, 6)
     }
 
     /// The get closure of `nativeFacets` (`_proj._redArg._lam_0`), eta-expanded:
     /// `cfg.nativeFacets shouldExport`.
+    #[lean_obj::lean_export("Lake.LeanExeConfig.nativeFacets._proj._redArg._lam_0", boxed)]
     pub fn native_facets_get(cfg: Obj, should_export: u8) -> Obj {
         let f = crate::config::lean_config::proj_get_obj(&cfg, 6);
         drop(cfg);
@@ -785,6 +864,7 @@ pub mod lean_exe_config_lams {
 
     /// `nativeFacets`'s default (`_proj._redArg._lam_3`), eta-expanded:
     /// `#[if shouldExport then Module.oExportFacet else Module.oFacet]`.
+    #[lean_obj::lean_export("Lake.LeanExeConfig.nativeFacets._proj._redArg._lam_3", boxed)]
     pub fn native_facets_default(_cfg: &Obj, should_export: u8) -> Obj {
         let facet = if should_export != 0 {
             crate::build::facet_names::module_o_export_facet()
@@ -795,38 +875,45 @@ pub mod lean_exe_config_lams {
     }
 
     /// `toLeanConfig`'s default: the `LeanConfig` of default values.
+    #[lean_obj::lean_export("Lake.LeanExeConfig.toLeanConfig._proj._redArg._lam_3", boxed)]
     pub fn to_lean_config_default(_cfg: &Obj) -> Obj {
         super::exe_defaults::lean_config()
     }
 
     /// `srcDir`'s default (`"."`).
+    #[lean_obj::lean_export("Lake.LeanExeConfig.srcDir._proj._redArg._lam_3", boxed)]
     pub fn src_dir_default(_cfg: &Obj) -> Obj {
         super::exe_defaults::src_dir()
     }
 
     /// `root`'s default (`_proj._lam_3`, over the executable's name): the name.
+    #[lean_obj::lean_export("Lake.LeanExeConfig.root._proj._lam_3", boxed)]
     pub fn root_default(name: &Obj, _cfg: &Obj) -> Obj {
         name.clone()
     }
 
     /// `exeName`'s default (`_proj._lam_3`, over the executable's name):
     /// `name.toStringWithSep "-" (escape := false)`.
+    #[lean_obj::lean_export("Lake.LeanExeConfig.exeName._proj._lam_3", boxed)]
     pub fn exe_name_default(name: Obj, _cfg: &Obj) -> Obj {
         let n = lean_types::init::prelude::Name::from_obj(name);
         LString::new(&super::name_to_string_with_sep("-", &n)).into_obj()
     }
 
     /// `needs`'s default (`#[]`).
+    #[lean_obj::lean_export("Lake.LeanExeConfig.needs._proj._redArg._lam_3", boxed)]
     pub fn needs_default(_cfg: &Obj) -> Obj {
         super::exe_defaults::empty()
     }
 
     /// `extraDepTargets`'s default (`#[]`).
+    #[lean_obj::lean_export("Lake.LeanExeConfig.extraDepTargets._proj._redArg._lam_3", boxed)]
     pub fn extra_dep_targets_default(_cfg: &Obj) -> Obj {
         super::exe_defaults::empty()
     }
 
     /// `supportInterpreter`'s default (`false`).
+    #[lean_obj::lean_export("Lake.LeanExeConfig.supportInterpreter._proj._redArg._lam_3", boxed)]
     pub fn support_interpreter_default(_cfg: &Obj) -> u8 {
         0
     }
@@ -834,12 +921,12 @@ pub mod lean_exe_config_lams {
 
 /// A field's `ConfigProj` over closures of no captured values, built once.
 macro_rules! exe_config_proj {
-    ($(#[$doc:meta])* $f:ident / $st:ident: $g:ident = $gs:tt / $ga:tt, $s:ident = $ss:tt, $m:ident = $ms:tt, $d:ident = $ds:tt / $da:tt;) => {
+    ($(#[$doc:meta])* $f:ident / $st:ident: $(#[$g_lean:meta])* $g:ident = $gs:tt / $ga:tt, $(#[$s_lean:meta])* $s:ident = $ss:tt, $(#[$m_lean:meta])* $m:ident = $ms:tt, $(#[$d_lean:meta])* $d:ident = $ds:tt / $da:tt;) => {
         lean_obj::import! {
-            pap fn $g() -> lean_obj::closure::Closure = $gs / $ga;
-            pap fn $s() -> lean_obj::closure::Closure = $ss / 2;
-            pap fn $m() -> lean_obj::closure::Closure = $ms / 2;
-            pap fn $d() -> lean_obj::closure::Closure = $ds / $da;
+            pap $(#[$g_lean])* fn $g() -> lean_obj::closure::Closure = $gs / $ga;
+            pap $(#[$s_lean])* fn $s() -> lean_obj::closure::Closure = $ss / 2;
+            pap $(#[$m_lean])* fn $m() -> lean_obj::closure::Closure = $ms / 2;
+            pap $(#[$d_lean])* fn $d() -> lean_obj::closure::Closure = $ds / $da;
         }
         static $st: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
             crate::config::lean_config::config_proj(
@@ -858,30 +945,30 @@ macro_rules! exe_config_proj {
 
 exe_config_proj! {
     /// `Lake.LeanExeConfig.toLeanConfig._proj._redArg`, also `toLeanConfig.instConfigParent`.
-    exe_to_lean_config_proj_red_arg / EXE_TO_LEAN_CONFIG_PROJ: exe_to_lean_config_get = "l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___lam__0___boxed" / 1, exe_to_lean_config_set = "l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___lam__1", exe_to_lean_config_modify = "l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___lam__2", exe_to_lean_config_default = "l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___lam__3___boxed" / 1;
+    #[lean_obj::lean_export("Lake.LeanExeConfig.toLeanConfig._proj._redArg", world, boxed)] exe_to_lean_config_proj_red_arg / EXE_TO_LEAN_CONFIG_PROJ: exe_to_lean_config_get = "l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___lam__0___boxed" / 1, exe_to_lean_config_set = "l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___lam__1", exe_to_lean_config_modify = "l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___lam__2", exe_to_lean_config_default = "l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___lam__3___boxed" / 1;
 }
 exe_config_proj! {
     /// `Lake.LeanExeConfig.srcDir._proj._redArg`, also `srcDir.instConfigField`.
-    exe_src_dir_proj_red_arg / EXE_SRC_DIR_PROJ: exe_src_dir_get = "l_Lake_LeanExeConfig_srcDir___proj___redArg___lam__0___boxed" / 1, exe_src_dir_set = "l_Lake_LeanExeConfig_srcDir___proj___redArg___lam__1", exe_src_dir_modify = "l_Lake_LeanExeConfig_srcDir___proj___redArg___lam__2", exe_src_dir_default = "l_Lake_LeanExeConfig_srcDir___proj___redArg___lam__3___boxed" / 1;
+    #[lean_obj::lean_export("Lake.LeanExeConfig.srcDir._proj._redArg", world, boxed)] exe_src_dir_proj_red_arg / EXE_SRC_DIR_PROJ: exe_src_dir_get = "l_Lake_LeanExeConfig_srcDir___proj___redArg___lam__0___boxed" / 1, exe_src_dir_set = "l_Lake_LeanExeConfig_srcDir___proj___redArg___lam__1", exe_src_dir_modify = "l_Lake_LeanExeConfig_srcDir___proj___redArg___lam__2", exe_src_dir_default = "l_Lake_LeanExeConfig_srcDir___proj___redArg___lam__3___boxed" / 1;
 }
 exe_config_proj! {
     /// `Lake.LeanExeConfig.needs._proj._redArg`, also `needs.instConfigField`.
-    exe_needs_proj_red_arg / EXE_NEEDS_PROJ: exe_needs_get = "l_Lake_LeanExeConfig_needs___proj___redArg___lam__0___boxed" / 1, exe_needs_set = "l_Lake_LeanExeConfig_needs___proj___redArg___lam__1", exe_needs_modify = "l_Lake_LeanExeConfig_needs___proj___redArg___lam__2", exe_needs_default = "l_Lake_LeanExeConfig_needs___proj___redArg___lam__3___boxed" / 1;
+    #[lean_obj::lean_export("Lake.LeanExeConfig.needs._proj._redArg", world, boxed)] exe_needs_proj_red_arg / EXE_NEEDS_PROJ: exe_needs_get = "l_Lake_LeanExeConfig_needs___proj___redArg___lam__0___boxed" / 1, exe_needs_set = "l_Lake_LeanExeConfig_needs___proj___redArg___lam__1", exe_needs_modify = "l_Lake_LeanExeConfig_needs___proj___redArg___lam__2", exe_needs_default = "l_Lake_LeanExeConfig_needs___proj___redArg___lam__3___boxed" / 1;
 }
 exe_config_proj! {
     /// `Lake.LeanExeConfig.extraDepTargets._proj._redArg`, also `extraDepTargets.instConfigField`.
-    exe_extra_dep_targets_proj_red_arg / EXE_EXTRA_DEP_TARGETS_PROJ: exe_extra_dep_targets_get = "l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___lam__0___boxed" / 1, exe_extra_dep_targets_set = "l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___lam__1", exe_extra_dep_targets_modify = "l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___lam__2", exe_extra_dep_targets_default = "l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___lam__3___boxed" / 1;
+    #[lean_obj::lean_export("Lake.LeanExeConfig.extraDepTargets._proj._redArg", world, boxed)] exe_extra_dep_targets_proj_red_arg / EXE_EXTRA_DEP_TARGETS_PROJ: exe_extra_dep_targets_get = "l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___lam__0___boxed" / 1, exe_extra_dep_targets_set = "l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___lam__1", exe_extra_dep_targets_modify = "l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___lam__2", exe_extra_dep_targets_default = "l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___lam__3___boxed" / 1;
 }
 exe_config_proj! {
     /// `Lake.LeanExeConfig.supportInterpreter._proj._redArg`, also
     /// `supportInterpreter.instConfigField`.
-    exe_support_interpreter_proj_red_arg / EXE_SUPPORT_INTERPRETER_PROJ: exe_support_interpreter_get = "l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__0___boxed" / 1, exe_support_interpreter_set = "l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__1___boxed", exe_support_interpreter_modify = "l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__2", exe_support_interpreter_default = "l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__3___boxed" / 1;
+    #[lean_obj::lean_export("Lake.LeanExeConfig.supportInterpreter._proj._redArg", world, boxed)] exe_support_interpreter_proj_red_arg / EXE_SUPPORT_INTERPRETER_PROJ: exe_support_interpreter_get = "l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__0___boxed" / 1, exe_support_interpreter_set = "l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__1___boxed", exe_support_interpreter_modify = "l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__2", exe_support_interpreter_default = "l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__3___boxed" / 1;
 }
 exe_config_proj! {
     /// `Lake.LeanExeConfig.nativeFacets.instConfigField._redArg` (and
     /// `nativeFacets._proj._redArg`): the function field's projection, its get and default
     /// closures eta-expanded over the `shouldExport` flag.
-    exe_native_facets_proj_red_arg / EXE_NATIVE_FACETS_PROJ: exe_native_facets_get = "l_Lake_LeanExeConfig_nativeFacets___proj___redArg___lam__0___boxed" / 2, exe_native_facets_set = "l_Lake_LeanExeConfig_nativeFacets___proj___redArg___lam__1", exe_native_facets_modify = "l_Lake_LeanExeConfig_nativeFacets___proj___redArg___lam__2", exe_native_facets_default = "l_Lake_LeanExeConfig_nativeFacets___proj___redArg___lam__3___boxed" / 2;
+    #[lean_obj::lean_export("Lake.LeanExeConfig.nativeFacets.instConfigField._redArg", world, boxed)] exe_native_facets_proj_red_arg / EXE_NATIVE_FACETS_PROJ: exe_native_facets_get = "l_Lake_LeanExeConfig_nativeFacets___proj___redArg___lam__0___boxed" / 2, exe_native_facets_set = "l_Lake_LeanExeConfig_nativeFacets___proj___redArg___lam__1", exe_native_facets_modify = "l_Lake_LeanExeConfig_nativeFacets___proj___redArg___lam__2", exe_native_facets_default = "l_Lake_LeanExeConfig_nativeFacets___proj___redArg___lam__3___boxed" / 2;
 }
 
 /// A closure of no captured values, built once.
@@ -915,6 +1002,7 @@ lean_obj::import! {
 
 /// `Lake.LeanExeConfig.root._proj name`, also `root.instConfigField`: the default is the
 /// executable's name.
+#[lean_obj::lean_export("Lake.LeanExeConfig.root._proj")]
 pub fn exe_root_proj(name: Name) -> Obj {
     crate::config::lean_config::config_proj(
         exe_root_get(),
@@ -926,6 +1014,7 @@ pub fn exe_root_proj(name: Name) -> Obj {
 
 /// `Lake.LeanExeConfig.exeName._proj name`, also `exeName.instConfigField`: the default is the
 /// name joined with `-`.
+#[lean_obj::lean_export("Lake.LeanExeConfig.exeName._proj")]
 pub fn exe_exe_name_proj(name: Name) -> Obj {
     crate::config::lean_config::config_proj(
         exe_exe_name_get(),
@@ -936,11 +1025,13 @@ pub fn exe_exe_name_proj(name: Name) -> Obj {
 }
 
 /// `Lake.LeanExeConfig.root.instConfigField name`: [`exe_root_proj`].
+#[lean_obj::lean_export("Lake.LeanExeConfig.root.instConfigField")]
 pub fn exe_root_inst_config_field(name: Name) -> Obj {
     exe_root_proj(name)
 }
 
 /// `Lake.LeanExeConfig.exeName.instConfigField name`: [`exe_exe_name_proj`].
+#[lean_obj::lean_export("Lake.LeanExeConfig.exeName.instConfigField")]
 pub fn exe_exe_name_inst_config_field(name: Name) -> Obj {
     exe_exe_name_proj(name)
 }
@@ -959,15 +1050,15 @@ macro_rules! exe_red_arg_inst {
 
 exe_red_arg_inst! {
     /// `Lake.LeanExeConfig.toLeanConfig.instConfigParent._redArg`.
-    exe_to_lean_config_inst_config_parent_red_arg = exe_to_lean_config_proj_red_arg;
+    #[lean_obj::lean_export("Lake.LeanExeConfig.toLeanConfig.instConfigParent._redArg", world, boxed)] exe_to_lean_config_inst_config_parent_red_arg = exe_to_lean_config_proj_red_arg;
     /// `Lake.LeanExeConfig.srcDir.instConfigField._redArg`.
-    exe_src_dir_inst_config_field_red_arg = exe_src_dir_proj_red_arg;
+    #[lean_obj::lean_export("Lake.LeanExeConfig.srcDir.instConfigField._redArg", world, boxed)] exe_src_dir_inst_config_field_red_arg = exe_src_dir_proj_red_arg;
     /// `Lake.LeanExeConfig.needs.instConfigField._redArg`.
-    exe_needs_inst_config_field_red_arg = exe_needs_proj_red_arg;
+    #[lean_obj::lean_export("Lake.LeanExeConfig.needs.instConfigField._redArg", world, boxed)] exe_needs_inst_config_field_red_arg = exe_needs_proj_red_arg;
     /// `Lake.LeanExeConfig.extraDepTargets.instConfigField._redArg`.
-    exe_extra_dep_targets_inst_config_field_red_arg = exe_extra_dep_targets_proj_red_arg;
+    #[lean_obj::lean_export("Lake.LeanExeConfig.extraDepTargets.instConfigField._redArg", world, boxed)] exe_extra_dep_targets_inst_config_field_red_arg = exe_extra_dep_targets_proj_red_arg;
     /// `Lake.LeanExeConfig.supportInterpreter.instConfigField._redArg`.
-    exe_support_interpreter_inst_config_field_red_arg = exe_support_interpreter_proj_red_arg;
+    #[lean_obj::lean_export("Lake.LeanExeConfig.supportInterpreter.instConfigField._redArg", world, boxed)] exe_support_interpreter_inst_config_field_red_arg = exe_support_interpreter_proj_red_arg;
 }
 
 /// `Lake.LeanExeConfig.<field>.instConfigField name` (and `toLeanConfig.instConfigParent`,
@@ -985,28 +1076,30 @@ macro_rules! exe_name_free_inst {
 
 exe_name_free_inst! {
     /// `Lake.LeanExeConfig.toLeanConfig.instConfigParent`.
-    exe_to_lean_config_inst_config_parent = exe_to_lean_config_proj_red_arg;
+    #[lean_obj::lean_export("Lake.LeanExeConfig.toLeanConfig.instConfigParent", boxed)] exe_to_lean_config_inst_config_parent = exe_to_lean_config_proj_red_arg;
     /// `Lake.LeanExeConfig.srcDir.instConfigField`.
-    exe_src_dir_inst_config_field = exe_src_dir_proj_red_arg;
+    #[lean_obj::lean_export("Lake.LeanExeConfig.srcDir.instConfigField", boxed)] exe_src_dir_inst_config_field = exe_src_dir_proj_red_arg;
     /// `Lake.LeanExeConfig.needs.instConfigField`.
-    exe_needs_inst_config_field = exe_needs_proj_red_arg;
+    #[lean_obj::lean_export("Lake.LeanExeConfig.needs.instConfigField", boxed)] exe_needs_inst_config_field = exe_needs_proj_red_arg;
     /// `Lake.LeanExeConfig.extraDepTargets.instConfigField`.
-    exe_extra_dep_targets_inst_config_field = exe_extra_dep_targets_proj_red_arg;
+    #[lean_obj::lean_export("Lake.LeanExeConfig.extraDepTargets.instConfigField", boxed)] exe_extra_dep_targets_inst_config_field = exe_extra_dep_targets_proj_red_arg;
     /// `Lake.LeanExeConfig.supportInterpreter.instConfigField`.
-    exe_support_interpreter_inst_config_field = exe_support_interpreter_proj_red_arg;
+    #[lean_obj::lean_export("Lake.LeanExeConfig.supportInterpreter.instConfigField", boxed)] exe_support_interpreter_inst_config_field = exe_support_interpreter_proj_red_arg;
     /// `Lake.LeanExeConfig.nativeFacets.instConfigField`.
-    exe_native_facets_inst_config_field = exe_native_facets_proj_red_arg;
+    #[lean_obj::lean_export("Lake.LeanExeConfig.nativeFacets.instConfigField", boxed)] exe_native_facets_inst_config_field = exe_native_facets_proj_red_arg;
     /// `Lake.LeanExeConfig.instConfigFields`: the structure's fields (`LeanExeConfig._fields`).
-    exe_inst_config_fields = exe_inst_config_fields_red_arg;
+    #[lean_obj::lean_export("Lake.LeanExeConfig.instConfigFields", boxed)] exe_inst_config_fields = exe_inst_config_fields_red_arg;
 }
 
 /// `Lake.LeanExeConfig.instConfigFields._redArg`: `LeanExeConfig._fields`.
+#[lean_obj::lean_export("Lake.LeanExeConfig.instConfigFields._redArg", world, boxed)]
 pub fn exe_inst_config_fields_red_arg() -> Obj {
     crate::config::config_target::lean_consts::c_l_lake_leanexeconfig_fields()
 }
 
 /// `Lake.LeanExeConfig.instEmptyCollection name`: the configuration of default values, named
 /// `name` (its `root`; its `exeName` the name joined with `-`).
+#[lean_obj::lean_export("Lake.LeanExeConfig.instEmptyCollection")]
 pub fn exe_inst_empty_collection(name: Name) -> Obj {
     let exe_name = name_to_string_with_sep("-", &name);
     let fields = [
@@ -1063,7 +1156,7 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LAKE_LEANCONFIG_FIELDS: lean_obj::Obj = "l_Lake_LeanConfig___fields";
     }
-    lean_obj::lean_const! { pub c_l_lake_leanexeconfig_fields "Lake.LeanExeConfig._fields" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.LeanExeConfig._fields")] pub c_l_lake_leanexeconfig_fields "Lake.LeanExeConfig._fields" = {
         let v297_x_1 = 1u8;
         let v297_x_2 = 0u8;
         let v296_x_1 = s("toLeanConfig");
@@ -1117,7 +1210,7 @@ pub mod lean_consts {
         let v298_x_2 = f_l_array_append_redarg(v293_x_2.clone(), &v293_x_1);
         obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v298_x_2.clone()).push(v298_x_1.clone()))
     } }
-    lean_obj::lean_const! { pub c_l_lake_leanexeconfig_instconfiginfo "Lake.LeanExeConfig.instConfigInfo" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.LeanExeConfig.instConfigInfo")] pub c_l_lake_leanexeconfig_instconfiginfo "Lake.LeanExeConfig.instConfigInfo" = {
         let x_1 = c_l_lake_leanexeconfig_fields();
         let x_5 = boxed(1);
         let x_6 = c_l_lake_leanexeconfig_instconfiginfo_closed_11();

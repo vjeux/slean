@@ -102,6 +102,7 @@ fn name_tuple(q: &Quot, name_stx: Syntax) -> Syntax {
 /// `$[$doc?]? abbrev $id : $declTy := Lake.DSL.mkConfigDecl __name__ $name $kind $configId` and
 /// `@[$attrs,*] def configDecl : ConfigDecl := $(id).toConfigDecl`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.DSL.Targets.0.Lake.DSL.mkConfigDeclDef", boxed)]
 pub fn mk_config_decl_def(
     m: &mut CommandM<'_>,
     ty_name: Name,
@@ -330,6 +331,7 @@ fn elab_target_command(
     decl = "_private.Lake.DSL.Targets.0.Lake.DSL.elabLeanLibCommand",
     lean_src = "Lake/DSL/Targets.lean:175"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Targets.0.Lake.DSL.elabLeanLibCommand", boxed)]
 pub fn elab_lean_lib_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     elab_target_command(
         m,
@@ -350,6 +352,7 @@ pub fn elab_lean_lib_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     decl = "_private.Lake.DSL.Targets.0.Lake.DSL.elabLeanExeCommand",
     lean_src = "Lake/DSL/Targets.lean:183"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Targets.0.Lake.DSL.elabLeanExeCommand", boxed)]
 pub fn elab_lean_exe_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     elab_target_command(
         m,
@@ -370,6 +373,7 @@ pub fn elab_lean_exe_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     decl = "_private.Lake.DSL.Targets.0.Lake.DSL.elabInputfileCommand",
     lean_src = "Lake/DSL/Targets.lean:191"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Targets.0.Lake.DSL.elabInputfileCommand", boxed)]
 pub fn elab_inputfile_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     elab_target_command(
         m,
@@ -390,6 +394,7 @@ pub fn elab_inputfile_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     decl = "_private.Lake.DSL.Targets.0.Lake.DSL.elabInputDirCommand",
     lean_src = "Lake/DSL/Targets.lean:199"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Targets.0.Lake.DSL.elabInputDirCommand", boxed)]
 pub fn elab_input_dir_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     elab_target_command(
         m,
@@ -574,6 +579,7 @@ fn expand_facet_decl(stx: Syntax, ctx: &Obj, state: Obj, spec: &FacetSpec) -> Ob
     decl = "_private.Lake.DSL.Targets.0.Lake.DSL.expandModuleFacetDecl",
     lean_src = "Lake/DSL/Targets.lean:38"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Targets.0.Lake.DSL.expandModuleFacetDecl", boxed)]
 pub fn expand_module_facet_decl(
     stx: Syntax,
     ctx: &super::script::MacroContext,
@@ -605,6 +611,7 @@ pub fn expand_module_facet_decl(
     decl = "_private.Lake.DSL.Targets.0.Lake.DSL.expandPackageFacetDecl",
     lean_src = "Lake/DSL/Targets.lean:64"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Targets.0.Lake.DSL.expandPackageFacetDecl", boxed)]
 pub fn expand_package_facet_decl(
     stx: Syntax,
     ctx: &super::script::MacroContext,
@@ -636,6 +643,7 @@ pub fn expand_package_facet_decl(
     decl = "_private.Lake.DSL.Targets.0.Lake.DSL.expandLibraryFacetDecl",
     lean_src = "Lake/DSL/Targets.lean:90"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Targets.0.Lake.DSL.expandLibraryFacetDecl", boxed)]
 pub fn expand_library_facet_decl(
     stx: Syntax,
     ctx: &super::script::MacroContext,
@@ -670,6 +678,7 @@ pub fn expand_library_facet_decl(
     decl = "_private.Lake.DSL.Targets.0.Lake.DSL.expandTargetCommand",
     lean_src = "Lake/DSL/Targets.lean:123"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Targets.0.Lake.DSL.expandTargetCommand", boxed)]
 pub fn expand_target_command(
     stx: Syntax,
     ctx: &super::script::MacroContext,
@@ -877,6 +886,7 @@ lean_obj::global! {
     decl = "_private.Lake.DSL.Targets.0.Lake.DSL.expandExternLibCommand",
     lean_src = "Lake/DSL/Targets.lean:218"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Targets.0.Lake.DSL.expandExternLibCommand", boxed)]
 pub fn expand_extern_lib_command(
     stx: Syntax,
     ctx: &super::script::MacroContext,
@@ -1158,6 +1168,7 @@ fn facet_info(key: Obj, kind_name: Name, data: Obj, facet: Obj) -> Obj {
 /// `mkModuleFacetDecl._redArg._lam_0 facet f kind mod`: `withRegisterJob (mod.facet facet
 /// |>.key.toSimpleString) (f mod)` (the key `packageModule pkg.keyName mod.name`).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.DSL.mkModuleFacetDecl._redArg._lam_0", world, boxed)]
 pub fn module_facet_fetch_lam(
     facet: Obj,
     f: Obj,
@@ -1179,6 +1190,7 @@ pub fn module_facet_fetch_lam(
 
 /// `mkPackageFacetDecl._redArg._lam_0 facet f kind pkg`: the key `package pkg.keyName`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.DSL.mkPackageFacetDecl._redArg._lam_0", world, boxed)]
 pub fn package_facet_fetch_lam(
     facet: Obj,
     f: Obj,
@@ -1206,6 +1218,7 @@ fn lean_lib_kind() -> Name {
 /// `mkLibraryFacetDecl._redArg._lam_0 facet f kind lib`: the key `packageTarget
 /// lib.pkg.keyName lib.name`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.DSL.mkLibraryFacetDecl._redArg._lam_0", world, boxed)]
 pub fn library_facet_fetch_lam(
     facet: Obj,
     f: Obj,
@@ -1227,6 +1240,7 @@ pub fn library_facet_fetch_lam(
 /// `mkTargetDecl._redArg._lam_0 target f kind pkg`: `withRegisterJob (pkg.target target
 /// |>.key.toSimpleString) (f pkg)`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.DSL.mkTargetDecl._redArg._lam_0", world, boxed)]
 pub fn target_fetch_lam(
     target: Obj,
     f: Obj,
@@ -1244,6 +1258,7 @@ pub fn target_fetch_lam(
 }
 
 /// `mkExternLibDecl._redArg._lam_0 job`: `cast _ job`, the job itself.
+#[lean_obj::lean_export("Lake.DSL.mkExternLibDecl._redArg._lam_0", boxed)]
 pub fn extern_lib_get_path_lam(job: &Obj) -> Obj {
     job.clone()
 }
@@ -1275,6 +1290,7 @@ fn facet_decl(
 }
 
 /// `Lake.DSL.mkModuleFacetDecl α facet f`.
+#[lean_obj::lean_export("Lake.DSL.mkModuleFacetDecl", erased = [0, 4], red_arg(x1, x2, x3, x5))]
 pub fn mk_module_facet_decl(facet: Name, kind: Obj, fq: Obj, f: Obj) -> Obj {
     let fetch = module_facet_fetch(facet.clone().into_obj(), f, kind.clone());
     facet_decl(
@@ -1287,6 +1303,7 @@ pub fn mk_module_facet_decl(facet: Name, kind: Obj, fq: Obj, f: Obj) -> Obj {
 }
 
 /// `Lake.DSL.mkPackageFacetDecl α facet f`.
+#[lean_obj::lean_export("Lake.DSL.mkPackageFacetDecl", erased = [0, 4], red_arg(x1, x2, x3, x5))]
 pub fn mk_package_facet_decl(facet: Name, kind: Obj, fq: Obj, f: Obj) -> Obj {
     let fetch = package_facet_fetch(facet.clone().into_obj(), f, kind.clone());
     facet_decl(
@@ -1299,6 +1316,7 @@ pub fn mk_package_facet_decl(facet: Name, kind: Obj, fq: Obj, f: Obj) -> Obj {
 }
 
 /// `Lake.DSL.mkLibraryFacetDecl α facet f`.
+#[lean_obj::lean_export("Lake.DSL.mkLibraryFacetDecl", erased = [0, 4], red_arg(x1, x2, x3, x5))]
 pub fn mk_library_facet_decl(facet: Name, kind: Obj, fq: Obj, f: Obj) -> Obj {
     let fetch = library_facet_fetch(facet.clone().into_obj(), f, kind.clone());
     facet_decl(lean_lib_kind(), facet, fetch, kind, fq)
@@ -1306,6 +1324,7 @@ pub fn mk_library_facet_decl(facet: Name, kind: Obj, fq: Obj, f: Obj) -> Obj {
 
 /// `Lake.DSL.mkTargetDecl α pkgName target f`: `ConfigDecl.mk pkgName target .anonymous
 /// (TargetConfig.mk fetch (formatQuery ·))`.
+#[lean_obj::lean_export("Lake.DSL.mkTargetDecl", erased = [0, 5], red_arg(x1, x2, x3, x4, x6))]
 pub fn mk_target_decl(pkg_name: Name, target: Name, kind: Obj, fq: Obj, f: Obj) -> Obj {
     use lean_types::init::prelude::NameApi as _;
     let fetch = target_fetch(target.clone().into_obj(), f, kind);
@@ -1330,6 +1349,7 @@ pub fn mk_target_decl(pkg_name: Name, target: Name, kind: Obj, fq: Obj, f: Obj) 
 
 /// `Lake.DSL.mkConfigDecl pkg name kind config`: `ConfigDecl.mk pkg name kind config` (the
 /// well-formedness proofs erased).
+#[lean_obj::lean_export("Lake.DSL.mkConfigDecl", erased = [4, 5], red_arg(x0, x1, x2, x3))]
 pub fn mk_config_decl(pkg: Name, name: Name, kind: Name, config: Obj) -> Obj {
     Obj::new_ctor(
         0,
@@ -1341,6 +1361,7 @@ pub fn mk_config_decl(pkg: Name, name: Name, kind: Name, config: Obj) -> Obj {
 
 /// `Lake.DSL.mkExternLibDecl pkgName name`: `mkConfigDecl pkgName name ExternLib.configKind
 /// {getPath := cast _}` (the configuration is its `getPath` closure).
+#[lean_obj::lean_export("Lake.DSL.mkExternLibDecl", erased = [2, 3], red_arg(x0, x1))]
 pub fn mk_extern_lib_decl(pkg_name: Name, name: Name) -> Obj {
     mk_config_decl(
         pkg_name,

@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lake_inst_ord_date_closure() -> lean_obj::closure::Closure = "l_Lake_instOrdDate_ord___boxed" / 2;
 }
 /// `Lake.instOrdDate`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instOrdDate")]
 pub fn lake_inst_ord_date() -> lean_types::init::data::ord::basic::Ord<lean_types::lake::util::date::Date> {
     <lean_types::init::data::ord::basic::Ord<lean_types::lake::util::date::Date> as lean_types::init::data::ord::basic::OrdApi<lean_types::lake::util::date::Date>>::mk(
         lean_obj::Value::into_obj(lake_inst_ord_date_closure()))
@@ -22,11 +23,17 @@ lean_obj::import! {
     pap fn lake_inst_repr_date_closure() -> lean_obj::closure::Closure = "l_Lake_instReprDate_repr___boxed" / 2;
 }
 /// `Lake.instReprDate`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instReprDate")]
 pub fn lake_inst_repr_date() -> lean_types::init::data::repr::Repr<lean_types::lake::util::date::Date> {
     <lean_types::init::data::repr::Repr<lean_types::lake::util::date::Date> as lean_types::init::data::repr::ReprApi<lean_types::lake::util::date::Date>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_date_closure()))
 }
 /// `Lake.instDecidableEqDate`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instDecidableEqDate",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn lake_inst_decidable_eq_date<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);

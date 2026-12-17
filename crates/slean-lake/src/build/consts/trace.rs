@@ -44,71 +44,85 @@ lean_obj::import! {
 }
 
 /// `Lake.BuildTrace.instCoeHash`: `⟨ofHash⟩` (caption `<hash>`).
+#[lean_obj::lean_export("Lake.BuildTrace.instCoeHash")]
 pub fn build_trace_inst_coe_hash() -> Obj {
     coe_hash_lam_0_pap().into_obj()
 }
 
 /// `Lake.BuildTrace.instCoeMTime`: `⟨ofMTime⟩` (caption `<mtime>`, no inputs, `Hash.nil`).
+#[lean_obj::lean_export("Lake.BuildTrace.instCoeMTime")]
 pub fn build_trace_inst_coe_mtime() -> Obj {
     coe_mtime_lam_0_pap().into_obj()
 }
 
 /// `Lake.BuildTrace.instMixTrace`: `⟨mix⟩`.
+#[lean_obj::lean_export("Lake.BuildTrace.instMixTrace")]
 pub fn build_trace_inst_mix_trace() -> Obj {
     build_trace_mix_pap().into_obj()
 }
 
 /// `Lake.BuildTrace.instNilTrace`: `⟨nil⟩` (caption `<nil>`).
+#[lean_obj::lean_export("Lake.BuildTrace.instNilTrace")]
 pub fn build_trace_inst_nil_trace() -> Obj {
     trace::build_trace_nil(LString::new("<nil>"))
 }
 
 /// `Lake.Hash.instFromJson`: `⟨Hash.fromJson?⟩`.
+#[lean_obj::lean_export("Lake.Hash.instFromJson")]
 pub fn hash_inst_from_json() -> Obj {
     hash_from_json_pap().into_obj()
 }
 
 /// `Lake.Hash.instHashable`: `⟨Hash.val⟩`, the hash itself.
+#[lean_obj::lean_export("Lake.Hash.instHashable")]
 pub fn hash_inst_hashable() -> Obj {
     hashable_lam_0_pap().into_obj()
 }
 
 /// `Lake.Hash.instMixTrace`: `⟨mix⟩`.
+#[lean_obj::lean_export("Lake.Hash.instMixTrace")]
 pub fn hash_inst_mix_trace() -> Obj {
     hash_mix_pap().into_obj()
 }
 
 /// `Lake.Hash.instToJson`: `⟨Hash.toJson⟩`.
+#[lean_obj::lean_export("Lake.Hash.instToJson")]
 pub fn hash_inst_to_json() -> Obj {
     hash_to_json_pap().into_obj()
 }
 
 /// `Lake.Hash.instToString`: `⟨Hash.toString⟩`.
+#[lean_obj::lean_export("Lake.Hash.instToString")]
 pub fn hash_inst_to_string() -> Obj {
     hash_to_string_pap().into_obj()
 }
 
 /// `Lake.MTime.instBEq`: `SystemTime`'s.
+#[lean_obj::lean_export("Lake.MTime.instBEq")]
 pub fn mtime_inst_beq() -> Obj {
     system_time_beq_pap().into_obj()
 }
 
 /// `Lake.MTime.instOrd`: `SystemTime`'s.
+#[lean_obj::lean_export("Lake.MTime.instOrd")]
 pub fn mtime_inst_ord() -> Obj {
     system_time_ord_pap().into_obj()
 }
 
 /// `Lake.MTime.instRepr`: `SystemTime`'s.
+#[lean_obj::lean_export("Lake.MTime.instRepr")]
 pub fn mtime_inst_repr() -> Obj {
     mtime_repr_aux_1_pap().into_obj()
 }
 
 /// `Lake.MTime.instLT` / `instLE` (`ltOfOrd` / `leOfOrd`): erased.
+#[lean_obj::lean_export("Lake.MTime.instLT")]
 pub fn mtime_inst_lt() -> Obj {
     Obj::boxed(0)
 }
 
 /// `Lake.MTime.instMin` (`minOfLe`): the second when the first is greater, else the first.
+#[lean_obj::lean_export("Lake.MTime.instMin")]
 pub fn mtime_inst_min() -> Obj {
     mtime_min_lam_0_pap().into_obj()
 }
@@ -117,11 +131,13 @@ static MTIME_MAX: LeanLazy<Obj> = LeanLazy::new(|| mtime_max_lam_0_pap().into_ob
 
 /// `Lake.MTime.instMax` (`maxOfLe`): the first when it is greater, else the second; also
 /// `MTime.instMixTrace` (`⟨max⟩`), the same closure.
+#[lean_obj::lean_export("Lake.MTime.instMax")]
 pub fn mtime_inst_max() -> Obj {
     MTIME_MAX.get().clone()
 }
 
 /// `Lake.instCheckExistsFilePath`: `⟨FilePath.pathExists⟩`.
+#[lean_obj::lean_export("Lake.instCheckExistsFilePath")]
 pub fn inst_check_exists_file_path() -> Obj {
     path_exists_pap().into_obj()
 }
@@ -130,22 +146,26 @@ static TEXT_FILE_PATH: LeanLazy<Obj> = LeanLazy::new(|| text_file_path_lam_0_pap
 
 /// `Lake.instCoeTextFilePathFilePath` (`(·.path)`) and `instToStringTextFilePath`
 /// (`(·.path.toString)`): the path itself, one closure.
+#[lean_obj::lean_export("Lake.instCoeTextFilePathFilePath")]
 pub fn text_file_path_path() -> Obj {
     TEXT_FILE_PATH.get().clone()
 }
 
 /// `Lake.instComputeHashFilePathIO`: `⟨computeBinFileHash⟩`.
+#[lean_obj::lean_export("Lake.instComputeHashFilePathIO")]
 pub fn inst_compute_hash_file_path_io() -> Obj {
     compute_bin_file_hash_pap().into_obj()
 }
 
 /// `Lake.instComputeHashTextFilePathIO`: `⟨computeTextFileHash⟩`.
+#[lean_obj::lean_export("Lake.instComputeHashTextFilePathIO")]
 pub fn inst_compute_hash_text_file_path_io() -> Obj {
     compute_text_file_hash_pap().into_obj()
 }
 
 /// `Lake.instGetMTimeFilePath` (`⟨getFileMTime⟩`) and `instGetMTimeTextFilePath`
 /// (`(getFileMTime ·.path)`).
+#[lean_obj::lean_export("Lake.instGetMTimeFilePath")]
 pub fn inst_get_mtime_file_path() -> Obj {
     get_file_mtime_pap().into_obj()
 }
@@ -163,11 +183,13 @@ pub fn inst_repr_hash() -> Obj {
 // One function per constant: each `global` port names its own function.
 
 /// `Lake.MTime.instLE`: erased.
+#[lean_obj::lean_export("Lake.MTime.instLE")]
 pub fn mtime_inst_le() -> Obj {
     Obj::boxed(0)
 }
 
 /// `Lake.MTime.instMixTrace`: `⟨max⟩`, `MTime.instMax`'s closure.
+#[lean_obj::lean_export("Lake.MTime.instMixTrace")]
 pub fn mtime_inst_mix_trace() -> Obj {
     MTIME_MAX.get().clone()
 }
@@ -175,21 +197,25 @@ pub fn mtime_inst_mix_trace() -> Obj {
 static MTIME_ZERO: LeanLazy<Obj> = LeanLazy::new(trace::mtime_zero);
 
 /// `Lake.MTime.instNilTrace`: `⟨0⟩`, `MTime.instOfNat`'s zero.
+#[lean_obj::lean_export("Lake.MTime.instNilTrace")]
 pub fn mtime_inst_nil_trace() -> Obj {
     MTIME_ZERO.get().clone()
 }
 
 /// `Lake.MTime.instOfNat`: `⟨⟨0, 0⟩⟩`.
+#[lean_obj::lean_export("Lake.MTime.instOfNat")]
 pub fn mtime_inst_of_nat() -> Obj {
     MTIME_ZERO.get().clone()
 }
 
 /// `Lake.instToStringTextFilePath`: `(·.path.toString)`, `instCoeTextFilePathFilePath`'s closure.
+#[lean_obj::lean_export("Lake.instToStringTextFilePath")]
 pub fn inst_to_string_text_file_path() -> Obj {
     TEXT_FILE_PATH.get().clone()
 }
 
 /// `Lake.instGetMTimeTextFilePath`: `(getFileMTime ·.path)`.
+#[lean_obj::lean_export("Lake.instGetMTimeTextFilePath")]
 pub fn inst_get_mtime_text_file_path() -> Obj {
     get_file_mtime_pap().into_obj()
 }
@@ -199,11 +225,13 @@ pub fn inst_get_mtime_text_file_path() -> Obj {
 // `Closure::from_fn` cannot be compacted).
 
 /// `Lake.BuildTrace.instCoeHash._lam_0`: `ofHash` with the caption `<hash>`.
+#[lean_obj::lean_export("Lake.BuildTrace.instCoeHash._lam_0", boxed)]
 pub fn coe_hash_lam_0(hash: u64) -> Obj {
     trace::of_hash(hash, LString::new("<hash>"))
 }
 
 /// `Lake.BuildTrace.instCoeMTime._lam_0`: `ofMTime` with the caption `<mtime>`.
+#[lean_obj::lean_export("Lake.BuildTrace.instCoeMTime._lam_0")]
 pub fn coe_mtime_lam_0(mtime: Obj) -> Obj {
     trace::trace(
         LString::new("<mtime>"),
@@ -214,11 +242,13 @@ pub fn coe_mtime_lam_0(mtime: Obj) -> Obj {
 }
 
 /// `Lake.Hash.instHashable._lam_0`: `Hash.val`.
+#[lean_obj::lean_export("Lake.Hash.instHashable._lam_0", boxed)]
 pub fn hashable_lam_0(hash: u64) -> u64 {
     hash
 }
 
 /// `Lake.MTime.instRepr._aux_1`: `SystemTime`'s `Repr` (the precedence is unused).
+#[lean_obj::lean_export("Lake.MTime.instRepr._aux_1", boxed, red_arg(x0 borrowed), red_arg_boxed, types(x0 = "&lean_types::init::system::io::SystemTime"))]
 pub fn mtime_repr_aux_1(
     t: &impl Value,
     _prec: &lean_obj::Nat,
@@ -227,6 +257,11 @@ pub fn mtime_repr_aux_1(
 }
 
 /// `Lake.MTime.instMin._lam_0` (`minOfLe`).
+#[lean_obj::lean_export(
+    "Lake.MTime.instMin._lam_0",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn mtime_min_lam_0(x: &impl Value, y: &impl Value) -> Obj {
     let (x, y) = (x.as_obj(), y.as_obj());
     if system_time_ord(x, y) == 2 {
@@ -237,6 +272,11 @@ pub fn mtime_min_lam_0(x: &impl Value, y: &impl Value) -> Obj {
 }
 
 /// `Lake.MTime.instMax._lam_0` (`maxOfLe`).
+#[lean_obj::lean_export(
+    "Lake.MTime.instMax._lam_0",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn mtime_max_lam_0(x: &impl Value, y: &impl Value) -> Obj {
     let (x, y) = (x.as_obj(), y.as_obj());
     if system_time_ord(x, y) == 2 {
@@ -247,6 +287,11 @@ pub fn mtime_max_lam_0(x: &impl Value, y: &impl Value) -> Obj {
 }
 
 /// `Lake.instCoeTextFilePathFilePath._lam_0`: `(·.path)`, the path itself.
+#[lean_obj::lean_export(
+    "Lake.instCoeTextFilePathFilePath._lam_0",
+    boxed,
+    types(x0 = "&lean_obj::Obj")
+)]
 pub fn text_file_path_lam_0(p: &impl Value) -> Obj {
     p.as_obj().clone()
 }
@@ -265,10 +310,12 @@ lean_obj::import! {
 /// use, and kept persistent.
 pub mod lean_consts {
     /// `Lake.Hash.instNilTrace`
+    #[lean_obj::lean_export("Lake.Hash.instNilTrace")]
     pub fn c_l_lake_hash_instniltrace() -> u64 {
         1723u64
     }
     /// `Lake.Hash.nil`
+    #[lean_obj::lean_export("Lake.Hash.nil")]
     pub fn c_l_lake_hash_nil() -> u64 {
         1723u64
     }

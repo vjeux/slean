@@ -202,7 +202,7 @@ lean_obj::global! {
 /// `Lake.CacheServiceConfig`'s Lean fields, TOML table and TOML decoder (spec 016 FR50, FR51).
 #[allow(dead_code)]
 #[derive(lean_derive::LakeConfig)]
-#[lake(config = "Lake.CacheServiceConfig")]
+#[lake(export, config = "Lake.CacheServiceConfig")]
 #[lake(decode_toml(t: lean_obj::Obj, es: lean_obj::LArray<lean_obj::Obj>))]
 #[lake(empty = LAKE_CACHE_SERVICE_CONFIG_INST_EMPTY_COLLECTION)]
 struct CacheServiceConfig {
@@ -253,7 +253,7 @@ struct CacheServiceConfig {
 /// `Lake.CacheConfig`'s Lean fields, TOML table and TOML decoder (spec 016 FR50, FR51).
 #[allow(dead_code)]
 #[derive(lean_derive::LakeConfig)]
-#[lake(config = "Lake.CacheConfig")]
+#[lake(export, config = "Lake.CacheConfig")]
 #[lake(decode_toml(t: lean_obj::Obj, es: lean_obj::LArray<lean_obj::Obj>))]
 #[lake(empty = LAKE_CACHE_CONFIG_INST_EMPTY_COLLECTION)]
 struct CacheConfig {
@@ -286,7 +286,7 @@ struct CacheConfig {
 /// `Lake.LakeConfig`'s Lean fields, TOML table and TOML decoder (spec 016 FR50, FR51).
 #[allow(dead_code)]
 #[derive(lean_derive::LakeConfig)]
-#[lake(config = "Lake.LakeConfig")]
+#[lake(export, config = "Lake.LakeConfig")]
 #[lake(decode_toml(t: lean_obj::Obj, es: lean_obj::LArray<lean_obj::Obj>))]
 #[lake(empty = LAKE_LAKE_CONFIG_INST_EMPTY_COLLECTION)]
 struct LakeConfig {
@@ -302,7 +302,7 @@ struct LakeConfig {
 /// `Lake.LeanConfig`'s Lean fields, TOML table and TOML decoder (spec 016 FR50, FR51).
 #[allow(dead_code)]
 #[derive(lean_derive::LakeConfig)]
-#[lake(config = "Lake.LeanConfig")]
+#[lake(export, config = "Lake.LeanConfig")]
 #[lake(mk_decl_fields(cfg: Obj, acc: lean_obj::LArray<lean_types::init::prelude::TSyntax>))]
 #[lake(to_toml(cfg: Obj, acc: Obj))]
 #[lake(decode_toml(t: lean_obj::Obj, es: lean_obj::LArray<lean_obj::Obj>))]
@@ -876,7 +876,7 @@ struct LeanConfig {
 /// `Lake.LeanLibConfig`'s Lean fields, TOML table and TOML decoder (spec 016 FR50, FR51).
 #[allow(dead_code)]
 #[derive(lean_derive::LakeConfig)]
-#[lake(config = "Lake.LeanLibConfig")]
+#[lake(export, config = "Lake.LeanLibConfig")]
 #[lake(mk_decl_fields(x_1: lean_types::init::prelude::Name, cfg: Obj, acc: lean_obj::LArray<lean_types::init::prelude::TSyntax>))]
 #[lake(to_toml(x_1: lean_types::init::prelude::Name, cfg: Obj, acc: Obj))]
 #[lake(named(inst = LAKE_INST_TO_TOML_NAME, value = x_1.clone()))]
@@ -1834,7 +1834,7 @@ struct LeanLibConfig {
 /// `Lake.LeanExeConfig`'s Lean fields, TOML table and TOML decoder (spec 016 FR50, FR51).
 #[allow(dead_code)]
 #[derive(lean_derive::LakeConfig)]
-#[lake(config = "Lake.LeanExeConfig")]
+#[lake(export, config = "Lake.LeanExeConfig")]
 #[lake(mk_decl_fields(x_1: lean_types::init::prelude::Name, cfg: Obj, acc: lean_obj::LArray<lean_types::init::prelude::TSyntax>))]
 #[lake(to_toml(x_1: lean_types::init::prelude::Name, cfg: Obj, acc: Obj))]
 #[lake(named(inst = LAKE_INST_TO_TOML_NAME, value = x_1.clone()))]
@@ -2685,7 +2685,7 @@ struct LeanExeConfig {
 /// `Lake.InputFileConfig`'s Lean fields, TOML table and TOML decoder (spec 016 FR50, FR51).
 #[allow(dead_code)]
 #[derive(lean_derive::LakeConfig)]
-#[lake(config = "Lake.InputFileConfig")]
+#[lake(export, config = "Lake.InputFileConfig")]
 #[lake(mk_decl_fields(x_1: lean_types::init::prelude::Name, cfg: Obj, acc: lean_obj::LArray<lean_types::init::prelude::TSyntax>))]
 #[lake(to_toml(x_1: lean_types::init::prelude::Name, cfg: Obj, acc: Obj))]
 #[lake(named(inst = LAKE_INST_TO_TOML_NAME, value = x_1.clone()))]
@@ -2735,7 +2735,7 @@ struct InputFileConfig {
 /// `Lake.InputDirConfig`'s Lean fields, TOML table and TOML decoder (spec 016 FR50, FR51).
 #[allow(dead_code)]
 #[derive(lean_derive::LakeConfig)]
-#[lake(config = "Lake.InputDirConfig")]
+#[lake(export, config = "Lake.InputDirConfig")]
 #[lake(mk_decl_fields(x_1: lean_types::init::prelude::Name, cfg: Obj, acc: lean_obj::LArray<lean_types::init::prelude::TSyntax>))]
 #[lake(to_toml(x_1: lean_types::init::prelude::Name, cfg: Obj, acc: Obj))]
 #[lake(named(inst = LAKE_INST_TO_TOML_NAME, value = x_1.clone()))]
@@ -2811,7 +2811,7 @@ struct InputDirConfig {
 /// `Lake.WorkspaceConfig`'s Lean fields, TOML table and TOML decoder (spec 016 FR50, FR51).
 #[allow(dead_code)]
 #[derive(lean_derive::LakeConfig)]
-#[lake(config = "Lake.WorkspaceConfig")]
+#[lake(export, config = "Lake.WorkspaceConfig")]
 #[lake(mk_decl_fields(cfg: Obj, acc: lean_obj::LArray<lean_types::init::prelude::TSyntax>))]
 #[lake(to_toml(cfg: Obj, acc: Obj))]
 #[lake(decode_toml(t: lean_obj::Obj, es: lean_obj::LArray<lean_obj::Obj>))]
@@ -2841,7 +2841,14 @@ struct WorkspaceConfig {
 /// `Lake.PackageConfig`'s Lean fields, TOML table and TOML decoder (spec 016 FR50, FR51).
 #[allow(dead_code)]
 #[derive(lean_derive::LakeConfig)]
-#[lake(config = "Lake.PackageConfig")]
+#[lake(
+    export(
+        mk_decl_fields(boxed, red_arg(x2, x3)),
+        to_toml(boxed, red_arg(x1, x2, x3)),
+        decode_toml(boxed)
+    ),
+    config = "Lake.PackageConfig"
+)]
 #[lake(mk_decl_fields(x_1: &lean_types::init::prelude::Name, x_2: &lean_types::init::prelude::Name, cfg: Obj, acc: lean_obj::LArray<lean_types::init::prelude::TSyntax>))]
 #[lake(to_toml(x_1: &lean_types::init::prelude::Name, x_2: lean_types::init::prelude::Name, cfg: Obj, acc: Obj))]
 #[lake(named(inst = LAKE_INST_TO_TOML_NAME, value = x_2.clone()))]

@@ -1931,11 +1931,13 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
 // ----- Port entries: declarations at their compiled types.
 
 /// `Lake.Shake.run args srcSearchPath`.
+#[lean_obj::lean_export("Lake.Shake.run", io, boxed)]
 pub fn run_port(args: Obj, src_search_path: lean_types::List<FilePath>) -> Result<u32, IoError> {
     run(args, src_search_path.into_obj())
 }
 
 /// `Lake.Shake.addTransitiveImps transImps imp j impTransImps` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.addTransitiveImps", boxed)]
 pub fn add_transitive_imps_port(
     trans_imps: Obj,
     imp: &lean_types::lean::setup::Import,
@@ -1953,22 +1955,26 @@ pub fn add_transitive_imps_port(
 }
 
 /// `Lake.Shake.isDeclMeta' env declName` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.isDeclMeta'", boxed)]
 pub fn is_decl_meta_prime_port(env: LeanEnvironment, decl: Name) -> bool {
     is_decl_meta_prime(&env, &decl)
 }
 
 /// `Lake.Shake.NeedsKind.ofImport imp` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.ofImport", boxed)]
 pub fn needs_kind_of_import_port(imp: &lean_types::lean::setup::Import) -> Obj {
     NeedsKind::of_import(&Import::of_obj(imp.as_obj())).to_obj()
 }
 
 /// `Lake.Shake.Bitset.has s i` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.Bitset.has", boxed)]
 pub fn bitset_has_port(s: &Obj, i: &Nat) -> bool {
     i.to_u64()
         .is_some_and(|i| Bitset::of_nat(Nat::cast_ref(s)).has(i as usize))
 }
 
 /// `Lake.Shake.Needs.get needs k` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.Needs.get", boxed)]
 pub fn needs_get_port(needs: &Obj, k: &Obj) -> Obj {
     Needs::of_obj(needs)
         .get(NeedsKind::of_obj(k))
@@ -1977,12 +1983,14 @@ pub fn needs_get_port(needs: &Obj, k: &Obj) -> Obj {
 }
 
 /// `Lake.Shake.Needs.has needs k i` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.Needs.has", boxed)]
 pub fn needs_has_port(needs: &Obj, k: &Obj, i: &Nat) -> bool {
     i.to_u64()
         .is_some_and(|i| Needs::of_obj(needs).has(NeedsKind::of_obj(k), i as usize))
 }
 
 /// `Lake.Shake.Needs.set needs k s` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.Needs.set", boxed)]
 pub fn needs_set_port(needs: Obj, k: &Obj, s: Obj) -> Obj {
     Needs::of_obj(&needs)
         .set(NeedsKind::of_obj(k), Bitset::of_nat(Nat::cast_ref(&s)))
@@ -1990,6 +1998,7 @@ pub fn needs_set_port(needs: Obj, k: &Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.Shake.Needs.union needs k s` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.Needs.union", boxed)]
 pub fn needs_union_port(needs: Obj, k: &Obj, s: Obj) -> Obj {
     Needs::of_obj(&needs)
         .union(NeedsKind::of_obj(k), &Bitset::of_nat(Nat::cast_ref(&s)))
@@ -1997,6 +2006,7 @@ pub fn needs_union_port(needs: Obj, k: &Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.Shake.Needs.sub needs k s` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.Needs.sub", boxed)]
 pub fn needs_sub_port(needs: Obj, k: &Obj, s: Obj) -> Obj {
     Needs::of_obj(&needs)
         .sub(NeedsKind::of_obj(k), &Bitset::of_nat(Nat::cast_ref(&s)))
@@ -2006,6 +2016,7 @@ pub fn needs_sub_port(needs: Obj, k: &Obj, s: Obj) -> Obj {
 /// `Lake.Shake.calcNeeds s i` (private) on its Lean objects: code Lean exports for inlining
 /// (`Lake.Shake.run`'s `Array.mapFinIdxMUnsafe` specialization) reaches it by symbol. It reads only
 /// `s.env` and `s.indirectModUses`, `Lake.Shake.State`'s fields 0 and 6 (every field an object).
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.calcNeeds")]
 pub fn calc_needs_port(s: Obj, i: Nat) -> Obj {
     let c = s.ctor().expect("a Lake.Shake.State");
     let env: LeanEnvironment = lean_obj::Value::from_obj(c.field(0).clone());
@@ -2014,6 +2025,7 @@ pub fn calc_needs_port(s: Obj, i: Nat) -> Obj {
 }
 
 /// `Lake.Shake.decodeImport stx` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.decodeImport")]
 pub fn decode_import_port(
     stx: lean_types::init::prelude::TSyntax,
 ) -> lean_types::lean::setup::Import {
@@ -2039,12 +2051,15 @@ pub fn inst_inhabited_needs() -> Obj {
 
 /// `Lake.Shake.instInhabitedBitset.default`, `Lake.Shake.instInhabitedBitset` and
 /// `Lake.Shake.Bitset.instEmptyCollectionBitset` (private): the empty bitset (`0`).
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.Bitset.instEmptyCollectionBitset")]
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.instInhabitedBitset")]
 pub fn bitset_empty() -> Obj {
     Nat::from_u64(0).into_obj()
 }
 
 /// `Lake.Shake.instOrdImport_lake` (private, local): `compareOn fun imp => (!imp.isExported,
 /// imp.module.toString)`.
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.instOrdImport_lake")]
 pub fn inst_ord_import() -> Obj {
     let ord = lex_ord(ord_bool_pap().into_obj(), string_compare_pap().into_obj());
     compare_on_pap(
@@ -2057,11 +2072,13 @@ pub fn inst_ord_import() -> Obj {
 }
 
 /// `Lake.Shake.Needs.empty` (private): `default`.
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.Needs.empty")]
 pub fn needs_empty() -> Obj {
     inst_inhabited_needs()
 }
 
 /// `Lake.Shake.Needs.modify` (private): `needs.set k (f (needs.get k))`.
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.Needs.modify", boxed)]
 pub fn needs_modify(needs: Obj, k: &Obj, f: Obj) -> Obj {
     let old = needs_get_port(&needs, k);
     let new = lean_obj::closure::Closure::cast_ref(&f).apply1(old);
@@ -2077,27 +2094,32 @@ fn needs_kind(is_exported: bool, is_meta: bool) -> Obj {
 }
 
 /// `Lake.Shake.NeedsKind.priv` (private): `{isExported := false, isMeta := false}`.
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.priv")]
 pub fn needs_kind_priv() -> Obj {
     needs_kind(false, false)
 }
 
 /// `Lake.Shake.NeedsKind.pub` (private): `{isExported := true, isMeta := false}`.
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.pub")]
 pub fn needs_kind_pub() -> Obj {
     needs_kind(true, false)
 }
 
 /// `Lake.Shake.NeedsKind.metaPriv` (private): `{isExported := false, isMeta := true}`.
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.metaPriv")]
 pub fn needs_kind_meta_priv() -> Obj {
     needs_kind(false, true)
 }
 
 /// `Lake.Shake.NeedsKind.metaPub` (private): `{isExported := true, isMeta := true}`.
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.metaPub")]
 pub fn needs_kind_meta_pub() -> Obj {
     needs_kind(true, true)
 }
 
 /// `instOrdImport_lake._lam_0 imp`: `(!imp.isExported, imp.module.toString)`, the key the local
 /// `Ord Import` compares on (`compareOn` under `lexOrd`).
+#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.instOrdImport_lake._lam_0")]
 pub fn import_key_lam(imp: Obj) -> Obj {
     let c = imp.ctor().expect("an Import");
     let exported = c.u8(1) != 0;

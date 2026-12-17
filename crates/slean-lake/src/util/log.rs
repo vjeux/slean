@@ -15,6 +15,7 @@ use lean_types::containers::OptionApi;
 use lean_types::lean::message::MessageSeverity;
 
 /// `Lake.Ansi.chalk colorCode text`: `ESC[1;{colorCode}m{text}ESC[m`.
+#[lean_obj::lean_export("Lake.Ansi.chalk", boxed)]
 pub fn chalk(color: &LString, text: &LString) -> LString {
     LString::new(&chalk_str(color.as_str(), text.as_str()))
 }
@@ -24,6 +25,7 @@ fn chalk_str(color: &str, text: &str) -> String {
 }
 
 /// `Lake.LogLevel.icon`.
+#[lean_obj::lean_export("Lake.LogLevel.icon", boxed)]
 pub fn icon(lv: u8) -> char {
     match lv {
         0 | 1 => 'ℹ',
@@ -41,6 +43,7 @@ fn ansi_color_str(lv: u8) -> &'static str {
 }
 
 /// `Lake.LogLevel.ansiColor`.
+#[lean_obj::lean_export("Lake.LogLevel.ansiColor", boxed)]
 pub fn ansi_color(lv: u8) -> LString {
     LString::new(ansi_color_str(lv))
 }
@@ -50,6 +53,7 @@ fn level_str(lv: u8) -> &'static str {
 }
 
 /// `Lake.LogLevel.toString`.
+#[lean_obj::lean_export("Lake.LogLevel.toString", boxed)]
 pub fn level_to_string(lv: u8) -> LString {
     LString::new(level_str(lv))
 }
@@ -66,11 +70,13 @@ fn level_of_str(s: &str) -> std::option::Option<u8> {
 }
 
 /// `Lake.LogLevel.ofString?`.
+#[lean_obj::lean_export("Lake.LogLevel.ofString?")]
 pub fn level_of_string_q(s: LString) -> LOption<Obj> {
     LOption::from_option(level_of_str(s.as_str()).map(|lv| Obj::boxed(usize::from(lv))))
 }
 
 /// `Lake.LogLevel.ofMessageSeverity`.
+#[lean_obj::lean_export("Lake.LogLevel.ofMessageSeverity", boxed, repr(x0 = u8))]
 pub fn of_message_severity(sev: MessageSeverity) -> u8 {
     match sev {
         MessageSeverity::Information => 1,
@@ -80,6 +86,7 @@ pub fn of_message_severity(sev: MessageSeverity) -> u8 {
 }
 
 /// `Lake.LogLevel.toMessageSeverity`.
+#[lean_obj::lean_export("Lake.LogLevel.toMessageSeverity", boxed, ret_repr = u8)]
 pub fn to_message_severity(lv: u8) -> MessageSeverity {
     match lv {
         0 | 1 => MessageSeverity::Information,
@@ -89,6 +96,7 @@ pub fn to_message_severity(lv: u8) -> MessageSeverity {
 }
 
 /// `Lake.Verbosity.minLogLv`.
+#[lean_obj::lean_export("Lake.Verbosity.minLogLv", boxed)]
 pub fn min_log_lv(v: u8) -> u8 {
     match v {
         0 => 2,
@@ -119,26 +127,31 @@ fn entry_string(e: &Obj, use_ansi: bool) -> String {
 }
 
 /// `Lake.LogEntry.toString self useAnsi`.
+#[lean_obj::lean_export("Lake.LogEntry.toString", boxed)]
 pub fn entry_to_string(e: &Obj, use_ansi: bool) -> LString {
     LString::new(&entry_string(e, use_ansi))
 }
 
 /// `Lake.LogEntry.trace`.
+#[lean_obj::lean_export("Lake.LogEntry.trace")]
 pub fn entry_trace(message: LString) -> Obj {
     entry(0, message)
 }
 
 /// `Lake.LogEntry.info`.
+#[lean_obj::lean_export("Lake.LogEntry.info")]
 pub fn entry_info(message: LString) -> Obj {
     entry(1, message)
 }
 
 /// `Lake.LogEntry.warning`.
+#[lean_obj::lean_export("Lake.LogEntry.warning")]
 pub fn entry_warning(message: LString) -> Obj {
     entry(2, message)
 }
 
 /// `Lake.LogEntry.error`.
+#[lean_obj::lean_export("Lake.LogEntry.error")]
 pub fn entry_error(message: LString) -> Obj {
     entry(3, message)
 }
@@ -148,26 +161,31 @@ fn entries(log: &Obj) -> &LArray<Obj> {
 }
 
 /// `Lake.Log.isEmpty`.
+#[lean_obj::lean_export("Lake.Log.isEmpty", boxed)]
 pub fn log_is_empty(log: &Obj) -> bool {
     entries(log).is_empty()
 }
 
 /// `Lake.Log.hasEntries`.
+#[lean_obj::lean_export("Lake.Log.hasEntries", boxed)]
 pub fn log_has_entries(log: &Obj) -> bool {
     !entries(log).is_empty()
 }
 
 /// `Lake.Log.endPos`: the number of entries.
+#[lean_obj::lean_export("Lake.Log.endPos", boxed)]
 pub fn log_end_pos(log: &Obj) -> Obj {
     Nat::from_u64(entries(log).len() as u64).into_obj()
 }
 
 /// `Lake.Log.push`.
+#[lean_obj::lean_export("Lake.Log.push")]
 pub fn log_push(log: Obj, e: Obj) -> Obj {
     LArray::<Obj>::from_obj(log).push(e).into_obj()
 }
 
 /// `Lake.Log.append`.
+#[lean_obj::lean_export("Lake.Log.append", boxed)]
 pub fn log_append(log: Obj, o: &Obj) -> Obj {
     let mut a = LArray::<Obj>::from_obj(log);
     for e in entries(o).iter() {
@@ -184,6 +202,7 @@ fn pos(n: &Obj, len: usize) -> usize {
 }
 
 /// `Lake.Log.extract log start stop`: the entries from `start` to `stop` (`Array.extract`).
+#[lean_obj::lean_export("Lake.Log.extract", boxed)]
 pub fn log_extract(log: &Obj, start: Obj, stop: Obj) -> Obj {
     let a = entries(log);
     let (start, stop) = (pos(&start, a.len()), pos(&stop, a.len()));
@@ -194,6 +213,7 @@ pub fn log_extract(log: &Obj, start: Obj, stop: Obj) -> Obj {
 }
 
 /// `Lake.Log.dropFrom log pos`: the entries before `pos` (`Array.shrink`).
+#[lean_obj::lean_export("Lake.Log.dropFrom", boxed)]
 pub fn log_drop_from(log: Obj, p: &Obj) -> Obj {
     let a = entries(&log);
     let n = pos(p, a.len());
@@ -205,6 +225,7 @@ pub fn log_drop_from(log: Obj, p: &Obj) -> Obj {
 }
 
 /// `Lake.Log.toString`: each entry's `toString` and a newline.
+#[lean_obj::lean_export("Lake.Log.toString", boxed)]
 pub fn log_to_string(log: &Obj) -> LString {
     let mut s = String::new();
     for e in entries(log).iter() {
@@ -215,6 +236,7 @@ pub fn log_to_string(log: &Obj) -> LString {
 }
 
 /// `Lake.Log.maxLv`: the highest level, from `trace`.
+#[lean_obj::lean_export("Lake.Log.maxLv", boxed)]
 pub fn log_max_lv(log: &Obj) -> u8 {
     entries(log)
         .iter()
@@ -226,6 +248,7 @@ pub fn log_max_lv(log: &Obj) -> u8 {
 
 /// `Lake.AnsiMode.isEnabled out mode` (`auto` 0: whether `out` is a terminal; `ansi` 1;
 /// `noAnsi` 2).
+#[lean_obj::lean_export("Lake.AnsiMode.isEnabled", world, boxed)]
 pub fn ansi_mode_is_enabled(out: lean_types::init::system::io::Stream, mode: u8) -> bool {
     match mode {
         0 => {
@@ -242,6 +265,7 @@ pub fn ansi_mode_is_enabled(out: lean_types::init::system::io::Stream, mode: u8)
 
 /// `Lake.OutStream.get`: standard output (`stdout`, box 0), standard error (`stderr`, box 1)
 /// or the given stream (`stream s`).
+#[lean_obj::lean_export("Lake.OutStream.get", world, boxed)]
 pub fn out_stream_get(o: &Obj) -> lean_types::init::system::io::Stream {
     match o.unbox() {
         Some(0) => lean_types::externs::init::system::io::get_stdout(),
@@ -255,6 +279,7 @@ pub fn out_stream_get(o: &Obj) -> lean_types::init::system::io::Stream {
 
 /// `Lake.logToStream e out minLv useAnsi`: the entry and a newline, if it is at least `minLv`
 /// (errors writing are ignored).
+#[lean_obj::lean_export("Lake.logToStream", world, boxed)]
 pub fn log_to_stream(
     e: &Obj,
     out: lean_types::init::system::io::Stream,
@@ -272,6 +297,7 @@ pub fn log_to_stream(
 }
 
 /// `Lake.OutStream.logEntry self e minLv ansiMode`.
+#[lean_obj::lean_export("Lake.OutStream.logEntry", world, boxed)]
 pub fn out_stream_log_entry(o: &Obj, e: &Obj, min_lv: u8, ansi_mode: u8) {
     let out = out_stream_get(o);
     let use_ansi = ansi_mode_is_enabled(out.clone(), ansi_mode);
@@ -279,21 +305,25 @@ pub fn out_stream_log_entry(o: &Obj, e: &Obj, min_lv: u8, ansi_mode: u8) {
 }
 
 /// `Lake.Log.empty`.
+#[lean_obj::lean_export("Lake.Log.empty")]
 pub fn log_empty() -> Obj {
     LArray::<Obj>::new().into_obj()
 }
 
 /// `Lake.Log.size`.
+#[lean_obj::lean_export("Lake.Log.size", boxed)]
 pub fn log_size(log: &Obj) -> Nat {
     Nat::from_u64(entries(log).len() as u64)
 }
 
 /// `Lake.Log.takeFrom log pos`: the entries from `pos` on.
+#[lean_obj::lean_export("Lake.Log.takeFrom", boxed)]
 pub fn log_take_from(log: &Obj, pos: Obj) -> Obj {
     log_extract(log, pos, log_end_pos(log))
 }
 
 /// `Lake.Log.split log pos`: the entries before `pos`, and the rest.
+#[lean_obj::lean_export("Lake.Log.split")]
 pub fn log_split(log: Obj, pos: Obj) -> lean_types::Prod<Obj, Obj> {
     use lean_types::containers::ProdApi;
     let rest = log_take_from(&log, pos.clone());
@@ -301,6 +331,7 @@ pub fn log_split(log: Obj, pos: Obj) -> lean_types::Prod<Obj, Obj> {
 }
 
 /// `Lake.Log.any f log`.
+#[lean_obj::lean_export("Lake.Log.any", boxed)]
 pub fn log_any(f: Obj, log: Obj) -> bool {
     let f = lean_obj::closure::Closure::cast_ref(&f);
     entries(&log)
@@ -309,6 +340,7 @@ pub fn log_any(f: Obj, log: Obj) -> bool {
 }
 
 /// `Lake.Log.filter f log`.
+#[lean_obj::lean_export("Lake.Log.filter")]
 pub fn log_filter(f: Obj, log: Obj) -> Obj {
     let f = lean_obj::closure::Closure::cast_ref(&f);
     let kept: Vec<Obj> = entries(&log)
@@ -328,6 +360,7 @@ fn trim_ascii(s: &str) -> &str {
 /// the caption first when it has one), at the level of its severity. A `SerialMessage` holds its
 /// `BaseMessage String` (`fileName`, `pos`, `endPos`, `caption`, `data`, then the bytes
 /// `keepFullRange`, `severity` and `isSilent`) and its kind.
+#[lean_obj::lean_export("Lake.LogEntry.ofSerialMessage")]
 pub fn entry_of_serial_message(msg: lean_types::lean::message::SerialMessage) -> Obj {
     let base = msg
         .as_obj()
@@ -356,6 +389,7 @@ pub fn entry_of_serial_message(msg: lean_types::lean::message::SerialMessage) ->
 }
 
 /// `Lake.LogEntry.ofMessage msg`: the entry of the serialized message.
+#[lean_obj::lean_export("Lake.LogEntry.ofMessage", world, boxed)]
 pub fn entry_of_message(
     msg: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>,
 ) -> Obj {
@@ -415,22 +449,26 @@ lean_obj::import! {
 }
 
 /// `Lake.LogIO.instMonadLiftIO`: `⟨MonadError.runIO⟩`.
+#[lean_obj::lean_export("Lake.LogIO.instMonadLiftIO")]
 pub fn log_io_inst_monad_lift_io() -> Obj {
     log_io_lift_io_pap().into_obj()
 }
 
 /// `Lake.LoggerIO.instMonadError`: `⟨MonadLog.error⟩`.
+#[lean_obj::lean_export("Lake.LoggerIO.instMonadError")]
 pub fn logger_io_inst_monad_error() -> Obj {
     logger_io_error_pap().into_obj()
 }
 
 /// `Lake.LoggerIO.instMonadLiftIO`: `⟨MonadError.runIO⟩`.
+#[lean_obj::lean_export("Lake.LoggerIO.instMonadLiftIO")]
 pub fn logger_io_inst_monad_lift_io() -> Obj {
     logger_io_lift_io_pap().into_obj()
 }
 
 /// `Lake.LoggerIO.instMonadLiftLogIO`: `⟨ELogT.replayLog⟩`, over `LoggerIO`'s monad
 /// (`ReaderT _ (EIO Unit)`) and its logger's lifted `logEntry`.
+#[lean_obj::lean_export("Lake.LoggerIO.instMonadLiftLogIO")]
 pub fn logger_io_inst_monad_lift_log_io() -> Obj {
     let m = slean_init::core_data::init::prelude::reader_t_inst_monad(
         slean_init::system::init::system::io::inst_monad_eio(),
@@ -445,26 +483,31 @@ pub fn logger_io_inst_monad_lift_log_io() -> Obj {
 }
 
 /// `Lake.Log.instAppend`: `⟨Log.append⟩`.
+#[lean_obj::lean_export("Lake.Log.instAppend")]
 pub fn log_inst_append() -> Obj {
     log_append_pap().into_obj()
 }
 
 /// `Lake.Log.instEmptyCollection`: `⟨Log.empty⟩`.
+#[lean_obj::lean_export("Lake.Log.instEmptyCollection")]
 pub fn log_inst_empty_collection() -> Obj {
     log_empty()
 }
 
 /// `Lake.Log.instToString`: `⟨Log.toString⟩`.
+#[lean_obj::lean_export("Lake.Log.instToString")]
 pub fn log_inst_to_string() -> Obj {
     log_to_string_pap().into_obj()
 }
 
 /// `Lake.instCoeHandleOutStream`: `⟨fun h => .stream (.ofHandle h)⟩`.
+#[lean_obj::lean_export("Lake.instCoeHandleOutStream")]
 pub fn inst_coe_handle_out_stream() -> Obj {
     coe_handle_pap().into_obj()
 }
 
 /// `Lake.instCoeStreamOutStream`: `⟨.stream⟩`.
+#[lean_obj::lean_export("Lake.instCoeStreamOutStream")]
 pub fn inst_coe_stream_out_stream() -> Obj {
     coe_stream_pap().into_obj()
 }
@@ -475,6 +518,7 @@ pub fn inst_from_json_log_entry() -> Obj {
 }
 
 /// `Lake.instFromJsonLog`: `⟨(Log.mk <$> fromJson? ·)⟩`, over the entries' instance.
+#[lean_obj::lean_export("Lake.instFromJsonLog")]
 pub fn inst_from_json_log() -> Obj {
     from_json_log_pap(from_json_log_entry_pap().into_obj()).into_obj()
 }
@@ -490,6 +534,7 @@ pub fn inst_to_json_log_entry() -> Obj {
 }
 
 /// `Lake.instToJsonLog`: `⟨(toJson ·.entries)⟩`, over the entries' instance.
+#[lean_obj::lean_export("Lake.instToJsonLog")]
 pub fn inst_to_json_log() -> Obj {
     to_json_log_pap(to_json_log_entry_pap().into_obj()).into_obj()
 }
@@ -500,6 +545,7 @@ pub fn inst_to_json_log_level() -> Obj {
 }
 
 /// `Lake.instToStringLogEntry`: `⟨LogEntry.toString⟩` (no ANSI).
+#[lean_obj::lean_export("Lake.instToStringLogEntry")]
 pub fn inst_to_string_log_entry() -> Obj {
     to_string_log_entry_pap().into_obj()
 }
@@ -527,36 +573,43 @@ pub fn inst_ord_verbosity() -> Obj {
 }
 
 /// `Lake.instOrdPos`: `⟨(compare ·.val ·.val)⟩`.
+#[lean_obj::lean_export("Lake.instOrdPos")]
 pub fn inst_ord_pos() -> Obj {
     ord_pos_pap().into_obj()
 }
 
 /// `Lake.instMaxLogLevel`: `maxOfLe`.
+#[lean_obj::lean_export("Lake.instMaxLogLevel")]
 pub fn inst_max_log_level() -> Obj {
     max_log_level_pap().into_obj()
 }
 
 /// `Lake.instMaxVerbosity`: `maxOfLe`.
+#[lean_obj::lean_export("Lake.instMaxVerbosity")]
 pub fn inst_max_verbosity() -> Obj {
     max_verbosity_pap().into_obj()
 }
 
 /// `Lake.instMinLogLevel`: `minOfLe`.
+#[lean_obj::lean_export("Lake.instMinLogLevel")]
 pub fn inst_min_log_level() -> Obj {
     min_log_level_pap().into_obj()
 }
 
 /// `Lake.instMinVerbosity`: `minOfLe`.
+#[lean_obj::lean_export("Lake.instMinVerbosity")]
 pub fn inst_min_verbosity() -> Obj {
     min_verbosity_pap().into_obj()
 }
 
 /// `Lake.instMaxPos`: `maxOfLe`.
+#[lean_obj::lean_export("Lake.instMaxPos")]
 pub fn inst_max_pos() -> Obj {
     max_pos_pap().into_obj()
 }
 
 /// `Lake.instMinPos`: `minOfLe`.
+#[lean_obj::lean_export("Lake.instMinPos")]
 pub fn inst_min_pos() -> Obj {
     min_pos_pap().into_obj()
 }
@@ -578,12 +631,19 @@ pub fn inst_repr_verbosity() -> Obj {
 
 /// `Lake.Log.instInhabitedPos.default`, `Lake.Log.instInhabitedPos` and `Lake.instOfNatPos`:
 /// position 0.
+#[lean_obj::lean_export("Lake.instOfNatPos")]
 pub fn inst_pos_zero() -> Obj {
     Nat::from_u64(0).into_obj()
 }
 
 /// `Lake.instLELogLevel` and the other `LE`/`LT` instances of the module: a structure of a
 /// proof (nothing at run time).
+#[lean_obj::lean_export("Lake.instLTVerbosity")]
+#[lean_obj::lean_export("Lake.instLTPos")]
+#[lean_obj::lean_export("Lake.instLTLogLevel")]
+#[lean_obj::lean_export("Lake.instLEVerbosity")]
+#[lean_obj::lean_export("Lake.instLEPos")]
+#[lean_obj::lean_export("Lake.instLELogLevel")]
 pub fn inst_le() -> Obj {
     Obj::boxed(0)
 }
@@ -615,26 +675,31 @@ pub fn inst_ord_verbosity_ord(a: u8, b: u8) -> u8 {
 }
 
 /// `Lake.instMaxLogLevel._lam_0`: `maxOfLe` (`a` if `a > b`).
+#[lean_obj::lean_export("Lake.instMaxLogLevel._lam_0", boxed)]
 pub fn inst_max_log_level_lam_0(a: u8, b: u8) -> u8 {
     if enum_cmp(a, b) == 2 { a } else { b }
 }
 
 /// `Lake.instMinLogLevel._lam_0`: `minOfLe` (`b` if `a > b`).
+#[lean_obj::lean_export("Lake.instMinLogLevel._lam_0", boxed)]
 pub fn inst_min_log_level_lam_0(a: u8, b: u8) -> u8 {
     if enum_cmp(a, b) == 2 { b } else { a }
 }
 
 /// `Lake.instMaxVerbosity._lam_0`: `maxOfLe`.
+#[lean_obj::lean_export("Lake.instMaxVerbosity._lam_0", boxed)]
 pub fn inst_max_verbosity_lam_0(a: u8, b: u8) -> u8 {
     if enum_cmp(a, b) == 2 { a } else { b }
 }
 
 /// `Lake.instMinVerbosity._lam_0`: `minOfLe`.
+#[lean_obj::lean_export("Lake.instMinVerbosity._lam_0", boxed)]
 pub fn inst_min_verbosity_lam_0(a: u8, b: u8) -> u8 {
     if enum_cmp(a, b) == 2 { b } else { a }
 }
 
 /// `Lake.instMaxPos._lam_0`: `maxOfLe` over `·.val ≤ ·.val` (`b` if `a ≤ b`).
+#[lean_obj::lean_export("Lake.instMaxPos._lam_0", boxed)]
 pub fn inst_max_pos_lam_0(a: &Obj, b: &Obj) -> Obj {
     if Nat::cast_ref(a) <= Nat::cast_ref(b) {
         b.clone()
@@ -644,6 +709,7 @@ pub fn inst_max_pos_lam_0(a: &Obj, b: &Obj) -> Obj {
 }
 
 /// `Lake.instMinPos._lam_0`: `minOfLe` over `·.val ≤ ·.val` (`a` if `a ≤ b`).
+#[lean_obj::lean_export("Lake.instMinPos._lam_0", boxed)]
 pub fn inst_min_pos_lam_0(a: &Obj, b: &Obj) -> Obj {
     if Nat::cast_ref(a) <= Nat::cast_ref(b) {
         a.clone()
@@ -653,6 +719,7 @@ pub fn inst_min_pos_lam_0(a: &Obj, b: &Obj) -> Obj {
 }
 
 /// `Lake.instOrdPos._lam_0`: `compare ·.val ·.val`.
+#[lean_obj::lean_export("Lake.instOrdPos._lam_0", boxed)]
 pub fn inst_ord_pos_lam_0(a: &Obj, b: &Obj) -> u8 {
     match Nat::cast_ref(a).cmp(Nat::cast_ref(b)) {
         std::cmp::Ordering::Less => 0,
@@ -662,11 +729,13 @@ pub fn inst_ord_pos_lam_0(a: &Obj, b: &Obj) -> u8 {
 }
 
 /// `Lake.instToStringLogEntry._lam_0`: `LogEntry.toString` with no ANSI.
+#[lean_obj::lean_export("Lake.instToStringLogEntry._lam_0", boxed)]
 pub fn inst_to_string_log_entry_lam_0(e: &Obj) -> Obj {
     entry_to_string(e, false).into_obj()
 }
 
 /// `Lake.instCoeHandleOutStream._lam_0`: `.stream (.ofHandle h)`.
+#[lean_obj::lean_export("Lake.instCoeHandleOutStream._lam_0")]
 pub fn inst_coe_handle_out_stream_lam_0(h: Obj) -> Obj {
     Obj::new_ctor(
         2,
@@ -677,11 +746,13 @@ pub fn inst_coe_handle_out_stream_lam_0(h: Obj) -> Obj {
 }
 
 /// `Lake.instCoeStreamOutStream._lam_0`: `.stream`.
+#[lean_obj::lean_export("Lake.instCoeStreamOutStream._lam_0")]
 pub fn inst_coe_stream_out_stream_lam_0(s: Obj) -> Obj {
     Obj::new_ctor(2, [s], 0).finish()
 }
 
 /// `Lake.instFromJsonLog._lam_0`: `Log.mk <$> fromJson? j` (the entries' instance first).
+#[lean_obj::lean_export("Lake.instFromJsonLog._lam_0")]
 pub fn inst_from_json_log_lam_0(inst: Obj, j: Obj) -> Obj {
     slean_lean::data::data::json_from_to::array_from_json_q(
         lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(inst),
@@ -691,6 +762,7 @@ pub fn inst_from_json_log_lam_0(inst: Obj, j: Obj) -> Obj {
 }
 
 /// `Lake.instToJsonLog._lam_0`: `toJson log.entries` (the entries' instance first).
+#[lean_obj::lean_export("Lake.instToJsonLog._lam_0")]
 pub fn inst_to_json_log_lam_0(inst: Obj, log: Obj) -> Obj {
     slean_lean::data::data::json_from_to::array_to_json(
         lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(inst),
@@ -714,6 +786,7 @@ fn io_error_string(e: &Obj) -> Obj {
 
 /// `Lake.LogIO.instMonadLiftIO._lam_0` (`MonadError.runIO` at `LogIO`): the action's value, or
 /// its error logged as an error entry and the log position of it thrown.
+#[lean_obj::lean_export("Lake.LogIO.instMonadLiftIO._lam_0", erased = [0], world, boxed)]
 pub fn log_io_inst_monad_lift_io_lam_0(x: Obj, log: Obj) -> Obj {
     let r = apply(&x, vec![Obj::boxed(0)]);
     let c = r.ctor().expect("an EST.Out");
@@ -734,6 +807,7 @@ fn est_error_unit() -> Obj {
 
 /// `Lake.LoggerIO.instMonadError._lam_0` (`MonadLog.error` at `LoggerIO`): the message logged
 /// as an error entry, then `throw ()`.
+#[lean_obj::lean_export("Lake.LoggerIO.instMonadError._lam_0", erased = [0], world, boxed)]
 pub fn logger_io_inst_monad_error_lam_0(msg: Obj, logger: &Obj) -> Obj {
     drop(apply(logger, vec![error_entry(msg), Obj::boxed(0)]));
     est_error_unit()
@@ -741,6 +815,7 @@ pub fn logger_io_inst_monad_error_lam_0(msg: Obj, logger: &Obj) -> Obj {
 
 /// `Lake.LoggerIO.instMonadLiftIO._lam_0` (`MonadError.runIO` at `LoggerIO`): the action's
 /// value, or its error logged as an error entry and `throw ()`.
+#[lean_obj::lean_export("Lake.LoggerIO.instMonadLiftIO._lam_0", erased = [0], world, boxed)]
 pub fn logger_io_inst_monad_lift_io_lam_0(x: Obj, logger: &Obj) -> Obj {
     let r = apply(&x, vec![Obj::boxed(0)]);
     let c = r.ctor().expect("an EST.Out");
@@ -756,6 +831,7 @@ pub fn logger_io_inst_monad_lift_io_lam_0(x: Obj, logger: &Obj) -> Obj {
 }
 
 /// `Lake.LoggerIO.instMonadLiftLogIO._lam_0`: the logger's `logEntry e`, lifted.
+#[lean_obj::lean_export("Lake.LoggerIO.instMonadLiftLogIO._lam_0", world, boxed)]
 pub fn logger_io_inst_monad_lift_log_io_lam_0(_unit: Obj, e: Obj, logger: &Obj) -> Obj {
     let r = apply(logger, vec![e, Obj::boxed(0)]);
     Obj::new_ctor(0, [r], 0).finish()
@@ -764,6 +840,7 @@ pub fn logger_io_inst_monad_lift_log_io_lam_0(_unit: Obj, e: Obj, logger: &Obj) 
 /// `Lake.LoggerIO.instMonadLiftLogIO._lam_2` (`ELogT.replayLog` at `LogIO`, `LoggerIO`): the
 /// action run on the empty log, its entries replayed to the logger, then its value, or
 /// `failure` (`throw ()`) on an error.
+#[lean_obj::lean_export("Lake.LoggerIO.instMonadLiftLogIO._lam_2", erased = [3], world, boxed)]
 pub fn logger_io_inst_monad_lift_log_io_lam_2(
     _m: Obj,
     _lift: Obj,
@@ -851,6 +928,7 @@ fn pure_unit(monad: &Obj) -> Obj {
 }
 
 /// `Lake.logVerbose message`: `logEntry (.trace message)`.
+#[lean_obj::lean_export("Lake.logVerbose", erased = [0], boxed, red_arg(x2, x3))]
 pub fn log_verbose(
     _monad: &lean_types::init::prelude::Monad<Obj>,
     logger: Obj,
@@ -860,6 +938,7 @@ pub fn log_verbose(
 }
 
 /// `Lake.logInfo message`: `logEntry (.info message)`.
+#[lean_obj::lean_export("Lake.logInfo", erased = [0], boxed, red_arg(x2, x3))]
 pub fn log_info(
     _monad: &lean_types::init::prelude::Monad<Obj>,
     logger: Obj,
@@ -869,16 +948,19 @@ pub fn log_info(
 }
 
 /// `Lake.logWarning message`: `logEntry (.warning message)`.
+#[lean_obj::lean_export("Lake.logWarning", erased = [0], red_arg(x1, x2))]
 pub fn log_warning(logger: Obj, message: LString) -> Obj {
     apply(&logger, vec![entry(2, message)])
 }
 
 /// `Lake.logError message`: `logEntry (.error message)`.
+#[lean_obj::lean_export("Lake.logError", erased = [0], red_arg(x1, x2))]
 pub fn log_error(logger: Obj, message: LString) -> Obj {
     apply(&logger, vec![entry(3, message)])
 }
 
 /// `Lake.logSerialMessage msg`: `logEntry (.ofSerialMessage msg)` unless the message is silent.
+#[lean_obj::lean_export("Lake.logSerialMessage", erased = [0], red_arg(x1, x2, x3))]
 pub fn log_serial_message(
     msg: lean_types::lean::message::SerialMessage,
     monad: lean_types::init::prelude::Monad<Obj>,
@@ -900,6 +982,7 @@ pub fn log_serial_message(
 }
 
 /// `Lake.logMessage msg`: `logEntry (← LogEntry.ofMessage msg)` unless the message is silent.
+#[lean_obj::lean_export("Lake.logMessage", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn log_message(
     msg: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>,
     monad: lean_types::init::prelude::Monad<Obj>,
@@ -927,52 +1010,62 @@ pub fn log_message(
 }
 
 /// `Lake.logMessage._redArg._lam_0`: `logEntry`.
+#[lean_obj::lean_export("Lake.logMessage._redArg._lam_0")]
 pub fn log_message_lam_0(logger: Obj, e: Obj) -> Obj {
     apply(&logger, vec![e])
 }
 
 /// `Lake.MonadLog.nop`: `logEntry _ := pure ()`.
+#[lean_obj::lean_export("Lake.MonadLog.nop", erased = [0], red_arg(x1))]
 pub fn monad_log_nop(pure: lean_types::init::prelude::Pure<Obj>) -> Obj {
     nop_k_pap(pure.into_obj()).into_obj()
 }
 
 /// `Lake.MonadLog.nop._redArg._lam_0`.
+#[lean_obj::lean_export("Lake.MonadLog.nop._redArg._lam_0", boxed)]
 pub fn monad_log_nop_lam_0(pure: Obj, _e: &Obj) -> Obj {
     apply(&pure, vec![Obj::boxed(0), Obj::boxed(0)])
 }
 
 /// `Lake.MonadLog.lift self`: `logEntry e := liftM (self.logEntry e)`.
+#[lean_obj::lean_export("Lake.MonadLog.lift", erased = [0, 1], red_arg(x2, x3))]
 pub fn monad_log_lift(lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>, this: Obj) -> Obj {
     lift_k_pap(this, lift.into_obj()).into_obj()
 }
 
 /// `Lake.MonadLog.lift._redArg._lam_0`.
+#[lean_obj::lean_export("Lake.MonadLog.lift._redArg._lam_0")]
 pub fn monad_log_lift_lam_0(this: Obj, lift: Obj, e: Obj) -> Obj {
     let x = apply(&this, vec![e]);
     apply(&lift, vec![Obj::boxed(0), x])
 }
 
 /// `Lake.pushLogEntry e`: `modify (·.push e)`.
+#[lean_obj::lean_export("Lake.pushLogEntry", erased = [0], red_arg(x1, x2))]
 pub fn push_log_entry(state: lean_types::init::prelude::MonadStateOf<Obj>, e: Obj) -> Obj {
     modify_get(state.as_obj(), push_k_pap(e))
 }
 
 /// `Lake.pushLogEntry._redArg._lam_0`: `fun log => ((), log.push e)`.
+#[lean_obj::lean_export("Lake.pushLogEntry._redArg._lam_0")]
 pub fn push_log_entry_lam_0(e: Obj, log: Obj) -> Obj {
     Obj::new_ctor(0, [Obj::boxed(0), log_push(log, e)], 0).finish()
 }
 
 /// `Lake.MonadLog.ofMonadState`: `⟨pushLogEntry⟩`.
+#[lean_obj::lean_export("Lake.MonadLog.ofMonadState", erased = [0], red_arg(x1))]
 pub fn monad_log_of_monad_state(state: lean_types::init::prelude::MonadStateOf<Obj>) -> Obj {
     push_log_entry_pap(Obj::boxed(0), state.into_obj()).into_obj()
 }
 
 /// `Lake.getLog`: `get`.
+#[lean_obj::lean_export("Lake.getLog", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn get_log(state: &lean_types::init::prelude::MonadStateOf<Obj>) -> Obj {
     inst_field(state.as_obj(), 0)
 }
 
 /// `Lake.getLogPos`: `(·.endPos) <$> getLog`.
+#[lean_obj::lean_export("Lake.getLogPos", erased = [0], red_arg(x1, x2))]
 pub fn get_log_pos(
     functor: lean_types::init::prelude::Functor<Obj>,
     state: lean_types::init::prelude::MonadStateOf<Obj>,
@@ -991,37 +1084,44 @@ pub fn get_log_pos(
 }
 
 /// `Lake.getLogPos._redArg._lam_0`: `Log.endPos`.
+#[lean_obj::lean_export("Lake.getLogPos._redArg._lam_0", boxed)]
 pub fn get_log_pos_lam_0(log: &Obj) -> Obj {
     log_end_pos(log)
 }
 
 /// `Lake.takeLog`: `modifyGet fun log => (log, {})`.
+#[lean_obj::lean_export("Lake.takeLog", erased = [0], red_arg(x1))]
 pub fn take_log(state: lean_types::init::prelude::MonadStateOf<Obj>) -> Obj {
     modify_get(state.as_obj(), take_log_k_pap())
 }
 
 /// `Lake.takeLog._redArg._lam_0`.
+#[lean_obj::lean_export("Lake.takeLog._redArg._lam_0")]
 pub fn take_log_lam_0(log: Obj) -> Obj {
     Obj::new_ctor(0, [log, log_empty()], 0).finish()
 }
 
 /// `Lake.takeLogFrom pos`: `modifyGet fun log => (log.takeFrom pos, log.dropFrom pos)`.
+#[lean_obj::lean_export("Lake.takeLogFrom", erased = [0], red_arg(x1, x2))]
 pub fn take_log_from(state: lean_types::init::prelude::MonadStateOf<Obj>, pos: Obj) -> Obj {
     modify_get(state.as_obj(), take_log_from_k_pap(pos))
 }
 
 /// `Lake.takeLogFrom._redArg._lam_0`.
+#[lean_obj::lean_export("Lake.takeLogFrom._redArg._lam_0")]
 pub fn take_log_from_lam_0(pos: Obj, log: Obj) -> Obj {
     let taken = log_take_from(&log, pos.clone());
     Obj::new_ctor(0, [taken, log_drop_from(log, &pos)], 0).finish()
 }
 
 /// `Lake.dropLogFrom pos`: `modify (·.dropFrom pos)`.
+#[lean_obj::lean_export("Lake.dropLogFrom", erased = [0], red_arg(x1, x2))]
 pub fn drop_log_from(state: lean_types::init::prelude::MonadStateOf<Obj>, pos: Obj) -> Obj {
     modify_get(state.as_obj(), drop_log_from_k_pap(pos))
 }
 
 /// `Lake.dropLogFrom._redArg._lam_0`.
+#[lean_obj::lean_export("Lake.dropLogFrom._redArg._lam_0", boxed)]
 pub fn drop_log_from_lam_0(pos: &Obj, log: Obj) -> Obj {
     Obj::new_ctor(0, [Obj::boxed(0), log_drop_from(log, pos)], 0).finish()
 }
@@ -1100,6 +1200,7 @@ fn take_from(pos: &Obj, log: &Obj) -> Obj {
 
 /// `Lake.extractLog x`: `x`'s log entries (`iniPos ← getLogPos; x; return (← getLog).takeFrom
 /// iniPos`).
+#[lean_obj::lean_export("Lake.extractLog", erased = [0], red_arg(x1, x2, x3))]
 pub fn extract_log(monad: MonadInst<Obj>, state: MonadStateOf<Obj>, x: Obj) -> Obj {
     let m = monad_parts(monad.as_obj());
     let get = inst_field(state.as_obj(), 0);
@@ -1108,6 +1209,7 @@ pub fn extract_log(monad: MonadInst<Obj>, state: MonadStateOf<Obj>, x: Obj) -> O
 }
 
 /// `Lake.extractLog._redArg._lam_2`: `fun iniPos => x >>= fun _ => get >>= …`.
+#[lean_obj::lean_export("Lake.extractLog._redArg._lam_2")]
 pub fn extract_log_lam_2(pure: Obj, bind: Obj, get: Obj, x: Obj, pos: Obj) -> Obj {
     let k1 = extract_k1_pap(pos, pure).into_obj();
     let k0 = extract_k0_pap(bind.clone(), get, k1).into_obj();
@@ -1115,16 +1217,19 @@ pub fn extract_log_lam_2(pure: Obj, bind: Obj, get: Obj, x: Obj, pos: Obj) -> Ob
 }
 
 /// `Lake.extractLog._redArg._lam_0`: `fun _ => get >>= k`.
+#[lean_obj::lean_export("Lake.extractLog._redArg._lam_0")]
 pub fn extract_log_lam_0(bind: Obj, get: Obj, k: Obj, _u: Obj) -> Obj {
     bind_with(&bind, get, k)
 }
 
 /// `Lake.extractLog._redArg._lam_1`: `fun log => pure (log.takeFrom iniPos)`.
+#[lean_obj::lean_export("Lake.extractLog._redArg._lam_1", boxed)]
 pub fn extract_log_lam_1(pos: Obj, pure: Obj, log: &Obj) -> Obj {
     apply(&pure, vec![Obj::boxed(0), take_from(&pos, log)])
 }
 
 /// `Lake.withExtractLog x`: `x`'s value and log entries.
+#[lean_obj::lean_export("Lake.withExtractLog", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn with_extract_log(monad: MonadInst<Obj>, state: MonadStateOf<Obj>, x: Obj) -> Obj {
     let m = monad_parts(monad.as_obj());
     let get = inst_field(state.as_obj(), 0);
@@ -1133,23 +1238,27 @@ pub fn with_extract_log(monad: MonadInst<Obj>, state: MonadStateOf<Obj>, x: Obj)
 }
 
 /// `Lake.withExtractLog._redArg._lam_2`: `fun iniPos => x >>= …`.
+#[lean_obj::lean_export("Lake.withExtractLog._redArg._lam_2")]
 pub fn with_extract_log_lam_2(pure: Obj, bind: Obj, get: Obj, x: Obj, pos: Obj) -> Obj {
     let k = with_extract_k0_pap(pos, pure, bind.clone(), get).into_obj();
     bind_with(&bind, x, k)
 }
 
 /// `Lake.withExtractLog._redArg._lam_0`: `fun a => get >>= …`.
+#[lean_obj::lean_export("Lake.withExtractLog._redArg._lam_0")]
 pub fn with_extract_log_lam_0(pos: Obj, pure: Obj, bind: Obj, get: Obj, a: Obj) -> Obj {
     bind_with(&bind, get, with_extract_k1_pap(pos, a, pure).into_obj())
 }
 
 /// `Lake.withExtractLog._redArg._lam_1`: `fun log => pure (a, log.takeFrom iniPos)`.
+#[lean_obj::lean_export("Lake.withExtractLog._redArg._lam_1", boxed)]
 pub fn with_extract_log_lam_1(pos: Obj, a: Obj, pure: Obj, log: &Obj) -> Obj {
     let p = Obj::new_ctor(0, [a, take_from(&pos, log)], 0).finish();
     apply(&pure, vec![Obj::boxed(0), p])
 }
 
 /// `Lake.throwIfLogs x`: `x`'s value, or `throw iniPos` if it logged.
+#[lean_obj::lean_export("Lake.throwIfLogs", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn throw_if_logs(
     monad: MonadInst<Obj>,
     state: MonadStateOf<Obj>,
@@ -1163,12 +1272,14 @@ pub fn throw_if_logs(
 }
 
 /// `Lake.throwIfLogs._redArg._lam_2`: `fun iniPos => x >>= …`.
+#[lean_obj::lean_export("Lake.throwIfLogs._redArg._lam_2")]
 pub fn throw_if_logs_lam_2(exc: Obj, pure: Obj, bind: Obj, get_pos: Obj, x: Obj, pos: Obj) -> Obj {
     let k = throw_if_k0_pap(pos, exc, pure, bind.clone(), get_pos).into_obj();
     bind_with(&bind, x, k)
 }
 
 /// `Lake.throwIfLogs._redArg._lam_0`: `fun a => getLogPos >>= …`.
+#[lean_obj::lean_export("Lake.throwIfLogs._redArg._lam_0")]
 pub fn throw_if_logs_lam_0(pos: Obj, exc: Obj, pure: Obj, bind: Obj, get_pos: Obj, a: Obj) -> Obj {
     bind_with(
         &bind,
@@ -1178,6 +1289,7 @@ pub fn throw_if_logs_lam_0(pos: Obj, exc: Obj, pure: Obj, bind: Obj, get_pos: Ob
 }
 
 /// `Lake.throwIfLogs._redArg._lam_1`: `if iniPos ≠ endPos then throw iniPos else return a`.
+#[lean_obj::lean_export("Lake.throwIfLogs._redArg._lam_1", boxed)]
 pub fn throw_if_logs_lam_1(pos: Obj, exc: Obj, pure: Obj, a: Obj, end: &Obj) -> Obj {
     if Nat::cast_ref(&pos) == Nat::cast_ref(end) {
         apply(&pure, vec![Obj::boxed(0), a])
@@ -1187,6 +1299,7 @@ pub fn throw_if_logs_lam_1(pos: Obj, exc: Obj, pure: Obj, a: Obj, end: &Obj) -> 
 }
 
 /// `Lake.withLogErrorPos self`: `try self catch _ => throw iniPos`.
+#[lean_obj::lean_export("Lake.withLogErrorPos", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn with_log_error_pos(
     monad: MonadInst<Obj>,
     state: MonadStateOf<Obj>,
@@ -1199,12 +1312,14 @@ pub fn with_log_error_pos(
 }
 
 /// `Lake.withLogErrorPos._redArg._lam_0`: `fun iniPos => tryCatch self fun _ => throw iniPos`.
+#[lean_obj::lean_export("Lake.withLogErrorPos._redArg._lam_0")]
 pub fn with_log_error_pos_lam_0(exc: Obj, x: Obj, pos: Obj) -> Obj {
     let handler = error_pos_k1_pap(inst_field(&exc, 0), pos).into_obj();
     apply(&inst_field(&exc, 1), vec![Obj::boxed(0), x, handler])
 }
 
 /// `Lake.withLogErrorPos._redArg._lam_1`: `fun _ => throw iniPos`.
+#[lean_obj::lean_export("Lake.withLogErrorPos._redArg._lam_1", boxed)]
 pub fn with_log_error_pos_lam_1(throw: Obj, pos: Obj, _e: &Obj) -> Obj {
     apply(&throw, vec![Obj::boxed(0), pos])
 }
@@ -1225,6 +1340,7 @@ fn error_with_log_body(
 
 /// `Lake.errorWithLog self`: runs `self`, ignores its error, then throws the log position from
 /// before it.
+#[lean_obj::lean_export("Lake.errorWithLog", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn error_with_log(
     monad: MonadInst<Obj>,
     state: MonadStateOf<Obj>,
@@ -1237,6 +1353,7 @@ pub fn error_with_log(
 
 /// `Lake.errorWithLog._redArg._lam_2`: `fun iniPos => tryCatch self handler >>= fun _ => throw
 /// iniPos`.
+#[lean_obj::lean_export("Lake.errorWithLog._redArg._lam_2")]
 pub fn error_with_log_lam_2(exc: Obj, x: Obj, handler: Obj, bind: Obj, pos: Obj) -> Obj {
     let after = error_with_k0_pap(inst_field(&exc, 0), pos).into_obj();
     let caught = apply(&inst_field(&exc, 1), vec![Obj::boxed(0), x, handler]);
@@ -1244,16 +1361,19 @@ pub fn error_with_log_lam_2(exc: Obj, x: Obj, handler: Obj, bind: Obj, pos: Obj)
 }
 
 /// `Lake.errorWithLog._redArg._lam_0`: `fun _ => throw iniPos`.
+#[lean_obj::lean_export("Lake.errorWithLog._redArg._lam_0")]
 pub fn error_with_log_lam_0(throw: Obj, pos: Obj, _u: Obj) -> Obj {
     apply(&throw, vec![Obj::boxed(0), pos])
 }
 
 /// `Lake.errorWithLog._redArg._lam_1`: `fun _ => pure ()`.
+#[lean_obj::lean_export("Lake.errorWithLog._redArg._lam_1", boxed)]
 pub fn error_with_log_lam_1(pure: Obj, _e: &Obj) -> Obj {
     apply(&pure, vec![Obj::boxed(0), Obj::boxed(0)])
 }
 
 /// `Lake.ELog.error msg`: `errorWithLog (logError msg)`.
+#[lean_obj::lean_export("Lake.ELog.error", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn elog_error(
     monad: MonadInst<Obj>,
     logger: Obj,
@@ -1267,11 +1387,13 @@ pub fn elog_error(
 }
 
 /// `Lake.ELog.error._redArg._lam_3`: as `errorWithLog._redArg._lam_2`.
+#[lean_obj::lean_export("Lake.ELog.error._redArg._lam_3")]
 pub fn elog_error_lam_3(exc: Obj, x: Obj, handler: Obj, bind: Obj, pos: Obj) -> Obj {
     error_with_log_lam_2(exc, x, handler, bind, pos)
 }
 
 /// `Lake.ELog.monadError`: `⟨ELog.error⟩`.
+#[lean_obj::lean_export("Lake.ELog.monadError", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn elog_monad_error(
     monad: MonadInst<Obj>,
     logger: Obj,
@@ -1290,6 +1412,7 @@ pub fn elog_monad_error(
 }
 
 /// `Lake.ELog.monadError._redArg._lam_4`: `ELog.error msg` (the log position closure given).
+#[lean_obj::lean_export("Lake.ELog.monadError._redArg._lam_4", erased = [5])]
 pub fn elog_monad_error_lam_4(
     monad: Obj,
     state: Obj,
@@ -1315,6 +1438,7 @@ pub fn elog_monad_error_lam_4(
 }
 
 /// `Lake.ELog.failure`: `throw (← getLogPos)`.
+#[lean_obj::lean_export("Lake.ELog.failure", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn elog_failure(
     monad: MonadInst<Obj>,
     state: MonadStateOf<Obj>,
@@ -1326,11 +1450,13 @@ pub fn elog_failure(
 }
 
 /// `Lake.ELog.failure._redArg._lam_1`: `throw pos`.
+#[lean_obj::lean_export("Lake.ELog.failure._redArg._lam_1")]
 pub fn elog_failure_lam_1(exc: Obj, pos: Obj) -> Obj {
     apply(&inst_field(&exc, 0), vec![Obj::boxed(0), pos])
 }
 
 /// `Lake.ELog.orElse x y`: `try x catch errPos => dropLogFrom errPos; y ()`.
+#[lean_obj::lean_export("Lake.ELog.orElse", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn elog_or_else(
     monad: MonadInst<Obj>,
     state: MonadStateOf<Obj>,
@@ -1348,22 +1474,26 @@ pub fn elog_or_else(
 }
 
 /// `Lake.ELog.orElse._redArg._lam_0`: `fun _ => y ()`.
+#[lean_obj::lean_export("Lake.ELog.orElse._redArg._lam_0")]
 pub fn elog_or_else_lam_0(y: Obj, _u: Obj) -> Obj {
     apply(&y, vec![Obj::boxed(0)])
 }
 
 /// `Lake.ELog.orElse._redArg._lam_2`: `fun errPos => dropLogFrom errPos >>= k`.
+#[lean_obj::lean_export("Lake.ELog.orElse._redArg._lam_2")]
 pub fn elog_or_else_lam_2(state: Obj, bind: Obj, k: Obj, pos: Obj) -> Obj {
     let drop = modify_get(&state, elog_or_else_k1_pap(pos));
     bind_with(&bind, drop, k)
 }
 
 /// `Lake.ELog.orElse._redArg._lam_1`: `fun log => ((), log.dropFrom pos)`.
+#[lean_obj::lean_export("Lake.ELog.orElse._redArg._lam_1", boxed)]
 pub fn elog_or_else_lam_1(pos: &Obj, log: Obj) -> Obj {
     Obj::new_ctor(0, [Obj::boxed(0), log_drop_from(log, pos)], 0).finish()
 }
 
 /// `Lake.ELog.alternative`: `⟨ELog.failure, ELog.orElse⟩` over the monad's applicative.
+#[lean_obj::lean_export("Lake.ELog.alternative", erased = [0], red_arg(x1, x2, x3))]
 pub fn elog_alternative(
     monad: MonadInst<Obj>,
     state: MonadStateOf<Obj>,
@@ -1387,6 +1517,7 @@ pub fn elog_alternative(
 }
 
 /// `Lake.ELog.alternative._redArg._lam_2` (`failure`): `getLogPos >>= k`.
+#[lean_obj::lean_export("Lake.ELog.alternative._redArg._lam_2", erased = [5])]
 pub fn elog_alternative_lam_2(
     applicative: Obj,
     state: Obj,
@@ -1408,6 +1539,7 @@ pub fn elog_alternative_lam_2(
 }
 
 /// `Lake.ELog.alternative._redArg._lam_4` (`orElse`).
+#[lean_obj::lean_export("Lake.ELog.alternative._redArg._lam_4", erased = [3])]
 pub fn elog_alternative_lam_4(exc: Obj, state: Obj, bind: Obj, x: Obj, y: Obj) -> Obj {
     let k = elog_alt_k0_pap(y).into_obj();
     let handler = elog_or_else_k2_pap(state, bind, k).into_obj();
@@ -1415,6 +1547,7 @@ pub fn elog_alternative_lam_4(exc: Obj, state: Obj, bind: Obj, x: Obj, y: Obj) -
 }
 
 /// `Lake.ELog.alternative._redArg._lam_0`: `fun _ => y ()`.
+#[lean_obj::lean_export("Lake.ELog.alternative._redArg._lam_0")]
 pub fn elog_alternative_lam_0(y: Obj, _u: Obj) -> Obj {
     apply(&y, vec![Obj::boxed(0)])
 }
@@ -1465,16 +1598,19 @@ fn replay_entries(monad: &Obj, step: Obj, log: Obj) -> Obj {
 }
 
 /// `Lake.Log.replay log`: each entry logged with the monad's `logger`.
+#[lean_obj::lean_export("Lake.Log.replay", erased = [0], red_arg(x1, x2, x3))]
 pub fn log_replay(monad: MonadInst<Obj>, logger: Obj, log: Obj) -> Obj {
     replay_entries(monad.as_obj(), replay_k_pap(logger).into_obj(), log)
 }
 
 /// `Lake.Log.replay._redArg._lam_0`: `fun _ e => logger.logEntry e`.
+#[lean_obj::lean_export("Lake.Log.replay._redArg._lam_0")]
 pub fn log_replay_lam_0(logger: Obj, _acc: Obj, e: Obj) -> Obj {
     apply(&logger, vec![e])
 }
 
 /// `Lake.MonadLog.error msg`: `logError msg *> failure`.
+#[lean_obj::lean_export("Lake.MonadLog.error", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn monad_log_error(
     alt: lean_types::init::control::basic::Alternative<Obj>,
     logger: Obj,
@@ -1496,11 +1632,13 @@ pub fn monad_log_error(
 }
 
 /// `Lake.MonadLog.error._redArg._lam_0`: `fun _ => failure`.
+#[lean_obj::lean_export("Lake.MonadLog.error._redArg._lam_0")]
 pub fn monad_log_error_lam_0(failure: Obj, _u: Obj) -> Obj {
     apply(&failure, vec![Obj::boxed(0)])
 }
 
 /// `Lake.LogT.run self log`: `StateT.run self log`.
+#[lean_obj::lean_export("Lake.LogT.run", erased = [0, 1], red_arg(x2, x3))]
 pub fn log_t_run(x: Obj, log: Obj) -> Obj {
     apply(&x, vec![log])
 }
@@ -1519,33 +1657,39 @@ fn erased3() -> (Obj, Obj, Obj) {
 }
 
 /// `Lake.LogT.run' self log`: `Prod.fst <$> self log`.
+#[lean_obj::lean_export("Lake.LogT.run'", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn log_t_run_prime(functor: lean_types::init::prelude::Functor<Obj>, x: Obj, log: Obj) -> Obj {
     map_run(functor.as_obj(), run_prime_k_pap().into_obj(), x, log)
 }
 
 /// `Lake.LogT.run'._redArg._lam_0`: `Prod.fst`.
+#[lean_obj::lean_export("Lake.LogT.run'._redArg._lam_0", boxed)]
 pub fn log_t_run_prime_lam_0(p: &Obj) -> Obj {
     inst_field(p, 0)
 }
 
 /// `Lake.ELogT.run self log`: `EStateT.run log self`.
+#[lean_obj::lean_export("Lake.ELogT.run", erased = [0, 1], red_arg(x2, x3))]
 pub fn elog_t_run(x: Obj, log: Obj) -> Obj {
     apply(&x, vec![log])
 }
 
 /// `Lake.ELogT.run' self log`: `EResult.toExcept <$> self log`.
+#[lean_obj::lean_export("Lake.ELogT.run'", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn elog_t_run_prime(functor: lean_types::init::prelude::Functor<Obj>, x: Obj, log: Obj) -> Obj {
     let (a, b, c) = erased3();
     map_run(functor.as_obj(), to_except_pap(a, b, c).into_obj(), x, log)
 }
 
 /// `Lake.ELogT.toLogT self`: `fun log => EResult.toProd <$> self log`.
+#[lean_obj::lean_export("Lake.ELogT.toLogT", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn elog_t_to_log_t(functor: lean_types::init::prelude::Functor<Obj>, x: Obj, log: Obj) -> Obj {
     let (a, b, c) = erased3();
     map_run(functor.as_obj(), to_prod_pap(a, b, c).into_obj(), x, log)
 }
 
 /// `Lake.ELogT.toLogT? self`: `fun log => EResult.toProd? <$> self log`.
+#[lean_obj::lean_export("Lake.ELogT.toLogT?", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn elog_t_to_log_t_q(
     functor: lean_types::init::prelude::Functor<Obj>,
     x: Obj,
@@ -1556,12 +1700,14 @@ pub fn elog_t_to_log_t_q(
 }
 
 /// `Lake.ELogT.run? self log`: `EResult.toProd? <$> self log`.
+#[lean_obj::lean_export("Lake.ELogT.run?", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn elog_t_run_q(functor: lean_types::init::prelude::Functor<Obj>, x: Obj, log: Obj) -> Obj {
     let (a, b, c) = erased3();
     map_run(functor.as_obj(), to_prod_q_pap(a, b, c).into_obj(), x, log)
 }
 
 /// `Lake.ELogT.run?' self log`: `EResult.result? <$> self log`.
+#[lean_obj::lean_export("Lake.ELogT.run?'", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn elog_t_run_q_prime(
     functor: lean_types::init::prelude::Functor<Obj>,
     x: Obj,
@@ -1573,6 +1719,7 @@ pub fn elog_t_run_q_prime(
 
 /// `Lake.LogT.takeAndRun self`: `self` run on the log taken from the state, which then gets the
 /// resulting log.
+#[lean_obj::lean_export("Lake.LogT.takeAndRun", erased = [0, 1, 2], boxed, red_arg(x3, x4, x5, x7))]
 pub fn log_t_take_and_run(
     monad: MonadInst<Obj>,
     state: MonadStateOf<Obj>,
@@ -1589,12 +1736,14 @@ pub fn log_t_take_and_run(
 }
 
 /// `Lake.LogT.takeAndRun._redArg._lam_2`: `fun log => liftM (self log) >>= k`.
+#[lean_obj::lean_export("Lake.LogT.takeAndRun._redArg._lam_2")]
 pub fn log_t_take_and_run_lam_2(x: Obj, lift: Obj, bind: Obj, k: Obj, log: Obj) -> Obj {
     let r = apply(&lift, vec![Obj::boxed(0), apply(&x, vec![log])]);
     bind_with(&bind, r, k)
 }
 
 /// `Lake.LogT.takeAndRun._redArg._lam_0`: `fun (a, log) => set log >>= fun _ => pure a`.
+#[lean_obj::lean_export("Lake.LogT.takeAndRun._redArg._lam_0")]
 pub fn log_t_take_and_run_lam_0(pure: Obj, set: Obj, bind: Obj, p: Obj) -> Obj {
     let (a, log) = (inst_field(&p, 0), inst_field(&p, 1));
     let k = take_and_run_k1_pap(pure, a).into_obj();
@@ -1602,12 +1751,14 @@ pub fn log_t_take_and_run_lam_0(pure: Obj, set: Obj, bind: Obj, p: Obj) -> Obj {
 }
 
 /// `Lake.LogT.takeAndRun._redArg._lam_1`: `fun _ => pure a`.
+#[lean_obj::lean_export("Lake.LogT.takeAndRun._redArg._lam_1")]
 pub fn log_t_take_and_run_lam_1(pure: Obj, a: Obj, _u: Obj) -> Obj {
     apply(&pure, vec![Obj::boxed(0), a])
 }
 
 /// `Lake.LogT.replayLog self`: `self` run on an empty log, whose entries are then replayed to
 /// the monad's `logger`.
+#[lean_obj::lean_export("Lake.LogT.replayLog", erased = [0, 1, 2], red_arg(x3, x4, x5, x6))]
 pub fn log_t_replay_log(
     monad: MonadInst<Obj>,
     logger: Obj,
@@ -1632,6 +1783,7 @@ pub fn log_t_replay_log(
 }
 
 /// `Lake.LogT.replayLog._redArg._lam_2`: `fun (a, log) => log.replay *> pure a`.
+#[lean_obj::lean_export("Lake.LogT.replayLog._redArg._lam_2", boxed)]
 pub fn log_t_replay_log_lam_2(
     pure: Obj,
     _zero: &Obj,
@@ -1647,6 +1799,7 @@ pub fn log_t_replay_log_lam_2(
 
 /// `Lake.ELogT.catchLog f self`: on an error at `errPos`, `f` on the log from `errPos` (taken
 /// out of the state).
+#[lean_obj::lean_export("Lake.ELogT.catchLog", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn elog_t_catch_log(monad: MonadInst<Obj>, f: Obj, x: Obj, log: Obj) -> Obj {
     let m = monad_parts(monad.as_obj());
     let k0 = catch_log_k0_pap(f).into_obj();
@@ -1659,12 +1812,14 @@ pub fn elog_t_catch_log(monad: MonadInst<Obj>, f: Obj, x: Obj, log: Obj) -> Obj 
 }
 
 /// `Lake.ELogT.catchLog._redArg._lam_0`: `fun (taken, log) => f taken log`.
+#[lean_obj::lean_export("Lake.ELogT.catchLog._redArg._lam_0")]
 pub fn elog_t_catch_log_lam_0(f: Obj, p: Obj) -> Obj {
     apply(&f, vec![inst_field(&p, 0), inst_field(&p, 1)])
 }
 
 /// `Lake.ELogT.catchLog._redArg._lam_1`: `(a, log)` on success; on an error at `pos`, the log
 /// split there handed to `k`.
+#[lean_obj::lean_export("Lake.ELogT.catchLog._redArg._lam_1")]
 pub fn elog_t_catch_log_lam_1(pure: Obj, bind: Obj, k: Obj, r: Obj) -> Obj {
     let c = r.ctor().expect("an EResult");
     let (x, log) = (c.field(0).clone(), c.field(1).clone());
@@ -1685,6 +1840,7 @@ pub fn elog_t_catch_log_lam_1(pure: Obj, bind: Obj, k: Obj, r: Obj) -> Obj {
 
 /// `Lake.ELogT.takeAndRun self`: `self` run on the log taken from the state; the state gets the
 /// resulting log, and an error position is rethrown.
+#[lean_obj::lean_export("Lake.ELogT.takeAndRun", erased = [0, 1, 2], red_arg(x3, x4, x5, x6, x7))]
 pub fn elog_t_take_and_run(
     monad: MonadInst<Obj>,
     state: MonadStateOf<Obj>,
@@ -1701,12 +1857,14 @@ pub fn elog_t_take_and_run(
 }
 
 /// `Lake.ELogT.takeAndRun._redArg._lam_3`: `fun log => liftM (self log) >>= k`.
+#[lean_obj::lean_export("Lake.ELogT.takeAndRun._redArg._lam_3")]
 pub fn elog_t_take_and_run_lam_3(x: Obj, lift: Obj, bind: Obj, k: Obj, log: Obj) -> Obj {
     let r = apply(&lift, vec![Obj::boxed(0), apply(&x, vec![log])]);
     bind_with(&bind, r, k)
 }
 
 /// `Lake.ELogT.takeAndRun._redArg._lam_2`: `set log`, then `return a` or `throw e`.
+#[lean_obj::lean_export("Lake.ELogT.takeAndRun._redArg._lam_2")]
 pub fn elog_t_take_and_run_lam_2(pure: Obj, set: Obj, bind: Obj, exc: Obj, r: Obj) -> Obj {
     let c = r.ctor().expect("an EResult");
     let (x, log) = (c.field(0).clone(), c.field(1).clone());
@@ -1719,17 +1877,20 @@ pub fn elog_t_take_and_run_lam_2(pure: Obj, set: Obj, bind: Obj, exc: Obj, r: Ob
 }
 
 /// `Lake.ELogT.takeAndRun._redArg._lam_1`: `fun _ => pure a`.
+#[lean_obj::lean_export("Lake.ELogT.takeAndRun._redArg._lam_1")]
 pub fn elog_t_take_and_run_lam_1(pure: Obj, a: Obj, _u: Obj) -> Obj {
     apply(&pure, vec![Obj::boxed(0), a])
 }
 
 /// `Lake.ELogT.takeAndRun._redArg._lam_0`: `fun _ => throw e`.
+#[lean_obj::lean_export("Lake.ELogT.takeAndRun._redArg._lam_0")]
 pub fn elog_t_take_and_run_lam_0(exc: Obj, e: Obj, _u: Obj) -> Obj {
     apply(&inst_field(&exc, 0), vec![Obj::boxed(0), e])
 }
 
 /// `Lake.ELogT.replayLog self`: `self` run on an empty log, whose entries are then replayed to
 /// the monad's `logger`; an error becomes `failure`.
+#[lean_obj::lean_export("Lake.ELogT.replayLog", erased = [0, 1, 2], red_arg(x3, x4, x5, x6, x7))]
 pub fn elog_t_replay_log(
     alt: lean_types::init::control::basic::Alternative<Obj>,
     monad: MonadInst<Obj>,
@@ -1763,6 +1924,7 @@ pub fn elog_t_replay_log(
 
 /// `Lake.ELogT.replayLog._redArg._lam_0`: the log replayed, then `pure a` or `failure`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.ELogT.replayLog._redArg._lam_0", boxed)]
 pub fn elog_t_replay_log_lam_0(
     m_app: Obj,
     pure: Obj,
@@ -1789,11 +1951,13 @@ pub fn elog_t_replay_log_lam_0(
 }
 
 /// `Lake.ELogT.replayLog._redArg._lam_3`: `fun _ => pure a`.
+#[lean_obj::lean_export("Lake.ELogT.replayLog._redArg._lam_3")]
 pub fn elog_t_replay_log_lam_3(pure: Obj, a: Obj, _u: Obj) -> Obj {
     apply(&pure, vec![Obj::boxed(0), a])
 }
 
 /// `Lake.ELogT.replayLog? self`: as `replayLog`, an error becoming `none`.
+#[lean_obj::lean_export("Lake.ELogT.replayLog?", erased = [0, 1, 2], red_arg(x3, x4, x5, x6))]
 pub fn elog_t_replay_log_q(
     monad: MonadInst<Obj>,
     logger: Obj,
@@ -1823,6 +1987,7 @@ pub fn elog_t_replay_log_q(
 
 /// `Lake.ELogT.replayLog?._redArg._lam_1`: the log replayed, then `pure (some a)` or `pure
 /// none`.
+#[lean_obj::lean_export("Lake.ELogT.replayLog?._redArg._lam_1", boxed)]
 pub fn elog_t_replay_log_q_lam_1(
     pure: Obj,
     _zero: &Obj,
@@ -1847,6 +2012,7 @@ pub fn elog_t_replay_log_q_lam_1(
 }
 
 /// `Lake.ELogT.replayLog?._redArg._lam_0`: `fun _ => pure (some a)`.
+#[lean_obj::lean_export("Lake.ELogT.replayLog?._redArg._lam_0")]
 pub fn elog_t_replay_log_q_lam_0(a: Obj, pure: Obj, _u: Obj) -> Obj {
     apply(
         &pure,
@@ -1855,6 +2021,7 @@ pub fn elog_t_replay_log_q_lam_0(a: Obj, pure: Obj, _u: Obj) -> Obj {
 }
 
 /// `Lake.ELogT.replayLog?._redArg._lam_2`: `fun _ => pure none`.
+#[lean_obj::lean_export("Lake.ELogT.replayLog?._redArg._lam_2")]
 pub fn elog_t_replay_log_q_lam_2(pure: Obj, _u: Obj) -> Obj {
     apply(&pure, vec![Obj::boxed(0), Obj::boxed(0)])
 }
@@ -1895,6 +2062,7 @@ fn lift_log_to_stream(out: Obj, min_lv: u8, use_ansi: u8, lift: Obj, e: Obj) -> 
 }
 
 /// `Lake.LogConfig.getLogger cfg`: `cfg.out.getLogger cfg.outLv cfg.ansiMode`.
+#[lean_obj::lean_export("Lake.LogConfig.getLogger", erased = [0], world, boxed, red_arg(x1, x2 borrowed, void), red_arg_boxed)]
 pub fn log_config_get_logger(
     lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
     cfg: &Obj,
@@ -1907,11 +2075,13 @@ pub fn log_config_get_logger(
 }
 
 /// `Lake.LogConfig.getLogger._redArg._lam_0`: the logger's `logEntry`.
+#[lean_obj::lean_export("Lake.LogConfig.getLogger._redArg._lam_0", boxed)]
 pub fn log_config_get_logger_lam_0(out: Obj, min_lv: u8, use_ansi: u8, lift: Obj, e: Obj) -> Obj {
     lift_log_to_stream(out, min_lv, use_ansi, lift, e)
 }
 
 /// `Lake.OutStream.getLogger out minLv ansiMode`: `.stream (← out.get) minLv useAnsi`.
+#[lean_obj::lean_export("Lake.OutStream.getLogger", erased = [0], world, boxed, red_arg(x1, x2 borrowed, x3, x4, void), red_arg_boxed)]
 pub fn out_stream_get_logger(
     lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
     out: &Obj,
@@ -1924,11 +2094,13 @@ pub fn out_stream_get_logger(
 }
 
 /// `Lake.OutStream.getLogger._redArg._lam_0`: the logger's `logEntry`.
+#[lean_obj::lean_export("Lake.OutStream.getLogger._redArg._lam_0", boxed)]
 pub fn out_stream_get_logger_lam_0(out: Obj, min_lv: u8, use_ansi: u8, lift: Obj, e: Obj) -> Obj {
     lift_log_to_stream(out, min_lv, use_ansi, lift, e)
 }
 
 /// `Lake.MonadLog.stream out minLv useAnsi`: `logEntry e := logToStream e out minLv useAnsi`.
+#[lean_obj::lean_export("Lake.MonadLog.stream", erased = [0], boxed, red_arg(x1, x2, x3, x4), red_arg_boxed)]
 pub fn monad_log_stream(
     lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
     out: lean_types::init::system::io::Stream,
@@ -1945,6 +2117,7 @@ pub fn monad_log_stream(
 }
 
 /// `Lake.MonadLog.stream._redArg._lam_0`.
+#[lean_obj::lean_export("Lake.MonadLog.stream._redArg._lam_0", boxed)]
 pub fn monad_log_stream_lam_0(out: Obj, min_lv: u8, use_ansi: u8, lift: Obj, e: Obj) -> Obj {
     lift_log_to_stream(out, min_lv, use_ansi, lift, e)
 }
@@ -1956,6 +2129,7 @@ fn lift_out_log_entry(out: Obj, min_lv: u8, ansi_mode: u8, lift: Obj, e: Obj) ->
 }
 
 /// `Lake.OutStream.logger out minLv ansiMode`: `logEntry e := out.logEntry e minLv ansiMode`.
+#[lean_obj::lean_export("Lake.OutStream.logger", erased = [0], boxed, red_arg(x1, x2, x3, x4), red_arg_boxed)]
 pub fn out_stream_logger(
     lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
     out: Obj,
@@ -1966,11 +2140,13 @@ pub fn out_stream_logger(
 }
 
 /// `Lake.OutStream.logger._redArg._lam_0`.
+#[lean_obj::lean_export("Lake.OutStream.logger._redArg._lam_0", boxed)]
 pub fn out_stream_logger_lam_0(out: Obj, min_lv: u8, ansi_mode: u8, lift: Obj, e: Obj) -> Obj {
     lift_out_log_entry(out, min_lv, ansi_mode, lift, e)
 }
 
 /// `Lake.MonadLog.stdout minLv ansiMode`: `OutStream.stdout.logger minLv ansiMode`.
+#[lean_obj::lean_export("Lake.MonadLog.stdout", erased = [0], boxed, red_arg(x1, x2, x3), red_arg_boxed)]
 pub fn monad_log_stdout(
     lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
     min_lv: u8,
@@ -1986,6 +2162,7 @@ pub fn monad_log_stdout(
 }
 
 /// `Lake.MonadLog.stderr minLv ansiMode`: `OutStream.stderr.logger minLv ansiMode`.
+#[lean_obj::lean_export("Lake.MonadLog.stderr", erased = [0], boxed, red_arg(x1, x2, x3), red_arg_boxed)]
 pub fn monad_log_stderr(
     lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
     min_lv: u8,
@@ -2001,22 +2178,26 @@ pub fn monad_log_stderr(
 }
 
 /// `Lake.MonadLog.stdout._redArg._lam_0` (also `stderr`'s).
+#[lean_obj::lean_export("Lake.MonadLog.stdout._redArg._lam_0", boxed)]
 pub fn monad_log_stdout_lam_0(out: Obj, min_lv: u8, ansi_mode: u8, lift: Obj, e: Obj) -> Obj {
     lift_out_log_entry(out, min_lv, ansi_mode, lift, e)
 }
 
 /// `Lake.MonadLogT.adaptMethods f self`: `ReaderT.adapt f self`.
+#[lean_obj::lean_export("Lake.MonadLogT.adaptMethods", erased = [0, 1, 2, 3], boxed, red_arg(x5, x6, x7 borrowed), red_arg_boxed)]
 pub fn monad_log_t_adapt_methods(_monad: &MonadInst<Obj>, f: Obj, x: Obj, methods: &Obj) -> Obj {
     let m = apply(&f, vec![methods.clone()]);
     apply(&x, vec![m])
 }
 
 /// `Lake.MonadLogT.ignoreLog self`: `self.run MonadLog.nop`.
+#[lean_obj::lean_export("Lake.MonadLogT.ignoreLog", erased = [0, 1, 2], red_arg(x3, x4))]
 pub fn monad_log_t_ignore_log(pure: lean_types::init::prelude::Pure<Obj>, x: Obj) -> Obj {
     apply(&x, vec![nop_k_pap(pure.into_obj()).into_obj()])
 }
 
 /// `Lake.MonadLog.instInhabitedOfPure`: `⟨MonadLog.nop⟩`.
+#[lean_obj::lean_export("Lake.MonadLog.instInhabitedOfPure", erased = [0], red_arg(x1))]
 pub fn monad_log_inst_inhabited_of_pure(
     pure: lean_types::init::prelude::Pure<Obj>,
 ) -> lean_types::init::prelude::Inhabited<Obj> {
@@ -2024,6 +2205,7 @@ pub fn monad_log_inst_inhabited_of_pure(
 }
 
 /// `Lake.MonadLog.instOfMonadLift`: `methods.lift`.
+#[lean_obj::lean_export("Lake.MonadLog.instOfMonadLift", erased = [0, 1], red_arg(x2, x3))]
 pub fn monad_log_inst_of_monad_lift(
     lift: lean_types::init::prelude::MonadLift<Obj>,
     methods: Obj,
@@ -2032,12 +2214,14 @@ pub fn monad_log_inst_of_monad_lift(
 }
 
 /// `Lake.MonadLog.instOfMonadLift._redArg._lam_0`: `fun e => liftM (methods.logEntry e)`.
+#[lean_obj::lean_export("Lake.MonadLog.instOfMonadLift._redArg._lam_0")]
 pub fn monad_log_inst_of_monad_lift_lam_0(methods: Obj, lift: Obj, e: Obj) -> Obj {
     let x = apply(&methods, vec![e]);
     apply(&lift, vec![Obj::boxed(0), x])
 }
 
 /// `Lake.MonadLogT.instInhabitedOfPure`: `⟨fun _ => pure default⟩`.
+#[lean_obj::lean_export("Lake.MonadLogT.instInhabitedOfPure", erased = [0, 1, 2], red_arg(x3, x4))]
 pub fn monad_log_t_inst_inhabited_of_pure(
     pure: lean_types::init::prelude::Pure<Obj>,
     default: lean_types::init::prelude::Inhabited<Obj>,
@@ -2047,11 +2231,13 @@ pub fn monad_log_t_inst_inhabited_of_pure(
 }
 
 /// `Lake.MonadLogT.instInhabitedOfPure._redArg._lam_0`.
+#[lean_obj::lean_export("Lake.MonadLogT.instInhabitedOfPure._redArg._lam_0", boxed)]
 pub fn monad_log_t_inst_inhabited_of_pure_lam_0(pure: Obj, default: Obj, _methods: &Obj) -> Obj {
     apply(&pure, vec![Obj::boxed(0), default])
 }
 
 /// `Lake.MonadLogT.instMonadLogOfMonadOfMonadLiftT`: `logEntry e := do (← read).logEntry e`.
+#[lean_obj::lean_export("Lake.MonadLogT.instMonadLogOfMonadOfMonadLiftT", erased = [0, 1], red_arg(x2, x3))]
 pub fn monad_log_t_inst_monad_log(
     monad: MonadInst<Obj>,
     lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
@@ -2060,6 +2246,7 @@ pub fn monad_log_t_inst_monad_log(
 }
 
 /// `Lake.MonadLogT.instMonadLogOfMonadOfMonadLiftT._redArg._lam_1`.
+#[lean_obj::lean_export("Lake.MonadLogT.instMonadLogOfMonadOfMonadLiftT._redArg._lam_1", boxed)]
 pub fn monad_log_t_inst_monad_log_lam_1(monad: Obj, lift: Obj, e: Obj, methods: &Obj) -> Obj {
     let m = monad_parts(&monad);
     let read = apply(&m.pure, vec![Obj::boxed(0), methods.clone()]);
@@ -2067,12 +2254,14 @@ pub fn monad_log_t_inst_monad_log_lam_1(monad: Obj, lift: Obj, e: Obj, methods: 
 }
 
 /// `Lake.MonadLogT.instMonadLogOfMonadOfMonadLiftT._redArg._lam_0`.
+#[lean_obj::lean_export("Lake.MonadLogT.instMonadLogOfMonadOfMonadLiftT._redArg._lam_0")]
 pub fn monad_log_t_inst_monad_log_lam_0(e: Obj, lift: Obj, methods: Obj) -> Obj {
     let x = apply(&methods, vec![e]);
     apply(&lift, vec![Obj::boxed(0), x])
 }
 
 /// `Lake.instMonadLogELogTOfMonad`: `.ofMonadState` (over `EStateT`'s state instance).
+#[lean_obj::lean_export("Lake.instMonadLogELogTOfMonad", erased = [0], red_arg(x1))]
 pub fn inst_monad_log_elog_t_of_monad(monad: MonadInst<Obj>) -> Obj {
     let pure = inst_field(&inst_field(monad.as_obj(), 0), 1);
     let state = crate::util::e_state_t::inst_monad_state_of_of_pure(
@@ -2082,6 +2271,7 @@ pub fn inst_monad_log_elog_t_of_monad(monad: MonadInst<Obj>) -> Obj {
 }
 
 /// `Lake.instMonadLogLogTOfMonad`: `.ofMonadState` (over `StateT`'s state instance).
+#[lean_obj::lean_export("Lake.instMonadLogLogTOfMonad", erased = [0], red_arg(x1))]
 pub fn inst_monad_log_log_t_of_monad(monad: MonadInst<Obj>) -> Obj {
     let state =
         slean_init::core_data::init::control::state::inst_monad_state_of_state_t_of_monad(monad);
@@ -2103,6 +2293,7 @@ fn elog_t_instances(
 }
 
 /// `Lake.instMonadErrorELogTOfMonad`: `ELog.monadError`.
+#[lean_obj::lean_export("Lake.instMonadErrorELogTOfMonad", erased = [0], red_arg(x1))]
 pub fn inst_monad_error_elog_t_of_monad(monad: MonadInst<Obj>) -> Obj {
     let logger = inst_monad_log_elog_t_of_monad(monad.clone());
     let (m, state, exc) = elog_t_instances(monad);
@@ -2110,6 +2301,7 @@ pub fn inst_monad_error_elog_t_of_monad(monad: MonadInst<Obj>) -> Obj {
 }
 
 /// `Lake.instAlternativeELogTOfMonad`: `ELog.alternative`.
+#[lean_obj::lean_export("Lake.instAlternativeELogTOfMonad", erased = [0], red_arg(x1))]
 pub fn inst_alternative_elog_t_of_monad(
     monad: MonadInst<Obj>,
 ) -> lean_types::init::control::basic::Alternative<Obj> {
@@ -2119,6 +2311,7 @@ pub fn inst_alternative_elog_t_of_monad(
 
 /// `Lake.LogIO.toBaseIO self cfg`: the value unless the action failed or logged at `failLv` or
 /// above; the log printed (all of it on failure).
+#[lean_obj::lean_export("Lake.LogIO.toBaseIO", erased = [0], world, boxed, red_arg(x1, x2 borrowed, void), red_arg_boxed)]
 pub fn log_io_to_base_io(x: Obj, cfg: &Obj) -> lean_types::Option<Obj> {
     let o = match log_io_to_base_io_with(x, cfg) {
         Some(a) => Obj::new_ctor(1, [a], 0).finish(),
@@ -2128,6 +2321,7 @@ pub fn log_io_to_base_io(x: Obj, cfg: &Obj) -> lean_types::Option<Obj> {
 }
 
 /// `Lake.LogIO.toBaseIO._redArg._lam_0`: `logToStream e out outLv useAnsi` (the replay's step).
+#[lean_obj::lean_export("Lake.LogIO.toBaseIO._redArg._lam_0", world, boxed)]
 pub fn log_io_to_base_io_lam_0(out: Obj, out_lv: u8, use_ansi: u8, _acc: Obj, e: &Obj) -> Obj {
     log_to_stream(
         e,
@@ -2139,6 +2333,7 @@ pub fn log_io_to_base_io_lam_0(out: Obj, out_lv: u8, use_ansi: u8, _acc: Obj, e:
 }
 
 /// `Lake.LogIO.captureLog` (`ELogT.run?`): `EResult.toProd? <$> self log`.
+#[lean_obj::lean_export("Lake.LogIO.captureLog", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn log_io_capture_log(
     functor: lean_types::init::prelude::Functor<Obj>,
     x: Obj,
@@ -2148,6 +2343,7 @@ pub fn log_io_capture_log(
 }
 
 /// `Lake.LoggerIO.toBaseIO self cfg`: the action run with the configuration's logger.
+#[lean_obj::lean_export("Lake.LoggerIO.toBaseIO", erased = [0], world, boxed, red_arg(x1, x2 borrowed, void), red_arg_boxed)]
 pub fn logger_io_to_base_io(x: Obj, cfg: &Obj) -> lean_types::Option<Obj> {
     let c = cfg.ctor().expect("a LogConfig");
     let (out_lv, ansi_mode) = (c.u8(1), c.u8(2));
@@ -2162,6 +2358,7 @@ pub fn logger_io_to_base_io(x: Obj, cfg: &Obj) -> lean_types::Option<Obj> {
 }
 
 /// `Lake.LoggerIO.toBaseIO._redArg._lam_0`: `logToStream e out outLv useAnsi`.
+#[lean_obj::lean_export("Lake.LoggerIO.toBaseIO._redArg._lam_0", world, boxed)]
 pub fn logger_io_to_base_io_lam_0(out: Obj, out_lv: u8, use_ansi: u8, e: &Obj) -> Obj {
     log_to_stream(
         e,
@@ -2173,6 +2370,7 @@ pub fn logger_io_to_base_io_lam_0(out: Obj, out_lv: u8, use_ansi: u8, e: &Obj) -
 }
 
 /// `Lake.LoggerIO.captureLog self`: the action's value and the entries it logged.
+#[lean_obj::lean_export("Lake.LoggerIO.captureLog", erased = [0], world, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn logger_io_capture_log(x: Obj) -> lean_types::Prod<lean_types::Option<Obj>, Obj> {
     let r: lean_types::init::system::st::Ref<Obj, Obj> =
         lean_types::externs::init::system::st::prim_mk_ref(log_empty());
@@ -2193,6 +2391,7 @@ pub fn logger_io_capture_log(x: Obj) -> lean_types::Prod<lean_types::Option<Obj>
 }
 
 /// `Lake.LoggerIO.captureLog._redArg._lam_0`: `ref.modify (·.push e)`.
+#[lean_obj::lean_export("Lake.LoggerIO.captureLog._redArg._lam_0", world, boxed)]
 pub fn logger_io_capture_log_lam_0(r: &Obj, e: Obj) -> Obj {
     let r = lean_types::init::system::st::Ref::<Obj, Obj>::cast_ref(r);
     let log = lean_types::externs::init::system::st::r_ref_take(r);
@@ -2204,11 +2403,13 @@ pub fn logger_io_capture_log_lam_0(r: &Obj, e: Obj) -> Obj {
 }
 
 /// `Lake.LoggerIO.run?` (`captureLog`).
+#[lean_obj::lean_export("Lake.LoggerIO.run?", erased = [0], world, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn logger_io_run_q(x: Obj) -> lean_types::Prod<lean_types::Option<Obj>, Obj> {
     logger_io_capture_log(x)
 }
 
 /// `Lake.LoggerIO.run?' self logger`: the action's value with the given logger.
+#[lean_obj::lean_export("Lake.LoggerIO.run?'", erased = [0], world, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn logger_io_run_q_prime(x: Obj, logger: Obj) -> lean_types::Option<Obj> {
     let r = lean_obj::closure::decode_est_out(apply(&x, vec![logger, Obj::boxed(0)]));
     // not a Lean exception: `LoggerIO`'s error, a log position (`toBaseIO`).
@@ -2219,11 +2420,13 @@ pub fn logger_io_run_q_prime(x: Obj, logger: Obj) -> lean_types::Option<Obj> {
 }
 
 /// `Lake.Log.any._lam_0`: `f e`.
+#[lean_obj::lean_export("Lake.Log.any._lam_0", boxed)]
 pub fn log_any_lam_0(f: Obj, e: Obj) -> u8 {
     (apply(&f, vec![e]).unbox() == Some(1)) as u8
 }
 
 /// `Lake.Log.filter._lam_0`: `if f e then acc.push e else acc`.
+#[lean_obj::lean_export("Lake.Log.filter._lam_0")]
 pub fn log_filter_lam_0(f: Obj, acc: Obj, e: Obj) -> Obj {
     if apply(&f, vec![e.clone()]).unbox() == Some(1) {
         LArray::<Obj>::from_obj(acc).push(e).into_obj()
@@ -2235,11 +2438,13 @@ pub fn log_filter_lam_0(f: Obj, acc: Obj, e: Obj) -> Obj {
 // ----- `Log.Pos`'s order and `LogLevel`'s `ToString`
 
 /// `Lake.instDecidableRelPosLt a b`: `a < b` (positions are their indices).
+#[lean_obj::lean_export("Lake.instDecidableRelPosLt", boxed)]
 pub fn inst_decidable_rel_pos_lt(a: &Obj, b: &Obj) -> bool {
     lean_obj::Nat::cast_ref(a) < lean_obj::Nat::cast_ref(b)
 }
 
 /// `Lake.instDecidableRelPosLe a b`: `a ≤ b`.
+#[lean_obj::lean_export("Lake.instDecidableRelPosLe", boxed)]
 pub fn inst_decidable_rel_pos_le(a: &Obj, b: &Obj) -> bool {
     lean_obj::Nat::cast_ref(a) <= lean_obj::Nat::cast_ref(b)
 }
@@ -2249,16 +2454,19 @@ lean_obj::import! {
 }
 
 /// `Lake.instToStringLogLevel` (private): `⟨LogLevel.toString⟩`.
+#[lean_obj::lean_export("_private.Lake.Util.Log.0.Lake.instToStringLogLevel")]
 pub fn inst_to_string_log_level() -> Obj {
     log_level_to_string_pap().into_obj()
 }
 
 /// `Lake.instDecidableEqLogLevel a b` (derived): equal constructors.
+#[lean_obj::lean_export("Lake.instDecidableEqLogLevel", boxed)]
 pub fn inst_decidable_eq_log_level(a: u8, b: u8) -> bool {
     a == b
 }
 
 /// `Lake.instDecidableEqVerbosity a b` (derived): equal constructors.
+#[lean_obj::lean_export("Lake.instDecidableEqVerbosity", boxed)]
 pub fn inst_decidable_eq_verbosity(a: u8, b: u8) -> bool {
     a == b
 }
@@ -2291,6 +2499,7 @@ fn wlio_e() -> Obj {
 
 /// `Lake.withLoggedIO x`: `x` with stdout and stderr redirected into a buffer (both restored
 /// afterwards, `try … finally`); non-empty output is logged as `stdout/stderr:` information.
+#[lean_obj::lean_export("Lake.withLoggedIO", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn with_logged_io(
     monad: lean_types::init::prelude::Monad<Obj>,
     lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
@@ -2332,23 +2541,27 @@ pub fn with_logged_io(
 }
 
 /// `Lake.withLoggedIO._redArg._lam_0 p`: `p.1`.
+#[lean_obj::lean_export("Lake.withLoggedIO._redArg._lam_0", boxed)]
 pub fn with_logged_io_lam_0(p: &Obj) -> Obj {
     wlio_field(p, 0)
 }
 
 /// `Lake.withLoggedIO._redArg._lam_1 buf`: the buffer's contents (`buf.get`).
+#[lean_obj::lean_export("Lake.withLoggedIO._redArg._lam_1", world, boxed)]
 pub fn with_logged_io_lam_1(buf: &Obj) -> Obj {
     let r = <lean_types::init::system::st::Ref<Obj, Obj> as Value>::cast_ref(buf);
     lean_types::externs::init::system::st::r_ref_get_(r)
 }
 
 /// `Lake.withLoggedIO._redArg._lam_2 pure a _`: `pure a`.
+#[lean_obj::lean_export("Lake.withLoggedIO._redArg._lam_2")]
 pub fn with_logged_io_lam_2(pure: Obj, a: Obj, _u: Obj) -> Obj {
     apply(&pure, vec![wlio_e(), a])
 }
 
 /// `Lake.withLoggedIO._redArg._lam_3 … buf`: the captured output (`String.fromUTF8!`) logged
 /// as `stdout/stderr:` information unless empty, then `a` returned.
+#[lean_obj::lean_export("Lake.withLoggedIO._redArg._lam_3")]
 pub fn with_logged_io_lam_3(
     _zero: Obj,
     log: Obj,
@@ -2385,6 +2598,7 @@ pub fn with_logged_io_lam_3(
 }
 
 /// `Lake.withLoggedIO._redArg._lam_4 … a`: the buffer read (`liftM buf.get`), then logged.
+#[lean_obj::lean_export("Lake.withLoggedIO._redArg._lam_4")]
 pub fn with_logged_io_lam_4(
     pure: Obj,
     zero: Obj,
@@ -2401,6 +2615,7 @@ pub fn with_logged_io_lam_4(
 }
 
 /// `Lake.withLoggedIO._redArg._lam_5 oldErr lift mapConst _`: `discard <| IO.setStderr oldErr`.
+#[lean_obj::lean_export("Lake.withLoggedIO._redArg._lam_5")]
 pub fn with_logged_io_lam_5(old_err: Obj, lift: Obj, map_const: Obj, _u: Obj) -> Obj {
     let set = apply(
         &lift,
@@ -2410,6 +2625,7 @@ pub fn with_logged_io_lam_5(old_err: Obj, lift: Obj, map_const: Obj, _u: Obj) ->
 }
 
 /// `Lake.withLoggedIO._redArg._lam_6 fin _`: the finalizer.
+#[lean_obj::lean_export("Lake.withLoggedIO._redArg._lam_6", boxed)]
 pub fn with_logged_io_lam_6(fin: &Obj, _r: &Obj) -> Obj {
     fin.clone()
 }
@@ -2417,6 +2633,7 @@ pub fn with_logged_io_lam_6(fin: &Obj, _r: &Obj) -> Obj {
 /// `Lake.withLoggedIO._redArg._lam_7 … oldErr`: `x` run (`try … finally` restoring both
 /// streams), its result passed on.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.withLoggedIO._redArg._lam_7")]
 pub fn with_logged_io_lam_7(
     functor: Obj,
     lift: Obj,
@@ -2447,6 +2664,7 @@ pub fn with_logged_io_lam_7(
 
 /// `Lake.withLoggedIO._redArg._lam_8 … oldOut`: stderr redirected into the buffer.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.withLoggedIO._redArg._lam_8")]
 pub fn with_logged_io_lam_8(
     functor: Obj,
     lift: Obj,
@@ -2477,6 +2695,7 @@ pub fn with_logged_io_lam_8(
 
 /// `Lake.withLoggedIO._redArg._lam_9 … buf`: stdout redirected into the new buffer.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.withLoggedIO._redArg._lam_9")]
 pub fn with_logged_io_lam_9(
     pure: Obj,
     zero: Obj,
@@ -2513,6 +2732,7 @@ pub fn with_logged_io_lam_9(
 /// use, and kept persistent.
 pub mod lean_consts {
     /// `Lake.instInhabitedVerbosity`
+    #[lean_obj::lean_export("Lake.instInhabitedVerbosity")]
     pub fn c_l_lake_instinhabitedverbosity() -> u8 {
         1u8
     }

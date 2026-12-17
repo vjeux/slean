@@ -6,5 +6,5 @@
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_private_lake_config_opaque_0_lake_opaqueworkspace_nonemptytype "_private.Lake.Config.Opaque.0.Lake.OpaqueWorkspace.nonemptyType" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Config.Opaque.0.Lake.OpaqueWorkspace.nonemptyType")] pub c_l_private_lake_config_opaque_0_lake_opaqueworkspace_nonemptytype "_private.Lake.Config.Opaque.0.Lake.OpaqueWorkspace.nonemptyType" = { boxed(0) } }
 }

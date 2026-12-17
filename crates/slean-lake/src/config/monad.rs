@@ -108,62 +108,74 @@ lean_obj::import! {
 // ----- Running and the instances between the monads
 
 /// `Lake.LakeEnvT.run env self`: `ReaderT.run self env`.
+#[lean_obj::lean_export("Lake.LakeEnvT.run", erased = [0, 1], red_arg(x2, x3))]
 pub fn lake_env_t_run(env: Obj, x: Obj) -> Obj {
     Closure::cast_ref(&x).apply(vec![env])
 }
 
 /// `Lake.mkLakeContext ws`: the context is its workspace.
+#[lean_obj::lean_export("Lake.mkLakeContext", boxed)]
 pub fn mk_lake_context(ws: &Obj) -> Obj {
     ws.clone()
 }
 
 /// `Lake.Workspace.runLakeT ws x`: `x.run (mkLakeContext ws)`.
+#[lean_obj::lean_export("Lake.Workspace.runLakeT", erased = [0, 1], red_arg(x2, x3))]
 pub fn workspace_run_lake_t(ws: Obj, x: Obj) -> Obj {
     Closure::cast_ref(&x).apply(vec![ws])
 }
 
 /// `Lake.Context.workspace self`: `self.opaqueWs.get` (the context is its workspace).
+#[lean_obj::lean_export("Lake.Context.workspace", boxed)]
 pub fn context_workspace(ctx: &Obj) -> Obj {
     ctx.clone()
 }
 
 /// `Lake.instMonadWorkspaceOfMonadReaderOfWorkspace`: `getWorkspace := read`.
+#[lean_obj::lean_export("Lake.instMonadWorkspaceOfMonadReaderOfWorkspace", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn inst_monad_workspace_of_monad_reader(read: &MonadReaderOf<Obj>) -> Obj {
     read.as_obj().clone()
 }
 
 /// `Lake.instMonadWorkspaceOfMonadStateOfWorkspace`: `getWorkspace := get` (the state's `get`,
 /// field 0).
+#[lean_obj::lean_export("Lake.instMonadWorkspaceOfMonadStateOfWorkspace", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn inst_monad_workspace_of_monad_state(state: &MonadStateOf<Obj>) -> Obj {
     field(state.as_obj(), 0)
 }
 
 /// `Lake.instMonadLakeOfMonadWorkspaceOfFunctor`: `read := (mkLakeContext ·) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.instMonadLakeOfMonadWorkspaceOfFunctor", erased = [0], red_arg(x1, x2))]
 pub fn inst_monad_lake_of_monad_workspace(get_ws: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, mk_lake_context_pap().into_obj(), get_ws)
 }
 
 /// `Lake.instMonadLakeOfMonadWorkspaceOfFunctor._redArg._lam_0`: `mkLakeContext`.
+#[lean_obj::lean_export("Lake.instMonadLakeOfMonadWorkspaceOfFunctor._redArg._lam_0", boxed)]
 pub fn inst_monad_lake_of_monad_workspace_lam_0(ws: &Obj) -> Obj {
     ws.clone()
 }
 
 /// `Lake.instMonadWorkspaceOfMonadLakeOfFunctor`: `getWorkspace := (·.workspace) <$> read`.
+#[lean_obj::lean_export("Lake.instMonadWorkspaceOfMonadLakeOfFunctor", erased = [0], red_arg(x1, x2))]
 pub fn inst_monad_workspace_of_monad_lake(read: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, context_workspace_pap().into_obj(), read)
 }
 
 /// `Lake.instMonadWorkspaceOfMonadLakeOfFunctor._redArg._lam_0`: `Context.workspace`.
+#[lean_obj::lean_export("Lake.instMonadWorkspaceOfMonadLakeOfFunctor._redArg._lam_0", boxed)]
 pub fn inst_monad_workspace_of_monad_lake_lam_0(ctx: &Obj) -> Obj {
     ctx.clone()
 }
 
 /// `Lake.instMonadLakeEnvOfMonadWorkspaceOfFunctor`: `read := (·.lakeEnv) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.instMonadLakeEnvOfMonadWorkspaceOfFunctor", erased = [0], red_arg(x1, x2))]
 pub fn inst_monad_lake_env_of_monad_workspace(get_ws: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, lake_env_of_ws_pap().into_obj(), get_ws)
 }
 
 /// `Lake.instMonadLakeEnvOfMonadWorkspaceOfFunctor._redArg._lam_0`: `Workspace.lakeEnv`.
+#[lean_obj::lean_export("Lake.instMonadLakeEnvOfMonadWorkspaceOfFunctor._redArg._lam_0", boxed)]
 pub fn inst_monad_lake_env_of_monad_workspace_lam_0(ws: &Obj) -> Obj {
     field(ws, 0)
 }
@@ -171,16 +183,19 @@ pub fn inst_monad_lake_env_of_monad_workspace_lam_0(ws: &Obj) -> Obj {
 // ----- The workspace accessors (`[MonadWorkspace m] [Functor m]`)
 
 /// `Lake.getRootPackage`: `(·.root) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.getRootPackage", erased = [0], red_arg(x1, x2))]
 pub fn get_root_package(get_ws: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, root_package_pap().into_obj(), get_ws)
 }
 
 /// `Lake.getRootPackage._redArg._lam_0`: `Workspace.root`.
+#[lean_obj::lean_export("Lake.getRootPackage._redArg._lam_0", boxed)]
 pub fn get_root_package_lam_0(ws: &Obj) -> Obj {
     root(ws)
 }
 
 /// `Lake.findPackageByKey? keyName`: `(·.findPackageByKey? keyName) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.findPackageByKey?", erased = [0], red_arg(x1, x2, x3))]
 pub fn find_package_by_key_q(get_ws: Obj, functor: Functor<Obj>, key: Name) -> Obj {
     fmap(
         &functor,
@@ -190,11 +205,13 @@ pub fn find_package_by_key_q(get_ws: Obj, functor: Functor<Obj>, key: Name) -> O
 }
 
 /// `Lake.findPackageByKey?._redArg._lam_0`: `Workspace.findPackageByKey?`.
+#[lean_obj::lean_export("Lake.findPackageByKey?._redArg._lam_0")]
 pub fn find_package_by_key_q_lam_0(key: Obj, ws: Obj) -> Obj {
     crate::config::config_target::find_package_by_key_q(Name::from_obj(key), ws).into_obj()
 }
 
 /// `Lake.findPackageByName? name`: `(·.findPackageByName? name) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.findPackageByName?", erased = [0], red_arg(x1, x2, x3))]
 pub fn find_package_by_name_q(get_ws: Obj, functor: Functor<Obj>, name: Name) -> Obj {
     fmap(
         &functor,
@@ -204,11 +221,13 @@ pub fn find_package_by_name_q(get_ws: Obj, functor: Functor<Obj>, name: Name) ->
 }
 
 /// `Lake.findPackageByName?._redArg._lam_1`: `Workspace.findPackageByName?`.
+#[lean_obj::lean_export("Lake.findPackageByName?._redArg._lam_1")]
 pub fn find_package_by_name_q_lam_1(name: Obj, ws: Obj) -> Obj {
     crate::config::workspace::find_package_by_name_q(Name::from_obj(name), ws).into_obj()
 }
 
 /// `Lake.findPackage? name` (deprecated): `findPackageByKey? name`.
+#[lean_obj::lean_export("Lake.findPackage?", erased = [0], red_arg(x1, x2, x3))]
 pub fn find_package_q(get_ws: Obj, functor: Functor<Obj>, name: Name) -> Obj {
     fmap(
         &functor,
@@ -218,11 +237,13 @@ pub fn find_package_q(get_ws: Obj, functor: Functor<Obj>, name: Name) -> Obj {
 }
 
 /// `Lake.findPackage?._redArg._lam_0`: `Workspace.findPackageByKey?`.
+#[lean_obj::lean_export("Lake.findPackage?._redArg._lam_0")]
 pub fn find_package_q_lam_0(name: Obj, ws: Obj) -> Obj {
     crate::config::config_target::find_package_by_key_q(Name::from_obj(name), ws).into_obj()
 }
 
 /// `Lake.findModule? name`: `(·.findModule? name) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.findModule?", erased = [0], red_arg(x1, x2, x3))]
 pub fn find_module_q(get_ws: Obj, functor: Functor<Obj>, name: Name) -> Obj {
     fmap(
         &functor,
@@ -232,11 +253,13 @@ pub fn find_module_q(get_ws: Obj, functor: Functor<Obj>, name: Name) -> Obj {
 }
 
 /// `Lake.findModule?._redArg._lam_0`: `Workspace.findModule?`.
+#[lean_obj::lean_export("Lake.findModule?._redArg._lam_0", boxed)]
 pub fn find_module_q_lam_0(name: Obj, ws: &Obj) -> Obj {
     crate::config::config_target::workspace_find_module_q(Name::from_obj(name), ws).into_obj()
 }
 
 /// `Lake.findModules name`: `(·.findModules name) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.findModules", erased = [0], red_arg(x1, x2, x3))]
 pub fn find_modules(get_ws: Obj, functor: Functor<Obj>, name: Name) -> Obj {
     fmap(
         &functor,
@@ -246,11 +269,13 @@ pub fn find_modules(get_ws: Obj, functor: Functor<Obj>, name: Name) -> Obj {
 }
 
 /// `Lake.findModules._redArg._lam_0`: `Workspace.findModules`.
+#[lean_obj::lean_export("Lake.findModules._redArg._lam_0", boxed)]
 pub fn find_modules_lam_0(name: Obj, ws: &Obj) -> Obj {
     crate::config::config_target::workspace_find_modules(Name::from_obj(name), ws).into_obj()
 }
 
 /// `Lake.findModuleBySrc? path`: `(·.findModuleBySrc? path) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.findModuleBySrc?", erased = [0], red_arg(x1, x2, x3))]
 pub fn find_module_by_src_q(get_ws: Obj, functor: Functor<Obj>, path: FilePath) -> Obj {
     fmap(
         &functor,
@@ -260,12 +285,14 @@ pub fn find_module_by_src_q(get_ws: Obj, functor: Functor<Obj>, path: FilePath) 
 }
 
 /// `Lake.findModuleBySrc?._redArg._lam_0`: `Workspace.findModuleBySrc?`.
+#[lean_obj::lean_export("Lake.findModuleBySrc?._redArg._lam_0", boxed)]
 pub fn find_module_by_src_q_lam_0(path: Obj, ws: &Obj) -> Obj {
     crate::config::config_target::workspace_find_module_by_src_q(FilePath::from_obj(path), ws)
         .into_obj()
 }
 
 /// `Lake.findLeanExe? name`: `(·.findLeanExe? name) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.findLeanExe?", erased = [0], red_arg(x1, x2, x3))]
 pub fn find_lean_exe_q(get_ws: Obj, functor: Functor<Obj>, name: Name) -> Obj {
     fmap(
         &functor,
@@ -275,11 +302,13 @@ pub fn find_lean_exe_q(get_ws: Obj, functor: Functor<Obj>, name: Name) -> Obj {
 }
 
 /// `Lake.findLeanExe?._redArg._lam_0`: `Workspace.findLeanExe?`.
+#[lean_obj::lean_export("Lake.findLeanExe?._redArg._lam_0", boxed)]
 pub fn find_lean_exe_q_lam_0(name: &Obj, ws: &Obj) -> Obj {
     crate::config::config_target::workspace_find_lean_exe_q(Name::cast_ref(name), ws).into_obj()
 }
 
 /// `Lake.findLeanLib? name`: `(·.findLeanLib? name) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.findLeanLib?", erased = [0], red_arg(x1, x2, x3))]
 pub fn find_lean_lib_q(get_ws: Obj, functor: Functor<Obj>, name: Name) -> Obj {
     fmap(
         &functor,
@@ -289,11 +318,13 @@ pub fn find_lean_lib_q(get_ws: Obj, functor: Functor<Obj>, name: Name) -> Obj {
 }
 
 /// `Lake.findLeanLib?._redArg._lam_0`: `Workspace.findLeanLib?`.
+#[lean_obj::lean_export("Lake.findLeanLib?._redArg._lam_0", boxed)]
 pub fn find_lean_lib_q_lam_0(name: &Obj, ws: &Obj) -> Obj {
     crate::config::config_target::workspace_find_lean_lib_q(Name::cast_ref(name), ws).into_obj()
 }
 
 /// `Lake.findExternLib? name`: `(·.findExternLib? name) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.findExternLib?", erased = [0], red_arg(x1, x2, x3))]
 pub fn find_extern_lib_q(get_ws: Obj, functor: Functor<Obj>, name: Name) -> Obj {
     fmap(
         &functor,
@@ -303,61 +334,73 @@ pub fn find_extern_lib_q(get_ws: Obj, functor: Functor<Obj>, name: Name) -> Obj 
 }
 
 /// `Lake.findExternLib?._redArg._lam_0`: `Workspace.findExternLib?`.
+#[lean_obj::lean_export("Lake.findExternLib?._redArg._lam_0", boxed)]
 pub fn find_extern_lib_q_lam_0(name: &Obj, ws: &Obj) -> Obj {
     crate::config::config_target::workspace_find_extern_lib_q(Name::cast_ref(name), ws).into_obj()
 }
 
 /// `Lake.getServerOptions`: `(·.serverOptions) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.getServerOptions", erased = [0], red_arg(x1, x2))]
 pub fn get_server_options(get_ws: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, server_options_pap().into_obj(), get_ws)
 }
 
 /// `Lake.getServerOptions._redArg._lam_0`: `Workspace.serverOptions`.
+#[lean_obj::lean_export("Lake.getServerOptions._redArg._lam_0", boxed)]
 pub fn get_server_options_lam_0(ws: &Obj) -> Obj {
     crate::config::workspace::server_options(ws).into_obj()
 }
 
 /// `Lake.getLeanOptions`: `(·.leanOptions) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.getLeanOptions", erased = [0], red_arg(x1, x2))]
 pub fn get_lean_options(get_ws: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, lean_options_pap().into_obj(), get_ws)
 }
 
 /// `Lake.getLeanOptions._redArg._lam_0`: `Workspace.leanOptions`.
+#[lean_obj::lean_export("Lake.getLeanOptions._redArg._lam_0", boxed)]
 pub fn get_lean_options_lam_0(ws: &Obj) -> Obj {
     crate::config::workspace::lean_options(ws).into_obj()
 }
 
 /// `Lake.getLeanArgs`: `(·.leanArgs) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.getLeanArgs", erased = [0], red_arg(x1, x2))]
 pub fn get_lean_args(get_ws: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, lean_args_pap().into_obj(), get_ws)
 }
 
 /// `Lake.getLeanArgs._redArg._lam_0`: `Workspace.leanArgs`.
+#[lean_obj::lean_export("Lake.getLeanArgs._redArg._lam_0", boxed)]
 pub fn get_lean_args_lam_0(ws: &Obj) -> Obj {
     crate::config::workspace::lean_args(ws).into_obj()
 }
 
 /// `Lake.getLeanPath`: `(·.leanPath) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.getLeanPath", erased = [0], red_arg(x1, x2))]
 pub fn get_lean_path(get_ws: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, ws_lean_path_pap().into_obj(), get_ws)
 }
 
 /// `Lake.getLeanSrcPath`: `(·.leanSrcPath) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.getLeanSrcPath", erased = [0], red_arg(x1, x2))]
 pub fn get_lean_src_path(get_ws: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, ws_lean_src_path_pap().into_obj(), get_ws)
 }
 
 /// `Lake.getSharedLibPath`: `(·.sharedLibPath) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.getSharedLibPath", erased = [0], red_arg(x1, x2))]
 pub fn get_shared_lib_path(get_ws: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, ws_shared_lib_path_pap().into_obj(), get_ws)
 }
 
 /// `Lake.getAugmentedLeanPath`: `(·.augmentedLeanPath) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.getAugmentedLeanPath", erased = [0], red_arg(x1, x2))]
 pub fn get_augmented_lean_path(get_ws: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, ws_augmented_lean_path_pap().into_obj(), get_ws)
 }
 
 /// `Lake.getAugmentedLeanSrcPath`: `(·.augmentedLeanSrcPath) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.getAugmentedLeanSrcPath", erased = [0], red_arg(x1, x2))]
 pub fn get_augmented_lean_src_path(get_ws: Obj, functor: Functor<Obj>) -> Obj {
     fmap(
         &functor,
@@ -367,6 +410,7 @@ pub fn get_augmented_lean_src_path(get_ws: Obj, functor: Functor<Obj>) -> Obj {
 }
 
 /// `Lake.getAugmentedSharedLibPath`: `(·.augmentedSharedLibPath) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.getAugmentedSharedLibPath", erased = [0], red_arg(x1, x2))]
 pub fn get_augmented_shared_lib_path(get_ws: Obj, functor: Functor<Obj>) -> Obj {
     fmap(
         &functor,
@@ -376,22 +420,26 @@ pub fn get_augmented_shared_lib_path(get_ws: Obj, functor: Functor<Obj>) -> Obj 
 }
 
 /// `Lake.getAugmentedEnv`: `(·.augmentedEnvVars) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.getAugmentedEnv", erased = [0], red_arg(x1, x2))]
 pub fn get_augmented_env(get_ws: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, ws_augmented_env_vars_pap().into_obj(), get_ws)
 }
 
 /// `Lake.getLakeCache`: `(·.lakeCache) <$> getWorkspace`.
+#[lean_obj::lean_export("Lake.getLakeCache", erased = [0], red_arg(x1, x2))]
 pub fn get_lake_cache(get_ws: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, lake_cache_pap().into_obj(), get_ws)
 }
 
 /// `Lake.getLakeCache._redArg._lam_0`: `Workspace.lakeCache` (field 2).
+#[lean_obj::lean_export("Lake.getLakeCache._redArg._lam_0", boxed)]
 pub fn get_lake_cache_lam_0(ws: &Obj) -> Obj {
     field(ws, 2)
 }
 
 /// `Lake.getArtifact? descr` (deprecated): `getLakeCache >>= (·.getArtifact? descr)`, the bind
 /// of the `Bind` instance over the lift of `Cache.getArtifact?`.
+#[lean_obj::lean_export("Lake.getArtifact?", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn get_artifact_q(
     get_ws: Obj,
     functor: Functor<Obj>,
@@ -406,6 +454,7 @@ pub fn get_artifact_q(
 }
 
 /// `Lake.getArtifact?._redArg._lam_1`: `fun cache => liftM (cache.getArtifact? descr)`.
+#[lean_obj::lean_export("Lake.getArtifact?._redArg._lam_1")]
 pub fn get_artifact_q_lam_1(descr: Obj, lift: Obj, cache: Obj) -> Obj {
     let act = cache_get_artifact_pap(cache, descr).into_obj();
     Closure::cast_ref(&lift).apply(vec![Obj::boxed(0), act])
@@ -413,11 +462,13 @@ pub fn get_artifact_q_lam_1(descr: Obj, lift: Obj, cache: Obj) -> Obj {
 
 /// `Lake.Package.restoreAllArtifacts self`: the package's `restoreAllArtifacts?`, else the
 /// workspace's, else `false`.
+#[lean_obj::lean_export("Lake.Package.restoreAllArtifacts", erased = [0], red_arg(x1, x2, x3))]
 pub fn package_restore_all_artifacts(functor: Functor<Obj>, get_ws: Obj, pkg: Obj) -> Obj {
     fmap(&functor, restore_all_artifacts_pap(pkg).into_obj(), get_ws)
 }
 
 /// `Lake.Package.restoreAllArtifacts._redArg._lam_0`.
+#[lean_obj::lean_export("Lake.Package.restoreAllArtifacts._redArg._lam_0", boxed)]
 pub fn package_restore_all_artifacts_lam_0(pkg: &Obj, ws: &Obj) -> u8 {
     let pkg_cfg = |p: &Obj| field(&field(p, 6), 25);
     opt_bool(&pkg_cfg(pkg))
@@ -436,6 +487,7 @@ fn enable_artifact_cache(pkg: &Obj, ws: &Obj) -> Option<u8> {
 }
 
 /// `Lake.Package.isArtifactCacheReadable self`: the artifact cache setting, else `true`.
+#[lean_obj::lean_export("Lake.Package.isArtifactCacheReadable", erased = [0], red_arg(x1, x2, x3))]
 pub fn package_is_artifact_cache_readable(functor: Functor<Obj>, get_ws: Obj, pkg: Obj) -> Obj {
     fmap(
         &functor,
@@ -445,11 +497,13 @@ pub fn package_is_artifact_cache_readable(functor: Functor<Obj>, get_ws: Obj, pk
 }
 
 /// `Lake.Package.isArtifactCacheReadable._redArg._lam_0`.
+#[lean_obj::lean_export("Lake.Package.isArtifactCacheReadable._redArg._lam_0", boxed)]
 pub fn package_is_artifact_cache_readable_lam_0(pkg: &Obj, ws: &Obj) -> u8 {
     enable_artifact_cache(pkg, ws).unwrap_or(1)
 }
 
 /// `Lake.Package.isArtifactCacheWritable self`: the artifact cache setting, else `false`.
+#[lean_obj::lean_export("Lake.Package.isArtifactCacheWritable", erased = [0], red_arg(x1, x2, x3))]
 pub fn package_is_artifact_cache_writable(functor: Functor<Obj>, get_ws: Obj, pkg: Obj) -> Obj {
     fmap(
         &functor,
@@ -459,11 +513,13 @@ pub fn package_is_artifact_cache_writable(functor: Functor<Obj>, get_ws: Obj, pk
 }
 
 /// `Lake.Package.isArtifactCacheWritable._redArg._lam_0`.
+#[lean_obj::lean_export("Lake.Package.isArtifactCacheWritable._redArg._lam_0", boxed)]
 pub fn package_is_artifact_cache_writable_lam_0(pkg: &Obj, ws: &Obj) -> u8 {
     enable_artifact_cache(pkg, ws).unwrap_or(0)
 }
 
 /// `Lake.Package.isArtifactCacheEnabled self` (deprecated): `isArtifactCacheWritable`.
+#[lean_obj::lean_export("Lake.Package.isArtifactCacheEnabled", erased = [0], red_arg(x1, x2, x3))]
 pub fn package_is_artifact_cache_enabled(functor: Functor<Obj>, get_ws: Obj, pkg: Obj) -> Obj {
     package_is_artifact_cache_writable(functor, get_ws, pkg)
 }
@@ -471,82 +527,98 @@ pub fn package_is_artifact_cache_enabled(functor: Functor<Obj>, get_ws: Obj, pkg
 // ----- The environment accessors (`[MonadLakeEnv m] [Functor m]`)
 
 /// `Lake.getLakeEnv`: `read`.
+#[lean_obj::lean_export("Lake.getLakeEnv", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn get_lake_env(read: &Obj) -> Obj {
     read.clone()
 }
 
 /// `Lake.getNoCache`: `(·.noCache) <$> getLakeEnv`.
+#[lean_obj::lean_export("Lake.getNoCache", erased = [0], boxed, red_arg(x1, x2))]
 pub fn get_no_cache(read: Obj, functor: Functor<Obj>, _build: &Obj) -> Obj {
     fmap(&functor, no_cache_pap().into_obj(), read)
 }
 
 /// `Lake.getNoCache._redArg._lam_0`: `Env.noCache`.
+#[lean_obj::lean_export("Lake.getNoCache._redArg._lam_0", boxed)]
 pub fn get_no_cache_lam_0(env: &Obj) -> u8 {
     env.ctor().expect("an Env").u8(0)
 }
 
 /// `Lake.getTryCache`: `(!·.noCache) <$> getLakeEnv`.
+#[lean_obj::lean_export("Lake.getTryCache", erased = [0], boxed, red_arg(x1, x2))]
 pub fn get_try_cache(read: Obj, functor: Functor<Obj>, _build: &Obj) -> Obj {
     fmap(&functor, try_cache_pap().into_obj(), read)
 }
 
 /// `Lake.getTryCache._redArg._lam_0`: `!env.noCache`.
+#[lean_obj::lean_export("Lake.getTryCache._redArg._lam_0", boxed)]
 pub fn get_try_cache_lam_0(env: &Obj) -> u8 {
     (env.ctor().expect("an Env").u8(0) == 0) as u8
 }
 
 /// `Lake.getPkgUrlMap`: `(·.pkgUrlMap) <$> getLakeEnv`.
+#[lean_obj::lean_export("Lake.getPkgUrlMap", erased = [0], red_arg(x1, x2))]
 pub fn get_pkg_url_map(read: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, pkg_url_map_pap().into_obj(), read)
 }
 
 /// `Lake.getPkgUrlMap._redArg._lam_0`: `Env.pkgUrlMap` (field 5).
+#[lean_obj::lean_export("Lake.getPkgUrlMap._redArg._lam_0", boxed)]
 pub fn get_pkg_url_map_lam_0(env: &Obj) -> Obj {
     field(env, 5)
 }
 
 /// `Lake.getElanToolchain`: `(·.toolchain) <$> getLakeEnv`.
+#[lean_obj::lean_export("Lake.getElanToolchain", erased = [0], red_arg(x1, x2))]
 pub fn get_elan_toolchain(read: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, elan_toolchain_pap().into_obj(), read)
 }
 
 /// `Lake.getElanToolchain._redArg._lam_0`: `Env.toolchain` (field 19).
+#[lean_obj::lean_export("Lake.getElanToolchain._redArg._lam_0", boxed)]
 pub fn get_elan_toolchain_lam_0(env: &Obj) -> Obj {
     field(env, 19)
 }
 
 /// `Lake.getEnvLeanPath`: `(·.leanPath) <$> getLakeEnv`.
+#[lean_obj::lean_export("Lake.getEnvLeanPath", erased = [0], red_arg(x1, x2))]
 pub fn get_env_lean_path(read: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, env_lean_path_pap().into_obj(), read)
 }
 
 /// `Lake.getEnvLeanSrcPath`: `(·.leanSrcPath) <$> getLakeEnv`.
+#[lean_obj::lean_export("Lake.getEnvLeanSrcPath", erased = [0], red_arg(x1, x2))]
 pub fn get_env_lean_src_path(read: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, env_lean_src_path_pap().into_obj(), read)
 }
 
 /// `Lake.getEnvSharedLibPath`: `(·.sharedLibPath) <$> getLakeEnv`.
+#[lean_obj::lean_export("Lake.getEnvSharedLibPath", erased = [0], red_arg(x1, x2))]
 pub fn get_env_shared_lib_path(read: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, env_shared_lib_path_pap().into_obj(), read)
 }
 
 /// `Lake.getElanInstall?`: `(·.elan?) <$> getLakeEnv`.
+#[lean_obj::lean_export("Lake.getElanInstall?", erased = [0], red_arg(x1, x2))]
 pub fn get_elan_install_q(read: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, elan_install_pap().into_obj(), read)
 }
 
 /// `Lake.getElanInstall?._redArg._lam_0`: `Env.elan?` (field 2).
+#[lean_obj::lean_export("Lake.getElanInstall?._redArg._lam_0", boxed)]
 pub fn get_elan_install_q_lam_0(env: &Obj) -> Obj {
     field(env, 2)
 }
 
 /// `Lake.getElanHome?`: `(·.map (·.home)) <$> getElanInstall?`.
+#[lean_obj::lean_export("Lake.getElanHome?", erased = [0], red_arg(x1, x2))]
 pub fn get_elan_home_q(read: Obj, functor: Functor<Obj>) -> Obj {
     let install = fmap(&functor, elan_install_pap().into_obj(), read);
     fmap(&functor, elan_home_pap().into_obj(), install)
 }
 
 /// `Lake.getElanHome?._redArg._lam_0`: `(·.map (·.home))`.
+#[lean_obj::lean_export("Lake.getElanHome?._redArg._lam_0")]
 pub fn get_elan_home_q_lam_0(install: Obj) -> Obj {
     match install.ctor() {
         Some(c) => Obj::new_ctor(1, [field(c.field(0), 0)], 0).finish(),
@@ -555,12 +627,14 @@ pub fn get_elan_home_q_lam_0(install: Obj) -> Obj {
 }
 
 /// `Lake.getElan?`: `(·.map (·.elan)) <$> getElanInstall?`.
+#[lean_obj::lean_export("Lake.getElan?", erased = [0], red_arg(x1, x2))]
 pub fn get_elan_q(read: Obj, functor: Functor<Obj>) -> Obj {
     let install = fmap(&functor, elan_install_pap().into_obj(), read);
     fmap(&functor, elan_pap().into_obj(), install)
 }
 
 /// `Lake.getElan?._redArg._lam_0`: `(·.map (·.elan))`.
+#[lean_obj::lean_export("Lake.getElan?._redArg._lam_0")]
 pub fn get_elan_q_lam_0(install: Obj) -> Obj {
     match install.ctor() {
         Some(c) => Obj::new_ctor(1, [field(c.field(0), 1)], 0).finish(),
@@ -569,11 +643,13 @@ pub fn get_elan_q_lam_0(install: Obj) -> Obj {
 }
 
 /// `Lake.getLeanInstall`: `(·.lean) <$> getLakeEnv`.
+#[lean_obj::lean_export("Lake.getLeanInstall", erased = [0], red_arg(x1, x2))]
 pub fn get_lean_install(read: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, lean_install_pap().into_obj(), read)
 }
 
 /// `Lake.getLeanInstall._redArg._lam_0`: `Env.lean` (field 1).
+#[lean_obj::lean_export("Lake.getLeanInstall._redArg._lam_0", boxed)]
 pub fn get_lean_install_lam_0(env: &Obj) -> Obj {
     field(env, 1)
 }
@@ -592,13 +668,13 @@ fn on_lake_install(read: Obj, functor: Functor<Obj>, f: Closure) -> Obj {
 
 /// The `LeanInstall` accessors: `(·.<field>) <$> getLeanInstall` and the projection closure.
 macro_rules! lean_install_getter {
-    ($lean:literal, $get:ident, $lam:ident, $pap:ident, $i:expr) => {
+    ($lean:literal, $(#[$get_lean:meta])* $get:ident, $(#[$lam_lean:meta])* $lam:ident, $pap:ident, $i:expr) => {
         #[doc = concat!("`Lake.", $lean, "`: the field of `getLeanInstall`.")]
-        pub fn $get(read: Obj, functor: Functor<Obj>) -> Obj {
+        $(#[$get_lean])* pub fn $get(read: Obj, functor: Functor<Obj>) -> Obj {
             on_lean_install(read, functor, $pap())
         }
         #[doc = concat!("`Lake.", $lean, "._redArg._lam_0`: the `LeanInstall` field ", stringify!($i), ".")]
-        pub fn $lam(install: &Obj) -> Obj {
+        $(#[$lam_lean])* pub fn $lam(install: &Obj) -> Obj {
             field(install, $i)
         }
     };
@@ -606,107 +682,170 @@ macro_rules! lean_install_getter {
 
 lean_install_getter!(
     "getLeanSysroot",
+    #[lean_obj::lean_export("Lake.getLeanSysroot", erased = [0], red_arg(x1, x2))]
     get_lean_sysroot,
+    #[lean_obj::lean_export("Lake.getLeanSysroot._redArg._lam_0", boxed)]
     get_lean_sysroot_lam_0,
     lean_sysroot_pap,
     0
 );
 lean_install_getter!(
     "getLeanSrcDir",
+    #[lean_obj::lean_export("Lake.getLeanSrcDir", erased = [0], red_arg(x1, x2))]
     get_lean_src_dir,
+    #[lean_obj::lean_export("Lake.getLeanSrcDir._redArg._lam_0", boxed)]
     get_lean_src_dir_lam_0,
     lean_src_dir_pap,
     2
 );
 lean_install_getter!(
     "getLeanLibDir",
+    #[lean_obj::lean_export("Lake.getLeanLibDir", erased = [0], red_arg(x1, x2))]
     get_lean_lib_dir,
+    #[lean_obj::lean_export("Lake.getLeanLibDir._redArg._lam_0", boxed)]
     get_lean_lib_dir_lam_0,
     lean_lib_dir_pap,
     3
 );
 lean_install_getter!(
     "getLeanIncludeDir",
+    #[lean_obj::lean_export("Lake.getLeanIncludeDir", erased = [0], red_arg(x1, x2))]
     get_lean_include_dir,
+    #[lean_obj::lean_export("Lake.getLeanIncludeDir._redArg._lam_0", boxed)]
     get_lean_include_dir_lam_0,
     lean_include_dir_pap,
     4
 );
 lean_install_getter!(
     "getLeanSystemLibDir",
+    #[lean_obj::lean_export("Lake.getLeanSystemLibDir", erased = [0], red_arg(x1, x2))]
     get_lean_system_lib_dir,
+    #[lean_obj::lean_export("Lake.getLeanSystemLibDir._redArg._lam_0", boxed)]
     get_lean_system_lib_dir_lam_0,
     lean_system_lib_dir_pap,
     5
 );
-lean_install_getter!("getLean", get_lean, get_lean_lam_0, lean_pap, 7);
-lean_install_getter!("getLeanir", get_leanir, get_leanir_lam_0, leanir_pap, 8);
-lean_install_getter!("getLeanc", get_leanc, get_leanc_lam_0, leanc_pap, 9);
+lean_install_getter!(
+    "getLean",
+    #[lean_obj::lean_export("Lake.getLean", erased = [0], red_arg(x1, x2))]
+    get_lean,
+    #[lean_obj::lean_export("Lake.getLean._redArg._lam_0", boxed)]
+    get_lean_lam_0,
+    lean_pap,
+    7
+);
+lean_install_getter!(
+    "getLeanir",
+    #[lean_obj::lean_export("Lake.getLeanir", erased = [0], red_arg(x1, x2))]
+    get_leanir,
+    #[lean_obj::lean_export("Lake.getLeanir._redArg._lam_0", boxed)]
+    get_leanir_lam_0,
+    leanir_pap,
+    8
+);
+lean_install_getter!(
+    "getLeanc",
+    #[lean_obj::lean_export("Lake.getLeanc", erased = [0], red_arg(x1, x2))]
+    get_leanc,
+    #[lean_obj::lean_export("Lake.getLeanc._redArg._lam_0", boxed)]
+    get_leanc_lam_0,
+    leanc_pap,
+    9
+);
 lean_install_getter!(
     "getLeantar",
+    #[lean_obj::lean_export("Lake.getLeantar", erased = [0], red_arg(x1, x2))]
     get_leantar,
+    #[lean_obj::lean_export("Lake.getLeantar._redArg._lam_0", boxed)]
     get_leantar_lam_0,
     leantar_pap,
     10
 );
 lean_install_getter!(
     "getLeanSharedDynlibs",
+    #[lean_obj::lean_export("Lake.getLeanSharedDynlibs", erased = [0], red_arg(x1, x2))]
     get_lean_shared_dynlibs,
+    #[lean_obj::lean_export("Lake.getLeanSharedDynlibs._redArg._lam_0", boxed)]
     get_lean_shared_dynlibs_lam_0,
     lean_shared_dynlibs_pap,
     11
 );
 lean_install_getter!(
     "getLeanSharedDynlib",
+    #[lean_obj::lean_export("Lake.getLeanSharedDynlib", erased = [0], red_arg(x1, x2))]
     get_lean_shared_dynlib,
+    #[lean_obj::lean_export("Lake.getLeanSharedDynlib._redArg._lam_0", boxed)]
     get_lean_shared_dynlib_lam_0,
     lean_shared_dynlib_pap,
     12
 );
-lean_install_getter!("getLeanAr", get_lean_ar, get_lean_ar_lam_0, lean_ar_pap, 13);
-lean_install_getter!("getLeanCc", get_lean_cc, get_lean_cc_lam_0, lean_cc_pap, 14);
+lean_install_getter!(
+    "getLeanAr",
+    #[lean_obj::lean_export("Lake.getLeanAr", erased = [0], red_arg(x1, x2))]
+    get_lean_ar,
+    #[lean_obj::lean_export("Lake.getLeanAr._redArg._lam_0", boxed)]
+    get_lean_ar_lam_0,
+    lean_ar_pap,
+    13
+);
+lean_install_getter!(
+    "getLeanCc",
+    #[lean_obj::lean_export("Lake.getLeanCc", erased = [0], red_arg(x1, x2))]
+    get_lean_cc,
+    #[lean_obj::lean_export("Lake.getLeanCc._redArg._lam_0", boxed)]
+    get_lean_cc_lam_0,
+    lean_cc_pap,
+    14
+);
 lean_install_getter!(
     "getLeanLinkSharedFlags",
+    #[lean_obj::lean_export("Lake.getLeanLinkSharedFlags", erased = [0], red_arg(x1, x2))]
     get_lean_link_shared_flags,
+    #[lean_obj::lean_export("Lake.getLeanLinkSharedFlags._redArg._lam_0", boxed)]
     get_lean_link_shared_flags_lam_0,
     lean_link_shared_flags_pap,
     20
 );
 
 /// `Lake.getLeanSharedLib`: `(·.sharedLib) <$> getLeanInstall`.
+#[lean_obj::lean_export("Lake.getLeanSharedLib", erased = [0], red_arg(x1, x2))]
 pub fn get_lean_shared_lib(read: Obj, functor: Functor<Obj>) -> Obj {
     on_lean_install(read, functor, lean_shared_lib_pap())
 }
 
 /// `Lake.getLeanSharedLib._redArg._lam_0`: `LeanInstall.sharedLib` (the shared dynlib's path).
+#[lean_obj::lean_export("Lake.getLeanSharedLib._redArg._lam_0", boxed)]
 pub fn get_lean_shared_lib_lam_0(install: &Obj) -> Obj {
     field(&field(install, 12), 0)
 }
 
 /// `Lake.getLeanCc?`: `(·.leanCc?) <$> getLeanInstall`.
+#[lean_obj::lean_export("Lake.getLeanCc?", erased = [0], red_arg(x1, x2))]
 pub fn get_lean_cc_q(read: Obj, functor: Functor<Obj>) -> Obj {
     on_lean_install(read, functor, lean_cc_q_pap())
 }
 
 /// `Lake.getLakeInstall`: `(·.lake) <$> getLakeEnv`.
+#[lean_obj::lean_export("Lake.getLakeInstall", erased = [0], red_arg(x1, x2))]
 pub fn get_lake_install(read: Obj, functor: Functor<Obj>) -> Obj {
     fmap(&functor, lake_install_pap().into_obj(), read)
 }
 
 /// `Lake.getLakeInstall._redArg._lam_0`: `Env.lake` (field 0).
+#[lean_obj::lean_export("Lake.getLakeInstall._redArg._lam_0", boxed)]
 pub fn get_lake_install_lam_0(env: &Obj) -> Obj {
     field(env, 0)
 }
 
 /// The `LakeInstall` accessors: `(·.<field>) <$> getLakeInstall` and the projection closure.
 macro_rules! lake_install_getter {
-    ($lean:literal, $get:ident, $lam:ident, $pap:ident, $i:expr) => {
+    ($lean:literal, $(#[$get_lean:meta])* $get:ident, $(#[$lam_lean:meta])* $lam:ident, $pap:ident, $i:expr) => {
         #[doc = concat!("`Lake.", $lean, "`: the field of `getLakeInstall`.")]
-        pub fn $get(read: Obj, functor: Functor<Obj>) -> Obj {
+        $(#[$get_lean])* pub fn $get(read: Obj, functor: Functor<Obj>) -> Obj {
             on_lake_install(read, functor, $pap())
         }
         #[doc = concat!("`Lake.", $lean, "._redArg._lam_0`: the `LakeInstall` field ", stringify!($i), ".")]
-        pub fn $lam(install: &Obj) -> Obj {
+        $(#[$lam_lean])* pub fn $lam(install: &Obj) -> Obj {
             field(install, $i)
         }
     };
@@ -714,30 +853,46 @@ macro_rules! lake_install_getter {
 
 lake_install_getter!(
     "getLakeHome",
+    #[lean_obj::lean_export("Lake.getLakeHome", erased = [0], red_arg(x1, x2))]
     get_lake_home,
+    #[lean_obj::lean_export("Lake.getLakeHome._redArg._lam_0", boxed)]
     get_lake_home_lam_0,
     lake_home_pap,
     0
 );
 lake_install_getter!(
     "getLakeSrcDir",
+    #[lean_obj::lean_export("Lake.getLakeSrcDir", erased = [0], red_arg(x1, x2))]
     get_lake_src_dir,
+    #[lean_obj::lean_export("Lake.getLakeSrcDir._redArg._lam_0", boxed)]
     get_lake_src_dir_lam_0,
     lake_src_dir_pap,
     1
 );
 lake_install_getter!(
     "getLakeLibDir",
+    #[lean_obj::lean_export("Lake.getLakeLibDir", erased = [0], red_arg(x1, x2))]
     get_lake_lib_dir,
+    #[lean_obj::lean_export("Lake.getLakeLibDir._redArg._lam_0", boxed)]
     get_lake_lib_dir_lam_0,
     lake_lib_dir_pap,
     3
 );
 lake_install_getter!(
     "getLakeSharedDynlib",
+    #[lean_obj::lean_export("Lake.getLakeSharedDynlib", erased = [0], red_arg(x1, x2))]
     get_lake_shared_dynlib,
+    #[lean_obj::lean_export("Lake.getLakeSharedDynlib._redArg._lam_0", boxed)]
     get_lake_shared_dynlib_lam_0,
     lake_shared_dynlib_pap,
     4
 );
-lake_install_getter!("getLake", get_lake, get_lake_lam_0, lake_pap, 5);
+lake_install_getter!(
+    "getLake",
+    #[lean_obj::lean_export("Lake.getLake", erased = [0], red_arg(x1, x2))]
+    get_lake,
+    #[lean_obj::lean_export("Lake.getLake._redArg._lam_0", boxed)]
+    get_lake_lam_0,
+    lake_pap,
+    5
+);

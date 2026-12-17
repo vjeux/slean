@@ -13,53 +13,54 @@ lean_obj::import! {
     pap fn lake_builtin_lint_inst_beq_mode_closure() -> lean_obj::closure::Closure = "l_Lake_BuiltinLint_instBEqMode_beq___boxed" / 2;
 }
 /// `Lake.BuiltinLint.instBEqMode`: the closure over its one method.
+#[lean_obj::lean_export("Lake.BuiltinLint.instBEqMode")]
 pub fn lake_builtin_lint_inst_beq_mode() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lake::cli::builtin_lint::Mode>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lake::cli::builtin_lint::Mode>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lake::cli::builtin_lint::Mode>>>::mk(
         lean_obj::Value::into_obj(lake_builtin_lint_inst_beq_mode_closure()))
 }
 lean_types::lean_elim! {
     /// `_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.DeferredCheckOutcome.recorded.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lake_cli_builtin_lint_0_lake_builtin_lint_deferred_check_outcome_recorded_elim<A2, A4>(x_2: A2,
+    #[lean_obj::lean_export("_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.DeferredCheckOutcome.recorded.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn _private_lake_cli_builtin_lint_0_lake_builtin_lint_deferred_check_outcome_recorded_elim<A2, A4>(x_2: A2,
         x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => ([s u8 0]), 1 => ([o 0] [s u8 0]), _ => unreachable
 }
 lean_types::lean_elim! {
     /// `_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.LintingOutcome.codeQualityChecks.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lake_cli_builtin_lint_0_lake_builtin_lint_linting_outcome_code_quality_checks_elim<A2, A4>(x_2: A2,
+    #[lean_obj::lean_export("_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.LintingOutcome.codeQualityChecks.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn _private_lake_cli_builtin_lint_0_lake_builtin_lint_linting_outcome_code_quality_checks_elim<A2, A4>(x_2: A2,
         x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => ([s u8 0]), 1 => ([o 0] [s u8 0]), 2 => (0), _ => unreachable
 }
 lean_types::lean_elim! {
     /// `_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.DeferredCheckOutcome.reported.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lake_cli_builtin_lint_0_lake_builtin_lint_deferred_check_outcome_reported_elim<A2, A4>(x_2: A2,
+    #[lean_obj::lean_export("_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.DeferredCheckOutcome.reported.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn _private_lake_cli_builtin_lint_0_lake_builtin_lint_deferred_check_outcome_reported_elim<A2, A4>(x_2: A2,
         x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => ([s u8 0]), 1 => ([o 0] [s u8 0]), _ => unreachable
 }
 lean_types::lean_elim! {
     /// `_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.LintingOutcome.recorded.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lake_cli_builtin_lint_0_lake_builtin_lint_linting_outcome_recorded_elim<A2, A4>(x_2: A2, x_4: A4);
+    #[lean_obj::lean_export("_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.LintingOutcome.recorded.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn _private_lake_cli_builtin_lint_0_lake_builtin_lint_linting_outcome_recorded_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => ([s u8 0]), 1 => ([o 0] [s u8 0]), 2 => (0), _ => unreachable
 }
 lean_types::lean_elim! {
     /// `_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.LintingOutcome.reported.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lake_cli_builtin_lint_0_lake_builtin_lint_linting_outcome_reported_elim<A2, A4>(x_2: A2, x_4: A4);
+    #[lean_obj::lean_export("_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.LintingOutcome.reported.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn _private_lake_cli_builtin_lint_0_lake_builtin_lint_linting_outcome_reported_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => ([s u8 0]), 1 => ([o 0] [s u8 0]), 2 => (0), _ => unreachable
 }
 lean_types::lean_elim! {
     /// `_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.LintingOutcome.ctorElim`: an eliminator (its IR's `case`).
-    pub fn _private_lake_cli_builtin_lint_0_lake_builtin_lint_linting_outcome_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3,
+    #[lean_obj::lean_export("_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.LintingOutcome.ctorElim", erased = [0, 3], boxed, red_arg(x2, x4), types(x1 = "&lean_obj::Nat", x2 = "lean_obj::Obj", x4 = "lean_obj::Obj"))] pub fn _private_lake_cli_builtin_lint_0_lake_builtin_lint_linting_outcome_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3,
         x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => ([s u8 0]), 1 => ([o 0] [s u8 0]), 2 => (0), _ => unreachable
 }
 lean_types::lean_elim! {
     /// `_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.DeferredCheckOutcome.ctorElim`: an eliminator (its IR's `case`).
-    pub fn _private_lake_cli_builtin_lint_0_lake_builtin_lint_deferred_check_outcome_ctor_elim<A2, A3, A5>(_x_2: &A2,
+    #[lean_obj::lean_export("_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.DeferredCheckOutcome.ctorElim", erased = [0, 3], boxed, red_arg(x2, x4), types(x1 = "&lean_obj::Nat", x2 = "lean_obj::Obj", x4 = "lean_obj::Obj"))] pub fn _private_lake_cli_builtin_lint_0_lake_builtin_lint_deferred_check_outcome_ctor_elim<A2, A3, A5>(_x_2: &A2,
         x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => ([s u8 0]), 1 => ([o 0] [s u8 0]), _ => unreachable

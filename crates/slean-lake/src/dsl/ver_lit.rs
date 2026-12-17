@@ -30,6 +30,7 @@ fn field(o: &Obj, i: usize) -> &Obj {
 }
 
 /// `Lake.DSL.SemVerCore.toExpr`: `SemVerCore.mk major minor patch`.
+#[lean_obj::lean_export("Lake.DSL.SemVerCore.toExpr")]
 pub fn semver_core_to_expr(v: Obj) -> Expr {
     let lit =
         |i: usize| slean_lean::data::vocab::expr::mk_nat_lit(Nat::cast_ref(field(&v, i)).clone());
@@ -37,6 +38,7 @@ pub fn semver_core_to_expr(v: Obj) -> Expr {
 }
 
 /// `Lake.DSL.StdVer.toExpr`: `StdVer.mk core specialDescr`.
+#[lean_obj::lean_export("Lake.DSL.StdVer.toExpr")]
 pub fn std_ver_to_expr(v: Obj) -> Expr {
     let core = semver_core_to_expr(field(&v, 0).clone());
     let descr = slean_lean::data::vocab::expr::mk_str_lit(LString::cast_ref(field(&v, 1)).clone());
@@ -44,6 +46,7 @@ pub fn std_ver_to_expr(v: Obj) -> Expr {
 }
 
 /// `Lake.DSL.ComparatorOp.toExpr`: the operator's constructor.
+#[lean_obj::lean_export("Lake.DSL.ComparatorOp.toExpr", boxed)]
 pub fn comparator_op_to_expr(op: u8) -> Expr {
     konst(match op {
         0 => "Lake.ComparatorOp.lt",
@@ -56,6 +59,7 @@ pub fn comparator_op_to_expr(op: u8) -> Expr {
 }
 
 /// `Lake.DSL.VerComparator.toExpr`: `VerComparator.mk ver op includeSuffixes`.
+#[lean_obj::lean_export("Lake.DSL.VerComparator.toExpr")]
 pub fn ver_comparator_to_expr(v: Obj) -> Expr {
     let c = v.ctor().expect("a VerComparator");
     let ver = std_ver_to_expr(c.field(0).clone());
@@ -87,6 +91,7 @@ fn array_to_expr(ty: Expr, xs: &[Obj], f: &impl Fn(Obj) -> Expr) -> Expr {
 }
 
 /// `Lake.DSL.VerRange.toExpr`: `VerRange.mk toString clauses`.
+#[lean_obj::lean_export("Lake.DSL.VerRange.toExpr")]
 pub fn ver_range_to_expr(v: Obj) -> Expr {
     let s = slean_lean::data::vocab::expr::mk_str_lit(LString::cast_ref(field(&v, 0)).clone());
     let comparator = konst("Lake.VerComparator");
@@ -104,6 +109,7 @@ pub fn ver_range_to_expr(v: Obj) -> Expr {
 }
 
 /// `Lake.DSL.InputVer.toExpr`: `InputVer.none`, `InputVer.git rev` or `InputVer.ver range`.
+#[lean_obj::lean_export("Lake.DSL.InputVer.toExpr")]
 pub fn input_ver_to_expr(v: Obj) -> Expr {
     match v.ctor() {
         None => konst("Lake.InputVer.none"),
@@ -132,6 +138,7 @@ fn text_msg(s: LString) -> lean_types::lean::message::MessageData {
 
 /// `_private.Lake.DSL.VerLit.0.Lake.DSL.evalDecodeVersion stx expectedType`: the version
 /// `decodeVersion $stx` evaluates to, as an expression of `expectedType`.
+#[lean_obj::lean_export("_private.Lake.DSL.VerLit.0.Lake.DSL.evalDecodeVersion", boxed)]
 pub fn eval_decode_version(
     m: &mut lean_types::monad::TermM<'_>,
     stx: lean_types::init::prelude::TSyntax,
@@ -193,6 +200,7 @@ pub fn eval_decode_version(
     decl = "_private.Lake.DSL.VerLit.0.Lake.DSL.elabEvalVersion",
     lean_src = "Lake/DSL/VerLit.lean:90"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.VerLit.0.Lake.DSL.elabEvalVersion", boxed)]
 pub fn elab_eval_version(
     m: &mut lean_types::monad::TermM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -227,6 +235,7 @@ pub fn elab_eval_version(
     decl = "_private.Lake.DSL.VerLit.0.Lake.DSL.expandVerLit",
     lean_src = "Lake/DSL/VerLit.lean:99"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.VerLit.0.Lake.DSL.expandVerLit", boxed)]
 pub fn expand_ver_lit(
     stx: lean_types::init::prelude::Syntax,
     ctx: &super::script::MacroContext,
@@ -266,6 +275,7 @@ lean_obj::import! {
 
 /// `Lake.DSL.toResultExpr x`: `Functor.map toExpr x` over `Except String` (version literals'
 /// decoders, run by `evalExpr`).
+#[lean_obj::lean_export("Lake.DSL.toResultExpr", erased = [0], red_arg(x1, x2))]
 pub fn to_result_expr(
     inst: lean_types::lean::to_expr::ToExpr<Obj>,
     x: lean_types::init::prelude::Except<LString, Obj>,
@@ -295,7 +305,7 @@ pub mod lean_consts {
         pap fn p_l_lake_dsl_vercomparator_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_VerComparator_toExpr" / 1;
         pap fn p_l_lake_dsl_verrange_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_VerRange_toExpr" / 1;
     }
-    lean_obj::lean_const! { pub c_l_lake_dsl_insttoexprcomparatorop "Lake.DSL.instToExprComparatorOp" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instToExprComparatorOp")] pub c_l_lake_dsl_insttoexprcomparatorop "Lake.DSL.instToExprComparatorOp" = {
         let v115_x_1 = boxed(0);
         let v114_x_1 = s("ComparatorOp");
         let v114_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
@@ -304,7 +314,7 @@ pub mod lean_consts {
         let v116_x_2 = obj(p_l_lake_dsl_comparatorop_toexpr_boxed_0());
         ctor(0, [v116_x_2.clone(), v116_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lake_dsl_insttoexprinputver "Lake.DSL.instToExprInputVer" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instToExprInputVer")] pub c_l_lake_dsl_insttoexprinputver "Lake.DSL.instToExprInputVer" = {
         let v119_x_1 = boxed(0);
         let v118_x_1 = s("InputVer");
         let v118_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
@@ -313,7 +323,7 @@ pub mod lean_consts {
         let v120_x_2 = obj(p_l_lake_dsl_inputver_toexpr_0());
         ctor(0, [v120_x_2.clone(), v120_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lake_dsl_insttoexprsemvercore "Lake.DSL.instToExprSemVerCore" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instToExprSemVerCore")] pub c_l_lake_dsl_insttoexprsemvercore "Lake.DSL.instToExprSemVerCore" = {
         let v123_x_1 = boxed(0);
         let v122_x_1 = s("SemVerCore");
         let v122_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
@@ -322,7 +332,7 @@ pub mod lean_consts {
         let v124_x_2 = obj(p_l_lake_dsl_semvercore_toexpr_0());
         ctor(0, [v124_x_2.clone(), v124_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lake_dsl_insttoexprstdver "Lake.DSL.instToExprStdVer" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instToExprStdVer")] pub c_l_lake_dsl_insttoexprstdver "Lake.DSL.instToExprStdVer" = {
         let v127_x_1 = boxed(0);
         let v126_x_1 = s("StdVer");
         let v126_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
@@ -331,7 +341,7 @@ pub mod lean_consts {
         let v128_x_2 = obj(p_l_lake_dsl_stdver_toexpr_0());
         ctor(0, [v128_x_2.clone(), v128_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lake_dsl_insttoexprvercomparator "Lake.DSL.instToExprVerComparator" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instToExprVerComparator")] pub c_l_lake_dsl_insttoexprvercomparator "Lake.DSL.instToExprVerComparator" = {
         let v131_x_1 = boxed(0);
         let v130_x_1 = s("VerComparator");
         let v130_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
@@ -340,7 +350,7 @@ pub mod lean_consts {
         let v132_x_2 = obj(p_l_lake_dsl_vercomparator_toexpr_0());
         ctor(0, [v132_x_2.clone(), v132_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lake_dsl_insttoexprverrange "Lake.DSL.instToExprVerRange" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instToExprVerRange")] pub c_l_lake_dsl_insttoexprverrange "Lake.DSL.instToExprVerRange" = {
         let v135_x_1 = boxed(0);
         let v134_x_1 = s("VerRange");
         let v134_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();

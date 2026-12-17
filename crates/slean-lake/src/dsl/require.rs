@@ -159,6 +159,7 @@ fn expand_from_source(src: &Syntax, ctx: &Obj, state: Obj) -> Result<Syntax, Obj
 
 /// `_private.Lake.DSL.Require.0.Lake.DSL.expandDepSpec stx doc?` (`MacroM`): the dependency as
 /// `$[$doc?]? @[package_dep] def $name : Dependency := {name, scope, version, src?, opts}`.
+#[lean_obj::lean_export("_private.Lake.DSL.Require.0.Lake.DSL.expandDepSpec", boxed)]
 pub fn expand_dep_spec(
     stx: TSyntax,
     doc: lean_types::Option<TSyntax>,
@@ -421,6 +422,7 @@ fn quote_name(n: lean_types::init::prelude::Name) -> Syntax {
     decl = "_private.Lake.DSL.Require.0.Lake.DSL.expandRequireDecl",
     lean_src = "Lake/DSL/Require.lean:64"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Require.0.Lake.DSL.expandRequireDecl", boxed)]
 pub fn expand_require_decl(stx: Syntax, ctx: &MacroContext, state: MacroState) -> MacroResult {
     let c = ctx.as_obj();
     let s = state.into_obj();

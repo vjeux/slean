@@ -9,21 +9,25 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.instInhabitedPattern`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instInhabitedPattern", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn lake_inst_inhabited_pattern() -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPATTERN_DEFAULT__1___CLOSED__0.get().clone();
     x_3
 }
 /// `Lake.instInhabitedPattern.default_1`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instInhabitedPattern.default_1", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn lake_inst_inhabited_pattern_default_1() -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPATTERN_DEFAULT__1___CLOSED__0.get().clone();
     x_3
 }
 /// `Lake.instInhabitedPatternDescr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instInhabitedPatternDescr", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn lake_inst_inhabited_pattern_descr() -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPATTERNDESCR_DEFAULT__1___CLOSED__0.get().clone();
     x_3
 }
 /// `Lake.instInhabitedPatternDescr.default_1`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instInhabitedPatternDescr.default_1", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn lake_inst_inhabited_pattern_descr_default_1() -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPATTERNDESCR_DEFAULT__1___CLOSED__0.get().clone();
     x_3

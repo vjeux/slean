@@ -17,6 +17,7 @@ fn opt(o: &Obj) -> &LOption<Obj> {
 }
 
 /// `Lake.ModuleOutputDescrs.oleanParts`: the `.olean`, then the server and private parts present.
+#[lean_obj::lean_export("Lake.ModuleOutputDescrs.oleanParts")]
 pub fn olean_parts(d: Obj) -> LArray<Obj> {
     let d = &d;
     let c = d.ctor().expect("a ModuleOutputDescrs is a structure");
@@ -38,6 +39,7 @@ fn descr(a: &Obj) -> Obj {
 }
 
 /// `Lake.ModuleOutputArtifacts.descrs`: each artifact's description, in the same structure.
+#[lean_obj::lean_export("Lake.ModuleOutputArtifacts.descrs")]
 pub fn descrs(arts: Obj) -> Obj {
     let arts = &arts;
     let c = arts.ctor().expect("a ModuleOutputArtifacts is a structure");
@@ -54,6 +56,7 @@ pub fn descrs(arts: Obj) -> Obj {
 
 /// `Lake.ModuleOutputDescrs.toJson self`: `{"m": isModule, "o": oleanParts, "i": ilean}` with
 /// `rs`, `r`, `c`, `b` and `l` for the IR signature, IR, C, bitcode and archive when present.
+#[lean_obj::lean_export("Lake.ModuleOutputDescrs.toJson")]
 pub fn module_output_descrs_to_json(d: Obj) -> lean_types::lean::data::json::basic::Json {
     use crate::util::json_object as jo;
     use lean_types::lean::data::json::basic::Json;
@@ -85,6 +88,7 @@ pub fn module_output_descrs_to_json(d: Obj) -> lean_types::lean::data::json::bas
 /// "c"?, "b"?, "l"?}` (`JsonObject.get`/`get?`, whose errors name the property), with at least
 /// one `o` hash (the `.olean`, then the server and private ones). `m` defaults to whether there
 /// is more than one `o` hash.
+#[lean_obj::lean_export("Lake.ModuleOutputDescrs.fromJson?")]
 pub fn module_output_descrs_from_json_q(
     val: lean_types::lean::data::json::basic::Json,
 ) -> lean_types::init::prelude::Except<lean_obj::LString, Obj> {

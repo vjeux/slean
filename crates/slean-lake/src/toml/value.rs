@@ -36,26 +36,31 @@ fn pp_str(s: &str) -> String {
 }
 
 /// `Lake.Toml.Table.empty`.
+#[lean_obj::lean_export("Lake.Toml.Table.empty")]
 pub fn table_empty() -> Obj {
     super::dict::empty(&Obj::boxed(0))
 }
 
 /// `Lake.Toml.Table.mkEmpty capacity`.
+#[lean_obj::lean_export("Lake.Toml.Table.mkEmpty", boxed)]
 pub fn table_mk_empty(capacity: &Nat) -> Obj {
     super::dict::mk_empty(&Obj::boxed(0), capacity)
 }
 
 /// `Lake.Toml.Value.table ref t`: `table' ref t` (constructor 6).
+#[lean_obj::lean_export("Lake.Toml.Value.table")]
 pub fn value_table(r: Syntax, t: Obj) -> Obj {
     Obj::new_ctor(6, [r.into_obj(), t], 0).finish()
 }
 
 /// `Lake.Toml.Value.ref`: the value's syntax.
+#[lean_obj::lean_export("Lake.Toml.Value.ref", boxed)]
 pub fn value_ref(v: &Obj) -> Syntax {
     Syntax::cast_ref(v.ctor().expect("a TOML value").field(0)).clone()
 }
 
 /// `Lake.Toml.ppString`: a basic string with TOML's escapes.
+#[lean_obj::lean_export("Lake.Toml.ppString", boxed)]
 pub fn pp_string(s: &LString) -> LString {
     LString::new(&pp_str(s.as_str()))
 }
@@ -71,6 +76,7 @@ fn pp_simple_key_str(k: &str) -> String {
 }
 
 /// `Lake.Toml.ppSimpleKey`: a bare key when it can be one, else a quoted one.
+#[lean_obj::lean_export("Lake.Toml.ppSimpleKey")]
 pub fn pp_simple_key(k: LString) -> LString {
     LString::new(&pp_simple_key_str(k.as_str()))
 }
@@ -89,6 +95,7 @@ fn pp_key_str(k: &Name) -> String {
 }
 
 /// `Lake.Toml.ppKey`: a dotted key of the name's string components.
+#[lean_obj::lean_export("Lake.Toml.ppKey")]
 pub fn pp_key(k: Name) -> LString {
     LString::new(&pp_key_str(&k))
 }
@@ -139,6 +146,7 @@ fn value_string(v: &Obj, out: &mut String) {
 }
 
 /// `Lake.Toml.ppInlineTable t`: `{k = v, ...}`.
+#[lean_obj::lean_export("Lake.Toml.ppInlineTable")]
 pub fn pp_inline_table(t: Obj) -> LString {
     let mut out = String::new();
     inline_table(&t, &mut out);
@@ -146,6 +154,7 @@ pub fn pp_inline_table(t: Obj) -> LString {
 }
 
 /// `Lake.Toml.ppInlineArray vs`: `[v, ...]`.
+#[lean_obj::lean_export("Lake.Toml.ppInlineArray")]
 pub fn pp_inline_array(vs: LArray<Obj>) -> LString {
     let mut out = String::new();
     inline_array(&vs, &mut out);
@@ -153,6 +162,7 @@ pub fn pp_inline_array(vs: LArray<Obj>) -> LString {
 }
 
 /// `Lake.Toml.Value.toString v`.
+#[lean_obj::lean_export("Lake.Toml.Value.toString")]
 pub fn value_to_string(v: Obj) -> LString {
     let mut out = String::new();
     value_string(&v, &mut out);
@@ -168,6 +178,7 @@ fn append_keyval(s: &mut String, k: &Obj, v: &Obj) {
 }
 
 /// `ppTable.appendKeyval s k v` (private).
+#[lean_obj::lean_export("_private.Lake.Toml.Data.Value.0.Lake.Toml.ppTable.appendKeyval")]
 pub fn pp_table_append_keyval(s: LString, k: Name, v: Obj) -> LString {
     let mut out = s.as_str().to_string();
     append_keyval(&mut out, k.as_obj(), &v);
@@ -176,6 +187,7 @@ pub fn pp_table_append_keyval(s: LString, k: Name, v: Obj) -> LString {
 
 /// `Lake.Toml.ppTable t`: the root keys, then the subtables (`[k]`) and arrays of tables
 /// (`[[k]]`), each table's keys inline.
+#[lean_obj::lean_export("Lake.Toml.ppTable", boxed)]
 pub fn pp_table(t: &Obj) -> LString {
     let (mut ts, mut fs) = (String::new(), String::new());
     for kv in items(t).iter() {
@@ -249,6 +261,7 @@ pub fn inst_beq_value() -> Obj {
 }
 
 /// `Lake.Toml.instToStringValue`: `⟨Value.toString⟩`.
+#[lean_obj::lean_export("Lake.Toml.instToStringValue")]
 pub fn inst_to_string_value() -> Obj {
     value_to_string_pap().into_obj()
 }

@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lake_inst_ord_job_action_closure() -> lean_obj::closure::Closure = "l_Lake_instOrdJobAction_ord___boxed" / 2;
 }
 /// `Lake.instOrdJobAction`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instOrdJobAction")]
 pub fn lake_inst_ord_job_action() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lake::build::job::basic::JobAction>> {
     <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lake::build::job::basic::JobAction>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lake::build::job::basic::JobAction>>>::mk(
         lean_obj::Value::into_obj(lake_inst_ord_job_action_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lake_inst_repr_job_action_closure() -> lean_obj::closure::Closure = "l_Lake_instReprJobAction_repr___boxed" / 2;
 }
 /// `Lake.instReprJobAction`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instReprJobAction")]
 pub fn lake_inst_repr_job_action() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::build::job::basic::JobAction>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::build::job::basic::JobAction>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::build::job::basic::JobAction>>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_job_action_closure()))

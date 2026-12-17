@@ -36,6 +36,7 @@ fn shared_lib_ext() -> &'static str {
 }
 
 /// `Lake.envToBool?`: `y`/`yes`/`t`/`true`/`on`/`1` or their negations, ASCII case-insensitively.
+#[lean_obj::lean_export("Lake.envToBool?")]
 pub fn env_to_bool_q(o: LString) -> LOption<Boxed<bool>> {
     let s = o.as_str().to_ascii_lowercase();
     let b = if ["y", "yes", "t", "true", "on", "1"].contains(&s.as_str()) {
@@ -61,11 +62,13 @@ fn toolchain_dir_name(toolchain: &str) -> String {
 }
 
 /// `Lake.toolchain2Dir`: `/` becomes `--` and `:` becomes `---`.
+#[lean_obj::lean_export("Lake.toolchain2Dir", boxed)]
 pub fn toolchain2_dir(toolchain: &LString) -> FilePath {
     path(&toolchain_dir_name(toolchain.as_str()))
 }
 
 /// `Lake.ElanInstall.toolchainDir toolchain elan`: `elan.toolchainsDir / toolchain2Dir toolchain`.
+#[lean_obj::lean_export("Lake.ElanInstall.toolchainDir", boxed)]
 pub fn toolchain_dir(toolchain: &LString, elan: Obj) -> FilePath {
     let dir = FilePath::cast_ref(elan.ctor().expect("an ElanInstall is a structure").field(3));
     path(&format!(
@@ -87,36 +90,43 @@ fn tool(sysroot: &FilePath, name: &str) -> FilePath {
 }
 
 /// `Lake.leanExe`.
+#[lean_obj::lean_export("Lake.leanExe")]
 pub fn lean_exe(sysroot: FilePath) -> FilePath {
     tool(&sysroot, "lean")
 }
 
 /// `Lake.leanirExe`.
+#[lean_obj::lean_export("Lake.leanirExe")]
 pub fn leanir_exe(sysroot: FilePath) -> FilePath {
     tool(&sysroot, "leanir")
 }
 
 /// `Lake.leancExe`.
+#[lean_obj::lean_export("Lake.leancExe")]
 pub fn leanc_exe(sysroot: FilePath) -> FilePath {
     tool(&sysroot, "leanc")
 }
 
 /// `Lake.leantarExe`.
+#[lean_obj::lean_export("Lake.leantarExe")]
 pub fn leantar_exe(sysroot: FilePath) -> FilePath {
     tool(&sysroot, "leantar")
 }
 
 /// `Lake.leanArExe`.
+#[lean_obj::lean_export("Lake.leanArExe")]
 pub fn lean_ar_exe(sysroot: FilePath) -> FilePath {
     tool(&sysroot, "llvm-ar")
 }
 
 /// `Lake.leanCcExe`.
+#[lean_obj::lean_export("Lake.leanCcExe")]
 pub fn lean_cc_exe(sysroot: FilePath) -> FilePath {
     tool(&sysroot, "clang")
 }
 
 /// `Lake.leanSharedLibDir`: `bin` on Windows, else `lib/lean`.
+#[lean_obj::lean_export("Lake.leanSharedLibDir")]
 pub fn lean_shared_lib_dir(sysroot: FilePath) -> FilePath {
     let sub = if cfg!(windows) { "bin" } else { "lib/lean" };
     path(&format!("{}/{sub}", sysroot.to_string().as_str()))
@@ -164,11 +174,13 @@ fn shared_dynlibs(sysroot: &FilePath) -> Vec<Obj> {
 
 /// `Lake.leanSharedDynlibs sysroot`: `leanshared`, `leanshared_2`, `leanshared_1`, `Init_shared`
 /// (with their dependencies on Windows).
+#[lean_obj::lean_export("Lake.leanSharedDynlibs")]
 pub fn lean_shared_dynlibs(sysroot: FilePath) -> LArray<Obj> {
     LArray::from_vec(shared_dynlibs(&sysroot))
 }
 
 /// `Lake.leanSharedDynlib sysroot`: the first of them, `leanshared`.
+#[lean_obj::lean_export("Lake.leanSharedDynlib")]
 pub fn lean_shared_dynlib(sysroot: FilePath) -> Obj {
     shared_dynlibs(&sysroot).swap_remove(0)
 }
@@ -203,11 +215,13 @@ fn get_env(var: &str) -> Option<String> {
 }
 
 /// `Lake.LeanInstall.sharedLib`: the path of its shared `Dynlib` (field 12).
+#[lean_obj::lean_export("Lake.LeanInstall.sharedLib", boxed)]
 pub fn lean_install_shared_lib(lean: &Obj) -> FilePath {
     fp(field(field(lean, 12), 0)).clone()
 }
 
 /// `Lake.LeanInstall.sharedLibPath`: `[binDir]` on Windows, else `[leanLibDir, systemLibDir]`.
+#[lean_obj::lean_export("Lake.LeanInstall.sharedLibPath", boxed)]
 pub fn lean_install_shared_lib_path(lean: &Obj) -> lean_types::List<FilePath> {
     let dirs = if cfg!(windows) {
         vec![fp(field(lean, 6)).clone()]
@@ -219,6 +233,7 @@ pub fn lean_install_shared_lib_path(lean: &Obj) -> lean_types::List<FilePath> {
 
 /// `Lake.LeanInstall.leanCc?`: the C compiler when it is custom (the scalar byte after the 21
 /// fields).
+#[lean_obj::lean_export("Lake.LeanInstall.leanCc?", boxed)]
 pub fn lean_install_lean_cc_q(lean: &Obj) -> LOption<LString> {
     let c = lean.ctor().expect("a LeanInstall is a structure");
     if c.u8(0) != 0 {
@@ -229,11 +244,13 @@ pub fn lean_install_lean_cc_q(lean: &Obj) -> LOption<LString> {
 }
 
 /// `Lake.LeanInstall.ccLinkFlags shared`: `ccLinkSharedFlags` (20) or `ccLinkStaticFlags` (19).
+#[lean_obj::lean_export("Lake.LeanInstall.ccLinkFlags", boxed)]
 pub fn lean_install_cc_link_flags(shared: bool, lean: &Obj) -> LArray<LString> {
     LArray::<LString>::cast_ref(field(lean, if shared { 20 } else { 19 })).clone()
 }
 
 /// `Lake.LakeInstall.sharedLib`: the path of its shared `Dynlib` (field 4).
+#[lean_obj::lean_export("Lake.LakeInstall.sharedLib", boxed)]
 pub fn lake_install_shared_lib(lake: &Obj) -> FilePath {
     fp(field(field(lake, 4), 0)).clone()
 }
@@ -245,6 +262,7 @@ fn lake_install(home: Obj, src: Obj, bin: Obj, lib: Obj, dynlib: Obj, lake: Obj)
 
 /// `Lake.LakeInstall.ofLean lean`: Lake inside the Lean toolchain (`libLake_shared` next to
 /// Lean's shared libraries, which it depends on).
+#[lean_obj::lean_export("Lake.LakeInstall.ofLean")]
 pub fn lake_install_of_lean(lean: Obj) -> Obj {
     let lean = &lean;
     let (src, lib, bin) = (fp(field(lean, 2)), fp(field(lean, 3)), fp(field(lean, 6)));
@@ -300,6 +318,7 @@ fn build_home(lake: &str) -> Option<String> {
 }
 
 /// `Lake.lakeBuildHome? lake`: the executable's fourth parent (`<home>/.lake/build/bin/lake`).
+#[lean_obj::lean_export("Lake.lakeBuildHome?")]
 pub fn lake_build_home_q(lake: FilePath) -> LOption<FilePath> {
     LOption::from_option(build_home(lake.to_string().as_str()).map(|h| path(&h)))
 }
@@ -312,11 +331,13 @@ fn lake_install_of_exe(lake: &FilePath) -> Option<Obj> {
 }
 
 /// `Lake.getLakeInstall? lake`: the build home of the executable, if it holds `Lake.olean`.
+#[lean_obj::lean_export("Lake.getLakeInstall?", world, boxed)]
 pub fn get_lake_install_q(lake: FilePath) -> LOption<Obj> {
     LOption::from_option(lake_install_of_exe(&lake))
 }
 
 /// `Lake.findElanInstall?`: from `ELAN_HOME`, and `ELAN` (default `elan`; blank disables Elan).
+#[lean_obj::lean_export("Lake.findElanInstall?", world, boxed)]
 pub fn find_elan_install_q() -> LOption<Obj> {
     let Some(home) = get_env("ELAN_HOME") else {
         return LOption::none();
@@ -337,6 +358,7 @@ pub fn find_elan_install_q() -> LOption<Obj> {
 
 /// `Lake.findLakeLeanJointHome?`: the parent of the running executable's directory when `lean`
 /// is next to it.
+#[lean_obj::lean_export("Lake.findLakeLeanJointHome?", world, boxed)]
 pub fn find_lake_lean_joint_home_q() -> LOption<FilePath> {
     use crate::config::module::{add_extension, join, parent};
     let Ok(app) = lean_types::externs::init::system::io::app_path() else {
@@ -354,6 +376,7 @@ pub fn find_lake_lean_joint_home_q() -> LOption<FilePath> {
 }
 
 /// `Lake.findLakeInstall?`: the running executable's build home, else `LAKE_HOME`.
+#[lean_obj::lean_export("Lake.findLakeInstall?", world, boxed)]
 pub fn find_lake_install_q() -> LOption<Obj> {
     if let Ok(app) = lean_types::externs::init::system::io::app_path()
         && let Some(lake) = lake_install_of_exe(&app)
@@ -466,6 +489,7 @@ fn lean_install_get(sysroot: &FilePath, collocated: bool) -> Obj {
 }
 
 /// `Lake.LeanInstall.get sysroot collocated`.
+#[lean_obj::lean_export("Lake.LeanInstall.get", world, boxed)]
 pub fn lean_install_get_port(sysroot: FilePath, collocated: bool) -> Obj {
     lean_install_get(&sysroot, collocated)
 }
@@ -507,11 +531,13 @@ fn lean_sysroot(lean: &str) -> Option<FilePath> {
 }
 
 /// `Lake.findLeanSysroot? lean`: what `lean --print-prefix` prints, when it succeeds.
+#[lean_obj::lean_export("Lake.findLeanSysroot?", world, boxed)]
 pub fn find_lean_sysroot_q(lean: LString) -> LOption<FilePath> {
     LOption::from_option(lean_sysroot(lean.as_str()))
 }
 
 /// `Lake.findLeanCmdInstall? lean`.
+#[lean_obj::lean_export("Lake.findLeanCmdInstall?", world, boxed)]
 pub fn find_lean_cmd_install_q(lean: LString) -> LOption<Obj> {
     LOption::from_option(lean_sysroot(lean.as_str()).map(|r| lean_install_get(&r, false)))
 }
@@ -530,12 +556,14 @@ fn lean_install_of_env() -> Option<Obj> {
 
 /// `Lake.findLeanInstall?`: `LEAN_SYSROOT`, else the sysroot of `LEAN` (blank disables Lean) or
 /// of the `lean` in `PATH`.
+#[lean_obj::lean_export("Lake.findLeanInstall?", world, boxed)]
 pub fn find_lean_install_q() -> LOption<Obj> {
     LOption::from_option(lean_install_of_env())
 }
 
 /// `Lake.findInstall?`: Elan, then Lean and Lake as one installation when `lake` sits next to
 /// `lean` (unless `LAKE_OVERRIDE_LEAN`), else each found on its own.
+#[lean_obj::lean_export("Lake.findInstall?", world, boxed)]
 pub fn find_install_q()
 -> lean_types::Prod<LOption<Obj>, lean_types::Prod<LOption<Obj>, LOption<Obj>>> {
     let elan = find_elan_install_q().into_obj();
@@ -588,6 +616,7 @@ mod tests {
 // and `LeanInstall.get`.
 
 /// `Lake.leanSharedLib`: `libleanshared` with the shared library extension.
+#[lean_obj::lean_export("Lake.leanSharedLib")]
 pub fn lean_shared_lib() -> FilePath {
     path(&crate::config::module::add_extension(
         "libleanshared",
@@ -596,6 +625,7 @@ pub fn lean_shared_lib() -> FilePath {
 }
 
 /// `Lake.initSharedLib` (deprecated): `libInit_shared` with the shared library extension.
+#[lean_obj::lean_export("Lake.initSharedLib")]
 pub fn lake_init_shared_lib() -> FilePath {
     path(&crate::config::module::add_extension(
         "libInit_shared",
@@ -604,17 +634,20 @@ pub fn lake_init_shared_lib() -> FilePath {
 }
 
 /// `Lake.lakeExe`.
+#[lean_obj::lean_export("Lake.lakeExe")]
 pub fn lake_exe_port() -> FilePath {
     path(&lake_exe())
 }
 
 /// `Lake.LeanInstall.initSharedLib self`: `initSharedLib` in Lean's shared library directory.
+#[lean_obj::lean_export("Lake.LeanInstall.initSharedLib")]
 pub fn lean_install_init_shared_lib(lean: Obj) -> FilePath {
     let dir = lean_shared_lib_dir(fp(field(&lean, 0)).clone());
     join_fp(&dir, lake_init_shared_lib().to_string().as_str())
 }
 
 /// `toolchain2Dir.go toolchain acc pos`: the rest of the toolchain from byte `pos`, converted.
+#[lean_obj::lean_export("_private.Lake.Config.InstallPath.0.Lake.toolchain2Dir.go", boxed)]
 pub fn toolchain2_dir_go(
     toolchain: &LString,
     acc: LString,
@@ -629,6 +662,11 @@ pub fn toolchain2_dir_go(
 }
 
 /// `leanSharedDynlibs.unixLib sysroot name _`: in `lib/lean`, with no dependencies.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.InstallPath.0.Lake.leanSharedDynlibs.unixLib",
+    boxed,
+    red_arg(x0, x1)
+)]
 pub fn shared_unix_lib(sysroot: FilePath, name: LString, _deps: &LArray<Obj>) -> Obj {
     let root = sysroot.to_string();
     let name = name.as_str();
@@ -641,6 +679,7 @@ pub fn shared_unix_lib(sysroot: FilePath, name: LString, _deps: &LArray<Obj>) ->
 }
 
 /// `leanSharedDynlibs.winLib sysroot name deps`: in `bin`, linked to its dependencies.
+#[lean_obj::lean_export("_private.Lake.Config.InstallPath.0.Lake.leanSharedDynlibs.winLib")]
 pub fn shared_win_lib(sysroot: FilePath, name: LString, deps: LArray<Obj>) -> Obj {
     let root = sysroot.to_string();
     let name = name.as_str();
@@ -653,6 +692,7 @@ pub fn shared_win_lib(sysroot: FilePath, name: LString, deps: LArray<Obj>) -> Ob
 
 /// `leanSharedDynlibs.libs f`: `leanshared`, `leanshared_2`, `leanshared_1` and `Init_shared`
 /// made by `f name deps`.
+#[lean_obj::lean_export("_private.Lake.Config.InstallPath.0.Lake.leanSharedDynlibs.libs")]
 pub fn shared_libs(f: Obj) -> LArray<Obj> {
     let f = lean_obj::closure::Closure::cast_ref(&f);
     let mk = |name: &str, deps: Vec<Obj>| {
@@ -672,6 +712,11 @@ pub fn shared_libs(f: Obj) -> LArray<Obj> {
 }
 
 /// `LeanInstall.get.getGithash sysroot`: `lean --githash`, trimmed; `""` if it cannot run.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.InstallPath.0.Lake.LeanInstall.get.getGithash",
+    world,
+    boxed
+)]
 pub fn get_githash(sysroot: FilePath) -> LString {
     let args = spawn_args(&s(&lean_exe(sysroot)), &["--githash"]);
     match slean_init::system::init::system::io::output(args, &LOption::none()) {
@@ -681,6 +726,11 @@ pub fn get_githash(sysroot: FilePath) -> LString {
 }
 
 /// `LeanInstall.get.findAr sysroot`: `LEAN_AR`, the bundled `llvm-ar`, `AR`, then `ar`.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.InstallPath.0.Lake.LeanInstall.get.findAr",
+    world,
+    boxed
+)]
 pub fn find_ar(sysroot: FilePath) -> FilePath {
     if let Some(ar) = get_env("LEAN_AR") {
         return path(&ar);
@@ -699,6 +749,7 @@ fn install_fields(i: &Obj) -> ([Obj; 21], bool) {
 }
 
 /// `LeanInstall.get.withCustomCc i cc`: `{i with cc}`.
+#[lean_obj::lean_export("_private.Lake.Config.InstallPath.0.Lake.LeanInstall.get.withCustomCc")]
 pub fn with_custom_cc(i: Obj, cc: LString) -> Obj {
     let (mut f, custom) = install_fields(&i);
     f[14] = path(cc.as_str()).into_obj();
@@ -707,6 +758,10 @@ pub fn with_custom_cc(i: Obj, cc: LString) -> Obj {
 
 /// `LeanInstall.get.withInternalCc sysroot i cc`: the bundled compiler, with Lean's internal C
 /// and linker flags.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.InstallPath.0.Lake.LeanInstall.get.withInternalCc",
+    boxed
+)]
 pub fn with_internal_cc(sysroot: &FilePath, i: Obj, cc: FilePath) -> Obj {
     let (mut f, _) = install_fields(&i);
     let link =
@@ -722,6 +777,11 @@ pub fn with_internal_cc(sysroot: &FilePath, i: Obj, cc: FilePath) -> Obj {
 }
 
 /// `LeanInstall.get.setCc sysroot i`: `LEAN_CC`, the bundled `clang`, `CC`, then `cc`.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.InstallPath.0.Lake.LeanInstall.get.setCc",
+    world,
+    boxed
+)]
 pub fn set_cc(sysroot: FilePath, i: Obj) -> Obj {
     if let Some(cc) = get_env("LEAN_CC") {
         return with_custom_cc(i, LString::new(&cc));
@@ -902,8 +962,8 @@ pub mod lean_consts {
         pub static G_L_SYSTEM_FILEPATH_EXEEXTENSION: lean_obj::Obj = "l_System_FilePath_exeExtension";
     }
     lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedelaninstall_default_closed_0 "Lake.instInhabitedElanInstall.default._closed_0" = { s("") } }
-    lean_obj::lean_const! { pub c_l_lake_instinhabitedlakeinstall "Lake.instInhabitedLakeInstall" = { c_l_lake_instinhabitedlakeinstall_default() } }
-    lean_obj::lean_const! { pub c_l_lake_instinhabitedlakeinstall_default "Lake.instInhabitedLakeInstall.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedLakeInstall")] pub c_l_lake_instinhabitedlakeinstall "Lake.instInhabitedLakeInstall" = { c_l_lake_instinhabitedlakeinstall_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedLakeInstall.default")] pub c_l_lake_instinhabitedlakeinstall_default "Lake.instInhabitedLakeInstall.default" = {
         let v268_x_1 = G_L_SYSTEM_FILEPATH_EXEEXTENSION.get().clone();
         let v268_x_2 = s("lake");
         let v214_x_1 = f_l_system_filepath_addextension(v268_x_2.clone(), &v268_x_1);
@@ -940,8 +1000,8 @@ pub mod lean_consts {
         f_l_system_filepath_join(x_2.clone(), x_1.clone())
     } }
     lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedlakeinstall_default_closed_3 "Lake.instInhabitedLakeInstall.default._closed_3" = { s("Lake") } }
-    lean_obj::lean_const! { pub c_l_lake_instinhabitedleaninstall "Lake.instInhabitedLeanInstall" = { c_l_lake_instinhabitedleaninstall_default() } }
-    lean_obj::lean_const! { pub c_l_lake_instinhabitedleaninstall_default "Lake.instInhabitedLeanInstall.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedLeanInstall")] pub c_l_lake_instinhabitedleaninstall "Lake.instInhabitedLeanInstall" = { c_l_lake_instinhabitedleaninstall_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedLeanInstall.default")] pub c_l_lake_instinhabitedleaninstall_default "Lake.instInhabitedLeanInstall.default" = {
         let v226_x_1 = 0u8;
         let v227_x_1 = f_l_lean_compiler_ffi_getlinkerflags_x27(v226_x_1);
         let v225_x_1 = 1u8;

@@ -9,6 +9,7 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.instReprModuleFacet`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instReprModuleFacet", erased = [0], red_arg(x1), types(x1 = "lean_types::init::data::repr::Repr<lean_obj::Obj>"))]
 pub fn lake_inst_repr_module_facet<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lake_instreprmodulefacet_repr_boxed_2(lean_obj::Obj::boxed(
@@ -16,6 +17,7 @@ pub fn lake_inst_repr_module_facet<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Ob
     x_3
 }
 /// `Lake.instReprModuleFacet.repr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instReprModuleFacet.repr", erased = [0], boxed, red_arg(x2), types(x1 = "&lean_types::init::data::repr::Repr<lean_obj::Obj>", x2 = "lean_obj::Obj", x3 = "&lean_obj::Nat"))]
 pub fn lake_inst_repr_module_facet_repr<A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value>(_x_2: &A2, x_3: A3,
         _x_4: &A4) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);

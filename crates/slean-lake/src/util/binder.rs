@@ -41,12 +41,14 @@ fn unhygienic_at(r: &Syntax) -> Quot {
 }
 
 /// `Lake.mkHoleFrom ref`: `_`, its atom from `ref`.
+#[lean_obj::lean_export("Lake.mkHoleFrom", boxed)]
 pub fn mk_hole_from(r: &Syntax) -> TSyntax {
     let atom = mk_atom_from(r, LString::new("_"), 0);
     ts(quote::mk_node(&name("Lean.Parser.Term.hole"), vec![atom]))
 }
 
 /// `Lake.expandOptType ref optType`: the type of `(: type)?`, else a hole.
+#[lean_obj::lean_export("Lake.expandOptType", boxed)]
 pub fn expand_opt_type(r: &Syntax, opt_type: &Syntax) -> TSyntax {
     if slean_init::core_data::init::meta::defs::syntax_is_none(opt_type) {
         mk_hole_from(r)
@@ -56,6 +58,7 @@ pub fn expand_opt_type(r: &Syntax, opt_type: &Syntax) -> TSyntax {
 }
 
 /// `Lake.getBinderIds ids` (`MacroM`): the identifiers or holes of `ids`.
+#[lean_obj::lean_export("Lake.getBinderIds", boxed)]
 pub fn get_binder_ids(
     ids: &Syntax,
     ctx: &MacroContext,
@@ -85,6 +88,7 @@ fn get_binder_ids_s(ids: &Syntax, ctx: &Obj, state: Obj) -> Obj {
 }
 
 /// `Lake.expandBinderIdent stx` (`MacroM`): `x` for a hole, else the identifier.
+#[lean_obj::lean_export("Lake.expandBinderIdent", boxed)]
 pub fn expand_binder_ident(
     stx: Syntax,
     ctx: &MacroContext,
@@ -108,6 +112,7 @@ fn expand_binder_ident_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
 }
 
 /// `Lake.expandOptIdent stx`: the identifier of `ident?`, else a hole.
+#[lean_obj::lean_export("Lake.expandOptIdent", boxed)]
 pub fn expand_opt_ident(stx: &Syntax) -> TSyntax {
     if slean_init::core_data::init::meta::defs::syntax_is_none(stx) {
         mk_hole_from(stx)
@@ -117,6 +122,7 @@ pub fn expand_opt_ident(stx: &Syntax) -> TSyntax {
 }
 
 /// `Lake.expandBinderType ref stx`: the type of `binderType`, else a hole.
+#[lean_obj::lean_export("Lake.expandBinderType", boxed)]
 pub fn expand_binder_type(r: &Syntax, stx: &Syntax) -> TSyntax {
     if quote::args(stx).is_empty() {
         mk_hole_from(r)
@@ -126,6 +132,7 @@ pub fn expand_binder_type(r: &Syntax, stx: &Syntax) -> TSyntax {
 }
 
 /// `Lake.expandBinderModifier optBinderModifier`: the binder's default or tactic, if any.
+#[lean_obj::lean_export("Lake.expandBinderModifier", boxed)]
 pub fn expand_binder_modifier(opt: &Syntax) -> lean_types::Option<TSyntax> {
     use lean_types::containers::OptionApi;
     match quote::get_optional(opt) {
@@ -142,6 +149,7 @@ fn view(r: &Syntax, id: Obj, ty: TSyntax, info: u8, modifier: Obj) -> Obj {
 }
 
 /// `Lake.expandBinderCore binders stx` (`MacroM`): `binders` with the views of `stx`'s binders.
+#[lean_obj::lean_export("Lake.expandBinderCore", boxed)]
 pub fn expand_binder_core(
     binders: LArray<Obj>,
     stx: Syntax,
@@ -228,6 +236,7 @@ fn expand_binder_core_s(binders: LArray<Obj>, stx: Syntax, ctx: &Obj, state: Obj
 }
 
 /// `Lake.expandBinder stx` (`MacroM`): the views of `stx`'s binders.
+#[lean_obj::lean_export("Lake.expandBinder", boxed)]
 pub fn expand_binder(
     stx: Syntax,
     ctx: &MacroContext,
@@ -237,6 +246,7 @@ pub fn expand_binder(
 }
 
 /// `Lake.expandBinders stxs` (`MacroM`): the views of the binders of each of `stxs`.
+#[lean_obj::lean_export("Lake.expandBinders", boxed)]
 pub fn expand_binders(
     stxs: &LArray<Syntax>,
     ctx: &MacroContext,
@@ -279,6 +289,7 @@ fn bracketed(q: &Quot, kind: &str, open: &str, close: &str, id: Syntax, ty: Synt
 }
 
 /// `Lake.BinderSyntaxView.mkBinder`: the view as a bracketed binder.
+#[lean_obj::lean_export("Lake.BinderSyntaxView.mkBinder")]
 pub fn binder_syntax_view_mk_binder(v: Obj) -> TSyntax {
     let c = v.ctor().expect("a BinderSyntaxView");
     let r = field(&v, 0);
@@ -324,6 +335,7 @@ pub fn binder_syntax_view_mk_binder(v: Obj) -> TSyntax {
 }
 
 /// `Lake.BinderSyntaxView.mkDepArrow res self`: `$(self.mkBinder) → $res`.
+#[lean_obj::lean_export("Lake.BinderSyntaxView.mkDepArrow")]
 pub fn binder_syntax_view_mk_dep_arrow(res: TSyntax, v: Obj) -> TSyntax {
     let q = unhygienic_at(&field(&v, 0));
     let binder = sx(binder_syntax_view_mk_binder(v));
@@ -334,6 +346,7 @@ pub fn binder_syntax_view_mk_dep_arrow(res: TSyntax, v: Obj) -> TSyntax {
 }
 
 /// `Lake.mkDepArrow binders res`: `res` under the dependent arrows of `binders`.
+#[lean_obj::lean_export("Lake.mkDepArrow", boxed)]
 pub fn mk_dep_arrow(binders: &LArray<Obj>, res: TSyntax) -> TSyntax {
     binders
         .iter()
@@ -341,6 +354,7 @@ pub fn mk_dep_arrow(binders: &LArray<Obj>, res: TSyntax) -> TSyntax {
 }
 
 /// `Lake.BinderSyntaxView.mkFunBinder`: the view as a function binder.
+#[lean_obj::lean_export("Lake.BinderSyntaxView.mkFunBinder")]
 pub fn binder_syntax_view_mk_fun_binder(v: Obj) -> TSyntax {
     let c = v.ctor().expect("a BinderSyntaxView");
     let r = field(&v, 0);
@@ -379,6 +393,7 @@ pub fn binder_syntax_view_mk_fun_binder(v: Obj) -> TSyntax {
 }
 
 /// `Lake.BinderSyntaxView.mkArgument`: `($id := $id)`.
+#[lean_obj::lean_export("Lake.BinderSyntaxView.mkArgument")]
 pub fn binder_syntax_view_mk_argument(v: Obj) -> TSyntax {
     let q = unhygienic_at(&field(&v, 0));
     let id = field(&v, 1);
@@ -401,11 +416,13 @@ lean_obj::import! {
 }
 
 /// `Lake.instCoeTermArgument._lam_0 s`: `⟨s.raw⟩`, the syntax itself.
+#[lean_obj::lean_export("Lake.instCoeTermArgument._lam_0", boxed)]
 pub fn inst_coe_term_argument_lam_0(s: &lean_obj::Obj) -> lean_obj::Obj {
     s.clone()
 }
 
 /// `Lake.instCoeBinderIdentBinder._lam_0 stx`: `⟨stx.raw⟩`, the syntax itself.
+#[lean_obj::lean_export("Lake.instCoeBinderIdentBinder._lam_0", boxed)]
 pub fn inst_coe_binder_ident_binder_lam_0(s: &lean_obj::Obj) -> lean_obj::Obj {
     s.clone()
 }
@@ -426,46 +443,57 @@ pub fn inst_coe_raw_binder() -> lean_obj::Obj {
 }
 
 /// `Lake.instCoeTermArgument`.
+#[lean_obj::lean_export("Lake.instCoeTermArgument")]
 pub fn inst_coe_term_argument() -> lean_obj::Obj {
     inst_coe_raw()
 }
 /// `Lake.instCoeEllipsisArgument`.
+#[lean_obj::lean_export("Lake.instCoeEllipsisArgument")]
 pub fn inst_coe_ellipsis_argument() -> lean_obj::Obj {
     inst_coe_raw()
 }
 /// `Lake.instCoeNamedArgumentArgument`.
+#[lean_obj::lean_export("Lake.instCoeNamedArgumentArgument")]
 pub fn inst_coe_named_argument_argument() -> lean_obj::Obj {
     inst_coe_raw()
 }
 /// `Lake.instCoeHoleTerm`.
+#[lean_obj::lean_export("Lake.instCoeHoleTerm")]
 pub fn inst_coe_hole_term() -> lean_obj::Obj {
     inst_coe_raw()
 }
 /// `Lake.instCoeHoleBinderIdent`.
+#[lean_obj::lean_export("Lake.instCoeHoleBinderIdent")]
 pub fn inst_coe_hole_binder_ident() -> lean_obj::Obj {
     inst_coe_raw()
 }
 /// `Lake.instCoeIdentBinderIdent`.
+#[lean_obj::lean_export("Lake.instCoeIdentBinderIdent")]
 pub fn inst_coe_ident_binder_ident() -> lean_obj::Obj {
     inst_coe_raw()
 }
 /// `Lake.instCoeBinderIdentFunBinder`.
+#[lean_obj::lean_export("Lake.instCoeBinderIdentFunBinder")]
 pub fn inst_coe_binder_ident_fun_binder() -> lean_obj::Obj {
     inst_coe_raw()
 }
 /// `Lake.instCoeBinderIdentBinder`.
+#[lean_obj::lean_export("Lake.instCoeBinderIdentBinder")]
 pub fn inst_coe_binder_ident_binder() -> lean_obj::Obj {
     inst_coe_raw_binder()
 }
 /// `Lake.instCoeBracketedBinderBinder`.
+#[lean_obj::lean_export("Lake.instCoeBracketedBinderBinder")]
 pub fn inst_coe_bracketed_binder_binder() -> lean_obj::Obj {
     inst_coe_raw_binder()
 }
 /// `Lake.instCoeBinderDeclBinder`.
+#[lean_obj::lean_export("Lake.instCoeBinderDeclBinder")]
 pub fn inst_coe_binder_decl_binder() -> lean_obj::Obj {
     inst_coe_raw_binder()
 }
 /// `Lake.instCoeDepArrowTerm`.
+#[lean_obj::lean_export("Lake.instCoeDepArrowTerm")]
 pub fn inst_coe_dep_arrow_term() -> lean_obj::Obj {
     inst_coe_raw_binder()
 }
@@ -480,7 +508,7 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_PARSER_TERM_BINDERIDENT: lean_obj::Obj = "l_Lean_Parser_Term_binderIdent";
     }
-    lean_obj::lean_const! { pub c_l_lake_binder "Lake.binder" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.binder")] pub c_l_lake_binder "Lake.binder" = {
         let v1_x_1 = 0u8;
         let v2_x_1 = f_l_lean_parser_term_bracketedbinder(v1_x_1);
         let v2_x_2 = G_L_LEAN_PARSER_TERM_BINDERIDENT.get().clone();

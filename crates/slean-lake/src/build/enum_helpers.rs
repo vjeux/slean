@@ -12,16 +12,20 @@ fn of_nat(n: &Nat, count: u8) -> u8 {
 }
 
 /// `Lake.JobAction.ofNat n`.
+#[lean_obj::lean_export("Lake.JobAction.ofNat", boxed)]
 pub fn job_action_of_nat(n: &Nat) -> u8 {
     of_nat(n, 6)
 }
 
 /// `Lake.OutputStatus.ofNat n`.
+#[lean_obj::lean_export("Lake.OutputStatus.ofNat", boxed)]
 pub fn output_status_of_nat(n: &Nat) -> u8 {
     of_nat(n, 3)
 }
 
 /// A derived `DecidableEq` of an enumeration: equal constructor indices.
+#[lean_obj::lean_export("Lake.instDecidableEqOutputStatus", boxed)]
+#[lean_obj::lean_export("Lake.instDecidableEqJobAction", boxed)]
 pub fn enum_dec_eq(x: u8, y: u8) -> bool {
     x == y
 }
@@ -55,11 +59,13 @@ pub fn build_key_dec_eq(x: &Obj, y: &Obj) -> bool {
 }
 
 /// `Lake.Package.key self`: `BuildKey.package self.keyName`.
+#[lean_obj::lean_export("Lake.Package.key", boxed)]
 pub fn package_key(p: &Obj) -> Obj {
     Obj::new_ctor(1, [p.ctor().expect("a Package").field(2).clone()], 0).finish()
 }
 
 /// `Lake.Package.targetKey target self`: `BuildKey.packageTarget self.keyName target`.
+#[lean_obj::lean_export("Lake.Package.targetKey", boxed)]
 pub fn package_target_key(target: Name, p: &Obj) -> Obj {
     Obj::new_ctor(
         3,

@@ -135,16 +135,16 @@ lean_obj::import! {
 }
 configs! {
     /// `Lake.LeanLib.elabArtsFacetConfig`: `mkFacetJobConfig recBuildElabArts`.
-    lean_lib_elab_arts_facet_config / LIB_ELAB_ARTS_CONFIG =
+    #[lean_obj::lean_export("Lake.LeanLib.elabArtsFacetConfig")] lean_lib_elab_arts_facet_config / LIB_ELAB_ARTS_CONFIG =
         facet_config(g(&LEAN_LIB_KEYWORD), c(lib_rec_build_elab_arts()), g(&DATA_KIND_UNIT), c(lib_format_unit()), true, true);
     /// `Lake.LeanLib.irArtsFacetConfig`: `mkFacetJobConfig recBuildIRArts`.
-    lean_lib_ir_arts_facet_config / LIB_IR_ARTS_CONFIG =
+    #[lean_obj::lean_export("Lake.LeanLib.irArtsFacetConfig")] lean_lib_ir_arts_facet_config / LIB_IR_ARTS_CONFIG =
         facet_config(g(&LEAN_LIB_KEYWORD), c(lib_rec_build_ir_arts()), g(&DATA_KIND_UNIT), c(lib_format_unit()), true, true);
 }
 
 configs! {
     /// `Lake.LeanLib.leanArtsFacetConfig` (not memoized on >= v4.36; memoized `recBuildLean` on <= v4.35).
-    lean_lib_lean_arts_facet_config / LIB_LEAN_ARTS_CONFIG =
+    #[lean_obj::lean_export("Lake.LeanLib.leanArtsFacetConfig")] lean_lib_lean_arts_facet_config / LIB_LEAN_ARTS_CONFIG =
         facet_config(
             g(&LEAN_LIB_KEYWORD),
 
@@ -156,50 +156,50 @@ configs! {
              false ,
         );
     /// `Lake.LeanLib.staticFacetConfig`.
-    lean_lib_static_facet_config / LIB_STATIC_CONFIG =
+    #[lean_obj::lean_export("Lake.LeanLib.staticFacetConfig")] lean_lib_static_facet_config / LIB_STATIC_CONFIG =
         facet_config(g(&LEAN_LIB_KEYWORD), c(lib_static_fetch()), g(&DATA_KIND_FILE_PATH), c(lib_format_file_path()), true, true);
     /// `Lake.LeanLib.staticExportFacetConfig`.
-    lean_lib_static_export_facet_config / LIB_STATIC_EXPORT_CONFIG =
+    #[lean_obj::lean_export("Lake.LeanLib.staticExportFacetConfig")] lean_lib_static_export_facet_config / LIB_STATIC_EXPORT_CONFIG =
         facet_config(g(&LEAN_LIB_KEYWORD), c(lib_static_export_fetch()), g(&DATA_KIND_FILE_PATH), c(lib_format_file_path()), true, true);
     /// `Lake.LeanLib.sharedFacetConfig`: `mkFacetJobConfig recBuildShared`.
-    lean_lib_shared_facet_config / LIB_SHARED_CONFIG =
+    #[lean_obj::lean_export("Lake.LeanLib.sharedFacetConfig")] lean_lib_shared_facet_config / LIB_SHARED_CONFIG =
         facet_config(g(&LEAN_LIB_KEYWORD), c(lib_rec_build_shared()), g(&DATA_KIND_DYNLIB), c(lib_format_dynlib()), true, true);
     /// `Lake.LeanLib.extraDepFacetConfig`: `mkFacetJobConfig recBuildExtraDepTargets`.
-    lean_lib_extra_dep_facet_config / LIB_EXTRA_DEP_CONFIG =
+    #[lean_obj::lean_export("Lake.LeanLib.extraDepFacetConfig")] lean_lib_extra_dep_facet_config / LIB_EXTRA_DEP_CONFIG =
         facet_config(g(&LEAN_LIB_KEYWORD), c(lib_rec_build_extra_dep_targets()), g(&DATA_KIND_UNIT), c(lib_format_unit()), true, true);
     /// `Lake.LeanLib.defaultFacetConfig`: `mkFacetJobConfig recBuildDefaultFacets`.
-    lean_lib_default_facet_config / LIB_DEFAULT_CONFIG =
+    #[lean_obj::lean_export("Lake.LeanLib.defaultFacetConfig")] lean_lib_default_facet_config / LIB_DEFAULT_CONFIG =
         facet_config(g(&LEAN_LIB_KEYWORD), c(lib_rec_build_default_facets()), g(&DATA_KIND_UNIT), c(lib_format_unit()), true, true);
 
     /// `Lake.Package.depsFacetConfig`: `mkFacetJobConfig recFetchDeps (buildable := false)`.
-    package_deps_facet_config / PKG_DEPS_CONFIG =
+    #[lean_obj::lean_export("Lake.Package.depsFacetConfig")] package_deps_facet_config / PKG_DEPS_CONFIG =
         facet_config(g(&PACKAGE_KEYWORD), c(pkg_rec_fetch_deps()), Obj::boxed(0), c(pkg_format_deps()), false, true);
     /// `Lake.Package.transDepsFacetConfig`.
-    package_trans_deps_facet_config / PKG_TRANS_DEPS_CONFIG =
+    #[lean_obj::lean_export("Lake.Package.transDepsFacetConfig")] package_trans_deps_facet_config / PKG_TRANS_DEPS_CONFIG =
         facet_config(g(&PACKAGE_KEYWORD), c(pkg_rec_compute_trans_deps()), Obj::boxed(0), c(pkg_format_deps()), false, true);
     /// `Lake.Package.defaultModulesFacetConfig`.
-    package_default_modules_facet_config / PKG_DEFAULT_MODULES_CONFIG =
+    #[lean_obj::lean_export("Lake.Package.defaultModulesFacetConfig")] package_default_modules_facet_config / PKG_DEFAULT_MODULES_CONFIG =
         facet_config(g(&PACKAGE_KEYWORD), c(pkg_rec_collect_default_modules()), Obj::boxed(0), c(pkg_format_default_modules()), false, true);
     /// `Lake.Package.optBuildCacheFacetConfig`.
-    package_opt_build_cache_facet_config / PKG_OPT_BUILD_CACHE_CONFIG =
+    #[lean_obj::lean_export("Lake.Package.optBuildCacheFacetConfig")] package_opt_build_cache_facet_config / PKG_OPT_BUILD_CACHE_CONFIG =
         facet_config(g(&PACKAGE_KEYWORD), c(pkg_fetch_opt_build_cache_core()), g(&DATA_KIND_BOOL), c(pkg_format_bool()), true, true);
     /// `Lake.Package.extraDepFacetConfig`.
-    package_extra_dep_facet_config / PKG_EXTRA_DEP_CONFIG =
+    #[lean_obj::lean_export("Lake.Package.extraDepFacetConfig")] package_extra_dep_facet_config / PKG_EXTRA_DEP_CONFIG =
         facet_config(g(&PACKAGE_KEYWORD), c(pkg_rec_build_extra_dep_targets()), g(&DATA_KIND_UNIT), c(pkg_format_unit()), true, true);
     /// `Lake.Package.buildCacheFacetConfig`.
-    package_build_cache_facet_config / PKG_BUILD_CACHE_CONFIG =
+    #[lean_obj::lean_export("Lake.Package.buildCacheFacetConfig")] package_build_cache_facet_config / PKG_BUILD_CACHE_CONFIG =
         facet_config(g(&PACKAGE_KEYWORD), c(pkg_build_cache_fetch(g(&PKG_OPT_BUILD_CACHE), g(&PKG_BUILD_CACHE), g(&DATA_KIND_UNIT))), g(&DATA_KIND_UNIT), c(pkg_format_unit()), true, true);
     /// `Lake.Package.optBarrelFacetConfig`.
-    package_opt_barrel_facet_config / PKG_OPT_BARREL_CONFIG =
+    #[lean_obj::lean_export("Lake.Package.optBarrelFacetConfig")] package_opt_barrel_facet_config / PKG_OPT_BARREL_CONFIG =
         facet_config(g(&PACKAGE_KEYWORD), c(pkg_opt_barrel_fetch(g(&RESERVOIR_LAKE_HEADERS), g(&PKG_OPT_BARREL), g(&DATA_KIND_BOOL))), g(&DATA_KIND_BOOL), c(pkg_format_bool()), true, true);
     /// `Lake.Package.barrelFacetConfig`.
-    package_barrel_facet_config / PKG_BARREL_CONFIG =
+    #[lean_obj::lean_export("Lake.Package.barrelFacetConfig")] package_barrel_facet_config / PKG_BARREL_CONFIG =
         facet_config(g(&PACKAGE_KEYWORD), c(pkg_barrel_fetch(g(&PKG_OPT_BARREL), g(&PKG_BARREL), g(&DATA_KIND_UNIT))), g(&DATA_KIND_UNIT), c(pkg_format_unit()), true, true);
     /// `Lake.Package.optGitHubReleaseFacetConfig`.
-    package_opt_git_hub_release_facet_config / PKG_OPT_GITHUB_RELEASE_CONFIG =
+    #[lean_obj::lean_export("Lake.Package.optGitHubReleaseFacetConfig")] package_opt_git_hub_release_facet_config / PKG_OPT_GITHUB_RELEASE_CONFIG =
         facet_config(g(&PACKAGE_KEYWORD), c(pkg_opt_github_release_fetch(LArray::<Obj>::new().into_obj(), g(&PKG_OPT_GITHUB_RELEASE), g(&DATA_KIND_BOOL), Nat::from_u64(0).into_obj())), g(&DATA_KIND_BOOL), c(pkg_format_bool()), true, true);
     /// `Lake.Package.gitHubReleaseFacetConfig`.
-    package_git_hub_release_facet_config / PKG_GITHUB_RELEASE_CONFIG =
+    #[lean_obj::lean_export("Lake.Package.gitHubReleaseFacetConfig")] package_git_hub_release_facet_config / PKG_GITHUB_RELEASE_CONFIG =
         facet_config(g(&PACKAGE_KEYWORD), c(pkg_github_release_fetch(g(&PKG_OPT_GITHUB_RELEASE), g(&PKG_GITHUB_RELEASE), g(&DATA_KIND_UNIT))), g(&DATA_KIND_UNIT), c(pkg_format_unit()), true, true);
 }
 
@@ -231,11 +231,13 @@ static LIB_MAP: LeanLazy<Obj> = LeanLazy::new(|| {
 });
 
 /// `Lake.LeanLib.initFacetConfigs`: the library's facets, in the source's order.
+#[lean_obj::lean_export("Lake.LeanLib.initFacetConfigs")]
 pub fn lean_lib_init_facet_configs() -> Obj {
     LIB_MAP.get().clone()
 }
 
 /// `Lake.initLibraryFacetConfigs`: `LeanLib.initFacetConfigs`.
+#[lean_obj::lean_export("Lake.initLibraryFacetConfigs")]
 pub fn init_library_facet_configs() -> Obj {
     LIB_MAP.get().clone()
 }
@@ -260,11 +262,13 @@ static PKG_MAP: LeanLazy<Obj> = LeanLazy::new(|| {
 });
 
 /// `Lake.Package.initFacetConfigs`: the package's facets, in the source's order.
+#[lean_obj::lean_export("Lake.Package.initFacetConfigs")]
 pub fn package_init_facet_configs() -> Obj {
     PKG_MAP.get().clone()
 }
 
 /// `Lake.initPackageFacetConfigs`: `Package.initFacetConfigs`.
+#[lean_obj::lean_export("Lake.initPackageFacetConfigs")]
 pub fn init_package_facet_configs() -> Obj {
     PKG_MAP.get().clone()
 }
@@ -313,7 +317,7 @@ fn pkg_format_bool() -> Closure {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, nat, obj};
-    lean_obj::lean_const! { pub c_l_lake_ordhashset_empty_at_00_private_lake_build_library_0_lake_leanlib_recbuildshared_spec_5 "Lake.OrdHashSet.empty._at_._private.Lake.Build.Library.0.Lake.LeanLib.recBuildShared.spec_5" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.OrdHashSet.empty._at_._private.Lake.Build.Library.0.Lake.LeanLib.recBuildShared.spec_5")] pub c_l_lake_ordhashset_empty_at_00_private_lake_build_library_0_lake_leanlib_recbuildshared_spec_5 "Lake.OrdHashSet.empty._at_._private.Lake.Build.Library.0.Lake.LeanLib.recBuildShared.spec_5" = {
         let _x_1 = nat(0);
         let v345_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
         let v406_x_1 = boxed(0);

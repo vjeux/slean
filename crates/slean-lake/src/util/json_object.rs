@@ -28,6 +28,7 @@ pub(crate) fn tree_get<'a>(mut node: &'a Obj, key: &str) -> Option<&'a Obj> {
 }
 
 /// `Lake.JsonObject.getJson? obj prop`.
+#[lean_obj::lean_export("Lake.JsonObject.getJson?", boxed)]
 pub fn get_json_q(
     obj: &lean_types::lean_std::data::tree_map::raw::basic::Raw<LString, Json>,
     prop: &LString,
@@ -46,17 +47,20 @@ fn str_cmp(a: &LString, b: &LString) -> Ordering {
 }
 
 /// `Lake.JsonObject.empty`.
+#[lean_obj::lean_export("Lake.JsonObject.empty")]
 pub fn empty() -> Raw {
     use lean_containers::TreeMapExt;
     Raw::from_obj(Tree::empty().into_obj())
 }
 
 /// `Lake.JsonObject.toJson obj`: `Json.obj` (constructor 5).
+#[lean_obj::lean_export("Lake.JsonObject.toJson")]
 pub fn to_json(obj: Raw) -> Json {
     Json::from_obj(Obj::new_ctor(5, [obj.into_obj()], 0).finish())
 }
 
 /// `Lake.JsonObject.fromJson? json` (`Json.getObj?`).
+#[lean_obj::lean_export("Lake.JsonObject.fromJson?")]
 pub fn from_json_q(json: Json) -> lean_types::init::prelude::Except<LString, Raw> {
     use lean_types::init::prelude::{Except, ExceptApi};
     match json.as_obj().ctor() {
@@ -66,11 +70,13 @@ pub fn from_json_q(json: Json) -> lean_types::init::prelude::Except<LString, Raw
 }
 
 /// `Lake.JsonObject.contains obj prop`.
+#[lean_obj::lean_export("Lake.JsonObject.contains", boxed)]
 pub fn contains(obj: Raw, prop: LString) -> bool {
     tree_get(obj.obj(), prop.as_str()).is_some()
 }
 
 /// `Lake.JsonObject.insertJson obj prop val`.
+#[lean_obj::lean_export("Lake.JsonObject.insertJson")]
 pub fn insert_json(obj: Raw, prop: LString, val: Json) -> Raw {
     use lean_containers::TreeMapExt;
     let t = Tree::from_obj(obj.into_obj()).insert(str_cmp, prop, val.into_obj());
@@ -78,6 +84,7 @@ pub fn insert_json(obj: Raw, prop: LString, val: Json) -> Raw {
 }
 
 /// `Lake.JsonObject.erase obj prop`.
+#[lean_obj::lean_export("Lake.JsonObject.erase", boxed)]
 pub fn erase(obj: Raw, prop: &LString) -> Raw {
     use lean_containers::TreeMapExt;
     let t = Tree::from_obj(obj.into_obj()).erase(str_cmp, prop);
@@ -153,16 +160,19 @@ lean_obj::import! {
 }
 
 /// `Lake.JsonObject.instCoeJson`: `⟨Json.obj⟩`.
+#[lean_obj::lean_export("Lake.JsonObject.instCoeJson")]
 pub fn json_object_inst_coe_json() -> Obj {
     coe_json_pap().into_obj()
 }
 
 /// `Lake.JsonObject.instFromJson`: `⟨JsonObject.fromJson?⟩`.
+#[lean_obj::lean_export("Lake.JsonObject.instFromJson")]
 pub fn json_object_inst_from_json() -> Obj {
     from_json_pap().into_obj()
 }
 
 /// `Lake.JsonObject.instToJson`: `⟨JsonObject.toJson⟩`.
+#[lean_obj::lean_export("Lake.JsonObject.instToJson")]
 pub fn json_object_inst_to_json() -> Obj {
     to_json_pap().into_obj()
 }
@@ -195,11 +205,13 @@ fn decode_prop(
 }
 
 /// `Lake.JsonObject.mk val`: the tree itself.
+#[lean_obj::lean_export("Lake.JsonObject.mk", boxed)]
 pub fn mk(val: &Raw) -> Raw {
     val.clone()
 }
 
 /// `Lake.JsonObject.get obj prop`: the property decoded, else `property not found: prop`.
+#[lean_obj::lean_export("Lake.JsonObject.get", erased = [0], boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed)]
 pub fn get(inst: FromJson<Obj>, obj: &Raw, prop: LString) -> Except<LString, Obj> {
     match get_json_q(obj, &prop).get() {
         None => Except::error(LString::new(&format!(
@@ -211,12 +223,14 @@ pub fn get(inst: FromJson<Obj>, obj: &Raw, prop: LString) -> Except<LString, Obj
 }
 
 /// `Lake.JsonObject.getAs α obj prop`: `obj.get prop`.
+#[lean_obj::lean_export("Lake.JsonObject.getAs", erased = [0], boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed)]
 pub fn get_as(inst: FromJson<Obj>, obj: &Raw, prop: LString) -> Except<LString, Obj> {
     get(inst, obj, prop)
 }
 
 /// `Lake.JsonObject.get? obj prop`: the property decoded at `Option α` if present (a `null`
 /// value is `none`), errors prefixed with the property.
+#[lean_obj::lean_export("Lake.JsonObject.get?", erased = [0], boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed)]
 pub fn get_q(inst: FromJson<Obj>, obj: &Raw, prop: LString) -> Except<LString, LOption<Obj>> {
     match get_json_q(obj, &prop).get() {
         None => Except::ok(LOption::none()),
@@ -237,16 +251,19 @@ pub fn get_q(inst: FromJson<Obj>, obj: &Raw, prop: LString) -> Except<LString, L
 }
 
 /// `Lake.JsonObject.getAs? α obj prop`: `obj.get? prop`.
+#[lean_obj::lean_export("Lake.JsonObject.getAs?", erased = [0], boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed)]
 pub fn get_as_q(inst: FromJson<Obj>, obj: &Raw, prop: LString) -> Except<LString, LOption<Obj>> {
     get_q(inst, obj, prop)
 }
 
 /// `Lake.JsonObject.insert obj prop val`: `obj.insertJson prop (toJson val)`.
+#[lean_obj::lean_export("Lake.JsonObject.insert", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn insert(inst: ToJson<Obj>, obj: Raw, prop: LString, val: Obj) -> Raw {
     insert_json(obj, prop, Json::from_obj(apply1(inst.as_obj(), val)))
 }
 
 /// `Lake.JsonObject.insertSome obj prop val?`: the value inserted when there is one.
+#[lean_obj::lean_export("Lake.JsonObject.insertSome", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn insert_some(inst: ToJson<Obj>, obj: Raw, prop: LString, val: LOption<Obj>) -> Raw {
     match val.get() {
         Some(v) => insert(inst, obj, prop, v.clone()),
@@ -255,6 +272,7 @@ pub fn insert_some(inst: ToJson<Obj>, obj: Raw, prop: LString, val: LOption<Obj>
 }
 
 /// `Lake.JsonObject.instCoeJson._lam_0`: `Json.obj`.
+#[lean_obj::lean_export("Lake.JsonObject.instCoeJson._lam_0")]
 pub fn json_object_inst_coe_json_lam_0(o: Obj) -> Obj {
     Obj::new_ctor(5, [o], 0).finish()
 }

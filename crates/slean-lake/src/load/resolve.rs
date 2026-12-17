@@ -1119,6 +1119,7 @@ fn run_post_update_hooks(lg: &Logger, pkg: &Obj, ctx: &Obj) -> Lio<()> {
 
 /// `Lake.Workspace.updateAndMaterialize ws toUpdate leanOpts updateToolchain`: updates the
 /// workspace, writes the new manifest and runs the packages' post-update hooks.
+#[lean_obj::lean_export("Lake.Workspace.updateAndMaterialize", io, boxed)]
 pub fn update_and_materialize(
     ws: Obj,
     to_update: TreeSet<Name>,
@@ -1194,6 +1195,7 @@ fn git_entry_repos(entries: &[Obj], ws_dir: &str, rel_pkgs_dir: &str) -> Vec<std
 
 /// `Lake.Workspace.materializeDeps ws manifest leanOpts reconfigure overrides`: the workspace's
 /// dependencies, resolved from its manifest, downloaded or updated as needed.
+#[lean_obj::lean_export("Lake.Workspace.materializeDeps", io, boxed)]
 pub fn materialize_deps(
     ws: Obj,
     manifest: Obj,
@@ -1289,12 +1291,18 @@ fn stdio_default() -> StdioConfig {
 // its own state).
 
 /// `Lake.ResolveState.init ws size` (private): `{ws, depIdxs := Array.mkEmpty size}`.
+#[lean_obj::lean_export("_private.Lake.Load.Resolve.0.Lake.ResolveState.init", boxed)]
 pub fn resolve_state_init(ws: Obj, _size: &Nat) -> Obj {
     // `Array.mkEmpty size`: an empty array (the capacity is a hint).
     Obj::new_ctor(0, [ws, LArray::<Obj>::new().into_obj()], 0).finish()
 }
 
 /// `Lake.ResolveState.reuseDep s wsIdx` (private): the index pushed to `depIdxs`.
+#[lean_obj::lean_export(
+    "_private.Lake.Load.Resolve.0.Lake.ResolveState.reuseDep",
+    boxed,
+    red_arg(x1, x2)
+)]
 pub fn resolve_state_reuse_dep(
     _start: &Nat,
     s: Obj,
@@ -1309,12 +1317,14 @@ pub fn resolve_state_reuse_dep(
 }
 
 /// `Lake.UpdateT.run x init` (private): `x.run init` (the state transformer applied).
+#[lean_obj::lean_export("_private.Lake.Load.Resolve.0.Lake.UpdateT.run", erased = [0, 1], red_arg(x2, x3))]
 pub fn update_t_run(x: Obj, init: Obj) -> Obj {
     lean_obj::closure::Closure::cast_ref(&x).apply(vec![init])
 }
 
 /// `Lake.ToolchainState.replace src tc? fixed self` (private): `{self with src, tc?, fixed}`
 /// (`src`, `tc?`, `clashes`, then the `fixed` byte).
+#[lean_obj::lean_export("_private.Lake.Load.Resolve.0.Lake.ToolchainState.replace", boxed)]
 pub fn toolchain_state_replace(src: Name, tc: LOption<Obj>, fixed: bool, s: Obj) -> Obj {
     let clashes = s.ctor().expect("a ToolchainState").field(2).clone();
     Obj::new_ctor(0, [src.into_obj(), tc.into_obj(), clashes], 1)
@@ -1324,6 +1334,7 @@ pub fn toolchain_state_replace(src: Name, tc: LOption<Obj>, fixed: bool, s: Obj)
 
 /// `Lake.ToolchainState.addClash src ver fixed self` (private): `{src, ver, fixed}` pushed to
 /// `clashes`.
+#[lean_obj::lean_export("_private.Lake.Load.Resolve.0.Lake.ToolchainState.addClash", boxed)]
 pub fn toolchain_state_add_clash(src: Name, ver: Obj, fixed: bool, s: Obj) -> Obj {
     let c = s.ctor().expect("a ToolchainState");
     let candidate = Obj::new_ctor(0, [src.into_obj(), ver], 1)
@@ -1341,6 +1352,13 @@ pub fn toolchain_state_add_clash(src: Name, ver: Obj, fixed: bool, s: Obj) -> Ob
 
 /// `Lake.ResolveState.newDep s dep lakeOpts leanOpts reconfigure` (private): the materialized
 /// dependency added to the workspace (`addDepPackage'`) and its index pushed to `depIdxs`.
+#[lean_obj::lean_export(
+    "_private.Lake.Load.Resolve.0.Lake.ResolveState.newDep",
+    world,
+    boxed,
+    red_arg(x1, x2, x3, x4, x5, x6, void),
+    red_arg_boxed
+)]
 pub fn resolve_state_new_dep(
     _n: &Nat,
     s: Obj,
@@ -1369,6 +1387,7 @@ pub fn resolve_state_new_dep(
 
 /// `Lake.guardBySizeImpl as` (private, `guardBySize!`'s implementation): `pure ⟨lcProof⟩`
 /// (the proof is erased).
+#[lean_obj::lean_export("_private.Lake.Load.Resolve.0.Lake.guardBySizeImpl", erased = [0, 1], boxed, red_arg(x2))]
 pub fn guard_by_size_impl(
     pure: lean_types::init::prelude::Pure<Obj>,
     _error: &Obj,
@@ -1381,6 +1400,7 @@ pub fn guard_by_size_impl(
 /// use, and kept persistent.
 pub mod lean_consts {
     /// `_private.Lake.Load.Resolve.0.Lake.restartCode`
+    #[lean_obj::lean_export("_private.Lake.Load.Resolve.0.Lake.restartCode")]
     pub fn c_l_private_lake_load_resolve_0_lake_restartcode() -> u32 {
         4u32
     }

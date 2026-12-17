@@ -50,6 +50,7 @@ fn parts(r: Obj) -> Result<(Obj, Obj), Obj> {
 
 /// `Package.recFetchDeps self`: the package's direct dependencies, as a finished job.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Package.0.Lake.Package.recFetchDeps", world, boxed, red_arg(x0 borrowed, x6, void), red_arg_boxed)]
 pub fn package_rec_fetch_deps(
     this: &Obj,
     _fetch: &Obj,
@@ -88,6 +89,11 @@ fn fetch_await(
 /// `Package.recComputeTransDeps self`: the dependencies' transitive dependencies, then each
 /// dependency, in first-insertion order without repeats (`OrdPackageSet`, by workspace index).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Package.0.Lake.Package.recComputeTransDeps",
+    world,
+    boxed
+)]
 pub fn package_rec_compute_trans_deps(
     this: Obj,
     fetch: Obj,
@@ -154,6 +160,11 @@ impl Ord for ModName {
 /// `Package.recCollectDefaultModules self`: the modules of the default targets (a library's
 /// modules; an executable's root's transitive imports, then the root), each once, in order.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Package.0.Lake.Package.recCollectDefaultModules",
+    world,
+    boxed
+)]
 pub fn package_rec_collect_default_modules(
     this: Obj,
     fetch: Obj,
@@ -244,6 +255,11 @@ lean_obj::global! {
 /// `Package.fetchOptBuildCacheCore self`: the GitHub release when the package prefers it, else
 /// the Reservoir barrel.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Package.0.Lake.Package.fetchOptBuildCacheCore",
+    world,
+    boxed
+)]
 pub fn package_fetch_opt_build_cache_core(
     this: Obj,
     fetch: Obj,
@@ -265,6 +281,11 @@ pub fn package_fetch_opt_build_cache_core(
 /// its build directory is missing, and it prefers a release build or is a `leanprover`
 /// (-community) package under a known Elan toolchain; else a finished `true`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Package.0.Lake.Package.maybeFetchBuildCache",
+    world,
+    boxed
+)]
 pub fn package_maybe_fetch_build_cache(
     this: Obj,
     fetch: Obj,
@@ -341,6 +362,11 @@ lean_obj::global! {
 /// `Package.maybeFetchBuildCacheWithWarning self`: the build cache job, mapped to a warning (a
 /// GitHub release) or a verbose entry (a Reservoir build) when it failed.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Package.0.Lake.Package.maybeFetchBuildCacheWithWarning",
+    world,
+    boxed
+)]
 pub fn package_maybe_fetch_build_cache_with_warning(
     this: Obj,
     fetch: Obj,
@@ -395,6 +421,11 @@ pub fn package_maybe_fetch_build_cache_with_warning(
 /// (unless the root package), mixed with the extra dependency targets; registered as
 /// `<package>:extraDep`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Package.0.Lake.Package.recBuildExtraDepTargets",
+    world,
+    boxed
+)]
 pub fn package_rec_build_extra_dep_targets(
     this: Obj,
     fetch: Obj,
@@ -461,6 +492,7 @@ fn pkg_field(p: &Obj, i: usize) -> &Obj {
 
 /// `Package.optFacetDetails self facet`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Package.0.Lake.Package.optFacetDetails", world, boxed, red_arg(x0, x1, x6 borrowed, x7, void), red_arg_boxed)]
 pub fn package_opt_facet_details(
     p: Obj,
     facet: Name,
@@ -522,6 +554,7 @@ fn barrel_url_in(
 
 /// `Package.getBarrelUrl self`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Package.0.Lake.Package.getBarrelUrl", world, boxed, red_arg(x0, x5 borrowed, x6, void), red_arg_boxed)]
 pub fn package_get_barrel_url(
     p: Obj,
     fetch: &Obj,
@@ -580,6 +613,13 @@ fn release_url_in(
 
 /// `Package.getReleaseUrl self`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Package.0.Lake.Package.getReleaseUrl",
+    world,
+    boxed,
+    red_arg(x0, x6, void),
+    red_arg_boxed
+)]
 pub fn package_get_release_url(
     p: Obj,
     fetch: &Obj,
@@ -684,6 +724,11 @@ pub fn from_archive(pkg: &Obj) -> bool {
 /// `Package.fetchBuildArchive self url archiveFile headers`: the port's own
 /// (`fetch_build_archive_in`), which strips and marks the archive it unpacked (spec 031 FR18).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Package.0.Lake.Package.fetchBuildArchive",
+    world,
+    boxed
+)]
 pub fn package_fetch_build_archive(
     p: Obj,
     url: LString,
@@ -728,6 +773,7 @@ fn after_cache_continuation(build: Obj) -> Obj {
 /// `Lake.Package.afterBuildCacheAsync self build`: the build directly for the root package,
 /// else bound after the package's build cache is fetched (`maybeFetchBuildCache`).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Package.afterBuildCacheAsync", erased = [0], world, boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8, void), red_arg_boxed)]
 pub fn package_after_build_cache_async(
     p: Obj,
     build: Obj,
@@ -773,6 +819,7 @@ pub fn package_after_build_cache_async(
 /// `Lake.Package.afterBuildCacheSync self build`: the build as a `Job.async` for the root
 /// package, else mapped after the package's build cache is fetched.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Package.afterBuildCacheSync", erased = [0], world, boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8, void), red_arg_boxed)]
 pub fn package_after_build_cache_sync(
     p: Obj,
     build: Obj,
@@ -831,7 +878,7 @@ pub fn package_after_build_cache_sync(
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, nat, obj};
-    lean_obj::lean_const! { pub c_l_lake_ordhashset_empty_at_00_private_lake_build_package_0_lake_package_reccomputetransdeps_spec_2 "Lake.OrdHashSet.empty._at_._private.Lake.Build.Package.0.Lake.Package.recComputeTransDeps.spec_2" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.OrdHashSet.empty._at_._private.Lake.Build.Package.0.Lake.Package.recComputeTransDeps.spec_2")] pub c_l_lake_ordhashset_empty_at_00_private_lake_build_package_0_lake_package_reccomputetransdeps_spec_2 "Lake.OrdHashSet.empty._at_._private.Lake.Build.Package.0.Lake.Package.recComputeTransDeps.spec_2" = {
         let _x_1 = nat(0);
         let v357_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
         let v354_x_1 = boxed(0);

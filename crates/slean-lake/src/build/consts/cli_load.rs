@@ -45,6 +45,7 @@ pub fn check_inst_to_json_config() -> Obj {
 }
 
 /// `Lake.CliError.instToString`: `⟨CliError.toString⟩`.
+#[lean_obj::lean_export("Lake.CliError.instToString")]
 pub fn cli_error_inst_to_string() -> Obj {
     cli_error_to_string().into_obj()
 }
@@ -70,31 +71,37 @@ pub fn inst_repr_init_template() -> Obj {
 }
 
 /// `Lake.configModuleName`: `` `lakefile ``.
+#[lean_obj::lean_export("Lake.configModuleName")]
 pub fn config_module_name() -> Obj {
     Name::str(Name::anonymous(), LString::new("lakefile")).into_obj()
 }
 
 /// `Lake.Manifest.instFromJson`: `⟨Manifest.fromJson?⟩`.
+#[lean_obj::lean_export("Lake.Manifest.instFromJson")]
 pub fn manifest_inst_from_json() -> Obj {
     manifest_from_json().into_obj()
 }
 
 /// `Lake.Manifest.instToJson`: `⟨Manifest.toJson⟩`.
+#[lean_obj::lean_export("Lake.Manifest.instToJson")]
 pub fn manifest_inst_to_json() -> Obj {
     manifest_to_json().into_obj()
 }
 
 /// `Lake.PackageEntry.instFromJson`: `⟨PackageEntry.fromJson?⟩`.
+#[lean_obj::lean_export("Lake.PackageEntry.instFromJson")]
 pub fn package_entry_inst_from_json() -> Obj {
     package_entry_from_json().into_obj()
 }
 
 /// `Lake.PackageEntry.instToJson`: `⟨PackageEntry.toJson⟩`.
+#[lean_obj::lean_export("Lake.PackageEntry.instToJson")]
 pub fn package_entry_inst_to_json() -> Obj {
     package_entry_to_json().into_obj()
 }
 
 /// `Lake.Manifest.version`: `{major := 1, minor := 3}` (patch 0, no special description).
+#[lean_obj::lean_export("Lake.Manifest.version")]
 pub fn manifest_version() -> Obj {
     let core = Obj::new_ctor(
         0,
@@ -189,6 +196,7 @@ pub fn inst_inhabited_materialized_dep() -> Obj {
 
 /// `importConfigFileCore.lakeExts`: Lake's persistent extensions (its attributes), the docstring
 /// extension and the IR's declaration map, in the source's order.
+#[lean_obj::lean_export("_private.Lake.Load.Lean.Elab.0.Lake.importConfigFileCore.lakeExts")]
 pub fn import_config_file_core_lake_exts() -> Obj {
     let name = |cs: &[&str]| {
         cs.iter()

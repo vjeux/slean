@@ -22,6 +22,7 @@ fn path_string(hash: u64, ext: &str) -> String {
 }
 
 /// `Lake.artifactPath contentHash ext`: the hash's hex, then `.ext` unless `ext` is empty.
+#[lean_obj::lean_export("Lake.artifactPath", boxed)]
 pub fn artifact_path(hash: u64, ext: &LString) -> FilePath {
     FilePath::mk(LString::new(&path_string(hash, ext.as_str())))
 }
@@ -36,17 +37,20 @@ fn descr_fields(d: &Obj) -> (u64, &LString) {
 }
 
 /// `Lake.artifactWithExt contentHash ext`.
+#[lean_obj::lean_export("Lake.artifactWithExt", boxed)]
 pub fn artifact_with_ext(hash: u64, ext: LString) -> Obj {
     descr(hash, ext)
 }
 
 /// `Lake.ArtifactDescr.relPath`.
+#[lean_obj::lean_export("Lake.ArtifactDescr.relPath", boxed)]
 pub fn rel_path(d: &Obj) -> FilePath {
     let (hash, ext) = descr_fields(d);
     FilePath::mk(LString::new(&path_string(hash, ext.as_str())))
 }
 
 /// `Lake.ArtifactDescr.ofFilePath?`: `hash` or `hash.ext`, the hash being 16 hex digits.
+#[lean_obj::lean_export("Lake.ArtifactDescr.ofFilePath?", boxed)]
 pub fn of_file_path_q(path: &FilePath) -> Except<LString, Obj> {
     let s = path.to_string().as_str();
     let (hash, ext) = match s.find('.') {
@@ -72,12 +76,14 @@ fn artifact(fields: [Obj; 4]) -> Obj {
 }
 
 /// `Lake.Artifact.withName name self`.
+#[lean_obj::lean_export("Lake.Artifact.withName")]
 pub fn with_name(name: LString, a: Obj) -> Obj {
     let [d, p, _, m] = artifact_fields(&a).map(Obj::clone);
     artifact([d, p, name.into_obj(), m])
 }
 
 /// `Lake.Artifact.useLocalFile path self`: the path, named by its string.
+#[lean_obj::lean_export("Lake.Artifact.useLocalFile")]
 pub fn use_local_file(path: FilePath, a: Obj) -> Obj {
     let [d, _, _, m] = artifact_fields(&a).map(Obj::clone);
     let name = path.to_string().clone();
@@ -85,6 +91,7 @@ pub fn use_local_file(path: FilePath, a: Obj) -> Obj {
 }
 
 /// `Lake.Artifact.trace`: the name as caption, the content hash and the modification time.
+#[lean_obj::lean_export("Lake.Artifact.trace", boxed)]
 pub fn artifact_trace(a: &Obj) -> Obj {
     let [d, _, name, mtime] = artifact_fields(a);
     let (hash, _) = descr_fields(d);
@@ -97,6 +104,7 @@ pub fn artifact_trace(a: &Obj) -> Obj {
 }
 
 /// `Lake.ArtifactDescr.fromJson?`: a string naming the artifact (`ofFilePath?`).
+#[lean_obj::lean_export("Lake.ArtifactDescr.fromJson?")]
 pub fn artifact_descr_from_json_q(
     j: lean_types::lean::data::json::basic::Json,
 ) -> Except<LString, Obj> {
@@ -133,16 +141,19 @@ lean_obj::import! {
 }
 
 /// `Lake.ArtifactDescr.instFromJson`: `⟨ArtifactDescr.fromJson?⟩`.
+#[lean_obj::lean_export("Lake.ArtifactDescr.instFromJson")]
 pub fn artifact_descr_inst_from_json() -> Obj {
     from_json_pap().into_obj()
 }
 
 /// `Lake.ArtifactDescr.instToJson`: `⟨(toJson ·.relPath)⟩`.
+#[lean_obj::lean_export("Lake.ArtifactDescr.instToJson")]
 pub fn artifact_descr_inst_to_json() -> Obj {
     to_json_pap().into_obj()
 }
 
 /// `Lake.ArtifactDescr.instToString`: `⟨(·.relPath.toString)⟩`.
+#[lean_obj::lean_export("Lake.ArtifactDescr.instToString")]
 pub fn artifact_descr_inst_to_string() -> Obj {
     to_string_pap().into_obj()
 }
@@ -187,11 +198,13 @@ pub fn inst_inhabited_artifact() -> Obj {
 // ----- The instances' lambdas (the closures' code, exported for the instance paps).
 
 /// `Lake.ArtifactDescr.instToJson._lam_0`: `toJson d.relPath` (the path's string).
+#[lean_obj::lean_export("Lake.ArtifactDescr.instToJson._lam_0", boxed)]
 pub fn artifact_descr_inst_to_json_lam_0(d: &Obj) -> Obj {
     Obj::new_ctor(3, [rel_path(d).to_string().clone().into_obj()], 0).finish()
 }
 
 /// `Lake.ArtifactDescr.instToString._lam_0`: `d.relPath.toString`.
+#[lean_obj::lean_export("Lake.ArtifactDescr.instToString._lam_0", boxed)]
 pub fn artifact_descr_inst_to_string_lam_0(d: &Obj) -> Obj {
     rel_path(d).to_string().clone().into_obj()
 }

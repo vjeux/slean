@@ -34,22 +34,26 @@ fn eresult(tag: u8, a: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.instMonadLiftFetchMJobM`: `⟨JobM.runFetchM⟩`.
+#[lean_obj::lean_export("Lake.instMonadLiftFetchMJobM")]
 pub fn inst_monad_lift_fetch_m_job_m() -> Obj {
     job_m_run_fetch_m_pap().into_obj()
 }
 
 /// `Lake.instMonadLiftJobMFetchM`: `⟨FetchM.runJobM⟩`.
+#[lean_obj::lean_export("Lake.instMonadLiftJobMFetchM")]
 pub fn inst_monad_lift_job_m_fetch_m() -> Obj {
     fetch_m_run_job_m_pap().into_obj()
 }
 
 /// `Lake.instMonadLiftSpawnMJobM`: `⟨JobM.runSpawnM⟩`.
+#[lean_obj::lean_export("Lake.instMonadLiftSpawnMJobM")]
 pub fn inst_monad_lift_spawn_m_job_m() -> Obj {
     job_m_run_spawn_m_pap().into_obj()
 }
 
 /// `Lake.instMonadLiftLogIOJobM` (`⟨ELogT.takeAndRun⟩`): the `LogIO` action run on the job's log,
 /// its result and log put back into the job state.
+#[lean_obj::lean_export("Lake.instMonadLiftLogIOJobM")]
 pub fn inst_monad_lift_log_io_job_m() -> Obj {
     lift_log_io_lam_0_pap().into_obj()
 }
@@ -68,17 +72,20 @@ static STATE_OF_LOG: LeanLazy<Obj> = LeanLazy::new(|| {
 });
 
 /// `Lake.instMonadStateOfLogJobM`: the job state's log.
+#[lean_obj::lean_export("Lake.instMonadStateOfLogJobM")]
 pub fn inst_monad_state_of_log_job_m() -> Obj {
     STATE_OF_LOG.get().clone()
 }
 
 /// `Lake.instMonadLogJobM` (`.ofMonadState`): `pushLogEntry` over the log state.
+#[lean_obj::lean_export("Lake.instMonadLogJobM")]
 pub fn inst_monad_log_job_m() -> Obj {
     push_log_entry_pap(Obj::boxed(0), STATE_OF_LOG.get().clone()).into_obj()
 }
 
 /// `Lake.instMonadErrorJobM` (`ELog.monadError`): `throw msg` logs `msg` as an error and fails
 /// at the entry's position in the log.
+#[lean_obj::lean_export("Lake.instMonadErrorJobM")]
 pub fn inst_monad_error_job_m() -> Obj {
     error_lam_0_pap().into_obj()
 }
@@ -88,6 +95,7 @@ pub fn inst_monad_error_job_m() -> Obj {
 /// `Lake.instMonadLiftLogIOJobM._lam_0` (`ELogT.takeAndRun`): the `LogIO` action run on the
 /// job's log, its result and log put back into the job state.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.instMonadLiftLogIOJobM._lam_0", erased = [0], world, boxed)]
 pub fn lift_log_io_lam_0(
     x: Obj,
     _fetch: &Obj,
@@ -107,6 +115,7 @@ pub fn lift_log_io_lam_0(
 }
 
 /// `Lake.instMonadStateOfLogJobM._lam_0`: `get := (·.log) <$> get`.
+#[lean_obj::lean_export("Lake.instMonadStateOfLogJobM._lam_0", world, boxed)]
 pub fn state_of_log_get_lam_0(
     _fetch: &Obj,
     _pkg: &Obj,
@@ -120,6 +129,7 @@ pub fn state_of_log_get_lam_0(
 
 /// `Lake.instMonadStateOfLogJobM._lam_1`: `set log := modify fun s => {s with log}`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.instMonadStateOfLogJobM._lam_1", world, boxed)]
 pub fn state_of_log_set_lam_1(
     log: Obj,
     _fetch: &Obj,
@@ -135,6 +145,7 @@ pub fn state_of_log_set_lam_1(
 /// `Lake.instMonadStateOfLogJobM._lam_2`: `modifyGet f := modifyGet fun s => let (a, log) := f
 /// s.log; (a, {s with log})`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.instMonadStateOfLogJobM._lam_2", erased = [0], world, boxed)]
 pub fn state_of_log_modify_get_lam_2(
     f: Obj,
     _fetch: &Obj,
@@ -152,6 +163,7 @@ pub fn state_of_log_modify_get_lam_2(
 /// `Lake.instMonadErrorJobM._lam_0` (`ELog.monadError`): `throw msg` logs `msg` as an error and
 /// fails at the entry's position in the log.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.instMonadErrorJobM._lam_0", erased = [0], world, boxed)]
 pub fn error_lam_0(
     msg: Obj,
     _fetch: &Obj,
@@ -206,6 +218,7 @@ lean_obj::import! {
 
 /// `Lake.instAlternativeJobM._lam_0` (`ELog.failure`): fail at the end of the job's log.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.instAlternativeJobM._lam_0", erased = [0], world, boxed)]
 pub fn alternative_failure_lam_0(
     _fetch: &Obj,
     _pkg: &Obj,
@@ -222,6 +235,7 @@ pub fn alternative_failure_lam_0(
 /// `Lake.instAlternativeJobM._lam_1` (`ELog.orElse x y`): `x`, or on failure its log dropped from
 /// the failure's position and `y ()`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.instAlternativeJobM._lam_1", erased = [0], world, boxed)]
 pub fn alternative_or_else_lam_1(
     x: Obj,
     y: Obj,
@@ -273,6 +287,7 @@ fn job_m_monad() -> Obj {
 
 /// `Lake.instAlternativeJobM` (`ELog.alternative`): JobM's applicative, `ELog.failure` and
 /// `ELog.orElse`.
+#[lean_obj::lean_export("Lake.instAlternativeJobM")]
 pub fn inst_alternative_job_m() -> Obj {
     let app = job_m_monad().ctor().expect("a Monad").field(0).clone();
     let (failure, or_else) = (
@@ -283,6 +298,7 @@ pub fn inst_alternative_job_m() -> Obj {
 }
 
 /// `Lake.instMonadStateOfJobStateJobM`: `EStateT`'s state lifted through each layer.
+#[lean_obj::lean_export("Lake.instMonadStateOfJobStateJobM")]
 pub fn inst_monad_state_of_job_state_job_m() -> Obj {
     let b = || Obj::boxed(0);
     let reader = || reader_t_lift_pap().into_obj();
@@ -329,6 +345,7 @@ lean_obj::import! {
 }
 
 /// `Lake.instMonadWorkspaceJobM`.
+#[lean_obj::lean_export("Lake.instMonadWorkspaceJobM")]
 pub fn inst_monad_workspace_job_m() -> Obj {
     let b = || Obj::boxed(0);
     let base = INST_MONAD_BASE_IO.get().clone();

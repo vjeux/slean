@@ -22,6 +22,7 @@ type Message = BaseMessage<MessageData>;
 
 /// `Lake.mkParserErrorMessage ictx s e`: the parser error at the state's position, its full
 /// range kept.
+#[lean_obj::lean_export("Lake.mkParserErrorMessage", boxed)]
 pub fn mk_parser_error_message(ictx: InputContext, s: &ParserState, e: ParserError) -> Message {
     let pos = slean_lean::data::data::position::to_position(ictx.file_map().clone(), s.pos());
     let text = slean_lean::parser::safe::entries::error_to_string(e);
@@ -39,6 +40,7 @@ pub fn mk_parser_error_message(ictx: InputContext, s: &ParserState, e: ParserErr
 
 /// `Lake.mkExceptionMessage ictx e`: the exception's message at its reference's range (the
 /// start of the input without a position).
+#[lean_obj::lean_export("Lake.mkExceptionMessage")]
 pub fn mk_exception_message(ictx: InputContext, e: Exception) -> Message {
     let r = slean_lean::env::exception::get_ref(&e);
     let fmap = ictx.file_map();
@@ -63,6 +65,7 @@ pub fn mk_exception_message(ictx: InputContext, e: Exception) -> Message {
 }
 
 /// `Lake.mkMessageNoPos ictx data severity`: the message at the start of the input.
+#[lean_obj::lean_export("Lake.mkMessageNoPos", boxed, repr(x2 = u8))]
 pub fn mk_message_no_pos(
     ictx: InputContext,
     data: MessageData,
@@ -85,6 +88,7 @@ pub fn mk_message_no_pos(
 /// `Lake.mkMessageStringCore severity fileName caption body pos endPos? infoWithPos`: the body
 /// under its caption, after `file:line:col: <severity>: ` (information only with
 /// `infoWithPos`), ending in a newline.
+#[lean_obj::lean_export("Lake.mkMessageStringCore", boxed, repr(x0 = u8))]
 pub fn mk_message_string_core(
     severity: MessageSeverity,
     file_name: LString,
@@ -122,6 +126,7 @@ pub fn mk_message_string_core(
 
 /// `Lake.mkMessageString msg includeEndPos infoWithPos`: the printed message, its data rendered
 /// (with its end position only when `includeEndPos`).
+#[lean_obj::lean_export("Lake.mkMessageString", world, boxed)]
 pub fn mk_message_string(msg: Message, include_end_pos: bool, info_with_pos: bool) -> LString {
     let end_pos = if include_end_pos {
         msg.end_pos().clone()
@@ -142,6 +147,7 @@ pub fn mk_message_string(msg: Message, include_end_pos: bool, info_with_pos: boo
 
 /// `Lake.mkMessageLogString log`: the log's messages printed one after the other (information
 /// with its position).
+#[lean_obj::lean_export("Lake.mkMessageLogString", world, boxed)]
 pub fn mk_message_log_string(log: &MessageLog) -> LString {
     use lean_types::containers::ListApi;
     let mut out = String::new();

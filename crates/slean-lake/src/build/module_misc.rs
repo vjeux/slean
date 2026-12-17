@@ -34,6 +34,7 @@ fn exists(p: &FilePath) -> bool {
 
 /// `Lake.Module.checkArtifactsExist self isModule skipIR`: whether every artifact the build
 /// produces is on disk (the IR and C ones only unless `skipIR`).
+#[lean_obj::lean_export("Lake.Module.checkArtifactsExist", world, boxed)]
 pub fn check_artifacts_exist(m: Obj, is_module: bool, skip_ir: bool) -> bool {
     // spec 038 FR2: a module held natively has its parts in its `.slean` (or a store).
     if crate::build::native_slean::held(&m).is_some() {
@@ -87,6 +88,7 @@ fn regions_validate(m: &Obj, is_module: bool, skip_ir: bool) -> bool {
 }
 
 /// `Lake.Module.checkExists self isModule skipIR`: its `.ltar`, else every artifact.
+#[lean_obj::lean_export("Lake.Module.checkExists", world, boxed)]
 pub fn check_exists(m: Obj, is_module: bool, skip_ir: bool) -> bool {
     exists(&md::module_ltar_file(m.clone())) || check_artifacts_exist(m, is_module, skip_ir)
 }
@@ -143,6 +145,7 @@ fn artifacts_m_time(m: &Obj, is_module: bool, skip_ir: bool) -> Result<SystemTim
 
 /// `Lake.Module.getMTime self isModule skipIR`: the latest of the artifacts' times, else the
 /// `.ltar`'s (the first error stands when there is no `.ltar` either).
+#[lean_obj::lean_export("Lake.Module.getMTime", io, boxed)]
 pub fn get_m_time(m: Obj, is_module: bool, skip_ir: bool) -> Result<SystemTime, IoError> {
     match artifacts_m_time(&m, is_module, skip_ir) {
         Ok(t) => Ok(t),
@@ -170,6 +173,7 @@ fn remove_all(files: &[FilePath]) -> Result<(), IoError> {
 }
 
 /// `Lake.Module.clearIROutputArtifacts`: the `.ltar`, `.ir.sig`, `.ir` and `.c` removed.
+#[lean_obj::lean_export("Lake.Module.clearIROutputArtifacts", io, boxed)]
 pub fn clear_ir_output_artifacts(m: Obj) -> Result<(), IoError> {
     let files = [
         md::module_ltar_file(m.clone()),
@@ -202,6 +206,7 @@ fn all_outputs(m: &Obj) -> Vec<FilePath> {
 }
 
 /// `Lake.Module.clearOutputHashes`: every output's `.hash` file removed.
+#[lean_obj::lean_export("Lake.Module.clearOutputHashes", io, boxed)]
 pub fn clear_output_hashes(m: Obj) -> Result<(), IoError> {
     wrap(
         clear_hashes(all_outputs(&m)),
@@ -210,6 +215,7 @@ pub fn clear_output_hashes(m: Obj) -> Result<(), IoError> {
 }
 
 /// `Lake.Module.clearIROutputHashes`: the IR outputs' `.hash` files removed.
+#[lean_obj::lean_export("Lake.Module.clearIROutputHashes", io, boxed)]
 pub fn clear_ir_output_hashes(m: Obj) -> Result<(), IoError> {
     let files = vec![
         md::module_ltar_file(m.clone()),
@@ -221,6 +227,7 @@ pub fn clear_ir_output_hashes(m: Obj) -> Result<(), IoError> {
 }
 
 /// `Lake.Module.cacheOutputHashes`: a `.hash` file for every output that exists.
+#[lean_obj::lean_export("Lake.Module.cacheOutputHashes", io, boxed)]
 pub fn cache_output_hashes(m: Obj) -> Result<(), IoError> {
     let r = (|| {
         for f in all_outputs(&m) {
@@ -256,6 +263,7 @@ fn opt_with_mtime(art: &Obj, t: &SystemTime) -> Obj {
 
 /// `_private.Lake.Build.Module.0.Lake.ModuleOutputArtifacts.setMTime self mtime`: every artifact
 /// but the `.ltar` at that time.
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.ModuleOutputArtifacts.setMTime")]
 pub fn set_m_time(arts: Obj, t: SystemTime) -> Obj {
     let c = arts.ctor().expect("a ModuleOutputArtifacts");
     let fields = [
@@ -274,6 +282,7 @@ pub fn set_m_time(arts: Obj, t: SystemTime) -> Obj {
 
 /// `_private.Lake.Build.Module.0.Lake.Module.mkArtifacts mod srcFile isModule`: the paths Lean
 /// writes the module's artifacts to.
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.Module.mkArtifacts", boxed)]
 pub fn mk_artifacts(m: Obj, src: FilePath, is_module: bool) -> Obj {
     let some = |p: FilePath| LOption::some(p).into_obj();
     let when = |b: bool, p: FilePath| {
@@ -299,6 +308,7 @@ pub fn mk_artifacts(m: Obj, src: FilePath, is_module: bool) -> Obj {
 
 /// `_private.Lake.Build.Module.0.Lake.ModuleImportInfo.nil modName`: no direct artifacts and
 /// empty traces captioned after the module.
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.ModuleImportInfo.nil")]
 pub fn import_info_nil(n: Name) -> Obj {
     let name = name_to_string(n, 1);
     let name = name.as_str();
@@ -318,6 +328,7 @@ pub fn import_info_nil(n: Name) -> Obj {
 
 /// `_private.Lake.Build.Module.0.Lake.Package.discriminant self`: the pretty name, with
 /// `@<version>` unless the version is `0.0.0`.
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.Package.discriminant")]
 pub fn discriminant(pkg: Obj) -> LString {
     let pretty = crate::config::package::pretty_name(pkg.clone());
     let version = field(field(&pkg, 6), 16);
@@ -348,6 +359,10 @@ fn trace_hash(t: &Obj) -> u64 {
 /// `metaArtsTrace` (1), `irSigArtsTrace`, `allArts`, `allArtsTrace` (4), `metaTransTrace` (5),
 /// `allTransTrace` (6), `legacyTransTrace` (7) and `irSigTransTrace`; an `Import` holds its module,
 /// then the bytes `importAll`, `isExported` and `isMeta`.
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.ModuleMetaExportInfo.disambiguationHash",
+    boxed
+)]
 pub fn disambiguation_hash(
     info: &Obj,
     non_module: bool,
@@ -374,6 +389,7 @@ pub fn disambiguation_hash(
 /// `import all`; never demoting an `import all`) and its traces mixed into the importer's. A
 /// `ModuleImportInfo` holds `directArts`, `trace`, `transTrace`, `metaTransTrace`,
 /// `allTransTrace`, `legacyTransTrace`, `irSigTrace` and `irSigTransTrace`.
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.ModuleImportInfo.addImport", boxed)]
 pub fn add_import(
     info: Obj,
     non_module: bool,
@@ -449,6 +465,7 @@ pub fn add_import(
 /// own `.slean`, which a native build writes in place of its `.olean` files (spec 038 FR2): a
 /// rebuild that fails leaves none, as Lake's leaves no `.olean` (tests/pkg/ver_clash kept phase 1's
 /// `.slean` of a module whose phase-2 rebuild failed).
+#[lean_obj::lean_export("Lake.Module.clearOutputArtifacts", io, boxed)]
 pub fn clear_output_artifacts(m: Obj) -> Result<(), IoError> {
     let mut files = all_outputs(&m);
     files.push(crate::build::native_slean::output_file(&md::olean_file(

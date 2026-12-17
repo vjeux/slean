@@ -12,6 +12,7 @@ use lean_types::init::prelude::MonadLift;
 /// `Lake.instMonadErrorOfMonadLift`: `error msg := liftM (m := m) (error msg)`. `MonadLift` and
 /// `MonadError` have one method each, so the instances are those methods' closures; the result
 /// takes the erased type and the message.
+#[lean_obj::lean_export("Lake.instMonadErrorOfMonadLift", erased = [0, 1])]
 pub fn inst_monad_error_of_monad_lift(lift: MonadLift<Obj>, error: Obj) -> Obj {
     let lift = lean_obj::Shared::new(lift.into_obj());
     let error = lean_obj::Shared::new(error);
@@ -26,6 +27,7 @@ pub fn inst_monad_error_of_monad_lift(lift: MonadLift<Obj>, error: Obj) -> Obj {
 
 /// `Lake.instMonadErrorOfMonadLift._redArg`: [`inst_monad_error_of_monad_lift`] on untyped
 /// objects.
+#[lean_obj::lean_export("Lake.instMonadErrorOfMonadLift._redArg")]
 pub fn inst_monad_error_of_monad_lift_red_arg(lift: Obj, error: Obj) -> Obj {
     inst_monad_error_of_monad_lift(MonadLift::from_obj(lift), error)
 }
@@ -39,16 +41,19 @@ lean_obj::import! {
 }
 
 /// `Lake.instMonadErrorEIOString`: `⟨throw⟩`.
+#[lean_obj::lean_export("Lake.instMonadErrorEIOString")]
 pub fn inst_monad_error_eio_string() -> Obj {
     eio_string_pap().into_obj()
 }
 
 /// `Lake.instMonadErrorExceptString`: `⟨throw⟩`.
+#[lean_obj::lean_export("Lake.instMonadErrorExceptString")]
 pub fn inst_monad_error_except_string() -> Obj {
     except_string_pap().into_obj()
 }
 
 /// `Lake.instMonadErrorIO`: `⟨(throw <| IO.userError ·)⟩`.
+#[lean_obj::lean_export("Lake.instMonadErrorIO")]
 pub fn inst_monad_error_io() -> Obj {
     io_pap().into_obj()
 }
@@ -56,16 +61,19 @@ pub fn inst_monad_error_io() -> Obj {
 // ----- The instances' lambdas (the closures' code, exported for the instance paps).
 
 /// `Lake.instMonadErrorEIOString._lam_0`: `throw msg` in `EIO String`.
+#[lean_obj::lean_export("Lake.instMonadErrorEIOString._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_error_eio_string_lam_0(msg: Obj) -> Obj {
     Obj::new_ctor(1, [msg], 0).finish()
 }
 
 /// `Lake.instMonadErrorExceptString._lam_0`: `throw msg` in `Except String`.
+#[lean_obj::lean_export("Lake.instMonadErrorExceptString._lam_0", erased = [0])]
 pub fn inst_monad_error_except_string_lam_0(msg: Obj) -> Obj {
     Obj::new_ctor(0, [msg], 0).finish()
 }
 
 /// `Lake.instMonadErrorIO._lam_0`: `throw <| IO.userError msg`.
+#[lean_obj::lean_export("Lake.instMonadErrorIO._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_error_io_lam_0(msg: Obj) -> Obj {
     let e =
         slean_init::system::init::system::io_error::user_error(lean_obj::LString::from_obj(msg));
@@ -97,6 +105,7 @@ fn run_base(monad: &Obj, lift: &Obj, act: Obj, k: Obj) -> Obj {
 }
 
 /// `Lake.MonadError.runEIO x`: `x`'s value, or `error (toString e)`.
+#[lean_obj::lean_export("Lake.MonadError.runEIO", erased = [0, 1, 2], red_arg(x3, x4, x5, x6, x7))]
 pub fn run_eio(
     monad: lean_types::init::prelude::Monad<Obj>,
     error: Obj,
@@ -111,6 +120,7 @@ pub fn run_eio(
 }
 
 /// Its continuation.
+#[lean_obj::lean_export("Lake.MonadError.runEIO._redArg._lam_0")]
 pub fn run_eio_lam_0(to_string: Obj, error: Obj, pure: Obj, r: Obj) -> Obj {
     let c = r.ctor().expect("an Except");
     if c.tag() == 0 {
@@ -122,6 +132,7 @@ pub fn run_eio_lam_0(to_string: Obj, error: Obj, pure: Obj, r: Obj) -> Obj {
 }
 
 /// `Lake.MonadError.runIO x`: `x`'s value, or `error e.toString`.
+#[lean_obj::lean_export("Lake.MonadError.runIO", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn run_io(
     monad: lean_types::init::prelude::Monad<Obj>,
     error: Obj,
@@ -135,6 +146,7 @@ pub fn run_io(
 }
 
 /// Its continuation.
+#[lean_obj::lean_export("Lake.MonadError.runIO._redArg._lam_0")]
 pub fn run_io_lam_0(error: Obj, pure: Obj, r: Obj) -> Obj {
     let c = r.ctor().expect("an Except");
     if c.tag() == 0 {

@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lake_inst_repr_backend_closure() -> lean_obj::closure::Closure = "l_Lake_instReprBackend_repr___boxed" / 2;
 }
 /// `Lake.instReprBackend`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instReprBackend")]
 pub fn lake_inst_repr_backend() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::config::lean_config::Backend>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::config::lean_config::Backend>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::config::lean_config::Backend>>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_backend_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lake_inst_ord_build_type_closure() -> lean_obj::closure::Closure = "l_Lake_instOrdBuildType_ord___boxed" / 2;
 }
 /// `Lake.instOrdBuildType`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instOrdBuildType")]
 pub fn lake_inst_ord_build_type() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lake::config::lean_config::BuildType>> {
     <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lake::config::lean_config::BuildType>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lake::config::lean_config::BuildType>>>::mk(
         lean_obj::Value::into_obj(lake_inst_ord_build_type_closure()))
@@ -31,11 +33,13 @@ lean_obj::import! {
     pap fn lake_inst_repr_build_type_closure() -> lean_obj::closure::Closure = "l_Lake_instReprBuildType_repr___boxed" / 2;
 }
 /// `Lake.instReprBuildType`: the closure over its one method.
+#[lean_obj::lean_export("Lake.instReprBuildType")]
 pub fn lake_inst_repr_build_type() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::config::lean_config::BuildType>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::config::lean_config::BuildType>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::config::lean_config::BuildType>>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_build_type_closure()))
 }
 /// `Lake.Backend.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.Backend.ofNat", boxed, types(x0 = "&lean_obj::Nat"))]
 pub fn lake_backend_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
@@ -49,6 +53,7 @@ pub fn lake_backend_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
         "a constructor the case lists") }
 }
 /// `Lake.BuildType.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.BuildType.ofNat", boxed, types(x0 = "&lean_obj::Nat"))]
 pub fn lake_build_type_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(1);
@@ -65,6 +70,7 @@ pub fn lake_build_type_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lake.instDecidableEqBackend`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instDecidableEqBackend", boxed, types(x0 = "u8", x1 = "u8"))]
 pub fn lake_inst_decidable_eq_backend<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(x_1: A1,
         x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
@@ -82,6 +88,7 @@ pub fn lake_inst_decidable_eq_backend<A1: lean_types::BoxedScalar, A2: lean_type
     (x_7) != 0
 }
 /// `Lake.instDecidableEqBuildType`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instDecidableEqBuildType", boxed, types(x0 = "u8", x1 = "u8"))]
 pub fn lake_inst_decidable_eq_build_type<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(x_1: A1,
         x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
@@ -99,16 +106,23 @@ pub fn lake_inst_decidable_eq_build_type<A1: lean_types::BoxedScalar, A2: lean_t
     (x_7) != 0
 }
 /// `Lake.instReprLeanConfig`, from its IR.
+#[lean_obj::lean_export("Lake.instReprLeanConfig")]
 pub fn lake_inst_repr_lean_config() -> lean_obj::Obj {
     K_L_LAKE_INSTREPRLEANCONFIG.get().clone()
 }
 /// `Lake.instReprLeanConfig.repr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instReprLeanConfig.repr",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Nat")
+)]
 pub fn lake_inst_repr_lean_config_repr<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1, _x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_3: lean_obj::Obj = call_l_lake_instreprleanconfig_repr_redarg(x_1.clone());
     x_3
 }
 /// `Lake.instReprLeanConfig.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instReprLeanConfig.repr._redArg", types(x0 = "lean_obj::Obj"))]
 pub fn lake_inst_repr_lean_config_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: u8 = { let c = x_1.ctor().expect("a constructor"); c.u8(8 * (13 - c.num_objs()) + 0) };
@@ -477,6 +491,10 @@ pub fn lake_inst_repr_lean_config_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> 
     x_198
 }
 /// `Array.repr._at_.Lake.instReprLeanConfig.repr.spec_1`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.repr._at_.Lake.instReprLeanConfig.repr.spec_1",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn array_repr_at_lake_inst_repr_lean_config_repr_spec_1<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
@@ -503,6 +521,10 @@ pub fn array_repr_at_lake_inst_repr_lean_config_repr_spec_1<A1: lean_obj::Value>
         x_15 } _ => unreachable!("a constructor the case lists") }
 }
 /// `Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_0.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_0.spec_0",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn std_format_join_sep_at_array_repr_at_lake_inst_repr_lean_config_repr_spec_0_spec_0<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -595,6 +617,10 @@ pub fn std_format_join_sep_at_array_repr_at_lake_inst_repr_lean_config_repr_spec
         x_2.clone(), x_8.clone(), x_4.clone()); x_9 } } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_2.spec_4`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_2.spec_4",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn std_format_join_sep_at_array_repr_at_lake_inst_repr_lean_config_repr_spec_2_spec_4<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -667,6 +693,10 @@ pub fn std_format_join_sep_at_array_repr_at_lake_inst_repr_lean_config_repr_spec
         x_9 } } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_3.spec_6`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_3.spec_6",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn std_format_join_sep_at_array_repr_at_lake_inst_repr_lean_config_repr_spec_3_spec_6<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -739,6 +769,10 @@ pub fn std_format_join_sep_at_array_repr_at_lake_inst_repr_lean_config_repr_spec
         x_9 } } } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_2.spec_4.spec_9.spec_13`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_2.spec_4.spec_9.spec_13",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lake_inst_repr_lean_config_repr_spec_2_spec_4_spec_9_spec_13<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -801,6 +835,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lake_ins
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_3.spec_6.spec_12.spec_16`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_3.spec_6.spec_12.spec_16",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lake_inst_repr_lean_config_repr_spec_3_spec_6_spec_12_spec_16<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -863,6 +901,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lake_ins
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_0.spec_0.spec_3`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_0.spec_0.spec_3",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lake_inst_repr_lean_config_repr_spec_0_spec_0_spec_3<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -922,6 +964,10 @@ pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lake_inst_repr_lean_co
         "a constructor the case lists") }
 }
 /// `Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_1.spec_2`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_1.spec_2",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn std_format_join_sep_at_array_repr_at_lake_inst_repr_lean_config_repr_spec_1_spec_2<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -941,6 +987,10 @@ pub fn std_format_join_sep_at_array_repr_at_lake_inst_repr_lean_config_repr_spec
         x_2.clone(), x_8.clone(), x_4.clone()); x_9 } } } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_0.spec_0.spec_3.spec_7`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_0.spec_0.spec_3.spec_7",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lake_inst_repr_lean_config_repr_spec_0_spec_0_spec_3_spec_7<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -1000,6 +1050,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lake_ins
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_1.spec_2.spec_6`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_1.spec_2.spec_6",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lake_inst_repr_lean_config_repr_spec_1_spec_2_spec_6<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -1023,6 +1077,10 @@ pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lake_inst_repr_lean_co
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_1.spec_2.spec_6.spec_10`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanConfig.repr.spec_1.spec_2.spec_6.spec_10",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lake_inst_repr_lean_config_repr_spec_1_spec_2_spec_6_spec_10<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
