@@ -86,7 +86,7 @@ pub(crate) struct SynthMemo {
     /// The nested resolutions' answers ([`SynthHost::nested_cache`]) in the environment `nested_env`
     /// (by address): kept across questions, as Meta's resolution cache keeps them.
     nested: slean_meta_arena::FxHashMap<slean_meta_arena::synth::NestedKey, Option<AbstractResult>>,
-    nested_env: usize,
+    nested_env: Option<Obj>,
 }
 
 impl SynthMemo {
@@ -94,17 +94,17 @@ impl SynthMemo {
     /// address): hidden answers stay while the erased set is the same; `getUnify`'s and
     /// `getInstances`' candidates and nested answers while the environment is (another can make
     /// a constant reducible, which changes the keys).
-    fn refresh(&mut self, erased: &Obj, env: usize) {
+    fn refresh(&mut self, erased: &Obj, env: &Obj) {
         if self.erased.as_ref().map(|e| e.addr()) != Some(erased.addr()) {
             self.hidden.clear();
             self.instances.clear();
             self.erased = Some(erased.clone());
         }
-        if self.nested_env != env {
+        if !self.nested_env.as_ref().is_some_and(|e| e.ptr_eq(env)) {
             self.nested.clear();
             self.unify.clear();
             self.instances.clear();
-            self.nested_env = env;
+            self.nested_env = Some(env.clone());
         }
     }
 }
@@ -506,8 +506,8 @@ static UNKEPT_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::n
 static GETUNIFY_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static OBJ_ALL_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// Setup steps (ns): enter, reset, begin, roots, collect, hints, lctx + mvars, mctx, kept, dropped, exit.
-static STEP_NS: [std::sync::atomic::AtomicU64; 11] =
-    [const { std::sync::atomic::AtomicU64::new(0) }; 11];
+static STEP_NS: [std::sync::atomic::AtomicU64; 12] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 12];
 
 fn with_counts(f: impl FnOnce(&mut Counts)) {
     static HOOKED: std::sync::Once = std::sync::Once::new();
@@ -566,8 +566,8 @@ fn with_counts(f: impl FnOnce(&mut Counts)) {
                     slean_meta_arena::synth::PHASE_NS[13].load(Relaxed) as f64 / 1e6
                 );
                 eprintln!(
-                    "synth-shadow setup steps: enter {:.1}, reset {:.1}, begin {:.1}, roots {:.1}, collect {:.1}, hints {:.1}, lctx+mvars {:.1}, mctx {:.1}, exit {:.1} ms; kept {} dropped {}",
-                    ms(0), ms(1), ms(2), ms(3), ms(4), ms(5), ms(6), ms(7), ms(10),
+                    "synth-shadow setup steps: before {:.1}, enter {:.1}, reset {:.1}, begin {:.1}, roots {:.1}, collect {:.1}, hints {:.1}, lctx+mvars {:.1}, mctx {:.1}, exit {:.1} ms; kept {} dropped {}",
+                    ms(11), ms(0), ms(1), ms(2), ms(3), ms(4), ms(5), ms(6), ms(7), ms(10),
                     STEP_NS[8].load(Relaxed), STEP_NS[9].load(Relaxed)
                 );
                 eprintln!(
@@ -594,6 +594,7 @@ pub(crate) fn shadow(
     want: Want<'_>,
     obj_ns: u64,
 ) -> Option<Native> {
+    let pre_t0 = std::time::Instant::now();
     use lean_types::init::meta_types::NameGeneratorApi as _;
     use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
@@ -684,6 +685,7 @@ pub(crate) fn shadow(
         Skipped,
     }
     OBJ_ALL_NS.fetch_add(obj_ns, std::sync::atomic::Ordering::Relaxed);
+    STEP_NS[11].fetch_add(pre_t0.elapsed().as_nanos() as u64, Relaxed);
     let setup_t0 = std::time::Instant::now();
     // The arena and the decoder's records, shared with the isDefEq shadow on this thread.
     let mut persist = PERSIST
@@ -829,7 +831,7 @@ pub(crate) fn shadow(
                     .filter(|_| kept)
                     .unwrap_or_default();
                 let erased = state(chk).erased.clone();
-                memo.refresh(&erased, chk.ctx.env.as_obj().addr());
+                memo.refresh(&erased, chk.ctx.env.as_obj());
                 let tree = InstTree::new(&globals, memo);
                 {
                     let s = state(chk);
@@ -1343,7 +1345,7 @@ pub(crate) fn synth_pending_outside(
         let mut memo = SYNTH_MEMO
             .with(|x| x.borrow_mut().take())
             .unwrap_or_default();
-        memo.refresh(&erased, env.as_obj().addr());
+        memo.refresh(&erased, env.as_obj());
         let exporting = env.is_exporting();
         chk.ctx.synth = Some(Box::new(SynthState {
             local_insts,

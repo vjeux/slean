@@ -278,6 +278,12 @@ fn report(s: &Stats) {
             .map(|x| x.load(std::sync::atomic::Ordering::Relaxed))
             .collect();
         eprintln!(
+            "{}-shadow collect nodes: with mvars {}, fvars only {}",
+            s.class,
+            COLLECT_NODES[0].load(std::sync::atomic::Ordering::Relaxed),
+            COLLECT_NODES[1].load(std::sync::atomic::Ordering::Relaxed)
+        );
+        eprintln!(
             "{}-shadow setup (this thread, all classes) ms: begin {:.1}, inputs {:.1}, collect {:.1}, hints {:.1}, contexts {:.1}, lend+rest {:.1}, start {:.1}",
             s.class,
             t[0] as f64 / 1e6,
@@ -2858,7 +2864,8 @@ struct GlueSession {
     facts: FxHashMap<NameId, std::rc::Rc<ConstFacts>>,
     sunfold_values: FxHashMap<(NameId, slean_term::LevelsId), ExprId>,
     locals: FxHashMap<NameId, Obj>,
-    env: usize,
+    /// The environment it is for (kept: its address is the session's identity).
+    env: Obj,
 }
 
 impl GlueSession {
@@ -2875,7 +2882,7 @@ impl GlueSession {
             facts: std::mem::take(&mut *chk.ctx.facts.borrow_mut()),
             sunfold_values: std::mem::take(&mut *chk.ctx.sunfold_values.borrow_mut()),
             locals: std::mem::take(&mut *chk.ctx.session_locals.borrow_mut()),
-            env: chk.ctx.env.as_obj().addr(),
+            env: chk.ctx.env.as_obj().clone(),
         }
     }
 
@@ -2909,8 +2916,7 @@ pub(crate) fn continue_session(
     };
     prev.locals
         .extend(slean_kernel_lean::nbe_bridge::take_meta_locals());
-    let env = chk.ctx.env.as_obj().addr();
-    if prev.env != env {
+    if !prev.env.ptr_eq(chk.ctx.env.as_obj()) {
         let same = prev.locals.iter().all(|(&n, o)| {
             let name = chk.ctx.name_obj(&chk.st, n);
             slean_env::environment::find(&chk.ctx.env, &name, false)
@@ -2922,11 +2928,15 @@ pub(crate) fn continue_session(
         prev.kernel.forget_missing();
         prev.unfold.clear();
         prev.classes.clear();
-        prev.env = env;
+        prev.env = chk.ctx.env.as_obj().clone();
     }
     prev.put(chk);
     true
 }
+
+/// LOCAL: nodes collect walked (with a metavariable; with free variables only).
+pub(crate) static COLLECT_NODES: [std::sync::atomic::AtomicU64; 2] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 2];
 
 /// Nanoseconds of the questions' setup by step (all threads): begin, decoding the inputs, collect,
 /// hints, local contexts and declarations, lending and the rest, the starting context.
@@ -3707,7 +3717,7 @@ struct Dec {
     /// the variables it names: its metavariables and universe-metavariable levels, for the local
     /// context object `closure_lctx` (by address; a declaration changes only with it).
     fvar_closures: FxHashMap<usize, std::rc::Rc<FVarClosure>>,
-    closure_lctx: usize,
+    closure_lctx: Option<Obj>,
 }
 
 /// A free variable's declaration's metavariables and universe levels with metavariables, through
@@ -3764,7 +3774,7 @@ impl Dec {
             seen: FxHashSet::default(),
             seen_levels: FxHashSet::default(),
             fvar_closures: FxHashMap::default(),
-            closure_lctx: 0,
+            closure_lctx: None,
         }
     }
 
@@ -3795,6 +3805,8 @@ impl Dec {
             if !(n.has_mvar() || n.has_fvar()) || !self.seen.insert(e) {
                 continue;
             }
+            COLLECT_NODES[if n.has_mvar() { 0 } else { 1 }]
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             match st.expr_view(e) {
                 TExprView::MVar(n) => self.register_mvar(st, e, n, &mut stack)?,
                 TExprView::FVar(FVarId(k)) if k & FOREIGN_FVAR != 0 => {
@@ -3835,10 +3847,13 @@ impl Dec {
     /// What the declaration of the question's free variable `k` reaches ([`FVarClosure`]): kept
     /// while the local context is the same object.
     fn fvar_closure(&mut self, st: &mut Local<'_>, k: usize) -> Option<std::rc::Rc<FVarClosure>> {
-        let lctx = self.lctx.as_obj().addr();
-        if self.closure_lctx != lctx {
+        if !self
+            .closure_lctx
+            .as_ref()
+            .is_some_and(|o| o.ptr_eq(self.lctx.as_obj()))
+        {
             self.fvar_closures.clear();
-            self.closure_lctx = lctx;
+            self.closure_lctx = Some(self.lctx.as_obj().clone());
         }
         if let Some(c) = self.fvar_closures.get(&k) {
             return Some(c.clone());
