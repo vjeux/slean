@@ -12,12 +12,12 @@ use slean_kernel::{Checker, R};
 use slean_term::decl::ConstantInfo;
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
-use crate::{ArenaCtx, Transparency, beta_rev, decline};
+use crate::{ArenaCtx, beta_rev, decline};
 
-/// `inferType e`: at `default` transparency.
+/// `inferType e` (`inferTypeImp` under `withInferTypeConfig`: at least `default` transparency,
+/// `all` staying `all`, with every reduction and structure eta on).
 pub fn infer_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
-    let mut cfg = chk.ctx.config();
-    cfg.transparency = Transparency::Default;
+    let cfg = crate::defeq::infer_type_config(chk.ctx.config());
     C::with_config(chk, cfg, |chk| infer(chk, e))
 }
 
