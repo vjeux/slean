@@ -357,32 +357,6 @@ pub fn port_paths(text: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// A crate's dependencies on workspace crates: the crate directory each `path = "../<dir>"`
-/// names → the identifier the crate uses for it (the dependency key, `-` as `_`).
-pub fn workspace_deps(cargo_toml: &str) -> BTreeMap<String, String> {
-    let mut out = BTreeMap::new();
-    let mut in_deps = false;
-    for line in cargo_toml.lines() {
-        let t = line.trim();
-        if t.starts_with('[') {
-            in_deps = t == "[dependencies]";
-            continue;
-        }
-        if !in_deps || t.starts_with('#') {
-            continue;
-        }
-        let Some((key, rest)) = t.split_once('=') else {
-            continue;
-        };
-        let Some(p) = rest.split("path = \"../").nth(1) else {
-            continue;
-        };
-        let dir: String = p.chars().take_while(|c| *c != '"').collect();
-        out.insert(dir, key.trim().replace('-', "_"));
-    }
-    out
-}
-
 /// Every crate's active ports: Lean declaration → (crate directory, Rust path). A declaration two
 /// crates claim is left out.
 pub fn all_port_paths(root: &Path) -> BTreeMap<String, (String, String)> {
@@ -501,7 +475,7 @@ pub fn missing_deps(root: &Path, only: Option<&str>) -> Vec<(String, Vec<(String
         if let Ok(t) = std::fs::read_to_string(e.path().join("Cargo.toml")) {
             deps.insert(
                 e.file_name().to_string_lossy().to_string(),
-                workspace_deps(&t),
+                util::workspace_deps(&t),
             );
         }
     }
@@ -2435,7 +2409,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let deps = if own_only {
         BTreeMap::new()
     } else {
-        workspace_deps(&cargo)
+        util::workspace_deps(&cargo)
     };
     let mut ports = callable_ports(&krate, &all_targets(&root), &deps);
     // `--only`: just these declarations' calls (a fan-out that touches nothing else).
@@ -3482,7 +3456,7 @@ mod tests {
                 ("dep-crate".to_string(), "b::k".to_string()),
             )])
             .collect();
-        let deps = workspace_deps(
+        let deps = util::workspace_deps(
             "[package]\nname = \"me\"\n\n[dependencies]\n# a comment\ndep-crate = { path = \"../dep-crate\" }\nrustc-hash = \"2\"\n\n[dev-dependencies]\nother = { path = \"../other\" }\n",
         );
         assert_eq!(deps.get("dep-crate").map(String::as_str), Some("dep_crate"));

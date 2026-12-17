@@ -4,7 +4,7 @@
 //!
 //! This first part reads the definitions: a module's parsers, formatters and parenthesizers, with
 //! their values decoded into a small expression tree, and reports the combinators they call (the
-//! inventory a generator needs, ported or imported through `lean_calls`).
+//! inventory a generator needs: the ports it calls).
 
 use slean_olean::decode::{BinderInfo, DataValue, Decoder, TermSink};
 use slean_olean::image::Image;
@@ -17,8 +17,8 @@ pub const USAGE: &str = "  grammar-gen [--lib <lib/lean>] (<module>... | --inven
       formatters, parenthesizers: values built from combinators). By default it prints each
       definition as calls with explicit arguments, and which are code (to port by hand).
       --inventory prints, per kind, the constants the values apply, with counts and defining
-      modules. --emit writes the module's parsers as safe Rust calling the combinators through
-      lean-calls (definitions whose callees don't all resolve stay compiled; they are listed);
+      modules. --emit writes the module's parsers as safe Rust calling the ported combinators
+      (definitions whose callees don't all resolve are left out, and listed);
       --ports prints the crate's ports.txt lines for them (`Lean.Name = <rust::module>::fn`).
       --emit-pp <module> writes the module's formatters and parenthesizers instead (a formatter
       argument a closure over its own generated code).
@@ -527,7 +527,8 @@ impl Index {
     /// `Lean.Name.mkStr*` chain of string literals), as its components; `None` for another value.
     pub fn name_literal(&self, name: &str) -> Option<Vec<String>> {
         let &(m, ci) = self.consts.get(name)?;
-        // only the root module's own abbreviations: imported ones are globals lean-calls reads
+        // only the root module's own abbreviations: imported ones are globals, read through their
+        // readers
         if m != 0 {
             return None;
         }
@@ -784,7 +785,7 @@ fn term(a: &Arena, index: &Index, e: u32, depth: usize) -> Term {
                             .iter()
                             .enumerate()
                             .filter(|(i, _)| bis.get(*i).is_none_or(|b| *b == BinderInfo::Default))
-                            // proofs are erased: lean-calls' imports take no argument for them
+                            // proofs are erased: ports take no argument for them
                             .filter(|(_, x)| !is_proof(a, **x))
                             .map(|(i, _)| arg(i))
                             .collect();
@@ -898,9 +899,281 @@ pub fn show(t: &Term, params: &[String]) -> String {
     }
 }
 
-/// The Rust paths of lean-calls' imports, by Lean name (read from the generated crate: each
-/// `import!` item carries its Lean name in its doc comment).
-pub fn lean_calls_paths(root: &Path) -> Result<BTreeMap<String, Callee>, String> {
+/// What a module generated into `out_crate` calls, by Lean name (spec 024 FR4): the ports of the
+/// crates `out_crate` reaches (spec 016 FR67: their `#[lean_export]` functions, `out_crate`'s own
+/// as `crate::`, a dependency's by the dependency's name), lean-types' `externs` (a declaration
+/// the runtime implements, spec 006 FR11) and those crates' `lean_globals` readers (a global, spec
+/// 016 FR59). A declaration two crates port is left out.
+///
+/// Built from a syntax scan of those crates' sources (seconds for slean-lean), the table is kept
+/// under `target/grammar-gen/`, keyed by what it is read from: every grammar module gen-check
+/// regenerates (each its own process) scans once.
+pub fn callees(root: &Path, out_crate: &str) -> Result<BTreeMap<String, Callee>, String> {
+    let dir = root.join("target").join("grammar-gen");
+    let file = dir.join(format!(
+        "callees-{out_crate}-{:016x}.txt",
+        callees_key(root, out_crate)
+    ));
+    if let Ok(text) = std::fs::read_to_string(&file)
+        && let Some(table) = callees_from_text(&text)
+    {
+        return Ok(table);
+    }
+    let table = callees_table(root, out_crate)?;
+    // Best effort: a table not written is scanned again next time.
+    if std::fs::create_dir_all(&dir).is_ok() {
+        let prefix = format!("callees-{out_crate}-");
+        for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            if e.file_name().to_string_lossy().starts_with(&prefix) {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+        let tmp = file.with_extension(format!("tmp{}", std::process::id()));
+        if std::fs::write(&tmp, callees_text(&table)).is_ok() {
+            let _ = std::fs::rename(&tmp, &file);
+        }
+    }
+    Ok(table)
+}
+
+/// The key of `out_crate`'s callee table: the generator binary, and the name and content of each
+/// file [`callees_table`] reads (the sources of `out_crate` and its dependencies, lean-types'
+/// externs, every crate's `lean_globals`).
+fn callees_key(root: &Path, out_crate: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    if let Ok(m) = std::env::current_exe().and_then(std::fs::metadata) {
+        m.len().hash(&mut h);
+        m.modified().ok().hash(&mut h);
+    }
+    let cargo = root.join("crates").join(out_crate).join("Cargo.toml");
+    let deps = std::fs::read_to_string(&cargo)
+        .map(|t| crate::util::workspace_deps(&t))
+        .unwrap_or_default();
+    let mut files = vec![cargo];
+    for krate in std::iter::once(out_crate).chain(deps.keys().map(String::as_str)) {
+        let dir = root.join("crates").join(krate);
+        if crate::lean_export::is_attributed(&dir) {
+            crate::util::walk(&dir.join("src"), &mut files);
+        }
+    }
+    crate::util::walk(&root.join("crates/lean-types/src/externs"), &mut files);
+    for e in std::fs::read_dir(root.join("crates"))
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        files.push(e.path().join("src/gen/lean_globals.rs"));
+    }
+    files.sort();
+    files.dedup();
+    for f in files {
+        f.hash(&mut h);
+        std::fs::read(&f).ok().hash(&mut h);
+    }
+    h.finish()
+}
+
+/// A callee table as the cache stores it: one line per declaration, its fields tab-separated
+/// (types `\u{1f}`-separated, `borrowed` as `0`/`1`).
+fn callees_text(table: &BTreeMap<String, Callee>) -> String {
+    let mut out = String::new();
+    for (decl, c) in table {
+        let borrowed: String = c
+            .borrowed
+            .iter()
+            .map(|b| if *b { '1' } else { '0' })
+            .collect();
+        out.push_str(&format!(
+            "{decl}\t{}\t{}\t{}\t{}\t{borrowed}\n",
+            c.path,
+            if c.is_static { "s" } else { "f" },
+            c.monad.as_deref().unwrap_or(""),
+            c.types.join("\u{1f}"),
+        ));
+    }
+    out
+}
+
+/// The table [`callees_text`] wrote; `None` for a malformed one.
+fn callees_from_text(text: &str) -> Option<BTreeMap<String, Callee>> {
+    let mut out = BTreeMap::new();
+    for line in text.lines() {
+        let f: Vec<&str> = line.split('\t').collect();
+        let [decl, path, kind, monad, types, borrowed] = f[..] else {
+            return None;
+        };
+        out.insert(
+            decl.to_string(),
+            Callee {
+                path: path.to_string(),
+                is_static: kind == "s",
+                monad: (!monad.is_empty()).then(|| monad.to_string()),
+                types: if types.is_empty() {
+                    Vec::new()
+                } else {
+                    types.split('\u{1f}').map(String::from).collect()
+                },
+                borrowed: borrowed.chars().map(|c| c == '1').collect(),
+            },
+        );
+    }
+    Some(out)
+}
+
+/// [`callees`], scanned.
+fn callees_table(root: &Path, out_crate: &str) -> Result<BTreeMap<String, Callee>, String> {
+    let deps = std::fs::read_to_string(root.join("crates").join(out_crate).join("Cargo.toml"))
+        .map(|t| crate::util::workspace_deps(&t))
+        .unwrap_or_default();
+    // The path `out_crate` names a crate's items by, when it reaches that crate.
+    let base = |krate: &str| -> Option<String> {
+        if krate == out_crate {
+            Some("crate".to_string())
+        } else {
+            deps.get(krate).cloned()
+        }
+    };
+    let mut reached: Vec<&str> = std::iter::once(out_crate)
+        .chain(deps.keys().map(String::as_str))
+        .collect();
+    reached.sort_unstable();
+    reached.dedup();
+    let mut out: BTreeMap<String, Callee> = BTreeMap::new();
+    let mut owner: BTreeMap<String, String> = BTreeMap::new();
+    let mut twice = BTreeSet::new();
+    for krate in reached {
+        let dir = root.join("crates").join(krate);
+        if !crate::lean_export::is_attributed(&dir) {
+            continue;
+        }
+        for f in crate::lean_export::scan(&dir)?.exports() {
+            // A function another crate's table exports is that crate's port, at its own path.
+            let home = crate_of_file(root, &f.file).unwrap_or_else(|| krate.to_string());
+            let decl = &f.args().lean;
+            match owner.get(decl) {
+                Some(o) if *o != home => {
+                    twice.insert(decl.clone());
+                    continue;
+                }
+                Some(_) => continue,
+                None => {}
+            }
+            owner.insert(decl.clone(), home.clone());
+            if let Some(b) = base(&home) {
+                out.insert(
+                    decl.clone(),
+                    port_callee(format!("{b}::{}", f.rust), &f.sig, f.args()),
+                );
+            }
+        }
+    }
+    for d in twice {
+        out.remove(&d);
+    }
+    if let Some(b) = base("lean-types") {
+        let externs = root.join("crates/lean-types/src/externs");
+        for (decl, c) in import_items(&externs, &format!("{b}::externs"))? {
+            out.entry(decl).or_insert(c);
+        }
+    }
+    // A constant with a global is read from it, never recomputed through the port computing it
+    // (Lean computes each grammar once and shares it; the export stores the value there).
+    for (_, (owner, path, decl)) in crate::globals_gen::readers(root) {
+        let Some(b) = base(&owner) else {
+            continue;
+        };
+        out.insert(
+            decl,
+            Callee {
+                path: format!("{b}::lean_globals::{path}"),
+                is_static: true,
+                monad: None,
+                types: vec![],
+                borrowed: vec![],
+            },
+        );
+    }
+    Ok(out)
+}
+
+/// The crate directory a source file is in (`crates/<it>/src/..`).
+fn crate_of_file(root: &Path, file: &Path) -> Option<String> {
+    let rel = file.strip_prefix(root.join("crates")).ok()?;
+    Some(
+        rel.components()
+            .next()?
+            .as_os_str()
+            .to_string_lossy()
+            .into_owned(),
+    )
+}
+
+/// A port as generated code calls it: its parameters' types as its source writes them
+/// (`&mut MetaM<'_>`, `Obj`), whether each is borrowed (`&T`), and the monad handle it runs in
+/// (its attribute's `monad =`, else its first parameter's, `&mut FormatterM<'_>`).
+fn port_callee(path: String, sig: &syn::Signature, args: &lean_export_abi::ExportArgs) -> Callee {
+    let tys: Vec<&syn::Type> = sig
+        .inputs
+        .iter()
+        .filter_map(|i| match i {
+            syn::FnArg::Typed(p) => Some(&*p.ty),
+            syn::FnArg::Receiver(_) => None,
+        })
+        .collect();
+    let types: Vec<String> = tys.iter().map(|t| type_text(t)).collect();
+    Callee {
+        path,
+        is_static: false,
+        monad: args
+            .monad
+            .clone()
+            .or_else(|| tys.first().and_then(|t| handle_of(t))),
+        borrowed: types.iter().map(|t| t.starts_with('&')).collect(),
+        types,
+    }
+}
+
+/// `ty` as its source writes it, a space kept only between two identifier characters
+/// (`&mut MetaM<'_>`, `impl Borrow<Name>`).
+fn type_text(ty: &syn::Type) -> String {
+    let text = quote::ToTokens::to_token_stream(ty).to_string();
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::new();
+    for (i, &c) in chars.iter().enumerate() {
+        if c != ' ' {
+            out.push(c);
+        } else if out.chars().last().is_some_and(word) && chars.get(i + 1).is_some_and(|&n| word(n))
+        {
+            out.push(' ');
+        }
+    }
+    out
+}
+
+/// The monad handle a port's first parameter `ty` is: a mutable reference to a type with a
+/// lifetime argument (`&mut FormatterM<'_>`: `FormatterM`).
+fn handle_of(ty: &syn::Type) -> Option<String> {
+    let syn::Type::Reference(r) = ty else {
+        return None;
+    };
+    r.mutability?;
+    let syn::Type::Path(p) = &*r.elem else {
+        return None;
+    };
+    let seg = p.path.segments.last()?;
+    let syn::PathArguments::AngleBracketed(a) = &seg.arguments else {
+        return None;
+    };
+    matches!(a.args.first(), Some(syn::GenericArgument::Lifetime(_))).then(|| seg.ident.to_string())
+}
+
+/// The functions and statics of the `import!` blocks under `dir` (lean-types' `externs`), by Lean
+/// name (each item's doc line names it), at `<prefix>::<module>::<name>`; a module named by a
+/// keyword is written raw (`r#match`).
+fn import_items(dir: &Path, prefix: &str) -> Result<BTreeMap<String, Callee>, String> {
+    const KEYWORDS: [&str; 7] = ["match", "type", "fn", "impl", "macro", "use", "do"];
     fn walk(dir: &Path, path: &str, out: &mut BTreeMap<String, Callee>) -> Result<(), String> {
         let mut entries: Vec<_> = std::fs::read_dir(dir)
             .map_err(|e| format!("{}: {e}", dir.display()))?
@@ -910,50 +1183,54 @@ pub fn lean_calls_paths(root: &Path) -> Result<BTreeMap<String, Callee>, String>
         entries.sort();
         for p in entries {
             let stem = p.file_stem().unwrap().to_string_lossy().to_string();
-            let module = match stem.as_str() {
-                "do" => "r#do".to_string(),
-                s => s.to_string(),
+            let module = if KEYWORDS.contains(&stem.as_str()) {
+                format!("r#{stem}")
+            } else {
+                stem.clone()
             };
             if p.is_dir() {
                 walk(&p, &format!("{path}::{module}"), out)?;
-            } else if p.extension().is_some_and(|e| e == "rs") && stem != "lib" {
-                let text = std::fs::read_to_string(&p).map_err(|e| e.to_string())?;
-                let mut lean = None;
-                for line in text.lines() {
-                    let l = line.trim();
-                    if let Some(n) = l.strip_prefix("/// `").and_then(|r| r.strip_suffix('`')) {
-                        lean = Some(n.to_string());
-                    } else if let Some((rest, is_static)) = l
-                        .strip_prefix("pub fn ")
-                        .map(|r| (r, false))
-                        .or_else(|| l.strip_prefix("pub static ").map(|r| (r, true)))
-                    {
-                        let name: String = rest
-                            .chars()
-                            .take_while(|c| c.is_alphanumeric() || *c == '_')
-                            .collect();
-                        if let Some(n) = lean.take() {
-                            let path = format!("{path}::{module}::{name}");
-                            let (borrowed, types) = if is_static {
-                                (Vec::new(), Vec::new())
-                            } else {
-                                (borrowed_params(rest), param_types(rest))
-                            };
-                            let monad = rest
-                                .split("(m: &mut lean_types::monad::")
-                                .nth(1)
-                                .map(|s| s.chars().take_while(|c| c.is_alphanumeric()).collect());
-                            out.insert(
-                                n,
-                                Callee {
-                                    path,
-                                    is_static,
-                                    monad,
-                                    types,
-                                    borrowed,
-                                },
-                            );
-                        }
+                continue;
+            }
+            if p.extension().is_none_or(|e| e != "rs") || stem == "lib" {
+                continue;
+            }
+            let here = if stem == "mod" {
+                path.to_string()
+            } else {
+                format!("{path}::{module}")
+            };
+            let text = std::fs::read_to_string(&p).map_err(|e| e.to_string())?;
+            let mut lean = None;
+            for line in text.lines() {
+                let l = line.trim();
+                if let Some(n) = l.strip_prefix("/// `").and_then(|r| r.strip_suffix('`')) {
+                    lean = Some(n.to_string());
+                } else if let Some((rest, is_static)) = l
+                    .strip_prefix("pub fn ")
+                    .map(|r| (r, false))
+                    .or_else(|| l.strip_prefix("pub static ").map(|r| (r, true)))
+                {
+                    let name: String = rest
+                        .chars()
+                        .take_while(|c| c.is_alphanumeric() || *c == '_')
+                        .collect();
+                    if let Some(n) = lean.take() {
+                        let (borrowed, types) = if is_static {
+                            (Vec::new(), Vec::new())
+                        } else {
+                            (borrowed_params(rest), param_types(rest))
+                        };
+                        out.insert(
+                            n,
+                            Callee {
+                                path: format!("{here}::{name}"),
+                                is_static,
+                                monad: None,
+                                types,
+                                borrowed,
+                            },
+                        );
                     }
                 }
             }
@@ -961,89 +1238,70 @@ pub fn lean_calls_paths(root: &Path) -> Result<BTreeMap<String, Callee>, String>
         Ok(())
     }
     let mut out = BTreeMap::new();
-    walk(root, "lean_calls", &mut out)?;
+    if dir.is_dir() {
+        walk(dir, prefix, &mut out)?;
+    }
     Ok(out)
 }
 
-/// `calls` with slean-grammar's recorded direct calls (spec 016 FR54,
-/// crates/slean-lean/direct-calls.txt) and `out_crate`'s own, for code generated into `out_crate`: a function the
-/// record names is called by its Rust path, not through lean-calls, when that path is `out_crate`'s
-/// own (as `crate::`) or one of its dependencies' (the record's paths are slean-grammar's: its
-/// `crate::` is slean-grammar); otherwise the lean-calls path stays. A static is read through its
-/// crate's `lean_globals` reader when `out_crate` reaches that crate (spec 016 FR59).
-pub fn with_direct_calls(
-    mut calls: BTreeMap<String, Callee>,
-    root: &Path,
-    out_crate: &str,
-) -> BTreeMap<String, Callee> {
-    let deps = std::fs::read_to_string(root.join("crates").join(out_crate).join("Cargo.toml"))
-        .map(|t| crate::direct_calls::workspace_deps(&t))
-        .unwrap_or_default();
-    let own = out_crate.replace('-', "_");
-    for (decl, path) in crate::direct_calls::read_record(root, "slean-lean") {
-        let Some(resolved) = path_for(&path, &own, &deps) else {
-            continue;
-        };
-        if let Some(c) = calls.get_mut(&decl)
-            && !c.is_static
-        {
-            c.path = resolved;
-        }
-    }
-    // The output crate's own record (`direct-calls --crate <it> --write --record`), whose paths are
-    // already its own: what its edited copy of this output calls directly, regenerated alike
-    // (slean-lean's is the record above).
-    if out_crate != "slean-lean" {
-        for (decl, path) in crate::direct_calls::read_record(root, out_crate) {
-            if let Some(c) = calls.get_mut(&decl)
-                && !c.is_static
-            {
-                c.path = path;
-            }
-        }
-    }
-    // spec 016 FR59: a static whose reader a crate's `lean_globals` has is read through that reader
-    // when `out_crate` is that crate or depends on it (lean-calls may no longer have it then).
-    for (_, (owner, path, decl)) in crate::globals_gen::readers(root) {
-        let base = if owner == out_crate {
-            "crate".to_string()
-        } else if let Some(i) = deps.get(&owner) {
-            i.clone()
-        } else {
-            continue;
-        };
-        let c = calls.entry(decl).or_insert_with(|| Callee {
-            path: String::new(),
-            is_static: true,
-            monad: None,
-            types: vec![],
-            borrowed: vec![],
-        });
-        if c.is_static {
-            c.path = format!("{base}::lean_globals::{path}");
-        }
-    }
-    calls
-}
-
-/// A path of slean-grammar's record as code in the crate `own` (its identifier) writes it, given
-/// that crate's workspace dependencies (directory to identifier): its own items as `crate::`,
-/// a dependency's by the dependency's name; `None` for a crate it does not depend on.
-pub fn path_for(path: &str, own: &str, deps: &BTreeMap<String, String>) -> Option<String> {
-    let (krate, rest) = path.split_once("::")?;
-    // The record's `crate::` is slean-lean's root (spec 002 FR32).
-    let krate = if krate == "crate" {
-        "slean_lean"
-    } else {
-        krate
+/// The sources a grammar output at `rel` (relative to `root`) calls into, as gen-check input
+/// patterns (spec 004 FR1): for each path it writes into its own crate or a ported dependency,
+/// that module's (`crate::parser::basic::andthen`: `crates/slean-lean/src/parser/basic`, which
+/// covers `basic.rs` and `basic/`) and its ancestors' files (where an inline module is), or the
+/// crate root's `lib.rs`. A port it calls that moves or changes its signature touches one of them.
+pub fn called_sources(root: &Path, rel: &str) -> Vec<String> {
+    let krate = out_crate(Some(Path::new(rel)));
+    let Ok(text) = std::fs::read_to_string(root.join(rel)) else {
+        return Vec::new();
     };
-    if krate == own {
-        Some(format!("crate::{rest}"))
-    } else if deps.values().any(|i| i == krate) {
-        Some(format!("{krate}::{rest}"))
-    } else {
-        None
+    let deps = std::fs::read_to_string(root.join("crates").join(&krate).join("Cargo.toml"))
+        .map(|t| crate::util::workspace_deps(&t))
+        .unwrap_or_default();
+    let own = krate.replace('-', "_");
+    let crate_dir = |ident: &str| -> Option<String> {
+        if ident == "crate" || ident == own {
+            return Some(krate.clone());
+        }
+        deps.iter()
+            .find(|(d, i)| {
+                *i == ident && crate::lean_export::is_attributed(&root.join("crates").join(d))
+            })
+            .map(|(d, _)| d.clone())
+    };
+    let word = |c: char| c.is_alphanumeric() || c == '_' || c == ':' || c == '#';
+    let mut out = BTreeSet::new();
+    for token in text.split(|c: char| !word(c)).filter(|t| t.contains("::")) {
+        let segs: Vec<&str> = token
+            .split("::")
+            .filter(|s| !s.is_empty())
+            .map(|s| s.trim_start_matches("r#"))
+            .collect();
+        let Some((first, rest)) = segs.split_first() else {
+            continue;
+        };
+        let (Some(c), Some((_, module))) = (crate_dir(first), rest.split_last()) else {
+            continue;
+        };
+        // Globals and exports are generated (their own inputs).
+        if module
+            .first()
+            .is_some_and(|m| *m == "lean_globals" || *m == "exports")
+        {
+            continue;
+        }
+        let src = format!("crates/{c}/src");
+        if module.is_empty() {
+            out.insert(format!("{src}/lib.rs"));
+            continue;
+        }
+        out.insert(format!("{src}/{}", module.join("/")));
+        for j in 1..module.len() {
+            let ancestor = module[..j].join("/");
+            out.insert(format!("{src}/{ancestor}.rs"));
+            out.insert(format!("{src}/{ancestor}/mod.rs"));
+        }
     }
+    out.into_iter().collect()
 }
 
 /// The crate a generated file at `out` belongs to (`crates/<crate>/...`), slean-grammar by default.
@@ -1083,7 +1341,7 @@ pub fn rust_fn_name(lean: &str, module_prefix: &str) -> String {
 }
 
 /// Emits a Rust expression for `t`: calls go to the module's own generated functions (`local`)
-/// or to lean-calls (`calls`); `params` name the definition's parameters.
+/// or to the ports (`calls`); `params` name the definition's parameters.
 pub fn emit(
     t: &Term,
     params: &[String],
@@ -1216,11 +1474,7 @@ pub fn emit_module(lib: &Path, module: &str, out_crate: &str) -> Result<Emitted,
     // priority, doc string, ranges), written as the attribute of its generated constant.
     let (registrations, src_rel) =
         crate::builtin_attrs::fr19_module(&[lib.to_path_buf()], module).unwrap_or_default();
-    let calls = with_direct_calls(
-        lean_calls_paths(&crate::util::repo_root().join("crates/lean-calls/src"))?,
-        &crate::util::repo_root(),
-        out_crate,
-    );
+    let calls = callees(&crate::util::repo_root(), out_crate)?;
     let parsers: Vec<(&Grammar, Vec<(String, String)>, Term)> = md
         .grammars
         .iter()
@@ -1231,8 +1485,8 @@ pub fn emit_module(lib: &Path, module: &str, out_crate: &str) -> Result<Emitted,
         })
         .collect();
     // The definitions generated: those whose every callee resolves, to a generated definition or
-    // to lean-calls. A definition left out stays compiled, and the others reach it through
-    // lean-calls; drop definitions until every reference resolves.
+    // to a port. A definition left out is listed (a hand-written port supplies it, and the others
+    // call that); drop definitions until every reference resolves.
     let mut local: BTreeMap<String, String> = parsers
         .iter()
         .filter(|(_, params, _)| params.iter().all(|(_, ty)| param_type(ty).is_some()))
@@ -1262,7 +1516,7 @@ pub fn emit_module(lib: &Path, module: &str, out_crate: &str) -> Result<Emitted,
     let file = module.replace('.', "/");
     let holder = copyright_holder(&file);
     let mut out = format!(
-        "//! Port of Lean v4.36.0's `src/{file}.lean` (Copyright {holder}, Apache\n//! 2.0): its parsers, generated by `cargo xtask grammar-gen --emit {module}` from their\n//! definitions in {file}.olean (spec 024 FR4), as calls to the combinators through lean-calls.\n//! Generated; do not edit.\n\n#![forbid(unsafe_code)]\n\nuse lean_obj::{{LString, Nat}};\nuse lean_types::lean::parser::types::Parser;\n#[allow(unused_imports)]\nuse lean_types::prelude::*;\n\nuse slean_lean::core::rt::names::name;\n"
+        "//! Port of Lean v4.36.0's `src/{file}.lean` (Copyright {holder}, Apache\n//! 2.0): its parsers, generated by `cargo xtask grammar-gen --emit {module}` from their\n//! definitions in {file}.olean (spec 024 FR4), as calls to the ported combinators.\n//! Generated; do not edit.\n\n#![forbid(unsafe_code)]\n\nuse lean_obj::{{LString, Nat}};\nuse lean_types::lean::parser::types::Parser;\n#[allow(unused_imports)]\nuse lean_types::prelude::*;\n\nuse slean_lean::core::rt::names::name;\n"
     );
     let mut left_out = Vec::new();
     let mut attr_left_out: Vec<String> = Vec::new();
@@ -1408,7 +1662,7 @@ fn param_name(n: &str, i: usize) -> String {
     }
 }
 
-/// An import of lean-calls: a function, or a global (`global!`).
+/// What generated code calls: a port or an extern (a function), or a global's reader.
 #[derive(Clone, Debug)]
 pub struct Callee {
     pub path: String,
@@ -1468,48 +1722,77 @@ pub fn param_types(item: &str) -> Vec<String> {
 mod tests {
     use super::*;
 
-    /// spec 016 FR54: a path of the record is written as the output's crate reaches it: slean-lean's
-    /// own items (the record's `crate::`) as `crate::` inside it and by name from a crate depending on
-    /// it, a dependency's by name, and not at all from a crate it does not depend on; the output's
-    /// crate comes from `--out` (spec 002 FR32).
+    /// spec 024 FR4: generated code calls what the crates it reaches port: its own crate's
+    /// `#[lean_export]` functions as `crate::`, a dependency's by the dependency's name, an extern
+    /// of lean-types and a global's reader; not a crate it does not depend on, nor a declaration two
+    /// crates port. A port's types are as its source writes them, its monad handle its first
+    /// `&mut H<'_>` parameter; the output's crate comes from `--out` (spec 002 FR32).
     #[test]
-    fn record_paths_follow_the_output_crate() {
-        let on = |d: &[(&str, &str)]| -> BTreeMap<String, String> {
-            d.iter()
-                .map(|(a, b)| (a.to_string(), b.to_string()))
-                .collect()
+    fn callees_follow_the_output_crate() {
+        let root = std::env::temp_dir().join(format!("grammar-callees-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let krate = |name: &str, deps: &str, lib: &str| {
+            let dir = root.join("crates").join(name);
+            crate::lean_export::attributed_crate_for_test(&dir, lib);
+            let toml = format!("[package]\nname = \"{name}\"\n\n[dependencies]\n{deps}");
+            std::fs::write(dir.join("Cargo.toml"), toml).unwrap();
         };
-        assert_eq!(
-            path_for(
-                "crate::grammar::extra::optional",
-                "slean_lean",
-                &BTreeMap::new()
-            )
-            .as_deref(),
-            Some("crate::grammar::extra::optional")
+        krate(
+            "out",
+            "dep = { path = \"../dep\" }\nlean-types = { path = \"../lean-types\" }\n",
+            "#[lean_obj::lean_export(\"A.own\")]\n\
+             pub fn own(m: &mut FormatterM<'_>, x: &Obj, n: Nat) -> Result<(), Exception> {\n    todo!()\n}\n\
+             #[lean_obj::lean_export(\"A.both\")]\npub fn both() {}\n",
         );
-        assert_eq!(
-            path_for(
-                "crate::grammar::extra::optional",
-                "slean_lake",
-                &on(&[("slean-lean", "slean_lean")])
-            )
-            .as_deref(),
-            Some("slean_lean::grammar::extra::optional")
+        std::fs::write(
+            root.join("crates/out/src/gen/lean_globals.rs"),
+            "pub mod lean {\n    pub mod parser {\n        lean_obj::own_global! {\n            /// `Lean.Parser.maxPrec`\n            pub static MAX_PREC: Nat = crate::exports::p::l_Lean_Parser_maxPrec;\n        }\n    }\n}\n",
+        )
+        .unwrap();
+        krate(
+            "dep",
+            "",
+            "pub mod m {\n    #[lean_obj::lean_export(\"A.dep\")]\n    pub fn f(x: Obj) -> Obj {\n        x\n    }\n}\n\
+             #[lean_obj::lean_export(\"A.both\")]\npub fn both() {}\n",
         );
-        assert_eq!(
-            path_for(
-                "slean_init::a::b",
-                "slean_lean",
-                &on(&[("slean-init", "slean_init")])
-            )
-            .as_deref(),
-            Some("slean_init::a::b")
+        krate(
+            "other",
+            "",
+            "#[lean_obj::lean_export(\"A.other\")]\npub fn g() {}\n",
         );
-        assert_eq!(
-            path_for("crate::pp::direct::f", "slean_lake", &BTreeMap::new()),
-            None
+        let externs = root.join("crates/lean-types/src/externs/init");
+        std::fs::create_dir_all(&externs).unwrap();
+        std::fs::write(
+            externs.join("io.rs"),
+            "lean_obj::import! {\n    /// `IO.sleep`\n    pub fn sleep(ms0: u32, h1: &lean_obj::Obj) -> lean_obj::Obj = \"lean_io_sleep\";\n}\n",
+        )
+        .unwrap();
+        let c = callees(&root, "out").unwrap();
+        let own = &c["A.own"];
+        assert_eq!(own.path, "crate::own");
+        assert_eq!(own.types, ["&mut FormatterM<'_>", "&Obj", "Nat"]);
+        assert_eq!(own.borrowed, [true, true, false]);
+        assert_eq!(own.monad.as_deref(), Some("FormatterM"));
+        let dep = &c["A.dep"];
+        assert_eq!(dep.path, "dep::m::f");
+        assert_eq!(dep.types, ["Obj"]);
+        assert_eq!(dep.monad, None);
+        assert!(!c.contains_key("A.both"), "a declaration two crates port");
+        assert!(
+            !c.contains_key("A.other"),
+            "a crate `out` does not depend on"
         );
+        let sleep = &c["IO.sleep"];
+        assert_eq!(sleep.path, "lean_types::externs::init::io::sleep");
+        assert_eq!(sleep.borrowed, [false, true]);
+        let max_prec = &c["Lean.Parser.maxPrec"];
+        assert!(max_prec.is_static);
+        assert_eq!(max_prec.path, "crate::lean_globals::lean::parser::MAX_PREC");
+        // From `dep`, `out`'s ports are out of reach.
+        let from_dep = callees(&root, "dep").unwrap();
+        assert_eq!(from_dep["A.dep"].path, "crate::m::f");
+        assert!(!from_dep.contains_key("A.own"));
+        let _ = std::fs::remove_dir_all(&root);
         assert_eq!(
             out_crate(Some(Path::new("crates/slean-lean/src/elab/term/gen_pp.rs"))),
             "slean-lean"
@@ -1528,28 +1811,28 @@ mod tests {
         }
     }
 
-    /// spec 024 FR4: a grammar becomes calls to the combinators through lean-calls, borrowed
-    /// parameters get references, globals are read, and a function used as a value is reported
-    /// (its definition stays compiled until import! has partial applications).
+    /// spec 024 FR4: a grammar becomes calls to the ported combinators, borrowed parameters get
+    /// references, globals are read, and a function used as a value is reported (its definition
+    /// is left out: a closure over a port needs a partial application).
     #[test]
     fn grammar_terms_become_safe_calls() {
         let mut calls = BTreeMap::new();
         calls.insert(
             "Lean.Parser.andthen".to_string(),
-            callee("lean_calls::lean::parser::basic::andthen", &[false, false]),
+            callee("crate::parser::basic::andthen", &[false, false]),
         );
         calls.insert(
             "Lean.Parser.ppDedent".to_string(),
-            callee("lean_calls::lean::parser::extra::pp_dedent", &[true]),
+            callee("crate::parser::extra::pp_dedent", &[true]),
         );
         calls.insert(
             "Lean.Parser.symbol".to_string(),
-            callee("lean_calls::lean::parser::basic::symbol", &[false]),
+            callee("crate::parser::basic::symbol", &[false]),
         );
         calls.insert(
             "Lean.Parser.ppLine".to_string(),
             Callee {
-                path: "lean_calls::lean::parser::extra::PP_LINE".into(),
+                path: "crate::parser::extra::PP_LINE".into(),
                 is_static: true,
                 monad: None,
                 types: Vec::new(),
@@ -1558,7 +1841,7 @@ mod tests {
         );
         calls.insert(
             "Lean.Parser.Term.isIdent".to_string(),
-            callee("lean_calls::lean::parser::term::is_ident", &[true]),
+            callee("crate::parser::term::is_ident", &[true]),
         );
         let mut local = BTreeMap::new();
         local.insert(
@@ -1587,7 +1870,7 @@ mod tests {
         assert!(missing.is_empty(), "{missing:?}");
         assert_eq!(
             e,
-            "lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::pp_dedent(&lean_calls::lean::parser::extra::PP_LINE.get().clone()), if b.clone() { lean_calls::lean::parser::basic::symbol(LString::new(\"(\")) } else { level_hole() })"
+            "crate::parser::basic::andthen(crate::parser::extra::pp_dedent(&crate::parser::extra::PP_LINE.get().clone()), if b.clone() { crate::parser::basic::symbol(LString::new(\"(\")) } else { level_hole() })"
         );
         let mut missing = BTreeSet::new();
         emit(
@@ -1605,7 +1888,7 @@ mod tests {
         calls.insert(
             "Lean.Parser.Level.hole".to_string(),
             Callee {
-                path: "lean_calls::lean::parser::level::HOLE".into(),
+                path: "crate::parser::level::HOLE".into(),
                 is_static: true,
                 monad: None,
                 types: Vec::new(),
@@ -1620,10 +1903,11 @@ mod tests {
             &local,
             &mut missing,
         );
-        assert_eq!(e, "lean_calls::lean::parser::level::HOLE.get().clone()");
+        assert_eq!(e, "crate::parser::level::HOLE.get().clone()");
     }
 
-    /// spec 024 FR4: the generator reads lean-calls' signatures for borrowed parameters, and
+    /// spec 024 FR4: the generator reads an import's signature (lean-types' externs) for borrowed
+    /// parameters, and
     /// names generated definitions after their Lean names.
     #[test]
     fn signatures_and_names() {

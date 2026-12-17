@@ -245,9 +245,7 @@ fn dependency_graph(root: &Path) -> BTreeMap<String, BTreeSet<String>> {
         if let Ok(t) = std::fs::read_to_string(e.path().join("Cargo.toml")) {
             deps.insert(
                 e.file_name().to_string_lossy().to_string(),
-                crate::direct_calls::workspace_deps(&t)
-                    .into_keys()
-                    .collect(),
+                crate::util::workspace_deps(&t).into_keys().collect(),
             );
         }
     }

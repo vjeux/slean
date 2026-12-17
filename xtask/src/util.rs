@@ -89,6 +89,32 @@ pub fn socket_ready(sock: &Path) -> bool {
     }
 }
 
+/// A crate's dependencies on workspace crates: the crate directory each `path = "../<dir>"`
+/// names → the identifier the crate uses for it (the dependency key, `-` as `_`).
+pub fn workspace_deps(cargo_toml: &str) -> std::collections::BTreeMap<String, String> {
+    let mut out = std::collections::BTreeMap::new();
+    let mut in_deps = false;
+    for line in cargo_toml.lines() {
+        let t = line.trim();
+        if t.starts_with('[') {
+            in_deps = t == "[dependencies]";
+            continue;
+        }
+        if !in_deps || t.starts_with('#') {
+            continue;
+        }
+        let Some((key, rest)) = t.split_once('=') else {
+            continue;
+        };
+        let Some(p) = rest.split("path = \"../").nth(1) else {
+            continue;
+        };
+        let dir: String = p.chars().take_while(|c| *c != '"').collect();
+        out.insert(dir, key.trim().replace('-', "_"));
+    }
+    out
+}
+
 /// The repository root (the parent of `xtask/`).
 pub fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

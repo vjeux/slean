@@ -125,14 +125,18 @@ pub fn generators(root: &Path) -> Vec<Generator> {
                 "xtask/src/grammar_gen.rs".to_string(),
                 "xtask/src/grammar_gen_pp.rs".to_string(),
                 "xtask/src/grammar_gen_init.rs".to_string(),
-                "crates/slean-lean/direct-calls.txt".to_string(),
-                // The output crate's record and dependencies decide its direct paths.
-                format!("crates/{krate}/direct-calls.txt"),
+                // spec 024 FR4: its callees, the ports of its crate and of the crates it depends
+                // on (as `lean_export` scans them), lean-types' externs, and the statics it reads
+                // through a crate's `lean_globals` reader (spec 016 FR59).
+                "xtask/src/lean_export.rs".to_string(),
                 format!("crates/{krate}/Cargo.toml"),
-                // spec 016 FR59: the statics it reads through a crate's `lean_globals` reader.
+                "crates/lean-types/src/externs/".to_string(),
                 "/src/gen/lean_globals.rs".to_string(),
             ]
-            .into(),
+            .into_iter()
+            // The modules of the ports it calls now: one that moves or changes is regenerated.
+            .chain(crate::grammar_gen::called_sources(root, &rel))
+            .collect(),
             outputs: vec![rel],
         });
     }
@@ -718,6 +722,34 @@ mod tests {
         );
     }
 
+    /// spec 024 FR4: a grammar module reruns when a source holding a port it calls changes (the
+    /// module of each path it writes, in its crate or a ported dependency), not for another
+    /// source of those crates.
+    #[test]
+    fn grammar_modules_rerun_when_a_port_they_call_changes() {
+        let root = repo_root();
+        let all = generators(&root);
+        let extra = all
+            .iter()
+            .find(|g| g.name == "grammar pp Lean.Parser.Extra")
+            .expect("Extra's printers are generated");
+        // `Name.append` (slean-init) and the parsers' functions its closures wrap.
+        assert!(touches(
+            extra,
+            "crates/slean-init/src/core_data/init/prelude.rs"
+        ));
+        assert!(touches(
+            extra,
+            "crates/slean-lean/src/parser/safe/entries.rs"
+        ));
+        assert!(touches(
+            extra,
+            "crates/lean-types/src/externs/init/system/io.rs"
+        ));
+        assert!(!touches(extra, "crates/slean-lean/src/meta/infer_type.rs"));
+        assert!(!touches(extra, "crates/slean-init/src/sat/mod.rs"));
+    }
+
     /// spec 004 FR1: a push reruns the generators whose inputs or outputs it touches: calls.txt
     /// or a lean-calls file reruns lean-calls (Dec 8's 50-minute break), a port list the exports,
     /// a grammar file its module; ordinary sources rerun nothing.
@@ -771,15 +803,14 @@ mod tests {
             vec!["safe views and glue", "port exports"]
         );
         let level = names(&["crates/slean-lean/src/grammar/level.rs"]);
-        // A generated grammar file of an attributed crate: its generator, and the port list its
-        // functions' attributes are part of.
-        assert_eq!(
-            level,
-            vec![
-                "safe views and glue",
-                "port exports",
-                "grammar Lean.Parser.Level"
-            ]
+        // A generated grammar file of an attributed crate: its generator, the port list its
+        // functions' attributes are part of, and the grammar modules calling its parsers (spec
+        // 024 FR4: Term's).
+        assert_eq!(level[..2], ["safe views and glue", "port exports"]);
+        assert!(level.contains(&"grammar Lean.Parser.Level".to_string()));
+        assert!(
+            level[2..].iter().all(|n| n.starts_with("grammar ")),
+            "{level:?}"
         );
         assert!(
             all.iter()
