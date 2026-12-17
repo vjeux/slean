@@ -1055,7 +1055,7 @@ fn try_hint_candidate<C: ArenaCtx>(
         let Some(value) = chk.constant_value(c) else {
             return decline("tryUnificationHints: a hint without a value");
         };
-        let val = chk.instantiate_level_params(value, &lparams, &us);
+        let val = crate::level::instantiate_level_params(chk, value, &lparams, &us);
         // `lambdaMetaTelescope val`
         let mut xs: Vec<ExprId> = Vec::new();
         let mut bis: Vec<BinderInfo> = Vec::new();

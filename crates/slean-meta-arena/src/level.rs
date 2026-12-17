@@ -4,8 +4,11 @@
 //! metavariable (`solveSelfMax`, `decLevel?` of one) or postpone a constraint declines.
 
 use crate::{ArenaCtx, decline, inst_level};
+use rustc_hash::FxHashMap;
 use slean_kernel::{Checker, R};
-use slean_term::{LevelId, LevelView, NameId, NameView, Terms as _, TermsMut as _};
+use slean_term::{
+    ExprId, ExprView, LevelId, LevelView, NameId, NameView, Terms as _, TermsMut as _,
+};
 
 /// `Level.getLevelOffset`: `l` without its `succ`s.
 fn level_offset<C: ArenaCtx>(chk: &Checker<'_, C>, mut l: LevelId) -> LevelId {
@@ -177,6 +180,120 @@ pub(crate) fn mk_imax_kernel<C: ArenaCtx>(
         return l1;
     }
     chk.st.mk_imax(l1, l2)
+}
+
+/// `Level.instantiateParams u ps ls` (`substParams`, `src/Lean/Level.lean`): a node with a
+/// parameter is rebuilt, a `max` or `imax` with the cheap simplifications whether or not its
+/// sides changed (`updateMax!`/`updateIMax!`: `simpLevelMax'`, `mkLevelMax'`).
+pub(crate) fn instantiate_params<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    u: LevelId,
+    ps: &[NameId],
+    ls: &[LevelId],
+) -> LevelId {
+    if !chk.st.level(u).has_param() {
+        return u;
+    }
+    match chk.st.level_view(u) {
+        LevelView::Succ(v) => {
+            let v2 = instantiate_params(chk, v, ps, ls);
+            if v2 == v { u } else { chk.st.mk_succ(v2) }
+        }
+        LevelView::Max(a, b) => {
+            let (a, b) = (
+                instantiate_params(chk, a, ps, ls),
+                instantiate_params(chk, b, ps, ls),
+            );
+            mk_level_max_prime(chk, a, b)
+        }
+        LevelView::IMax(a, b) => {
+            let (a, b) = (
+                instantiate_params(chk, a, ps, ls),
+                instantiate_params(chk, b, ps, ls),
+            );
+            mk_level_imax_prime(chk, a, b)
+        }
+        // `getParamSubst ps ls n`: the first `ps[i] == n` with an `ls[i]`.
+        LevelView::Param(n) => match ps.iter().position(|&p| p == n) {
+            Some(i) if i < ls.len() => ls[i],
+            _ => u,
+        },
+        _ => u,
+    }
+}
+
+/// `Expr.instantiateLevelParams e ps ls` (`instantiateLevelParamsCore`): the universes of
+/// every sort and constant with a parameter by [`instantiate_params`].
+pub(crate) fn instantiate_level_params<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    ps: &[NameId],
+    ls: &[LevelId],
+) -> ExprId {
+    fn go<C: ArenaCtx>(
+        chk: &mut Checker<'_, C>,
+        e: ExprId,
+        ps: &[NameId],
+        ls: &[LevelId],
+        memo: &mut FxHashMap<ExprId, ExprId>,
+    ) -> ExprId {
+        if !chk.st.expr(e).has_level_param() {
+            return e;
+        }
+        if let Some(&r) = memo.get(&e) {
+            return r;
+        }
+        let r = match chk.st.expr_view(e) {
+            ExprView::Sort(l) => {
+                let l2 = instantiate_params(chk, l, ps, ls);
+                chk.st.mk_sort(l2)
+            }
+            ExprView::Const(c, us) => {
+                let v: Vec<LevelId> = chk.st.levels(us).to_vec();
+                let w: Vec<LevelId> = v
+                    .iter()
+                    .map(|&l| instantiate_params(chk, l, ps, ls))
+                    .collect();
+                let us = chk.st.intern_levels(&w);
+                chk.st.mk_const(c, us)
+            }
+            ExprView::App(f, a) => {
+                let (f, a) = (go(chk, f, ps, ls, memo), go(chk, a, ps, ls, memo));
+                chk.st.mk_app(f, a)
+            }
+            ExprView::Lam(n, t, b, bi) => {
+                let (t, b) = (go(chk, t, ps, ls, memo), go(chk, b, ps, ls, memo));
+                chk.st.mk_lam(n, t, b, bi)
+            }
+            ExprView::Pi(n, t, b, bi) => {
+                let (t, b) = (go(chk, t, ps, ls, memo), go(chk, b, ps, ls, memo));
+                chk.st.mk_pi(n, t, b, bi)
+            }
+            ExprView::Let(n, t, v, b, nd) => {
+                let (t, v, b) = (
+                    go(chk, t, ps, ls, memo),
+                    go(chk, v, ps, ls, memo),
+                    go(chk, b, ps, ls, memo),
+                );
+                chk.st.mk_let(n, t, v, b, nd)
+            }
+            ExprView::MData(m, x) => {
+                let x = go(chk, x, ps, ls, memo);
+                chk.st.mk_mdata(m, x)
+            }
+            ExprView::Proj(sn, i, x) => {
+                let x = go(chk, x, ps, ls, memo);
+                chk.st.mk_proj(sn, i, x)
+            }
+            _ => e,
+        };
+        memo.insert(e, r);
+        r
+    }
+    if ps.is_empty() || ls.is_empty() {
+        return e;
+    }
+    go(chk, e, ps, ls, &mut FxHashMap::default())
 }
 
 /// `mkLevelIMax' u v` (cheap simplifications, else `imax u v`).

@@ -34,9 +34,19 @@ fn infer<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
             check_cache(chk, e, |chk| infer_lambda_type(chk, e))
         }
         ExprView::Proj(sn, i, x) => check_cache(chk, e, |chk| infer_proj_type(chk, sn, i, x)),
-        ExprView::Const(_, ls) if !chk.st.levels(ls).is_empty() => {
-            check_cache(chk, e, |chk| chk.infer(e))
-        }
+        ExprView::Const(c, ls) if !chk.st.levels(ls).is_empty() => check_cache(chk, e, |chk| {
+            // `inferConstType c us`: `instantiateTypeLevelParams`, Meta's (its `max` and `imax`
+            // simplified, `Level.instantiateParams`).
+            let Some(info) = chk.find_or_load_const(c) else {
+                return decline("inferType: an unknown constant");
+            };
+            let (ps, ty) = (info.cval().level_params.clone(), info.cval().ty);
+            let us = chk.st.levels(ls).to_vec();
+            if ps.len() != us.len() {
+                return decline("inferType: incorrect number of universe levels");
+            }
+            Ok(crate::level::instantiate_level_params(chk, ty, &ps, &us))
+        }),
         ExprView::BVar(_) => decline("inferType: a loose bound variable"),
         // Constants, free variables, metavariables, sorts and literals: the checker's rules are
         // Meta's.
