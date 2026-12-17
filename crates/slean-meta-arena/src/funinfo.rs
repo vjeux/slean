@@ -95,8 +95,13 @@ fn fun_info_at<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<
     let mut ty = crate::infer::infer_type(chk, f)?;
     let mut fvars: Vec<ExprId> = Vec::new();
     let mut params: Vec<(ExprId, BinderInfo)> = Vec::new();
+    // `withNewLocalInstancesImp fvars j` runs on the variables opened since `j` before each
+    // `whnf` of the rest and at the end (`isClass?` on their types: the names it takes).
+    let mut j = 0;
     while fvars.len() < n {
         if !matches!(chk.st.expr_view(ty), ExprView::Pi(..)) {
+            crate::synth::with_new_local_instances(chk, &fvars, j, None)?;
+            j = fvars.len();
             let w = chk.whnf(ty)?;
             if !matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
                 break;
@@ -112,6 +117,7 @@ fn fun_info_at<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<
         params.push((dom, bi));
         ty = chk.instantiate_body(body, x);
     }
+    crate::synth::with_new_local_instances(chk, &fvars, j, None)?;
     let mut infos: Vec<ParamInfo> = Vec::with_capacity(params.len());
     let mut ho: Vec<ExprId> = Vec::new();
     for &(dom, bi) in &params {
@@ -158,8 +164,13 @@ fn fun_info_at<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<
 /// (what definitional equality reads of the parameter does not depend on it; its names do).
 fn is_dec_inst_telescope<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<()> {
     let mut t = ty;
+    let mut xs: Vec<ExprId> = Vec::new();
+    let mut j = 0;
     loop {
         if !matches!(chk.st.expr_view(t), ExprView::Pi(..)) {
+            // `withNewLocalInstancesImp xs j`, then `whnf`.
+            crate::synth::with_new_local_instances(chk, &xs, j, None)?;
+            j = xs.len();
             t = chk.whnf(t)?;
         }
         let ExprView::Pi(name, dom, body, bi) = chk.st.expr_view(t) else {
@@ -167,6 +178,7 @@ fn is_dec_inst_telescope<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R
         };
         chk.ctx.mctx_mut().bump_fresh();
         let x = chk.mk_local_decl(name, dom, bi);
+        xs.push(x);
         t = chk.instantiate_body(body, x);
     }
 }

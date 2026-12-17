@@ -1645,7 +1645,13 @@ fn reduce_matcher(
     // `forallBoundedTelescope auxAppType numAlts` (a fresh variable per alternative).
     let mut ty = slean_meta_arena::infer::infer_type(chk, aux)?;
     let mut hs = Vec::with_capacity(num_alts);
+    // `withNewLocalInstancesImp hs j` before each `whnf` of the rest and at the end.
+    let mut j = 0;
     for _ in 0..num_alts {
+        if !matches!(chk.st.expr_view(ty), TExprView::Pi(..)) {
+            slean_meta_arena::synth::with_new_local_instances(chk, &hs, j, None)?;
+            j = hs.len();
+        }
         let t = chk.whnf(ty)?;
         let TExprView::Pi(n, dom, body, bi) = chk.st.expr_view(t) else {
             return Ok(None);
@@ -1662,6 +1668,7 @@ fn reduce_matcher(
         hs.push(h);
         ty = chk.instantiate_body(body, h);
     }
+    slean_meta_arena::synth::with_new_local_instances(chk, &hs, j, None)?;
     let app = chk.st.mk_apps(aux, &hs);
     let t = chk.ctx.transparency;
     let at_matcher = chk.ctx.at_matcher || matches!(t, T::Reducible | T::Instances | T::Implicit);

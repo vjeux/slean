@@ -259,7 +259,7 @@ type Locals<C> = Option<for<'a, 'b> fn(&'a mut Checker<'b, C>) -> &'a mut Vec<(N
 
 /// `withNewLocalInstancesImp fvars j`: each of `fvars[j..]` whose type is a class becomes a
 /// local instance (the length of the local instances before, to restore after).
-fn with_new_local_instances<C: ArenaCtx>(
+pub fn with_new_local_instances<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     fvars: &[ExprId],
     j: usize,
