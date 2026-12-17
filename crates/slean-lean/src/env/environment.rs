@@ -2705,6 +2705,254 @@ fn module_ranks(env: &LeanEnvironment) -> std::sync::Arc<rustc_hash::FxHashMap<u
     ranks
 }
 
+/// The indices of the visible entries of a registry of `len` entries tagged `tags` (an entry past
+/// the tags is builtin), sorted stably by `rank`; `None` when that is every entry in index order
+/// (a process that imported one closure).
+pub fn visible_order(
+    tags: &[Option<u64>],
+    len: usize,
+    rank: impl Fn(Option<u64>) -> Option<usize>,
+) -> Option<Vec<usize>> {
+    let ranked: Vec<(usize, Option<usize>)> = (0..len)
+        .map(|i| (i, rank(tags.get(i).copied().flatten())))
+        .collect();
+    let in_order =
+        ranked.iter().all(|(_, r)| r.is_some()) && ranked.windows(2).all(|w| w[0].1 <= w[1].1);
+    if in_order {
+        return None;
+    }
+    let mut kept: Vec<(usize, usize)> = ranked
+        .into_iter()
+        .filter_map(|(i, r)| r.map(|r| (r, i)))
+        .collect();
+    kept.sort_by_key(|&(r, i)| (r, i));
+    Some(kept.into_iter().map(|(_, i)| i).collect())
+}
+
+/// The three registries' tags in an import image's initializers' state (spec 011 FR19): a hit
+/// replaces the arrays with the saving process's, and these with their tags. Registered before any
+/// import saves or restores (the builtin linters register first, at the binary's initialization).
+/// spec 011 FR32: a registry whose entries are a list or an array in registration order: the
+/// tag of each entry ([`initializing_module`]), kept with import images' initializers' state as
+/// the participant `label` ([`list_tags!`] declares one).
+pub struct ListTags {
+    label: &'static str,
+    save: fn() -> Vec<u8>,
+    restore: fn(&[u8]) -> bool,
+    once: std::sync::Once,
+    tags: std::sync::Mutex<Vec<Option<u64>>>,
+}
+
+impl ListTags {
+    #[doc(hidden)]
+    pub const fn new(
+        label: &'static str,
+        save: fn() -> Vec<u8>,
+        restore: fn(&[u8]) -> bool,
+    ) -> Self {
+        ListTags {
+            label,
+            save,
+            restore,
+            once: std::sync::Once::new(),
+            tags: std::sync::Mutex::new(Vec::new()),
+        }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Vec<Option<u64>>> {
+        self.tags.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Notes the registration of the registry's entry number `idx` (its tag, the module whose
+    /// initializers this thread runs; the entries before it without a tag are builtin).
+    pub fn note(&self, idx: usize) {
+        self.once.call_once(|| {
+            lean_obj::init_snapshot::participate(lean_obj::init_snapshot::Participant {
+                name: self.label,
+                save: self.save,
+                restore: self.restore,
+            })
+        });
+        let mut tags = self.lock();
+        tags.resize(idx, None);
+        tags.push(initializing_module());
+    }
+
+    /// The indices of the entries of a registry of `len` entries that `env` sees, in the order a
+    /// fresh process importing its modules registers them ([`visible_order`]); `None` for all of
+    /// them in order.
+    pub fn visible(&self, env: &LeanEnvironment, len: usize) -> Option<Vec<usize>> {
+        let tags = self.lock();
+        if tags.iter().all(Option::is_none) {
+            return None;
+        }
+        visible_order(&tags, len, closure_rank(env))
+    }
+
+    #[doc(hidden)]
+    pub fn save_bytes(&self) -> Vec<u8> {
+        lean_obj::init_snapshot::encode_tags(&self.lock())
+    }
+
+    #[doc(hidden)]
+    pub fn restore_bytes(&self, b: &[u8]) -> bool {
+        lean_obj::init_snapshot::restore_tags(&mut self.lock(), b)
+    }
+}
+
+/// spec 011 FR32: declares a static [`ListTags`] named `$tags`, saved with import images'
+/// initializers' state as `$label`.
+macro_rules! list_tags {
+    ($vis:vis static $tags:ident = $label:literal;) => {
+        $vis static $tags: $crate::env::environment::ListTags = $crate::env::environment::ListTags::new(
+            $label,
+            {
+                fn save() -> Vec<u8> {
+                    $tags.save_bytes()
+                }
+                save
+            },
+            {
+                fn restore(b: &[u8]) -> bool {
+                    $tags.restore_bytes(b)
+                }
+                restore
+            },
+        );
+    };
+}
+pub(crate) use list_tags;
+
+/// spec 011 FR32: a registry keyed by names: each key a module's initializers registered, with
+/// that module, by the hashes of both names (builtin keys are not kept), kept with import images'
+/// initializers' state as the participant `label` ([`keyed_tags!`] declares one).
+pub struct KeyedTags {
+    label: &'static str,
+    save: fn() -> Vec<u8>,
+    restore: fn(&[u8]) -> bool,
+    once: std::sync::Once,
+    any: std::sync::atomic::AtomicBool,
+    keys: std::sync::RwLock<Option<rustc_hash::FxHashMap<u64, u64>>>,
+}
+
+impl KeyedTags {
+    #[doc(hidden)]
+    pub const fn new(
+        label: &'static str,
+        save: fn() -> Vec<u8>,
+        restore: fn(&[u8]) -> bool,
+    ) -> Self {
+        KeyedTags {
+            label,
+            save,
+            restore,
+            once: std::sync::Once::new(),
+            any: std::sync::atomic::AtomicBool::new(false),
+            keys: std::sync::RwLock::new(None),
+        }
+    }
+
+    /// Notes the registration of `key`: a module's, while its initializers run.
+    pub fn note(&self, key: &Name) {
+        self.once.call_once(|| {
+            lean_obj::init_snapshot::participate(lean_obj::init_snapshot::Participant {
+                name: self.label,
+                save: self.save,
+                restore: self.restore,
+            })
+        });
+        if let Some(m) = initializing_module() {
+            self.keys
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .get_or_insert_with(Default::default)
+                .insert(name_hash(key), m);
+            self.any.store(true, std::sync::atomic::Ordering::Release);
+        }
+    }
+
+    /// Whether `env` sees `key`: a builtin one, or one of its imports registered. Cheap for a
+    /// builtin key (one lookup), and without a lookup while no module registered a key.
+    pub fn visible(&self, env: &LeanEnvironment, key: &Name) -> bool {
+        if !self.any.load(std::sync::atomic::Ordering::Acquire) {
+            return true;
+        }
+        let module = self
+            .keys
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .and_then(|k| k.get(&name_hash(key)).copied());
+        match module {
+            None => true,
+            Some(m) => module_ranks(env).contains_key(&m),
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn save_bytes(&self) -> Vec<u8> {
+        let keys = self.keys.read().unwrap_or_else(|e| e.into_inner());
+        let mut out = Vec::new();
+        if let Some(k) = keys.as_ref() {
+            for (key, m) in k {
+                out.extend_from_slice(&key.to_le_bytes());
+                out.extend_from_slice(&m.to_le_bytes());
+            }
+        }
+        out
+    }
+
+    /// Puts saved keys back in a process whose builtin initialization filled the registry and no
+    /// module's initializers ran ([`module_inits_ran`]: no key kept yet).
+    #[doc(hidden)]
+    pub fn restore_bytes(&self, b: &[u8]) -> bool {
+        if b.len() % 16 != 0 {
+            return false;
+        }
+        let mut keys = self.keys.write().unwrap_or_else(|e| e.into_inner());
+        if keys.as_ref().is_some_and(|k| !k.is_empty()) {
+            return false;
+        }
+        let map: rustc_hash::FxHashMap<u64, u64> = b
+            .chunks_exact(16)
+            .map(|c| {
+                let (k, m) = c.split_at(8);
+                (
+                    u64::from_le_bytes(k.try_into().unwrap_or_default()),
+                    u64::from_le_bytes(m.try_into().unwrap_or_default()),
+                )
+            })
+            .collect();
+        self.any
+            .store(!map.is_empty(), std::sync::atomic::Ordering::Release);
+        *keys = Some(map);
+        true
+    }
+}
+
+/// spec 011 FR32: declares a static [`KeyedTags`] named `$tags`, saved with import images'
+/// initializers' state as `$label`.
+macro_rules! keyed_tags {
+    ($vis:vis static $tags:ident = $label:literal;) => {
+        $vis static $tags: $crate::env::environment::KeyedTags = $crate::env::environment::KeyedTags::new(
+            $label,
+            {
+                fn save() -> Vec<u8> {
+                    $tags.save_bytes()
+                }
+                save
+            },
+            {
+                fn restore(b: &[u8]) -> bool {
+                    $tags.restore_bytes(b)
+                }
+                restore
+            },
+        );
+    };
+}
+pub(crate) use keyed_tags;
+
 /// spec 011 FR30, FR32: [`DEFINED_BY`] kept in an import image's initializers' state, so that a
 /// hit, which registers the image's persistent extensions without running their initializers,
 /// knows their modules too.

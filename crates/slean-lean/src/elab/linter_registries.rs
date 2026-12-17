@@ -7,7 +7,7 @@
 //! and in import images through a participant), and each environment runs the linters of its own
 //! imports, in the order a fresh process importing them registers them ([`closure_rank`]).
 
-use crate::env::environment::{closure_rank, initializing_module};
+use crate::env::environment::{closure_rank, initializing_module, visible_order};
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::lean::environment::LeanEnvironment;
@@ -115,33 +115,6 @@ impl Registry {
     }
 }
 
-/// The indices of the visible entries of a registry of `len` entries tagged `tags` (an entry past
-/// the tags is builtin), sorted stably by `rank`; `None` when that is every entry in index order
-/// (a process that imported one closure).
-fn visible_order(
-    tags: &[Option<u64>],
-    len: usize,
-    rank: impl Fn(Option<u64>) -> Option<usize>,
-) -> Option<Vec<usize>> {
-    let ranked: Vec<(usize, Option<usize>)> = (0..len)
-        .map(|i| (i, rank(tags.get(i).copied().flatten())))
-        .collect();
-    let in_order =
-        ranked.iter().all(|(_, r)| r.is_some()) && ranked.windows(2).all(|w| w[0].1 <= w[1].1);
-    if in_order {
-        return None;
-    }
-    let mut kept: Vec<(usize, usize)> = ranked
-        .into_iter()
-        .filter_map(|(i, r)| r.map(|r| (r, i)))
-        .collect();
-    kept.sort_by_key(|&(r, i)| (r, i));
-    Some(kept.into_iter().map(|(_, i)| i).collect())
-}
-
-/// The three registries' tags in an import image's initializers' state (spec 011 FR19): a hit
-/// replaces the arrays with the saving process's, and these with their tags. Registered before any
-/// import saves or restores (the builtin linters register first, at the binary's initialization).
 fn participate() {
     use lean_obj::init_snapshot::{Participant, encode_tags, participate, restore_tags};
     static ONCE: std::sync::Once = std::sync::Once::new();
@@ -169,7 +142,7 @@ fn participate() {
 
 #[cfg(test)]
 mod tests {
-    use super::visible_order;
+    use crate::env::environment::visible_order;
 
     /// spec 011 FR32: an environment runs the linters its imports registered, builtin ones first,
     /// then each module's in the environment's order; another closure's are left out.

@@ -757,6 +757,31 @@ unsafe def main (args : List String) : IO Unit := do
   IO.println s!\"{env1.header.moduleNames.size} {data.constNames.size} {env3.header.moduleNames.size} {decide (env2.header.moduleNames.size > 1)}\"
 ";
 
+/// spec 011 FR32: a module whose initializer registers an equation getter (a process-wide
+/// registry) for `Nat.pred`.
+const EQNS_MODULE: &str = "import Lean.Meta.Eqns
+open Lean Meta
+initialize registerGetEqnsFn fun declName => do
+  if declName == ``Nat.pred then return some #[``Nat.le_refl] else return none
+";
+
+/// spec 011 FR32: a program importing [`EQNS_MODULE`]'s module, then another closure, in one
+/// process: each environment's equations of `Nat.pred`, the getter the module registered only
+/// seen by its importers.
+const EQNS_MAIN: &str = "import Lean.Meta.Eqns
+open Lean Meta
+unsafe def main (args : List String) : IO Unit := do
+  initSearchPath (args.headD \"\") [args.getD 1 \"\"]
+  let eqns (env : Environment) : IO String := do
+    let (r, _, _) ← (getEqnsFor? ``Nat.pred).toIO {fileName := \"\", fileMap := default} {env}
+    return toString (r.getD #[])
+  enableInitializersExecution
+  let a ← importModules #[{module := `SmokeEqns}] {} (loadExts := true) (leakEnv := true)
+  enableInitializersExecution
+  let b ← importModules #[{module := `Lean.Meta.Eqns}] {} (loadExts := true) (leakEnv := true)
+  IO.println s!\"{← eqns a} {← eqns b}\"
+";
+
 /// spec 011 FR31: a `module` importing Lean privately, whose image becomes a base of
 /// [`FLAGGED_IMPORT`]'s modules.
 const PRIVATE_IMPORT: &str = "module
@@ -882,6 +907,30 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             return Err(format!("expected `1 0 1 true`, got:\n{text}"));
         }
         Ok("an environment made before an extension was registered reads its initial state".into())
+    });
+    // spec 011 FR32: a registry an initializer fills (the equation getters) as each environment's
+    // imports registered it
+    step(&mut steps, "env: a registry of another closure", || {
+        std::fs::write(dir.join("SmokeEqns.lean"), EQNS_MODULE).map_err(|e| e.to_string())?;
+        std::fs::write(dir.join("Eqns.lean"), EQNS_MAIN).map_err(|e| e.to_string())?;
+        lean(&["-o", "out/SmokeEqns.olean", "SmokeEqns.lean"])?;
+        let text = lean(&[
+            "--run",
+            "Eqns.lean",
+            &sysroot.to_string_lossy(),
+            &out.to_string_lossy(),
+        ])?;
+        // the two arrays, `#[…] #[…]`
+        let ok = text
+            .trim()
+            .split_once("] ")
+            .is_some_and(|(a, b)| a == "#[Nat.le_refl" && !b.contains("Nat.le_refl"));
+        if !ok {
+            return Err(format!(
+                "expected the getter's `#[Nat.le_refl]`, then another closure's equations, got:\n{text}"
+            ));
+        }
+        Ok("the module's equation getter, seen by its importer only".into())
     });
     // spec 011 FR32: `importModules` goes through the environment loader: an import again is the
     // process's kept environment

@@ -265,6 +265,39 @@ fn registered_fns(r: &lean_obj::Obj) -> Vec<lean_obj::Obj> {
     l.iter().cloned().collect()
 }
 
+crate::env::environment::list_tags! {
+    static EQNS_FN_TAGS = "eqns-getter-modules";
+}
+crate::env::environment::list_tags! {
+    static UNFOLD_EQN_FN_TAGS = "unfold-eqn-getter-modules";
+}
+
+/// The tags of the getters of the reference `r` (one of the two).
+fn getter_tags(r: &lean_obj::Obj) -> &'static crate::env::environment::ListTags {
+    if r.ptr_eq(crate::lean_globals::lean::meta::eqns::GET_EQNS_FNS_REF.get()) {
+        &EQNS_FN_TAGS
+    } else {
+        &UNFOLD_EQN_FN_TAGS
+    }
+}
+
+/// spec 011 FR32: the getters of the reference `r` that `env`'s imports registered, newest first,
+/// as a fresh process importing them holds them: each module's `registerGetEqnsFn` conses its
+/// getter, and a process that imported another closure too holds that closure's getters as well.
+fn visible_fns(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    r: &lean_obj::Obj,
+) -> Vec<lean_obj::Obj> {
+    let mut fs = registered_fns(r);
+    // in registration order (the list is newest first)
+    fs.reverse();
+    if let Some(order) = getter_tags(r).visible(env, fs.len()) {
+        fs = order.into_iter().map(|i| fs[i].clone()).collect();
+    }
+    fs.reverse();
+    fs
+}
+
 /// `f declName` for a registered getter `f : Name → MetaM (Option α)`.
 fn call_getter(m: &mut MetaM<'_>, f: &lean_obj::Obj, decl_name: &Name) -> R<lean_obj::Obj> {
     let c = lean_obj::closure::Closure::from_obj(f.clone());
@@ -284,7 +317,11 @@ fn get_eqns_for_core(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<Vec<Name>>
             if let Some(eqs) = already_generated_q(m, decl_name)? {
                 return Ok(Some(eqs));
             }
-            for f in registered_fns(crate::lean_globals::lean::meta::eqns::GET_EQNS_FNS_REF.get()) {
+            let env = m.env();
+            for f in visible_fns(
+                &env,
+                crate::lean_globals::lean::meta::eqns::GET_EQNS_FNS_REF.get(),
+            ) {
                 let r: lean_types::Option<LArray<Name>> =
                     Value::from_obj(call_getter(m, &f, decl_name)?);
                 if let Some(r) = r.get().cloned() {
@@ -350,7 +387,8 @@ pub fn get_unfold_eqn_for_q(m: &mut MetaM<'_>, decl_name: &Name, non_rec: bool) 
                         m.core_mut(),
                         decl_name.clone(),
                     )? {
-                        for f in registered_fns(
+                        for f in visible_fns(
+                            &env,
                             crate::lean_globals::lean::meta::eqns::GET_UNFOLD_EQN_FNS_REF.get(),
                         ) {
                             let r: lean_types::Option<Name> =
@@ -676,6 +714,8 @@ pub mod exports {
         // `ref.modify (f :: ·)` is `Ref.modifyUnsafe`: take, then put (`lean_st_ref_put`). A swap
         // after the take would spin on a multi-threaded ref, whose taken cell holds no value.
         let fs = lean_calls::init::system::st::r_ref_take(&r);
+        // spec 011 FR32: the getter's module, its registration being the list's `len`th
+        super::getter_tags(r.as_obj()).note(fs.iter().count());
         let _ = lean_calls::init::system::st::r_ref_put_(&r, lean_types::List::cons(f, fs));
         Ok(())
     }
