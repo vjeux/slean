@@ -309,6 +309,45 @@ fn lakes_check_of_a_modules_parts() {
     );
 }
 
+/// spec 017 FR28, spec 011 FR27: the region files validated ahead of an import (`parts_validate`, on
+/// the prevalidation workers) are recorded with the digests of their bytes, as the import's own walk
+/// records a file: an import key finds each digest recorded instead of reading the file again.
+#[test]
+fn parts_validated_ahead_are_recorded_with_their_digests() {
+    let _serial = serial();
+    init();
+    let lib = lib_lean();
+    let d = temp_dir().join("ahead");
+    std::fs::create_dir_all(&d).unwrap();
+    // Copies: identities no validation recorded yet.
+    let copies: Vec<(PathBuf, Vec<u8>)> = ["olean", "olean.server", "olean.private"]
+        .iter()
+        .map(|ext| {
+            let bytes = std::fs::read(lib.join(format!("Init/Prelude.{ext}"))).unwrap();
+            let p = d.join(format!("Prelude.{ext}"));
+            let _ = std::fs::remove_file(&p);
+            std::fs::write(&p, &bytes).unwrap();
+            (p, bytes)
+        })
+        .collect();
+    let paths: Vec<String> = copies
+        .iter()
+        .map(|(p, _)| p.to_str().unwrap().to_string())
+        .collect();
+    let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
+    slean_olean_abi::reader::parts_validate(&refs).expect("Prelude's parts validate");
+    use slean_olean_abi::valid_cache::{Policy, digest, recorded_digest};
+    for (p, bytes) in &copies {
+        let id = slean_olean_abi::archive::FileId::of_path(p.to_str().unwrap().as_bytes()).unwrap();
+        assert_eq!(
+            recorded_digest(&id, Policy::DATA),
+            (true, Some(digest(bytes))),
+            "{}",
+            p.display()
+        );
+    }
+}
+
 /// spec 017 FR22: regions read with the same dependency list share its views (built once), and
 /// releasing a region invalidates them: a dependency mapped anew at the same address (the same
 /// key) gets its views built again, not the released one's.
