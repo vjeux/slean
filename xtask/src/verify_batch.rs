@@ -38,7 +38,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 fn reference_lean(a: &crate::util::Args) -> Result<PathBuf, String> {
     match a.value("lean") {
         Some(p) => Ok(PathBuf::from(p)),
-        None => Ok(crate::gen_check::lean_sysroot()?.join("bin/lean")),
+        None => Ok(crate::util::lean_sysroot()?.join("bin/lean")),
     }
 }
 

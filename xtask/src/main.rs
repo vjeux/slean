@@ -20,9 +20,6 @@ mod env_check;
 mod export_diff;
 mod externs;
 mod fast_gate;
-mod gen_check;
-mod globals_gen;
-mod globals_usage;
 mod glue_symbols;
 mod grammar_gen;
 mod grammar_gen_init;
@@ -83,7 +80,6 @@ mod stock_lean;
 mod symbols;
 mod sync_engines;
 mod tactic_prof;
-mod types_used;
 mod unsafe_report;
 mod upstream_audit;
 mod util;
@@ -132,7 +128,6 @@ fn usage() -> String {
         perf_tests::USAGE,
         images_aot_check::USAGE,
         lake_archive_check::USAGE,
-        gen_check::USAGE,
         grammar_gen::USAGE,
         batch_check::USAGE,
         ci_watch::USAGE,
@@ -220,7 +215,6 @@ fn main() {
         Some("core-modules") => core_modules::run(args),
         Some("images-aot-check") => images_aot_check::run(args),
         Some("lake-archive-check") => lake_archive_check::run(args),
-        Some("gen-check") => gen_check::run(args),
         Some("grammar-gen") => grammar_gen::run(args),
         Some("batch-check") => batch_check::run(args),
         Some("ci-watch") => ci_watch::run(args),

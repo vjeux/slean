@@ -51,7 +51,6 @@ pub fn entry_points() -> Vec<*const ()> {
     v
 }
 
-#[path = "gen/lean_globals.rs"]
 pub mod lean_globals;
 pub mod module_init;
 

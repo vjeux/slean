@@ -59,7 +59,7 @@ pub(crate) fn lake_lean_path(root: &Path) -> Result<String, String> {
 fn reference_lean(a: &crate::util::Args) -> Result<PathBuf, String> {
     match a.value("lean") {
         Some(p) => Ok(PathBuf::from(p)),
-        None => Ok(crate::gen_check::lean_sysroot()?.join("bin/lean")),
+        None => Ok(crate::util::lean_sysroot()?.join("bin/lean")),
     }
 }
 
@@ -358,7 +358,7 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
 /// The landing gate's step (spec 004 FR2; spec 032): the end-to-end test against `slean`, its
 /// checks quiet unless one fails; the verdict line.
 pub fn gate(slean: &Path) -> Result<String, String> {
-    let reference = crate::gen_check::lean_sysroot()?.join("bin/lean");
+    let reference = crate::util::lean_sysroot()?.join("bin/lean");
     run_test(slean, &reference, None, false)
 }
 

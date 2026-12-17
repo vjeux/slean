@@ -1,27 +1,16 @@
-//! `cargo xtask abi-gen`: the generated glue (lean-types' safe views, the crates' globals
-//! readers) and the attributed crates' module tables, with crates/lean-abi-gen.
+//! `cargo xtask abi-gen`: the attributed crates' module tables and attributes from the IR
+//! (`--module-init`), and their check with lean-types' items' (`cargo xtask abi-verify`), with
+//! crates/lean-abi-gen.
 
 use lean_abi_gen::types::TypeDb;
 use slean_term::{ExprId, ExprView, Terms};
 use std::path::PathBuf;
 
-pub const USAGE: &str = "  abi-gen --globals [--prune] [--lean-version V]
-      Each crate's typed readers of the globals its generated glue defines that the workspace
-      reads, in its `lean_globals` module (spec 016 FR59): the readers
-      crates/lean-abi-gen/globals-used.txt lists. --prune rewrites that list from the
-      workspace first.
-  abi-gen --safe [--prune-types] [--lean-version V]
-      Safe views (lean-types), lean-glue, and derived exports for Lean V (default 4.36.0);
-      non-4.36 versions write under target/lean-abi/<minor>/ so git status stays clean. 4.36's
-      views hold only the types crates/lean-abi-gen/types-used.txt lists and those they reach,
-      and the `with_<field>` updates with-used.txt lists (spec 016 FR60); --prune-types rewrites
-      both lists from the workspace first (run it when new code names a type or update lean-types
-      lacks).
-  abi-gen --module-init [--crate NAME]...
+pub const USAGE: &str = "  abi-gen --module-init [--crate NAME]...
       spec 016 FR67: rewrites what the IR decides for the attributed crates (each named crate):
       their module-initializer tables (src/module_init.rs), their generated attributes' ABI
       arguments, and crates/slean-init/gen/noop-initializers.txt. `cargo xtask abi-verify`
-      checks the same, writing nothing.
+      checks the same, and lean-types' items against the IR, writing nothing.
   abi-gen --stats TYPE... [--lean-version V]
       Prints the layout data read from Lean's .olean files ($LEAN_SYSROOT or elan's toolchain
       for --lean-version) and the Rust type of each field of the named types.
@@ -118,28 +107,6 @@ fn init_std_objects(
     Ok(InitStdObjects { dirs, referenced })
 }
 
-fn write_abi_stamp(
-    minor: slean_version::LeanMinor,
-    sysroot: &std::path::Path,
-) -> Result<(), String> {
-    let dir = abi_out_dir(minor);
-    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let stamp = dir.join("stamp.txt");
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    std::fs::write(
-        &stamp,
-        format!(
-            "minor={}\nsysroot={}\nunix={now}\n",
-            minor.minor_str(),
-            sysroot.display()
-        ),
-    )
-    .map_err(|e| format!("{}: {e}", stamp.display()))
-}
-
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let raw: Vec<String> = args.collect();
     let mut args = Vec::with_capacity(raw.len());
@@ -205,22 +172,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if args.iter().any(|a| a == "--check-init-order") {
         return check_init_order(&args, &sysroot);
-    }
-    let do_safe = args.iter().any(|a| a == "--safe");
-    let do_globals = args.iter().any(|a| a == "--globals");
-    if do_safe || do_globals {
-        if do_safe {
-            safe_views(
-                &sysroot,
-                minor,
-                args.iter().any(|a| a == "--prune-types"),
-                false,
-            )?;
-        }
-        if do_globals {
-            write_globals(&sysroot, &args, minor)?;
-        }
-        return Ok(());
     }
     if args.iter().any(|a| a == "--skeleton") {
         let search = vec![sysroot.join("lib").join("lean")];
@@ -357,7 +308,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Ok(());
     }
     if args.iter().any(|a| a == "--verify" || a == "--module-init") {
-        return module_tables(&args, &sysroot, minor);
+        module_tables(&args, &sysroot, minor)?;
+        if args.iter().any(|a| a == "--verify") {
+            verify_lean_types(&sysroot)?;
+        }
+        return Ok(());
     }
     if args.iter().any(|a| a == "--sig") {
         let search = vec![sysroot.join("lib").join("lean")];
@@ -858,19 +813,6 @@ fn specialization_owner(name: &str) -> Option<&str> {
     // A specialization made inside another (`f._at_.g._at_.h.spec_0.spec_1`) is made in the
     // innermost one's module.
     Some(specialization_owner(owner).unwrap_or(owner))
-}
-
-/// Convert `//!` inner doc comments to `//` so leaf files under `target/lean-abi/<minor>/` can be
-/// loaded via `include!` inside `slean_version::abi_non_default_leaf_mod!`.
-fn strip_inner_doc_comments(text: &str) -> String {
-    text.lines()
-        .map(|l| match l.strip_prefix("//!") {
-            Some(rest) => format!("//{rest}"),
-            None => l.to_string(),
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-        + "\n"
 }
 
 /// Derived-instances section markers of an attributed crate's port list (spec 016 FR67).
@@ -1652,218 +1594,6 @@ fn write_module_init_table(
 /// abi-verify checks it.
 pub(crate) const NOOP_INITIALIZERS: &str = "crates/slean-init/gen/noop-initializers.txt";
 
-/// `--globals` (spec 016 FR59): each crate's typed readers of the globals its generated glue
-/// defines (`lean_object*` storage in `crate::exports`) that the workspace reads, in its
-/// `lean_globals` module (`src/gen/lean_globals.rs`; another Lean version's under its ABI
-/// directory), the lib.rs lines that declare it written once. The readers are those
-/// crates/lean-abi-gen/globals-used.txt lists (`--prune` rewrites it from the workspace first), each
-/// typed from its declaration's IR (`calls::skeleton::module_imports_kept`).
-fn write_globals(
-    sysroot: &std::path::Path,
-    args: &[String],
-    minor: slean_version::LeanMinor,
-) -> Result<(), String> {
-    use std::collections::{BTreeMap, BTreeSet};
-    let is_default = minor.is_default();
-    let prune = is_default && args.iter().any(|a| a == "--prune");
-    // The globals each crate's glue defines storage for, and the readers the workspace reaches
-    // through the crates' own `lean_globals` modules (`--prune` rescans them).
-    let abi_dir = (!is_default).then(|| abi_out_dir(minor));
-    let storage = crate::globals_gen::storage(std::path::Path::new("."));
-    let globals_used_file = std::path::Path::new("crates/lean-abi-gen/globals-used.txt");
-    let globals_used: BTreeSet<String> = if prune {
-        crate::globals_usage::globals_workspace(std::path::Path::new("."))
-    } else {
-        std::fs::read_to_string(globals_used_file)
-            .map(|t| {
-                t.lines()
-                    .map(str::trim)
-                    .filter(|l| !l.is_empty() && !l.starts_with('#'))
-                    .map(String::from)
-                    .collect()
-            })
-            .unwrap_or_default()
-    };
-    // The module paths that hold a reader (`lean::parser::types` of
-    // `lean::parser::types::MAX_PREC`): the modules whose declarations are read.
-    let read_paths: BTreeSet<&str> = globals_used
-        .iter()
-        .filter_map(|i| i.rsplit_once("::").map(|(p, _)| p))
-        .collect();
-    let search = vec![sysroot.join("lib").join("lean")];
-    let mut tdb = TypeDb::load(&search[0])?;
-    let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
-    let modules: Vec<String> = tdb
-        .modules
-        .iter()
-        .filter(|m| read_paths.contains(lean_abi_gen::types::module_path(m).as_str()))
-        .cloned()
-        .collect();
-    let env_roots: Vec<slean_ir::name::Name> = ["Init", "Std", "Lean", "Lake", "LeanExport"]
-        .into_iter()
-        .filter(|r| lib_has_root(&search[0], r))
-        .map(slean_ir::name::Name::from_dotted)
-        .collect();
-    let env = slean_ir::fileenv::FileEnv::open_modules(&env_roots, &search)?;
-    let mut st = slean_term::Local::new(tdb.db.terms());
-    // lean.h's `static inline` functions have no symbol (the skeleton skips externs they implement).
-    let lean_h = resolve_lean_h(sysroot);
-    let inline = lean_abi_gen::calls::skeleton::lean_h_inline_functions(
-        &std::fs::read_to_string(&lean_h).map_err(|e| format!("{}: {e}", lean_h.display()))?,
-    );
-    // Each crate's readers: module path → rendered items.
-    let mut owned: BTreeMap<String, BTreeMap<Vec<String>, Vec<String>>> = BTreeMap::new();
-    for m in &modules {
-        let ir = match lean_abi_gen::calls::module_ir(&search, m) {
-            Ok(ir) => ir,
-            Err(_) if !is_default => continue,
-            Err(e) => return Err(e),
-        };
-        let mpath = lean_abi_gen::types::module_path(m);
-        let path: Vec<String> = mpath.split("::").map(String::from).collect();
-        // A constant's item is its name upper-cased.
-        let is_static = |name: &str| {
-            name.chars().any(|c| c.is_ascii_uppercase())
-                && !name.chars().any(|c| c.is_ascii_lowercase())
-        };
-        let keep = |name: &str, _lean: &str| {
-            is_static(name) && globals_used.contains(&format!("{mpath}::{name}"))
-        };
-        let sk = lean_abi_gen::calls::skeleton::module_imports_kept(
-            &tdb, &env, &mut st, &ir.decls, &inline, &keep,
-        );
-        for it in crate::globals_gen::parse_items(&sk.globals) {
-            let item = format!("{mpath}::{}", it.name);
-            let Some((krate, _)) = storage.get(&it.symbol) else {
-                continue;
-            };
-            if !globals_used.contains(&item) {
-                continue;
-            }
-            let v = owned
-                .entry(krate.clone())
-                .or_default()
-                .entry(path.clone())
-                .or_default();
-            // Bound to the C symbol, wherever the storage is (spec 016 FR22).
-            let r = it.by_symbol();
-            if !v.contains(&r) {
-                v.push(r);
-            }
-        }
-    }
-    // A crate whose module exists keeps a file, empty or not.
-    let crates_with_storage: BTreeSet<String> = storage.values().map(|(k, _)| k.clone()).collect();
-    let mut readers = 0usize;
-    for krate in &crates_with_storage {
-        let tree = owned.remove(krate).unwrap_or_default();
-        let lib = PathBuf::from("crates").join(krate).join("src/lib.rs");
-        let Ok(lib_text) = std::fs::read_to_string(&lib) else {
-            continue;
-        };
-        let mut wired = lib_text.contains("pub mod lean_globals;");
-        if tree.is_empty() && !wired {
-            continue;
-        }
-        if is_default
-            && !wired
-            && let Some(t) = crate::globals_gen::wire_lib(&lib_text, krate)
-        {
-            std::fs::write(&lib, t).map_err(|e| format!("{}: {e}", lib.display()))?;
-            wired = true;
-        }
-        if !wired {
-            continue;
-        }
-        readers += tree.values().map(Vec::len).sum::<usize>();
-        let file = match &abi_dir {
-            None => PathBuf::from("crates")
-                .join(krate)
-                .join("src/gen/lean_globals.rs"),
-            Some(d) => d.join("lean_globals").join(format!("{krate}.rs")),
-        };
-        if let Some(p) = file.parent() {
-            std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
-        }
-        // Another version's file is `include!`d (`abi_non_default_leaf_mod!`): no inner doc comments,
-        // and uses `lean_obj::global!` (C symbols) so held/unported globals still resolve to
-        // `libLean.a` / `orig/*.o` (spec 036 FR4).
-        let rendered = if is_default {
-            crate::globals_gen::render_file(&tree)
-        } else {
-            let mut extra: BTreeMap<Vec<String>, Vec<String>> = BTreeMap::new();
-            if krate == "slean-lean" && minor.minor() <= 35 {
-                let cmd_path: Vec<String> = ["lean", "parser", "command"]
-                    .into_iter()
-                    .map(String::from)
-                    .collect();
-                let do_path: Vec<String> = ["lean", "parser", "r#do"]
-                    .into_iter()
-                    .map(String::from)
-                    .collect();
-                let existing_cmd: String =
-                    tree.get(&cmd_path).map(|v| v.concat()).unwrap_or_default();
-                let existing_do: String =
-                    tree.get(&do_path).map(|v| v.concat()).unwrap_or_default();
-                let mk_stub = |name: &str| -> String {
-                    format!(
-                        "/// Absent in <= v4.35; unreachable stub for generated grammar (spec 036 FR4).\n\
-                         pub static {name}: lean_obj::LeanLazy<lean_types::lean::parser::types::Parser> = \
-                         lean_obj::LeanLazy::new(|| panic!(\"Parser.{name} is not present in this Lean version\"));\n"
-                    )
-                };
-                for name in [
-                    "THROWS_CLAUSE",
-                    "GIVEN_CLAUSE",
-                    "REQUIRES_CLAUSE",
-                    "ENSURES_CLAUSE",
-                    "CONTRACT_DECL_VAL",
-                    "DEF_TYPE_SPEC",
-                    "MONOTONICITY_BY",
-                ] {
-                    if !existing_cmd.contains(&format!("pub static {name}:")) {
-                        extra
-                            .entry(cmd_path.clone())
-                            .or_default()
-                            .push(mk_stub(name));
-                    }
-                }
-                for name in ["DO_LOOP_INVARIANT", "DO_LOOP_DECREASING"] {
-                    if !existing_do.contains(&format!("pub static {name}:")) {
-                        extra
-                            .entry(do_path.clone())
-                            .or_default()
-                            .push(mk_stub(name));
-                    }
-                }
-            }
-            let r = crate::globals_gen::render_file_with(&tree, "lean_obj::global!", &extra);
-            strip_inner_doc_comments(&r)
-        };
-        std::fs::write(&file, rendered).map_err(|e| format!("{}: {e}", file.display()))?;
-    }
-    if !is_default {
-        write_abi_stamp(minor, sysroot)?;
-    }
-    eprintln!(
-        "abi-gen: globals ({}): {readers} readers in their crates' globals modules, from {} modules",
-        minor.minor_str(),
-        modules.len()
-    );
-    if prune {
-        let mut text = String::from(
-            "# The globals readers the workspace reaches through the crates' own `lean_globals` modules, one\n# `<module path>::<NAME>` per line (spec 016 FR59): `cargo xtask abi-gen --globals` generates\n# these into the crate whose glue defines each. Rewritten by `cargo xtask abi-gen --globals --prune`.\n",
-        );
-        for item in &globals_used {
-            text.push_str(item);
-            text.push('\n');
-        }
-        std::fs::write(globals_used_file, text)
-            .map_err(|e| format!("{}: {e}", globals_used_file.display()))?;
-    }
-    Ok(())
-}
-
 pub(crate) const CONSTANTS_BEGIN: &str =
     "# ---- closed constants: each in its module's `lean_consts` (spec 016 FR70) ----";
 pub(crate) const CONSTANTS_END: &str = "# ---- end of closed constants ----";
@@ -2202,44 +1932,11 @@ pub fn registrations_report(
     Ok(())
 }
 
-/// `--safe`: the safe views of every Lean module into crates/lean-types/src/gen (SAFETY.md tier
-/// 3), with each module's kind markers in its `kinds` submodule, and the prelude bringing every
-/// `<T>Api` trait into scope.
-/// The API traits a generated views module declares: `pub trait <T>Api` lines, and the trait a
-/// `lean_structure!`/`lean_inductive!` invocation names (spec 016 FR61: its first line after the
-/// opening is `"<Lean name>" <T> <T>View <T>Api [..]`).
-fn api_traits(text: &str) -> Vec<String> {
-    let ident = |s: &str| -> String {
-        s.chars()
-            .take_while(|c| c.is_alphanumeric() || *c == '_')
-            .collect()
-    };
-    let mut out = vec![];
-    let mut after_macro = false;
-    for line in text.lines() {
-        if let Some(rest) = line.strip_prefix("pub trait ") {
-            out.push(ident(rest));
-        } else if after_macro
-            && let Some(rest) = line.trim_start().strip_prefix('"')
-            && let Some(q) = rest.find('"')
-        {
-            if let Some(api) = rest[q + 1..].split_whitespace().nth(2) {
-                out.push(ident(api));
-            }
-        }
-        after_macro = line == "lean_structure! {" || line == "lean_inductive! {";
-    }
-    out
-}
-
-fn safe_views(
-    sysroot: &std::path::Path,
-    minor: slean_version::LeanMinor,
-    prune_types: bool,
-    prune_compat: bool,
-) -> Result<(), String> {
-    let t0 = std::time::Instant::now();
-    let is_default = minor.is_default();
+/// spec 016 FR68: lean-types' items against the IR (`cargo xtask abi-verify`): every module's
+/// `#[lean_struct]`/`#[lean_enum]` items in `crates/lean-types/src/<module path>.rs` against the
+/// module's view from its .olean (nothing regenerates them; lean-types' prelude and lean-glue are
+/// hand-maintained too, the compiler checking them).
+fn verify_lean_types(sysroot: &std::path::Path) -> Result<(), String> {
     let lib = sysroot.join("lib").join("lean");
     let mut tdb = TypeDb::load(&lib)?;
     // The instances Lean's deriving handlers generated, which lean-derive derives (spec 002 FR17).
@@ -2254,83 +1951,24 @@ fn safe_views(
             .map(String::from)
             .collect();
     }
-    // spec 016 FR60: the checked-in views (the default version's) are only the types the workspace
-    // names and the ones they reach; `--safe --write-compat-overlays` (`prune_compat`) prunes
-    // non-default versions identically using the union of `types-used.txt` and every type named in
-    // the workspace for that minor.
-    if is_default || prune_compat {
-        let used_file = std::path::Path::new(TYPES_USED);
-        if is_default && prune_types {
-            let names = tdb.safe_view_names();
-            let views = crate::types_used::Views::new(&names);
-            let named = crate::types_used::named_in_workspace(std::path::Path::new("."), &views)?;
-            let withs = crate::types_used::withs_in_workspace(std::path::Path::new("."))?;
-            let mut wtext = String::from(
-                "# spec 016 FR60: the functional updates (`with_<field>`) the workspace calls (written by\n# `cargo xtask abi-gen --safe --prune-types`): lean-types' safe views get only these.\n",
-            );
-            for w in &withs {
-                wtext.push_str(w);
-                wtext.push('\n');
-            }
-            std::fs::write(WITH_USED, wtext).map_err(|e| format!("{WITH_USED}: {e}"))?;
-            let mut used: Vec<&str> = named.iter().map(String::as_str).collect();
-            used.sort_unstable();
-            used.dedup();
-            let mut text = String::from(
-                "# spec 016 FR60: the Lean types the workspace names (written by `cargo xtask abi-gen --safe\n# --prune-types`): lean-types gets safe views of these and of the types they reach.\n",
-            );
-            for u in &used {
-                text.push_str(u);
-                text.push('\n');
-            }
-            std::fs::write(used_file, text).map_err(|e| format!("{}: {e}", used_file.display()))?;
-            println!(
-                "abi-gen --safe --prune-types: {} of {} types named -> {}",
-                used.len(),
-                names.len(),
-                used_file.display()
-            );
-        }
-        let mut with_set: rustc_hash::FxHashSet<String> = Default::default();
-        if let Ok(text) = std::fs::read_to_string(WITH_USED) {
-            with_set.extend(
-                text.lines()
-                    .map(str::trim)
-                    .filter(|l| !l.is_empty() && !l.starts_with('#'))
-                    .map(String::from),
-            );
-        }
-        if prune_compat {
-            with_set.extend(crate::types_used::withs_in_workspace(
-                std::path::Path::new("."),
-            )?);
-        }
-        if !with_set.is_empty() {
-            tdb.keep_withs = Some(with_set);
-        }
-        let mut type_set: rustc_hash::FxHashSet<String> = Default::default();
-        if let Ok(text) = std::fs::read_to_string(used_file) {
-            type_set.extend(
-                text.lines()
-                    .map(str::trim)
-                    .filter(|l| !l.is_empty() && !l.starts_with('#'))
-                    .map(String::from),
-            );
-        }
-        if prune_compat {
-            let names = tdb.safe_view_names();
-            let views = crate::types_used::Views::new(&names);
-            type_set.extend(crate::types_used::named_in_workspace(
-                std::path::Path::new("."),
-                &views,
-            )?);
-        }
-        if !type_set.is_empty() {
-            tdb.keep_types = Some(type_set);
-        }
+    // spec 016 FR60: the views are only of the types the workspace names and the ones they reach,
+    // with the updates it calls.
+    let list = |path: &str| -> rustc_hash::FxHashSet<String> {
+        std::fs::read_to_string(path)
+            .unwrap_or_default()
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .map(String::from)
+            .collect()
+    };
+    let (withs, types) = (list(WITH_USED), list(TYPES_USED));
+    if !withs.is_empty() {
+        tdb.keep_withs = Some(withs);
     }
-    // Lake's modules too, behind lean-types' `lake` feature (only slean-lake enables it): the views
-    // its derived instances need (spec 002 FR17). The export glue keeps Lake types untyped.
+    if !types.is_empty() {
+        tdb.keep_types = Some(types);
+    }
     let (views, markers) = tdb.emit_safe_views(&|_: &str| true);
     let emitted = tdb.updates_emitted.lock().unwrap().clone();
     let mut unknown: Vec<&String> = tdb
@@ -2340,275 +1978,45 @@ fn safe_views(
         .collect();
     if !unknown.is_empty() {
         unknown.sort();
-        let list = unknown
-            .iter()
-            .map(|u| u.as_str())
-            .collect::<Vec<_>>()
-            .join(", ");
-        if is_default {
-            return Err(format!(
-                "abi-gen --safe: {} names no object field of a structure with a safe view: {list}",
-                updates_file.display()
-            ));
-        }
-        eprintln!(
-            "abi-gen --safe ({}): skipping {} updates.txt entries absent in this Lean version: {list}",
-            minor.minor_str(),
-            unknown.len()
-        );
+        return Err(format!(
+            "abi-verify: {} names no object field of a structure with a safe view: {}",
+            updates_file.display(),
+            unknown
+                .iter()
+                .map(|u| u.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
     }
     let mut code = views.files.clone();
-    // spec 036 FR4: in <= v4.34, `Lean.Core.Context` holds its cold fields flat (`Lean.Core.Cold`
-    // was split out in v4.35). Expose a zero-cost `Cold = Context` alias, `ColdApi` marker trait,
-    // and `to_cold`/`with_to_cold` methods on `ContextApi` so all ~200 `ctx.to_cold().*` call sites
-    // compile unchanged with zero overhead.
-    if !is_default && minor.minor() <= 34 {
-        if let Some(core_m) = code.get_mut("Lean.CoreM")
-            && !core_m.contains("pub struct Cold")
-        {
-            let needle = "pub trait ContextApi: Sized {\n";
-            if let Some(pos) = core_m.find(needle) {
-                let insert_at = pos + needle.len();
-                let methods = concat!(
-                    "    /// spec 036 FR4: <= v4.34 zero-cost `to_cold` view (flat `Core.Context`).\n",
-                    "    fn to_cold(&self) -> &Self { self }\n",
-                    "    /// spec 036 FR4: <= v4.34 `with_to_cold` (preserves `self`'s hot fields).\n",
-                    "    fn with_to_cold(self, v: Self) -> Self {\n",
-                    "        let d = self.curr_rec_depth().clone();\n",
-                    "        let r = self.r#ref().clone();\n",
-                    "        let diag = self.diag();\n",
-                    "        let sup = self.suppress_elab_errors();\n",
-                    "        v.with_curr_rec_depth(d).with_ref(r).with_diag(diag).with_suppress_elab_errors(sup)\n",
-                    "    }\n",
-                );
-                core_m.insert_str(insert_at, methods);
-            }
-            core_m.push_str(concat!(
-                "\n/// spec 036 FR4: <= v4.34 compatibility alias (`Core.Cold` was split out in v4.35).\n",
-                "pub type Cold = Context;\n",
-                "/// spec 036 FR4: <= v4.34 marker trait re-exporting `ContextApi` as `ColdApi`.\n",
-                "pub trait ColdApi: ContextApi {}\n",
-                "impl ColdApi for Context {}\n",
-            ));
-        }
-        // spec 036 FR4: in <= v4.34, `InfoWithCtx`/`GoalsAtResult`/`HoverableInfoPrio` lived in
-        // `Lean.Server.InfoUtils` (moved to `Lean.Elab.InfoTree.Util` in v4.35), and
-        // `SnapshotTree.foldSnaps.Control` lived in `Lean.Server.Requests` (moved to
-        // `Lean.Language.Lean.Util` in v4.35). Re-export them at the v4.35+ module paths.
-        code.entry("Lean.Elab.InfoTree.Util".to_string())
-            .or_insert_with(|| {
-                "//! spec 036 FR4: <= v4.34 re-export from `Lean.Server.InfoUtils`.\npub use crate::lean::server::info_utils::*;\n"
-                    .to_string()
-            });
-        code.entry("Lean.Language.Lean.Util".to_string())
-            .or_insert_with(|| {
-                "//! spec 036 FR4: <= v4.34 re-export from `Lean.Server.Requests`.\npub use crate::lean::server::requests::*;\n"
-                    .to_string()
-            });
-    }
-    let derived = derived_hash_eq(&tdb, &lib, &markers, &mut code)?;
+    // The derived instances' impls join their modules' views.
+    derived_hash_eq(&tdb, &lib, &markers, &mut code)?;
     for (m, k) in &markers {
         code.entry(m.clone()).or_default().push_str(&format!(
             "/// The kind markers of this module's types (`lean_obj::Kind`).\npub mod kinds {{\n{k}}}\n"
         ));
     }
-    // Every module's code refers to `kinds::T`: modules without markers get none.
-    let mut modules: Vec<String> = tdb.modules.iter().cloned().collect();
-    if !is_default && minor.minor() <= 34 {
-        for m in ["Lean.Elab.InfoTree.Util", "Lean.Language.Lean.Util"] {
-            if !modules.iter().any(|x| x == m) {
-                modules.push(m.to_string());
+    let mut checked = 0;
+    for m in &tdb.modules {
+        match crate::lean_types_check::migrated_file(m) {
+            Some(_) => {
+                crate::lean_types_check::verify(m, code.get(m).map_or("", String::as_str))?;
+                checked += 1;
             }
-        }
-    }
-    let mut files = lean_abi_gen::views::module_files(&code, &modules);
-    // Lake's views compile only with lean-types' `lake` feature.
-    if let Some(root) = files.get_mut("mod.rs") {
-        *root = root.replace(
-            "\npub mod lake;\n",
-            "\n#[cfg(feature = \"lake\")]\npub mod lake;\n",
-        );
-    }
-    // spec 016 FR68: every module's types are `#[lean_struct]`/`#[lean_enum]` items in
-    // `crates/lean-types/src/<module path>.rs`, whose files also declare their child modules:
-    // nothing is generated for them, and nothing regenerates them; each is checked against its view
-    // from the IR instead.
-    if is_default {
-        for m in &modules {
-            match crate::lean_types_check::migrated_file(m) {
-                Some(_) => {
-                    crate::lean_types_check::verify(m, code.get(m).map_or("", String::as_str))?
-                }
-                None if code.get(m).is_some_and(|c| {
-                    c.contains("lean_structure!")
-                        || c.contains("lean_inductive!")
-                        || c.contains("lean_enum!")
-                }) =>
-                {
-                    return Err(format!(
-                        "abi-gen --safe: {m} has types but no file in crates/lean-types/src"
-                    ));
-                }
-                None => {}
-            }
-        }
-    }
-    let (out, prelude_path, glue_dir) = if is_default {
-        (
-            PathBuf::from("crates/lean-types/src/gen"),
-            PathBuf::from("crates/lean-types/src/prelude.rs"),
-            PathBuf::from("crates/lean-glue/src"),
-        )
-    } else {
-        let base = abi_out_dir(minor);
-        (
-            base.join("lean-types/gen"),
-            base.join("lean-types/prelude.rs"),
-            base.join("lean-glue"),
-        )
-    };
-    if out.exists() {
-        std::fs::remove_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
-    }
-    // The views are written for another version only (its out-of-tree lean-types).
-    let mut lines = 0usize;
-    for (rel, text) in files.iter().filter(|_| !is_default) {
-        let p = out.join(rel);
-        std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
-        std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))?;
-        lines += text.lines().count();
-    }
-    // `Lean.DocString.View` is a pure-syntax view layer added in v4.36 that never crosses any
-    // <= v4.35 Lean C-ABI boundary; keeping its generated views available lets `slean-parser::view`
-    // and `slean-doc` elaborate Verso docstrings identically on <= v4.35 (spec 036 FR2, FR4).
-    let mut extra_view_prelude = String::new();
-    if !is_default && !out.join("lean/doc_string/view.rs").exists() {
-        let src_view = std::path::Path::new("crates/lean-types/src/gen/lean/doc_string/view.rs");
-        if let Ok(view_text) = std::fs::read_to_string(src_view) {
-            let dst_view = out.join("lean/doc_string/view.rs");
-            std::fs::create_dir_all(dst_view.parent().unwrap()).map_err(|e| e.to_string())?;
-            std::fs::write(&dst_view, &view_text)
-                .map_err(|e| format!("{}: {e}", dst_view.display()))?;
-            let ds_mod = out.join("lean/doc_string.rs");
-            if let Ok(mut mod_text) = std::fs::read_to_string(&ds_mod) {
-                if !mod_text.contains("pub mod view;") {
-                    mod_text.push_str("pub mod view;\n");
-                    std::fs::write(&ds_mod, mod_text)
-                        .map_err(|e| format!("{}: {e}", ds_mod.display()))?;
-                }
-            }
-            for name in api_traits(&view_text) {
-                {
-                    extra_view_prelude.push_str(&format!(
-                        "pub use crate::lean::doc_string::view::{name} as _;\n"
-                    ));
-                }
-            }
-        }
-    }
-    // The prelude: every API trait, imported anonymously (names repeat across modules).
-    let mut prelude = String::from(
-        "//! Every generated type's API trait (`<T>Api`: constructors, getters, updates) and the\n//! hand-written containers', in scope with `use lean_types::prelude::*`. Generated by\n//! `cargo xtask abi-gen --safe`; do not edit.\n\npub use crate::containers::{BoxedApi as _, ListApi as _, OptionApi as _, ProdApi as _};\npub use crate::expr_data::ExprDataApi as _;\n",
-    );
-    for (m, text) in &views.files {
-        let path = lean_abi_gen::types::module_path(m);
-        for name in api_traits(text) {
+            None if code.get(m).is_some_and(|c| {
+                c.contains("lean_structure!")
+                    || c.contains("lean_inductive!")
+                    || c.contains("lean_enum!")
+            }) =>
             {
-                if m.starts_with("Lake") {
-                    prelude.push_str("#[cfg(feature = \"lake\")]\n");
-                }
-                prelude.push_str(&format!("pub use crate::{path}::{name} as _;\n"));
+                return Err(format!(
+                    "abi-verify: {m} has types but no file in crates/lean-types/src"
+                ));
             }
+            None => {}
         }
     }
-    prelude.push_str(&extra_view_prelude);
-    std::fs::create_dir_all(prelude_path.parent().unwrap()).map_err(|e| e.to_string())?;
-    std::fs::write(&prelude_path, prelude).map_err(|e| e.to_string())?;
-    // The glue: computed-field constructors (`_override`) and the globals lean-types reads.
-    // Non-default versions share checked-in `crates/lean-glue/src/` + `compat_*.rs` directly
-    // (zero `target/lean-abi/<V>/lean-glue`, spec 036 FR2).
-    if is_default {
-        let header =
-            "// Generated by `cargo xtask abi-gen --safe` (crates/lean-abi-gen); do not edit.\n";
-        let glue_lines = tdb.override_glue_lines(&|m: &str| !m.starts_with("Lake"));
-        let (glue_globals, glue_fns): (Vec<_>, Vec<_>) =
-            glue_lines.into_iter().partition(|(g, _)| *g);
-        let global_block = if glue_globals.is_empty() {
-            "lean_obj::global! {}\n".to_string()
-        } else {
-            format!(
-                "lean_obj::global! {{\n{}}}\n",
-                glue_globals.into_iter().map(|(_, l)| l).collect::<String>()
-            )
-        };
-        let overrides = format!(
-            "{header}//! Constructors of computed-field types (`<ctor>._override`, which computes the cached data);\n//! a nullary constructor's is a data global of the compiled code.\n\nlean_obj::import! {{\n{}}}\n\n{global_block}",
-            glue_fns.into_iter().map(|(_, l)| l).collect::<String>(),
-        );
-        std::fs::create_dir_all(&glue_dir).map_err(|e| e.to_string())?;
-        std::fs::write(glue_dir.join("overrides.rs"), overrides).map_err(|e| e.to_string())?;
-        let globals = format!(
-            "{header}//! Globals of compiled Lean that lean-types reads.\n\nlean_obj::global! {{\n    /// `Lean.interruptExceptionId` (an `InternalExceptionId`, represented by its index).\n    pub static INTERRUPT_EXCEPTION_ID: lean_obj::Obj = \"l_Lean_interruptExceptionId\";\n    /// `Lean.LocalContext.empty`.\n    pub static LOCAL_CONTEXT_EMPTY: lean_obj::Obj = \"l_Lean_LocalContext_empty\";\n    /// `Lean.eagerReflBoolTrue` (an `Expr`).\n    pub static EAGER_REFL_BOOL_TRUE: lean_obj::Obj = \"l_Lean_eagerReflBoolTrue\";\n}}\n"
-        );
-        std::fs::write(glue_dir.join("globals.rs"), globals).map_err(|e| e.to_string())?;
-        // Lean's Hashable/BEq instances of the key types (spec 026 FR8), for lean-types' HashEq impls.
-        let instances = format!(
-            "{header}//! Lean's `Hashable` and `BEq` instances that lean-types' `HashEq` impls call (spec 026 FR8).\n\nlean_obj::import! {{\n{}}}\n",
-            [
-                (
-                    "Lean.Level.beq",
-                    "lean_level_eq",
-                    "a: &lean_obj::Obj, b: &lean_obj::Obj",
-                    "bool"
-                ),
-                (
-                    "Lean.Expr.eqv",
-                    "lean_expr_eqv",
-                    "a: &lean_obj::Obj, b: &lean_obj::Obj",
-                    "bool"
-                ),
-                (
-                    "Lean.Expr.equal",
-                    "lean_expr_equal",
-                    "a: &lean_obj::Obj, b: &lean_obj::Obj",
-                    "bool"
-                ),
-                (
-                    "Lean.Name.beq",
-                    "lean_name_eq",
-                    "a: &lean_obj::Obj, b: &lean_obj::Obj",
-                    "bool"
-                ),
-            ]
-            .iter()
-            .map(|(d, s, ps, r)| {
-                format!("    /// `{d}`\n    pub fn {s}({ps}) -> {r} = \"{s}\";\n")
-            })
-            .collect::<String>()
-                + &derived
-        );
-        std::fs::write(glue_dir.join("instances.rs"), instances).map_err(|e| e.to_string())?;
-    }
-    if is_default {
-        let status = std::process::Command::new("cargo")
-            .args(["fmt", "-p", "lean-types", "-p", "lean-glue"])
-            .status()
-            .map_err(|e| format!("cargo fmt: {e}"))?;
-        if !status.success() {
-            return Err("cargo fmt -p lean-types failed".into());
-        }
-    }
-    eprintln!(
-        "abi-gen --safe ({}): {} types in {} files ({lines} lines before formatting) under {} in {:.1} s",
-        minor.minor_str(),
-        views.types,
-        files.len(),
-        out.display(),
-        t0.elapsed().as_secs_f64()
-    );
-    if !is_default {
-        write_abi_stamp(minor, sysroot)?;
-    }
+    eprintln!("abi-verify: crates/lean-types: {checked} modules' items match the IR");
     Ok(())
 }
 
@@ -3247,23 +2655,6 @@ mod tests {
             chains.flatten(&["Init_Q".to_string(), "Init_P".to_string()], false),
             vec!["Init_Q"]
         );
-    }
-
-    /// spec 016 FR59: another Lean version's `lean_globals` file is `include!`d by
-    /// `abi_non_default_leaf_mod!`, where inner doc comments do not compile (E0753).
-    #[test]
-    fn another_versions_globals_have_no_inner_doc_comments() {
-        let tree: std::collections::BTreeMap<Vec<String>, Vec<String>> = [(
-            vec!["lean".to_string(), "util".to_string()],
-            vec!["/// `Lean.x`\npub static X: lean_obj::Obj = crate::exports::m::l_x;".to_string()],
-        )]
-        .into();
-        let text = super::strip_inner_doc_comments(&crate::globals_gen::render_file(&tree));
-        assert!(
-            text.lines().all(|l| !l.trim_start().starts_with("//!")),
-            "{text}"
-        );
-        assert!(text.contains("pub static X"));
     }
 
     /// spec 026 FR8: a kind marker's derives are read off the attributes between the previous

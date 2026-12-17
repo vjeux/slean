@@ -1426,46 +1426,6 @@ pub(crate) fn check_derived_unique(root: &Path) -> Result<(), String> {
     }
 }
 
-/// The files (repository-relative) the `derived ::module` lines of every crate's ports.txt read:
-/// inputs of the generators that read port lists (spec 016 FR69).
-pub(crate) fn derived_inputs(root: &Path) -> Vec<String> {
-    let mut out = Vec::new();
-    for e in std::fs::read_dir(root.join("crates"))
-        .into_iter()
-        .flatten()
-        .flatten()
-    {
-        let Ok(text) = ports_text_raw(&e.path()) else {
-            continue;
-        };
-        for l in text.lines() {
-            let Some(path) = l.trim().strip_prefix("derived ::") else {
-                continue;
-            };
-            let module_path = DerivedLine::parse(path.trim()).path;
-            let segs: Vec<&str> = module_path
-                .split("::")
-                .map(|s| s.trim_start_matches("r#"))
-                .collect();
-            if let Some((krate, module)) = segs.split_first() {
-                let src = format!(
-                    "crates/{}/src/{}",
-                    krate.replace('_', "-"),
-                    module.join("/")
-                );
-                for f in [format!("{src}.rs"), format!("{src}/mod.rs")] {
-                    if root.join(&f).exists() {
-                        out.push(f);
-                    }
-                }
-            }
-        }
-    }
-    out.sort();
-    out.dedup();
-    out
-}
-
 /// A port list line for an attributed function (`[# pending (why): ]Lean.X = path[ (via M)][ (ir)]`).
 fn entry_line(f: &FnSite) -> String {
     let a = f.args();

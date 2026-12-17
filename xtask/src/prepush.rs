@@ -10,15 +10,13 @@ pub const USAGE: &str =
     "  pre-push [--tests] [--no-fetch] [--check-only] [--retry-incoming OLD..NEW] [--batch-sides R,...] [--base REF]
       The checks before every push to main, on the committed tree: fetches origin, requires
       HEAD to contain origin/main (rebased), no uncommitted changes to tracked files and no
-      untracked Rust files, then `cargo fmt --all --check`, `cargo xtask gen-check` (the generated
-      sources the pushed commits touch, regenerated and compared), `cargo build --workspace
-      --all-targets`, `cargo xtask spec-check` and `cargo xtask unsafe-report --check` (what CI
-      runs).
+      untracked Rust files, then `cargo fmt --all --check`, `cargo build --workspace
+      --all-targets`, `cargo xtask spec-check`, `cargo xtask unsafe-report --check` (what CI
+      runs), byname-check, env-check and abi-verify.
       --tests also runs the tests of every crate the unpushed commits touch. --retry-incoming
       (`cargo xtask push`'s retry after a clean rebase, holding the lock): nothing but
       unsafe-report (and spec-check) when the two sides change unrelated crates; otherwise
-      gen-check only reruns the generators both sides touch, `cargo check` replaces the build,
-      and no tests. --check-only type-checks (`cargo check`) instead of building (the merge
+      `cargo check` replaces the build, and no tests. --check-only type-checks (`cargo check`) instead of building (the merge
       queue's check of a batch; CI builds what lands). --batch-sides R1,R2,... (the merge queue:
       ranges of commits that each passed the full pre-push): as --retry-incoming over every pair.
 ";
@@ -213,7 +211,6 @@ pub fn retry_build_reason(
     incoming: &[&str],
     pushed: &[&str],
     graph: &std::collections::BTreeMap<String, Vec<String>>,
-    gens: &[crate::gen_check::Generator],
 ) -> Option<String> {
     let global = |f: &&&str| {
         f.ends_with("Cargo.toml")
@@ -224,12 +221,6 @@ pub fn retry_build_reason(
     if let Some(f) = incoming.iter().chain(pushed).find(global) {
         return Some(format!("{f} changed"));
     }
-    if let Some(g) = crate::gen_check::selected_both(gens, pushed, incoming).first() {
-        return Some(format!(
-            "both sides change the {} generator's sources",
-            g.name
-        ));
-    }
     let crate_of = |f: &str| {
         graph
             .keys()
@@ -238,12 +229,7 @@ pub fn retry_build_reason(
             .cloned()
     };
     let crates = |files: &[&str]| -> Vec<String> {
-        // The globals readers' list is no source of its crate (the generator check above covers it).
-        let mut v: Vec<String> = files
-            .iter()
-            .filter(|f| **f != crate::gen_check::GLOBALS_DATA)
-            .filter_map(|f| crate_of(f))
-            .collect();
+        let mut v: Vec<String> = files.iter().filter_map(|f| crate_of(f)).collect();
         v.sort();
         v.dedup();
         v
@@ -309,11 +295,10 @@ struct Phases {
 static PHASE_BUDGET: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(3600);
 
 /// A phase's budget in seconds: `SLEAN_PHASE_BUDGETS=build=3600,tests=1800` overrides the
-/// defaults (fmt and spec 5 min, gen 15, build 45, tests 30).
+/// defaults (fmt and spec 5 min, build 45, tests 30).
 pub fn phase_budget(name: &str) -> u64 {
     let default = match name {
         "fmt" | "spec" | "setup" => 300,
-        "gen" => 900,
         "build" => 2700,
         "tests" => 1800,
         _ => 3600,
@@ -455,13 +440,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let pushed_files = git(&["diff", "--name-only", &format!("{main}..HEAD")])?;
 
         let graph = crate_graph()?;
-        let gens = crate::gen_check::generators(&repo_root());
         let old = range.split("..").next().unwrap_or(range);
         let inc: Vec<&str> =
             without_workspace_lock(&repo_root(), old, incoming_files.lines().collect());
         let pushed: Vec<&str> =
             without_workspace_lock(&repo_root(), old, pushed_files.lines().collect());
-        match retry_build_reason(&inc, &pushed, &graph, &gens) {
+        match retry_build_reason(&inc, &pushed, &graph) {
             None => {
                 eprintln!(
                     "pre-push: the incoming and the pushed commits change unrelated crates: no build"
@@ -486,10 +470,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .collect::<Result<_, _>>()?;
         let lists: Vec<Vec<&str>> = files.iter().map(|f| f.lines().collect()).collect();
         let graph = crate_graph()?;
-        let gens = crate::gen_check::generators(&repo_root());
         let why = (0..lists.len()).find_map(|i| {
-            (i + 1..lists.len())
-                .find_map(|j| retry_build_reason(&lists[i], &lists[j], &graph, &gens))
+            (i + 1..lists.len()).find_map(|j| retry_build_reason(&lists[i], &lists[j], &graph))
         });
         match why {
             None => {
@@ -511,8 +493,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
     // spec 004 FR19: a change to documentation only (specs, Markdown, porting/ and perf/ notes;
-    // no Rust, Cargo, ports, calls, handles, lean-patches or .cargo file) skips fmt, gen-check
-    // and the build: spec-check alone when a spec changed (vjeux, Dec 11: a Markdown commit
+    // no Rust, Cargo, ports, calls, handles, lean-patches or .cargo file) skips fmt and the
+    // build: spec-check alone when a spec changed (vjeux, Dec 11: a Markdown commit
     // took a 17-minute build).
     let changed = git(&["diff", "--name-only", &format!("{base_ref}..HEAD")]).unwrap_or_default();
     if incoming.is_none()
@@ -534,24 +516,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 004 DEC-7 (vjeux, Dec 16: every land in under two minutes): the Rust files the pushed
     // commits change, each with its crate's edition, not all of the workspace's (15 s a land).
     fmt_changed(&base_ref)?;
-    phases.start("gen");
-    // spec 004 FR1: the generated sources the pushed commits touch (inputs or outputs) match
-    // their generators. The lander regenerates and commits them before its one check
-    // (SLEAN_GEN_CHECKED names that commit: skipped only for exactly that HEAD).
-    let gen_checked = std::env::var("SLEAN_GEN_CHECKED").ok().is_some_and(|c| {
-        !c.is_empty() && git(&["rev-parse", "HEAD"]).is_ok_and(|h| h.trim() == c.trim())
-    });
-    if gen_checked {
-        eprintln!(
-            "pre-push: generated sources regenerated and committed by the lander at this HEAD"
-        );
-    } else {
-        match (&incoming, &sides) {
-            (_, Some(ranges)) => crate::gen_check::check_sides(ranges)?,
-            (None, None) => crate::gen_check::check(&base_ref, false)?,
-            (Some(range), None) => crate::gen_check::check_retry(&base_ref, range)?,
-        }
-    }
     // The checks that take seconds run beside the build (spec 004 DEC-7: their 15 s off every
     // land's wall time), and the push fails on either. specs/README.md "The check" (a citation
     // that doesn't resolve, an Active spec with an open requirement): CI runs it too.
@@ -800,8 +764,8 @@ mod tests {
 
     /// spec 004 FR13: a retry inside the push lock skips the build when the incoming and the
     /// pushed commits change unrelated crates and nothing global; it builds when a crate is
-    /// shared or one side's crate depends (transitively) on the other's, when a manifest or the
-    /// lock file changed, or when both sides change one generator's interacting sources.
+    /// shared or one side's crate depends (transitively) on the other's, or when a manifest or the
+    /// lock file changed.
     #[test]
     fn a_retry_builds_only_when_the_two_sides_are_related() {
         let graph: std::collections::BTreeMap<String, Vec<String>> = [
@@ -817,8 +781,7 @@ mod tests {
         .into_iter()
         .map(|(k, v)| (k.to_string(), v.into_iter().map(String::from).collect()))
         .collect();
-        let gens = crate::gen_check::generators(&crate::util::repo_root());
-        let why = |inc: &[&str], pushed: &[&str]| retry_build_reason(inc, pushed, &graph, &gens);
+        let why = |inc: &[&str], pushed: &[&str]| retry_build_reason(inc, pushed, &graph);
         assert_eq!(why(&["crates/d/src/x.rs"], &["crates/a/src/y.rs"]), None);
         assert_eq!(
             why(
@@ -852,26 +815,6 @@ mod tests {
                     "crates/slean-lake/src/build/y.rs",
                     "crates/slean-lake/src/module_init.rs"
                 ]
-            ),
-            None
-        );
-        assert!(
-            why(
-                &["crates/lean-abi-gen/globals-used.txt"],
-                &[
-                    "crates/lean-abi-gen/globals-used.txt",
-                    "crates/slean-lake/src/x.rs"
-                ]
-            )
-            .is_some(),
-            "both regenerate the globals readers"
-        );
-        // globals-used.txt is the globals readers' data, no source of lean-abi-gen: an xtask push
-        // needs no build for it; a change to lean-abi-gen's code does.
-        assert_eq!(
-            why(
-                &["crates/lean-abi-gen/globals-used.txt"],
-                &["xtask/src/push.rs"]
             ),
             None
         );

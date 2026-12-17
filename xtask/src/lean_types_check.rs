@@ -895,7 +895,7 @@ fn written_types(text: &str, pre: &str) -> Result<BTreeMap<String, TypeDesc>, St
 /// spec 016 FR68 (FR70's layout check): a migrated module's `#[lean_struct]`/`#[lean_enum]` items
 /// still lay out Lean's types as abi-gen's view of them does (`generated`, computed from the
 /// oleans): the same types, fields, names, types, places and shapes. abi-gen --safe runs it on
-/// every migrated module (gen-check), since nothing regenerates their files.
+/// every migrated module, since nothing regenerates their files.
 pub fn verify(module: &str, generated: &str) -> Result<(), String> {
     let Some(file) = migrated_file(module) else {
         return Ok(());

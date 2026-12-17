@@ -63,7 +63,6 @@ pub mod sat;
 pub mod system;
 pub mod tactics;
 
-#[path = "gen/lean_globals.rs"]
 pub mod lean_globals;
 pub mod module_init;
 

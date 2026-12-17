@@ -562,3 +562,16 @@ pub fn reference_sysroot() -> Result<std::path::PathBuf, String> {
         ))
     }
 }
+
+/// Lean v4.36.0's toolchain, the reference the tools compare against: `LEAN_SYSROOT`, else elan's
+/// install of it.
+pub fn lean_sysroot() -> Result<PathBuf, String> {
+    std::env::var_os("LEAN_SYSROOT")
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .map(|h| Path::new(&h).join(".elan/toolchains/leanprover--lean4---v4.36.0"))
+        })
+        .filter(|p| p.is_dir())
+        .ok_or_else(|| "set LEAN_SYSROOT to Lean v4.36.0's toolchain".to_string())
+}

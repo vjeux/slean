@@ -171,10 +171,8 @@ jobs:
       - run: cargo check --workspace --all-targets
       - run: cargo build $REST --all-targets
       - run: cargo build $FRONTEND --all-targets
-      # xtask's gen-check and push tests parse every crate's sources (the generated files among
-      # them) on the test thread: in a debug build that recursion outgrows the default 2 MiB stack
-      # (gen_check::tests::handle_table_rows_regenerate_their_monads_crates,
-      # push::tests::a_conflict_in_generated_files_only_is_regenerated); 16 MiB holds it.
+      # xtask's tests that parse every crate's sources (abi-verify's scanner) recurse deeper on the
+      # test thread than a debug build's default 2 MiB stack holds; 16 MiB holds it.
       - run: cargo test $REST --no-fail-fast -- --exact $STOCK_LEAN_TESTS $BROKEN_TESTS
         env:
           RUST_MIN_STACK: 16777216

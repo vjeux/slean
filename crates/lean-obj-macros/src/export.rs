@@ -579,8 +579,6 @@ pub(crate) struct Module {
     scalar_global_ports: Vec<(Ident, CTy, Path)>,
     /// `init!`: the runtime and meta initializers' steps, run instead of the original's.
     init_steps: Option<(Vec<InitStep>, Vec<InitStep>)>,
-    /// spec 016 FR67: the C entries the module's `#[lean_export]` functions define (`keep [..];`).
-    keep: Vec<Ident>,
 }
 
 fn idents(input: ParseStream) -> syn::Result<Vec<Ident>> {
@@ -737,15 +735,8 @@ impl Parse for Module {
         let mut ports = Vec::new();
         let mut global_ports = Vec::new();
         let mut scalar_global_ports = Vec::new();
-        let mut keep = Vec::new();
         while !input.is_empty() {
-            if peek_kw(input, "keep") {
-                // spec 016 FR67: `keep [sym, ..];`, the C entries `#[lean_export]` functions of
-                // the module define, referenced by its `entry_points()` so the linker keeps them.
-                input.parse::<Ident>()?;
-                keep.extend(idents(input)?);
-                input.parse::<Token![;]>()?;
-            } else if peek_kw(input, "global") {
+            if peek_kw(input, "global") {
                 input.parse::<Ident>()?;
                 let symbol: Ident = input.parse()?;
                 // spec 016 FR36: `global sym: u64 = path;`, a scalar constant.
@@ -782,7 +773,6 @@ impl Parse for Module {
             global_ports,
             scalar_global_ports,
             init_steps,
-            keep,
         })
     }
 }
@@ -1808,17 +1798,6 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             .collect();
         ports.extend(boxed(&eb.bsym, &cname, &ps, eb.ret)?);
         port_symbols.push(eb.bsym.clone());
-    }
-    // spec 016 FR67: the C entries of the module's `#[lean_export]` functions (defined next to
-    // those functions), declared here only to be referenced from `entry_points()`.
-    if !m.keep.is_empty() {
-        let keep = &m.keep;
-        ports.extend(quote! {
-            unsafe extern "C" {
-                #(fn #keep();)*
-            }
-        });
-        port_symbols.extend(keep.iter().cloned());
     }
     let originals = if originals.is_empty() {
         Tokens::new()

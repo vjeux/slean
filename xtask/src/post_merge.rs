@@ -649,25 +649,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         && now.saturating_sub(state.last_versions_unix) >= versions_hours * 3600
     {
         let t = std::time::Instant::now();
-        // The versions generate side by side (each in its own target/lean-abi/<minor>; a generator
-        // is one process), then compile one at a time (each check takes the build's jobs).
-        let generated: Vec<Option<String>> = std::thread::scope(|s| {
-            let root = &root;
-            let hs: Vec<_> = OTHER_VERSIONS
-                .iter()
-                .map(|(v, _)| s.spawn(move || version_generate(root, v)))
-                .collect();
-            hs.into_iter()
-                .map(|h| {
-                    h.join()
-                        .unwrap_or_else(|_| Some("its generation panicked".into()))
-                })
-                .collect()
-        });
+        // One version at a time (each check takes the build's jobs).
         let results: Vec<(&str, Option<String>)> = OTHER_VERSIONS
             .iter()
-            .zip(generated)
-            .map(|((v, feature), g)| (*v, g.or_else(|| version_compile(&root, feature))))
+            .map(|(v, feature)| (*v, version_compile(&root, feature)))
             .collect();
         let (line, all) = versions_line(&head, &results, t.elapsed().as_secs());
         println!("{line}");
@@ -880,9 +865,7 @@ fn mathlib_bisect(
 /// spec 004 FR6, spec 036 FR5 (layer 1): the other supported Lean versions, each with the Cargo
 /// feature that selects it: every supported version but the default (vjeux, Dec 15: all four;
 /// 4.37 is the final release since multi-version's c975c384). Every
-/// `--versions-hours` (default 2) a cycle generates their glue
-/// (gen-check's abi-gen generators, into target/lean-abi/<minor>) and checks that
-/// slean-init and slean-cli compile for them (the coordinator, Dec 14: v4.36 ports twice broke
+/// `--versions-hours` (default 2) a cycle checks that slean-init and slean-cli compile for them (the coordinator, Dec 14: v4.36 ports twice broke
 /// the other versions unnoticed for hours).
 pub const OTHER_VERSIONS: &[(&str, &str)] = &[
     ("4.33.1", "lean_4_33"),
@@ -891,85 +874,7 @@ pub const OTHER_VERSIONS: &[(&str, &str)] = &[
     ("4.37.0", "lean_4_37"),
 ];
 
-/// The xtask runs that generate `version`'s glue: every `abi-gen` generator of gen-check, in its
-/// order, with `--lean-version`.
-pub fn version_steps(gens: &[crate::gen_check::Generator], version: &str) -> Vec<Vec<String>> {
-    gens.iter()
-        .filter(|g| g.args.first().map(String::as_str) == Some("abi-gen"))
-        .map(|g| {
-            let mut s = vec!["xtask".to_string()];
-            s.extend(g.args.iter().cloned());
-            s.push("--lean-version".into());
-            s.push(version.into());
-            s
-        })
-        .collect()
-}
-
-/// spec 004 FR6, spec 036 FR5: what the other version's link would refuse and `cargo check`
-/// cannot see: a Lean module or a symbol that two crates' generated exports
-/// (`target/lean-abi/<minor>/exports/<crate>.rs`) both define (tactics, Dec 15: 381 duplicate
-/// symbols of Init.Meta.Defs, exported by slean-init and slean-data on 4.37, passed the check).
-/// One line per duplicate, sorted.
-pub fn duplicate_exports(files: &[(String, String)]) -> Vec<String> {
-    use std::collections::BTreeMap;
-    let mut modules: BTreeMap<String, Vec<&str>> = BTreeMap::new();
-    let mut symbols: BTreeMap<String, Vec<&str>> = BTreeMap::new();
-    for (krate, text) in files {
-        for l in text.lines() {
-            let t = l.trim_start();
-            if let Some(rest) = t.strip_prefix("module ")
-                && let Some((_, m)) = rest.split_once('=')
-            {
-                let m = m.trim().trim_end_matches(';').trim().trim_matches('"');
-                modules.entry(m.to_string()).or_default().push(krate);
-                continue;
-            }
-            let Some((name, _)) = t.split_once('(') else {
-                continue;
-            };
-            if !name.is_empty()
-                && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-                && (name.starts_with("l_") || name.starts_with("lp_"))
-            {
-                symbols.entry(name.to_string()).or_default().push(krate);
-            }
-        }
-    }
-    let mut out = vec![];
-    for (what, map) in [("module", &modules), ("symbol", &symbols)] {
-        for (name, crates) in map {
-            let mut cs: Vec<&str> = crates.clone();
-            cs.sort();
-            cs.dedup();
-            if cs.len() > 1 {
-                out.push(format!("{what} {name} in {}", cs.join(" and ")));
-            }
-        }
-    }
-    out
-}
-
-/// The generated exports of one version (`target/lean-abi/<minor>/exports/*.rs`), by crate.
-fn version_exports(root: &Path, version: &str) -> Vec<(String, String)> {
-    let minor: String = version.split('.').take(2).collect::<Vec<_>>().join(".");
-    let dir = root.join("target/lean-abi").join(minor).join("exports");
-    let mut files: Vec<(String, String)> = std::fs::read_dir(&dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| {
-            let p = e.path();
-            let krate = p.file_stem()?.to_str()?.to_string();
-            (p.extension()? == "rs")
-                .then(|| (krate, std::fs::read_to_string(&p).unwrap_or_default()))
-        })
-        .collect();
-    files.sort();
-    files
-}
-
-/// Runs `c` in `root` with LEAN_SYSROOT unset (the generators then read the version's own elan
+/// Runs `c` in `root` with LEAN_SYSROOT unset (the check then reads the version's own elan
 /// toolchain): Ok, or its first errors.
 fn run_for_version(root: &Path, c: &mut Command) -> Result<(), String> {
     let o = c
@@ -986,29 +891,6 @@ fn run_for_version(root: &Path, c: &mut Command) -> Result<(), String> {
         String::from_utf8_lossy(&o.stderr)
     );
     Err(first_errors(&text, 4))
-}
-
-/// spec 004 FR6, spec 036 FR5: `version`'s glue, generated: `None`, or why not.
-fn version_generate(root: &Path, version: &str) -> Option<String> {
-    let run = |c: &mut Command| run_for_version(root, c);
-    // Every abi-gen generator gen-check knows (calls, safe views, closed constants, Lake's
-    // encoders and decoders, exports), in its order, for this version (Dec 15: exports alone left
-    // the version's closed constants missing).
-    for s in version_steps(&crate::gen_check::generators(root), version) {
-        if let Err(e) = run(Command::new("cargo").args(&s)) {
-            return Some(format!("`cargo {}` fails: {e}", s.join(" ")));
-        }
-    }
-    // What the link would refuse: a module or symbol two crates export (in a second, no link).
-    let dups = duplicate_exports(&version_exports(root, version));
-    if !dups.is_empty() {
-        return Some(format!(
-            "{} duplicate export(s) across crates (the link would fail): {}",
-            dups.len(),
-            dups.iter().take(4).cloned().collect::<Vec<_>>().join("; ")
-        ));
-    }
-    None
 }
 
 /// spec 004 FR6, spec 036 FR5: whether slean-init and slean-cli compile for the version `feature`
@@ -1045,7 +927,7 @@ pub fn version_check_args(feature: &str) -> Vec<String> {
     a
 }
 
-/// The first `n` errors of a cargo or generator output, each with its location line.
+/// The first `n` errors of a cargo output, each with its location line.
 pub fn first_errors(text: &str, n: usize) -> String {
     let mut out: Vec<String> = vec![];
     let mut lines = text.lines().peekable();
@@ -2055,26 +1937,6 @@ mod tests {
         );
     }
 
-    /// spec 004 FR6, spec 036 FR5: the versions check runs every abi-gen generator gen-check
-    /// knows for the version (positive control: grammar-gen, which is no abi-gen generator, is
-    /// left out).
-    #[test]
-    fn every_abi_generator_runs_for_another_version() {
-        let gens = crate::gen_check::generators(&crate::util::repo_root());
-        let steps = version_steps(&gens, "4.35.0");
-        let has = |args: &[&str]| {
-            steps.iter().any(|s| {
-                s.len() == args.len() + 3
-                    && s[1..s.len() - 2] == *args
-                    && s[s.len() - 2..] == ["--lean-version", "4.35.0"]
-            })
-        };
-        assert!(has(&["abi-gen", "--safe"]), "{steps:?}");
-        assert!(has(&["abi-gen", "--globals"]), "{steps:?}");
-        assert!(steps.iter().all(|s| s[1] == "abi-gen"), "{steps:?}");
-        assert!(!steps.iter().any(|s| s.iter().any(|a| a == "grammar-gen")));
-    }
-
     /// spec 004 FR6: new Mathlib failures are bisected on a sample of them, each step a strict
     /// run of those modules alone; a state written before the Mathlib record reads as none
     /// (positive control: modules failing at the last pass are not new).
@@ -2104,50 +1966,6 @@ mod tests {
             new_failures(&modules[..3], &modules[..2]),
             ["Mathlib.M2".to_string()]
         );
-    }
-
-    /// spec 004 FR6, spec 036 FR5: a Lean module or symbol exported by two crates is a duplicate
-    /// the other version's link would refuse (positive control: distinct modules and symbols,
-    /// and a crate repeating its own symbol, are none).
-    #[test]
-    fn duplicate_exports_across_crates_are_found() {
-        let a = "lean_obj::export! {\n    module init_meta_defs = \"Init.Meta.Defs\";\n    forward [\n        l_Array_getSepElems(O, O) -> O; // def\n        l_Foo(O) -> O;\n    ];\n}\n";
-        let b = "lean_obj::export! {\n    module init_meta_defs = \"Init.Meta.Defs\";\n    forward [\n        l_Array_getSepElems(O, O) -> O; // def\n    ];\n}\n";
-        let c = "lean_obj::export! {\n    module other = \"Init.Other\";\n    forward [\n        l_Bar(O) -> O;\n        l_Bar(O) -> O;\n    ];\n}\n";
-        let files = |v: &[(&str, &str)]| -> Vec<(String, String)> {
-            v.iter()
-                .map(|(k, t)| (k.to_string(), t.to_string()))
-                .collect()
-        };
-        assert_eq!(
-            duplicate_exports(&files(&[
-                ("slean-lean", b),
-                ("slean-init", a),
-                ("slean-x", c)
-            ])),
-            [
-                "module Init.Meta.Defs in slean-init and slean-lean",
-                "symbol l_Array_getSepElems in slean-init and slean-lean"
-            ]
-        );
-        assert!(duplicate_exports(&files(&[("slean-init", a), ("slean-x", c)])).is_empty());
-    }
-
-    /// The real generated exports of a version, when present (`cargo test -- --ignored`).
-    #[test]
-    #[ignore]
-    fn duplicate_exports_of_the_built_versions() {
-        let root = crate::util::repo_root();
-        for (v, _) in OTHER_VERSIONS {
-            let files = version_exports(&root, v);
-            let d = duplicate_exports(&files);
-            println!(
-                "{v}: {} export file(s), {} duplicate(s): {:?}",
-                files.len(),
-                d.len(),
-                d.iter().take(5).collect::<Vec<_>>()
-            );
-        }
     }
 
     /// spec 004 FR6 (layer 2): another version's lean-tests report its failures; the first run

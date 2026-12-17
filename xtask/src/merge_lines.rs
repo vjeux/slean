@@ -1,6 +1,6 @@
 //! `cargo xtask merge-lines BASE OURS THEIRS PATH`: git's merge driver (`merge=slean-lines` in
-//! .gitattributes) for the line-keyed files every batch edits: `ports.txt`, `updates.txt`,
-//! `globals-used.txt`, the Mathlib canary. A three-way merge by key: a declaration's name for an
+//! .gitattributes) for the line-keyed files every batch edits: `updates.txt`, the Mathlib
+//! canary, a crate's lib.rs. A three-way merge by key: a declaration's name for an
 //! entry, on or pending (`Lean.Name = path`, `# pending (why): …`), the line itself otherwise. A side's deletion or edit of a key the other side left alone wins;
 //! both sides changing one key differently is a conflict (spec 004 FR13; grind-elab, Dec 10:
 //! `merge=union` kept deleted lines and both versions of an edited one, ~60 duplicate entries).
