@@ -1078,10 +1078,11 @@ fn walk(
                     // An invocation of a crate's own macro (this file's, this crate's, or another
                     // workspace crate's exported one): the items it writes, as rustc would expand
                     // them (a macro that expands to another stops at a depth of 8).
-                    if cx.depth < 8
-                        && let Some(ts) = crate::mbe::expand(&def.0, &m.mac.tokens)
-                        && let Ok(f) = syn::parse2::<syn::File>(ts)
-                    {
+                    let expanded = (cx.depth < 8)
+                        .then(|| crate::mbe::expand(&def.0, &m.mac.tokens))
+                        .flatten()
+                        .and_then(|ts| syn::parse2::<syn::File>(ts).ok());
+                    if let Some(f) = expanded {
                         let span = m.mac.delimiter.span().join();
                         let deeper = WalkCtx {
                             file: cx.file,
@@ -1097,16 +1098,47 @@ fn walk(
                             overlay: cx.overlay,
                         };
                         walk(&f.items, module, &deeper, out)?;
+                    } else if carries_export(&m.mac.tokens) {
+                        return Err(unread_invocation(file, m, "does not expand to items"));
                     }
                 } else if let Ok(f) = syn::parse2::<syn::File>(m.mac.tokens.clone()) {
                     // A macro of items it writes as they are (`lean_items! { … }`).
                     walk(&f.items, module, cx, out)?;
+                } else if carries_export(&m.mac.tokens) {
+                    return Err(unread_invocation(
+                        file,
+                        m,
+                        "names no macro_rules! xtask reads (or one that does not parse)",
+                    ));
                 }
             }
             _ => {}
         }
     }
     Ok(())
+}
+
+/// Whether a macro invocation's tokens carry a `#[lean_export]` (a port that must not go unread).
+fn carries_export(tokens: &proc_macro2::TokenStream) -> bool {
+    let t = tokens.to_string();
+    t.contains("lean_export (") || t.contains("lean_export ]")
+}
+
+/// spec 016 FR67: an invocation whose ports the scanner cannot read is an error, never a port list
+/// silently short of them.
+fn unread_invocation(file: &Path, m: &syn::ItemMacro, why: &str) -> String {
+    let name = m
+        .mac
+        .path
+        .segments
+        .last()
+        .map(|s| s.ident.to_string())
+        .unwrap_or_default();
+    format!(
+        "{}:{}: `{name}!` carries #[lean_export] but {why}: its ports would go unread",
+        file.display(),
+        m.mac.path.span().start().line
+    )
 }
 
 /// Whether a macro is one of slean-version's gates (`if_ge_4_35!`, `if_lt_4_37!`, `if_4_36!`,
@@ -1314,7 +1346,9 @@ pub(crate) fn scan_overlay(
     let mut out = CrateSource::default();
     for f in files {
         let rel = f.strip_prefix(&src).unwrap_or(&f);
-        let Some(module) = path_mods.get(&f).cloned().or_else(|| module_of(rel)) else {
+        // A file `module_of` leaves out (the generated exports, `lean_globals.rs`) stays out
+        // when a `#[path]` declares it (`#[path = "gen/exports.rs"] mod exports;`).
+        let Some(module) = module_of(rel).map(|m| path_mods.get(&f).cloned().unwrap_or(m)) else {
             continue;
         };
         let text = match overlay.get(&f) {
@@ -3190,14 +3224,10 @@ mod tests {
             "{}",
             texts[&lib]
         );
-        let after = scan_overlay(&dir, &texts).unwrap();
-        let leans: Vec<(&str, &str)> = after
-            .exports()
-            .map(|f| (f.rust.as_str(), f.args().lean.as_str()))
-            .collect();
-        // `plain!` forwards no attribute: its invocation no longer matches, `c` is gone.
-        assert_eq!(leans, [("a", "X.a")]);
-        assert!(!after.fns.iter().any(|f| f.rust == "c"));
+        // `plain!` forwards no attribute: its invocation no longer matches, and the read-back says
+        // so rather than lose `c`'s port.
+        let e = scan_overlay(&dir, &texts).err().expect("an unread port");
+        assert!(e.contains("`plain!` carries #[lean_export]"), "{e}");
         // Taught to forward (`mbe::forwarding_insertions`), `plain!` passes `c`'s attribute on.
         let w = c.fns[2].inline.as_ref().unwrap().writer.clone().unwrap();
         let fwd: Vec<Insertion> = crate::mbe::forwarding_insertions(&w.0)
@@ -3217,7 +3247,7 @@ mod tests {
             .collect();
         assert_eq!(leans, [("a", "X.a"), ("c", "X.c")]);
         // An inline attribute is replaced in place.
-        std::fs::write(&lib, &texts[&lib]).unwrap();
+        std::fs::write(&lib, &taught[&lib]).unwrap();
         let c = scan(&dir).unwrap();
         let a = c.exports().next().unwrap();
         let texts = edited_texts(&[edit(a, "X.a2")], &[]).unwrap();
@@ -3313,6 +3343,37 @@ mod tests {
         let c = scan(&root.join("crates/c")).unwrap();
         let rust: Vec<&str> = c.exports().map(|f| f.rust.as_str()).collect();
         assert_eq!(rust, ["outer::r#for::f"]);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// spec 016 FR67: a macro invocation carrying a `#[lean_export]` the scanner cannot read (its
+    /// macro unknown or unreadable, its tokens no items) is an error, not a port list silently
+    /// short of its ports; a generated exports file `#[path]` declares stays unscanned.
+    #[test]
+    fn an_unreadable_invocation_of_a_port_is_an_error() {
+        let root = std::env::temp_dir().join(format!("lean-unread-{}", std::process::id()));
+        let src = root.join("crates/c/src");
+        std::fs::create_dir_all(src.join("gen")).unwrap();
+        std::fs::write(
+            src.join("lib.rs"),
+            "#[path = \"gen/exports.rs\"]\nmod exports;\nunknown! { #[lean_obj::lean_export(\"A.f\")] f => g }\n",
+        )
+        .unwrap();
+        std::fs::write(
+            src.join("gen/exports.rs"),
+            "lean_obj::export! { keep [l_lean_export_x]; }\n",
+        )
+        .unwrap();
+        let e = scan(&root.join("crates/c"))
+            .err()
+            .expect("an unread port is an error");
+        assert!(e.contains("`unknown!` carries #[lean_export]"), "{e}");
+        std::fs::write(
+            src.join("lib.rs"),
+            "#[path = \"gen/exports.rs\"]\nmod exports;\n",
+        )
+        .unwrap();
+        assert!(scan(&root.join("crates/c")).unwrap().fns.is_empty());
         std::fs::remove_dir_all(&root).unwrap();
     }
 

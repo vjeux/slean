@@ -371,20 +371,33 @@ pub fn selected_both<'a>(
 /// regenerate into their own exports.rs: no interaction.
 fn overlap(g: &Generator, ours: &[&str], theirs: &[&str]) -> bool {
     let pats = || g.inputs.iter().chain(&g.outputs);
-    let shared = |p: &str| touches(g, p) && pats().any(|q| !q.starts_with('/') && matches(p, q));
+    // spec 016 FR67: an attributed crate's sources (`crates/x/src/`) are its port list, per crate
+    // as a ports.txt is: two crates' attributes regenerate into their own exports.
+    let crate_src =
+        |q: &str| q.starts_with("crates/") && q.ends_with("/src/") && q.matches('/').count() == 3;
+    let shared = |p: &str| {
+        touches(g, p) && pats().any(|q| !q.starts_with('/') && !crate_src(q) && matches(p, q))
+    };
     let any = |p: &str| touches(g, p);
     // The crate directory of a file a per-crate pattern matches (`crates/x` of
     // `crates/x/ports.txt`).
     let crate_of = |p: &str| -> Option<String> {
-        pats().filter(|q| q.starts_with('/')).find_map(|q| {
-            let suffix = &q[1..];
-            // A directory pattern (`/src/gen/derived/`): the crate of any file under it.
-            if suffix.ends_with('/') {
-                return p.find(&format!("/{suffix}")).map(|i| p[..i].to_string());
-            }
-            p.strip_suffix(suffix)
-                .map(|dir| dir.trim_end_matches('/').to_string())
-        })
+        pats()
+            .filter(|q| q.starts_with('/'))
+            .find_map(|q| {
+                let suffix = &q[1..];
+                // A directory pattern (`/src/gen/derived/`): the crate of any file under it.
+                if suffix.ends_with('/') {
+                    return p.find(&format!("/{suffix}")).map(|i| p[..i].to_string());
+                }
+                p.strip_suffix(suffix)
+                    .map(|dir| dir.trim_end_matches('/').to_string())
+            })
+            .or_else(|| {
+                pats()
+                    .find(|q| crate_src(q) && p.starts_with(q.as_str()))
+                    .map(|q| q.trim_end_matches("/src/").to_string())
+            })
     };
     if ours.iter().any(|p| shared(p)) && theirs.iter().any(|p| any(p))
         || theirs.iter().any(|p| shared(p)) && ours.iter().any(|p| any(p))
@@ -752,15 +765,24 @@ mod tests {
             names(&["crates/slean-lean/src/gen/lean_globals.rs"])
                 .contains(&"lean-calls".to_string())
         );
-        assert!(
-            names(&[
-                "crates/slean-lean/src/meta/infer_type.rs",
-                "specs/004-gates/spec.md"
-            ])
-            .is_empty()
+        // A crate without ports regenerates nothing; an attributed crate's sources are its port
+        // list (spec 016 FR67).
+        assert!(names(&["crates/slean-kernel/src/lib.rs", "specs/004-gates/spec.md"]).is_empty());
+        assert_eq!(
+            names(&["crates/slean-lean/src/meta/infer_type.rs"]),
+            vec!["safe views and glue", "port exports"]
         );
         let level = names(&["crates/slean-lean/src/grammar/level.rs"]);
-        assert_eq!(level, vec!["grammar Lean.Parser.Level"]);
+        // A generated grammar file of an attributed crate: its generator, and the port list its
+        // functions' attributes are part of.
+        assert_eq!(
+            level,
+            vec![
+                "safe views and glue",
+                "port exports",
+                "grammar Lean.Parser.Level"
+            ]
+        );
         assert!(
             all.iter()
                 .filter(|g| g.name.starts_with("grammar "))
@@ -810,13 +832,28 @@ mod tests {
         assert!(
             both(
                 &["crates/slean-lean/ports.txt"],
-                &["crates/slean-lean/src/meta/x.rs"]
+                &["crates/slean-kernel/src/x.rs"]
+            )
+            .is_empty()
+        );
+        // An attributed crate's sources interact with its own port list, not another crate's.
+        assert_eq!(
+            both(
+                &["crates/slean-lean/src/meta/x.rs"],
+                &["crates/slean-lean/src/gen/exports.rs"]
+            ),
+            vec!["safe views and glue", "port exports"]
+        );
+        assert!(
+            both(
+                &["crates/slean-lean/src/meta/x.rs"],
+                &["crates/slean-lake/src/x.rs"]
             )
             .is_empty()
         );
         assert!(
             both(
-                &["crates/slean-lean/src/meta/x.rs"],
+                &["crates/slean-kernel/src/x.rs"],
                 &["crates/lean-abi-gen/calls.txt"]
             )
             .is_empty()
