@@ -12,6 +12,7 @@ use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key as ObjKey, KeyVie
 use slean_meta_arena::discr::{Key, LitKey, TrieSource, TrieView};
 use slean_meta_arena::synth::{AbstractResult, InstanceEntry, SynthHost};
 use std::collections::HashSet as StdHashSet;
+use std::sync::atomic::Ordering::Relaxed;
 
 slean_core::static_name! {
     C_SYNTH = "Meta.synthInstance";
@@ -34,19 +35,6 @@ pub(crate) struct SynthState {
     exporting: bool,
     tree: Option<InstTree>,
     steps: u64,
-    /// Lean's FunInfo cache when the question started, and the question's configuration key.
-    fun_info: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
-        lean_types::lean::meta::basic::InfoCacheKey,
-        lean_types::lean::meta::basic::FunInfo,
-    >,
-    config_key: u64,
-    /// Lean's inferType cache when the question started, and `inferType`'s configuration key
-    /// (`withInferTypeConfig` of the question's).
-    infer_cache: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
-        lean_types::lean::meta::basic::ExprConfigCacheKey,
-        Expr,
-    >,
-    infer_key: u64,
     /// Nanoseconds spent in `getUnify` (decoding the instance tree's nodes and walking them).
     getunify_ns: u64,
     /// The cache entries Lean would add that the question computed (funInfo, inferType): what a
@@ -389,6 +377,9 @@ static SETUP_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::ne
 static NATIVE_ALL_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static GETUNIFY_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static OBJ_ALL_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Setup steps (ns): enter, reset, begin, roots, collect, hints, lctx + mvars, mctx, kept, dropped, exit.
+static STEP_NS: [std::sync::atomic::AtomicU64; 11] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 11];
 static FRESH_FUN_INFO: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static FRESH_INFER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static QUESTIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -425,6 +416,12 @@ fn with_counts(f: impl FnOnce(&mut Counts)) {
                     NATIVE_ALL_NS.load(Relaxed) as f64 / 1e6,
                     GETUNIFY_NS.load(Relaxed) as f64 / 1e6
                 );
+                let ms = |i: usize| STEP_NS[i].load(Relaxed) as f64 / 1e6;
+                eprintln!(
+                    "synth-shadow setup steps: enter {:.1}, reset {:.1}, begin {:.1}, roots {:.1}, collect {:.1}, hints {:.1}, lctx+mvars {:.1}, mctx {:.1}, exit {:.1} ms; kept {} dropped {}",
+                    ms(0), ms(1), ms(2), ms(3), ms(4), ms(5), ms(6), ms(7), ms(10),
+                    STEP_NS[8].load(Relaxed), STEP_NS[9].load(Relaxed)
+                );
                 eprintln!(
                     "synth-shadow replay: {} questions, fresh funInfo {} inferType {}",
                     QUESTIONS.load(Relaxed),
@@ -449,14 +446,7 @@ pub(crate) fn shadow(
     ngen_before: lean_types::init::meta_types::NameGenerator,
     result: &Option<lean_types::lean::meta::basic::AbstractMVarsResult>,
     obj_ns: u64,
-    fun_info: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
-        lean_types::lean::meta::basic::InfoCacheKey,
-        lean_types::lean::meta::basic::FunInfo,
-    >,
-    infer_cache: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
-        lean_types::lean::meta::basic::ExprConfigCacheKey,
-        Expr,
-    >,
+    caches: LeanCaches,
     synth_cache: SynthCache,
 ) {
     use lean_types::init::meta_types::NameGeneratorApi as _;
@@ -518,6 +508,7 @@ pub(crate) fn shadow(
         .iter()
         .map(|li| (li.class_name().clone(), li.fvar().clone()))
         .collect();
+    ctx.lean_caches = Some(Box::new(caches));
     ctx.synth = Some(Box::new(SynthState {
         local_insts: Vec::new(),
         scope: Default::default(),
@@ -528,13 +519,6 @@ pub(crate) fn shadow(
         exporting,
         tree: None,
         steps: 0,
-        fun_info,
-        config_key: {
-            use lean_types::lean::meta::basic::{ConfigWithKeyApi as _, ContextApi as _};
-            m.context().keyed_config().key()
-        },
-        infer_cache,
-        infer_key: infer_type_config_key(m),
         getunify_ns: 0,
         fresh_fun_info: 0,
         fresh_infer: 0,
@@ -571,6 +555,7 @@ pub(crate) fn shadow(
             dec: Dec::new(lctx.clone()),
         });
     let Persist { arena, dec: pdec } = &mut persist;
+    let mut exit_t0: Option<std::time::Instant> = None;
     let mut too_big = false;
     let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
         &kenv,
@@ -578,13 +563,20 @@ pub(crate) fn shadow(
         arena,
         ctx,
         |chk, kept| {
+            STEP_NS[0].fetch_add(setup_t0.elapsed().as_nanos() as u64, Relaxed);
+            STEP_NS[if kept { 8 } else { 9 }].fetch_add(1, Relaxed);
+            let t = std::time::Instant::now();
             if !kept {
                 *pdec = Dec::new(lctx.clone());
             }
             let dec = &mut *pdec;
             let mut moved = false;
             let out = (|| {
+                STEP_NS[1].fetch_add(t.elapsed().as_nanos() as u64, Relaxed);
+                let t = std::time::Instant::now();
                 dec.begin(lctx.clone(), Some(before.clone()));
+                STEP_NS[2].fetch_add(t.elapsed().as_nanos() as u64, Relaxed);
+                let t = std::time::Instant::now();
                 let Some(tid) = dec.expr(&mut chk.st, ty.as_obj()) else {
                     return Out::Skipped;
                 };
@@ -598,11 +590,17 @@ pub(crate) fn shadow(
                 }
                 let mut roots = vec![tid];
                 roots.extend(li.iter().map(|&(_, f)| f));
+                STEP_NS[3].fetch_add(t.elapsed().as_nanos() as u64, Relaxed);
+                let t = std::time::Instant::now();
                 if dec.collect(&mut chk.st, &roots).is_none() {
                     return Out::Skipped;
                 }
                 // The unification hints' tree.
+                STEP_NS[4].fetch_add(t.elapsed().as_nanos() as u64, Relaxed);
+                let t = std::time::Instant::now();
                 chk.ctx.hints = Some(crate::unification_hint::recorded_hints_tree(&chk.ctx.env));
+                STEP_NS[5].fetch_add(t.elapsed().as_nanos() as u64, Relaxed);
+                let t = std::time::Instant::now();
                 // The question's local context, ordered as Lean's (the decoded free variables numbered
                 // as decoded, the others after them): new metavariables of the ambient context get it.
                 let scope = dec.lctx_list(&mut chk.st, &lctx);
@@ -633,6 +631,8 @@ pub(crate) fn shadow(
                     });
                     ids.push((i.term, i.id));
                 }
+                STEP_NS[6].fetch_add(t.elapsed().as_nanos() as u64, Relaxed);
+                let t = std::time::Instant::now();
                 let ldecls = std::mem::take(&mut dec.lmvars)
                     .into_iter()
                     .map(|i| slean_meta_arena::LMVarDecl {
@@ -665,6 +665,7 @@ pub(crate) fn shadow(
                     prefix,
                     idx: ngen_before.idx().to_u64().unwrap_or(0),
                 };
+                STEP_NS[7].fetch_add(t.elapsed().as_nanos() as u64, Relaxed);
                 let tree = InstTree::new(&globals);
                 {
                     let s = state(chk);
@@ -780,8 +781,13 @@ pub(crate) fn shadow(
             }
             too_big =
                 chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
+            exit_t0 = Some(std::time::Instant::now());
             out
         },
+    );
+    STEP_NS[10].fetch_add(
+        exit_t0.map_or(0, |t: std::time::Instant| t.elapsed().as_nanos() as u64),
+        Relaxed,
     );
     if !too_big {
         PERSIST.with(|p| *p.borrow_mut() = Some(persist));
@@ -875,27 +881,25 @@ pub(super) fn fun_info_cached(
     f: ExprId,
     nargs: Option<u32>,
 ) -> bool {
-    if chk.ctx.synth.is_none() {
+    if chk.ctx.lean_caches.is_none() {
         return false;
     }
     let realize = matches!(chk.st.expr_view(f), TExprView::Const(_, ls)
         if !chk.st.levels(ls).iter().any(|&l| chk.st.level(l).has_mvar()));
     let Some(e) = encode_head(chk, f) else {
-        if chk.ctx.arena.quiet == 0 {
-            state(chk).fresh_fun_info += 1;
-        }
+        count_fresh(chk, true);
         return realize;
     };
     let t = chk.ctx.transparency as u64;
-    let s = chk.ctx.synth.as_ref().expect("checked above");
+    let s = chk.ctx.lean_caches.as_ref().expect("checked above");
     let key = lean_types::lean::meta::basic::InfoCacheKey::mk(
         ((s.config_key >> 3) << 3) | t,
         e,
         lean_types::Option::from_option(nargs.map(|n| lean_obj::Nat::small(n as usize))),
     );
     let hit = s.fun_info.find(&key).is_some();
-    if !hit && chk.ctx.arena.quiet == 0 {
-        state(chk).fresh_fun_info += 1;
+    if !hit {
+        count_fresh(chk, true);
     }
     hit || realize
 }
@@ -1017,17 +1021,17 @@ fn encode_expr(
 /// [`slean_meta_arena::ArenaCtx::infer_type_cached`] for a type class resolution question:
 /// Lean's `checkInferTypeCache` key for `e` in its inferType cache as the question started.
 pub(super) fn infer_type_cached(chk: &mut slean_kernel::Checker<'_, MetaCtx>, e: ExprId) -> bool {
-    if chk.ctx.synth.is_none() {
+    if chk.ctx.lean_caches.is_none() {
         return false;
     }
     let Some(x) = encode_expr(chk, e, &mut FxHashMap::default()) else {
         return false;
     };
-    let s = chk.ctx.synth.as_ref().expect("checked above");
+    let s = chk.ctx.lean_caches.as_ref().expect("checked above");
     let key = lean_types::lean::meta::basic::ExprConfigCacheKey::mk(x, s.infer_key);
     let hit = s.infer_cache.find(&key).is_some();
-    if !hit && chk.ctx.arena.quiet == 0 {
-        state(chk).fresh_infer += 1;
+    if !hit {
+        count_fresh(chk, false);
     }
     hit
 }
@@ -1068,4 +1072,55 @@ fn synth_cache_peek(
         lean_obj::LArray::new(),
     );
     crate::synth_instance::cache::peek_cached_result(&s.opts, &s.env, &s.synth_cache, &key)
+}
+
+/// Lean's Meta caches as a question started (before the call adds to them), with the keys of
+/// the question's configuration: a computation Lean answers from them takes no names. Both
+/// shadows fill it ([`MetaCtx::lean_caches`]).
+pub(crate) struct LeanCaches {
+    /// `Meta.Cache.funInfo`, and the question's configuration key.
+    fun_info: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+        lean_types::lean::meta::basic::InfoCacheKey,
+        lean_types::lean::meta::basic::FunInfo,
+    >,
+    config_key: u64,
+    /// `Meta.Cache.inferType`, and `inferType`'s configuration key (`withInferTypeConfig` of the
+    /// question's).
+    infer_cache: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+        lean_types::lean::meta::basic::ExprConfigCacheKey,
+        Expr,
+    >,
+    infer_key: u64,
+}
+
+impl LeanCaches {
+    /// `m`'s caches and configuration keys now (before the call the question shadows).
+    pub(crate) fn capture(m: &MetaM<'_>) -> LeanCaches {
+        use lean_types::lean::meta::basic::{
+            CacheApi as _, ConfigWithKeyApi as _, ContextApi as _, StateApi as _,
+        };
+        let (fun_info, infer_cache) =
+            m.with_state(|s| (s.cache().fun_info().clone(), s.cache().infer_type().clone()));
+        LeanCaches {
+            fun_info,
+            config_key: m.context().keyed_config().key(),
+            infer_cache,
+            infer_key: infer_type_config_key(m),
+        }
+    }
+}
+
+/// A cache entry Lean adds that the question computed (funInfo or inferType), counted for a type
+/// class resolution question (what a flip writes back).
+fn count_fresh(chk: &mut slean_kernel::Checker<'_, MetaCtx>, fun_info: bool) {
+    if chk.ctx.arena.quiet != 0 {
+        return;
+    }
+    if let Some(s) = chk.ctx.synth.as_mut() {
+        if fun_info {
+            s.fresh_fun_info += 1;
+        } else {
+            s.fresh_infer += 1;
+        }
+    }
 }

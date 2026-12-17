@@ -1285,15 +1285,8 @@ fn synth_instance_search(
                 // LOCAL ONLY: the native engine beside this one, on the same question.
                 let before = m.mctx();
                 let ngen = m.inner().with_state(|s| s.ngen().clone());
-                // Lean's FunInfo cache before the search adds to it.
-                let fun_info = m.with_state(|s| {
-                    use lean_types::lean::meta::basic::{CacheApi as _, StateApi as _};
-                    s.cache().fun_info().clone()
-                });
-                let infer_cache = m.with_state(|s| {
-                    use lean_types::lean::meta::basic::{CacheApi as _, StateApi as _};
-                    s.cache().infer_type().clone()
-                });
+                // Lean's caches before the search adds to them.
+                let caches = crate::whnf_shadow::synth_shadow::LeanCaches::capture(m);
                 let synth_cache = m.with_state(|s| {
                     use lean_types::lean::meta::basic::{CacheApi as _, StateApi as _};
                     s.cache().synth_instance().clone()
@@ -1310,8 +1303,7 @@ fn synth_instance_search(
                         ngen,
                         res,
                         obj_ns,
-                        fun_info,
-                        infer_cache,
+                        caches,
                         synth_cache,
                     );
                 }
