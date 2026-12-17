@@ -230,6 +230,8 @@ struct MetaCtx {
     /// (the checker's reduction facts and `unfold`), swapped back in when it returns to one.
     cache_sets:
         FxHashMap<slean_meta_arena::Config, (slean_kernel::Caches, FxHashMap<NameId, bool>)>,
+    /// LOCAL ONLY: type class resolution's question (synth_shadow).
+    synth: Option<Box<synth_shadow::SynthState>>,
 }
 
 /// Lean's `TransparencyMode` as the native engine's.
@@ -357,6 +359,18 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     fn is_class(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> bool {
         let n = chk.ctx.name_obj(&chk.st, c);
         slean_env::class::is_class(chk.ctx.env.clone(), &n)
+    }
+
+    fn fun_info_cached(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        f: ExprId,
+        nargs: Option<u32>,
+    ) -> bool {
+        synth_shadow::fun_info_cached(chk, f, nargs)
+    }
+
+    fn infer_type_cached(chk: &mut slean_kernel::Checker<'_, Self>, e: ExprId) -> bool {
+        synth_shadow::infer_type_cached(chk, e)
     }
 
     fn out_param_positions(
@@ -1596,40 +1610,10 @@ fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, want: Want<'_>, obj_ns: u64
     shadow_at(m, class, input, want, obj_ns, None, None)
 }
 
-/// [`shadow`], metavariables read from `mctx` (the context before the call) when given.
-fn shadow_at(
-    m: &MetaM<'_>,
-    class: Class,
-    input: &Expr,
-    want: Want<'_>,
-    obj_ns: u64,
-    mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
-    ngen: Option<(Name, u64)>,
-) {
+/// The Meta context of the question `m` is at (its configuration, options and environment).
+fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
-    // A custom `canUnfold?` predicate is a Lean closure in `MetaM`: the checker cannot ask it.
-    let custom = slean_version::if_else_ge_4_34!({
-        m.context().custom_can_unfold_predicate_q().get().is_some()
-    } else {
-        m.context().can_unfold_q().get().is_some()
-    });
-    if custom {
-        with_stats(|s| s[class as usize].skipped_custom += 1);
-        return;
-    }
-    let kenv = m.inner().with_state(|s| {
-        // `Environment.base.private`: the kernel environment of everything this branch added.
-        let base = s
-            .env()
-            .as_obj()
-            .ctor()
-            .expect("an environment")
-            .field(0)
-            .clone();
-        base.ctor().expect("a visibility map").field(0).clone()
-    });
-    let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
     let cfg = m.context().keyed_config().config();
     // Configurations the checker has no switch for: no beta or iota, another projection
     // reduction.
@@ -1640,7 +1624,7 @@ fn shadow_at(
     } else {
         false
     });
-    let ctx = MetaCtx {
+    MetaCtx {
         fvars: Vec::new(),
         zeta: cfg.zeta(),
         zeta_delta: cfg.zeta_delta(),
@@ -1725,7 +1709,44 @@ fn shadow_at(
         names: RefCell::new(FxHashMap::default()),
         unfold: RefCell::new(FxHashMap::default()),
         cache_sets: FxHashMap::default(),
-    };
+        synth: None,
+    }
+}
+
+/// [`shadow`], metavariables read from `mctx` (the context before the call) when given.
+fn shadow_at(
+    m: &MetaM<'_>,
+    class: Class,
+    input: &Expr,
+    want: Want<'_>,
+    obj_ns: u64,
+    mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
+    ngen: Option<(Name, u64)>,
+) {
+    use lean_types::lean::meta::basic::ContextApi as _;
+    // A custom `canUnfold?` predicate is a Lean closure in `MetaM`: the checker cannot ask it.
+    let custom = slean_version::if_else_ge_4_34!({
+        m.context().custom_can_unfold_predicate_q().get().is_some()
+    } else {
+        m.context().can_unfold_q().get().is_some()
+    });
+    if custom {
+        with_stats(|s| s[class as usize].skipped_custom += 1);
+        return;
+    }
+    let kenv = m.inner().with_state(|s| {
+        // `Environment.base.private`: the kernel environment of everything this branch added.
+        let base = s
+            .env()
+            .as_obj()
+            .ctor()
+            .expect("an environment")
+            .field(0)
+            .clone();
+        base.ctor().expect("a visibility map").field(0).clone()
+    });
+    let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
+    let ctx = new_meta_ctx(m);
     let lctx = m.lctx().clone();
     // The context after the call: what Meta assigned.
     let after = m.mctx();
@@ -2966,3 +2987,6 @@ fn assignment_differs(
     }
     None
 }
+
+#[path = "synth_shadow.rs"]
+pub(crate) mod synth_shadow;

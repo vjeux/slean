@@ -1198,6 +1198,22 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.def_value(n, v).ok()
     }
 
+    /// `e.instantiateRev subst`: loose bound variable `i` becomes `subst[n - 1 - i]` (Meta's
+    /// telescopes, type class resolution's `getSubgoals`).
+    pub fn instantiate_rev(&mut self, e: ExprId, subst: &[ExprId]) -> ExprId {
+        instantiate_rev(&mut self.st, e, subst)
+    }
+
+    /// `e.hasLooseBVar i`.
+    pub fn has_loose_bvar(&self, e: ExprId, i: u32) -> bool {
+        has_loose_bvar(&self.st, e, i)
+    }
+
+    /// `e.lowerLooseBVars s d`.
+    pub fn lower_loose_bvars(&mut self, e: ExprId, s: u32, d: u32) -> ExprId {
+        lower_loose_bvars(&mut self.st, e, s, d)
+    }
+
     /// One delta step at the head of `e` under the context's rules ([`ReduceCtx::delta`], else
     /// the kernel's unfolding when [`ReduceCtx::unfold_ok`] allows it): Meta's
     /// `unfoldDefinition?` for a context that implements Meta's delta.

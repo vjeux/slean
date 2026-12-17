@@ -397,35 +397,17 @@ fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     }
 }
 
-/// `isProofQuick e`
-fn is_proof_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
-    match chk.st.expr_view(e) {
-        ExprView::BVar(_)
-        | ExprView::NatSmall(_)
-        | ExprView::NatBig(_)
-        | ExprView::Str(_)
-        | ExprView::Sort(_)
-        | ExprView::Lam(..)
-        | ExprView::Pi(..) => Ok(if matches!(chk.st.expr_view(e), ExprView::Lam(..)) {
-            // `fun x => b` is a proof when `b` is.
-            LB::Undef
-        } else {
-            LB::False
-        }),
-        _ => Ok(LB::Undef),
-    }
-}
-
 /// `isDefEqProofIrrel t s`
 fn is_def_eq_proof_irrel<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
     if !chk.ctx.config().proof_irrelevance {
         return Ok(LB::Undef);
     }
-    match is_proof_quick(chk, t)? {
+    let quick = crate::infer::is_proof_quick(chk, t)?;
+    match quick {
         LB::False => Ok(LB::Undef),
         _ => {
             let tt = crate::infer::infer_type(chk, t)?;
-            if !is_prop_type(chk, tt)? {
+            if quick == LB::Undef && !is_prop_type(chk, tt)? {
                 return Ok(LB::Undef);
             }
             let st = crate::infer::infer_type(chk, s)?;
@@ -903,7 +885,7 @@ fn get_stuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
 /// `Meta.synthPending m` (`synthPendingImp`) would run instance synthesis: for any metavariable
 /// but a synthetic opaque one whose type may be a class (`isClass?`; a head that may unfold to a
 /// class or is not known counts): declined.
-fn synth_pending_declines<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
+pub(crate) fn synth_pending_declines<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
     let Some(d) = chk.ctx.mctx().decl(m) else {
         return Ok(true);
     };
@@ -915,7 +897,7 @@ fn synth_pending_declines<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R
         return Ok(false);
     }
     let ty = d.ty;
-    if crate::funinfo::is_class_type(chk, ty)?.is_some() {
+    if crate::synth::is_class(chk, ty)?.is_some() {
         return Ok(true);
     }
     // `isClass?` answered no only for a head that is not a class and cannot become one.
@@ -944,10 +926,10 @@ fn synth_pending_declines<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R
 }
 
 /// `unstuckMVar e successK failK`, `synthPending` answering `false` (natural metavariables).
-fn unstuck_mvar_fails<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<()> {
+fn unstuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
     if let Some(m) = get_stuck_mvar(chk, e)? {
-        if synth_pending_declines(chk, m)? {
-            return decline("isDefEqOnFailure: synthPending of a stuck metavariable");
+        if C::synth_pending(chk, m)? {
+            return Ok(Some(crate::inst(chk, e)));
         }
         if chk.ctx.config().is_def_eq_stuck_ex
             && chk
@@ -959,13 +941,18 @@ fn unstuck_mvar_fails<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<()>
             return decline("isDefEqOnFailure: stuck (isDefEqStuckEx)");
         }
     }
-    Ok(())
+    Ok(None)
 }
 
 /// `isDefEqOnFailure t s`
 fn is_def_eq_on_failure<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
-    unstuck_mvar_fails(chk, t)?;
-    unstuck_mvar_fails(chk, s)?;
+    // `unstuckMVar t (fun t => isExprDefEqAux t s) <| unstuckMVar s (fun s => isExprDefEqAux t s)`.
+    if let Some(t2) = unstuck_mvar(chk, t)? {
+        return is_expr_def_eq_aux(chk, t2, s);
+    }
+    if let Some(s2) = unstuck_mvar(chk, s)? {
+        return is_expr_def_eq_aux(chk, t, s2);
+    }
     if C::may_unify_by_hint(chk, t, s) {
         return decline("isDefEqOnFailure: tryUnificationHints");
     }
@@ -974,10 +961,9 @@ fn is_def_eq_on_failure<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Exp
 
 /// `trySynthPending e`: `false` unless instance synthesis would run (declined).
 fn try_synth_pending<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<()> {
-    if let Some(m) = get_stuck_mvar(chk, e)?
-        && synth_pending_declines(chk, m)?
-    {
-        return decline("isDefEqArgs: trySynthPending");
+    if let Some(m) = get_stuck_mvar(chk, e)? {
+        // Its answer is discarded (`discard <| trySynthPending a`).
+        C::synth_pending(chk, m)?;
     }
     Ok(())
 }

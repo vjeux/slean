@@ -1,9 +1,9 @@
 //! `getFunInfoNArgs` (Lean v4.36.0's `src/Lean/Meta/FunInfo.lean`; Copyright (c) 2019 Microsoft
 //! Corporation, Apache 2.0) on the checker: what `isDefEqArgs` reads of each parameter.
 
-use crate::{ArenaCtx, Transparency, inst};
+use crate::{ArenaCtx, Transparency};
 use slean_kernel::{Checker, R};
-use slean_term::{BinderInfo, ExprId, ExprView, LevelView, NameId, Terms as _};
+use slean_term::{BinderInfo, ExprId, ExprView, Terms as _};
 
 /// The part of Meta's `ParamInfo` definitional equality reads.
 #[derive(Clone, Copy, Debug)]
@@ -17,15 +17,7 @@ pub(crate) struct ParamInfo {
 
 /// `isProp ty`: `ty`'s type is `Prop`.
 pub(crate) fn is_prop_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<bool> {
-    let tt = crate::infer::infer_type(chk, ty)?;
-    let tt = default_whnf(chk, tt)?;
-    Ok(match chk.st.expr_view(tt) {
-        ExprView::Sort(l) => {
-            let l = crate::inst_level(chk, l);
-            matches!(chk.st.level_view(l), LevelView::Zero)
-        }
-        _ => false,
-    })
+    crate::infer::is_prop(chk, ty)
 }
 
 /// `whnfD e`: `whnf` at default transparency.
@@ -36,62 +28,6 @@ pub(crate) fn default_whnf<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> 
     }
     cfg.transparency = Transparency::Default;
     C::with_config(chk, cfg, |chk| chk.whnf(e))
-}
-
-/// `isClass? ty` (`isClassQuick?`, then `isClassExpensive?` at reducible transparency).
-pub(crate) fn is_class_type<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    ty: ExprId,
-) -> R<Option<NameId>> {
-    let mut t = ty;
-    for _ in 0..64 {
-        // Under binders: the head of the body decides.
-        loop {
-            match chk.st.expr_view(t) {
-                ExprView::Pi(_, _, b, _) => t = b,
-                ExprView::MData(_, x) => t = x,
-                _ => break,
-            }
-        }
-        let t2 = inst(chk, t);
-        let head = chk.st.app_head(t2);
-        match chk.st.expr_view(head) {
-            ExprView::Const(c, _) => {
-                if C::is_class(chk, c) {
-                    return Ok(Some(c));
-                }
-                // A definition may unfold to a class (`isClassExpensive?`: `whnfR`).
-                let Some(info) = chk.find_or_load_const(c) else {
-                    return Ok(None);
-                };
-                if !matches!(&*info, slean_term::decl::ConstantInfo::Defn(_)) {
-                    return Ok(None);
-                }
-                if t2.has_loose_bvars(chk) {
-                    return Ok(None);
-                }
-                let mut cfg = chk.ctx.config();
-                cfg.transparency = Transparency::Reducible;
-                let w = C::with_config(chk, cfg, |chk| chk.whnf(t2))?;
-                if w == t2 {
-                    return Ok(None);
-                }
-                t = w;
-            }
-            _ => return Ok(None),
-        }
-    }
-    Ok(None)
-}
-
-trait LooseBVars {
-    fn has_loose_bvars<C: ArenaCtx>(self, chk: &Checker<'_, C>) -> bool;
-}
-
-impl LooseBVars for ExprId {
-    fn has_loose_bvars<C: ArenaCtx>(self, chk: &Checker<'_, C>) -> bool {
-        chk.st.expr(self).loose_bvar_range() > 0
-    }
 }
 
 /// `getFunInfoNArgs f n`: one entry per parameter of `f`'s type up to `n` (fewer when the type
@@ -107,11 +43,14 @@ pub(crate) fn fun_info<C: ArenaCtx>(
     let key = (cfg.transparency, f, n as u32);
     let mint =
         !chk.ctx.mctx().fun_info_done.contains(&key) && !C::fun_info_cached(chk, f, Some(n as u32));
+    crate::trace(|| format!("  funInfo {} {n} mint {mint}", chk.pp(f)));
     if cfg.transparency < Transparency::Default {
         cfg.transparency = Transparency::Default;
     }
     let r = C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n, mint))?;
-    chk.ctx.mctx_mut().fun_info_done.insert(key);
+    if chk.ctx.mctx().quiet == 0 {
+        chk.ctx.mctx_mut().fun_info_done.insert(key);
+    }
     Ok(r)
 }
 
@@ -143,7 +82,15 @@ fn fun_info_at<C: ArenaCtx>(
         }
         let x = chk.mk_local_decl(name, dom, bi);
         let dep_ho_out = !ho.is_empty() && mentions_any(chk, dom, &ho);
-        let class = is_class_type(chk, dom)?;
+        // `isClass? decl.type`: the names its telescope takes count only when Meta runs this
+        // computation here (`mint`).
+        let saved = chk.ctx.mctx().ngen.idx;
+        let class = crate::synth::is_class(chk, dom)?;
+        if !mint {
+            let m = chk.ctx.mctx_mut();
+            m.fresh_names -= m.ngen.idx - saved;
+            m.ngen.idx = saved;
+        }
         let is_instance = class.is_some() && bi != BinderInfo::Default;
         let is_prop = is_prop_type(chk, dom)?;
         infos.push(ParamInfo {
