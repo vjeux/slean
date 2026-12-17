@@ -14,6 +14,7 @@
 
 pub mod derived;
 pub mod import;
+pub mod lake_config;
 
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote};

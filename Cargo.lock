@@ -730,6 +730,7 @@ dependencies = [
 name = "lean-derive"
 version = "0.0.0"
 dependencies = [
+ "lean-export-abi",
  "proc-macro2",
  "quote",
  "syn",

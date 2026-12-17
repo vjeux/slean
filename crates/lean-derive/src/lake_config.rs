@@ -185,6 +185,8 @@ impl Parse for ItemOpts {
                     input.parse::<Token![=]>()?;
                     o.empty = Some(inst_expr(input)?);
                 }
+                // lean-export-abi's (`lake_config::exported`).
+                "export" => {}
                 "encode_rt" | "decode_rt" => {
                     input.parse::<Token![=]>()?;
                     let p: Path = input.parse()?;
@@ -308,22 +310,6 @@ fn lower_camel(s: &str) -> String {
     out + q
 }
 
-/// `InputFileConfig` → `input_file_config`.
-fn snake(s: &str) -> String {
-    let mut out = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if c.is_uppercase() {
-            if i > 0 {
-                out.push('_');
-            }
-            out.extend(c.to_lowercase());
-        } else {
-            out.push(c);
-        }
-    }
-    out
-}
-
 /// The parameters' conversions to the objects the steps read: a reference is cloned, an `Obj`
 /// stays, another handle becomes its object (`mut` for the decoder's error array).
 fn conversions(p: &Params, mutable: &[&str]) -> Tokens {
@@ -370,8 +356,23 @@ pub(crate) fn lake_config(input: &DeriveInput) -> syn::Result<Tokens> {
     let config = o
         .config
         .ok_or_else(|| syn::Error::new_spanned(&input.ident, "`#[lake(config = \"Lake.T\")]`"))?;
+    // The functions' declarations and names, as xtask's scanner reads them (lean-export-abi), and
+    // whether each carries its `#[lean_export]`.
+    let exports = lean_export_abi::lake_config::exports(input)?;
+    let export = lean_export_abi::lake_config::exported(input)?;
+    let attrs = |f: &Ident| -> Tokens {
+        let Some(e) = exports.iter().find(|e| e.sig.ident == *f) else {
+            return quote!();
+        };
+        let (doc, lean) = (&e.doc, &e.lean);
+        if export {
+            quote!(#[doc = #doc] #[::lean_obj::lean_export(#lean)])
+        } else {
+            quote!(#[doc = #doc])
+        }
+    };
     let last = config.rsplit('.').next().unwrap_or(&config).to_string();
-    let base = snake(&last);
+    let base = lean_export_abi::lake_config::snake(&last);
     let syn::Data::Struct(s) = &input.data else {
         return Err(syn::Error::new_spanned(
             &input.ident,
@@ -417,8 +418,7 @@ pub(crate) fn lake_config(input: &DeriveInput) -> syn::Result<Tokens> {
     let mut out = Tokens::new();
     if let Some(p) = &o.mk_decl_fields {
         let f = format_ident!("{base}_mk_decl_fields");
-        let doc =
-            format!("`_private.Lake.CLI.Translate.Lean.0.{config}.mkDeclFields` (spec 016 FR50).");
+        let attrs = attrs(&f);
         let conv = conversions(p, &[]);
         let mut steps = Tokens::new();
         for (id, n, fo) in &fields {
@@ -440,7 +440,7 @@ pub(crate) fn lake_config(input: &DeriveInput) -> syn::Result<Tokens> {
         }
         let ps = &p.0;
         out.extend(quote! {
-            #[doc = #doc]
+            #attrs
             pub fn #f(#ps) -> ::lean_obj::LArray<::lean_types::init::prelude::TSyntax> {
                 #[allow(unused_imports)]
                 use #encode_rt as rt;
@@ -452,7 +452,7 @@ pub(crate) fn lake_config(input: &DeriveInput) -> syn::Result<Tokens> {
     }
     if let Some(p) = &o.to_toml {
         let f = format_ident!("{base}_to_toml");
-        let doc = format!("`_private.Lake.CLI.Translate.Toml.0.{config}.toToml` (spec 016 FR50).");
+        let attrs = attrs(&f);
         let conv = conversions(p, &[]);
         let mut steps = Tokens::new();
         if let Some((inst, value)) = &o.named {
@@ -471,7 +471,7 @@ pub(crate) fn lake_config(input: &DeriveInput) -> syn::Result<Tokens> {
         }
         let ps = &p.0;
         out.extend(quote! {
-            #[doc = #doc]
+            #attrs
             pub fn #f(#ps) -> ::lean_obj::Obj {
                 #[allow(unused_imports)]
                 use #encode_rt as rt;
@@ -483,7 +483,7 @@ pub(crate) fn lake_config(input: &DeriveInput) -> syn::Result<Tokens> {
     }
     if let Some(p) = &o.decode_toml {
         let f = format_ident!("{base}_decode_toml");
-        let doc = format!("`{config}.decodeToml` (spec 016 FR51).");
+        let attrs = attrs(&f);
         let conv = conversions(p, &["es"]);
         let empty = o.empty.clone().ok_or_else(|| {
             syn::Error::new_spanned(&input.ident, "`decode_toml` needs `empty = ..`")
@@ -506,7 +506,7 @@ pub(crate) fn lake_config(input: &DeriveInput) -> syn::Result<Tokens> {
         }
         let ps = &p.0;
         out.extend(quote! {
-            #[doc = #doc]
+            #attrs
             pub fn #f(#ps) -> ::lean_obj::Obj {
                 #[allow(unused_imports)]
                 use #decode_rt as rt;
@@ -590,5 +590,34 @@ mod tests {
         assert!(s.contains("Some(\"path\")=>rt::decode_set(DEC.get().clone(),path_field(x_1.clone()),v,cfg,&mutes),"), "{s}");
         assert!(s.contains("Some(\"moreServerArgs\")=>rt::decode_set(D2.get().clone(),F2.get().clone(),v,cfg,&mutes),"), "{s}");
         assert!(!s.contains("\"moreServerArgs\",rt::"), "{s}");
+        assert!(!s.contains("lean_export"), "no `export`: no attribute: {s}");
+    }
+
+    /// spec 016 FR50/FR51: `#[lake(.., export)]` attributes each function with its declaration
+    /// (lean-export-abi's `lake_config::exports`), for a crate whose ports are attributes.
+    #[test]
+    fn an_exported_configuration_s_functions_carry_their_declarations() {
+        let input: DeriveInput = syn::parse_quote! {
+            #[lake(
+                config = "Lake.CacheConfig",
+                to_toml(cfg: Obj, acc: Obj),
+                decode_toml(t: Obj, es: LArray<Obj>),
+                empty = empty_cache(),
+                export,
+            )]
+            struct CacheConfig {
+                #[lake(get = rt::field(&cfg, 0), toml = smart(inst = S.get().clone()), decode = custom(f = c()))]
+                dir: (),
+            }
+        };
+        let s = lake_config(&input).unwrap().to_string().replace(' ', "");
+        assert!(
+            s.contains("#[::lean_obj::lean_export(\"_private.Lake.CLI.Translate.Toml.0.Lake.CacheConfig.toToml\")]pubfncache_config_to_toml(cfg:Obj,acc:Obj)"),
+            "{s}"
+        );
+        assert!(
+            s.contains("#[::lean_obj::lean_export(\"Lake.CacheConfig.decodeToml\")]pubfncache_config_decode_toml("),
+            "{s}"
+        );
     }
 }
