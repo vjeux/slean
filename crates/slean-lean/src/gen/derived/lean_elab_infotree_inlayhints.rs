@@ -8,16 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Elab.instBEqInlayHintTextEdit.beq`.
-    pap fn lean_elab_inst_beq_inlay_hint_text_edit_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_instBEqInlayHintTextEdit_beq___boxed" / 2;
-}
-/// `Lean.Elab.instBEqInlayHintTextEdit`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Elab.instBEqInlayHintTextEdit")]
-pub fn lean_elab_inst_beq_inlay_hint_text_edit() -> lean_types::init::prelude::BEq<lean_types::lean::elab::info_tree::inlay_hints::InlayHintTextEdit> {
-    <lean_types::init::prelude::BEq<lean_types::lean::elab::info_tree::inlay_hints::InlayHintTextEdit> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::info_tree::inlay_hints::InlayHintTextEdit>>::mk(
-        lean_obj::Value::into_obj(lean_elab_inst_beq_inlay_hint_text_edit_closure()))
-}
 /// `Lean.Elab.instImpl._@.Lean.Elab.InfoTree.InlayHints.1870855000._hygCtx._hyg.20`: `deriving TypeName`'s name of `Lean.Elab.InlayHint`.
 #[lean_obj::lean_export(
     "Lean.Elab.instImpl._@.Lean.Elab.InfoTree.InlayHints.1870855000._hygCtx._hyg.20"

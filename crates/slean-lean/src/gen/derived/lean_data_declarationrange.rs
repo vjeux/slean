@@ -8,36 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprDeclarationLocation.repr`.
-    pap fn lean_inst_repr_declaration_location_closure() -> lean_obj::closure::Closure = "l_Lean_instReprDeclarationLocation_repr___boxed" / 2;
-}
-/// `Lean.instReprDeclarationLocation`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instReprDeclarationLocation")]
-pub fn lean_inst_repr_declaration_location() -> lean_types::init::data::repr::Repr<lean_types::lean::data::declaration_range::DeclarationLocation> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::data::declaration_range::DeclarationLocation> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::declaration_range::DeclarationLocation>>::mk(
-        lean_obj::Value::into_obj(lean_inst_repr_declaration_location_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprDeclarationRange.repr`.
-    pap fn lean_inst_repr_declaration_range_closure() -> lean_obj::closure::Closure = "l_Lean_instReprDeclarationRange_repr___boxed" / 2;
-}
-/// `Lean.instReprDeclarationRange`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instReprDeclarationRange")]
-pub fn lean_inst_repr_declaration_range() -> lean_types::init::data::repr::Repr<lean_types::lean::data::declaration_range::DeclarationRange> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::data::declaration_range::DeclarationRange> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::declaration_range::DeclarationRange>>::mk(
-        lean_obj::Value::into_obj(lean_inst_repr_declaration_range_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprDeclarationRanges.repr`.
-    pap fn lean_inst_repr_declaration_ranges_closure() -> lean_obj::closure::Closure = "l_Lean_instReprDeclarationRanges_repr___boxed" / 2;
-}
-/// `Lean.instReprDeclarationRanges`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instReprDeclarationRanges")]
-pub fn lean_inst_repr_declaration_ranges() -> lean_types::init::data::repr::Repr<lean_types::lean::data::declaration_range::DeclarationRanges> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::data::declaration_range::DeclarationRanges> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::declaration_range::DeclarationRanges>>::mk(
-        lean_obj::Value::into_obj(lean_inst_repr_declaration_ranges_closure()))
-}
 /// `Lean.instDecidableEqDeclarationLocation`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
     "Lean.instDecidableEqDeclarationLocation",

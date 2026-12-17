@@ -1856,14 +1856,14 @@ pub fn inst_from_json_text_edit_batch() -> lean_obj::Obj {
 pub fn inst_to_json_document_selector() -> lean_obj::Obj {
     // The derived instance (lean-derive), built directly: its global is a port of this module
     // too, which may be stored after this one.
-    let inst = crate::derived::lean_lsp_inst_to_json_document_filter().into_obj();
+    let inst = crate::lean_lsp_inst_to_json_document_filter();
     let inst = lean_obj::Shared::new(inst);
     closure1(move |a| array_to_json(inst.get(), a))
 }
 /// `Lean.Lsp.instFromJsonDocumentSelector`: `⟨@fromJson? (Array DocumentFilter) _⟩`.
 #[lean_obj::lean_export("Lean.Lsp.instFromJsonDocumentSelector")]
 pub fn inst_from_json_document_selector() -> lean_obj::Obj {
-    let inst = crate::derived::lean_lsp_inst_from_json_document_filter().into_obj();
+    let inst = crate::lean_lsp_inst_from_json_document_filter();
     let inst = lean_obj::Shared::new(inst);
     closure1(move |j| array_from_json(inst.get(), j))
 }

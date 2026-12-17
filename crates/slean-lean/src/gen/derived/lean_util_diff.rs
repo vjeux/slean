@@ -7,35 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Diff.instBEqAction.beq`.
-    pap fn lean_diff_inst_beq_action_closure() -> lean_obj::closure::Closure = "l_Lean_Diff_instBEqAction_beq___boxed" / 2;
-}
-/// `Lean.Diff.instBEqAction`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Diff.instBEqAction")]
-pub fn lean_diff_inst_beq_action() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::util::diff::Action>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::util::diff::Action>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::util::diff::Action>>>::mk(
-        lean_obj::Value::into_obj(lean_diff_inst_beq_action_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Diff.instHashableAction.hash`.
-    pap fn lean_diff_inst_hashable_action_closure() -> lean_obj::closure::Closure = "l_Lean_Diff_instHashableAction_hash___boxed" / 1;
-}
-/// `Lean.Diff.instHashableAction`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Diff.instHashableAction")]
-pub fn lean_diff_inst_hashable_action() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::util::diff::Action>> {
-    <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::util::diff::Action>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::util::diff::Action>>>::mk(
-        lean_obj::Value::into_obj(lean_diff_inst_hashable_action_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Diff.instReprAction.repr`.
-    pap fn lean_diff_inst_repr_action_closure() -> lean_obj::closure::Closure = "l_Lean_Diff_instReprAction_repr___boxed" / 2;
-}
-/// `Lean.Diff.instReprAction`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Diff.instReprAction")]
-pub fn lean_diff_inst_repr_action() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::util::diff::Action>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::util::diff::Action>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::util::diff::Action>>>::mk(
-        lean_obj::Value::into_obj(lean_diff_inst_repr_action_closure()))
-}
-}

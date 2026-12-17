@@ -8,36 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instBEqHtml.beq`.
-    pap fn lean_inst_beq_html_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqHtml_beq___boxed" / 2;
-}
-/// `Lean.instBEqHtml`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instBEqHtml")]
-pub fn lean_inst_beq_html() -> lean_types::init::prelude::BEq<lean_types::lean::data::html::basic::Html> {
-    <lean_types::init::prelude::BEq<lean_types::lean::data::html::basic::Html> as lean_types::init::prelude::BEqApi<lean_types::lean::data::html::basic::Html>>::mk(
-        lean_obj::Value::into_obj(lean_inst_beq_html_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instHashableHtml.hash`.
-    pap fn lean_inst_hashable_html_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableHtml_hash___boxed" / 1;
-}
-/// `Lean.instHashableHtml`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instHashableHtml")]
-pub fn lean_inst_hashable_html() -> lean_types::init::prelude::Hashable<lean_types::lean::data::html::basic::Html> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::data::html::basic::Html> as lean_types::init::prelude::HashableApi<lean_types::lean::data::html::basic::Html>>::mk(
-        lean_obj::Value::into_obj(lean_inst_hashable_html_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprHtml.repr`.
-    pap fn lean_inst_repr_html_closure() -> lean_obj::closure::Closure = "l_Lean_instReprHtml_repr___boxed" / 2;
-}
-/// `Lean.instReprHtml`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instReprHtml")]
-pub fn lean_inst_repr_html() -> lean_types::init::data::repr::Repr<lean_types::lean::data::html::basic::Html> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::data::html::basic::Html> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::html::basic::Html>>::mk(
-        lean_obj::Value::into_obj(lean_inst_repr_html_closure()))
-}
 /// `Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140`: `deriving TypeName`'s name of `Lean.Html`.
 #[lean_obj::lean_export("Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140")]
 pub fn lean_inst_impl_lean_data_html_basic_2686543190_hyg_ctx_hyg_140() -> lean_types::init::prelude::Name {

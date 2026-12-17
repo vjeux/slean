@@ -8,26 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.instBEqAuxLemmaKey.beq`.
-    pap fn lean_meta_inst_beq_aux_lemma_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqAuxLemmaKey_beq___boxed" / 2;
-}
-/// `Lean.Meta.instBEqAuxLemmaKey`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instBEqAuxLemmaKey")]
-pub fn lean_meta_inst_beq_aux_lemma_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey> {
-    <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey>>::mk(
-        lean_obj::Value::into_obj(lean_meta_inst_beq_aux_lemma_key_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.instHashableAuxLemmaKey.hash`.
-    pap fn lean_meta_inst_hashable_aux_lemma_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instHashableAuxLemmaKey_hash___boxed" / 1;
-}
-/// `Lean.Meta.instHashableAuxLemmaKey`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instHashableAuxLemmaKey")]
-pub fn lean_meta_inst_hashable_aux_lemma_key() -> lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey>>::mk(
-        lean_obj::Value::into_obj(lean_meta_inst_hashable_aux_lemma_key_closure()))
-}
 /// `Lean.Meta.instInhabitedAuxLemmas.default`.
 #[lean_obj::lean_export("Lean.Meta.instInhabitedAuxLemmas.default")]
 pub fn lean_meta_inst_inhabited_aux_lemmas_default() -> lean_types::lean::meta::tactic::aux_lemma::AuxLemmas {

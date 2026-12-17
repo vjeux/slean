@@ -7,25 +7,3 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Omega.instBEqConstraint.beq`.
-    pap fn lean_omega_inst_beq_constraint_closure() -> lean_obj::closure::Closure = "l_Lean_Omega_instBEqConstraint_beq___boxed" / 2;
-}
-/// `Lean.Omega.instBEqConstraint`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Omega.instBEqConstraint")]
-pub fn lean_omega_inst_beq_constraint() -> lean_types::init::prelude::BEq<lean_types::init::omega::constraint::Constraint> {
-    <lean_types::init::prelude::BEq<lean_types::init::omega::constraint::Constraint> as lean_types::init::prelude::BEqApi<lean_types::init::omega::constraint::Constraint>>::mk(
-        lean_obj::Value::into_obj(lean_omega_inst_beq_constraint_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Omega.instReprConstraint.repr`.
-    pap fn lean_omega_inst_repr_constraint_closure() -> lean_obj::closure::Closure = "l_Lean_Omega_instReprConstraint_repr___boxed" / 2;
-}
-/// `Lean.Omega.instReprConstraint`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Omega.instReprConstraint")]
-pub fn lean_omega_inst_repr_constraint() -> lean_types::init::data::repr::Repr<lean_types::init::omega::constraint::Constraint> {
-    <lean_types::init::data::repr::Repr<lean_types::init::omega::constraint::Constraint> as lean_types::init::data::repr::ReprApi<lean_types::init::omega::constraint::Constraint>>::mk(
-        lean_obj::Value::into_obj(lean_omega_inst_repr_constraint_closure()))
-}
-}

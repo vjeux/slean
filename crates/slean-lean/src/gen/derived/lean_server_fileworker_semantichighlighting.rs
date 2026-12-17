@@ -8,46 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken.beq`.
-    pap fn lean_server_file_worker_inst_beq_absolute_lsp_semantic_token_closure() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken_beq___boxed" / 2;
-}
-/// `Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken")]
-pub fn lean_server_file_worker_inst_beq_absolute_lsp_semantic_token() -> lean_types::init::prelude::BEq<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> {
-    <lean_types::init::prelude::BEq<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> as lean_types::init::prelude::BEqApi<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken>>::mk(
-        lean_obj::Value::into_obj(lean_server_file_worker_inst_beq_absolute_lsp_semantic_token_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Server.FileWorker.instFromJsonAbsoluteLspSemanticToken.fromJson`.
-    pap fn lean_server_file_worker_inst_from_json_absolute_lsp_semantic_token_closure() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_instFromJsonAbsoluteLspSemanticToken_fromJson" / 1;
-}
-/// `Lean.Server.FileWorker.instFromJsonAbsoluteLspSemanticToken`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Server.FileWorker.instFromJsonAbsoluteLspSemanticToken")]
-pub fn lean_server_file_worker_inst_from_json_absolute_lsp_semantic_token() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken>>::mk(
-        lean_obj::Value::into_obj(lean_server_file_worker_inst_from_json_absolute_lsp_semantic_token_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Server.FileWorker.instHashableAbsoluteLspSemanticToken.hash`.
-    pap fn lean_server_file_worker_inst_hashable_absolute_lsp_semantic_token_closure() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken_hash___boxed" / 1;
-}
-/// `Lean.Server.FileWorker.instHashableAbsoluteLspSemanticToken`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Server.FileWorker.instHashableAbsoluteLspSemanticToken")]
-pub fn lean_server_file_worker_inst_hashable_absolute_lsp_semantic_token() -> lean_types::init::prelude::Hashable<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> as lean_types::init::prelude::HashableApi<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken>>::mk(
-        lean_obj::Value::into_obj(lean_server_file_worker_inst_hashable_absolute_lsp_semantic_token_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Server.FileWorker.instToJsonAbsoluteLspSemanticToken.toJson`.
-    pap fn lean_server_file_worker_inst_to_json_absolute_lsp_semantic_token_closure() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_instToJsonAbsoluteLspSemanticToken_toJson" / 1;
-}
-/// `Lean.Server.FileWorker.instToJsonAbsoluteLspSemanticToken`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Server.FileWorker.instToJsonAbsoluteLspSemanticToken")]
-pub fn lean_server_file_worker_inst_to_json_absolute_lsp_semantic_token() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken>>::mk(
-        lean_obj::Value::into_obj(lean_server_file_worker_inst_to_json_absolute_lsp_semantic_token_closure()))
-}
 /// `Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7`: `deriving TypeName`'s name of `Lean.Server.FileWorker.SemanticTokensState`.
 #[lean_obj::lean_export(
     "Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7"

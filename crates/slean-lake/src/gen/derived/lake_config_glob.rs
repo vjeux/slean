@@ -8,16 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprGlob.repr`.
-    pap fn lake_inst_repr_glob_closure() -> lean_obj::closure::Closure = "l_Lake_instReprGlob_repr___boxed" / 2;
-}
-/// `Lake.instReprGlob`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instReprGlob")]
-pub fn lake_inst_repr_glob() -> lean_types::init::data::repr::Repr<lean_types::lake::config::glob::Glob> {
-    <lean_types::init::data::repr::Repr<lean_types::lake::config::glob::Glob> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::glob::Glob>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_glob_closure()))
-}
 /// `Lake.instDecidableEqGlob`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
     "Lake.instDecidableEqGlob",

@@ -8,26 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instBEqAttributeApplicationTime.beq`.
-    pap fn lean_inst_beq_attribute_application_time_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqAttributeApplicationTime_beq___boxed" / 2;
-}
-/// `Lean.instBEqAttributeApplicationTime`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instBEqAttributeApplicationTime")]
-pub fn lean_inst_beq_attribute_application_time() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>>>::mk(
-        lean_obj::Value::into_obj(lean_inst_beq_attribute_application_time_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instBEqAttributeKind.beq`.
-    pap fn lean_inst_beq_attribute_kind_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqAttributeKind_beq___boxed" / 2;
-}
-/// `Lean.instBEqAttributeKind`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instBEqAttributeKind")]
-pub fn lean_inst_beq_attribute_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::attributes::AttributeKind>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::attributes::AttributeKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::attributes::AttributeKind>>>::mk(
-        lean_obj::Value::into_obj(lean_inst_beq_attribute_kind_closure()))
-}
 /// `Lean.instInhabitedAttributeImpl.default._lam_1`: a derived default's closure (its IR, straight-line).
 #[lean_obj::lean_export("Lean.instInhabitedAttributeImpl.default._lam_1", world, boxed)]
 pub fn lean_inst_inhabited_attribute_impl_default_lam_1(x_1: lean_obj::Obj, _x_2: &lean_obj::Obj, x_3: &lean_obj::Obj,

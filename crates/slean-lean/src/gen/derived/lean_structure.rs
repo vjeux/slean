@@ -8,16 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprStructureFieldInfo.repr`.
-    pap fn lean_inst_repr_structure_field_info_closure() -> lean_obj::closure::Closure = "l_Lean_instReprStructureFieldInfo_repr___boxed" / 2;
-}
-/// `Lean.instReprStructureFieldInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instReprStructureFieldInfo")]
-pub fn lean_inst_repr_structure_field_info() -> lean_types::init::data::repr::Repr<lean_types::lean::structure::StructureFieldInfo> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::structure::StructureFieldInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::structure::StructureFieldInfo>>::mk(
-        lean_obj::Value::into_obj(lean_inst_repr_structure_field_info_closure()))
-}
 /// `Lean.instInhabitedStructureResolutionState.default`.
 #[lean_obj::lean_export("Lean.instInhabitedStructureResolutionState.default")]
 pub fn lean_inst_inhabited_structure_resolution_state_default() -> lean_types::lean::structure::StructureResolutionState {

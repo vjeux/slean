@@ -8,16 +8,7 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Elab.Structural.instReprRecArgInfo.repr`.
-    pap fn lean_elab_structural_inst_repr_rec_arg_info_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Structural_instReprRecArgInfo_repr___boxed" / 2;
-}
-/// `Lean.Elab.Structural.instReprRecArgInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Elab.Structural.instReprRecArgInfo")]
-pub fn lean_elab_structural_inst_repr_rec_arg_info() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>>::mk(
-        lean_obj::Value::into_obj(lean_elab_structural_inst_repr_rec_arg_info_closure()))
-}
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_0.spec_1.spec_3.spec_5`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
     "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_0.spec_1.spec_3.spec_5",

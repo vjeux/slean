@@ -8,36 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprBackend.repr`.
-    pap fn lake_inst_repr_backend_closure() -> lean_obj::closure::Closure = "l_Lake_instReprBackend_repr___boxed" / 2;
-}
-/// `Lake.instReprBackend`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instReprBackend")]
-pub fn lake_inst_repr_backend() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::config::lean_config::Backend>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::config::lean_config::Backend>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::config::lean_config::Backend>>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_backend_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instOrdBuildType.ord`.
-    pap fn lake_inst_ord_build_type_closure() -> lean_obj::closure::Closure = "l_Lake_instOrdBuildType_ord___boxed" / 2;
-}
-/// `Lake.instOrdBuildType`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instOrdBuildType")]
-pub fn lake_inst_ord_build_type() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lake::config::lean_config::BuildType>> {
-    <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lake::config::lean_config::BuildType>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lake::config::lean_config::BuildType>>>::mk(
-        lean_obj::Value::into_obj(lake_inst_ord_build_type_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprBuildType.repr`.
-    pap fn lake_inst_repr_build_type_closure() -> lean_obj::closure::Closure = "l_Lake_instReprBuildType_repr___boxed" / 2;
-}
-/// `Lake.instReprBuildType`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instReprBuildType")]
-pub fn lake_inst_repr_build_type() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::config::lean_config::BuildType>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::config::lean_config::BuildType>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::config::lean_config::BuildType>>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_build_type_closure()))
-}
 /// `Lake.Backend.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export("Lake.Backend.ofNat", boxed, types(x0 = "&lean_obj::Nat"))]
 pub fn lake_backend_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {

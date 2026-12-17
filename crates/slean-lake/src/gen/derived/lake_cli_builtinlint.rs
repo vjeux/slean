@@ -8,16 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.BuiltinLint.instBEqMode.beq`.
-    pap fn lake_builtin_lint_inst_beq_mode_closure() -> lean_obj::closure::Closure = "l_Lake_BuiltinLint_instBEqMode_beq___boxed" / 2;
-}
-/// `Lake.BuiltinLint.instBEqMode`: the closure over its one method.
-#[lean_obj::lean_export("Lake.BuiltinLint.instBEqMode")]
-pub fn lake_builtin_lint_inst_beq_mode() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lake::cli::builtin_lint::Mode>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lake::cli::builtin_lint::Mode>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lake::cli::builtin_lint::Mode>>>::mk(
-        lean_obj::Value::into_obj(lake_builtin_lint_inst_beq_mode_closure()))
-}
 lean_types::lean_elim! {
     /// `_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.DeferredCheckOutcome.recorded.elim`: an eliminator (its IR's `case`).
     #[lean_obj::lean_export("_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.DeferredCheckOutcome.recorded.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn _private_lake_cli_builtin_lint_0_lake_builtin_lint_deferred_check_outcome_recorded_elim<A2, A4>(x_2: A2,

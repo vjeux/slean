@@ -8,26 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.instReprCoeFnInfo.repr`.
-    pap fn lean_meta_inst_repr_coe_fn_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprCoeFnInfo_repr___boxed" / 2;
-}
-/// `Lean.Meta.instReprCoeFnInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instReprCoeFnInfo")]
-pub fn lean_meta_inst_repr_coe_fn_info() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::coe_attr::CoeFnInfo> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::coe_attr::CoeFnInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::coe_attr::CoeFnInfo>>::mk(
-        lean_obj::Value::into_obj(lean_meta_inst_repr_coe_fn_info_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.instReprCoeFnType.repr`.
-    pap fn lean_meta_inst_repr_coe_fn_type_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprCoeFnType_repr___boxed" / 2;
-}
-/// `Lean.Meta.instReprCoeFnType`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instReprCoeFnType")]
-pub fn lean_meta_inst_repr_coe_fn_type() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::coe_attr::CoeFnType>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::coe_attr::CoeFnType>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::coe_attr::CoeFnType>>>::mk(
-        lean_obj::Value::into_obj(lean_meta_inst_repr_coe_fn_type_closure()))
-}
 /// `Lean.Meta.CoeFnType.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export("Lean.Meta.CoeFnType.ofNat", boxed, ret_repr = u8, types(x0 = "&lean_obj::Nat"))]
 pub fn lean_meta_coe_fn_type_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {

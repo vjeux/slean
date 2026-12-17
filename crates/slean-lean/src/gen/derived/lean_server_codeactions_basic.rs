@@ -8,26 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Server.instFromJsonCodeActionResolveData.fromJson`.
-    pap fn lean_server_inst_from_json_code_action_resolve_data_closure() -> lean_obj::closure::Closure = "l_Lean_Server_instFromJsonCodeActionResolveData_fromJson" / 1;
-}
-/// `Lean.Server.instFromJsonCodeActionResolveData`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Server.instFromJsonCodeActionResolveData")]
-pub fn lean_server_inst_from_json_code_action_resolve_data() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::code_actions::basic::CodeActionResolveData> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::code_actions::basic::CodeActionResolveData> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::server::code_actions::basic::CodeActionResolveData>>::mk(
-        lean_obj::Value::into_obj(lean_server_inst_from_json_code_action_resolve_data_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Server.instToJsonCodeActionResolveData.toJson`.
-    pap fn lean_server_inst_to_json_code_action_resolve_data_closure() -> lean_obj::closure::Closure = "l_Lean_Server_instToJsonCodeActionResolveData_toJson" / 1;
-}
-/// `Lean.Server.instToJsonCodeActionResolveData`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Server.instToJsonCodeActionResolveData")]
-pub fn lean_server_inst_to_json_code_action_resolve_data() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::code_actions::basic::CodeActionResolveData> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::code_actions::basic::CodeActionResolveData> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::server::code_actions::basic::CodeActionResolveData>>::mk(
-        lean_obj::Value::into_obj(lean_server_inst_to_json_code_action_resolve_data_closure()))
-}
 /// `Lean.Server.instInhabitedCodeActionProvider`, from its IR.
 #[lean_obj::lean_export("Lean.Server.instInhabitedCodeActionProvider")]
 pub fn lean_server_inst_inhabited_code_action_provider() -> lean_obj::Obj {

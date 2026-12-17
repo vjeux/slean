@@ -3,7 +3,7 @@
 //! table: its globals, its initializers and forwarders to the original for its other required
 //! symbols, so the module swaps whole (spec 016), and the C entries its attributed functions
 //! define (`keep`, spec 016 FR67).
-//! ports.txt fingerprint: 6d4994bba6fb0cbe
+//! ports.txt fingerprint: a4606b22a1a01e6a
 
 lean_obj::export! {
     module leanexport_basic = "LeanExport.Basic";
@@ -50,8 +50,8 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_LeanExport_instInhabitedExportedEnv_default "LeanExport.instInhabitedExportedEnv.default", constant l_LeanExport_instInhabitedExportedEnv "LeanExport.instInhabitedExportedEnv"] meta [];
-    global l_LeanExport_instInhabitedExportedEnv_default = ::lean_types::lean_export::parse::lean_export_inst_inhabited_exported_env_default::<::slean_lean::data::derive_rt::Rt>;
-    global l_LeanExport_instInhabitedExportedEnv = ::lean_types::lean_export::parse::lean_export_inst_inhabited_exported_env::<::slean_lean::data::derive_rt::Rt>;
+    global l_LeanExport_instInhabitedExportedEnv_default = crate::lean_export_inst_inhabited_exported_env_default;
+    global l_LeanExport_instInhabitedExportedEnv = crate::lean_export_inst_inhabited_exported_env;
     keep [l___private_LeanExport_Parse_0__LeanExport_Parse_parseItem, l___private_LeanExport_Parse_0__LeanExport_Parse_parseItem___boxed, l___private_LeanExport_Parse_0__LeanExport_Parse_parseItems_go, l___private_LeanExport_Parse_0__LeanExport_Parse_parseItems_go___boxed, l___private_LeanExport_Parse_0__LeanExport_Parse_parseMdata, l___private_LeanExport_Parse_0__LeanExport_Parse_parseMdata___boxed, l___private_LeanExport_Parse_0__LeanExport_Parse_parseFile, l___private_LeanExport_Parse_0__LeanExport_Parse_parseFile___boxed, l___private_LeanExport_Parse_0__LeanExport_Parse_M_run, l___private_LeanExport_Parse_0__LeanExport_Parse_M_run___boxed, l___private_LeanExport_Parse_0__LeanExport_Parse_M_run___redArg, l___private_LeanExport_Parse_0__LeanExport_Parse_M_run___redArg___boxed, l_LeanExport_parseStream, l_LeanExport_parseStream___boxed];
 }
 

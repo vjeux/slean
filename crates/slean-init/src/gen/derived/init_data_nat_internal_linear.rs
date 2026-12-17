@@ -7,25 +7,3 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Nat.Internal.Linear.instBEqExpr.beq`.
-    pap fn nat_internal_linear_inst_beq_expr_closure() -> lean_obj::closure::Closure = "l_Nat_Internal_Linear_instBEqExpr_beq___boxed" / 2;
-}
-/// `Nat.Internal.Linear.instBEqExpr`: the closure over its one method.
-#[lean_obj::lean_export("Nat.Internal.Linear.instBEqExpr")]
-pub fn nat_internal_linear_inst_beq_expr() -> lean_types::init::prelude::BEq<lean_types::init::data::nat::internal::linear::Expr> {
-    <lean_types::init::prelude::BEq<lean_types::init::data::nat::internal::linear::Expr> as lean_types::init::prelude::BEqApi<lean_types::init::data::nat::internal::linear::Expr>>::mk(
-        lean_obj::Value::into_obj(nat_internal_linear_inst_beq_expr_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Nat.Internal.Linear.instBEqPolyCnstr.beq`.
-    pap fn nat_internal_linear_inst_beq_poly_cnstr_closure() -> lean_obj::closure::Closure = "l_Nat_Internal_Linear_instBEqPolyCnstr_beq___boxed" / 2;
-}
-/// `Nat.Internal.Linear.instBEqPolyCnstr`: the closure over its one method.
-#[lean_obj::lean_export("Nat.Internal.Linear.instBEqPolyCnstr")]
-pub fn nat_internal_linear_inst_beq_poly_cnstr() -> lean_types::init::prelude::BEq<lean_types::init::data::nat::internal::linear::PolyCnstr> {
-    <lean_types::init::prelude::BEq<lean_types::init::data::nat::internal::linear::PolyCnstr> as lean_types::init::prelude::BEqApi<lean_types::init::data::nat::internal::linear::PolyCnstr>>::mk(
-        lean_obj::Value::into_obj(nat_internal_linear_inst_beq_poly_cnstr_closure()))
-}
-}

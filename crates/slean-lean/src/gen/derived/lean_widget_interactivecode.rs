@@ -8,26 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Widget.instFromJsonDiffTag.fromJson`.
-    pap fn lean_widget_inst_from_json_diff_tag_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonDiffTag_fromJson" / 1;
-}
-/// `Lean.Widget.instFromJsonDiffTag`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Widget.instFromJsonDiffTag")]
-pub fn lean_widget_inst_from_json_diff_tag() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>>>::mk(
-        lean_obj::Value::into_obj(lean_widget_inst_from_json_diff_tag_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Widget.instToJsonDiffTag.toJson`.
-    pap fn lean_widget_inst_to_json_diff_tag_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instToJsonDiffTag_toJson___boxed" / 1;
-}
-/// `Lean.Widget.instToJsonDiffTag`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Widget.instToJsonDiffTag")]
-pub fn lean_widget_inst_to_json_diff_tag() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>>>::mk(
-        lean_obj::Value::into_obj(lean_widget_inst_to_json_diff_tag_closure()))
-}
 /// `Lean.Widget.instRpcEncodableSubexprInfo.enc._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.SubexprInfo`'s `enc`.
 #[lean_obj::lean_export(
     "Lean.Widget.instRpcEncodableSubexprInfo.enc._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1"

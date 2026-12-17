@@ -7,25 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.Grind.instBEqCheckResult.beq`.
-    pap fn lean_meta_grind_inst_beq_check_result_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqCheckResult_beq___boxed" / 2;
-}
-/// `Lean.Meta.Grind.instBEqCheckResult`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Grind.instBEqCheckResult")]
-pub fn lean_meta_grind_inst_beq_check_result() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::meta::tactic::grind::check_result::CheckResult>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::meta::tactic::grind::check_result::CheckResult>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::meta::tactic::grind::check_result::CheckResult>>>::mk(
-        lean_obj::Value::into_obj(lean_meta_grind_inst_beq_check_result_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.Grind.instReprCheckResult.repr`.
-    pap fn lean_meta_grind_inst_repr_check_result_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprCheckResult_repr___boxed" / 2;
-}
-/// `Lean.Meta.Grind.instReprCheckResult`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Grind.instReprCheckResult")]
-pub fn lean_meta_grind_inst_repr_check_result() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::grind::check_result::CheckResult>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::grind::check_result::CheckResult>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::tactic::grind::check_result::CheckResult>>>::mk(
-        lean_obj::Value::into_obj(lean_meta_grind_inst_repr_check_result_closure()))
-}
-}

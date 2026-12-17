@@ -8,16 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprDynlib.repr`.
-    pap fn lake_inst_repr_dynlib_closure() -> lean_obj::closure::Closure = "l_Lake_instReprDynlib_repr___boxed" / 2;
-}
-/// `Lake.instReprDynlib`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instReprDynlib")]
-pub fn lake_inst_repr_dynlib() -> lean_types::init::data::repr::Repr<lean_types::lake::config::dynlib::Dynlib> {
-    <lean_types::init::data::repr::Repr<lean_types::lake::config::dynlib::Dynlib> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::dynlib::Dynlib>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_dynlib_closure()))
-}
 /// `Lake.instReprDynlib.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export("Lake.instReprDynlib.repr._redArg", types(x0 = "lean_obj::Obj"))]
 pub fn lake_inst_repr_dynlib_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {

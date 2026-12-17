@@ -8,16 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.NormCast.instReprLabel.repr`.
-    pap fn lean_meta_norm_cast_inst_repr_label_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_NormCast_instReprLabel_repr___boxed" / 2;
-}
-/// `Lean.Meta.NormCast.instReprLabel`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.NormCast.instReprLabel")]
-pub fn lean_meta_norm_cast_inst_repr_label() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::norm_cast::Label>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::norm_cast::Label>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::tactic::norm_cast::Label>>>::mk(
-        lean_obj::Value::into_obj(lean_meta_norm_cast_inst_repr_label_closure()))
-}
 /// `Lean.Meta.NormCast.Label.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export("Lean.Meta.NormCast.Label.ofNat", boxed, ret_repr = u8, types(x0 = "&lean_obj::Nat"))]
 pub fn lean_meta_norm_cast_label_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {

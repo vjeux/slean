@@ -8,66 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprComparatorOp.repr`.
-    pap fn lake_inst_repr_comparator_op_closure() -> lean_obj::closure::Closure = "l_Lake_instReprComparatorOp_repr___boxed" / 2;
-}
-/// `Lake.instReprComparatorOp`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instReprComparatorOp")]
-pub fn lake_inst_repr_comparator_op() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::version::ComparatorOp>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::version::ComparatorOp>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::util::version::ComparatorOp>>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_comparator_op_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instOrdSemVerCore.ord`.
-    pap fn lake_inst_ord_sem_ver_core_closure() -> lean_obj::closure::Closure = "l_Lake_instOrdSemVerCore_ord___boxed" / 2;
-}
-/// `Lake.instOrdSemVerCore`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instOrdSemVerCore")]
-pub fn lake_inst_ord_sem_ver_core() -> lean_types::init::data::ord::basic::Ord<lean_types::lake::util::version::SemVerCore> {
-    <lean_types::init::data::ord::basic::Ord<lean_types::lake::util::version::SemVerCore> as lean_types::init::data::ord::basic::OrdApi<lean_types::lake::util::version::SemVerCore>>::mk(
-        lean_obj::Value::into_obj(lake_inst_ord_sem_ver_core_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprSemVerCore.repr`.
-    pap fn lake_inst_repr_sem_ver_core_closure() -> lean_obj::closure::Closure = "l_Lake_instReprSemVerCore_repr___boxed" / 2;
-}
-/// `Lake.instReprSemVerCore`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instReprSemVerCore")]
-pub fn lake_inst_repr_sem_ver_core() -> lean_types::init::data::repr::Repr<lean_types::lake::util::version::SemVerCore> {
-    <lean_types::init::data::repr::Repr<lean_types::lake::util::version::SemVerCore> as lean_types::init::data::repr::ReprApi<lean_types::lake::util::version::SemVerCore>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_sem_ver_core_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprStdVer.repr`.
-    pap fn lake_inst_repr_std_ver_closure() -> lean_obj::closure::Closure = "l_Lake_instReprStdVer_repr___boxed" / 2;
-}
-/// `Lake.instReprStdVer`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instReprStdVer")]
-pub fn lake_inst_repr_std_ver() -> lean_types::init::data::repr::Repr<lean_types::lake::util::version::StdVer> {
-    <lean_types::init::data::repr::Repr<lean_types::lake::util::version::StdVer> as lean_types::init::data::repr::ReprApi<lean_types::lake::util::version::StdVer>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_std_ver_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprVerComparator.repr`.
-    pap fn lake_inst_repr_ver_comparator_closure() -> lean_obj::closure::Closure = "l_Lake_instReprVerComparator_repr___boxed" / 2;
-}
-/// `Lake.instReprVerComparator`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instReprVerComparator")]
-pub fn lake_inst_repr_ver_comparator() -> lean_types::init::data::repr::Repr<lean_types::lake::util::version::VerComparator> {
-    <lean_types::init::data::repr::Repr<lean_types::lake::util::version::VerComparator> as lean_types::init::data::repr::ReprApi<lean_types::lake::util::version::VerComparator>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_ver_comparator_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprVerRange.repr`.
-    pap fn lake_inst_repr_ver_range_closure() -> lean_obj::closure::Closure = "l_Lake_instReprVerRange_repr___boxed" / 2;
-}
-/// `Lake.instReprVerRange`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instReprVerRange")]
-pub fn lake_inst_repr_ver_range() -> lean_types::init::data::repr::Repr<lean_types::lake::util::version::VerRange> {
-    <lean_types::init::data::repr::Repr<lean_types::lake::util::version::VerRange> as lean_types::init::data::repr::ReprApi<lean_types::lake::util::version::VerRange>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_ver_range_closure()))
-}
 lean_types::lean_elim! {
     /// `Lake.ToolchainVer.pr.elim`: an eliminator (its IR's `case`).
     #[lean_obj::lean_export("Lake.ToolchainVer.pr.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn lake_toolchain_ver_pr_elim<A2, A4>(x_2: A2, x_4: A4);

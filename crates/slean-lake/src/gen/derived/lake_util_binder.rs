@@ -7,15 +7,3 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprBinderSyntaxView.repr`.
-    pap fn lake_inst_repr_binder_syntax_view_closure() -> lean_obj::closure::Closure = "l_Lake_instReprBinderSyntaxView_repr___boxed" / 2;
-}
-/// `Lake.instReprBinderSyntaxView`: the closure over its one method.
-#[lean_obj::lean_export("Lake.instReprBinderSyntaxView")]
-pub fn lake_inst_repr_binder_syntax_view() -> lean_types::init::data::repr::Repr<lean_types::lake::util::binder::BinderSyntaxView> {
-    <lean_types::init::data::repr::Repr<lean_types::lake::util::binder::BinderSyntaxView> as lean_types::init::data::repr::ReprApi<lean_types::lake::util::binder::BinderSyntaxView>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_binder_syntax_view_closure()))
-}
-}

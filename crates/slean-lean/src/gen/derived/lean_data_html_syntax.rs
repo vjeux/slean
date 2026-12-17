@@ -8,46 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Html.Syntax.instBEqElementView.beq`.
-    pap fn lean_html_syntax_inst_beq_element_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instBEqElementView_beq___boxed" / 2;
-}
-/// `Lean.Html.Syntax.instBEqElementView`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Html.Syntax.instBEqElementView")]
-pub fn lean_html_syntax_inst_beq_element_view() -> lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::ElementView> {
-    <lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::ElementView> as lean_types::init::prelude::BEqApi<lean_types::lean::data::html::syntax::ElementView>>::mk(
-        lean_obj::Value::into_obj(lean_html_syntax_inst_beq_element_view_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Html.Syntax.instReprElementView.repr`.
-    pap fn lean_html_syntax_inst_repr_element_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instReprElementView_repr___boxed" / 2;
-}
-/// `Lean.Html.Syntax.instReprElementView`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Html.Syntax.instReprElementView")]
-pub fn lean_html_syntax_inst_repr_element_view() -> lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::ElementView> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::ElementView> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::html::syntax::ElementView>>::mk(
-        lean_obj::Value::into_obj(lean_html_syntax_inst_repr_element_view_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Html.Syntax.instBEqTagView.beq`.
-    pap fn lean_html_syntax_inst_beq_tag_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instBEqTagView_beq___boxed" / 2;
-}
-/// `Lean.Html.Syntax.instBEqTagView`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Html.Syntax.instBEqTagView")]
-pub fn lean_html_syntax_inst_beq_tag_view() -> lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::TagView> {
-    <lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::TagView> as lean_types::init::prelude::BEqApi<lean_types::lean::data::html::syntax::TagView>>::mk(
-        lean_obj::Value::into_obj(lean_html_syntax_inst_beq_tag_view_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Html.Syntax.instReprTagView.repr`.
-    pap fn lean_html_syntax_inst_repr_tag_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instReprTagView_repr___boxed" / 2;
-}
-/// `Lean.Html.Syntax.instReprTagView`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Html.Syntax.instReprTagView")]
-pub fn lean_html_syntax_inst_repr_tag_view() -> lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::TagView> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::TagView> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::html::syntax::TagView>>::mk(
-        lean_obj::Value::into_obj(lean_html_syntax_inst_repr_tag_view_closure()))
-}
 /// `Lean.Html.Syntax.instBEqTextCommentsView.beq`.
 #[lean_obj::lean_export("Lean.Html.Syntax.instBEqTextCommentsView.beq", boxed)]
 pub fn lean_html_syntax_inst_beq_text_comments_view_beq(a: &lean_types::lean::data::html::syntax::TextCommentsView,
@@ -90,26 +50,6 @@ lean_obj::import! {
 pub fn lean_html_syntax_inst_repr_text_comments_view() -> lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::TextCommentsView> {
     <lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::TextCommentsView> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::html::syntax::TextCommentsView>>::mk(
         lean_obj::Value::into_obj(lean_html_syntax_inst_repr_text_comments_view_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Html.Syntax.instBEqValAttrView.beq`.
-    pap fn lean_html_syntax_inst_beq_val_attr_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instBEqValAttrView_beq___boxed" / 2;
-}
-/// `Lean.Html.Syntax.instBEqValAttrView`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Html.Syntax.instBEqValAttrView")]
-pub fn lean_html_syntax_inst_beq_val_attr_view() -> lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::ValAttrView> {
-    <lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::ValAttrView> as lean_types::init::prelude::BEqApi<lean_types::lean::data::html::syntax::ValAttrView>>::mk(
-        lean_obj::Value::into_obj(lean_html_syntax_inst_beq_val_attr_view_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Html.Syntax.instReprValAttrView.repr`.
-    pap fn lean_html_syntax_inst_repr_val_attr_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instReprValAttrView_repr___boxed" / 2;
-}
-/// `Lean.Html.Syntax.instReprValAttrView`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Html.Syntax.instReprValAttrView")]
-pub fn lean_html_syntax_inst_repr_val_attr_view() -> lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::ValAttrView> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::ValAttrView> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::html::syntax::ValAttrView>>::mk(
-        lean_obj::Value::into_obj(lean_html_syntax_inst_repr_val_attr_view_closure()))
 }
 /// `Lean.Html.Syntax.instInhabitedInterpView`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(

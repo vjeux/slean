@@ -7,15 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Compiler.LCNF.instBEqOwnedness.beq`.
-    pap fn lean_compiler_lcnf_inst_beq_ownedness_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instBEqOwnedness_beq___boxed" / 2;
-}
-/// `Lean.Compiler.LCNF.instBEqOwnedness`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instBEqOwnedness")]
-pub fn lean_compiler_lcnf_inst_beq_ownedness() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness>>>::mk(
-        lean_obj::Value::into_obj(lean_compiler_lcnf_inst_beq_ownedness_closure()))
-}
-}

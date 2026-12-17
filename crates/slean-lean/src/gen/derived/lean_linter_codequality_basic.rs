@@ -7,35 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Linter.CodeQuality.instToJsonEntry.toJson`.
-    pap fn lean_linter_code_quality_inst_to_json_entry_closure() -> lean_obj::closure::Closure = "l_Lean_Linter_CodeQuality_instToJsonEntry_toJson" / 1;
-}
-/// `Lean.Linter.CodeQuality.instToJsonEntry`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Linter.CodeQuality.instToJsonEntry")]
-pub fn lean_linter_code_quality_inst_to_json_entry() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::linter::code_quality::basic::Entry> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::linter::code_quality::basic::Entry> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::linter::code_quality::basic::Entry>>::mk(
-        lean_obj::Value::into_obj(lean_linter_code_quality_inst_to_json_entry_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Linter.CodeQuality.instToJsonSource.toJson`.
-    pap fn lean_linter_code_quality_inst_to_json_source_closure() -> lean_obj::closure::Closure = "l_Lean_Linter_CodeQuality_instToJsonSource_toJson" / 1;
-}
-/// `Lean.Linter.CodeQuality.instToJsonSource`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Linter.CodeQuality.instToJsonSource")]
-pub fn lean_linter_code_quality_inst_to_json_source() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::linter::code_quality::basic::Source> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::linter::code_quality::basic::Source> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::linter::code_quality::basic::Source>>::mk(
-        lean_obj::Value::into_obj(lean_linter_code_quality_inst_to_json_source_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Linter.CodeQuality.instToJsonValue.toJson`.
-    pap fn lean_linter_code_quality_inst_to_json_value_closure() -> lean_obj::closure::Closure = "l_Lean_Linter_CodeQuality_instToJsonValue_toJson" / 1;
-}
-/// `Lean.Linter.CodeQuality.instToJsonValue`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Linter.CodeQuality.instToJsonValue")]
-pub fn lean_linter_code_quality_inst_to_json_value() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::linter::code_quality::basic::Value> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::linter::code_quality::basic::Value> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::linter::code_quality::basic::Value>>::mk(
-        lean_obj::Value::into_obj(lean_linter_code_quality_inst_to_json_value_closure()))
-}
-}

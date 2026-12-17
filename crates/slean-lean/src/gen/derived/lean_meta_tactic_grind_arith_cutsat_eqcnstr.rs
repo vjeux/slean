@@ -7,31 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.instBEqSupportedTermKind.beq`.
-    pap fn _private_lean_meta_tactic_grind_arith_cutsat_eq_cnstr_0_lean_meta_grind_arith_cutsat_inst_beq_supported_term_kind_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr_0__Lean_Meta_Grind_Arith_Cutsat_instBEqSupportedTermKind_beq___boxed" / 2;
-}
-/// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.instBEqSupportedTermKind`: the closure over its one method.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.instBEqSupportedTermKind"
-)]
-pub fn _private_lean_meta_tactic_grind_arith_cutsat_eq_cnstr_0_lean_meta_grind_arith_cutsat_inst_beq_supported_term_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::eq_cnstr::SupportedTermKind>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::eq_cnstr::SupportedTermKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::eq_cnstr::SupportedTermKind>>>::mk(
-        lean_obj::Value::into_obj(
-        _private_lean_meta_tactic_grind_arith_cutsat_eq_cnstr_0_lean_meta_grind_arith_cutsat_inst_beq_supported_term_kind_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.instReprSupportedTermKind.repr`.
-    pap fn _private_lean_meta_tactic_grind_arith_cutsat_eq_cnstr_0_lean_meta_grind_arith_cutsat_inst_repr_supported_term_kind_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr_0__Lean_Meta_Grind_Arith_Cutsat_instReprSupportedTermKind_repr___boxed" / 2;
-}
-/// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.instReprSupportedTermKind`: the closure over its one method.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.instReprSupportedTermKind"
-)]
-pub fn _private_lean_meta_tactic_grind_arith_cutsat_eq_cnstr_0_lean_meta_grind_arith_cutsat_inst_repr_supported_term_kind() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::eq_cnstr::SupportedTermKind>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::eq_cnstr::SupportedTermKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::eq_cnstr::SupportedTermKind>>>::mk(
-        lean_obj::Value::into_obj(
-        _private_lean_meta_tactic_grind_arith_cutsat_eq_cnstr_0_lean_meta_grind_arith_cutsat_inst_repr_supported_term_kind_closure()))
-}
-}

@@ -8,26 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Elab.Tactic.Do.instBEqUses.beq`.
-    pap fn lean_elab_tactic_do_inst_beq_uses_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_instBEqUses_beq___boxed" / 2;
-}
-/// `Lean.Elab.Tactic.Do.instBEqUses`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Do.instBEqUses")]
-pub fn lean_elab_tactic_do_inst_beq_uses() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::tactic::r#do::let_elim::Uses>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::tactic::r#do::let_elim::Uses>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::elab::tactic::r#do::let_elim::Uses>>>::mk(
-        lean_obj::Value::into_obj(lean_elab_tactic_do_inst_beq_uses_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Elab.Tactic.Do.instOrdUses.ord`.
-    pap fn lean_elab_tactic_do_inst_ord_uses_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_instOrdUses_ord___boxed" / 2;
-}
-/// `Lean.Elab.Tactic.Do.instOrdUses`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Do.instOrdUses")]
-pub fn lean_elab_tactic_do_inst_ord_uses() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::elab::tactic::r#do::let_elim::Uses>> {
-    <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::elab::tactic::r#do::let_elim::Uses>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lean::elab::tactic::r#do::let_elim::Uses>>>::mk(
-        lean_obj::Value::into_obj(lean_elab_tactic_do_inst_ord_uses_closure()))
-}
 lean_types::lean_elim! {
     /// `Lean.Elab.Tactic.Do.BVarUses.some.elim`: an eliminator (its IR's `case`).
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.BVarUses.some.elim", erased = [1, 3], boxed, red_arg(x2, x4), types(x0 = "&lean_obj::Nat", x2 = "lean_types::lean::elab::tactic::r#do::let_elim::BVarUses", x4 = "lean_obj::Obj"))] pub fn lean_elab_tactic_do_bvar_uses_some_elim<A1, A3, A5>(_x_1: &A1, x_3: A3, x_5: A5);

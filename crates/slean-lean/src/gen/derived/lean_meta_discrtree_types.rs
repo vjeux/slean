@@ -7,25 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.DiscrTree.instBEqKey.beq`.
-    pap fn lean_meta_discr_tree_inst_beq_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_DiscrTree_instBEqKey_beq___boxed" / 2;
-}
-/// `Lean.Meta.DiscrTree.instBEqKey`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.DiscrTree.instBEqKey")]
-pub fn lean_meta_discr_tree_inst_beq_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::discr_tree::types::Key> {
-    <lean_types::init::prelude::BEq<lean_types::lean::meta::discr_tree::types::Key> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::discr_tree::types::Key>>::mk(
-        lean_obj::Value::into_obj(lean_meta_discr_tree_inst_beq_key_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.DiscrTree.instReprKey.repr`.
-    pap fn lean_meta_discr_tree_inst_repr_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_DiscrTree_instReprKey_repr___boxed" / 2;
-}
-/// `Lean.Meta.DiscrTree.instReprKey`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.DiscrTree.instReprKey")]
-pub fn lean_meta_discr_tree_inst_repr_key() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::discr_tree::types::Key> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::discr_tree::types::Key> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::discr_tree::types::Key>>::mk(
-        lean_obj::Value::into_obj(lean_meta_discr_tree_inst_repr_key_closure()))
-}
-}

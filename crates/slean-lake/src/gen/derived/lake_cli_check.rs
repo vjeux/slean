@@ -8,56 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.Check.instFromJsonConfig.fromJson`.
-    pap fn lake_check_inst_from_json_config_closure() -> lean_obj::closure::Closure = "l_Lake_Check_instFromJsonConfig_fromJson" / 1;
-}
-/// `Lake.Check.instFromJsonConfig`: the closure over its one method.
-#[lean_obj::lean_export("Lake.Check.instFromJsonConfig")]
-pub fn lake_check_inst_from_json_config() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lake::cli::check::Config> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lake::cli::check::Config> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lake::cli::check::Config>>::mk(
-        lean_obj::Value::into_obj(lake_check_inst_from_json_config_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.Check.instReprConfig.repr`.
-    pap fn lake_check_inst_repr_config_closure() -> lean_obj::closure::Closure = "l_Lake_Check_instReprConfig_repr___boxed" / 2;
-}
-/// `Lake.Check.instReprConfig`: the closure over its one method.
-#[lean_obj::lean_export("Lake.Check.instReprConfig")]
-pub fn lake_check_inst_repr_config() -> lean_types::init::data::repr::Repr<lean_types::lake::cli::check::Config> {
-    <lean_types::init::data::repr::Repr<lean_types::lake::cli::check::Config> as lean_types::init::data::repr::ReprApi<lean_types::lake::cli::check::Config>>::mk(
-        lean_obj::Value::into_obj(lake_check_inst_repr_config_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.Check.instToJsonConfig.toJson`.
-    pap fn lake_check_inst_to_json_config_closure() -> lean_obj::closure::Closure = "l_Lake_Check_instToJsonConfig_toJson" / 1;
-}
-/// `Lake.Check.instToJsonConfig`: the closure over its one method.
-#[lean_obj::lean_export("Lake.Check.instToJsonConfig")]
-pub fn lake_check_inst_to_json_config() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lake::cli::check::Config> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lake::cli::check::Config> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lake::cli::check::Config>>::mk(
-        lean_obj::Value::into_obj(lake_check_inst_to_json_config_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `_private.Lake.CLI.Check.0.Lake.Check.instHashableModuleKind.hash`.
-    pap fn _private_lake_cli_check_0_lake_check_inst_hashable_module_kind_closure() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Check_0__Lake_Check_instHashableModuleKind_hash___boxed" / 1;
-}
-/// `_private.Lake.CLI.Check.0.Lake.Check.instHashableModuleKind`: the closure over its one method.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.instHashableModuleKind")]
-pub fn _private_lake_cli_check_0_lake_check_inst_hashable_module_kind() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lake::cli::check::ModuleKind>> {
-    <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lake::cli::check::ModuleKind>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lake::cli::check::ModuleKind>>>::mk(
-        lean_obj::Value::into_obj(_private_lake_cli_check_0_lake_check_inst_hashable_module_kind_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `_private.Lake.CLI.Check.0.Lake.Check.instReprModuleKind.repr`.
-    pap fn _private_lake_cli_check_0_lake_check_inst_repr_module_kind_closure() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Check_0__Lake_Check_instReprModuleKind_repr___boxed" / 2;
-}
-/// `_private.Lake.CLI.Check.0.Lake.Check.instReprModuleKind`: the closure over its one method.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.instReprModuleKind")]
-pub fn _private_lake_cli_check_0_lake_check_inst_repr_module_kind() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::cli::check::ModuleKind>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::cli::check::ModuleKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::cli::check::ModuleKind>>>::mk(
-        lean_obj::Value::into_obj(_private_lake_cli_check_0_lake_check_inst_repr_module_kind_closure()))
-}
 lean_types::lean_elim! {
     /// `_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.path.elim`: an eliminator (its IR's `case`).
     #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.path.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_obj::Obj", x3 = "lean_obj::Obj"))] pub fn _private_lake_cli_check_0_lake_check_sandbox_location_path_elim<A2, A4>(x_2: A2, x_4: A4);

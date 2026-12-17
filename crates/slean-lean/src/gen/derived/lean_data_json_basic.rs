@@ -8,16 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instHashableJsonNumber.hash`.
-    pap fn lean_inst_hashable_json_number_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableJsonNumber_hash___boxed" / 1;
-}
-/// `Lean.instHashableJsonNumber`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instHashableJsonNumber")]
-pub fn lean_inst_hashable_json_number() -> lean_types::init::prelude::Hashable<lean_types::lean::data::json::basic::JsonNumber> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::data::json::basic::JsonNumber> as lean_types::init::prelude::HashableApi<lean_types::lean::data::json::basic::JsonNumber>>::mk(
-        lean_obj::Value::into_obj(lean_inst_hashable_json_number_closure()))
-}
 /// `Lean.instDecidableEqJsonNumber`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
     "Lean.instDecidableEqJsonNumber",

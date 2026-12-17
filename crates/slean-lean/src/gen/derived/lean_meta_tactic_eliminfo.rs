@@ -8,16 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.instReprCustomEliminator.repr`.
-    pap fn lean_meta_inst_repr_custom_eliminator_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprCustomEliminator_repr___boxed" / 2;
-}
-/// `Lean.Meta.instReprCustomEliminator`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instReprCustomEliminator")]
-pub fn lean_meta_inst_repr_custom_eliminator() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::CustomEliminator> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::CustomEliminator> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::elim_info::CustomEliminator>>::mk(
-        lean_obj::Value::into_obj(lean_meta_inst_repr_custom_eliminator_closure()))
-}
 /// `Lean.Meta.instInhabitedCustomEliminators.default`.
 #[lean_obj::lean_export("Lean.Meta.instInhabitedCustomEliminators.default")]
 pub fn lean_meta_inst_inhabited_custom_eliminators_default() -> lean_types::lean::meta::tactic::elim_info::CustomEliminators {
@@ -44,26 +34,6 @@ lean_obj::import! {
 pub fn lean_meta_inst_repr_custom_eliminators() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::CustomEliminators> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::CustomEliminators> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::elim_info::CustomEliminators>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_repr_custom_eliminators_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.instReprElimAltInfo.repr`.
-    pap fn lean_meta_inst_repr_elim_alt_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprElimAltInfo_repr___boxed" / 2;
-}
-/// `Lean.Meta.instReprElimAltInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instReprElimAltInfo")]
-pub fn lean_meta_inst_repr_elim_alt_info() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::ElimAltInfo> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::ElimAltInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::elim_info::ElimAltInfo>>::mk(
-        lean_obj::Value::into_obj(lean_meta_inst_repr_elim_alt_info_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.instReprElimInfo.repr`.
-    pap fn lean_meta_inst_repr_elim_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprElimInfo_repr___boxed" / 2;
-}
-/// `Lean.Meta.instReprElimInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instReprElimInfo")]
-pub fn lean_meta_inst_repr_elim_info() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::ElimInfo> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::ElimInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::elim_info::ElimInfo>>::mk(
-        lean_obj::Value::into_obj(lean_meta_inst_repr_elim_info_closure()))
 }
 /// `Lean.PersistentHashMap.foldl._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprCustomEliminators.repr.spec_0.spec_0.spec_2._redArg._lam_0`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(

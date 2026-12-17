@@ -7,15 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Util.ParamMinimizer.instReprStatus.repr`.
-    pap fn lean_util_param_minimizer_inst_repr_status_closure() -> lean_obj::closure::Closure = "l_Lean_Util_ParamMinimizer_instReprStatus_repr___boxed" / 2;
-}
-/// `Lean.Util.ParamMinimizer.instReprStatus`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Util.ParamMinimizer.instReprStatus")]
-pub fn lean_util_param_minimizer_inst_repr_status() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::util::param_minimizer::Status>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::util::param_minimizer::Status>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::util::param_minimizer::Status>>>::mk(
-        lean_obj::Value::into_obj(lean_util_param_minimizer_inst_repr_status_closure()))
-}
-}

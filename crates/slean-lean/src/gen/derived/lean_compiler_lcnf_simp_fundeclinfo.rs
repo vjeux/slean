@@ -8,16 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Compiler.LCNF.Simp.instReprFunDeclInfo.repr`.
-    pap fn lean_compiler_lcnf_simp_inst_repr_fun_decl_info_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_Simp_instReprFunDeclInfo_repr___boxed" / 2;
-}
-/// `Lean.Compiler.LCNF.Simp.instReprFunDeclInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.instReprFunDeclInfo")]
-pub fn lean_compiler_lcnf_simp_inst_repr_fun_decl_info() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo>>>::mk(
-        lean_obj::Value::into_obj(lean_compiler_lcnf_simp_inst_repr_fun_decl_info_closure()))
-}
 /// `Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfoMap.default`.
 #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfoMap.default")]
 pub fn lean_compiler_lcnf_simp_inst_inhabited_fun_decl_info_map_default() -> lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap {

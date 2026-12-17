@@ -8,32 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instBEqEqnTypesKey.beq`.
-    pap fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_beq_eqn_types_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instBEqEqnTypesKey_beq___boxed" / 2;
-}
-/// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instBEqEqnTypesKey`: the closure over its one method.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instBEqEqnTypesKey"
-)]
-pub fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_beq_eqn_types_key() -> lean_types::init::prelude::BEq<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey> {
-    <lean_types::init::prelude::BEq<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey>>::mk(
-        lean_obj::Value::into_obj(
-        _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_beq_eqn_types_key_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instHashableEqnTypesKey.hash`.
-    pap fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_hashable_eqn_types_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instHashableEqnTypesKey_hash___boxed" / 1;
-}
-/// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instHashableEqnTypesKey`: the closure over its one method.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instHashableEqnTypesKey"
-)]
-pub fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_hashable_eqn_types_key() -> lean_types::init::prelude::Hashable<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey> as lean_types::init::prelude::HashableApi<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey>>::mk(
-        lean_obj::Value::into_obj(
-        _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_hashable_eqn_types_key_closure()))
-}
 /// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.1132255812._hygCtx._hyg.9`: `deriving TypeName`'s name of `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypes`.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.1132255812._hygCtx._hyg.9"

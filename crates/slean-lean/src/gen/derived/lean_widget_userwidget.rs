@@ -8,46 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Widget.instFromJsonGetWidgetSourceParams.fromJson`.
-    pap fn lean_widget_inst_from_json_get_widget_source_params_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonGetWidgetSourceParams_fromJson" / 1;
-}
-/// `Lean.Widget.instFromJsonGetWidgetSourceParams`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Widget.instFromJsonGetWidgetSourceParams")]
-pub fn lean_widget_inst_from_json_get_widget_source_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::widget::user_widget::GetWidgetSourceParams> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::widget::user_widget::GetWidgetSourceParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::widget::user_widget::GetWidgetSourceParams>>::mk(
-        lean_obj::Value::into_obj(lean_widget_inst_from_json_get_widget_source_params_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Widget.instToJsonGetWidgetSourceParams.toJson`.
-    pap fn lean_widget_inst_to_json_get_widget_source_params_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instToJsonGetWidgetSourceParams_toJson" / 1;
-}
-/// `Lean.Widget.instToJsonGetWidgetSourceParams`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Widget.instToJsonGetWidgetSourceParams")]
-pub fn lean_widget_inst_to_json_get_widget_source_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::widget::user_widget::GetWidgetSourceParams> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::widget::user_widget::GetWidgetSourceParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::widget::user_widget::GetWidgetSourceParams>>::mk(
-        lean_obj::Value::into_obj(lean_widget_inst_to_json_get_widget_source_params_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Widget.instFromJsonUserWidgetDefinition.fromJson`.
-    pap fn lean_widget_inst_from_json_user_widget_definition_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonUserWidgetDefinition_fromJson" / 1;
-}
-/// `Lean.Widget.instFromJsonUserWidgetDefinition`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Widget.instFromJsonUserWidgetDefinition")]
-pub fn lean_widget_inst_from_json_user_widget_definition() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::widget::user_widget::UserWidgetDefinition> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::widget::user_widget::UserWidgetDefinition> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::widget::user_widget::UserWidgetDefinition>>::mk(
-        lean_obj::Value::into_obj(lean_widget_inst_from_json_user_widget_definition_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Widget.instToJsonUserWidgetDefinition.toJson`.
-    pap fn lean_widget_inst_to_json_user_widget_definition_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instToJsonUserWidgetDefinition_toJson" / 1;
-}
-/// `Lean.Widget.instToJsonUserWidgetDefinition`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Widget.instToJsonUserWidgetDefinition")]
-pub fn lean_widget_inst_to_json_user_widget_definition() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::widget::user_widget::UserWidgetDefinition> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::widget::user_widget::UserWidgetDefinition> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::widget::user_widget::UserWidgetDefinition>>::mk(
-        lean_obj::Value::into_obj(lean_widget_inst_to_json_user_widget_definition_closure()))
-}
 /// `Lean.Widget.instFromJsonWidgetSource.fromJson`.
 #[lean_obj::lean_export("Lean.Widget.instFromJsonWidgetSource.fromJson")]
 pub fn lean_widget_inst_from_json_widget_source_from_json(

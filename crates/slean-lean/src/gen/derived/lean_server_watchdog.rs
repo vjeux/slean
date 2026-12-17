@@ -7,25 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Server.Watchdog.instFromJsonCallHierarchyItemData.fromJson`.
-    pap fn lean_server_watchdog_inst_from_json_call_hierarchy_item_data_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Watchdog_instFromJsonCallHierarchyItemData_fromJson" / 1;
-}
-/// `Lean.Server.Watchdog.instFromJsonCallHierarchyItemData`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Server.Watchdog.instFromJsonCallHierarchyItemData")]
-pub fn lean_server_watchdog_inst_from_json_call_hierarchy_item_data() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::watchdog::CallHierarchyItemData> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::watchdog::CallHierarchyItemData> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::server::watchdog::CallHierarchyItemData>>::mk(
-        lean_obj::Value::into_obj(lean_server_watchdog_inst_from_json_call_hierarchy_item_data_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Server.Watchdog.instToJsonCallHierarchyItemData.toJson`.
-    pap fn lean_server_watchdog_inst_to_json_call_hierarchy_item_data_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Watchdog_instToJsonCallHierarchyItemData_toJson" / 1;
-}
-/// `Lean.Server.Watchdog.instToJsonCallHierarchyItemData`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Server.Watchdog.instToJsonCallHierarchyItemData")]
-pub fn lean_server_watchdog_inst_to_json_call_hierarchy_item_data() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::watchdog::CallHierarchyItemData> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::watchdog::CallHierarchyItemData> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::server::watchdog::CallHierarchyItemData>>::mk(
-        lean_obj::Value::into_obj(lean_server_watchdog_inst_to_json_call_hierarchy_item_data_closure()))
-}
-}

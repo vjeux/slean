@@ -7,25 +7,3 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `_private.Lake.Load.Lean.Elab.0.Lake.instFromJsonConfigTrace.fromJson`.
-    pap fn _private_lake_load_lean_elab_0_lake_inst_from_json_config_trace_closure() -> lean_obj::closure::Closure = "l___private_Lake_Load_Lean_Elab_0__Lake_instFromJsonConfigTrace_fromJson" / 1;
-}
-/// `_private.Lake.Load.Lean.Elab.0.Lake.instFromJsonConfigTrace`: the closure over its one method.
-#[lean_obj::lean_export("_private.Lake.Load.Lean.Elab.0.Lake.instFromJsonConfigTrace")]
-pub fn _private_lake_load_lean_elab_0_lake_inst_from_json_config_trace() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lake::load::lean::elab::ConfigTrace> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lake::load::lean::elab::ConfigTrace> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lake::load::lean::elab::ConfigTrace>>::mk(
-        lean_obj::Value::into_obj(_private_lake_load_lean_elab_0_lake_inst_from_json_config_trace_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `_private.Lake.Load.Lean.Elab.0.Lake.instToJsonConfigTrace.toJson`.
-    pap fn _private_lake_load_lean_elab_0_lake_inst_to_json_config_trace_closure() -> lean_obj::closure::Closure = "l___private_Lake_Load_Lean_Elab_0__Lake_instToJsonConfigTrace_toJson" / 1;
-}
-/// `_private.Lake.Load.Lean.Elab.0.Lake.instToJsonConfigTrace`: the closure over its one method.
-#[lean_obj::lean_export("_private.Lake.Load.Lean.Elab.0.Lake.instToJsonConfigTrace")]
-pub fn _private_lake_load_lean_elab_0_lake_inst_to_json_config_trace() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lake::load::lean::elab::ConfigTrace> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lake::load::lean::elab::ConfigTrace> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lake::load::lean::elab::ConfigTrace>>::mk(
-        lean_obj::Value::into_obj(_private_lake_load_lean_elab_0_lake_inst_to_json_config_trace_closure()))
-}
-}

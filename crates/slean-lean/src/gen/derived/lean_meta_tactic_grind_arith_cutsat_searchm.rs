@@ -7,15 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.Grind.Arith.Cutsat.Search.instBEqKind.beq`.
-    pap fn lean_meta_grind_arith_cutsat_search_inst_beq_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Cutsat_Search_instBEqKind_beq___boxed" / 2;
-}
-/// `Lean.Meta.Grind.Arith.Cutsat.Search.instBEqKind`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.Search.instBEqKind")]
-pub fn lean_meta_grind_arith_cutsat_search_inst_beq_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Kind>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Kind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Kind>>>::mk(
-        lean_obj::Value::into_obj(lean_meta_grind_arith_cutsat_search_inst_beq_kind_closure()))
-}
-}

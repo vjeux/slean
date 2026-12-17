@@ -8,46 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Doc.instBEqMathMode.beq`.
-    pap fn lean_doc_inst_beq_math_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instBEqMathMode_beq___boxed" / 2;
-}
-/// `Lean.Doc.instBEqMathMode`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Doc.instBEqMathMode")]
-pub fn lean_doc_inst_beq_math_mode() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>>>::mk(
-        lean_obj::Value::into_obj(lean_doc_inst_beq_math_mode_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Doc.instHashableMathMode.hash`.
-    pap fn lean_doc_inst_hashable_math_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instHashableMathMode_hash___boxed" / 1;
-}
-/// `Lean.Doc.instHashableMathMode`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Doc.instHashableMathMode")]
-pub fn lean_doc_inst_hashable_math_mode() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>> {
-    <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>>>::mk(
-        lean_obj::Value::into_obj(lean_doc_inst_hashable_math_mode_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Doc.instOrdMathMode.ord`.
-    pap fn lean_doc_inst_ord_math_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instOrdMathMode_ord___boxed" / 2;
-}
-/// `Lean.Doc.instOrdMathMode`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Doc.instOrdMathMode")]
-pub fn lean_doc_inst_ord_math_mode() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>> {
-    <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>>>::mk(
-        lean_obj::Value::into_obj(lean_doc_inst_ord_math_mode_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Doc.instReprMathMode.repr`.
-    pap fn lean_doc_inst_repr_math_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instReprMathMode_repr___boxed" / 2;
-}
-/// `Lean.Doc.instReprMathMode`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Doc.instReprMathMode")]
-pub fn lean_doc_inst_repr_math_mode() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>>>::mk(
-        lean_obj::Value::into_obj(lean_doc_inst_repr_math_mode_closure()))
-}
 /// `Lean.Doc.instInhabitedBlock`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export("Lean.Doc.instInhabitedBlock", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn lean_doc_inst_inhabited_block() -> lean_obj::Obj {

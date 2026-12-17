@@ -8,26 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.Match.instBEqAltParamInfo.beq`.
-    pap fn lean_meta_match_inst_beq_alt_param_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Match_instBEqAltParamInfo_beq___boxed" / 2;
-}
-/// `Lean.Meta.Match.instBEqAltParamInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Match.instBEqAltParamInfo")]
-pub fn lean_meta_match_inst_beq_alt_param_info() -> lean_types::init::prelude::BEq<lean_types::lean::meta::r#match::matcher_info::AltParamInfo> {
-    <lean_types::init::prelude::BEq<lean_types::lean::meta::r#match::matcher_info::AltParamInfo> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::r#match::matcher_info::AltParamInfo>>::mk(
-        lean_obj::Value::into_obj(lean_meta_match_inst_beq_alt_param_info_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.Match.instReprAltParamInfo.repr`.
-    pap fn lean_meta_match_inst_repr_alt_param_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Match_instReprAltParamInfo_repr___boxed" / 2;
-}
-/// `Lean.Meta.Match.instReprAltParamInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Match.instReprAltParamInfo")]
-pub fn lean_meta_match_inst_repr_alt_param_info() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::AltParamInfo> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::AltParamInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::r#match::matcher_info::AltParamInfo>>::mk(
-        lean_obj::Value::into_obj(lean_meta_match_inst_repr_alt_param_info_closure()))
-}
 /// `Lean.Meta.Match.instInhabitedDiscrInfo.default`.
 #[lean_obj::lean_export("Lean.Meta.Match.instInhabitedDiscrInfo.default")]
 pub fn lean_meta_match_inst_inhabited_discr_info_default() -> lean_types::lean::meta::r#match::matcher_info::DiscrInfo {
@@ -54,16 +34,6 @@ lean_obj::import! {
 pub fn lean_meta_match_inst_repr_discr_info() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::DiscrInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::DiscrInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::r#match::matcher_info::DiscrInfo>>::mk(
         lean_obj::Value::into_obj(lean_meta_match_inst_repr_discr_info_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.Match.instReprMatcherInfo.repr`.
-    pap fn lean_meta_match_inst_repr_matcher_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Match_instReprMatcherInfo_repr___boxed" / 2;
-}
-/// `Lean.Meta.Match.instReprMatcherInfo`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Match.instReprMatcherInfo")]
-pub fn lean_meta_match_inst_repr_matcher_info() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::MatcherInfo> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::MatcherInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::r#match::matcher_info::MatcherInfo>>::mk(
-        lean_obj::Value::into_obj(lean_meta_match_inst_repr_matcher_info_closure()))
 }
 /// `Lean.Meta.Match.instInhabitedOverlaps.default`.
 #[lean_obj::lean_export("Lean.Meta.Match.instInhabitedOverlaps.default")]

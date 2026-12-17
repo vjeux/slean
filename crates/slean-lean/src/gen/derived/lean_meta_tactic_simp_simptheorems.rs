@@ -7,15 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.instReprOrigin.repr`.
-    pap fn lean_meta_inst_repr_origin_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprOrigin_repr___boxed" / 2;
-}
-/// `Lean.Meta.instReprOrigin`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instReprOrigin")]
-pub fn lean_meta_inst_repr_origin() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::simp::simp_theorems::Origin> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::simp::simp_theorems::Origin> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::simp::simp_theorems::Origin>>::mk(
-        lean_obj::Value::into_obj(lean_meta_inst_repr_origin_closure()))
-}
-}
