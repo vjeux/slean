@@ -947,7 +947,9 @@ pub fn run_frontend(
         slean_init::system::init::system::io::write_file(
             &FilePath::mk(out),
             &crate::data::data::json::compress(::lean_obj::retype(
-                crate::derived::lean_firefox_inst_to_json_profile_to_json(profile),
+                ::lean_types::lean::util::profiler::lean_firefox_inst_to_json_profile_to_json::<
+                    crate::data::derive_rt::Rt,
+                >(profile),
             )),
         )?;
     } else if bool_option(
@@ -957,7 +959,9 @@ pub fn run_frontend(
         let profile = export(&snaps)?;
         crate::data::util::profiler_server::profile_serve(crate::data::data::json::compress(
             ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-                crate::derived::lean_firefox_inst_to_json_profile_to_json(profile),
+                ::lean_types::lean::util::profiler::lean_firefox_inst_to_json_profile_to_json::<
+                    crate::data::derive_rt::Rt,
+                >(profile),
             )),
         ))?;
     }

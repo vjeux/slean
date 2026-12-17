@@ -62,6 +62,7 @@ pub struct FuncTable {
 pub type Milliseconds = f64;
 
 #[lean_obj::lean_struct("Lean.Firefox.Profile")]
+#[derive(LeanToJson)]
 pub struct Profile {
     meta: ProfileMeta,
     libs: lean_obj::LArray<crate::lean::data::json::basic::Json>,
@@ -69,6 +70,7 @@ pub struct Profile {
 }
 
 #[lean_obj::lean_struct("Lean.Firefox.ProfileMeta")]
+#[derive(LeanToJson)]
 pub struct ProfileMeta {
     interval: f64,
     start_time: f64,
@@ -106,6 +108,7 @@ pub struct SampleUnits {
 }
 
 #[lean_obj::lean_struct("Lean.Firefox.SamplesTable")]
+#[derive(LeanToJson)]
 pub struct SamplesTable {
     stack: lean_obj::LArray<lean_obj::Nat>,
     time: lean_obj::LArray<crate::Boxed<f64>>,
@@ -127,6 +130,7 @@ pub struct StackTable {
 }
 
 #[lean_obj::lean_struct("Lean.Firefox.Thread")]
+#[derive(LeanToJson)]
 pub struct Thread {
     name: lean_obj::LString,
     process_type: lean_obj::LString,

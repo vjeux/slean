@@ -96,77 +96,6 @@ pub use lake_util_reservoir::*;
 mod lake_util_version;
 pub use lake_util_version::*;
 lean_types::lean_items! {
-/// `Array.repr._at_.Lake.Check.instReprConfig.repr.spec_0._closed_0`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("#["));
-    x_1
-});
-/// `Array.repr._at_.Lake.Check.instReprConfig.repr.spec_0._closed_1`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__0___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(","));
-    x_1
-});
-/// `Array.repr._at_.Lake.Check.instReprConfig.repr.spec_0._closed_2`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__0___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_ARRAY_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__0___CLOSED__1.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Array.repr._at_.Lake.Check.instReprConfig.repr.spec_0._closed_3`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__0___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
-    let x_2: lean_obj::Obj = K_L_ARRAY_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__0___CLOSED__2.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `Array.repr._at_.Lake.Check.instReprConfig.repr.spec_0._closed_4`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__0___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_ARRAY_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__0___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str().chars().count() as u64));
-    x_2
-});
-/// `Array.repr._at_.Lake.Check.instReprConfig.repr.spec_0._closed_5`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__0___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_ARRAY_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__0___CLOSED__4.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `Array.repr._at_.Lake.Check.instReprConfig.repr.spec_0._closed_6`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__0___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_ARRAY_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__0___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Array.repr._at_.Lake.Check.instReprConfig.repr.spec_0._closed_7`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__0___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LIST_TOSTRING___AT___00__PRIVATE_LAKE_CLI_CHECK_0__LAKE_CHECK_WITHSAFEEXPORT_SPEC__0___CLOSED__2.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Array.repr._at_.Lake.Check.instReprConfig.repr.spec_0._closed_8`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__0___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("#[]"));
-    x_1
-});
-/// `Array.repr._at_.Lake.Check.instReprConfig.repr.spec_0._closed_9`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__0___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_ARRAY_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__0___CLOSED__8.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
 /// `Array.repr._at_.Lake.instReprBuildTrace.repr.spec_0._closed_0`, a closed term the lambdas read, built once.
 static K_L_ARRAY_REPR___AT___00LAKE_INSTREPRBUILDTRACE_REPR_SPEC__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
@@ -420,42 +349,6 @@ static K_L_BOOL_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = l
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
     x_2
 });
-/// `Lake.Check.instFromJsonConfig.fromJson._closed_0`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTFROMJSONCONFIG_FROMJSON___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("challenge_module"));
-    x_1
-});
-/// `Lake.Check.instFromJsonConfig.fromJson._closed_13`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTFROMJSONCONFIG_FROMJSON___CLOSED__13: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("solution_module"));
-    x_1
-});
-/// `Lake.Check.instFromJsonConfig.fromJson._closed_18`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTFROMJSONCONFIG_FROMJSON___CLOSED__18: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("theorem_names"));
-    x_1
-});
-/// `Lake.Check.instFromJsonConfig.fromJson._closed_23`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTFROMJSONCONFIG_FROMJSON___CLOSED__23: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("definition_names"));
-    x_1
-});
-/// `Lake.Check.instFromJsonConfig.fromJson._closed_33`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTFROMJSONCONFIG_FROMJSON___CLOSED__33: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("enable_nanoda?"));
-    x_1
-});
-/// `Lake.Check.instFromJsonConfig.fromJson._closed_39`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTFROMJSONCONFIG_FROMJSON___CLOSED__39: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("external_kernels?"));
-    x_1
-});
 /// `Lake.Check.instReprConfig`, a closed term the lambdas read, built once.
 static K_L_LAKE_CHECK_INSTREPRCONFIG: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = K_L_LAKE_CHECK_INSTREPRCONFIG___CLOSED__0.get().clone();
@@ -465,167 +358,6 @@ static K_L_LAKE_CHECK_INSTREPRCONFIG: lean_obj::LeanLazy<lean_obj::Obj> = lean_o
 static K_L_LAKE_CHECK_INSTREPRCONFIG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lake_check_instreprconfig_repr_boxed_0());
     x_1
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("{ "));
-    x_1
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_1`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LAKE_CHECK_INSTFROMJSONCONFIG_FROMJSON___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_10`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__10: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(17);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_11`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__11: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LAKE_CHECK_INSTFROMJSONCONFIG_FROMJSON___CLOSED__23.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_12`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__12: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L___PRIVATE_LAKE_CLI_CHECK_0__LAKE_CHECK_RUNEXTERNALKERNEL___LAM__0___CLOSED__11.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_13`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__13: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LAKE_CHECK_INSTFROMJSONCONFIG_FROMJSON___CLOSED__33.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_14`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__14: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(18);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_15`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__15: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LAKE_CHECK_INSTFROMJSONCONFIG_FROMJSON___CLOSED__39.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_16`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__16: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(21);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_17`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__17: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" }"));
-    x_1
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_18`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__18: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str().chars().count() as u64));
-    x_2
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_19`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__19: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__18.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_2`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__1.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_20`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__20: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_21`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__21: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__17.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_3`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" := "));
-    x_1
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_4`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__3.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_5`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__4.get().clone();
-    let x_2: lean_obj::Obj = K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__2.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_6`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(20);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_7`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LAKE_CHECK_INSTFROMJSONCONFIG_FROMJSON___CLOSED__13.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_8`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(19);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `Lake.Check.instReprConfig.repr._redArg._closed_9`, a closed term the lambdas read, built once.
-static K_L_LAKE_CHECK_INSTREPRCONFIG_REPR___REDARG___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LAKE_CHECK_INSTFROMJSONCONFIG_FROMJSON___CLOSED__18.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
 });
 /// `Lake.Target.repr._redArg._closed_0`, a closed term the lambdas read, built once.
 static K_L_LAKE_TARGET_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
@@ -3341,37 +3073,6 @@ static K_L_LEAN_INSTREPRLEANOPTION_REPR___REDARG___CLOSED__9: lean_obj::LeanLazy
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
     x_2
 });
-/// `List.repr._at_.Option.repr._at_.Lake.Check.instReprConfig.repr.spec_3.spec_5._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_LIST_REPR___AT___00OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__3_SPEC__5___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LIST_TOSTRING___AT___00__PRIVATE_LAKE_CLI_CHECK_0__LAKE_CHECK_WITHSAFEEXPORT_SPEC__0___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `List.repr._at_.Option.repr._at_.Lake.Check.instReprConfig.repr.spec_3.spec_5._redArg._closed_1`, a closed term the lambdas read, built once.
-static K_L_LIST_REPR___AT___00OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__3_SPEC__5___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LIST_TOSTRING___AT___00__PRIVATE_LAKE_CLI_CHECK_0__LAKE_CHECK_WITHSAFEEXPORT_SPEC__0___CLOSED__1.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str().chars().count() as u64));
-    x_2
-});
-/// `List.repr._at_.Option.repr._at_.Lake.Check.instReprConfig.repr.spec_3.spec_5._redArg._closed_2`, a closed term the lambdas read, built once.
-static K_L_LIST_REPR___AT___00OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__3_SPEC__5___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LIST_REPR___AT___00OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__3_SPEC__5___REDARG___CLOSED__1.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `List.repr._at_.Option.repr._at_.Lake.Check.instReprConfig.repr.spec_3.spec_5._redArg._closed_3`, a closed term the lambdas read, built once.
-static K_L_LIST_REPR___AT___00OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__3_SPEC__5___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LIST_TOSTRING___AT___00__PRIVATE_LAKE_CLI_CHECK_0__LAKE_CHECK_WITHSAFEEXPORT_SPEC__0___CLOSED__1.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
 /// `List.repr'._at_.Lake.instReprCliError.repr.spec_0._redArg._closed_0`, a closed term the lambdas read, built once.
 static K_L_LIST_REPR_X27___AT___00LAKE_INSTREPRCLIERROR_REPR_SPEC__0___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
@@ -3449,63 +3150,6 @@ static K_L_LIST_REPR_X27___AT___00LAKE_INSTREPRCLIERROR_REPR_SPEC__0___REDARG___
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
     x_2
 });
-/// `List.toString._at_._private.Lake.CLI.Check.0.Lake.Check.withSafeExport.spec_0._closed_0`, a closed term the lambdas read, built once.
-static K_L_LIST_TOSTRING___AT___00__PRIVATE_LAKE_CLI_CHECK_0__LAKE_CHECK_WITHSAFEEXPORT_SPEC__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("[]"));
-    x_1
-});
-/// `List.toString._at_._private.Lake.CLI.Check.0.Lake.Check.withSafeExport.spec_0._closed_1`, a closed term the lambdas read, built once.
-static K_L_LIST_TOSTRING___AT___00__PRIVATE_LAKE_CLI_CHECK_0__LAKE_CHECK_WITHSAFEEXPORT_SPEC__0___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("["));
-    x_1
-});
-/// `List.toString._at_._private.Lake.CLI.Check.0.Lake.Check.withSafeExport.spec_0._closed_2`, a closed term the lambdas read, built once.
-static K_L_LIST_TOSTRING___AT___00__PRIVATE_LAKE_CLI_CHECK_0__LAKE_CHECK_WITHSAFEEXPORT_SPEC__0___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("]"));
-    x_1
-});
-/// `Option.repr._at_.Lake.Check.instReprConfig.repr.spec_2._closed_0`, a closed term the lambdas read, built once.
-static K_L_OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__2___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("none"));
-    x_1
-});
-/// `Option.repr._at_.Lake.Check.instReprConfig.repr.spec_2._closed_1`, a closed term the lambdas read, built once.
-static K_L_OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__2___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__2___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Option.repr._at_.Lake.Check.instReprConfig.repr.spec_2._closed_2`, a closed term the lambdas read, built once.
-static K_L_OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__2___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("some "));
-    x_1
-});
-/// `Option.repr._at_.Lake.Check.instReprConfig.repr.spec_2._closed_3`, a closed term the lambdas read, built once.
-static K_L_OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__2___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__2___CLOSED__2.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Option.repr._at_.Lake.Check.instReprConfig.repr.spec_3._closed_0`, a closed term the lambdas read, built once.
-static K_L_OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__3___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Std.TreeMap.ofList "));
-    x_1
-});
-/// `Option.repr._at_.Lake.Check.instReprConfig.repr.spec_3._closed_1`, a closed term the lambdas read, built once.
-static K_L_OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__3___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__3___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
 /// `Option.repr._at_.Lake.instReprLeanConfig.repr.spec_4._closed_0`, a closed term the lambdas read, built once.
 static K_L_OPTION_REPR___AT___00LAKE_INSTREPRLEANCONFIG_REPR_SPEC__4___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
@@ -3555,49 +3199,6 @@ static K_L_OPTION_REPR___AT___00LAKE_INSTREPRTOOLCHAINVER_REPR_SPEC__0___CLOSED_
 static K_L_OPTION_REPR___AT___00LAKE_INSTREPRTOOLCHAINVER_REPR_SPEC__0___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = K_L_OPTION_REPR___AT___00LAKE_INSTREPRTOOLCHAINVER_REPR_SPEC__0___CLOSED__2.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Prod.repr._at_.List.repr._at_.Option.repr._at_.Lake.Check.instReprConfig.repr.spec_3.spec_5.spec_8._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_PROD_REPR___AT___00LIST_REPR___AT___00OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__3_SPEC__5_SPEC__8___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("("));
-    x_1
-});
-/// `Prod.repr._at_.List.repr._at_.Option.repr._at_.Lake.Check.instReprConfig.repr.spec_3.spec_5.spec_8._redArg._closed_1`, a closed term the lambdas read, built once.
-static K_L_PROD_REPR___AT___00LIST_REPR___AT___00OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__3_SPEC__5_SPEC__8___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(")"));
-    x_1
-});
-/// `Prod.repr._at_.List.repr._at_.Option.repr._at_.Lake.Check.instReprConfig.repr.spec_3.spec_5.spec_8._redArg._closed_2`, a closed term the lambdas read, built once.
-static K_L_PROD_REPR___AT___00LIST_REPR___AT___00OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__3_SPEC__5_SPEC__8___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_PROD_REPR___AT___00LIST_REPR___AT___00OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__3_SPEC__5_SPEC__8___REDARG___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str().chars().count() as u64));
-    x_2
-});
-/// `Prod.repr._at_.List.repr._at_.Option.repr._at_.Lake.Check.instReprConfig.repr.spec_3.spec_5.spec_8._redArg._closed_3`, a closed term the lambdas read, built once.
-static K_L_PROD_REPR___AT___00LIST_REPR___AT___00OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__3_SPEC__5_SPEC__8___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_PROD_REPR___AT___00LIST_REPR___AT___00OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__3_SPEC__5_SPEC__8___REDARG___CLOSED__2.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `Prod.repr._at_.List.repr._at_.Option.repr._at_.Lake.Check.instReprConfig.repr.spec_3.spec_5.spec_8._redArg._closed_4`, a closed term the lambdas read, built once.
-static K_L_PROD_REPR___AT___00LIST_REPR___AT___00OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__3_SPEC__5_SPEC__8___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_PROD_REPR___AT___00LIST_REPR___AT___00OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__3_SPEC__5_SPEC__8___REDARG___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Prod.repr._at_.List.repr._at_.Option.repr._at_.Lake.Check.instReprConfig.repr.spec_3.spec_5.spec_8._redArg._closed_5`, a closed term the lambdas read, built once.
-static K_L_PROD_REPR___AT___00LIST_REPR___AT___00OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__3_SPEC__5_SPEC__8___REDARG___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_PROD_REPR___AT___00LIST_REPR___AT___00OPTION_REPR___AT___00LAKE_CHECK_INSTREPRCONFIG_REPR_SPEC__3_SPEC__5_SPEC__8___REDARG___CLOSED__1.get().clone();
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
     x_2
 });
@@ -3692,12 +3293,6 @@ static K_L_STD_DTREEMAP_INTERNAL_IMPL_INSERT_X21___AT___00LEAN_NAMEMAP_TOJSON___
     let x_5: lean_obj::Obj = K_L_STD_DTREEMAP_INTERNAL_IMPL_INSERT_X21___AT___00LEAN_NAMEMAP_TOJSON___AT___00__PRIVATE_LAKE_LOAD_LEAN_ELAB_0__LAKE_INSTTOJSONCONFIGTRACE_TOJSON_SPEC__0_SPEC__0___REDARG___CLOSED__0.get().clone();
     let x_6: lean_obj::Obj = call_l_mkpanicmessagewithdecl(&x_5, &x_4, x_3.clone(), x_2.clone(), &x_1);
     x_6
-});
-/// `_private.Lake.CLI.Check.0.Lake.Check.runExternalKernel._lam_0._closed_11`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LAKE_CLI_CHECK_0__LAKE_CHECK_RUNEXTERNALKERNEL___LAM__0___CLOSED__11: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("permitted_axioms"));
-    x_1
 });
 /// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig`, a closed term the lambdas read, built once.
 static K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
@@ -4331,8 +3926,6 @@ lean_obj::import! {
     fn call_l_array_iseqvaux_at_00lake_toml_rbdict_beq_at_00lake_toml_instbeqvalue_beq_spec_1_spec_1_redarg(
         a0: &lean_obj::Obj, a1: &lean_obj::Obj,
         a2: lean_obj::Obj) -> u8 = "l_Array_isEqvAux___at___00Lake_Toml_RBDict_beq___at___00Lake_Toml_instBEqValue_beq_spec__1_spec__1___redArg";
-    fn call_l_array_repr_at_00lake_check_instreprconfig_repr_spec_0(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Array_repr___at___00Lake_Check_instReprConfig_repr_spec__0";
     fn call_l_array_repr_at_00lake_instreprbuildtrace_repr_spec_0(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Array_repr___at___00Lake_instReprBuildTrace_repr_spec__0";
     fn call_l_array_repr_at_00lake_instreprdynlib_repr_spec_0(
@@ -4342,8 +3935,6 @@ lean_obj::import! {
     fn call_l_char_quote(a0: u32) -> lean_obj::Obj = "l_Char_quote";
     fn call_l_io_fs_instreprsystemtime_repr_redarg(
         a0: &lean_obj::Obj) -> lean_obj::Obj = "l_IO_FS_instReprSystemTime_repr___redArg";
-    fn call_l_lake_check_instreprconfig_repr_redarg(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_Check_instReprConfig_repr___redArg";
     fn call_l_lake_hash_fromjson_x3f(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_Hash_fromJson_x3f";
     fn call_l_lake_instdecidableeqbuildkey_deceq(a0: &lean_obj::Obj,
         a1: &lean_obj::Obj) -> u8 = "l_Lake_instDecidableEqBuildKey_decEq";
@@ -4419,9 +4010,6 @@ lean_obj::import! {
     fn call_l_lean_syntax_structeq(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l_Lean_Syntax_structEq";
     fn call_l_list_foldl_at_00array_appendlist_spec_0_redarg(a0: lean_obj::Obj,
         a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00Array_appendList_spec__0___redArg";
-    fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lake_check_instreprconfig_repr_spec_0_spec_0_spec_3_spec_6(
-        a0: lean_obj::Obj, a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lake_Check_instReprConfig_repr_spec__0_spec__0_spec__3_spec__6";
     fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lake_instreprbuildtrace_repr_spec_0_spec_0_spec_1_spec_2(
         a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lake_instReprBuildTrace_repr_spec__0_spec__0_spec__1_spec__2";
@@ -4446,36 +4034,18 @@ lean_obj::import! {
     fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lake_instreprleaninstall_repr_spec_1_spec_2_spec_4_spec_6(
         a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lake_instReprLeanInstall_repr_spec__1_spec__2_spec__4_spec__6";
-    fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00list_repr_at_00option_repr_at_00lake_check_instreprconfig_repr_spec_3_spec_5_spec_9_spec_12_spec_14(
-        a0: lean_obj::Obj, a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00List_repr___at___00Option_repr___at___00Lake_Check_instReprConfig_repr_spec__3_spec__5_spec__9_spec__12_spec__14";
     fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00list_repr_x27_at_00lake_instreprclierror_repr_spec_0_spec_0_spec_1_spec_3(
         a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00List_repr_x27___at___00Lake_instReprCliError_repr_spec__0_spec__0_spec__1_spec__3";
-    fn call_l_list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lake_check_instreprconfig_repr_spec_0_spec_0_spec_3(
-        a0: lean_obj::Obj, a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lake_Check_instReprConfig_repr_spec__0_spec__0_spec__3";
     fn call_l_list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lake_instreprleanconfig_repr_spec_0_spec_0_spec_3(
         a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lake_instReprLeanConfig_repr_spec__0_spec__0_spec__3";
     fn call_l_list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lake_instreprleanconfig_repr_spec_1_spec_2_spec_6(
         a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lake_instReprLeanConfig_repr_spec__1_spec__2_spec__6";
-    fn call_l_list_foldl_at_00std_format_joinsep_at_00list_repr_at_00option_repr_at_00lake_check_instreprconfig_repr_spec_3_spec_5_spec_9_spec_12(
-        a0: lean_obj::Obj, a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00Std_Format_joinSep___at___00List_repr___at___00Option_repr___at___00Lake_Check_instReprConfig_repr_spec__3_spec__5_spec__9_spec__12";
-    fn call_l_list_foldl_at_00std_format_joinsep_at_00prod_repr_at_00list_repr_at_00option_repr_at_00lake_check_instreprconfig_repr_spec_3_spec_5_spec_8_spec_10_spec_11(
-        a0: lean_obj::Obj, a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00Std_Format_joinSep___at___00Prod_repr___at___00List_repr___at___00Option_repr___at___00Lake_Check_instReprConfig_repr_spec__3_spec__5_spec__8_spec__10_spec__11";
-    fn call_l_list_repr_at_00option_repr_at_00lake_check_instreprconfig_repr_spec_3_spec_5_redarg(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_List_repr___at___00Option_repr___at___00Lake_Check_instReprConfig_repr_spec__3_spec__5___redArg";
-    fn call_l_list_reverseaux_redarg(a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_reverseAux___redArg";
     fn call_l_mkpanicmessagewithdecl(a0: &lean_obj::Obj, a1: &lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj,
         a4: &lean_obj::Obj) -> lean_obj::Obj = "l_mkPanicMessageWithDecl";
     fn call_l_nat_reprfast(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
-    fn call_l_option_repr_at_00lake_check_instreprconfig_repr_spec_3(a0: &lean_obj::Obj,
-        a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Option_repr___at___00Lake_Check_instReprConfig_repr_spec__3";
     fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lake_instinhabitedleanlibconfig_default_spec_0(
         a0: usize, a1: usize,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lake_instInhabitedLeanLibConfig_default_spec__0";
@@ -4495,8 +4065,6 @@ lean_obj::import! {
         a2: u8) -> lean_obj::Obj = "l___private_Init_Data_ToString_Name_0__Lean_Name_toStringWithSep_maybeEscape";
     fn call_l_private_init_data_tostring_name_0_lean_name_tostringwithtoken_maybepseudosyntax(
         a0: &lean_obj::Obj) -> u8 = "l___private_Init_Data_ToString_Name_0__Lean_Name_toStringWithToken_maybePseudoSyntax";
-    fn call_l_prod_repr_at_00list_repr_at_00option_repr_at_00lake_check_instreprconfig_repr_spec_3_spec_5_spec_8_redarg(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Prod_repr___at___00List_repr___at___00Option_repr___at___00Lake_Check_instReprConfig_repr_spec__3_spec__5_spec__8___redArg";
     fn call_l_repr_addappparen(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Repr_addAppParen";
     fn call_l_std_dtreemap_internal_impl_foldlm_at_00lean_namemap_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00_private_lake_load_lean_elab_0_lake_instfromjsonconfigtrace_fromjson_spec_4_spec_4_spec_5(
         a0: lean_obj::Obj,
@@ -4504,9 +4072,6 @@ lean_obj::import! {
     fn call_l_std_dtreemap_internal_impl_foldlm_at_00std_dtreemap_internal_impl_foldl_at_00lean_namemap_tojson_at_00_private_lake_load_lean_elab_0_lake_insttojsonconfigtrace_tojson_spec_0_spec_1_spec_3(
         a0: lean_obj::Obj,
         a1: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_foldlM___at___00Std_DTreeMap_Internal_Impl_foldl___at___00Lean_NameMap_toJson___at___00__private_Lake_Load_Lean_Elab_0__Lake_instToJsonConfigTrace_toJson_spec__0_spec__1_spec__3";
-    fn call_l_std_dtreemap_internal_impl_foldrm_at_00option_repr_at_00lake_check_instreprconfig_repr_spec_3_spec_4(
-        a0: lean_obj::Obj,
-        a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_foldrM___at___00Option_repr___at___00Lake_Check_instReprConfig_repr_spec__3_spec__4";
     fn call_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(a0: lean_obj::Obj,
         a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lean_NameMap_insert_spec__0___redArg";
@@ -4514,8 +4079,6 @@ lean_obj::import! {
         a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_insert_x21___at___00Lean_NameMap_toJson___at___00__private_Lake_Load_Lean_Elab_0__Lake_instToJsonConfigTrace_toJson_spec__0_spec__0___redArg";
     fn call_l_std_format_fill(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Format_fill";
-    fn call_l_std_format_joinsep_at_00array_repr_at_00lake_check_instreprconfig_repr_spec_0_spec_0(a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Format_joinSep___at___00Array_repr___at___00Lake_Check_instReprConfig_repr_spec__0_spec__0";
     fn call_l_std_format_joinsep_at_00array_repr_at_00lake_instreprleanconfig_repr_spec_0_spec_0(a0: lean_obj::Obj,
         a1: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Format_joinSep___at___00Array_repr___at___00Lake_instReprLeanConfig_repr_spec__0_spec__0";
     fn call_l_std_format_joinsep_at_00array_repr_at_00lake_instreprleanconfig_repr_spec_1_spec_2(a0: lean_obj::Obj,

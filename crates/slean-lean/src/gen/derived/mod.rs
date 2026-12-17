@@ -4878,13 +4878,6 @@ static K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__9: lean_obj::LeanL
     let x_2: lean_obj::Obj = call_l_lean_name_mkstr1(x_1.clone());
     x_2
 });
-/// `Lean.Firefox.instToJsonCategory.toJson._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_FIREFOX_INSTTOJSONCATEGORY_TOJSON___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-    x_2
-});
 /// `Lean.Firefox.instToJsonProfile`, a closed term the lambdas read, built once.
 static K_L_LEAN_FIREFOX_INSTTOJSONPROFILE: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTTOJSONPROFILE___CLOSED__0.get().clone();
@@ -13362,28 +13355,7 @@ lean_obj::import! {
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Firefox_instFromJsonStackTable_fromJson";
     fn call_l_lean_firefox_instfromjsonthread_fromjson(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Firefox_instFromJsonThread_fromJson";
-    fn call_l_lean_firefox_insttojsoncategory_tojson(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Firefox_instToJsonCategory_toJson";
-    fn call_l_lean_firefox_insttojsonframetable_tojson(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Firefox_instToJsonFrameTable_toJson";
-    fn call_l_lean_firefox_insttojsonfunctable_tojson(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Firefox_instToJsonFuncTable_toJson";
-    fn call_l_lean_firefox_insttojsonprofilemeta_tojson(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Firefox_instToJsonProfileMeta_toJson";
-    fn call_l_lean_firefox_insttojsonrawmarkertable_tojson(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Firefox_instToJsonRawMarkerTable_toJson";
-    fn call_l_lean_firefox_insttojsonresourcetable_tojson(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Firefox_instToJsonResourceTable_toJson";
-    fn call_l_lean_firefox_insttojsonsamplestable_tojson(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Firefox_instToJsonSamplesTable_toJson";
-    fn call_l_lean_firefox_insttojsonsampleunits_tojson(
-        a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Firefox_instToJsonSampleUnits_toJson";
-    fn call_l_lean_firefox_insttojsonstacktable_tojson(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Firefox_instToJsonStackTable_toJson";
-    fn call_l_lean_firefox_insttojsonthread_tojson(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Firefox_instToJsonThread_toJson";
     fn call_l_lean_float_fromjson_x3f(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Float_fromJson_x3f";
-    fn call_l_lean_float_tojson(a0: f64) -> lean_obj::Obj = "l_Lean_Float_toJson";
     fn call_l_lean_html_syntax_instbeqtextcommentsview_beq(a0: &lean_obj::Obj,
         a1: &lean_obj::Obj) -> u8 = "l_Lean_Html_Syntax_instBEqTextCommentsView_beq";
     fn call_l_lean_html_syntax_instbeqvalattrview_beq(a0: &lean_obj::Obj,
@@ -13823,27 +13795,6 @@ lean_obj::import! {
     fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_option_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsondiagnosticwith_fromjson_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_lsp_instfromjsonpublishdiagnosticsparams_fromjson_spec_2_spec_4_spec_5_spec_13_spec_20_spec_24_spec_29(
         a0: usize, a1: usize,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_fromJson_x3f___at___00Lean_Option_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Lsp_instFromJsonDiagnosticWith_fromJson___at___00Lean_Array_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Lsp_instFromJsonPublishDiagnosticsParams_fromJson_spec__2_spec__4_spec__5_spec__13_spec__20_spec__24_spec__29";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsoncategory_tojson_spec_0_spec_0(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonCategory_toJson_spec__0_spec__0";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonprofile_tojson_spec_0_spec_0(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonProfile_toJson_spec__0_spec__0";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonprofilemeta_tojson_spec_0_spec_0(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonProfileMeta_toJson_spec__0_spec__0";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonprofilemeta_tojson_spec_1_spec_2(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonProfileMeta_toJson_spec__1_spec__2";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonsamplestable_tojson_spec_0_spec_0(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonSamplesTable_toJson_spec__0_spec__0";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonsamplestable_tojson_spec_1_spec_2(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonSamplesTable_toJson_spec__1_spec__2";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonstacktable_tojson_spec_0_spec_0(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonStackTable_toJson_spec__0_spec__0";
     fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_json_opt_at_00lean_lsp_insttojsoncompletionitem_tojson_spec_5_spec_5_spec_6(
         a0: usize, a1: usize,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Json_opt___at___00Lean_Lsp_instToJsonCompletionItem_toJson_spec__5_spec__5_spec__6";
@@ -13904,9 +13855,6 @@ lean_obj::import! {
     fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_server_insttojsonilean_tojson_spec_2(
         a0: usize, a1: usize,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Server_instToJsonIlean_toJson_spec__2";
-    fn call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00lean_firefox_insttojsoncategory_tojson_spec_1(
-        a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00Lean_Firefox_instToJsonCategory_toJson_spec__1";
     fn call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00lean_lsp_insttojsonclientinfo_tojson_spec_1(
         a0: lean_obj::Obj,
         a1: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00Lean_Lsp_instToJsonClientInfo_toJson_spec__1";

@@ -3,7 +3,7 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016 FR69).
 
 #[lean_obj::lean_struct("Lake.Check.Config")]
-#[derive(LeanToJson, LeanFromJson)]
+#[derive(LeanToJson, LeanFromJson, LeanRepr)]
 pub struct Config {
     #[lean("challenge_module")]
     challenge_module: lean_obj::LString,

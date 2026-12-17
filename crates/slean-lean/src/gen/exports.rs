@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2c66a8d413e24d84
+//! ports.txt fingerprint: 969984b09638ec18
 
 lean_obj::export! {
     module lean = "Lean";
@@ -109001,21 +109001,9 @@ lean_obj::export! {
         fn l_Lean_Firefox_instFromJsonThread_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::Thread>;
     }
     global l_Lean_Firefox_instToJsonProfile = crate::derived::lean_firefox_inst_to_json_profile;
-    port "Lean.Firefox.instToJsonProfile.toJson" = crate::derived::lean_firefox_inst_to_json_profile_to_json {
-        fn l_Lean_Firefox_instToJsonProfile_toJson(x0: lean_types::lean::util::profiler::Profile) -> lean_types::lean::data::json::basic::Json;
-    }
     global l_Lean_Firefox_instToJsonProfileMeta = crate::derived::lean_firefox_inst_to_json_profile_meta;
-    port "Lean.Firefox.instToJsonProfileMeta.toJson" = crate::derived::lean_firefox_inst_to_json_profile_meta_to_json {
-        fn l_Lean_Firefox_instToJsonProfileMeta_toJson(x0: lean_types::lean::util::profiler::ProfileMeta) -> lean_types::lean::data::json::basic::Json;
-    }
     global l_Lean_Firefox_instToJsonSamplesTable = crate::derived::lean_firefox_inst_to_json_samples_table;
-    port "Lean.Firefox.instToJsonSamplesTable.toJson" = crate::derived::lean_firefox_inst_to_json_samples_table_to_json {
-        fn l_Lean_Firefox_instToJsonSamplesTable_toJson(x0: lean_types::lean::util::profiler::SamplesTable) -> lean_types::lean::data::json::basic::Json;
-    }
     global l_Lean_Firefox_instToJsonThread = crate::derived::lean_firefox_inst_to_json_thread;
-    port "Lean.Firefox.instToJsonThread.toJson" = crate::derived::lean_firefox_inst_to_json_thread_to_json {
-        fn l_Lean_Firefox_instToJsonThread_toJson(x0: lean_types::lean::util::profiler::Thread) -> lean_types::lean::data::json::basic::Json;
-    }
     port "Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Firefox.instFromJsonProfileMeta.fromJson.spec_1.spec_1" = crate::derived::lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_profile_meta_from_json_spec_1_spec_1 {
         fn l_Lean_Array_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Firefox_instFromJsonProfileMeta_fromJson_spec__1_spec__1(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -109041,37 +109029,6 @@ lean_obj::export! {
     port "Lean.Json.getObjValAs?._at_.Lean.Firefox.instFromJsonStackTable.fromJson.spec_0" = crate::derived::lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_stack_table_from_json_spec_0 {
         fn l_Lean_Json_getObjValAs_x3f___at___00Lean_Firefox_instFromJsonStackTable_fromJson_spec__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Json_getObjValAs_x3f___at___00Lean_Firefox_instFromJsonStackTable_fromJson_spec__0___boxed;
-    }
-    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Firefox.instToJsonCategory.toJson.spec_0.spec_0" = crate::derived::_private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_category_to_json_spec_0_spec_0 {
-        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonCategory_toJson_spec__0_spec__0(x0: usize, x1: usize, x2: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonCategory_toJson_spec__0_spec__0___boxed;
-    }
-    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Firefox.instToJsonProfile.toJson.spec_0.spec_0" = crate::derived::_private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_profile_to_json_spec_0_spec_0 {
-        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonProfile_toJson_spec__0_spec__0(x0: usize, x1: usize, x2: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonProfile_toJson_spec__0_spec__0___boxed;
-    }
-    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Firefox.instToJsonProfileMeta.toJson.spec_0.spec_0" = crate::derived::_private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_profile_meta_to_json_spec_0_spec_0 {
-        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonProfileMeta_toJson_spec__0_spec__0(x0: usize, x1: usize, x2: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonProfileMeta_toJson_spec__0_spec__0___boxed;
-    }
-    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Firefox.instToJsonProfileMeta.toJson.spec_1.spec_2" = crate::derived::_private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_profile_meta_to_json_spec_1_spec_2 {
-        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonProfileMeta_toJson_spec__1_spec__2(x0: usize, x1: usize, x2: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonProfileMeta_toJson_spec__1_spec__2___boxed;
-    }
-    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Firefox.instToJsonSamplesTable.toJson.spec_0.spec_0" = crate::derived::_private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_samples_table_to_json_spec_0_spec_0 {
-        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonSamplesTable_toJson_spec__0_spec__0(x0: usize, x1: usize, x2: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonSamplesTable_toJson_spec__0_spec__0___boxed;
-    }
-    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Firefox.instToJsonSamplesTable.toJson.spec_1.spec_2" = crate::derived::_private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_samples_table_to_json_spec_1_spec_2 {
-        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonSamplesTable_toJson_spec__1_spec__2(x0: usize, x1: usize, x2: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonSamplesTable_toJson_spec__1_spec__2___boxed;
-    }
-    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Firefox.instToJsonStackTable.toJson.spec_0.spec_0" = crate::derived::_private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_stack_table_to_json_spec_0_spec_0 {
-        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonStackTable_toJson_spec__0_spec__0(x0: usize, x1: usize, x2: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Firefox_instToJsonStackTable_toJson_spec__0_spec__0___boxed;
-    }
-    port "_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_.Lean.Firefox.instToJsonCategory.toJson.spec_1" = crate::derived::_private_init_data_list_impl_0_list_flat_map_tr_go_at_lean_firefox_inst_to_json_category_to_json_spec_1 {
-        fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00Lean_Firefox_instToJsonCategory_toJson_spec__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Firefox.instFromJsonCategory.fromJson.spec_2.spec_2.spec_3" = crate::derived::_private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_category_from_json_spec_2_spec_2_spec_3 {
         fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Firefox_instFromJsonCategory_fromJson_spec__2_spec__2_spec__3(x0: usize, x1: usize, x2: lean_obj::Obj) -> lean_obj::Obj;
@@ -109146,6 +109103,12 @@ lean_obj::export! {
     port "Lean.Firefox.instFromJsonFuncTable.fromJson" = ::lean_types::lean::util::profiler::lean_firefox_inst_from_json_func_table_from_json::<crate::data::derive_rt::Rt> {
         fn l_Lean_Firefox_instFromJsonFuncTable_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::FuncTable>;
     }
+    port "Lean.Firefox.instToJsonProfile.toJson" = ::lean_types::lean::util::profiler::lean_firefox_inst_to_json_profile_to_json::<crate::data::derive_rt::Rt> {
+        fn l_Lean_Firefox_instToJsonProfile_toJson(x0: lean_types::lean::util::profiler::Profile) -> lean_types::lean::data::json::basic::Json;
+    }
+    port "Lean.Firefox.instToJsonProfileMeta.toJson" = ::lean_types::lean::util::profiler::lean_firefox_inst_to_json_profile_meta_to_json::<crate::data::derive_rt::Rt> {
+        fn l_Lean_Firefox_instToJsonProfileMeta_toJson(x0: lean_types::lean::util::profiler::ProfileMeta) -> lean_types::lean::data::json::basic::Json;
+    }
     port "Lean.Firefox.instToJsonRawMarkerTable.toJson" = ::lean_types::lean::util::profiler::lean_firefox_inst_to_json_raw_marker_table_to_json::<crate::data::derive_rt::Rt> {
         fn l_Lean_Firefox_instToJsonRawMarkerTable_toJson(x0: lean_types::lean::util::profiler::RawMarkerTable) -> lean_types::lean::data::json::basic::Json;
     }
@@ -109165,11 +109128,17 @@ lean_obj::export! {
     port "Lean.Firefox.instFromJsonSampleUnits.fromJson" = ::lean_types::lean::util::profiler::lean_firefox_inst_from_json_sample_units_from_json::<crate::data::derive_rt::Rt> {
         fn l_Lean_Firefox_instFromJsonSampleUnits_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::SampleUnits>;
     }
+    port "Lean.Firefox.instToJsonSamplesTable.toJson" = ::lean_types::lean::util::profiler::lean_firefox_inst_to_json_samples_table_to_json::<crate::data::derive_rt::Rt> {
+        fn l_Lean_Firefox_instToJsonSamplesTable_toJson(x0: lean_types::lean::util::profiler::SamplesTable) -> lean_types::lean::data::json::basic::Json;
+    }
     port "Lean.Firefox.instToJsonStackTable.toJson" = ::lean_types::lean::util::profiler::lean_firefox_inst_to_json_stack_table_to_json::<crate::data::derive_rt::Rt> {
         fn l_Lean_Firefox_instToJsonStackTable_toJson(x0: lean_types::lean::util::profiler::StackTable) -> lean_types::lean::data::json::basic::Json;
     }
     port "Lean.Firefox.instFromJsonStackTable.fromJson" = ::lean_types::lean::util::profiler::lean_firefox_inst_from_json_stack_table_from_json::<crate::data::derive_rt::Rt> {
         fn l_Lean_Firefox_instFromJsonStackTable_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::StackTable>;
+    }
+    port "Lean.Firefox.instToJsonThread.toJson" = ::lean_types::lean::util::profiler::lean_firefox_inst_to_json_thread_to_json::<crate::data::derive_rt::Rt> {
+        fn l_Lean_Firefox_instToJsonThread_toJson(x0: lean_types::lean::util::profiler::Thread) -> lean_types::lean::data::json::basic::Json;
     }
     global l_Lean_Firefox_categories = crate::data::util::profiler::lean_consts::c_l_lean_firefox_categories;
 }
