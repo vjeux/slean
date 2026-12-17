@@ -105,9 +105,9 @@ fn mentions<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, x: ExprId) -> bool {
 fn mvars_of<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Vec<ExprId> {
     let mut out = Vec::new();
     let mut stack = vec![e];
-    let mut seen: FxHashSet<ExprId> = FxHashSet::default();
+    let mut seen = crate::LazySeen::new();
     while let Some(y) = stack.pop() {
-        if !chk.st.expr(y).has_expr_mvar() || !seen.insert(y) {
+        if !chk.st.expr(y).has_expr_mvar() || !seen.first(y) {
             continue;
         }
         match chk.st.expr_view(y) {
@@ -213,9 +213,9 @@ fn check_assignment_quick<C: ArenaCtx>(
 ) -> bool {
     let except = lctx_codes(chk, xs);
     let mut stack = vec![v];
-    let mut seen: FxHashSet<ExprId> = FxHashSet::default();
+    let mut seen = crate::LazySeen::new();
     while let Some(y) = stack.pop() {
-        if (!chk.st.expr(y).has_expr_mvar() && !chk.st.expr(y).has_fvar()) || !seen.insert(y) {
+        if (!chk.st.expr(y).has_expr_mvar() && !chk.st.expr(y).has_fvar()) || !seen.first(y) {
             continue;
         }
         match chk.st.expr_view(y) {

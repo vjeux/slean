@@ -318,6 +318,35 @@ pub fn is_stuck(e: &KernelError) -> bool {
     e.failure == Failure::Decline && e.msg == STUCK
 }
 
+/// A traversal's record of the terms it visited, made only after its first visits: most
+/// traversals are small, and a node visited twice before the record exists is visited again,
+/// which a check that only reads the term may afford.
+pub(crate) struct LazySeen<K> {
+    visits: u32,
+    seen: Option<FxHashSet<K>>,
+}
+
+impl<K: std::hash::Hash + Eq> LazySeen<K> {
+    /// Visits made before the record exists.
+    const UNRECORDED: u32 = 64;
+
+    pub(crate) fn new() -> Self {
+        LazySeen {
+            visits: 0,
+            seen: None,
+        }
+    }
+
+    /// Whether `k` is to be visited: always during the first visits, then once.
+    pub(crate) fn first(&mut self, k: K) -> bool {
+        self.visits += 1;
+        if self.visits <= Self::UNRECORDED {
+            return true;
+        }
+        self.seen.get_or_insert_with(FxHashSet::default).insert(k)
+    }
+}
+
 /// An unassigned expression metavariable of a question.
 #[derive(Clone, Debug)]
 pub struct MVarDecl {
@@ -397,6 +426,11 @@ pub struct MCtx {
     /// opened since ([`MCtx::current_lctx`]), a new metavariable's at the current position.
     pub base_lctx: std::rc::Rc<[u32]>,
     pub(crate) open_locals: Vec<u32>,
+    /// [`MCtx::current_lctx`] for the binders open when it was made.
+    current: std::cell::RefCell<Option<(Vec<u32>, std::rc::Rc<[u32]>)>>,
+    /// The scope sets of the engine's metavariables' local contexts, by list (the same list
+    /// object, the same set).
+    scopes: Vec<(std::rc::Rc<[u32]>, std::rc::Rc<FxHashSet<u32>>)>,
     instance_typed: FxHashSet<ExprId>,
 }
 
@@ -521,11 +555,37 @@ impl MCtx {
         if self.open_locals.is_empty() {
             return self.base_lctx.clone();
         }
-        self.base_lctx
+        let mut current = self.current.borrow_mut();
+        if let Some((open, l)) = &*current
+            && *open == self.open_locals
+        {
+            return l.clone();
+        }
+        let l: std::rc::Rc<[u32]> = self
+            .base_lctx
             .iter()
             .chain(&self.open_locals)
             .copied()
-            .collect()
+            .collect();
+        *current = Some((self.open_locals.clone(), l.clone()));
+        l
+    }
+
+    /// The scope set of the local context `lctx` (made once per list object).
+    fn scope_of(&mut self, lctx: &std::rc::Rc<[u32]>) -> std::rc::Rc<FxHashSet<u32>> {
+        if let Some((_, s)) = self
+            .scopes
+            .iter()
+            .find(|(l, _)| std::rc::Rc::ptr_eq(l, lctx))
+        {
+            return s.clone();
+        }
+        let s = std::rc::Rc::new(lctx.iter().copied().collect::<FxHashSet<u32>>());
+        if self.scopes.len() >= 8 {
+            self.scopes.remove(0);
+        }
+        self.scopes.push((lctx.clone(), s.clone()));
+        s
     }
 
     /// `MVarId.isReadOnly`: its depth is not the context's.
@@ -663,7 +723,7 @@ impl MCtx {
         self.mvar_counter += 1;
         self.created.push(self.mvars.len() as u32);
         self.by_term.insert(term, self.mvars.len());
-        let scope = std::rc::Rc::new(lctx.iter().copied().collect());
+        let scope = self.scope_of(&lctx);
         self.mvars.push(MVarDecl {
             term,
             ty,

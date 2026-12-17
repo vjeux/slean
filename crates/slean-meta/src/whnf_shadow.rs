@@ -2563,14 +2563,20 @@ fn switch_caches(chk: &mut slean_kernel::Checker<'_, MetaCtx>, from: u32, to: u3
     if from == to {
         return;
     }
-    // A few sets at most: a list.
-    let sets = &mut chk.ctx.cache_sets;
-    let mut caches = match sets.iter().position(|(k, _)| *k == to) {
-        Some(i) => sets.swap_remove(i).1,
-        None => Default::default(),
-    };
-    chk.swap_caches(&mut caches);
-    chk.ctx.cache_sets.push((from, caches));
+    // A few sets at most: a list, the sets exchanged in place.
+    let mut sets = std::mem::take(&mut chk.ctx.cache_sets);
+    match sets.iter().position(|(k, _)| *k == to) {
+        Some(i) => {
+            chk.swap_caches(&mut sets[i].1);
+            sets[i].0 = from;
+        }
+        None => {
+            let mut caches = slean_kernel::Caches::default();
+            chk.swap_caches(&mut caches);
+            sets.push((from, caches));
+        }
+    }
+    chk.ctx.cache_sets = sets;
 }
 
 /// What the checker and the context loaded in one question that the next one may keep while the

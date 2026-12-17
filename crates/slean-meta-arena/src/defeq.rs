@@ -321,9 +321,45 @@ fn eta_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
     eta_expanded(chk, t).is_some_and(|t| eqv(chk, t, s))
 }
 
-/// Lean's `==` on terms: structural, binder names and infos aside (`Expr.eqv`).
+/// Lean's `==` on terms: structural, binder names and infos aside (`Expr.eqv`). Like C++
+/// `expr_eq_fn`, pairs are recorded only once the comparison is past its first steps (most
+/// comparisons stop at once).
 fn eqv<C: ArenaCtx>(chk: &Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
-    t == s || slean_kernel::expr_eqv(&chk.st, t, s)
+    fn go<C: ArenaCtx>(
+        chk: &Checker<'_, C>,
+        a: ExprId,
+        b: ExprId,
+        seen: &mut crate::LazySeen<(ExprId, ExprId)>,
+    ) -> bool {
+        if a == b {
+            return true;
+        }
+        let (na, nb) = (chk.st.expr(a), chk.st.expr(b));
+        if na.kind() != nb.kind() || na.loose_bvar_range() != nb.loose_bvar_range() {
+            return false;
+        }
+        if !seen.first((a, b)) {
+            return true;
+        }
+        match (na.view(), nb.view()) {
+            (ExprView::App(f1, a1), ExprView::App(f2, a2)) => {
+                go(chk, f1, f2, seen) && go(chk, a1, a2, seen)
+            }
+            (ExprView::Lam(_, t1, b1, _), ExprView::Lam(_, t2, b2, _))
+            | (ExprView::Pi(_, t1, b1, _), ExprView::Pi(_, t2, b2, _)) => {
+                go(chk, t1, t2, seen) && go(chk, b1, b2, seen)
+            }
+            (ExprView::Let(_, t1, v1, b1, n1), ExprView::Let(_, t2, v2, b2, n2)) => {
+                n1 == n2 && go(chk, t1, t2, seen) && go(chk, v1, v2, seen) && go(chk, b1, b2, seen)
+            }
+            (ExprView::MData(_, x1), ExprView::MData(_, x2)) => go(chk, x1, x2, seen),
+            (ExprView::Proj(s1, i1, x1), ExprView::Proj(s2, i2, x2)) => {
+                s1 == s2 && i1 == i2 && go(chk, x1, x2, seen)
+            }
+            (va, vb) => va == vb,
+        }
+    }
+    t == s || go(chk, t, s, &mut crate::LazySeen::new())
 }
 
 /// `isDefEqQuick t s`
@@ -373,8 +409,7 @@ fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     if eta_eq(chk, t, s) || eta_eq(chk, s, t) {
         return Ok(LB::True);
     }
-    let (tf, ta) = spine(chk, t);
-    let (sf, sa) = spine(chk, s);
+    let (tf, sf) = (chk.st.app_head(t), chk.st.app_head(s));
     let (tmv, smv) = (is_mvar(chk, tf), is_mvar(chk, sf));
     if !tmv && !smv {
         return Ok(LB::Undef);
@@ -394,6 +429,7 @@ fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
         }
     }
     if tmv && smv && tf == sf {
+        let ((_, ta), (_, sa)) = (spine(chk, t), spine(chk, s));
         return Ok(LB::of(is_def_eq_mvar_self(chk, tf, &ta, &sa)?));
     }
     let assignable = |chk: &Checker<'_, C>, f: ExprId, mv: bool| mv && crate::is_assignable(chk, f);
