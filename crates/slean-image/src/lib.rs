@@ -1852,12 +1852,18 @@ pub unsafe extern "C" fn slean_import_image_load(
                 let delta = bases::delta(&m, base.as_ref());
                 let b = base.as_ref().map_or("-", |b| b.key.as_str());
                 log_event_why("base", &fp, &format!("{b} {delta}"));
-                let follows = save_follows(
-                    &path,
-                    std::env::var_os("SLEAN_IMAGES").as_deref(),
-                    first_import(),
-                    &build_epoch().unwrap_or_default(),
-                );
+                // (`SLEAN_IMAGES=always` saves every miss, as its first sighting)
+                let saves = std::env::var_os("SLEAN_IMAGES").is_some_and(|v| v == "always")
+                    || delta_saves(base.as_ref().map(|_| delta));
+                *SMALL_DELTA.lock().unwrap_or_else(|e| e.into_inner()) =
+                    (!saves).then(|| fp.clone());
+                let follows = saves
+                    && save_follows(
+                        &path,
+                        std::env::var_os("SLEAN_IMAGES").as_deref(),
+                        first_import(),
+                        &build_epoch().unwrap_or_default(),
+                    );
                 SAVE_FOLLOWS.store(follows, std::sync::atomic::Ordering::Relaxed);
                 // spec 011 FR31: the base the import extends, unless its save writes an image
                 // (the cold import records what its initializers change, FR19)
@@ -2093,6 +2099,16 @@ pub unsafe extern "C" fn slean_import_image_save(
             // spec 011 FR9: a re-import in this process saves nothing.
             if !first_import() {
                 log_event("reimport", &fp);
+                return None;
+            }
+            // spec 011 FR29: an import within `SAVE_MIN_DELTA` modules of its best base extends it
+            if SMALL_DELTA
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_deref()
+                == Some(fp.as_str())
+            {
+                log_event("small-delta", &fp);
                 return None;
             }
             // the first miss of a key only leaves a marker (unless `SLEAN_IMAGES=always`)
@@ -3185,6 +3201,23 @@ mod region_identity_tests {
 /// ([`save_follows`]), which the recording of the initializers' state is for.
 static SAVE_FOLLOWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// spec 011 FR29: the most modules an import may have beyond its best saved base and still not be
+/// saved as an image of its own: it extends the base instead, each time (unless
+/// `SLEAN_IMAGES=always`). A small leaf edit of a project (`import Mathlib` and a few of its own
+/// modules) would otherwise save a copy of the base under the 2 GiB budget, which holds one
+/// `import Mathlib` image.
+pub const SAVE_MIN_DELTA: u32 = 200;
+
+/// spec 011 FR29: whether a miss whose best base leaves `delta` modules to add (`None`: no base)
+/// may be saved as an image of its own.
+pub fn delta_saves(delta: Option<u32>) -> bool {
+    delta.is_none_or(|d| d > SAVE_MIN_DELTA)
+}
+
+/// spec 011 FR29: the key of the last miss when its best base was within [`SAVE_MIN_DELTA`] of it:
+/// its save writes nothing.
+static SMALL_DELTA: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
 /// spec 011 FR31: the key of the last miss and the best base it found, when no save follows it: the
 /// image the import extends.
 static EXTEND_BASE: std::sync::Mutex<Option<(String, bases::BaseMatch)>> =
@@ -3417,6 +3450,22 @@ pub extern "C" fn slean_import_image_init_restore() -> u8 {
         }
     }
     u8::from(r.is_ok())
+}
+
+#[cfg(test)]
+mod delta_saves_tests {
+    use super::*;
+
+    /// spec 011 FR29: an import more than `SAVE_MIN_DELTA` modules beyond its best base, or with no
+    /// base, may be saved; one within it extends the base instead.
+    #[test]
+    fn small_deltas_extend_their_base_instead_of_saving() {
+        assert!(delta_saves(None));
+        assert!(delta_saves(Some(SAVE_MIN_DELTA + 1)));
+        assert!(!delta_saves(Some(SAVE_MIN_DELTA)));
+        assert!(!delta_saves(Some(43)));
+        assert!(!delta_saves(Some(0)));
+    }
 }
 
 #[cfg(test)]

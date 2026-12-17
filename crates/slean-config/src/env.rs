@@ -147,7 +147,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "image",
-        "Each import-image lookup and save: hit, miss, reject (with its reason), marker, save, save-failed.",
+        "Each import-image lookup and save: hit, miss, reject (with its reason), marker, save, save-failed, and small-delta for a miss within 200 modules of its best base, which saves no image of its own (spec 011 FR29).",
     ),
     e(
         "image-stats",

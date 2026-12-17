@@ -1110,7 +1110,15 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
         if fast != cold {
             return Err(format!("extended without the walk:\n{fast}\ncold:\n{cold}"));
         }
-        Ok("the base image extended by 43 modules, with and without the walk, the environment a cold import makes".into())
+        // spec 011 FR29: its key's recurrence saves no image of its own (43 modules beyond the
+        // base, within `SAVE_MIN_DELTA`): it extends the base again
+        let again = lean_with("Extended.lean", &images)?;
+        let lines = std::fs::read_to_string(&log).unwrap_or_default();
+        let saves = lines.lines().filter(|l| l.starts_with("save ")).count();
+        if !lines.lines().any(|l| l.starts_with("small-delta ")) || saves != 1 || again != cold {
+            return Err(format!("saved within 200 modules of its base:\n{lines}"));
+        }
+        Ok("the base image extended by 43 modules, with and without the walk, the environment a cold import makes, and no image of its own saved".into())
     });
     // spec 011 FR31: a base image another import saved with the same modules but other import
     // flags is not extended: the import imports what its flags make visible
