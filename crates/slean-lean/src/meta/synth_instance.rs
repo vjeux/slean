@@ -49,7 +49,7 @@ crate::static_name! {
 
 /// `SynthInstance.getMaxHeartbeats opts`.
 pub fn get_max_heartbeats(opts: &Options) -> Nat {
-    lean::get_max_heartbeats(opts)
+    get_max_heartbeats_ported(opts)
 }
 
 /// `SynthInstance.getMaxHeartbeats opts`: `synthInstance.maxHeartbeats.get opts * 1000`, the

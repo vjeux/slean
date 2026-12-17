@@ -81,7 +81,10 @@ fn panic_at<T: lean_obj::Value>(
         Nat::from_u64(2),
         &lean_obj::LString::new(msg),
     );
-    lean_calls::init::prelude::panic(inst, msg)
+    ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
+        ::lean_obj::retype_ref(inst),
+        msg,
+    ))
 }
 
 /// `Positions.groupAndSort f xs ys`: for each `y` of `ys`, the indices of the `xs` whose `f` is
@@ -154,9 +157,14 @@ pub fn positions_map_m_with(
     use lean_obj::closure::Closure;
     use lean_types::init::prelude::InhabitedApi as _;
     let default = || {
-        lean_calls::init::prelude::inst_inhabited_of_monad::<LArray<lean_obj::Obj>, lean_obj::Obj>(
-            inst_monad.clone(),
-            lean_types::init::prelude::Inhabited::mk(LArray::new()),
+        ::lean_obj::retype::<_, lean_types::init::prelude::Inhabited<lean_obj::Obj>>(
+            slean_init::core_data::init::prelude::inst_inhabited_of_monad(
+                ::lean_obj::retype(inst_monad.clone()),
+                ::lean_obj::retype(lean_types::init::prelude::Inhabited::mk(LArray::<
+                    lean_obj::Obj,
+                >::new(
+                ))),
+            ),
         )
     };
     if positions.len() != ys.len() {

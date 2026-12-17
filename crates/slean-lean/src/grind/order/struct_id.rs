@@ -6,8 +6,6 @@
 
 use crate::grind::handles::{grind_ctx, sym};
 
-use lean_calls::lean::meta::sym::arith::classify::classify_order_q;
-
 use lean_obj::Nat;
 use lean_types::Option as LOption;
 use lean_types::lean::exception::Exception;

@@ -773,7 +773,6 @@ fn structural_recursion_v436(
     pre_defs: &[PreDefinition],
     term_measure_qs: &[lean_types::Option<TerminationMeasure>],
 ) -> Res<()> {
-    use lean_calls::lean::elab::pre_definition::basic as pb;
     let names: Vec<Name> = pre_defs.iter().map(|p| p.decl_name().clone()).collect();
     let names_list = names.iter().rev().fold(lean_types::List::nil(), |l, n| {
         lean_types::List::cons(n.clone(), l)

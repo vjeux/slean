@@ -20,7 +20,6 @@ pub mod util;
 use crate::core::rt::views::*;
 use crate::simp::runtime::*;
 use crate::simp::types::{R, mk_result};
-use lean_calls::lean as lc;
 use lean_obj::Nat;
 use lean_types::lean::meta::tactic::simp::types::{ContextApi as _, Step, StepApi as _};
 use lean_types::lean::meta::transform::{TransformStep, TransformStepApi as _};

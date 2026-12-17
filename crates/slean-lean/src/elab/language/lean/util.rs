@@ -614,17 +614,15 @@ fn find_cmd_data_at_pos_info_tree(
             crate::elab::proof_cache::force_deferred(t),
         ))
         .into_obj(),
-        None => {
-            lean_calls::init::util::panic_with_pos_with_decl::<LOption<Prod<Syntax, InfoTree>>>(
-                &lean_types::init::prelude::Inhabited::mk(LOption::none()),
-                &lean_obj::LString::new("Lean.Language.Lean.Util"),
-                &lean_obj::LString::new("Lean.Language.Lean.findCmdDataAtPos"),
-                Nat::small(199),
-                Nat::small(8),
-                &lean_obj::LString::new("assertion violation: s.infoTree?.isSome\n        "),
-            )
-            .into_obj()
-        }
+        None => slean_init::system::init::util::panic_with_pos_with_decl(
+            &lean_types::init::prelude::Inhabited::mk(LOption::<Obj>::none().into_obj()),
+            &lean_obj::LString::new("Lean.Language.Lean.Util"),
+            &lean_obj::LString::new("Lean.Language.Lean.findCmdDataAtPos"),
+            Nat::small(199),
+            Nat::small(8),
+            &lean_obj::LString::new("assertion violation: s.infoTree?.isSome\n        "),
+        )
+        .into_obj(),
     }
 }
 

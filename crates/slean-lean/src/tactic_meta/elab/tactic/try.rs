@@ -662,7 +662,6 @@ fn merge_simp_q(tac1: &TSyntax, tac2: &TSyntax) -> Option<TSyntax> {
 
 /// `mergeGrind? tac1 tac2`.
 fn merge_grind_q(tac1: &TSyntax, tac2: &TSyntax) -> Option<TSyntax> {
-    use lean_calls::lean::elab::tactic::grind::main as g;
     let empty = LArray::new();
     if !tsyntax_beq(
         &crate::tactic_meta::grind_elab::main_::set_grind_params(tac1.clone(), &empty),
@@ -670,9 +669,15 @@ fn merge_grind_q(tac1: &TSyntax, tac2: &TSyntax) -> Option<TSyntax> {
     ) {
         return None;
     }
-    let ps1: Vec<Syntax> = g::get_grind_params(tac1).iter().cloned().collect();
-    let ps2: Vec<Syntax> = g::get_grind_params(tac2).iter().cloned().collect();
-    Some(g::set_grind_params(
+    let ps1: Vec<Syntax> = crate::tactic_meta::grind_elab::main_::get_grind_params(tac1)
+        .iter()
+        .cloned()
+        .collect();
+    let ps2: Vec<Syntax> = crate::tactic_meta::grind_elab::main_::get_grind_params(tac2)
+        .iter()
+        .cloned()
+        .collect();
+    Some(crate::tactic_meta::grind_elab::main_::set_grind_params(
         tac1.clone(),
         &LArray::from_vec(merge_params(&ps1, &ps2)),
     ))
@@ -900,9 +905,9 @@ fn mk_chain_result_go(
         }
         let inf = ref_info(meta(t).inner());
         // `SepArray.ofElems ""`: the separators are `mkNullNode`.
-        let sep = lean_calls::init::meta::defs::mk_sep_array(
+        let sep = slean_init::core_data::init::meta::defs::mk_sep_array(
             &LArray::from_vec(bullets),
-            lean_calls::init::prelude::mk_null_node(LArray::new()),
+            slean_init::core_data::init::prelude::mk_null_node(LArray::new()),
         );
         let mut elems = vec![raw(tac1).clone(), null_node(&inf, vec![])];
         elems.extend(sep.iter().cloned());
@@ -1007,7 +1012,7 @@ fn eval_suggest_grind_trace(
             return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
         };
         let only = ctx.config().only();
-        let tacs = lean_calls::lean::elab::tactic::grind::main::eval_grind_trace_core(
+        let tacs = crate::tactic_meta::grind_elab::main_::eval_grind_trace_core(
             t,
             raw(tac).clone(),
             only,
@@ -1066,7 +1071,7 @@ fn eval_suggest_simp_trace(
             opt1(&syntax::arg(&rest, 2))?;
             let args_stx = syntax::arg(&rest, 3);
             if !syntax::is_none(&args_stx) {
-                if !lean_calls::init::prelude::matches_null(
+                if !slean_init::core_data::init::prelude::syntax_matches_null(
                     args_stx.clone(),
                     &lean_obj::Nat::small(1),
                 ) || !syntax::is_of_kind(&syntax::arg(&args_stx, 0), SIMP_ARGS.get())
@@ -1151,7 +1156,7 @@ fn eval_suggest_simp_all_trace(
         let args_stx = syntax::arg(&rest, 3);
         let args = if syntax::is_none(&args_stx) {
             None
-        } else if lean_calls::init::prelude::matches_null(
+        } else if slean_init::core_data::init::prelude::syntax_matches_null(
             args_stx.clone(),
             &lean_obj::Nat::small(1),
         ) {
@@ -1617,8 +1622,12 @@ fn eval_suggest_attempt_all_par(
         );
         return throw(t, msg);
     }
-    let results =
-        lean_calls::lean::elab::parallel::tactic_m_par::<TSyntax>(t, par_jobs(ctx, tacs))?;
+    let results: lean_types::List<
+        lean_types::init::prelude::Except<
+            lean_types::lean::exception::Exception,
+            lean_types::Prod<TSyntax, TacticSavedState>,
+        >,
+    > = ::lean_obj::retype(crate::elab::parallel::tactic_par(t, par_jobs(ctx, tacs))?);
     let mut acc: Vec<TSyntax> = Vec::new();
     let mut first_saved: Option<TacticSavedState> = None;
     for result in results.iter() {
@@ -1787,7 +1796,8 @@ fn eval_suggest_seq1_tac(
     ctx: &TryCtx,
     tac: &TSyntax,
 ) -> TacticResult<TSyntax> {
-    let sep_args = lean_calls::init::meta::defs::get_sep_args(&syntax::arg(raw(tac), 0));
+    let sep_args =
+        slean_init::core_data::init::meta::defs::syntax_get_sep_args(&syntax::arg(raw(tac), 0));
     let tacs: Vec<Syntax> = sep_args.iter().cloned().collect();
     eval_suggest_seq_core(t, ctx, &tacs)
 }
@@ -1945,7 +1955,9 @@ fn plain_ident(i: &lean_types::init::prelude::SourceInfo, s: &str) -> Syntax {
     let n = Name::str(Name::anonymous(), lean_obj::LString::new(s));
     Syntax::ident(
         i.clone(),
-        lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(s)),
+        slean_init::core_data::init::prelude::string_to_raw_substring_prime(
+            lean_obj::LString::new(s),
+        ),
         n,
         List::nil(),
     )
@@ -1982,7 +1994,9 @@ fn to_ident(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Syntax> {
     let n = crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals(
         m, decl_name, false,
     )?;
-    Ok(lean_calls::init::meta::defs::lean_mk_ident(n).raw().clone())
+    Ok(slean_init::core_data::init::meta::defs::mk_ident(n)
+        .raw()
+        .clone())
 }
 
 /// `mkFirstStx tacs`: `first | tacs*` (the tactic itself when there is one).
@@ -1998,19 +2012,19 @@ fn mk_first_stx(c: &mut CoreM<'_>, tacs: &[TSyntax]) -> CoreResult<TSyntax> {
 /// `setGrindParams tac params`: `tac` with `[params,*]`.
 fn set_grind_params(tac: &TSyntax, params: &[Syntax]) -> TSyntax {
     let none = lean_types::init::prelude::SourceInfo::none();
-    let sep = lean_calls::init::meta::defs::mk_sep_array(
+    let sep = slean_init::core_data::init::meta::defs::mk_sep_array(
         &LArray::from_vec(params.to_vec()),
         Syntax::atom(none.clone(), lean_obj::LString::new(",")),
     );
     let params_stx = vec![
         Syntax::atom(none.clone(), lean_obj::LString::new("[")),
-        lean_calls::init::prelude::mk_null_node(sep),
+        slean_init::core_data::init::prelude::mk_null_node(sep),
         Syntax::atom(none, lean_obj::LString::new("]")),
     ];
-    tsyntax(lean_calls::init::syntax::set_arg(
+    tsyntax(slean_init::core_data::init::syntax::syntax_set_arg(
         raw(tac).clone(),
         &lean_obj::Nat::small(3),
-        lean_calls::init::prelude::mk_null_node(LArray::from_vec(params_stx)),
+        slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(params_stx)),
     ))
 }
 

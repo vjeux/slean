@@ -3859,7 +3859,10 @@ pub fn expand_non_atomic_explicit_sources(
     if all_local {
         return Ok(LOption::none());
     }
-    if sources.iter().any(lean_calls::init::prelude::is_missing) {
+    if sources
+        .iter()
+        .any(slean_init::core_data::init::prelude::syntax_is_missing)
+    {
         return Err(crate::elab::exception::abort_term_exception());
     }
     let mut rest: Vec<Syntax> = sources.iter().cloned().collect();

@@ -199,9 +199,7 @@ pub(crate) static CORE_MONAD_ERROR: LeanLazy<MonadError<Obj>> = LeanLazy::new(||
         crate::lean_globals::lean::core_m::INST_MONAD_REF_CORE_M
             .get()
             .clone(),
-        lean_calls::lean::exception::inst_add_error_message_context_of_add_message_context_of_monad::<
-            Obj,
-        >(
+        crate::env::exception::inst_add_error_message_context(
             crate::lean_globals::lean::core_m::INST_ADD_MESSAGE_CONTEXT_CORE_M
                 .get()
                 .clone(),

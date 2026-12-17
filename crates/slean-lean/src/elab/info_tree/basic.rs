@@ -651,11 +651,11 @@ pub fn info_state_substitute_lazy(
         Obj::boxed(enabled as usize),
         assignment.into_obj(),
     );
-    Value::from_obj(lean_calls::init::task::task_map_list(
+    Value::from_obj(slean_init::core_data::init::task::task_map_list(
         f.into_obj(),
-        lean_types::List::from_vec(tasks),
-        lean_obj::Nat::from_u64(0),
-        false,
+        lean_types::List::from_vec(tasks).into_obj(),
+        lean_obj::Nat::from_u64(0).into_obj(),
+        0,
     ))
 }
 

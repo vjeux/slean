@@ -2,8 +2,8 @@
 //! 2.0): the universe level elaborator, in `LevelElabM := ReaderT Context (EStateM Exception
 //! State)`. Its entries take the context and state and return the `EStateM.Result`.
 
+use crate::data::vocab::level::{mk_level_imax_prime as mk_level_i_max_prime, mk_level_max_prime};
 use crate::elab::options::{get_bool_option, get_nat_option, name_of};
-use lean_calls::lean::level::{mk_level_i_max_prime, mk_level_max_prime};
 use lean_obj::{HashEq, LString, LeanLazy, Nat, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::prelude::{Name, Result as EResult, ResultApi, Syntax, TSyntaxApi};

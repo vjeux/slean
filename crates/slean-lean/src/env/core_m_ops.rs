@@ -5,7 +5,6 @@
 
 use crate::env::environment::instantiate_level_params_call;
 use crate::env::environment::{contains_on_branch, set_exporting};
-use lean_calls::init::prelude::has_macro_scopes;
 use lean_containers::name::quick_cmp;
 use lean_containers::{PersistentHashMapExt, TreeSetExt};
 use lean_obj::{LArray, Nat, Obj};

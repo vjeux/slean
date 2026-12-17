@@ -983,10 +983,17 @@ fn omega_cache(m: &mut OmegaM<'_>) -> Obj {
 
 /// `asLinearCombo e`: `asLinearComboImpl e` through the cache of visited expressions.
 pub fn as_linear_combo(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult> {
-    use lean_calls::lean_std::data::hash_map::basic as hm;
     type CacheMap = lean_types::lean_std::data::hash_map::basic::HashMap<Expr, Prod<Lc, Obj>>;
     let cache = CacheMap::from_obj(omega_cache(m));
-    if let Some(hit) = hm::get_q(expr_beq(), expr_hashable(), &cache, e.clone()).get() {
+    let hit: lean_types::Option<Prod<Lc, Obj>> = ::lean_obj::retype(
+        slean_init::core_data::lean_std::data::hash_map::basic::hash_map_get_q(
+            ::lean_obj::retype(expr_beq()),
+            ::lean_obj::retype(expr_hashable()),
+            ::lean_obj::retype_ref(&cache),
+            e.clone().into_obj(),
+        ),
+    );
+    if let Some(hit) = hit.get() {
         crate::core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
             crate::m!("Found in cache: ", e.clone())
         })?;
@@ -2227,10 +2234,12 @@ static META_PROBLEM_TRIVIAL: lean_obj::LeanLazy<
     lean_types::lean::elab::tactic::omega::frontend::MetaProblem,
 > = lean_obj::LeanLazy::new(|| {
     use lean_types::lean::elab::tactic::omega::frontend::{MetaProblem, MetaProblemApi};
-    let processed = lean_calls::lean_std::data::hash_set::basic::empty_with_capacity(
-        crate::lean_globals::lean::expr::EXPR_INST_B_EQ.get(),
-        crate::lean_globals::lean::expr::EXPR_INST_HASHABLE.get(),
-        &Nat::small(8),
+    let processed = ::lean_obj::retype(
+        slean_init::core_data::lean_std::data::hash_set::basic::hash_set_empty_with_capacity(
+            ::lean_obj::retype_ref(crate::lean_globals::lean::expr::EXPR_INST_B_EQ.get()),
+            ::lean_obj::retype_ref(crate::lean_globals::lean::expr::EXPR_INST_HASHABLE.get()),
+            &Nat::small(8),
+        ),
     );
     MetaProblem::mk(problem_default(), List::nil(), List::nil(), processed)
 });

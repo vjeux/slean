@@ -169,7 +169,7 @@ fn bin_args(
     let Some(a) = from_expr(m, ty, &app_fn_arg(e))? else {
         return Ok(None);
     };
-    let Some(b) = from_expr(m, ty, &lc::expr::app_arg_bang(e))? else {
+    let Some(b) = from_expr(m, ty, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(None);
     };
     Ok(Some((a, b)))
@@ -286,7 +286,7 @@ pub(super) fn reduce_of_nat(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<TransformS
     if !is_app_of_arity(e, ty.of_nat.get(), 1) {
         return Ok(dcontinue());
     }
-    let Some(v) = super::nat::from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some(v) = super::nat::from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
     Ok(TransformStep::done(ty.to_expr(ty.of_nat_val(&v))))
@@ -295,10 +295,12 @@ pub(super) fn reduce_to_nat(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<TransformS
     if !is_app_of_arity(e, ty.to_nat.get(), 1) {
         return Ok(dcontinue());
     }
-    let Some(v) = from_expr(m, ty, &lc::expr::app_arg_bang(e))? else {
+    let Some(v) = from_expr(m, ty, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
-    Ok(TransformStep::done(lc::expr::mk_nat_lit(Nat::from_u64(v))))
+    Ok(TransformStep::done(crate::data::vocab::expr::mk_nat_lit(
+        Nat::from_u64(v),
+    )))
 }
 
 /// The compiled entries: `T.reduce…` for each width, as the macro generates them.
@@ -1063,11 +1065,14 @@ pub mod exports {
         if n >= size {
             return Ok(scontinue());
         }
-        let e = lc::expr::mk_nat_lit(n);
+        let e = crate::data::vocab::expr::mk_nat_lit(n);
         // `mkLT` (`mkBinaryRel`: the instance synthesized), not `mkLt` (`mkAppM`, whose
         // metavariables draw names): the name generator must advance as Lean's does.
-        let lt =
-            crate::meta::app_builder::mk_lt_rel(m.meta_m(), e.clone(), lc::expr::mk_nat_lit(size))?;
+        let lt = crate::meta::app_builder::mk_lt_rel(
+            m.meta_m(),
+            e.clone(),
+            crate::data::vocab::expr::mk_nat_lit(size),
+        )?;
         let p = crate::meta::app_builder::mk_decide_proof(m.meta_m(), lt)?;
         let p = Expr::app(
             Expr::app(mk_const(N_USIZE_TO_NAT_OF_NAT_OF_LT_32.get()), e.clone()),

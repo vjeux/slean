@@ -474,10 +474,14 @@ pub mod exports {
     /// The members of a Lean `Std.HashSet Nat`, in no particular order.
     fn nat_set_members(s: &LeanHashSet<Nat>) -> Vec<usize> {
         let (beq, h) = nat_instances();
-        lean_calls::lean_std::data::hash_set::basic::to_list(&beq, &h, s.clone())
-            .iter()
-            .map(|n| n.to_small().unwrap_or(usize::MAX))
-            .collect()
+        slean_init::core_data::lean_std::data::hash_set::basic::hash_set_to_list(
+            ::lean_obj::retype_ref(&beq),
+            ::lean_obj::retype_ref(&h),
+            ::lean_obj::retype(s.clone()),
+        )
+        .iter()
+        .map(|n| Nat::cast_ref(n).to_small().unwrap_or(usize::MAX))
+        .collect()
     }
 
     /// `info.computeFixedUsed keepUnused` on Lean's structure (setting array entries from the

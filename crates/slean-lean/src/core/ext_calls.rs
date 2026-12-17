@@ -1,7 +1,5 @@
-//! lean-calls' `MapDeclarationExtension.find?` and `MapDeclarationExtension.contains`
-//! (Lean/EnvExtension.lean), called the version's way: from v4.37 the compiled functions borrow
-//! their `Inhabited` instance; up to v4.36 they take it owned (spec 036 FR4). Up to v4.35
-//! `contains` has no `asyncMode`, and its callers call lean-calls themselves.
+//! `MapDeclarationExtension.find?` and `MapDeclarationExtension.contains` (Lean/EnvExtension.lean)
+//! for any value type: the ports, whose `Inhabited` instance is unused.
 
 use lean_obj::Value;
 use lean_types::init::prelude::{Inhabited, Name};
@@ -17,8 +15,6 @@ pub fn find_q<T: Value>(
     mode: &AsyncMode,
     level: u8,
 ) -> lean_types::Option<T> {
-    use lean_calls::lean::env_extension::find_q;
-
     crate::env::env_extension::map_find(
         inst,
         ext,
@@ -37,7 +33,6 @@ pub fn contains<T: Value>(
     n: Name,
     mode: &AsyncMode,
 ) -> bool {
-    use lean_calls::lean::env_extension::contains;
-
-    contains(inst, ext, env, n, mode)
+    drop(inst);
+    crate::env::env_extension::map_contains_ref(::lean_obj::retype_ref(ext), &env, &n, mode)
 }

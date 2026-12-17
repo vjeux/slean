@@ -318,7 +318,6 @@ fn go_unfold(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
 /// simprocs), unfolding `declName` on the right, `cases` on a stuck left side or splitting the
 /// target, each new goal in turn; no progress is an error.
 fn go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
-    use lean_calls::lean::elab::pre_definition::eqns_utils as eu;
     use lean_types::lean::meta::tactic::util::TacticResultCNMView;
     let g = mvar_id.clone();
     with_trace_node(

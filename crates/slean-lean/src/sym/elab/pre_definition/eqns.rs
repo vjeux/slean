@@ -1350,7 +1350,6 @@ pub fn mk_eqn_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr>
 /// `match`es and `if`s of its left-hand side, `whnfR`, `simp` (without `dsimp`), `cases` on a
 /// stuck left-hand side or splitting the target, each new goal in turn.
 pub fn mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
-    use lean_calls::lean::elab::pre_definition::eqns_utils as eu;
     use lean_types::lean::message::MessageDataApi as _;
     use lean_types::lean::meta::tactic::util::TacticResultCNMView;
     let goal_msg = mvar_id.clone();

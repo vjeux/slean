@@ -35,7 +35,7 @@ fn bin_args(e: &Expr, decl: &Name, arity: usize) -> Option<(LString, LString)> {
         return None;
     }
     let a = from_expr(&app_fn_arg(e))?;
-    let b = from_expr(&lc::expr::app_arg_bang(e))?;
+    let b = from_expr(&crate::data::vocab::expr::app_arg_bang(e))?;
     Some((a, b))
 }
 
@@ -88,7 +88,7 @@ fn reduce_list_char(m: &mut SimpM<'_>, e: &Expr, mut s: String) -> R<TransformSt
             return Ok(dcontinue());
         };
         s.push(char::from_u32(c).unwrap_or('\0'));
-        e = lc::expr::app_arg_bang(&e);
+        e = crate::data::vocab::expr::app_arg_bang(&e);
     }
 }
 
@@ -122,7 +122,7 @@ pub mod exports {
         if !is_app_of_arity(e, N_OF_LIST.get(), 1) {
             return Ok(dcontinue());
         }
-        reduce_list_char(m, &lc::expr::app_arg_bang(e), String::new())
+        reduce_list_char(m, &crate::data::vocab::expr::app_arg_bang(e), String::new())
     }
     #[lean_obj::builtin_dsimproc(
         decl = "String.reduceToList",
@@ -135,7 +135,7 @@ pub mod exports {
         if !is_app_of_arity(e, N_TO_LIST.get(), 1) {
             return Ok(dcontinue());
         }
-        let Some(s) = from_expr(&lc::expr::app_arg_bang(e)) else {
+        let Some(s) = from_expr(&crate::data::vocab::expr::app_arg_bang(e)) else {
             return Ok(dcontinue());
         };
         Ok(TransformStep::done(char_list_to_expr(s.as_str())))
@@ -154,7 +154,8 @@ pub mod exports {
         let Some(s) = from_expr(&app_fn_arg(e)) else {
             return Ok(dcontinue());
         };
-        let Some(c) = super::super::char::from_expr(m, &lc::expr::app_arg_bang(e))? else {
+        let Some(c) = super::super::char::from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))?
+        else {
             return Ok(dcontinue());
         };
         let mut r = s.as_str().to_string();
@@ -172,7 +173,8 @@ pub mod exports {
         if !is_app_of_arity(e, N_SINGLETON.get(), 1) {
             return Ok(dcontinue());
         }
-        let Some(c) = super::super::char::from_expr(m, &lc::expr::app_arg_bang(e))? else {
+        let Some(c) = super::super::char::from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))?
+        else {
             return Ok(dcontinue());
         };
         Ok(TransformStep::done(string_to_expr(
@@ -255,7 +257,7 @@ pub mod exports {
         };
         let eq = a.as_bytes() == b.as_bytes();
         eval_eq_prop_step(m, &e, eq, |m| {
-            lc::meta::string_lit_proof::mk_string_lit_ne_proof(m.meta_m(), a, b)
+            crate::meta::string_lit_proof::exports::mk_string_lit_ne_proof(m.meta_m(), a, b)
         })
     }
     #[lean_obj::builtin_simproc(
@@ -271,7 +273,7 @@ pub mod exports {
         };
         let ne = a.as_bytes() != b.as_bytes();
         eval_ne_prop_step(m, &e, ne, |m| {
-            lc::meta::string_lit_proof::mk_string_lit_ne_proof(m.meta_m(), a, b)
+            crate::meta::string_lit_proof::exports::mk_string_lit_ne_proof(m.meta_m(), a, b)
         })
     }
     #[lean_obj::builtin_dsimproc(

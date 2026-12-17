@@ -7,7 +7,6 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::simp::runtime::*;
 use crate::simp::types::{self as st, R, mk_result, proof_of, result_of};
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::lean::data::s_map::SMap;
 

@@ -41,13 +41,25 @@ fn to_string_string() -> lean_types::init::data::to_string::basic::ToString<LStr
     Value::from_obj(Closure::from_fn(1, |mut a| a.remove(0)).into_obj())
 }
 fn println(s: LString) -> IoResult<Obj> {
-    lean_calls::init::system::io::println(to_string_string(), s)
+    slean_init::system::init::system::io::println(
+        ::lean_obj::retype(to_string_string()),
+        s.into_obj(),
+    )
+    .map(|()| Obj::boxed(0))
 }
 fn eprintln(s: LString) -> IoResult<Obj> {
-    lean_calls::init::system::io::eprintln(to_string_string(), s)
+    slean_init::system::init::system::io::eprintln(
+        ::lean_obj::retype(to_string_string()),
+        s.into_obj(),
+    )
+    .map(|()| Obj::boxed(0))
 }
 fn eprint(s: LString) -> IoResult<Obj> {
-    lean_calls::init::system::io::eprint(to_string_string(), s)
+    slean_init::system::init::system::io::eprint(
+        ::lean_obj::retype(to_string_string()),
+        s.into_obj(),
+    )
+    .map(|()| Obj::boxed(0))
 }
 
 // ----- the shell's defaults -----
@@ -970,7 +982,10 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
                         .map_err(|e| e.into_obj()),
                 )
             });
-            lean_calls::lean::util::profile::profileit_io_unsafe::<IoError, Obj>(
+            crate::data::util::profile::profileit_io_unsafe_as::<
+                lean_types::init::system::io_error::Error,
+                Obj,
+            >(
                 &LString::new("LLVM code generation"),
                 opts.lean_opts(),
                 act.into_obj(),

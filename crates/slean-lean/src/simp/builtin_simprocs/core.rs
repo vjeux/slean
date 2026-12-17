@@ -142,7 +142,7 @@ pub mod exports {
         if is_true(r.expr()) {
             let pr = proof_of(m, &r)?;
             let h = Expr::app(Expr::app(mk_const(N_OF_EQ_TRUE.get()), c), pr.clone());
-            let e_new = lc::expr::head_beta(Expr::app(args[3].clone(), h));
+            let e_new = crate::data::vocab::expr2::head_beta(Expr::app(args[3].clone(), h));
             let pr_new = Expr::app(
                 mk_app5(Expr::r#const(N_DITE_EQ_LEFT.get().clone(), us), &args),
                 pr,
@@ -152,7 +152,7 @@ pub mod exports {
         if is_false(r.expr()) {
             let pr = proof_of(m, &r)?;
             let h = Expr::app(Expr::app(mk_const(N_OF_EQ_FALSE.get()), c), pr.clone());
-            let e_new = lc::expr::head_beta(Expr::app(args[4].clone(), h));
+            let e_new = crate::data::vocab::expr2::head_beta(Expr::app(args[4].clone(), h));
             let pr_new = Expr::app(
                 mk_app5(Expr::r#const(N_DITE_EQ_RIGHT.get().clone(), us), &args),
                 pr,
@@ -216,12 +216,18 @@ pub mod exports {
                 Ok(match decided(m, &i)? {
                     Some(true) => {
                         let h = crate::meta::app_builder::mk_expected_prop_hint(hint_proof, c);
-                        TransformStep::visit(lc::expr::head_beta(Expr::app(args[3].clone(), h)))
+                        TransformStep::visit(crate::data::vocab::expr2::head_beta(Expr::app(
+                            args[3].clone(),
+                            h,
+                        )))
                     }
                     Some(false) => {
                         let not_c = Expr::app(mk_const(N_NOT.get()), c);
                         let h = crate::meta::app_builder::mk_expected_prop_hint(hint_proof, not_c);
-                        TransformStep::visit(lc::expr::head_beta(Expr::app(args[4].clone(), h)))
+                        TransformStep::visit(crate::data::vocab::expr2::head_beta(Expr::app(
+                            args[4].clone(),
+                            h,
+                        )))
                     }
                     None => dcontinue(),
                 })
@@ -261,7 +267,7 @@ pub mod exports {
                     lean_types::lean::expr::BinderInfo::Default,
                     e.clone(),
                     |mm, h| {
-                        let nc = lc::meta::app_builder::mk_no_confusion(
+                        let nc = crate::meta::app_builder::exports::mk_no_confusion(
                             mm,
                             mk_const(N_FALSE.get()),
                             h.clone(),

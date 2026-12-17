@@ -691,11 +691,12 @@ fn partial_fixpoint_body(
                         .map_err(|e| e.into_obj())
                     },
                 );
-                let hmono = lean_calls::lean::elab::synthetic_m_vars::with_synthesize_imp::<Expr>(
-                    m,
-                    k.into_obj(),
-                    lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::No as u8,
-                )?;
+                let hmono: Expr =
+                    ::lean_obj::retype(crate::elab::synthetic_m_vars::with_synthesize_imp(
+                        m,
+                        k.into_obj(),
+                        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::No,
+                    )?);
                 let hmono = m.inner_mut().instantiate_mvars(hmono);
                 let mvars =
                     crate::meta::collect_mvars::exports::get_mvars(m.inner_mut(), hmono.clone())?;
@@ -750,15 +751,16 @@ fn partial_fixpoint_body(
         Expr::sort(lean_types::lean::level::Level::zero()),
         Expr::sort(lean_types::lean::level::Level::zero()),
     ));
-    let packed = lean_calls::lean::meta::p_prod_n::gen_mk::<Prod<Expr, Expr>>(
-        m.inner_mut(),
-        &inst_prod,
-        mk_mono_pprod_pap().into_obj(),
-        LArray::from_vec(hmonos),
-    )?;
+    let packed: lean_types::Prod<Expr, Expr> =
+        ::lean_obj::retype(crate::meta::prod_n::exports::gen_mk(
+            m.inner_mut(),
+            ::lean_obj::retype_ref(&inst_prod),
+            mk_mono_pprod_pap().into_obj(),
+            ::lean_obj::retype(LArray::from_vec(hmonos)),
+        )?);
     let hmono = packed.snd().clone();
     let fix = mk_fix_of_mon_fun(m.inner_mut(), packed_type.clone(), packed_inst, hmono)?;
-    let packed_value = lean_calls::lean::elab::pre_definition::basic::erase_rec_app_syntax_expr(
+    let packed_value = crate::elab::pre_definition::basic::erase_rec_app_syntax_expr(
         m.inner_mut().inner_mut(),
         fix,
     )?;

@@ -569,7 +569,7 @@ pub fn get_fixed_param_perms(
             use lean_types::init::prelude::InhabitedApi;
             lean_types::externs::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::mk(
-                    lean_calls::lean::elab::pre_definition::basic::DEFAULT // lean-calls: the PreDefinition default is Elab's global (a panic's value only)
+                    crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT // lean-calls: the PreDefinition default is Elab's global (a panic's value only)
                         .get()
                         .clone(),
                 ),

@@ -7,7 +7,6 @@
 //! back up. The closures handed to the runtime are Rust closures over their Lean values (spec 003
 //! FR13). Module handed to meta-match by frontend (Dec 11).
 
-use lean_calls::init::system::cancel_token;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{Except, ExceptView};
@@ -100,7 +99,8 @@ pub fn core_as_task(m: &mut CoreM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
 /// as compiled `IO.CancelToken.set` does (`BaseIO` cannot fail).
 fn set_hook(tk: &CancelToken) -> Closure {
     Closure::from_fn_with(vec![tk.clone().into_obj()], 1, |caps, _| {
-        cancel_token::set(CancelToken::cast_ref(&caps[0]))
+        slean_init::system::init::system::cancel_token::set(CancelToken::cast_ref(&caps[0]));
+        Obj::boxed(0)
     })
 }
 

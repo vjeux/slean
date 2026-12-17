@@ -294,7 +294,7 @@ par_family!(
     TacticM,
     tactic_as_task,
     tactic_as_task_prime,
-    lean_calls::lean::elab::tactic::basic::save_state,
+    crate::tactic::elab::tactic::basic::exports::save_state,
     #[lean_obj::lean_export("Lean.Elab.Tactic.TacticM.parIterWithCancel", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     tactic_par_iter_with_cancel,
     #[lean_obj::lean_export("Lean.Elab.Tactic.TacticM.parIterGreedyWithCancel", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]

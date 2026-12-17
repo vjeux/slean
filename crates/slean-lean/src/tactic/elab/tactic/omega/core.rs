@@ -6,8 +6,6 @@
 use crate::m;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
-use lean_calls::lean_std::data::hash_map::basic as hm;
-use lean_calls::lean_std::data::hash_set::basic as hs;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, LeanStatic, Nat, Obj, Value};
 use lean_types::init::omega::constraint::{Constraint, ConstraintApi};
@@ -22,6 +20,8 @@ use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::monad::{MetaM, OmegaFamily, OmegaM};
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
+use slean_init::core_data::lean_std::data::hash_map::basic as hm;
+use slean_init::core_data::lean_std::data::hash_set::basic as hs;
 use slean_init::tactics::init::omega::{coeffs as coeffs_calls, constraint as cst};
 
 type Coeffs = List<Int>;
@@ -104,23 +104,43 @@ fn coeffs_eq(a: &Coeffs, b: &Coeffs) -> bool {
 }
 
 fn get_q(map: &HashMap<Coeffs, Fact>, c: &Coeffs) -> Option<Fact> {
-    hm::get_q(coeffs_beq(), coeffs_hashable(), map, c.clone())
-        .get()
-        .cloned()
+    hm::hash_map_get_q(
+        ::lean_obj::retype(coeffs_beq()),
+        ::lean_obj::retype(coeffs_hashable()),
+        ::lean_obj::retype_ref(map),
+        c.clone().into_obj(),
+    )
+    .get()
+    .cloned()
+    .map(Fact::from_obj)
 }
 
 pub(crate) fn constraints_entries(map: &HashMap<Coeffs, Fact>) -> Vec<(Coeffs, Fact)> {
-    hm::to_array(&coeffs_beq(), &coeffs_hashable(), map.clone())
-        .iter()
-        .map(|p| (p.fst().clone(), p.snd().clone()))
-        .collect()
+    hm::hash_map_to_array(
+        ::lean_obj::retype_ref(&coeffs_beq()),
+        ::lean_obj::retype_ref(&coeffs_hashable()),
+        ::lean_obj::retype(map.clone()),
+    )
+    .iter()
+    .map(|p| {
+        (
+            Coeffs::from_obj(p.fst().clone()),
+            Fact::from_obj(p.snd().clone()),
+        )
+    })
+    .collect()
 }
 
 fn equalities_entries(set: &HashSet<Coeffs>) -> Vec<Coeffs> {
-    hs::to_array(&coeffs_beq(), &coeffs_hashable(), set.clone())
-        .iter()
-        .cloned()
-        .collect()
+    hs::hash_set_to_array(
+        ::lean_obj::retype_ref(&coeffs_beq()),
+        ::lean_obj::retype_ref(&coeffs_hashable()),
+        ::lean_obj::retype(set.clone()),
+    )
+    .iter()
+    .cloned()
+    .map(Coeffs::from_obj)
+    .collect()
 }
 
 fn to_result(
@@ -180,7 +200,11 @@ pub fn fact_combo(a: &Int, f: &Fact, b: &Int, g: &Fact) -> Fact {
 
 /// `Problem.isEmpty p`.
 pub fn is_empty(p: &Problem) -> bool {
-    hm::is_empty(&coeffs_beq(), &coeffs_hashable(), p.constraints())
+    hm::hash_map_is_empty(
+        ::lean_obj::retype_ref(&coeffs_beq()),
+        ::lean_obj::retype_ref(&coeffs_hashable()),
+        ::lean_obj::retype_ref(p.constraints()),
+    )
 }
 
 /// `{ assumptions, eliminations }` with the other fields at their defaults.
@@ -586,15 +610,20 @@ pub fn insert_constraint(p: Problem, f: Fact) -> Problem {
         }
     };
     let exact = cst::is_exact(f.constraint());
-    let constraints = hm::insert(
-        coeffs_beq(),
-        coeffs_hashable(),
-        p.constraints().clone(),
-        x.clone(),
-        f,
-    );
+    let constraints = ::lean_obj::retype(hm::hash_map_insert(
+        ::lean_obj::retype(coeffs_beq()),
+        ::lean_obj::retype(coeffs_hashable()),
+        ::lean_obj::retype(p.constraints().clone()),
+        x.clone().into_obj(),
+        f.into_obj(),
+    ));
     let equalities = if exact {
-        hs::insert(coeffs_beq(), coeffs_hashable(), p.equalities().clone(), x)
+        ::lean_obj::retype(hs::hash_set_insert(
+            ::lean_obj::retype(coeffs_beq()),
+            ::lean_obj::retype(coeffs_hashable()),
+            ::lean_obj::retype(p.equalities().clone()),
+            x.into_obj(),
+        ))
     } else {
         p.equalities().clone()
     };
@@ -1515,7 +1544,12 @@ pub fn problem_to_string(p: &Problem) -> String {
     if !p.possible() {
         return "impossible".to_string();
     }
-    let entries = hm::to_list(&coeffs_beq(), &coeffs_hashable(), p.constraints().clone());
+    let entries: lean_types::List<lean_types::Prod<Coeffs, Fact>> =
+        ::lean_obj::retype(hm::hash_map_to_list(
+            ::lean_obj::retype_ref(&coeffs_beq()),
+            ::lean_obj::retype_ref(&coeffs_hashable()),
+            ::lean_obj::retype(p.constraints().clone()),
+        ));
     if entries.iter().next().is_none() {
         return "trivial".to_string();
     }

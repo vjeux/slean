@@ -207,7 +207,7 @@ pub fn sat_query(
     let mut cancelled = || {
         token
             .clone()
-            .is_some_and(lean_calls::init::system::cancel_token::is_set_export)
+            .is_some_and(slean_init::system::init::system::cancel_token::is_set_export)
     };
     let Some((outcome, proof)) = run(args, dimacs, budget_ms, &mut cancelled) else {
         return Ok(None);

@@ -684,10 +684,10 @@ pub fn lint_core(
             )?;
             let eio = Closure::from_obj(f).apply1(lean_obj::Obj::boxed(0));
             // `EIO.asTask`: the action's exception becomes the task's `Except.error` (`toBaseIO`).
-            let task = lean_calls::init::system::io::eio_as_task::<
-                Exception,
-                lean_types::Option<MessageData>,
-            >(eio.into_obj(), Nat::small(0));
+            let task = ::lean_obj::retype(slean_init::system::init::system::io::eio_as_task(
+                eio.into_obj(),
+                Nat::small(0),
+            ));
             ts.push((decl, task));
         }
         tasks.push((linter.clone(), ts));

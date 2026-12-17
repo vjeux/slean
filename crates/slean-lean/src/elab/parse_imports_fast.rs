@@ -9,7 +9,6 @@
 //! `keyword`) run their parts in Rust. The derived `ToJson` instances and the `Inhabited`
 //! defaults stay compiled.
 
-use lean_calls::init::meta::defs::{is_id_first as lean_is_id_first, is_letter_like};
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::Option as LOption;
@@ -19,6 +18,7 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::elab::parse_imports_fast::{PrintImportResult, PrintImportsResult, State};
 use lean_types::lean::setup::{Import, ModuleHeader};
 use lean_types::prelude::*;
+use slean_init::core_data::init::meta::defs::{is_id_first as lean_is_id_first, is_letter_like};
 use slean_rt_std::string as rstr;
 
 // ----- Positions (`String.Pos.Raw`) -----
@@ -465,7 +465,7 @@ fn is_id_end_escape(c: char) -> bool {
 
 /// `isIdFirst c`
 fn is_id_first(c: char) -> bool {
-    lean_is_id_first(c as u32)
+    lean_is_id_first(c)
 }
 
 /// `isIdCont input s`: a `.` followed by the start of another component.
@@ -511,8 +511,8 @@ pub fn is_id_rest_cold(c: char) -> bool {
         || c == '\''
         || c == '!'
         || c == '?'
-        || is_letter_like(c as u32)
-        || lean_calls::init::meta::defs::is_sub_script_alnum(c as u32)
+        || is_letter_like(c)
+        || slean_init::core_data::init::meta::defs::is_sub_script_alnum(c)
 }
 
 /// `isIdRestFast c`

@@ -134,10 +134,10 @@ pub fn run_package_checks(
         let f =
             crate::env::core_m_ops::wrap_async(m, thunk.into_obj(), lean_types::Option::none())?;
         let eio = Closure::from_obj(f).apply1(lean_obj::Obj::boxed(0));
-        let task = lean_calls::init::system::io::eio_as_task::<Exception, LArray<Entry>>(
+        let task = ::lean_obj::retype(slean_init::system::init::system::io::eio_as_task(
             eio.into_obj(),
             Nat::small(0),
-        );
+        ));
         tasks.push((check.decl_name().clone(), task));
     }
     let mut entries: Vec<Entry> = Vec::new();

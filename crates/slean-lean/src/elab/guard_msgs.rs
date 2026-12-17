@@ -660,8 +660,13 @@ pub fn guard_msgs_code_action(
         let t = children.get(k).expect("a child");
         if let InfoTreeView::Node { i: info, .. } = t.view() {
             if let InfoView::OfCustomInfo { i } = info.view() {
-                if let Some(res) = lean_calls::init::dynamic::get_q_impl(i.value(), &tn).get() {
-                    found = Some((i.stx().clone(), res.clone()));
+                if let Some(res) = slean_init::system::init::dynamic::get_q_impl(
+                    i.value(),
+                    ::lean_obj::retype_ref(&tn),
+                )
+                .get()
+                {
+                    found = Some((i.stx().clone(), ::lean_obj::retype(res.clone())));
                     break;
                 }
             }

@@ -1919,12 +1919,13 @@ fn derive_induction_body(
                         },
                     );
                     let inh = lean_types::init::prelude::Inhabited::mk(sort0());
-                    let packed_adm = lean_calls::lean::meta::p_prod_n::gen_mk::<Expr>(
-                        m,
-                        &inh,
-                        mk.into_obj(),
-                        LArray::from_vec(adms2),
-                    )?;
+                    let packed_adm: Expr =
+                        ::lean_obj::retype(crate::meta::prod_n::exports::gen_mk(
+                            m,
+                            ::lean_obj::retype_ref(&inh),
+                            mk.into_obj(),
+                            ::lean_obj::retype(LArray::from_vec(adms2)),
+                        )?);
                     let h_names: Vec<Name> =
                         number_names(&nat(n_infos), "h").iter().cloned().collect();
                     let approx_names: Vec<Name> = infos

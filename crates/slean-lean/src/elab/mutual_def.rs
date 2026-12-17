@@ -197,9 +197,16 @@ fn single_with_ident_binders(views: &LArray<DefView>, kind: DefKind) -> LOption<
     }
     let v = views.get(0).expect("one view");
     let args = slean_init::core_data::init::prelude::syntax_get_args(v.binders());
-    if v.kind() == kind && args.len() > 0 && args.iter().all(lean_calls::init::prelude::is_ident) {
+    if v.kind() == kind
+        && args.len() > 0
+        && args
+            .iter()
+            .all(slean_init::core_data::init::prelude::syntax_is_ident)
+    {
         LOption::some(List::from_vec(
-            args.iter().map(lean_calls::init::prelude::get_id).collect(),
+            args.iter()
+                .map(slean_init::core_data::init::prelude::syntax_get_id)
+                .collect(),
         ))
     } else {
         LOption::none()
@@ -3867,12 +3874,18 @@ fn fill_holes_run(
                         let (x, _scope_x) = crate::elab::scoped::scoped_monadic_fn::<
                             lean_types::monad::TacticFamily,
                         >(0, move |t, _| {
-                            lean_calls::lean::elab::tactic::basic::eval_tactic(t, stx.clone())
-                                .map_err(|e| e.into_obj())
+                            crate::tactic::elab::tactic::basic::exports::eval_tactic_export(
+                                t,
+                                stx.clone(),
+                            )
+                            .map(|()| lean_obj::Obj::boxed(0))
+                            .map_err(|e| e.into_obj())
                         });
-                        lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<
-                            lean_obj::Obj,
-                        >(t, wf2.r#ref().clone(), x.into_obj())?;
+                        crate::tactic::elab::tactic::basic::exports::with_tactic_info_context(
+                            t,
+                            wf2.r#ref().clone(),
+                            x.into_obj(),
+                        )?;
                         Ok(())
                     })()
                     .map(|_| lean_obj::Obj::boxed(0))

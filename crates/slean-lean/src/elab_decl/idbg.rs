@@ -568,7 +568,7 @@ pub fn elab_do_idbg(
                         .map_err(|e| e.into_obj())
                 },
             );
-        let r = lean_calls::lean::elab::r#do::basic::do_elab_to_syntax::<Expr>(
+        let r = crate::elab_decl::do_::basic::do_elab_to_syntax(
                 m,
                 crate::data::vocab::message::message_of_format(
                     <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
@@ -579,7 +579,7 @@ pub fn elab_do_idbg(
                 k.into_obj(),
                 &Syntax::missing(),
             )?;
-        Ok(r)
+        Ok(::lean_obj::retype(r))
     }
 }
 

@@ -47,9 +47,9 @@ crate::static_name! {
 /// `toExpr (i : Int)`.
 pub fn to_expr(i: &Int) -> Expr {
     if *i >= Int::from_i64(0) {
-        lc::to_expr::inst_to_expr_int_mk_nat(i.to_nat())
+        crate::data::vocab::to_expr::inst_to_expr_int_mk_nat(i.to_nat())
     } else {
-        let n = lc::to_expr::inst_to_expr_int_mk_nat(i.neg().to_nat());
+        let n = crate::data::vocab::to_expr::inst_to_expr_int_mk_nat(i.neg().to_nat());
         let int = Expr::r#const(N_INT.get().clone(), List::nil());
         let neg = Expr::r#const(
             N_NEG_NEG.get().clone(),
@@ -77,7 +77,7 @@ fn reduce_bin(
     let Some(a) = from_expr(m, &app_fn_arg(e))? else {
         return Ok(dcontinue());
     };
-    let Some(b) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some(b) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
     Ok(TransformStep::done(to_expr(&op(&a, &b))))
@@ -96,7 +96,7 @@ fn reduce_bin_int_nat_op(
     let Some(a) = from_expr(m, &app_fn_arg(e))? else {
         return Ok(dcontinue());
     };
-    let Some(b) = super::nat::from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some(b) = super::nat::from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
     Ok(TransformStep::done(to_expr(&op(&a, b))))
@@ -109,7 +109,7 @@ fn bin_args(m: &mut SimpM<'_>, e: &Expr, decl: &Name, arity: usize) -> R<Option<
     let Some(a) = from_expr(m, &app_fn_arg(e))? else {
         return Ok(None);
     };
-    let Some(b) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some(b) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(None);
     };
     Ok(Some((a, b)))
@@ -150,10 +150,12 @@ fn reduce_nat_core(
     if !is_app_of_arity(e, decl, 1) {
         return Ok(dcontinue());
     }
-    let Some(v) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some(v) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
-    Ok(TransformStep::done(lc::expr::mk_nat_lit(op(&v))))
+    Ok(TransformStep::done(crate::data::vocab::expr::mk_nat_lit(
+        op(&v),
+    )))
 }
 
 /// `Int.pow b n`: `Int.ofNat (m ^ n)` on `m ≥ 0`, else the signed power of `natAbs`.
@@ -383,7 +385,7 @@ pub mod exports {
             use lean_types::init::meta_types::SimpConfigApi as _;
             m.simp_ctx().config().warn_exponents()
         };
-        if !lc::util::safe_exponentiation::check_exponent(
+        if !crate::env::safe_exponentiation::check_exponent(
             m.meta_m().inner_mut(),
             b.clone(),
             warning,
@@ -578,7 +580,9 @@ pub mod exports {
         let Some(vb) = from_expr(m, &b)? else {
             return Ok(scontinue());
         };
-        let refl = lc::expr::EAGER_REFL_BOOL_TRUE.get().clone();
+        let refl = crate::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
+            .get()
+            .clone();
         let p3 = |c: &Name| {
             Expr::app(
                 Expr::app(Expr::app(mk_const(c), a.clone()), b.clone()),
@@ -613,7 +617,7 @@ fn reduce_unary(
     if !is_app_of_arity(e, decl, arity) {
         return Ok(dcontinue());
     }
-    let Some(n) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some(n) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
     Ok(TransformStep::done(to_expr(&op(&n))))

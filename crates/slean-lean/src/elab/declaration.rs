@@ -677,7 +677,7 @@ pub fn elab_mutual(
                     (|| -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
                 if crate::elab::log::is_mutual_inductive(m, stx2.get()) {
                     let elems = slean_init::core_data::init::prelude::syntax_get_args(&get_arg(stx2.get(), &Nat::from_u64(1)));
-                    lean_calls::lean::elab::mutual_inductive::elab_mutual_inductive(m, elems)
+                    crate::elab_decl::mutual_inductive::elab_mutual_inductive(m, elems).map(|()| lean_obj::Obj::boxed(0))
                 } else {
                     let msg = crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
                         "invalid mutual block: either all elements of the block must be inductive/structure declarations, or they must all be definitions/theorems/abbrevs",

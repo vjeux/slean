@@ -8,10 +8,9 @@
 //! Safe code over MetaM and lean-types views; entries from export!.
 
 use crate::grind::handles::Res;
-/// The compiled item this file calls, named: a module alias would make every identifier of the
-/// file a lean-calls candidate (spec 016 FR47).
+/// The `EMatchTheorem` item this file calls (its port).
 mod emt {
-    pub use lean_calls::lean::meta::tactic::grind::e_match_theorem::is_match_congr_eq_const;
+    pub use crate::grind::emt_misc::is_match_congr_eq_const;
 }
 use crate::core::rt::message::indent_expr;
 use crate::m;

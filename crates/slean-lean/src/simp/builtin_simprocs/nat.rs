@@ -23,10 +23,12 @@ fn reduce_unary(
     if !is_app_of_arity(e, decl, arity) {
         return Ok(dcontinue());
     }
-    let Some(n) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some(n) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
-    Ok(TransformStep::done(lc::expr::mk_nat_lit(op(&n))))
+    Ok(TransformStep::done(crate::data::vocab::expr::mk_nat_lit(
+        op(&n),
+    )))
 }
 
 fn bin_args(m: &mut SimpM<'_>, e: &Expr, decl: &Name, arity: usize) -> R<Option<(Nat, Nat)>> {
@@ -36,7 +38,7 @@ fn bin_args(m: &mut SimpM<'_>, e: &Expr, decl: &Name, arity: usize) -> R<Option<
     let Some(n) = from_expr(m, &app_fn_arg(e))? else {
         return Ok(None);
     };
-    let Some(k) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some(k) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(None);
     };
     Ok(Some((n, k)))
@@ -51,7 +53,7 @@ fn reduce_bin(
     op: impl Fn(&Nat, &Nat) -> Nat,
 ) -> R<TransformStep> {
     Ok(match bin_args(m, e, decl, arity)? {
-        Some((n, k)) => TransformStep::done(lc::expr::mk_nat_lit(op(&n, &k))),
+        Some((n, k)) => TransformStep::done(crate::data::vocab::expr::mk_nat_lit(op(&n, &k))),
         None => dcontinue(),
     })
 }
@@ -266,18 +268,22 @@ enum NatOffset {
 /// `NatOffset.asOffset e`.
 fn as_offset(m: &mut SimpM<'_>, e: &Expr) -> R<Option<(Expr, Nat)>> {
     if is_app_of_arity(e, N_HADD.get(), 6) {
-        let inst = lc::expr::app_arg_bang(&lc::expr::app_fn_bang(&lc::expr::app_fn_bang(e)));
+        let inst = crate::data::vocab::expr::app_arg_bang(&crate::data::vocab::expr::app_fn_bang(
+            &crate::data::vocab::expr::app_fn_bang(e),
+        ));
         if !crate::meta::offset::matches_instance(m.meta_m(), &inst, &mk_inst_hadd())? {
             return Ok(None);
         }
         let b = app_fn_arg(e);
-        let o = lc::expr::app_arg_bang(e);
+        let o = crate::data::vocab::expr::app_arg_bang(e);
         let Some(n) = from_expr(m, &o)? else {
             return Ok(None);
         };
         Ok(Some((b, n)))
     } else if is_app_of_arity(e, N_ADD.get(), 4) {
-        let inst = lc::expr::app_arg_bang(&lc::expr::app_fn_bang(&lc::expr::app_fn_bang(e)));
+        let inst = crate::data::vocab::expr::app_arg_bang(&crate::data::vocab::expr::app_fn_bang(
+            &crate::data::vocab::expr::app_fn_bang(e),
+        ));
         if !crate::meta::offset::matches_instance(
             m.meta_m(),
             &inst,
@@ -286,18 +292,21 @@ fn as_offset(m: &mut SimpM<'_>, e: &Expr) -> R<Option<(Expr, Nat)>> {
             return Ok(None);
         }
         let b = app_fn_arg(e);
-        let Some(n) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+        let Some(n) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
             return Ok(None);
         };
         Ok(Some((b, n)))
     } else if is_app_of_arity(e, N_NAT_ADD.get(), 2) {
         let b = app_fn_arg(e);
-        let Some(n) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+        let Some(n) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
             return Ok(None);
         };
         Ok(Some((b, n)))
     } else if is_app_of_arity(e, N_NAT_SUCC.get(), 1) {
-        Ok(Some((lc::expr::app_arg_bang(e), Nat::small(1))))
+        Ok(Some((
+            crate::data::vocab::expr::app_arg_bang(e),
+            Nat::small(1),
+        )))
     } else {
         Ok(None)
     }
@@ -305,13 +314,13 @@ fn as_offset(m: &mut SimpM<'_>, e: &Expr) -> R<Option<(Expr, Nat)>> {
 
 /// `NatOffset.fromExprAux e inc`.
 fn from_expr_aux(m: &mut SimpM<'_>, e: &Expr, inc: Nat) -> R<Option<(Expr, Nat)>> {
-    let mut e = lc::expr::consume_m_data(e);
+    let mut e = crate::data::vocab::expr::consume_mdata(e);
     let mut inc = inc;
     loop {
         match as_offset(m, &e)? {
             Some((b, o)) => {
                 inc = inc.add(&o);
-                e = lc::expr::consume_m_data(&b);
+                e = crate::data::vocab::expr::consume_mdata(&b);
             }
             None => return Ok(if !inc.is_zero() { Some((e, inc)) } else { None }),
         }
@@ -324,7 +333,7 @@ fn offset_from_expr(m: &mut SimpM<'_>, e: &Expr, inc: Nat) -> R<Option<NatOffset
         return Ok(Some(NatOffset::Const(n.add(&inc))));
     }
     Ok(from_expr_aux(m, e, inc)?
-        .map(|(b, o)| NatOffset::Offset(b, lc::expr::mk_nat_lit(o.clone()), o)))
+        .map(|(b, o)| NatOffset::Offset(b, crate::data::vocab::expr::mk_nat_lit(o.clone()), o)))
 }
 
 fn mk_add_nat(x: Expr, y: Expr) -> Expr {
@@ -412,12 +421,12 @@ fn mk_of_decide_eq_true(m: &mut SimpM<'_>, p: Expr) -> R<Expr> {
     let refl = crate::meta::app_builder::mk_eq_refl(m.meta_m(), mk_const(N_BOOL_TRUE.get()))?;
     Ok(app_n(
         mk_const(N_OF_DECIDE_EQ_TRUE.get()),
-        &[p, lc::expr::app_arg_bang(&d), refl],
+        &[p, crate::data::vocab::expr::app_arg_bang(&d), refl],
     ))
 }
 
 fn env_contains(m: &mut SimpM<'_>, n: &Name) -> bool {
-    lc::environment::contains(m.meta_m().env().clone(), n.clone(), false)
+    crate::env::environment::contains(m.meta_m().env().clone(), n.clone(), false)
 }
 
 /// `applySimprocConst expr nm args`.
@@ -450,7 +459,7 @@ fn apply_eq_lemma(
 }
 
 fn nat_lit(n: Nat) -> Expr {
-    lc::expr::mk_nat_lit(n)
+    crate::data::vocab::expr::mk_nat_lit(n)
 }
 
 /// `reduceNatEqExpr x y`.
@@ -541,7 +550,7 @@ fn reduce_lt_le(m: &mut SimpM<'_>, nm: &Name, arity: usize, is_lt: bool, e: &Exp
         return Ok(scontinue());
     }
     let x = app_fn_arg(e);
-    let y = lc::expr::app_arg_bang(e);
+    let y = crate::data::vocab::expr::app_arg_bang(e);
     let Some(xno) = offset_from_expr(m, &x, Nat::small(if is_lt { 1 } else { 0 }))? else {
         return Ok(scontinue());
     };
@@ -768,14 +777,16 @@ pub mod exports {
             use lean_types::init::meta_types::SimpConfigApi as _;
             m.simp_ctx().config().warn_exponents()
         };
-        if !lc::util::safe_exponentiation::check_exponent(
+        if !crate::env::safe_exponentiation::check_exponent(
             m.meta_m().inner_mut(),
             k.clone(),
             warning,
         )? {
             return Ok(dcontinue());
         }
-        Ok(TransformStep::done(lc::expr::mk_nat_lit(nat_pow(&n, &k))))
+        Ok(TransformStep::done(crate::data::vocab::expr::mk_nat_lit(
+            nat_pow(&n, &k),
+        )))
     }
 
     /// `Nat.reduceLog2`.
@@ -822,7 +833,7 @@ pub mod exports {
                 use lean_types::init::meta_types::SimpConfigApi as _;
                 m.simp_ctx().config().warn_exponents()
             };
-            if !lc::util::safe_exponentiation::check_exponent(
+            if !crate::env::safe_exponentiation::check_exponent(
                 m.meta_m().inner_mut(),
                 k.clone(),
                 warning,
@@ -830,9 +841,9 @@ pub mod exports {
                 return Ok(dcontinue());
             }
         }
-        Ok(TransformStep::done(lc::expr::mk_nat_lit(pow_mod(
-            &b, &k, &md,
-        ))))
+        Ok(TransformStep::done(crate::data::vocab::expr::mk_nat_lit(
+            pow_mod(&b, &k, &md),
+        )))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Nat.reduceAnd",
@@ -897,7 +908,7 @@ pub mod exports {
             return Ok(scontinue());
         }
         let x = app_fn_arg(&e);
-        let y = lc::expr::app_arg_bang(&e);
+        let y = crate::data::vocab::expr::app_arg_bang(&e);
         match reduce_nat_eq_expr(m, &x, &y)? {
             None => Ok(scontinue()),
             Some(EqResult::Decide(b)) => {
@@ -914,7 +925,7 @@ pub mod exports {
                 let refl = crate::meta::app_builder::mk_eq_refl(m.meta_m(), mk_const(bv))?;
                 let p = app_n(
                     mk_const(lemma),
-                    &[e.clone(), lc::expr::app_arg_bang(&d), refl],
+                    &[e.clone(), crate::data::vocab::expr::app_arg_bang(&d), refl],
                 );
                 Ok(Step::done(mk_result(mk_const(res), Some(p), true)))
             }
@@ -941,7 +952,7 @@ pub mod exports {
             return Ok(scontinue());
         }
         let x = app_fn_arg(e);
-        let y = lc::expr::app_arg_bang(e);
+        let y = crate::data::vocab::expr::app_arg_bang(e);
         match reduce_nat_eq_expr(m, &x, &y)? {
             None => Ok(scontinue()),
             Some(EqResult::Decide(b)) => Ok(Step::done(mk_result(to_expr_bool(b), None, true))),
@@ -975,7 +986,7 @@ pub mod exports {
             return Ok(scontinue());
         }
         let x = app_fn_arg(e);
-        let y = lc::expr::app_arg_bang(e);
+        let y = crate::data::vocab::expr::app_arg_bang(e);
         match reduce_nat_eq_expr(m, &x, &y)? {
             None => Ok(scontinue()),
             Some(EqResult::Decide(b)) => Ok(Step::done(mk_result(to_expr_bool(!b), None, true))),
@@ -1023,7 +1034,7 @@ pub mod exports {
         let Some(pno) = offset_from_expr(m, &p, Nat::small(0))? else {
             return Ok(scontinue());
         };
-        let q = lc::expr::app_arg_bang(e);
+        let q = crate::data::vocab::expr::app_arg_bang(e);
         let Some(qno) = offset_from_expr(m, &q, Nat::small(0))? else {
             return Ok(scontinue());
         };
@@ -1096,7 +1107,9 @@ pub mod exports {
         let Some(vb) = from_expr(m, &b)? else {
             return Ok(scontinue());
         };
-        let refl = lc::expr::EAGER_REFL_BOOL_TRUE.get().clone();
+        let refl = crate::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
+            .get()
+            .clone();
         if vb.modulo(&va).is_zero() {
             let p = app_n(mk_const(N_DVD_TRUE.get()), &[a, b, refl]);
             Ok(Step::done(mk_result(mk_const(N_TRUE.get()), Some(p), true)))

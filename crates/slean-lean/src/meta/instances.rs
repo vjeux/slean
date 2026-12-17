@@ -11,7 +11,6 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::lean::expr::BinderInfo;
@@ -428,7 +427,8 @@ pub fn add_instance(
         }
         let keys = mk_instance_key(m, &c)?;
         let status =
-            lc::reducibility_attrs::get_reducibility_status_core(m.env(), decl_name.clone());
+            crate::env::reducibility_attrs::get_reducibility_status_core(&m.env(), &decl_name)
+                as u8;
         if status == 1 {
             // `.semireducible`.
             if matches!(cinfo.view(), ConstantInfoView::DefnInfo { .. }) {

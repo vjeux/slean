@@ -1,5 +1,5 @@
-//! Compile-time Lean version adapters (`slean-core::rt::compat`) for `lean-calls` functions whose
-//! C-ABI arity changed across Lean `v4.33`–`v4.37` (spec 036 FR4).
+//! Compile-time Lean version adapters (`slean-core::rt::compat`) for ports whose signature changed
+//! across Lean `v4.33`–`v4.37` (spec 036 FR4): each calls the port, its values retyped.
 
 use lean_obj::{LString, Obj, Value};
 use lean_types::Option as LOption;
@@ -24,10 +24,9 @@ pub fn register_env_extension<T: Value>(
 ) -> Result<EnvExtension<T>, IoError> {
     let _ = (&name, track_gen, log_writes);
 
-    lean_calls::lean::environment::register_env_extension(
-        // lean-calls: spec 036 FR4 (multi-version compat)
+    ::lean_obj::retype_result(crate::env::environment::register_env_extension(
         mk_initial, replay_q, async_mode, name, track_gen, log_writes,
-    )
+    ))
 }
 
 /// `Lean.mkTagDeclarationExtension` (drops `log_writes` in <= v4.35; spec 036 FR4).
@@ -39,7 +38,9 @@ pub fn mk_tag_declaration_extension(
 ) -> Result<Obj, IoError> {
     let _ = log_writes;
 
-    lean_calls::lean::env_extension::mk_tag_declaration_extension(name, async_mode, log_writes) // lean-calls: spec 036 FR4 (multi-version compat)
+    ::lean_obj::retype_result(crate::env::env_extension::mk_tag_declaration_extension(
+        name, async_mode, log_writes,
+    ))
 }
 
 /// `Lean.mkMapDeclarationExtension` (drops `log_writes` in <= v4.35; spec 036 FR4).
@@ -52,13 +53,12 @@ pub fn mk_map_declaration_extension<T: Value>(
 ) -> Result<MapDeclarationExtension<T>, IoError> {
     let _ = log_writes;
 
-    lean_calls::lean::env_extension::mk_map_declaration_extension(
-        // lean-calls: spec 036 FR4 (multi-version compat)
+    ::lean_obj::retype_result(crate::env::env_extension::mk_map_declaration_extension(
         name,
         async_mode,
         log_writes,
         export_entries_fn,
-    )
+    ))
 }
 
 /// `Lean.registerTagAttribute` (drops `log_writes` in <= v4.35; spec 036 FR4).
@@ -99,15 +99,15 @@ pub fn env_ext_get_state_unsafe<T: Value>(
 ) -> T {
     let _ = gen_recorded;
 
-    lean_calls::lean::environment::get_state_unsafe(
+    ::lean_obj::retype(crate::env::environment::get_state_unsafe_export(
         // lean-calls: spec 036 FR4 (multi-version compat)
-        inst,
-        ext,
+        ::lean_obj::retype_ref(inst),
+        ::lean_obj::retype_ref(ext),
         env,
         async_mode,
         async_decl,
         gen_recorded,
-    )
+    ))
 }
 
 /// `Lean.PersistentEnvExtension.getState` (drops `gen_recorded` in <= v4.35; spec 036 FR4).
@@ -122,15 +122,15 @@ pub fn persistent_ext_get_state<A: Value, B: Value, S: Value>(
 ) -> S {
     let _ = gen_recorded;
 
-    lean_calls::lean::environment::get_state(
+    ::lean_obj::retype(crate::env::environment::persistent_get_state_export(
         // lean-calls: spec 036 FR4 (multi-version compat)
-        inst,
-        ext,
+        ::lean_obj::retype(inst),
+        ::lean_obj::retype_ref(ext),
         env,
         async_mode,
         async_decl,
         gen_recorded,
-    )
+    ))
 }
 
 /// `Lean.PersistentEnvExtension.addEntry` (drops `write_log` in <= v4.35; spec 036 FR4).
@@ -145,7 +145,14 @@ pub fn persistent_ext_add_entry<A: Value, B: Value, S: Value>(
 ) -> LeanEnvironment {
     let _ = &log;
 
-    lean_calls::lean::environment::add_entry(ext, env, b, async_mode, async_decl, log) // lean-calls: spec 036 FR4 (multi-version compat)
+    crate::env::environment::add_entry(
+        ::lean_obj::retype(ext),
+        env,
+        b.into_obj(),
+        async_mode,
+        async_decl,
+        log,
+    )
 }
 
 /// `Lean.ScopedEnvExtension.getState` (drops `gen_recorded` in <= v4.35; spec 036 FR4).
@@ -159,7 +166,13 @@ pub fn scoped_ext_get_state<A: Value, B: Value, S: Value>(
 ) -> S {
     let _ = gen_recorded;
 
-    lean_calls::lean::scoped_env_extension::get_state(inst, ext, env, async_mode, gen_recorded) // lean-calls: spec 036 FR4 (multi-version compat)
+    ::lean_obj::retype(crate::env::scoped_env_extension::get_state(
+        ::lean_obj::retype_ref(inst),
+        ::lean_obj::retype_ref(ext),
+        env,
+        async_mode,
+        gen_recorded,
+    ))
 }
 
 /// `Lean.MapDeclarationExtension.insert` (drops `allow_overwrite` in <= v4.35; spec 036 FR4).
@@ -173,7 +186,13 @@ pub fn map_ext_insert<T: Value>(
 ) -> LeanEnvironment {
     let _ = allow_overwrite;
 
-    lean_calls::lean::env_extension::insert(ext, env, decl_name, val, allow_overwrite) // lean-calls: spec 036 FR4 (multi-version compat)
+    crate::env::env_extension::map_insert(
+        ::lean_obj::retype(ext),
+        env,
+        decl_name,
+        val.into_obj(),
+        allow_overwrite,
+    )
 }
 
 /// `Lean.MapDeclarationExtension.contains` (drops `async_mode` in <= v4.35; spec 036 FR4).
@@ -187,7 +206,13 @@ pub fn map_ext_contains<T: Value>(
 ) -> bool {
     let _ = async_mode;
 
-    lean_calls::lean::env_extension::contains(inst, ext, env, decl_name, async_mode) // lean-calls: spec 036 FR4 (multi-version compat)
+    drop(inst);
+    crate::env::env_extension::map_contains_ref(
+        ::lean_obj::retype_ref(ext),
+        &env,
+        &decl_name,
+        async_mode,
+    )
 }
 
 /// `Lean.registerParametricAttributeExt` (drops `log_writes` in <= v4.35; spec 036 FR4).
@@ -207,13 +232,12 @@ pub fn register_parametric_attribute_ext<T: Value>(
 > {
     let _ = log_writes;
 
-    lean_calls::lean::attributes::register_parametric_attribute_ext(
-        // lean-calls: spec 036 FR4 (multi-version compat)
+    ::lean_obj::retype_result(crate::env::attributes::register_parametric_attribute_ext(
         r#ref,
         preserve_order,
         filter_export,
         log_writes,
-    )
+    ))
 }
 
 /// `Lean.EnvExtension.modifyState` (drops `bump_gen` + `log` in <= v4.35; spec 036 FR4).
@@ -261,7 +285,7 @@ pub fn core_ctx_checked_options(
     #[allow(unused_imports)]
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 
-    lean_calls::lean::core_m::checked_options(ctx) // lean-calls: spec 036 FR4 (multi-version compat)
+    crate::env::core_m_ops::checked_options(ctx)
 }
 
 /// `Core.reportViolation` (>= v4.36) or identity (<= v4.35) (spec 036 FR4).
@@ -269,7 +293,7 @@ pub fn core_ctx_checked_options(
 pub fn report_violation(
     opts: lean_types::lean::data::options::Options,
 ) -> lean_types::lean::data::options::Options {
-    lean_calls::lean::core_m::report_violation(opts) // lean-calls: spec 036 FR4 (multi-version compat)
+    crate::env::globals::core_report_violation(opts)
 }
 
 /// `Lean.PPContext.runMetaM` (owned `PPContext` in >= v4.36, `&PPContext` in <= v4.35; spec 036 FR4).
@@ -278,7 +302,7 @@ pub fn pp_context_run_meta_m<T: Value>(
     ctx: lean_types::lean::data::pp_context::PPContext,
     x: Obj,
 ) -> Result<T, IoError> {
-    lean_calls::lean::meta::basic::run_meta_m(ctx, x) // lean-calls: spec 036 FR4 (multi-version compat)
+    ::lean_obj::retype_result(crate::meta::basic_misc::pp_context_run_meta_m(&ctx, x))
 }
 
 /// Whether a root `Name.str` segment denotes an implementation detail (`Lean/Data/Name.lean`:
@@ -317,7 +341,7 @@ pub(crate) fn v435_local_decl_kind_of_binder_name(binder_name: &Name) -> u8 {
 /// (spec 036 FR4).
 #[inline]
 pub fn local_decl_kind_of_binder_name(binder_name: &Name) -> u8 {
-    lean_calls::lean::local_context::of_binder_name(binder_name) // lean-calls: spec 036 FR4 (multi-version compat)
+    crate::data::vocab::local_context::kind_of_binder_name(binder_name) as u8
 }
 
 /// `Core.Context.setOptions` (>= v4.36); in <= v4.35 updates `ctx.to_cold().with_options(opts)`
@@ -327,7 +351,7 @@ pub fn core_ctx_set_options(
     ctx: lean_types::lean::core_m::Context,
     opts: lean_types::lean::data::options::Options,
 ) -> lean_types::lean::core_m::Context {
-    lean_calls::lean::core_m::set_options(ctx, opts) // lean-calls: spec 036 FR4 (multi-version compat)
+    crate::env::core_m_ops::context_set_options(ctx, opts)
 }
 
 /// `Lean.PersistentEnvExtension.modifyState` (drops `bump_gen` + `log` in <= v4.35; spec 036 FR4).
@@ -364,7 +388,7 @@ pub fn mk_since_hint(
 ) -> Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> {
     let _ = (&m, &stx);
 
-    lean_calls::lean::linter::deprecated::mk_since_hint(m, stx) // lean-calls: spec 036 FR4 (multi-version compat)
+    crate::elab::linter::deprecated::mk_since_hint(m, stx)
 }
 
 /// `System.Uri.fileUriToPath?` (owned `LString` in >= v4.36, `&LString` in <= v4.35; spec 036 FR4).
@@ -372,5 +396,5 @@ pub fn mk_since_hint(
 pub fn file_uri_to_path_q(
     uri: &lean_obj::LString,
 ) -> lean_types::Option<lean_types::init::system::file_path::FilePath> {
-    lean_calls::init::system::uri::file_uri_to_path_q(uri.clone()) // lean-calls: spec 036 FR4 (multi-version compat)
+    slean_init::system::init::system::uri::file_uri_to_path_q(uri.clone())
 }

@@ -956,7 +956,9 @@ fn run_tactic(
         let stx = mk_stx(slean_init::core_data::init::prelude::source_info_from_ref(
             &r#ref, false,
         ));
-        lean_calls::lean::elab::tactic::basic::eval_tactic(t, stx).map_err(Value::into_obj)
+        crate::tactic::elab::tactic::basic::exports::eval_tactic_export(t, stx)
+            .map(|()| lean_obj::Obj::boxed(0))
+            .map_err(Value::into_obj)
     });
     // The goal and the tactic are the closure's captures (spec 003 FR13).
     let x = Closure::from_monadic_fn_with::<TermFamily>(

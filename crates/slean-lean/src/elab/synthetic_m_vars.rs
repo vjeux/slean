@@ -2030,8 +2030,11 @@ fn run_tactic_exporting(
                                     lean_types::monad::TacticFamily,
                                 >(1, |t, mut args| {
                                     let stx = Syntax::from_obj(args.pop().expect("one argument"));
-                                    lean_calls::lean::elab::tactic::basic::eval_tactic(t, stx)
-                                        .map_err(|e| e.into_obj())
+                                    crate::tactic::elab::tactic::basic::exports::eval_tactic_export(
+                                        t, stx,
+                                    )
+                                    .map(|()| lean_obj::Obj::boxed(0))
+                                    .map_err(|e| e.into_obj())
                                 });
                                 crate::tactic::elab::tactic::builtin_tactic::exports::with_narrowed_arg_tactic_reuse_spec(
                                     t,

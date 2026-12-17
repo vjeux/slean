@@ -32,7 +32,7 @@ fn reduce_method(m: &mut SimpM<'_>, op_name: &str, e: &Expr) -> R<Step> {
     if crate::meta::dec_level::is_constructor_app_q(m.meta_m(), &rhs)?.is_none() {
         return Ok(Step::r#continue(lean_types::Option::none()));
     }
-    let thms = lc::meta::method_specs::get_method_spec_theorems(
+    let thms = crate::meta::method_specs::exports::get_method_spec_theorems(
         m.meta_m(),
         inst_name,
         LString::new(op_name),

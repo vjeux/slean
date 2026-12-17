@@ -13,7 +13,6 @@ use crate::core::rt::views::*;
 use crate::meta::basic::MetaM;
 use crate::meta::expr_match::safe::{app_args, app_args_m};
 use crate::meta::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, Nat, Value};
 use lean_types::init::data::int::linear::{
@@ -989,7 +988,7 @@ pub mod int {
 
     /// `toLinearExpr.visit e`.
     fn visit(m: &mut MetaM<'_>, st: &mut Atoms, e: &Expr) -> R<IExpr> {
-        use lc::meta::int_inst_testers as t;
+        use crate::meta::inst_testers::exports as t;
         let mul = |m: &mut MetaM<'_>, st: &mut Atoms, a: &Expr, b: &Expr| -> R<IExpr> {
             if let Some(k) = crate::meta::lit_values::get_int_value_q(m, a)? {
                 return Ok(IExpr::mul_l(k, to_linear_expr_m(m, st, b)?));
@@ -1019,7 +1018,7 @@ pub mod int {
             return Ok(IExpr::neg(to_linear_expr_m(m, st, &a[0])?));
         }
         if let Some(a) = app_args_m(m, e, N_NEG.get(), 3) {
-            if t::def_eq_is_inst_neg_int(m, a[1].clone())? {
+            if t::int_d_is_inst_neg_int(m, a[1].clone())? {
                 // v4.37 reifies a negative numeral `-n` as `.num (-n)`, as `Poly.toExpr` writes it,
                 // so the normal-form comparisons see an unchanged term as unchanged.
                 if false {
@@ -1035,13 +1034,13 @@ pub mod int {
             return bin(m, st, &a[0], &a[1], IExpr::add);
         }
         if let Some(a) = app_args_m(m, e, N_ADD.get(), 4) {
-            if t::def_eq_is_inst_add_int(m, a[1].clone())? {
+            if t::int_d_is_inst_add_int(m, a[1].clone())? {
                 return bin(m, st, &a[2], &a[3], IExpr::add);
             }
             return as_var(m, st, e);
         }
         if let Some(a) = app_args_m(m, e, N_HADD.get(), 6) {
-            if t::def_eq_is_inst_h_add_int(m, a[3].clone())? {
+            if t::int_d_is_inst_h_add_int(m, a[3].clone())? {
                 return bin(m, st, &a[4], &a[5], IExpr::add);
             }
             return as_var(m, st, e);
@@ -1050,13 +1049,13 @@ pub mod int {
             return bin(m, st, &a[0], &a[1], IExpr::sub);
         }
         if let Some(a) = app_args_m(m, e, N_SUB.get(), 4) {
-            if t::def_eq_is_inst_sub_int(m, a[1].clone())? {
+            if t::int_d_is_inst_sub_int(m, a[1].clone())? {
                 return bin(m, st, &a[2], &a[3], IExpr::sub);
             }
             return as_var(m, st, e);
         }
         if let Some(a) = app_args_m(m, e, N_HSUB.get(), 6) {
-            if t::def_eq_is_inst_h_sub_int(m, a[3].clone())? {
+            if t::int_d_is_inst_h_sub_int(m, a[3].clone())? {
                 return bin(m, st, &a[4], &a[5], IExpr::sub);
             }
             return as_var(m, st, e);
@@ -1065,13 +1064,13 @@ pub mod int {
             return mul(m, st, &a[0], &a[1]);
         }
         if let Some(a) = app_args_m(m, e, N_MUL.get(), 4) {
-            if t::def_eq_is_inst_mul_int(m, a[1].clone())? {
+            if t::int_d_is_inst_mul_int(m, a[1].clone())? {
                 return mul(m, st, &a[2], &a[3]);
             }
             return as_var(m, st, e);
         }
         if let Some(a) = app_args_m(m, e, N_HMUL.get(), 6) {
-            if t::def_eq_is_inst_h_mul_int(m, a[3].clone())? {
+            if t::int_d_is_inst_h_mul_int(m, a[3].clone())? {
                 return mul(m, st, &a[4], &a[5]);
             }
             return as_var(m, st, e);
@@ -1101,7 +1100,7 @@ pub mod int {
 
     /// `ToLinear.leCnstr? e`.
     fn le_cnstr_m(m: &mut MetaM<'_>, st: &mut Atoms, e: &Expr) -> R<Option<Pair>> {
-        use lc::meta::int_inst_testers as t;
+        use crate::meta::inst_testers::exports as t;
         let one = || IExpr::num(int(1));
         if let Some(x) = app_args_m(m, e, N_INT_LE.get(), 2) {
             let a = to_linear_expr_m(m, st, &x[0])?;
@@ -1118,7 +1117,7 @@ pub mod int {
             if false {
                 return Ok(None);
             }
-            if !t::def_eq_is_inst_le_int(m, x[1].clone())? {
+            if !t::int_d_is_inst_l_e_int(m, x[1].clone())? {
                 return Ok(None);
             }
             let a = to_linear_expr_m(m, st, &x[2])?;
@@ -1130,7 +1129,7 @@ pub mod int {
             if false {
                 return Ok(None);
             }
-            if !t::def_eq_is_inst_lt_int(m, x[1].clone())? {
+            if !t::int_d_is_inst_l_t_int(m, x[1].clone())? {
                 return Ok(None);
             }
             let a = IExpr::add(to_linear_expr_m(m, st, &x[2])?, one());
@@ -1142,7 +1141,7 @@ pub mod int {
             if false {
                 return Ok(None);
             }
-            if !t::def_eq_is_inst_le_int(m, x[1].clone())? {
+            if !t::int_d_is_inst_l_e_int(m, x[1].clone())? {
                 return Ok(None);
             }
             let a = to_linear_expr_m(m, st, &x[3])?;
@@ -1154,7 +1153,7 @@ pub mod int {
             if false {
                 return Ok(None);
             }
-            if !t::def_eq_is_inst_lt_int(m, x[1].clone())? {
+            if !t::int_d_is_inst_l_t_int(m, x[1].clone())? {
                 return Ok(None);
             }
             let a = IExpr::add(to_linear_expr_m(m, st, &x[3])?, one());

@@ -21,7 +21,10 @@ pub mod exports {
         let Some(fn_name) = f.const_name().cloned() else {
             return Ok(dcontinue());
         };
-        let ind = lc::meta::constructions::ctor_idx::is_ctor_idx_q(m.meta_m(), fn_name)?;
+        let ind = crate::meta_match::constructions::ctor_idx::exports::is_ctor_idx_q(
+            m.meta_m(),
+            fn_name,
+        )?;
         let Some(ind) = lean_types::OptionApi::get(&ind).cloned() else {
             return Ok(dcontinue());
         };
@@ -36,7 +39,7 @@ pub mod exports {
         let Some(con) = crate::meta::dec_level::is_constructor_app_q(m.meta_m(), last)? else {
             return Ok(dcontinue());
         };
-        Ok(TransformStep::done(lc::expr::mk_nat_lit(
+        Ok(TransformStep::done(crate::data::vocab::expr::mk_nat_lit(
             con.cidx().clone(),
         )))
     }

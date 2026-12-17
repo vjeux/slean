@@ -990,12 +990,12 @@ pub fn elab_do(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -
     let code_block = to_code_block_run(m, stx.clone(), mm.clone(), return_type.clone())?;
     let code = code_block.code().clone();
     let x = Closure::from_fn_local(2, move |args| {
-        lean_calls::lean::elab::r#do::legacy::to_term_run(
+        crate::elab_decl::do_::legacy::to_term_run(
             code.clone(),
             mm.clone(),
             return_type.clone(),
             LArray::new(),
-            0,
+            lean_types::lean::elab::r#do::legacy::Kind::from_repr(0),
             lean_types::init::prelude::Context::cast_ref(&args[0]),
             lean_types::init::prelude::State::from_obj(args[1].clone()),
         )
@@ -1505,12 +1505,12 @@ pub fn mk_for_in_body(
         uvars.clone(),
     );
     let term = Syntax::from_obj(tcb_lift_macro(m, move |c, st| {
-        lean_calls::lean::elab::r#do::legacy::to_term_run(
+        crate::elab_decl::do_::legacy::to_term_run(
             code.clone(),
             mm.clone(),
             rt.clone(),
             uv.clone(),
-            kind as u8,
+            kind,
             c,
             st,
         )

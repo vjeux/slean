@@ -493,7 +493,7 @@ pub mod exports {
         use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi as _};
         let text = |s: &str| Format::text(lean_obj::LString::new(s));
         let group = |f: Format| Format::group(f, FlattenBehavior::AllOrNone);
-        let paren = lean_calls::init::data::format::basic::paren;
+        let paren = slean_init::core_data::init::data::format::basic::paren;
         match discr_trie_view(&discr_trie_force(t)) {
             TrieView::Chain { key, child } => group(paren(Format::append(
                 Format::append(

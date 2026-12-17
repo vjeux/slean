@@ -279,12 +279,15 @@ pub fn realize_value(
         Ok(res) => res,
         Err(err) => return Err(io_error_exception(m, err)),
     };
-    let Some(res) = lean_calls::init::dynamic::get_q_impl(
+    let Some(res) = slean_init::system::init::dynamic::get_q_impl(
         &res,
-        crate::lean_globals::lean::meta::basic::INST_TYPE_NAME_REALIZE_VALUE_RESULT.get(),
+        ::lean_obj::retype_ref(
+            crate::lean_globals::lean::meta::basic::INST_TYPE_NAME_REALIZE_VALUE_RESULT.get(),
+        ),
     )
     .get()
-    .cloned() else {
+    .cloned()
+    .map(::lean_obj::retype::<_, lean_types::lean::meta::basic::RealizeValueResult>) else {
         return realize_value_unreachable(2840, 48);
     };
     if let Some(snap) = res.snap_q().get().cloned() {
@@ -292,7 +295,7 @@ pub fn realize_value(
     }
     match res.res_q().view() {
         lean_types::init::prelude::ExceptView::Ok { a0 } => {
-            match lean_calls::init::dynamic::get_q_impl(a0, &inst_type_name_val)
+            match slean_init::system::init::dynamic::get_q_impl(a0, &inst_type_name_val)
                 .get()
                 .cloned()
             {
@@ -402,13 +405,16 @@ pub fn realize_const(
                 )
             };
             crate::env::core_m_ops::log_snapshot_task(m.inner_mut(), task)?;
-            if let Some(res) = lean_calls::init::dynamic::get_q_impl(
+            if let Some(res) = slean_init::system::init::dynamic::get_q_impl(
                 &dyn_,
-                crate::lean_globals::lean::meta::basic::INST_TYPE_NAME_REALIZE_CONSTANT_RESULT
-                    .get(),
+                ::lean_obj::retype_ref(
+                    crate::lean_globals::lean::meta::basic::INST_TYPE_NAME_REALIZE_CONSTANT_RESULT
+                        .get(),
+                ),
             )
             .get()
             .cloned()
+            .map(::lean_obj::retype::<_, lean_types::lean::meta::basic::RealizeConstantResult>)
             {
                 if let Some(snap) = res.snap_q().get().cloned() {
                     log_realization_snapshot(m, snap)?;

@@ -301,7 +301,7 @@ pub fn cfg(m: &mut OmegaM<'_>) -> OmegaConfig {
 }
 
 /// `Expr`'s `BEq` and `Hashable` instances, as closures: `Expr.eqv` and `Expr.hash`.
-fn expr_beq() -> BEq<Expr> {
+fn expr_beq() -> BEq<Obj> {
     BEq::from_obj(
         Closure::from_fn(2, |mut args| {
             let b = Expr::from_obj(args.pop().unwrap());
@@ -312,7 +312,7 @@ fn expr_beq() -> BEq<Expr> {
     )
 }
 
-fn expr_hashable() -> Hashable<Expr> {
+fn expr_hashable() -> Hashable<Obj> {
     Hashable::from_obj(
         Closure::from_fn(1, |mut args| {
             use lean_types::BoxedApi;
@@ -326,8 +326,13 @@ fn expr_hashable() -> Hashable<Expr> {
 /// The recorded atoms, by index.
 fn atoms_vec(state: &State) -> Vec<Expr> {
     let map: HashMap<Expr, Nat> = state.atoms().clone();
-    let entries =
-        lean_calls::lean_std::data::hash_map::basic::to_array(&expr_beq(), &expr_hashable(), map);
+    let entries: LArray<lean_types::Prod<Expr, Nat>> = ::lean_obj::retype(
+        slean_init::core_data::lean_std::data::hash_map::basic::hash_map_to_array(
+            &expr_beq(),
+            &expr_hashable(),
+            ::lean_obj::retype(map),
+        ),
+    );
     let mut out: Vec<Option<Expr>> = vec![None; entries.len()];
     for p in entries.iter() {
         let i = calls::nat_to_usize(p.snd());
@@ -633,11 +638,13 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
 pub fn lookup(m: &mut OmegaM<'_>, e: Expr) -> MetaResult<(Nat, Option<Vec<Expr>>)> {
     let c = m.inner_mut().get_state();
     let e = crate::meta::canonicalizer::exports::canon(canon_m(m), e)?;
-    let found = lean_calls::lean_std::data::hash_map::basic::get_q(
-        expr_beq(),
-        expr_hashable(),
-        c.atoms(),
-        e.clone(),
+    let found: lean_types::Option<Nat> = ::lean_obj::retype(
+        slean_init::core_data::lean_std::data::hash_map::basic::hash_map_get_q(
+            expr_beq(),
+            expr_hashable(),
+            ::lean_obj::retype_ref(c.atoms()),
+            e.clone().into_obj(),
+        ),
     );
     if let Some(i) = found.get() {
         return Ok((i.clone(), None));
@@ -676,12 +683,14 @@ pub fn lookup(m: &mut OmegaM<'_>, e: Expr) -> MetaResult<(Nat, Option<Vec<Expr>>
             ::lean_obj::retype_ref(&atoms),
         );
         index = size.clone();
-        let atoms = lean_calls::lean_std::data::hash_map::basic::insert(
-            expr_beq(),
-            expr_hashable(),
-            atoms,
-            e.clone(),
-            size,
+        let atoms = ::lean_obj::retype(
+            slean_init::core_data::lean_std::data::hash_map::basic::hash_map_insert(
+                expr_beq(),
+                expr_hashable(),
+                ::lean_obj::retype(atoms),
+                e.clone().into_obj(),
+                size.into_obj(),
+            ),
         );
         lean_types::lean::elab::tactic::omega::omega_m::State::mk(atoms)
     });
@@ -702,10 +711,12 @@ pub fn run<R>(
         .default()
         .clone();
     let empty = || {
-        lean_calls::lean_std::data::hash_map::basic::empty_with_capacity(
-            &expr_beq(),
-            &expr_hashable(),
-            &Nat::small(8),
+        ::lean_obj::retype::<_, HashMap<Expr, Nat>>(
+            slean_init::core_data::lean_std::data::hash_map::basic::hash_map_empty_with_capacity(
+                &expr_beq(),
+                &expr_hashable(),
+                &Nat::small(8),
+            ),
         )
     };
     let ctx = Context::mk(cfg);

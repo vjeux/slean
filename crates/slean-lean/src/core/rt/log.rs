@@ -387,11 +387,13 @@ pub fn to_linter_options<'a, H: LogM<'a>>(
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use lean_types::lean::linter::init::LinterOptionsApi as _;
     let ext = crate::lean_globals::lean::linter::init::LINTER_SETS_EXT.get();
-    let state = lean_calls::lean::environment::get_state(
-        lean_calls::lean::linter::init::INST_INHABITED_LINTER_SETS_STATE
-            .get()
-            .clone(),
-        ext,
+    let state: lean_obj::Obj = crate::env::environment::persistent_get_state_export(
+        ::lean_obj::retype(
+            crate::lean_globals::lean::linter::init::INST_INHABITED_LINTER_SETS_STATE
+                .get()
+                .clone(),
+        ),
+        ::lean_obj::retype_ref(ext),
         h.log_env(),
         ext.to_env_extension().async_mode(),
         Name::anonymous(),

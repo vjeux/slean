@@ -40,8 +40,13 @@ fn all_module_entries<T: Value>(env: &LeanEnvironment, ext: &Obj) -> LArray<Prod
         .enumerate()
     {
         // `OLeanLevel.server`.
-        let entries =
-            lean_calls::lean::environment::get_module_entries(inst(), &ext, env, &Nat::small(i), 1);
+        let entries = ::lean_obj::retype(crate::env::environment::get_module_entries(
+            inst(),
+            ::lean_obj::retype_ref(&ext),
+            env,
+            &Nat::small(i),
+            lean_types::lean::environment::OLeanLevel::from_repr(1),
+        ));
         out.push(Prod::new(m.clone(), entries));
     }
     LArray::from_vec(out)

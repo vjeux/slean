@@ -107,7 +107,10 @@ fn to_expr_prime(m: &mut SimpM<'_>, n: &Nat, a: &BitVec) -> R<Expr> {
             Closure::from_obj(f).apply1(a.clone().into_obj()),
         ))
     } else {
-        let ty = Expr::app(mk_const(N_BITVEC.get()), lc::expr::mk_nat_lit(n.clone()));
+        let ty = Expr::app(
+            mk_const(N_BITVEC.get()),
+            crate::data::vocab::expr::mk_nat_lit(n.clone()),
+        );
         Ok(crate::meta::app_builder::mk_numeral(
             m.meta_m(),
             ty,
@@ -126,7 +129,7 @@ fn reduce_unary(
     if !is_app_of_arity(e, decl, arity) {
         return Ok(dcontinue());
     }
-    let Some((n, v)) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some((n, v)) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
     let r = op(&n, &v);
@@ -146,7 +149,7 @@ fn reduce_bin(
     let Some((n1, v1)) = from_expr(m, &app_fn_arg(e))? else {
         return Ok(dcontinue());
     };
-    let Some((n2, v2)) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some((n2, v2)) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
     if n1 != n2 {
@@ -165,7 +168,7 @@ fn reduce_extend(
     if !is_app_of_arity(e, decl, 3) {
         return Ok(dcontinue());
     }
-    let Some((w, v)) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some((w, v)) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
     let Some(n) = nat_value(m, &app_fn_arg(e))? else {
@@ -187,7 +190,7 @@ fn reduce_get_bit(
     let Some((n, v)) = from_expr(m, &app_fn_arg(e))? else {
         return Ok(dcontinue());
     };
-    let Some(i) = nat_value(m, &lc::expr::app_arg_bang(e))? else {
+    let Some(i) = nat_value(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
     Ok(TransformStep::done(to_expr_bool(op(&n, &v, &i))))
@@ -206,7 +209,7 @@ fn reduce_shift(
     let Some((n, v)) = from_expr(m, &app_fn_arg(e))? else {
         return Ok(dcontinue());
     };
-    let Some(i) = nat_value(m, &lc::expr::app_arg_bang(e))? else {
+    let Some(i) = nat_value(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
     let r = op(&n, &v, &i);
@@ -219,13 +222,13 @@ fn reduce_shift_with_bit_vec_lit(m: &mut SimpM<'_>, e: &Expr, decl: &Name) -> R<
         return Ok(dcontinue());
     }
     let v = app_fn_arg(e);
-    let Some((_, i)) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some((_, i)) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
     let r = crate::meta::app_builder::mk_app_m(
         m.meta_m(),
         decl,
-        &[v, lc::expr::mk_nat_lit(to_nat(&i))],
+        &[v, crate::data::vocab::expr::mk_nat_lit(to_nat(&i))],
     )?;
     Ok(TransformStep::visit(r))
 }
@@ -242,7 +245,7 @@ fn bin_values(
     let Some((n1, v1)) = from_expr(m, &app_fn_arg(e))? else {
         return Ok(None);
     };
-    let Some((n2, v2)) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some((n2, v2)) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(None);
     };
     if n1 != n2 {
@@ -283,22 +286,26 @@ fn reduce_shift_shift(m: &mut SimpM<'_>, e: &Expr, decl: &Name, thm: &Name) -> R
         return Ok(scontinue());
     }
     let aux = app_fn_arg(e);
-    let Some(i) = nat_value(m, &lc::expr::app_arg_bang(e))? else {
+    let Some(i) = nat_value(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(scontinue());
     };
     if !is_app_of_arity(&aux, decl, 6) {
         return Ok(scontinue());
     }
     let x = app_fn_arg(&aux);
-    let Some(j) = nat_value(m, &lc::expr::app_arg_bang(&aux))? else {
+    let Some(j) = nat_value(m, &crate::data::vocab::expr::app_arg_bang(&aux))? else {
         return Ok(scontinue());
     };
-    let i_add_j = lc::expr::mk_nat_lit(i.add(&j));
+    let i_add_j = crate::data::vocab::expr::mk_nat_lit(i.add(&j));
     let expr = crate::meta::app_builder::mk_app_m(m.meta_m(), decl, &[x.clone(), i_add_j])?;
     let proof = crate::meta::app_builder::mk_app_m(
         m.meta_m(),
         thm,
-        &[x, lc::expr::app_arg_bang(&aux), lc::expr::app_arg_bang(e)],
+        &[
+            x,
+            crate::data::vocab::expr::app_arg_bang(&aux),
+            crate::data::vocab::expr::app_arg_bang(e),
+        ],
     )?;
     let proof = crate::meta::app_builder::mk_eq_symm(m.meta_m(), proof)?;
     Ok(Step::visit(mk_result(expr, Some(proof), true)))
@@ -703,7 +710,9 @@ pub mod exports {
         let Some((_, v)) = from_expr(m, &args[1])? else {
             return Ok(dcontinue());
         };
-        Ok(TransformStep::done(lc::expr::mk_nat_lit(to_nat(&v))))
+        Ok(TransformStep::done(crate::data::vocab::expr::mk_nat_lit(
+            to_nat(&v),
+        )))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceToInt",

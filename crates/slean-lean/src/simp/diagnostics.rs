@@ -7,7 +7,6 @@
 use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps as _};
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::message::MessageData;

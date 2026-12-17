@@ -312,8 +312,8 @@ pub fn elab_do_assertion(
         m.inner().inner().env().clone()
     };
     if !crate::env::environment::contains(env, ASSERT_GADGET.get().clone(), true) {
-        return lean_calls::lean::elab::tactic::r#do::contract::throw_error_at_do(
-            m,
+        return crate::core::rt::monad_env::throw_error_at(
+            m.inner_mut(),
             &tk,
             m!(
                 "the `assert` element elaborates to a `vcgen` gadget; add `import Std.WP` to use it."

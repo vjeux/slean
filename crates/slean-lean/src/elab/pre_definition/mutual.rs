@@ -139,10 +139,10 @@ pub fn add_pre_defs_from_unary(
                     .get()
                     .clone();
                 let none = lean_types::init::prelude::Inhabited::mk(d);
-                lean_calls::init::prelude::panic::<PreDefinition>(
-                    &none,
+                ::lean_obj::retype::<_, PreDefinition>(slean_init::core_data::init::prelude::panic(
+                    ::lean_obj::retype_ref(&none),
                     lean_obj::LString::new("index out of bounds"),
-                )
+                ))
                 .decl_name()
                 .clone()
             }

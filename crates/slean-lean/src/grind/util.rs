@@ -11,7 +11,7 @@ use crate::grind::handles::Res;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::name;
-use lean_calls::lean::meta::sym::sym_m::unfold_reducible as sym_unfold_reducible;
+use crate::sym::sym_m::entry_unfold_reducible as sym_unfold_reducible;
 use lean_containers::PersistentArrayExt;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Value};

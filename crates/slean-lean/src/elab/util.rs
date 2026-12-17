@@ -126,7 +126,7 @@ pub fn mk_unused_base_name_loop(
         );
         let full =
             slean_init::core_data::init::prelude::name_append(curr_namespace.clone(), name.clone());
-        match lean_calls::init::prelude::has_decl_m(&mut m, full) {
+        match macro_has_decl(&mut m, full) {
             Ok(b) if b.get() => idx = idx.add(&lean_obj::Nat::from_u64(1)),
             Ok(_) => return MacroResult::ok(name, m.take_state()),
             Err(e) => return MacroResult::error(e, m.take_state()),
@@ -145,11 +145,11 @@ pub fn mk_unused_base_name(
     use lean_types::BoxedApi as _;
     use lean_types::init::prelude::ResultApi as _;
     let mut m = lean_types::monad::MacroM::new(ctx, st);
-    let ns = match lean_calls::init::prelude::get_curr_namespace_m(&mut m) {
+    let ns = match macro_get_curr_namespace(&mut m) {
         Ok(ns) => ns,
         Err(e) => return MacroResult::error(e, m.take_state()),
     };
-    match lean_calls::init::prelude::has_decl_m(
+    match macro_has_decl(
         &mut m,
         slean_init::core_data::init::prelude::name_append(ns.clone(), base_name.clone()),
     ) {
@@ -558,8 +558,20 @@ pub fn adapt_macro_red_arg(
     stx: lean_obj::Obj,
 ) -> lean_obj::Obj {
     let act = lean_obj::closure::Closure::cast_ref(&x).apply(vec![stx]);
-    lean_calls::lean::elab::util::lift_macro_m_red_arg(
-        inst1, inst2, inst3, inst4, inst5, inst6, inst7, inst8, inst9, act,
+    // `liftMacroM._redArg`: the entry without its erased monads and its unused `MonadLiftT IO m`.
+    use lean_obj::Value as _;
+    lift_macro_m_entry(
+        lean_obj::Value::from_obj(inst1),
+        lean_obj::Value::from_obj(inst2),
+        lean_obj::Value::from_obj(inst3),
+        lean_obj::Value::from_obj(inst4),
+        lean_obj::Value::from_obj(inst5),
+        lean_obj::Value::from_obj(inst6),
+        lean_obj::Value::from_obj(inst7),
+        lean_obj::Value::from_obj(inst8),
+        lean_obj::Value::from_obj(inst9),
+        &lean_obj::Value::from_obj(lean_obj::Obj::boxed(0)),
+        act,
     )
 }
 
@@ -2049,4 +2061,24 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_mkelabattribute_auto_1_closed_0 "Lean.Elab.mkElabAttribute._auto_1._closed_0" = { s("Tactic") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_mkelabattribute_auto_1_closed_3 "Lean.Elab.mkElabAttribute._auto_1._closed_3" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_mkelabattribute_auto_1_closed_8 "Lean.Elab.mkElabAttribute._auto_1._closed_8" = { s("exact") } }
+}
+
+/// `Lean.Macro.hasDecl declName` on a `MacroM` handle: slean-init's port on the handle's context
+/// and state, the result's state kept as the handle's (spec 016 FR33).
+fn macro_has_decl(
+    m: &mut lean_types::monad::MacroM<'_>,
+    decl_name: Name,
+) -> Result<lean_types::Boxed<bool>, lean_types::init::prelude::Exception> {
+    let st = m.take_state();
+    let r = slean_init::core_data::init::prelude::macro_has_decl(decl_name, m.ctx(), st);
+    m.finish(lean_obj::Value::into_obj(r))
+}
+
+/// `Lean.Macro.getCurrNamespace` on a `MacroM` handle (as [`macro_has_decl`]).
+fn macro_get_curr_namespace(
+    m: &mut lean_types::monad::MacroM<'_>,
+) -> Result<Name, lean_types::init::prelude::Exception> {
+    let st = m.take_state();
+    let r = slean_init::core_data::init::prelude::macro_get_curr_namespace(m.ctx(), st);
+    m.finish(lean_obj::Value::into_obj(r))
 }

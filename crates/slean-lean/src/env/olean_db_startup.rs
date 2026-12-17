@@ -901,10 +901,12 @@ pub fn univ_out_params_add(
     kind: u8,
 ) -> CoreRes {
     use crate::core::rt::core_m::CoreOps as _;
-    use lean_calls::init::prelude::{get_arg, get_id};
     use lean_types::lean::class::{ClassEntry, ClassEntryApi as _};
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    use slean_init::core_data::init::prelude::{
+        syntax_get_arg as get_arg, syntax_get_id as get_id,
+    };
     if kind != 0 {
         return crate::env::attributes::throw_attr_must_be_global(
             m,

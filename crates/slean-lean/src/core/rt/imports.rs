@@ -5,7 +5,6 @@
 
 use super::core_m::{CoreM, CoreResult};
 use super::views::*;
-use lean_calls::lean as lc;
 
 /// `Lean.Core.checkSystem moduleName` (src/Lean/CoreM.lean): `checkInterrupted`, then
 /// `checkMaxHeartbeats moduleName` against the context's `maxHeartbeats`, in Rust (the module name
@@ -34,7 +33,7 @@ fn cancel_token_set(cold: &lean_types::lean::core_m::Cold) -> bool {
     use lean_types::lean::core_m::ColdApi as _;
     cold.cancel_tk_q()
         .get()
-        .is_some_and(lean_calls::init::system::cancel_token::is_set)
+        .is_some_and(slean_init::system::init::system::cancel_token::is_set)
 }
 
 /// `Exception.internal interruptExceptionId`.

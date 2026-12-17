@@ -1813,8 +1813,6 @@ fn instantiate_val_type(c: &ConstantVal, ls: &List<Level>) -> Expr {
 /// `Expr.instantiateLevelParams e ps us` through Lean's compiled function, which borrows the
 /// lists from v4.37 (where it calls the native `lean_expr_instantiate_level_params`).
 pub fn instantiate_level_params_call(e: &Expr, ps: &List<Name>, us: &List<Level>) -> Expr {
-    use lean_calls::lean::util::instantiate_level_params::instantiate_level_params;
-
     crate::meta::level_params::exports::instantiate_level_params(e, ps.clone(), us.clone())
 }
 /// `ConstantInfo.instantiateTypeLevelParams c ls`.
@@ -4286,12 +4284,13 @@ pub fn cce_lam_1(promise: &Obj, env: Obj, then: Obj, kenv: Obj) -> Obj {
     let p = lean_types::init::system::promise::Promise::<Obj>::cast_ref(promise);
     lean_types::externs::init::system::promise::resolve(kenv, p);
     let env = LeanEnvironment::from_obj(env);
-    lean_calls::init::system::io::base_io_chain_task(
-        env.all_realizations().clone(),
+    slean_init::system::init::system::io::base_io_chain_task(
+        ::lean_obj::retype(env.all_realizations().clone()),
         then,
         Nat::small(0),
         true,
-    )
+    );
+    Obj::boxed(0)
 }
 
 /// `AddConstAsyncResult.commitCheckEnv res env`: commits the constant from `env` unless it was,

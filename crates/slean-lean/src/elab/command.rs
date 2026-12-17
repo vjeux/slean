@@ -348,7 +348,9 @@ pub fn get_bracketed_binder_ids(
     _m: &mut CommandM<'_>,
     stx: Syntax,
 ) -> CommandResult<lean_obj::LArray<Name>> {
-    use lean_calls::init::prelude::{get_arg, get_id};
+    use slean_init::core_data::init::prelude::{
+        syntax_get_arg as get_arg, syntax_get_id as get_id,
+    };
     let n = |i: u64| Nat::from_u64(i);
     let ids = |s: &Syntax| -> lean_obj::LArray<Name> {
         lean_obj::LArray::from_vec(

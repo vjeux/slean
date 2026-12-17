@@ -5,7 +5,6 @@
 
 use crate::env::env_extension::{is_tagged, simple_state_ref};
 use crate::env::environment::{contains, contains_off_branch, contains_on_branch};
-use lean_calls::init::prelude::{extract_macro_scopes, review};
 
 use crate::data::data::name::{is_atomic, is_prefix_of};
 use lean_containers::SMapExt;

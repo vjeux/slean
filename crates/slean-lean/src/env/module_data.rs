@@ -2639,18 +2639,27 @@ pub fn throw_already_imported(
     };
     let mod_name = name_at(mod_idx);
     // `const2ModIdx[cname]!` (Std's `HashMap.get!`)
-    let const_mod_idx = lean_calls::lean_std::data::hash_map::basic::get_bang(
-        lean_calls::init::prelude::INST_B_EQ.get().clone(),
-        slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
-            .get()
-            .clone(),
-        // `instInhabitedNat`: `⟨Nat.zero⟩`
-        &lean_types::init::prelude::Inhabited::<Nat>::mk(Nat::small(0)),
-        const2mod_idx,
-        cname.clone(),
+    let const_mod_idx: Nat = ::lean_obj::retype(
+        slean_init::core_data::lean_std::data::hash_map::basic::hash_map_get_bang(
+            ::lean_obj::retype(
+                slean_init::lean_globals::init::prelude::INST_B_EQ
+                    .get()
+                    .clone(),
+            ),
+            ::lean_obj::retype(
+                slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
+                    .get()
+                    .clone(),
+            ),
+            // `instInhabitedNat`: `⟨Nat.zero⟩`
+            &lean_types::init::prelude::Inhabited::<lean_obj::Obj>::mk(Nat::small(0).into_obj()),
+            ::lean_obj::retype_ref(const2mod_idx),
+            cname.clone().into_obj(),
+        ),
     );
     let const_mod_name = name_at(&const_mod_idx);
-    let show = |n: Name| lean_calls::init::data::to_string::name::to_string(n, true);
+    let show =
+        |n: Name| slean_init::core_data::init::data::to_string::name::name_to_string(n, true);
     Err(user_error(&format!(
         "import {} failed, environment already contains '{}' from {}",
         show(mod_name).as_str(),

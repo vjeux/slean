@@ -207,21 +207,35 @@ impl State {
     /// The Rust state of a Lean `AbstractMVars.State` (its maps copied for lookups).
     fn of_lean(s: &LeanState) -> State {
         use lean_types::lean::meta::abstract_m_vars::StateApi as _;
-        let lmap = lean_calls::lean_std::data::hash_map::basic::to_list(
-            crate::lean_globals::lean::level::INST_B_EQ_LEVEL_M_VAR_ID.get(),
-            crate::lean_globals::lean::level::INST_HASHABLE_LEVEL_M_VAR_ID.get(),
-            s.lmap().clone(),
+        let lmap = slean_init::core_data::lean_std::data::hash_map::basic::hash_map_to_list(
+            ::lean_obj::retype_ref(
+                crate::lean_globals::lean::level::INST_B_EQ_LEVEL_M_VAR_ID.get(),
+            ),
+            ::lean_obj::retype_ref(
+                crate::lean_globals::lean::level::INST_HASHABLE_LEVEL_M_VAR_ID.get(),
+            ),
+            ::lean_obj::retype(s.lmap().clone()),
         )
         .iter()
-        .map(|p| (p.fst().clone(), p.snd().clone()))
+        .map(|p| {
+            (
+                ::lean_obj::retype(p.fst().clone()),
+                ::lean_obj::retype(p.snd().clone()),
+            )
+        })
         .collect();
-        let emap = lean_calls::lean_std::data::hash_map::basic::to_list(
-            crate::lean_globals::lean::expr::INST_B_EQ_M_VAR_ID.get(),
-            crate::lean_globals::lean::expr::INST_HASHABLE_M_VAR_ID.get(),
-            s.emap().clone(),
+        let emap = slean_init::core_data::lean_std::data::hash_map::basic::hash_map_to_list(
+            ::lean_obj::retype_ref(crate::lean_globals::lean::expr::INST_B_EQ_M_VAR_ID.get()),
+            ::lean_obj::retype_ref(crate::lean_globals::lean::expr::INST_HASHABLE_M_VAR_ID.get()),
+            ::lean_obj::retype(s.emap().clone()),
         )
         .iter()
-        .map(|p| (p.fst().clone(), p.snd().clone()))
+        .map(|p| {
+            (
+                ::lean_obj::retype(p.fst().clone()),
+                ::lean_obj::retype(p.snd().clone()),
+            )
+        })
         .collect();
         State {
             ngen: s.ngen().clone(),

@@ -286,7 +286,6 @@ fn ir_parts(arts: &lean_types::lean::setup::ModuleArtifacts) -> Vec<FilePath> {
 pub fn regions_to_module_artifacts(
     regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>,
 ) -> LArray<lean_types::lean::setup::ModuleArtifacts> {
-    use lean_calls::init::system::file_path::with_extension;
     use lean_types::lean::setup::ModuleArtifacts;
     let none = || LOption::<FilePath>::none();
     let empty = || {
@@ -486,9 +485,18 @@ pub fn load_incr_snapshot(
                 lean_obj::closure::est_out(r.map(|a| a.into_obj()).map_err(|e| e.into_obj()))
             },
         );
-        chunk_tasks.push(lean_calls::init::system::io::io_as_task::<
-            LArray<lean_types::lean::compacted_region::CompactedRegion>,
-        >(act.into_obj(), Nat::small(0)));
+        chunk_tasks.push(::lean_obj::retype::<
+            _,
+            lean_types::Task<
+                lean_types::init::prelude::Except<
+                    lean_types::init::system::io_error::Error,
+                    LArray<lean_types::lean::compacted_region::CompactedRegion>,
+                >,
+            >,
+        >(slean_init::system::init::system::io::io_as_task(
+            act.into_obj(),
+            Nat::small(0),
+        )));
     }
     let mut dep_regions = Vec::with_capacity(module_arts.len() * 4);
     for t in chunk_tasks {
@@ -782,9 +790,13 @@ pub fn run_frontend(
         return Ok(LOption::none());
     };
     let mut env = cmd_state.env().clone();
-    let final_opts = lean_calls::init::data::list::basic_aux::head_bang(
-        crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
-        cmd_state.scopes(),
+    let final_opts = ::lean_obj::retype::<_, lean_types::lean::elab::command::scope::Scope>(
+        slean_init::core_data::init::data::list::basic_aux::list_head_bang(
+            ::lean_obj::retype_ref(
+                crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
+            ),
+            ::lean_obj::retype_ref(cmd_state.scopes()),
+        ),
     )
     .opts()
     .clone();
@@ -942,20 +954,20 @@ pub fn run_frontend(
             false,
             false,
         );
-        let refs = lean_calls::lean::server::references::module_refs_to_lsp_module_refs(
-            references.into_obj(),
+        let refs = crate::server::server::references::module_refs_to_lsp_module_refs(
+            ::lean_obj::retype(references),
         );
         let ilean = lean_types::lean::server::references::Ilean::mk(
             // `Ilean.version`'s default: 5, then 6 in v4.37 (Lean/Server/References.lean).
             Nat::small(5),
             main_module_name.clone(),
-            lean_calls::lean::server::references::collect_imports(
+            crate::server::server::references::collect_imports(
                 lean_types::init::prelude::TSyntax::mk(snap.stx().clone()),
             ),
-            Value::from_obj(refs.fst().clone()),
-            Value::from_obj(refs.snd().clone()),
+            ::lean_obj::retype(refs.fst().clone()),
+            ::lean_obj::retype(refs.snd().clone()),
         );
-        let inst = lean_calls::lean::server::references::INST_TO_JSON_ILEAN.get();
+        let inst = crate::lean_globals::lean::server::references::INST_TO_JSON_ILEAN.get();
         use lean_types::lean::data::json::from_to_json::basic::ToJsonApi as _;
         let json = lean_obj::closure::Closure::cast_ref(inst.to_json()).apply1(ilean.into_obj());
         slean_init::system::init::system::io::write_file(
@@ -1168,9 +1180,13 @@ pub fn frontend_process_command(m: &mut FrontendM<'_>) -> Result<bool, IoError> 
     let cmd_state = frontend_get_command_state(m)?;
     let ictx = frontend_get_input_context(m)?;
     let pstate = frontend_get_parser_state(m)?;
-    let scope = lean_calls::init::data::list::basic_aux::head_bang(
-        crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
-        cmd_state.scopes(),
+    let scope = ::lean_obj::retype::<_, lean_types::lean::elab::command::scope::Scope>(
+        slean_init::core_data::init::data::list::basic_aux::list_head_bang(
+            ::lean_obj::retype_ref(
+                crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
+            ),
+            ::lean_obj::retype_ref(cmd_state.scopes()),
+        ),
     );
     let pmctx = lean_types::lean::parser::types::ParserModuleContext::mk(
         cmd_state.env().clone(),

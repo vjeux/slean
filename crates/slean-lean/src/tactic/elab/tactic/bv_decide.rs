@@ -846,14 +846,14 @@ pub fn eval_bv_trace(
     let ctx2 = ctx.clone().with_config(cfg.clone().with_trim_proofs(false));
     let goal = crate::sym::bv_decide::normalize::basic::entry_target_mvar_id(&target);
     let trace_res = grind_with_mvar_context(g, &goal, |g| {
-        lean_calls::lean::meta::tactic::bv_decide::main::bv_decide(g, target, ctx2)
+        crate::sym::bv_decide::main::entry_bv_decide(g, target, ctx2)
     })?;
 
     {
         use lean_types::lean::elab::tactic::bv_decide::{TraceAction, TraceActionApi};
-        use lean_types::lean::meta::tactic::bv_decide::main::ResultApi;
         use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarCertApi;
-        let trace = trace_res.cegar_cert().clone();
+        // `bvDecide`'s port answers the result's certificate.
+        let trace = trace_res.clone();
         if trace.lrat_cert().get().is_none() {
             return Ok(TraceResult::mk(
                 trace.lemmas().clone(),

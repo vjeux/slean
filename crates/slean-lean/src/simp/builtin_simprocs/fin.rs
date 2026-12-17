@@ -75,7 +75,7 @@ fn reduce_op(
     if !is_app_of_arity(e, decl, arity) {
         return Ok(dcontinue());
     }
-    let Some((n, v)) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some((n, v)) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
     Ok(TransformStep::done(to_expr(&f(&n), op(&n, &v))))
@@ -94,7 +94,7 @@ fn reduce_bin(
     let Some((n1, v1)) = from_expr(m, &app_fn_arg(e))? else {
         return Ok(dcontinue());
     };
-    let Some((n2, v2)) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some((n2, v2)) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
     if n1 != n2 {
@@ -110,7 +110,7 @@ fn bin_values(m: &mut SimpM<'_>, e: &Expr, decl: &Name, arity: usize) -> R<Optio
     let Some((_, v1)) = from_expr(m, &app_fn_arg(e))? else {
         return Ok(None);
     };
-    let Some((_, v2)) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some((_, v2)) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(None);
     };
     Ok(Some((v1, v2)))
@@ -153,7 +153,7 @@ fn reduce_nat_op(
     if !is_app_of_arity(e, decl, arity) {
         return Ok(dcontinue());
     }
-    let Some(v) = nat_value(m, &lc::expr::app_arg_bang(e))? else {
+    let Some(v) = nat_value(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
     let (n, val) = op(v);
@@ -466,14 +466,16 @@ pub mod exports {
         if !is_app_of_arity(e, N_FIN_OF_NAT.get(), 3) {
             return Ok(dcontinue());
         }
-        let first = lc::expr::app_arg_bang(&lc::expr::app_fn_bang(&lc::expr::app_fn_bang(e)));
+        let first = crate::data::vocab::expr::app_arg_bang(&crate::data::vocab::expr::app_fn_bang(
+            &crate::data::vocab::expr::app_fn_bang(e),
+        ));
         let Some(n) = nat_value(m, &first)? else {
             return Ok(dcontinue());
         };
         if n.is_zero() {
             return Ok(dcontinue());
         }
-        let Some(k) = nat_value(m, &lc::expr::app_arg_bang(e))? else {
+        let Some(k) = nat_value(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
             return Ok(dcontinue());
         };
         let r = k.modulo(&n);
@@ -510,7 +512,7 @@ pub mod exports {
         let Some(k) = nat_value(m, &app_fn_arg(e))? else {
             return Ok(dcontinue());
         };
-        let Some((n, v)) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+        let Some((n, v)) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
             return Ok(dcontinue());
         };
         Ok(TransformStep::done(to_expr(&n.add(&k), v)))
@@ -529,7 +531,7 @@ pub mod exports {
         let Some((n, v)) = from_expr(m, &app_fn_arg(e))? else {
             return Ok(dcontinue());
         };
-        let Some(k) = nat_value(m, &lc::expr::app_arg_bang(e))? else {
+        let Some(k) = nat_value(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
             return Ok(dcontinue());
         };
         Ok(TransformStep::done(to_expr(&n.add(&k), v.add(&k))))
@@ -548,7 +550,7 @@ pub mod exports {
         let Some(k) = nat_value(m, &app_fn_arg(e))? else {
             return Ok(dcontinue());
         };
-        let Some((n, v)) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+        let Some((n, v)) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
             return Ok(dcontinue());
         };
         Ok(TransformStep::done(to_expr(&k.add(&n), k.add(&v))))
@@ -564,9 +566,9 @@ pub mod exports {
         if !is_app_of_arity(e, N_CAST_LT.get(), 4) {
             return Ok(dcontinue());
         }
-        let ffa = lc::expr::app_arg_bang(&lc::expr::app_fn_bang(&lc::expr::app_fn_bang(
-            &lc::expr::app_fn_bang(e),
-        )));
+        let ffa = crate::data::vocab::expr::app_arg_bang(&crate::data::vocab::expr::app_fn_bang(
+            &crate::data::vocab::expr::app_fn_bang(&crate::data::vocab::expr::app_fn_bang(e)),
+        ));
         let Some(n) = nat_value(m, &ffa)? else {
             return Ok(dcontinue());
         };
@@ -589,11 +591,13 @@ pub mod exports {
         if !is_app_of_arity(e, N_CAST_LE.get(), 4) {
             return Ok(dcontinue());
         }
-        let fa = lc::expr::app_arg_bang(&lc::expr::app_fn_bang(&lc::expr::app_fn_bang(e)));
+        let fa = crate::data::vocab::expr::app_arg_bang(&crate::data::vocab::expr::app_fn_bang(
+            &crate::data::vocab::expr::app_fn_bang(e),
+        ));
         let Some(k) = nat_value(m, &fa)? else {
             return Ok(dcontinue());
         };
-        let Some((n, v)) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+        let Some((n, v)) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
             return Ok(dcontinue());
         };
         if n <= k {
@@ -612,7 +616,9 @@ pub mod exports {
         if !is_app_of_arity(e, N_SUB_NAT.get(), 4) {
             return Ok(dcontinue());
         }
-        let fa = lc::expr::app_arg_bang(&lc::expr::app_fn_bang(&lc::expr::app_fn_bang(e)));
+        let fa = crate::data::vocab::expr::app_arg_bang(&crate::data::vocab::expr::app_fn_bang(
+            &crate::data::vocab::expr::app_fn_bang(e),
+        ));
         let Some(k) = nat_value(m, &fa)? else {
             return Ok(dcontinue());
         };

@@ -207,7 +207,7 @@ fn bin_args(
     let Some(a) = from_expr(m, ty, &app_fn_arg(e))? else {
         return Ok(None);
     };
-    let Some(b) = from_expr(m, ty, &lc::expr::app_arg_bang(e))? else {
+    let Some(b) = from_expr(m, ty, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(None);
     };
     Ok(Some((a, b)))
@@ -313,7 +313,9 @@ pub(super) fn reduce_of_int_le(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<Transfo
     if !is_app_of_arity(e, ty.of_int_le.get(), 3) {
         return Ok(dcontinue());
     }
-    let first = lc::expr::app_arg_bang(&lc::expr::app_fn_bang(&lc::expr::app_fn_bang(e)));
+    let first = crate::data::vocab::expr::app_arg_bang(&crate::data::vocab::expr::app_fn_bang(
+        &crate::data::vocab::expr::app_fn_bang(e),
+    ));
     let Some(v) = crate::meta::lit_values::get_int_value_q(m.meta_m(), &first)? else {
         return Ok(dcontinue());
     };
@@ -323,7 +325,7 @@ pub(super) fn reduce_of_nat(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<TransformS
     if !is_app_of_arity(e, ty.of_nat.get(), 1) {
         return Ok(dcontinue());
     }
-    let Some(v) = super::nat::from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some(v) = super::nat::from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
     Ok(TransformStep::done(ty.to_expr(ty.of_nat_val(&v))))
@@ -332,7 +334,10 @@ pub(super) fn reduce_of_int(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<TransformS
     if !is_app_of_arity(e, ty.of_int.get(), 1) {
         return Ok(dcontinue());
     }
-    let Some(v) = crate::meta::lit_values::get_int_value_q(m.meta_m(), &lc::expr::app_arg_bang(e))?
+    let Some(v) = crate::meta::lit_values::get_int_value_q(
+        m.meta_m(),
+        &crate::data::vocab::expr::app_arg_bang(e),
+    )?
     else {
         return Ok(dcontinue());
     };
@@ -342,7 +347,7 @@ pub(super) fn reduce_to_int(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<TransformS
     if !is_app_of_arity(e, ty.to_int.get(), 1) {
         return Ok(dcontinue());
     }
-    let Some(v) = from_expr(m, ty, &lc::expr::app_arg_bang(e))? else {
+    let Some(v) = from_expr(m, ty, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
     Ok(TransformStep::done(super::int::to_expr(&Int::from_i64(v))))
@@ -351,12 +356,12 @@ pub(super) fn reduce_to_nat_clamp_neg(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<
     if !is_app_of_arity(e, ty.to_nat_clamp_neg.get(), 1) {
         return Ok(dcontinue());
     }
-    let Some(v) = from_expr(m, ty, &lc::expr::app_arg_bang(e))? else {
+    let Some(v) = from_expr(m, ty, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
-    Ok(TransformStep::done(lc::expr::mk_nat_lit(Nat::from_u64(
-        v.max(0) as u64,
-    ))))
+    Ok(TransformStep::done(crate::data::vocab::expr::mk_nat_lit(
+        Nat::from_u64(v.max(0) as u64),
+    )))
 }
 
 /// The compiled entries: `T.reduce…` for each width, as the macro generates them.
@@ -1200,11 +1205,11 @@ pub mod exports {
             if n >= bound {
                 return Ok(scontinue());
             }
-            let e = lc::expr::mk_nat_lit(n);
+            let e = crate::data::vocab::expr::mk_nat_lit(n);
             let lt = crate::meta::app_builder::mk_lt_rel(
                 m.meta_m(),
                 e.clone(),
-                lc::expr::mk_nat_lit(bound),
+                crate::data::vocab::expr::mk_nat_lit(bound),
             )?;
             let p = crate::meta::app_builder::mk_decide_proof(m.meta_m(), lt)?;
             let p = Expr::app(
@@ -1224,16 +1229,16 @@ pub mod exports {
         if n > bound {
             return Ok(scontinue());
         }
-        let e = lc::expr::mk_nat_lit(n);
+        let e = crate::data::vocab::expr::mk_nat_lit(n);
         let le = crate::meta::app_builder::mk_le_rel(
             m.meta_m(),
             e.clone(),
-            lc::expr::mk_nat_lit(bound),
+            crate::data::vocab::expr::mk_nat_lit(bound),
         )?;
         let p = crate::meta::app_builder::mk_decide_proof(m.meta_m(), le)?;
         let p = Expr::app(Expr::app(mk_const(N_ISIZE_NEG_OF_NAT_OF_LE.get()), e), p);
         Ok(Step::done(mk_result(
-            lc::expr::mk_nat_lit(Nat::small(0)),
+            crate::data::vocab::expr::mk_nat_lit(Nat::small(0)),
             Some(p),
             true,
         )))
@@ -1259,11 +1264,11 @@ pub mod exports {
             if n >= bound {
                 return Ok(scontinue());
             }
-            let e = lc::expr::mk_nat_lit(n.clone());
+            let e = crate::data::vocab::expr::mk_nat_lit(n.clone());
             let lt = crate::meta::app_builder::mk_lt_rel(
                 m.meta_m(),
                 e.clone(),
-                lc::expr::mk_nat_lit(bound),
+                crate::data::vocab::expr::mk_nat_lit(bound),
             )?;
             let p = crate::meta::app_builder::mk_decide_proof(m.meta_m(), lt)?;
             let p = Expr::app(Expr::app(mk_const(N_ISIZE_TO_INT_OF_NAT_OF_LT.get()), e), p);
@@ -1281,11 +1286,11 @@ pub mod exports {
         if n > bound {
             return Ok(scontinue());
         }
-        let e = lc::expr::mk_nat_lit(n.clone());
+        let e = crate::data::vocab::expr::mk_nat_lit(n.clone());
         let le = crate::meta::app_builder::mk_le_rel(
             m.meta_m(),
             e.clone(),
-            lc::expr::mk_nat_lit(bound),
+            crate::data::vocab::expr::mk_nat_lit(bound),
         )?;
         let p = crate::meta::app_builder::mk_decide_proof(m.meta_m(), le)?;
         let p = Expr::app(

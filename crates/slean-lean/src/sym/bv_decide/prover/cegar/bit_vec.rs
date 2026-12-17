@@ -75,12 +75,12 @@ fn empty_bit_vec_state() -> BitVecState {
     let dec_eq = crate::sym::bv_decide::instances::dec_eq_bv_bit().into_obj();
     let aig = aig_empty(&hashable, &dec_eq);
     let cache = bv_expr_cache_empty();
-    let cnf = lean_calls::lean_std::sat::aig::cnf::empty(
+    let cnf = slean_init::sat::lean_std::sat::aig::cnf::empty(
         &lean_types::init::prelude::Hashable::from_obj(hashable),
         &dec_eq,
-        &aig,
+        ::lean_obj::retype_ref(&aig),
     );
-    BitVecState::mk(aig, cache, cnf)
+    BitVecState::mk(aig, cache, ::lean_obj::retype(cnf))
 }
 
 /// An `IO` error lifted into the CEGAR monad: an error at the current reference with its text.
@@ -311,11 +311,16 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
         },
         |_| {
             let hashable = crate::sym::bv_decide::instances::hashable_bv_bit();
-            Ok(lean_calls::lean_std::sat::aig::cnf::to_cnf_prime(
-                &hashable,
-                &crate::sym::bv_decide::instances::dec_eq_bv_bit().into_obj(),
-                entry.clone(),
-                cnf_cache,
+            Ok(::lean_obj::retype::<
+                _,
+                lean_types::lean_std::sat::aig::cnf::State<BVBit>,
+            >(
+                slean_init::sat::lean_std::sat::aig::cnf::to_cnf_prime(
+                    ::lean_obj::retype_ref(&hashable),
+                    &crate::sym::bv_decide::instances::dec_eq_bv_bit().into_obj(),
+                    ::lean_obj::retype(entry.clone()),
+                    ::lean_obj::retype(cnf_cache),
+                ),
             ))
         },
         true,

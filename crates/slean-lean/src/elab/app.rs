@@ -4283,7 +4283,6 @@ pub fn resolve_lval_aux(
     e_type: Expr,
     lval: lean_types::lean::elab::term::term_elab_m::LVal,
 ) -> Result<lean_types::lean::elab::app::LValResolution> {
-    use lean_calls::lean::elab::app as ca;
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::declaration::{
         ConstantInfoView, ConstructorValApi as _, InductiveValApi as _,
@@ -4321,7 +4320,7 @@ pub fn resolve_lval_aux(
                                   full: Name,
                                   decl_hint: Name|
      -> Result<LValResolution> {
-        ca::resolve_lval_aux_throw_invalid_field_at(
+        resolve_lval_aux_throw_invalid_field_at(
             m,
             e.clone(),
             e_type.clone(),

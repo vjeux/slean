@@ -819,12 +819,13 @@ fn parse_cmd_unchanged(
                     Obj::boxed(0)
                 },
             );
-            lean_calls::init::system::io::base_io_chain_task::<CommandParsedSnapshot>(
+            slean_init::system::init::system::io::base_io_chain_task(
                 Value::from_obj(caps[0].clone()),
                 k2.into_obj(),
                 Nat::small(0),
                 true,
-            )
+            );
+            Obj::boxed(0)
         },
     );
     slean_init::system::init::system::io::base_io_chain_task(
@@ -1337,12 +1338,10 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
                 Obj::boxed(0)
             },
         );
-        lean_calls::init::system::io::base_io_chain_task::<
-            lean_types::lean::elab::info_tree::types::InfoState,
-        >(
-            crate::elab::info_tree::basic::info_state_substitute_lazy(
+        slean_init::system::init::system::io::base_io_chain_task(
+            ::lean_obj::retype(crate::elab::info_tree::basic::info_state_substitute_lazy(
                 cmd_state.info_state().clone(),
-            ),
+            )),
             k.into_obj(),
             Nat::small(0),
             true,

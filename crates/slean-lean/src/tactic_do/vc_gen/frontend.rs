@@ -501,7 +501,7 @@ pub fn elab_sym_simp_parts(
     use lean_types::lean::meta::sym::simp::theorems::{Theorems, TheoremsApi};
     let variant_name = variant_id_q
         .get()
-        .map(lean_calls::init::meta::defs::get_id)
+        .map(slean_init::core_data::init::meta::defs::tsyntax_get_id)
         .unwrap_or_else(lean_types::init::prelude::Name::anonymous);
     if !crate::data::data::name::is_anonymous(&variant_name) {
         return crate::tactic::meta::tactic::util::throw_error(

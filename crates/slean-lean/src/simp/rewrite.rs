@@ -14,7 +14,6 @@ use crate::simp::runtime::*;
 use crate::simp::simp_theorems::{pp_origin, pp_simp_theorem};
 use crate::simp::simproc::SimprocsArray;
 use crate::simp::types::{self as st, R, mk_result};
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::lean::meta::discr_tree::types::DiscrTree;
 use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, SimpTheorem, SimpTheoremApi};
@@ -945,7 +944,6 @@ pub fn simp_using_decide(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
 /// `simpArith e`.
 pub fn simp_arith(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
     use crate::simp::arith::{int, nat, util};
-    use lc::meta::tactic::simp::arith as ar;
     if !m.simp_ctx().config().arith() {
         return Ok(step_continue());
     }
@@ -963,8 +961,7 @@ pub fn simp_arith(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
         return Ok(step_continue());
     }
     if let Some(alpha) = util::is_linear_term_q(e) {
-        // v4.37's compiled `parentIsTarget` borrows its argument.
-        if ar::parent_is_target(m.simp_ctx().parent_q().clone()) {
+        if crate::simp::arith::util::parent_is_target(m.simp_ctx().parent_q()) {
             return Ok(Step::r#continue(lean_types::Option::from_option(Some(
                 mk_result(e.clone(), None, false),
             ))));

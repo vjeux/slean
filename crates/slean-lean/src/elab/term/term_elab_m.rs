@@ -5906,12 +5906,10 @@ pub fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> TermResult<T> {
     Err(Exception::error(r, msg))
 }
 
-/// `throwError msg` in `TermElabM` through Lean's compiled specialization
-/// (`throwError._at_.….elabTermAux.spec_0.spec_3.spec_9`, calls-aux.txt) up to v4.36. v4.37's
-/// compiler names its specializations differently, so there it is [`throw_error`], the same
-/// `instAddErrorMessageContextTermElabM` path.
+/// `throwError msg` in `TermElabM`: [`throw_error`], the `instAddErrorMessageContextTermElabM` path
+/// compiled Lean's specialization (`throwError._at_.….elabTermAux.spec_0.spec_3.spec_9`) takes.
 pub fn term_throw_error(m: &mut TermM<'_>, msg: MessageData) -> TermResult<lean_obj::Obj> {
-    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg) // lean-calls: spec 036 FR4 (v4.37 held)
+    throw_error(m, msg)
 }
 
 /// TermElabM's `AddErrorMessageContext.add ref msg`: the better reference given the macro stack,

@@ -345,7 +345,7 @@ pub fn find_rec_arg_candidates(
     }
     let rec_arg_infoss: Vec<LArray<RecArgInfo>> = rec_arg_infoss
         .iter()
-        .map(lean_calls::lean::elab::pre_definition::structural::find_rec_arg::non_indices_first)
+        .map(crate::elab::pre_definition::structural::find_rec_arg::non_indices_first)
         .collect();
     let flat: Vec<RecArgInfo> = rec_arg_infoss
         .iter()
@@ -437,9 +437,11 @@ pub fn find_rec_arg_candidates(
             continue;
         }
         let arr = LArray::from_vec(rec_arg_infoss2);
-        match lean_calls::lean::elab::pre_definition::structural::find_rec_arg::all_combinations::<
-            RecArgInfo,
-        >(&arr)
+        match ::lean_obj::retype::<_, lean_types::Option<LArray<LArray<RecArgInfo>>>>(
+            crate::elab::pre_definition::structural::find_rec_arg::all_combinations(
+                ::lean_obj::retype_ref(&arr),
+            ),
+        )
         .get()
         {
             Some(combs) => {

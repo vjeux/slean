@@ -4527,10 +4527,14 @@ fn with_fields_step(
                         overrides.size()
                     };
                     if n != 0 {
-                        let list = lean_calls::lean_std::data::hash_map::basic::to_list(
-                            crate::lean_globals::lean::expr::EXPR_INST_B_EQ.get(),
-                            crate::lean_globals::lean::expr::EXPR_INST_HASHABLE.get(),
-                            overrides,
+                        let list: lean_types::List<
+                            lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Obj>,
+                        > = ::lean_obj::retype(
+                            slean_init::core_data::lean_std::data::hash_map::basic::hash_map_to_list(
+                                ::lean_obj::retype_ref(crate::lean_globals::lean::expr::EXPR_INST_B_EQ.get()),
+                                ::lean_obj::retype_ref(crate::lean_globals::lean::expr::EXPR_INST_HASHABLE.get()),
+                                ::lean_obj::retype(overrides),
+                            ),
                         );
                         let items: Vec<MessageData> = list
                             .iter()

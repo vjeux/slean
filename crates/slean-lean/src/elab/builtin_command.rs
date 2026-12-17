@@ -1261,10 +1261,11 @@ pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
                 VersoDocstringMarkupView::ParseFailure { .. } => {
                     let view = lean_obj::Shared::new(view.clone());
                     run_term_elab_m_r(m, move |m| {
-                        lean_calls::lean::doc_string::add::report_verso_parse_failure(
+                        crate::doc::doc_string::add::report_verso_parse_failure(
                             m.inner_mut().inner_mut(),
                             view.get(),
                         )
+                        .map(|()| lean_obj::Obj::boxed(0))
                     })?;
                 }
                 VersoDocstringMarkupView::Document { doc } => {
@@ -1273,11 +1274,12 @@ pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
                         lean_obj::Shared::new(range.clone()),
                     );
                     run_term_elab_m_r(m, move |m| {
-                        lean_calls::lean::doc_string::add::add_verso_mod_doc_string(
+                        crate::doc::doc_string::add::add_verso_mod_doc_string(
                             m,
                             range.get().clone(),
                             doc.get(),
                         )
+                        .map(|()| lean_obj::Obj::boxed(0))
                     })?;
                 }
                 VersoDocstringMarkupView::_Phantom(..) => unreachable!(),
@@ -1823,7 +1825,8 @@ pub fn elab_docs_to_verso(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<(
         );
         run_term_elab_m_r(m, move |m| {
             crate::elab::term::term_elab_m::with_ref(m, xr.get(), |m| {
-                lean_calls::lean::doc_string::add::make_doc_string_verso(m, dn.get().clone())
+                crate::doc::doc_string::add::make_doc_string_verso(m, dn.get().clone())
+                    .map(|()| lean_obj::Obj::boxed(0))
             })
         })?;
         crate::elab::log::add_const_info(m, &x, &decl_name, LOption::none())?;
@@ -2008,12 +2011,13 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
     let doc = lean_obj::Shared::new(TSyntax::from_obj(doc.into_obj()));
     let decl_name = lean_obj::Shared::new(decl_name);
     run_term_elab_m_r(m, move |m| {
-        lean_calls::lean::doc_string::add::add_doc_string(
+        crate::doc::doc_string::add::add_doc_string(
             m,
             decl_name.get().clone(),
             slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::new()),
             doc.get().clone(),
         )
+        .map(|()| lean_obj::Obj::boxed(0))
     })?;
     Ok(())
 }

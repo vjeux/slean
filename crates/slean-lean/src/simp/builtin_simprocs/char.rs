@@ -92,7 +92,7 @@ fn reduce_unary(
     if !is_app_of_arity(e, decl, arity) {
         return Ok(dcontinue());
     }
-    let Some(c) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some(c) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(dcontinue());
     };
     Ok(TransformStep::done(op(c)))
@@ -105,7 +105,7 @@ fn bin_args(m: &mut SimpM<'_>, e: &Expr, decl: &Name, arity: usize) -> R<Option<
     let Some(a) = from_expr(m, &app_fn_arg(e))? else {
         return Ok(None);
     };
-    let Some(b) = from_expr(m, &lc::expr::app_arg_bang(e))? else {
+    let Some(b) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
         return Ok(None);
     };
     Ok(Some((a, b)))
@@ -205,7 +205,7 @@ pub mod exports {
     #[lean_obj::lean_export("Char.reduceToNat", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_to_nat(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_TO_NAT.get(), 1, |c| {
-            lc::expr::mk_nat_lit(Nat::from_u64(u64::from(c)))
+            crate::data::vocab::expr::mk_nat_lit(Nat::from_u64(u64::from(c)))
         })
     }
     #[lean_obj::builtin_dsimproc(
@@ -442,7 +442,7 @@ pub mod exports {
             return Ok(scontinue());
         }
         let lhs = app_fn_arg(&e);
-        let rhs = lc::expr::app_arg_bang(&e);
+        let rhs = crate::data::vocab::expr::app_arg_bang(&e);
         if !is_app_of_arity(&lhs, N_DIGIT_CHAR.get(), 1) {
             return Ok(scontinue());
         }
@@ -452,10 +452,12 @@ pub mod exports {
         if DIGIT_CHARS.contains(&c) {
             return Ok(scontinue());
         }
-        let n = lc::expr::app_arg_bang(&lhs);
+        let n = crate::data::vocab::expr::app_arg_bang(&lhs);
         let ne = Expr::app(
             Expr::app(Expr::app(mk_const(N_DIGIT_CHAR_NE.get()), n), rhs),
-            lc::expr::EAGER_REFL_BOOL_TRUE.get().clone(),
+            crate::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
+                .get()
+                .clone(),
         );
         let proof = Expr::app(Expr::app(mk_const(N_EQ_FALSE.get()), e.clone()), ne);
         Ok(Step::done(mk_result(
@@ -477,7 +479,7 @@ pub mod exports {
             return Ok(scontinue());
         }
         let char_expr = app_fn_arg(&e);
-        let digit_char_expr = lc::expr::app_arg_bang(&e);
+        let digit_char_expr = crate::data::vocab::expr::app_arg_bang(&e);
         if !is_app_of_arity(&digit_char_expr, N_DIGIT_CHAR.get(), 1) {
             return Ok(scontinue());
         }
@@ -487,13 +489,15 @@ pub mod exports {
         if DIGIT_CHARS.contains(&c) {
             return Ok(scontinue());
         }
-        let n = lc::expr::app_arg_bang(&digit_char_expr);
+        let n = crate::data::vocab::expr::app_arg_bang(&digit_char_expr);
         let ne = Expr::app(
             Expr::app(
                 Expr::app(mk_const(N_DIGIT_CHAR_NE.get()), n),
                 char_expr.clone(),
             ),
-            lc::expr::EAGER_REFL_BOOL_TRUE.get().clone(),
+            crate::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
+                .get()
+                .clone(),
         );
         let one = Level::succ(Level::zero());
         let ne_symm = [mk_const(N_CHAR.get()), digit_char_expr, char_expr, ne]

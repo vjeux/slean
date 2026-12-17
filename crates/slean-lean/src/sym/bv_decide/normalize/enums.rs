@@ -648,9 +648,11 @@ fn eq_iff_body(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> Res<()> {
             .iter()
             .map(|c| Expr::r#const(c.clone(), level_params.clone()))
             .collect();
-        let head = lean_calls::init::data::list::basic_aux::head_bang(
-            &inhabited_expr(),
-            &lean_types::List::from_vec(ctor_exprs.clone()),
+        let head = ::lean_obj::retype(
+            slean_init::core_data::init::data::list::basic_aux::list_head_bang(
+                ::lean_obj::retype_ref(&inhabited_expr()),
+                ::lean_obj::retype_ref(&lean_types::List::from_vec(ctor_exprs.clone())),
+            ),
         );
         let inv = mk_cond_chain(
             m,

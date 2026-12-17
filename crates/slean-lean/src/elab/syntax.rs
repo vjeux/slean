@@ -1119,7 +1119,7 @@ pub fn is_valid_atom(s: &str) -> bool {
         && !(front == '`'
             && (s.len() == 1
                 || second.is_some_and(|c| {
-                    lean_calls::init::meta::defs::is_id_first(c as u32) || c == '«'
+                    slean_init::core_data::init::meta::defs::is_id_first(c) || c == '«'
                 })))
         && !front.is_ascii_digit()
         && !s.chars().any(is_whitespace)

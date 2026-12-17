@@ -776,14 +776,14 @@ pub fn lean_panic<T: Value>(
     msg: &str,
 ) -> T {
     let inst: lean_types::init::prelude::Inhabited<T> = Value::from_obj(default.into_obj());
-    lean_calls::init::util::panic_with_pos_with_decl(
-        &inst,
+    ::lean_obj::retype(slean_init::system::init::util::panic_with_pos_with_decl(
+        ::lean_obj::retype_ref(&inst),
         &lean_obj::LString::new(mod_name),
         &lean_obj::LString::new(decl_name),
         nat(line),
         nat(col),
         &lean_obj::LString::new(msg),
-    )
+    ))
 }
 
 /// `toString n` for a `Name` (`Name.toString n (escape := true)`).

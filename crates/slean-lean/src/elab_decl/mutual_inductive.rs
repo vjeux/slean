@@ -2830,7 +2830,7 @@ pub fn elab_flat_inductive_views(
                         let c = AddAndFinalizeContext::from_obj(
                             args.into_iter().next().expect("context"),
                         );
-                        lean_calls::lean::elab::mutual_inductive::mk_flat_inductive(
+                        crate::elab_decl::mutual_inductive::mk_flat_inductive(
                             m,
                             c.views().clone(),
                             c.ind_f_vars().clone(),
@@ -2839,7 +2839,7 @@ pub fn elab_flat_inductive_views(
                             c.num_params().clone(),
                             c.ind_types().clone(),
                         )
-                        .map(|r| r.into_obj())
+                        .map(|()| lean_obj::Obj::boxed(0))
                         .map_err(|e| e.into_obj())
                     });
                     mk_inductive_decl_core(m, callback.into_obj(), vars, elabs, rs, sln)
@@ -5576,10 +5576,10 @@ pub fn with_view_type_ref_generic(
                 .get()
                 .clone();
             let none = lean_types::init::prelude::Inhabited::mk(d);
-            lean_calls::init::prelude::panic::<InductiveView>(
-                &none,
+            ::lean_obj::retype::<_, InductiveView>(slean_init::core_data::init::prelude::panic(
+                ::lean_obj::retype_ref(&none),
                 LString::new("Error: index out of bounds"),
-            )
+            ))
             .r#ref()
             .clone()
         }

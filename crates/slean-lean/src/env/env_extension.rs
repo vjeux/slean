@@ -7,7 +7,6 @@
 //! `mkTagDeclarationExtension`, `mkMapDeclarationExtension`), `replayOfFilter` and the
 //! `Inhabited` instances stay Lean's (forwarded by the generated exports).
 
-use lean_calls::lean::environment as env;
 use lean_containers::{TreeMapExt, TreeSetExt, name::quick_cmp};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -186,14 +185,15 @@ pub fn simple_get_entries(
     environment: LeanEnvironment,
     mode: &AsyncMode,
 ) -> List<Obj> {
-    let s = env::get_state(
-        Inhabited::mk(simple_default(inst)),
-        simple(ext),
-        environment,
-        mode,
-        Name::anonymous(),
-        false,
-    );
+    let s: Prod<List<Obj>, Obj> =
+        ::lean_obj::retype(crate::env::environment::persistent_get_state_export(
+            Inhabited::mk(simple_default(inst).into_obj()),
+            ::lean_obj::retype_ref(simple(ext)),
+            environment,
+            mode,
+            Name::anonymous(),
+            false,
+        ));
     s.fst().clone()
 }
 

@@ -3,9 +3,8 @@
 //!
 //! Ported: `genVCs`' mutually recursive helpers (`onFail`, `assignMVars`, `onGoal`, `onWPApp`,
 //! `onSplit`, `onJoinPoint`, `onJumpSite`) and `MGoal.withNewProg`. The monad-generic proof-mode,
-//! spec and split helpers they call run as their compiled `VCGenM` specializations
-//! (`lean_calls::...::do::vc_gen`'s `*_at_gen_vcs`), given the Rust continuations as Lean
-//! closures. Stays compiled: `genVCs` itself (it sets up `VCGenM`'s state), `tryGoal` (over
+//! spec and split helpers they call run at `VCGenM` (such as `split_with_vcgen`), given the Rust
+//! continuations as Lean closures. Stays compiled: `genVCs` itself (it sets up `VCGenM`'s state), `tryGoal` (over
 //! `OptionT VCGenM`), and the elaborators (`elabInvariants`, `elabVCs`, `elabMVCGen`,
 //! `elabMVCGenHint`: syntax quotations and `TacticM` evaluation).
 
@@ -781,13 +780,7 @@ pub fn on_join_point(
                 Ok(Value::into_obj(mk_app_n(h, &xs)))
             })
             .into_obj();
-            let phi = lean_calls::lean::elab::tactic::r#do::vc_gen::split_with_at_gen_vcs(
-                v,
-                info.clone(),
-                Expr::sort(Level::zero()),
-                on_alt,
-                false,
-            )?;
+            let phi = split_with_vcgen(v, info, &Expr::sort(Level::zero()), &on_alt, false)?;
             let h_name = calls::mk_fresh_user_name(meta(v), H.get().clone())?;
             let (ctx, h) = meta(v).with_local_decl(h_name, BinderInfo::Default, phi, |m, h| {
                 Ok((m.ctx().clone(), h))
@@ -1845,8 +1838,11 @@ pub fn elab_invariants(
                     .and_then(|k| invariants.get(k.saturating_sub(1)))
                     .cloned()
                 else {
-                    let repr = lean_calls::init::meta::defs::inst_repr_t_syntax_repr(
-                        &List::nil(),
+                    let repr = ::lean_types::init::prelude::lean_syntax_inst_repr_tsyntax_repr::<
+                        crate::data::derive_rt::Rt,
+                        _,
+                    >(
+                        &List::<lean_obj::Obj>::nil(),
                         TSyntax::mk(tag.clone()),
                         &Nat::small(0),
                     );

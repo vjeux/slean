@@ -723,7 +723,10 @@ pub fn elab_open_decl<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Res<List<OpenDec
                 add_const_info(m, id, &decl_name)?;
             }
         }
-        let ids: Vec<Name> = ids.iter().map(lean_calls::init::prelude::get_id).collect();
+        let ids: Vec<Name> = ids
+            .iter()
+            .map(slean_init::core_data::init::prelude::syntax_get_id)
+            .collect();
         add_open_decl(&mut st, OpenDecl::simple(ns, List::from_vec(ids)));
     } else if is("openRenaming") && a.len() == 3 {
         let ns_stx = &a[0];
