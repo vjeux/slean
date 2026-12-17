@@ -3,8 +3,7 @@
 
 use crate::environment::Environment;
 use crate::local_ctx::LocalCtx;
-use crate::obj::Obj;
-use lean_obj::{LString, Value};
+use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Except, ExceptApi as _};
 use lean_types::lean::environment::{Exception, ExceptionApi as _};
 

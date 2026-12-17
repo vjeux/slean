@@ -1,23 +1,15 @@
 //! The kernel environment over `Lean.Kernel.Environment` objects (`kernel/environment.cpp`
 //! and `kernel/quot.cpp`'s `add_quot` of Lean v4.36.0).
 
-use crate::declaration::*;
 use crate::exception::{KernelError, R, exception, other};
-use crate::name::*;
-use crate::obj::ObjExt as _;
-use crate::obj::{Obj, list_head, list_is_nil, list_tail};
-use lean_obj::Value as _;
+use lean_obj::{Obj, Value as _};
+use lean_types::List;
+use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{
-    ConstantInfo as LConstantInfo, Declaration as LDeclaration, DeclarationView,
+    ConstantInfo, Declaration, DeclarationView, DefinitionSafety, DefinitionVal,
 };
+use lean_types::lean::environment::{KernelEnvironment, KernelEnvironmentApi as _};
 use lean_types::prelude::*;
-
-/// The constant an `Option ConstantInfo` holds, copied (`to_optional`).
-fn some_info(o: &Obj) -> Option<ConstantInfo> {
-    lean_types::Option::<LConstantInfo>::cast_ref(o)
-        .get()
-        .map(|c| ConstantInfo(c.as_obj().clone()))
-}
 
 lean_obj::import! {
     fn lean_environment_add(env: Obj, info: Obj) -> Obj = "lean_environment_add";
@@ -34,9 +26,9 @@ pub(crate) struct Diagnostics(Obj);
 
 impl Diagnostics {
     /// `record_unfold`.
-    pub(crate) fn record_unfold(&mut self, decl_name: &Obj) {
-        let old = std::mem::replace(&mut self.0, Obj::nil());
-        self.0 = lean_kernel_record_unfold(old, decl_name.clone());
+    pub(crate) fn record_unfold(&mut self, decl_name: &Name) {
+        let old = std::mem::replace(&mut self.0, Obj::boxed(0));
+        self.0 = lean_kernel_record_unfold(old, decl_name.obj().clone());
     }
     /// `Kernel.Diagnostics.isEnabled`.
     pub(crate) fn is_enabled(&self) -> bool {
@@ -79,14 +71,12 @@ impl Environment {
     /// environment made from it by adding declarations: an identity of its imported constants
     /// (spec 014 FR15: the fast kernel keeps decoded imported constants only for one).
     pub(crate) fn imports_identity(&self) -> Obj {
-        use lean_types::lean::environment::KernelEnvironmentApi as _;
-        let k = <lean_types::lean::environment::KernelEnvironment as lean_obj::Value>::cast_ref(
-            &self.0,
-        );
         // spec 036 FR2: v4.37 removed `const2ModIdx` from `KernelEnvironment` (moved into
         // `ConstMap.map₁`); `header` is equally immutable across `addDecl`s of one import closure.
-
-        lean_obj::Value::as_obj(k.const2_mod_idx()).clone()
+        KernelEnvironment::cast_ref(&self.0)
+            .const2_mod_idx()
+            .as_obj()
+            .clone()
     }
 
     /// `is_quot_initialized`: the environment's `quotInit` field, read in place. Through
@@ -94,79 +84,83 @@ impl Environment {
     /// environment, two atomic updates, at every recursor reduction (`reduce_recursor` asks it
     /// first): 0.6% of lean-bench core/grind's instructions.
     pub(crate) fn is_quot_initialized(&self) -> bool {
-        use lean_types::lean::environment::KernelEnvironmentApi as _;
-        let b = <lean_types::lean::environment::KernelEnvironment as lean_obj::Value>::cast_ref(
-            &self.0,
-        )
-        .quot_init();
+        let b = KernelEnvironment::cast_ref(&self.0).quot_init();
         if crate::spec::recording() {
             crate::spec::record_quot(b);
         }
         b
     }
     fn mark_quot_initialized(&mut self) {
-        let old = std::mem::replace(&mut self.0, Obj::nil());
+        let old = std::mem::replace(&mut self.0, Obj::boxed(0));
         self.0 = lean_environment_mark_quot_init(old);
     }
 
     /// `find`.
-    pub(crate) fn find(&self, n: &Obj) -> Option<ConstantInfo> {
-        let r = some_info(&lean_environment_find(self.0.clone(), n.clone()));
+    pub(crate) fn find(&self, n: &Name) -> Option<ConstantInfo> {
+        let r = self.lookup(n);
         if crate::spec::recording() {
-            crate::spec::record_find(n, r.as_ref().map(|i| &i.0));
+            crate::spec::record_find(n, r.as_ref().map(|i| i.obj()));
         }
         r
     }
 
     /// `get`.
-    pub(crate) fn get(&self, n: &Obj) -> R<ConstantInfo> {
-        let Some(r) = some_info(&lean_environment_find(self.0.clone(), n.clone())) else {
+    pub(crate) fn get(&self, n: &Name) -> R<ConstantInfo> {
+        let Some(r) = self.lookup(n) else {
             if crate::spec::recording() {
                 crate::spec::record_find(n, None);
             }
-            return Err(KernelError::unknown_constant(self, n));
+            return Err(KernelError::unknown_constant(self, n.obj()));
         };
         if crate::spec::recording() {
-            crate::spec::record_find(n, Some(&r.0));
+            crate::spec::record_find(n, Some(r.obj()));
         }
         Ok(r)
     }
 
+    /// The constant `lean_environment_find` answers, copied, its `Option` cell released
+    /// (`to_optional`).
+    fn lookup(&self, n: &Name) -> Option<ConstantInfo> {
+        let o = lean_environment_find(self.0.clone(), n.obj().clone());
+        lean_types::Option::<ConstantInfo>::cast_ref(&o)
+            .get()
+            .cloned()
+    }
+
     /// `add_core`.
     pub(crate) fn add_core(&mut self, info: &ConstantInfo) {
-        let old = std::mem::replace(&mut self.0, Obj::nil());
-        self.0 = lean_environment_add(old, info.0.clone());
+        let old = std::mem::replace(&mut self.0, Obj::boxed(0));
+        self.0 = lean_environment_add(old, info.obj().clone());
     }
 
     /// `add(constant_info)`.
     pub(crate) fn add_info(&self, info: &ConstantInfo) -> Environment {
-        Environment(lean_environment_add(self.0.clone(), info.0.clone()))
+        Environment(lean_environment_add(self.0.clone(), info.obj().clone()))
     }
 
     /// `add(declaration, false)`: `d` added without checking, as Lean's kernel's `add_axiom` ...
     /// `add_mutual` add it with `check` false (a mutual block's own shape is checked all the same).
     /// An inductive block and the quotient package, which Lean's kernel checks and generates the
     /// constants of either way, are slean-kernel's ([`crate::nbe_bridge::add_unchecked`]).
-    pub(crate) fn add_unchecked(&self, d: &Obj) -> R<Environment> {
-        match decl_kind(d) {
-            DeclKind::MutualDefinition => self.add_mutual_unchecked(d),
-            DeclKind::Quot | DeclKind::Inductive => Err(exception(
+    pub(crate) fn add_unchecked(&self, d: &Declaration) -> R<Environment> {
+        match d.view() {
+            DeclarationView::MutualDefnDecl { defns } => self.add_mutual_unchecked(defns),
+            DeclarationView::QuotDecl | DeclarationView::InductDecl { .. } => Err(exception(
                 "an inductive block or the quotient package is added by slean-kernel",
             )),
-            _ => Ok(self.add_info(&ConstantInfo::of_declaration(d))),
+            // `constant_info(declaration)`: an axiom's, definition's, theorem's or opaque
+            // constant's declaration is its constant info (the constructor tags agree).
+            _ => Ok(self.add_info(lean_obj::retype_ref(d))),
         }
     }
 
     /// `add_mutual(d, false)`: the block's members added, after the checks of its shape Lean's
     /// kernel makes either way.
-    fn add_mutual_unchecked(&self, d: &Obj) -> R<Environment> {
-        let DeclarationView::MutualDefnDecl { defns } = LDeclaration::cast_ref(d).view() else {
-            unreachable!("a mutual definition block")
-        };
+    fn add_mutual_unchecked(&self, defns: &List<DefinitionVal>) -> R<Environment> {
         let Some(first) = defns.iter().next() else {
             return Err(other(self, "invalid empty mutual definition"));
         };
-        if Val(first.as_obj()).get_safety() == DefinitionSafety::Safe {
+        if first.safety() == DefinitionSafety::Safe {
             return Err(other(
                 self,
                 "invalid mutual definition, declaration is not tagged as unsafe/partial",
@@ -174,7 +168,7 @@ impl Environment {
         }
         let mut new_env = self.clone();
         for v in defns.iter() {
-            new_env.add_core(&ConstantInfo::of_definition_val(v.as_obj()));
+            new_env.add_core(&ConstantInfo::defn_info(v.clone()));
         }
         Ok(new_env)
     }
@@ -184,22 +178,23 @@ impl Environment {
     }
 }
 
-/// `names` equality (`operator!=` on `list_ref<name>`): element-wise.
-pub(crate) fn names_eq(a: &Obj, b: &Obj) -> bool {
+/// `names` equality (`operator!=` on `list_ref<name>`): element-wise, a shared tail equal.
+pub(crate) fn names_eq(a: &List<Name>, b: &List<Name>) -> bool {
+    use lean_types::containers::ListView;
     let (mut a, mut b) = (a, b);
     loop {
-        match (list_is_nil(a), list_is_nil(b)) {
-            (true, true) => return true,
-            (false, false) => {
-                if !a.ptr_eq(b) && !name_eq(list_head(a), list_head(b)) {
+        if a.ptr_eq(b) {
+            return true;
+        }
+        match (a.view(), b.view()) {
+            (ListView::Cons { head: x, tail: s }, ListView::Cons { head: y, tail: t }) => {
+                if x != y {
                     return false;
                 }
-                if a.ptr_eq(b) {
-                    return true;
-                }
-                a = list_tail(a);
-                b = list_tail(b);
+                a = s;
+                b = t;
             }
+            (ListView::Nil, ListView::Nil) => return true,
             _ => return false,
         }
     }

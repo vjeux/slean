@@ -13,7 +13,7 @@
 //! asynchronous check (its own task) a fresh token, so the counts match there, but not after
 //! a synchronous task ran between two checks that share a token.
 
-use crate::obj::{Obj, ObjExt as _};
+use lean_obj::Obj;
 use std::cell::{Cell, RefCell};
 use std::sync::OnceLock;
 
@@ -56,7 +56,7 @@ fn token_addr(tk: Option<&Obj>) -> usize {
 fn cancel_tk_is_set(tk: &Obj) -> bool {
     // `IO.CancelToken` is `{ promise, setRef : IO.Ref Bool }`: the flag read through the borrowed
     // reference (no reference count taken on the token's shared ref).
-    lean_st_ref_get(tk.field(1)).unbox() != Some(0)
+    lean_st_ref_get(tk.ctor().expect("a cancellation token").field(1)).unbox() != Some(0)
 }
 
 lean_obj::import! {

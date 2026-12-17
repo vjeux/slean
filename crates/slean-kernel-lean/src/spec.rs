@@ -28,15 +28,11 @@
 //! as before. Verdicts, messages, deterministic timeouts and recursion limits stay the
 //! reference's.
 
-use crate::declaration::{DeclKind, DefinitionSafety, decl_kind, decl_val};
 use crate::environment::Environment;
-use crate::name::{
-    name_hash, name_is_anonymous, name_is_string, name_mk_num, name_mk_str, name_numeral,
-    name_prefix, name_string,
-};
-use crate::nat::Nat;
-use crate::obj::ObjExt as _;
-use crate::obj::{Obj, string_to_str};
+use lean_obj::{LString, Obj, Value as _};
+use lean_types::init::prelude::{Name, NameView};
+use lean_types::lean::declaration::{Declaration, DeclarationView, DefinitionSafety};
+use lean_types::prelude::*;
 use rustc_hash::FxHashMap;
 use slean_leanobj::abi::{add_heartbeats, heartbeats, set_heartbeats};
 use std::cell::{Cell, RefCell};
@@ -135,7 +131,7 @@ type SharedObj = lean_obj::Shared<Obj>;
 
 /// `o` as a [`SharedObj`] when it is already shareable (nothing is marked).
 fn shared_of(o: &Obj) -> Option<SharedObj> {
-    o.is_shareable().then(|| lean_obj::Shared::new(o.clone()))
+    (o.rc() <= 0).then(|| lean_obj::Shared::new(o.clone()))
 }
 
 /// `o`, its object graph marked multi-threaded (`mark_mt`), as a [`SharedObj`].
@@ -152,59 +148,50 @@ enum Part {
 }
 
 /// A name's components from the root, or `None` for a numeral above `u32` (never recorded).
-fn name_parts(n: &Obj) -> Option<Vec<Part>> {
+fn name_parts(n: &Name) -> Option<Vec<Part>> {
     let mut parts = Vec::new();
     let mut c = n;
-    while !name_is_anonymous(c) {
-        if name_is_string(c) {
-            parts.push(Part::Str(string_to_str(name_string(c)).into()));
-        } else {
-            let k = Nat::view(name_numeral(c));
-            if !k.is_small() || k.get_small_value() > u32::MAX as usize {
-                return None;
+    loop {
+        c = match c.view() {
+            NameView::Str { pre, str } => {
+                parts.push(Part::Str(str.as_str().into()));
+                pre
             }
-            parts.push(Part::Num(k.get_small_value() as u64));
-        }
-        c = name_prefix(c);
+            NameView::Num { pre, i } => {
+                let k = i.as_obj().unbox().filter(|&k| k <= u32::MAX as usize)?;
+                parts.push(Part::Num(k as u64));
+                pre
+            }
+            _ => break,
+        };
     }
     parts.reverse();
     Some(parts)
 }
 
 /// Whether `n` has the components `parts`.
-fn name_has_parts(n: &Obj, parts: &[Part]) -> bool {
+fn name_has_parts(n: &Name, parts: &[Part]) -> bool {
     let mut c = n;
     for p in parts.iter().rev() {
-        if name_is_anonymous(c) {
-            return false;
-        }
-        let same = match p {
-            Part::Str(s) => name_is_string(c) && string_to_str(name_string(c)) == &**s,
-            Part::Num(k) => {
-                !name_is_string(c) && {
-                    let v = Nat::view(name_numeral(c));
-                    v.is_small() && v.get_small_value() as u64 == *k
-                }
+        c = match (p, c.view()) {
+            (Part::Str(s), NameView::Str { pre, str }) if str.as_str() == &**s => pre,
+            (Part::Num(k), NameView::Num { pre, i })
+                if i.as_obj().unbox().is_some_and(|v| v as u64 == *k) =>
+            {
+                pre
             }
+            _ => return false,
         };
-        if !same {
-            return false;
-        }
-        c = name_prefix(c);
     }
-    name_is_anonymous(c)
+    matches!(c.view(), NameView::Anonymous)
 }
 
 /// The name with components `parts` (allocates: the caller restores the heartbeats).
-fn mk_name_of_parts(parts: &[Part]) -> Obj {
-    let mut n = Obj::nil();
-    for p in parts {
-        n = match p {
-            Part::Str(s) => name_mk_str(&n, s),
-            Part::Num(k) => name_mk_num(&n, *k as u32),
-        };
-    }
-    n
+fn mk_name_of_parts(parts: &[Part]) -> Name {
+    parts.iter().fold(Name::anonymous(), |n, p| match p {
+        Part::Str(s) => Name::str(n, LString::new(s)),
+        Part::Num(k) => Name::num(n, lean_obj::Nat::from_u64(*k)),
+    })
 }
 
 /// A recorded lookup: the name and the constant info found, if any.
@@ -238,10 +225,10 @@ pub(crate) fn recording() -> bool {
 }
 
 /// Records `find(n)` of the speculative check running on this thread.
-pub(crate) fn record_find(n: &Obj, found: Option<&Obj>) {
+pub(crate) fn record_find(n: &Name, found: Option<&Obj>) {
     RECORDER.with(|r| {
         let mut r = r.borrow_mut();
-        let hash = name_hash(n);
+        let hash = n.hash();
         if let Some(ids) = r.by_hash.get(&hash)
             && ids.iter().any(|&i| name_has_parts(n, &r.reads[i].parts))
         {
@@ -333,11 +320,13 @@ fn slots() -> &'static Mutex<Slots> {
 /// theorems and opaque constants (as Lean's kernel's `add_*` do). An unsafe definition is
 /// added before its value is checked, and mutual definitions, inductive types and quotients are
 /// added in other ways.
-fn speculable(d: &Obj) -> bool {
-    match decl_kind(d) {
-        DeclKind::Axiom | DeclKind::Theorem | DeclKind::Opaque => true,
-        DeclKind::Definition => decl_val(d).get_safety() != DefinitionSafety::Unsafe,
-        DeclKind::Quot | DeclKind::MutualDefinition | DeclKind::Inductive => false,
+fn speculable(d: &Declaration) -> bool {
+    match d.view() {
+        DeclarationView::AxiomDecl { .. }
+        | DeclarationView::ThmDecl { .. }
+        | DeclarationView::OpaqueDecl { .. } => true,
+        DeclarationView::DefnDecl { val } => val.safety() != DefinitionSafety::Unsafe,
+        _ => false,
     }
 }
 
@@ -352,7 +341,7 @@ pub(crate) fn submit(
     max_heartbeat: usize,
     max_rec_depth: usize,
 ) {
-    if !enabled() || !speculable(decl) {
+    if !enabled() || !speculable(Declaration::cast_ref(decl)) {
         return;
     }
     // The kernel's persistent objects exist before a worker allocates (`initialize` takes its
@@ -486,17 +475,14 @@ impl Slot {
             .is_some_and(|t| crate::interrupt::token_is_set(Some(t.get())))
     }
 
-    fn name(&self) -> Obj {
-        decl_val(&self.decl.get())
-            .to_constant_val()
-            .get_name()
-            .clone()
+    fn name(&self) -> Name {
+        decl_name(Declaration::cast_ref(self.decl.get())).clone()
     }
 
     /// Whether `env` holds this declaration (a checked declaration is its own constant info).
     fn in_env(&self, env: &Environment) -> bool {
         env.find(&self.name())
-            .is_some_and(|i| i.0.ptr_eq(&self.decl.get()))
+            .is_some_and(|i| i.obj().ptr_eq(self.decl.get()))
     }
 }
 
@@ -513,7 +499,7 @@ impl SpecEnv {
             if !keep(&env, &s) {
                 continue;
             }
-            if let Ok(e) = env.add_unchecked(&s.decl.get()) {
+            if let Ok(e) = env.add_unchecked(Declaration::cast_ref(s.decl.get())) {
                 env = e;
                 kept.push_back(s);
             }
@@ -581,7 +567,9 @@ impl SpecEnv {
     /// Adds the declaration of `slot`, unchecked.
     fn push(&mut self, slot: Arc<Slot>) {
         let Some(env) = &self.env else { return };
-        if let Ok(e) = Environment::from_obj(env.get().clone()).add_unchecked(&slot.decl.get()) {
+        if let Ok(e) = Environment::from_obj(env.get().clone())
+            .add_unchecked(Declaration::cast_ref(slot.decl.get()))
+        {
             self.env = Some(share_mt(e.obj()));
             self.pending.push_back(slot);
             if self.pending.len() > MAX_PENDING {
@@ -592,7 +580,7 @@ impl SpecEnv {
 
     /// The speculative environment without the pending declarations named `name`, if the base
     /// lacks it.
-    fn without(&self, name: &Obj) -> Option<SharedObj> {
+    fn without(&self, name: &Name) -> Option<SharedObj> {
         let base = self.base.as_ref()?;
         if Environment::from_obj(base.get().clone())
             .find(name)
@@ -600,9 +588,7 @@ impl SpecEnv {
         {
             return None;
         }
-        let (env, _) = SpecEnv::build(base, self.pending.iter().cloned(), |_, s| {
-            !crate::name::name_eq(&s.name(), name)
-        });
+        let (env, _) = SpecEnv::build(base, self.pending.iter().cloned(), |_, s| &s.name() != name);
         Some(share_mt(env.obj()))
     }
 }
@@ -700,7 +686,7 @@ fn engine_main() {
         // realizes on its own branch): check against the environment without it.
         if Environment::from_obj(env.get().clone())
             .find(&name)
-            .is_some_and(|info| !info.0.ptr_eq(&sub.slot.decl.get()))
+            .is_some_and(|info| !info.obj().ptr_eq(sub.slot.decl.get()))
             && let Some(alt) = spec_env.without(&name)
         {
             env = alt;
@@ -846,7 +832,7 @@ fn speculate(job: &Job) -> Result<Spec, Why> {
     let hb0 = heartbeats();
     // The speculation is slean-kernel's check (spec 014 FR15), its lookups recorded; a verdict
     // other than acceptance leaves the real check to run.
-    let accepted = crate::nbe_bridge::speculate_check(&env, &slot.decl.get());
+    let accepted = crate::nbe_bridge::speculate_check(&env, Declaration::cast_ref(slot.decl.get()));
     let allocs = heartbeats() - hb0;
     let ticks = crate::interrupt::ticks();
     RECORDING.with(|r| r.set(false));
@@ -879,7 +865,7 @@ pub(crate) fn consume(
     max_rec_depth: usize,
     cancel_tk: Option<&Obj>,
 ) -> Option<Environment> {
-    if !enabled() || !speculable(d) {
+    if !enabled() || !speculable(Declaration::cast_ref(d)) {
         return None;
     }
     let slot = slots()
@@ -936,7 +922,7 @@ pub(crate) fn consume(
         log(d, "miss: environment differs");
         return None;
     }
-    let env = kenv.add_unchecked(d).ok()?;
+    let env = kenv.add_unchecked(Declaration::cast_ref(d)).ok()?;
     add_heartbeats(spec.allocs);
     crate::interrupt::set_ticks(spec.ticks);
     if logging() {
@@ -952,11 +938,23 @@ pub(crate) fn consume(
     Some(env)
 }
 
+/// The name of a declaration the kernel speculates on (an axiom, definition, theorem or opaque
+/// constant).
+fn decl_name(d: &Declaration) -> &Name {
+    match d.view() {
+        DeclarationView::AxiomDecl { val } => val.to_constant_val().name(),
+        DeclarationView::DefnDecl { val } => val.to_constant_val().name(),
+        DeclarationView::ThmDecl { val } => val.to_constant_val().name(),
+        DeclarationView::OpaqueDecl { val } => val.to_constant_val().name(),
+        _ => panic!("a declaration of one constant"),
+    }
+}
+
 /// With `SLEAN_LOG=par-kernel[=<file>]`, writes each real check's use of its speculation (a hit,
 /// or why not), for measuring how often speculation helps.
 fn log(d: &Obj, what: &str) {
     if let Some(t) = log_target() {
-        let name = crate::name::name_to_string(decl_val(d).to_constant_val().get_name());
+        let name = crate::name::name_to_string(decl_name(Declaration::cast_ref(d)));
         // One write per line: processes share a log.
         t.write(&format!("{what}\t{name}\n"));
     }
@@ -1001,8 +999,8 @@ fn validate(kenv: &Environment, spec: &Spec) -> bool {
     }
     reads_match(&spec.reads, |r| {
         let n = mk_name_of_parts(&r.parts);
-        debug_assert_eq!(name_hash(&n), r.hash);
-        kenv.find(&n).map(|info| info.0.addr())
+        debug_assert_eq!(n.hash(), r.hash);
+        kenv.find(&n).map(|info| info.obj().addr())
     })
 }
 

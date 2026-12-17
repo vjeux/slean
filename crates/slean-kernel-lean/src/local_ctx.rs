@@ -1,13 +1,9 @@
 //! The kernel's local context over Lean's `LocalContext` objects (`kernel/local_ctx.cpp` of
-//! Lean v4.36.0).
+//! Lean v4.36.0), with the fresh names of its variables (`util/name_generator.cpp`).
 
-use crate::expr::*;
-use crate::instantiate::{abstract_range, has_loose_bvar, lower_loose_bvars};
-use crate::name::NameGenerator;
-use crate::obj::Obj;
-use lean_obj::Value as _;
+use lean_obj::{Obj, Value as _};
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{Expr, FVarId};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::local_context::{
     LocalContext, LocalDecl as LDecl, LocalDeclKind, LocalDeclView,
 };
@@ -33,93 +29,84 @@ lean_obj::import! {
     fn lean_local_ctx_find(lctx: Obj, name: Obj) -> Obj = "lean_local_ctx_find";
 }
 
-/// `local_decl`: `LocalDecl.cdecl` (tag 0) or `LocalDecl.ldecl` (tag 1).
-pub(crate) struct LocalDecl(pub Obj);
+/// `local_decl`: `LocalDecl.cdecl` or `LocalDecl.ldecl`.
+pub(crate) struct LocalDecl(LDecl);
 
 impl LocalDecl {
-    fn new_let(idx: u32, n: &Obj, un: &Obj, t: &Obj, v: &Obj) -> LocalDecl {
-        LocalDecl(
-            LDecl::ldecl(
-                lean_obj::Nat::from_u64(u64::from(idx)),
-                FVarId::cast_ref(n).clone(),
-                Name::cast_ref(un).clone(),
-                Expr::cast_ref(t).clone(),
-                Expr::cast_ref(v).clone(),
-                false,
-                LocalDeclKind::Default,
-            )
-            .into_obj(),
-        )
+    fn new_let(idx: u32, n: &Name, un: &Name, t: &Expr, v: &Expr) -> LocalDecl {
+        LocalDecl(LDecl::ldecl(
+            lean_obj::Nat::from_u64(u64::from(idx)),
+            lean_obj::retype(n.clone()),
+            un.clone(),
+            t.clone(),
+            v.clone(),
+            false,
+            LocalDeclKind::Default,
+        ))
     }
-    fn new_local(idx: u32, n: &Obj, un: &Obj, t: &Obj, bi: BinderInfo) -> LocalDecl {
-        LocalDecl(
-            LDecl::cdecl(
-                lean_obj::Nat::from_u64(u64::from(idx)),
-                FVarId::cast_ref(n).clone(),
-                Name::cast_ref(un).clone(),
-                Expr::cast_ref(t).clone(),
-                lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
-                LocalDeclKind::Default,
-            )
-            .into_obj(),
-        )
+    fn new_local(idx: u32, n: &Name, un: &Name, t: &Expr, bi: BinderInfo) -> LocalDecl {
+        LocalDecl(LDecl::cdecl(
+            lean_obj::Nat::from_u64(u64::from(idx)),
+            lean_obj::retype(n.clone()),
+            un.clone(),
+            t.clone(),
+            bi,
+            LocalDeclKind::Default,
+        ))
     }
-    fn view(&self) -> LocalDeclView<'_> {
-        LDecl::cast_ref(&self.0).view()
+    /// The declaration's index in its context.
+    pub(crate) fn index(&self) -> &lean_obj::Nat {
+        match self.0.view() {
+            LocalDeclView::Cdecl { index, .. } | LocalDeclView::Ldecl { index, .. } => index,
+            _ => unreachable!("a local declaration"),
+        }
     }
-    pub(crate) fn get_name(&self) -> &Obj {
-        match self.view() {
+    /// Its free variable's name.
+    pub(crate) fn get_name(&self) -> &Name {
+        match self.0.view() {
             LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
-                fvar_id.as_obj()
+                lean_obj::retype_ref(fvar_id)
             }
-            _ => unreachable!(),
+            _ => unreachable!("a local declaration"),
         }
     }
-    pub(crate) fn get_user_name(&self) -> &Obj {
-        match self.view() {
+    pub(crate) fn get_user_name(&self) -> &Name {
+        match self.0.view() {
             LocalDeclView::Cdecl { user_name, .. } | LocalDeclView::Ldecl { user_name, .. } => {
-                user_name.as_obj()
+                user_name
             }
-            _ => unreachable!(),
+            _ => unreachable!("a local declaration"),
         }
     }
-    pub(crate) fn get_type(&self) -> &Obj {
-        match self.view() {
-            LocalDeclView::Cdecl { r#type, .. } | LocalDeclView::Ldecl { r#type, .. } => {
-                r#type.as_obj()
-            }
-            _ => unreachable!(),
+    pub(crate) fn get_type(&self) -> &Expr {
+        match self.0.view() {
+            LocalDeclView::Cdecl { r#type, .. } | LocalDeclView::Ldecl { r#type, .. } => r#type,
+            _ => unreachable!("a local declaration"),
         }
     }
     /// `get_value`: a copy, like the C++ `optional<expr>` it returns.
-    pub(crate) fn get_value(&self) -> Option<Obj> {
-        match self.view() {
-            LocalDeclView::Ldecl { value, .. } => Some(value.as_obj().clone()),
+    pub(crate) fn get_value(&self) -> Option<Expr> {
+        match self.0.view() {
+            LocalDeclView::Ldecl { value, .. } => Some(value.clone()),
             _ => None,
         }
     }
     /// `LocalDecl.binderInfo`: a `let` variable's is `default`.
     pub(crate) fn get_info(&self) -> BinderInfo {
-        match self.view() {
-            LocalDeclView::Cdecl { bi, .. } => BinderInfo::from_u8(bi as u8),
+        match self.0.view() {
+            LocalDeclView::Cdecl { bi, .. } => bi,
             _ => BinderInfo::Default,
         }
     }
     /// `mk_ref`.
-    pub(crate) fn mk_ref(&self) -> Obj {
-        mk_fvar(self.get_name())
+    pub(crate) fn mk_ref(&self) -> Expr {
+        Expr::fvar(lean_obj::retype(self.get_name().clone()))
     }
 }
 
 /// `local_ctx`.
 #[derive(Clone)]
 pub(crate) struct LocalCtx(Obj);
-
-impl Default for LocalCtx {
-    fn default() -> Self {
-        Self::new()
-    }
-}
 
 impl LocalCtx {
     /// `local_ctx()`.
@@ -148,29 +135,41 @@ impl LocalCtx {
     /// The low-level `mk_local_decl(n, un, type, value)`.
     pub(crate) fn mk_let_decl_core(
         &mut self,
-        n: &Obj,
-        un: &Obj,
-        ty: &Obj,
-        value: &Obj,
+        n: &Name,
+        un: &Name,
+        ty: &Expr,
+        value: &Expr,
     ) -> LocalDecl {
         let idx = self.num_indices();
         let old = std::mem::replace(&mut self.0, Obj::boxed(0));
-        self.0 =
-            lean_local_ctx_mk_let_decl(old, n.clone(), un.clone(), ty.clone(), value.clone(), 0);
+        self.0 = lean_local_ctx_mk_let_decl(
+            old,
+            n.obj().clone(),
+            un.obj().clone(),
+            ty.obj().clone(),
+            value.obj().clone(),
+            0,
+        );
         LocalDecl::new_let(idx, n, un, ty, value)
     }
 
     /// The low-level `mk_local_decl(n, un, type, bi)`.
     pub(crate) fn mk_local_decl_core(
         &mut self,
-        n: &Obj,
-        un: &Obj,
-        ty: &Obj,
+        n: &Name,
+        un: &Name,
+        ty: &Expr,
         bi: BinderInfo,
     ) -> LocalDecl {
         let idx = self.num_indices();
         let old = std::mem::replace(&mut self.0, Obj::boxed(0));
-        self.0 = lean_local_ctx_mk_local_decl(old, n.clone(), un.clone(), ty.clone(), bi as u8);
+        self.0 = lean_local_ctx_mk_local_decl(
+            old,
+            n.obj().clone(),
+            un.obj().clone(),
+            ty.obj().clone(),
+            bi as u8,
+        );
         LocalDecl::new_local(idx, n, un, ty, bi)
     }
 
@@ -179,10 +178,10 @@ impl LocalCtx {
     pub(crate) fn mk_local_decl(
         &mut self,
         g: &mut NameGenerator,
-        un: &Obj,
-        ty: &Obj,
+        un: &Name,
+        ty: &Expr,
         bi: BinderInfo,
-    ) -> Obj {
+    ) -> Expr {
         let n = g.next();
         let d = self.mk_local_decl_core(&n, un, ty, bi);
         let r = d.mk_ref();
@@ -192,16 +191,16 @@ impl LocalCtx {
     }
 
     /// `find_local_decl(n)`.
-    pub(crate) fn find_local_decl(&self, n: &Obj) -> Option<LocalDecl> {
+    pub(crate) fn find_local_decl(&self, n: &Name) -> Option<LocalDecl> {
         // `to_optional`: copy the payload, release the `some` cell.
-        let o = lean_local_ctx_find(self.0.clone(), n.clone());
+        let o = lean_local_ctx_find(self.0.clone(), n.obj().clone());
         lean_types::Option::<LDecl>::cast_ref(&o)
             .get()
-            .map(|d| LocalDecl(d.as_obj().clone()))
+            .map(|d| LocalDecl(d.clone()))
     }
 
     /// `get_local_decl(n)`.
-    pub(crate) fn get_local_decl(&self, n: &Obj) -> crate::exception::R<LocalDecl> {
+    pub(crate) fn get_local_decl(&self, n: &Name) -> crate::exception::R<LocalDecl> {
         match self.find_local_decl(n) {
             Some(d) => Ok(d),
             None => Err(crate::exception::exception(&format!(
@@ -211,40 +210,99 @@ impl LocalCtx {
         }
     }
 
-    fn mk_binding(&self, is_lambda: bool, fvars: &[Obj], b: &Obj, remove_dead_let: bool) -> Obj {
+    fn mk_binding(&self, is_lambda: bool, fvars: &[Expr], b: &Expr, remove_dead_let: bool) -> Expr {
+        use slean_leanobj::loose_bvars::{has_loose_bvar, lower_loose_bvars};
         let mut r = abstract_range(b, fvars.len(), fvars);
         let mut i = fvars.len();
         while i > 0 {
             i -= 1;
+            let ExprView::Fvar { fvar_id } = fvars[i].view() else {
+                panic!("not a free variable");
+            };
             let decl = self
-                .get_local_decl(fvar_name(&fvars[i]))
+                .get_local_decl(lean_obj::retype_ref(fvar_id))
                 .unwrap_or_else(|_| panic!("unknown free variable"));
             if let Some(val) = decl.get_value() {
                 if !remove_dead_let || has_loose_bvar(&r, 0) {
                     let ty = abstract_range(decl.get_type(), i, fvars);
                     let value = abstract_range(&val, i, fvars);
-                    r = mk_let(decl.get_user_name(), &ty, &value, &r, false);
+                    r = Expr::let_e(decl.get_user_name().clone(), ty, value, r, false);
                 } else {
                     r = lower_loose_bvars(&r, 1, 1);
                 }
             } else if is_lambda {
                 let ty = abstract_range(decl.get_type(), i, fvars);
-                r = mk_lambda(decl.get_user_name(), &ty, &r, decl.get_info());
+                r = Expr::lam(decl.get_user_name().clone(), ty, r, decl.get_info());
             } else {
                 let ty = abstract_range(decl.get_type(), i, fvars);
-                r = mk_pi(decl.get_user_name(), &ty, &r, decl.get_info());
+                r = Expr::forall_e(decl.get_user_name().clone(), ty, r, decl.get_info());
             }
         }
         r
     }
 
     /// `mk_lambda(fvars, e, remove_dead_let)`.
-    pub(crate) fn mk_lambda(&self, fvars: &[Obj], e: &Obj, remove_dead_let: bool) -> Obj {
+    pub(crate) fn mk_lambda(&self, fvars: &[Expr], e: &Expr, remove_dead_let: bool) -> Expr {
         self.mk_binding(true, fvars, e, remove_dead_let)
     }
 
     /// `mk_pi(fvars, e, remove_dead_let)`.
-    pub(crate) fn mk_pi(&self, fvars: &[Obj], e: &Obj, remove_dead_let: bool) -> Obj {
+    pub(crate) fn mk_pi(&self, fvars: &[Expr], e: &Expr, remove_dead_let: bool) -> Expr {
         self.mk_binding(false, fvars, e, remove_dead_let)
+    }
+}
+
+/// `abstract(e, n, subst)` (`kernel/abstract.cpp`): replaces the free variables `subst[..n]` by
+/// bound variables.
+fn abstract_range(e: &Expr, n: usize, subst: &[Expr]) -> Expr {
+    if !e.has_fvar() {
+        return e.clone();
+    }
+    slean_leanobj::replace::replace(e, |m, offset| {
+        if !m.has_fvar() {
+            return Some(m.clone());
+        }
+        if let ExprView::Fvar { fvar_id } = m.view() {
+            let mut i = n;
+            while i > 0 {
+                i -= 1;
+                if let ExprView::Fvar { fvar_id: s } = subst[i].view()
+                    && s == fvar_id
+                {
+                    let idx = lean_obj::Nat::from_u64(u64::from(offset) + (n - i - 1) as u64);
+                    return Some(Expr::bvar(idx));
+                }
+            }
+            return None;
+        }
+        None
+    })
+}
+
+/// `name_generator`.
+pub(crate) struct NameGenerator {
+    prefix: Name,
+    next_idx: u32,
+}
+
+impl NameGenerator {
+    /// `name_generator(prefix)`.
+    pub(crate) fn new(prefix: &Name) -> NameGenerator {
+        NameGenerator {
+            prefix: prefix.clone(),
+            next_idx: 0,
+        }
+    }
+
+    /// `next`.
+    pub(crate) fn next(&mut self) -> Name {
+        let num = |p: &Name, k: u32| Name::num(p.clone(), lean_obj::Nat::from_u64(u64::from(k)));
+        if self.next_idx == u32::MAX {
+            self.prefix = num(&self.prefix, self.next_idx);
+            self.next_idx = 0;
+        }
+        let r = num(&self.prefix, self.next_idx);
+        self.next_idx += 1;
+        r
     }
 }
