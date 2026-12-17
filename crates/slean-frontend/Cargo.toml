@@ -1,0 +1,34 @@
+[package]
+name = "slean-frontend"
+description = "Lean's frontend running on slean's runtime, kernel, IR engine and database"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-ir = { path = "../slean-ir", features = ["capi"] }
+# spec 035 FR10: Lean's C compiler and linker flags (leanc's, the one source).
+slean-leanc = { path = "../slean-leanc" }
+slean-leanobj = { path = "../slean-leanobj" }
+slean-image = { path = "../slean-image" }
+slean-lean = { path = "../slean-lean" }
+slean-kernel-lean = { path = "../slean-kernel-lean" }
+# perf-sat: Std code replaced by slean-sat (spec 002 DEC-5, spec 028).
+slean-sat-lean = { path = "../slean-sat-lean" }
+slean-init = { path = "../slean-init" }
+slean-olean-abi = { path = "../slean-olean-abi" }
+slean-rt = { path = "../slean-rt" }
+slean-version = { path = "../slean-version" }
+# The C exports of the expression utilities (spec 003 DEC-4: export!'s native form).
+lean-obj = { path = "../lean-obj" }
+lean-containers = { path = "../lean-containers" }
+lean-types = { path = "../lean-types" }
+
+[dev-dependencies]
+# Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
+slean-rt = { path = "../slean-rt", features = ["abi"] }
+
+[features]
+# slean-rt as the runtime: the frontend is linked into the pure-Rust binary (spec 002 FR28/FR29).
+slean-runtime = []

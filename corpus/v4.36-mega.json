@@ -1,0 +1,125 @@
+{
+  "description": "Mega tier: module slices of very large Lean v4.36.0 code bases. A Mathlib slice is rebuilt from Mathlib's cache (CI=1, as the cache is built); the other code bases build the closure of a few of their modules, Mathlib coming from its cache.",
+  "toolchain": "leanprover/lean4:v4.36.0",
+  "packages": [
+    {
+      "name": "leanprover-community/mathlib4",
+      "url": "https://github.com/leanprover-community/mathlib4",
+      "rev": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+      "category": "math",
+      "targets": [
+        "+Mathlib.Logic.Equiv.Defs",
+        "+Mathlib.Order.Basic",
+        "+Mathlib.Algebra.Group.Basic",
+        "+Mathlib.Tactic.Ring.Basic",
+        "+Mathlib.Data.Nat.Prime.Basic",
+        "+Mathlib.Data.Real.Basic",
+        "+Mathlib.CategoryTheory.Category.Basic",
+        "+Mathlib.Combinatorics.SimpleGraph.Basic",
+        "+Mathlib.RingTheory.Ideal.Basic",
+        "+Mathlib.Topology.Basic",
+        "+Mathlib.LinearAlgebra.Matrix.Determinant.Basic",
+        "+Mathlib.NumberTheory.Padics.PadicNumbers",
+        "+Mathlib.Analysis.SpecialFunctions.Pow.Real",
+        "+Mathlib.MeasureTheory.Integral.Bochner.Basic"
+      ],
+      "rebuild": [
+        "Mathlib.Logic.Equiv.Defs",
+        "Mathlib.Order.Basic",
+        "Mathlib.Algebra.Group.Basic",
+        "Mathlib.Tactic.Ring.Basic",
+        "Mathlib.Data.Nat.Prime.Basic",
+        "Mathlib.Data.Real.Basic",
+        "Mathlib.CategoryTheory.Category.Basic",
+        "Mathlib.Combinatorics.SimpleGraph.Basic",
+        "Mathlib.RingTheory.Ideal.Basic",
+        "Mathlib.Topology.Basic",
+        "Mathlib.LinearAlgebra.Matrix.Determinant.Basic",
+        "Mathlib.NumberTheory.Padics.PadicNumbers",
+        "Mathlib.Analysis.SpecialFunctions.Pow.Real",
+        "Mathlib.MeasureTheory.Integral.Bochner.Basic"
+      ],
+      "env": [
+        "CI=1"
+      ],
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "notes": "tag v4.36.0; each listed module rebuilt alone over the cached build"
+    },
+    {
+      "name": "TauCetiProject/TauCeti",
+      "url": "https://github.com/TauCetiProject/TauCeti",
+      "rev": "d91980bdc255e6e50506be147ad9bcb88eb9fcc0",
+      "category": "math",
+      "targets": [
+        "+TauCeti.RepresentationTheory.Maschke",
+        "+TauCeti.NumberTheory.Padics.Distribution.Polynomial",
+        "+TauCeti.Analysis.Fourier.Torus.Decay",
+        "+TauCeti.AlgebraicGeometry.EllipticCurve.TateCurve.Coordinates",
+        "+TauCeti.CategoryTheory.Exact.HomologicalComplex.Truncation",
+        "+TauCeti.Algebra.Lie.Weights.Multiplicity",
+        "+TauCeti.Geometry.Toric.Algebraic.Fan.Point",
+        "+TauCeti.Combinatorics.Brauer.Flip"
+      ],
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "timeout_s": 7200,
+      "notes": "tag v4.36.0; eight modules from different areas, 133 TauCeti modules in their closure"
+    },
+    {
+      "name": "google-deepmind/formal-papers",
+      "url": "https://github.com/google-deepmind/formal-papers",
+      "rev": "6fbdced1be1cb1154052f19f5ca64052e32dc819",
+      "category": "math",
+      "targets": [
+        "+PaperLib.Algebra.Algebra.InflatedAlgebra.Basic",
+        "+PaperLib.Analysis.Analytic.GermRing",
+        "+PaperLib.Combinatorics.Additive.AlmostPeriodicity.BohrSubgroupLift",
+        "+PaperLib.Computability.Automata.Diagnosability.HistoryEncoding",
+        "+PaperLib.FieldTheory.Finite.NormalBasis",
+        "+PaperLib.InformationTheory.Coding.BurstDeletion",
+        "+PaperLib.KnotTheory.GaussCode.LinearOrbit",
+        "+PaperLib.Logic.AlgebraicLogic.Algebraizability"
+      ],
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "timeout_s": 7200,
+      "notes": "PaperLib modules from eight areas (their closures reach TauCeti and cslib, built from source)"
+    },
+    {
+      "name": "facebookresearch/atlas-lean",
+      "url": "https://github.com/facebookresearch/atlas-lean",
+      "rev": "21202fb81c1586be10ebe395b84d929ed3101cd8",
+      "category": "math",
+      "targets": [
+        "+MathlibExt.Analysis.CStarAlgebra.AsymptoticMorphism.AsymptoticAlgebra",
+        "+MathlibExt.CategoryTheory.Abelian.RightDerived.CycleClassTransport",
+        "+MathlibExt.Dynamics.Ergodic.KingmanSigned",
+        "+MathlibExt.GraphTheory.RotationMapHarmonic",
+        "+CSLibExt.Crypto.Framework.IdenticalUntilBadRun",
+        "+CSLibExt.QuantumInformation.GraphState",
+        "+Domains.Economics.Consumer.RoyIdentity",
+        "+Domains.Physics.Process.SingleEffectEvaporator"
+      ],
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "timeout_s": 7200,
+      "notes": "modules of its Mathlib, CSLib and Domains extensions (their closures reach cslib and Physlib, built from source)"
+    },
+    {
+      "name": "AxiomMath/CFSG",
+      "url": "https://github.com/AxiomMath/CFSG",
+      "rev": "b74053fde8c09f763d5537cedc5270ef8a8676b0",
+      "category": "math",
+      "targets": [
+        "+CFSG.Blueprint.ChevalleyStrings",
+        "+CFSG.CharacterTheory.BrauerSplittingField.Virtual",
+        "+CFSG.ClassicalGroups.Orthogonal.CharTwo",
+        "+CFSG.Combinatorics.HexagonFourEdgePath",
+        "+CFSG.CosetTable.Hinted",
+        "+CFSG.Dihedral.DisconnectedInvolutionGraph.OddFourActorFixedGeneration",
+        "+CFSG.F3.ConjSpec",
+        "+CFSG.Assembly.E6FourLabelArith"
+      ],
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "timeout_s": 7200,
+      "notes": "module-system modules from eight areas of a 230k-module code base"
+    }
+  ]
+}

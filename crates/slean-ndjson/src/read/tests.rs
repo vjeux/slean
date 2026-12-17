@@ -1,0 +1,544 @@
+use super::*;
+
+const SMALL: &str = r#"{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.1.0"},"lean":{"githash":"eb6cafb","version":"4.35.0"}}}
+{"in":1,"str":{"pre":0,"str":"Nat"}}
+{"il":1,"succ":0}
+{"ie":0,"sort":1}
+{"in":2,"str":{"pre":1,"str":"zero"}}
+{"in":3,"str":{"pre":1,"str":"succ"}}
+{"const":{"name":1,"us":[]},"ie":1}
+{"in":4,"str":{"pre":0,"str":"n"}}
+{"forallE":{"binderInfo":"default","body":1,"name":4,"type":1},"ie":2}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":2,"type":1}}
+{"natVal":"123456789012345678901234567890","ie":3}
+{"strVal":"h\u00e9llo","ie":4}
+"#;
+
+#[test]
+fn reads_a_small_export() {
+    for threads in [1, 3] {
+        let e = read_bytes(SMALL.as_bytes(), threads).expect("read");
+        let m = e.meta.as_ref().expect("meta");
+        assert_eq!(m.lean_version, "4.35.0");
+        assert_eq!(m.format_version, "3.1.0");
+        assert_eq!(e.decls.len(), 1);
+        let ExportDecl::Constant(ConstantInfo::Axiom(ax)) = &e.decls[0] else {
+            panic!("expected an axiom");
+        };
+        let s = &e.store;
+        assert_eq!(s.name_to_string(ax.cval.name), "Nat.zero");
+        match s.expr_view(ax.cval.ty) {
+            ExprView::Const(n, ls) => {
+                assert_eq!(s.name_to_string(n), "Nat");
+                assert!(s.levels(ls).is_empty());
+            }
+            v => panic!("{v:?}"),
+        }
+    }
+}
+
+#[test]
+fn accepts_sparse_and_out_of_order_ids() {
+    let text = r#"{"in":2,"str":{"pre":0,"str":"foo"}}
+{"il":2,"succ":0}
+{"il":1,"succ":2}
+{"ie":4,"sort":1}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":2,"type":4}}
+"#;
+    let e = read_bytes(text.as_bytes(), 1).expect("read");
+    let ExportDecl::Constant(c) = &e.decls[0] else {
+        panic!()
+    };
+    let s = &e.store;
+    let ExprView::Sort(l) = s.expr_view(c.cval().ty) else {
+        panic!()
+    };
+    let LevelView::Succ(l1) = s.level_view(l) else {
+        panic!()
+    };
+    assert_eq!(s.level_view(l1), LevelView::Succ(LevelId::ZERO));
+}
+
+#[test]
+fn rejects_undefined_and_duplicate_ids() {
+    let undefined = "{\"ie\":0,\"sort\":5}\n";
+    let e = read_bytes(undefined.as_bytes(), 1).err().expect("error");
+    assert_eq!(e.line, Some(1));
+    assert!(e.msg.contains("undefined level"), "{}", e.msg);
+    let dup = "{\"ie\":0,\"sort\":0}\n{\"ie\":0,\"bvar\":0}\n";
+    let e = read_bytes(dup.as_bytes(), 1).err().expect("error");
+    assert_eq!(e.line, Some(2));
+    let garbage = "{\"ie\":0,\"sort\":0}\n{\"ie\":1,\"wat\":0}\n";
+    assert!(read_bytes(garbage.as_bytes(), 1).is_err());
+}
+
+#[test]
+fn chunk_boundaries_do_not_matter() {
+    // Many lines and several threads: the result must not depend on chunking.
+    let mut text = String::new();
+    text.push_str("{\"in\":1,\"str\":{\"pre\":0,\"str\":\"x\"}}\n");
+    text.push_str("{\"ie\":0,\"sort\":0}\n");
+    for i in 1..200_000u64 {
+        text.push_str(&format!(
+            "{{\"forallE\":{{\"binderInfo\":\"default\",\"body\":{},\"name\":1,\"type\":0}},\"ie\":{}}}\n",
+            i - 1,
+            i
+        ));
+    }
+    text.push_str(
+        "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":199999}}\n",
+    );
+    let a = read_bytes(text.as_bytes(), 1).expect("read");
+    let b = read_bytes(text.as_bytes(), 8).expect("read");
+    let ha = match &a.decls[0] {
+        ExportDecl::Constant(c) => a.store.expr(c.cval().ty).hash(),
+        _ => panic!(),
+    };
+    let hb = match &b.decls[0] {
+        ExportDecl::Constant(c) => b.store.expr(c.cval().ty).hash(),
+        _ => panic!(),
+    };
+    assert_eq!(ha, hb);
+    assert_eq!(a.lines, 200_002);
+    assert_eq!(b.lines, 200_002);
+}
+
+/// spec 014 FR5: names, levels and literals defined all through the file, with many
+/// chunks on several threads: the fast path (chunks fixed up and built while later ones
+/// are parsed) gives the store that one thread gives, node for node.
+#[test]
+fn names_and_levels_across_chunks_do_not_matter() {
+    let mut text = String::new();
+    text.push_str("{\"in\":1,\"str\":{\"pre\":0,\"str\":\"x\"}}\n");
+    text.push_str("{\"ie\":0,\"sort\":0}\n");
+    let (mut name, mut level, mut ie) = (1u64, 0u64, 1u64);
+    for i in 1..120_000u64 {
+        if i % 700 == 0 {
+            name += 1;
+            text.push_str(&format!(
+                "{{\"in\":{name},\"str\":{{\"pre\":{},\"str\":\"n{i}\"}}}}\n",
+                name - 1
+            ));
+            level += 1;
+            text.push_str(&format!("{{\"il\":{level},\"succ\":{}}}\n", level - 1));
+            text.push_str(&format!("{{\"ie\":{ie},\"sort\":{level}}}\n"));
+            ie += 1;
+            text.push_str(&format!(
+                "{{\"const\":{{\"name\":{name},\"us\":[{level},{}]}},\"ie\":{ie}}}\n",
+                level - 1
+            ));
+            ie += 1;
+            text.push_str(&format!("{{\"strVal\":\"s{i}\",\"ie\":{ie}}}\n"));
+            ie += 1;
+            text.push_str(&format!(
+                "{{\"natVal\":\"{}{i}\",\"ie\":{ie}}}\n",
+                "9".repeat(30)
+            ));
+            ie += 1;
+        }
+        text.push_str(&format!(
+            "{{\"forallE\":{{\"binderInfo\":\"default\",\"body\":{},\"name\":{name},\"type\":0}},\"ie\":{ie}}}\n",
+            ie - 1
+        ));
+        ie += 1;
+    }
+    text.push_str(&format!(
+        "{{\"axiom\":{{\"isUnsafe\":false,\"levelParams\":[],\"name\":{name},\"type\":{}}}}}\n",
+        ie - 1
+    ));
+    let src = SliceSource(text.as_bytes());
+    let one = read_fast(&src, text.len() as u64, 1, ReadOptions::default())
+        .expect("the fast path, one thread");
+    // What `slean check --digest` compares: names, levels and literals by their content
+    // hashes, not their ids (which a parallel read assigns in any order).
+    let shape = |s: &slean_term::Frozen, id: u32| {
+        let n = s.expr(ExprId(id));
+        let kids = match n.view() {
+            ExprView::App(f, a) => [f.0, a.0, u32::MAX],
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => [t.0, b.0, u32::MAX],
+            ExprView::Let(_, t, v, b, _) => [t.0, v.0, b.0],
+            _ => [u32::MAX; 3],
+        };
+        (n.kind(), n.hash(), n.loose_bvar_range(), n.flags(), kids)
+    };
+    for threads in [3, 8] {
+        let many = read_fast(&src, text.len() as u64, threads, ReadOptions::default())
+            .expect("the fast path");
+        for id in 0..ie as u32 {
+            assert_eq!(
+                shape(&one.store, id),
+                shape(&many.store, id),
+                "expression {id}, {threads} threads"
+            );
+        }
+        assert_eq!(one.decls.len(), many.decls.len());
+    }
+}
+
+/// spec 014 FR5: the names the parsers intern themselves (while the thread interning records
+/// in file order is behind) are the names that thread would intern: the same expressions and
+/// declaration names at any thread count and either split of the work; and a name defined
+/// twice still sends the read to the general parser, which reports it.
+#[test]
+fn names_interned_by_parsers_do_not_matter() {
+    // Names whose prefixes are anonymous, just before, a few lines back or hundreds of names
+    // back (often in an earlier chunk), with numeric components.
+    let mut text = String::new();
+    text.push_str("{\"ie\":0,\"sort\":0}\n");
+    let (mut name, mut ie) = (0u64, 1u64);
+    for i in 0..60_000u64 {
+        name += 1;
+        let pre = match i % 4 {
+            0 => 0,
+            1 => name - 1,
+            2 => name.saturating_sub(500),
+            _ => name.saturating_sub(2),
+        };
+        text.push_str(&format!(
+            "{{\"in\":{name},\"str\":{{\"pre\":{pre},\"str\":\"n{}\"}}}}\n",
+            i
+        ));
+        if i % 3 == 0 {
+            name += 1;
+            text.push_str(&format!(
+                "{{\"in\":{name},\"num\":{{\"i\":{i},\"pre\":{}}}}}\n",
+                name - 1
+            ));
+        }
+        text.push_str(&format!(
+            "{{\"const\":{{\"name\":{name},\"us\":[]}},\"ie\":{ie}}}\n"
+        ));
+        ie += 1;
+        text.push_str(&format!(
+            "{{\"forallE\":{{\"binderInfo\":\"default\",\"body\":{},\"name\":{name},\"type\":0}},\"ie\":{ie}}}\n",
+            ie - 1
+        ));
+        ie += 1;
+        if i % 1000 == 999 {
+            text.push_str(&format!(
+                "{{\"axiom\":{{\"isUnsafe\":false,\"levelParams\":[],\"name\":{name},\"type\":{}}}}}\n",
+                ie - 1
+            ));
+        }
+    }
+    let src = SliceSource(text.as_bytes());
+    let len = text.len() as u64;
+    assert!(chunking(len, 3).1 > 8, "several chunks per parser");
+    let shape = |s: &slean_term::Frozen, id: u32| {
+        let n = s.expr(ExprId(id));
+        let kids = match n.view() {
+            ExprView::App(f, a) => [f.0, a.0, u32::MAX],
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => [t.0, b.0, u32::MAX],
+            _ => [u32::MAX; 3],
+        };
+        (n.kind(), n.hash(), n.loose_bvar_range(), n.flags(), kids)
+    };
+    let names = |e: &Export| -> Vec<String> {
+        e.decls
+            .iter()
+            .map(|d| match d {
+                ExportDecl::Constant(c) => e.store.name_to_string(c.name()),
+                _ => panic!("only axioms"),
+            })
+            .collect()
+    };
+    // The records thread interns every name.
+    let base =
+        read_fast_with(&src, len, 1, usize::MAX, ReadOptions::default()).expect("the fast path");
+    assert_eq!(base.decls.len(), 60);
+    for (threads, help_lag) in [(1, 0), (3, 0), (8, 0), (3, 1), (8, usize::MAX)] {
+        let e = read_fast_with(&src, len, threads, help_lag, ReadOptions::default())
+            .expect("the fast path");
+        for id in 0..ie as u32 {
+            assert_eq!(
+                shape(&base.store, id),
+                shape(&e.store, id),
+                "expression {id}, {threads} threads, help after {help_lag} chunks"
+            );
+        }
+        assert_eq!(names(&base), names(&e), "{threads} threads, {help_lag}");
+    }
+    let twice = "{\"in\":1,\"str\":{\"pre\":0,\"str\":\"a\"}}\n\
+                 {\"in\":1,\"str\":{\"pre\":0,\"str\":\"b\"}}\n\
+                 {\"ie\":0,\"sort\":0}\n";
+    let src = SliceSource(twice.as_bytes());
+    assert!(read_fast_with(&src, twice.len() as u64, 1, 0, ReadOptions::default()).is_none());
+    match read_bytes(twice.as_bytes(), 1) {
+        Err(err) => assert!(err.to_string().contains("defined twice"), "{err}"),
+        Ok(_) => panic!("a name defined twice must be rejected"),
+    }
+}
+
+/// spec 014 FR5, DEC-15: a store whose index is built after the read (on first lookup, or ahead
+/// of it) is the same store, its lookups find the read's leaves, and an overlay gives a compound
+/// term its own id (the deferred index holds the leaves alone).
+#[test]
+fn a_deferred_index_finds_the_leaves() {
+    let opts = ReadOptions {
+        defer_index: true,
+        ..ReadOptions::default()
+    };
+    for threads in [1, 3] {
+        let plain = read_bytes(SMALL.as_bytes(), threads).expect("read");
+        for ahead in [false, true] {
+            let src = SliceSource(SMALL.as_bytes());
+            let deferred = read_fast(&src, SMALL.len() as u64, threads, opts).expect("fast path");
+            if ahead {
+                deferred.store.build_deferred_index();
+            }
+            assert_eq!(deferred.decls.len(), plain.decls.len());
+            // The export's leaves (`Prop`, `Nat` and two literals), interned again through an
+            // overlay, are the read's own ids; its one compound term (`Nat → Nat`) is the
+            // overlay's, with the same view.
+            let mut local = deferred.store.local();
+            for id in 0..5 {
+                let node = deferred.store.expr(ExprId(id));
+                let again = local.intern_expr(node.view());
+                if node.kind().is_leaf() {
+                    assert_eq!(again, ExprId(id), "{threads} threads, built ahead: {ahead}");
+                } else {
+                    assert_ne!(again, ExprId(id), "{threads} threads, built ahead: {ahead}");
+                    assert_eq!(local.expr_view(again), node.view());
+                }
+            }
+        }
+    }
+}
+
+/// spec 014 FR21: an expression id is claimed by the first write only, at any id below the
+/// bound, so two parsers never write one slot (slean-term's bulk writers, spec 003 FR2).
+#[test]
+fn claims_are_taken_once() {
+    let s = Store::new();
+    let bulk = s.bulk_exprs(200_001);
+    let raw = RawExpr {
+        kind: ExprKind::BVar,
+        bits: 0,
+        a: 0,
+        b: 0,
+        c: 0,
+        d: 0,
+    };
+    for id in [0u64, 1, 63, 64, 65_535, 65_536, 199_999, 200_000] {
+        let w = bulk.writer();
+        assert!(w.claim_write(id, raw), "first claim of {id}");
+        assert!(!w.claim_write(id, raw), "second claim of {id}");
+        assert!(
+            !bulk.writer().claim_write(id, raw),
+            "another writer's claim of {id}"
+        );
+    }
+    let w = bulk.writer();
+    assert!(
+        !w.claim_write(200_001, raw),
+        "an id at the bound is never claimed"
+    );
+    assert!(!w.claim_write(200_064, raw));
+    assert!(!w.claim_write(1 << 40, raw));
+}
+
+/// spec 014 FR21: a file that defines expression ids a second time in later chunks (each chunk's
+/// own ids consecutive) is read by the slow path, which reports it, at any thread count: the fast
+/// path's parsers find the ids claimed instead of writing their slots again.
+#[test]
+fn an_id_defined_in_two_chunks_is_refused() {
+    let mut text = String::new();
+    text.push_str("{\"in\":1,\"str\":{\"pre\":0,\"str\":\"x\"}}\n");
+    text.push_str("{\"ie\":0,\"sort\":0}\n");
+    let line = |i: u64| {
+        format!(
+            "{{\"forallE\":{{\"binderInfo\":\"default\",\"body\":{},\"name\":1,\"type\":0}},\"ie\":{i}}}\n",
+            i - 1
+        )
+    };
+    for i in 1..60_000u64 {
+        text.push_str(&line(i));
+    }
+    for i in 1..60_000u64 {
+        text.push_str(&line(i));
+    }
+    let src = SliceSource(text.as_bytes());
+    for threads in [1, 4, 8] {
+        assert!(
+            read_fast(&src, text.len() as u64, threads, ReadOptions::default()).is_none(),
+            "{threads} threads"
+        );
+        let e = read_bytes(text.as_bytes(), threads)
+            .err()
+            .expect("a duplicate");
+        assert!(e.msg.contains("defined twice"), "{}", e.msg);
+        assert_eq!(e.line, Some(60_002), "{threads} threads");
+    }
+}
+
+/// spec 014 FR21: every reference names an object of an earlier line, on the fast path as on the
+/// slow one: a declaration naming an expression defined after it, and an expression naming one
+/// defined after it (with ids that still look dense), are refused.
+#[test]
+fn a_reference_to_a_later_line_is_refused() {
+    let decl_first = r#"{"in":1,"str":{"pre":0,"str":"x"}}
+{"ie":0,"sort":0}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":1}}
+{"forallE":{"binderInfo":"default","body":0,"name":1,"type":0},"ie":1}
+"#;
+    let expr_first = r#"{"in":1,"str":{"pre":0,"str":"x"}}
+{"forallE":{"binderInfo":"default","body":0,"name":1,"type":0},"ie":1}
+{"ie":0,"sort":0}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":1}}
+"#;
+    for (text, line) in [(decl_first, 3), (expr_first, 2)] {
+        let src = SliceSource(text.as_bytes());
+        for threads in [1, 3] {
+            assert!(
+                read_fast(&src, text.len() as u64, threads, ReadOptions::default()).is_none(),
+                "{text}"
+            );
+            let e = read_bytes(text.as_bytes(), threads)
+                .err()
+                .expect("a later line");
+            assert!(e.msg.contains("undefined expression"), "{}", e.msg);
+            assert_eq!(e.line, Some(line), "{text}");
+        }
+    }
+    // The same files in file order are read, by the fast path.
+    let ordered = r#"{"in":1,"str":{"pre":0,"str":"x"}}
+{"ie":0,"sort":0}
+{"forallE":{"binderInfo":"default","body":0,"name":1,"type":0},"ie":1}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":1}}
+"#;
+    let src = SliceSource(ordered.as_bytes());
+    let e = read_fast(&src, ordered.len() as u64, 1, ReadOptions::default()).expect("fast");
+    assert_eq!(e.decls.len(), 1);
+}
+
+/// spec 014 FR22: the store drops `mdata`, and the export says which constants' types had one,
+/// directly or deeper in the type, on any number of threads; a file without one names none.
+#[test]
+fn constants_whose_types_had_mdata_are_named() {
+    let text = r#"{"in":1,"str":{"pre":0,"str":"Eq"}}
+{"in":2,"str":{"pre":0,"str":"P"}}
+{"in":3,"str":{"pre":0,"str":"x"}}
+{"ie":0,"sort":0}
+{"ie":1,"mdata":{"data":{"k":{"bool":true}},"expr":0}}
+{"forallE":{"binderInfo":"default","body":1,"name":3,"type":0},"ie":2}
+{"forallE":{"binderInfo":"default","body":0,"name":3,"type":2},"ie":3}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":3}}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":2,"type":0}}
+"#;
+    for threads in [1, 3] {
+        let e = read_bytes(text.as_bytes(), threads).expect("read");
+        let names: Vec<String> = e
+            .mdata_types
+            .iter()
+            .map(|&n| e.store.name_to_string(n))
+            .collect();
+        assert_eq!(names, vec!["Eq".to_string()], "{threads} threads");
+    }
+    assert!(
+        read_bytes(SMALL.as_bytes(), 2)
+            .expect("read")
+            .mdata_types
+            .is_empty()
+    );
+}
+
+/// Lean 4.38's export of `inductive LFalse : Prop` (lean4export 3.2.0, as gruszka's
+/// `good_renov_020_LFalse.ndjson` writes it): an inductive type with Lean 4.38's five flags.
+const LFALSE_438: &str = r#"{"in":1,"str":{"pre":0,"str":"LFalse"}}
+{"ie":0,"sort":0}
+{"in":2,"str":{"pre":1,"str":"rec"}}
+{"in":3,"str":{"pre":0,"str":"u"}}
+{"il":1,"param":3}
+{"in":4,"str":{"pre":0,"str":"motive"}}
+{"in":5,"str":{"pre":0,"str":"t"}}
+{"const":{"name":1,"us":[]},"ie":1}
+{"ie":2,"sort":1}
+{"forallE":{"binderInfo":"default","body":2,"name":5,"type":1},"ie":3}
+{"bvar":1,"ie":4}
+{"bvar":0,"ie":5}
+{"app":{"arg":5,"fn":4},"ie":6}
+{"forallE":{"binderInfo":"default","body":6,"name":5,"type":1},"ie":7}
+{"forallE":{"binderInfo":"default","body":7,"name":4,"type":3},"ie":8}
+{"inductive":{"ctors":[],"recs":[{"all":[1],"isUnsafe":false,"k":false,"levelParams":[3],"name":2,"numIndices":0,"numMinors":0,"numMotives":1,"numParams":0,"rules":[],"type":8}],"types":[{"all":[1],"ctors":[],"hasEta":false,"hasLargeElim":true,"hasProjections":false,"isImpredicative":false,"isK":false,"isRec":false,"isReflexive":false,"isUnsafe":false,"levelParams":[],"name":1,"numIndices":0,"numNested":0,"numParams":0,"type":0}]}}
+"#;
+
+/// spec 014 FR27: Lean 4.38's exports write five flags on every inductive type, and may leave
+/// out `isReflexive` (Lean 4.38's `InductiveVal` has none): the reader takes them
+/// (`Export::renovation`) on any number of threads, reads a missing `isReflexive` as false, and
+/// an export without them (Lean v4.36's) names none.
+#[test]
+fn lean_4_38s_inductive_flags_are_read() {
+    let flags = slean_term::decl::IndFlags {
+        is_impredicative: false,
+        is_k: false,
+        has_projections: false,
+        has_eta: false,
+        has_large_elim: true,
+    };
+    let without_reflexive = LFALSE_438.replace("\"isReflexive\":false,", "");
+    for text in [LFALSE_438, &without_reflexive] {
+        let mut seen = Vec::new();
+        for threads in [1, 3] {
+            let e = read_bytes(text.as_bytes(), threads).expect("read");
+            let names: Vec<(String, slean_term::decl::IndFlags)> = e
+                .renovation
+                .iter()
+                .map(|&(n, f)| (e.store.name_to_string(n), f))
+                .collect();
+            assert_eq!(
+                names,
+                vec![("LFalse".to_string(), flags)],
+                "{threads} threads"
+            );
+            let ExportDecl::Inductive { types, .. } = &e.decls[0] else {
+                panic!("an inductive block");
+            };
+            assert!(!types[0].is_reflexive);
+            assert_eq!(e.reflexive_unwritten.len(), usize::from(text != LFALSE_438));
+            seen.push(format!("{:?}", e.decls));
+        }
+        assert_eq!(
+            seen[0], seen[1],
+            "1 and 3 threads read the same declarations"
+        );
+    }
+    assert!(
+        read_bytes(SMALL.as_bytes(), 2)
+            .expect("read")
+            .renovation
+            .is_empty()
+    );
+}
+
+/// spec 014 FR27: a file has Lean 4.38's flags on every inductive type or on none, and all five
+/// or none on each: a file that mixes them is refused, with the line, on any number of threads.
+#[test]
+fn lean_4_38s_flags_on_some_inductive_types_only_are_refused() {
+    let block = LFALSE_438.lines().last().expect("the inductive line");
+    let other = block
+        .replace("\"name\":1,", "\"name\":9,")
+        .replace("\"name\":2,", "\"name\":10,")
+        .replace("\"all\":[1]", "\"all\":[9]")
+        .replace(
+            "\"hasEta\":false,\"hasLargeElim\":true,\"hasProjections\":false,\"isImpredicative\":false,\"isK\":false,",
+            "",
+        );
+    let names = "{\"in\":9,\"str\":{\"pre\":0,\"str\":\"LFalse2\"}}\n{\"in\":10,\"str\":{\"pre\":9,\"str\":\"rec\"}}\n";
+    let mixed = format!("{LFALSE_438}{names}{other}\n");
+    let line = mixed.lines().count() as u64;
+    for threads in [1, 3] {
+        let Err(err) = read_bytes(mixed.as_bytes(), threads) else {
+            panic!("mixed flags read");
+        };
+        assert_eq!(err.line, Some(line), "{err:?}");
+        assert!(err.to_string().contains("Lean 4.38"), "{err}");
+        assert!(err.to_string().contains("LFalse2"), "{err}");
+    }
+    let partial = LFALSE_438.replace("\"isK\":false,", "");
+    for threads in [1, 3] {
+        let Err(err) = read_bytes(partial.as_bytes(), threads) else {
+            panic!("four flags of five read");
+        };
+        assert!(err.to_string().contains("not all"), "{err}");
+    }
+}

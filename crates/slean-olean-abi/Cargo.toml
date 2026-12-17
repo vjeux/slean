@@ -1,0 +1,42 @@
+[package]
+name = "slean-olean-abi"
+description = "Lean's compacted-region externs (lean_compacted_region_read/save/free) in Rust, on slean-olean's compactor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-leanobj = { path = "../slean-leanobj" }
+slean-lean = { path = "../slean-lean" }
+# Reads of local constants for incremental elaboration.
+slean-record = { path = "../slean-record" }
+slean-olean = { path = "../slean-olean" }
+# spec 007: SLEAN_DEBUG=compact.
+slean-config = { path = "../slean-config" }
+# External objects' replacements when compacted (spec 003 FR15).
+lean-obj = { path = "../lean-obj" }
+# API only: allocation goes through whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }
+slean-version = { path = "../slean-version" }
+libc = { workspace = true }
+rustc-hash = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+] }
+# spec 017 FR22: the validation record's seals (HMAC-SHA256).
+
+[dev-dependencies]
+# Tests link slean-rt's own runtime.
+slean-rt = { path = "../slean-rt", features = ["abi"] }
+# The Expr data test reads modules through the typed views.
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+slean-term = { path = "../slean-term" }
+# The v4.37 constant-trie test reads modules through slean-env and walks them with lean-containers.
+lean-containers = { path = "../lean-containers" }

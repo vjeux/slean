@@ -1,0 +1,487 @@
+//! [`Shared`] and [`Persistent`]: the only ways a Lean value crosses threads (SAFETY.md §3,
+//! spec 003 FR8). An [`Obj`] is not `Send`: its reference count may be a plain integer that
+//! only its own thread may touch.
+
+use crate::obj::{Obj, Value};
+use slean_rt::lean::{lean_is_persistent, lean_mark_mt, lean_object};
+use std::marker::PhantomData;
+
+/// A Lean value marked multi-threaded, so it can be sent to other threads and shared between
+/// them. [`Shared::new`] marks every object it reaches multi-threaded, as Lean does for a task's
+/// closure: from then on their reference counts are atomic. [`Shared::get`] borrows the value,
+/// and [`Shared::into_inner`] gives the thread holding it an ordinary owned value.
+///
+/// Lean values are immutable except through `make_mut`, which updates an object in place only
+/// when its handle holds the object's only reference; an object reachable from a value another
+/// thread holds or borrows has more than one (the path from that value holds one), so no thread
+/// can see another one's update.
+///
+/// An [`Obj`] or a typed handle can't be sent to another thread without it:
+///
+/// ```compile_fail
+/// let o = lean_obj::Obj::boxed(1);
+/// std::thread::spawn(move || drop(o));
+/// ```
+///
+/// ```ignore
+/// let s = lean_obj::Shared::new(lean_obj::LString::new("shared"));
+/// let t = s.clone();
+/// let n = std::thread::spawn(move || t.get().as_str().len()).join().unwrap();
+/// assert_eq!(n, 6);
+/// ```
+#[repr(transparent)]
+pub struct Shared<T: Value> {
+    v: T,
+}
+
+// SAFETY: after `Shared::new`, every object reachable from `v` is multi-threaded (atomic counts)
+// or persistent (counts never touched), so `Clone`, `Drop` and `into_inner` are sound on any
+// thread; borrowed reads only see immutable data, since an in-place update of a multi-threaded
+// object needs its only reference (`make_mut`), and every object reachable from `v` has one more
+// while `v` lives (the path from `v` holds it).
+unsafe impl<T: Value> Send for Shared<T> {}
+// SAFETY: as for `Send`: `&Shared<T>` only allows reads and atomic retains.
+unsafe impl<T: Value> Sync for Shared<T> {}
+
+impl<T: Value> Shared<T> {
+    /// Marks the value's object graph multi-threaded (`lean_mark_mt`; nothing for a scalar, and
+    /// objects already multi-threaded or persistent are left as they are).
+    pub fn new(v: T) -> Shared<T> {
+        let o = v.as_obj();
+        if !o.is_scalar() {
+            // SAFETY: `o` is a valid object that `v` owns a reference to; marking its graph
+            // multi-threaded only changes how the counts are represented and updated, and every
+            // other handle on this thread keeps working through the atomic path.
+            unsafe { lean_mark_mt(o.as_raw()) }
+        }
+        Shared { v }
+    }
+
+    /// The value, borrowed.
+    pub fn get(&self) -> &T {
+        &self.v
+    }
+
+    /// spec 010 FR17: makes the value's immutable object graph sticky (`freeze_shared`): those
+    /// objects are never freed, and taking or dropping a reference to one touches no count, so
+    /// threads that share a large graph stop bouncing its counts' cache lines between cores. Use
+    /// it for values that live as long as the process anyway (a batch elaboration's
+    /// declarations): the memory of a frozen object is never given back.
+    pub fn freeze(&self) {
+        let o = self.v.as_obj();
+        // SAFETY: `o` is a valid object (or scalar) this handle holds a reference to, and its
+        // graph is thread-shared (`Shared::new` marked it multi-threaded), as `freeze_shared`
+        // requires; freezing only changes how the counts are represented.
+        unsafe { slean_rt::object::freeze_shared(o.as_raw()) }
+    }
+
+    /// The value, owned by the thread that holds this handle.
+    pub fn into_inner(self) -> T {
+        self.v
+    }
+}
+
+impl<T: Value> Clone for Shared<T> {
+    /// An atomic retain.
+    fn clone(&self) -> Self {
+        Shared { v: self.v.clone() }
+    }
+}
+
+/// A Lean value with reference count 0: an object from an .olean region or an image, a value
+/// marked persistent (such as a [`crate::LeanStatic`]), or a scalar. Such an object is never
+/// counted and never freed, so a `Persistent` is `Copy`, `Send` and `Sync` and costs nothing to
+/// share, for read-only parallel work such as kernel checking.
+///
+/// ```ignore
+/// let fresh = lean_obj::LString::new("fresh");
+/// assert!(lean_obj::Persistent::of(&fresh).is_none());
+/// let scalar = lean_obj::Obj::boxed(7);
+/// let p = lean_obj::Persistent::of(&scalar).unwrap();
+/// assert_eq!(std::thread::spawn(move || p.get().unbox()).join().unwrap(), Some(7));
+/// ```
+#[repr(transparent)]
+pub struct Persistent<T: Value> {
+    ptr: *mut lean_object,
+    _t: PhantomData<fn() -> T>,
+}
+
+// SAFETY: the object (or scalar) is immutable and lives until the process exits: its count is 0,
+// so neither retains nor releases touch it, and `make_mut` on it copies.
+unsafe impl<T: Value> Send for Persistent<T> {}
+// SAFETY: as for `Send`: only reads.
+unsafe impl<T: Value> Sync for Persistent<T> {}
+
+impl<T: Value> Clone for Persistent<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T: Value> Copy for Persistent<T> {}
+
+impl<T: Value> Persistent<T> {
+    /// `Some` when `v` is a scalar or a persistent object (count 0).
+    pub fn of(v: &T) -> Option<Persistent<T>> {
+        let o = v.as_obj();
+        // SAFETY: `o` is a valid object (checked not scalar), whose header is readable.
+        let persistent = o.is_scalar() || unsafe { lean_is_persistent(o.as_raw()) };
+        persistent.then(|| Persistent {
+            ptr: o.as_raw(),
+            _t: PhantomData,
+        })
+    }
+
+    /// The value, borrowed.
+    pub fn get(&self) -> &T {
+        // SAFETY: `T` is `repr(transparent)` over `Obj`, which is `repr(transparent)` over the
+        // pointer; borrowing it as an `Obj` takes no reference, and the object is never freed.
+        T::cast_ref(unsafe { &*(&self.ptr as *const *mut lean_object as *const Obj) })
+    }
+
+    /// An owned copy of the value: retaining a persistent object is free.
+    pub fn to_owned(&self) -> T {
+        self.get().clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::LString;
+
+    // Lean's `Init` is not linked into unit tests, and the runtime's panic path needs this symbol.
+    #[unsafe(no_mangle)]
+    extern "C" fn lean_io_eprintln(_s: *mut lean_object) -> *mut lean_object {
+        slean_rt::lean::lean_box(0)
+    }
+
+    /// spec 003 FR8: a shared value crosses threads with balanced counts: a thousand clones
+    /// dropped on eight threads leave one owner, which can still read and update it.
+    #[test]
+    fn shared_values_cross_threads_with_balanced_counts() {
+        let s = Shared::new(LString::new("crossing"));
+        let threads: Vec<_> = (0..8)
+            .map(|_| {
+                let clones: Vec<Shared<LString>> = (0..125).map(|_| s.clone()).collect();
+                std::thread::spawn(move || {
+                    for c in clones {
+                        assert_eq!(c.get().as_str(), "crossing");
+                    }
+                })
+            })
+            .collect();
+        for t in threads {
+            t.join().unwrap();
+        }
+        let o = s.into_inner().into_obj();
+        // the only reference left is ours: a multi-threaded object is never exclusive, but it
+        // is not shared either
+        assert!(!o.is_exclusive());
+        assert_eq!(o.rc(), -1);
+    }
+
+    /// spec 003 FR13: a closure's captured Lean values are its own fixed arguments, so marking the
+    /// closure multi-threaded marks them too (a `Closure::from_fn` capture inside the boxed Rust
+    /// function is out of `lean_mark_mt`'s reach).
+    #[test]
+    fn closure_captures_are_marked_with_the_closure() {
+        use crate::closure::Closure;
+        let cap = LString::new("captured").into_obj();
+        let probe = cap.clone();
+        let c = Closure::from_fn_with(vec![cap], 1, |caps, _args| caps[0].clone());
+        assert!(rc(&probe) > 0, "a fresh capture is single-threaded");
+        let s = Shared::new(c);
+        assert!(
+            rc(&probe) < 0,
+            "the capture is marked multi-threaded with the closure"
+        );
+        drop(s);
+    }
+
+    /// Whether `c` is a zero-sized closure's Lean closure: its first fixed argument is the boxed
+    /// address of its entry, not the external object owning a boxed function.
+    fn is_unboxed(c: &crate::closure::Closure) -> bool {
+        match crate::graph::node(c.as_obj()) {
+            crate::graph::Node::Closure { fixed, .. } => fixed[0].is_scalar(),
+            _ => false,
+        }
+    }
+
+    /// spec 003 FR13: a function with no data of its own (a closure capturing nothing, or only a
+    /// function item) makes one Lean closure object, over its captures; applied to its captures
+    /// and then its arguments, partially applied or not, from 1 to 14 of them together, it leaves
+    /// the captures' counts balanced. A function with data is boxed, and applies the same way.
+    #[test]
+    fn functions_without_data_make_one_closure_object() {
+        use crate::closure::Closure;
+        fn list(caps: &[Obj], args: &[Obj]) -> Obj {
+            let mut s = String::new();
+            for o in caps.iter().chain(args) {
+                match o.unbox() {
+                    Some(n) => s.push_str(&n.to_string()),
+                    None => s.push_str(LString::cast_ref(o).as_str()),
+                }
+                s.push(',');
+            }
+            LString::new(&s).into_obj()
+        }
+        let cap = LString::new("c").into_obj();
+        let probe = cap.clone();
+        let c = Closure::from_fn_with(vec![cap, Obj::boxed(7)], 2, |caps, args| list(caps, &args));
+        assert!(is_unboxed(&c), "a closure capturing nothing is not boxed");
+        let r = c.apply2(Obj::boxed(1), LString::new("a").into_obj());
+        assert_eq!(LString::from_obj(r).as_str(), "c,7,1,a,");
+        let p = Closure::from_obj(c.apply1(Obj::boxed(2)));
+        assert_eq!(
+            LString::from_obj(p.apply1(Obj::boxed(3))).as_str(),
+            "c,7,2,3,"
+        );
+        drop((c, p));
+        assert_eq!(rc(&probe), 1, "the capture's references are balanced");
+        // a function item captured: still no data
+        let item = list;
+        let c = Closure::from_fn_with(vec![], 1, move |caps, args| item(caps, &args));
+        assert!(is_unboxed(&c));
+        assert_eq!(LString::from_obj(c.apply1(Obj::boxed(4))).as_str(), "4,");
+        // `from_fn`: 1 and 14 arguments
+        let one = Closure::from_fn(1, |args| Obj::boxed(args.len()));
+        assert!(is_unboxed(&one));
+        assert_eq!(one.apply1(Obj::boxed(0)).unbox(), Some(1));
+        let most = Closure::from_fn_with(vec![Obj::boxed(0), Obj::boxed(0)], 12, |caps, args| {
+            Obj::boxed(100 * caps.len() + args.len())
+        });
+        assert!(is_unboxed(&most));
+        assert_eq!(
+            most.apply((0..12).map(Obj::boxed).collect()).unbox(),
+            Some(212)
+        );
+        // 15 captures and arguments, or data of its own: boxed, the same results
+        let boxed = Closure::from_fn_with(vec![Obj::boxed(0)], 14, |caps, args| {
+            Obj::boxed(100 * caps.len() + args.len())
+        });
+        assert!(!is_unboxed(&boxed));
+        assert_eq!(
+            boxed.apply((0..14).map(Obj::boxed).collect()).unbox(),
+            Some(114)
+        );
+        let k = 1000usize;
+        let data = Closure::from_fn_with(vec![Obj::boxed(5)], 1, move |caps, args| {
+            Obj::boxed(k + caps[0].unbox().unwrap() + args[0].unbox().unwrap())
+        });
+        assert!(!is_unboxed(&data), "a closure with data is boxed");
+        assert_eq!(data.apply1(Obj::boxed(6)).unbox(), Some(1011));
+    }
+
+    /// spec 003 FR13: a zero-sized closure's captures are marked with its Lean closure, and eight
+    /// threads applying it 100,000 times each leave them with balanced counts.
+    #[test]
+    fn unboxed_closure_captures_cross_threads_with_balanced_counts() {
+        use crate::closure::Closure;
+        let cap = LString::new("captured").into_obj();
+        let probe = cap.clone();
+        let c = Closure::from_fn_with(vec![cap], 1, |caps, _args| caps[0].clone());
+        assert!(is_unboxed(&c));
+        let c = Shared::new(c);
+        assert!(
+            rc(&probe) < 0,
+            "the capture is marked multi-threaded with the closure"
+        );
+        let threads: Vec<_> = (0..8)
+            .map(|_| {
+                let c = c.clone();
+                std::thread::spawn(move || {
+                    for i in 0..100_000usize {
+                        let r = c.get().apply1(Obj::boxed(i));
+                        assert_eq!(LString::from_obj(r).as_str(), "captured");
+                    }
+                })
+            })
+            .collect();
+        for t in threads {
+            t.join().unwrap();
+        }
+        drop(c);
+        assert_eq!(rc(&probe), -1);
+    }
+
+    /// spec 003 FR13: a closure over a captured value, shared by eight threads that each apply it
+    /// and drop the result 100,000 times, leaves the capture with balanced counts.
+    #[test]
+    fn closure_captures_cross_threads_with_balanced_counts() {
+        use crate::closure::Closure;
+        let cap = LString::new("captured").into_obj();
+        let probe = cap.clone();
+        let c = Shared::new(Closure::from_fn_with(vec![cap], 1, |caps, args| {
+            drop(args);
+            caps[0].clone()
+        }));
+        let threads: Vec<_> = (0..8)
+            .map(|_| {
+                let c = c.clone();
+                std::thread::spawn(move || {
+                    for i in 0..100_000usize {
+                        let r = c.get().apply1(Obj::boxed(i));
+                        assert_eq!(LString::from_obj(r).as_str(), "captured");
+                    }
+                })
+            })
+            .collect();
+        for t in threads {
+            t.join().unwrap();
+        }
+        drop(c);
+        // the closure is gone: only `probe` still holds the (multi-threaded) capture
+        assert_eq!(rc(&probe), -1);
+    }
+
+    /// spec 003 FR13: a thread-local closure may hold Lean values of its own and is applied on its
+    /// thread as any closure (the positive control of the death test below).
+    #[test]
+    fn local_closures_apply_on_their_thread() {
+        use crate::closure::Closure;
+        let held = LString::new("held");
+        let c = Closure::from_fn_local(1, move |_args| held.clone().into_obj());
+        for i in 0..1000usize {
+            let r = c.apply1(Obj::boxed(i));
+            assert_eq!(LString::from_obj(r).as_str(), "held");
+        }
+    }
+
+    /// spec 003 FR13: marking a thread-local closure multi-threaded (here through `Shared`, as a
+    /// task would) aborts with the rule's message instead of leaving its own Lean values with
+    /// non-atomic counts. Run in a child process, which must die.
+    #[test]
+    fn local_closures_abort_when_marked_multi_threaded() {
+        use crate::closure::Closure;
+        if std::env::var_os("LEAN_OBJ_DEATH_TEST").is_some() {
+            let held = LString::new("held");
+            let c = Closure::from_fn_local(1, move |_args| held.clone().into_obj());
+            let _shared = Shared::new(c);
+            eprintln!("not aborted");
+            return;
+        }
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "threads::tests::local_closures_abort_when_marked_multi_threaded",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env("LEAN_OBJ_DEATH_TEST", "1")
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(!out.status.success(), "the child survived: {err}");
+        assert!(
+            err.contains("thread-local Rust closure"),
+            "unexpected stderr: {err}"
+        );
+        assert!(!err.contains("not aborted"));
+    }
+
+    /// The reference count of a live object (negative once multi-threaded).
+    fn rc(o: &Obj) -> i32 {
+        o.rc()
+    }
+
+    /// spec 003 FR8: updating a shared value copies it, so other threads never see the update.
+    #[test]
+    fn make_mut_on_a_shared_value_copies() {
+        let pair = Obj::new_ctor(0, [Obj::boxed(1), Obj::boxed(2)], 0).finish();
+        let s = Shared::new(pair);
+        let mut mine = s.clone().into_inner();
+        let before = mine.addr();
+        mine.make_mut().unwrap().set(0, Obj::boxed(3));
+        assert_ne!(
+            mine.addr(),
+            before,
+            "a shared multi-threaded object is copied, never updated"
+        );
+        assert_eq!(s.get().ctor().unwrap().field(0).unbox(), Some(1));
+    }
+
+    /// spec 003 FR8: the only reference to a multi-threaded object updates it in place
+    /// (`make_mut`), the object becoming single-threaded as a copy would, and a value set in it
+    /// staying single-threaded; a shared one is copied, and its other holders see nothing change.
+    #[test]
+    fn the_only_reference_to_a_multi_threaded_object_updates_it_in_place() {
+        let pair = Obj::new_ctor(0, [Obj::boxed(1), Obj::boxed(2)], 0).finish();
+        let mut mine = Shared::new(pair).into_inner();
+        assert_eq!(mine.rc(), -1);
+        let before = mine.addr();
+        let fresh = LString::new("fresh").into_obj();
+        let probe = fresh.clone();
+        assert!(probe.rc() > 0, "a fresh value is single-threaded");
+        mine.make_mut().unwrap().set(0, fresh);
+        assert_eq!(mine.addr(), before, "the only reference updates in place");
+        assert_eq!(mine.rc(), 1, "the object becomes single-threaded");
+        assert!(probe.rc() > 0, "a value set in it stays single-threaded");
+        let s = Shared::new(mine);
+        assert!(
+            probe.rc() < 0,
+            "sharing the object marks it again, its values with it"
+        );
+        let mut other = s.clone().into_inner();
+        assert_eq!(other.rc(), -2);
+        let at = other.addr();
+        other.make_mut().unwrap().set(1, Obj::boxed(9));
+        assert_ne!(other.addr(), at, "a shared object is copied");
+        assert_eq!(s.get().ctor().unwrap().field(1).unbox(), Some(2));
+    }
+
+    /// spec 003 FR8: an object whose other references were dropped on other threads is updated in
+    /// place only once they are all gone (count -1), and after their reads: every reader reads
+    /// the fields as they were (the acquire fence orders the readers' reads before the update).
+    #[test]
+    fn a_released_multi_threaded_object_updates_in_place_after_its_readers() {
+        use crate::Value as _;
+        for round in 0..200usize {
+            let pair =
+                Obj::new_ctor(0, [Obj::boxed(round), LString::new("old").into_obj()], 0).finish();
+            let mut mine = Shared::new(pair).into_inner();
+            let readers: Vec<_> = (0..4)
+                .map(|_| {
+                    let s = Shared::new(mine.clone());
+                    std::thread::spawn(move || {
+                        let o = s.into_inner();
+                        let c = o.ctor().unwrap();
+                        (
+                            c.field(0).unbox(),
+                            LString::cast_ref(c.field(1)).as_str().to_string(),
+                        )
+                    })
+                })
+                .collect();
+            while mine.rc() != -1 {
+                std::thread::yield_now();
+            }
+            let at = mine.addr();
+            mine.make_mut()
+                .unwrap()
+                .set(1, LString::new("new").into_obj());
+            assert_eq!(mine.addr(), at, "updated in place");
+            for r in readers {
+                assert_eq!(r.join().unwrap(), (Some(round), "old".to_string()));
+            }
+            let c = mine.ctor().unwrap();
+            assert_eq!(LString::cast_ref(c.field(1)).as_str(), "new");
+        }
+    }
+
+    /// spec 003 FR8: only persistent objects and scalars are `Persistent`.
+    #[test]
+    fn persistent_holds_only_count_zero_objects() {
+        let fresh = LString::new("fresh");
+        assert!(Persistent::of(&fresh).is_none());
+        let o = fresh.clone().into_obj();
+        // SAFETY: marking a valid object persistent (it is then never freed).
+        unsafe { slean_rt::lean::lean_mark_persistent(o.as_raw()) };
+        let p = Persistent::of(&fresh).expect("a persistent object");
+        let read = std::thread::spawn(move || p.to_owned().as_str().to_string())
+            .join()
+            .unwrap();
+        assert_eq!(read, "fresh");
+        assert!(Persistent::of(&Obj::boxed(3)).is_some());
+    }
+}

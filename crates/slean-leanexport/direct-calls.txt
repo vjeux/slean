@@ -1,0 +1,11 @@
+# slean-leanexport's generated code calls these Lean declarations through the Rust functions named here,
+# not through lean-calls (spec 016 FR54). Written by `cargo xtask direct-calls --crate slean-leanexport
+# --write --record` (only calls that compiled), read by the crate's generators.
+IO.print = slean_init::system::init::system::io::print
+IO.println = slean_init::system::init::system::io::println
+Lean.Name.toString = slean_init::core_data::init::data::to_string::name::name_to_string
+Lean.Syntax.decodeNameLit = slean_init::core_data::init::meta::defs::syntax_decode_name_lit
+Std.Format.pretty = slean_init::core_data::init::data::format::basic::pretty
+panic = slean_init::core_data::init::prelude::panic
+static init::meta::defs::GITHASH = slean_init::lean_globals::init::meta::defs::GITHASH
+static init::meta::defs::VERSION_STRING = slean_init::lean_globals::init::meta::defs::VERSION_STRING

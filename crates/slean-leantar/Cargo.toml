@@ -1,0 +1,25 @@
+[package]
+name = "slean-leantar"
+version = "0.0.0"
+# leangz is written in the 2021 edition.
+edition = "2021"
+license = "Apache-2.0"
+description = "leantar, Lake's module archive tool: a port of leangz 0.1.20"
+
+[features]
+default = ["zstd", "zstd-dict"]
+# leangz's features, kept so that its sources read unchanged: zstd compression with its trained
+# dictionary (always on here), its debug statistics, and the big-number layout's override.
+zstd = []
+zstd-dict = []
+debug = []
+gmp = []
+no-gmp = []
+
+[dependencies]
+hashbrown = { workspace = true }
+rayon = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+zstd = { workspace = true }
+

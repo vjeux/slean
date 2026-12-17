@@ -1,0 +1,355 @@
+//! spec 007 FR9: keeping a cache directory under a budget, least recently used entries first, and
+//! what `slean gc` reports. A directory's entries are its top-level files and directories (a
+//! directory counts whole: its bytes summed, its newest modification time its use), so that no
+//! entry is ever left half removed. Entries modified in the last [`YOUNG`] are never removed: a
+//! process may still be writing or about to rename them.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+/// Entries younger than this are kept whatever the budget.
+pub const YOUNG: Duration = Duration::from_secs(600);
+
+/// One top-level entry of a cache directory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    pub path: PathBuf,
+    pub bytes: u64,
+    /// The newest modification time in it.
+    pub used: SystemTime,
+}
+
+/// The bytes and the newest modification time of `p`, a file or a directory (whose files are
+/// summed, symbolic links not followed).
+fn measure(p: &Path) -> (u64, SystemTime) {
+    let Ok(m) = std::fs::symlink_metadata(p) else {
+        return (0, SystemTime::UNIX_EPOCH);
+    };
+    let mtime = m.modified().unwrap_or(SystemTime::UNIX_EPOCH);
+    if !m.is_dir() {
+        return (m.len(), mtime);
+    }
+    let (mut bytes, mut used) = (0, mtime);
+    if let Ok(rd) = std::fs::read_dir(p) {
+        for e in rd.flatten() {
+            let (b, u) = measure(&e.path());
+            bytes += b;
+            used = used.max(u);
+        }
+    }
+    (bytes, used)
+}
+
+/// spec 007 FR9: the caches' shares of their total budget, in 100ths: regions 51, library-search
+/// indexes 20, images 8, proof terms 12, unpacked compact databases 4, CDN objects 2, plugin shims 2,
+/// module summaries 1 (of the default 25 GiB: 12.75, 5, 2, 3, 1, 0.5, 0.5 and 0.25 GiB; the module
+/// summaries, slean-olean's records of the module files a region import maps, take their share from
+/// the regions'; it also holds the `lean --version` answers, [`lean_version_budget`]). Regions hold one toolchain's whole `import Mathlib` closure (7.55 GiB, olean/db)
+/// and a second toolchain's core, so that the bound bites across toolchains and projects, never
+/// within one closure; images 2 GiB (spec 011 FR29: about 7 `import Mathlib` sets of 0.26 GB, bases
+/// that the imports around them extend in memory); proof terms
+/// most of a Mathlib build's (3.5-4 GB, perf-meta); indexes two `import Mathlib` index sets with their
+/// slices (about 4 GB each, the first never read again once the import image exists: elaborator
+/// core).
+pub const SHARES: &[(&str, u64)] = &[
+    ("regions", 51),
+    ("exact-index", 20),
+    ("images", 8),
+    ("proofs", 12),
+    ("unpacked-db", 4),
+    ("cdn", 2),
+    ("plugin-shims", 2),
+    ("module-summaries", 1),
+];
+
+/// The denominator of [`SHARES`].
+const PARTS: u64 = 100;
+
+/// spec 007 FR9: the module summaries' budget (`module-summaries/`, slean-olean's logs of what an
+/// import reads of each module file): their share, less the `lean --version` answers' 256th of it,
+/// unless `SLEAN_TUNE=module-summaries-max-bytes`.
+pub fn module_summaries_budget() -> u64 {
+    crate::tune("module-summaries-max-bytes").unwrap_or_else(|| {
+        let share = budget("module-summaries");
+        share - share / 256
+    })
+}
+
+/// spec 007 FR9: the budget of the `lean --version` answers (`lean-version/`, a line per `lean`
+/// binary Lake has asked, by the binary's identity): a 256th of the module summaries' share (1 MiB
+/// of the default 25 GiB), unless `SLEAN_TUNE=lean-version-max-bytes`.
+pub fn lean_version_budget() -> u64 {
+    crate::tune("lean-version-max-bytes").unwrap_or_else(|| budget("module-summaries") / 256)
+}
+
+/// The caches' total budget: `SLEAN_TUNE=cache-max-gb` (a decimal number of GiB), else 25 GiB.
+pub fn total_budget() -> u64 {
+    crate::tune::<f64>("cache-max-gb")
+        .filter(|g| g.is_finite() && *g >= 0.0)
+        .map_or(25 << 30, |g| (g * (1u64 << 30) as f64) as u64)
+}
+
+/// spec 007 FR9: the default budget of the cache `name` (a directory of the cache root): its share of
+/// [`total_budget`] ([`SHARES`]); a cache's own knob overrides it. 0 for a cache with no share.
+pub fn budget(name: &str) -> u64 {
+    budget_of(name, total_budget())
+}
+
+/// [`budget`] out of a total of `total` bytes.
+pub fn budget_of(name: &str, total: u64) -> u64 {
+    SHARES
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map_or(0, |(_, s)| total / PARTS * s)
+}
+
+/// The bytes `p` holds: a file's, or a directory's files summed.
+pub fn size(p: &Path) -> u64 {
+    measure(p).0
+}
+
+/// The top-level entries of `dir`, least recently used first (none when it does not exist).
+pub fn entries(dir: &Path) -> Vec<Entry> {
+    let mut out: Vec<Entry> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| {
+            let path = e.path();
+            let (bytes, used) = measure(&path);
+            Entry { path, bytes, used }
+        })
+        .collect();
+    out.sort_by(|a, b| a.used.cmp(&b.used).then_with(|| a.path.cmp(&b.path)));
+    out
+}
+
+/// The bytes `dir` holds (0 when it does not exist).
+pub fn usage(dir: &Path) -> u64 {
+    entries(dir).iter().map(|e| e.bytes).sum()
+}
+
+/// Which of `entries` (least recently used first) to remove so that what is left holds at most
+/// nine tenths of `max_bytes`, sparing the ones used after `young_after` and those `keep` names:
+/// over the budget, the oldest go first. Nothing when the whole fits under `max_bytes`, or when
+/// `max_bytes` is 0 (no budget).
+pub fn over_budget<'a>(
+    entries: &'a [Entry],
+    max_bytes: u64,
+    young_after: SystemTime,
+    keep: &[&Path],
+) -> Vec<&'a Entry> {
+    let total: u64 = entries.iter().map(|e| e.bytes).sum();
+    if max_bytes == 0 || total <= max_bytes {
+        return Vec::new();
+    }
+    let target = max_bytes / 10 * 9;
+    let mut left = total;
+    let mut out = Vec::new();
+    for e in entries {
+        if left <= target {
+            break;
+        }
+        if e.used >= young_after || keep.iter().any(|k| *k == e.path) {
+            continue;
+        }
+        left -= e.bytes;
+        out.push(e);
+    }
+    out
+}
+
+/// spec 007 FR9: keeps `dir` under `max_bytes` (0: no budget), removing its least recently used
+/// top-level entries past nine tenths of it, never one modified in the last [`YOUNG`] or one
+/// `keep` names. Returns the entries removed and their bytes; a removal that fails is skipped.
+pub fn evict_lru(dir: &Path, max_bytes: u64, keep: &[&Path]) -> (usize, u64) {
+    let all = entries(dir);
+    let young_after = SystemTime::now()
+        .checked_sub(YOUNG)
+        .unwrap_or(SystemTime::UNIX_EPOCH);
+    let (mut n, mut freed) = (0, 0);
+    for e in over_budget(&all, max_bytes, young_after, keep) {
+        let gone = if e.path.is_dir() {
+            std::fs::remove_dir_all(&e.path)
+        } else {
+            std::fs::remove_file(&e.path)
+        };
+        if gone.is_ok() {
+            n += 1;
+            freed += e.bytes;
+        }
+    }
+    (n, freed)
+}
+
+/// What `slean gc` removes outright (spec 007 FR9): entries of the cache root no version of slean
+/// reads any more (the relational database's `db/` and `hydrated/`, `lean --version` answers kept in
+/// the root before `lean-version/`, records of validated `.olean` files of another format than
+/// `validated`, the current one's file name), and the secrets of before spec 007 FR2 in the
+/// configuration directory.
+pub fn stale_entries(root: &Path, config: Option<&Path>, validated: &str) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for e in std::fs::read_dir(root).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        let old_validated = name.starts_with("olean-validated-v")
+            && name != validated
+            && !name
+                .strip_prefix(validated)
+                .is_some_and(|s| s.starts_with('.'));
+        if name == "db" || name == "hydrated" || name.starts_with("lean-version-") || old_validated
+        {
+            out.push(e.path());
+        }
+    }
+    if let Some(c) = config {
+        for k in ["image-key", "seal.key", "olean-validated.key"] {
+            if c.join(k).exists() {
+                out.push(c.join(k));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(secs: u64) -> SystemTime {
+        SystemTime::UNIX_EPOCH + Duration::from_secs(secs)
+    }
+
+    fn e(name: &str, bytes: u64, used: u64) -> Entry {
+        Entry {
+            path: PathBuf::from(name),
+            bytes,
+            used: at(used),
+        }
+    }
+
+    /// spec 007 FR9: over the budget, the least recently used entries go until nine tenths of it
+    /// are left; young and kept entries stay; under the budget (or with none) nothing goes.
+    #[test]
+    fn the_oldest_entries_go_first_down_to_nine_tenths() {
+        let all = [e("a", 40, 1), e("b", 40, 2), e("c", 40, 3), e("d", 40, 4)];
+        let names = |v: Vec<&Entry>| -> Vec<String> {
+            v.iter().map(|e| e.path.display().to_string()).collect()
+        };
+        // 160 bytes over a 100-byte budget: a and b go, leaving 80 (under nine tenths, 90).
+        assert_eq!(names(over_budget(&all, 100, at(100), &[])), ["a", "b"]);
+        assert!(over_budget(&all, 160, at(100), &[]).is_empty());
+        assert!(over_budget(&all, 0, at(100), &[]).is_empty());
+        // `a` is kept and `d` too young: b and c go instead, as far as needed.
+        let kept = Path::new("a");
+        assert_eq!(names(over_budget(&all, 100, at(4), &[kept])), ["b", "c"]);
+    }
+
+    /// spec 007 FR9: the shares split the total budget whole: 25 GiB gives regions 12.75, indexes 5,
+    /// images 2 (spec 011 FR29), proof terms 3, unpacked databases 1, CDN objects and shims 0.5 GiB
+    /// each; an unknown cache gets none.
+    #[test]
+    fn the_default_budgets_add_up_to_the_total() {
+        let total = 25u64 << 30;
+        let sum: u64 = SHARES.iter().map(|(n, _)| budget_of(n, total)).sum();
+        assert_eq!(sum, total);
+        assert_eq!(budget_of("regions", total), 51 << 28);
+        assert_eq!(budget_of("images", total), 2 << 30);
+        assert_eq!(budget_of("proofs", total), 3 << 30);
+        assert_eq!(budget_of("exact-index", total), 5 << 30);
+        assert_eq!(budget_of("unpacked-db", total), 1 << 30);
+        assert_eq!(budget_of("cdn", total), 1 << 29);
+        assert_eq!(budget_of("plugin-shims", total), 1 << 29);
+        assert_eq!(budget_of("module-summaries", total), 1 << 28);
+        assert_eq!(budget_of("durations", total), 0);
+        // the module summaries' share holds the `lean --version` answers too: 1 MiB of it
+        assert_eq!(
+            module_summaries_budget() + lean_version_budget(),
+            budget("module-summaries")
+        );
+        assert_eq!(lean_version_budget(), budget("module-summaries") / 256);
+    }
+
+    /// spec 007 FR9: `slean gc` removes the dead directories, the root's old `lean --version`
+    /// answers, other formats' validated-olean records and the old secrets, nothing else.
+    #[test]
+    fn stale_entries_are_the_dead_ones_only() {
+        let d = std::env::temp_dir().join(format!("slean-config-stale-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (root, conf) = (d.join("cache"), d.join("conf"));
+        for p in ["db", "hydrated", "images", "regions"] {
+            std::fs::create_dir_all(root.join(p)).unwrap();
+        }
+        for f in [
+            "lean-version-1-2",
+            "olean-validated-v1",
+            "olean-validated-v1.idx",
+            "olean-validated-v2",
+            "olean-validated-v2.idx",
+        ] {
+            std::fs::write(root.join(f), b"").unwrap();
+        }
+        std::fs::create_dir_all(&conf).unwrap();
+        for f in ["key", "seal.key", "image-key"] {
+            std::fs::write(conf.join(f), b"").unwrap();
+        }
+        let names: Vec<String> = stale_entries(&root, Some(&conf), "olean-validated-v2")
+            .iter()
+            .map(|p| {
+                p.strip_prefix(&d)
+                    .unwrap()
+                    .display()
+                    .to_string()
+                    .replace('\\', "/")
+            })
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "cache/db",
+                "cache/hydrated",
+                "cache/lean-version-1-2",
+                "cache/olean-validated-v1",
+                "cache/olean-validated-v1.idx",
+                "conf/image-key",
+                "conf/seal.key",
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 007 FR9: a directory entry counts whole and goes whole; a young entry stays.
+    #[test]
+    fn evict_lru_removes_whole_old_entries_only() {
+        let d = std::env::temp_dir().join(format!("slean-config-lru-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("pkg")).unwrap();
+        std::fs::write(d.join("pkg").join("x"), vec![0u8; 3000]).unwrap();
+        std::fs::write(d.join("y"), vec![0u8; 1000]).unwrap();
+        assert_eq!(usage(&d), 4000);
+        // Everything was just written: nothing is old enough to go.
+        assert_eq!(evict_lru(&d, 1000, &[]), (0, 0));
+        // Made old (in the past by more than YOUNG), the directory goes whole and first.
+        let old = SystemTime::now() - YOUNG - Duration::from_secs(60);
+        for p in [d.join("pkg").join("x"), d.join("pkg")] {
+            #[cfg(unix)]
+            std::fs::File::open(&p).unwrap().set_modified(old).unwrap();
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::OpenOptionsExt;
+                const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+                const FILE_WRITE_ATTRIBUTES: u32 = 0x0100;
+                std::fs::OpenOptions::new()
+                    .access_mode(FILE_WRITE_ATTRIBUTES)
+                    .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+                    .open(&p)
+                    .unwrap()
+                    .set_modified(old)
+                    .unwrap();
+            }
+        }
+        assert_eq!(evict_lru(&d, 1500, &[]), (1, 3000));
+        assert!(!d.join("pkg").exists() && d.join("y").exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}

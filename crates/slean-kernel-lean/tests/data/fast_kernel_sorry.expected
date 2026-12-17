@@ -1,0 +1,2 @@
+fast_kernel_sorry.lean:7:0: error: (kernel) declaration has free variables 'opq', expression: 
+  other.7

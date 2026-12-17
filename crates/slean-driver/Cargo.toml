@@ -1,0 +1,106 @@
+[package]
+name = "slean-driver"
+description = "The slean command's driver: slean's subcommands, Lean's frontend and the toolchain's tools (the slean-cli binary runs it; spec 004 FR26)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+# spec 002 FR29: the Init ports slean-init holds, called directly.
+slean-init = { path = "../slean-init" }
+slean-config = { path = "../slean-config" }
+slean-image = { path = "../slean-image" }
+# CaDiCaL's command-line application, the multi-call `cadical` (spec 028 DEC-3).
+slean-cadical = { path = "../slean-cadical" }
+slean-leantar = { path = "../slean-leantar" }
+slean-version = { path = "../slean-version" }
+slean-panic = { path = "../slean-panic" }
+# spec 035 FR8: the toolchain's Lean core, written into lib/lean from its store on first use.
+slean-cdn = { path = "../slean-cdn" }
+slean-frontend = { path = "../slean-frontend" }
+slean-lean = { path = "../slean-lean" }
+slean-ndjson = { path = "../slean-ndjson" }
+slean-kernel = { path = "../slean-kernel" }
+slean-kcheck = { path = "../slean-kcheck" }
+slean-record = { path = "../slean-record" }
+# Lean data structures' Rust ports, which `lean-calls` crossings call directly (spec 016 FR55).
+slean-olean = { path = "../slean-olean" }
+# spec 038 FR3: `slean export` finds modules held in `.slean` files and stores.
+slean-db = { path = "../slean-db" }
+slean-olean-abi = { path = "../slean-olean-abi" }
+slean-term = { path = "../slean-term" }
+# Its API always (the multi-call dispatch, spec 004 FR26), bound to whichever runtime is linked; its
+# runtime only with `slean-runtime`.
+slean-rt = { path = "../slean-rt" }
+# The interpreter: `init!`'s constant evaluator, registered at startup (spec 016 FR22), and for
+# `memcheck`, the interpreter's own reference counting checks.
+slean-ir = { path = "../slean-ir" }
+# The swap machinery's startup hooks (`init!`'s constant evaluator).
+slean-leanobj = { path = "../slean-leanobj" }
+# `slean repl` (src/repl) calls Lean's language processor (slean-elab's ports) directly; all
+# already linked through slean-frontend.
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+# `slean verify-batch`'s axiom report (collectAxioms over a file's constants).
+# `slean repl`: the proof status of a proof state (`MetaOps`).
+# Lake's daemon (src/tools/lake/daemon.rs) writes its JSON in key order.
+serde_json = { workspace = true, features = ["preserve_order"] }
+# `slean snapshot` (spec 032 FR11).
+slean-snapshot-client = { path = "../slean-snapshot-client" }
+# The toolchain's other tools (spec 004 FR26): `bin/lake`, `bin/leanc`, `bin/leanexport`,
+# `bin/leanchecker`, `bin/leanir` and `bin/kcheck` are links to the binary, which runs the `main` of
+# the tool its link names.
+slean-lake = { path = "../slean-lake" }
+# The offer's entry (spec 031 FR25), behind `SLEAN_DEBUG=lake-runner-entry`.
+slean-leanexport = { path = "../slean-leanexport" }
+slean-leanchecker = { path = "../slean-leanchecker" }
+rayon = { workspace = true }
+slean-leanir = { path = "../slean-leanir" }
+slean-leanc = { path = "../slean-leanc" }
+
+[target.'cfg(unix)'.dependencies]
+# `slean verify-batch`: its workers write no core files when a checked file crashes them;
+# `slean repl`: it ends with its worker's signal.
+nix = { workspace = true, features = ["resource", "signal", "poll", "process", "fs"] }
+
+[features]
+# slean-rt as the runtime (`cargo xtask slean --runtime slean`): the runtime's C ABI, the `lean`
+# executable's startup and Rust's global allocator come from slean-rt, and none of Lean's C++ is
+# linked but CaDiCaL's bindings.
+slean-runtime = [
+    "slean-rt/lean-lib",
+    "slean-lake/slean-runtime",
+    "slean-leanexport/slean-runtime",
+    "slean-leanchecker/slean-runtime",
+    "slean-leanir/slean-runtime",
+    "slean-frontend/slean-runtime",
+]
+# slean-rt's memory checking debug mode (`cargo xtask slean --memcheck`, slean-rt's src/memcheck.rs).
+memcheck = [
+    "slean-runtime",
+    "slean-rt/memcheck",
+    "slean-ir/memcheck",
+    "slean-lake/memcheck",
+    "slean-leanexport/memcheck",
+    "slean-leanchecker/memcheck",
+    "slean-leanir/memcheck",
+]
+# memcheck with AddressSanitizer (`cargo xtask slean --asan`): quarantined blocks are poisoned in ASan's
+# shadow memory too.
+asan = [
+    "memcheck",
+    "slean-rt/asan",
+    "slean-lake/asan",
+    "slean-leanexport/asan",
+    "slean-leanchecker/asan",
+    "slean-leanir/asan",
+]
+
+[dev-dependencies]
+serde_json = { workspace = true }

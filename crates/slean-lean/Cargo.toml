@@ -1,0 +1,43 @@
+[package]
+name = "slean-lean"
+description = "Lean's Lean.* modules ported to Rust: one module per area, as Lean's own source tree (spec 002 FR32, DEC-17)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+blake3 = { workspace = true }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+lean-glue = { path = "../lean-glue" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+rustc-hash = { workspace = true }
+serde_json = { workspace = true }
+slean-cadical = { path = "../slean-cadical" }
+slean-config = { path = "../slean-config" }
+slean-db = { path = "../slean-db" }
+slean-hash = { path = "../slean-hash" }
+slean-init = { path = "../slean-init" }
+slean-kernel = { path = "../slean-kernel" }
+slean-kernel-lean = { path = "../slean-kernel-lean" }
+slean-leanobj = { path = "../slean-leanobj" }
+slean-olean = { path = "../slean-olean" }
+slean-omega = { path = "../slean-omega" }
+slean-record = { path = "../slean-record", features = ["keyed"] }
+slean-rt = { path = "../slean-rt" }
+slean-rt-std = { path = "../slean-rt-std" }
+slean-sat = { path = "../slean-sat" }
+slean-sat-lean = { path = "../slean-sat-lean" }
+slean-term = { path = "../slean-term" }
+slean-version = { path = "../slean-version" }
+smallvec = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+# Lock holders' liveness (`kill(pid, 0)`), on Linux and macOS alike.
+nix = { workspace = true, features = ["signal"] }
+
+[dev-dependencies]
+slean-rt = { path = "../slean-rt", features = ["abi"] }
+slean-rt-core = { path = "../slean-rt-core", features = ["abi"] }

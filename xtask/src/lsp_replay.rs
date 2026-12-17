@@ -1,0 +1,852 @@
+//! `cargo xtask lsp-replay`: editing sessions through the language server (spec 030 FR23,
+//! B4's measure): each version of a file is sent to `lean --server`
+//! as a whole-text change, and the time until the file worker reports the file processed (its
+//! `$/lean/fileProgress` with nothing left) is the edit's latency in an editor. A version's final
+//! diagnostics can be compared with a fresh server's.
+
+use crate::edit_replay::{fmt_ms, kinds_arg, median, session};
+use crate::util::{Args, repo_root};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::time::{Duration, Instant};
+
+pub const USAGE: &str =
+    "  lsp-replay [--slean BIN] [--root DIR] [--lean-path PATH] [--edits N] [--seed S]
+               [--same-proof K] [--kinds K,K...] [--timeout SECS] [--arg ARG]... [--env K=V]...
+               [--compare] [--reference BIN] [--versions] [--out FILE] <file or dir>...
+      Editing sessions through the language server (spec 030 FR23, B4): each file is copied
+      into a scratch tree at its path relative to --root, opened in `BIN --server` (no Lake:
+      LEAN_PATH, from --lean-path, finds the imports), then sent the versions of
+      `cargo xtask edit-replay`'s session (same --edits, --seed, --same-proof and --kinds) as
+      whole-text changes, one after the other. Prints, per kind of edit, the median time until
+      the file worker reports the file processed. With --compare, each version's final
+      diagnostics must equal those of a fresh server opening it (`--reference BIN`'s server,
+      e.g. stock Lean's, implies --compare). Each --arg goes to the server,
+      each --env to its environment. The server's fast reports (spec 030 FR24) are counted from
+      its log, and a full run that contradicted one fails the run.
+      With --versions, each file (or each `.lean` file of a directory) holds its versions, between
+      `-- lsp-edits: next version` lines (tests/lsp-edits), instead of random edits.
+      BIN defaults to target/slean-toolchain/bin/lean.
+";
+
+/// A language server over standard input and output: JSON-RPC messages with `Content-Length`
+/// headers, read on a thread.
+pub(crate) struct Lsp {
+    child: Child,
+    stdin: ChildStdin,
+    rx: Receiver<Value>,
+    next_id: u64,
+}
+
+impl Lsp {
+    /// The server's process id.
+    pub(crate) fn pid(&self) -> u32 {
+        self.child.id()
+    }
+
+    pub(crate) fn start(
+        bin: &Path,
+        args: &[String],
+        dir: &Path,
+        env: &[(String, String)],
+        log: Option<&Path>,
+    ) -> Result<Lsp, String> {
+        let mut cmd = Command::new(bin);
+        cmd.arg("--server")
+            .args(args)
+            .current_dir(dir)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(match log {
+                Some(p) => Stdio::from(
+                    std::fs::File::create(p).map_err(|e| format!("{}: {e}", p.display()))?,
+                ),
+                None => Stdio::null(),
+            });
+        // The watchdog runs `$LEAN_WORKER_PATH`, else `$LEAN_SYSROOT/bin/lean`, as its workers: the
+        // binary under test, whatever the caller's environment says.
+        cmd.env_remove("LEAN_SYSROOT").env("LEAN_WORKER_PATH", bin);
+        for (k, v) in env {
+            cmd.env(k, v);
+        }
+        let mut child = cmd.spawn().map_err(|e| format!("{}: {e}", bin.display()))?;
+        let stdin = child.stdin.take().ok_or("no stdin")?;
+        let stdout = child.stdout.take().ok_or("no stdout")?;
+        let (tx, rx) = channel();
+        std::thread::spawn(move || {
+            let mut r = BufReader::new(stdout);
+            loop {
+                let mut len = None;
+                loop {
+                    let mut line = String::new();
+                    match r.read_line(&mut line) {
+                        Ok(0) | Err(_) => return,
+                        Ok(_) => {}
+                    }
+                    let line = line.trim_end();
+                    if line.is_empty() {
+                        break;
+                    }
+                    if let Some(v) = line.strip_prefix("Content-Length:") {
+                        len = v.trim().parse::<usize>().ok();
+                    }
+                }
+                let Some(len) = len else { return };
+                let mut body = vec![0; len];
+                if r.read_exact(&mut body).is_err() {
+                    return;
+                }
+                if let Ok(v) = serde_json::from_slice::<Value>(&body)
+                    && tx.send(v).is_err()
+                {
+                    return;
+                }
+            }
+        });
+        Ok(Lsp {
+            child,
+            stdin,
+            rx,
+            next_id: 0,
+        })
+    }
+
+    pub(crate) fn send(&mut self, v: &Value) -> Result<(), String> {
+        let body = v.to_string();
+        write!(self.stdin, "Content-Length: {}\r\n\r\n{body}", body.len())
+            .and_then(|()| self.stdin.flush())
+            .map_err(|e| format!("writing to the server: {e}"))
+    }
+
+    pub(crate) fn request(&mut self, method: &str, params: Value) -> Result<u64, String> {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.send(&json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}))?;
+        Ok(id)
+    }
+
+    pub(crate) fn notify(&mut self, method: &str, params: Value) -> Result<(), String> {
+        self.send(&json!({"jsonrpc": "2.0", "method": method, "params": params}))
+    }
+
+    /// The next message before `deadline`, answering the server's own requests on the way.
+    pub(crate) fn next(&mut self, deadline: Instant) -> Result<Value, String> {
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            match self.rx.recv_timeout(left) {
+                Ok(v) => {
+                    if v.get("method").is_some() && v.get("id").is_some() {
+                        let id = v["id"].clone();
+                        self.send(&json!({"jsonrpc": "2.0", "id": id, "result": null}))?;
+                        continue;
+                    }
+                    return Ok(v);
+                }
+                Err(RecvTimeoutError::Timeout) => return Err("timed out".into()),
+                Err(RecvTimeoutError::Disconnected) => return Err("the server exited".into()),
+            }
+        }
+    }
+
+    pub(crate) fn initialize(&mut self, root: &Path, timeout: Duration) -> Result<(), String> {
+        let id = self.request(
+            "initialize",
+            json!({
+                "processId": null,
+                "rootUri": format!("file://{}", root.display()),
+                "capabilities": {},
+            }),
+        )?;
+        let deadline = Instant::now() + timeout;
+        loop {
+            let v = self.next(deadline)?;
+            if v.get("id") == Some(&json!(id)) {
+                break;
+            }
+        }
+        self.notify("initialized", json!({}))
+    }
+
+    /// Waits until the file worker reports `uri` at `version` processed; the time it took and
+    /// the last diagnostics published for that version.
+    fn processed(
+        &mut self,
+        uri: &str,
+        version: u64,
+        since: Instant,
+        timeout: Duration,
+    ) -> Result<(Duration, Value), String> {
+        let deadline = Instant::now() + timeout;
+        let mut diagnostics = json!([]);
+        let done = loop {
+            let v = self.next(deadline)?;
+            let p = &v["params"];
+            match v["method"].as_str() {
+                Some("textDocument/publishDiagnostics") if p["uri"] == uri => {
+                    if p["version"].as_u64().is_none_or(|w| w == version) {
+                        diagnostics = p["diagnostics"].clone();
+                    }
+                }
+                Some("$/lean/fileProgress")
+                    if p["textDocument"]["uri"] == uri
+                        && p["textDocument"]["version"].as_u64() == Some(version)
+                        && p["processing"].as_array().is_some_and(|a| a.is_empty()) =>
+                {
+                    break since.elapsed();
+                }
+                _ => {}
+            }
+        };
+        // The last diagnostics can follow the progress report closely.
+        let grace = Instant::now() + Duration::from_millis(100);
+        while let Ok(v) = self.next(grace) {
+            let p = &v["params"];
+            if v["method"] == "textDocument/publishDiagnostics"
+                && p["uri"] == uri
+                && p["version"].as_u64().is_none_or(|w| w == version)
+            {
+                diagnostics = p["diagnostics"].clone();
+            }
+        }
+        Ok((done, diagnostics))
+    }
+
+    /// The workers' resident and peak resident memory in KiB: the server's children's.
+    pub(crate) fn worker_memory(&self) -> (u64, u64) {
+        children_of(self.child.id())
+            .iter()
+            .fold((0, 0), |(r, p), c| (r + c.rss_kib, p + c.peak_kib))
+    }
+
+    /// The server's children (its file workers).
+    pub(crate) fn workers(&self) -> usize {
+        children_of(self.child.id()).len()
+    }
+
+    /// `shutdown` (its answer awaited), then `exit`: the server's exit status, once it has exited.
+    pub(crate) fn shutdown(
+        mut self,
+        timeout: Duration,
+    ) -> Result<std::process::ExitStatus, String> {
+        let deadline = Instant::now() + timeout;
+        let id = self.request("shutdown", Value::Null)?;
+        loop {
+            let v = self.next(deadline)?;
+            if v.get("id") == Some(&json!(id)) && v.get("method").is_none() {
+                break;
+            }
+        }
+        self.notify("exit", Value::Null)?;
+        while Instant::now() < deadline {
+            if let Ok(Some(status)) = self.child.try_wait() {
+                return Ok(status);
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        Err("the server did not exit after `exit`".into())
+    }
+
+    pub(crate) fn stop(mut self) {
+        let _ = self.request("shutdown", Value::Null);
+        let _ = self.notify("exit", Value::Null);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            if let Ok(Some(_)) = self.child.try_wait() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Diagnostics in a canonical order (the server publishes them in processing order).
+fn sorted(d: &Value) -> Vec<String> {
+    let mut v: Vec<String> = d
+        .as_array()
+        .map(|a| a.iter().map(Value::to_string).collect())
+        .unwrap_or_default();
+    v.sort();
+    v
+}
+
+/// One version: the edit that made it, its latency and whether its diagnostics matched.
+#[derive(serde::Serialize)]
+struct Version {
+    file: String,
+    version: usize,
+    kind: &'static str,
+    edit: String,
+    ms: f64,
+    diagnostics: usize,
+    mismatch: Option<String>,
+    /// What the server logged about the version's fast report (spec 030 FR24).
+    fast: Option<String>,
+}
+
+/// The versions of a scenario file (tests/lsp-edits): the texts between
+/// `-- lsp-edits: next version` lines, those marked `answered fast` kept apart.
+pub(crate) fn split_versions(text: &str) -> Vec<(&'static str, String, String)> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut kind = "original";
+    for line in text.split_inclusive('\n') {
+        if let Some(rest) = line.trim_end().strip_prefix("-- lsp-edits: next version") {
+            let n = out.len() + 1;
+            out.push((kind, format!("version {n}"), std::mem::take(&mut cur)));
+            kind = if rest.contains("answered fast") {
+                "marked fast"
+            } else {
+                "version"
+            };
+            continue;
+        }
+        cur.push_str(line);
+    }
+    let n = out.len() + 1;
+    out.push((kind, format!("version {n}"), cur));
+    out
+}
+
+pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args = Args::parse(
+        args,
+        &[
+            "slean",
+            "root",
+            "lean-path",
+            "edits",
+            "seed",
+            "same-proof",
+            "kinds",
+            "timeout",
+            "arg",
+            "env",
+            "out",
+            "reference",
+        ],
+    )?;
+    args.check(&[
+        "slean",
+        "root",
+        "lean-path",
+        "edits",
+        "seed",
+        "same-proof",
+        "kinds",
+        "timeout",
+        "arg",
+        "env",
+        "out",
+        "reference",
+        "compare",
+        "versions",
+    ])?;
+    let num = |name: &str, default: u64| -> Result<u64, String> {
+        args.value(name)
+            .map(|v| v.parse::<u64>().map_err(|_| format!("--{name}: {v}")))
+            .unwrap_or(Ok(default))
+    };
+    let bin = args
+        .value("slean")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| repo_root().join("target/slean-toolchain/bin/lean"));
+    let bin = std::fs::canonicalize(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
+    let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
+    let root = args.value("root").map_or(cwd.clone(), |r| cwd.join(r));
+    let root = std::fs::canonicalize(&root).map_err(|e| format!("{}: {e}", root.display()))?;
+    let edits = num("edits", 8)? as usize;
+    let seed = num("seed", 1)?;
+    let same_proof = num("same-proof", 0)? as usize;
+    let timeout = Duration::from_secs(num("timeout", 600)?);
+    let kinds = kinds_arg(args.value("kinds"))?;
+    // The fresh servers --compare starts: the binary under test, or --reference (stock Lean).
+    let reference = match args.value("reference") {
+        Some(r) => std::fs::canonicalize(r).map_err(|e| format!("{r}: {e}"))?,
+        None => bin.clone(),
+    };
+    let compare = args.has("compare") || args.value("reference").is_some();
+    let server_args: Vec<String> = args
+        .flags
+        .iter()
+        .filter(|(k, _)| k == "arg")
+        .filter_map(|(_, v)| v.clone())
+        .collect();
+    let mut env: Vec<(String, String)> = args
+        .value("lean-path")
+        .map(|lp| vec![("LEAN_PATH".to_string(), lp.to_string())])
+        .unwrap_or_default();
+    for (k, v) in &args.flags {
+        if k == "env"
+            && let Some(v) = v
+        {
+            let (name, value) = v
+                .split_once('=')
+                .ok_or(format!("--env {v}: not KEY=VALUE"))?;
+            env.push((name.to_string(), value.to_string()));
+        }
+    }
+    let scratch = std::env::temp_dir().join(format!("slean-lsp-replay-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&scratch);
+    std::fs::create_dir_all(&scratch).map_err(|e| e.to_string())?;
+    let mut versions: Vec<Version> = Vec::new();
+    let mut fast_reports = 0usize;
+    let mut declined: BTreeMap<String, usize> = BTreeMap::new();
+    let mut contradicted: Vec<String> = Vec::new();
+    let versions_mode = args.has("versions");
+    // Directories stand for their `.lean` files.
+    let mut files: Vec<PathBuf> = Vec::new();
+    for p in &args.positional {
+        let path = root.join(p);
+        if path.is_dir() {
+            let mut v: Vec<PathBuf> = std::fs::read_dir(&path)
+                .map_err(|e| format!("{}: {e}", path.display()))?
+                .filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|p| p.extension().is_some_and(|x| x == "lean"))
+                .collect();
+            v.sort();
+            files.extend(v);
+        } else {
+            files.push(path);
+        }
+    }
+    let mut expected_fast: Vec<String> = Vec::new();
+    for file in &files {
+        let file = file.clone();
+        let rel = file
+            .strip_prefix(&root)
+            .map_err(|_| format!("{} is not under --root {}", file.display(), root.display()))?
+            .to_path_buf();
+        let original =
+            std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let texts = if versions_mode {
+            split_versions(&original)
+        } else {
+            session(&original, &rel, seed, edits, same_proof, &kinds)
+        };
+        let dest = scratch.join(&rel);
+        std::fs::create_dir_all(dest.parent().unwrap()).map_err(|e| e.to_string())?;
+        std::fs::write(&dest, &original).map_err(|e| e.to_string())?;
+        let uri = format!("file://{}", dest.display());
+        eprintln!("lsp-replay: {} ({} versions)", rel.display(), texts.len());
+        // The server's own account of its fast reports (spec 030 FR24).
+        let log = scratch.join(format!("server-{}.log", versions.len()));
+        // Added to the areas an `--env SLEAN_LOG=…` names, not in their place.
+        let mut session_env: Vec<(String, String)> = env
+            .iter()
+            .filter(|(k, _)| k != "SLEAN_LOG")
+            .cloned()
+            .collect();
+        let logs: Vec<&str> = env
+            .iter()
+            .filter(|(k, _)| k == "SLEAN_LOG")
+            .map(|(_, v)| v.as_str())
+            .chain(["server-fast"])
+            .collect();
+        session_env.push(("SLEAN_LOG".to_string(), logs.join(",")));
+        let mut lsp = Lsp::start(&bin, &server_args, &scratch, &session_env, Some(&log))?;
+        lsp.initialize(&scratch, timeout)?;
+        let mut session_versions = Vec::new();
+        for (k, (kind, desc, text)) in texts.iter().enumerate() {
+            let version = k as u64 + 1;
+            let sent = Instant::now();
+            if k == 0 {
+                lsp.notify(
+                    "textDocument/didOpen",
+                    json!({
+                        "textDocument": {"uri": uri, "languageId": "lean4", "version": version, "text": text},
+                        "dependencyBuildMode": "never",
+                    }),
+                )?;
+            } else {
+                lsp.notify(
+                    "textDocument/didChange",
+                    json!({
+                        "textDocument": {"uri": uri, "version": version},
+                        "contentChanges": [{"text": text}],
+                    }),
+                )?;
+            }
+            let (took, diagnostics) = lsp
+                .processed(&uri, version, sent, timeout)
+                .map_err(|e| format!("{} version {k} ({desc}): {e}", rel.display()))?;
+            session_versions.push((k, *kind, desc.clone(), took, diagnostics));
+        }
+        let (rss, peak) = lsp.worker_memory();
+        println!(
+            "lsp-replay: {}: worker memory at the end {} MiB, peak {} MiB",
+            rel.display(),
+            rss / 1024,
+            peak / 1024
+        );
+        lsp.stop();
+        let mut fast_versions: BTreeMap<u64, String> = BTreeMap::new();
+        let text = std::fs::read_to_string(&log).unwrap_or_default();
+        for line in text.lines() {
+            if let Some(rest) = line.strip_prefix("slean server fast: version ") {
+                let what = rest.split_once(": ").map_or(rest, |(_, w)| w);
+                if let Some((v, _)) = rest.split_once(": ")
+                    && let Ok(v) = v.parse::<u64>()
+                {
+                    fast_versions.entry(v).or_insert_with(|| what.to_string());
+                }
+                if what.starts_with("fast report") {
+                    fast_reports += 1;
+                } else if let Some(why) = what.strip_prefix("declined: ") {
+                    *declined.entry(why.to_string()).or_default() += 1;
+                }
+            } else if line.contains("the fast path is off") {
+                contradicted.push(format!("{}: {line}", rel.display()));
+            }
+        }
+        for (k, kind, desc, took, diagnostics) in session_versions {
+            let decision = fast_versions.get(&(k as u64 + 1)).cloned();
+            if kind == "marked fast"
+                && !decision
+                    .as_deref()
+                    .is_some_and(|w| w.starts_with("fast report"))
+            {
+                expected_fast.push(format!(
+                    "{} version {}: {}",
+                    rel.display(),
+                    k + 1,
+                    decision.as_deref().unwrap_or("no decision")
+                ));
+            }
+            let mismatch = if compare {
+                // A fresh server opening the same text.
+                let mut fresh = Lsp::start(&reference, &server_args, &scratch, &env, None)?;
+                fresh.initialize(&scratch, timeout)?;
+                fresh.notify(
+                    "textDocument/didOpen",
+                    json!({
+                        "textDocument": {"uri": uri, "languageId": "lean4", "version": 1, "text": texts[k].2},
+                        "dependencyBuildMode": "never",
+                    }),
+                )?;
+                let (_, cold) = fresh.processed(&uri, 1, Instant::now(), timeout)?;
+                fresh.stop();
+                (sorted(&cold) != sorted(&diagnostics)).then(|| {
+                    format!(
+                        "{} diagnostics after the edits, {} fresh",
+                        diagnostics.as_array().map_or(0, Vec::len),
+                        cold.as_array().map_or(0, Vec::len)
+                    )
+                })
+            } else {
+                None
+            };
+            versions.push(Version {
+                file: rel.display().to_string(),
+                version: k,
+                kind,
+                edit: desc,
+                ms: took.as_secs_f64() * 1000.0,
+                diagnostics: diagnostics.as_array().map_or(0, Vec::len),
+                mismatch,
+                fast: decision,
+            });
+        }
+    }
+    if let Some(out) = args.value("out") {
+        let mut s = String::new();
+        for v in &versions {
+            s.push_str(&serde_json::to_string(v).map_err(|e| e.to_string())?);
+            s.push('\n');
+        }
+        std::fs::write(out, s).map_err(|e| format!("{out}: {e}"))?;
+    }
+    let mismatches: Vec<&Version> = versions.iter().filter(|v| v.mismatch.is_some()).collect();
+    for v in &mismatches {
+        println!(
+            "MISMATCH: {} version {} ({}): {}",
+            v.file,
+            v.version,
+            v.edit,
+            v.mismatch.as_deref().unwrap_or("")
+        );
+    }
+    let mut by_kind: BTreeMap<&str, Vec<&Version>> = BTreeMap::new();
+    for v in &versions {
+        by_kind.entry(v.kind).or_default().push(v);
+    }
+    println!("| edit | versions | processed ms (median) | max ms |");
+    println!("|---|---|---|---|");
+    for (kind, vs) in &by_kind {
+        let ms: Vec<f64> = vs.iter().map(|v| v.ms).collect();
+        let max = ms.iter().cloned().fold(0.0f64, f64::max);
+        println!(
+            "| {kind} | {} | {} | {max:.0} |",
+            vs.len(),
+            fmt_ms(median(ms))
+        );
+    }
+    let mut reasons: Vec<(&String, &usize)> = declined.iter().collect();
+    reasons.sort_by(|a, b| b.1.cmp(a.1));
+    println!(
+        "lsp-replay: the server sent {fast_reports} fast reports and declined {} edits{}",
+        declined.values().sum::<usize>(),
+        reasons
+            .iter()
+            .take(5)
+            .map(|(r, n)| format!("; {n}× {r}"))
+            .collect::<String>()
+    );
+    for c in &contradicted {
+        println!("CONTRADICTED: {c}");
+    }
+    for e in &expected_fast {
+        println!("EXPECTED FAST (marked answered fast): {e}");
+    }
+    println!(
+        "lsp-replay: {} files, {} versions, {} mismatches",
+        files.len(),
+        versions.len(),
+        mismatches.len()
+    );
+    if !mismatches.is_empty() {
+        Err("lsp-replay: diagnostics after edits differ from a fresh server's".into())
+    } else if !contradicted.is_empty() {
+        Err("lsp-replay: a full run contradicted a fast report".into())
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 030 FR24: scenario files (tests/lsp-edits) split into their versions, the marked ones apart.
+    #[test]
+    fn lsp_replay_splits_scenario_versions() {
+        let v = split_versions(
+            "a\n-- lsp-edits: next version\nb\n-- lsp-edits: next version, answered fast\nc\n",
+        );
+        let kinds: Vec<&str> = v.iter().map(|x| x.0).collect();
+        let texts: Vec<&str> = v.iter().map(|x| x.2.as_str()).collect();
+        assert_eq!(kinds, ["original", "version", "marked fast"]);
+        assert_eq!(texts, ["a\n", "b\n", "c\n"]);
+    }
+
+    /// spec 030 FR23: diagnostics compare in any order.
+    #[test]
+    fn lsp_replay_diagnostics_compare_in_any_order() {
+        let a = json!([{"message": "x"}, {"message": "y"}]);
+        let b = json!([{"message": "y"}, {"message": "x"}]);
+        assert_eq!(sorted(&a), sorted(&b));
+        assert_ne!(sorted(&a), sorted(&json!([{"message": "x"}])));
+        assert!(sorted(&Value::Null).is_empty());
+    }
+}
+
+/// A child process: its resident and peak resident memory in KiB.
+pub(crate) struct Worker {
+    pub rss_kib: u64,
+    pub peak_kib: u64,
+}
+
+/// The processes whose parent is `pid`. On Linux from /proc (`VmRSS`, `VmHWM`;
+/// `/proc/PID/task/TID/children` needs a kernel option). Elsewhere (macOS, which has no /proc)
+/// from `ps -A -o pid=,ppid=,rss=`, whose resident size is the current one: the peak there is the
+/// resident size when asked.
+pub(crate) fn children_of(pid: u32) -> Vec<Worker> {
+    if cfg!(target_os = "linux") {
+        let mut out = Vec::new();
+        for e in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
+            if !e
+                .file_name()
+                .to_string_lossy()
+                .bytes()
+                .all(|b| b.is_ascii_digit())
+            {
+                continue;
+            }
+            let status = std::fs::read_to_string(e.path().join("status")).unwrap_or_default();
+            let ppid = status
+                .lines()
+                .find_map(|l| l.strip_prefix("PPid:"))
+                .and_then(|v| v.trim().parse::<u32>().ok());
+            if ppid != Some(pid) {
+                continue;
+            }
+            // spec 042 FR1: the language server's worker zygote is not a worker; the workers it
+            // forks are.
+            let cmdline = std::fs::read(e.path().join("cmdline")).unwrap_or_default();
+            if cmdline
+                .split(|&b| b == 0)
+                .any(|a| a == b"--slean-worker-zygote")
+            {
+                if let Ok(zygote) = e.file_name().to_string_lossy().parse::<u32>() {
+                    out.extend(children_of(zygote));
+                }
+                continue;
+            }
+            let field = |name: &str| -> u64 {
+                status
+                    .lines()
+                    .find_map(|l| l.strip_prefix(name))
+                    .and_then(|v| v.split_whitespace().next())
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0)
+            };
+            out.push(Worker {
+                rss_kib: field("VmRSS:"),
+                peak_kib: field("VmHWM:"),
+            });
+        }
+        return out;
+    }
+    let Ok(o) = std::process::Command::new("ps")
+        .args(["-A", "-o", "pid=,ppid=,rss="])
+        .output()
+    else {
+        return Vec::new();
+    };
+    ps_children(&String::from_utf8_lossy(&o.stdout), pid)
+}
+
+/// [`children_of`] from `ps -o pid=,ppid=,rss=` lines.
+fn ps_children(ps: &str, pid: u32) -> Vec<Worker> {
+    ps.lines()
+        .filter_map(|l| {
+            let mut w = l.split_whitespace().map(|v| v.parse::<u64>().ok());
+            let (_child, ppid, rss) = (w.next()??, w.next()??, w.next()??);
+            (ppid == u64::from(pid)).then_some(Worker {
+                rss_kib: rss,
+                peak_kib: rss,
+            })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod children_tests {
+    use super::*;
+
+    /// spec 004 FR29: the file workers are found and measured without /proc (macOS): from `ps`,
+    /// the children of the server's pid, their resident size in KiB.
+    #[test]
+    fn workers_are_found_from_ps_where_there_is_no_proc() {
+        let ps = "    1     0  1200\n  4242     1 80000\n  4243  4242 512000\n  4244  4242 1024\n";
+        let c = ps_children(ps, 4242);
+        assert_eq!(c.len(), 2);
+        assert_eq!(c.iter().map(|c| c.rss_kib).sum::<u64>(), 513024);
+        assert!(c.iter().all(|c| c.peak_kib == c.rss_kib));
+        assert!(ps_children(ps, 9).is_empty());
+        // This process's own children, on this platform: one `sleep`, found and then gone.
+        let mut sleep = std::process::Command::new("sleep")
+            .arg("5")
+            .spawn()
+            .unwrap();
+        let found = children_of(std::process::id()).len();
+        let _ = sleep.kill();
+        let _ = sleep.wait();
+        assert!(found >= 1, "{found}");
+    }
+}
+
+pub const OPEN_USAGE: &str = "  lsp-open --slean BIN --file FILE [--lean-path PATH] [--env K=V]... [--runs N] [--timeout SECS]
+      spec 038 FR6: how long the language server takes to process FILE once opened (didOpen to
+      the file progress report's end), alternating the server without the proof-term cache
+      (SLEAN_PROOF_CACHE=0) and with it, N runs each (default 3); the
+      diagnostics of the two must be equal. FILE's directory is the server's root; --env sets
+      the servers' environment (SLEAN_PROOF_CACHE=DIR, for one).
+";
+
+/// `cargo xtask lsp-open` ([`OPEN_USAGE`]).
+pub fn open_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let with_values = ["slean", "file", "lean-path", "env", "runs", "timeout"];
+    let args = Args::parse(args, &with_values)?;
+    args.check(&with_values)
+        .map_err(|e| format!("{e}\n{OPEN_USAGE}"))?;
+    let bin = PathBuf::from(args.value("slean").ok_or(OPEN_USAGE)?);
+    let file = PathBuf::from(args.value("file").ok_or(OPEN_USAGE)?);
+    let file = file
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", file.display()))?;
+    let root = file.parent().ok_or("no directory")?.to_path_buf();
+    let runs: usize = args
+        .value("runs")
+        .map_or(Ok(3), |v| v.parse().map_err(|_| format!("--runs: {v}")))?;
+    let timeout = Duration::from_secs(args.value("timeout").map_or(Ok(1800), |v| {
+        v.parse().map_err(|_| format!("--timeout: {v}"))
+    })?);
+    let mut env: Vec<(String, String)> = args
+        .value("lean-path")
+        .map(|lp| vec![("LEAN_PATH".to_string(), lp.to_string())])
+        .unwrap_or_default();
+    for (k, v) in &args.flags {
+        if k == "env"
+            && let Some(v) = v
+        {
+            let (name, value) = v
+                .split_once('=')
+                .ok_or(format!("--env {v}: not KEY=VALUE"))?;
+            env.push((name.to_string(), value.to_string()));
+        }
+    }
+    let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let uri = format!("file://{}", file.display());
+    let mut plain_env = env.clone();
+    plain_env.retain(|(k, _)| k != "SLEAN_PROOF_CACHE");
+    plain_env.push(("SLEAN_PROOF_CACHE".to_string(), "0".to_string()));
+    let mut times: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
+    let mut diags: [Option<Value>; 2] = [None, None];
+    for run in 0..runs {
+        for (i, e) in [&plain_env, &env].into_iter().enumerate() {
+            let mut lsp = Lsp::start(&bin, &[], &root, e, None)?;
+            lsp.initialize(&root, timeout)?;
+            let since = Instant::now();
+            lsp.notify(
+                "textDocument/didOpen",
+                json!({"textDocument": {"uri": uri, "languageId": "lean4", "version": 1, "text": text}}),
+            )?;
+            let (took, d) = lsp.processed(&uri, 1, since, timeout)?;
+            lsp.stop();
+            eprintln!(
+                "lsp-open: run {} {}: {:.2} s, {} diagnostics",
+                run + 1,
+                ["uncached", "served"][i],
+                took.as_secs_f64(),
+                d.as_array().map_or(0, Vec::len)
+            );
+            times[i].push(took.as_secs_f64());
+            match &diags[i] {
+                None => diags[i] = Some(d),
+                Some(prev) if *prev != d => {
+                    return Err(format!(
+                        "run {}: the diagnostics changed between runs",
+                        run + 1
+                    ));
+                }
+                Some(_) => {}
+            }
+        }
+    }
+    if diags[0] != diags[1] {
+        return Err(format!(
+            "the diagnostics differ: uncached {}, served {}",
+            diags[0].as_ref().map_or(Value::Null, Clone::clone),
+            diags[1].as_ref().map_or(Value::Null, Clone::clone)
+        ));
+    }
+    let median = |v: &mut Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v[v.len() / 2]
+    };
+    let (a, b) = (median(&mut times[0]), median(&mut times[1]));
+    println!(
+        "lsp-open: {}: uncached {a:.2} s, served {b:.2} s (median of {runs}; {:.2}x), diagnostics equal",
+        file.display(),
+        a / b
+    );
+    Ok(())
+}

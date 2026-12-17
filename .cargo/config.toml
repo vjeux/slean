@@ -1,0 +1,3 @@
+[alias]
+# The `xtask` profile (Cargo.toml): optimized, no LTO, so editing xtask never pays a thin-LTO link.
+xtask = "run --profile xtask --package xtask --"

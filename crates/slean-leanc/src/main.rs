@@ -1,0 +1,8 @@
+//! `leanc` as an executable of its own (see the library, [`slean_leanc`]); the toolchain's
+//! `bin/leanc` is the multi-call `lean` started as `leanc` (spec 004 FR26).
+
+#![forbid(unsafe_code)]
+
+fn main() {
+    slean_leanc::main()
+}

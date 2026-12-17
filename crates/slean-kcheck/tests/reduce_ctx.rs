@@ -1,0 +1,435 @@
+//! The reference checker's reductions under a context other than the kernel's (spec 014 FR18):
+//! a Meta-like context with metavariables, foreign free variables, a transparency and
+//! `zeta`/`zetaDelta` switches, as a native Meta core plugs into `whnf_core`, `whnf`, `infer`
+//! and `is_def_eq`.
+
+use std::collections::{HashMap, HashSet};
+
+use slean_kernel::ctx::{Delta, FOREIGN_FVAR, ReduceCtx};
+use slean_kernel::tc::LocalDecl;
+use slean_kernel::{Checker, Failure};
+use slean_term::decl::ConstantInfo;
+use slean_term::{
+    BinderInfo, ExprId, ExprView, FVarId, LevelId, LevelsId, Local, NameId, Terms, TermsMut,
+};
+
+/// `T : Type`, `t : T` and `f : T → T := fun x => x`.
+const EXPORT: &str = concat!(
+    r#"{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.1.0"},"lean":{"githash":"611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9","version":"4.36.0"}}}"#,
+    "\n",
+    r#"{"in":1,"str":{"pre":0,"str":"T"}}"#,
+    "\n",
+    r#"{"in":2,"str":{"pre":0,"str":"t"}}"#,
+    "\n",
+    r#"{"in":3,"str":{"pre":0,"str":"f"}}"#,
+    "\n",
+    r#"{"in":4,"str":{"pre":0,"str":"x"}}"#,
+    "\n",
+    r#"{"il":1,"succ":0}"#,
+    "\n",
+    r#"{"ie":0,"sort":1}"#,
+    "\n",
+    r#"{"const":{"name":1,"us":[]},"ie":1}"#,
+    "\n",
+    r#"{"forallE":{"binderInfo":"default","body":1,"name":4,"type":1},"ie":2}"#,
+    "\n",
+    r#"{"bvar":0,"ie":3}"#,
+    "\n",
+    r#"{"ie":4,"lam":{"binderInfo":"default","body":3,"name":4,"type":1}}"#,
+    "\n",
+    r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":0}}"#,
+    "\n",
+    r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":2,"type":1}}"#,
+    "\n",
+    r#"{"def":{"all":[3],"hints":{"regular":1},"levelParams":[],"name":3,"safety":"safe","type":2,"value":4}}"#,
+    "\n",
+);
+
+/// A Meta-like context: metavariables (by their `MVar` terms) with their types and values,
+/// foreign free variables, constants that do not unfold, and the `zeta` switches.
+struct Meta {
+    mvars: HashMap<ExprId, (ExprId, Option<ExprId>)>,
+    fvars: HashMap<u32, LocalDecl>,
+    opaque: HashSet<NameId>,
+    zeta: bool,
+    zeta_delta: bool,
+    /// Bodies delta unfolds constants to instead of their values (smart unfolding's).
+    bodies: HashMap<NameId, ExprId>,
+    /// Applications the context reduces itself (a matcher's), and the `beta` and `iota`
+    /// switches.
+    reduce: HashMap<ExprId, ExprId>,
+    beta: bool,
+    iota: bool,
+    /// What `whnf` does with a term at its delta step, by term: unfold to another, or stop.
+    delta: HashMap<ExprId, Option<ExprId>>,
+}
+
+impl ReduceCtx for Meta {
+    const MVARS: bool = true;
+    const FOREIGN_FVARS: bool = true;
+
+    fn mvar_value(&mut self, _st: &mut Local<'_>, m: ExprId) -> Option<ExprId> {
+        self.mvars.get(&m).and_then(|&(_, v)| v)
+    }
+
+    fn mvar_type(&mut self, _st: &mut Local<'_>, m: ExprId) -> Option<ExprId> {
+        self.mvars.get(&m).map(|&(t, _)| t)
+    }
+
+    fn foreign_local_decl(&self, fv: FVarId) -> Option<LocalDecl> {
+        self.fvars.get(&fv.0).copied()
+    }
+
+    fn unfold_ok(&self, _st: &Local<'_>, c: &ConstantInfo) -> bool {
+        !self.opaque.contains(&c.name())
+    }
+
+    fn zeta(&self) -> bool {
+        self.zeta
+    }
+
+    fn zeta_delta(&self) -> bool {
+        self.zeta_delta
+    }
+
+    fn beta(&self) -> bool {
+        self.beta
+    }
+
+    fn iota(&self) -> bool {
+        self.iota
+    }
+
+    fn reduce_app(chk: &mut Checker<'_, Self>, e: ExprId) -> slean_kernel::R<Option<ExprId>> {
+        Ok(chk.ctx.reduce.get(&e).copied())
+    }
+
+    fn delta(chk: &mut Checker<'_, Self>, e: ExprId) -> slean_kernel::R<Delta> {
+        Ok(match chk.ctx.delta.get(&e) {
+            None => Delta::Kernel,
+            Some(Some(x)) => Delta::To(*x),
+            Some(None) => Delta::Stop,
+        })
+    }
+
+    fn unfold(chk: &mut Checker<'_, Self>, c: ExprId) -> Option<ExprId> {
+        match chk.st.expr_view(c) {
+            ExprView::Const(n, _) => chk.ctx.bodies.get(&n).copied(),
+            _ => None,
+        }
+    }
+}
+
+fn meta() -> Meta {
+    Meta {
+        mvars: HashMap::new(),
+        fvars: HashMap::new(),
+        opaque: HashSet::new(),
+        zeta: true,
+        zeta_delta: true,
+        bodies: HashMap::new(),
+        reduce: HashMap::new(),
+        beta: true,
+        iota: true,
+        delta: HashMap::new(),
+    }
+}
+
+/// Runs `body` with the export's store and environment, on a thread with room for the checker.
+fn with_env(body: impl FnOnce(&slean_term::Frozen, &slean_kernel::Env) + Send) {
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(64 << 20)
+            .spawn_scoped(s, move || {
+                let ex = slean_ndjson::read_bytes(EXPORT.as_bytes(), 1).expect("read the export");
+                let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+                body(&ex.store, &env);
+            })
+            .expect("spawn")
+            .join()
+            .expect("the check thread");
+    });
+}
+
+/// `T`, `t` and `f` as terms of `st`, and `f`'s name.
+fn terms(st: &mut Local<'_>) -> (ExprId, ExprId, ExprId, NameId) {
+    let (tn, sn, fname) = (
+        st.mk_name_from_dotted("T"),
+        st.mk_name_from_dotted("t"),
+        st.mk_name_from_dotted("f"),
+    );
+    let ty = st.mk_const(tn, LevelsId::EMPTY);
+    let t = st.mk_const(sn, LevelsId::EMPTY);
+    let f = st.mk_const(fname, LevelsId::EMPTY);
+    (ty, t, f, fname)
+}
+
+fn declines<T: std::fmt::Debug>(r: slean_kernel::R<T>) -> bool {
+    matches!(r, Err(e) if e.failure == Failure::Decline)
+}
+
+/// spec 014 FR18: the kernel's context unfolds every definition; a context's transparency
+/// keeps `f` folded until it allows it again (after clearing the caches).
+#[test]
+fn transparency_decides_what_unfolds() {
+    with_env(|store, env| {
+        let mut k = Checker::new(store, env);
+        k.set_stack_room(64 << 20);
+        let (_, t, f, _) = terms(&mut k.st);
+        let ft = k.st.mk_app(f, t);
+        assert_eq!(k.whnf(ft).unwrap(), t);
+        assert!(k.is_def_eq(ft, t).unwrap());
+
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let (_, t, f, fname) = terms(&mut m.st);
+        let ft = m.st.mk_app(f, t);
+        m.ctx.opaque.insert(fname);
+        assert_eq!(m.whnf(ft).unwrap(), ft);
+        assert!(!m.is_def_eq(ft, t).unwrap());
+        m.ctx.opaque.clear();
+        m.clear_caches();
+        assert_eq!(m.whnf(ft).unwrap(), t);
+        assert!(m.is_def_eq(ft, t).unwrap());
+    });
+}
+
+/// spec 014 FR18: an assigned metavariable reduces to its value and has its type; a question
+/// an unassigned one decides declines, one it does not decide is answered; a fact about a term
+/// with a metavariable is not cached, so an assignment made later is seen.
+#[test]
+fn metavariables_reduce_decline_and_stay_uncached() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let (ty, t, f, _) = terms(&mut m.st);
+        let (mn, nn) = (m.st.mk_name_from_dotted("m"), m.st.mk_name_from_dotted("n"));
+        let (mv, nv) = (m.st.mk_mvar(mn), m.st.mk_mvar(nn));
+        m.ctx.mvars.insert(mv, (ty, Some(t)));
+        m.ctx.mvars.insert(nv, (ty, None));
+        let fm = m.st.mk_app(f, mv);
+        assert_eq!(m.whnf_core(mv, false, false).unwrap(), t);
+        assert_eq!(m.whnf(fm).unwrap(), t);
+        assert!(m.is_def_eq(fm, t).unwrap());
+        assert_eq!(m.infer(mv).unwrap(), ty);
+        assert_eq!(m.infer(fm).unwrap(), ty);
+
+        assert!(declines(m.is_def_eq(nv, t)));
+        assert!(m.is_def_eq(nv, nv).unwrap());
+        let fnv = m.st.mk_app(f, nv);
+        assert!(m.is_def_eq(fnv, fnv).unwrap());
+        assert_eq!(m.whnf(fnv).unwrap(), nv);
+        m.ctx.mvars.insert(nv, (ty, Some(t)));
+        assert_eq!(m.whnf(fnv).unwrap(), t);
+        assert!(m.is_def_eq(fnv, t).unwrap());
+    });
+}
+
+/// spec 014 FR18: a comparison of universes that fails with a universe metavariable in it
+/// declines; one that succeeds is answered.
+#[test]
+fn universe_metavariables_decline_failing_comparisons() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let un = m.st.mk_name_from_dotted("u");
+        let u = m.st.mk_level_mvar(un);
+        let one = m.st.mk_succ(LevelId::ZERO);
+        let (su, s1) = (m.st.mk_sort(u), m.st.mk_sort(one));
+        assert!(declines(m.is_def_eq(su, s1)));
+        assert!(m.is_def_eq(su, su).unwrap());
+    });
+}
+
+/// spec 014 FR18: a foreign `let` variable reduces to its value with `zetaDelta` and stays
+/// without it, and has its type; a `let` term reduces with `zeta` and stays without it.
+#[test]
+fn foreign_lets_follow_zeta_delta_and_lets_follow_zeta() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let (ty, t, _, _) = terms(&mut m.st);
+        let xn = m.st.mk_name_from_dotted("x");
+        let id = FOREIGN_FVAR | 7;
+        m.ctx.fvars.insert(
+            id,
+            LocalDecl {
+                name: xn,
+                ty,
+                value: Some(t),
+                bi: BinderInfo::Default,
+            },
+        );
+        let x = m.st.mk_fvar(FVarId(id));
+        assert_eq!(m.whnf_core(x, false, false).unwrap(), t);
+        assert_eq!(m.infer(x).unwrap(), ty);
+        let b = m.st.mk_bvar(0);
+        let l = m.st.mk_let(xn, ty, t, b, false);
+        assert_eq!(m.whnf_core(l, false, false).unwrap(), t);
+
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        m.ctx.zeta = false;
+        m.ctx.zeta_delta = false;
+        let (ty, t, _, _) = terms(&mut m.st);
+        let xn = m.st.mk_name_from_dotted("x");
+        m.ctx.fvars.insert(
+            id,
+            LocalDecl {
+                name: xn,
+                ty,
+                value: Some(t),
+                bi: BinderInfo::Default,
+            },
+        );
+        let x = m.st.mk_fvar(FVarId(id));
+        assert_eq!(m.whnf_core(x, false, false).unwrap(), x);
+        let b = m.st.mk_bvar(0);
+        let l = m.st.mk_let(xn, ty, t, b, false);
+        assert_eq!(m.whnf_core(l, false, false).unwrap(), l);
+    });
+}
+
+/// spec 014 FR19: a checker reused declaration after declaration gives back the room a large
+/// declaration grew its overlay to, and checks the next declaration's terms as before.
+#[test]
+fn a_reset_declaration_gives_back_its_room() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let (ty, t, f, _) = terms(&mut m.st);
+        let mut e = t;
+        for _ in 0..100_000 {
+            e = m.st.mk_app(f, e);
+        }
+        assert_eq!(m.infer(e).unwrap(), ty);
+        let large = m.st.local_bytes();
+        assert!(large > 2 << 20, "{large} bytes");
+        m.reset_declaration(1 << 10);
+        assert!(m.st.local_bytes() < 1 << 20, "{} bytes", m.st.local_bytes());
+        let (_, t, f, _) = terms(&mut m.st);
+        let ft = m.st.mk_app(f, t);
+        assert_eq!(m.whnf(ft).unwrap(), t);
+    });
+}
+
+/// spec 014 FR18: a context's unfolding of a constant (smart unfolding's body) replaces the
+/// definition's value, the application's arguments applied to it.
+#[test]
+fn a_context_unfolds_constants_to_its_own_bodies() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let (ty, t, f, fname) = terms(&mut m.st);
+        let yn = m.st.mk_name_from_dotted("y");
+        let id = FOREIGN_FVAR | 3;
+        m.ctx.fvars.insert(
+            id,
+            LocalDecl {
+                name: yn,
+                ty,
+                value: None,
+                bi: BinderInfo::Default,
+            },
+        );
+        let y = m.st.mk_fvar(FVarId(id));
+        let fy = m.st.mk_app(f, y);
+        assert_eq!(m.whnf(fy).unwrap(), y);
+        let xn = m.st.mk_name_from_dotted("x");
+        let const_t = m.st.mk_lam(xn, ty, t, BinderInfo::Default);
+        m.ctx.bodies.insert(fname, const_t);
+        m.clear_caches();
+        assert_eq!(m.whnf(fy).unwrap(), t);
+    });
+}
+
+/// spec 014 FR18: without `beta` a `fun` applied stays; without `iota` the context's own
+/// reductions of an application are not asked; with them, both apply.
+#[test]
+fn beta_and_iota_follow_the_context() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let (ty, t, f, fname) = terms(&mut m.st);
+        let xn = m.st.mk_name_from_dotted("x");
+        let b = m.st.mk_bvar(0);
+        let id = m.st.mk_lam(xn, ty, b, BinderInfo::Default);
+        let redex = m.st.mk_app(id, t);
+        assert_eq!(m.whnf_core(redex, false, false).unwrap(), t);
+        m.ctx.beta = false;
+        m.clear_caches();
+        assert_eq!(m.whnf_core(redex, false, false).unwrap(), redex);
+
+        m.ctx.beta = true;
+        m.ctx.opaque.insert(fname);
+        let ft = m.st.mk_app(f, t);
+        m.ctx.reduce.insert(ft, t);
+        m.clear_caches();
+        assert_eq!(m.whnf_core(ft, false, false).unwrap(), t);
+        m.ctx.iota = false;
+        m.clear_caches();
+        assert_eq!(m.whnf_core(ft, false, false).unwrap(), ft);
+    });
+}
+
+/// spec 014 FR18: `unfold_head_definition` unfolds the definition at an application's head
+/// whatever the context's transparency (Meta's auxiliary recursors and matchers), its
+/// arguments applied, and leaves anything else.
+#[test]
+fn a_head_definition_unfolds_whatever_the_transparency() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let (ty, t, f, fname) = terms(&mut m.st);
+        m.ctx.opaque.insert(fname);
+        let ft = m.st.mk_app(f, t);
+        assert_eq!(m.whnf(ft).unwrap(), ft);
+        let xn = m.st.mk_name_from_dotted("x");
+        let b = m.st.mk_bvar(0);
+        let id = m.st.mk_lam(xn, ty, b, BinderInfo::Default);
+        let unfolded = m.st.mk_app(id, t);
+        assert_eq!(m.unfold_head_definition(ft), Some(unfolded));
+        assert_eq!(m.unfold_head_definition(t), None);
+        assert_eq!(m.instantiate_body(b, t), t);
+    });
+}
+
+/// spec 014 FR18: a context decides `whnf`'s delta step: the kernel's unfolding, another term
+/// (which `whnf` goes on reducing), or none (the term is the normal form).
+#[test]
+fn a_context_decides_whnfs_delta() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let (ty, t, f, _) = terms(&mut m.st);
+        let ft = m.st.mk_app(f, t);
+        assert_eq!(m.whnf(ft).unwrap(), t);
+        m.ctx.delta.insert(ft, None);
+        m.clear_caches();
+        assert_eq!(m.whnf(ft).unwrap(), ft);
+        let xn = m.st.mk_name_from_dotted("x");
+        let b = m.st.mk_bvar(0);
+        let id = m.st.mk_lam(xn, ty, b, BinderInfo::Default);
+        let fft = m.st.mk_app(f, ft);
+        let redex = m.st.mk_app(id, ft);
+        m.ctx.delta.insert(fft, Some(redex));
+        m.clear_caches();
+        // `fft` goes to `(fun x => x) ft`, whose head reduces to `ft`, which stops.
+        assert_eq!(m.whnf(fft).unwrap(), ft);
+    });
+}
+
+/// spec 014 FR18: a constant is found once loaded, and a term's universe parameters are
+/// replaced (none here: the term is itself).
+#[test]
+fn constants_load_and_level_parameters_instantiate() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let (_, t, _, fname) = terms(&mut m.st);
+        assert!(m.find_or_load_const(fname).is_some());
+        let un = m.st.mk_name_from_dotted("u");
+        assert_eq!(m.instantiate_level_params(t, &[un], &[LevelId::ZERO]), t);
+        assert_eq!(m.instantiate_level_params(t, &[], &[]), t);
+    });
+}

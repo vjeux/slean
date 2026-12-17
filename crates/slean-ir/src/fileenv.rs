@@ -1,0 +1,727 @@
+//! An interpreter environment read from module files: the IR of a module and of everything it
+//! imports, indexed by declaration name and decoded and compiled on first use.
+//!
+//! Besides the IR (`.ir` for module-system modules, else the `.olean`), each module's `.olean`
+//! provides the `[builtin_init]` and `[export]` attributes the interpreter consults, read once a
+//! declaration of the module is asked about.
+
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock, RwLock};
+
+use slean_olean::{Image, ModuleData, Ptr};
+
+use crate::abi::{self, Obj};
+use crate::code::{Code, FnId, FxMap, compile, intern, name_of};
+use crate::decode::{Decoder, View};
+use crate::interp::{Env, register_env, type_returns_uint32};
+use crate::load::{FileObj, find_module_file};
+use crate::name::{Comp, Name, package_symbol_prefix};
+use crate::types::Decl;
+
+/// spec 038 FR3: the cached `.olean` of the module `m` when a search-path directory holds it
+/// natively (a store, such as a release's Lean core with no `.olean` files, or the module's own
+/// `.slean`), its other parts (the `.ir` among them) beside it; `None` when no directory does or
+/// the region cache cannot be written.
+fn held_natively(search_path: &[PathBuf], m: &Name) -> Option<PathBuf> {
+    let comps: Vec<String> = m
+        .comps()
+        .iter()
+        .map(|c| match c {
+            crate::name::Comp::Str(s) => s.to_string(),
+            crate::name::Comp::Num(n) => n.to_string(),
+        })
+        .collect();
+    search_path
+        .iter()
+        .find_map(|dir| slean_db::native::resolve(search_path, dir, &comps))
+        .and_then(Result::ok)
+}
+
+struct Module {
+    name: Name,
+    img: Image,
+    /// Its `.olean`, for the attributes its IR file does not hold ([`Module::attrs`]).
+    olean: Olean,
+    package: Option<String>,
+    /// A module-system file (`module` header), as the IR's module data says (the `.olean`'s, read
+    /// with the attributes, is the one [`FileEnv::module_infos`] reports).
+    is_module_ir: bool,
+    /// Imports, with their `meta` flag.
+    imports: Vec<(Name, bool)>,
+    /// `[init]` pairs, in attribute order (anonymous initializer: an `IO Unit` initialization
+    /// function).
+    inits: Vec<(Name, Name)>,
+    /// `Lean.IR.declMapExt`'s entries (`Decl` objects), sorted by `Name.quickLt` of their names as
+    /// Lean writes them.
+    decls: Vec<Ptr>,
+    /// The attributes its `.olean` holds, read once a declaration of the module is asked about.
+    attrs: OnceLock<Result<Attrs, String>>,
+}
+
+/// Where a module's `.olean` is.
+enum Olean {
+    /// The module has none (its IR file's module data stands in).
+    Missing,
+    /// Not opened until the attributes are read.
+    Path(PathBuf),
+    Open(Image),
+}
+
+/// The attributes of a module's declarations that its `.olean` holds. Lean reads a declaration's
+/// attribute from the entries of the module that declares it (`ParametricAttribute.getParam?`,
+/// `TagDeclarationExtension.isTagged`: `getModuleIdxFor?`, then that module's entries), so a query
+/// about a declaration reads its own module's, and the others are never read (spec 015 FR34: a
+/// plugin shim of four functions read every module of `Lean`'s closure).
+#[derive(Default)]
+struct Attrs {
+    /// The `.olean`'s module-system flag.
+    is_module: Option<bool>,
+    /// `[builtin_init]` pairs, in attribute order.
+    builtin_inits: Vec<(Name, Name)>,
+    builtin_init: FxMap<Name, Name>,
+    /// `[export]` names.
+    exports: FxMap<Name, String>,
+    /// Declarations marked `meta` (`Lean.metaExt`).
+    meta: HashSet<Name>,
+}
+
+impl Module {
+    /// [`Attrs`], read at first use.
+    fn attrs(&self) -> Result<&Attrs, String> {
+        self.attrs
+            .get_or_init(|| self.read_attrs())
+            .as_ref()
+            .map_err(Clone::clone)
+    }
+
+    fn read_attrs(&self) -> Result<Attrs, String> {
+        let opened;
+        let o = match &self.olean {
+            Olean::Missing => return Ok(Attrs::default()),
+            Olean::Open(img) => img,
+            Olean::Path(p) => {
+                opened = Image::open_chain(&[p]).map_err(err(p))?;
+                &opened
+            }
+        };
+        let m = &self.name;
+        let omd = ModuleData::read(o, o.root()).map_err(|e| format!("{m}: {e}"))?;
+        let mut dec = Decoder::new();
+        let mut a = Attrs {
+            is_module: Some(omd.is_module),
+            ..Attrs::default()
+        };
+        for (d, i) in name_pairs(o, &omd, "Lean.builtinInitAttr", &mut dec)? {
+            a.builtin_init.insert(d.clone(), i.clone());
+            a.builtin_inits.push((d, i));
+        }
+        for (d, e) in name_pairs(o, &omd, "Lean.exportAttr", &mut dec)? {
+            a.exports
+                .insert(d, e.last_str().unwrap_or_default().to_string());
+        }
+        for p in entries(o, &omd, "Lean.metaExt")? {
+            a.meta.insert(
+                dec.name(FileObj { img: o, ptr: p })
+                    .map_err(|e| e.to_string())?,
+            );
+        }
+        Ok(a)
+    }
+}
+
+/// What compiling a module's initialization function needs to know about it (see
+/// `emitInitFn` in `src/Lean/Compiler/LCNF/EmitC.lean`).
+#[derive(Clone, Debug)]
+pub struct ModuleInfo {
+    pub name: Name,
+    pub package: Option<String>,
+    pub is_module: bool,
+    /// Imports: module, `meta` flag, package of the imported module.
+    pub imports: Vec<(Name, bool, Option<String>)>,
+    /// The module's IR declarations, sorted by name.
+    pub decls: Vec<Name>,
+    /// `[builtin_init]` then `[init]` pairs, in attribute order, and whether they are `[builtin_init]`.
+    pub inits: Vec<(Name, Name, bool)>,
+    pub meta: HashSet<Name>,
+    /// Whether the module's imports include a module of package `Lean` (`usesModuleFrom`).
+    pub uses_lean: bool,
+}
+
+pub struct FileEnv {
+    mods: Vec<Module>,
+    /// Every module's declarations by the hash of their names (`Name.hash`, cached in each name
+    /// object): (hash, module, entry index in its `decls`), sorted, modules in load order within a
+    /// hash. A name is looked up by its hash and only the names of equal hash are compared, so no
+    /// declaration's name is decoded to index it (spec 015 FR34: decoding and hashing `Lean`'s
+    /// 180,000 names was most of a plugin shim's time).
+    by_hash: Vec<(u64, u32, u32)>,
+    /// `[init]` declarations → their initializer (anonymous for `IO Unit` initializers).
+    init: HashMap<Name, Name>,
+    /// Modules in import order (dependencies first), with their `[init]` pairs.
+    pub module_order: Vec<(Name, Vec<(Name, Name)>)>,
+    main_returns_uint32: bool,
+    prefer_native: bool,
+    codes: RwLock<HashMap<FnId, Option<Arc<Code>>>>,
+    reg: OnceLock<usize>,
+    /// This environment, once shared ([`FileEnv::into_env`]): for compiling code just in time.
+    me: OnceLock<std::sync::Weak<FileEnv>>,
+}
+
+fn err<E: std::fmt::Display>(path: &Path) -> impl Fn(E) -> String + '_ {
+    move |e| format!("{}: {e}", path.display())
+}
+
+pub(crate) fn open_ir(ir: &Path) -> Result<Image, String> {
+    Image::open_chain(&[ir.with_extension("ir.sig"), ir.to_path_buf()]).map_err(err(ir))
+}
+
+/// The entries of extension `ext` of the module data in `img`.
+pub(crate) fn entries(img: &Image, md: &ModuleData, ext: &str) -> Result<Vec<Ptr>, String> {
+    match crate::load::ext_entries(img, md, ext).map_err(|e| e.to_string())? {
+        Some(arr) => Ok(img.array(arr).map_err(|e| e.to_string())?.collect()),
+        None => Ok(Vec::new()),
+    }
+}
+
+/// The `(Name × Name)` entries of a parametric attribute.
+fn name_pairs(
+    img: &Image,
+    md: &ModuleData,
+    ext: &str,
+    dec: &mut Decoder,
+) -> Result<Vec<(Name, Name)>, String> {
+    let mut out = Vec::new();
+    for p in entries(img, md, ext)? {
+        let o = FileObj { img, ptr: p };
+        let mut f = |i| -> Result<Name, String> {
+            dec.name(o.field(i).map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())
+        };
+        out.push((f(0)?, f(1)?));
+    }
+    Ok(out)
+}
+
+/// The hash Lean caches in the name object `name` (`Name.hash`: the scalar field after the two
+/// object fields of `str` and `num`; 1723 for `anonymous`).
+fn name_obj_hash(name: FileObj<'_>) -> Result<u64, String> {
+    if name.is_scalar() {
+        return Ok(1723);
+    }
+    name.img
+        .obj(name.ptr)
+        .and_then(|o| o.scalar_u64(0))
+        .map_err(|e| e.to_string())
+}
+
+/// Whether the name object `o` is `n`, compared component by component from the last, without
+/// decoding it.
+fn name_obj_is(mut o: FileObj<'_>, n: &Name) -> bool {
+    for c in n.comps().iter().rev() {
+        if o.is_scalar() {
+            return false;
+        }
+        let (Ok(tag), Ok(v)) = (o.tag(), o.field(1)) else {
+            return false;
+        };
+        let same = match (tag, c) {
+            (1, Comp::Str(s)) => v.img.str(v.ptr).is_ok_and(|x| x == &**s),
+            (2, Comp::Num(k)) if v.is_scalar() => v.unbox() as u64 == *k,
+            (2, Comp::Num(k)) => v.mpz_limbs().is_ok_and(|l| l == [*k]),
+            _ => false,
+        };
+        if !same {
+            return false;
+        }
+        match o.field(0) {
+            Ok(p) => o = p,
+            Err(_) => return false,
+        }
+    }
+    o.is_scalar() && o.unbox() == 0
+}
+
+impl FileEnv {
+    /// Loads the IR of the modules `roots` and of all their imports, found under `search_path`.
+    pub fn open_modules(roots: &[Name], search_path: &[PathBuf]) -> Result<FileEnv, String> {
+        let mut env = FileEnv::empty();
+        let mut dec = Decoder::new();
+        let mut seen = HashSet::new();
+        for m in roots {
+            env.load_module(m, search_path, &mut seen, &mut dec)?;
+        }
+        env.by_hash.sort_unstable();
+        Ok(env)
+    }
+
+    /// Whether `search_path` has the module `m`, as [`FileEnv::open_modules`] finds it: its `.ir`
+    /// or `.olean`, or a directory's store holding it (spec 038 FR1: a release's Lean core).
+    pub fn has_module(search_path: &[PathBuf], m: &Name) -> bool {
+        find_module_file(search_path, m, "ir").is_some()
+            || find_module_file(search_path, m, "olean").is_some()
+            || search_path.iter().any(|dir| {
+                slean_db::native::find(dir, &m.to_string(), &|| search_path.to_vec()).is_some()
+            })
+    }
+
+    fn empty() -> FileEnv {
+        FileEnv {
+            mods: Vec::new(),
+            by_hash: Vec::new(),
+            init: HashMap::new(),
+            module_order: Vec::new(),
+            main_returns_uint32: false,
+            prefer_native: true,
+            codes: RwLock::new(HashMap::new()),
+            reg: OnceLock::new(),
+            me: OnceLock::new(),
+        }
+    }
+
+    /// Loads the IR of the module in `main` (an `.olean` of a non-module file, or a module's
+    /// `.ir`) and of all its imports found under `search_path`.
+    pub fn open(main: &Path, search_path: &[PathBuf]) -> Result<FileEnv, String> {
+        let mut env = FileEnv::empty();
+        let mut dec = Decoder::new();
+        let (ir_img, olean_img) = if main.extension().is_some_and(|e| e == "ir") {
+            let olean = main.with_extension("olean");
+            let o = if olean.is_file() {
+                Some(Image::open_chain(&[&olean]).map_err(err(&olean))?)
+            } else {
+                None
+            };
+            (open_ir(main)?, o)
+        } else {
+            let olean = Image::open_chain(&[main]).map_err(err(main))?;
+            let md = ModuleData::read(&olean, olean.root()).map_err(err(main))?;
+            if md.is_module {
+                // A module-system file keeps its full IR in the `.ir` next to its `.olean`.
+                (open_ir(&main.with_extension("ir"))?, Some(olean))
+            } else {
+                (Image::open_chain(&[main]).map_err(err(main))?, Some(olean))
+            }
+        };
+        if let Some(o) = &olean_img {
+            let md = ModuleData::read(o, o.root()).map_err(err(main))?;
+            for (i, &n) in md.const_names.iter().enumerate() {
+                if o.name_is(n, "main").map_err(|e| e.to_string())? {
+                    env.main_returns_uint32 = type_returns_uint32(FileObj {
+                        img: o,
+                        ptr: md.constants[i],
+                    })
+                    .map_err(err(main))?;
+                }
+            }
+        }
+        let md = ModuleData::read(&ir_img, ir_img.root()).map_err(err(main))?;
+        let mut seen = HashSet::new();
+        // Imports first (depth-first, dependencies before dependents), then the main module.
+        for m in Self::imports(&ir_img, &md, &mut dec)? {
+            env.load_module(&m, search_path, &mut seen, &mut dec)?;
+        }
+        let olean = match olean_img {
+            Some(o) => Olean::Open(o),
+            None => Olean::Missing,
+        };
+        env.add_module(Name::from_dotted("_main"), ir_img, olean, &mut dec)?;
+        env.by_hash.sort_unstable();
+        Ok(env)
+    }
+
+    /// Whether to call native code for every function that has it (`interpreter.prefer_native`,
+    /// default true); otherwise only for `extern` and `[init]` declarations.
+    pub fn set_prefer_native(&mut self, prefer: bool) {
+        self.prefer_native = prefer;
+    }
+
+    fn imports(img: &Image, md: &ModuleData, dec: &mut Decoder) -> Result<Vec<Name>, String> {
+        Ok(Self::imports_with_meta(img, md, dec)?
+            .into_iter()
+            .map(|(n, _)| n)
+            .collect())
+    }
+
+    fn imports_with_meta(
+        img: &Image,
+        md: &ModuleData,
+        dec: &mut Decoder,
+    ) -> Result<Vec<(Name, bool)>, String> {
+        md.imports
+            .iter()
+            .map(|i| {
+                dec.name(FileObj { img, ptr: i.module })
+                    .map(|n| (n, i.is_meta))
+                    .map_err(|e| e.to_string())
+            })
+            .collect()
+    }
+
+    fn load_module(
+        &mut self,
+        m: &Name,
+        search_path: &[PathBuf],
+        seen: &mut HashSet<Name>,
+        dec: &mut Decoder,
+    ) -> Result<(), String> {
+        if !seen.insert(m.clone()) {
+            return Ok(());
+        }
+        let olean =
+            find_module_file(search_path, m, "olean").or_else(|| held_natively(search_path, m));
+        let ir = find_module_file(search_path, m, "ir").or_else(|| {
+            olean.as_ref().map(|o| o.with_extension("ir")).filter(|p| {
+                p.is_file() || slean_olean::archive::read_content_addressed(p).is_some()
+            })
+        });
+        // The `.olean` is opened for its attributes when they are first asked for; it is the IR
+        // too for a file outside the module system (no `.ir`).
+        let (img, olean) = if let Some(ir) = ir {
+            let olean = match olean {
+                Some(p) => Olean::Path(p),
+                None => Olean::Missing,
+            };
+            (open_ir(&ir)?, olean)
+        } else if let Some(p) = &olean {
+            let img = Image::open_chain(&[p]).map_err(err(p))?;
+            (img, Olean::Path(p.clone()))
+        } else {
+            return Err(format!("module {m} not found in the search path"));
+        };
+        let md = ModuleData::read(&img, img.root()).map_err(|e| format!("{m}: {e}"))?;
+        for i in Self::imports(&img, &md, dec)? {
+            self.load_module(&i, search_path, seen, dec)?;
+        }
+        self.add_module(m.clone(), img, olean, dec)
+    }
+
+    fn add_module(
+        &mut self,
+        m: Name,
+        img: Image,
+        olean: Olean,
+        dec: &mut Decoder,
+    ) -> Result<(), String> {
+        let md = ModuleData::read(&img, img.root()).map_err(|e| format!("{m}: {e}"))?;
+        let idx = self.mods.len();
+        let decls = entries(&img, &md, "Lean.IR.declMapExt")?;
+        self.by_hash.reserve(decls.len());
+        for (k, &p) in decls.iter().enumerate() {
+            let name = FileObj { img: &img, ptr: p }
+                .field(0)
+                .map_err(|e| format!("{m}: {e}"))?;
+            let h = name_obj_hash(name).map_err(|e| format!("{m}: {e}"))?;
+            self.by_hash.push((h, idx as u32, k as u32));
+        }
+        let inits = name_pairs(&img, &md, "Lean.regularInitAttr", dec)?;
+        for (d, i) in &inits {
+            self.init.insert(d.clone(), i.clone());
+        }
+        let mut package = None;
+        if let Some(&p) = entries(&img, &md, "Lean.modPkgExt")?.first() {
+            let o = FileObj { img: &img, ptr: p };
+            if !o.is_scalar() {
+                package = Some(
+                    o.field(0)
+                        .and_then(|s| s.string())
+                        .map_err(|e| e.to_string())?,
+                );
+            }
+        }
+        let imports = Self::imports_with_meta(&img, &md, dec)?;
+        self.module_order.push((m.clone(), inits.clone()));
+        self.mods.push(Module {
+            name: m,
+            img,
+            olean,
+            package,
+            is_module_ir: md.is_module,
+            imports,
+            inits,
+            decls,
+            attrs: OnceLock::new(),
+        });
+        Ok(())
+    }
+
+    /// The module and `Decl` object of the declaration `f`, found by its name's hash: the last
+    /// module loaded that declares it.
+    fn find(&self, f: &Name) -> Option<(usize, Ptr)> {
+        let h = f.lean_hash();
+        let start = self.by_hash.partition_point(|e| e.0 < h);
+        self.by_hash[start..]
+            .iter()
+            .take_while(|e| e.0 == h)
+            .filter_map(|&(_, m, k)| {
+                let md = &self.mods[m as usize];
+                let p = md.decls[k as usize];
+                let name = FileObj {
+                    img: &md.img,
+                    ptr: p,
+                }
+                .field(0)
+                .ok()?;
+                name_obj_is(name, f).then_some((m as usize, p))
+            })
+            .last()
+    }
+
+    /// The module declaring `f`, if `f` is known.
+    fn module_of(&self, f: &Name) -> Option<&Module> {
+        self.find(f).map(|(m, _)| &self.mods[m])
+    }
+
+    /// The attributes of the module declaring `f` (an interpreter error when its `.olean` cannot
+    /// be read).
+    fn attrs_of(&self, f: &Name) -> Option<&Attrs> {
+        let m = self.module_of(f)?;
+        Some(m.attrs().unwrap_or_else(|e| crate::interp::throw(e)))
+    }
+
+    /// The modules, in import order (dependencies first), with what compiling their
+    /// initialization functions needs.
+    pub fn module_infos(&self) -> Result<Vec<ModuleInfo>, String> {
+        let by_name: HashMap<&Name, usize> = self
+            .mods
+            .iter()
+            .enumerate()
+            .map(|(i, m)| (&m.name, i))
+            .collect();
+        // `usesModuleFrom env Lean`: a module of package `Lean` in the import closure.
+        let lean = Name::from_dotted("Lean");
+        let mut uses_lean = vec![false; self.mods.len()];
+        for (i, m) in self.mods.iter().enumerate() {
+            uses_lean[i] = m.imports.iter().any(|(n, _)| {
+                lean.is_prefix_of(n) || by_name.get(n).is_some_and(|&j| uses_lean[j])
+            });
+        }
+        let mut dec = Decoder::new();
+        let mut names: Vec<Vec<Name>> = Vec::with_capacity(self.mods.len());
+        for m in &self.mods {
+            names.push(
+                m.decls
+                    .iter()
+                    .map(|&p| {
+                        let o = FileObj {
+                            img: &m.img,
+                            ptr: p,
+                        };
+                        o.field(0)
+                            .and_then(|n| dec.name(n))
+                            .map_err(|e| format!("{}: {e}", m.name))
+                    })
+                    .collect::<Result<Vec<Name>, String>>()?,
+            );
+        }
+        // A name declared by two modules is the last one's, as [`FileEnv::find`] finds it.
+        let mut owner: FxMap<&Name, usize> = FxMap::default();
+        for (i, ns) in names.iter().enumerate() {
+            for n in ns {
+                owner.insert(n, i);
+            }
+        }
+        let owned: Vec<Vec<Name>> = names
+            .iter()
+            .enumerate()
+            .map(|(i, ns)| {
+                let mut ds: Vec<Name> = ns.iter().filter(|n| owner[n] == i).cloned().collect();
+                ds.sort_by_cached_key(|n| n.to_string());
+                ds.dedup();
+                ds
+            })
+            .collect();
+        drop(owner);
+        self.mods
+            .iter()
+            .zip(owned)
+            .enumerate()
+            .map(|(i, (m, ds))| {
+                let attrs = m.attrs()?;
+                Ok(ModuleInfo {
+                    name: m.name.clone(),
+                    package: m.package.clone(),
+                    is_module: attrs.is_module.unwrap_or(m.is_module_ir),
+                    imports: m
+                        .imports
+                        .iter()
+                        .map(|(n, meta)| {
+                            let pkg = by_name.get(n).and_then(|&j| self.mods[j].package.clone());
+                            (n.clone(), *meta, pkg)
+                        })
+                        .collect(),
+                    decls: ds,
+                    inits: attrs
+                        .builtin_inits
+                        .iter()
+                        .map(|(d, i)| (d.clone(), i.clone(), true))
+                        .chain(m.inits.iter().map(|(d, i)| (d.clone(), i.clone(), false)))
+                        .collect(),
+                    meta: attrs.meta.clone(),
+                    uses_lean: uses_lean[i],
+                })
+            })
+            .collect()
+    }
+
+    /// Registers the environment so that stub closures can find it, and returns it.
+    pub fn into_env(self) -> Arc<FileEnv> {
+        let env = Arc::new(self);
+        let i = register_env(env.clone());
+        let _ = env.reg.set(i);
+        let _ = env.me.set(Arc::downgrade(&env));
+        env
+    }
+
+    /// The package of the module defining `f`, if `f` is known.
+    fn package_of(&self, f: &Name) -> Option<&str> {
+        self.module_of(f).and_then(|m| m.package.as_deref())
+    }
+
+    /// The number of declarations, over all modules.
+    pub fn num_decls(&self) -> usize {
+        self.by_hash.len()
+    }
+
+    /// The names of the declarations, each once and decoded (every module's: a scan of the whole
+    /// environment, which a lookup by name does not need).
+    pub fn decl_names(&self) -> Result<Vec<Name>, String> {
+        let mut dec = Decoder::new();
+        let mut out = Vec::with_capacity(self.by_hash.len());
+        for m in &self.mods {
+            for &p in &m.decls {
+                let o = FileObj {
+                    img: &m.img,
+                    ptr: p,
+                };
+                out.push(
+                    o.field(0)
+                        .and_then(|n| dec.name(n))
+                        .map_err(|e| format!("{}: {e}", m.name))?,
+                );
+            }
+        }
+        let mut seen = std::collections::HashSet::with_capacity(out.len());
+        out.retain(|n| seen.insert(n.clone()));
+        Ok(out)
+    }
+
+    /// The IR declaration of `f`.
+    pub fn decl(&self, f: &Name) -> Option<Result<Decl, String>> {
+        self.find(f).map(|(m, p)| {
+            let img = &self.mods[m].img;
+            Decoder::new()
+                .decl(FileObj { img, ptr: p }, Some(f.clone()))
+                .map_err(|e| format!("decoding the IR of {f}: {e}"))
+        })
+    }
+
+    /// The declarations of the main module, sorted by name.
+    pub fn main_module_decls(&self) -> Result<Vec<Name>, String> {
+        let Some(main) = self.mods.last() else {
+            return Ok(Vec::new());
+        };
+        let mut dec = Decoder::new();
+        let mut v = main
+            .decls
+            .iter()
+            .map(|&p| {
+                FileObj {
+                    img: &main.img,
+                    ptr: p,
+                }
+                .field(0)
+                .and_then(|n| dec.name(n))
+                .map_err(|e| format!("{}: {e}", main.name))
+            })
+            .collect::<Result<Vec<Name>, String>>()?;
+        v.sort_by_cached_key(|n| n.to_string());
+        // A name the module declares twice (`IR.addDecl` replacing a declaration's IR) once.
+        v.dedup();
+        Ok(v)
+    }
+}
+
+impl crate::jit::JitEnv for FileEnv {
+    fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
+        match FileEnv::decl(self, f)? {
+            Ok(d) => Some(Arc::new(d)),
+            Err(e) => crate::interp::throw(e),
+        }
+    }
+}
+
+impl Env for FileEnv {
+    fn code(&self, f: FnId) -> Option<Arc<Code>> {
+        if let Some(c) = self.codes.read().unwrap().get(&f) {
+            return c.clone();
+        }
+        let name = name_of(f);
+        let code = self.find(&name).map(|(m, p)| {
+            let img = &self.mods[m].img;
+            let decl = Decoder::new()
+                .decl(FileObj { img, ptr: p }, Some(name.clone()))
+                .unwrap_or_else(|e| {
+                    crate::interp::throw(format!("decoding the IR of {name}: {e}"))
+                });
+            Arc::new(compile(&decl).unwrap_or_else(|e| crate::interp::throw(e)))
+        });
+        self.codes.write().unwrap().insert(f, code.clone());
+        code
+    }
+
+    fn symbol_stem(&self, f: &Name) -> String {
+        f.mangle(&package_symbol_prefix(self.package_of(f)))
+    }
+
+    fn export_name(&self, f: &Name) -> Option<String> {
+        self.attrs_of(f)?.exports.get(f).cloned()
+    }
+
+    fn jit_compile(&self, code: &Code, known: &crate::interp::KnownCodes) {
+        if let Some(me) = self.me.get().and_then(|w| w.upgrade()) {
+            crate::jit::compile_hot(me, code, known);
+        }
+    }
+
+    fn extern_boxed(&self, code: &Code) -> Option<usize> {
+        let me = self.me.get().and_then(|w| w.upgrade())?;
+        crate::jit::compile_extern_boxed(me, code)
+    }
+
+    fn stock_links(&self, f: &Name) -> bool {
+        self.module_of(f)
+            .is_some_and(|m| crate::interp::stock_library_module(&m.name))
+    }
+
+    fn has_init_attr(&self, f: &Name) -> bool {
+        // `getInitFnNameFor?`: `[builtin_init]` or `[init]` with an initializer (not `IO Unit`).
+        let with_fn = |i: Option<&Name>| i.is_some_and(|i| !i.is_anonymous());
+        with_fn(self.init.get(f)) || with_fn(self.attrs_of(f).and_then(|a| a.builtin_init.get(f)))
+    }
+
+    fn regular_init_fn_name(&self, f: &Name) -> Option<Name> {
+        self.init.get(f).filter(|i| !i.is_anonymous()).cloned()
+    }
+
+    fn sorry_dep(&self, f: &Name) -> Option<Name> {
+        self.code(intern(f)).and_then(|c| c.sorry_dep.clone())
+    }
+
+    fn start_interpreter(&self) -> bool {
+        self.prefer_native
+    }
+
+    fn main_returns_uint32(&self) -> bool {
+        self.main_returns_uint32
+    }
+
+    fn identity(&self) -> (usize, usize) {
+        let i = *self.reg.get().expect("FileEnv used before into_env");
+        (abi::lean_box(i) as usize, abi::lean_box(0) as usize)
+    }
+
+    fn closure_ctx(&self) -> (Obj, Obj) {
+        let (a, b) = self.identity();
+        (a as Obj, b as Obj)
+    }
+}

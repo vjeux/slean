@@ -1,0 +1,127 @@
+name: macbench
+
+# slean-kcheck's speed on Apple Silicon (vjeux, Dec 15: "Can we optimize for mac too?"). By hand
+# only: Actions, "Run workflow", or `gh workflow run macbench.yml --ref main -f head=REF -f
+# base=REF`. Builds slean-kcheck at `head` (default: the run's ref) and, if given, at `base`,
+# checks the Lean v4.36.0 toolchain's own .olean files with them (`slean check --olean`), timed
+# in alternation so that both see the same runner, then profiles one check of `head` with macOS's
+# `sample`. Reports in the job summary; the whole profile is an artifact. Nothing is written to
+# the repository.
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "Timed runs of each check"
+        required: false
+        default: "3"
+      features:
+        description: "slean-kcheck's cargo features (for example rt-heap)"
+        required: false
+        default: ""
+      head:
+        description: "The commit or branch to time (default: the run's ref)"
+        required: false
+        default: ""
+      base:
+        description: "A commit or branch to time against it, in alternation (default: none)"
+        required: false
+        default: ""
+      head_build:
+        description: "How head is built: release (as releases ship it), dist (fat LTO, this CPU) or pgo (dist trained on the toolchain's .olean files)"
+        required: false
+        default: "release"
+      base_build:
+        description: "How base is built (release, dist or pgo)"
+        required: false
+        default: "release"
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: macos-15
+    timeout-minutes: 150
+    env:
+      CARGO_INCREMENTAL: 0
+      RUNS: ${{ inputs.runs }}
+      FEATURES: ${{ inputs.features }}
+      HEAD_REF: ${{ inputs.head }}
+      BASE_REF: ${{ inputs.base }}
+      HEAD_BUILD: ${{ inputs.head_build }}
+      BASE_BUILD: ${{ inputs.base_build }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      # llvm-profdata, which merges a pgo build's profiles.
+      - run: rustup component add llvm-tools
+      - run: curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+      - run: sh /tmp/elan-init.sh -y --default-toolchain none
+      - run: ~/.elan/bin/elan toolchain install leanprover/lean4:v4.36.0
+      - run: sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize && sw_vers
+      - name: Build
+        run: |
+          L=$HOME/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean
+          # Each side is built in a worktree of its own commit: a release build into the one target
+          # directory (a side builds again only what differs), a dist or pgo build by
+          # `xtask kbench-build --kcheck` in the worktree's own.
+          build() {
+            git worktree add --detach "/tmp/src-$1" "$2"
+            echo "$1: $3 build of $(git -C "/tmp/src-$1" log --oneline -1)" | tee -a "$GITHUB_STEP_SUMMARY"
+            case "$3" in
+              release)
+                (cd "/tmp/src-$1" && cargo build --release -p slean-kcheck --features "$FEATURES" --target-dir "$GITHUB_WORKSPACE/target")
+                cp target/release/slean-kcheck "/tmp/kcheck-$1" ;;
+              dist) (cd "/tmp/src-$1" && cargo xtask kbench-build --kcheck --out "/tmp/kcheck-$1") ;;
+              pgo) (cd "/tmp/src-$1" && cargo xtask kbench-build --kcheck --pgo --train-olean "$L" --out "/tmp/kcheck-$1") ;;
+              *) echo "unknown build $3"; exit 1 ;;
+            esac
+          }
+          resolve() {
+            git rev-parse --verify -q "origin/$1^{commit}" || git rev-parse --verify "$1^{commit}"
+          }
+          build head "$(if [ -n "$HEAD_REF" ]; then resolve "$HEAD_REF"; else git rev-parse HEAD; fi)" "$HEAD_BUILD"
+          if [ -n "$BASE_REF" ]; then build base "$(resolve "$BASE_REF")" "$BASE_BUILD"; fi
+      - name: Timings
+        run: |
+          L=$HOME/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean
+          sides="head"
+          if [ -n "$BASE_REF" ]; then sides="base head"; fi
+          # With two sides, odd runs time base first and even runs head first: the second of two
+          # back-to-back runs was the faster by up to 10% on a macos-15 runner (Dec 15), so a fixed
+          # order favors one side.
+          # A first, untimed check reads the .olean files into the page cache.
+          /tmp/kcheck-head check --olean --roots=Lean "$L" -j 3 > /dev/null
+          echo '| side | closure | -j | run | verdict | real s | user s | max RSS |' >> "$GITHUB_STEP_SUMMARY"
+          echo '|---|---|---|---|---|---|---|---|' >> "$GITHUB_STEP_SUMMARY"
+          for spec in "Lean 3" "Init 1"; do
+            set -- $spec
+            for i in $(seq "$RUNS"); do
+              order=$sides
+              if [ $((i % 2)) -eq 0 ] && [ -n "$BASE_REF" ]; then order="head base"; fi
+              for side in $order; do
+                v=$(/usr/bin/time -l "/tmp/kcheck-$side" check --olean --roots=$1 "$L" -j $2 2> /tmp/t.txt | tail -1)
+                real=$(awk '/ real /{print $1}' /tmp/t.txt)
+                user=$(awk '/ real /{print $3}' /tmp/t.txt)
+                rss=$(awk '/maximum resident set size/{print $1}' /tmp/t.txt)
+                echo "| $side | $1 | $2 | $i | $v | $real | $user | $rss |" | tee -a "$GITHUB_STEP_SUMMARY"
+              done
+            done
+          done
+      - name: Profile
+        run: |
+          L=$HOME/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean
+          /tmp/kcheck-head check --olean --roots=Init "$L" -j 1 > /dev/null &
+          pid=$!
+          sleep 2
+          sudo sample "$pid" 4 1 -file /tmp/profile.txt || true
+          wait "$pid"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          awk '/Sort by top of stack/{p=1} p' /tmp/profile.txt | head -60 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macbench-profile
+          path: /tmp/profile.txt

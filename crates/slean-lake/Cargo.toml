@@ -1,0 +1,69 @@
+[package]
+name = "slean-lake"
+description = "slean's `lake`: Lean's Lake on slean's runtime, replaced module by module by Rust"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+# spec 002 FR29: the Init ports slean-init holds, called directly.
+slean-init = { path = "../slean-init" }
+# spec 016 FR56: crates whose ports slean-lake calls directly (all already reached through
+# slean-frontend, so the build order is unchanged).
+slean-lean = { path = "../slean-lean" }
+slean-version = { path = "../slean-version" }
+slean-panic = { path = "../slean-panic" }
+# spec 037 FR4: prebuilt dependencies from the CDN (src/cdn.rs).
+slean-cdn = { path = "../slean-cdn" }
+slean-olean = { path = "../slean-olean" }
+serde_json = { workspace = true }
+# The elaborator's Rust throwError/logAt/withIsolatedStreams, for the TOML and DSL elaborators
+# (no compiled specializations of those monad-generic helpers).
+# spec 038 FR3: `SLEAN_OLEAN=1` (`slean_db::native::olean_only`) for the builtin linters' header read.
+slean-db = { path = "../slean-db" }
+# spec 017 FR22: a module whose region files do not validate is rebuilt from its source.
+slean-olean-abi = { path = "../slean-olean-abi" }
+# `CoreM`'s runtime operations (`withRef`), for the TOML elaborator.
+# Lean's parser state and combinators (`Lean.Parser.Types`, `Lean.Parser.Basic`), for the TOML
+# grammar's parser functions (`Lake.Toml.ParserUtil`, `Lake.Toml.Grammar`).
+# The formatter and parenthesizer runtime, for the TOML grammar's formatters.
+# Lean's maps and sets, updated into the structure Lean's own operations build.
+lean-containers = { path = "../lean-containers" }
+slean-leanobj = { path = "../slean-leanobj" }
+slean-config = { path = "../slean-config" }
+# Ports on the safe API (SAFETY.md tier 3): their generated entries are `lean_obj::export!`.
+lean-obj = { path = "../lean-obj" }
+# spec 016 FR50/FR51: `#[derive(LakeConfig)]` (src/config/encoding.rs).
+lean-derive = { path = "../lean-derive" }
+lean-types = { path = "../lean-types", features = ["lake"] }
+lean-calls = { path = "../lean-calls" }
+slean-rt-std = { path = "../slean-rt-std" }
+# API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }
+# The interpreter: `init!`'s constant evaluator, registered at startup (spec 016 FR22), and for
+# `memcheck`, the interpreter's own reference counting checks.
+slean-ir = { path = "../slean-ir" }
+# LeanExport's ports: `lake` links LeanExport's modules (libLake_shared), whose ported originals are renamed.
+slean-leanexport = { path = "../slean-leanexport" }
+
+[features]
+# slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli`.
+slean-runtime = ["slean-rt/lean-lib"]
+# slean-rt's memory checking debug mode (`cargo xtask slean --memcheck`, slean-rt's src/memcheck.rs).
+memcheck = ["slean-runtime", "slean-rt/memcheck", "slean-ir/memcheck"]
+# memcheck with AddressSanitizer (`cargo xtask slean --asan`): quarantined blocks are poisoned in ASan's
+# shadow memory too.
+asan = ["memcheck", "slean-rt/asan"]
+
+[dev-dependencies]
+# The runtime's C ABI, so tests can build Lean objects (as lean-types' tests do).
+slean-rt-core = { path = "../slean-rt-core", features = ["abi"] }
+# The Init functions the runtime calls, ported to Rust (spec 010 FR20, spec 002 FR29).
+slean-init = { path = "../slean-init" }
+# slean-rt-std's C entries (big-number arithmetic), which lean-obj's inline arithmetic calls:
+# slean-rt's `abi` sets slean-rt-std's.
+slean-rt = { path = "../slean-rt", features = ["abi"] }

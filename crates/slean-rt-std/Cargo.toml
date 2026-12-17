@@ -1,0 +1,33 @@
+[package]
+name = "slean-rt-std"
+description = "Lean's runtime library over the safe API: strings, arrays, big numbers, files, processes (SAFETY.md tier 3, spec 010; runtime track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-hash = { path = "../slean-hash" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+slean-rt = { package = "slean-rt-core", path = "../slean-rt-core" }
+slean-version = { path = "../slean-version" }
+
+[dev-dependencies]
+# Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
+slean-rt = { package = "slean-rt-core", path = "../slean-rt-core", features = ["abi"] }
+# This crate's own C entries, which the core's inline arithmetic calls (through slean-rt, whose
+# `abi` sets this crate's), linked by each test with `use slean_rt_full as _`.
+slean-rt-full = { package = "slean-rt", path = "../slean-rt", features = ["abi"] }
+# The v4.37 hash mixer byte-checked against v4.37.0-rc2's oleans (tests/v4_37_entries.rs).
+slean-term = { path = "../slean-term" }
+
+[features]
+# Export the C entry points (src/exports.rs): set by slean-rt's `abi` feature, which makes slean
+# the runtime.
+abi = []
+lean_4_33 = ["slean-version/lean_4_33"]
+lean_4_34 = ["slean-version/lean_4_34"]
+lean_4_35 = ["slean-version/lean_4_35"]
+lean_4_36 = ["slean-version/lean_4_36"]
+lean_4_37 = ["slean-version/lean_4_37"]

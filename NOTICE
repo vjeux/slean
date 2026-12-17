@@ -1,0 +1,36 @@
+slean
+Copyright 2026 the slean contributors
+
+This product includes software ported from Lean 4 (https://github.com/leanprover/lean4),
+Copyright (c) Microsoft Corporation and the Lean FRO contributors,
+licensed under the Apache License, Version 2.0.
+
+This product includes Lean 4's own sources, v4.36.0 (https://github.com/leanprover/lean4/tree/v4.36.0),
+unmodified in stdlib/: its standard library, compiler and Lake in `.lean` files, their `.md` files,
+and lean.mk.in and the Windows manifest files, Copyright (c) Microsoft Corporation and the Lean FRO
+contributors, licensed under the Apache License, Version 2.0 (stdlib/LICENSE, stdlib/LICENSES).
+crates/slean-rt/include/lean/lean_gmp.h and lean_libuv.h are Lean's own headers, unmodified; lean.h,
+config.h and version.h there are derived from Lean's.
+
+This product includes software ported from libuv (https://github.com/libuv/libuv),
+Copyright (c) 2015-present libuv project contributors, licensed under the MIT license
+(crates/slean-rt/src/uv/LICENSE-libuv).
+
+This product includes Cranelift (https://github.com/bytecodealliance/wasmtime/tree/main/cranelift),
+Copyright the Bytecode Alliance and the Cranelift contributors, licensed under the Apache License,
+Version 2.0, with the LLVM exception.
+
+This product includes CaDiCaL (https://github.com/arminbiere/cadical), Copyright (c) Armin Biere
+and the CaDiCaL contributors, licensed under the MIT license.
+
+This product includes cadical-sys (https://github.com/sirandreww/cadical-sys), Copyright (c) Andrew
+Luka, licensed under the MIT license, and cxx (https://github.com/dtolnay/cxx), Copyright (c) David
+Tolnay, licensed under the MIT license or the Apache License, Version 2.0.
+
+This product includes Zstandard (https://github.com/facebook/zstd), Copyright (c) Meta Platforms,
+Inc. and affiliates, licensed under the BSD license (BSD-3-Clause).
+
+This product includes software ported from leangz (https://github.com/digama0/leangz), Copyright
+(c) Mario Carneiro, licensed under the Apache License, Version 2.0: slean's `leantar`
+(crates/slean-leantar), with its trained zstd dictionary and, as test data, a module of Plausible
+(https://github.com/leanprover-community/plausible), licensed under the Apache License, Version 2.0.

@@ -1,0 +1,163 @@
+//! Port of Lake's `Lake.Util.IO` (`src/lake/Lake/Util/IO.lean`): file system helpers.
+//! `writeFileIfNew`, `writeBinFileIfNew` and `removeDirAllIfExists` are the original's. Lake code
+//! is not under a heartbeat budget.
+
+#![forbid(unsafe_code)]
+
+use lean_obj::LString;
+use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::init::system::io_error::{Error as IoError, ErrorView as IoErrorView};
+
+/// `IO.FS.readFile path` (spec 031 FR85 step 2.1): read with `std::fs::read` (a status, an open,
+/// the reads and a close; Lean's port asks for the file's status three times and copies it through
+/// a byte array) and validated by `std::str::from_utf8`, one copy into the string. On any error,
+/// invalid UTF-8 included, Lean's port reads the file again for its own error.
+pub fn read_file(path: &FilePath) -> Result<LString, IoError> {
+    if let Ok(bytes) = std::fs::read(path.to_string().as_str())
+        && let Ok(s) = std::str::from_utf8(&bytes)
+    {
+        return Ok(LString::new(s));
+    }
+    slean_init::system::init::system::io::read_file(path)
+}
+
+/// `Lake.createParentDirs path`: `IO.FS.createDirAll` of the parent, if there is one.
+pub fn create_parent_dirs(path: FilePath) -> Result<(), IoError> {
+    match crate::util::path_ops::parent(path.to_string().as_str()) {
+        Some(dir) => {
+            slean_init::system::init::system::io::create_dir_all(FilePath::mk(LString::new(&dir)))
+                .map(|_| ())
+        }
+        None => Ok(()),
+    }
+}
+
+/// `Lake.removeFileIfExists path`: `IO.FS.removeFile`, a missing file being no error.
+pub fn remove_file_if_exists(path: &FilePath) -> Result<(), IoError> {
+    match lean_types::externs::init::system::io::remove_file(path) {
+        Ok(_) => Ok(()),
+        Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+/// `Lake.resolvePath path`: the normalized real path of an existing file, else `""`.
+pub fn resolve_path(path: FilePath) -> FilePath {
+    match lean_types::externs::init::system::io::real_path(path) {
+        Ok(p) if slean_init::system::init::system::io::path_exists(&p) => {
+            crate::util::path_ops::normalize(p)
+        }
+        _ => FilePath::mk(LString::new("")),
+    }
+}
+
+/// `Lake.resolvePath? path`: the resolved path of an existing file.
+pub fn resolve_path_q(path: FilePath) -> lean_types::Option<FilePath> {
+    use lean_types::containers::OptionApi;
+    let p = resolve_path(path);
+    if p.to_string().as_str().is_empty() {
+        lean_types::Option::none()
+    } else {
+        lean_types::Option::some(p)
+    }
+}
+
+/// `IO.FS.Mode.writeNew`.
+const WRITE_NEW: u8 = 2;
+
+/// A new file at `path`, or nothing when one already exists.
+fn create_new(path: &FilePath) -> Result<Option<lean_obj::Obj>, IoError> {
+    match lean_types::externs::init::system::io::mk(path, WRITE_NEW) {
+        Ok(h) => Ok(Some(h)),
+        Err(e) if matches!(e.view(), IoErrorView::AlreadyExists { .. }) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// `Lake.writeFileIfNew path content`: write the file unless it exists.
+pub fn write_file_if_new(path: &FilePath, content: &LString) -> Result<(), IoError> {
+    if let Some(h) = create_new(path)? {
+        lean_types::externs::init::system::io::put_str(&h, content)?;
+    }
+    Ok(())
+}
+
+/// `Lake.writeBinFileIfNew path content`: write the file unless it exists.
+pub fn write_bin_file_if_new(
+    path: &FilePath,
+    content: &lean_types::ByteArray,
+) -> Result<(), IoError> {
+    if let Some(h) = create_new(path)? {
+        lean_types::externs::init::system::io::write(&h, content)?;
+    }
+    Ok(())
+}
+
+fn not_found(e: &IoError) -> bool {
+    matches!(e.view(), IoErrorView::NoFileOrDirectory { .. })
+}
+
+fn entry_path(e: &lean_types::init::system::io::DirEntry) -> FilePath {
+    use lean_types::init::system::io::DirEntryApi;
+    let root = e.root().to_string().as_str().to_string();
+    FilePath::mk(LString::new(&crate::util::path_ops::join(
+        &root,
+        e.file_name().as_str(),
+    )))
+}
+
+/// `Lake.removeDirAllIfExists path`: remove the directory and its contents (not following
+/// symlinks), tolerating entries that disappear meanwhile.
+pub fn remove_dir_all_if_exists(path: &FilePath) -> Result<(), IoError> {
+    use lean_types::init::system::io::MetadataApi;
+    let ents = match lean_types::externs::init::system::io::read_dir(path) {
+        Ok(es) => es,
+        Err(e) if not_found(&e) => return Ok(()),
+        Err(e) => return Err(e),
+    };
+    for ent in ents.iter() {
+        let p = entry_path(ent);
+        let md = match lean_types::externs::init::system::io::symlink_metadata(&p) {
+            Ok(md) => md,
+            Err(e) if not_found(&e) => continue,
+            Err(e) => return Err(e),
+        };
+        if matches!(md.r#type(), lean_types::init::system::io::FileType::Dir) {
+            remove_dir_all_if_exists(&p)?;
+        } else {
+            remove_file_if_exists(&p)?;
+        }
+    }
+    match lean_types::externs::init::system::io::remove_dir(path) {
+        Ok(_) => Ok(()),
+        Err(e) if not_found(&e) => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+/// `Lake.copyFile src dst`.
+pub fn copy_file(src: &FilePath, dst: &FilePath) -> Result<(), IoError> {
+    let contents = slean_init::system::init::system::io::read_bin_file(src)?;
+    slean_init::system::init::system::io::write_bin_file(dst, &contents).map(|_| ())
+}
+
+/// `Lake.copyDirAll src dst`: copy the directory tree.
+pub fn copy_dir_all(src: FilePath, dst: FilePath) -> Result<(), IoError> {
+    use lean_types::init::system::io::DirEntryApi;
+    slean_init::system::init::system::io::create_dir_all(dst.clone())?;
+    let (s, d) = (
+        src.to_string().as_str().to_string(),
+        dst.to_string().as_str().to_string(),
+    );
+    for ent in lean_types::externs::init::system::io::read_dir(&src)?.iter() {
+        let name = ent.file_name().as_str();
+        let sp = FilePath::mk(LString::new(&crate::util::path_ops::join(&s, name)));
+        let dp = FilePath::mk(LString::new(&crate::util::path_ops::join(&d, name)));
+        if slean_init::system::init::system::io::is_dir(&sp) {
+            copy_dir_all(sp, dp)?;
+        } else {
+            copy_file(&sp, &dp)?;
+        }
+    }
+    Ok(())
+}

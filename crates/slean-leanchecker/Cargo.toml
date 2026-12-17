@@ -1,0 +1,49 @@
+[package]
+name = "slean-leanchecker"
+description = "Lean's leanchecker (LeanChecker: replays a module's constants through the kernel) in Rust over lean-types and lean-obj (SAFETY.md; kernel track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-config = { path = "../slean-config" }
+slean-version = { path = "../slean-version" }
+slean-rt = { path = "../slean-rt" }
+slean-leanobj = { path = "../slean-leanobj" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-containers = { path = "../lean-containers" }
+slean-lean = { path = "../slean-lean" }
+# The Init ports it calls directly (spec 016 FR55).
+slean-init = { path = "../slean-init" }
+slean-panic = { path = "../slean-panic" }
+# The rest of slean's ports, which the driver's code calls (imports, the kernel's replay).
+slean-frontend = { path = "../slean-frontend" }
+# spec 038 FR3: a module held natively is read as `lean`'s imports read it (`readModuleDataPartsOfMod`).
+slean-db = { path = "../slean-db" }
+# `leanchecker --from-export` reads lean4export files with LeanExport's reader (ported there).
+slean-leanexport = { path = "../slean-leanexport" }
+# LeanChecker links Lake (its manifest): slean-lake defines the ported Lake modules.
+slean-lake = { path = "../slean-lake" }
+# `init!`'s constant evaluator, registered at startup (spec 016 FR22), as for `lake`.
+slean-ir = { path = "../slean-ir" }
+# spec 014 FR16: the checks on the fast kernel: the closure decoded by
+# slean-olean, checked by slean-kcheck's evaluation-based kernel; slean-olean-abi for the header
+# flags slean's reader accepts.
+slean-olean = { path = "../slean-olean" }
+slean-olean-abi = { path = "../slean-olean-abi" }
+slean-term = { path = "../slean-term" }
+slean-kcheck = { path = "../slean-kcheck" }
+slean-kernel = { path = "../slean-kernel" }
+rayon = { workspace = true }
+rustc-hash = { workspace = true }
+
+[features]
+# slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli` and `slean-lake`.
+slean-runtime = ["slean-rt/lean-lib"]
+# slean-rt's memory checking debug mode (`cargo xtask slean --memcheck`), as for `slean-leanexport`:
+# `cargo xtask slean` builds every toolchain package with the same features.
+memcheck = ["slean-runtime", "slean-rt/memcheck", "slean-ir/memcheck"]
+# memcheck with AddressSanitizer (`cargo xtask slean --asan`).
+asan = ["memcheck", "slean-rt/asan"]

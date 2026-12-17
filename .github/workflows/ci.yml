@@ -1,0 +1,192 @@
+name: CI
+
+# By hand only (Actions, "Run workflow", any branch): vjeux, Dec 14 19:20 PT, "please stop this
+# altogether. Just use it to build mac prod builds". GitHub Actions builds release archives
+# (release.yml); the lander's own gates check every push.
+on:
+  workflow_dispatch:
+
+# A newer run on the same ref cancels an older one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    # Line tables only: full debug info made the workspace's debug build outgrow the runner's disk
+    # (ld died with SIGBUS, a write to a full disk through its mapped output, on every push from
+    # ed52a871 to d187d4cb, Dec 10).
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_PROFILE_TEST_DEBUG: line-tables-only
+      CARGO_INCREMENTAL: 0
+    steps:
+      # The runner's preinstalled SDKs this job never uses: about 25 GB of its disk.
+      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+      # The reference Lean v4.36.0: the oracle the tests compare with, and the stock library they
+      # read (`LEAN_SYSROOT`). elan-init only sets a default toolchain and downloads it on first
+      # use, so the toolchain is installed explicitly, and checked, before the cache is saved.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.elan
+          key: elan-leanprover-lean4-v4.36.0-v2
+      - run: curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+      - run: sh /tmp/elan-init.sh -y --default-toolchain none
+      - run: ~/.elan/bin/elan toolchain install leanprover/lean4:v4.36.0
+      - run: ~/.elan/bin/elan default leanprover/lean4:v4.36.0
+      - run: echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: echo "LEAN_SYSROOT=$HOME/.elan/toolchains/leanprover--lean4---v4.36.0" >> "$GITHUB_ENV"
+      - run: ~/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean --version
+      - run: test -f ~/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so
+      - run: cargo fmt --all --check
+      # slean-cli's `slean` links only with Lean's libraries (SLEAN_LINK_ARGS, `cargo xtask slean`):
+      # its lean-calls bindings name Init's functions. Type-checked here, built and run by the gates.
+      - run: cargo build --workspace --all-targets --exclude slean-cli
+      - run: cargo check -p slean-cli --all-targets
+      - run: cargo test --workspace --exclude slean-cli
+      # specs/README.md "The check" (spec 004 FR10).
+      - run: cargo xtask spec-check
+      # Every SLEAN_* variable the crates name is one slean-config lists (spec 007 FR8).
+      - run: cargo xtask env-check
+      - run: cargo xtask unsafe-report --check
+      # slean-rt with its C ABI defined (the allocator, bignum and string entry points).
+      - run: cargo test -p slean-rt --features abi
+      # The disk left after the build and tests (the job outgrew the runner's disk on Dec 10).
+      - if: always()
+        run: df -h /
+
+  # The same build and tests on Apple Silicon, so that a change that breaks macOS (the release's
+  # other platform, spec 035) fails here, not in a release build. fmt, spec-check and
+  # unsafe-report read only the sources: the Linux job runs them.
+  check-macos:
+    runs-on: macos-15
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_PROFILE_TEST_DEBUG: line-tables-only
+      CARGO_INCREMENTAL: 0
+    steps:
+      # Disk for the debug build: the image's Android SDK, and the Xcodes other than the selected
+      # one, which this job never uses.
+      - run: df -h / && sudo rm -rf "$ANDROID_HOME" "$HOME/Library/Android" && sel="$(xcode-select -p | sed 's|/Contents/Developer$||')" && for x in /Applications/Xcode_*.app; do [ "$x" = "$sel" ] || sudo rm -rf "$x"; done; df -h /
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v6
+        with:
+          path: ~/.elan
+          key: elan-leanprover-lean4-v4.36.0-macos-v1
+      - run: curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+      - run: sh /tmp/elan-init.sh -y --default-toolchain none
+      - run: ~/.elan/bin/elan toolchain install leanprover/lean4:v4.36.0
+      - run: ~/.elan/bin/elan default leanprover/lean4:v4.36.0
+      - run: echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: echo "LEAN_SYSROOT=$HOME/.elan/toolchains/leanprover--lean4---v4.36.0" >> "$GITHUB_ENV"
+      - run: ~/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean --version
+      - run: test -f ~/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.dylib
+      # --keep-going: every crate that fails to build on macOS, in one run.
+      - run: cargo build --workspace --all-targets --exclude slean-cli --keep-going
+      - run: cargo check -p slean-cli --all-targets
+      # --no-fail-fast: every test binary that fails on macOS, in one run. The skips are the 26 tests
+      # that failed on macOS on Dec 14, each its own track's to fix (daemons, /proc, ELF symbol
+      # visibility, address-space limits, ...); a skip goes when its test passes on macOS.
+      - run: >-
+          cargo test --workspace --exclude slean-cli --no-fail-fast --
+          --skip a_changed_module_file_restarts_the_daemon
+          --skip a_daemon_that_dies_falls_back_or_reports
+          --skip a_hidden_forward_is_not_found_by_dlsym
+          --skip asan_ignorelist_leaves_replaced_globals_uninstrumented
+          --skip a_stale_mapping_does_not_refuse_a_native
+          --skip both_sides_see_the_same_number_of_variables
+          --skip cache_keys_cover_the_environment_and_the_harness_version
+          --skip checks_run_in_the_clients_directory
+          --skip daemons_exit_over_budget_or_when_their_binary_changes
+          --skip daemons_read_images_without_writing_them
+          --skip daemons_stop_and_exit_when_idle
+          --skip executables_plan_as_lake_does
+          --skip lake_command_lines_reach_a_lake_daemon
+          --skip measured_commands_get_their_sides_environment
+          --skip merged_streams_keep_the_order_written
+          --skip multicall_drivers_keep_only_entry_symbols_global
+          --skip one_daemon_per_environment_even_when_started_concurrently
+          --skip one_daemon_per_import_set
+          --skip out_of_memory_ends_the_process_at_once
+          --skip parity_runs_keep_the_proof_cache_off
+          --skip relocated_chain_saves_back_byte_for_byte
+          --skip routed_checks_relay_output_and_exit_codes
+          --skip stubs_resolve_link_time_references_only
+          --skip the_niceness_is_read_from_proc_stat
+          --skip threads_fall_back_to_smaller_stacks_under_an_address_space_limit
+          --skip unserved_command_lines_run_cold_with_nothing_printed
+      - run: cargo test -p slean-rt --features abi
+      - if: always()
+        run: df -h /
+
+  # Clippy on the crates it has nothing to say about, each lint an error, so that they stay
+  # clean. A crate joins the list once its warnings are fixed.
+  clippy:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: >-
+          cargo clippy --no-deps --all-targets
+          -p lean-glue -p lean-obj-macros -p slean-cdn -p slean-frontend -p slean-install
+          -p slean-leanc -p slean-ndjson -p slean-panic -p slean-rt
+          -p slean-rt-macros -p slean-rt-static -p slean-sat -p slean-sat-lean
+          -p slean-snapshot-client -p slean-test-stubs -p slean-version
+          -- -D warnings
+
+  # slean itself, on a fresh clone and both platforms: `cargo xtask slean` links it from elan's
+  # stock Lean v4.36.0 (spec 004 FR30, no stage1 build), then the toolchain's day-1 checks:
+  # `lean --version`, `lake --version`, a file elaborated, and `xtask ide-smoke` (the language
+  # server and Lake's new-package commands, spec 004 FR29).
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_INCREMENTAL: 0
+    steps:
+      - if: runner.os == 'Linux'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+      - if: runner.os == 'macOS'
+        run: df -h / && sudo rm -rf "$ANDROID_HOME" "$HOME/Library/Android" && sel="$(xcode-select -p | sed 's|/Contents/Developer$||')" && for x in /Applications/Xcode_*.app; do [ "$x" = "$sel" ] || sudo rm -rf "$x"; done; df -h /
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      # llvm-objcopy, which renames symbols in Mach-O objects (a Mac has no GNU objcopy).
+      - if: runner.os == 'macOS'
+        run: |
+          rustup component add llvm-tools
+          echo "$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin" >> "$GITHUB_PATH"
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v6
+        with:
+          path: ~/.elan
+          key: elan-leanprover-lean4-v4.36.0-${{ runner.os }}-smoke-v1
+      - run: curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+      - run: sh /tmp/elan-init.sh -y --default-toolchain none
+      - run: ~/.elan/bin/elan toolchain install leanprover/lean4:v4.36.0
+      - run: echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: echo "LEAN_SYSROOT=$HOME/.elan/toolchains/leanprover--lean4---v4.36.0" >> "$GITHUB_ENV"
+      - run: cargo xtask slean
+      - run: target/slean-toolchain/bin/lean --version
+      - run: target/slean-toolchain/bin/lake --version
+      - run: |
+          printf 'def two : Nat := 1 + 1\ntheorem two_eq : two = 2 := rfl\n#eval two\n#eval [1, 2, 3].map (· * 2)\n' > "$RUNNER_TEMP/Smoke.lean"
+          target/slean-toolchain/bin/lean "$RUNNER_TEMP/Smoke.lean"
+      - run: cargo xtask ide-smoke
+      - if: always()
+        run: df -h /

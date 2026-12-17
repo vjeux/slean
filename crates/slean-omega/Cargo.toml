@@ -1,0 +1,10 @@
+[package]
+name = "slean-omega"
+description = "omega's elimination (Fourier-Motzkin and equality solving) over flat integer vectors, the same run as Lean's: its hash maps' order, its justifications"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-hash = { path = "../slean-hash" }

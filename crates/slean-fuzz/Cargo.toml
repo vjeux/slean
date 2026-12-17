@@ -1,0 +1,21 @@
+[package]
+name = "slean-fuzz"
+description = "Adversarial inputs for slean's untrusted-input boundaries (spec 003 FR14, FR18): deterministic mutation suites run by `cargo test`, and the targets of `fuzz/`'s cargo-fuzz harness (perf-sat track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-olean = { path = "../slean-olean" }
+slean-olean-abi = { path = "../slean-olean-abi" }
+slean-db = { path = "../slean-db" }
+slean-image = { path = "../slean-image" }
+slean-lean = { path = "../slean-lean" }
+slean-driver = { path = "../slean-driver" }
+slean-term = { path = "../slean-term" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+
+[dev-dependencies]
+slean-rt = { path = "../slean-rt", features = ["abi"] }

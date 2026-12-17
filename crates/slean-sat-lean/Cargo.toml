@@ -1,0 +1,24 @@
+[package]
+name = "slean-sat-lean"
+description = "Lean's side of slean-sat (perf-sat track): Std.Tactic.BVDecide.LRAT.Internal.check's compiled symbol replaced by slean-sat's flat checker (spec 002 DEC-5, spec 028), reading Lean's objects through lean-types"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-version = { path = "../slean-version" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+slean-sat = { path = "../slean-sat" }
+# The export glue's runtime entry points and swap machinery (`lean_obj::export!`).
+slean-rt = { path = "../slean-rt" }
+slean-leanobj = { path = "../slean-leanobj" }
+
+[dev-dependencies]
+# The runtime's C ABI, so the unit-test binary links without Lean's libraries (as slean-init's
+# does).
+slean-rt-core = { path = "../slean-rt-core", features = ["abi"] }
+# slean-rt-std's C entries (big-number arithmetic), which lean-obj's inline arithmetic calls:
+# slean-rt's `abi` sets slean-rt-std's.
+slean-rt = { path = "../slean-rt", features = ["abi"] }

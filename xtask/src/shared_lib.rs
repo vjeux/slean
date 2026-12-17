@@ -1,0 +1,904 @@
+//! spec 035 FR10: slean's own `libleanshared`, the shared library that plugins and the executables
+//! importing Lean or Lake link against. It is the multi-call binary's own link done a second time as
+//! a shared library, from the same objects (one compile, one LTO, the same code), by a wrapper that
+//! rustc runs as the linker of the binary alone (`-C linker`, through `cargo rustc`).
+//!
+//! `bin/lean` stays the static multi-call binary: run from the shared library behind a launcher, the
+//! lean-bench core programs took 1.1-4.4% more instructions (general-dynamic TLS and GOT accesses
+//! in a shared object; perf-elab-kernel, Dec 14), so the library is a second artifact, not the tool.
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// The name the wrapper is started under (a symbolic link to the xtask binary): rustc's
+/// `-C linker` for the multi-call binary's link.
+pub const WRAPPER_NAME: &str = "slean-cc";
+/// The variable naming the shared library the wrapper writes.
+pub const OUT_ENV: &str = "SLEAN_INTERNAL_SHARED_OUT";
+/// The variable naming the C compiler driver the wrapper links with (default `cc`, rustc's).
+pub const CC_ENV: &str = "SLEAN_INTERNAL_SHARED_CC";
+/// The variable naming the Windows binary's symbol table names, in order (`build_win_symtab`'s
+/// `win_symtab.txt`; default: beside [`OUT_ENV`]'s library).
+pub const WIN_SYMTAB_ENV: &str = "SLEAN_INTERNAL_WIN_SYMTAB";
+/// The library's file name and SONAME: the name plugins built against Lean's need (on Windows the
+/// main DLL of the set, [`WINDOWS_DLLS`]).
+pub const SONAME: &str = if cfg!(target_vendor = "apple") {
+    "libleanshared.dylib"
+} else if cfg!(windows) {
+    crate::win_dll::MAIN_DLL
+} else {
+    "libleanshared.so"
+};
+/// spec 035 FR10 on Windows: slean's DLLs, in a toolchain's `bin` (where Windows finds a
+/// program's DLLs, on its `PATH`: Lake's `leanSharedLibDir`): the main DLL, which holds all the
+/// code, and the thin DLLs that export the functions it has no room for ([`crate::win_dll`]).
+pub const WINDOWS_DLLS: [&str; 5] = [
+    crate::win_dll::MAIN_DLL,
+    crate::win_dll::THIN_DLLS[0],
+    crate::win_dll::THIN_DLLS[1],
+    crate::win_dll::THIN_DLLS[2],
+    crate::win_dll::THIN_DLLS[3],
+];
+/// spec 035 FR10 on Windows: the import libraries of [`WINDOWS_DLLS`], in a toolchain's
+/// `lib/lean`, all of which a program importing Lean links.
+pub const WINDOWS_IMPORT_LIBS: [&str; 5] = [
+    "libleanshared.dll.a",
+    "libInit_shared.dll.a",
+    "libleanshared_1.dll.a",
+    "libleanshared_2.dll.a",
+    "libLake_shared.dll.a",
+];
+/// The binary's entry point (its Rust `main`, which starts Rust's runtime) under the name a
+/// launcher calls.
+pub const ENTRY: &str = "slean_lib_main";
+/// The names stock Lean's other shared libraries go by, which plugins built against them need:
+/// links to slean's one library in the toolchain's `lib/lean` (the dynamic loader opens one file
+/// for all of them: it compares files, not names; on macOS, dyld finds each import in the one
+/// image whichever of these names the program recorded it under).
+pub const ALIASES: &[&str] = if cfg!(target_vendor = "apple") {
+    &[
+        "libLake_shared.dylib",
+        "libInit_shared.dylib",
+        "libleanshared_1.dylib",
+        "libleanshared_2.dylib",
+    ]
+} else {
+    &[
+        "libLake_shared.so",
+        "libInit_shared.so",
+        "libleanshared_1.so",
+        "libleanshared_2.so",
+        "libleanshared_3.so",
+    ]
+};
+
+/// The wrapper's file name: [`WRAPPER_NAME`], with `.exe` on Windows (a program's name there).
+pub fn wrapper_file() -> String {
+    format!("{WRAPPER_NAME}{}", std::env::consts::EXE_SUFFIX)
+}
+
+/// True when this process was started as the linker wrapper.
+pub fn invoked_as_wrapper() -> bool {
+    std::env::args_os()
+        .next()
+        .map(PathBuf::from)
+        .and_then(|p| p.file_stem().map(|n| n == WRAPPER_NAME))
+        .unwrap_or(false)
+}
+
+/// The wrapper: the link as rustc asked for it, then, with [`OUT_ENV`] set and that link an
+/// executable's (`-pie`), the same inputs linked again as the shared library. Exits with the first
+/// failing link's status.
+pub fn wrapper_main() -> ! {
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let cc = std::env::var_os(CC_ENV).unwrap_or_else(|| "cc".into());
+    let run = |a: &[OsString]| -> i32 {
+        match Command::new(&cc).args(a).status() {
+            Ok(s) if s.success() => 0,
+            Ok(s) => s.code().unwrap_or(1),
+            Err(e) => {
+                eprintln!("{WRAPPER_NAME}: {}: {e}", Path::new(&cc).display());
+                1
+            }
+        }
+    };
+    let code = run(&args);
+    if code != 0 {
+        std::process::exit(code);
+    }
+    let Some(out) = std::env::var_os(OUT_ENV) else {
+        std::process::exit(0);
+    };
+    let expanded = match expand_response_files(&args) {
+        Ok(a) => a,
+        Err(e) => {
+            eprintln!("{WRAPPER_NAME}: {e}");
+            std::process::exit(1);
+        }
+    };
+    let out = PathBuf::from(out);
+    // spec 035 FR10 on Windows: the main DLL and its thin DLLs, with their import libraries
+    // (`crate::win_dll`), beside `out`, read from the binary this link just wrote.
+    if crate::win_dll::links_windows_exe(&expanded) {
+        let exe = expanded
+            .iter()
+            .position(|a| a == "-o")
+            .and_then(|i| expanded.get(i + 1))
+            .map(PathBuf::from)
+            .unwrap_or_default();
+        let table = std::env::var_os(WIN_SYMTAB_ENV)
+            .map(PathBuf::from)
+            .unwrap_or_else(|| out.with_file_name("win_symtab.txt"));
+        let cc = cc.to_string_lossy().into_owned();
+        match crate::win_dll::link_set(&cc, &expanded, &exe, &table, &out) {
+            Ok(()) => std::process::exit(0),
+            Err(e) => {
+                eprintln!("{WRAPPER_NAME}: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
+    let tmp = out.with_extension(format!("tmp.{}", std::process::id()));
+    // The executable just linked (its `-o`), which compiles the bundled programs' shim.
+    let exe_out = expanded
+        .iter()
+        .position(|a| a == "-o")
+        .and_then(|i| expanded.get(i + 1))
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    let Some(shared) = shared_args(&expanded, &tmp) else {
+        std::process::exit(0);
+    };
+    let shared: Vec<OsString> = shared.into_iter().map(OsString::from).collect();
+    let code = run(&shared);
+    if code != 0 {
+        let _ = std::fs::remove_file(&tmp);
+        eprintln!("{WRAPPER_NAME}: linking {} failed", out.display());
+        std::process::exit(code);
+    }
+    // The stock toolchain's bundled programs (lean-beam, ...) need slean's library to define the
+    // compiled-only Lean functions they call: linked into it, compiled from the stock IR.
+    if let Some(base) = std::env::var_os(BUNDLED_ENV) {
+        let args: Vec<String> = shared
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        match bundled_shim_args(&args, &tmp, Path::new(&base), &exe_out) {
+            Ok(None) => {}
+            Ok(Some(relink)) => {
+                let relink: Vec<OsString> = relink.into_iter().map(OsString::from).collect();
+                let code = run(&relink);
+                if code != 0 {
+                    let _ = std::fs::remove_file(&tmp);
+                    eprintln!(
+                        "{WRAPPER_NAME}: linking {} with its bundled shim failed",
+                        out.display()
+                    );
+                    std::process::exit(code);
+                }
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp);
+                eprintln!("{WRAPPER_NAME}: the bundled programs' shim: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
+    // spec 035 FR12: a library that needs static TLS is refused by `dlopen` in a process whose
+    // static TLS surplus is smaller than its thread-local block (every process that loads it after
+    // start-up: Python, a test harness, a plugin host).
+    if cfg!(target_os = "linux") {
+        match needs_static_tls(&tmp) {
+            Ok(false) => {}
+            Ok(true) => {
+                let _ = std::fs::remove_file(&tmp);
+                eprintln!(
+                    "{WRAPPER_NAME}: {} needs static TLS (DF_STATIC_TLS: an initial-exec access to \
+                     a thread-local in the binary's objects), which dlopen refuses (spec 035 FR12): \
+                     `readelf -r` names the thread-local of its R_X86_64_TPOFF64 relocation",
+                    out.display()
+                );
+                std::process::exit(1);
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp);
+                eprintln!("{WRAPPER_NAME}: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
+    if let Err(e) = std::fs::rename(&tmp, &out) {
+        eprintln!("{WRAPPER_NAME}: {}: {e}", out.display());
+        std::process::exit(1);
+    }
+    std::process::exit(0)
+}
+
+/// The executable's link arguments `args` turned into the shared library's, written to `out`.
+/// On Linux, `-pie` becomes `-shared` with the SONAME, calls between the library's own functions
+/// bound within it (`-Bsymbolic-functions`, as they are in the executable), and the entry point
+/// exported as [`ENTRY`]. On macOS (spec 035 FR7: rustc passes no `-pie` there, executables
+/// being position-independent anyway), `-dynamiclib` with the install name `@rpath/<SONAME>` and
+/// the entry point as an alias of `main` (the two-level namespace already binds the library's
+/// own calls within it). `-o` names `out`. None for a link that makes no executable.
+pub fn shared_args(args: &[String], out: &Path) -> Option<Vec<String>> {
+    let apple = cfg!(target_vendor = "apple");
+    let library_link = args
+        .iter()
+        .any(|a| a == "-shared" || a == "-dynamiclib" || a == "-bundle");
+    if library_link
+        || !args.iter().any(|a| a == "-o")
+        || (!apple && !args.iter().any(|a| a == "-pie"))
+    {
+        return None;
+    }
+    let mut v = Vec::with_capacity(args.len() + 4);
+    if apple {
+        v.push("-dynamiclib".to_string());
+        v.push(format!("-Wl,-install_name,@rpath/{SONAME}"));
+        v.push(format!("-Wl,-alias,_main,_{ENTRY}"));
+    }
+    let mut i = 0;
+    while i < args.len() {
+        let a = &args[i];
+        if a == "-pie" && !apple {
+            v.push("-shared".to_string());
+            v.push(format!("-Wl,-soname,{SONAME}"));
+            v.push("-Wl,-Bsymbolic-functions".to_string());
+            v.push(format!("-Wl,--defsym,{ENTRY}=main"));
+        } else if a == "-o" && i + 1 < args.len() {
+            v.push("-o".to_string());
+            v.push(out.display().to_string());
+            i += 1;
+        } else {
+            v.push(a.clone());
+        }
+        i += 1;
+    }
+    Some(v)
+}
+
+/// The linker argument that exports the symbol `from` also as `to` in the shared library being
+/// linked (ELF: `--defsym`; Mach-O: `-alias`, its names with the leading underscore).
+fn alias_arg(from: &str, to: &str) -> String {
+    if cfg!(target_vendor = "apple") {
+        format!("-Wl,-alias,_{from},_{to}")
+    } else {
+        format!("-Wl,--defsym,{to}={from}")
+    }
+}
+
+/// `args` with every `@file` argument replaced by the arguments the file holds, as the C compiler
+/// driver reads them (rustc writes one when a command line is too long for the system): separated
+/// by whitespace, a backslash escaping the next character, quotes grouping.
+fn expand_response_files(args: &[OsString]) -> Result<Vec<String>, String> {
+    let mut v = Vec::new();
+    for a in args {
+        let a = a
+            .to_str()
+            .ok_or_else(|| format!("a link argument is not UTF-8: {}", a.to_string_lossy()))?;
+        match a.strip_prefix('@') {
+            Some(file) => {
+                let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+                v.extend(split_response(&text));
+            }
+            None => v.push(a.to_string()),
+        }
+    }
+    Ok(v)
+}
+
+/// The arguments of a response file's text (see [`expand_response_files`]).
+pub(crate) fn split_response(text: &str) -> Vec<String> {
+    let mut v = Vec::new();
+    let mut cur = String::new();
+    let mut started = false;
+    let mut quote: Option<char> = None;
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        match (c, quote) {
+            ('\\', _) => {
+                if let Some(n) = chars.next() {
+                    cur.push(n);
+                }
+                started = true;
+            }
+            (q, Some(open)) if q == open => quote = None,
+            (q @ ('"' | '\''), None) => {
+                quote = Some(q);
+                started = true;
+            }
+            (w, None) if w.is_whitespace() => {
+                if started {
+                    v.push(std::mem::take(&mut cur));
+                    started = false;
+                }
+            }
+            (c, _) => {
+                cur.push(c);
+                started = true;
+            }
+        }
+    }
+    if started {
+        v.push(cur);
+    }
+    v
+}
+
+/// The variable naming the stock toolchain whose bundled programs slean's library serves.
+pub const BUNDLED_ENV: &str = "SLEAN_INTERNAL_SHARED_BUNDLED";
+/// The name the bundled programs' shim gives its module initializer in slean's library, which
+/// slean's `lean_initialize` runs once Lean is initialized.
+pub const BUNDLED_INIT: &str = "slean_bundled_shim_initialize";
+/// The stock tools slean's own replace (its multi-call binary): not bundled programs.
+const REPLACED_TOOLS: &[&str] = &[
+    "lean",
+    "lake",
+    "leanc",
+    "leanchecker",
+    "leanexport",
+    "leanir",
+];
+
+/// The stock toolchain `base`'s bundled programs: its executables in `bin` but the tools slean
+/// replaces, and the shared libraries one directory down in `lib` but Lean's own (`lib/lean`)
+/// and the C runtime's, that call Lean's functions (they import `l_…` or `initialize_…`
+/// symbols); with those imports.
+pub fn bundled_imports(base: &Path) -> Result<(Vec<PathBuf>, Vec<String>), String> {
+    let mut files = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(base.join("bin")) {
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if !REPLACED_TOOLS.contains(&name.as_str()) && e.path().is_file() {
+                files.push(e.path());
+            }
+        }
+    }
+    if let Ok(rd) = std::fs::read_dir(base.join("lib")) {
+        for d in rd.flatten() {
+            let name = d.file_name();
+            if name == "lean" || name == "glibc" || name == "clang" || !d.path().is_dir() {
+                continue;
+            }
+            for e in std::fs::read_dir(d.path()).into_iter().flatten().flatten() {
+                let ext = if cfg!(target_vendor = "apple") {
+                    "dylib"
+                } else {
+                    "so"
+                };
+                if e.path().extension().is_some_and(|x| x == ext) {
+                    files.push(e.path());
+                }
+            }
+        }
+    }
+    files.sort();
+    let mut programs = Vec::new();
+    let mut imports = std::collections::BTreeSet::new();
+    for f in files {
+        // Not an ELF file (a script, a text file): no imports.
+        let Ok(undefined) = slean_ir::jit::shim::undefined_symbols(&f) else {
+            continue;
+        };
+        let lean: Vec<String> = undefined
+            .into_iter()
+            .filter(|s| s.starts_with("l_") || s.starts_with("initialize_"))
+            .collect();
+        if !lean.is_empty() {
+            programs.push(f);
+            imports.extend(lean);
+        }
+    }
+    Ok((programs, imports.into_iter().collect()))
+}
+
+/// The relink of slean's library (`args`, its link, which wrote `lib`) with the shim of the
+/// functions the stock toolchain `base`'s bundled programs call and it lacks, compiled from the
+/// stock IR into objects beside `lib` by the binary `exe` just linked (`--slean-shim-objects`: the
+/// compiler needs slean's runtime), their initializer exported as [`BUNDLED_INIT`]; `None` when
+/// they lack nothing.
+fn bundled_shim_args(
+    args: &[String],
+    lib: &Path,
+    base: &Path,
+    exe: &Path,
+) -> Result<Option<Vec<String>>, String> {
+    let (programs, _) = bundled_imports(base)?;
+    if programs.is_empty() {
+        return Ok(None);
+    }
+    let dir = lib.with_extension("bundled.d");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let o = Command::new(exe)
+        .arg("--slean-shim-objects")
+        .arg(&dir)
+        .arg("SleanBundledShim")
+        .arg(lib)
+        .arg(base.join("lib").join("lean"))
+        .args(&programs)
+        .stderr(std::process::Stdio::inherit())
+        .output()
+        .map_err(|e| format!("{}: {e}", exe.display()))?;
+    if !o.status.success() {
+        return Err(format!(
+            "{} --slean-shim-objects: {}",
+            exe.display(),
+            o.status
+        ));
+    }
+    let text = String::from_utf8_lossy(&o.stdout);
+    let mut lines = text.lines();
+    let Some(init) = lines.next().and_then(|l| l.strip_prefix("init ")) else {
+        return Ok(None);
+    };
+    let objs: Vec<&str> = lines.filter(|l| !l.is_empty()).collect();
+    let mut v = args.to_vec();
+    v.extend(objs.iter().map(|o| o.to_string()));
+    v.push(alias_arg(init, BUNDLED_INIT));
+    eprintln!(
+        "{WRAPPER_NAME}: the Lean functions {} call and slean lacks: {} objects compiled into {}",
+        programs
+            .iter()
+            .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+            .collect::<Vec<_>>()
+            .join(", "),
+        objs.len(),
+        lib.display()
+    );
+    Ok(Some(v))
+}
+
+/// The toolchain's `lib/lean` given slean's library `lib` in place of stock Lean's: `libleanshared.so`
+/// a copy of it (replacing the mirror's link to the stock file), and each of [`ALIASES`] a link to
+/// it, so that a plugin built against stock Lean's libraries finds its needs (spec 035 FR10).
+pub fn install(lib: &Path, lib_lean: &Path) -> Result<(), String> {
+    let dst = lib_lean.join(SONAME);
+    let tmp = lib_lean.join(format!("{SONAME}.tmp.{}", std::process::id()));
+    std::fs::copy(lib, &tmp).map_err(|e| format!("{} -> {}: {e}", lib.display(), tmp.display()))?;
+    let _ = std::fs::remove_file(&dst);
+    std::fs::rename(&tmp, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
+    for alias in ALIASES {
+        let p = lib_lean.join(alias);
+        let _ = std::fs::remove_file(&p);
+        crate::util::symlink_any(Path::new(SONAME), &p)
+            .map_err(|e| format!("{}: {e}", p.display()))?;
+    }
+    Ok(())
+}
+
+/// slean's runtime as a static library, which the programs leanc and Lake link statically get in
+/// place of stock Lean's C++ runtime (spec 035 FR10): `libslean_rt_static.a` in `lib/lean`.
+pub const RT_STATIC: &str = "libslean_rt_static.a";
+
+/// Stock Lean's libraries that slean's replace (spec 035 FR10), relative to a toolchain: its C++
+/// runtime and library, the compiled Lean of Lean, Lake and the stock tools, the C++ SAT solver's
+/// library, and GMP and libuv, which nothing slean ships uses (its binary has neither's symbols).
+pub const STOCK_LIBS: &[&str] = &[
+    "lib/lean/libLean.a",
+    "lib/lean/libLake.a",
+    "lib/lean/libLeanExport.a",
+    "lib/lean/libleancpp.a",
+    "lib/lean/libleanrt.a",
+    "lib/lean/libLeanc.a",
+    "lib/lean/libLeanChecker.a",
+    "lib/lean/libLeanIR.a",
+    "lib/lean/libleanmanifest.a",
+    "lib/lean/libinitialize_minimal.a",
+    "lib/lean/libinitialize_minimal_shim.a",
+    "lib/lean/libmimalloc_paranoid.a",
+    "lib/lean/libcadical.a",
+    "lib/libgmp.a",
+    "lib/libuv.a",
+];
+
+/// `root` (a toolchain, or a release's stage) given slean's libraries in place of stock Lean's
+/// (spec 035 FR10): slean's `libleanshared` (`shared`) under the stock names, and, with `rt`
+/// (the default Lean version), slean's static runtime in `lib/lean` and none of [`STOCK_LIBS`].
+/// Other Lean versions keep the stock static libraries, which their link flags name (their Lake,
+/// Lean's compiled code, does not plan the link of a program importing Lean).
+pub fn replace_stock_libs(root: &Path, shared: &Path, rt: Option<&Path>) -> Result<(), String> {
+    let lib_lean = root.join("lib").join("lean");
+    if is_windows_set(shared) {
+        install_windows(shared, root)?;
+    } else {
+        install(shared, &lib_lean)?;
+    }
+    let Some(rt) = rt else {
+        return Ok(());
+    };
+    let dst = lib_lean.join(RT_STATIC);
+    let _ = std::fs::remove_file(&dst);
+    std::fs::copy(rt, &dst).map_err(|e| format!("{} -> {}: {e}", rt.display(), dst.display()))?;
+    for rel in STOCK_LIBS {
+        let p = root.join(rel);
+        if std::fs::symlink_metadata(&p).is_ok() {
+            std::fs::remove_file(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+        }
+    }
+    Ok(())
+}
+
+/// spec 035 FR12: whether the ELF shared library `path` needs static thread-local storage
+/// (`DF_STATIC_TLS` in its `DT_FLAGS`: an initial-exec access to one of its thread-locals). The C
+/// library then places the library's whole thread-local block in the static TLS of every thread,
+/// and `dlopen` refuses it ("cannot allocate memory in static TLS block") once the block is larger
+/// than what is left of that surplus (glibc's default: about 1.6 KB): libleanshared's is 9 KB.
+pub fn needs_static_tls(path: &Path) -> Result<bool, String> {
+    let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let cache = object::read::ReadCache::new(file);
+    static_tls_in(&cache).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// [`needs_static_tls`] of an ELF64 image: its `PT_DYNAMIC` segment's `DT_FLAGS`.
+fn static_tls_in<'a, R: object::ReadRef<'a>>(data: R) -> object::read::Result<bool> {
+    use object::read::elf::{Dyn as _, FileHeader as _, ProgramHeader as _};
+    /// `DT_NULL`, `DT_FLAGS` and its `DF_STATIC_TLS` bit (the ELF gABI).
+    const DT_NULL: i32 = 0;
+    const DT_FLAGS: i32 = 30;
+    const DF_STATIC_TLS: u64 = 0x10;
+    let header = object::elf::FileHeader64::<object::Endianness>::parse(data)?;
+    let endian = header.endian()?;
+    for ph in header.program_headers(endian, data)? {
+        let Some(dynamic) = ph.dynamic(endian, data)? else {
+            continue;
+        };
+        for d in dynamic {
+            let val: u64 = d.d_val(endian).into();
+            match d.tag32(endian) {
+                Some(DT_NULL) => break,
+                Some(DT_FLAGS) if val & DF_STATIC_TLS != 0 => return Ok(true),
+                _ => {}
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// Whether the shared library `path` is slean's (it exports the binary's entry point, [`ENTRY`]),
+/// not stock Lean's.
+pub fn is_sleans(path: &Path) -> Result<bool, String> {
+    use object::read::{Object, ObjectSymbol};
+    let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let cache = object::read::ReadCache::new(file);
+    let f = object::File::parse(&cache).map_err(|e| format!("{}: {e}", path.display()))?;
+    // A Windows DLL's exports are its export table's (spec 035 FR10 on Windows: each of slean's DLLs
+    // exports the entry point, the export DLLs as a forwarder).
+    if f.format() == object::BinaryFormat::Pe {
+        let mut exports = f
+            .exports()
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        return Ok(exports
+            .any(|e| e.is_ok_and(|e| e.name() == object::NameOrOrdinal::Name(ENTRY.as_bytes()))));
+    }
+    // A Mach-O library's exports are in its symbol table, named with a leading underscore.
+    if f.format() == object::BinaryFormat::MachO {
+        let entry = format!("_{ENTRY}");
+        return Ok(f
+            .symbols()
+            .any(|s| s.is_definition() && s.name().is_ok_and(|n| n == entry)));
+    }
+    Ok(f.dynamic_symbols()
+        .any(|s| s.is_definition() && s.name().is_ok_and(|n| n == ENTRY)))
+}
+
+/// Whether `shared` is the main DLL of a Windows set ([`WINDOWS_DLLS`]) rather than a shared
+/// library of its own.
+fn is_windows_set(shared: &Path) -> bool {
+    shared
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("dll"))
+}
+
+/// spec 035 FR10 on Windows: the directories of the DLLs and of the import libraries of the set
+/// whose main DLL is `main`: the wrapper's output directory holds both, a toolchain its DLLs in
+/// `bin` and its import libraries in `lib/lean`.
+fn windows_set_dirs(main: &Path) -> (PathBuf, PathBuf) {
+    let dir = main
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."));
+    if dir.join(WINDOWS_IMPORT_LIBS[0]).is_file() {
+        (dir.clone(), dir)
+    } else {
+        let lib_lean = dir.join("..").join("lib").join("lean");
+        (dir, lib_lean)
+    }
+}
+
+/// spec 035 FR10 on Windows: `root` (a toolchain, or a release's stage) given slean's DLLs in its
+/// `bin` and their import libraries in its `lib/lean`, in place of stock Lean's of the same names,
+/// from the set whose main DLL is `main`.
+pub fn install_windows(main: &Path, root: &Path) -> Result<(), String> {
+    let (dll_dir, lib_dir) = windows_set_dirs(main);
+    let copy = |from: PathBuf, to_dir: PathBuf, name: &str| -> Result<(), String> {
+        std::fs::create_dir_all(&to_dir).map_err(|e| format!("{}: {e}", to_dir.display()))?;
+        let dst = to_dir.join(name);
+        // a set installed into the toolchain that holds it already
+        if let (Ok(a), Ok(b)) = (from.canonicalize(), dst.canonicalize())
+            && a == b
+        {
+            return Ok(());
+        }
+        let tmp = to_dir.join(format!("{name}.tmp.{}", std::process::id()));
+        std::fs::copy(&from, &tmp)
+            .map_err(|e| format!("{} -> {}: {e}", from.display(), tmp.display()))?;
+        let _ = std::fs::remove_file(&dst);
+        std::fs::rename(&tmp, &dst).map_err(|e| format!("{}: {e}", dst.display()))
+    };
+    for dll in WINDOWS_DLLS {
+        copy(dll_dir.join(dll), root.join("bin"), dll)?;
+    }
+    for lib in WINDOWS_IMPORT_LIBS {
+        copy(lib_dir.join(lib), root.join("lib").join("lean"), lib)?;
+    }
+    Ok(())
+}
+
+/// Problems with `root`'s libraries (a release's unpacked toolchain) under spec 035 FR10: a
+/// `libleanshared` that is not slean's, a stock name that is not a link to it, and for the default
+/// Lean version (`default_version`) a stock static library left or slean's static runtime missing.
+pub fn check_libs(root: &Path, default_version: bool) -> Result<Vec<String>, String> {
+    let mut bad: Vec<String> = if default_version {
+        STOCK_LIBS
+            .iter()
+            .filter(|rel| std::fs::symlink_metadata(root.join(rel)).is_ok())
+            .map(|rel| format!("stock {rel}"))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let lib = root.join("lib").join("lean");
+    if default_version && !lib.join(RT_STATIC).is_file() {
+        bad.push(format!("no lib/lean/{RT_STATIC}"));
+    }
+    // A Windows toolchain: the five DLLs in `bin`, each slean's, and their import libraries.
+    if root.join("bin").join(crate::win_dll::MAIN_DLL).exists() {
+        for dll in WINDOWS_DLLS {
+            let p = root.join("bin").join(dll);
+            if !p.is_file() || !is_sleans(&p)? {
+                bad.push(format!("bin/{dll} is not slean's"));
+            }
+        }
+        for implib in WINDOWS_IMPORT_LIBS {
+            if !lib.join(implib).is_file() {
+                bad.push(format!("no lib/lean/{implib}"));
+            }
+        }
+        return Ok(bad);
+    }
+    if !is_sleans(&lib.join(SONAME))? {
+        bad.push(format!("lib/lean/{SONAME} is not slean's"));
+    } else if cfg!(target_os = "linux") && needs_static_tls(&lib.join(SONAME))? {
+        bad.push(format!(
+            "lib/lean/{SONAME} needs static TLS: dlopen refuses it (spec 035 FR12)"
+        ));
+    }
+    for alias in ALIASES {
+        if std::fs::read_link(lib.join(alias)).ok().as_deref() != Some(Path::new(SONAME)) {
+            bad.push(format!("lib/lean/{alias} is not a link to {SONAME}"));
+        }
+    }
+    Ok(bad)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn strs(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// A minimal little-endian ELF64 shared object: its header, one `PT_DYNAMIC` program header
+    /// and that segment's `DT_FLAGS` entry (`flags`) and `DT_NULL`.
+    fn elf_with_dt_flags(flags: u64) -> Vec<u8> {
+        let mut b = vec![0u8; 64];
+        b[..4].copy_from_slice(b"\x7fELF");
+        b[4] = 2; // ELFCLASS64
+        b[5] = 1; // ELFDATA2LSB
+        b[6] = 1; // EV_CURRENT
+        b[16..18].copy_from_slice(&3u16.to_le_bytes()); // ET_DYN
+        b[18..20].copy_from_slice(&62u16.to_le_bytes()); // EM_X86_64
+        b[20..24].copy_from_slice(&1u32.to_le_bytes());
+        b[32..40].copy_from_slice(&64u64.to_le_bytes()); // e_phoff
+        b[52..54].copy_from_slice(&64u16.to_le_bytes()); // e_ehsize
+        b[54..56].copy_from_slice(&56u16.to_le_bytes()); // e_phentsize
+        b[56..58].copy_from_slice(&1u16.to_le_bytes()); // e_phnum
+        b[58..60].copy_from_slice(&64u16.to_le_bytes()); // e_shentsize
+        let dynamic = 64 + 56;
+        let mut ph = vec![0u8; 56];
+        ph[..4].copy_from_slice(&2u32.to_le_bytes()); // PT_DYNAMIC
+        for (at, v) in [
+            (8, dynamic),
+            (16, dynamic),
+            (24, dynamic),
+            (32, 32),
+            (40, 32),
+            (48, 8),
+        ] {
+            ph[at..at + 8].copy_from_slice(&(v as u64).to_le_bytes());
+        }
+        b.extend(ph);
+        for v in [30u64, flags, 0, 0] {
+            b.extend(v.to_le_bytes());
+        }
+        b
+    }
+
+    /// spec 035 FR12: a shared library needs static TLS exactly when its `DT_FLAGS` has
+    /// `DF_STATIC_TLS` (libleanshared's had it, with `BIND_NOW`, from the allocator shim's
+    /// initial-exec access), which the wrapper refuses and a release's check reports.
+    #[test]
+    fn static_tls_is_read_from_the_dynamic_flags() {
+        assert!(super::static_tls_in(&elf_with_dt_flags(0x18)[..]).unwrap());
+        assert!(!super::static_tls_in(&elf_with_dt_flags(0x08)[..]).unwrap());
+        assert!(super::static_tls_in(&b"not an ELF file at all, long enough"[..]).is_err());
+    }
+
+    /// spec 035 FR10: the binary's link becomes the library's: on Linux `-pie` turned into
+    /// `-shared` with the SONAME, symbolic function binding and the exported entry point; on macOS
+    /// (FR7) `-dynamiclib` with the install name and the entry point as an alias of `main`; `-o`
+    /// names the library; every other argument (objects, libraries, the binary's own link
+    /// arguments) kept in order.
+    #[test]
+    fn the_binarys_link_becomes_the_shared_librarys() {
+        let exe = strs(&[
+            "-m64",
+            "a.o",
+            "-o",
+            "target/gate/deps/slean-1",
+            "-pie",
+            "-Wl,-O1",
+            "libStd.a",
+        ]);
+        let got = shared_args(&exe, Path::new("/t/libleanshared")).unwrap();
+        let want = if cfg!(target_vendor = "apple") {
+            strs(&[
+                "-dynamiclib",
+                "-Wl,-install_name,@rpath/libleanshared.dylib",
+                "-Wl,-alias,_main,_slean_lib_main",
+                "-m64",
+                "a.o",
+                "-o",
+                "/t/libleanshared",
+                "-pie",
+                "-Wl,-O1",
+                "libStd.a",
+            ])
+        } else {
+            strs(&[
+                "-m64",
+                "a.o",
+                "-o",
+                "/t/libleanshared",
+                "-shared",
+                "-Wl,-soname,libleanshared.so",
+                "-Wl,-Bsymbolic-functions",
+                "-Wl,--defsym,slean_lib_main=main",
+                "-Wl,-O1",
+                "libStd.a",
+            ])
+        };
+        assert_eq!(got, want);
+        // A library's link is left alone; on Linux, so is a link that makes no
+        // position-independent executable.
+        assert_eq!(
+            shared_args(&strs(&["a.o", "-shared", "-o", "x"]), Path::new("y")),
+            None
+        );
+        if !cfg!(target_vendor = "apple") {
+            assert_eq!(
+                shared_args(&strs(&["a.o", "-o", "x"]), Path::new("y")),
+                None
+            );
+        }
+    }
+
+    /// spec 035 FR10: a response file's arguments as the C compiler driver reads them.
+    #[test]
+    fn response_files_split_as_the_driver_reads_them() {
+        assert_eq!(
+            split_response("\"-o\"\n\"/a b/c\"\n-Wl,x\\ y 'q r'\n"),
+            strs(&["-o", "/a b/c", "-Wl,x y", "q r"])
+        );
+        assert_eq!(split_response("\"\"\n"), strs(&[""]));
+    }
+
+    /// spec 035 FR10 on Windows: a set's DLLs go to the toolchain's `bin`, its import libraries to
+    /// its `lib/lean`, from the wrapper's output directory (both side by side) or from another
+    /// toolchain (a release's stage), over stock Lean's files of the same names.
+    #[test]
+    fn windows_sets_install_dlls_in_bin_and_import_libraries_in_lib() {
+        let d = std::env::temp_dir().join(format!("slean-win-install-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let out = d.join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        for f in WINDOWS_DLLS.iter().chain(&WINDOWS_IMPORT_LIBS) {
+            std::fs::write(out.join(f), format!("slean {f}")).unwrap();
+        }
+        let tc = d.join("tc");
+        std::fs::create_dir_all(tc.join("bin")).unwrap();
+        std::fs::write(tc.join("bin").join(WINDOWS_DLLS[0]), b"stock").unwrap();
+        install_windows(&out.join(WINDOWS_DLLS[0]), &tc).unwrap();
+        for dll in WINDOWS_DLLS {
+            assert_eq!(
+                std::fs::read_to_string(tc.join("bin").join(dll)).unwrap(),
+                format!("slean {dll}")
+            );
+        }
+        for lib in WINDOWS_IMPORT_LIBS {
+            assert!(tc.join("lib/lean").join(lib).is_file());
+        }
+        // from a toolchain's layout, and into the toolchain that holds the set already
+        let stage = d.join("stage");
+        install_windows(&tc.join("bin").join(WINDOWS_DLLS[0]), &stage).unwrap();
+        assert!(stage.join("bin").join(WINDOWS_DLLS[4]).is_file());
+        assert!(
+            stage
+                .join("lib/lean")
+                .join(WINDOWS_IMPORT_LIBS[4])
+                .is_file()
+        );
+        install_windows(&tc.join("bin").join(WINDOWS_DLLS[0]), &tc).unwrap();
+        assert!(tc.join("bin").join(WINDOWS_DLLS[1]).is_file());
+        assert!(is_windows_set(Path::new("x/libleanshared.dll")));
+        assert!(!is_windows_set(Path::new("x/libleanshared.so")));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 035 FR10: the toolchain's `lib/lean` holds slean's library under the stock names, the
+    /// aliases links to it.
+    #[test]
+    fn install_puts_slean_s_library_under_the_stock_names() {
+        let d = std::env::temp_dir().join(format!("slean-shared-install-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let lib_lean = d.join("lib/lean");
+        std::fs::create_dir_all(&lib_lean).unwrap();
+        std::fs::write(lib_lean.join(SONAME), b"stock").unwrap();
+        std::fs::write(lib_lean.join("libLake_shared.so"), b"stock lake").unwrap();
+        let ours = d.join("built.so");
+        std::fs::write(&ours, b"slean").unwrap();
+        install(&ours, &lib_lean).unwrap();
+        assert_eq!(std::fs::read(lib_lean.join(SONAME)).unwrap(), b"slean");
+        for a in ALIASES {
+            assert_eq!(
+                std::fs::read_link(lib_lean.join(a)).unwrap(),
+                Path::new(SONAME)
+            );
+            assert_eq!(std::fs::read(lib_lean.join(a)).unwrap(), b"slean");
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 035 FR10: the default Lean version's toolchain loses the stock static libraries for
+    /// slean's static runtime; another version's keeps them (its link flags name them) and only
+    /// gets slean's shared library.
+    #[test]
+    fn stock_static_libraries_go_for_the_default_version_only() {
+        let d = std::env::temp_dir().join(format!("slean-shared-replace-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let ours = d.join("built.so");
+        let rt = d.join("rt.a");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(&ours, b"slean").unwrap();
+        std::fs::write(&rt, b"rt").unwrap();
+        for default_version in [true, false] {
+            let root = d.join(format!("tc-{default_version}"));
+            let lib_lean = root.join("lib/lean");
+            std::fs::create_dir_all(&lib_lean).unwrap();
+            for rel in STOCK_LIBS {
+                std::fs::write(root.join(rel), b"stock").unwrap();
+            }
+            replace_stock_libs(&root, &ours, default_version.then_some(rt.as_path())).unwrap();
+            assert_eq!(std::fs::read(lib_lean.join(SONAME)).unwrap(), b"slean");
+            assert_eq!(lib_lean.join(RT_STATIC).is_file(), default_version);
+            for rel in STOCK_LIBS {
+                assert_eq!(root.join(rel).exists(), !default_version, "{rel}");
+            }
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+}

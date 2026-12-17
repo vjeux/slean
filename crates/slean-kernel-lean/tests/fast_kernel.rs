@@ -1,0 +1,1085 @@
+//! The fast kernel on `addDecl` (spec 014 FR15), through the toolchain's `lean`
+//! (`cargo xtask slean`); skipped, with a note, when the toolchain is not built.
+
+use std::path::PathBuf;
+use std::process::Command;
+
+fn lean() -> Option<PathBuf> {
+    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/slean-toolchain/bin/lean");
+    p.exists().then_some(p)
+}
+
+const ADD_DECL: &str = "fast_kernel_add_decl.lean";
+const QUOT: &str = "fast_kernel_quot.lean";
+const LAZY: &str = "fast_kernel_lazy.lean";
+const OWN_TERMS: &str = "fast_kernel_own_terms.lean";
+const BIG_NUMERAL: &str = "fast_kernel_big_numeral.lean";
+const NEGATIVE_LITERAL: &str = "fast_kernel_negative_literal.lean";
+const BIG_NAME_NUMBER: &str = "fast_kernel_big_name_number.lean";
+const MUTUAL_BLOCK: &str = "fast_kernel_mutual_block.lean";
+const OTHER_IMPORTS: &str = "fast_kernel_other_imports.lean";
+const WORD_LITERALS: &str = "fast_kernel_word_literals.lean";
+const ANONYMOUS_NAME: &str = "fast_kernel_anonymous_name.lean";
+const HEARTBEATS: &str = "fast_kernel_heartbeats.lean";
+const DIAGNOSTICS: &str = "fast_kernel_diagnostics.lean";
+const BIG_PROJECTIONS: &str = "fast_kernel_big_projections.lean";
+const LAZY_VALUES: &str = "fast_kernel_lazy_values.lean";
+const UNSAFE_BLOCKS: &str = "fast_kernel_unsafe_blocks.lean";
+const UNCHECKED_INDUCTIVES: &str = "fast_kernel_unchecked_inductives.lean";
+const QUERIES: &str = "fast_kernel_queries.lean";
+const EXCEPTIONS: &str = "fast_kernel_exceptions.lean";
+const EXCEPTION_ENV: &str = "fast_kernel_exception_env.lean";
+const NAT_SIZE: &str = "fast_kernel_nat_size.lean";
+const DEPTH: &str = "fast_kernel_depth.lean";
+const SORRY: &str = "fast_kernel_sorry.lean";
+
+/// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
+/// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
+/// decoding takes well under the seconds it took through decimal text (7 s for this one; most of
+/// an hour for the 33 M bits of Mathlib's `norm_num` on `2 ^ 2 ^ 25 % (2 ^ 25 - 1)`).
+#[test]
+fn a_big_numeral_is_decoded_in_linear_time() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log =
+        std::env::temp_dir().join(format!("slean-fast-kernel-big-{}.log", std::process::id()));
+    let _ = std::fs::remove_file(&log);
+    let out = run(
+        &lean,
+        BIG_NUMERAL,
+        &[
+            // Every check on this thread, none stood in for by a speculation (spec 013 FR9).
+            ("SLEAN_TUNE", "par-kernel-workers=0".into()),
+            (
+                "SLEAN_LOG",
+                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+            ),
+        ],
+    );
+    let text = std::fs::read_to_string(&log).unwrap_or_else(|e| panic!("the log: {e}\n{out}"));
+    let _ = std::fs::remove_file(&log);
+    assert!(out.trim().is_empty(), "{out}");
+    let line = text
+        .lines()
+        .find(|l| l.starts_with("slean-kernel: fkBigNumeralRfl "))
+        .unwrap_or_else(|| panic!("no fkBigNumeralRfl line in the log:\n{text}"));
+    assert!(line.contains("fast=accept"), "{line}");
+    let fast_ms: f64 = line
+        .split(' ')
+        .find_map(|w| w.strip_prefix("fast_ms="))
+        .and_then(|v| v.parse().ok())
+        .unwrap_or_else(|| panic!("no fast_ms= in {line}"));
+    assert!(fast_ms < 2000.0, "{line}");
+    assert!(
+        text.lines()
+            .any(|l| l.starts_with("slean-kernel: fkBigNumeralMod ") && l.contains("fast=accept")),
+        "{text}"
+    );
+}
+
+/// spec 014 FR15 (DIFFERENCES.md, terms slean's kernel cannot hold): a natural number literal
+/// holding a negative number (an `Int` cast to `Nat` by `unsafeCast`, lake's
+/// tests/challenge-olean-issue, with which Lean's kernel proves `False`) is refused, with an error
+/// naming the declaration, and so `boom` is not proved.
+#[test]
+fn a_negative_natural_number_literal_is_refused() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let out = run(&lean, NEGATIVE_LITERAL, &[]);
+    assert!(!out.contains("disagreement"), "{out}");
+    assert!(out.contains("slean-kernel cannot check 'badNat'"), "{out}");
+}
+
+/// `file`'s output with the fast kernel deciding, after asserting it is the reference kernel's
+/// and logs no disagreement.
+fn the_references_output(file: &str) -> Option<String> {
+    let lean = lean()?;
+    let reference = expected(file);
+    let nbe = run(&lean, file, &[]);
+    assert!(!nbe.contains("disagreement"), "{nbe}");
+    assert_eq!(nbe, reference);
+    Some(nbe)
+}
+
+/// spec 014 FR15 (the kernel soundness audit, Dec 14; DIFFERENCES.md, terms slean's kernel cannot
+/// hold): two constants whose names differ in a number past 2^64 would be one name to slean-kernel,
+/// whose names hold numbers below 2^64 (read as one, `True.intro` proved the second, which unfolds
+/// to `False`): a declaration of such a name is refused, with an error naming it.
+#[test]
+fn a_name_number_past_a_machine_word_is_refused() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let out = run(&lean, BIG_NAME_NUMBER, &[]);
+    assert!(
+        out.contains("slean-kernel cannot check 'foo.18446744073709551616'"),
+        "{out}"
+    );
+    assert!(!out.contains("declaration type mismatch, 'bad'"), "{out}");
+}
+
+/// spec 014 FR15 (the kernel soundness audit, Dec 14): a mutual block whose member's type names
+/// another member is the reference kernel's, which rejects it (`add_mutual` checks every type
+/// before any member is visible), and a partial definition that names itself is rejected, as the
+/// reference rejects it (`add_definition` checks it as a safe one, alone); the fast kernel
+/// accepted both.
+#[test]
+fn a_mutual_block_and_a_partial_definition_are_the_references() {
+    let Some(out) = the_references_output(MUTUAL_BLOCK) else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    assert!(out.contains("block rejected"), "{out}");
+    assert!(out.contains("unknown constant 'loop'"), "{out}");
+}
+
+/// spec 014 FR15: unsafe definitions, partial definitions and unsafe or partial mutual blocks are
+/// checked by the fast kernel (none is left to the reference: Lean's library has some 3,800, its
+/// tests some 8,300), with the reference's outcome.
+#[test]
+fn unsafe_and_partial_declarations_are_the_fast_kernels() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-unsafe-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        UNSAFE_BLOCKS,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
+    );
+    let reference = expected(UNSAFE_BLOCKS);
+    assert_eq!(nbe, reference);
+    assert!(
+        nbe.contains("true") && nbe.contains("seven' does not depend"),
+        "{nbe}"
+    );
+    let census = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    for l in census_lines(&census) {
+        assert!(!l.contains("unsupported") && !l.contains("reject"), "{l}");
+    }
+}
+
+/// spec 014 FR15: the inductive blocks the elaborator adds without checking, which Lean's kernel
+/// checks and generates the constants of all the same (`add_inductive`), are the fast kernel's
+/// (none left to the reference: Lean's library adds some 2,300), with the reference's outcome.
+#[test]
+fn unchecked_inductive_blocks_are_the_fast_kernels() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-unchecked-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        UNCHECKED_INDUCTIVES,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
+    );
+    let reference = expected(UNCHECKED_INDUCTIVES);
+    assert_eq!(nbe, reference);
+    assert!(
+        nbe.contains("Color.green") && nbe.contains("Tree.rec_1"),
+        "{nbe}"
+    );
+    let census = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    for l in census_lines(&census) {
+        assert!(
+            !l.contains("unchecked") && !l.contains("reject") && !l.contains("no answer"),
+            "{l}"
+        );
+    }
+}
+
+/// spec 014 FR29: `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check` in a local context of
+/// variables and `let` variables (metadata included) are answered by the fast kernel, with the
+/// reference's answers, and ill-typed terms with its exceptions (spec 014 FR31), a variable outside
+/// the context included; none it cannot answer (the census).
+#[test]
+fn kernel_queries_are_the_fast_kernels() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let tmp = |what: &str| {
+        std::env::temp_dir().join(format!(
+            "slean-fast-kernel-{what}-{}.log",
+            std::process::id()
+        ))
+    };
+    let census = tmp("queries");
+    let _ = std::fs::remove_file(&census);
+    let nbe = run(
+        &lean,
+        QUERIES,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", census.display()))],
+    );
+    let reference = expected(QUERIES);
+    assert_eq!(nbe, reference);
+    assert!(nbe.contains("Nat → Nat") && nbe.contains("true"), "{nbe}");
+    let left = std::fs::read_to_string(&census).unwrap_or_default();
+    let _ = std::fs::remove_file(&census);
+    let queries: Vec<&str> = census_lines(&left)
+        .filter(|l| l.contains("Kernel."))
+        .collect();
+    assert!(queries.is_empty(), "{left}");
+}
+
+/// spec 014 FR31: the fast kernel's rejections are reported by the check that decides, with its
+/// message, each at Lean's position and with Lean's verdict (spec 001 DEC-6): every kind of Lean's
+/// kernel exception (mismatched declaration, application and `let` types, a projection, a theorem
+/// that is not a proposition, a type and a function expected under binders of one name, unknown
+/// and declared constants, free variables, an unsafe constant, an undefined universe, an unsafe
+/// definition's value, an inductive type, a nested occurrence that is not well-typed). The
+/// messages whose Lean words print no term are Lean's; none is declined (the census).
+#[test]
+fn rejections_are_reported_by_the_check_that_decides() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let tmp = |what: &str| {
+        std::env::temp_dir().join(format!(
+            "slean-fast-kernel-{what}-{}.log",
+            std::process::id()
+        ))
+    };
+    let census = tmp("exceptions");
+    let _ = std::fs::remove_file(&census);
+    let nbe = run(
+        &lean,
+        EXCEPTIONS,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", census.display()))],
+    );
+    let reference = expected(EXCEPTIONS);
+    assert_eq!(verdicts(&nbe), verdicts(&reference), "{nbe}");
+    for words in [
+        "(kernel) let-declaration type mismatch 'y'",
+        "(kernel) type of theorem 'bad5' is not a proposition",
+        "(kernel) unknown constant 'NoSuchConstant'",
+        "(kernel) constant has already been declared 'Nat.add'",
+        "(kernel) declaration has free variables 'bad10'",
+        "(kernel) invalid return type for 'BadInd.mk'",
+    ] {
+        assert!(nbe.contains(words), "{words}: {nbe}");
+    }
+    let left = std::fs::read_to_string(&census).unwrap_or_default();
+    let _ = std::fs::remove_file(&census);
+    assert!(census_lines(&left).next().is_none(), "{left}");
+}
+
+/// `out` with each kernel rejection's message (a diagnostic whose body starts with `(kernel)`)
+/// reduced to its position and verdict, its continuation lines dropped: Lean's verdicts, whatever
+/// the kernel's words (spec 001 DEC-6, spec 014 FR31).
+fn verdicts(out: &str) -> String {
+    let mut kept = Vec::new();
+    let mut in_kernel = false;
+    for l in out.lines() {
+        let header = !l.starts_with(char::is_whitespace)
+            && [": error: ", ": warning: ", ": info: "]
+                .iter()
+                .any(|s| l.contains(s));
+        if header {
+            in_kernel = l.contains(": error: (kernel)");
+            if in_kernel {
+                kept.push(l[..l.find(": error: (kernel)").expect("a kernel error")].to_string());
+                continue;
+            }
+        } else if in_kernel {
+            continue;
+        }
+        kept.push(l.to_string());
+    }
+    kept.join("\n")
+}
+
+/// spec 014 FR15 (the kernel soundness audit, Dec 14): the fast kernel keeps the imported
+/// constants it decoded for the environments of the same imports only: a declaration added to
+/// `mkEmptyEnvironment`'s is checked against its constants (it has no `Nat`), not this file's.
+#[test]
+fn an_environment_of_other_imports_starts_afresh() {
+    let Some(out) = the_references_output(OTHER_IMPORTS) else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    assert!(out.contains("rejected"), "{out}");
+    assert!(!out.contains("accepted"), "{out}");
+}
+
+/// spec 014 FR15 (the kernel soundness audit, Dec 14; Lean v4.36.0's `type_checker.cpp` has it
+/// too): `Bool.true` is the constant of no universe levels. An export that declares a
+/// `Bool.true.{u}` does not prove `Bool.true.{1}` by `Bool.true.mk.{0}`: a kernel whose shortcut
+/// for proofs by reflection compared the names alone (as the reference kernel's did) takes
+/// `Bool.true.{0}` for `Bool.true.{1}`, which proves `False`; leanchecker's kernel refuses it.
+#[test]
+fn a_bool_true_with_levels_is_not_bool_true() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let checker = lean.with_file_name("leanchecker");
+    let bin = lean.parent().expect("the toolchain's bin").to_path_buf();
+    let path = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(
+        &std::env::var_os("PATH").unwrap_or_default(),
+    )))
+    .expect("a PATH");
+    let out = Command::new(&checker)
+        .arg("--from-export")
+        .arg(data("kernel_bool_true_levels.ndjson"))
+        .env("PATH", path)
+        .output()
+        .expect("run leanchecker");
+    let text =
+        String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "{text}");
+    assert!(!text.contains("accepts the solution"), "{text}");
+}
+
+/// spec 014 FR20: a declaration of the anonymous name (one the parser recovered without its
+/// name, which Lean's kernel declares) and a declaration that names it are the fast kernel's,
+/// under the name it gives that constant (its own placeholder is the constant of the anonymous
+/// name, which never resolves), with Lean's output; a constant of Lean's with that name is refused
+/// (DIFFERENCES.md, terms slean's kernel cannot hold).
+#[test]
+fn a_declaration_of_the_anonymous_name_is_the_fast_kernels() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-anonymous-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        ANONYMOUS_NAME,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
+    );
+    // Lean's output up to the constant named as slean-kernel names the anonymous one.
+    let lean_out = expected(ANONYMOUS_NAME);
+    let first = |s: &str| s.lines().take(3).map(str::to_string).collect::<Vec<_>>();
+    assert_eq!(first(&nbe), first(&lean_out), "{nbe}");
+    assert!(nbe.contains("expected identifier"), "{nbe}");
+    assert!(nbe.contains("slean-kernel cannot check"), "{nbe}");
+    for n in ["after_the_anonymous_one", "names_the_anonymous_one"] {
+        let line = format!("'{n}' does not depend on any axioms");
+        assert!(nbe.contains(&line), "{nbe}");
+    }
+    let census = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    // The constant of that name, its fallback axiom (`addDecl` adds a declaration it could not add
+    // as an axiom of type `sorry`, of the same name) and the theorem that names it.
+    let left: Vec<&str> = census_lines(&census).collect();
+    assert!(
+        left.iter()
+            .all(|l| l.contains("the name the fast kernel gives")),
+        "{census}"
+    );
+    assert_eq!(left.len(), 3, "{census}");
+}
+
+/// spec 014 FR15 (the kernel soundness audit, Dec 14): a literal from 2^63 to 2^64 (a big number
+/// object in Lean) is the store's small literal, the term the kernel's arithmetic makes: the
+/// fast kernel accepts what the reference does, with no disagreement.
+#[test]
+fn literals_below_two_to_the_sixty_four_are_small() {
+    let Some(out) = the_references_output(WORD_LITERALS) else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    assert!(!out.contains("error"), "{out}");
+}
+
+/// spec 014 FR15: the constants a check loads come without their definitions' values, which the
+/// fast kernel asks the loader for when it unfolds one: a theorem that unfolds a definition of the
+/// file asks for its value, one that needs only another's type asks for none, and both kernels
+/// accept both.
+#[test]
+fn a_definition_value_is_decoded_when_a_check_unfolds_it() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-values-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let out = run(
+        &lean,
+        LAZY_VALUES,
+        &[
+            // Every check on this thread, none stood in for by a speculation (spec 013 FR9).
+            ("SLEAN_TUNE", "par-kernel-workers=0".into()),
+            (
+                "SLEAN_LOG",
+                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+            ),
+        ],
+    );
+    let text = std::fs::read_to_string(&log).unwrap_or_else(|e| panic!("the log: {e}\n{out}"));
+    let _ = std::fs::remove_file(&log);
+    assert!(out.trim().is_empty(), "{out}");
+    let values = |name: &str| -> usize {
+        let line = text
+            .lines()
+            .find(|l| l.starts_with(&format!("slean-kernel: {name} ")))
+            .unwrap_or_else(|| panic!("no {name} line in the log:\n{text}"));
+        assert!(line.contains("fast=accept"), "{line}");
+        line.split(' ')
+            .find_map(|w| w.strip_prefix("values="))
+            .and_then(|v| v.parse().ok())
+            .unwrap_or_else(|| panic!("no values= in {line}"))
+    };
+    assert!(values("fkUnfolds") >= 1, "{text}");
+    assert_eq!(values("fkTypeOnly"), 0, "{text}");
+}
+
+/// spec 014 FR15: a check decodes its declaration's own terms into its checker's overlay, where
+/// they go with the check: two theorems whose statements are lists of 1,500 different numerals
+/// (some 4,500 expressions each) leave their thread's store with the constants they loaded only
+/// (it held each theorem's list too, for the rest of the process).
+#[test]
+fn a_checks_own_terms_go_with_it() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log =
+        std::env::temp_dir().join(format!("slean-fast-kernel-own-{}.log", std::process::id()));
+    let _ = std::fs::remove_file(&log);
+    let out = run(
+        &lean,
+        OWN_TERMS,
+        &[
+            // Every check on this thread, none stood in for by a speculation (spec 013 FR9).
+            ("SLEAN_TUNE", "par-kernel-workers=0".into()),
+            (
+                "SLEAN_LOG",
+                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+            ),
+        ],
+    );
+    let text = std::fs::read_to_string(&log).unwrap_or_else(|e| panic!("the log: {e}\n{out}"));
+    let _ = std::fs::remove_file(&log);
+    assert!(out.trim().is_empty(), "{out}");
+    for name in ["fkOwn1", "fkOwn2"] {
+        let line = text
+            .lines()
+            .find(|l| l.starts_with(&format!("slean-kernel: {name} ")))
+            .unwrap_or_else(|| panic!("no {name} line in the log:\n{text}"));
+        assert!(line.contains("fast=accept"), "{line}");
+        let store: usize = line
+            .split(' ')
+            .find_map(|w| w.strip_prefix("store="))
+            .and_then(|v| v.parse().ok())
+            .unwrap_or_else(|| panic!("no store= in {line}"));
+        // The constants a check of `[…].length = 1500` loads take one or two blocks of 1,024
+        // expressions; the statement's list alone would take five.
+        assert!(store <= 2048, "{line}");
+    }
+}
+
+/// The census lines of a `SLEAN_LOG=fast-kernel-all` log: what slean-kernel could not decide as Lean
+/// does.
+fn census_lines(log: &str) -> impl Iterator<Item = &str> {
+    log.lines()
+        .filter(|l| l.starts_with("slean-kernel census:"))
+}
+
+fn data(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/data")
+        .join(name)
+}
+
+/// `lean`'s output on the test file, with `env` set.
+/// The output Lean's test suite expects of its test at `path`: its `.out.expected`, else none.
+fn lean_test_expected(path: &std::path::Path) -> String {
+    let mut p = path.as_os_str().to_owned();
+    // Lean v4.36.0's tests keep their expected output in `<file>.out.expected`.
+    p.push(".out.expected");
+    std::fs::read_to_string(p).unwrap_or_default()
+}
+
+/// Lean's own output on the test file `file`: `<stem>.expected` beside it, stock Lean v4.36.0's, run
+/// as [`run`] runs slean (from the file's directory, on its name), with the test's environment.
+fn expected(file: &str) -> String {
+    let p = data(file).with_extension("expected");
+    std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+}
+
+fn run(lean: &PathBuf, file: &str, env: &[(&str, String)]) -> String {
+    run_path(lean, &data(file), env)
+}
+
+/// `lean`'s output on the file at `path`, with `env` set, run from the file's directory on its name
+/// (so its messages name the file as Lean's expected outputs do).
+fn run_path(lean: &PathBuf, path: &std::path::Path, env: &[(&str, String)]) -> String {
+    run_path_with(lean, path, &[], env)
+}
+
+/// The flags Lean's elab test runner passes `lean` (tests/elab/run_test.sh), whose output its
+/// `.out.expected` files hold.
+const LEAN_TEST_ARGS: &[&str] = &[
+    "--root=..",
+    "-DprintMessageEndPos=true",
+    "-Dlinter.all=false",
+    "-DElab.inServer=true",
+    "-Dcompiler.postponeCompile=false",
+];
+
+/// [`run_path`] with `args` before the file.
+fn run_path_with(
+    lean: &PathBuf,
+    path: &std::path::Path,
+    args: &[&str],
+    env: &[(&str, String)],
+) -> String {
+    let mut c = Command::new(lean);
+    c.args(args);
+    if let (Some(dir), Some(name)) = (path.parent(), path.file_name()) {
+        c.current_dir(dir).arg(name);
+    } else {
+        c.arg(path);
+    }
+    for (k, v) in env {
+        c.env(k, v);
+    }
+    let out = c.output().expect("run lean");
+    String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr)
+}
+
+/// spec 014 FR15: a mutual block that declares a name twice is the reference kernel's to reject
+/// (`add_mutual`'s duplicate check, with its message): with the fast kernel deciding, Lean's test
+/// gives the reference's output (it was accepted, and Lean's `AsyncConsts.add` panicked on the
+/// duplicate). Skipped when Lean's sources are not in `target/lean4`.
+#[test]
+fn a_block_that_declares_a_name_twice_is_the_references() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/lean4/tests/elab/kernelMutualDupName.lean");
+    if !path.exists() {
+        eprintln!("skipped: no {}", path.display());
+        return;
+    }
+    let reference = lean_test_expected(&path);
+    // Every `#guard_msgs` of the test passes: nothing is printed.
+    assert!(reference.trim().is_empty(), "{reference}");
+    let nbe = run_path(&lean, &path, &[]);
+    assert_eq!(nbe, reference);
+}
+
+/// spec 014 FR15: with the fast kernel deciding, no declaration of Lean's tests that build
+/// structures over a file's own classes and projections is rejected where the reference accepts
+/// it, with speculative checks and without (post-merge cycle 105: an inductive block, closed over
+/// constants earlier checks had decoded one level deep, was rejected for an unknown `Quiver` and
+/// an unknown `RingHom.toFun`). Skipped when Lean's sources are not in `target/lean4`.
+#[test]
+fn structures_over_the_files_own_constants_are_not_rejected() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let tests = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/lean4/tests/elab");
+    for file in [
+        "6123_cat_adjunction.lean",
+        "projWithNestedIrrelevantFields.lean",
+    ] {
+        let path = tests.join(file);
+        if !path.exists() {
+            eprintln!("skipped: no {}", path.display());
+            continue;
+        }
+        let reference = lean_test_expected(&path);
+        for par in ["1", "0"] {
+            let log = std::env::temp_dir().join(format!(
+                "slean-fast-kernel-structures-{}-{par}.log",
+                std::process::id()
+            ));
+            let _ = std::fs::remove_file(&log);
+            let out = run_path_with(
+                &lean,
+                &path,
+                LEAN_TEST_ARGS,
+                &[
+                    (
+                        "SLEAN_TUNE",
+                        if par == "0" {
+                            "par-kernel-workers=0"
+                        } else {
+                            ""
+                        }
+                        .into(),
+                    ),
+                    (
+                        "SLEAN_LOG",
+                        format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+                    ),
+                ],
+            );
+            let text = std::fs::read_to_string(&log).unwrap_or_default();
+            let _ = std::fs::remove_file(&log);
+            assert!(
+                !text.contains("disagreement"),
+                "{file}, speculation {par}:\n{text}"
+            );
+            assert_eq!(out, reference, "{file}, speculation {par}");
+        }
+    }
+}
+
+/// The positions (`line:column`) of the kernel's rejections in `lean`'s output.
+fn kernel_errors(out: &str) -> Vec<String> {
+    out.lines()
+        .filter(|l| l.contains(": error: (kernel)"))
+        .filter_map(|l| {
+            let rest = l.split(".lean:").nth(1)?;
+            let mut it = rest.split(':');
+            Some(format!("{}:{}", it.next()?, it.next()?))
+        })
+        .collect()
+}
+
+/// spec 014 FR15: slean-kernel decides the declarations the elaborator adds (accepted and rejected
+/// ones alike, `SLEAN_LOG=fast-kernel-all` logging each), with no disagreement or panic logged,
+/// inductive blocks added with the constants it generates: the output, messages included, is
+/// Lean's.
+#[test]
+fn the_fast_kernel_checks_add_decl() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!("slean-fast-kernel-{}.log", std::process::id()));
+    let _ = std::fs::remove_file(&log);
+    let out = run(
+        &lean,
+        ADD_DECL,
+        &[(
+            "SLEAN_LOG",
+            format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+        )],
+    );
+    let text = std::fs::read_to_string(&log).expect("the log");
+    let _ = std::fs::remove_file(&log);
+    assert!(
+        !text.contains("disagreement") && !text.contains("panic"),
+        "{text}"
+    );
+    for line in [
+        "slean-kernel: fkDouble fast=accept",
+        "slean-kernel: fkDouble_two fast=accept",
+        "slean-kernel: FkTree fast=accept",
+        "slean-kernel: FkTree.size fast=accept",
+        "slean-kernel: fkPair_eta fast=accept",
+        "slean-kernel: FkList fast=accept",
+        "slean-kernel: FkList.len fast=accept",
+        "slean-kernel: fkGoodThm fast=accept",
+        "slean-kernel: fkBadThm fast=reject",
+        "slean-kernel: fkBadDef fast=reject",
+        "slean-kernel: fkUnknown fast=reject",
+    ] {
+        assert!(text.contains(line), "no `{line}` in the log:\n{text}");
+    }
+    let lean_out = expected(ADD_DECL);
+    assert_eq!(kernel_errors(&lean_out).len(), 4, "{lean_out}");
+    // spec 014 FR31: Lean's verdicts at Lean's positions, in the fast kernel's words.
+    assert_eq!(verdicts(&out), verdicts(&lean_out), "{out}");
+}
+
+/// spec 014 FR15: a check decodes the constants it needs when it first needs one, not the ones
+/// their values name. Checking `Nat.gcd 4 6 = Nat.gcd 4 6` by `rfl` loads a few constants, and
+/// the thread's store then holds little more than those slean-kernel builds terms with: decoding
+/// `Nat.gcd`'s value, transitively, reaches well-founded recursion and `Nat.mod`'s.
+#[test]
+fn a_check_loads_only_the_constants_it_needs() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log =
+        std::env::temp_dir().join(format!("slean-fast-kernel-lazy-{}.log", std::process::id()));
+    let _ = std::fs::remove_file(&log);
+    let out = run(
+        &lean,
+        LAZY,
+        &[
+            // Every check on this thread, none stood in for by a speculation (spec 013 FR9).
+            ("SLEAN_TUNE", "par-kernel-workers=0".into()),
+            (
+                "SLEAN_LOG",
+                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+            ),
+        ],
+    );
+    let text = std::fs::read_to_string(&log).expect("the log");
+    let _ = std::fs::remove_file(&log);
+    assert!(out.trim().is_empty(), "{out}");
+    let line = text
+        .lines()
+        .find(|l| l.starts_with("slean-kernel: fkLazy "))
+        .unwrap_or_else(|| panic!("no fkLazy line in the log:\n{text}"));
+    assert!(line.contains("fast=accept"), "{line}");
+    let field = |key: &str| -> usize {
+        line.split(' ')
+            .find_map(|w| w.strip_prefix(key))
+            .and_then(|v| v.parse().ok())
+            .unwrap_or_else(|| panic!("no {key} in {line}"))
+    };
+    let (loaded, held) = (field("loaded="), field("held="));
+    // Besides the few the check needs, the built-ins whose shapes a literal's check reads (spec
+    // 014 FR20: `Nat`, its constructors and operations, `Bool`, `String`, `Char`, `List`: 27
+    // names), loaded once.
+    assert!((1..=12 + 27).contains(&loaded), "{line}");
+    assert!(held <= 40, "{line}");
+}
+
+/// spec 014 FR15: the quotient package: the four constants slean-kernel declares for `init_quot` are
+/// added, and declarations that use them (including the reduction of `Quot.lift` on `Quot.mk`) are
+/// accepted.
+#[test]
+fn the_fast_kernel_declares_the_quotient_package() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log =
+        std::env::temp_dir().join(format!("slean-fast-kernel-quot-{}.log", std::process::id()));
+    let _ = std::fs::remove_file(&log);
+    let out = run(
+        &lean,
+        QUOT,
+        &[(
+            "SLEAN_LOG",
+            format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+        )],
+    );
+    let text = std::fs::read_to_string(&log).expect("the log");
+    let _ = std::fs::remove_file(&log);
+    assert!(
+        !text.contains("disagreement") && !text.contains("panic"),
+        "{text}"
+    );
+    for line in [
+        "slean-kernel: Quot fast=accept",
+        "slean-kernel: fkInd fast=accept",
+        "slean-kernel: fkLift fast=accept",
+    ] {
+        assert!(text.contains(line), "no `{line}` in the log:\n{text}");
+    }
+    assert!(!out.contains("error"), "{out}");
+}
+
+/// spec 014 FR15: the fast kernel's decoding cache holds Lean objects across declarations;
+/// once the imports' regions are freed (`Environment.freeRegions`, which leanchecker runs
+/// between modules) none of them is touched again. `leanchecker Init` on the fast kernel crashed
+/// in the cache's drop (a release read an object in an unmapped region).
+#[test]
+fn the_fast_kernel_forgets_freed_regions() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let checker = lean.with_file_name("leanchecker");
+    if !checker.exists() {
+        eprintln!("skipped: no target/slean-toolchain/bin/leanchecker");
+        return;
+    }
+    for module in ["Init.Prelude", "Init.Core"] {
+        let out = Command::new(&checker)
+            .arg(module)
+            .output()
+            .expect("run leanchecker");
+        assert!(
+            out.status.success(),
+            "leanchecker {module}: {:?}\n{}{}",
+            out.status,
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+}
+
+/// spec 014 FR31: a declaration the fast kernel rejects is reported as its rejection, though Lean's
+/// kernel, counting its heartbeats, would stop with a deterministic timeout first (`fib_big`, Lean's
+/// tests/elab/kernel_maxheartbeats; spec 001 DEC-6: both reject, the oracle compares verdicts); an
+/// inductive block, which the port checks counting heartbeats as Lean's kernel does, is a
+/// deterministic timeout past the limit.
+#[test]
+fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-heartbeats-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        HEARTBEATS,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
+    );
+    let reference = expected(HEARTBEATS);
+    assert_eq!(verdicts(&nbe), verdicts(&reference), "{nbe}");
+    assert!(
+        nbe.contains("heartbeats.lean:14:0: error: (kernel) declaration type mismatch, 'fib_big'"),
+        "{nbe}"
+    );
+    assert!(
+        nbe.contains("heartbeats.lean:27:0: error: (kernel) deterministic timeout"),
+        "{nbe}"
+    );
+    let census = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    for l in census_lines(&census) {
+        assert!(!l.contains("fib_") && !l.contains("census: T "), "{census}");
+    }
+}
+
+/// spec 014 FR15: under `diagnostics`, a declaration is checked by slean-kernel's reference port,
+/// which counts its unfoldings as Lean's kernel counts them (the counts of Lean's tests/elab/ack
+/// and structuralNamedF), and a rejection is reported as Lean's: the reference's output, and none
+/// of these declarations left to it.
+#[test]
+fn diagnostics_count_unfoldings_as_lean_does() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-diagnostics-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        DIAGNOSTICS,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
+    );
+    // The kernel's counters and messages, as Lean prints them (its elaborator's `[reduction]`
+    // counters are slean-meta's).
+    let kernel = |s: &str| -> Vec<String> {
+        s.lines()
+            .filter(|l| !l.contains("[reduction]"))
+            .map(str::to_string)
+            .collect()
+    };
+    assert_eq!(kernel(&nbe), kernel(&expected(DIAGNOSTICS)), "{nbe}");
+    for line in [
+        "[kernel] OfNat.ofNat ↦ 86",
+        "[kernel] Nat.rec ↦ 80",
+        "[kernel] fib._f ↦ 39",
+        "'fib_bad' has type",
+    ] {
+        assert!(nbe.contains(line), "{nbe}");
+    }
+    let census = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    for l in census_lines(&census) {
+        assert!(!l.contains("diagnostics"), "{census}");
+    }
+}
+
+/// spec 014 FR15, FR29: a projection index from 2^32 - 1 on (past what Lean v4.36's kernel takes,
+/// and past any structure's fields) is an invalid projection, as Lean reports it, in the queries
+/// and the declaration; a reduction that makes a new such projection, which slean-kernel gives back
+/// only as the term it was decoded from, is refused (DIFFERENCES.md, terms slean's kernel cannot
+/// hold).
+#[test]
+fn projection_indices_past_32_bits_are_invalid_projections() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-big-projections-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        BIG_PROJECTIONS,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
+    );
+    // The queries' answers as Lean's, the declaration's rejection with Lean's verdict (spec 014 FR31).
+    let (ours_v, lean_out) = (verdicts(&nbe), verdicts(&expected(BIG_PROJECTIONS)));
+    assert_eq!(ours_v.lines().count(), lean_out.lines().count(), "{nbe}");
+    for (ours, theirs) in ours_v.lines().zip(lean_out.lines()) {
+        if theirs.starts_with("whnf beta 42949672") {
+            assert!(
+                ours.contains("slean-kernel cannot answer Kernel.whnf"),
+                "{ours}"
+            );
+        } else {
+            assert_eq!(ours, theirs);
+        }
+    }
+    assert!(nbe.contains("(P.mk 7 9).4294967297"), "{nbe}");
+    let census = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    let left: Vec<&str> = census_lines(&census).collect();
+    assert!(
+        left.iter()
+            .all(|l| l.contains("Kernel.whnf declined: a term not given back")),
+        "{census}"
+    );
+    assert_eq!(left.len(), 3, "{census}");
+}
+
+/// spec 014 FR31: an inductive block's rejection holds Lean's kernel's environment at the
+/// rejection, with the block's types (and its auxiliary types for a nested occurrence) declared,
+/// so the names it prints resolve there: `E2` and `E3` print shortened inside their namespace, as
+/// with the reference (Aeneas' Data/ListN.lean printed the full name).
+#[test]
+fn an_inductive_blocks_rejection_holds_its_declared_types() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-exception-env-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        EXCEPTION_ENV,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
+    );
+    let reference = expected(EXCEPTION_ENV);
+    assert_eq!(nbe, reference);
+    assert!(nbe.contains("Nat.succ (E2 → Nat)"), "{nbe}");
+    assert!(nbe.contains("Nat.succ (E3 → Nat)"), "{nbe}");
+    let census = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    for l in census_lines(&census) {
+        assert!(!l.contains("reject"), "{census}");
+    }
+}
+
+/// spec 014 FR29, FR31: with LEAN_NAT_MAX_SIZE=16, the numerals a `Kernel.whnf` computes are
+/// bounded as Lean's kernel bounds them, refused with its messages, and a numeral past a machine
+/// word is given back: the reference's output, and no query left to it.
+#[test]
+fn numerals_are_bounded_as_lean_bounds_them() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-nat-size-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        NAT_SIZE,
+        &[
+            ("LEAN_NAT_MAX_SIZE", "16".into()),
+            ("SLEAN_LOG", format!("fast-kernel-all={}", log.display())),
+        ],
+    );
+    let reference = expected(NAT_SIZE);
+    assert_eq!(nbe, reference);
+    for line in [
+        "18446744073709551616",
+        "refused a `Nat` numeral because its size exceeds the maximum",
+        "refused to evaluate `Nat.pow` because the result would exceed",
+        "does not fit in a 32-bit unsigned integer",
+    ] {
+        assert!(nbe.contains(line), "{nbe}");
+    }
+    let census = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    for l in census_lines(&census) {
+        assert!(!l.contains("Kernel."), "{census}");
+    }
+}
+
+/// spec 014 FR15, FR31: a declaration nested near Lean's kernel's recursion limit is checked by
+/// slean-kernel's reference port, which counts its recursion depth as Lean's kernel does:
+/// `deepRecursion` past the limit, accepted within it, as the reference does (none left to it).
+#[test]
+fn a_declaration_near_the_recursion_limit_is_the_ports() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-depth-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        DEPTH,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
+    );
+    let reference = expected(DEPTH);
+    assert_eq!(nbe, reference);
+    assert!(nbe.contains("(kernel) deep recursion detected"), "{nbe}");
+    assert!(
+        nbe.contains("'deepEnough' does not depend on any axioms"),
+        "{nbe}"
+    );
+    let census = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    for l in census_lines(&census) {
+        assert!(
+            !l.contains("tooDeep") && !l.contains("deepEnough"),
+            "{census}"
+        );
+    }
+}
+
+/// spec 014 FR31: a declaration that names a constant added with a `sorry` type (after its own
+/// rejection) is rejected with an exception that holds that `sorry`, as Lean's does, so the
+/// elaborator leaves the error out: Lean's output (Lean's tests/elab/issue14484), not the fast
+/// kernel's message for `fromOpq` and `fromOpqThm`, which both kernels reject.
+#[test]
+fn a_rejection_after_an_earlier_errors_sorry_is_left_out() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-sorry-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        SORRY,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
+    );
+    let text = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    assert_eq!(verdicts(&nbe), verdicts(&expected(SORRY)), "{nbe}");
+    for name in ["fromOpq", "fromOpqThm"] {
+        assert!(
+            text.contains(&format!("slean-kernel: {name} fast=reject")),
+            "{name}: {text}"
+        );
+    }
+}
