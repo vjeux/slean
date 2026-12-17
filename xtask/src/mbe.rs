@@ -25,7 +25,7 @@ enum Matcher {
     /// `$name:fragment`.
     Var(String, String),
     /// `$( … ) sep? op`.
-    Rep(Vec<Matcher>, Option<TokenTree>, char),
+    Rep(Vec<Matcher>, Vec<TokenTree>, char),
 }
 
 /// A variable's binding: its tokens (and fragment), or one binding per repetition.
@@ -66,17 +66,32 @@ pub(crate) fn parse_macro_rules(body: TokenStream) -> Result<Macro, String> {
 }
 
 /// The repetition operator and separator after `$( … )` at `toks[i]` (the group), and how many
-/// tokens they take with the group.
-fn repetition(toks: &[TokenTree], i: usize) -> Option<(Option<TokenTree>, char, usize)> {
+/// tokens they take with the group. A separator is one of rustc's tokens: one token, or a run of
+/// joined punctuation (`$( … )::+`'s `::`) up to the operator.
+fn repetition(toks: &[TokenTree], i: usize) -> Option<(Vec<TokenTree>, char, usize)> {
     let op = |t: Option<&TokenTree>| match t {
         Some(TokenTree::Punct(p)) if matches!(p.as_char(), '*' | '+' | '?') => Some(p.as_char()),
         _ => None,
     };
     if let Some(o) = op(toks.get(i + 1)) {
-        return Some((None, o, 2));
+        return Some((Vec::new(), o, 2));
     }
-    let o = op(toks.get(i + 2))?;
-    Some((toks.get(i + 1).cloned(), o, 3))
+    let mut sep = vec![toks.get(i + 1)?.clone()];
+    let mut j = i + 2;
+    let mut joint =
+        matches!(&sep[0], TokenTree::Punct(p) if p.spacing() == proc_macro2::Spacing::Joint);
+    while joint && op(toks.get(j)).is_none() {
+        match toks.get(j) {
+            Some(TokenTree::Punct(p)) => {
+                joint = p.spacing() == proc_macro2::Spacing::Joint;
+                sep.push(toks[j].clone());
+                j += 1;
+            }
+            _ => break,
+        }
+    }
+    let o = op(toks.get(j))?;
+    Some((sep, o, j - i + 1))
 }
 
 fn parse_matcher(ts: TokenStream) -> Result<Vec<Matcher>, String> {
@@ -201,12 +216,19 @@ fn match_seq(
                         break;
                     }
                     let fork = input.fork();
-                    if !iters.is_empty()
-                        && let Some(s) = sep
-                    {
-                        match fork.parse::<TokenTree>() {
-                            Ok(t) if same_token(s, &t) => {}
-                            _ => break,
+                    if !iters.is_empty() && !sep.is_empty() {
+                        let mut ok = true;
+                        for s in sep {
+                            match fork.parse::<TokenTree>() {
+                                Ok(t) if same_token(s, &t) => {}
+                                _ => {
+                                    ok = false;
+                                    break;
+                                }
+                            }
+                        }
+                        if !ok {
+                            break;
                         }
                     }
                     let mut bb = HashMap::new();
@@ -298,10 +320,8 @@ fn transcribe(ts: TokenStream, b: &HashMap<String, Binding>) -> Result<TokenStre
                         for (n, s) in &seqs {
                             bk.insert((*n).clone(), s[k].clone());
                         }
-                        if k > 0
-                            && let Some(s) = &sep
-                        {
-                            out.extend([s.clone()]);
+                        if k > 0 {
+                            out.extend(sep.iter().cloned());
                         }
                         out.extend(transcribe(g.stream(), &bk)?);
                     }
@@ -505,6 +525,26 @@ mod tests {
     fn macro_of(src: &str) -> Macro {
         let item: syn::ItemMacro = syn::parse_str(src).unwrap();
         parse_macro_rules(item.mac.tokens).unwrap()
+    }
+
+    /// spec 016 FR69: a separator is one of rustc's tokens, joined punctuation included: a derived
+    /// item's instantiation macro takes its module as `$($m:ident)::+`.
+    #[test]
+    fn a_path_separator_separates_a_repetition() {
+        let m = macro_of(
+            "macro_rules! inst { ($rt:path, $($m:ident)::+) => { pub fn f() -> $rt { $crate $(::$m)+ ::g::<$rt>() } }; }",
+        );
+        let input: TokenStream = "crate::Rt, lean::message".parse().unwrap();
+        let out = expand(&m, &input).unwrap().to_string().replace(' ', "");
+        assert_eq!(
+            out,
+            "pubfnf()->crate::Rt{crate::lean::message::g::<crate::Rt>()}"
+        );
+        // A one-character separator joined to its operator and what follows (`,*;`).
+        let m = macro_of("macro_rules! l { ($($x:ident),*) => { f($($x),*;); } }");
+        let input: TokenStream = "a, b".parse().unwrap();
+        let out = expand(&m, &input).unwrap().to_string().replace(' ', "");
+        assert_eq!(out, "f(a,b;);");
     }
 
     /// spec 016 FR67: a crate's own macro expands as rustc would: repetitions with separators,
