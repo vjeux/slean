@@ -1245,6 +1245,15 @@ impl ReduceCtx for MetaCtx {
         }
     }
 
+    /// `whnfImp`'s `reduceNat?`, not the kernel's literal reduction (`withNatValue` leaves an
+    /// argument with free variables alone: `hasNotBit`'s `Nat.shiftRight 8 [x].ctorIdx`).
+    fn reduce_nat(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        e: ExprId,
+    ) -> slean_kernel::R<Option<Option<ExprId>>> {
+        slean_meta_arena::offset::reduce_nat(chk, e).map(Some)
+    }
+
     /// Meta's `proj` setting: `whnfCore` of the structure, or `whnfAtMostI` (`whnf` at
     /// `instances` transparency when the current one is `default`, `all` or `implicit`).
     fn proj_struct(

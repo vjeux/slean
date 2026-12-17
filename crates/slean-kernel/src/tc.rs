@@ -2133,7 +2133,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let mut t = e;
         loop {
             let t1 = self.whnf_core(t, false, false)?;
-            if let Some(v) = self.reduce_nat(t1)? {
+            let nat = match C::reduce_nat(self, t1)? {
+                Some(r) => r,
+                None => self.reduce_nat(t1)?,
+            };
+            if let Some(v) = nat {
                 return Ok(v);
             }
             match C::delta(self, t1)? {

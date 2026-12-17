@@ -23,7 +23,7 @@ pub mod discr;
 pub mod funinfo;
 pub mod infer;
 mod level;
-mod offset;
+pub mod offset;
 pub mod synth;
 
 pub use rustc_hash::{FxHashMap, FxHashSet};
@@ -874,21 +874,26 @@ impl MCtx {
     }
 }
 
-/// A checker context with a native metavariable context and Meta's configuration: what the
-/// engine needs from whoever decoded the question.
 /// The reads a type class resolution's cache entry records as its dependencies (src/Lean/Meta/Basic.lean's
 /// `SynthInstanceCacheEntry`), as bits: the options read through `getRecordedOption` and the
 /// unification hints' generation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum RecordedRead {
+    /// `backward.synthInstance.canonInstances`.
     CanonInstances = 1,
+    /// `synthInstance.maxSize`.
     MaxSize = 2,
+    /// `maxSynthPendingDepth`.
     MaxSynthPendingDepth = 4,
+    /// `exponentiation.threshold`.
     ExponentiationThreshold = 8,
+    /// The unification hints' generation (`getRecordedHints`).
     UnificationHints = 16,
 }
 
+/// A checker context with a native metavariable context and Meta's configuration: what the
+/// engine needs from whoever decoded the question.
 pub trait ArenaCtx: ReduceCtx {
     /// The question's metavariable context.
     fn mctx(&self) -> &MCtx;

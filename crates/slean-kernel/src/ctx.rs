@@ -119,6 +119,16 @@ pub trait ReduceCtx: Sized {
         self.zeta_delta()
     }
 
+    /// The `Nat` literal reduction of `whnf` (`reduceNat?`), `None` for the kernel's: Meta's
+    /// leaves an operation alone whose argument has free variables and no metavariables
+    /// (`withNatValue`), where the kernel reduces the argument first.
+    fn reduce_nat(_chk: &mut Checker<'_, Self>, _e: ExprId) -> R<Option<Option<ExprId>>>
+    where
+        Self: Sized,
+    {
+        Ok(None)
+    }
+
     /// Whether a reduction, type or definitional equality fact may be cached now: a context
     /// whose `let` variables' values have metavariables answers `false` once one was unfolded
     /// (what it reduced to depends on their assignments, which change).

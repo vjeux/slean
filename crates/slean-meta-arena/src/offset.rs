@@ -457,7 +457,7 @@ fn gcd(mut a: BigUint, mut b: BigUint) -> BigUint {
 
 /// `reduceNat? e`: a `Nat` operation on literals evaluated (`Nat.succ`, the arithmetic, the
 /// comparisons `beq`/`ble`, the bitwise operations and shifts).
-pub(crate) fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
+pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
     let Some(op) = nat_head(chk, e) else {
         return Ok(None);
     };
