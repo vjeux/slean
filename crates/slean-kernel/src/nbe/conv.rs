@@ -23,6 +23,17 @@ fn arg_order(n: usize, last_first: bool) -> impl Iterator<Item = usize> {
     (0..n).map(move |j| if last_first { n - 1 - j } else { j })
 }
 
+/// The greatest height of a regular definition whose common application's arguments lazy delta
+/// compares on a budget (spec 014 FR38): a shallow wrapper (`Equiv.trans`, height 2) costs little
+/// to unfold; a deeper definition's arguments are compared in full, as Lean does.
+const SHALLOW_HEIGHT: u32 = 4;
+
+/// spec 014 FR38: whether lazy delta compares the arguments of a common application of a regular
+/// definition of hints `h` on a budget (shallow ones) rather than in full.
+fn args_on_budget(h: ReducibilityHints) -> bool {
+    matches!(h, ReducibilityHints::Regular(k) if k <= SHALLOW_HEIGHT)
+}
+
 /// The unfoldings of one side in a row after which the other side takes a step (spec 014 FR36).
 const FAIR_STREAK: i32 = 16;
 
@@ -697,14 +708,22 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                         let regular = matches!(ht, ReducibilityHints::Regular(_));
                         let key = pair(*t_n, *s_n);
                         if regular && !self.deq_fail.contains_key(&key) {
-                            // On a budget, as on entry (`EARLY_PROBE`; spec 014 FR38): a failing
-                            // comparison of the arguments may cost what unfolding both sides
-                            // does not (`Equiv.trans (dG * dG) dG =?= Equiv.trans dG (dG * dG)`
-                            // computed `dG`, a 68,177-element array, to tell `dG` from `dG * dG`,
-                            // for over 5 minutes and 120 GiB, a CFSG certificate).
+                            // On a budget when the head is shallow (`EARLY_PROBE`; spec 014 FR38):
+                            // a failing comparison of the arguments may cost what unfolding both
+                            // sides does not (`Equiv.trans (dG * dG) dG =?= Equiv.trans dG (dG *
+                            // dG)` computed `dG`, a 68,177-element array, to tell `dG` from `dG *
+                            // dG`, for over 5 minutes and 120 GiB, a CFSG certificate). A deep head
+                            // compares them in full, as Lean: unfolding it may cost more
+                            // (`List.utf8Encode` (height 13) of two 10,000-character lists, equal
+                            // in more steps than the budget, took over 21 minutes unfolded).
                             let (t0, s0) = (*t_n, *s_n);
                             if self.levels_equiv(lt, ls)
-                                && self.probe(EARLY_PROBE, |k| k.def_eq_args(t0, s0))? == Some(true)
+                                && if args_on_budget(ht) {
+                                    self.probe(EARLY_PROBE, |k| k.def_eq_args(t0, s0))?
+                                        == Some(true)
+                                } else {
+                                    self.def_eq_args(t0, s0)?
+                                }
                             {
                                 return Ok(Status::Equal);
                             }
@@ -1165,6 +1184,18 @@ mod tests {
         assert_eq!(w.unfold_proj_app(p).expect("no error"), None, "not forced");
         assert_eq!(w.whnf_core_cheap(p).expect("no error"), p);
         w.close(x);
+    }
+
+    /// spec 014 FR38: the arguments of a shallow regular head are compared on a budget, a deep
+    /// one's in full.
+    #[test]
+    fn only_a_shallow_head_s_arguments_are_compared_on_a_budget() {
+        use slean_term::decl::ReducibilityHints::{Abbrev, Opaque, Regular};
+        assert!(super::args_on_budget(Regular(2)), "Equiv.trans");
+        assert!(super::args_on_budget(Regular(super::SHALLOW_HEIGHT)));
+        assert!(!super::args_on_budget(Regular(13)), "List.utf8Encode");
+        assert!(!super::args_on_budget(Abbrev));
+        assert!(!super::args_on_budget(Opaque));
     }
 
     /// spec 014 FR36: after sixteen unfoldings of one side in a row the other side takes a step,
