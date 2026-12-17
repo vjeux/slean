@@ -42,7 +42,7 @@ const ENTRY_SIZE: usize = 16;
 const ADDR_OFFSET: usize = 8;
 
 /// Exports the main DLL keeps free for the symbols its objects declare exported themselves
-/// (`__declspec(dllexport)`: `slean_win_symtab_lookup`).
+/// (`__declspec(dllexport)`: `slean_win_symtab_lookup`, `slean_win_symtab_all`).
 const MAIN_RESERVE: usize = 64;
 
 /// The thin DLLs' entry point: a `DllMain` that accepts every notification.
@@ -57,7 +57,8 @@ pub fn exportable(name: &str) -> bool {
     // Everything the symbol table holds (`build_win_symtab`'s Lean-ABI names, which a Linux
     // library exports dynamically: Lean's compiled functions and data, `lp_` for a package's, the
     // runtime's C ABI, the module initializers, and slean's own C entry points such as the
-    // `slean_aot_resolve` that compiled shims call), but the lookup the main DLL exports itself.
+    // `slean_aot_resolve` that compiled shims call), but the table's own entries (its lookup and
+    // `slean_win_symtab_all`), which the main DLL exports itself.
     !name.is_empty() && !name.starts_with("slean_win_symtab")
 }
 

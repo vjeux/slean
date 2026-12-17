@@ -1766,6 +1766,44 @@ impl Linker {
     }
 }
 
+/// spec 035 FR11: the source of `win_symtab.c` for the sorted symbol names `syms`: the table
+/// `slean_win_syms` of each name and its address, the lookup by name
+/// (`slean_win_symtab_lookup`, which `dlsym_addr` calls) and, for an import image's save, the whole
+/// table and its length (`slean_win_symtab_all`, spec 011 FR33: the closure code an image names),
+/// both exported by their own object (`__declspec(dllexport)`).
+fn win_symtab_source(syms: &BTreeSet<String>) -> String {
+    let mut src = String::with_capacity(syms.len() * 64 + 1024);
+    src.push_str("#include <stddef.h>\n#include <string.h>\n");
+    for s in syms {
+        src.push_str(&format!("extern char {s}[];\n"));
+    }
+    src.push_str("typedef struct { const char *name; void *addr; } slean_sym_t;\n");
+    // spec 035 FR10: global, so that libleanshared.dll exports it to its thin DLLs, whose stubs
+    // jump through it (`crate::win_dll`); its names in order beside it, for the wrapper.
+    src.push_str("const slean_sym_t slean_win_syms[] = {\n");
+    for s in syms {
+        src.push_str(&format!("  {{\"{s}\", (void *)&{s}}},\n"));
+    }
+    src.push_str("};\n");
+    src.push_str(
+        "__declspec(dllexport) void *slean_win_symtab_lookup(const char *name) {\n\
+         size_t lo = 0, hi = sizeof(slean_win_syms) / sizeof(slean_win_syms[0]);\n\
+         while (lo < hi) {\n\
+           size_t mid = lo + (hi - lo) / 2;\n\
+           int c = strcmp(slean_win_syms[mid].name, name);\n\
+           if (c == 0) return slean_win_syms[mid].addr;\n\
+           if (c < 0) lo = mid + 1; else hi = mid;\n\
+         }\n\
+         return NULL;\n\
+         }\n\
+         __declspec(dllexport) const slean_sym_t *slean_win_symtab_all(size_t *n) {\n\
+         *n = sizeof(slean_win_syms) / sizeof(slean_win_syms[0]);\n\
+         return slean_win_syms;\n\
+         }\n",
+    );
+    src
+}
+
 /// spec 035 FR11: generates `win_symtab.c` -> `win_symtab.o` containing a sorted table of every
 /// Lean/C ABI symbol linked into `slean.exe` (excluding `hidden` all-Rust forwarders), exported via
 /// one PE function `__declspec(dllexport) void *slean_win_symtab_lookup(const char *name)`.
@@ -1802,32 +1840,7 @@ fn build_win_symtab(
     }
     let c_path = out.join("win_symtab.c");
     let o_path = out.join("win_symtab.o");
-    let mut src = String::with_capacity(syms.len() * 64 + 1024);
-    src.push_str("#include <stddef.h>\n#include <string.h>\n");
-    for s in &syms {
-        src.push_str(&format!("extern char {s}[];\n"));
-    }
-    src.push_str("typedef struct { const char *name; void *addr; } slean_sym_t;\n");
-    // spec 035 FR10: global, so that libleanshared.dll exports it to its thin DLLs, whose stubs
-    // jump through it (`crate::win_dll`); its names in order beside it, for the wrapper.
-    src.push_str("const slean_sym_t slean_win_syms[] = {\n");
-    for s in &syms {
-        src.push_str(&format!("  {{\"{s}\", (void *)&{s}}},\n"));
-    }
-    src.push_str("};\n");
-    src.push_str(
-        "__declspec(dllexport) void *slean_win_symtab_lookup(const char *name) {\n\
-         size_t lo = 0, hi = sizeof(slean_win_syms) / sizeof(slean_win_syms[0]);\n\
-         while (lo < hi) {\n\
-           size_t mid = lo + (hi - lo) / 2;\n\
-           int c = strcmp(slean_win_syms[mid].name, name);\n\
-           if (c == 0) return slean_win_syms[mid].addr;\n\
-           if (c < 0) lo = mid + 1; else hi = mid;\n\
-         }\n\
-         return NULL;\n\
-         }\n",
-    );
-    write_if_changed(&c_path, &src)?;
+    write_if_changed(&c_path, &win_symtab_source(&syms))?;
     let names: String = syms.iter().map(|s| format!("{s}\n")).collect();
     write_if_changed(&out.join("win_symtab.txt"), &names)?;
     let stale = match (mtime(&o_path), mtime(&c_path)) {
@@ -1865,6 +1878,28 @@ fn cc_lib_dir(cc: &str, file: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 011 FR33: the Windows symbol table exports its lookup and, for an import image's save
+    /// (which names closure code by address), the whole table with its length; the table holds each
+    /// name with its address, in order.
+    #[test]
+    fn the_windows_symbol_table_is_exported_whole() {
+        let syms: std::collections::BTreeSet<String> =
+            ["l_List_map", "lean_alloc_small"].map(String::from).into();
+        let src = super::win_symtab_source(&syms);
+        assert!(src.contains(
+            "const slean_sym_t slean_win_syms[] = {\n  {\"l_List_map\", (void *)&l_List_map},\n  \
+             {\"lean_alloc_small\", (void *)&lean_alloc_small},\n};\n"
+        ));
+        assert!(
+            src.contains("__declspec(dllexport) void *slean_win_symtab_lookup(const char *name)")
+        );
+        let all = &src[src
+            .find("__declspec(dllexport) const slean_sym_t *slean_win_symtab_all(size_t *n) {")
+            .expect("the whole table")..];
+        assert!(all.contains("*n = sizeof(slean_win_syms) / sizeof(slean_win_syms[0]);"));
+        assert!(all.contains("return slean_win_syms;"));
+    }
+
     /// spec 002 FR30 (DEC-15): no build path links Lean's compiled `.ir`: `cargo xtask slean` refuses the
     /// cold tail's switches and options, which are gone with it.
     #[test]
