@@ -20,6 +20,17 @@ use crate::expr::*;
 use crate::level::LevelOps;
 use crate::names::Names;
 
+/// What a checker's session computed that a later session on the same overlay and environment
+/// may keep ([`Checker::take_session`], [`Checker::put_session`]): its caches, and the free
+/// variables it made, whose numbers stay taken so that the cached terms keep their meaning.
+#[derive(Default)]
+pub struct Session {
+    caches: Caches,
+    lctx: Vec<LocalDecl>,
+    fvar_exprs: Vec<(ExprId, bool)>,
+    fvar_cache: FxHashMap<(u32, u32), u32>,
+}
+
 /// A set of the checker's caches of reduction facts ([`Checker::swap_caches`]).
 #[derive(Default)]
 pub struct Caches {
@@ -663,6 +674,30 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         set(&mut self.failure, keep);
         vec(&mut self.lctx, keep);
         vec(&mut self.fvar_exprs, keep);
+    }
+
+    /// The session's caches and free variables, for a later session ([`Checker::put_session`]):
+    /// no binder may be open.
+    pub fn take_session(&mut self) -> Session {
+        debug_assert!(self.open.is_empty());
+        let mut caches = Caches::default();
+        self.swap_caches(&mut caches);
+        Session {
+            caches,
+            lctx: std::mem::take(&mut self.lctx),
+            fvar_exprs: std::mem::take(&mut self.fvar_exprs),
+            fvar_cache: std::mem::take(&mut self.fvar_cache),
+        }
+    }
+
+    /// Continues `s` ([`Checker::take_session`]) on a checker that has made no free variable
+    /// yet.
+    pub fn put_session(&mut self, mut s: Session) {
+        debug_assert!(self.lctx.is_empty() && self.open.is_empty());
+        self.swap_caches(&mut s.caches);
+        self.lctx = s.lctx;
+        self.fvar_exprs = s.fvar_exprs;
+        self.fvar_cache = s.fvar_cache;
     }
 
     /// Exchanges the checker's caches of reduction facts with `c`'s: a context whose rules

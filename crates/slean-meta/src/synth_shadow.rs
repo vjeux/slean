@@ -553,8 +553,13 @@ pub(crate) fn shadow(
         .unwrap_or_else(|| Persist {
             arena: Default::default(),
             dec: Dec::new(lctx.clone()),
+            session: None,
         });
-    let Persist { arena, dec: pdec } = &mut persist;
+    let Persist {
+        arena,
+        dec: pdec,
+        session,
+    } = &mut persist;
     let mut exit_t0: Option<std::time::Instant> = None;
     let mut too_big = false;
     let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
@@ -568,6 +573,8 @@ pub(crate) fn shadow(
             let t = std::time::Instant::now();
             if !kept {
                 *pdec = Dec::new(lctx.clone());
+                // The isDefEq shadow's session was on the emptied overlay.
+                *session = None;
             }
             let dec = &mut *pdec;
             let mut moved = false;

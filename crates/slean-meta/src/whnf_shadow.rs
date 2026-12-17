@@ -130,6 +130,8 @@ struct Stats {
     /// generator ended where Meta's did.
     names_checked: u64,
     names_exact: u64,
+    /// Questions continuing the previous one's session ([`GlueSession`]).
+    sessions_kept: u64,
     /// Nanoseconds entering the arena (until a question starts) and leaving it.
     enter_ns: u64,
     exit_ns: u64,
@@ -156,6 +158,7 @@ impl Stats {
             kept: 0,
             names_checked: 0,
             names_exact: 0,
+            sessions_kept: 0,
             enter_ns: 0,
             exit_ns: 0,
             last: None,
@@ -192,10 +195,11 @@ fn report(s: &Stats) {
         eprintln!("{}-shadow declines: {:?}", s.class, why);
     }
     eprintln!(
-        "{}-shadow arena: kept for {} of {} questions (entering {:.1} ms, leaving {:.1} ms); names exact on {} of {} agreeing",
+        "{}-shadow arena: kept for {} of {} questions, session for {} (entering {:.1} ms, leaving {:.1} ms); names exact on {} of {} agreeing",
         s.class,
         s.kept,
         s.agree + s.differ + s.declined + s.skipped,
+        s.sessions_kept,
         s.enter_ns as f64 / 1e6,
         s.exit_ns as f64 / 1e6,
         s.names_exact,
@@ -251,6 +255,8 @@ struct MetaCtx {
     /// The checker's constant names as Lean's, and the answers, by name.
     names: RefCell<FxHashMap<NameId, Name>>,
     unfold: RefCell<FxHashMap<NameId, bool>>,
+    /// Whether the question continues the previous one's session ([`GlueSession`]).
+    session_kept: bool,
     /// The caches of the other reduction settings the engine switched away from, by
     /// [`slean_meta_arena::Config::reduction_key`] (the checker's reduction facts and
     /// `unfold`), swapped back in when it returns to one.
@@ -338,23 +344,13 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
                 slean_meta_arena::ProjMode::YesWithDeltaI => ProjMode::AtMostInstances,
             };
         };
-        // The caches of `old`'s reduction settings are parked, `cfg`'s taken out (empty the
-        // first time), and back; settings that reduce alike share theirs.
-        let switch = |chk: &mut slean_kernel::Checker<'_, MetaCtx>, from: u32, to: u32| {
-            if from == to {
-                return;
-            }
-            let (mut caches, unfold) = chk.ctx.cache_sets.remove(&to).unwrap_or_default();
-            chk.swap_caches(&mut caches);
-            let parked = std::mem::replace(&mut *chk.ctx.unfold.borrow_mut(), unfold);
-            chk.ctx.cache_sets.insert(from, (caches, parked));
-        };
-        let (ko, kc) = (old.reduction_key(), cfg.reduction_key());
+        let ko = cache_key(&chk.ctx);
         set(&mut chk.ctx, cfg);
-        switch(chk, ko, kc);
+        let kc = cache_key(&chk.ctx);
+        switch_caches(chk, ko, kc);
         let r = f(chk);
         set(&mut chk.ctx, old);
-        switch(chk, kc, ko);
+        switch_caches(chk, kc, ko);
         r
     }
 
@@ -734,15 +730,15 @@ impl MetaCtx {
         if saved == (t, at_matcher) {
             return f(chk);
         }
+        let ko = cache_key(&chk.ctx);
         chk.ctx.transparency = t;
         chk.ctx.at_matcher = at_matcher;
-        chk.ctx.unfold.borrow_mut().clear();
-        chk.clear_caches();
+        let kc = cache_key(&chk.ctx);
+        switch_caches(chk, ko, kc);
         let r = f(chk);
         chk.ctx.transparency = saved.0;
         chk.ctx.at_matcher = saved.1;
-        chk.ctx.unfold.borrow_mut().clear();
-        chk.clear_caches();
+        switch_caches(chk, kc, ko);
         r
     }
 
@@ -1877,6 +1873,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         ),
         names: RefCell::new(FxHashMap::default()),
         unfold: RefCell::new(FxHashMap::default()),
+        session_kept: false,
         cache_sets: FxHashMap::default(),
         synth: None,
         lean_caches: None,
@@ -1937,10 +1934,16 @@ fn shadow_at(
         .unwrap_or_else(|| Persist {
             arena: Default::default(),
             dec: Dec::new(lctx.clone()),
+            session: None,
         });
-    let Persist { arena, dec } = &mut persist;
+    let Persist {
+        arena,
+        dec,
+        session,
+    } = &mut persist;
     let mut too_big = false;
     let mut was_kept = false;
+    let mut session_kept = false;
     // The arena's own costs: entering it (until the question starts) and leaving it.
     let t_enter = std::time::Instant::now();
     let mut enter_ns = 0;
@@ -1955,10 +1958,12 @@ fn shadow_at(
             was_kept = kept;
             if !kept {
                 *dec = Dec::new(lctx.clone());
+                *session = None;
             }
             let out = shadow_question(
-                chk, dec, class, input, want, &lctx, &mctx, &after, ngen, samples,
+                chk, dec, session, class, input, want, &lctx, &mctx, &after, ngen, samples,
             );
+            session_kept = chk.ctx.session_kept;
             too_big =
                 chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
             t_exit = Some(std::time::Instant::now());
@@ -1974,7 +1979,66 @@ fn shadow_at(
         let s = &mut all[class as usize];
         s.enter_ns += enter_ns;
         s.exit_ns += exit_ns;
+        s.sessions_kept += session_kept as u64;
     });
+}
+
+/// The key of the checker's caches in the context's reduction settings: what its reductions
+/// depend on ([`slean_meta_arena::Config::reduction_key`], and whether a matcher is being
+/// reduced).
+fn cache_key(ctx: &MetaCtx) -> u32 {
+    use slean_meta_arena::ArenaCtx as _;
+    ctx.config().reduction_key() | (ctx.at_matcher as u32) << 20
+}
+
+/// The checker's caches for the settings keyed `from` parked, those for `to` taken out (empty
+/// the first time): settings that reduce alike share theirs.
+fn switch_caches(chk: &mut slean_kernel::Checker<'_, MetaCtx>, from: u32, to: u32) {
+    if from == to {
+        return;
+    }
+    let (mut caches, unfold) = chk.ctx.cache_sets.remove(&to).unwrap_or_default();
+    chk.swap_caches(&mut caches);
+    let parked = std::mem::replace(&mut *chk.ctx.unfold.borrow_mut(), unfold);
+    chk.ctx.cache_sets.insert(from, (caches, parked));
+}
+
+/// What the checker and the context computed in one question that the next one may keep while
+/// the arena and Meta's environment stay the same and no free variable's declaration changed:
+/// the caches of every reduction setting, the checker's free variables (their numbers stay
+/// taken), the names of the checker's constants.
+struct GlueSession {
+    kernel: slean_kernel::Session,
+    key: u32,
+    cache_sets: FxHashMap<u32, (slean_kernel::Caches, FxHashMap<NameId, bool>)>,
+    unfold: FxHashMap<NameId, bool>,
+    names: FxHashMap<NameId, Name>,
+    env: usize,
+}
+
+impl GlueSession {
+    /// The question's session, taken from the checker and the context.
+    fn take(chk: &mut slean_kernel::Checker<'_, MetaCtx>) -> GlueSession {
+        GlueSession {
+            kernel: chk.take_session(),
+            key: cache_key(&chk.ctx),
+            cache_sets: std::mem::take(&mut chk.ctx.cache_sets),
+            unfold: std::mem::take(&mut *chk.ctx.unfold.borrow_mut()),
+            names: std::mem::take(&mut *chk.ctx.names.borrow_mut()),
+            env: chk.ctx.env.as_obj().addr(),
+        }
+    }
+
+    /// Continues the session on the question's checker (its caches for the question's settings
+    /// in place).
+    fn put(self, chk: &mut slean_kernel::Checker<'_, MetaCtx>) {
+        chk.put_session(self.kernel);
+        chk.ctx.cache_sets = self.cache_sets;
+        *chk.ctx.unfold.borrow_mut() = self.unfold;
+        *chk.ctx.names.borrow_mut() = self.names;
+        let k = cache_key(&chk.ctx);
+        switch_caches(chk, self.key, k);
+    }
 }
 
 /// The overlay's size past which the arena starts over (its terms are never freed otherwise).
@@ -1987,6 +2051,7 @@ const ARENA_ROOTS_MAX: usize = 1 << 20;
 struct Persist {
     arena: slean_kernel_lean::nbe_bridge::MetaArena,
     dec: Dec,
+    session: Option<GlueSession>,
 }
 
 thread_local! {
@@ -1999,6 +2064,7 @@ thread_local! {
 fn shadow_question(
     chk: &mut slean_kernel::Checker<'_, MetaCtx>,
     dec: &mut Dec,
+    session: &mut Option<GlueSession>,
     class: Class,
     input: &Expr,
     want: Want<'_>,
@@ -2009,11 +2075,12 @@ fn shadow_question(
     samples: bool,
 ) -> Outcome {
     let out = shadow_question_on(
-        chk, dec, class, input, want, lctx, mctx, after, ngen, samples,
+        chk, dec, session, class, input, want, lctx, mctx, after, ngen, samples,
     );
     if !chk.ctx.fvar_objs.is_empty() {
         give_back_fvars(chk, dec);
     }
+    *session = Some(GlueSession::take(chk));
     out
 }
 
@@ -2021,6 +2088,7 @@ fn shadow_question(
 fn shadow_question_on(
     chk: &mut slean_kernel::Checker<'_, MetaCtx>,
     dec: &mut Dec,
+    session: &mut Option<GlueSession>,
     class: Class,
     input: &Expr,
     want: Want<'_>,
@@ -2079,6 +2147,15 @@ fn shadow_question_on(
     // The free variables' declarations and objects, lent to the context for the question
     // (as many entries as numbers: the matcher's own variables come after them).
     lend_fvars(chk, dec);
+    // The previous question's session continues while Meta's environment is the same and no
+    // free variable's declaration changed (its cached facts would be stale).
+    if let Some(prev) = session.take()
+        && prev.env == chk.ctx.env.as_obj().addr()
+        && !dec.decls_changed
+    {
+        prev.put(chk);
+        chk.ctx.session_kept = true;
+    }
     let ldecls = std::mem::take(&mut dec.lmvars)
         .into_iter()
         .map(|i| slean_meta_arena::LMVarDecl {
@@ -2649,6 +2726,9 @@ struct Dec {
     lmvars: Vec<LMVarInfo>,
     eassigned: FxHashMap<ExprId, ExprId>,
     lassigned: FxHashMap<LevelId, LevelId>,
+    /// Whether a free variable's declaration was decoded again for the question (another object
+    /// than before).
+    decls_changed: bool,
     /// The terms and levels [`Dec::collect`] visited for the question.
     seen: FxHashSet<ExprId>,
     seen_levels: FxHashSet<LevelId>,
@@ -2696,6 +2776,7 @@ impl Dec {
             lmvars: Vec::new(),
             eassigned: FxHashMap::default(),
             lassigned: FxHashMap::default(),
+            decls_changed: false,
             seen: FxHashSet::default(),
             seen_levels: FxHashSet::default(),
         }
@@ -2715,6 +2796,7 @@ impl Dec {
         self.lassigned.clear();
         self.seen.clear();
         self.seen_levels.clear();
+        self.decls_changed = false;
     }
 
     /// Registers for the question what the decoded terms `roots` mention, reading the question's
@@ -3135,10 +3217,11 @@ impl Dec {
         let Some(d) = self.lctx.fvar_id_to_decl().find(id).cloned() else {
             return self.fvar_decls[k];
         };
-        if let (Some(old), Some(o)) = (self.fvar_decls[k], &self.fvar_decl_objs[k])
-            && o.ptr_eq(d.as_obj())
-        {
-            return Some(old);
+        if let (Some(old), Some(o)) = (self.fvar_decls[k], &self.fvar_decl_objs[k]) {
+            if o.ptr_eq(d.as_obj()) {
+                return Some(old);
+            }
+            self.decls_changed = true;
         }
         // Kept: its user name is recorded by address.
         self.roots.push(d.as_obj().clone());
