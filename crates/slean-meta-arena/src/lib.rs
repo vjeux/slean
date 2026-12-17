@@ -618,13 +618,14 @@ pub fn beta_rev<C: ReduceCtx>(
     chk.st.mk_apps(v, &args[i..])
 }
 
-/// `instantiateLevelMVars` with the context's universe assignments.
+/// `instantiateLevelMVars` with the context's universe assignments (C++
+/// `lean_instantiate_level_mvars`, as `instantiateMVars` instantiates universes).
 pub fn inst_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId {
     if chk.ctx.mctx().lvalue.is_empty() || !chk.st.level(l).has_mvar() {
         return l;
     }
-    // `updateSucc!`, `updateMax!` and `updateIMax!`: rebuilt only when a child changed, a
-    // `max` or `imax` then through `mkLevelMax'`/`mkLevelIMax'` (their simplifications).
+    // C++ `update_succ`/`update_max` (`lean_instantiate_level_mvars`): rebuilt only when a
+    // child changed, a `max` or `imax` then through the kernel's `mk_max`/`mk_imax`.
     match chk.st.level_view(l) {
         LevelView::MVar(_) => match chk.ctx.mctx().level_value(l) {
             Some(v) => inst_level(chk, v),
@@ -639,7 +640,7 @@ pub fn inst_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId 
             if (a2, b2) == (a, b) {
                 l
             } else {
-                level::mk_level_max_prime(chk, a2, b2)
+                level::mk_max_kernel(chk, a2, b2)
             }
         }
         LevelView::IMax(a, b) => {
@@ -647,7 +648,7 @@ pub fn inst_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId 
             if (a2, b2) == (a, b) {
                 l
             } else {
-                level::mk_level_imax_prime(chk, a2, b2)
+                level::mk_imax_kernel(chk, a2, b2)
             }
         }
         _ => l,
@@ -655,8 +656,8 @@ pub fn inst_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId 
 }
 
 /// `instantiateMVars` with the context's assignments: an assigned head is beta-reduced with
-/// its arguments (`betaRev` with zeta), as Meta's is, and universes are instantiated by
-/// [`inst_level`].
+/// its arguments (C++ `apply_beta` with zeta, metadata not preserved), as Meta's is, and
+/// universes are instantiated by [`inst_level`].
 pub fn inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     if chk.ctx.mctx().nothing_assigned() {
         return e;

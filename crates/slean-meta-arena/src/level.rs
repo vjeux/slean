@@ -117,6 +117,68 @@ fn is_never_zero<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
     }
 }
 
+/// C++ `mk_max` (the kernel's `max` with its simplifications): what `instantiateMVars` and
+/// `instantiateLevelMVars` (`lean_instantiate_*_mvars`) rebuild a changed `max` with.
+pub(crate) fn mk_max_kernel<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    l1: LevelId,
+    l2: LevelId,
+) -> LevelId {
+    if is_explicit(chk, l1) && is_explicit(chk, l2) {
+        return if offset(chk, l1) >= offset(chk, l2) {
+            l1
+        } else {
+            l2
+        };
+    }
+    if l1 == l2 {
+        return l1;
+    }
+    if is_zero(chk, l1) {
+        return l2;
+    }
+    if is_zero(chk, l2) {
+        return l1;
+    }
+    if let LevelView::Max(a, b) = chk.st.level_view(l2)
+        && (a == l1 || b == l1)
+    {
+        return l2;
+    }
+    if let LevelView::Max(a, b) = chk.st.level_view(l1)
+        && (a == l2 || b == l2)
+    {
+        return l1;
+    }
+    if level_offset(chk, l1) == level_offset(chk, l2) {
+        return if offset(chk, l1) > offset(chk, l2) {
+            l1
+        } else {
+            l2
+        };
+    }
+    chk.st.mk_max(l1, l2)
+}
+
+/// C++ `mk_imax` (the kernel's `imax` with its simplifications), for `instantiateMVars`.
+pub(crate) fn mk_imax_kernel<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    l1: LevelId,
+    l2: LevelId,
+) -> LevelId {
+    if is_never_zero(chk, l2) {
+        return mk_max_kernel(chk, l1, l2);
+    }
+    let one = chk.st.mk_succ(LevelId::ZERO);
+    if is_zero(chk, l2) || is_zero(chk, l1) || l1 == one {
+        return l2;
+    }
+    if l1 == l2 {
+        return l1;
+    }
+    chk.st.mk_imax(l1, l2)
+}
+
 /// `mkLevelIMax' u v` (cheap simplifications, else `imax u v`).
 pub(crate) fn mk_level_imax_prime<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
