@@ -642,7 +642,7 @@ fn is_expr_def_eq_expensive<C: ArenaCtx>(
     if t2 != t || s2 != s {
         return is_expr_def_eq_aux(chk, t2, s2);
     }
-    // `isDefEqNat` needs terms without free variables or metavariables: not these.
+    when_undef!(crate::offset::is_def_eq_nat(chk, t, s)?);
     when_undef!(is_def_eq_offset(chk, t, s)?);
     when_undef!(is_def_eq_delta(chk, t, s)?);
     if is_def_eq_eta_struct(chk, t, s)? || is_def_eq_eta_struct(chk, s, t)? {

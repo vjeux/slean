@@ -343,3 +343,171 @@ pub(crate) fn is_def_eq_offset<C: ArenaCtx>(
         },
     }
 }
+
+/// `withNatValue a k`'s value: `a` instantiated, without free variables or metavariables, its
+/// `whnf` `Nat.zero` or a literal.
+fn with_nat_value<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId) -> R<Option<BigUint>> {
+    if !chk.st.expr(a).has_expr_mvar() && chk.st.expr(a).has_fvar() {
+        return Ok(None);
+    }
+    let a = inst(chk, a);
+    if chk.st.expr(a).has_expr_mvar() || chk.st.expr(a).has_fvar() {
+        return Ok(None);
+    }
+    let a = chk.whnf(a)?;
+    Ok(match chk.st.expr_view(a) {
+        ExprView::Const(c, _) if c == name(chk, "Nat.zero") => Some(BigUint::from(0u32)),
+        ExprView::NatSmall(n) => Some(BigUint::from(n)),
+        ExprView::NatBig(n) => Some(chk.st.nat(n).clone()),
+        _ => None,
+    })
+}
+
+/// `Nat.gcd`
+fn gcd(mut a: BigUint, mut b: BigUint) -> BigUint {
+    let zero = BigUint::from(0u32);
+    while b != zero {
+        let r = &a % &b;
+        a = b;
+        b = r;
+    }
+    a
+}
+
+/// `reduceNat? e`: a `Nat` operation on literals evaluated (`Nat.succ`, the arithmetic, the
+/// comparisons `beq`/`ble`, the bitwise operations and shifts).
+pub(crate) fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
+    let mut args = Vec::new();
+    let f = chk.st.app_spine(e, &mut args);
+    let ExprView::Const(c, _) = chk.st.expr_view(f) else {
+        return Ok(None);
+    };
+    let op = chk.st.name_to_string(c);
+    if args.len() == 1 {
+        if op != "Nat.succ" {
+            return Ok(None);
+        }
+        let Some(a) = with_nat_value(chk, args[0])? else {
+            return Ok(None);
+        };
+        let r = a + BigUint::from(1u32);
+        return Ok(Some(chk.st.mk_nat_lit(&r)));
+    }
+    if args.len() != 2 {
+        return Ok(None);
+    }
+    let known = [
+        "Nat.add",
+        "Nat.sub",
+        "Nat.mul",
+        "Nat.div",
+        "Nat.mod",
+        "Nat.pow",
+        "Nat.gcd",
+        "Nat.beq",
+        "Nat.ble",
+        "Nat.land",
+        "Nat.lor",
+        "Nat.xor",
+        "Nat.shiftLeft",
+        "Nat.shiftRight",
+    ];
+    if !known.contains(&op.as_str()) {
+        return Ok(None);
+    }
+    let Some(a) = with_nat_value(chk, args[0])? else {
+        return Ok(None);
+    };
+    let Some(b) = with_nat_value(chk, args[1])? else {
+        return Ok(None);
+    };
+    let zero = BigUint::from(0u32);
+    let bool_lit = |chk: &mut Checker<'_, C>, v: bool| {
+        let n = name(chk, if v { "Bool.true" } else { "Bool.false" });
+        let ls = chk.st.intern_levels(&[]);
+        chk.st.mk_const(n, ls)
+    };
+    let small = |b: &BigUint| -> Option<usize> {
+        u64::try_from(b).ok().and_then(|v| usize::try_from(v).ok())
+    };
+    let r = match op.as_str() {
+        "Nat.add" => a + b,
+        "Nat.sub" => {
+            if a >= b {
+                a - b
+            } else {
+                zero
+            }
+        }
+        "Nat.mul" => a * b,
+        "Nat.div" => {
+            if b == zero {
+                zero
+            } else {
+                a / b
+            }
+        }
+        "Nat.mod" => {
+            if b == zero {
+                a
+            } else {
+                a % b
+            }
+        }
+        "Nat.pow" => {
+            // `checkExponent`: above the default `exponentiation.threshold` Meta reports it.
+            let Some(k) = small(&b).filter(|&k| k <= 256) else {
+                return decline("reduceNat?: an exponent above the threshold");
+            };
+            num_traits_pow(&a, k)
+        }
+        "Nat.gcd" => gcd(a, b),
+        "Nat.beq" => return Ok(Some(bool_lit(chk, a == b))),
+        "Nat.ble" => return Ok(Some(bool_lit(chk, a <= b))),
+        "Nat.land" => a & b,
+        "Nat.lor" => a | b,
+        "Nat.xor" => a ^ b,
+        "Nat.shiftLeft" => {
+            let Some(k) = small(&b).filter(|&k| k <= 1 << 24) else {
+                return decline("reduceNat?: a huge shift");
+            };
+            a << k
+        }
+        "Nat.shiftRight" => match small(&b) {
+            Some(k) => a >> k,
+            None => zero,
+        },
+        _ => return Ok(None),
+    };
+    Ok(Some(chk.st.mk_nat_lit(&r)))
+}
+
+/// `a ^ k`
+fn num_traits_pow(a: &BigUint, k: usize) -> BigUint {
+    let mut r = BigUint::from(1u32);
+    for _ in 0..k {
+        r *= a;
+    }
+    r
+}
+
+/// `isDefEqNat s t`: closed `Nat` operations on literals evaluated.
+pub(crate) fn is_def_eq_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, s: ExprId, t: ExprId) -> R<LB> {
+    let closed = |chk: &Checker<'_, C>, e: ExprId| {
+        let n = chk.st.expr(e);
+        !n.has_fvar() && !n.has_mvar()
+    };
+    if !closed(chk, s) || !closed(chk, t) {
+        return Ok(LB::Undef);
+    }
+    let s2 = reduce_nat(chk, s)?;
+    let t2 = reduce_nat(chk, t)?;
+    match (s2, t2) {
+        (None, None) => Ok(LB::Undef),
+        (s2, t2) => Ok(LB::of(is_expr_def_eq_aux(
+            chk,
+            s2.unwrap_or(s),
+            t2.unwrap_or(t),
+        )?)),
+    }
+}
