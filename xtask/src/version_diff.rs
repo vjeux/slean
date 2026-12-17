@@ -304,7 +304,6 @@ fn hand_ported_entries(root: &Path) -> BTreeMap<String, Vec<(String, String)>> {
             if lean.is_empty()
                 || rust.is_empty()
                 || rust == "module"
-                || rust.starts_with("derived::")
                 || rust.contains("lean_consts::")
                 || rust.starts_with("gen::")
             {

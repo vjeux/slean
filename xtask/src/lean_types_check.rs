@@ -33,35 +33,6 @@ pub fn migrated_file(module: &str) -> Option<PathBuf> {
     p.exists().then_some(p)
 }
 
-/// spec 016 FR69: the derived declarations of the migrated modules' `#[derive(Lean..)]`
-/// (lean-export-abi's `derived`), each with its module's path in lean-types (`lean::message`),
-/// whether it is a function the derive defines (else an instance object, the closure over its
-/// method) and its item's Lean type (whose `__lean_derived_<..>!` instantiates both).
-pub fn derived_exports_of_migrated<'a>(
-    modules: impl IntoIterator<Item = &'a String>,
-) -> Result<std::collections::HashMap<String, (String, bool, String)>, String> {
-    let mut out = std::collections::HashMap::new();
-    for m in modules {
-        let Some(file) = migrated_file(m) else {
-            continue;
-        };
-        let text =
-            std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        let parsed = syn::parse_file(&text).map_err(|e| format!("{}: {e}", file.display()))?;
-        let rel = lean_abi_gen::types::module_path(m);
-        for item in &parsed.items {
-            let exports = lean_export_abi::derived::exports(item)
-                .map_err(|e| format!("{}: {e}", file.display()))?;
-            let ty = lean_export_abi::derived::item_lean_name(item).unwrap_or_default();
-            for e in exports {
-                let f = matches!(e.kind, lean_export_abi::derived::DerivedKind::Fn { .. });
-                out.insert(e.lean, (rel.clone(), f, ty.clone()));
-            }
-        }
-    }
-    Ok(out)
-}
-
 /// A field's place in a generated view.
 #[derive(Clone, Debug, PartialEq)]
 enum Place {

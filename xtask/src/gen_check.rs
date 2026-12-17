@@ -89,13 +89,7 @@ pub fn generators(root: &Path) -> Vec<Generator> {
                 "crates/lean-abi-gen/types-used.txt",
                 "crates/lean-abi-gen/with-used.txt",
             ]),
-            // The derived instances' exports too (spec 002 FR17).
-            outputs: strs(&[
-                "crates/lean-types/src/",
-                "crates/lean-glue/src/",
-                // Every crate's: a derived instance goes to its module's crate.
-                "/src/gen/derived/",
-            ]),
+            outputs: strs(&["crates/lean-types/src/", "crates/lean-glue/src/"]),
         },
         Generator {
             name: "port exports".into(),
@@ -388,7 +382,7 @@ fn overlap(g: &Generator, ours: &[&str], theirs: &[&str]) -> bool {
             .filter(|q| q.starts_with('/'))
             .find_map(|q| {
                 let suffix = &q[1..];
-                // A directory pattern (`/src/gen/derived/`): the crate of any file under it.
+                // A directory pattern (`/src/gen/`): the crate of any file under it.
                 if suffix.ends_with('/') {
                     return p.find(&format!("/{suffix}")).map(|i| p[..i].to_string());
                 }

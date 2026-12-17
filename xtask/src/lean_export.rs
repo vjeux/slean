@@ -52,10 +52,9 @@ impl FnSite {
         &self.attr.as_ref().expect("an attributed function").1
     }
 
-    /// A function of a generated file (derived instances) or a closed constant (spec 016 FR70: a
-    /// module's `lean_consts`).
+    /// A closed constant (spec 016 FR70: a module's `lean_consts`).
     pub fn generated(&self) -> bool {
-        self.rust.starts_with("derived::") || self.rust.contains("lean_consts::")
+        self.rust.contains("lean_consts::")
     }
 
     fn rename(&self) -> impl Fn(&str) -> String + '_ {
@@ -397,10 +396,6 @@ fn module_of(rel: &Path) -> Option<String> {
     let s = rel.to_string_lossy().replace('\\', "/");
     if s == "gen/exports.rs" || s == "gen/lean_globals.rs" || s.starts_with("bin/") {
         return None;
-    }
-    // The derived instances' files are re-exported at `derived::` (`pub use file::*`).
-    if s.starts_with("gen/derived/") {
-        return Some("derived".into());
     }
     let s = s.strip_suffix(".rs")?;
     let s = s.strip_suffix("/mod").unwrap_or(s);
@@ -1488,7 +1483,7 @@ pub(crate) fn render_text(c: &CrateSource) -> String {
     );
     let (mut derived, mut constants) = (String::new(), String::new());
     for f in c.exports() {
-        if f.rust.starts_with("derived::") || f.derived_item.is_some() {
+        if f.derived_item.is_some() {
             derived.push_str(&entry_line(f));
         } else if f.rust.contains("lean_consts::") {
             constants.push_str(&entry_line(f));
@@ -2100,74 +2095,6 @@ pub(crate) fn stale_marks(src: &CrateSource) -> Vec<String> {
         .collect()
 }
 
-/// spec 016 FR67: the `lean_ports!` table's text, entries in its order (modules, owned modules,
-/// unreferenced declarations, other crates' functions, derived modules).
-fn render_table(t: &PortsTable) -> String {
-    let mut s = String::from("lean_obj::lean_ports! {\n");
-    for m in &t.modules {
-        s.push_str(&format!("    module {m:?};\n"));
-    }
-    for m in &t.owns {
-        s.push_str(&format!("    owns {m:?};\n"));
-    }
-    for (d, why) in &t.unreferenced {
-        s.push_str(&format!("    unreferenced {d:?} = {why:?};\n"));
-    }
-    for (d, path) in &t.exports {
-        s.push_str(&format!("    export {d:?} = {path};\n"));
-    }
-    for path in &t.derived {
-        s.push_str(&format!("    derived {path};\n"));
-    }
-    s.push_str("}\n");
-    s
-}
-
-/// Rewrites crate `dir`'s `lean_ports!` table (its lib.rs's) through `edit`; a crate with none gets
-/// one at the end of its lib.rs.
-pub(crate) fn edit_table(dir: &Path, edit: impl FnOnce(&mut PortsTable)) -> Result<(), String> {
-    let lib = dir.join("src").join("lib.rs");
-    let text = std::fs::read_to_string(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
-    let parsed = syn::parse_file(&text).map_err(|e| format!("{}: {e}", lib.display()))?;
-    let mut table = PortsTable::default();
-    let mut span = None;
-    for item in &parsed.items {
-        if let syn::Item::Macro(m) = item
-            && m.mac
-                .path
-                .segments
-                .last()
-                .is_some_and(|s| s.ident == "lean_ports")
-        {
-            parse_table(m.mac.tokens.clone(), &mut table)
-                .map_err(|e| format!("{}: {e}", lib.display()))?;
-            span = Some((m.span().start().line, m.span().end().line));
-        }
-    }
-    edit(&mut table);
-    let rendered = render_table(&table);
-    let out = match span {
-        Some((first, last)) => {
-            let lines: Vec<&str> = text.lines().collect();
-            let mut out = lines[..first - 1].join("\n");
-            if first > 1 {
-                out.push('\n');
-            }
-            out.push_str(&rendered);
-            for l in &lines[last..] {
-                out.push_str(l);
-                out.push('\n');
-            }
-            out
-        }
-        None => format!(
-            "{}\n\n// spec 016 FR67: the lines of this crate's port list that name no function of its own.\n{rendered}",
-            text.trim_end()
-        ),
-    };
-    std::fs::write(&lib, out).map_err(|e| format!("{}: {e}", lib.display()))
-}
-
 /// Rewrites each function's `#[lean_export]` to its new arguments (inserting one where it has
 /// none).
 /// spec 016 FR67: a generated file's regeneration (`grammar-gen --emit …`) keeps the
@@ -2404,95 +2331,6 @@ pub(crate) fn edited_texts(
         out.insert(file.to_path_buf(), t);
     }
     Ok(out)
-}
-
-/// spec 016 FR67: a generator's section of an attributed crate (the derived instances', the
-/// generated constants'), rendered as ports.txt's lines between `begin` and `end`, written as the
-/// attributes of the functions it names (just generated, so without one): a function keeps the
-/// ABI arguments its attribute had before (`old`), `abi-gen --exports` sets them for new ones.
-pub(crate) fn write_section(
-    dir: &Path,
-    section: &str,
-    begin: &str,
-    end: &str,
-    old: &CrateSource,
-) -> Result<(), String> {
-    let body = section
-        .split_once(begin)
-        .map(|(_, r)| r.split_once(end).map_or(r, |(b, _)| b))
-        .unwrap_or("");
-    // The section's `derived ::module` lines are the crate's lean_ports! table's `derived`
-    // entries (spec 016 FR69): the table gets exactly them; the rest are attributes.
-    let derived: Vec<String> = body
-        .lines()
-        .filter_map(|l| l.trim().strip_prefix("derived "))
-        .map(|p| p.trim().to_string())
-        .collect();
-    if let Some(l) = body
-        .lines()
-        .find(|l| l.trim().starts_with("# pending (") && l.contains("): derived "))
-    {
-        return Err(format!(
-            "{}: `{}`: a module's derived functions cannot be pending",
-            dir.display(),
-            l.trim()
-        ));
-    }
-    // Only the derived section names them: another generator's section (the generated
-    // constants') leaves the table's `derived` entries as they are.
-    if begin == crate::abi_gen::DERIVED_SECTION.begin && derived != old.table.derived {
-        edit_table(dir, |t| t.derived = derived)?;
-    }
-    let body: String = body
-        .lines()
-        .filter(|l| !l.trim().starts_with("derived "))
-        .map(|l| format!("{l}\n"))
-        .collect();
-    let body = body.as_str();
-    let ports = lean_abi_gen::calls::exports::read_ports(body)?;
-    let reasons: HashMap<String, String> = body
-        .lines()
-        .filter_map(|l| {
-            let rest = l.trim().strip_prefix("# pending (")?;
-            let (why, entry) = rest.split_once("): ")?;
-            let lean = entry.rsplit_once(" = ")?.0.trim().to_string();
-            Some((lean, why.to_string()))
-        })
-        .collect();
-    let previous: HashMap<&str, &ExportArgs> =
-        old.exports().map(|f| (f.rust.as_str(), f.args())).collect();
-    let now = scan(dir)?;
-    let sites: HashMap<&str, &FnSite> = now.fns.iter().map(|f| (f.rust.as_str(), f)).collect();
-    let mut edits = Vec::new();
-    for p in ports {
-        let Some(f) = sites.get(p.rust.as_str()) else {
-            return Err(format!(
-                "{}: {} names no generated function {}",
-                dir.display(),
-                p.lean,
-                p.rust
-            ));
-        };
-        let mut a = previous
-            .get(p.rust.as_str())
-            .map(|a| (*a).clone())
-            .unwrap_or_default();
-        a.lean = p.lean.clone();
-        a.via = p.via.clone();
-        a.ir = p.ir;
-        a.pending = if p.pending {
-            Some(
-                reasons
-                    .get(&p.lean)
-                    .cloned()
-                    .unwrap_or_else(|| "generated".into()),
-            )
-        } else {
-            None
-        };
-        edits.push(((*f).clone(), a));
-    }
-    set_attributes(&edits)
 }
 
 // ---- Checking import! against the IR
@@ -3269,8 +3107,9 @@ mod tests {
 
     /// spec 016 FR69: a table's `derived ::lean_types::m::{"Lean.T"}` line instantiates the listed
     /// items by their macros where the table sits: their functions are the crate's attributed
-    /// ports (in the derived section), the line expands to no port line, the table round-trips it,
-    /// and an item belongs to one crate's list.
+    /// ports (in the derived section), the line expands to no port line, its text (the
+    /// `in "Lean.M"` tail included) reads and renders back, and an item belongs to one crate's
+    /// list.
     #[test]
     fn a_listed_derived_item_is_its_instantiation_s_attributes() {
         let root = std::env::temp_dir().join(format!("lean-derived-list-{}", std::process::id()));
@@ -3316,21 +3155,6 @@ mod tests {
                 .unwrap()
                 .contains("::lean_types::lean::message::lean_inst_beq")
         );
-        let back = render_table(&src.table);
-        let mut again = PortsTable::default();
-        parse_table(
-            back.split_once('{')
-                .unwrap()
-                .1
-                .rsplit_once('}')
-                .unwrap()
-                .0
-                .parse()
-                .unwrap(),
-            &mut again,
-        )
-        .unwrap();
-        assert_eq!(again.derived, src.table.derived);
         // The Lean module of the listed items' nullary exports (`in "Lean.M"`) round-trips through
         // the table, its text canonical.
         let mut with_module = PortsTable::default();
@@ -3383,7 +3207,8 @@ mod tests {
             },
         ));
         let mut d = site("fn lean_inst() -> Obj { todo!() }");
-        d.rust = "derived::lean_inst".into();
+        d.rust = "lean_inst".into();
+        d.derived_item = Some("Lean.T".into());
         d.attr = Some((
             (1, 1),
             ExportArgs {
@@ -3399,14 +3224,14 @@ mod tests {
         assert!(t.contains("# pending (why): Lean.f = m::f\n"));
         assert!(t.contains("Lean.M = module\n"));
         assert!(t.contains(&format!(
-            "{}\nLean.inst = derived::lean_inst\n{}",
+            "{}\nLean.inst = lean_inst\n{}",
             crate::abi_gen::DERIVED_SECTION.begin,
             crate::abi_gen::DERIVED_SECTION.end
         )));
         // The table's `derived` modules head the derived section, as a ports.txt's.
         c.table.derived.push("::lean_types::lean::message".into());
         assert!(render_text(&c).contains(&format!(
-            "{}\nderived ::lean_types::lean::message\nLean.inst = derived::lean_inst\n",
+            "{}\nderived ::lean_types::lean::message\nLean.inst = lean_inst\n",
             crate::abi_gen::DERIVED_SECTION.begin
         )));
     }
@@ -3427,57 +3252,6 @@ mod tests {
         lean_abi_gen::set_port_list_reader(|d| ports_text_raw(d).ok());
         let text = lean_abi_gen::port_list(&dir).unwrap();
         assert!(text.contains("\nLean.f = f\n"), "{text}");
-        std::fs::remove_dir_all(&root).unwrap();
-    }
-
-    /// spec 016 FR69: an attributed crate's derived section, as abi-gen's derived writer renders
-    /// it, gives its `derived ::module` lines to the crate's lean_ports! table (created when it has
-    /// none), another generator's section (the constants') leaves them, and a stale one leaves it.
-    #[test]
-    fn a_derived_line_goes_to_the_table() {
-        let root = std::env::temp_dir().join(format!("lean-dsec-{}", std::process::id()));
-        let dir = root.join("crates/c");
-        std::fs::create_dir_all(dir.join("src/gen")).unwrap();
-        std::fs::create_dir_all(root.join("crates/lean-types/src/lean")).unwrap();
-        std::fs::write(root.join("crates/lean-types/src/lean/message.rs"), "").unwrap();
-        std::fs::write(dir.join("src/gen/exports.rs"), "").unwrap();
-        std::fs::write(dir.join("src/lib.rs"), "pub fn f() {}\n").unwrap();
-        let sec = &crate::abi_gen::DERIVED_SECTION;
-        let section = |lines: &str| format!("{}\n{lines}{}\n", sec.begin, sec.end);
-        let old = scan(&dir).unwrap();
-        write_section(
-            &dir,
-            &section("derived ::lean_types::lean::message\n"),
-            sec.begin,
-            sec.end,
-            &old,
-        )
-        .unwrap();
-        let lib = std::fs::read_to_string(dir.join("src/lib.rs")).unwrap();
-        assert!(
-            lib.contains("lean_obj::lean_ports! {\n    derived ::lean_types::lean::message;\n}\n"),
-            "{lib}"
-        );
-        let old = scan(&dir).unwrap();
-        assert_eq!(old.table.derived, ["::lean_types::lean::message"]);
-        // The constants' section names no derived module, and keeps the table's.
-        let constants = format!(
-            "{}\n{}\n",
-            crate::abi_gen::CONSTANTS_BEGIN,
-            crate::abi_gen::CONSTANTS_END
-        );
-        write_section(
-            &dir,
-            &constants,
-            crate::abi_gen::CONSTANTS_BEGIN,
-            crate::abi_gen::CONSTANTS_END,
-            &old,
-        )
-        .unwrap();
-        let old = scan(&dir).unwrap();
-        assert_eq!(old.table.derived, ["::lean_types::lean::message"]);
-        write_section(&dir, &section(""), sec.begin, sec.end, &old).unwrap();
-        assert!(scan(&dir).unwrap().table.derived.is_empty());
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

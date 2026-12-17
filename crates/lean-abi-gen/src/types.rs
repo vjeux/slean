@@ -371,12 +371,6 @@ pub struct TypeDb {
     /// Type name -> the Rust expression of its derived `Inhabited` default (set by
     /// [`TypeDb::derivable`]).
     pub inhabited: std::sync::Mutex<FxHashMap<String, String>>,
-    /// The derived `Inhabited` defaults left out, and why.
-    pub inhabited_skipped: std::sync::Mutex<Vec<String>>,
-    /// The other derived instances lean-derive cannot generate yet, and why (a field depending on
-    /// another field, a field type without the class): `abi-gen --safe` lists them, so a port
-    /// that needs one knows it stays compiled (spec 002 FR17).
-    pub derive_skipped: std::sync::Mutex<Vec<String>>,
     /// spec 002 FR17: the structures whose derived `Repr` reaches fields with no Rust `Repr` of their
     /// type through the instance Lean's handler chose for them (`reprfield … inst = "D"`, a `def`
     /// type's: `Std.Time.Day.Ordinal`'s): view path -> (field's Lean name, instance).
@@ -695,8 +689,6 @@ impl TypeDb {
             struct_search: Vec::new(),
             struct_fields: Default::default(),
             inhabited: Default::default(),
-            inhabited_skipped: Default::default(),
-            derive_skipped: Default::default(),
             repr_via: Default::default(),
             rust_valued: Default::default(),
             updates: Default::default(),

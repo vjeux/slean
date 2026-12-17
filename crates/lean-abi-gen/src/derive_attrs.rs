@@ -1613,7 +1613,6 @@ impl TypeDb {
             .map(|ind| (inst_name(&ind.name), ind.name.clone()))
             .collect();
         let mut ok: FxHashSet<String> = cands.iter().map(|ind| ind.name.clone()).collect();
-        let mut skipped = Vec::new();
         loop {
             let mut exprs = FxHashMap::default();
             let mut bad = Vec::new();
@@ -1642,14 +1641,11 @@ impl TypeDb {
                     }
                 }
                 *self.inhabited.lock().expect("inhabited") = exprs;
-                skipped.sort();
-                *self.inhabited_skipped.lock().expect("inhabited") = skipped;
                 // The classes' sets hold view paths.
                 return ok.iter().filter_map(|n| self.view_path(n)).collect();
             }
-            for (n, r) in bad {
+            for (n, _) in bad {
                 ok.remove(&n);
-                skipped.push(format!("{n} ({r})"));
             }
         }
     }
@@ -1716,10 +1712,6 @@ impl TypeDb {
                 Some(Shape::Structure(cv)) => match self.flattened(ind, &cv, &[], 0) {
                     Some(fs) => fs.into_iter().map(|f| (f.ty, f.expr)).collect(),
                     None => {
-                        self.derive_skipped.lock().expect("derive_skipped").push(format!(
-                            "{} {class} (a field lean-derive cannot flatten: one depending on another field)",
-                            ind.name
-                        ));
                         continue;
                     }
                 },
@@ -1823,9 +1815,8 @@ impl TypeDb {
                     }
                 }
                 drop(repr_via);
-                let mut skipped = self.derive_skipped.lock().expect("derive_skipped");
                 for (p, tys) in &cands {
-                    if !ok.contains(p) {
+                    if !ok.contains(p) && std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
                         let t = tys
                             .iter()
                             .enumerate()
@@ -1835,10 +1826,7 @@ impl TypeDb {
                                     && !field_native(p, *i, &ok)
                             })
                             .map(|(_, (t, _))| t);
-                        if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
-                            eprintln!("derive {class} {p}: field type {t:?}");
-                        }
-                        skipped.push(format!("{p} {class} (field type {t:?})"));
+                        eprintln!("derive {class} {p}: field type {t:?}");
                     }
                 }
                 return ok;
