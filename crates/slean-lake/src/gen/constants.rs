@@ -4,7 +4,6 @@
 
 lean_obj::import! {
     fn f_l_array_append_redarg(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Array_append___redArg";
-    fn f_l_array_mkarray0_redarg() -> lean_obj::Obj = "l_Array_mkArray0___redArg";
     fn f_l_lake_instinhabitedpackageconfig_default_redarg() -> lean_obj::Obj = "l_Lake_instInhabitedPackageConfig_default___redArg";
     fn f_l_lake_instinhabitedpattern_default_1_redarg() -> lean_obj::Obj = "l_Lake_instInhabitedPattern_default__1___redArg";
     fn f_l_lake_leancexe(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leancExe";
@@ -14,62 +13,22 @@ lean_obj::import! {
     fn f_l_lake_leanshareddynlibs(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leanSharedDynlibs";
     fn f_l_lake_leantarexe(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leantarExe";
     fn f_l_lake_nametosharedlib(a0: &lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lake_nameToSharedLib";
-    fn f_l_lake_partialbuildkey_tostring(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_PartialBuildKey_toString";
-    fn f_l_lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_Pattern_decodeToml___at___00Lake_Toml_decodeKeyval___at___00Lake_PathPatDescr_decodeToml_spec__0_spec__0";
-    fn f_l_lake_pattern_decodetoml_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: &lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_Pattern_decodeToml___redArg";
-    fn f_l_lake_pattern_star_redarg() -> lean_obj::Obj = "l_Lake_Pattern_star___redArg";
-    fn f_l_lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_PatternDescr_decodeToml___at___00Lake_Pattern_decodeToml___at___00Lake_Toml_decodeKeyval___at___00Lake_PathPatDescr_decodeToml_spec__0_spec__0_spec__1";
-    fn f_l_lake_patterndescr_decodetoml_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_PatternDescr_decodeToml___redArg";
-    fn f_l_lake_patterndescr_matches_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> u8 = "l_Lake_PatternDescr_matches___at___00Lake_Pattern_decodeToml___at___00Lake_Toml_decodeKeyval___at___00Lake_PathPatDescr_decodeToml_spec__0_spec__0_spec__2";
-    fn f_l_lake_patterndescr_matches_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> u8 = "l_Lake_PatternDescr_matches___redArg";
-    fn f_l_lake_strpatdescr_decodetoml(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_StrPatDescr_decodeToml";
-    fn f_l_lake_strpatdescr_matches(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l_Lake_StrPatDescr_matches";
-    fn f_l_lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_Toml_decodeArray___at___00Lake_Toml_decodeKeyval___at___00Lake_PatternDescr_decodeToml___at___00Lake_Pattern_decodeToml___at___00Lake_Toml_decodeKeyval___at___00Lake_PathPatDescr_decodeToml_spec__0_spec__0_spec__1_spec__2_spec__3";
-    fn f_l_lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_0_lam_0(a0: &lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_Toml_decodeKeyval___at___00Lake_LeanOption_decodeToml_spec__0___lam__0";
-    fn f_l_lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_1(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_Toml_decodeKeyval___at___00Lake_LeanOption_decodeToml_spec__1";
-    fn f_l_lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_Toml_decodeKeyval___at___00Lake_PatternDescr_decodeToml___at___00Lake_Pattern_decodeToml___at___00Lake_Toml_decodeKeyval___at___00Lake_PathPatDescr_decodeToml_spec__0_spec__0_spec__1_spec__2";
-    fn f_l_lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_Toml_decodeKeyval___at___00Lake_PatternDescr_decodeToml___at___00Lake_Pattern_decodeToml___at___00Lake_Toml_decodeKeyval___at___00Lake_PathPatDescr_decodeToml_spec__0_spec__0_spec__1_spec__3";
-    fn f_l_lake_toml_decodekeyval_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_Toml_decodeKeyval___redArg";
-    fn f_l_lake_toml_mergeerrors_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_Toml_mergeErrors___redArg";
-    fn f_l_lake_toml_ppkey(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_Toml_ppKey";
-    fn f_l_lake_toml_rbdict_findentry_x3f_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_Toml_RBDict_findEntry_x3f___redArg";
-    fn f_l_lake_toml_value_decodename(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_Toml_Value_decodeName";
-    fn f_l_lake_toml_value_decodevaluearray(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_Toml_Value_decodeValueArray";
     fn f_l_lean_compiler_ffi_getlinkerflags_x27(a0: u8) -> lean_obj::Obj = "l_Lean_Compiler_FFI_getLinkerFlags_x27";
     fn f_l_lean_instinhabitedenvextension_default_redarg() -> lean_obj::Obj = "l_Lean_instInhabitedEnvExtension_default___redArg";
     fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
     fn f_l_lean_mkconst(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkConst";
-    fn f_l_lean_mkident(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkIdent";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
     fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     fn f_l_lean_name_num_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_num___override";
     fn f_l_lean_name_tostring(a0: lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_Name_toString";
-    fn f_l_lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0(a0: lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0";
     fn f_l_lean_parser_orelse(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_orelse";
     fn f_l_lean_parser_term_bracketedbinder(a0: u8) -> lean_obj::Obj = "l_Lean_Parser_Term_bracketedBinder";
-    fn f_l_lean_sourceinfo_fromref(a0: &lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_SourceInfo_fromRef";
-    fn f_l_lean_syntax_mkstrlit(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Syntax_mkStrLit";
-    fn f_l_lean_syntax_node1(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Syntax_node1";
-    fn f_l_lean_syntax_node2(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Syntax_node2";
-    fn f_l_lean_syntax_node3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Syntax_node3";
-    fn f_l_lean_syntax_separray_ofelems(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Syntax_SepArray_ofElems";
-    fn f_l_private_init_data_array_basic_0_array_anymunsafe_any_at_00lake_patterndescr_matches_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_2_spec_5(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: usize, a3: usize) -> u8 = "l___private_Init_Data_Array_Basic_0__Array_anyMUnsafe_any___at___00Lake_PatternDescr_matches___at___00Lake_Pattern_decodeToml___at___00Lake_Toml_decodeKeyval___at___00Lake_PathPatDescr_decodeToml_spec__0_spec__0_spec__2_spec__5";
-    fn f_l_private_init_data_array_basic_0_array_anymunsafe_any_at_00lake_patterndescr_matches_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_2_spec_6(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: usize, a3: usize) -> u8 = "l___private_Init_Data_Array_Basic_0__Array_anyMUnsafe_any___at___00Lake_PatternDescr_matches___at___00Lake_Pattern_decodeToml___at___00Lake_Toml_decodeKeyval___at___00Lake_PathPatDescr_decodeToml_spec__0_spec__0_spec__2_spec__6";
     fn f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: usize, a7: usize, a8: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold";
     fn f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_instinhabitedpackage_default_spec_1(a0: &lean_obj::Obj, a1: usize, a2: usize, a3: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lake_instInhabitedPackage_default_spec__1";
-    fn f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3_spec_5(a0: &lean_obj::Obj, a1: usize, a2: usize, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lake_Toml_decodeArray___at___00Lake_Toml_decodeKeyval___at___00Lake_PatternDescr_decodeToml___at___00Lake_Pattern_decodeToml___at___00Lake_Toml_decodeKeyval___at___00Lake_PathPatDescr_decodeToml_spec__0_spec__0_spec__1_spec__2_spec__3_spec__5";
-    fn f_l_private_init_data_array_basic_0_array_mapfinidxmunsafe_map_at_00lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_0_spec_0_redarg(a0: &lean_obj::Obj, a1: lean_obj::Obj, a2: usize, a3: usize, a4: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapFinIdxMUnsafe_map___at___00Lake_Toml_decodeKeyval___at___00Lake_LeanOption_decodeToml_spec__0_spec__0___redArg";
-    fn f_l_private_init_data_array_basic_0_array_mapmunsafe_map(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: usize, a6: usize, a7: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map";
-    fn f_l_private_lake_cli_translate_lean_0_lake_partialbuildkey_tolean_go(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lake_CLI_Translate_Lean_0__Lake_PartialBuildKey_toLean_go";
-    fn f_l_private_lake_cli_translate_lean_0_lake_pattern_tolean_x3f_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lake_CLI_Translate_Lean_0__Lake_Pattern_toLean_x3f___redArg";
-    fn f_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lake_CLI_Translate_Lean_0__Lake_quoteArray_x3f___redArg";
-    fn f_l_std_dtreemap_internal_impl_const_get_x3f_at_00lean_namemap_find_x3f_spec_0_redarg(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00Lean_NameMap_find_x3f_spec__0___redArg";
     fn f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lean_NameMap_insert_spec__0___redArg";
     fn f_l_system_filepath_addextension(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_System_FilePath_addExtension";
     fn f_l_system_filepath_join(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_System_FilePath_join";
-    fn f_l_system_filepath_normalize(a0: lean_obj::Obj) -> lean_obj::Obj = "l_System_FilePath_normalize";
-    pap fn p_l_array_push_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Array_push___boxed" / 3;
     pap fn p_l_id_instmonad_lam_0_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__0" / 4;
     pap fn p_l_id_instmonad_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__1___boxed" / 4;
     pap fn p_l_id_instmonad_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__2___boxed" / 2;
@@ -111,14 +70,9 @@ lean_obj::import! {
     pap fn p_l_lake_lakeconfig_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_LakeConfig_decodeToml" / 2;
     pap fn p_l_lake_leanconfig_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_LeanConfig_decodeToml" / 2;
     pap fn p_l_lake_leanexeconfig_instconfiginfo_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_LeanExeConfig_instConfigInfo___lam__0" / 2;
-    pap fn p_l_lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_Pattern_decodeToml___at___00Lake_Toml_decodeKeyval___at___00Lake_PathPatDescr_decodeToml_spec__0_spec__0___lam__0___boxed" / 2;
-    pap fn p_l_lake_pattern_decodetoml_redarg_lam_0_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_Pattern_decodeToml___redArg___lam__0___boxed" / 3;
-    pap fn p_l_lake_patterndescr_decodetoml_redarg_lam_0_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_PatternDescr_decodeToml___redArg___lam__0" / 4;
-    pap fn p_l_lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_Toml_decodeArray___at___00Lake_Toml_decodeKeyval___at___00Lake_PatternDescr_decodeToml___at___00Lake_Pattern_decodeToml___at___00Lake_Toml_decodeKeyval___at___00Lake_PathPatDescr_decodeToml_spec__0_spec__0_spec__1_spec__2_spec__3___lam__0" / 2;
     pap fn p_l_lake_toml_encodeleanoptionvalue_0() -> lean_obj::closure::Closure = "l_Lake_Toml_encodeLeanOptionValue" / 1;
     pap fn p_l_lake_toml_value_decodearray_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeArray" / 4;
     pap fn p_l_lake_toml_value_decodebool_0() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeBool" / 2;
-    pap fn p_l_lake_toml_value_decodename_0() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeName" / 2;
     pap fn p_l_lake_toml_value_decodestring_0() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeString" / 2;
     pap fn p_l_lake_toml_value_instdecodetomlfilepath_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_instDecodeTomlFilePath___lam__0" / 2;
     pap fn p_l_lake_workspaceconfig_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_WorkspaceConfig_decodeToml" / 2;
@@ -127,13 +81,6 @@ lean_obj::import! {
     pap fn p_l_lake_workspaceconfig_packagesdir_proj_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lake_WorkspaceConfig_packagesDir___proj___lam__1___boxed" / 2;
     pap fn p_l_lake_workspaceconfig_packagesdir_proj_lam_2_0() -> lean_obj::closure::Closure = "l_Lake_WorkspaceConfig_packagesDir___proj___lam__2" / 2;
     pap fn p_l_lake_workspaceconfig_packagesdir_proj_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lake_WorkspaceConfig_packagesDir___proj___lam__3___boxed" / 1;
-    pap fn p_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3_spec_5_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lake_Toml_decodeArray___at___00Lake_Toml_decodeKeyval___at___00Lake_PatternDescr_decodeToml___at___00Lake_Pattern_decodeToml___at___00Lake_Toml_decodeKeyval___at___00Lake_PathPatDescr_decodeToml_spec__0_spec__0_spec__1_spec__2_spec__3_spec__5___lam__0" / 2;
-    pap fn p_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3_spec_5_lam_1_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lake_Toml_decodeArray___at___00Lake_Toml_decodeKeyval___at___00Lake_PatternDescr_decodeToml___at___00Lake_Pattern_decodeToml___at___00Lake_Toml_decodeKeyval___at___00Lake_PathPatDescr_decodeToml_spec__0_spec__0_spec__1_spec__2_spec__3_spec__5___lam__1" / 3;
-    pap fn p_l_private_lake_cli_translate_lean_0_lake_pattern_tolean_x3f_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_Pattern_toLean_x3f" / 4;
-    pap fn p_l_private_lake_cli_translate_lean_0_lake_patterndescr_tolean_x3f_redarg_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_PatternDescr_toLean_x3f___redArg" / 2;
-    pap fn p_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_quoteArray_x3f___redArg___lam__0___boxed" / 1;
-    pap fn p_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_quoteArray_x3f___redArg___lam__1" / 3;
-    pap fn p_l_private_lean_data_name_0_lean_name_quickcmpimpl_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Data_Name_0__Lean_Name_quickCmpImpl___boxed" / 2;
 }
 
 lean_obj::global! {
@@ -1084,11 +1031,11 @@ lean_obj::lean_const! { c_l_lake_nonemptytypecmd_closed_6 "Lake.nonemptyTypeCmd.
 lean_obj::lean_const! { pub c_l_lake_ordhashset_empty_at_00_private_lake_build_library_0_lake_leanlib_recbuildshared_spec_5 "Lake.OrdHashSet.empty._at_._private.Lake.Build.Library.0.Lake.LeanLib.recBuildShared.spec_5" = {
     let _x_1 = nat(0);
     let v345_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
-    let v410_x_1 = boxed(0);
-    let v410_x_2 = nat(16);
-    let v411_x_1 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v410_x_2).to_u64().expect("a replicate count") as usize; obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![v410_x_1.clone(); n])) };
-    let v411_x_2 = nat(0);
-    let v345_x_2 = ctor(0, [v411_x_2.clone(), v411_x_1.clone()], 0).finish();
+    let v406_x_1 = boxed(0);
+    let v406_x_2 = nat(16);
+    let v407_x_1 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v406_x_2).to_u64().expect("a replicate count") as usize; obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![v406_x_1.clone(); n])) };
+    let v407_x_2 = nat(0);
+    let v345_x_2 = ctor(0, [v407_x_2.clone(), v407_x_1.clone()], 0).finish();
     ctor(0, [v345_x_2.clone(), v345_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { pub c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_module_recparseimports_spec_1 "Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.Module.recParseImports.spec_1" = {
@@ -1122,64 +1069,54 @@ lean_obj::lean_const! { pub c_l_lake_ordhashset_empty_at_00_private_lake_build_p
     ctor(0, [v357_x_2.clone(), v357_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { pub c_l_lake_package_test_boxed_const_1 "Lake.Package.test._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
-lean_obj::lean_const! { c_l_lake_pattern_decodetoml_redarg_closed_0 "Lake.Pattern.decodeToml._redArg._closed_0" = { s("*") } }
-lean_obj::lean_const! { c_l_lake_pattern_decodetoml_redarg_closed_1 "Lake.Pattern.decodeToml._redArg._closed_1" = { f_l_lake_pattern_star_redarg() } }
-lean_obj::lean_const! { c_l_lake_pattern_decodetoml_redarg_closed_3 "Lake.Pattern.decodeToml._redArg._closed_3" = { let x_1 = s("preset"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { c_l_lake_pattern_decodetoml_redarg_closed_4 "Lake.Pattern.decodeToml._redArg._closed_4" = { obj(p_l_lake_toml_value_decodename_0()) } }
-lean_obj::lean_const! { c_l_lake_pattern_decodetoml_redarg_closed_5 "Lake.Pattern.decodeToml._redArg._closed_5" = { s("unknown preset '") } }
-lean_obj::lean_const! { c_l_lake_pattern_decodetoml_redarg_closed_6 "Lake.Pattern.decodeToml._redArg._closed_6" = { s("'") } }
-lean_obj::lean_const! { c_l_lake_patterndescr_decodetoml_redarg_closed_1 "Lake.PatternDescr.decodeToml._redArg._closed_1" = { let x_1 = s("not"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { c_l_lake_patterndescr_decodetoml_redarg_closed_2 "Lake.PatternDescr.decodeToml._redArg._closed_2" = { obj(p_l_private_lean_data_name_0_lean_name_quickcmpimpl_boxed_0()) } }
-lean_obj::lean_const! { c_l_lake_patterndescr_decodetoml_redarg_closed_4 "Lake.PatternDescr.decodeToml._redArg._closed_4" = { let x_1 = s("any"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { c_l_lake_patterndescr_decodetoml_redarg_closed_6 "Lake.PatternDescr.decodeToml._redArg._closed_6" = { let x_1 = s("all"); f_l_lean_name_mkstr1(x_1.clone()) } }
 lean_obj::lean_const! { pub c_l_lake_registerorderedtagattribute_auto_1 "Lake.registerOrderedTagAttribute._auto_1" = {
-    let v369_x_1 = s("decl_name%");
-    let v370_x_1 = f_l_lean_mkatom(v369_x_1.clone());
+    let v365_x_1 = s("decl_name%");
+    let v366_x_1 = f_l_lean_mkatom(v365_x_1.clone());
+    let v366_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();
+    let v367_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v366_x_2.clone()).push(v366_x_1.clone()));
+    let v363_x_1 = s("declName");
+    let v363_x_2 = s("Term");
+    let v363_x_3 = c_l_lake_registerorderedtagattribute_auto_1_closed_1();
+    let v363_x_4 = c_l_lake_registerorderedtagattribute_auto_1_closed_0();
+    let v367_x_2 = f_l_lean_name_mkstr4(v363_x_4.clone(), v363_x_3.clone(), v363_x_2.clone(), v363_x_1.clone());
+    let v367_x_3 = boxed(2);
+    let v368_x_1 = ctor(1, [v367_x_3.clone(), v367_x_2.clone(), v367_x_1.clone()], 0).finish();
+    let v359_x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_10();
+    let v360_x_1 = f_l_lean_mkatom(v359_x_1.clone());
+    let v360_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();
+    let v368_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v360_x_2.clone()).push(v360_x_1.clone()));
+    let v369_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v368_x_2.clone()).push(v368_x_1.clone()));
+    let v358_x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_10();
+    let v358_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_2();
+    let v358_x_3 = c_l_lake_registerorderedtagattribute_auto_1_closed_1();
+    let v358_x_4 = c_l_lake_registerorderedtagattribute_auto_1_closed_0();
+    let v369_x_2 = f_l_lean_name_mkstr4(v358_x_4.clone(), v358_x_3.clone(), v358_x_2.clone(), v358_x_1.clone());
+    let v369_x_3 = boxed(2);
+    let v370_x_1 = ctor(1, [v369_x_3.clone(), v369_x_2.clone(), v369_x_1.clone()], 0).finish();
     let v370_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();
     let v371_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v370_x_2.clone()).push(v370_x_1.clone()));
-    let v367_x_1 = s("declName");
-    let v367_x_2 = s("Term");
-    let v367_x_3 = c_l_lake_registerorderedtagattribute_auto_1_closed_1();
-    let v367_x_4 = c_l_lake_registerorderedtagattribute_auto_1_closed_0();
-    let v371_x_2 = f_l_lean_name_mkstr4(v367_x_4.clone(), v367_x_3.clone(), v367_x_2.clone(), v367_x_1.clone());
+    let v381_x_1 = s("null");
+    let v371_x_2 = f_l_lean_name_mkstr1(v381_x_1.clone());
     let v371_x_3 = boxed(2);
     let v372_x_1 = ctor(1, [v371_x_3.clone(), v371_x_2.clone(), v371_x_1.clone()], 0).finish();
-    let v363_x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_10();
-    let v364_x_1 = f_l_lean_mkatom(v363_x_1.clone());
-    let v364_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();
-    let v372_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v364_x_2.clone()).push(v364_x_1.clone()));
+    let v372_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();
     let v373_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v372_x_2.clone()).push(v372_x_1.clone()));
-    let v362_x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_10();
-    let v362_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_2();
-    let v362_x_3 = c_l_lake_registerorderedtagattribute_auto_1_closed_1();
-    let v362_x_4 = c_l_lake_registerorderedtagattribute_auto_1_closed_0();
-    let v373_x_2 = f_l_lean_name_mkstr4(v362_x_4.clone(), v362_x_3.clone(), v362_x_2.clone(), v362_x_1.clone());
+    let v379_x_1 = s("tacticSeq1Indented");
+    let v379_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_2();
+    let v379_x_3 = c_l_lake_registerorderedtagattribute_auto_1_closed_1();
+    let v379_x_4 = c_l_lake_registerorderedtagattribute_auto_1_closed_0();
+    let v373_x_2 = f_l_lean_name_mkstr4(v379_x_4.clone(), v379_x_3.clone(), v379_x_2.clone(), v379_x_1.clone());
     let v373_x_3 = boxed(2);
     let v374_x_1 = ctor(1, [v373_x_3.clone(), v373_x_2.clone(), v373_x_1.clone()], 0).finish();
     let v374_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();
     let v375_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v374_x_2.clone()).push(v374_x_1.clone()));
-    let v385_x_1 = s("null");
-    let v375_x_2 = f_l_lean_name_mkstr1(v385_x_1.clone());
+    let v377_x_1 = s("tacticSeq");
+    let v377_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_2();
+    let v377_x_3 = c_l_lake_registerorderedtagattribute_auto_1_closed_1();
+    let v377_x_4 = c_l_lake_registerorderedtagattribute_auto_1_closed_0();
+    let v375_x_2 = f_l_lean_name_mkstr4(v377_x_4.clone(), v377_x_3.clone(), v377_x_2.clone(), v377_x_1.clone());
     let v375_x_3 = boxed(2);
-    let v376_x_1 = ctor(1, [v375_x_3.clone(), v375_x_2.clone(), v375_x_1.clone()], 0).finish();
-    let v376_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();
-    let v377_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v376_x_2.clone()).push(v376_x_1.clone()));
-    let v383_x_1 = s("tacticSeq1Indented");
-    let v383_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_2();
-    let v383_x_3 = c_l_lake_registerorderedtagattribute_auto_1_closed_1();
-    let v383_x_4 = c_l_lake_registerorderedtagattribute_auto_1_closed_0();
-    let v377_x_2 = f_l_lean_name_mkstr4(v383_x_4.clone(), v383_x_3.clone(), v383_x_2.clone(), v383_x_1.clone());
-    let v377_x_3 = boxed(2);
-    let v378_x_1 = ctor(1, [v377_x_3.clone(), v377_x_2.clone(), v377_x_1.clone()], 0).finish();
-    let v378_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();
-    let v379_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v378_x_2.clone()).push(v378_x_1.clone()));
-    let v381_x_1 = s("tacticSeq");
-    let v381_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_2();
-    let v381_x_3 = c_l_lake_registerorderedtagattribute_auto_1_closed_1();
-    let v381_x_4 = c_l_lake_registerorderedtagattribute_auto_1_closed_0();
-    let v379_x_2 = f_l_lean_name_mkstr4(v381_x_4.clone(), v381_x_3.clone(), v381_x_2.clone(), v381_x_1.clone());
-    let v379_x_3 = boxed(2);
-    ctor(1, [v379_x_3.clone(), v379_x_2.clone(), v379_x_1.clone()], 0).finish()
+    ctor(1, [v375_x_3.clone(), v375_x_2.clone(), v375_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lake_registerorderedtagattribute_auto_1_closed_0 "Lake.registerOrderedTagAttribute._auto_1._closed_0" = { s("Lean") } }
 lean_obj::lean_const! { c_l_lake_registerorderedtagattribute_auto_1_closed_1 "Lake.registerOrderedTagAttribute._auto_1._closed_1" = { s("Parser") } }
@@ -1190,14 +1127,14 @@ lean_obj::lean_const! { pub c_l_lake_toml_key_formatter_closed_0_boxed_const_1 "
 lean_obj::lean_const! { pub c_l_lake_toml_stdtable_formatter_closed_0_boxed_const_1 "Lake.Toml.stdTable.formatter._closed_0._boxed_const_1" = { let x_1 = 91u32; boxed(x_1 as usize) } }
 lean_obj::lean_const! { pub c_l_lake_toml_stdtable_formatter_closed_5_boxed_const_1 "Lake.Toml.stdTable.formatter._closed_5._boxed_const_1" = { let x_1 = 93u32; boxed(x_1 as usize) } }
 lean_obj::lean_const! { pub c_l_lake_workspaceconfig_fields "Lake.WorkspaceConfig._fields" = {
-    let v388_x_1 = 0u8;
-    let v388_x_2 = 1u8;
-    let v387_x_1 = s("packagesDir");
-    let v388_x_3 = f_l_lean_name_mkstr1(v387_x_1.clone());
-    let v389_x_1 = ctor(0, [v388_x_3.clone(), v388_x_3.clone()], 2).u8(0, v388_x_2).u8(1, v388_x_1).finish();
+    let v384_x_1 = 0u8;
+    let v384_x_2 = 1u8;
+    let v383_x_1 = s("packagesDir");
+    let v384_x_3 = f_l_lean_name_mkstr1(v383_x_1.clone());
+    let v385_x_1 = ctor(0, [v384_x_3.clone(), v384_x_3.clone()], 2).u8(0, v384_x_2).u8(1, v384_x_1).finish();
     let _x_1 = nat(0);
-    let v389_x_2 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
-    obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v389_x_2.clone()).push(v389_x_1.clone()))
+    let v385_x_2 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+    obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v385_x_2.clone()).push(v385_x_1.clone()))
 } }
 lean_obj::lean_const! { pub c_l_lake_workspaceconfig_instconfigfields "Lake.WorkspaceConfig.instConfigFields" = { c_l_lake_workspaceconfig_fields() } }
 lean_obj::lean_const! { pub c_l_lake_workspaceconfig_instconfiginfo "Lake.WorkspaceConfig.instConfigInfo" = {
@@ -1232,47 +1169,38 @@ lean_obj::lean_const! { c_l_lake_workspaceconfig_instconfiginfo_closed_12 "Lake.
 } }
 lean_obj::lean_const! { c_l_lake_workspaceconfig_instconfiginfo_closed_16 "Lake.WorkspaceConfig.instConfigInfo._closed_16" = {
     let x_1 = nat(0);
-    let v394_x_1 = boxed(1);
-    let v393_x_1 = c_l_lake_workspaceconfig_instconfiginfo_closed_0();
-    let v394_x_2 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v393_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize };
-    let v394_x_3 = 0usize;
-    let v394_x_4 = c_l_lake_workspaceconfig_fields();
-    let v394_x_5 = obj(p_l_lake_workspaceconfig_instconfiginfo_lam_0_0());
-    let v391_x_1 = obj(p_l_id_instmonad_lam_6_0());
-    let v402_x_1 = obj(p_l_id_instmonad_lam_5_boxed_0());
-    let v402_x_2 = obj(p_l_id_instmonad_lam_4_boxed_0());
-    let v402_x_3 = obj(p_l_id_instmonad_lam_3_0());
-    let v402_x_4 = obj(p_l_id_instmonad_lam_2_boxed_0());
-    let v401_x_1 = obj(p_l_id_instmonad_lam_1_boxed_0());
-    let v401_x_2 = obj(p_l_id_instmonad_lam_0_0());
-    let v402_x_5 = ctor(0, [v401_x_2.clone(), v401_x_1.clone()], 0).finish();
-    let v391_x_2 = ctor(0, [v402_x_5.clone(), v402_x_4.clone(), v402_x_3.clone(), v402_x_2.clone(), v402_x_1.clone()], 0).finish();
-    let v394_x_6 = ctor(0, [v391_x_2.clone(), v391_x_1.clone()], 0).finish();
-    let x_2 = f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold(boxed(0), boxed(0), boxed(0), v394_x_6.clone(), v394_x_5.clone(), v394_x_4.clone(), v394_x_3, v394_x_2, v394_x_1.clone());
+    let v390_x_1 = boxed(1);
+    let v389_x_1 = c_l_lake_workspaceconfig_instconfiginfo_closed_0();
+    let v390_x_2 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v389_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize };
+    let v390_x_3 = 0usize;
+    let v390_x_4 = c_l_lake_workspaceconfig_fields();
+    let v390_x_5 = obj(p_l_lake_workspaceconfig_instconfiginfo_lam_0_0());
+    let v387_x_1 = obj(p_l_id_instmonad_lam_6_0());
+    let v398_x_1 = obj(p_l_id_instmonad_lam_5_boxed_0());
+    let v398_x_2 = obj(p_l_id_instmonad_lam_4_boxed_0());
+    let v398_x_3 = obj(p_l_id_instmonad_lam_3_0());
+    let v398_x_4 = obj(p_l_id_instmonad_lam_2_boxed_0());
+    let v397_x_1 = obj(p_l_id_instmonad_lam_1_boxed_0());
+    let v397_x_2 = obj(p_l_id_instmonad_lam_0_0());
+    let v398_x_5 = ctor(0, [v397_x_2.clone(), v397_x_1.clone()], 0).finish();
+    let v387_x_2 = ctor(0, [v398_x_5.clone(), v398_x_4.clone(), v398_x_3.clone(), v398_x_2.clone(), v398_x_1.clone()], 0).finish();
+    let v390_x_6 = ctor(0, [v387_x_2.clone(), v387_x_1.clone()], 0).finish();
+    let x_2 = f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold(boxed(0), boxed(0), boxed(0), v390_x_6.clone(), v390_x_5.clone(), v390_x_4.clone(), v390_x_3, v390_x_2, v390_x_1.clone());
     let x_3 = c_l_lake_workspaceconfig_fields();
     ctor(0, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { pub c_l_lake_workspaceconfig_instdecodetoml "Lake.WorkspaceConfig.instDecodeToml" = {
-    let v404_x_1 = obj(p_l_lake_workspaceconfig_decodetoml_0());
-    obj(p_l_lake_decodetablevalue_2(boxed(0), v404_x_1.clone()))
+    let v400_x_1 = obj(p_l_lake_workspaceconfig_decodetoml_0());
+    obj(p_l_lake_decodetablevalue_2(boxed(0), v400_x_1.clone()))
 } }
 lean_obj::lean_const! { pub c_l_lake_workspaceconfig_instemptycollection "Lake.WorkspaceConfig.instEmptyCollection" = { G_L_LAKE_DEFAULTPACKAGESDIR.get().clone() } }
 lean_obj::lean_const! { pub c_l_lake_workspaceconfig_packagesdir_instconfigfield "Lake.WorkspaceConfig.packagesDir.instConfigField" = { c_l_lake_workspaceconfig_packagesdir_proj() } }
 lean_obj::lean_const! { pub c_l_lake_workspaceconfig_packagesdir_proj "Lake.WorkspaceConfig.packagesDir._proj" = {
-    let v409_x_1 = obj(p_l_lake_workspaceconfig_packagesdir_proj_lam_3_boxed_0());
-    let v409_x_2 = obj(p_l_lake_workspaceconfig_packagesdir_proj_lam_2_0());
-    let v409_x_3 = obj(p_l_lake_workspaceconfig_packagesdir_proj_lam_1_boxed_0());
-    let v409_x_4 = obj(p_l_lake_workspaceconfig_packagesdir_proj_lam_0_boxed_0());
-    ctor(0, [v409_x_4.clone(), v409_x_3.clone(), v409_x_2.clone(), v409_x_1.clone()], 0).finish()
-} }
-lean_obj::lean_const! { c_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3_spec_5_lam_1_closed_0 "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lake.Toml.decodeArray._at_.Lake.Toml.decodeKeyval._at_.Lake.PatternDescr.decodeToml._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_1.spec_2.spec_3.spec_5._lam_1._closed_0" = {
-    obj(p_l_array_push_boxed_1(boxed(0)))
-} }
-lean_obj::lean_const! { c_l_private_init_data_array_basic_0_array_mapfinidxmunsafe_map_at_00lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_0_spec_0_redarg_closed_0 "_private.Init.Data.Array.Basic.0.Array.mapFinIdxMUnsafe.map._at_.Lake.Toml.decodeKeyval._at_.Lake.LeanOption.decodeToml.spec_0.spec_0._redArg._closed_0" = {
-    s("key ")
-} }
-lean_obj::lean_const! { c_l_private_init_data_array_basic_0_array_mapfinidxmunsafe_map_at_00lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_0_spec_0_redarg_closed_1 "_private.Init.Data.Array.Basic.0.Array.mapFinIdxMUnsafe.map._at_.Lake.Toml.decodeKeyval._at_.Lake.LeanOption.decodeToml.spec_0.spec_0._redArg._closed_1" = {
-    s(": ")
+    let v405_x_1 = obj(p_l_lake_workspaceconfig_packagesdir_proj_lam_3_boxed_0());
+    let v405_x_2 = obj(p_l_lake_workspaceconfig_packagesdir_proj_lam_2_0());
+    let v405_x_3 = obj(p_l_lake_workspaceconfig_packagesdir_proj_lam_1_boxed_0());
+    let v405_x_4 = obj(p_l_lake_workspaceconfig_packagesdir_proj_lam_0_boxed_0());
+    ctor(0, [v405_x_4.clone(), v405_x_3.clone(), v405_x_2.clone(), v405_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_1 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_1" = {
     let x_1 = 10493u32;
@@ -1312,117 +1240,6 @@ lean_obj::lean_const! { pub c_l_private_lake_cli_main_0_lake_clistatem_runlogio_
     boxed(x_1 as usize)
 } }
 lean_obj::lean_const! { pub c_l_private_lake_cli_main_0_lake_lake_script_run_boxed_const_1 "_private.Lake.CLI.Main.0.Lake.lake.script.run._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_10 "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanArrayMkStr1._redArg._lam_1._closed_10" = {
-    let x_1 = 0u8;
-    let x_2 = boxed(0);
-    f_l_lean_sourceinfo_fromref(&x_2, x_1)
-} }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_12 "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanArrayMkStr1._redArg._lam_1._closed_12" = {
-    let x_1 = s("term#[_,]");
-    f_l_lean_name_mkstr1(x_1.clone())
-} }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_14 "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanArrayMkStr1._redArg._lam_1._closed_14" = {
-    let x_1 = s("#[");
-    let x_2 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_10();
-    ctor(2, [x_2.clone(), x_1.clone()], 0).finish()
-} }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_16 "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanArrayMkStr1._redArg._lam_1._closed_16" = {
-    let x_1 = s("null");
-    f_l_lean_name_mkstr1(x_1.clone())
-} }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_17 "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanArrayMkStr1._redArg._lam_1._closed_17" = {
-    f_l_array_mkarray0_redarg()
-} }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_18 "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanArrayMkStr1._redArg._lam_1._closed_18" = {
-    s(",")
-} }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_20 "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanArrayMkStr1._redArg._lam_1._closed_20" = {
-    let x_1 = s("]");
-    let x_2 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_10();
-    ctor(2, [x_2.clone(), x_1.clone()], 0).finish()
-} }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_9 "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanArrayMkStr1._redArg._lam_1._closed_9" = {
-    let x_1 = obj(p_l_id_instmonad_lam_6_0());
-    let v424_x_1 = obj(p_l_id_instmonad_lam_5_boxed_0());
-    let v424_x_2 = obj(p_l_id_instmonad_lam_4_boxed_0());
-    let v424_x_3 = obj(p_l_id_instmonad_lam_3_0());
-    let v424_x_4 = obj(p_l_id_instmonad_lam_2_boxed_0());
-    let v423_x_1 = obj(p_l_id_instmonad_lam_1_boxed_0());
-    let v423_x_2 = obj(p_l_id_instmonad_lam_0_0());
-    let v424_x_5 = ctor(0, [v423_x_2.clone(), v423_x_1.clone()], 0).finish();
-    let x_2 = ctor(0, [v424_x_5.clone(), v424_x_4.clone(), v424_x_3.clone(), v424_x_2.clone(), v424_x_1.clone()], 0).finish();
-    ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
-} }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_insttoleanboolmkstr1_lam_0_closed_2 "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBoolMkStr1._lam_0._closed_2" = {
-    let v426_x_1 = s("false");
-    let x_1 = f_l_lean_name_mkstr1(v426_x_1.clone());
-    f_l_lean_mkident(x_1.clone())
-} }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_insttoleanboolmkstr1_lam_0_closed_5 "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBoolMkStr1._lam_0._closed_5" = {
-    let v428_x_1 = s("true");
-    let x_1 = f_l_lean_name_mkstr1(v428_x_1.clone());
-    f_l_lean_mkident(x_1.clone())
-} }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_mkdeclvalwhere_x3f_closed_3 "_private.Lake.CLI.Translate.Lean.0.Lake.mkDeclValWhere?._closed_3" = { s("Lean") } }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_mkdeclvalwhere_x3f_closed_4 "_private.Lake.CLI.Translate.Lean.0.Lake.mkDeclValWhere?._closed_4" = { s("Parser") } }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_mkdeclvalwhere_x3f_closed_5 "_private.Lake.CLI.Translate.Lean.0.Lake.mkDeclValWhere?._closed_5" = { s("Term") } }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_patterndescr_tolean_x3f_redarg_closed_11 "_private.Lake.CLI.Translate.Lean.0.Lake.PatternDescr.toLean?._redArg._closed_11" = {
-    let v437_x_1 = s("any");
-    let v431_x_1 = f_l_lean_name_mkstr1(v437_x_1.clone());
-    let x_1 = f_l_lean_mkident(v431_x_1.clone());
-    let x_2 = c_l_private_lake_cli_translate_lean_0_lake_quotesingleton_x3f_redarg_closed_4();
-    let x_3 = c_l_private_lake_cli_translate_lean_0_lake_quotesingleton_x3f_redarg_closed_3();
-    let x_4 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_10();
-    f_l_lean_syntax_node2(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
-} }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_patterndescr_tolean_x3f_redarg_closed_3 "_private.Lake.CLI.Translate.Lean.0.Lake.PatternDescr.toLean?._redArg._closed_3" = {
-    let v430_x_1 = s("not");
-    let v432_x_1 = f_l_lean_name_mkstr1(v430_x_1.clone());
-    let x_1 = f_l_lean_mkident(v432_x_1.clone());
-    let x_2 = c_l_private_lake_cli_translate_lean_0_lake_quotesingleton_x3f_redarg_closed_4();
-    let x_3 = c_l_private_lake_cli_translate_lean_0_lake_quotesingleton_x3f_redarg_closed_3();
-    let x_4 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_10();
-    f_l_lean_syntax_node2(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
-} }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_patterndescr_tolean_x3f_redarg_closed_7 "_private.Lake.CLI.Translate.Lean.0.Lake.PatternDescr.toLean?._redArg._closed_7" = {
-    let v434_x_1 = s("all");
-    let v435_x_1 = f_l_lean_name_mkstr1(v434_x_1.clone());
-    let x_1 = f_l_lean_mkident(v435_x_1.clone());
-    let x_2 = c_l_private_lake_cli_translate_lean_0_lake_quotesingleton_x3f_redarg_closed_4();
-    let x_3 = c_l_private_lake_cli_translate_lean_0_lake_quotesingleton_x3f_redarg_closed_3();
-    let x_4 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_10();
-    f_l_lean_syntax_node2(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
-} }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg_closed_0 "_private.Lake.CLI.Translate.Lean.0.Lake.quoteArray?._redArg._closed_0" = {
-    obj(p_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg_lam_0_boxed_0())
-} }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg_closed_1 "_private.Lake.CLI.Translate.Lean.0.Lake.quoteArray?._redArg._closed_1" = {
-    let _x_1 = nat(0);
-    obj(lean_obj::LArray::<lean_obj::Obj>::new())
-} }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg_closed_2 "_private.Lake.CLI.Translate.Lean.0.Lake.quoteArray?._redArg._closed_2" = {
-    let x_1 = c_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg_closed_1();
-    ctor(1, [x_1.clone()], 0).finish()
-} }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_quotesingleton_x3f_redarg_closed_1 "_private.Lake.CLI.Translate.Lean.0.Lake.quoteSingleton?._redArg._closed_1" = {
-    let x_1 = s("app");
-    let x_2 = c_l_private_lake_cli_translate_lean_0_lake_mkdeclvalwhere_x3f_closed_5();
-    let x_3 = c_l_private_lake_cli_translate_lean_0_lake_mkdeclvalwhere_x3f_closed_4();
-    let x_4 = c_l_private_lake_cli_translate_lean_0_lake_mkdeclvalwhere_x3f_closed_3();
-    f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
-} }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_quotesingleton_x3f_redarg_closed_3 "_private.Lake.CLI.Translate.Lean.0.Lake.quoteSingleton?._redArg._closed_3" = {
-    let x_1 = s("dotIdent");
-    let x_2 = c_l_private_lake_cli_translate_lean_0_lake_mkdeclvalwhere_x3f_closed_5();
-    let x_3 = c_l_private_lake_cli_translate_lean_0_lake_mkdeclvalwhere_x3f_closed_4();
-    let x_4 = c_l_private_lake_cli_translate_lean_0_lake_mkdeclvalwhere_x3f_closed_3();
-    f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
-} }
-lean_obj::lean_const! { c_l_private_lake_cli_translate_lean_0_lake_quotesingleton_x3f_redarg_closed_4 "_private.Lake.CLI.Translate.Lean.0.Lake.quoteSingleton?._redArg._closed_4" = {
-    let x_1 = s(".");
-    let x_2 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_10();
-    ctor(2, [x_2.clone(), x_1.clone()], 0).finish()
-} }
 lean_obj::lean_const! { pub c_l_private_lake_config_opaque_0_lake_opaqueworkspace_nonemptytype "_private.Lake.Config.Opaque.0.Lake.OpaqueWorkspace.nonemptyType" = { boxed(0) } }
 /// `_private.Lake.Load.Resolve.0.Lake.restartCode`
 pub fn c_l_private_lake_load_resolve_0_lake_restartcode() -> u32 {
@@ -1430,27 +1247,27 @@ pub fn c_l_private_lake_load_resolve_0_lake_restartcode() -> u32 {
 }
 
 lean_obj::lean_const! { pub c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo" = {
-    let v451_x_1 = boxed(1);
-    let v450_x_1 = G_L_LAKE_CACHECONFIG_DEFAULTSERVICE_PROJ.get().clone();
-    let v450_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
-    let v450_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_6();
-    let v451_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v450_x_3.clone(), v450_x_2.clone(), v450_x_1.clone()));
-    let v451_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_6();
-    let v444_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v451_x_3.clone(), v451_x_2.clone(), v451_x_1.clone());
-    let v452_x_1 = G_L_LAKE_CACHECONFIG_DEFAULTUPLOADSERVICE_PROJ.get().clone();
-    let v452_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
-    let v452_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_4();
-    let v444_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v452_x_3.clone(), v452_x_2.clone(), v452_x_1.clone()));
-    let v444_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_4();
-    let v447_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v444_x_3.clone(), v444_x_2.clone(), v444_x_1.clone());
-    let v446_x_1 = G_L_LAKE_CACHECONFIG_SERVICES_PROJ.get().clone();
-    let v442_x_1 = c_l_lake_cacheserviceconfig_instdecodetoml();
-    let v445_x_1 = obj(p_l_lake_toml_value_decodearray_2(boxed(0), v442_x_1.clone()));
-    let v446_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v445_x_1.clone()));
-    let v446_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_2();
-    let v447_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v446_x_3.clone(), v446_x_2.clone(), v446_x_1.clone()));
-    let v447_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_2();
-    f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v447_x_3.clone(), v447_x_2.clone(), v447_x_1.clone())
+    let v418_x_1 = boxed(1);
+    let v417_x_1 = G_L_LAKE_CACHECONFIG_DEFAULTSERVICE_PROJ.get().clone();
+    let v417_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+    let v417_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_6();
+    let v418_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v417_x_3.clone(), v417_x_2.clone(), v417_x_1.clone()));
+    let v418_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_6();
+    let v411_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v418_x_3.clone(), v418_x_2.clone(), v418_x_1.clone());
+    let v419_x_1 = G_L_LAKE_CACHECONFIG_DEFAULTUPLOADSERVICE_PROJ.get().clone();
+    let v419_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+    let v419_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_4();
+    let v411_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v419_x_3.clone(), v419_x_2.clone(), v419_x_1.clone()));
+    let v411_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_4();
+    let v414_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v411_x_3.clone(), v411_x_2.clone(), v411_x_1.clone());
+    let v413_x_1 = G_L_LAKE_CACHECONFIG_SERVICES_PROJ.get().clone();
+    let v409_x_1 = c_l_lake_cacheserviceconfig_instdecodetoml();
+    let v412_x_1 = obj(p_l_lake_toml_value_decodearray_2(boxed(0), v409_x_1.clone()));
+    let v413_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v412_x_1.clone()));
+    let v413_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_2();
+    let v414_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v413_x_3.clone(), v413_x_2.clone(), v413_x_1.clone()));
+    let v414_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_2();
+    f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v414_x_3.clone(), v414_x_2.clone(), v414_x_1.clone())
 } }
 lean_obj::lean_const! { c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_2 "_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo._closed_2" = {
     let x_1 = s("service");
@@ -1465,43 +1282,43 @@ lean_obj::lean_const! { c_l_private_lake_load_toml_0_lake_cacheconfig_instconfig
     f_l_lean_name_mkstr1(x_1.clone())
 } }
 lean_obj::lean_const! { pub c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo" = {
-    let v455_x_1 = boxed(1);
-    let v454_x_1 = G_L_LAKE_CACHESERVICECONFIG_NAME_PROJ.get().clone();
-    let v454_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
-    let v454_x_3 = c_l_lake_leanoption_decodetoml_closed_5();
-    let v455_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v454_x_3.clone(), v454_x_2.clone(), v454_x_1.clone()));
-    let v455_x_3 = c_l_lake_leanoption_decodetoml_closed_5();
-    let v457_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v455_x_3.clone(), v455_x_2.clone(), v455_x_1.clone());
-    let v456_x_1 = G_L_LAKE_CACHESERVICECONFIG_KIND_PROJ.get().clone();
-    let v456_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_12();
-    let v456_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_8();
-    let v457_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v456_x_3.clone(), v456_x_2.clone(), v456_x_1.clone()));
-    let v457_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_8();
-    let v459_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v457_x_3.clone(), v457_x_2.clone(), v457_x_1.clone());
-    let v458_x_1 = G_L_LAKE_CACHESERVICECONFIG_KIND_PROJ.get().clone();
-    let v458_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_12();
-    let v458_x_3 = c_l_lake_dependencysrc_decodetoml_closed_7();
-    let v459_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v458_x_3.clone(), v458_x_2.clone(), v458_x_1.clone()));
-    let v459_x_3 = c_l_lake_dependencysrc_decodetoml_closed_7();
-    let v461_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v459_x_3.clone(), v459_x_2.clone(), v459_x_1.clone());
-    let v460_x_1 = G_L_LAKE_CACHESERVICECONFIG_APIENDPOINT_PROJ.get().clone();
-    let v460_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
-    let v460_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_6();
-    let v461_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v460_x_3.clone(), v460_x_2.clone(), v460_x_1.clone()));
-    let v461_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_6();
-    let v463_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v461_x_3.clone(), v461_x_2.clone(), v461_x_1.clone());
-    let v462_x_1 = G_L_LAKE_CACHESERVICECONFIG_ARTIFACTENDPOINT_PROJ.get().clone();
-    let v462_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
-    let v462_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_4();
-    let v463_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v462_x_3.clone(), v462_x_2.clone(), v462_x_1.clone()));
-    let v463_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_4();
-    let v465_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v463_x_3.clone(), v463_x_2.clone(), v463_x_1.clone());
-    let v464_x_1 = G_L_LAKE_CACHESERVICECONFIG_REVISIONENDPOINT_PROJ.get().clone();
-    let v464_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
-    let v464_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_2();
-    let v465_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v464_x_3.clone(), v464_x_2.clone(), v464_x_1.clone()));
-    let v465_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_2();
-    f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v465_x_3.clone(), v465_x_2.clone(), v465_x_1.clone())
+    let v422_x_1 = boxed(1);
+    let v421_x_1 = G_L_LAKE_CACHESERVICECONFIG_NAME_PROJ.get().clone();
+    let v421_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+    let v421_x_3 = c_l_lake_leanoption_decodetoml_closed_5();
+    let v422_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v421_x_3.clone(), v421_x_2.clone(), v421_x_1.clone()));
+    let v422_x_3 = c_l_lake_leanoption_decodetoml_closed_5();
+    let v424_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v422_x_3.clone(), v422_x_2.clone(), v422_x_1.clone());
+    let v423_x_1 = G_L_LAKE_CACHESERVICECONFIG_KIND_PROJ.get().clone();
+    let v423_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_12();
+    let v423_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_8();
+    let v424_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v423_x_3.clone(), v423_x_2.clone(), v423_x_1.clone()));
+    let v424_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_8();
+    let v426_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v424_x_3.clone(), v424_x_2.clone(), v424_x_1.clone());
+    let v425_x_1 = G_L_LAKE_CACHESERVICECONFIG_KIND_PROJ.get().clone();
+    let v425_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_12();
+    let v425_x_3 = c_l_lake_dependencysrc_decodetoml_closed_7();
+    let v426_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v425_x_3.clone(), v425_x_2.clone(), v425_x_1.clone()));
+    let v426_x_3 = c_l_lake_dependencysrc_decodetoml_closed_7();
+    let v428_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v426_x_3.clone(), v426_x_2.clone(), v426_x_1.clone());
+    let v427_x_1 = G_L_LAKE_CACHESERVICECONFIG_APIENDPOINT_PROJ.get().clone();
+    let v427_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+    let v427_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_6();
+    let v428_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v427_x_3.clone(), v427_x_2.clone(), v427_x_1.clone()));
+    let v428_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_6();
+    let v430_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v428_x_3.clone(), v428_x_2.clone(), v428_x_1.clone());
+    let v429_x_1 = G_L_LAKE_CACHESERVICECONFIG_ARTIFACTENDPOINT_PROJ.get().clone();
+    let v429_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+    let v429_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_4();
+    let v430_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v429_x_3.clone(), v429_x_2.clone(), v429_x_1.clone()));
+    let v430_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_4();
+    let v432_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v430_x_3.clone(), v430_x_2.clone(), v430_x_1.clone());
+    let v431_x_1 = G_L_LAKE_CACHESERVICECONFIG_REVISIONENDPOINT_PROJ.get().clone();
+    let v431_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+    let v431_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_2();
+    let v432_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v431_x_3.clone(), v431_x_2.clone(), v431_x_1.clone()));
+    let v432_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_2();
+    f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v432_x_3.clone(), v432_x_2.clone(), v432_x_1.clone())
 } }
 lean_obj::lean_const! { c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_0 "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_0" = {
     obj(p_l_lake_toml_value_decodestring_0())
@@ -1531,133 +1348,133 @@ lean_obj::lean_const! { c_l_private_lake_load_toml_0_lake_cacheserviceconfig_ins
     obj(p_l_lake_decodetoml_2(boxed(0), x_1.clone()))
 } }
 lean_obj::lean_const! { pub c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.LakeConfig.instConfigTomlInfo" = {
-    let v472_x_1 = boxed(1);
-    let v471_x_1 = G_L_LAKE_LAKECONFIG_CACHE_PROJ.get().clone();
-    let v470_x_1 = c_l_lake_cacheconfig_instdecodetoml();
-    let v471_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v470_x_1.clone()));
-    let v471_x_3 = c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_1();
-    let v472_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v471_x_3.clone(), v471_x_2.clone(), v471_x_1.clone()));
-    let v472_x_3 = c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_1();
-    f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v472_x_3.clone(), v472_x_2.clone(), v472_x_1.clone())
+    let v439_x_1 = boxed(1);
+    let v438_x_1 = G_L_LAKE_LAKECONFIG_CACHE_PROJ.get().clone();
+    let v437_x_1 = c_l_lake_cacheconfig_instdecodetoml();
+    let v438_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v437_x_1.clone()));
+    let v438_x_3 = c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_1();
+    let v439_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v438_x_3.clone(), v438_x_2.clone(), v438_x_1.clone()));
+    let v439_x_3 = c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_1();
+    f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v439_x_3.clone(), v439_x_2.clone(), v439_x_1.clone())
 } }
 lean_obj::lean_const! { c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_1 "_private.Lake.Load.Toml.0.Lake.LakeConfig.instConfigTomlInfo._closed_1" = {
     let x_1 = s("cache");
     f_l_lean_name_mkstr1(x_1.clone())
 } }
 lean_obj::lean_const! { pub c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo" = {
-    let v494_x_1 = boxed(1);
-    let v493_x_1 = G_L_LAKE_LEANCONFIG_BUILDTYPE_PROJ.get().clone();
-    let v492_x_1 = obj(p_l_lake_buildtype_decodetoml_0());
-    let v493_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v492_x_1.clone()));
-    let v493_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_39();
+    let v461_x_1 = boxed(1);
+    let v460_x_1 = G_L_LAKE_LEANCONFIG_BUILDTYPE_PROJ.get().clone();
+    let v459_x_1 = obj(p_l_lake_buildtype_decodetoml_0());
+    let v460_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v459_x_1.clone()));
+    let v460_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_39();
+    let v461_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v460_x_3.clone(), v460_x_2.clone(), v460_x_1.clone()));
+    let v461_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_39();
+    let v463_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v461_x_3.clone(), v461_x_2.clone(), v461_x_1.clone());
+    let v462_x_1 = G_L_LAKE_LEANCONFIG_LEANOPTIONS_PROJ.get().clone();
+    let v462_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_43();
+    let v462_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_37();
+    let v463_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v462_x_3.clone(), v462_x_2.clone(), v462_x_1.clone()));
+    let v463_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_37();
+    let v465_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v463_x_3.clone(), v463_x_2.clone(), v463_x_1.clone());
+    let v464_x_1 = G_L_LAKE_LEANCONFIG_MORELEANARGS_PROJ.get().clone();
+    let v464_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
+    let v464_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_35();
+    let v465_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v464_x_3.clone(), v464_x_2.clone(), v464_x_1.clone()));
+    let v465_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_35();
+    let v467_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v465_x_3.clone(), v465_x_2.clone(), v465_x_1.clone());
+    let v466_x_1 = G_L_LAKE_LEANCONFIG_WEAKLEANARGS_PROJ.get().clone();
+    let v466_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
+    let v466_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_33();
+    let v467_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v466_x_3.clone(), v466_x_2.clone(), v466_x_1.clone()));
+    let v467_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_33();
+    let v469_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v467_x_3.clone(), v467_x_2.clone(), v467_x_1.clone());
+    let v468_x_1 = G_L_LAKE_LEANCONFIG_MORELEANCARGS_PROJ.get().clone();
+    let v468_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
+    let v468_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_31();
+    let v469_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v468_x_3.clone(), v468_x_2.clone(), v468_x_1.clone()));
+    let v469_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_31();
+    let v471_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v469_x_3.clone(), v469_x_2.clone(), v469_x_1.clone());
+    let v470_x_1 = G_L_LAKE_LEANCONFIG_MORESERVEROPTIONS_PROJ.get().clone();
+    let v470_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_43();
+    let v470_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_29();
+    let v471_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v470_x_3.clone(), v470_x_2.clone(), v470_x_1.clone()));
+    let v471_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_29();
+    let v473_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v471_x_3.clone(), v471_x_2.clone(), v471_x_1.clone());
+    let v472_x_1 = G_L_LAKE_LEANCONFIG_WEAKLEANCARGS_PROJ.get().clone();
+    let v472_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
+    let v472_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_27();
+    let v473_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v472_x_3.clone(), v472_x_2.clone(), v472_x_1.clone()));
+    let v473_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_27();
+    let v475_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v473_x_3.clone(), v473_x_2.clone(), v473_x_1.clone());
+    let v474_x_1 = G_L_LAKE_LEANCONFIG_MORELINKOBJS_PROJ.get().clone();
+    let v474_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57();
+    let v474_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_25();
+    let v475_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v474_x_3.clone(), v474_x_2.clone(), v474_x_1.clone()));
+    let v475_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_25();
+    let v478_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v475_x_3.clone(), v475_x_2.clone(), v475_x_1.clone());
+    let v477_x_1 = G_L_LAKE_LEANCONFIG_MORELINKLIBS_PROJ.get().clone();
+    let v477_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57();
+    let v477_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_23();
+    let v478_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v477_x_3.clone(), v477_x_2.clone(), v477_x_1.clone()));
+    let v478_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_23();
+    let v480_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v478_x_3.clone(), v478_x_2.clone(), v478_x_1.clone());
+    let v479_x_1 = G_L_LAKE_LEANCONFIG_MORELINKARGS_PROJ.get().clone();
+    let v479_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
+    let v479_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_21();
+    let v480_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v479_x_3.clone(), v479_x_2.clone(), v479_x_1.clone()));
+    let v480_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_21();
+    let v482_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v480_x_3.clone(), v480_x_2.clone(), v480_x_1.clone());
+    let v481_x_1 = G_L_LAKE_LEANCONFIG_WEAKLINKARGS_PROJ.get().clone();
+    let v481_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
+    let v481_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_19();
+    let v482_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v481_x_3.clone(), v481_x_2.clone(), v481_x_1.clone()));
+    let v482_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_19();
+    let v485_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v482_x_3.clone(), v482_x_2.clone(), v482_x_1.clone());
+    let v484_x_1 = G_L_LAKE_LEANCONFIG_BACKEND_PROJ.get().clone();
+    let v483_x_1 = obj(p_l_lake_backend_decodetoml_0());
+    let v484_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v483_x_1.clone()));
+    let v484_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_17();
+    let v485_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v484_x_3.clone(), v484_x_2.clone(), v484_x_1.clone()));
+    let v485_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_17();
+    let v488_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v485_x_3.clone(), v485_x_2.clone(), v485_x_1.clone());
+    let v487_x_1 = G_L_LAKE_LEANCONFIG_PLATFORMINDEPENDENT_PROJ.get().clone();
+    let v446_x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_0();
+    let v486_x_1 = obj(p_l_lake_instdecodetomloption_redarg_lam_0_1(v446_x_1.clone()));
+    let v487_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v486_x_1.clone()));
+    let v487_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_15();
+    let v488_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v487_x_3.clone(), v487_x_2.clone(), v487_x_1.clone()));
+    let v488_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_15();
+    let v490_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v488_x_3.clone(), v488_x_2.clone(), v488_x_1.clone());
+    let v489_x_1 = G_L_LAKE_LEANCONFIG_PRECOMPILEIMPORTS_PROJ.get().clone();
+    let v489_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_72();
+    let v489_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_13();
+    let v490_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v489_x_3.clone(), v489_x_2.clone(), v489_x_1.clone()));
+    let v490_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_13();
+    let v492_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v490_x_3.clone(), v490_x_2.clone(), v490_x_1.clone());
+    let v491_x_1 = G_L_LAKE_LEANCONFIG_DYNLIBS_PROJ.get().clone();
+    let v491_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57();
+    let v491_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_11();
+    let v492_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v491_x_3.clone(), v491_x_2.clone(), v491_x_1.clone()));
+    let v492_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_11();
+    let v494_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v492_x_3.clone(), v492_x_2.clone(), v492_x_1.clone());
+    let v493_x_1 = G_L_LAKE_LEANCONFIG_PLUGINS_PROJ.get().clone();
+    let v493_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57();
+    let v493_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_9();
     let v494_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v493_x_3.clone(), v493_x_2.clone(), v493_x_1.clone()));
-    let v494_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_39();
-    let v496_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v494_x_3.clone(), v494_x_2.clone(), v494_x_1.clone());
-    let v495_x_1 = G_L_LAKE_LEANCONFIG_LEANOPTIONS_PROJ.get().clone();
-    let v495_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_43();
-    let v495_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_37();
-    let v496_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v495_x_3.clone(), v495_x_2.clone(), v495_x_1.clone()));
-    let v496_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_37();
-    let v498_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v496_x_3.clone(), v496_x_2.clone(), v496_x_1.clone());
-    let v497_x_1 = G_L_LAKE_LEANCONFIG_MORELEANARGS_PROJ.get().clone();
-    let v497_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
-    let v497_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_35();
-    let v498_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v497_x_3.clone(), v497_x_2.clone(), v497_x_1.clone()));
-    let v498_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_35();
-    let v500_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v498_x_3.clone(), v498_x_2.clone(), v498_x_1.clone());
-    let v499_x_1 = G_L_LAKE_LEANCONFIG_WEAKLEANARGS_PROJ.get().clone();
-    let v499_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
-    let v499_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_33();
-    let v500_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v499_x_3.clone(), v499_x_2.clone(), v499_x_1.clone()));
-    let v500_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_33();
-    let v502_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v500_x_3.clone(), v500_x_2.clone(), v500_x_1.clone());
-    let v501_x_1 = G_L_LAKE_LEANCONFIG_MORELEANCARGS_PROJ.get().clone();
-    let v501_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
-    let v501_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_31();
-    let v502_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v501_x_3.clone(), v501_x_2.clone(), v501_x_1.clone()));
-    let v502_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_31();
-    let v504_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v502_x_3.clone(), v502_x_2.clone(), v502_x_1.clone());
-    let v503_x_1 = G_L_LAKE_LEANCONFIG_MORESERVEROPTIONS_PROJ.get().clone();
-    let v503_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_43();
-    let v503_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_29();
-    let v504_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v503_x_3.clone(), v503_x_2.clone(), v503_x_1.clone()));
-    let v504_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_29();
-    let v506_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v504_x_3.clone(), v504_x_2.clone(), v504_x_1.clone());
-    let v505_x_1 = G_L_LAKE_LEANCONFIG_WEAKLEANCARGS_PROJ.get().clone();
-    let v505_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
-    let v505_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_27();
-    let v506_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v505_x_3.clone(), v505_x_2.clone(), v505_x_1.clone()));
-    let v506_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_27();
-    let v508_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v506_x_3.clone(), v506_x_2.clone(), v506_x_1.clone());
-    let v507_x_1 = G_L_LAKE_LEANCONFIG_MORELINKOBJS_PROJ.get().clone();
-    let v507_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57();
-    let v507_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_25();
-    let v508_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v507_x_3.clone(), v507_x_2.clone(), v507_x_1.clone()));
-    let v508_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_25();
-    let v511_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v508_x_3.clone(), v508_x_2.clone(), v508_x_1.clone());
-    let v510_x_1 = G_L_LAKE_LEANCONFIG_MORELINKLIBS_PROJ.get().clone();
-    let v510_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57();
-    let v510_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_23();
-    let v511_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v510_x_3.clone(), v510_x_2.clone(), v510_x_1.clone()));
-    let v511_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_23();
-    let v513_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v511_x_3.clone(), v511_x_2.clone(), v511_x_1.clone());
-    let v512_x_1 = G_L_LAKE_LEANCONFIG_MORELINKARGS_PROJ.get().clone();
-    let v512_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
-    let v512_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_21();
-    let v513_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v512_x_3.clone(), v512_x_2.clone(), v512_x_1.clone()));
-    let v513_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_21();
-    let v515_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v513_x_3.clone(), v513_x_2.clone(), v513_x_1.clone());
-    let v514_x_1 = G_L_LAKE_LEANCONFIG_WEAKLINKARGS_PROJ.get().clone();
-    let v514_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
-    let v514_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_19();
-    let v515_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v514_x_3.clone(), v514_x_2.clone(), v514_x_1.clone()));
-    let v515_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_19();
-    let v518_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v515_x_3.clone(), v515_x_2.clone(), v515_x_1.clone());
-    let v517_x_1 = G_L_LAKE_LEANCONFIG_BACKEND_PROJ.get().clone();
-    let v516_x_1 = obj(p_l_lake_backend_decodetoml_0());
-    let v517_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v516_x_1.clone()));
-    let v517_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_17();
-    let v518_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v517_x_3.clone(), v517_x_2.clone(), v517_x_1.clone()));
-    let v518_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_17();
-    let v521_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v518_x_3.clone(), v518_x_2.clone(), v518_x_1.clone());
-    let v520_x_1 = G_L_LAKE_LEANCONFIG_PLATFORMINDEPENDENT_PROJ.get().clone();
-    let v479_x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_0();
-    let v519_x_1 = obj(p_l_lake_instdecodetomloption_redarg_lam_0_1(v479_x_1.clone()));
-    let v520_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v519_x_1.clone()));
-    let v520_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_15();
-    let v521_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v520_x_3.clone(), v520_x_2.clone(), v520_x_1.clone()));
-    let v521_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_15();
-    let v523_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v521_x_3.clone(), v521_x_2.clone(), v521_x_1.clone());
-    let v522_x_1 = G_L_LAKE_LEANCONFIG_PRECOMPILEIMPORTS_PROJ.get().clone();
-    let v522_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_72();
-    let v522_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_13();
-    let v523_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v522_x_3.clone(), v522_x_2.clone(), v522_x_1.clone()));
-    let v523_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_13();
-    let v525_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v523_x_3.clone(), v523_x_2.clone(), v523_x_1.clone());
-    let v524_x_1 = G_L_LAKE_LEANCONFIG_DYNLIBS_PROJ.get().clone();
-    let v524_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57();
-    let v524_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_11();
-    let v525_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v524_x_3.clone(), v524_x_2.clone(), v524_x_1.clone()));
-    let v525_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_11();
-    let v527_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v525_x_3.clone(), v525_x_2.clone(), v525_x_1.clone());
-    let v526_x_1 = G_L_LAKE_LEANCONFIG_PLUGINS_PROJ.get().clone();
-    let v526_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57();
-    let v526_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_9();
-    let v527_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v526_x_3.clone(), v526_x_2.clone(), v526_x_1.clone()));
-    let v527_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_9();
-    let v530_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v527_x_3.clone(), v527_x_2.clone(), v527_x_1.clone());
-    let v528_x_1 = G_L_LAKE_LEANCONFIG_REQUIRESMODULESYSTEM_PROJ.get().clone();
-    let v528_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_72();
-    let v528_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_7();
-    let v530_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v528_x_3.clone(), v528_x_2.clone(), v528_x_1.clone()));
-    let v530_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_7();
-    let v532_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v530_x_3.clone(), v530_x_2.clone(), v530_x_1.clone());
-    let v531_x_1 = G_L_LAKE_LEANCONFIG_ALLOWNONMODULES_PROJ.get().clone();
-    let v531_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_72();
-    let v531_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_5();
-    let v532_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v531_x_3.clone(), v531_x_2.clone(), v531_x_1.clone()));
-    let v532_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_5();
-    f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v532_x_3.clone(), v532_x_2.clone(), v532_x_1.clone())
+    let v494_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_9();
+    let v497_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v494_x_3.clone(), v494_x_2.clone(), v494_x_1.clone());
+    let v495_x_1 = G_L_LAKE_LEANCONFIG_REQUIRESMODULESYSTEM_PROJ.get().clone();
+    let v495_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_72();
+    let v495_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_7();
+    let v497_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v495_x_3.clone(), v495_x_2.clone(), v495_x_1.clone()));
+    let v497_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_7();
+    let v499_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v497_x_3.clone(), v497_x_2.clone(), v497_x_1.clone());
+    let v498_x_1 = G_L_LAKE_LEANCONFIG_ALLOWNONMODULES_PROJ.get().clone();
+    let v498_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_72();
+    let v498_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_5();
+    let v499_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v498_x_3.clone(), v498_x_2.clone(), v498_x_1.clone()));
+    let v499_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_5();
+    f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v499_x_3.clone(), v499_x_2.clone(), v499_x_1.clone())
 } }
 lean_obj::lean_const! { c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_0 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_0" = {
     obj(p_l_lake_toml_value_decodebool_0())
@@ -1727,8 +1544,8 @@ lean_obj::lean_const! { c_l_private_lake_load_toml_0_lake_leanconfig_instconfigt
     obj(p_l_lake_decodetoml_2(boxed(0), x_1.clone()))
 } }
 lean_obj::lean_const! { c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_46" = {
-    let v485_x_1 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_0();
-    let x_1 = obj(p_l_lake_toml_value_decodearray_2(boxed(0), v485_x_1.clone()));
+    let v452_x_1 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_0();
+    let x_1 = obj(p_l_lake_toml_value_decodearray_2(boxed(0), v452_x_1.clone()));
     obj(p_l_lake_decodetoml_2(boxed(0), x_1.clone()))
 } }
 lean_obj::lean_const! { c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_5 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_5" = {
@@ -1736,8 +1553,8 @@ lean_obj::lean_const! { c_l_private_lake_load_toml_0_lake_leanconfig_instconfigt
     f_l_lean_name_mkstr1(x_1.clone())
 } }
 lean_obj::lean_const! { c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_57" = {
-    let v473_x_1 = obj(p_l_lake_instdecodetomltarget_redarg_lam_0_0());
-    let x_1 = obj(p_l_lake_toml_value_decodearray_2(boxed(0), v473_x_1.clone()));
+    let v440_x_1 = obj(p_l_lake_instdecodetomltarget_redarg_lam_0_0());
+    let x_1 = obj(p_l_lake_toml_value_decodearray_2(boxed(0), v440_x_1.clone()));
     obj(p_l_lake_decodetoml_2(boxed(0), x_1.clone()))
 } }
 lean_obj::lean_const! { c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_7 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_7" = {
@@ -1753,14 +1570,14 @@ lean_obj::lean_const! { c_l_private_lake_load_toml_0_lake_leanconfig_instconfigt
     f_l_lean_name_mkstr1(x_1.clone())
 } }
 lean_obj::lean_const! { pub c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.WorkspaceConfig.instConfigTomlInfo" = {
-    let v537_x_1 = boxed(1);
-    let v536_x_1 = G_L_LAKE_WORKSPACECONFIG_PACKAGESDIR_PROJ.get().clone();
-    let v534_x_1 = obj(p_l_lake_toml_value_instdecodetomlfilepath_lam_0_0());
-    let v536_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v534_x_1.clone()));
-    let v536_x_3 = c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo_closed_1();
-    let v537_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v536_x_3.clone(), v536_x_2.clone(), v536_x_1.clone()));
-    let v537_x_3 = c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo_closed_1();
-    f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v537_x_3.clone(), v537_x_2.clone(), v537_x_1.clone())
+    let v504_x_1 = boxed(1);
+    let v503_x_1 = G_L_LAKE_WORKSPACECONFIG_PACKAGESDIR_PROJ.get().clone();
+    let v501_x_1 = obj(p_l_lake_toml_value_instdecodetomlfilepath_lam_0_0());
+    let v503_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v501_x_1.clone()));
+    let v503_x_3 = c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo_closed_1();
+    let v504_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v503_x_3.clone(), v503_x_2.clone(), v503_x_1.clone()));
+    let v504_x_3 = c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo_closed_1();
+    f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v504_x_3.clone(), v504_x_2.clone(), v504_x_1.clone())
 } }
 lean_obj::lean_const! { c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo_closed_1 "_private.Lake.Load.Toml.0.Lake.WorkspaceConfig.instConfigTomlInfo._closed_1" = {
     let x_1 = s("packagesDir");
@@ -1778,2310 +1595,3 @@ lean_obj::lean_const! { pub c_l_wellfounded_opaquefix_u2083_at_00string_slice_co
     let x_1 = 47u32;
     boxed(x_1 as usize)
 } }
-/// `Lake.instDecodeTomlPatternOfIsPattern._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lake_instdecodetomlpatternofispattern_redarg_lam_0(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-    p_3: lean_obj::Obj,
-    p_4: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = p_3;
-    let mut x_4 = p_4;
-    let mut x_5 = lean_obj::Obj::boxed(1);
-    let x_6 = f_l_lake_pattern_decodetoml_redarg(
-        x_1.clone(),
-        x_2.clone(),
-        x_3.clone(),
-        &x_5,
-        x_4.clone(),
-    );
-    return x_6;
-}
-
-/// `Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0(
-    p_1: lean_obj::Obj,
-    p_2: &lean_obj::Obj,
-    p_3: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2.clone();
-    let mut x_3 = p_3;
-    match x_1
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_1.tag().expect("an object")))
-    {
-        0 => {
-            let x_4 = x_1.ctor().expect("a constructor object").field(1).clone();
-            let x_5 = c_l_lake_pattern_decodetoml_redarg_closed_0();
-            let x_6 = (<lean_obj::LString as lean_obj::Value>::cast_ref(&x_4).as_str()
-                == <lean_obj::LString as lean_obj::Value>::cast_ref(&x_5).as_str())
-                as u8;
-            match x_6 {
-                0 => {
-                    let x_7 = f_l_lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1(x_1.clone(), x_3.clone());
-                    match x_7
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(x_7.tag().expect("an object")))
-                    {
-                        0 => {
-                            let x_8 = x_7.ctor().expect("a constructor object").field(0).clone();
-                            let x_9 = x_7.ctor().expect("a constructor object").field(1).clone();
-                            let mut _x_10 = lean_obj::Obj::boxed(0);
-                            let x_12 = lean_obj::Value::into_obj(p_l_lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_lam_0_boxed_1(x_8.clone()));
-                            let mut x_13 = lean_obj::Obj::boxed(0);
-                            let mut x_14 = lean_obj::Obj::new_ctor(1, [x_8.clone()], 0).finish();
-                            let mut x_15 = lean_obj::Obj::new_ctor(
-                                0,
-                                [x_12.clone(), x_13.clone(), x_14.clone()],
-                                0,
-                            )
-                            .finish();
-                            let mut x_17 =
-                                lean_obj::Obj::new_ctor(0, [x_15.clone(), x_9.clone()], 0).finish();
-                            let mut x_16 = x_17.clone();
-                            return x_16;
-                        }
-                        1 => {
-                            let x_19 = x_7.ctor().expect("a constructor object").field(0).clone();
-                            let x_20 = x_7.ctor().expect("a constructor object").field(1).clone();
-                            let mut _x_21 = lean_obj::Obj::boxed(0);
-                            let mut x_24 =
-                                lean_obj::Obj::new_ctor(1, [x_19.clone(), x_20.clone()], 0)
-                                    .finish();
-                            let mut x_23 = x_24.clone();
-                            return x_23;
-                        }
-                        _ => unreachable!("a case with no alternative for its value"),
-                    }
-                }
-                1 => {
-                    let mut _x_26 = lean_obj::Obj::boxed(0);
-                    let x_28 = c_l_lake_pattern_decodetoml_redarg_closed_1();
-                    let mut x_30 =
-                        lean_obj::Obj::new_ctor(0, [x_28.clone(), x_3.clone()], 0).finish();
-                    let mut x_29 = x_30.clone();
-                    return x_29;
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-        6 => {
-            let x_34 = x_1.ctor().expect("a constructor object").field(0).clone();
-            let x_35 = x_1.ctor().expect("a constructor object").field(1).clone();
-            let x_36 = c_l_lake_pattern_decodetoml_redarg_closed_3();
-            let x_37 = c_l_lake_patterndescr_decodetoml_redarg_closed_2();
-            let x_38 =
-                f_l_lake_toml_rbdict_findentry_x3f_redarg(x_37.clone(), x_36.clone(), x_35.clone());
-            match x_38
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_38.tag().expect("an object")))
-            {
-                0 => {
-                    let x_39 = f_l_lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1(x_1.clone(), x_3.clone());
-                    match x_39
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(x_39.tag().expect("an object")))
-                    {
-                        0 => {
-                            let x_40 = x_39.ctor().expect("a constructor object").field(0).clone();
-                            let x_41 = x_39.ctor().expect("a constructor object").field(1).clone();
-                            let mut _x_42 = lean_obj::Obj::boxed(0);
-                            let x_44 = lean_obj::Value::into_obj(p_l_lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_lam_0_boxed_1(x_40.clone()));
-                            let mut x_45 = lean_obj::Obj::boxed(0);
-                            let mut x_46 = lean_obj::Obj::new_ctor(1, [x_40.clone()], 0).finish();
-                            let mut x_47 = lean_obj::Obj::new_ctor(
-                                0,
-                                [x_44.clone(), x_45.clone(), x_46.clone()],
-                                0,
-                            )
-                            .finish();
-                            let mut x_49 =
-                                lean_obj::Obj::new_ctor(0, [x_47.clone(), x_41.clone()], 0)
-                                    .finish();
-                            let mut x_48 = x_49.clone();
-                            return x_48;
-                        }
-                        1 => {
-                            let x_51 = x_39.ctor().expect("a constructor object").field(0).clone();
-                            let x_52 = x_39.ctor().expect("a constructor object").field(1).clone();
-                            let mut _x_53 = lean_obj::Obj::boxed(0);
-                            let mut x_56 =
-                                lean_obj::Obj::new_ctor(1, [x_51.clone(), x_52.clone()], 0)
-                                    .finish();
-                            let mut x_55 = x_56.clone();
-                            return x_55;
-                        }
-                        _ => unreachable!("a case with no alternative for its value"),
-                    }
-                }
-                1 => {
-                    let x_58 = x_38.ctor().expect("a constructor object").field(0).clone();
-                    let x_59 = x_58.ctor().expect("a constructor object").field(1).clone();
-                    let mut _x_60 = lean_obj::Obj::boxed(0);
-                    let x_62 = f_l_lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_1(
-                        x_36.clone(),
-                        x_59.clone(),
-                        x_3.clone(),
-                    );
-                    match x_62
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(x_62.tag().expect("an object")))
-                    {
-                        0 => {
-                            let x_63 = x_62.ctor().expect("a constructor object").field(0).clone();
-                            let x_64 = x_62.ctor().expect("a constructor object").field(1).clone();
-                            let mut _x_65 = lean_obj::Obj::boxed(0);
-                            let x_67 = f_l_std_dtreemap_internal_impl_const_get_x3f_at_00lean_namemap_find_x3f_spec_0_redarg(&x_2, &x_63);
-                            match x_67
-                                .unbox()
-                                .unwrap_or_else(|| usize::from(x_67.tag().expect("an object")))
-                            {
-                                1 => {
-                                    let x_68 =
-                                        x_67.ctor().expect("a constructor object").field(0).clone();
-                                    let mut x_70 =
-                                        lean_obj::Obj::new_ctor(0, [x_68.clone(), x_64.clone()], 0)
-                                            .finish();
-                                    let mut x_69 = x_70.clone();
-                                    return x_69;
-                                }
-                                _ => {
-                                    let x_71 = c_l_lake_pattern_decodetoml_redarg_closed_5();
-                                    let x_72 = 1u8;
-                                    let x_73 = f_l_lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0(x_63.clone(), x_72);
-                                    let x_74 = lean_obj::Value::into_obj(lean_obj::LString::new(
-                                        &format!(
-                                            "{}{}",
-                                            <lean_obj::LString as lean_obj::Value>::cast_ref(&x_71)
-                                                .as_str(),
-                                            <lean_obj::LString as lean_obj::Value>::cast_ref(&x_73)
-                                                .as_str()
-                                        ),
-                                    ));
-                                    let x_75 = c_l_lake_pattern_decodetoml_redarg_closed_6();
-                                    let x_76 = lean_obj::Value::into_obj(lean_obj::LString::new(
-                                        &format!(
-                                            "{}{}",
-                                            <lean_obj::LString as lean_obj::Value>::cast_ref(&x_74)
-                                                .as_str(),
-                                            <lean_obj::LString as lean_obj::Value>::cast_ref(&x_75)
-                                                .as_str()
-                                        ),
-                                    ));
-                                    let mut x_77 = lean_obj::Obj::boxed(0);
-                                    let mut x_82 =
-                                        lean_obj::Obj::new_ctor(0, [x_34.clone(), x_76.clone()], 0)
-                                            .finish();
-                                    let mut x_78 = x_82.clone();
-                                    let x_79 = lean_obj::Value::into_obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_64.clone()).push(x_78.clone()));
-                                    let mut x_81 =
-                                        lean_obj::Obj::new_ctor(1, [x_77.clone(), x_79.clone()], 0)
-                                            .finish();
-                                    let mut x_80 = x_81.clone();
-                                    return x_80;
-                                }
-                            }
-                        }
-                        1 => {
-                            let x_84 = x_62.ctor().expect("a constructor object").field(0).clone();
-                            let x_85 = x_62.ctor().expect("a constructor object").field(1).clone();
-                            let mut _x_86 = lean_obj::Obj::boxed(0);
-                            let mut x_89 =
-                                lean_obj::Obj::new_ctor(1, [x_84.clone(), x_85.clone()], 0)
-                                    .finish();
-                            let mut x_88 = x_89.clone();
-                            return x_88;
-                        }
-                        _ => unreachable!("a case with no alternative for its value"),
-                    }
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-        _ => {
-            let x_93 = f_l_lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1(x_1.clone(), x_3.clone());
-            match x_93
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_93.tag().expect("an object")))
-            {
-                0 => {
-                    let x_94 = x_93.ctor().expect("a constructor object").field(0).clone();
-                    let x_95 = x_93.ctor().expect("a constructor object").field(1).clone();
-                    let mut _x_96 = lean_obj::Obj::boxed(0);
-                    let x_98 = lean_obj::Value::into_obj(p_l_lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_lam_0_boxed_1(x_94.clone()));
-                    let mut x_99 = lean_obj::Obj::boxed(0);
-                    let mut x_100 = lean_obj::Obj::new_ctor(1, [x_94.clone()], 0).finish();
-                    let mut x_101 =
-                        lean_obj::Obj::new_ctor(0, [x_98.clone(), x_99.clone(), x_100.clone()], 0)
-                            .finish();
-                    let mut x_103 =
-                        lean_obj::Obj::new_ctor(0, [x_101.clone(), x_95.clone()], 0).finish();
-                    let mut x_102 = x_103.clone();
-                    return x_102;
-                }
-                1 => {
-                    let x_105 = x_93.ctor().expect("a constructor object").field(0).clone();
-                    let x_106 = x_93.ctor().expect("a constructor object").field(1).clone();
-                    let mut _x_107 = lean_obj::Obj::boxed(0);
-                    let mut x_110 =
-                        lean_obj::Obj::new_ctor(1, [x_105.clone(), x_106.clone()], 0).finish();
-                    let mut x_109 = x_110.clone();
-                    return x_109;
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-    }
-}
-
-/// `Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_lam_0(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-) -> u8 {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let x_3 = f_l_lake_patterndescr_matches_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_2(x_2.clone(), x_1.clone());
-    return x_3;
-}
-
-/// `Lake.Pattern.decodeToml._redArg` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lake_pattern_decodetoml_redarg(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-    p_3: lean_obj::Obj,
-    p_4: &lean_obj::Obj,
-    p_5: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = p_3;
-    let mut x_4 = p_4.clone();
-    let mut x_5 = p_5;
-    match x_3
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_3.tag().expect("an object")))
-    {
-        0 => {
-            let x_6 = x_3.ctor().expect("a constructor object").field(1).clone();
-            let x_7 = c_l_lake_pattern_decodetoml_redarg_closed_0();
-            let x_8 = (<lean_obj::LString as lean_obj::Value>::cast_ref(&x_6).as_str()
-                == <lean_obj::LString as lean_obj::Value>::cast_ref(&x_7).as_str())
-                as u8;
-            match x_8 {
-                0 => {
-                    let x_9 = f_l_lake_patterndescr_decodetoml_redarg(
-                        x_1.clone(),
-                        x_2.clone(),
-                        x_3.clone(),
-                        x_5.clone(),
-                    );
-                    match x_9
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(x_9.tag().expect("an object")))
-                    {
-                        0 => {
-                            let x_10 = x_9.ctor().expect("a constructor object").field(0).clone();
-                            let x_11 = x_9.ctor().expect("a constructor object").field(1).clone();
-                            let mut _x_12 = lean_obj::Obj::boxed(0);
-                            let x_14 = lean_obj::Value::into_obj(
-                                p_l_lake_pattern_decodetoml_redarg_lam_0_boxed_2(
-                                    x_1.clone(),
-                                    x_10.clone(),
-                                ),
-                            );
-                            let mut x_15 = lean_obj::Obj::boxed(0);
-                            let mut x_16 = lean_obj::Obj::new_ctor(1, [x_10.clone()], 0).finish();
-                            let mut x_17 = lean_obj::Obj::new_ctor(
-                                0,
-                                [x_14.clone(), x_15.clone(), x_16.clone()],
-                                0,
-                            )
-                            .finish();
-                            let mut x_19 =
-                                lean_obj::Obj::new_ctor(0, [x_17.clone(), x_11.clone()], 0)
-                                    .finish();
-                            let mut x_18 = x_19.clone();
-                            return x_18;
-                        }
-                        1 => {
-                            let x_21 = x_9.ctor().expect("a constructor object").field(0).clone();
-                            let x_22 = x_9.ctor().expect("a constructor object").field(1).clone();
-                            let mut _x_23 = lean_obj::Obj::boxed(0);
-                            let mut x_26 =
-                                lean_obj::Obj::new_ctor(1, [x_21.clone(), x_22.clone()], 0)
-                                    .finish();
-                            let mut x_25 = x_26.clone();
-                            return x_25;
-                        }
-                        _ => unreachable!("a case with no alternative for its value"),
-                    }
-                }
-                1 => {
-                    let mut _x_28 = lean_obj::Obj::boxed(0);
-                    let x_30 = c_l_lake_pattern_decodetoml_redarg_closed_1();
-                    let mut x_32 =
-                        lean_obj::Obj::new_ctor(0, [x_30.clone(), x_5.clone()], 0).finish();
-                    let mut x_31 = x_32.clone();
-                    return x_31;
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-        6 => {
-            let x_36 = x_3.ctor().expect("a constructor object").field(0).clone();
-            let x_37 = x_3.ctor().expect("a constructor object").field(1).clone();
-            let x_38 = c_l_lake_pattern_decodetoml_redarg_closed_3();
-            let x_39 = c_l_lake_patterndescr_decodetoml_redarg_closed_2();
-            let x_40 =
-                f_l_lake_toml_rbdict_findentry_x3f_redarg(x_39.clone(), x_38.clone(), x_37.clone());
-            match x_40
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_40.tag().expect("an object")))
-            {
-                0 => {
-                    let x_41 = f_l_lake_patterndescr_decodetoml_redarg(
-                        x_1.clone(),
-                        x_2.clone(),
-                        x_3.clone(),
-                        x_5.clone(),
-                    );
-                    match x_41
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(x_41.tag().expect("an object")))
-                    {
-                        0 => {
-                            let x_42 = x_41.ctor().expect("a constructor object").field(0).clone();
-                            let x_43 = x_41.ctor().expect("a constructor object").field(1).clone();
-                            let mut _x_44 = lean_obj::Obj::boxed(0);
-                            let x_46 = lean_obj::Value::into_obj(
-                                p_l_lake_pattern_decodetoml_redarg_lam_0_boxed_2(
-                                    x_1.clone(),
-                                    x_42.clone(),
-                                ),
-                            );
-                            let mut x_47 = lean_obj::Obj::boxed(0);
-                            let mut x_48 = lean_obj::Obj::new_ctor(1, [x_42.clone()], 0).finish();
-                            let mut x_49 = lean_obj::Obj::new_ctor(
-                                0,
-                                [x_46.clone(), x_47.clone(), x_48.clone()],
-                                0,
-                            )
-                            .finish();
-                            let mut x_51 =
-                                lean_obj::Obj::new_ctor(0, [x_49.clone(), x_43.clone()], 0)
-                                    .finish();
-                            let mut x_50 = x_51.clone();
-                            return x_50;
-                        }
-                        1 => {
-                            let x_53 = x_41.ctor().expect("a constructor object").field(0).clone();
-                            let x_54 = x_41.ctor().expect("a constructor object").field(1).clone();
-                            let mut _x_55 = lean_obj::Obj::boxed(0);
-                            let mut x_58 =
-                                lean_obj::Obj::new_ctor(1, [x_53.clone(), x_54.clone()], 0)
-                                    .finish();
-                            let mut x_57 = x_58.clone();
-                            return x_57;
-                        }
-                        _ => unreachable!("a case with no alternative for its value"),
-                    }
-                }
-                1 => {
-                    let x_60 = x_40.ctor().expect("a constructor object").field(0).clone();
-                    let x_61 = x_60.ctor().expect("a constructor object").field(1).clone();
-                    let mut _x_62 = lean_obj::Obj::boxed(0);
-                    let x_64 = c_l_lake_pattern_decodetoml_redarg_closed_4();
-                    let x_65 = f_l_lake_toml_decodekeyval_redarg(
-                        x_64.clone(),
-                        x_38.clone(),
-                        x_61.clone(),
-                        x_5.clone(),
-                    );
-                    match x_65
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(x_65.tag().expect("an object")))
-                    {
-                        0 => {
-                            let x_66 = x_65.ctor().expect("a constructor object").field(0).clone();
-                            let x_67 = x_65.ctor().expect("a constructor object").field(1).clone();
-                            let mut _x_68 = lean_obj::Obj::boxed(0);
-                            let x_70 = f_l_std_dtreemap_internal_impl_const_get_x3f_at_00lean_namemap_find_x3f_spec_0_redarg(&x_4, &x_66);
-                            match x_70
-                                .unbox()
-                                .unwrap_or_else(|| usize::from(x_70.tag().expect("an object")))
-                            {
-                                1 => {
-                                    let x_71 =
-                                        x_70.ctor().expect("a constructor object").field(0).clone();
-                                    let mut x_73 =
-                                        lean_obj::Obj::new_ctor(0, [x_71.clone(), x_67.clone()], 0)
-                                            .finish();
-                                    let mut x_72 = x_73.clone();
-                                    return x_72;
-                                }
-                                _ => {
-                                    let x_74 = c_l_lake_pattern_decodetoml_redarg_closed_5();
-                                    let x_75 = 1u8;
-                                    let x_76 = f_l_lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0(x_66.clone(), x_75);
-                                    let x_77 = lean_obj::Value::into_obj(lean_obj::LString::new(
-                                        &format!(
-                                            "{}{}",
-                                            <lean_obj::LString as lean_obj::Value>::cast_ref(&x_74)
-                                                .as_str(),
-                                            <lean_obj::LString as lean_obj::Value>::cast_ref(&x_76)
-                                                .as_str()
-                                        ),
-                                    ));
-                                    let x_78 = c_l_lake_pattern_decodetoml_redarg_closed_6();
-                                    let x_79 = lean_obj::Value::into_obj(lean_obj::LString::new(
-                                        &format!(
-                                            "{}{}",
-                                            <lean_obj::LString as lean_obj::Value>::cast_ref(&x_77)
-                                                .as_str(),
-                                            <lean_obj::LString as lean_obj::Value>::cast_ref(&x_78)
-                                                .as_str()
-                                        ),
-                                    ));
-                                    let mut x_80 = lean_obj::Obj::boxed(0);
-                                    let mut x_85 =
-                                        lean_obj::Obj::new_ctor(0, [x_36.clone(), x_79.clone()], 0)
-                                            .finish();
-                                    let mut x_81 = x_85.clone();
-                                    let x_82 = lean_obj::Value::into_obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_67.clone()).push(x_81.clone()));
-                                    let mut x_84 =
-                                        lean_obj::Obj::new_ctor(1, [x_80.clone(), x_82.clone()], 0)
-                                            .finish();
-                                    let mut x_83 = x_84.clone();
-                                    return x_83;
-                                }
-                            }
-                        }
-                        1 => {
-                            let x_87 = x_65.ctor().expect("a constructor object").field(0).clone();
-                            let x_88 = x_65.ctor().expect("a constructor object").field(1).clone();
-                            let mut _x_89 = lean_obj::Obj::boxed(0);
-                            let mut x_92 =
-                                lean_obj::Obj::new_ctor(1, [x_87.clone(), x_88.clone()], 0)
-                                    .finish();
-                            let mut x_91 = x_92.clone();
-                            return x_91;
-                        }
-                        _ => unreachable!("a case with no alternative for its value"),
-                    }
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-        _ => {
-            let x_96 = f_l_lake_patterndescr_decodetoml_redarg(
-                x_1.clone(),
-                x_2.clone(),
-                x_3.clone(),
-                x_5.clone(),
-            );
-            match x_96
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_96.tag().expect("an object")))
-            {
-                0 => {
-                    let x_97 = x_96.ctor().expect("a constructor object").field(0).clone();
-                    let x_98 = x_96.ctor().expect("a constructor object").field(1).clone();
-                    let mut _x_99 = lean_obj::Obj::boxed(0);
-                    let x_101 = lean_obj::Value::into_obj(
-                        p_l_lake_pattern_decodetoml_redarg_lam_0_boxed_2(x_1.clone(), x_97.clone()),
-                    );
-                    let mut x_102 = lean_obj::Obj::boxed(0);
-                    let mut x_103 = lean_obj::Obj::new_ctor(1, [x_97.clone()], 0).finish();
-                    let mut x_104 = lean_obj::Obj::new_ctor(
-                        0,
-                        [x_101.clone(), x_102.clone(), x_103.clone()],
-                        0,
-                    )
-                    .finish();
-                    let mut x_106 =
-                        lean_obj::Obj::new_ctor(0, [x_104.clone(), x_98.clone()], 0).finish();
-                    let mut x_105 = x_106.clone();
-                    return x_105;
-                }
-                1 => {
-                    let x_108 = x_96.ctor().expect("a constructor object").field(0).clone();
-                    let x_109 = x_96.ctor().expect("a constructor object").field(1).clone();
-                    let mut _x_110 = lean_obj::Obj::boxed(0);
-                    let mut x_113 =
-                        lean_obj::Obj::new_ctor(1, [x_108.clone(), x_109.clone()], 0).finish();
-                    let mut x_112 = x_113.clone();
-                    return x_112;
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-    }
-}
-
-/// `Lake.Pattern.decodeToml._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lake_pattern_decodetoml_redarg_lam_0(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-    p_3: lean_obj::Obj,
-) -> u8 {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = p_3;
-    let x_4 = f_l_lake_patterndescr_matches_redarg(x_1.clone(), x_3.clone(), x_2.clone());
-    return x_4;
-}
-
-/// `Lake.PatternDescr.decodeToml._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_1` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    match x_1
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_1.tag().expect("an object")))
-    {
-        6 => {
-            let x_3 = x_1.ctor().expect("a constructor object").field(1).clone();
-            let x_4 = c_l_lake_patterndescr_decodetoml_redarg_closed_1();
-            let x_5 = c_l_lake_patterndescr_decodetoml_redarg_closed_2();
-            let x_6 =
-                f_l_lake_toml_rbdict_findentry_x3f_redarg(x_5.clone(), x_4.clone(), x_3.clone());
-            match x_6
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_6.tag().expect("an object")))
-            {
-                0 => {
-                    let x_7 = c_l_lake_patterndescr_decodetoml_redarg_closed_4();
-                    let x_8 = f_l_lake_toml_rbdict_findentry_x3f_redarg(
-                        x_5.clone(),
-                        x_7.clone(),
-                        x_3.clone(),
-                    );
-                    match x_8
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(x_8.tag().expect("an object")))
-                    {
-                        0 => {
-                            let x_9 = c_l_lake_patterndescr_decodetoml_redarg_closed_6();
-                            let x_10 = f_l_lake_toml_rbdict_findentry_x3f_redarg(
-                                x_5.clone(),
-                                x_9.clone(),
-                                x_3.clone(),
-                            );
-                            match x_10
-                                .unbox()
-                                .unwrap_or_else(|| usize::from(x_10.tag().expect("an object")))
-                            {
-                                0 => {
-                                    let x_11 =
-                                        f_l_lake_strpatdescr_decodetoml(x_1.clone(), x_2.clone());
-                                    match x_11.unbox().unwrap_or_else(|| {
-                                        usize::from(x_11.tag().expect("an object"))
-                                    }) {
-                                        0 => {
-                                            let x_12 = x_11
-                                                .ctor()
-                                                .expect("a constructor object")
-                                                .field(0)
-                                                .clone();
-                                            let x_13 = x_11
-                                                .ctor()
-                                                .expect("a constructor object")
-                                                .field(1)
-                                                .clone();
-                                            let mut _x_14 = lean_obj::Obj::boxed(0);
-                                            let mut x_16 =
-                                                lean_obj::Obj::new_ctor(3, [x_12.clone()], 0)
-                                                    .finish();
-                                            let mut x_18 = lean_obj::Obj::new_ctor(
-                                                0,
-                                                [x_16.clone(), x_13.clone()],
-                                                0,
-                                            )
-                                            .finish();
-                                            let mut x_17 = x_18.clone();
-                                            return x_17;
-                                        }
-                                        1 => {
-                                            let x_20 = x_11
-                                                .ctor()
-                                                .expect("a constructor object")
-                                                .field(0)
-                                                .clone();
-                                            let x_21 = x_11
-                                                .ctor()
-                                                .expect("a constructor object")
-                                                .field(1)
-                                                .clone();
-                                            let mut _x_22 = lean_obj::Obj::boxed(0);
-                                            let mut x_25 = lean_obj::Obj::new_ctor(
-                                                1,
-                                                [x_20.clone(), x_21.clone()],
-                                                0,
-                                            )
-                                            .finish();
-                                            let mut x_24 = x_25.clone();
-                                            return x_24;
-                                        }
-                                        _ => {
-                                            unreachable!("a case with no alternative for its value")
-                                        }
-                                    }
-                                }
-                                1 => {
-                                    let x_27 =
-                                        x_10.ctor().expect("a constructor object").field(0).clone();
-                                    let mut _x_28 = lean_obj::Obj::boxed(0);
-                                    let x_30 =
-                                        x_27.ctor().expect("a constructor object").field(1).clone();
-                                    let x_31 = f_l_lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2(x_9.clone(), x_30.clone(), x_2.clone());
-                                    match x_31.unbox().unwrap_or_else(|| {
-                                        usize::from(x_31.tag().expect("an object"))
-                                    }) {
-                                        0 => {
-                                            let x_32 = x_31
-                                                .ctor()
-                                                .expect("a constructor object")
-                                                .field(0)
-                                                .clone();
-                                            let x_33 = x_31
-                                                .ctor()
-                                                .expect("a constructor object")
-                                                .field(1)
-                                                .clone();
-                                            let mut _x_34 = lean_obj::Obj::boxed(0);
-                                            let mut x_39 =
-                                                lean_obj::Obj::new_ctor(1, [x_32.clone()], 0)
-                                                    .finish();
-                                            let mut x_36 = x_39.clone();
-                                            let mut x_38 = lean_obj::Obj::new_ctor(
-                                                0,
-                                                [x_36.clone(), x_33.clone()],
-                                                0,
-                                            )
-                                            .finish();
-                                            let mut x_37 = x_38.clone();
-                                            return x_37;
-                                        }
-                                        1 => {
-                                            let x_41 = x_31
-                                                .ctor()
-                                                .expect("a constructor object")
-                                                .field(0)
-                                                .clone();
-                                            let x_42 = x_31
-                                                .ctor()
-                                                .expect("a constructor object")
-                                                .field(1)
-                                                .clone();
-                                            let mut _x_43 = lean_obj::Obj::boxed(0);
-                                            let mut x_46 = lean_obj::Obj::new_ctor(
-                                                1,
-                                                [x_41.clone(), x_42.clone()],
-                                                0,
-                                            )
-                                            .finish();
-                                            let mut x_45 = x_46.clone();
-                                            return x_45;
-                                        }
-                                        _ => {
-                                            unreachable!("a case with no alternative for its value")
-                                        }
-                                    }
-                                }
-                                _ => unreachable!("a case with no alternative for its value"),
-                            }
-                        }
-                        1 => {
-                            let x_49 = x_8.ctor().expect("a constructor object").field(0).clone();
-                            let mut _x_50 = lean_obj::Obj::boxed(0);
-                            let x_52 = x_49.ctor().expect("a constructor object").field(1).clone();
-                            let x_53 = f_l_lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2(x_7.clone(), x_52.clone(), x_2.clone());
-                            match x_53
-                                .unbox()
-                                .unwrap_or_else(|| usize::from(x_53.tag().expect("an object")))
-                            {
-                                0 => {
-                                    let x_54 =
-                                        x_53.ctor().expect("a constructor object").field(0).clone();
-                                    let x_55 =
-                                        x_53.ctor().expect("a constructor object").field(1).clone();
-                                    let mut _x_56 = lean_obj::Obj::boxed(0);
-                                    let mut x_61 =
-                                        lean_obj::Obj::new_ctor(2, [x_54.clone()], 0).finish();
-                                    let mut x_58 = x_61.clone();
-                                    let mut x_60 =
-                                        lean_obj::Obj::new_ctor(0, [x_58.clone(), x_55.clone()], 0)
-                                            .finish();
-                                    let mut x_59 = x_60.clone();
-                                    return x_59;
-                                }
-                                1 => {
-                                    let x_63 =
-                                        x_53.ctor().expect("a constructor object").field(0).clone();
-                                    let x_64 =
-                                        x_53.ctor().expect("a constructor object").field(1).clone();
-                                    let mut _x_65 = lean_obj::Obj::boxed(0);
-                                    let mut x_68 =
-                                        lean_obj::Obj::new_ctor(1, [x_63.clone(), x_64.clone()], 0)
-                                            .finish();
-                                    let mut x_67 = x_68.clone();
-                                    return x_67;
-                                }
-                                _ => unreachable!("a case with no alternative for its value"),
-                            }
-                        }
-                        _ => unreachable!("a case with no alternative for its value"),
-                    }
-                }
-                1 => {
-                    let x_71 = x_6.ctor().expect("a constructor object").field(0).clone();
-                    let mut _x_72 = lean_obj::Obj::boxed(0);
-                    let x_74 = x_71.ctor().expect("a constructor object").field(1).clone();
-                    let x_75 = f_l_lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_3(x_4.clone(), x_74.clone(), x_2.clone());
-                    match x_75
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(x_75.tag().expect("an object")))
-                    {
-                        0 => {
-                            let x_76 = x_75.ctor().expect("a constructor object").field(0).clone();
-                            let x_77 = x_75.ctor().expect("a constructor object").field(1).clone();
-                            let mut _x_78 = lean_obj::Obj::boxed(0);
-                            let mut x_83 = lean_obj::Obj::new_ctor(0, [x_76.clone()], 0).finish();
-                            let mut x_80 = x_83.clone();
-                            let mut x_82 =
-                                lean_obj::Obj::new_ctor(0, [x_80.clone(), x_77.clone()], 0)
-                                    .finish();
-                            let mut x_81 = x_82.clone();
-                            return x_81;
-                        }
-                        1 => {
-                            let x_85 = x_75.ctor().expect("a constructor object").field(0).clone();
-                            let x_86 = x_75.ctor().expect("a constructor object").field(1).clone();
-                            let mut _x_87 = lean_obj::Obj::boxed(0);
-                            let mut x_90 =
-                                lean_obj::Obj::new_ctor(1, [x_85.clone(), x_86.clone()], 0)
-                                    .finish();
-                            let mut x_89 = x_90.clone();
-                            return x_89;
-                        }
-                        _ => unreachable!("a case with no alternative for its value"),
-                    }
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-        _ => {
-            let x_93 = f_l_lake_strpatdescr_decodetoml(x_1.clone(), x_2.clone());
-            match x_93
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_93.tag().expect("an object")))
-            {
-                0 => {
-                    let x_94 = x_93.ctor().expect("a constructor object").field(0).clone();
-                    let x_95 = x_93.ctor().expect("a constructor object").field(1).clone();
-                    let mut _x_96 = lean_obj::Obj::boxed(0);
-                    let mut x_98 = lean_obj::Obj::new_ctor(3, [x_94.clone()], 0).finish();
-                    let mut x_100 =
-                        lean_obj::Obj::new_ctor(0, [x_98.clone(), x_95.clone()], 0).finish();
-                    let mut x_99 = x_100.clone();
-                    return x_99;
-                }
-                1 => {
-                    let x_102 = x_93.ctor().expect("a constructor object").field(0).clone();
-                    let x_103 = x_93.ctor().expect("a constructor object").field(1).clone();
-                    let mut _x_104 = lean_obj::Obj::boxed(0);
-                    let mut x_107 =
-                        lean_obj::Obj::new_ctor(1, [x_102.clone(), x_103.clone()], 0).finish();
-                    let mut x_106 = x_107.clone();
-                    return x_106;
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-    }
-}
-
-/// `Lake.PatternDescr.decodeToml._redArg` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lake_patterndescr_decodetoml_redarg(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-    p_3: lean_obj::Obj,
-    p_4: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = p_3;
-    let mut x_4 = p_4;
-    match x_3
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_3.tag().expect("an object")))
-    {
-        6 => {
-            let x_5 = x_3.ctor().expect("a constructor object").field(1).clone();
-            let x_6 = lean_obj::Value::into_obj(p_l_lake_patterndescr_decodetoml_redarg_lam_0_2(
-                x_1.clone(),
-                x_2.clone(),
-            ));
-            let x_7 = c_l_lake_patterndescr_decodetoml_redarg_closed_1();
-            let x_8 = c_l_lake_patterndescr_decodetoml_redarg_closed_2();
-            let x_9 =
-                f_l_lake_toml_rbdict_findentry_x3f_redarg(x_8.clone(), x_7.clone(), x_5.clone());
-            match x_9
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_9.tag().expect("an object")))
-            {
-                0 => {
-                    let x_10 = lean_obj::Value::into_obj(p_l_lake_toml_value_decodearray_2(
-                        lean_obj::Obj::boxed(0),
-                        x_6.clone(),
-                    ));
-                    let x_11 = c_l_lake_patterndescr_decodetoml_redarg_closed_4();
-                    let x_12 = f_l_lake_toml_rbdict_findentry_x3f_redarg(
-                        x_8.clone(),
-                        x_11.clone(),
-                        x_5.clone(),
-                    );
-                    match x_12
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(x_12.tag().expect("an object")))
-                    {
-                        0 => {
-                            let x_13 = c_l_lake_patterndescr_decodetoml_redarg_closed_6();
-                            let x_14 = f_l_lake_toml_rbdict_findentry_x3f_redarg(
-                                x_8.clone(),
-                                x_13.clone(),
-                                x_5.clone(),
-                            );
-                            match x_14
-                                .unbox()
-                                .unwrap_or_else(|| usize::from(x_14.tag().expect("an object")))
-                            {
-                                0 => {
-                                    let x_15 =
-                                        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
-                                            &x_2,
-                                        )
-                                        .apply2(x_3.clone(), x_4.clone());
-                                    match x_15.unbox().unwrap_or_else(|| {
-                                        usize::from(x_15.tag().expect("an object"))
-                                    }) {
-                                        0 => {
-                                            let x_16 = x_15
-                                                .ctor()
-                                                .expect("a constructor object")
-                                                .field(0)
-                                                .clone();
-                                            let x_17 = x_15
-                                                .ctor()
-                                                .expect("a constructor object")
-                                                .field(1)
-                                                .clone();
-                                            let mut _x_18 = lean_obj::Obj::boxed(0);
-                                            let mut x_20 =
-                                                lean_obj::Obj::new_ctor(3, [x_16.clone()], 0)
-                                                    .finish();
-                                            let mut x_22 = lean_obj::Obj::new_ctor(
-                                                0,
-                                                [x_20.clone(), x_17.clone()],
-                                                0,
-                                            )
-                                            .finish();
-                                            let mut x_21 = x_22.clone();
-                                            return x_21;
-                                        }
-                                        1 => {
-                                            let x_24 = x_15
-                                                .ctor()
-                                                .expect("a constructor object")
-                                                .field(0)
-                                                .clone();
-                                            let x_25 = x_15
-                                                .ctor()
-                                                .expect("a constructor object")
-                                                .field(1)
-                                                .clone();
-                                            let mut _x_26 = lean_obj::Obj::boxed(0);
-                                            let mut x_29 = lean_obj::Obj::new_ctor(
-                                                1,
-                                                [x_24.clone(), x_25.clone()],
-                                                0,
-                                            )
-                                            .finish();
-                                            let mut x_28 = x_29.clone();
-                                            return x_28;
-                                        }
-                                        _ => {
-                                            unreachable!("a case with no alternative for its value")
-                                        }
-                                    }
-                                }
-                                1 => {
-                                    let x_31 =
-                                        x_14.ctor().expect("a constructor object").field(0).clone();
-                                    let mut _x_32 = lean_obj::Obj::boxed(0);
-                                    let x_34 =
-                                        x_31.ctor().expect("a constructor object").field(1).clone();
-                                    let x_35 = f_l_lake_toml_decodekeyval_redarg(
-                                        x_10.clone(),
-                                        x_13.clone(),
-                                        x_34.clone(),
-                                        x_4.clone(),
-                                    );
-                                    match x_35.unbox().unwrap_or_else(|| {
-                                        usize::from(x_35.tag().expect("an object"))
-                                    }) {
-                                        0 => {
-                                            let x_36 = x_35
-                                                .ctor()
-                                                .expect("a constructor object")
-                                                .field(0)
-                                                .clone();
-                                            let x_37 = x_35
-                                                .ctor()
-                                                .expect("a constructor object")
-                                                .field(1)
-                                                .clone();
-                                            let mut _x_38 = lean_obj::Obj::boxed(0);
-                                            let mut x_43 =
-                                                lean_obj::Obj::new_ctor(1, [x_36.clone()], 0)
-                                                    .finish();
-                                            let mut x_40 = x_43.clone();
-                                            let mut x_42 = lean_obj::Obj::new_ctor(
-                                                0,
-                                                [x_40.clone(), x_37.clone()],
-                                                0,
-                                            )
-                                            .finish();
-                                            let mut x_41 = x_42.clone();
-                                            return x_41;
-                                        }
-                                        1 => {
-                                            let x_45 = x_35
-                                                .ctor()
-                                                .expect("a constructor object")
-                                                .field(0)
-                                                .clone();
-                                            let x_46 = x_35
-                                                .ctor()
-                                                .expect("a constructor object")
-                                                .field(1)
-                                                .clone();
-                                            let mut _x_47 = lean_obj::Obj::boxed(0);
-                                            let mut x_50 = lean_obj::Obj::new_ctor(
-                                                1,
-                                                [x_45.clone(), x_46.clone()],
-                                                0,
-                                            )
-                                            .finish();
-                                            let mut x_49 = x_50.clone();
-                                            return x_49;
-                                        }
-                                        _ => {
-                                            unreachable!("a case with no alternative for its value")
-                                        }
-                                    }
-                                }
-                                _ => unreachable!("a case with no alternative for its value"),
-                            }
-                        }
-                        1 => {
-                            let x_53 = x_12.ctor().expect("a constructor object").field(0).clone();
-                            let mut _x_54 = lean_obj::Obj::boxed(0);
-                            let x_56 = x_53.ctor().expect("a constructor object").field(1).clone();
-                            let x_57 = f_l_lake_toml_decodekeyval_redarg(
-                                x_10.clone(),
-                                x_11.clone(),
-                                x_56.clone(),
-                                x_4.clone(),
-                            );
-                            match x_57
-                                .unbox()
-                                .unwrap_or_else(|| usize::from(x_57.tag().expect("an object")))
-                            {
-                                0 => {
-                                    let x_58 =
-                                        x_57.ctor().expect("a constructor object").field(0).clone();
-                                    let x_59 =
-                                        x_57.ctor().expect("a constructor object").field(1).clone();
-                                    let mut _x_60 = lean_obj::Obj::boxed(0);
-                                    let mut x_65 =
-                                        lean_obj::Obj::new_ctor(2, [x_58.clone()], 0).finish();
-                                    let mut x_62 = x_65.clone();
-                                    let mut x_64 =
-                                        lean_obj::Obj::new_ctor(0, [x_62.clone(), x_59.clone()], 0)
-                                            .finish();
-                                    let mut x_63 = x_64.clone();
-                                    return x_63;
-                                }
-                                1 => {
-                                    let x_67 =
-                                        x_57.ctor().expect("a constructor object").field(0).clone();
-                                    let x_68 =
-                                        x_57.ctor().expect("a constructor object").field(1).clone();
-                                    let mut _x_69 = lean_obj::Obj::boxed(0);
-                                    let mut x_72 =
-                                        lean_obj::Obj::new_ctor(1, [x_67.clone(), x_68.clone()], 0)
-                                            .finish();
-                                    let mut x_71 = x_72.clone();
-                                    return x_71;
-                                }
-                                _ => unreachable!("a case with no alternative for its value"),
-                            }
-                        }
-                        _ => unreachable!("a case with no alternative for its value"),
-                    }
-                }
-                1 => {
-                    let x_75 = x_9.ctor().expect("a constructor object").field(0).clone();
-                    let mut _x_76 = lean_obj::Obj::boxed(0);
-                    let x_78 = x_75.ctor().expect("a constructor object").field(1).clone();
-                    let x_79 = f_l_lake_toml_decodekeyval_redarg(
-                        x_6.clone(),
-                        x_7.clone(),
-                        x_78.clone(),
-                        x_4.clone(),
-                    );
-                    match x_79
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(x_79.tag().expect("an object")))
-                    {
-                        0 => {
-                            let x_80 = x_79.ctor().expect("a constructor object").field(0).clone();
-                            let x_81 = x_79.ctor().expect("a constructor object").field(1).clone();
-                            let mut _x_82 = lean_obj::Obj::boxed(0);
-                            let mut x_87 = lean_obj::Obj::new_ctor(0, [x_80.clone()], 0).finish();
-                            let mut x_84 = x_87.clone();
-                            let mut x_86 =
-                                lean_obj::Obj::new_ctor(0, [x_84.clone(), x_81.clone()], 0)
-                                    .finish();
-                            let mut x_85 = x_86.clone();
-                            return x_85;
-                        }
-                        1 => {
-                            let x_89 = x_79.ctor().expect("a constructor object").field(0).clone();
-                            let x_90 = x_79.ctor().expect("a constructor object").field(1).clone();
-                            let mut _x_91 = lean_obj::Obj::boxed(0);
-                            let mut x_94 =
-                                lean_obj::Obj::new_ctor(1, [x_89.clone(), x_90.clone()], 0)
-                                    .finish();
-                            let mut x_93 = x_94.clone();
-                            return x_93;
-                        }
-                        _ => unreachable!("a case with no alternative for its value"),
-                    }
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-        _ => {
-            let x_97 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2)
-                .apply2(x_3.clone(), x_4.clone());
-            match x_97
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_97.tag().expect("an object")))
-            {
-                0 => {
-                    let x_98 = x_97.ctor().expect("a constructor object").field(0).clone();
-                    let x_99 = x_97.ctor().expect("a constructor object").field(1).clone();
-                    let mut _x_100 = lean_obj::Obj::boxed(0);
-                    let mut x_102 = lean_obj::Obj::new_ctor(3, [x_98.clone()], 0).finish();
-                    let mut x_104 =
-                        lean_obj::Obj::new_ctor(0, [x_102.clone(), x_99.clone()], 0).finish();
-                    let mut x_103 = x_104.clone();
-                    return x_103;
-                }
-                1 => {
-                    let x_106 = x_97.ctor().expect("a constructor object").field(0).clone();
-                    let x_107 = x_97.ctor().expect("a constructor object").field(1).clone();
-                    let mut _x_108 = lean_obj::Obj::boxed(0);
-                    let mut x_111 =
-                        lean_obj::Obj::new_ctor(1, [x_106.clone(), x_107.clone()], 0).finish();
-                    let mut x_110 = x_111.clone();
-                    return x_110;
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-    }
-}
-
-/// `Lake.PatternDescr.decodeToml._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lake_patterndescr_decodetoml_redarg_lam_0(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-    p_3: lean_obj::Obj,
-    p_4: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = p_3;
-    let mut x_4 = p_4;
-    let mut x_5 = lean_obj::Obj::boxed(1);
-    let x_6 = f_l_lake_pattern_decodetoml_redarg(
-        x_1.clone(),
-        x_2.clone(),
-        x_3.clone(),
-        &x_5,
-        x_4.clone(),
-    );
-    return x_6;
-}
-
-/// `Lake.PatternDescr.matches._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_2` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lake_patterndescr_matches_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_2(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-) -> u8 {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    match x_2
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_2.tag().expect("an object")))
-    {
-        0 => {
-            let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
-            let x_4 = x_3.ctor().expect("a constructor object").field(0).clone();
-            let x_5 =
-                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4).apply1(x_1.clone());
-            let x_6 = <u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_5.clone());
-            match x_6 {
-                0 => {
-                    let x_7 = 1u8;
-                    return x_7;
-                }
-                1 => {
-                    let x_8 = 0u8;
-                    return x_8;
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-        1 => {
-            let x_9 = x_2.ctor().expect("a constructor object").field(0).clone();
-            let x_10 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-            let x_11 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_9).len() as u64,
-            ));
-            let x_12 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_10)
-                < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_11)) as u8;
-            match x_12 {
-                0 => {
-                    let x_13 = 1u8;
-                    return x_13;
-                }
-                1 => {
-                    let x_14 = 0usize;
-                    let x_15 = {
-                        let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_11);
-                        n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize
-                    };
-                    let x_16 = f_l_private_init_data_array_basic_0_array_anymunsafe_any_at_00lake_patterndescr_matches_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_2_spec_5(x_1.clone(), &x_9, x_14, x_15);
-                    match x_16 {
-                        0 => {
-                            return x_12;
-                        }
-                        1 => {
-                            let x_17 = 0u8;
-                            return x_17;
-                        }
-                        _ => unreachable!("a case with no alternative for its value"),
-                    }
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-        2 => {
-            let x_18 = x_2.ctor().expect("a constructor object").field(0).clone();
-            let x_19 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-            let x_20 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_18).len() as u64,
-            ));
-            let x_21 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_19)
-                < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_20)) as u8;
-            match x_21 {
-                0 => {
-                    return x_21;
-                }
-                1 => {
-                    let x_22 = 0usize;
-                    let x_23 = {
-                        let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_20);
-                        n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize
-                    };
-                    let x_24 = f_l_private_init_data_array_basic_0_array_anymunsafe_any_at_00lake_patterndescr_matches_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_2_spec_6(x_1.clone(), &x_18, x_22, x_23);
-                    return x_24;
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-        3 => {
-            let x_25 = x_2.ctor().expect("a constructor object").field(0).clone();
-            let x_26 = f_l_lake_strpatdescr_matches(&x_1, &x_25);
-            return x_26;
-        }
-        _ => unreachable!("a case with no alternative for its value"),
-    }
-}
-
-/// `Lake.Toml.decodeArray._at_.Lake.Toml.decodeKeyval._at_.Lake.PatternDescr.decodeToml._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_1.spec_2.spec_3` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3(
-    p_1: &lean_obj::Obj,
-    p_2: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1.clone();
-    let mut x_2 = p_2;
-    let x_3 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
-        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_1).len() as u64,
-    ));
-    let x_4 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-    let x_5 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-    let x_6 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_5)
-        < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_3)) as u8;
-    match x_6 {
-        0 => {
-            let mut x_7 = lean_obj::Obj::new_ctor(0, [x_4.clone(), x_2.clone()], 0).finish();
-            return x_7;
-        }
-        1 => {
-            let x_8 = lean_obj::Value::into_obj(p_l_lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3_lam_0_1(x_4.clone()));
-            let x_9 = 0usize;
-            let x_10 = {
-                let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_3);
-                n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize
-            };
-            let x_11 = f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3_spec_5(&x_1, x_9, x_10, x_8.clone(), x_2.clone());
-            return x_11;
-        }
-        _ => unreachable!("a case with no alternative for its value"),
-    }
-}
-
-/// `Lake.Toml.decodeArray._at_.Lake.Toml.decodeKeyval._at_.Lake.PatternDescr.decodeToml._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_1.spec_2.spec_3._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3_lam_0(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = lean_obj::Obj::new_ctor(0, [x_1.clone(), x_2.clone()], 0).finish();
-    return x_3;
-}
-
-/// `Lake.Toml.decodeKeyval._at_.Lake.LeanOption.decodeToml.spec_0._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_0_lam_0(
-    p_1: &lean_obj::Obj,
-    p_2: lean_obj::Obj,
-    p_3: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1.clone();
-    let mut x_2 = p_2;
-    let mut x_3 = p_3;
-    let x_4 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_3).len();
-    let x_5 = 0usize;
-    let x_6 = f_l_private_init_data_array_basic_0_array_mapfinidxmunsafe_map_at_00lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_0_spec_0_redarg(&x_1, x_2.clone(), x_4, x_5, x_3.clone());
-    return x_6;
-}
-
-/// `Lake.Toml.decodeKeyval._at_.Lake.LeanOption.decodeToml.spec_1` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_1(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-    p_3: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = p_3;
-    let x_4 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
-        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_3).len() as u64,
-    ));
-    let x_5 = f_l_lake_toml_value_decodename(x_2.clone(), x_3.clone());
-    match x_5
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_5.tag().expect("an object")))
-    {
-        0 => {
-            let x_6 = x_5.ctor().expect("a constructor object").field(0).clone();
-            let x_7 = x_5.ctor().expect("a constructor object").field(1).clone();
-            let mut _x_8 = lean_obj::Obj::boxed(0);
-            let x_10 = f_l_lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_0_lam_0(
-                &x_4,
-                x_1.clone(),
-                x_7.clone(),
-            );
-            let mut x_12 = lean_obj::Obj::new_ctor(0, [x_6.clone(), x_10.clone()], 0).finish();
-            let mut x_11 = x_12.clone();
-            return x_11;
-        }
-        1 => {
-            let x_14 = x_5.ctor().expect("a constructor object").field(0).clone();
-            let x_15 = x_5.ctor().expect("a constructor object").field(1).clone();
-            let mut _x_16 = lean_obj::Obj::boxed(0);
-            let x_18 = f_l_lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_0_lam_0(
-                &x_4,
-                x_1.clone(),
-                x_15.clone(),
-            );
-            let mut x_20 = lean_obj::Obj::new_ctor(1, [x_14.clone(), x_18.clone()], 0).finish();
-            let mut x_19 = x_20.clone();
-            return x_19;
-        }
-        _ => unreachable!("a case with no alternative for its value"),
-    }
-}
-
-/// `Lake.Toml.decodeKeyval._at_.Lake.PatternDescr.decodeToml._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_1.spec_2` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-    p_3: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = p_3;
-    let x_4 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
-        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_3).len() as u64,
-    ));
-    let x_9 = f_l_lake_toml_value_decodevaluearray(x_2.clone(), x_3.clone());
-    match x_9
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_9.tag().expect("an object")))
-    {
-        0 => {
-            let x_10 = x_9.ctor().expect("a constructor object").field(0).clone();
-            let x_11 = x_9.ctor().expect("a constructor object").field(1).clone();
-            let x_12 = f_l_lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3(&x_10, x_11.clone());
-            match x_12
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_12.tag().expect("an object")))
-            {
-                0 => {
-                    let x_13 = x_12.ctor().expect("a constructor object").field(0).clone();
-                    let x_14 = x_12.ctor().expect("a constructor object").field(1).clone();
-                    let mut _x_15 = lean_obj::Obj::boxed(0);
-                    let x_17 =
-                        f_l_lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_0_lam_0(
-                            &x_4,
-                            x_1.clone(),
-                            x_14.clone(),
-                        );
-                    let mut x_19 =
-                        lean_obj::Obj::new_ctor(0, [x_13.clone(), x_17.clone()], 0).finish();
-                    let mut x_18 = x_19.clone();
-                    return x_18;
-                }
-                1 => {
-                    let x_21 = x_12.ctor().expect("a constructor object").field(0).clone();
-                    let x_22 = x_12.ctor().expect("a constructor object").field(1).clone();
-                    let mut x_5 = x_21.clone();
-                    let mut x_6 = x_22.clone();
-                    let x_7 =
-                        f_l_lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_0_lam_0(
-                            &x_4,
-                            x_1.clone(),
-                            x_6.clone(),
-                        );
-                    let mut x_8 =
-                        lean_obj::Obj::new_ctor(1, [x_5.clone(), x_7.clone()], 0).finish();
-                    return x_8;
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-        1 => {
-            let x_23 = x_9.ctor().expect("a constructor object").field(0).clone();
-            let x_24 = x_9.ctor().expect("a constructor object").field(1).clone();
-            let mut x_5 = x_23.clone();
-            let mut x_6 = x_24.clone();
-            let x_7 = f_l_lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_0_lam_0(
-                &x_4,
-                x_1.clone(),
-                x_6.clone(),
-            );
-            let mut x_8 = lean_obj::Obj::new_ctor(1, [x_5.clone(), x_7.clone()], 0).finish();
-            return x_8;
-        }
-        _ => unreachable!("a case with no alternative for its value"),
-    }
-}
-
-/// `Lake.Toml.decodeKeyval._at_.Lake.PatternDescr.decodeToml._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_1.spec_3` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_3(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-    p_3: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = p_3;
-    let x_4 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
-        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_3).len() as u64,
-    ));
-    let mut x_5 = lean_obj::Obj::boxed(1);
-    let x_6 = f_l_lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0(x_2.clone(), &x_5, x_3.clone());
-    match x_6
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_6.tag().expect("an object")))
-    {
-        0 => {
-            let x_7 = x_6.ctor().expect("a constructor object").field(0).clone();
-            let x_8 = x_6.ctor().expect("a constructor object").field(1).clone();
-            let mut _x_9 = lean_obj::Obj::boxed(0);
-            let x_11 = f_l_lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_0_lam_0(
-                &x_4,
-                x_1.clone(),
-                x_8.clone(),
-            );
-            let mut x_13 = lean_obj::Obj::new_ctor(0, [x_7.clone(), x_11.clone()], 0).finish();
-            let mut x_12 = x_13.clone();
-            return x_12;
-        }
-        1 => {
-            let x_15 = x_6.ctor().expect("a constructor object").field(0).clone();
-            let x_16 = x_6.ctor().expect("a constructor object").field(1).clone();
-            let mut _x_17 = lean_obj::Obj::boxed(0);
-            let x_19 = f_l_lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_0_lam_0(
-                &x_4,
-                x_1.clone(),
-                x_16.clone(),
-            );
-            let mut x_21 = lean_obj::Obj::new_ctor(1, [x_15.clone(), x_19.clone()], 0).finish();
-            let mut x_20 = x_21.clone();
-            return x_20;
-        }
-        _ => unreachable!("a case with no alternative for its value"),
-    }
-}
-
-/// `_private.Init.Data.Array.Basic.0.Array.anyMUnsafe.any._at_.Lake.PatternDescr.matches._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_2.spec_5` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_init_data_array_basic_0_array_anymunsafe_any_at_00lake_patterndescr_matches_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_2_spec_5(
-    p_1: lean_obj::Obj,
-    p_2: &lean_obj::Obj,
-    p_3: usize,
-    p_4: usize,
-) -> u8 {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2.clone();
-    let mut x_3 = p_3;
-    let mut x_4 = p_4;
-    loop {
-        let x_5 = u8::from(x_3 == x_4);
-        match x_5 {
-            0 => {
-                let x_6 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
-                )
-                .get(x_3)
-                .expect("an index in bounds")
-                .clone();
-                let x_7 = x_6.ctor().expect("a constructor object").field(0).clone();
-                let x_8 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_7)
-                    .apply1(x_1.clone());
-                let x_9 = <u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_8.clone());
-                match x_9 {
-                    0 => {
-                        let x_10 = 1u8;
-                        return x_10;
-                    }
-                    1 => {
-                        let x_11 = 1usize;
-                        let x_12 = x_3.wrapping_add(x_11);
-                        let a_0 = x_1.clone();
-                        let a_1 = x_2.clone();
-                        let a_2 = x_12;
-                        let a_3 = x_4;
-                        x_1 = a_0;
-                        x_2 = a_1;
-                        x_3 = a_2;
-                        x_4 = a_3;
-                        continue;
-                    }
-                    _ => unreachable!("a case with no alternative for its value"),
-                }
-            }
-            1 => {
-                let x_14 = 0u8;
-                return x_14;
-            }
-            _ => unreachable!("a case with no alternative for its value"),
-        }
-    }
-}
-
-/// `_private.Init.Data.Array.Basic.0.Array.anyMUnsafe.any._at_.Lake.PatternDescr.matches._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_2.spec_6` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_init_data_array_basic_0_array_anymunsafe_any_at_00lake_patterndescr_matches_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_2_spec_6(
-    p_1: lean_obj::Obj,
-    p_2: &lean_obj::Obj,
-    p_3: usize,
-    p_4: usize,
-) -> u8 {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2.clone();
-    let mut x_3 = p_3;
-    let mut x_4 = p_4;
-    loop {
-        let x_5 = u8::from(x_3 == x_4);
-        match x_5 {
-            0 => {
-                let x_6 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
-                )
-                .get(x_3)
-                .expect("an index in bounds")
-                .clone();
-                let x_7 = x_6.ctor().expect("a constructor object").field(0).clone();
-                let x_8 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_7)
-                    .apply1(x_1.clone());
-                let x_9 = <u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_8.clone());
-                match x_9 {
-                    0 => {
-                        let x_10 = 1usize;
-                        let x_11 = x_3.wrapping_add(x_10);
-                        let a_0 = x_1.clone();
-                        let a_1 = x_2.clone();
-                        let a_2 = x_11;
-                        let a_3 = x_4;
-                        x_1 = a_0;
-                        x_2 = a_1;
-                        x_3 = a_2;
-                        x_4 = a_3;
-                        continue;
-                    }
-                    1 => {
-                        let x_13 = <u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_8.clone());
-                        return x_13;
-                    }
-                    _ => unreachable!("a case with no alternative for its value"),
-                }
-            }
-            1 => {
-                let x_14 = 0u8;
-                return x_14;
-            }
-            _ => unreachable!("a case with no alternative for its value"),
-        }
-    }
-}
-
-/// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lake.Toml.decodeArray._at_.Lake.Toml.decodeKeyval._at_.Lake.PatternDescr.decodeToml._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_1.spec_2.spec_3.spec_5` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3_spec_5(
-    p_1: &lean_obj::Obj,
-    p_2: usize,
-    p_3: usize,
-    p_4: lean_obj::Obj,
-    p_5: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1.clone();
-    let mut x_2 = p_2;
-    let mut x_3 = p_3;
-    let mut x_4 = p_4;
-    let mut x_5 = p_5;
-    loop {
-        let x_6 = u8::from(x_2 == x_3);
-        match x_6 {
-            0 => {
-                let x_7 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
-                )
-                .get(x_2)
-                .expect("an index in bounds")
-                .clone();
-                let x_8 = lean_obj::Value::into_obj(p_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3_spec_5_lam_0_1(x_7.clone()));
-                let x_9 = lean_obj::Value::into_obj(p_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3_spec_5_lam_1_2(x_4.clone(), x_8.clone()));
-                let x_10 = 1usize;
-                let x_11 = x_2.wrapping_add(x_10);
-                let a_0 = x_1.clone();
-                let a_1 = x_11;
-                let a_2 = x_3;
-                let a_3 = x_9.clone();
-                let a_4 = x_5.clone();
-                x_1 = a_0;
-                x_2 = a_1;
-                x_3 = a_2;
-                x_4 = a_3;
-                x_5 = a_4;
-                continue;
-            }
-            1 => {
-                let x_13 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4)
-                    .apply1(x_5.clone());
-                return x_13;
-            }
-            _ => unreachable!("a case with no alternative for its value"),
-        }
-    }
-}
-
-/// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lake.Toml.decodeArray._at_.Lake.Toml.decodeKeyval._at_.Lake.PatternDescr.decodeToml._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_1.spec_2.spec_3.spec_5._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3_spec_5_lam_0(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = lean_obj::Obj::boxed(1);
-    let x_4 = f_l_lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0(x_1.clone(), &x_3, x_2.clone());
-    return x_4;
-}
-
-/// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lake.Toml.decodeArray._at_.Lake.Toml.decodeKeyval._at_.Lake.PatternDescr.decodeToml._at_.Lake.Pattern.decodeToml._at_.Lake.Toml.decodeKeyval._at_.Lake.PathPatDescr.decodeToml.spec_0.spec_0.spec_1.spec_2.spec_3.spec_5._lam_1` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3_spec_5_lam_1(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-    p_3: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = p_3;
-    let x_4 = c_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_toml_decodearray_at_00lake_toml_decodekeyval_at_00lake_patterndescr_decodetoml_at_00lake_pattern_decodetoml_at_00lake_toml_decodekeyval_at_00lake_pathpatdescr_decodetoml_spec_0_spec_0_spec_1_spec_2_spec_3_spec_5_lam_1_closed_0();
-    let x_5 = f_l_lake_toml_mergeerrors_redarg(x_1.clone(), x_2.clone(), x_4.clone(), x_3.clone());
-    return x_5;
-}
-
-/// `_private.Init.Data.Array.Basic.0.Array.mapFinIdxMUnsafe.map._at_.Lake.Toml.decodeKeyval._at_.Lake.LeanOption.decodeToml.spec_0.spec_0._redArg` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_init_data_array_basic_0_array_mapfinidxmunsafe_map_at_00lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_0_spec_0_redarg(
-    p_1: &lean_obj::Obj,
-    p_2: lean_obj::Obj,
-    p_3: usize,
-    p_4: usize,
-    p_5: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1.clone();
-    let mut x_2 = p_2;
-    let mut x_3 = p_3;
-    let mut x_4 = p_4;
-    let mut x_5 = p_5;
-    loop {
-        let x_6 = u8::from(x_4 < x_3);
-        match x_6 {
-            0 => {
-                return x_5;
-            }
-            1 => {
-                let x_7 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5),
-                )
-                .get(x_4)
-                .expect("an index in bounds")
-                .clone();
-                let x_8 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-                let x_9 = {
-                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5)),
-                    );
-                    arr.make_mut().set(
-                        x_4,
-                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8)),
-                    );
-                    lean_obj::Value::into_obj(arr)
-                };
-                let x_15 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(x_4 as u64));
-                let x_16 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1)
-                    <= <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_15))
-                    as u8;
-                match x_16 {
-                    0 => {
-                        let mut x_10 = x_7.clone();
-                        let x_11 = 1usize;
-                        let x_12 = x_4.wrapping_add(x_11);
-                        let x_13 = {
-                            let mut arr =
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                    lean_obj::Obj::clone(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9),
-                                    ),
-                                );
-                            arr.make_mut().set(
-                                x_4,
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &x_10,
-                                )),
-                            );
-                            lean_obj::Value::into_obj(arr)
-                        };
-                        let a_0 = x_1.clone();
-                        let a_1 = x_2.clone();
-                        let a_2 = x_3;
-                        let a_3 = x_12;
-                        let a_4 = x_13.clone();
-                        x_1 = a_0;
-                        x_2 = a_1;
-                        x_3 = a_2;
-                        x_4 = a_3;
-                        x_5 = a_4;
-                        continue;
-                    }
-                    1 => {
-                        let x_17 = x_7.ctor().expect("a constructor object").field(0).clone();
-                        let x_18 = x_7.ctor().expect("a constructor object").field(1).clone();
-                        let mut _x_19 = lean_obj::Obj::boxed(0);
-                        let x_21 = c_l_private_init_data_array_basic_0_array_mapfinidxmunsafe_map_at_00lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_0_spec_0_redarg_closed_0();
-                        let x_22 = f_l_lake_toml_ppkey(x_2.clone());
-                        let x_23 = lean_obj::Value::into_obj(lean_obj::LString::new(&format!(
-                            "{}{}",
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(&x_21).as_str(),
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(&x_22).as_str()
-                        )));
-                        let x_24 = c_l_private_init_data_array_basic_0_array_mapfinidxmunsafe_map_at_00lake_toml_decodekeyval_at_00lake_leanoption_decodetoml_spec_0_spec_0_redarg_closed_1();
-                        let x_25 = lean_obj::Value::into_obj(lean_obj::LString::new(&format!(
-                            "{}{}",
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(&x_23).as_str(),
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(&x_24).as_str()
-                        )));
-                        let x_26 = lean_obj::Value::into_obj(lean_obj::LString::new(&format!(
-                            "{}{}",
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(&x_25).as_str(),
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(&x_18).as_str()
-                        )));
-                        let mut x_28 =
-                            lean_obj::Obj::new_ctor(0, [x_17.clone(), x_26.clone()], 0).finish();
-                        let mut x_27 = x_28.clone();
-                        let mut x_10 = x_27.clone();
-                        let x_11 = 1usize;
-                        let x_12 = x_4.wrapping_add(x_11);
-                        let x_13 = {
-                            let mut arr =
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                    lean_obj::Obj::clone(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9),
-                                    ),
-                                );
-                            arr.make_mut().set(
-                                x_4,
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &x_10,
-                                )),
-                            );
-                            lean_obj::Value::into_obj(arr)
-                        };
-                        let a_0 = x_1.clone();
-                        let a_1 = x_2.clone();
-                        let a_2 = x_3;
-                        let a_3 = x_12;
-                        let a_4 = x_13.clone();
-                        x_1 = a_0;
-                        x_2 = a_1;
-                        x_3 = a_2;
-                        x_4 = a_3;
-                        x_5 = a_4;
-                        continue;
-                    }
-                    _ => unreachable!("a case with no alternative for its value"),
-                }
-            }
-            _ => unreachable!("a case with no alternative for its value"),
-        }
-    }
-}
-
-/// `_private.Lake.CLI.Translate.Lean.0.Lake.instBEqFilePath_lake._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_lake_cli_translate_lean_0_lake_instbeqfilepath_lake_lam_0(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-) -> u8 {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let x_3 = f_l_system_filepath_normalize(x_1.clone());
-    let x_4 = f_l_system_filepath_normalize(x_2.clone());
-    let x_5 = (<lean_obj::LString as lean_obj::Value>::cast_ref(&x_3).as_str()
-        == <lean_obj::LString as lean_obj::Value>::cast_ref(&x_4).as_str()) as u8;
-    return x_5;
-}
-
-/// `_private.Lake.CLI.Translate.Lean.0.Lake.instToLean?OfToLeanMkStr1._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_lake_cli_translate_lean_0_lake_insttolean_x3foftoleanmkstr1_redarg_lam_0(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let x_3 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_2.clone());
-    let mut x_4 = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
-    return x_4;
-}
-
-/// `_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanArrayMkStr1._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_0(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let x_3 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_2.clone());
-    return x_3;
-}
-
-/// `_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanArrayMkStr1._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let x_3 =
-        c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_9();
-    let x_4 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_2).len();
-    let x_5 = 0usize;
-    let x_6 = f_l_private_init_data_array_basic_0_array_mapmunsafe_map(
-        lean_obj::Obj::boxed(0),
-        lean_obj::Obj::boxed(0),
-        lean_obj::Obj::boxed(0),
-        x_3.clone(),
-        x_1.clone(),
-        x_4,
-        x_5,
-        x_2.clone(),
-    );
-    let x_7 =
-        c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_10();
-    let x_8 =
-        c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_12();
-    let x_9 =
-        c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_14();
-    let x_10 =
-        c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_16();
-    let x_11 =
-        c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_17();
-    let x_12 =
-        c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_18();
-    let x_13 = f_l_lean_syntax_separray_ofelems(x_12.clone(), &x_6);
-    let x_14 = f_l_array_append_redarg(x_11.clone(), &x_13);
-    let mut x_15 =
-        lean_obj::Obj::new_ctor(1, [x_7.clone(), x_10.clone(), x_14.clone()], 0).finish();
-    let x_16 =
-        c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_20();
-    let x_17 = f_l_lean_syntax_node3(
-        x_7.clone(),
-        x_8.clone(),
-        x_9.clone(),
-        x_15.clone(),
-        x_16.clone(),
-    );
-    return x_17;
-}
-
-/// `_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanBoolMkStr1._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_lake_cli_translate_lean_0_lake_insttoleanboolmkstr1_lam_0(
-    p_1: u8,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    match x_1 {
-        0 => {
-            let x_2 =
-                c_l_private_lake_cli_translate_lean_0_lake_insttoleanboolmkstr1_lam_0_closed_2();
-            return x_2;
-        }
-        1 => {
-            let x_3 =
-                c_l_private_lake_cli_translate_lean_0_lake_insttoleanboolmkstr1_lam_0_closed_5();
-            return x_3;
-        }
-        _ => unreachable!("a case with no alternative for its value"),
-    }
-}
-
-/// `_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanFilePathMkStr1._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_lake_cli_translate_lean_0_lake_insttoleanfilepathmkstr1_lam_0(
-    p_1: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = lean_obj::Obj::boxed(2);
-    let x_3 = f_l_lean_syntax_mkstrlit(x_1.clone(), x_2.clone());
-    return x_3;
-}
-
-/// `_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanTargetMkStr1._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_lake_cli_translate_lean_0_lake_insttoleantargetmkstr1_redarg_lam_0(
-    p_1: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = lean_obj::Obj::boxed(0);
-    let x_3 = f_l_private_lake_cli_translate_lean_0_lake_partialbuildkey_tolean_go(
-        x_1.clone(),
-        x_2.clone(),
-    );
-    return x_3;
-}
-
-/// `_private.Lake.CLI.Translate.Lean.0.Lake.PatternDescr.toLean?._redArg` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_lake_cli_translate_lean_0_lake_patterndescr_tolean_x3f_redarg(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let x_3 = lean_obj::Value::into_obj(
-        p_l_private_lake_cli_translate_lean_0_lake_patterndescr_tolean_x3f_redarg_1(x_1.clone()),
-    );
-    let x_4 = lean_obj::Value::into_obj(
-        p_l_private_lake_cli_translate_lean_0_lake_pattern_tolean_x3f_3(
-            lean_obj::Obj::boxed(0),
-            lean_obj::Obj::boxed(0),
-            x_3.clone(),
-        ),
-    );
-    match x_2
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_2.tag().expect("an object")))
-    {
-        0 => {
-            let x_5 = x_2.ctor().expect("a constructor object").field(0).clone();
-            let x_6 = f_l_private_lake_cli_translate_lean_0_lake_pattern_tolean_x3f_redarg(
-                x_3.clone(),
-                x_5.clone(),
-            );
-            match x_6
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_6.tag().expect("an object")))
-            {
-                0 => {
-                    return x_6;
-                }
-                1 => {
-                    let x_7 = x_6.ctor().expect("a constructor object").field(0).clone();
-                    let mut _x_8 = lean_obj::Obj::boxed(0);
-                    let x_10 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_10();
-                    let x_11 = c_l_private_lake_cli_translate_lean_0_lake_quotesingleton_x3f_redarg_closed_1();
-                    let x_12 = c_l_private_lake_cli_translate_lean_0_lake_patterndescr_tolean_x3f_redarg_closed_3();
-                    let x_13 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_16();
-                    let x_14 = f_l_lean_syntax_node1(x_10.clone(), x_13.clone(), x_7.clone());
-                    let x_15 = f_l_lean_syntax_node2(
-                        x_10.clone(),
-                        x_11.clone(),
-                        x_12.clone(),
-                        x_14.clone(),
-                    );
-                    let mut x_17 = lean_obj::Obj::new_ctor(1, [x_15.clone()], 0).finish();
-                    let mut x_16 = x_17.clone();
-                    return x_16;
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-        1 => {
-            let x_19 = x_2.ctor().expect("a constructor object").field(0).clone();
-            let x_20 = f_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg(
-                x_4.clone(),
-                x_19.clone(),
-            );
-            match x_20
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_20.tag().expect("an object")))
-            {
-                0 => {
-                    return x_20;
-                }
-                1 => {
-                    let x_21 = x_20.ctor().expect("a constructor object").field(0).clone();
-                    let mut _x_22 = lean_obj::Obj::boxed(0);
-                    let x_24 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_10();
-                    let x_25 = c_l_private_lake_cli_translate_lean_0_lake_quotesingleton_x3f_redarg_closed_1();
-                    let x_26 = c_l_private_lake_cli_translate_lean_0_lake_patterndescr_tolean_x3f_redarg_closed_7();
-                    let x_27 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_16();
-                    let x_28 = f_l_lean_syntax_node1(x_24.clone(), x_27.clone(), x_21.clone());
-                    let x_29 = f_l_lean_syntax_node2(
-                        x_24.clone(),
-                        x_25.clone(),
-                        x_26.clone(),
-                        x_28.clone(),
-                    );
-                    let mut x_31 = lean_obj::Obj::new_ctor(1, [x_29.clone()], 0).finish();
-                    let mut x_30 = x_31.clone();
-                    return x_30;
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-        2 => {
-            let x_33 = x_2.ctor().expect("a constructor object").field(0).clone();
-            let x_34 = f_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg(
-                x_4.clone(),
-                x_33.clone(),
-            );
-            match x_34
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_34.tag().expect("an object")))
-            {
-                0 => {
-                    return x_34;
-                }
-                1 => {
-                    let x_35 = x_34.ctor().expect("a constructor object").field(0).clone();
-                    let mut _x_36 = lean_obj::Obj::boxed(0);
-                    let x_38 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_10();
-                    let x_39 = c_l_private_lake_cli_translate_lean_0_lake_quotesingleton_x3f_redarg_closed_1();
-                    let x_40 = c_l_private_lake_cli_translate_lean_0_lake_patterndescr_tolean_x3f_redarg_closed_11();
-                    let x_41 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_16();
-                    let x_42 = f_l_lean_syntax_node1(x_38.clone(), x_41.clone(), x_35.clone());
-                    let x_43 = f_l_lean_syntax_node2(
-                        x_38.clone(),
-                        x_39.clone(),
-                        x_40.clone(),
-                        x_42.clone(),
-                    );
-                    let mut x_45 = lean_obj::Obj::new_ctor(1, [x_43.clone()], 0).finish();
-                    let mut x_44 = x_45.clone();
-                    return x_44;
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-        3 => {
-            let x_47 = x_2.ctor().expect("a constructor object").field(0).clone();
-            let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1)
-                .apply1(x_47.clone());
-            return x_48;
-        }
-        _ => unreachable!("a case with no alternative for its value"),
-    }
-}
-
-/// `_private.Lake.CLI.Translate.Lean.0.Lake.quoteArray?._redArg` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let x_3 = c_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg_closed_0();
-    let x_21 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-    let x_22 = c_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg_closed_1();
-    let x_23 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
-        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_2).len() as u64,
-    ));
-    let x_24 =
-        c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_9();
-    let x_25 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_21)
-        < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_23)) as u8;
-    match x_25 {
-        0 => {
-            let mut x_4 = x_22.clone();
-            let x_5 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_9();
-            let x_6 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_4).len();
-            let x_7 = 0usize;
-            let x_8 = f_l_private_init_data_array_basic_0_array_mapmunsafe_map(
-                lean_obj::Obj::boxed(0),
-                lean_obj::Obj::boxed(0),
-                lean_obj::Obj::boxed(0),
-                x_5.clone(),
-                x_3.clone(),
-                x_6,
-                x_7,
-                x_4.clone(),
-            );
-            let x_9 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_10();
-            let x_10 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_12();
-            let x_11 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_14();
-            let x_12 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_16();
-            let x_13 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_17();
-            let x_14 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_18();
-            let x_15 = f_l_lean_syntax_separray_ofelems(x_14.clone(), &x_8);
-            let x_16 = f_l_array_append_redarg(x_13.clone(), &x_15);
-            let mut x_17 =
-                lean_obj::Obj::new_ctor(1, [x_9.clone(), x_12.clone(), x_16.clone()], 0).finish();
-            let x_18 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_20();
-            let x_19 = f_l_lean_syntax_node3(
-                x_9.clone(),
-                x_10.clone(),
-                x_11.clone(),
-                x_17.clone(),
-                x_18.clone(),
-            );
-            let mut x_20 = lean_obj::Obj::new_ctor(1, [x_19.clone()], 0).finish();
-            return x_20;
-        }
-        1 => {
-            let x_26 = lean_obj::Value::into_obj(
-                p_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg_lam_1_1(
-                    x_1.clone(),
-                ),
-            );
-            let x_27 = c_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg_closed_2();
-            let x_28 = 0usize;
-            let x_29 = {
-                let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_23);
-                n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize
-            };
-            let x_30 = f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold(
-                lean_obj::Obj::boxed(0),
-                lean_obj::Obj::boxed(0),
-                lean_obj::Obj::boxed(0),
-                x_24.clone(),
-                x_26.clone(),
-                x_2.clone(),
-                x_28,
-                x_29,
-                x_27.clone(),
-            );
-            match x_30
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_30.tag().expect("an object")))
-            {
-                0 => {
-                    let mut x_31 = lean_obj::Obj::boxed(0);
-                    return x_31;
-                }
-                1 => {
-                    let x_32 = x_30.ctor().expect("a constructor object").field(0).clone();
-                    let mut x_4 = x_32.clone();
-                    let x_5 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_9();
-                    let x_6 =
-                        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_4).len();
-                    let x_7 = 0usize;
-                    let x_8 = f_l_private_init_data_array_basic_0_array_mapmunsafe_map(
-                        lean_obj::Obj::boxed(0),
-                        lean_obj::Obj::boxed(0),
-                        lean_obj::Obj::boxed(0),
-                        x_5.clone(),
-                        x_3.clone(),
-                        x_6,
-                        x_7,
-                        x_4.clone(),
-                    );
-                    let x_9 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_10();
-                    let x_10 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_12();
-                    let x_11 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_14();
-                    let x_12 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_16();
-                    let x_13 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_17();
-                    let x_14 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_18();
-                    let x_15 = f_l_lean_syntax_separray_ofelems(x_14.clone(), &x_8);
-                    let x_16 = f_l_array_append_redarg(x_13.clone(), &x_15);
-                    let mut x_17 =
-                        lean_obj::Obj::new_ctor(1, [x_9.clone(), x_12.clone(), x_16.clone()], 0)
-                            .finish();
-                    let x_18 = c_l_private_lake_cli_translate_lean_0_lake_insttoleanarraymkstr1_redarg_lam_1_closed_20();
-                    let x_19 = f_l_lean_syntax_node3(
-                        x_9.clone(),
-                        x_10.clone(),
-                        x_11.clone(),
-                        x_17.clone(),
-                        x_18.clone(),
-                    );
-                    let mut x_20 = lean_obj::Obj::new_ctor(1, [x_19.clone()], 0).finish();
-                    return x_20;
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-        _ => unreachable!("a case with no alternative for its value"),
-    }
-}
-
-/// `_private.Lake.CLI.Translate.Lean.0.Lake.quoteArray?._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg_lam_0(
-    p_1: &lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1.clone();
-    return x_1;
-}
-
-/// `_private.Lake.CLI.Translate.Lean.0.Lake.quoteArray?._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_lake_cli_translate_lean_0_lake_quotearray_x3f_redarg_lam_1(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-    p_3: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = p_3;
-    match x_2
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_2.tag().expect("an object")))
-    {
-        0 => {
-            return x_2;
-        }
-        1 => {
-            let x_4 = x_2.ctor().expect("a constructor object").field(0).clone();
-            let x_5 =
-                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_3.clone());
-            match x_5
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_5.tag().expect("an object")))
-            {
-                0 => {
-                    let mut x_6 = lean_obj::Obj::boxed(0);
-                    return x_6;
-                }
-                1 => {
-                    let x_7 = x_5.ctor().expect("a constructor object").field(0).clone();
-                    let mut _x_8 = lean_obj::Obj::boxed(0);
-                    let x_10 = lean_obj::Value::into_obj(
-                        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_4.clone())
-                            .push(x_7.clone()),
-                    );
-                    let mut x_12 = lean_obj::Obj::new_ctor(1, [x_10.clone()], 0).finish();
-                    let mut x_11 = x_12.clone();
-                    return x_11;
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-        _ => unreachable!("a case with no alternative for its value"),
-    }
-}
-
-/// `_private.Lake.CLI.Translate.Toml.0.Lake.instBEqFilePath_lake._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_lake_cli_translate_toml_0_lake_instbeqfilepath_lake_lam_0(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-) -> u8 {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let x_3 = f_l_system_filepath_normalize(x_1.clone());
-    let x_4 = f_l_system_filepath_normalize(x_2.clone());
-    let x_5 = (<lean_obj::LString as lean_obj::Value>::cast_ref(&x_3).as_str()
-        == <lean_obj::LString as lean_obj::Value>::cast_ref(&x_4).as_str()) as u8;
-    return x_5;
-}
-
-/// `_private.Lake.CLI.Translate.Toml.0.Lake.instToTomlPartialBuildKey._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_lake_cli_translate_toml_0_lake_insttotomlpartialbuildkey_lam_0(
-    p_1: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let x_2 = f_l_lake_partialbuildkey_tostring(x_1.clone());
-    let mut x_3 = lean_obj::Obj::boxed(0);
-    let mut x_4 = lean_obj::Obj::new_ctor(0, [x_3.clone(), x_2.clone()], 0).finish();
-    return x_4;
-}

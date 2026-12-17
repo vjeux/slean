@@ -1022,6 +1022,88 @@ pub fn pattern_to_lean_q(inst: Obj, p: Obj) -> lean_types::Option<TSyntax> {
     )))
 }
 
+// ----- The instances' closures (`_lam_0`s of the private `instToLean…` instances) and
+// `PatternDescr.toLean?`, ported (spec 016 FR53) and exported for the paps above: an image's
+// closure finds its function by symbol.
+
+/// `instBEqFilePath_lake`'s `beq` (this module's and Translate/Toml.lean's alike): the paths are
+/// equal once normalized.
+pub fn beq_file_path(a: Obj, b: Obj) -> u8 {
+    use lean_types::init::system::file_path::FilePath;
+    let normal = |p: Obj| {
+        slean_init::system::init::system::file_path::normalize(FilePath::from_obj(p)).into_obj()
+    };
+    let (a, b) = (normal(a), normal(b));
+    (LString::cast_ref(&a).as_str() == LString::cast_ref(&b).as_str()) as u8
+}
+
+/// `instToLean?OfToLeanMkStr1`'s `toLean? a`: `some (toLean a)`.
+pub fn to_lean_q_of_to_lean(inst: Obj, a: Obj) -> Obj {
+    let t = lean_obj::closure::Closure::from_obj(inst).apply1(a);
+    Obj::new_ctor(1, [t], 0).finish()
+}
+
+/// `instToLeanArrayMkStr1`'s encoding of an element: `toLean x`.
+pub fn to_lean_array_elem(inst: Obj, x: Obj) -> Obj {
+    lean_obj::closure::Closure::from_obj(inst).apply1(x)
+}
+
+/// `instToLeanArrayMkStr1`'s `toLean xs`: `#[$(xs.map toLean),*]`.
+pub fn to_lean_array(f: Obj, xs: Obj) -> Obj {
+    let f = lean_obj::closure::Closure::from_obj(f);
+    let items: Vec<Syntax> = LArray::<Obj>::from_obj(xs)
+        .iter()
+        .map(|x| Syntax::from_obj(f.apply1(x.clone())))
+        .collect();
+    array_lit(items).into_obj()
+}
+
+/// `instToLeanBoolMkStr1`'s `toLean b`: `mkIdent` of `true` or `false`.
+pub fn to_lean_bool(b: u8) -> Obj {
+    mk_ident(name(if b != 0 { "true" } else { "false" })).into_obj()
+}
+
+/// `instToLeanFilePathMkStr1`'s `toLean path`: its string literal.
+pub fn to_lean_file_path(path: Obj) -> Obj {
+    str_lit(LString::from_obj(path)).into_obj()
+}
+
+/// `instToLeanTargetMkStr1`'s `toLean t`: its key's encoding (`(·.key.toLean)`; a `Target` is its
+/// key).
+pub fn to_lean_target(key: Obj) -> Obj {
+    use lean_types::ListApi;
+    partial_build_key_to_lean_go(key, lean_types::List::nil()).into_obj()
+}
+
+/// `_private.Lake.CLI.Translate.Lean.0.Lake.PatternDescr.toLean? p` (`_redArg`), over the
+/// `ToLean? β` instance: `.not`, `.all` or `.any` of its patterns' encodings (`Pattern.toLean?`
+/// over this very function, arrays by `quoteArray?`), or the underlying description's.
+pub fn pattern_descr_to_lean_q(inst: Obj, p: Obj) -> Obj {
+    use lean_types::containers::OptionApi;
+    let descr_inst = pattern_descr_to_lean_q_pap(inst.clone()).into_obj();
+    let pattern = |x: &Obj| -> Option<Syntax> {
+        pattern_to_lean_q(descr_inst.clone(), x.clone())
+            .get()
+            .map(|t| Syntax::from_obj(t.clone().into_obj()))
+    };
+    // `quoteArray?`: every element's encoding, or none.
+    let patterns = |xs: &Obj| -> Option<Syntax> {
+        let vs: Option<Vec<Syntax>> = LArray::<Obj>::cast_ref(xs).iter().map(pattern).collect();
+        vs.map(array_lit)
+    };
+    let c = p.ctor().expect("a PatternDescr");
+    let r = match c.tag() {
+        0 => quote_singleton("not", pattern(c.field(0))),
+        1 => quote_singleton("all", patterns(c.field(0))),
+        2 => quote_singleton("any", patterns(c.field(0))),
+        _ => return lean_obj::closure::Closure::from_obj(inst).apply1(c.field(0).clone()),
+    };
+    match r {
+        Some(t) => Obj::new_ctor(1, [t.into_obj()], 0).finish(),
+        None => Obj::boxed(0),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

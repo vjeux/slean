@@ -2622,92 +2622,13 @@ fn write_exports(
                             fn_targets.push(base.to_string());
                         }
                     }
+                    // spec 016 FR53: a compiler-made function slean's Rust names is a hand-written
+                    // port; nothing translates one from its IR any more.
                     if !fn_targets.is_empty() {
-                        // Every `@[extern]` C symbol reachable from this module's IR that is not
-                        // one of lean.h's `static inline` functions is linkable (no `target/slean/obj`
-                        // needed).
-                        let linkable = if is_default {
-                            let mut syms = BTreeSet::new();
-                            let mut seen = std::collections::HashSet::new();
-                            let mut queue: Vec<slean_ir::name::Name> =
-                                ir.decls.iter().map(|d| d.name().clone()).collect();
-                            fn collect_callees(
-                                b: &slean_ir::types::FnBody,
-                                out: &mut Vec<slean_ir::name::Name>,
-                            ) {
-                                use slean_ir::types::{Alt, Expr, Instr, Terminal};
-                                for i in &b.instrs {
-                                    match i {
-                                        Instr::Vdecl(_, _, Expr::Fap(f, _) | Expr::Pap(f, _)) => {
-                                            out.push(f.clone());
-                                        }
-                                        Instr::Jdecl(_, _, jb) => collect_callees(jb, out),
-                                        _ => {}
-                                    }
-                                }
-                                if let Terminal::Case { alts, .. } = &b.term {
-                                    for a in alts {
-                                        match a {
-                                            Alt::Ctor(_, b) | Alt::Default(b) => {
-                                                collect_callees(b, out);
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            let by_name: std::collections::HashMap<_, _> =
-                                ir.decls.iter().map(|d| (d.name(), d)).collect();
-                            while let Some(name) = queue.pop() {
-                                if !seen.insert(name.clone()) {
-                                    continue;
-                                }
-                                let decl = if let Some(d) = by_name.get(&name) {
-                                    Some((*d).clone())
-                                } else {
-                                    env.decl(&name).and_then(Result::ok)
-                                };
-                                match decl {
-                                    Some(slean_ir::types::Decl::Extern { ext, .. }) => {
-                                        if let Some(slean_ir::types::ExternEntry::Standard(_, c)) =
-                                            slean_ir::jit::c_extern_entry(&ext)
-                                            && !lean_h_inline.contains(c)
-                                        {
-                                            syms.insert(c.to_string());
-                                        }
-                                    }
-                                    Some(slean_ir::types::Decl::Fdecl { body, .. })
-                                        if by_name.contains_key(&name) =>
-                                    {
-                                        collect_callees(&body, &mut queue);
-                                    }
-                                    _ => {}
-                                }
-                            }
-                            syms
-                        } else {
-                            // All-Rust non-default build: every `l_` / `lean_` symbol in IR is
-                            // linkable from `Init`/`Std` or Rust ports.
-                            BTreeSet::new()
-                        };
-                        let before = generated.ports.len();
-                        let before_skipped = generated.skipped.len();
-                        lean_abi_gen::calls::constants::translate_functions(
-                            &mut generated,
-                            &ir.decls,
-                            &env,
-                            &fn_targets,
-                            &ported,
-                            &linkable,
-                            &provided,
-                        );
-                        for (d, f) in &generated.ports[before..] {
-                            auto_on.insert(format!("{d} = gen_constants::{f}"));
-                        }
-                        if report {
-                            for (n, why) in &generated.skipped[before_skipped..] {
-                                eprintln!("downstream-skip: {module}: {n}: {why}");
-                            }
-                        }
+                        return Err(format!(
+                            "abi-gen: {module}: slean's Rust names compiler-made function(s) no port provides (spec 016 FR53: port each by hand, e.g. through `obj_field_lams!`, or call the public declaration): {}",
+                            fn_targets.join(", ")
+                        ));
                     }
                 }
                 continue;

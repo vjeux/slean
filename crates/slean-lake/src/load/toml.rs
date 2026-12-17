@@ -1734,11 +1734,148 @@ lean_obj::import! {
     pap fn decode_toml_option_lam(inst: Obj) -> lean_obj::closure::Closure = "l_Lake_instDecodeTomlOption___redArg___lam__0" / 3;
     /// `instDecodeTomlTarget`'s decoder, `(Target.mk <$> PartialBuildKey.decodeToml ·)`.
     pap fn decode_toml_target_lam() -> lean_obj::closure::Closure = "l_Lake_instDecodeTomlTarget___redArg___lam__0" / 2;
-    /// `instDecodeTomlPatternOfIsPattern`'s decoder, `Pattern.decodeToml`, over its instances.
+    /// `instDecodeTomlPatternOfIsPattern`'s decoder, `Pattern.decodeToml`, over its instances
+    /// ([`inst_decode_toml_pattern_lam`]).
     pap fn decode_toml_pattern_lam(is_pattern: Obj, decode: Obj) -> lean_obj::closure::Closure = "l_Lake_instDecodeTomlPatternOfIsPattern___redArg___lam__0" / 4;
-    /// `Lake.Pattern.decodeToml (presets := presets) v`, as `decodeVersionTags` inlines it (the
-    /// compiler's specialization at `PathPatDescr.decodeToml`'s).
-    fn pattern_decode_toml_spec(v: Obj, presets: &Obj, es: Obj) -> Obj = "l_Lake_Pattern_decodeToml___at___00Lake_Toml_decodeKeyval___at___00Lake_PathPatDescr_decodeToml_spec__0_spec__0";
+    /// `PatternDescr.decodeToml`'s decoder of patterns, `Pattern.decodeToml` with no presets, over
+    /// its instances ([`inst_decode_toml_pattern_lam`]).
+    pap fn pattern_decoder_pap(is_pattern: Obj, decode: Obj) -> lean_obj::closure::Closure = "l_Lake_PatternDescr_decodeToml___redArg___lam__0" / 4;
+    /// `Pattern.ofDescr descr`'s filter, `(descr =~ ·)` ([`pattern_of_descr_filter`]).
+    pap fn pattern_filter_pap(is_pattern: Obj, descr: Obj) -> lean_obj::closure::Closure = "l_Lake_Pattern_decodeToml___redArg___lam__0___boxed" / 3;
+    /// `Lake.Toml.Value.decodeArray dec` as a decoder.
+    pap fn decode_array_pap(a: Obj, dec: Obj) -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeArray" / 4;
+    /// `Lake.Toml.Value.decodeName` as a decoder.
+    pap fn decode_name_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeName" / 2;
+}
+
+// ----- Pattern decoding (Lake/Load/Toml.lean: `Pattern.decodeToml`, `PatternDescr.decodeToml`),
+// generic over the pattern's `IsPattern` and `DecodeToml` instances.
+
+/// `Pattern.ofDescr descr` (Lake/Config/Pattern.lean): `{filter := (descr =~ ·), descr? := descr}`.
+fn pattern_of_descr(is_pattern: Obj, descr: Obj) -> Obj {
+    let filter = pattern_filter_pap(is_pattern, descr.clone()).into_obj();
+    let some = Obj::new_ctor(1, [descr], 0).finish();
+    Obj::new_ctor(0, [filter, Obj::boxed(0), some], 0).finish()
+}
+
+/// `Lake.Pattern.decodeToml._redArg._lam_0 isPat descr val`: `Pattern.ofDescr descr`'s filter,
+/// `descr =~ val`.
+pub fn pattern_of_descr_filter(is_pattern: Obj, descr: Obj, val: Obj) -> u8 {
+    crate::config::pattern::pattern_descr_matches(is_pattern, val, descr) as u8
+}
+
+/// `Lake.Pattern.decodeToml v presets` (`_redArg`, its instances first): `*` is `Pattern.star`, a
+/// table with a `preset` key one of `presets` (an unknown one is an error at the table),
+/// anything else a description (`PatternDescr.decodeToml`) as a pattern.
+pub fn pattern_decode_toml_red_arg(
+    is_pattern: Obj,
+    decode: Obj,
+    v: Obj,
+    presets: &Obj,
+    es: Obj,
+) -> Obj {
+    let c = v.ctor().expect("a TOML value");
+    match c.tag() {
+        0 if LString::cast_ref(c.field(1)).as_str() == "*" => {
+            ok(crate::config::pattern::pattern_star_red_arg(), es)
+        }
+        6 => {
+            let r = c.field(0).clone();
+            let t = c.field(1).clone();
+            let preset = crate::toml::decode::table_decode_q(
+                decode_name_pap().into_obj(),
+                t,
+                crate::util::insts::dotted("preset"),
+                LArray::<Obj>::from_obj(es),
+            )
+            .into_obj();
+            match bind(preset) {
+                Ok((name, es)) => match LOption::<Name>::from_obj(name).get() {
+                    Some(name) => {
+                        match slean_lean::data::data::name_map::basic::name_map_find_q(
+                            presets, name,
+                        )
+                        .get()
+                        {
+                            Some(p) => ok(p.clone(), es),
+                            None => {
+                                let shown = slean_init::core_data::init::data::to_string::name::name_to_string(
+                                    name.clone(),
+                                    true,
+                                );
+                                let msg = format!("unknown preset '{}'", shown.as_str());
+                                crate::toml::decode::throw_decode_error_at_red_arg(
+                                    r,
+                                    LString::new(&msg).into_obj(),
+                                    es,
+                                )
+                            }
+                        }
+                    }
+                    None => pattern_of_descr_result(is_pattern, decode, v, es),
+                },
+                Err(e) => e,
+            }
+        }
+        _ => pattern_of_descr_result(is_pattern, decode, v, es),
+    }
+}
+
+/// `.ofDescr <$> decodeToml v`: a description decoded as a pattern.
+fn pattern_of_descr_result(is_pattern: Obj, decode: Obj, v: Obj, es: Obj) -> Obj {
+    match bind(pattern_descr_decode_toml_red_arg(
+        is_pattern.clone(),
+        decode,
+        v,
+        es,
+    )) {
+        Ok((descr, es)) => ok(pattern_of_descr(is_pattern, descr), es),
+        Err(e) => e,
+    }
+}
+
+/// `Lake.PatternDescr.decodeToml v` (`_redArg`, its instances first): a table's `not`, `any` or
+/// `all` key (patterns, decoded by `Pattern.decodeToml` with no presets), else the underlying
+/// description (`coe`, the element's decoder).
+pub fn pattern_descr_decode_toml_red_arg(is_pattern: Obj, decode: Obj, v: Obj, es: Obj) -> Obj {
+    let c = v.ctor().expect("a TOML value");
+    let mut es = es;
+    if c.tag() == 6 {
+        let t = c.field(1).clone();
+        let patterns = pattern_decoder_pap(is_pattern, decode.clone()).into_obj();
+        let arrays = decode_array_pap(Obj::boxed(0), patterns.clone()).into_obj();
+        // PatternDescr's constructors: not 0, all 1, any 2, coe 3.
+        for (key, dec, tag) in [
+            ("not", patterns, 0u8),
+            ("any", arrays.clone(), 2),
+            ("all", arrays, 1),
+        ] {
+            let r = crate::toml::decode::table_decode_q(
+                dec,
+                t.clone(),
+                crate::util::insts::dotted(key),
+                LArray::<Obj>::from_obj(es),
+            )
+            .into_obj();
+            match bind(r) {
+                Ok((found, es2)) => match LOption::<Obj>::from_obj(found).get() {
+                    Some(p) => return ok(Obj::new_ctor(tag, [p.clone()], 0).finish(), es2),
+                    None => es = es2,
+                },
+                Err(e) => return e,
+            }
+        }
+    }
+    match bind(lean_obj::closure::Closure::from_obj(decode).apply2(v, es)) {
+        Ok((b, es)) => ok(Obj::new_ctor(3, [b], 0).finish(), es),
+        Err(e) => e,
+    }
+}
+
+/// `Lake.PatternDescr.decodeToml._redArg._lam_0` and `instDecodeTomlPatternOfIsPattern`'s decoder:
+/// `Pattern.decodeToml v` with no presets.
+pub fn inst_decode_toml_pattern_lam(is_pattern: Obj, decode: Obj, v: Obj, es: Obj) -> Obj {
+    pattern_decode_toml_red_arg(is_pattern, decode, v, &Obj::boxed(1), es)
 }
 
 /// `Lake.decodeFieldCore name decode t val cfg` (`DecodeM σ`): `decode val`, then on success the
@@ -1799,7 +1936,9 @@ pub fn inst_decode_toml_pattern_of_is_pattern(is_pattern: Obj, decode: Obj) -> O
 
 /// `Lake.decodeVersionTags v`: `Pattern.decodeToml (presets := versionTagPresets) v`.
 pub fn decode_version_tags(v: Obj, es: Es) -> Res<Obj> {
-    res(pattern_decode_toml_spec(
+    res(pattern_decode_toml_red_arg(
+        crate::config::pattern::inst_is_pattern_path_pat_descr_file_path(),
+        inst_decode_toml_path_pat_descr(),
         v,
         &crate::config::pattern::version_tag_presets(),
         es.into_obj(),

@@ -533,3 +533,10 @@ fn pattern_descr_to_toml(inst: &Obj, p: &Obj) -> Option<Obj> {
         }
     }
 }
+
+/// `instToTomlPartialBuildKey`'s `toToml k` (ported, spec 016 FR53; exported for its pap): the
+/// key's string, `.string .missing k.toString`.
+pub fn to_toml_partial_build_key(k: Obj) -> Obj {
+    let s = crate::build::key::partial_to_string(k);
+    Obj::new_ctor(0, [Obj::boxed(0), s.into_obj()], 0).finish()
+}
