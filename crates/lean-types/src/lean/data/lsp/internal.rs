@@ -32,6 +32,7 @@ pub struct LeanDeclIdent {
 }
 
 #[lean_obj::lean_struct("Lean.Lsp.LeanILeanHeaderSetupInfoParams")]
+#[derive(LeanToJson, LeanFromJson)]
 pub struct LeanILeanHeaderSetupInfoParams {
     version: lean_obj::Nat,
     is_setup_failure: bool,

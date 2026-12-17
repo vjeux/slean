@@ -672,6 +672,38 @@ impl ToJson for ParameterInformationLabel {
         }
     }
 }
+use crate::lean::data::lsp::internal::{ImportInfo, ImportInfoApi};
+/// `instance : ToJson ImportInfo` (Lean/Data/Lsp/Internal.lean): the array
+/// `#[module, isPrivate, isAll, isMeta]`.
+impl ToJson for ImportInfo {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        <Json as JsonApi>::arr(lean_obj::LArray::from_vec(vec![
+            self.module().to_json::<R>(),
+            self.is_private().to_json::<R>(),
+            self.is_all().to_json::<R>(),
+            self.is_meta().to_json::<R>(),
+        ]))
+    }
+}
+/// `instance : FromJson ImportInfo`: an array of exactly those four, each read in order (the first
+/// failure's error); anything else, `"Expected array, got other JSON type"`.
+impl FromJson for ImportInfo {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        match j.view() {
+            JsonView::Arr { elems } if elems.len() == 4 => {
+                let e = |i: usize| elems.get(i).expect("four elements");
+                let module = LString::from_json::<R>(e(0))?;
+                let is_private = bool::from_json::<R>(e(1))?;
+                let is_all = bool::from_json::<R>(e(2))?;
+                let is_meta = bool::from_json::<R>(e(3))?;
+                Ok(<Self as ImportInfoApi>::mk(
+                    module, is_private, is_all, is_meta,
+                ))
+            }
+            _ => Err(LString::new("Expected array, got other JSON type")),
+        }
+    }
+}
 /// `instance : FromJson ParameterInformationLabel`: a string, or an array of exactly two offsets.
 impl FromJson for ParameterInformationLabel {
     fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {

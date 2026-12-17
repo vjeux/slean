@@ -2874,7 +2874,7 @@ pub mod setup {
             is_setup_error,
         );
         let j = ::lean_obj::retype(
-            crate::derived::lean_lsp_inst_to_json_lean_ilean_header_setup_info_params_to_json(
+            ::lean_types::lean::data::lsp::internal::lean_lsp_inst_to_json_lean_ilean_header_setup_info_params_to_json::<crate::data::derive_rt::Rt>(
                 n.param().clone(),
             ),
         );

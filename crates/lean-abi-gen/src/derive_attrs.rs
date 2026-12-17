@@ -87,6 +87,11 @@ const HAND_BASE: &[(&str, &[&str])] = &[
         &["ToJson", "FromJson"],
     ),
     ("lean::setup::ImportArtifacts", &["ToJson", "FromJson"]),
+    // `#[module, isPrivate, isAll, isMeta]` (Lean/Data/Lsp/Internal.lean).
+    (
+        "lean::data::lsp::internal::ImportInfo",
+        &["ToJson", "FromJson"],
+    ),
     ("lean::setup::Plugin", &["FromJson"]),
     (
         "lean_std::time::date_time::DateTime",
