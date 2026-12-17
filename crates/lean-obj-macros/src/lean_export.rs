@@ -128,6 +128,7 @@ fn expand_constant(
     let sym_s = symbol.to_string();
     // One module per constant: a function may carry several (a shared `_auto_N` value).
     let m = format_ident!("__lean_constant_{}", sym_s);
+    let forcer = format_ident!("slean_force_{}", sym_s);
     Ok(quote! {
         #item
         #[doc(hidden)]
@@ -140,6 +141,12 @@ fn expand_constant(
             #saved
             fn __force() {
                 #store
+            }
+            /// The forcer under its C name, which a step of the module's initializer calls when
+            /// its schedule stores the constant (`exported <symbol>`, spec 016 FR22).
+            #[unsafe(no_mangle)]
+            pub extern "C" fn #forcer() {
+                __force()
             }
             static __GLOBAL: ::lean_obj::lean_export::GlobalPort = ::lean_obj::lean_export::GlobalPort {
                 symbol: #sym_s,

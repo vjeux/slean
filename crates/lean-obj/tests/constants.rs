@@ -51,7 +51,8 @@ lean_obj::lean_export_entry!(
 );
 
 /// spec 016 FR22: the module's initializer stores its constants, but the scheduled ones, which
-/// its schedule stores at their place (`store_constant`); another module's are left alone.
+/// its schedule stores at their place (a step calling the forcer); another module's are left
+/// alone.
 #[test]
 fn a_module_stores_its_constants_the_scheduled_ones_in_order() {
     lean_obj::lean_export::store_module_constants("Test.Other", &[]);
@@ -63,7 +64,7 @@ fn a_module_stores_its_constants_the_scheduled_ones_in_order() {
         0,
         "scheduled: stored by its step"
     );
-    lean_obj::lean_export::store_constant("slean_const_test_b");
+    (GLOBAL_B.force)();
     assert_eq!(FORCED_B.load(Ordering::SeqCst), 1);
     // SAFETY: the forcers ran on this thread.
     assert_eq!(unsafe { (CONST_A, CONST_B) }, (1, 2));

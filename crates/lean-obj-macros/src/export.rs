@@ -2022,9 +2022,17 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                     }
                 }
                 InitStep::Exported { sym } => {
-                    let sym_s = sym.to_string();
+                    // The constant's forcer, which its `#[lean_export]` defines under this name.
+                    let forcer = format_ident!("slean_force_{}", sym);
                     quote! {
-                        ::lean_obj::lean_export::store_constant(#sym_s);
+                        {
+                            unsafe extern "C" {
+                                fn #forcer();
+                            }
+                            // SAFETY: the forcer takes nothing and returns nothing (its constant's
+                            // expansion, lean-obj-macros' `expand_constant`).
+                            unsafe { #forcer() };
+                        }
                     }
                 }
                 InitStep::Constant {

@@ -149,49 +149,30 @@ pub fn entries() -> &'static [ExportEntry] {
 type FxMap<K, V> =
     std::collections::HashMap<K, V, std::hash::BuildHasherDefault<crate::slot::FxHasher>>;
 
-/// The binary's constants (spec 016 FR22), indexed once from the section: by Lean module, and
-/// their forcers by C symbol.
-struct Constants {
-    by_module: FxMap<&'static str, Vec<&'static GlobalPort>>,
-    by_symbol: FxMap<&'static str, fn()>,
-}
-
-fn constants() -> &'static Constants {
-    static CONSTANTS: std::sync::OnceLock<Constants> = std::sync::OnceLock::new();
-    CONSTANTS.get_or_init(|| {
+/// The binary's constants (spec 016 FR22) by Lean module, indexed once from the section.
+fn constants_by_module() -> &'static FxMap<&'static str, Vec<&'static GlobalPort>> {
+    static BY_MODULE: std::sync::OnceLock<FxMap<&'static str, Vec<&'static GlobalPort>>> =
+        std::sync::OnceLock::new();
+    BY_MODULE.get_or_init(|| {
         let globals: Vec<&'static GlobalPort> = entries().iter().filter_map(|e| e.global).collect();
-        let mut by_module = FxMap::with_capacity_and_hasher(globals.len() / 4, Default::default());
-        let mut by_symbol = FxMap::with_capacity_and_hasher(globals.len(), Default::default());
+        let mut m: FxMap<&'static str, Vec<&'static GlobalPort>> =
+            FxMap::with_capacity_and_hasher(globals.len() / 4, Default::default());
         for g in globals {
-            by_module.entry(g.module).or_insert_with(Vec::new).push(g);
-            by_symbol.insert(g.symbol, g.force);
+            m.entry(g.module).or_default().push(g);
         }
-        Constants {
-            by_module,
-            by_symbol,
-        }
+        m
     })
 }
 
 /// spec 016 FR22: stores the value of every constant of `module` into its C global, but those of
 /// `scheduled` (sorted: the module initializer's first step; its schedule stores those at their
-/// place, [`store_constant`], as they may read globals its init entries set).
+/// place, calling their forcers, as they may read globals its init entries set).
 pub fn store_module_constants(module: &str, scheduled: &[&str]) {
-    for g in constants().by_module.get(module).into_iter().flatten() {
+    for g in constants_by_module().get(module).into_iter().flatten() {
         if scheduled.binary_search(&g.symbol).is_err() {
             (g.force)();
         }
     }
-}
-
-/// spec 016 FR22: stores the value of the constant whose C symbol is `symbol` into its global (a
-/// step of its module's initializer); a symbol no `#[lean_export]` defines is a broken table.
-pub fn store_constant(symbol: &str) {
-    let force = constants()
-        .by_symbol
-        .get(symbol)
-        .unwrap_or_else(|| panic!("{symbol}: no #[lean_export] constant defines it"));
-    force();
 }
 
 /// The forcer of the constant whose C global is at `addr`, if a `#[lean_export]` defines it.
@@ -199,10 +180,11 @@ pub(crate) fn forcer_at(addr: usize) -> Option<fn()> {
     static BY_ADDR: std::sync::OnceLock<FxMap<usize, fn()>> = std::sync::OnceLock::new();
     BY_ADDR
         .get_or_init(|| {
-            entries()
-                .iter()
-                .filter_map(|e| e.global.map(|g| (g.slot.0 as usize, g.force)))
-                .collect()
+            let globals = entries().iter().filter_map(|e| e.global);
+            let mut m =
+                FxMap::with_capacity_and_hasher(globals.clone().count(), Default::default());
+            m.extend(globals.map(|g| (g.slot.0 as usize, g.force)));
+            m
         })
         .get(&addr)
         .copied()
