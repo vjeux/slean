@@ -1437,39 +1437,6 @@ pub fn mctx_collect_forward_deps(
 pub mod helpers {
     use super::*;
 
-    /// `MkBinding.visit xs e` (private; lean-derive's `elim` calls it): `e` unchanged without
-    /// metavariables, else `elim xs e` through the state's cache (`checkCache`).
-    #[lean_obj::lean_export(
-        "_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.visit",
-        boxed
-    )]
-    pub fn visit_entry(
-        xs: &LArray<Expr>,
-        e: Expr,
-        ctx: &lean_types::lean::metavar_context::MkBindingContext,
-        s: MkBindingState,
-    ) -> Res<Expr> {
-        let xs: Vec<Expr> = xs.iter().cloned().collect();
-        run_state_cache(s, ctx, |m| m.visit(&xs, &e))
-    }
-
-    /// `MkBinding.elimApp xs f args` (private; lean-derive's `elim` calls it).
-    #[lean_obj::lean_export(
-        "_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elimApp",
-        boxed
-    )]
-    pub fn elim_app_entry(
-        xs: &LArray<Expr>,
-        f: Expr,
-        args: LArray<Expr>,
-        ctx: &lean_types::lean::metavar_context::MkBindingContext,
-        s: MkBindingState,
-    ) -> Res<Expr> {
-        let xs: Vec<Expr> = xs.iter().cloned().collect();
-        let args: Vec<Expr> = args.iter().cloned().collect();
-        run_state_cache(s, ctx, |m| m.elim_app(&xs, f, args))
-    }
-
     /// `MkBinding.mkAuxMVarType lctx xs kind e usedLetOnly` (private; Mathlib's compiled code
     /// calls it).
     #[lean_obj::lean_export("_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkAuxMVarType", boxed, repr(x2 = u8))]

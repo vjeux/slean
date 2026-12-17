@@ -5269,7 +5269,19 @@ fn derived_exports(
                 continue;
             };
             let s = n.to_string_escaped(false);
-            if s.ends_with(".ctorElim") || s.ends_with(".elim") {
+            // `T.ctorElim` of an inductive type `T`, `T.c.elim` of its constructor `T.c` (a
+            // definition named `elim`, `MkBinding.elim`, is none).
+            let eliminator = match s.strip_suffix(".ctorElim") {
+                Some(t) => tdb.inductive(t).is_some(),
+                None => s
+                    .strip_suffix(".elim")
+                    .and_then(|c| Some((c, c.rsplit_once('.')?.0)))
+                    .is_some_and(|(c, t)| {
+                        tdb.inductive(t)
+                            .is_some_and(|i| i.ctors.iter().any(|k| k == c))
+                    }),
+            };
+            if eliminator {
                 ir_decls.push((s, "an eliminator".to_string()));
             } else {
                 // A compiler-made function an entry below may call (written then, no
