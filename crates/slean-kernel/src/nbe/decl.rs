@@ -1,8 +1,9 @@
 //! Checking declarations with the evaluation-based checker, and the parallel driver.
 //!
-//! Axioms, definitions, theorems and opaque constants are checked by [`Vk`]. Inductive
-//! blocks, quotient constants and unsafe or partial definitions go to the reference port
-//! ([`crate::tc::Checker`]), which each worker keeps next to its [`Vk`].
+//! Axioms, definitions, theorems and opaque constants, of any safety, are checked by [`Vk`].
+//! Inductive blocks and quotient constants go to the reference port ([`crate::tc::Checker`]),
+//! which each worker keeps next to its [`Vk`]: the evaluation-based checker decides an inductive
+//! block's terms for it.
 
 use slean_term::decl::*;
 use slean_term::*;
@@ -187,14 +188,48 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn check_constant_inner(&mut self, c: &ConstantInfo) -> R<()> {
         match c {
             ConstantInfo::Axiom(a) => {
+                self.safety = if a.is_unsafe {
+                    DefinitionSafety::Unsafe
+                } else {
+                    DefinitionSafety::Safe
+                };
                 self.check_header(&a.cval)?;
                 Ok(())
             }
+            ConstantInfo::Defn(d) if d.safety != DefinitionSafety::Safe => {
+                // Lean adds unsafe and partial definitions with `add_mutual` (spec 014 FR15): the
+                // header is checked, the whole block added, then the value checked in the block's
+                // safety mode (a partial `_unsafe_rec` calls itself). An export does not say
+                // whether Lean added it alone or as a block, so it sees itself and its block: the
+                // definitions of `all` of its safety, universe parameters and `all` (Mathlib's
+                // `compile_inductive` gives its partial definitions their inductive types' `all`).
+                self.safety = d.safety;
+                self.check_header(&d.cval)?;
+                self.block_defs.clear();
+                self.block_defs.push(d.cval.name);
+                for &n in &d.all {
+                    if n != d.cval.name
+                        && let Some(ConstantInfo::Defn(m)) = self.decl_any(n)
+                        && m.safety == d.safety
+                        && m.cval.level_params == d.cval.level_params
+                        && m.all == d.all
+                    {
+                        self.block_defs.push(n);
+                    }
+                }
+                // What the check learns from the block's visibility and the safety mode is kept
+                // for this declaration alone (`Vk::infer_slow`, spec 014 FR20).
+                let r = self.check_value(&d.cval, d.value);
+                self.block_defs.clear();
+                r
+            }
             ConstantInfo::Defn(d) => {
+                self.safety = DefinitionSafety::Safe;
                 self.check_header(&d.cval)?;
                 self.check_value(&d.cval, d.value)
             }
             ConstantInfo::Thm(t) => {
+                self.safety = DefinitionSafety::Safe;
                 let l = self.check_header(&t.cval)?;
                 if !crate::level::LevelOps::normalizes_to_zero(&self.st, l) {
                     return reject(format!(
@@ -205,7 +240,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let v = self.theorem_value(t.cval.name, t.value)?;
                 self.check_value(&t.cval, v)
             }
+            // Checked safe, unsafe or not, as the reference port checks it.
             ConstantInfo::Opaque(o) => {
+                self.safety = DefinitionSafety::Safe;
                 self.check_header(&o.cval)?;
                 self.check_value(&o.cval, o.value)
             }
@@ -241,6 +278,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             Err(err) => Err(err),
         }
+    }
+
+    fn begin_block(&mut self, is_unsafe: bool) {
+        self.block_safety = if is_unsafe {
+            DefinitionSafety::Unsafe
+        } else {
+            DefinitionSafety::Safe
+        };
     }
 
     fn params_differ(
@@ -292,6 +337,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.limit = limit;
         self.block_types = types;
         self.begin(lparams);
+        self.safety = self.block_safety;
         if L::LOADS {
             self.missed.set(false);
         }
@@ -332,19 +378,20 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 }
 
-/// Whether the evaluation-based checker handles a declaration (otherwise the reference
-/// port does).
+/// Whether the evaluation-based checker decides a declaration: every axiom, definition, theorem
+/// and opaque constant, of any safety (spec 014 FR15). The reference port checks the quotient
+/// package's constants, and inductive blocks with the evaluation-based checker deciding their
+/// terms (FR9).
 fn handled(d: &ExportDecl) -> bool {
-    match d {
-        ExportDecl::Constant(c) => match c {
-            ConstantInfo::Axiom(a) => !a.is_unsafe,
-            ConstantInfo::Defn(d) => d.safety == DefinitionSafety::Safe,
-            ConstantInfo::Thm(_) => true,
-            ConstantInfo::Opaque(o) => !o.is_unsafe,
-            _ => false,
-        },
-        ExportDecl::Inductive { .. } => false,
-    }
+    matches!(
+        d,
+        ExportDecl::Constant(
+            ConstantInfo::Axiom(_)
+                | ConstantInfo::Defn(_)
+                | ConstantInfo::Thm(_)
+                | ConstantInfo::Opaque(_)
+        )
+    )
 }
 
 /// One kernel thread: the evaluation-based checker and the reference port.
@@ -543,7 +590,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// declarations in flight. The worker decodes after starting a new session if the current
     /// one is full, and again, into whichever overlay checks next, after a session ends: the
     /// reference port's for a declaration it checks (an inductive block, the quotient package,
-    /// an unsafe or partial definition, one the evaluation-based checker declines), the
+    /// one the evaluation-based checker declines), the
     /// evaluation-based checker's after a new session. `decode` must write the same
     /// declarations each time. Stops at the first failure. Needs a loader
     /// ([`Worker::with_loader`]).
