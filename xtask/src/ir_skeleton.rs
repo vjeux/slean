@@ -20,41 +20,6 @@ pub(crate) fn signature(d: &Decl) -> String {
     format!("{kind} ({}) : {:?}", params.join(", "), d.result_type())
 }
 
-/// Every `.ir` file under `dir`, decoded on `jobs` threads with large stacks (the IR decoder
-/// recurses on nested bodies), passed to `f`.
-pub(crate) fn for_each_ir<T: Send>(
-    dir: &Path,
-    jobs: usize,
-    f: impl Fn(&[Decl]) -> T + Sync,
-) -> Result<Vec<T>, String> {
-    use std::sync::Mutex;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    let mut files = Vec::new();
-    crate::util::walk(dir, &mut files);
-    files.retain(|f| f.extension().is_some_and(|e| e == "ir"));
-    files.sort();
-    let next = AtomicUsize::new(0);
-    let results: Mutex<Vec<Result<T, String>>> = Mutex::new(Vec::new());
-    std::thread::scope(|s| {
-        for _ in 0..jobs.max(1) {
-            std::thread::Builder::new()
-                .stack_size(64 << 20)
-                .spawn_scoped(s, || {
-                    loop {
-                        let i = next.fetch_add(1, Ordering::Relaxed);
-                        let Some(file) = files.get(i) else { break };
-                        let r = slean_ir::load::read_ir_file(file)
-                            .map(|m| f(&m.decls))
-                            .map_err(|e| format!("{}: {e}", file.display()));
-                        results.lock().unwrap().push(r);
-                    }
-                })
-                .expect("spawn");
-        }
-    });
-    results.into_inner().unwrap().into_iter().collect()
-}
-
 /// The symbols a port of `module` must define (see `stdlib`'s ported modules): among the
 /// object's definitions, its initializers, the native code of its public declarations and the
 /// symbols other linked code references.

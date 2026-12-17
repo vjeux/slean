@@ -534,8 +534,7 @@ pub fn rebase_collect(
         args.extend(&files);
         git(dir, &args)?;
         if regen {
-            let fs: Vec<String> = files.iter().map(|f| f.to_string()).collect();
-            if let Err(e) = regenerate(dir, &owners, &fs) {
+            if let Err(e) = regenerate(dir, &owners) {
                 let _ = git(dir, &["rebase", "--abort"]);
                 return Err(e);
             }
@@ -558,43 +557,16 @@ pub fn rebase_collect(
     Ok((pending, all_files))
 }
 
-/// A generator's arguments for a regeneration after `files` conflicted: the port-exports
-/// generator (`abi-gen --exports --force`) regenerates only the crates whose
-/// `src/gen/exports.rs` conflicted, with IR's incremental `--crate <crate>` (~20 s each)
-/// instead of every crate (lake-config's push looped on `--force` inside the lock, Dec 10).
-pub fn regen_args(args: &[String], files: &[String]) -> Vec<String> {
-    let crates: Vec<&str> = files
-        .iter()
-        .filter_map(|f| {
-            f.strip_prefix("crates/")?
-                .strip_suffix("/src/gen/exports.rs")
-        })
-        .collect();
-    if !args.iter().any(|a| a == "--exports") || crates.is_empty() {
-        return args.to_vec();
-    }
-    let mut out: Vec<String> = args.iter().filter(|a| *a != "--force").cloned().collect();
-    for c in crates {
-        out.push("--crate".into());
-        out.push(c.to_string());
-    }
-    out
-}
-
 /// Reruns `owners` over the tree in `dir` through its own `cargo xtask` (this binary may predate a
 /// generator change the tree brought in: the merger's did, 21:30), then `cargo fmt --all`, and
 /// stages whatever they rewrote.
-pub fn regenerate(
-    dir: &Path,
-    owners: &[&crate::gen_check::Generator],
-    files: &[String],
-) -> Result<(), String> {
+pub fn regenerate(dir: &Path, owners: &[&crate::gen_check::Generator]) -> Result<(), String> {
     // The generators read Lean's toolchain from LEAN_SYSROOT (elan's when unset, as gen-check).
     let sysroot = crate::gen_check::lean_sysroot()?;
     for g in owners {
         let st = Command::new("cargo")
             .arg("xtask")
-            .args(regen_args(&g.args, files))
+            .args(&g.args)
             .current_dir(dir)
             .env("LEAN_SYSROOT", &sysroot)
             .status()
@@ -612,7 +584,7 @@ pub fn regenerate(
     let outs: Vec<String> = owners
         .iter()
         .flat_map(|g| g.outputs.iter())
-        // A suffix pattern (`/src/gen/exports.rs`): that file in every crate.
+        // A suffix pattern (`/src/gen/lean_globals.rs`): that file in every crate.
         .map(|o| match o.strip_prefix('/') {
             Some(s) => format!(":(glob)**/{s}"),
             None => o.clone(),
@@ -634,7 +606,7 @@ pub fn push_until_landed(
     tries: usize,
     auth: &[String],
     check: &dyn Fn(Option<&str>) -> Result<(), String>,
-    regen: &dyn Fn(&Path, &[crate::gen_check::Generator], &[String]) -> Result<(), String>,
+    regen: &dyn Fn(&Path, &[crate::gen_check::Generator]) -> Result<(), String>,
 ) -> Result<String, String> {
     // The full checks, outside the lock.
     let mut checked_on = rebase(dir, remote)?;
@@ -748,7 +720,7 @@ pub fn push_until_landed(
         set_step("rebase");
         settle_build_changes(dir)?;
         // A conflict in generated files only is resolved to main's side here and regenerated
-        // below, outside the lock: never a generator run (let alone `abi-gen --exports --force`)
+        // below, outside the lock: never a generator run (let alone `abi-gen --safe`)
         // while others wait (Dec 10: lake-config's push looped on it inside the lock for 20+
         // minutes after build's batch landed in the same crate).
         let fetched = fetch_main(dir, remote)?;
@@ -772,7 +744,7 @@ pub fn push_until_landed(
             held = false;
             set_step("");
             note_retry(&format!("generated conflict ({})", files.join(" ")));
-            regen(dir, &pending, &files)?;
+            regen(dir, &pending)?;
             let (_, status) = git(dir, &["status", "--porcelain", "--untracked-files=no"])?;
             if !status.trim().is_empty() {
                 git(dir, &["add", "-u"])?;
@@ -927,7 +899,7 @@ pub(crate) fn landed_for_tests(
     tries: usize,
     check: &dyn Fn(Option<&str>) -> Result<(), String>,
 ) -> Result<String, String> {
-    push_until_landed(dir, "origin", tries, &[], check, &|_, _, _| Ok(()))
+    push_until_landed(dir, "origin", tries, &[], check, &|_, _| Ok(()))
 }
 
 /// This machine, for the lock's holder: 8 hex digits of an FNV-1a hash of its hostname (which
@@ -1033,7 +1005,7 @@ pub fn inside_generated_blocks(old: &str, new: &str, diff: &str) -> bool {
 
 /// Whether a retry that builds for `why` (a [`retry_builds`] reason) reserves the lock: a
 /// regeneration (both sides change a generator's sources) or a global file (Cargo.lock, the
-/// toolchain): the slow retries (Dec 10: meta-match's 11-minute `abi-gen --exports --force`).
+/// toolchain): the slow retries (Dec 10: meta-match's 11-minute regeneration of every crate).
 pub fn reserves(why: &str, pushed: &[String]) -> bool {
     why.ends_with(" changed")
         || pushed
@@ -1041,9 +1013,9 @@ pub fn reserves(why: &str, pushed: &[String]) -> bool {
             .any(|f| GENERATOR_CODE.iter().any(|p| f.starts_with(p)))
 }
 
-/// The generators' code and tables: a push changing them regenerates every crate on its retries
-/// (`abi-gen --exports --force`), so it reserves the lock (the coordinator, Dec 10: such changes go
-/// through IR's batches, per AGENTS.md ownership).
+/// The generators' code and tables: a push changing them reruns the generators on its retries,
+/// so it reserves the lock (the coordinator, Dec 10: such changes go through IR's batches, per
+/// AGENTS.md ownership).
 pub const GENERATOR_CODE: &[&str] = &[
     "crates/lean-abi-gen/",
     "xtask/src/gen_check.rs",
@@ -1147,9 +1119,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     };
     let auth = auth_options();
-    let regen = |d: &Path, g: &[crate::gen_check::Generator], f: &[String]| {
+    let regen = |d: &Path, g: &[crate::gen_check::Generator]| {
         let refs: Vec<&crate::gen_check::Generator> = g.iter().collect();
-        regenerate(d, &refs, f)
+        regenerate(d, &refs)
     };
     // spec 004 FR13: one summary line per push in the push-log (outcome, retries by trigger,
     // phase seconds, staleness), so landing problems can be measured across pushers.
@@ -1258,10 +1230,13 @@ mod tests {
             owners.iter().map(|g| g.name.as_str()).collect::<Vec<_>>(),
             vec!["globals readers"]
         );
-        let exports = ("crates/slean-lake/src/gen/exports.rs".to_string(), "//! Generated by `cargo xtask abi-gen --exports` from this crate's `ports.txt`; do not".to_string());
+        let glue = (
+            "crates/lean-glue/src/lib.rs".to_string(),
+            "//! Generated by `cargo xtask abi-gen --safe`; do not edit.".to_string(),
+        );
         let owners = generated_only(
             &gens,
-            &[calls("crates/slean-lean/src/gen/lean_globals.rs"), exports],
+            &[calls("crates/slean-lean/src/gen/lean_globals.rs"), glue],
         )
         .unwrap();
         assert_eq!(owners.len(), 2);
@@ -1409,47 +1384,6 @@ mod tests {
         assert!(
             read_lock(&b2, "origin", &[]).unwrap().is_none(),
             "push 2's lock is released"
-        );
-    }
-
-    /// spec 004 FR13: a regeneration after a generated-only conflict regenerates only the
-    /// conflicting crates' exports (`--crate`, never `--force`); other generators keep their
-    /// arguments.
-    #[test]
-    fn a_generated_conflict_regenerates_only_its_crates() {
-        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<String>>();
-        let exports = s(&[
-            "abi-gen",
-            "--exports",
-            "--force",
-            "--obj",
-            "target/slean/obj",
-        ]);
-        assert_eq!(
-            regen_args(
-                &exports,
-                &s(&[
-                    "crates/slean-lake/src/gen/exports.rs",
-                    "crates/slean-init/src/gen/lean_globals.rs"
-                ])
-            ),
-            s(&[
-                "abi-gen",
-                "--exports",
-                "--obj",
-                "target/slean/obj",
-                "--crate",
-                "slean-lake"
-            ])
-        );
-        assert_eq!(
-            regen_args(&exports, &s(&["crates/slean-init/src/gen/lean_globals.rs"])),
-            exports
-        );
-        let calls = s(&["abi-gen", "--globals"]);
-        assert_eq!(
-            regen_args(&calls, &s(&["crates/slean-lake/src/gen/exports.rs"])),
-            calls
         );
     }
 
@@ -1608,8 +1542,8 @@ mod tests {
         );
         run(&b, &["config", "user.email", "t@example.com"]);
         run(&b, &["config", "user.name", "t"]);
-        let header = "//! Generated by `cargo xtask abi-gen --exports` from this crate's `ports.txt`; do not edit.\n";
-        let file = "crates/x/src/gen/exports.rs";
+        let header = "//! Generated by `cargo xtask abi-gen --globals`; do not edit.\n";
+        let file = "crates/x/src/gen/lean_globals.rs";
         std::fs::create_dir_all(b.join("crates/x/src/gen")).unwrap();
         std::fs::write(b.join(file), format!("{header}one\n")).unwrap();
         run(&b, &["add", "-A"]);
@@ -1681,8 +1615,8 @@ mod tests {
             run(&d, &["config", "user.name", "t"]);
             d
         };
-        let header = "//! Generated by `cargo xtask abi-gen --exports` from this crate's `ports.txt`; do not edit.\n";
-        let genfile = "crates/x/src/gen/exports.rs";
+        let header = "//! Generated by `cargo xtask abi-gen --globals`; do not edit.\n";
+        let genfile = "crates/x/src/gen/lean_globals.rs";
         let a = clone("a");
         std::fs::create_dir_all(a.join("crates/x/src/gen")).unwrap();
         std::fs::write(a.join(genfile), format!("{header}one\n")).unwrap();
@@ -1707,9 +1641,8 @@ mod tests {
                 }
                 Ok(())
             },
-            &|dir, gens, files| {
-                assert!(gens.iter().any(|g| g.name == "port exports"), "{gens:?}");
-                assert_eq!(files, [genfile.to_string()]);
+            &|dir, gens| {
+                assert!(gens.iter().any(|g| g.name == "globals readers"), "{gens:?}");
                 lock_free_in_regen
                     .borrow_mut()
                     .push(read_lock(dir, "origin", &[]).unwrap().is_none());
@@ -1969,7 +1902,7 @@ mod tests {
     #[test]
     fn only_slow_retries_reserve_the_lock() {
         let none: Vec<String> = vec![];
-        let exports = "both sides change the port exports generator's sources";
+        let exports = "both sides change the safe views and glue generator's sources";
         assert!(reserves("Cargo.lock changed", &none));
         assert!(reserves(
             exports,
@@ -2492,7 +2425,7 @@ pub fn acquire(
 /// The branch a push whose retry rebuilds (a forced regeneration, a Cargo.lock change) reserves
 /// while that retry runs outside the lock (spec 004 FR13): other pushes wait for the lock behind
 /// it instead of landing first, so its retry does not have to start over (Dec 10: meta-match's
-/// push lost every race for two hours, each retry an 11-minute `abi-gen --exports --force`). An
+/// push lost every race for two hours, each retry an 11-minute regeneration of every crate). An
 /// empty commit naming the holder and the reservation's end: a lease of [`RESERVE_LEASE_SECS`]
 /// its holder renews every minute while its retry runs, up to [`RESERVE_MAX_SECS`] after it was
 /// taken (build, Dec 10: a 25-minute regenerating retry outlived a fixed 20-minute reservation);
