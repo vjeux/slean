@@ -1,0 +1,59 @@
+[package]
+name = "slean-frontend"
+description = "Lean's frontend running on slean's runtime, kernel, IR engine and database"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# spec 035 FR10: Lean's C compiler and linker flags (leanc's, the one source).
+slean-ir = { path = "../../engines/slean-ir" }
+# spec 004 FR36: the IR interpreter's C entry points (lean_eval_const, ...), installed before any Lean
+# code runs (`interpreter_entry_points`).
+slean-ir-capi = { path = "../slean-ir-capi" }
+slean-leanobj = { path = "../slean-leanobj" }
+slean-image = { path = "../../engines/slean-image" }
+slean-lean = { path = "../slean-lean" }
+slean-kernel-lean = { path = "../slean-kernel-lean" }
+# perf-sat: Std code replaced by slean-sat (spec 002 DEC-14, spec 028).
+slean-sat-lean = { path = "../slean-sat-lean" }
+slean-init = { path = "../slean-init" }
+slean-olean-abi = { path = "../../engines/slean-olean-abi" }
+slean-rt = { path = "../../engines/slean-rt" }
+# The C exports of the expression utilities (spec 003 DEC-4: export!'s native form).
+lean-obj = { path = "../../engines/lean-obj" }
+lean-types = { path = "../lean-types" }
+# slean-leanchecker
+slean-base = { path = "../../engines/slean-base" }
+# spec 017 FR46: a module held natively is read as `lean`'s imports read it (`readModuleDataPartsOfMod`).
+slean-db = { path = "../../engines/slean-db" }
+# `leanchecker --from-export` reads lean4export files with LeanExport's reader (ported there).
+slean-leanexport = { path = "../slean-leanexport" }
+# LeanChecker links Lake (its manifest): slean-lake defines the ported Lake modules.
+slean-lake = { path = "../slean-lake" }
+# spec 014 FR16: the checks on the fast kernel: the closure decoded by
+# slean-olean, checked by slean-kcheck's evaluation-based kernel; slean-olean-abi for the header
+# flags slean's reader accepts.
+slean-olean = { path = "../../engines/slean-olean" }
+# slean-leanchecker
+slean-term = { path = "../../engines/slean-term" }
+# slean-leanchecker
+slean-kernel = { path = "../../engines/slean-kernel" }
+# slean-leanchecker
+rayon = { workspace = true }
+# slean-leanchecker
+rustc-hash = { workspace = true }
+
+[dev-dependencies]
+# Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
+slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }
+
+[features]
+# slean-rt as the runtime: the frontend is linked into the pure-Rust binary (spec 002 FR28/FR29).
+slean-runtime = ["slean-rt/lean-lib"]
+# slean-rt's memory checking debug mode (`cargo xtask slean --memcheck`), as for `slean-leanexport`:
+# `cargo xtask slean` builds every toolchain package with the same features.
+memcheck = ["slean-runtime", "slean-rt/memcheck", "slean-ir/memcheck"]
+# memcheck with AddressSanitizer (`cargo xtask slean --asan`).
+asan = ["memcheck", "slean-rt/asan"]

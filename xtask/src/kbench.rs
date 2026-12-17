@@ -244,7 +244,7 @@ pub fn build(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         flags.push_str(&format!(" -Cprofile-use={}", profile.display()));
     }
     let (package, bin) = if kcheck {
-        ("slean-kcheck", "dist/slean-kcheck")
+        ("slean-kernel", "dist/slean-kcheck")
     } else {
         ("slean-cli", "dist/slean")
     };
@@ -351,7 +351,7 @@ fn pgo_profile(
     let _ = std::fs::remove_dir_all(&raw);
     std::fs::create_dir_all(&raw).map_err(|e| format!("{}: {e}", raw.display()))?;
     let gen_flags = format!("{flags} -Cprofile-generate={}", raw.display());
-    cargo_dist(root, "slean-kcheck", &gen_dir, &gen_flags)?;
+    cargo_dist(root, "slean-kernel", &gen_dir, &gen_flags)?;
     let kcheck = gen_dir.join("dist/slean-kcheck");
     for t in &train {
         eprintln!("kbench-build: training on {}", t.display());
@@ -499,7 +499,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
-/// The order of the checkers in run `r` (spec 005 FR9): every other run in reverse. On a busy
+/// The order of the checkers in run `r` (spec 004 FR46): every other run in reverse. On a busy
 /// machine the later of two back-to-back runs tends to be the faster (an A/A run of one
 /// binary under two names gave the second 1.3% fewer cycles in 4 of 5 pairs, Dec 12), so a
 /// fixed order would favour the last checker.
@@ -515,7 +515,7 @@ fn round_order(r: u32, n: usize) -> Vec<usize> {
 mod tests {
     use super::{arena_run, round_order};
 
-    /// spec 005 FR9: every checker runs first in some round and last in another.
+    /// spec 004 FR46: every checker runs first in some round and last in another.
     #[test]
     fn kbench_alternates_the_order_of_the_checkers() {
         assert_eq!(round_order(0, 2), vec![0, 1]);

@@ -1,5 +1,5 @@
 /-!
-spec 019 FR5: a pass's scope sets are not copied per binder. `def table` below compiles to a
+spec 023 FR72: a pass's scope sets are not copied per binder. `def table` below compiles to a
 chain of about 16,000 `let`s (plus 12,000 closed terms after `extractClosed`): with a copy of
 the in-scope set per binder (pullInstances, the LCNF checker) and an inferBorrow parameter map
 copied per update, slean took 11.8 s and 4.8 GB on it (the reference 3.9 s, 0.7 GB), and a

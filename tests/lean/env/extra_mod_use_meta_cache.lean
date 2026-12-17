@@ -2,7 +2,7 @@ import Lean
 
 /-!
 A Meta-level caller recording an extra module use changes the environment through its monad's
-`modifyEnv`, which at and above `MetaM` also clears `Meta.Cache` (spec 021 FR19). The linters below
+`modifyEnv`, which at and above `MetaM` also clears `Meta.Cache` (spec 023 FR29). The linters below
 are registered by structure instances whose `by` autoParams run `evalTactic`, which records the
 tactic declarations' modules; were Meta's cache left stale there, the hygiene numbers of the names
 elaborated after it would come out lower than Lean's. The local hygienic names are printed, sorted,

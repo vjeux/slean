@@ -1,5 +1,5 @@
 /-!
-spec 020 FR5: maps keyed by `MVarId` (the metavariable context's assignments and instance-typed
+spec 023 FR37: maps keyed by `MVarId` (the metavariable context's assignments and instance-typed
 metavariables) use the derived `Hashable MVarId` (`mixHash 0 name.hash`). The type class port once
 read and wrote them with `Name.hash`: assignments made by compiled Lean code were missed and the
 instance-typed marks it wrote were invisible to `isDefEq`, which flipped both outcomes below (the

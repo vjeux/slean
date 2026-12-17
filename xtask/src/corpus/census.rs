@@ -1,4 +1,4 @@
-//! `corpus import-repos` (spec 041 FR13): a tier from a list of GitHub repositories, such as the
+//! `corpus import-repos` (spec 040 FR85): a tier from a list of GitHub repositories, such as the
 //! ones a web page links. Each repository's default branch head is pinned, with what it declares:
 //! its `lean-toolchain` and the Mathlib revision its `lake-manifest.json` locks. Repositories
 //! without a Lake project at their root are left out and counted.
@@ -66,7 +66,7 @@ fn command_output(cmd: &mut Command) -> Option<String> {
 /// A file of a GitHub repository at a revision, through raw.githubusercontent.com.
 fn raw_file(owner_repo: &str, rev: &str, file: &str) -> Option<String> {
     let url = format!("https://raw.githubusercontent.com/{owner_repo}/{rev}/{file}");
-    slean_cdn::curl_get(std::path::Path::new("curl"), &url, Some(60))
+    slean_db::cdn::curl_get(std::path::Path::new("curl"), &url, Some(60))
         .ok()
         .map(|b| String::from_utf8_lossy(&b).to_string())
 }
@@ -232,7 +232,7 @@ pub fn summary(infos: &[RepoInfo]) -> Vec<String> {
 mod tests {
     use super::*;
 
-    /// spec 041 FR13: a page's repository links are found once each, and the tier keeps the
+    /// spec 040 FR85: a page's repository links are found once each, and the tier keeps the
     /// repositories with a Lake project, with their declared toolchain and Mathlib lock.
     #[test]
     fn repository_lists_become_tiers_with_their_declared_versions() {
@@ -332,7 +332,7 @@ pub fn spread(v: &[String], n: usize) -> Vec<String> {
     (0..n).map(|i| v[i * v.len() / n].clone()).collect()
 }
 
-/// `corpus slice` (spec 041 FR16): each package without targets whose default library layout
+/// `corpus slice` (spec 040 FR76): each package without targets whose default library layout
 /// has more than `max` modules builds `count` of them instead, spread over the sorted list (each
 /// with its import closure), and says so in its notes. Returns a line per package sliced.
 pub fn slice(m: &mut Manifest, max: usize, count: usize) -> Vec<String> {
@@ -376,7 +376,7 @@ pub fn slice(m: &mut Manifest, max: usize, count: usize) -> Vec<String> {
 mod slice_tests {
     use super::*;
 
-    /// spec 041 FR16: a package's modules are those of its default layout (a root `X.lean` with
+    /// spec 040 FR76: a package's modules are those of its default layout (a root `X.lean` with
     /// `X/` beside it), and a slice spreads its picks evenly over them.
     #[test]
     fn slices_pick_spread_modules_of_the_default_layout() {

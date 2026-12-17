@@ -156,7 +156,7 @@ pub(crate) struct SkeletonParts {
     /// Forwarded symbols: (symbol, parameter C types, result C type, comment).
     pub fns: Vec<(String, Vec<&'static str>, &'static str, String)>,
     /// The boxed forms of `@[extern]` declarations, built in Rust over the extern's C symbol
-    /// (spec 016 FR35): (boxed symbol, C symbol, parameter C types with their borrows, result C
+    /// (spec 016): (boxed symbol, C symbol, parameter C types with their borrows, result C
     /// type, comment).
     pub extern_boxed: Vec<(
         String,
@@ -184,7 +184,7 @@ fn is_closed_term(n: &slean_ir::name::Name) -> bool {
     n.last_str().is_some_and(|c| c.starts_with("_closed_"))
 }
 
-/// spec 016 FR17: the extracted closed terms (`X._closed_N`) that code the module still runs
+/// spec 016: the extracted closed terms (`X._closed_N`) that code the module still runs
 /// compiled reaches: an unported declaration's body, then the closed terms those read in turn.
 /// Only ported (Rust) code reads the others.
 fn reached_closed_terms(
@@ -331,13 +331,13 @@ pub(crate) fn skeleton_parts_from_ir(
     }
 }
 
-/// spec 016 FR35, spec 002 FR30: lean.h's `static inline` functions the runtime exports as
+/// spec 016, spec 002 FR30: lean.h's `static inline` functions the runtime exports as
 /// symbols (slean-rt-core's `lean_h_exports.rs`, for the object code compiled from Init's and Std's
 /// IR), over which an `@[extern]` declaration's boxed form can be built in Rust.
 pub(crate) fn runtime_lean_h_exports() -> &'static BTreeSet<String> {
     static EXPORTS: std::sync::OnceLock<BTreeSet<String>> = std::sync::OnceLock::new();
     EXPORTS.get_or_init(|| {
-        let path = crate::util::repo_root().join("crates/slean-rt-core/src/lean_h_exports.rs");
+        let path = crate::util::repo_root().join("engines/slean-rt-core/src/lean_h_exports.rs");
         lean_h_export_names(&std::fs::read_to_string(path).unwrap_or_default())
     })
 }
@@ -354,7 +354,7 @@ fn runtime_symbols() -> &'static BTreeSet<String> {
 fn runtime_c_symbols() -> BTreeSet<String> {
     let root = crate::util::repo_root();
     let mut out: BTreeSet<String> = runtime_lean_h_exports().clone();
-    let mut files: Vec<PathBuf> = std::fs::read_dir(root.join("crates/slean-rt-core/src"))
+    let mut files: Vec<PathBuf> = std::fs::read_dir(root.join("engines/slean-rt-core/src"))
         .map(|d| d.filter_map(|e| e.ok().map(|e| e.path())).collect())
         .unwrap_or_default();
     files.retain(|p| p.extension().is_some_and(|e| e == "rs"));
@@ -364,7 +364,7 @@ fn runtime_c_symbols() -> BTreeSet<String> {
             &std::fs::read_to_string(f).unwrap_or_default(),
         ));
     }
-    let std_exports = root.join("crates/slean-rt-std/src/exports.rs");
+    let std_exports = root.join("engines/slean-rt/src/exports.rs");
     for line in std::fs::read_to_string(std_exports)
         .unwrap_or_default()
         .lines()
@@ -532,7 +532,7 @@ pub(crate) fn skeleton_parts(
             todo.push(format!("{s}: no declaration in {module}.ir"));
             continue;
         };
-        // spec 016 FR35: an `@[extern]` declaration's boxed form only calls its C symbol: built in
+        // spec 016: an `@[extern]` declaration's boxed form only calls its C symbol: built in
         // Rust over that symbol (whichever side defines it), not forwarded to the original's.
         if base != s
             && let Decl::Extern { ext, .. } = d
@@ -600,14 +600,14 @@ pub(crate) fn skeleton_parts(
     // Every zero-initialized global of the original object, referenced elsewhere or not (a private
     // constant only the original's own code reads, which the interpreter can also read by name):
     // the port's initializer sets each from the original's, the set `cargo xtask slean`'s
-    // unset-globals check requires (spec 016 FR17).
+    // unset-globals check requires (spec 016).
     let listed: BTreeSet<String> = globals
         .iter()
         .chain(&aliases)
         .cloned()
         .chain(scalars.iter().map(|(s, _)| s.clone()))
         .collect();
-    // spec 016 FR17: an extracted closed term (or a boxed constant of one, or of a ported
+    // spec 016: an extracted closed term (or a boxed constant of one, or of a ported
     // declaration) that no code the module still runs compiled reaches is read by ported code
     // only, so the port neither copies nor aliases it.
     let reached = reached_closed_terms(&ir.decls, |n| skip.contains(&n.mangle("l_")));
@@ -662,7 +662,7 @@ pub(crate) fn skeleton_parts(
 
 #[cfg(test)]
 mod tests {
-    /// spec 016 FR46: the runtime's `extern "C"` functions and `export_name`s count, its imports
+    /// spec 016: the runtime's `extern "C"` functions and `export_name`s count, its imports
     /// do not.
     #[test]
     fn the_runtime_s_defined_symbols_are_read() {
@@ -675,7 +675,7 @@ mod tests {
         assert!(!names.contains("lean_imported"));
     }
 
-    /// spec 016 FR35: the runtime's exported lean.h functions are read from every form
+    /// spec 016: the runtime's exported lean.h functions are read from every form
     /// `lean_h_exports.rs` writes them in: its functions, its `fn` item macros and its list macros
     /// (spec 002 FR29: `Float.add`'s and `UInt8.log2`'s boxed forms are built over
     /// `lean_float_add` and `lean_uint8_log2`, which `float_exports!` and `uint_exports!` define).
@@ -716,7 +716,7 @@ mod tests {
     use super::ordered_imports;
     use std::collections::BTreeSet;
 
-    /// spec 016 FR17: the port keeps an extracted closed term only when code the module still runs
+    /// spec 016: the port keeps an extracted closed term only when code the module still runs
     /// compiled reaches it. Here `f` (unported) reads `f._closed_0`, which reads `f._closed_1`;
     /// `g` (ported) alone reads `g._closed_0`.
     #[test]
@@ -759,7 +759,7 @@ mod tests {
         names.iter().copied().collect()
     }
 
-    /// spec 016 FR3: a generated initializer runs its imports in the header's order, not sorted.
+    /// spec 002 FR5: a generated initializer runs its imports in the header's order, not sorted.
     /// Lean.Compiler.LCNF.Basic's header order is not alphabetical; running its imports sorted
     /// registered environment extensions in another order than the original, and an
     /// environment image restored under the other order crashed `#eval 1 + 1`.
@@ -787,7 +787,7 @@ mod tests {
         );
     }
 
-    /// spec 016 FR3: as `emitInitFn`, the runtime initializer runs the non-`meta` imports, the
+    /// spec 002 FR5: as `emitInitFn`, the runtime initializer runs the non-`meta` imports, the
     /// comptime one the `meta` imports' runtime initializers, each import once (a module imported
     /// both ways, as Init.Coe imports Init.Prelude, appears in both phases' lists once).
     #[test]
@@ -805,7 +805,7 @@ mod tests {
         assert_eq!(got.meta, vec!["Prelude", "Syntax"]);
     }
 
-    /// spec 016 FR3: imports whose initializer the object never calls are left out, in order.
+    /// spec 002 FR5: imports whose initializer the object never calls are left out, in order.
     #[test]
     fn imports_keep_order_when_filtered() {
         let h = header(&[("C", false), ("A", false), ("B", false)]);
@@ -814,7 +814,7 @@ mod tests {
         assert_eq!(got.runtime, vec!["C", "B"]);
     }
 
-    /// spec 016 FR3: an import initializer the object calls but the header lacks is an error,
+    /// spec 002 FR5: an import initializer the object calls but the header lacks is an error,
     /// never appended in some other order.
     #[test]
     fn unknown_import_initializer_is_an_error() {

@@ -2,7 +2,7 @@ import Lean
 open Lean
 
 /-!
-spec 004 FR3: `Options.instForInProdNameDataValueOfMonad` (Lean/Data/Options.lean, as the
+spec 004: `Options.instForInProdNameDataValueOfMonad` (Lean/Data/Options.lean, as the
 compiled code builds it) and `Options.empty` are ported. This prints slean's results, compared
 with Lean's.
 -/

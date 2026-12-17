@@ -3,7 +3,7 @@ open Lean Meta Elab Tactic
 
 set_option linter.unusedVariables false
 
-/-! spec 022 FR15: `MVarId.cleanup` (Lean/Meta/Tactic/Cleanup.lean) collects the free variables
+/-! spec 023 FR53: `MVarId.cleanup` (Lean/Meta/Tactic/Cleanup.lean) collects the free variables
 of the goal and of the hypotheses it keeps with `collectFVars`, which visits a shared subterm
 once. The goal below has 2^64 subterms as a tree and 65 as a graph: a walk that does not keep
 the visited set never ends. -/

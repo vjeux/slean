@@ -1,4 +1,4 @@
-//! Fetching and preparing packages, and building one side (spec 041 FR2).
+//! Fetching and preparing packages, and building one side (spec 040 FR65).
 
 use super::compare::{self, NormalizedLog, Stamp};
 use super::manifest::Package;
@@ -971,7 +971,7 @@ pub fn replacements(toolchain: &Path, work: &Path, base: &Path) -> Vec<(String, 
 mod tests {
     use super::*;
 
-    /// spec 041 FR2: both sides get the same number of variables of their own (slean's
+    /// spec 040 FR65: both sides get the same number of variables of their own (slean's
     /// switches padded), the side's toolchain first on PATH, and the worker-thread count.
     #[test]
     fn both_sides_build_in_the_same_environment() {
@@ -1025,7 +1025,7 @@ mod tests {
         assert_eq!(r.program, Path::new("/r/bin/lake"));
     }
 
-    /// spec 041 FR2: preparing removes Lake's compiled configurations and a slice's module
+    /// spec 040 FR65: preparing removes Lake's compiled configurations and a slice's module
     /// outputs, nothing else.
     #[test]
     fn preparing_removes_configs_and_slice_outputs() {
@@ -1056,7 +1056,7 @@ mod tests {
 mod retarget_tests {
     use super::*;
 
-    /// spec 041 FR12: a workspace on another Mathlib takes Mathlib v4.36.0's revisions for
+    /// spec 040 FR84: a workspace on another Mathlib takes Mathlib v4.36.0's revisions for
     /// Mathlib and every dependency Mathlib's manifest lists, gains the ones it lacks, and keeps
     /// its other dependencies.
     #[test]
@@ -1111,7 +1111,7 @@ mod retarget_tests {
 
 #[cfg(test)]
 mod cache_home_tests {
-    /// spec 041 FR18: with `--persistent-cache` a side keeps one XDG cache home across builds;
+    /// spec 040 FR78: with `--persistent-cache` a side keeps one XDG cache home across builds;
     /// without it each build has its own.
     #[test]
     fn persistent_cache_homes_are_one_per_side() {
@@ -1137,7 +1137,7 @@ mod cache_home_tests {
 
 #[cfg(test)]
 mod reference_toolchain_tests {
-    /// spec 041 FR20: a run's Lean version is its reference's: `lean-toolchain` lines come from
+    /// spec 040 FR80: a run's Lean version is its reference's: `lean-toolchain` lines come from
     /// `lean --version`, and only a v4.36.0 run moves workspaces to Mathlib v4.36.0.
     #[test]
     fn runs_take_the_reference_toolchain_version() {
@@ -1165,7 +1165,7 @@ mod reference_toolchain_tests {
 
 #[cfg(test)]
 mod page_cache_tests {
-    /// spec 041 FR21: warming a toolchain copy reads every regular file under it once (nested
+    /// spec 040 FR81: warming a toolchain copy reads every regular file under it once (nested
     /// directories included, symbolic links not followed).
     #[test]
     fn warming_reads_every_file_once() {
@@ -1183,7 +1183,7 @@ mod page_cache_tests {
 
 #[cfg(test)]
 mod replacement_tests {
-    /// spec 041 FR2: a work directory reached through a symbolic link is masked under both its
+    /// spec 040 FR65: a work directory reached through a symbolic link is masked under both its
     /// spellings, since Lean and Lake print some paths resolved.
     #[test]
     fn work_paths_are_masked_through_symbolic_links() {
@@ -1201,7 +1201,7 @@ mod replacement_tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
-    /// spec 041 FR2: the prepared tree's path, which a workspace's configuration can record
+    /// spec 040 FR65: the prepared tree's path, which a workspace's configuration can record
     /// (sparkle's lakefile links `<base>/.lake/build/c_src/*.a`), is masked under both its
     /// spellings too, so one failure printed through a symbolic link on one side and resolved on
     /// the other reads the same.
@@ -1233,7 +1233,7 @@ mod replacement_tests {
 mod reuse_tests {
     use super::*;
 
-    /// spec 041 FR9: a no-op rebuild's changes are the files it created, changed or deleted, which
+    /// spec 040 FR71: a no-op rebuild's changes are the files it created, changed or deleted, which
     /// both no-op rebuilds (the first, then the measured one) must leave empty.
     #[test]
     fn noop_changes_are_the_files_created_changed_or_deleted() {
@@ -1291,7 +1291,7 @@ mod reuse_tests {
         let _ = std::fs::remove_dir_all(&ws);
     }
 
-    /// spec 041 FR2, FR19: a byte comparison reuses a cached reference result only from a build
+    /// spec 040 FR65, FR79: a byte comparison reuses a cached reference result only from a build
     /// at the same resolved work path (its outputs may record their sources' absolute paths);
     /// out of the box any serves, and a run that counts instructions needs counted ones.
     #[test]
@@ -1335,7 +1335,7 @@ mod reuse_tests {
 
 #[cfg(test)]
 mod ab_cache_tests {
-    /// spec 041 FR23: with `--persistent-cache` an A/B run's two modes keep separate cache homes.
+    /// spec 040 FR83: with `--persistent-cache` an A/B run's two modes keep separate cache homes.
     #[test]
     fn ab_modes_keep_their_own_persistent_caches() {
         let c = std::path::Path::new("/c");
@@ -1352,7 +1352,7 @@ mod ab_cache_tests {
 
 #[cfg(test)]
 mod source_lock_tests {
-    /// spec 041 FR2: packages that share a checkout (one repository's subdirectories at one
+    /// spec 040 FR65: packages that share a checkout (one repository's subdirectories at one
     /// commit) share its fetch lock, so concurrent fetches do not race on it.
     #[test]
     fn subdirectories_of_one_checkout_share_its_fetch_lock() {
@@ -1368,7 +1368,7 @@ mod source_lock_tests {
 mod toolchain_install_tests {
     use std::os::unix::fs::MetadataExt;
 
-    /// spec 041 FR2 (DEC-1): each side's toolchain is installed at the one shared path by renaming
+    /// spec 040 FR65 (DEC-1): each side's toolchain is installed at the one shared path by renaming
     /// its own copy in, so a side's binary keeps its identity (inode) from round to round, as an
     /// installed toolchain does for a user, while the other side's copy is parked; a source that
     /// changed is copied again.

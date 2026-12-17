@@ -1,4 +1,4 @@
-//! `corpus olean-diff <a.olean> <b.olean>` (spec 041 FR8's companion): the objects two builds of
+//! `corpus olean-diff <a.olean> <b.olean>` (spec 040's companion): the objects two builds of
 //! one module differ in, decoded. Each part's objects are walked in address order on both sides
 //! (two builds that agree on the layout up to a point keep the same addresses up to it); for each
 //! of the first differing objects it prints the object on both sides (a `Name` in full), then its

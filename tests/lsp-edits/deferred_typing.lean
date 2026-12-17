@@ -1,4 +1,4 @@
--- spec 030 FR22: typing in one proof, each version answered from the deferred tail with the later
+-- spec 031: typing in one proof, each version answered from the deferred tail with the later
 -- messages moved; then an edit after the tail's start checks the file in full.
 theorem a (n : Nat) : n + 0 = n := by
   simp
@@ -14,7 +14,7 @@ theorem c : 2 + 2 = 4 := by
 example : 1 = 1 := by
   sorry
 -- lsp-edits: next version
--- spec 030 FR22: typing in one proof, each version answered from the deferred tail with the later
+-- spec 031: typing in one proof, each version answered from the deferred tail with the later
 -- messages moved; then an edit after the tail's start checks the file in full.
 theorem a (n : Nat) : n + 0 = n := by
   skip
@@ -31,7 +31,7 @@ theorem c : 2 + 2 = 4 := by
 example : 1 = 1 := by
   sorry
 -- lsp-edits: next version
--- spec 030 FR22: typing in one proof, each version answered from the deferred tail with the later
+-- spec 031: typing in one proof, each version answered from the deferred tail with the later
 -- messages moved; then an edit after the tail's start checks the file in full.
 theorem a (n : Nat) : n + 0 = n := by
   skip
@@ -49,7 +49,7 @@ theorem c : 2 + 2 = 4 := by
 example : 1 = 1 := by
   sorry
 -- lsp-edits: next version
--- spec 030 FR22: typing in one proof, each version answered from the deferred tail with the later
+-- spec 031: typing in one proof, each version answered from the deferred tail with the later
 -- messages moved; then an edit after the tail's start checks the file in full.
 theorem a (n : Nat) : n + 0 = n := by
   simp only [Nat.add_zero]
@@ -65,7 +65,7 @@ theorem c : 2 + 2 = 4 := by
 example : 1 = 1 := by
   sorry
 -- lsp-edits: next version
--- spec 030 FR22: typing in one proof, each version answered from the deferred tail with the later
+-- spec 031: typing in one proof, each version answered from the deferred tail with the later
 -- messages moved; then an edit after the tail's start checks the file in full.
 theorem a (n : Nat) : n + 0 = n := by
   simp only [Nat.add_zero]
@@ -81,7 +81,7 @@ theorem c : 2 + 2 = 4 := by
 example : 1 = 1 := by
   sorry
 -- lsp-edits: next version
--- spec 030 FR22: typing in one proof, each version answered from the deferred tail with the later
+-- spec 031: typing in one proof, each version answered from the deferred tail with the later
 -- messages moved; then an edit after the tail's start checks the file in full.
 theorem a (n : Nat) : n + 0 = n := by
   exact Nat.add_zero n
@@ -97,7 +97,7 @@ theorem c : 2 + 2 = 4 := by
 example : 1 = 1 := by
   sorry
 -- lsp-edits: next version
--- spec 030 FR22: typing in one proof, each version answered from the deferred tail with the later
+-- spec 031: typing in one proof, each version answered from the deferred tail with the later
 -- messages moved; then an edit after the tail's start checks the file in full.
 theorem a (n : Nat) : n + 0 = n := by
   exact Nat.add_zero n

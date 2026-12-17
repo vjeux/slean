@@ -1,7 +1,7 @@
 import Lean
 open Lean Elab Command
 
-/-! spec 004 FR3 (meta-match batch 28): `liftCommandElabM` from `CoreM`, and `liftCoreM` (through
+/-! spec 004 (meta-match batch 28): `liftCommandElabM` from `CoreM`, and `liftCoreM` (through
 `runCore`) from `CommandElabM`: the command's environment changes kept, its messages carried over
 (or, with `throwOnError`, its first error thrown), and the Core action's messages, traces and
 environment folded back into the command state. -/

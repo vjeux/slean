@@ -1,4 +1,4 @@
-//! `cargo xtask lsp-replay`: editing sessions through the language server (spec 030 FR23,
+//! `cargo xtask lsp-replay`: editing sessions through the language server (spec 031 FR98,
 //! B4's measure): each version of a file is sent to `lean --server`
 //! as a whole-text change, and the time until the file worker reports the file processed (its
 //! `$/lean/fileProgress` with nothing left) is the edit's latency in an editor. A version's final
@@ -18,7 +18,7 @@ pub const USAGE: &str =
     "  lsp-replay [--slean BIN] [--root DIR] [--lean-path PATH] [--edits N] [--seed S]
                [--same-proof K] [--kinds K,K...] [--timeout SECS] [--arg ARG]... [--env K=V]...
                [--compare] [--reference BIN] [--versions] [--out FILE] <file or dir>...
-      Editing sessions through the language server (spec 030 FR23, B4): each file is copied
+      Editing sessions through the language server (spec 031 FR98, B4): each file is copied
       into a scratch tree at its path relative to --root, opened in `BIN --server` (no Lake:
       LEAN_PATH, from --lean-path, finds the imports), then sent the versions of
       `cargo xtask edit-replay`'s session (same --edits, --seed, --same-proof and --kinds) as
@@ -26,7 +26,7 @@ pub const USAGE: &str =
       the file worker reports the file processed. With --compare, each version's final
       diagnostics must equal those of a fresh server opening it (`--reference BIN`'s server,
       e.g. stock Lean's, implies --compare). Each --arg goes to the server,
-      each --env to its environment. The server's fast reports (spec 030 FR24) are counted from
+      each --env to its environment. The server's fast reports (spec 031 FR99) are counted from
       its log, and a full run that contradicted one fails the run.
       With --versions, each file (or each `.lean` file of a directory) holds its versions, between
       `-- lsp-edits: next version` lines (tests/lsp-edits), instead of random edits.
@@ -287,7 +287,7 @@ struct Version {
     ms: f64,
     diagnostics: usize,
     mismatch: Option<String>,
-    /// What the server logged about the version's fast report (spec 030 FR24).
+    /// What the server logged about the version's fast report (spec 031 FR99).
     fast: Option<String>,
 }
 
@@ -436,7 +436,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         std::fs::write(&dest, &original).map_err(|e| e.to_string())?;
         let uri = format!("file://{}", dest.display());
         eprintln!("lsp-replay: {} ({} versions)", rel.display(), texts.len());
-        // The server's own account of its fast reports (spec 030 FR24).
+        // The server's own account of its fast reports (spec 031 FR99).
         let log = scratch.join(format!("server-{}.log", versions.len()));
         // Added to the areas an `--env SLEAN_LOG=…` names, not in their place.
         let mut session_env: Vec<(String, String)> = env
@@ -624,7 +624,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// spec 030 FR24: scenario files (tests/lsp-edits) split into their versions, the marked ones apart.
+    /// spec 031 FR99: scenario files (tests/lsp-edits) split into their versions, the marked ones apart.
     #[test]
     fn lsp_replay_splits_scenario_versions() {
         let v = split_versions(
@@ -636,7 +636,7 @@ mod tests {
         assert_eq!(texts, ["a\n", "b\n", "c\n"]);
     }
 
-    /// spec 030 FR23: diagnostics compare in any order.
+    /// spec 031 FR98: diagnostics compare in any order.
     #[test]
     fn lsp_replay_diagnostics_compare_in_any_order() {
         let a = json!([{"message": "x"}, {"message": "y"}]);
@@ -754,7 +754,7 @@ mod children_tests {
 }
 
 pub const OPEN_USAGE: &str = "  lsp-open --slean BIN --file FILE [--lean-path PATH] [--env K=V]... [--runs N] [--timeout SECS]
-      spec 038 FR6: how long the language server takes to process FILE once opened (didOpen to
+      spec 017 FR48: how long the language server takes to process FILE once opened (didOpen to
       the file progress report's end), alternating the server without the proof-term cache
       (SLEAN_PROOF_CACHE=0) and with it, N runs each (default 3); the
       diagnostics of the two must be equal. FILE's directory is the server's root; --env sets

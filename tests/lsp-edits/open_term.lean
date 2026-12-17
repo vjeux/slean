@@ -1,4 +1,4 @@
--- spec 030 FR18: a term the edit leaves open ends at the next command in the text up to it
+-- spec 031: a term the edit leaves open ends at the next command in the text up to it
 -- (`unexpected end of input`), but runs into it in the whole text.
 def g : Nat := (1 +
   2)
@@ -7,7 +7,7 @@ theorem tg : g = 3 := rfl
 
 #check tg
 -- lsp-edits: next version
--- spec 030 FR18: a term the edit leaves open ends at the next command in the text up to it
+-- spec 031: a term the edit leaves open ends at the next command in the text up to it
 -- (`unexpected end of input`), but runs into it in the whole text.
 def g : Nat := (1 +
 

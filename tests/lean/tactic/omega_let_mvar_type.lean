@@ -1,5 +1,5 @@
 /-!
-spec 027 FR5: a monadic `match_expr` (a `do` element, `meta := true`) matches
+spec 027: a monadic `match_expr` (a `do` element, `meta := true`) matches
 `instantiateMVarsIfMVarApp` of its discriminant, nested `match_expr α with` included.
 omega's `pushNot` matches `whnfR P` without instantiating it. When `P` is a tactic `let`
 whose value is an elaborated relation, the relation's type argument is still an assigned

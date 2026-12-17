@@ -1,4 +1,4 @@
--- spec 038 DEC-3, spec 030 FR2: a theorem served from the proof-term cache under recording
+-- spec 017 DEC-8, spec 031 FR88: a theorem served from the proof-term cache under recording
 -- reads what the kernel's check of the cached proof can read (run with SLEAN_PROOF_CACHE=<dir>
 -- and SLEAN_TUNE=proof-cache-min-ms=0). `w`'s proof names `f`, whose body names `h`: the check
 -- unfolds both. The first version stores the proof, the second changes `h` (the cached proof
@@ -11,7 +11,7 @@ def f (n : Nat) : Nat := h n
 
 theorem w : (2 : Nat) = 2 := show f 1 = 2 from rfl
 -- lsp-edits: next version
--- spec 038 DEC-3, spec 030 FR2: a theorem served from the proof-term cache under recording
+-- spec 017 DEC-8, spec 031 FR88: a theorem served from the proof-term cache under recording
 -- reads what the kernel's check of the cached proof can read (run with SLEAN_PROOF_CACHE=<dir>
 -- and SLEAN_TUNE=proof-cache-min-ms=0). `w`'s proof names `f`, whose body names `h`: the check
 -- unfolds both. The first version stores the proof, the second changes `h` (the cached proof
@@ -24,7 +24,7 @@ def f (n : Nat) : Nat := h n
 
 theorem w : (2 : Nat) = 2 := show f 1 = 2 from rfl
 -- lsp-edits: next version
--- spec 038 DEC-3, spec 030 FR2: a theorem served from the proof-term cache under recording
+-- spec 017 DEC-8, spec 031 FR88: a theorem served from the proof-term cache under recording
 -- reads what the kernel's check of the cached proof can read (run with SLEAN_PROOF_CACHE=<dir>
 -- and SLEAN_TUNE=proof-cache-min-ms=0). `w`'s proof names `f`, whose body names `h`: the check
 -- unfolds both. The first version stores the proof, the second changes `h` (the cached proof
@@ -37,7 +37,7 @@ def f (n : Nat) : Nat := h n
 
 theorem w : (2 : Nat) = 2 := show f 1 = 2 from rfl
 -- lsp-edits: next version
--- spec 038 DEC-3, spec 030 FR2: a theorem served from the proof-term cache under recording
+-- spec 017 DEC-8, spec 031 FR88: a theorem served from the proof-term cache under recording
 -- reads what the kernel's check of the cached proof can read (run with SLEAN_PROOF_CACHE=<dir>
 -- and SLEAN_TUNE=proof-cache-min-ms=0). `w`'s proof names `f`, whose body names `h`: the check
 -- unfolds both. The first version stores the proof, the second changes `h` (the cached proof

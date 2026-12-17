@@ -1,6 +1,6 @@
 import Lean
 /-!
-spec 019 FR6 (exact output): a compiler pass this file installs runs as interpreted Lean that
+spec 023 FR73 (exact output): a compiler pass this file installs runs as interpreted Lean that
 reads `CompilerM.State.lctx` itself, in the middle of the pipeline whose own passes keep the local
 context in Rust; it finds every binder of the code there, and a parameter another such pass makes
 before the pipeline's `saveBase` is there after it.

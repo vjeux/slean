@@ -1,7 +1,7 @@
 import Lean
 
 /-!
-spec 004 FR3: the reducibility attribute handler's checks (`validate`, `addAttr`,
+spec 004: the reducibility attribute handler's checks (`validate`, `addAttr`,
 Lean/ReducibilityAttrs.lean) are ported. This prints slean's errors, compared with Lean's.
 -/
 

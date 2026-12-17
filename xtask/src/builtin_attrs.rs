@@ -127,7 +127,7 @@ impl<'a> Eval<'a> {
     }
 }
 
-/// A name as the registry's attributes write it: components joined by `.` (spec 016 FR44's
+/// A name as the registry's attributes write it: components joined by `.` (spec 002 FR19's
 /// runtime parser reads a numeric component as `Name.num`).
 fn dotted(comps: &[Comp]) -> Result<String, String> {
     let mut parts = Vec::new();

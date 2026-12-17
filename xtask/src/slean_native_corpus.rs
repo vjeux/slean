@@ -1,4 +1,4 @@
-//! `cargo xtask slean-native-corpus`: spec 038 FR1 on Mathlib. A sample of Mathlib's files,
+//! `cargo xtask slean-native-corpus`: spec 017 FR44 on Mathlib. A sample of Mathlib's files,
 //! elaborated with every import read from one `.store.slean` holding Mathlib's closure (through
 //! the region cache), writes what the same files write over Mathlib's `.olean` files, byte for
 //! byte, with the same messages.
@@ -9,7 +9,7 @@ use std::process::Command;
 
 pub const USAGE: &str =
     "  slean-native-corpus [--lean PATH] [--mathlib DIR] [--sample N] [--jobs N]
-      spec 038 FR1 on Mathlib: writes the store of Mathlib's closure (its built .olean files, its
+      spec 017 FR44 on Mathlib: writes the store of Mathlib's closure (its built .olean files, its
       packages' and the toolchain's core) under target/slean-native-corpus, once until Mathlib is
       built again (about 45 GB of memory and three minutes), then elaborates N of Mathlib's files
       (default 24, spread over the library) twice, their imports read from the store and from
@@ -263,7 +263,7 @@ fn write_store(
 }
 
 pub const STORE_TOOLCHAIN_USAGE: &str = "  slean-store-toolchain [--toolchain DIR] [--out DIR]
-      spec 038 FR1: OUT (default target/slean-store-toolchain), the toolchain DIR (default
+      spec 017 FR44: OUT (default target/slean-store-toolchain), the toolchain DIR (default
       target/slean-toolchain) with its Lean core held as released (spec 035 FR8): its files hard
       links to DIR's (copies across file systems), lib/lean's module files replaced by one
       .store.slean, checked to hydrate to them (about 13 GB of memory and a minute and a half).

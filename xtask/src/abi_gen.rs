@@ -7,9 +7,9 @@ use slean_term::{ExprId, ExprView, Terms};
 use std::path::PathBuf;
 
 pub const USAGE: &str = "  abi-gen --module-init [--crate NAME]...
-      spec 016 FR67: rewrites what the IR decides for the attributed crates (each named crate):
+      spec 016: rewrites what the IR decides for the attributed crates (each named crate):
       their module-initializer tables (src/module_init.rs), their generated attributes' ABI
-      arguments, and crates/slean-init/gen/noop-initializers.txt. `cargo xtask abi-verify`
+      arguments, and ports/slean-init/gen/noop-initializers.txt. `cargo xtask abi-verify`
       checks the same, and lean-types' items against the IR, writing nothing.
   abi-gen --stats TYPE... [--lean-version V]
       Prints the layout data read from Lean's .olean files ($LEAN_SYSROOT or elan's toolchain
@@ -462,7 +462,7 @@ pub fn grep_layouts(tdb: &TypeDb, pat: &str) {
 }
 
 /// Whether `lib` holds root module `r` as a loose `.ir`/`.olean`/`.slean` file or inside
-/// `lib/.store.slean` (spec 038 FR3, spec 036 FR2).
+/// `lib/.store.slean` (spec 017 FR46, spec 036 FR2).
 fn lib_has_root(lib: &std::path::Path, r: &str) -> bool {
     lib.join(format!("{r}.ir")).is_file()
         || lib.join(format!("{r}.olean")).is_file()
@@ -473,14 +473,14 @@ fn lib_has_root(lib: &std::path::Path, r: &str) -> bool {
 }
 
 /// Path to `lean.h`: prefer the toolchain's `include/lean/lean.h` if present, else slean's own
-/// repo header `crates/slean-rt/include/lean/lean.h` (for zero-elan `--library-dir` runs, spec
+/// repo header `engines/slean-rt/include/lean/lean.h` (for zero-elan `--library-dir` runs, spec
 /// 035 DEC-9).
 fn resolve_lean_h(base: &std::path::Path) -> PathBuf {
     let from_base = base.join("include/lean/lean.h");
     if from_base.is_file() {
         from_base
     } else {
-        crate::util::repo_root().join("crates/slean-rt/include/lean/lean.h")
+        crate::util::repo_root().join("engines/slean-rt/include/lean/lean.h")
     }
 }
 
@@ -651,7 +651,7 @@ fn c_init_calls(text: &str, fname: &str) -> Option<Vec<String>> {
 /// the module's other required symbols, its globals and its initializers (port-sigs' raw port), so
 /// the module swaps whole. The required symbols come from the compiled objects (`--obj`, default
 /// `target/slean/obj`, from `cargo xtask slean`) and the stock toolchain's C++ archives (`LEAN_SYSROOT`).
-/// spec 016 FR44: the registry kind of a hygienic `declare_N` registration, by the function its
+/// spec 002 FR19: the registry kind of a hygienic `declare_N` registration, by the function its
 /// init entry calls: a simproc's declaration with its keys (`registerBuiltinSimproc`,
 /// `registerBuiltinDSimproc`) or the attribute adding it to the `simp` or `seval` set; a cbv
 /// simproc's (`registerBuiltinCbvSimproc`, `addCbvSimprocBuiltinAttr`); a grind propagator's, per
@@ -689,7 +689,7 @@ fn declared_registration_callee(d: &slean_ir::types::Decl) -> Option<String> {
 /// the attribute's own (`<decl>_N`; a parser's `X.formatter_N`/`X.parenthesizer_N` included), its
 /// doc string (`<decl>.docString_N`) or its declaration ranges (`<decl>.declRange_N`), as the
 /// declaration's name and the registry kind; `None` for any other entry (a bare `declare`). A
-/// hygienic `<decl>.declare_N._@…` entry is a registration of spec 016 FR44 when `callee`, the
+/// hygienic `<decl>.declare_N._@…` entry is a registration of spec 002 FR19 when `callee`, the
 /// registration function its body calls, is one ([`declared_registration_kind`]); other hygienic
 /// entries are not registry entries.
 fn builtin_registration(init: &str, callee: Option<&str>) -> Option<(String, &'static str)> {
@@ -729,7 +729,7 @@ fn builtin_registration(init: &str, callee: Option<&str>) -> Option<(String, &'s
 
 /// A computed constant whose IR body boxes an integer literal (`let x : T := n; let y := box x;
 /// ret y`, the boxing pass's `_boxed_const_` constants): its Rust type and the literal, which
-/// `init!` boxes natively instead of interpreting the body (spec 016 FR22).
+/// `init!` boxes natively instead of interpreting the body (spec 002 FR5).
 fn boxed_literal(d: &slean_ir::types::Decl) -> Option<(&'static str, u64)> {
     use slean_ir::types::{Arg, Decl, Expr, Instr, IrType, LitVal, Nat, Terminal};
     let Decl::Fdecl { params, body, .. } = d else {
@@ -757,10 +757,10 @@ fn boxed_literal(d: &slean_ir::types::Decl) -> Option<(&'static str, u64)> {
 }
 
 /// FNV-1a over `bytes`: the fingerprint of a crate's `ports.txt` that `--exports` records in the
-/// exports it generates (spec 016 FR28).
+/// exports it generates (spec 016).
 /// The declaration a specialization `f._at_.g.spec_N…` (its `_redArg`, `_lam_N`, … included) was
 /// made in, `g`: LCNF's Specialize names it `f._at_.g.spec_N` in `g`'s module.
-/// spec 016 FR38: the name a `ports.txt` line's declaration is looked up under, and the hygienic
+/// spec 016: the name a `ports.txt` line's declaration is looked up under, and the hygienic
 /// macro scopes it carries (`X._lam_N._@.M._hyg.N`, looked up as `X._lam_N` then `X` with them).
 /// A specialization is made in the declaration it specializes in; one made in a hygienic
 /// declaration (`f._at_.g._@.M._hyg.2.spec_0._redArg`) has its own components after the scopes'
@@ -792,13 +792,13 @@ fn specialization_owner(name: &str) -> Option<&str> {
     Some(specialization_owner(owner).unwrap_or(owner))
 }
 
-/// Derived-instances section markers of an attributed crate's port list (spec 016 FR67).
+/// Derived-instances section markers of an attributed crate's port list (spec 016).
 pub(crate) const DERIVED_SECTION: Section = Section {
     begin: "# ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----",
     end: "# ---- end of derived instances ----",
 };
 
-/// spec 016 FR67: the module tables of each attributed crate's swapped modules, derived from the
+/// spec 016: the module tables of each attributed crate's swapped modules, derived from the
 /// IR (each module's imports and phases, the globals its init entries set, its init steps and its
 /// `@[extern]` declarations' boxed forms), with every #[lean_export] attribute checked against its
 /// declaration's IR (FR70). Two modes, `--crate X` (repeatable) limiting either to those crates:
@@ -809,7 +809,7 @@ pub(crate) const DERIVED_SECTION: Section = Section {
 ///   arguments and [`NOOP_INITIALIZERS`].
 ///
 /// `--init-gaps` also prints, for each module whose compiled initializer runs, the computed
-/// constants that have no Rust behind them (spec 016 FR37's condition).
+/// constants that have no Rust behind them (spec 016's condition).
 fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), String> {
     use std::collections::{BTreeMap, BTreeSet};
     use std::fmt::Write as _;
@@ -823,7 +823,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     let mode = if module_init { "abi-gen" } else { "abi-verify" };
     let init_gaps = args.iter().any(|a| a == "--init-gaps");
     let mut crates = Vec::new();
-    for e in std::fs::read_dir("crates").map_err(|e| e.to_string())? {
+    for e in crate::util::read_crate_dirs(std::path::Path::new(".")).map_err(|e| e.to_string())? {
         let dir = e.map_err(|e| e.to_string())?.path();
         if crate::lean_export::is_attributed(&dir) {
             crates.push(dir);
@@ -894,19 +894,23 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             &std::fs::read_to_string(&lean_h).map_err(|e| format!("{}: {e}", lean_h.display()))?,
         )
     };
-    // spec 016 FR53: the C symbols slean's Rust imports (`import!`, `global!`, `pap`).
-    let rust_refs = rust_referenced_symbols(std::path::Path::new("crates"));
+    // spec 016: the C symbols slean's Rust imports (`import!`, `global!`, `pap`).
+    let rust_refs: std::collections::BTreeSet<String> =
+        crate::util::crate_roots(std::path::Path::new("."))
+            .iter()
+            .flat_map(|r| rust_referenced_symbols(r))
+            .collect();
     stamp("referenced_symbols", t1);
     // spec 002 FR29: the release's objects of Init and Std, read once a crate swaps one of their
     // modules.
     let mut init_std_objs: Option<InitStdObjects> = None;
-    // spec 016 FR70: every import!'s ownership annotations against the IR.
+    // spec 016: every import!'s ownership annotations against the IR.
     if !module_init {
         let (n, errors) =
             crate::lean_export::check_imports(std::path::Path::new("."), &env, &search)?;
         if !errors.is_empty() {
             return Err(format!(
-                "abi-verify: {} import! argument(s) whose ownership is not the IR's (spec 016 FR70):\n  {}",
+                "abi-verify: {} import! argument(s) whose ownership is not the IR's (spec 016):\n  {}",
                 errors.len(),
                 errors.join("\n  ")
             ));
@@ -916,7 +920,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     for dir in crates {
         let tc = std::time::Instant::now();
         let text = crate::lean_export::ports_text(&dir).map_err(|e| e.to_string())?;
-        // spec 016 FR67: the crate's ports are its functions' #[lean_export] attributes, each
+        // spec 016: the crate's ports are its functions' #[lean_export] attributes, each
         // checked here against the IR.
         let src = crate::lean_export::scan(&dir)?;
         // spec 004 FR20: a table mark one of the crate's attributes contradicts.
@@ -929,7 +933,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 stale.join("\n  ")
             ));
         }
-        // spec 016 FR22: the constants whose #[lean_export] defines their global (and whose
+        // spec 002 FR5: the constants whose #[lean_export] defines their global (and whose
         // module's initializer stores it): no `global` line and no init step of the module table.
         let attributed_constants: std::collections::HashSet<String> = src
             .exports()
@@ -940,7 +944,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             .map(|f| f.args().symbol())
             .collect();
         let mut check = crate::lean_export::Check::default();
-        // spec 016 FR52: the declarations this crate records unreferenced keep no forward.
+        // spec 016: the declarations this crate records unreferenced keep no forward.
         let dead = unreferenced_symbols(&text);
         let krate = dir
             .file_name()
@@ -969,7 +973,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             }
         };
         for p in ports {
-            // spec 016 FR31: `M = module` swaps module `M` whole with no ported function (a module
+            // spec 016: `M = module` swaps module `M` whole with no ported function (a module
             // of imports only, such as `Lean`): its block forwards every required symbol.
             if crate::abi::calls::exports::is_module_only(&p) {
                 crate::abi::calls::module_ir(&search, &p.lean)
@@ -1000,7 +1004,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             }
         }
         let mut out = String::new();
-        // spec 016 FR53: compiler-made functions slean's Rust names that no port provides.
+        // spec 016: compiler-made functions slean's Rust names that no port provides.
         let mut unported: Vec<String> = Vec::new();
         for (module, ports) in &by_module {
             let ir = crate::abi::calls::module_ir(&search, module)?;
@@ -1035,13 +1039,13 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 &tdb, &env, &mut st, module, &ir.decls, ports,
             )?;
             if !pi.natives.is_empty() {
-                // spec 016 FR16: the `@[extern]` declarations Rust defines are their attributes'
+                // spec 016: the `@[extern]` declarations Rust defines are their attributes'
                 // glue (`symbol = "<C symbol>"`), checked here; the module tables have no place for
                 // any other.
                 let natives = crate::lean_export::check_natives(&pi.natives, &src, &mut check);
                 if !natives.is_empty() {
                     return Err(format!(
-                        "{mode}: {}: {module}: `@[extern]` declaration(s) Rust defines without their #[lean_export(.., symbol = \"<C symbol>\")] attribute (spec 016 FR16):\n{natives}",
+                        "{mode}: {}: {module}: `@[extern]` declaration(s) Rust defines without their #[lean_export(.., symbol = \"<C symbol>\")] attribute (spec 016):\n{natives}",
                         dir.display()
                     ));
                 }
@@ -1116,7 +1120,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 phase(&init_chains.flatten(&parts.phase_meta, true))
             );
             let _ = writeln!(out, "    forward [");
-            // spec 016 FR52: a declaration recorded unreferenced keeps no forward, unless the link
+            // spec 016: a declaration recorded unreferenced keeps no forward, unless the link
             // references its symbol (a compiled original of another module still calls it).
             // spec 002 FR28: no original is linked at all, so a forward of a declaration's `l_`
             // symbol is kept only when Rust names it (link-check's pure-Rust worklist); any other
@@ -1136,7 +1140,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             }
             let _ = writeln!(out, "    ];");
             if !parts.extern_boxed.is_empty() {
-                // spec 016 FR35: the boxed forms of `@[extern]` declarations, over their C symbols.
+                // spec 016: the boxed forms of `@[extern]` declarations, over their C symbols.
                 let _ = writeln!(out, "    extern_boxed [");
                 for (b, c, ps, r, comment) in &parts.extern_boxed {
                     let ps: Vec<String> = ps
@@ -1170,7 +1174,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                     .join(", ")
             );
             // init!: a module with a ported constant that its compiled initializer computes (and
-            // would register) initializes through `init!` steps instead (spec 016 FR22), and so does
+            // would register) initializes through `init!` steps instead (spec 002 FR5), and so does
             // a module whose every computed constant has Rust behind it (FR37).
             let ported: BTreeSet<&str> = items
                 .lines()
@@ -1179,7 +1183,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 // A scalar global's port reads `global <sym>: u8 = …`.
                 .map(|s| s.trim_end_matches(':'))
                 .collect();
-            // spec 016 FR36: the scalar constants ported in Rust, with their C types (no longer
+            // spec 016: the scalar constants ported in Rust, with their C types (no longer
             // among the scalar globals copied from the original).
             let ported_scalars: std::collections::BTreeMap<&str, &str> = items
                 .lines()
@@ -1196,7 +1200,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 let c = |n: &slean_ir::name::Name| {
                     env.export_name(n).unwrap_or_else(|| env.symbol_stem(n))
                 };
-                // spec 016 FR22: the steps only when one of the module's own init entries reads a
+                // spec 002 FR5: the steps only when one of the module's own init entries reads a
                 // ported computed constant (its function's IR, through the module's functions).
                 // Other modules reach the Rust globals through the swapped symbols, so a module
                 // whose registrations read none runs its compiled initializer, with the Rust values
@@ -1237,7 +1241,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                         Step::Init(e) => reads_ported(e.init_fn.as_ref().unwrap_or(&e.decl)),
                         Step::Constant { .. } => false,
                     });
-                // spec 016 FR37: init! with no interpreter once every computed constant has Rust
+                // spec 016: init! with no interpreter once every computed constant has Rust
                 // behind it (a global port or a boxed literal; no step at all included): the init
                 // entries call their functions through their symbols, ported or not.
                 let all_rust = schedule.iter().all(|s| match s {
@@ -1267,7 +1271,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                     eprintln!("init-gaps: {module}: {} ({})", gaps.len(), gaps.join(", "));
                 }
                 if computed || all_rust {
-                    // spec 016 FR17: a closed term the port leaves to the original (only ported
+                    // spec 016: a closed term the port leaves to the original (only ported
                     // code reads it) gets no step either.
                     let defined = |sym: &str| {
                         ported.contains(sym)
@@ -1293,7 +1297,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                                     // Lean's own modules are compiled as builtin: every entry
                                     // runs (LCNF/EmitC.lean's emitDeclInit).
                                     match &e.init_fn {
-                                        // spec 016 FR22: a global whose #[lean_export] defines it
+                                        // spec 002 FR5: a global whose #[lean_export] defines it
                                         // has its entry run, then its own value stored there.
                                         Some(f) if attributed_constants.contains(&c(&e.decl)) => {
                                             format!("init {}, exported {}", c(f), c(&e.decl))
@@ -1322,7 +1326,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                                         },
                                     }
                                 }
-                                // spec 016 FR22: a constant whose #[lean_export] defines its
+                                // spec 002 FR5: a constant whose #[lean_export] defines its
                                 // global, stored at its place.
                                 Step::Constant { name, .. }
                                     if attributed_constants.contains(&c(name)) =>
@@ -1373,7 +1377,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 &items, &src, module, &mut check,
             ));
             let _ = writeln!(out, "}}\n");
-            // spec 016 FR53: a compiler-made function slean's Rust names is a hand-written port
+            // spec 016: a compiler-made function slean's Rust names is a hand-written port
             // (nothing translates one from its IR).
             {
                 use slean_ir::interp::Env as _;
@@ -1392,12 +1396,12 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
         }
         if !unported.is_empty() {
             return Err(format!(
-                "{mode}: {}: slean's Rust names compiler-made function(s) no port provides (spec 016 FR53: port each by hand, or call the public declaration): {}",
+                "{mode}: {}: slean's Rust names compiler-made function(s) no port provides (spec 016: port each by hand, or call the public declaration): {}",
                 dir.display(),
                 unported.join(", ")
             ));
         }
-        // spec 016 FR27: a pending #[lean_export] type-checks its own glue.
+        // spec 016: a pending #[lean_export] type-checks its own glue.
         for (module, ports) in &pending_by_module {
             let ir = crate::abi::calls::module_ir(&search, module)?;
             let pi = crate::abi::calls::exports::port_items(
@@ -1405,11 +1409,11 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             )?;
             crate::lean_export::check_items(&pi.code, &src, module, &mut check);
         }
-        // spec 016 FR70: a generated function's attribute follows its IR; a hand-written one that
+        // spec 016: a generated function's attribute follows its IR; a hand-written one that
         // does not is an error.
         if !check.errors.is_empty() {
             return Err(format!(
-                "{mode}: {}: {} #[lean_export] attribute(s) do not match the IR (spec 016 FR70):\n  {}",
+                "{mode}: {}: {} #[lean_export] attribute(s) do not match the IR (spec 016):\n  {}",
                 dir.display(),
                 check.errors.len(),
                 check.errors.join("\n  ")
@@ -1456,7 +1460,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     Ok(())
 }
 
-/// spec 016 FR67: checks crate `dir`'s module-initializer table against the module tables
+/// spec 016: checks crate `dir`'s module-initializer table against the module tables
 /// `exports` (as abi-gen derives them from the IR) holds.
 fn check_module_init_table(
     dir: &std::path::Path,
@@ -1474,13 +1478,13 @@ fn check_module_init_table(
     match crate::module_init::diff(&expected, &actual) {
         None => Ok(()),
         Some(d) => Err(format!(
-            "{}: the module-initializer table differs from the IR (spec 016 FR67): {d}\n  ({rewrite})",
+            "{}: the module-initializer table differs from the IR (spec 016): {d}\n  ({rewrite})",
             table.display()
         )),
     }
 }
 
-/// spec 016 FR67: writes crate `dir`'s module-initializer table from the module tables of
+/// spec 016: writes crate `dir`'s module-initializer table from the module tables of
 /// `exports`.
 fn write_module_init_table(
     dir: &std::path::Path,
@@ -1500,10 +1504,10 @@ fn write_module_init_table(
 /// `pure_rust_needs_init`), one C symbol a line: a pure-Rust (`xtask slean --no-stock`) link
 /// PROVIDEs each as `slean_noop_module_initializer`. `abi-gen --module-init` writes it and
 /// abi-verify checks it.
-pub(crate) const NOOP_INITIALIZERS: &str = "crates/slean-init/gen/noop-initializers.txt";
+pub(crate) const NOOP_INITIALIZERS: &str = "ports/slean-init/gen/noop-initializers.txt";
 
 pub(crate) const CONSTANTS_BEGIN: &str =
-    "# ---- closed constants: each in its module's `lean_consts` (spec 016 FR70) ----";
+    "# ---- closed constants: each in its module's `lean_consts` (spec 016) ----";
 pub(crate) const CONSTANTS_END: &str = "# ---- end of closed constants ----";
 
 /// A generated section of a ports.txt: its header and end lines.
@@ -1593,7 +1597,7 @@ fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), St
         };
         modules += 1;
         let mut differs = false;
-        // spec 016 FR3: the generated initializers run the imports `ordered_imports` lists, from
+        // spec 002 FR5: the generated initializers run the imports `ordered_imports` lists, from
         // the header; C's initializers run exactly those, in that order.
         {
             let header = crate::ir_skeleton::import_order_of(&m);
@@ -1840,8 +1844,8 @@ pub fn registrations_report(
     Ok(())
 }
 
-/// spec 016 FR68: lean-types' items against the IR (`cargo xtask abi-verify`): every module's
-/// `#[lean_struct]`/`#[lean_enum]` items in `crates/lean-types/src/<module path>.rs` against the
+/// spec 016: lean-types' items against the IR (`cargo xtask abi-verify`): every module's
+/// `#[lean_struct]`/`#[lean_enum]` items in `ports/lean-types/src/<module path>.rs` against the
 /// module's view from its .olean (nothing regenerates them; lean-types' prelude and lean-glue are
 /// hand-maintained too, the compiler checking them).
 fn verify_lean_types(sysroot: &std::path::Path) -> Result<(), String> {
@@ -1849,7 +1853,7 @@ fn verify_lean_types(sysroot: &std::path::Path) -> Result<(), String> {
     let mut tdb = TypeDb::load(&lib)?;
     // The instances Lean's deriving handlers generated, which lean-derive derives (spec 002 FR17).
     tdb.find_derived(&[lib.clone()])?;
-    // spec 016 FR49: the in-place field updates asked for, one `<structure>.<field>` a line.
+    // spec 016: the in-place field updates asked for, one `<structure>.<field>` a line.
     let updates_file = std::path::Path::new("xtask/src/abi/updates.txt");
     if let Ok(text) = std::fs::read_to_string(updates_file) {
         tdb.updates = text
@@ -1859,7 +1863,7 @@ fn verify_lean_types(sysroot: &std::path::Path) -> Result<(), String> {
             .map(String::from)
             .collect();
     }
-    // spec 016 FR60: the views are only of the types the workspace names and the ones they reach,
+    // spec 016: the views are only of the types the workspace names and the ones they reach,
     // with the updates it calls.
     let list = |path: &str| -> rustc_hash::FxHashSet<String> {
         std::fs::read_to_string(path)
@@ -1918,13 +1922,13 @@ fn verify_lean_types(sysroot: &std::path::Path) -> Result<(), String> {
             }) =>
             {
                 return Err(format!(
-                    "abi-verify: {m} has types but no file in crates/lean-types/src"
+                    "abi-verify: {m} has types but no file in ports/lean-types/src"
                 ));
             }
             None => {}
         }
     }
-    eprintln!("abi-verify: crates/lean-types: {checked} modules' items match the IR");
+    eprintln!("abi-verify: ports/lean-types: {checked} modules' items match the IR");
     Ok(())
 }
 
@@ -1947,11 +1951,11 @@ fn marker_derives(markers: &str, rust: &str, derives: &[&str]) -> bool {
     false
 }
 
-/// Hash/Eq from derived instances (spec 026 FR8): for every non-generic emitted type `N` whose
+/// Hash/Eq from derived instances (spec 016): for every non-generic emitted type `N` whose
 /// module compiles `<ns>.instHashable<L>.hash` and `<ns>.instBEq<L>.beq` (what `deriving
 /// Hashable, BEq` names them), a `HashEq` impl in the type's module: lean-derive's `Hashable`
 /// and `BEq` when Lean derives both, else calling the instances through lean-glue, whose imports
-/// are slots (spec 016 FR26): the port that exports an instance registers its Rust function, called
+/// are slots (spec 016): the port that exports an instance registers its Rust function, called
 /// directly from the first lookup on, without the C entry and its dispatch. Returns the glue lines.
 fn derived_hash_eq(
     tdb: &TypeDb,
@@ -2076,7 +2080,7 @@ fn derived_hash_eq(
         if hp.len() != 1 || *ht != IrType::UInt64 || bp.len() != 2 || *bt != IrType::UInt8 {
             continue;
         }
-        // spec 026 FR8: Lean derives both instances (the kind marker carries lean-derive's `BEq`
+        // spec 016: Lean derives both instances (the kind marker carries lean-derive's `BEq`
         // and `Hashable`), so the derive traits lean-types implements are the instances compiled
         // code calls (the derived pass exports exactly them, spec 002 FR17): `HashEq` calls them
         // in place, with no C call through lean-glue (PLAN Phase 1 #4: lean-glue keeps only what
@@ -2087,7 +2091,7 @@ fn derived_hash_eq(
             &["lean_derive::BEq", "lean_derive::Hashable"],
         ) {
             code.entry(ind.module.clone()).or_default().push_str(&format!(
-                "/// `Hash`/`Eq` of [`{rust}`] from Lean's derived instances, lean-derive's (spec 026 FR8).\nimpl lean_obj::HashEq for kinds::{rust} {{\n    fn lean_hash(o: &lean_obj::Obj) -> u64 {{\n        crate::derive::Hashable::hash(<{rust} as lean_obj::Value>::cast_ref(o))\n    }}\n    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {{\n        crate::derive::BEq::beq(\n            <{rust} as lean_obj::Value>::cast_ref(a),\n            <{rust} as lean_obj::Value>::cast_ref(b),\n        )\n    }}\n}}\n\n"
+                "/// `Hash`/`Eq` of [`{rust}`] from Lean's derived instances, lean-derive's (spec 016).\nimpl lean_obj::HashEq for kinds::{rust} {{\n    fn lean_hash(o: &lean_obj::Obj) -> u64 {{\n        crate::derive::Hashable::hash(<{rust} as lean_obj::Value>::cast_ref(o))\n    }}\n    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {{\n        crate::derive::BEq::beq(\n            <{rust} as lean_obj::Value>::cast_ref(a),\n            <{rust} as lean_obj::Value>::cast_ref(b),\n        )\n    }}\n}}\n\n"
             ));
             continue;
         }
@@ -2114,7 +2118,7 @@ fn derived_hash_eq(
             arg(bp[1].borrow, "b")
         ));
         code.entry(ind.module.clone()).or_default().push_str(&format!(
-            "/// `Hash`/`Eq` of [`{rust}`] from Lean's instances (spec 026 FR8).\nimpl lean_obj::HashEq for kinds::{rust} {{\n    fn lean_hash(o: &lean_obj::Obj) -> u64 {{\n        lean_glue::instances::{hsym}({})\n    }}\n    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {{\n        lean_glue::instances::{bsym}({}, {})\n    }}\n}}\n\n",
+            "/// `Hash`/`Eq` of [`{rust}`] from Lean's instances (spec 016).\nimpl lean_obj::HashEq for kinds::{rust} {{\n    fn lean_hash(o: &lean_obj::Obj) -> u64 {{\n        lean_glue::instances::{hsym}({})\n    }}\n    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {{\n        lean_glue::instances::{bsym}({}, {})\n    }}\n}}\n\n",
             pass(hp[0].borrow, "o"),
             pass(bp[0].borrow, "a"),
             pass(bp[1].borrow, "b")
@@ -2123,8 +2127,8 @@ fn derived_hash_eq(
     Ok(glue)
 }
 
-/// spec 016 FR52: the C symbols of the declarations a crate's ports.txt records unreferenced
-/// (`# unreferenced (…): NAME`, spec 040 FR33).
+/// spec 016: the C symbols of the declarations a crate's ports.txt records unreferenced
+/// (`# unreferenced (…): NAME`, spec 040).
 fn unreferenced_symbols(ports: &str) -> std::collections::HashSet<String> {
     ports
         .lines()
@@ -2136,7 +2140,7 @@ fn unreferenced_symbols(ports: &str) -> std::collections::HashSet<String> {
         .collect()
 }
 
-/// spec 016 FR52: whether forward `sym` is a declaration recorded unreferenced, or its boxed or
+/// spec 016: whether forward `sym` is a declaration recorded unreferenced, or its boxed or
 /// `_redArg` form: nothing calls the original, and the IR interpreter compiles a declaration with
 /// no native symbol from its IR.
 fn dead_forward(sym: &str, dead: &std::collections::HashSet<String>) -> bool {
@@ -2153,7 +2157,7 @@ fn search_for_inits(sysroot: &std::path::Path) -> Vec<PathBuf> {
 /// (`static X: T = "l_x";`: `import!` statics, generated constants' globals).
 pub(crate) fn rust_read_globals() -> std::collections::HashSet<String> {
     let mut rust_read = std::collections::HashSet::new();
-    let mut stack = vec![crate::util::repo_root().join("crates")];
+    let mut stack = crate::util::crate_roots(&crate::util::repo_root());
     while let Some(dir) = stack.pop() {
         let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;
@@ -2249,9 +2253,9 @@ impl InitChains {
             imports.insert(m.name.to_string(), crate::ir_skeleton::import_order_of(m));
         }
         let mut rust = std::collections::BTreeSet::new();
-        if let Ok(dirs) = std::fs::read_dir("crates") {
+        if let Ok(dirs) = crate::util::read_crate_dirs(std::path::Path::new(".")) {
             for d in dirs.flatten() {
-                // spec 016 FR67: the modules a crate's module-initializer table swaps.
+                // spec 016: the modules a crate's module-initializer table swaps.
                 rust.extend(
                     crate::module_init::tables_of(&d.path())
                         .into_iter()
@@ -2305,14 +2309,10 @@ impl InitChains {
     /// (their modules' imports) of a module no crate swaps that pure Rust needs no initializer of.
     fn noop_initializers(&self) -> String {
         let mut stems = std::collections::BTreeSet::new();
-        if let Ok(dirs) = std::fs::read_dir("crates") {
+        if let Ok(dirs) = crate::util::read_crate_dirs(std::path::Path::new(".")) {
             for d in dirs.flatten() {
                 for e in crate::module_init::tables_of(&d.path()) {
-                    stems.extend(
-                        e.imports
-                            .iter()
-                            .map(|m| lean_export_abi::module_initializer(m)),
-                    );
+                    stems.extend(e.imports.iter().map(|m| lean_abi::module_initializer(m)));
                 }
             }
         }
@@ -2342,7 +2342,7 @@ impl InitChains {
     fn write_report(&self, path: &std::path::Path) {
         use std::fmt::Write as _;
         let mut hand = std::collections::HashSet::new();
-        let mut stack = vec![PathBuf::from("crates")];
+        let mut stack = crate::util::crate_roots(std::path::Path::new("."));
         while let Some(dir) = stack.pop() {
             let Ok(entries) = std::fs::read_dir(&dir) else {
                 continue;
@@ -2565,7 +2565,7 @@ mod tests {
         );
     }
 
-    /// spec 026 FR8: a kind marker's derives are read off the attributes between the previous
+    /// spec 016: a kind marker's derives are read off the attributes between the previous
     /// marker and it, so a type gets lean-derive's `HashEq` only when Lean derives both instances.
     #[test]
     fn kind_markers_name_their_derives() {
@@ -2601,7 +2601,7 @@ mod tests {
         }
     }
 
-    /// spec 016 FR52: a declaration recorded unreferenced keeps no forward, nor do its boxed and
+    /// spec 016: a declaration recorded unreferenced keeps no forward, nor do its boxed and
     /// `_redArg` forms; other declarations keep theirs.
     #[test]
     fn unreferenced_declarations_keep_no_forward() {
@@ -2621,7 +2621,7 @@ mod tests {
         }
     }
 
-    /// spec 016 FR38: a specialization's names (`f._at_.g.spec_N` and its `_redArg`/`_lam_N`
+    /// spec 016: a specialization's names (`f._at_.g.spec_N` and its `_redArg`/`_lam_N`
     /// forms) resolve to the declaration it was made in, `g`; other names have no owner.
     #[test]
     fn specializations_belong_to_the_declaration_they_were_made_in() {
@@ -2671,7 +2671,7 @@ mod tests {
 
     /// spec 002 FR19: the builtin registrations init entries perform, by their names: the
     /// attribute's own (a parser's formatter and parenthesizer included), the doc string and the
-    /// declaration ranges; hygienic `declare` entries other than spec 016 FR44's are not registry
+    /// declaration ranges; hygienic `declare` entries other than spec 002 FR19's are not registry
     /// entries.
     #[test]
     fn builtin_registrations_are_read_from_init_entry_names() {
@@ -2699,7 +2699,7 @@ mod tests {
         assert_eq!(builtin_registration("Lean.initFn._@.M._hyg.2", None), None);
     }
 
-    /// spec 016 FR44: the hygienic `<decl>.declare_N._@…` init entries of simprocs, cbv simprocs
+    /// spec 002 FR19: the hygienic `<decl>.declare_N._@…` init entries of simprocs, cbv simprocs
     /// and grind propagators are registry entries of the kind their registration function names;
     /// a hygienic entry calling anything else, or with no known callee, is still not one.
     #[test]
@@ -2768,7 +2768,7 @@ mod tests {
     }
 }
 
-/// spec 016 FR53: the Lean C symbols (`l_…`) slean's Rust names as string literals under `crates`
+/// spec 016: the Lean C symbols (`l_…`) slean's Rust names as string literals under `crates`
 /// (the symbols of `import!`, `global!` and `pap` declarations, hand-written and generated): what
 /// the all-Rust binary must provide besides Lean's runtime.
 fn rust_referenced_symbols(crates: &std::path::Path) -> std::collections::BTreeSet<String> {
@@ -2785,7 +2785,7 @@ fn rust_referenced_symbols(crates: &std::path::Path) -> std::collections::BTreeS
         };
         // Only what the default Lean version compiles: a `slean_version` gate's other versions
         // name symbols no default build needs (v4.37's `resolveLocalName` specialization named
-        // 24 compiler-made functions, spec 016 FR53).
+        // 24 compiler-made functions, spec 016).
         let Ok(tokens) = text.parse::<proc_macro2::TokenStream>() else {
             continue;
         };
@@ -2860,10 +2860,10 @@ fn default_version_symbols(
     }
 }
 
-/// spec 016 FR60: the Lean types the workspace names, from which `abi-gen --safe` prunes the
+/// spec 016: the Lean types the workspace names, from which `abi-gen --safe` prunes the
 /// checked-in safe views (written by `abi-gen --safe --prune-types`).
 const TYPES_USED: &str = "xtask/src/abi/types-used.txt";
 
-/// spec 016 FR60: the functional updates the workspace calls (written by `abi-gen --safe
+/// spec 016: the functional updates the workspace calls (written by `abi-gen --safe
 /// --prune-types`).
 const WITH_USED: &str = "xtask/src/abi/with-used.txt";

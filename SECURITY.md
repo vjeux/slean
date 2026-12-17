@@ -28,15 +28,15 @@ Files slean loads from disk are data, never code ([spec 003](specs/003-memory-sa
 - **Validated `.olean` files.** Every `.olean` region is validated structurally before any of its
   bytes are read through (pointer bounds, alignment, object tags and sizes, big numbers, strings and
   arrays); a region that fails is refused with an error, never a crash
-  ([spec 017](specs/017-olean-environment/spec.md) FR22).
+  ([spec 017](specs/017-storage-and-format/spec.md) FR22).
 - **Pointer-free `.slean` stores.** The `.slean` module stores (and the `.slean` files the
   [CDN](https://github.com/vjeux/slean-cdn) serves) hold no pointers, and are validated when opened
-  ([spec 038](specs/038-slean-native-format/spec.md)).
+  ([spec 017](specs/017-storage-and-format/spec.md)).
 - **Authenticated caches.** The caches slean writes and reads back (import images, the record of
   validated files, the libraries its own ahead-of-time compiler built) are authenticated with a
   keyed MAC under a per-user key kept outside the cache directories (mode 0600): write access to a
   cache directory is not enough to make slean trust a file, and a library without a valid seal is
-  never loaded ([spec 011](specs/011-import-images/spec.md) FR11, spec 003 FR14).
+  never loaded ([spec 011](specs/011-env-loader/spec.md) FR11, spec 003 FR14).
 - **Verified downloads.** `slean-install` checks each release archive against the release's
   `SHA256SUMS` before installing it.
 

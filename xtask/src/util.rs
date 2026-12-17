@@ -169,9 +169,13 @@ pub fn source_key(root: &Path) -> Result<String, String> {
     };
     // The oracle's harness is a crate under `crates/` that slean doesn't link: changing it must
     // not make the oracle refuse the toolchain it is about to test.
-    const NOT_LINKED: &[&str] = &["crates/slean-oracle"];
+    const NOT_LINKED: &[&str] = &["engines/slean-oracle"];
     let mut bytes = vec![];
-    for line in String::from_utf8_lossy(&git(&["ls-tree", "HEAD", "--", "crates/"])?).lines() {
+    for line in String::from_utf8_lossy(&git(&[
+        "ls-tree", "HEAD", "--", "crates/", "engines/", "ports/",
+    ])?)
+    .lines()
+    {
         if !NOT_LINKED.iter().any(|n| line.ends_with(&format!("\t{n}"))) {
             bytes.extend(line.as_bytes());
         }
@@ -190,15 +194,25 @@ pub fn source_key(root: &Path) -> Result<String, String> {
         "--binary",
         "--",
         "crates",
+        "engines",
+        "ports",
         "Cargo.toml",
         "Cargo.lock",
     ];
     diff.extend(excludes.iter().map(|s| s.as_str()));
     bytes.extend(git(&diff)?);
-    let mut others = vec!["ls-files", "--others", "--exclude-standard", "--", "crates"];
+    let mut others = vec![
+        "ls-files",
+        "--others",
+        "--exclude-standard",
+        "--",
+        "crates",
+        "engines",
+        "ports",
+    ];
     others.extend(excludes.iter().map(|s| s.as_str()));
     bytes.extend(git(&others)?);
-    let h = slean_hash::fnv1a(slean_hash::FNV1A_OFFSET, &bytes);
+    let h = slean_base::hash::fnv1a(slean_base::hash::FNV1A_OFFSET, &bytes);
     Ok(format!("{h:016x}"))
 }
 
@@ -347,7 +361,7 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R +
 /// other areas kept: a check that reads what a run logs there keeps the user's own setting out.
 pub fn without_log_area(cmd: &mut std::process::Command, area: &str) {
     match std::env::var_os("SLEAN_LOG")
-        .and_then(|v| slean_config::env::retain_items(&v, |n| n != area))
+        .and_then(|v| slean_base::env::retain_items(&v, |n| n != area))
     {
         Some(v) => cmd.env("SLEAN_LOG", v),
         None => cmd.env_remove("SLEAN_LOG"),
@@ -374,9 +388,9 @@ mod build_stamp_tests {
             assert!(o.status.success(), "git {args:?}");
         };
         std::fs::create_dir_all(dir.join("crates/a")).unwrap();
-        std::fs::create_dir_all(dir.join("crates/slean-oracle")).unwrap();
+        std::fs::create_dir_all(dir.join("engines/slean-oracle")).unwrap();
         std::fs::write(dir.join("crates/a/x.rs"), "1").unwrap();
-        std::fs::write(dir.join("crates/slean-oracle/y.rs"), "1").unwrap();
+        std::fs::write(dir.join("engines/slean-oracle/y.rs"), "1").unwrap();
         std::fs::write(dir.join("Cargo.toml"), "[workspace]").unwrap();
         std::fs::write(dir.join("README.md"), "r").unwrap();
         run(&["init", "-q"]);
@@ -394,7 +408,7 @@ mod build_stamp_tests {
         let k1 = source_key(&dir).unwrap();
         // The same contents committed again, a README change, an oracle change: same key.
         std::fs::write(dir.join("README.md"), "changed").unwrap();
-        std::fs::write(dir.join("crates/slean-oracle/y.rs"), "2").unwrap();
+        std::fs::write(dir.join("engines/slean-oracle/y.rs"), "2").unwrap();
         run(&[
             "-c",
             "user.name=t",
@@ -574,4 +588,62 @@ pub fn lean_sysroot() -> Result<PathBuf, String> {
         })
         .filter(|p| p.is_dir())
         .ok_or_else(|| "set LEAN_SYSROOT to Lean v4.36.0's toolchain".to_string())
+}
+/// The directories holding workspace crates: `crates/` before the Dec 2026 consolidation,
+/// `engines/` and `ports/` after it (whichever exist), relative to the repository root.
+pub const CRATE_ROOTS: [&str; 3] = ["crates", "engines", "ports"];
+
+/// The existing crate root directories under `root`.
+pub fn crate_roots(root: &Path) -> Vec<PathBuf> {
+    CRATE_ROOTS
+        .iter()
+        .map(|d| root.join(d))
+        .filter(|p| p.is_dir())
+        .collect()
+}
+
+/// Every entry of the crate root directories, as `std::fs::read_dir` gives them (so callers keep
+/// their `flatten()` or `?`); an error only when no crate root exists.
+pub fn read_crate_dirs(
+    root: &Path,
+) -> std::io::Result<std::vec::IntoIter<std::io::Result<std::fs::DirEntry>>> {
+    let roots = crate_roots(root);
+    if roots.is_empty() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            format!("{}: no crates/, engines/ or ports/", root.display()),
+        ));
+    }
+    let mut out = vec![];
+    for r in roots {
+        out.extend(std::fs::read_dir(r)?);
+    }
+    Ok(out.into_iter())
+}
+
+/// The directory of the workspace crate `name` (`crates/x`, `engines/x` or `ports/x`; `crates/x`
+/// when none exists).
+pub fn crate_dir(root: &Path, name: impl AsRef<Path>) -> PathBuf {
+    let name = name.as_ref();
+    for r in crate_roots(root) {
+        let d = r.join(name);
+        if d.exists() {
+            return d;
+        }
+    }
+    root.join("crates").join(name)
+}
+
+/// [`walk`] over every crate root.
+pub fn walk_crates(root: &Path, out: &mut Vec<PathBuf>) {
+    for r in crate_roots(root) {
+        walk(&r, out);
+    }
+}
+
+/// A repository path with its crate root (`crates/`, `engines/` or `ports/`) taken off.
+pub fn strip_crate_root(p: &str) -> Option<&str> {
+    CRATE_ROOTS
+        .iter()
+        .find_map(|r| p.strip_prefix(r).and_then(|x| x.strip_prefix('/')))
 }

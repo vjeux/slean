@@ -1,5 +1,5 @@
 /-!
-spec 019 FR1 (exact output): `Nat` literals of 2^64 or more (curve orders, 2^128, 2^255) through the
+spec 023 FR69 (exact output): `Nat` literals of 2^64 or more (curve orders, 2^128, 2^255) through the
 compiler's paths (constant folding, `casesOn` of a literal, closed-term extraction) and the
 interpreter's: every value printed must equal Lean's. A port that converts such a literal to a
 fixed-width integer with a saturating or default fallback (`to_u64().map_or(u64::MAX, …)`) computes

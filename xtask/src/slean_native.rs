@@ -1,4 +1,4 @@
-//! `cargo xtask slean-native-check` (spec 038 FR1, DEC-2): the gated toolchain's `lean` imports
+//! `cargo xtask slean-native-check` (spec 017 FR44, DEC-7): the gated toolchain's `lean` imports
 //! modules held natively, in a module's own `.slean` and in a directory's `.store.slean`, through
 //! the region cache and in memory, as it imports their `.olean` files.
 
@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const USAGE: &str = "  slean-native-check [--lean PATH]
-      spec 038 FR1, DEC-2: compiles three modules (a plain one, a `module` file with IR, and one
+      spec 017 FR44, DEC-7: compiles three modules (a plain one, a `module` file with IR, and one
       kept as `.olean`) and a file importing them, then checks that the importing file prints
       what it prints over `.olean` files when the modules are held in their own `.slean` files
       (written by `lean -o M.slean`) and in a directory's `.store.slean`: read through the region
@@ -190,8 +190,8 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     // A cache home of its own; `cache` is its region cache.
     let cache_home = dir.join("cache");
     let cache_s = cache_home.to_string_lossy().into_owned();
-    let cache = slean_config::cache_dir_in(&cache_home, "regions");
-    // In memory: a cache home that cannot be made (under a file) is no cache (spec 038 FR7).
+    let cache = slean_base::cache_dir_in(&cache_home, "regions");
+    // In memory: a cache home that cannot be made (under a file) is no cache (spec 017 FR49).
     let no_cache = dir
         .join("B.lean")
         .join("cache")
@@ -339,7 +339,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     std::fs::write(&store, bytes).map_err(|e| format!("{}: {e}", store.display()))?;
     let cache2_home = dir.join("cache2");
     let cache2_s = cache2_home.to_string_lossy().into_owned();
-    let cache2 = slean_config::cache_dir_in(&cache2_home, "regions");
+    let cache2 = slean_base::cache_dir_in(&cache2_home, "regions");
     let store_env = [
         ("LEAN_PATH", "store"),
         ("XDG_CACHE_HOME", cache2_s.as_str()),
@@ -352,7 +352,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
         "a store, the cache mapped",
         lean_run(lean, dir, &["B.lean"], &store_env),
     )?;
-    // spec 038 FR1: a warm import reads each held module's parts once, at their base addresses
+    // spec 017 FR44: a warm import reads each held module's parts once, at their base addresses
     // (asking `read_store` whether a store held a module read its parts, and the second read could
     // not map them where the first had: every part of a store-only toolchain's core relocated,
     // +1.7 GB mapped on an `import Lean` hit).
@@ -431,13 +431,13 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             ],
         ),
     )?;
-    // spec 038 FR7: a process that imports A (its own `.slean`), runs its code (each region of its
+    // spec 017 FR49: a process that imports A (its own `.slean`), runs its code (each region of its
     // entry mapped, so that the entry's archive closes its file), frees its regions, and imports
     // it again after a collection removed the entry: the entry is filled again and read.
     std::fs::write(dir.join("Reimport.lean"), REIMPORT)
         .map_err(|e| format!("Reimport.lean: {e}"))?;
     let reimport_home = dir.join("cache-reimport");
-    let reimport_cache = slean_config::cache_dir_in(&reimport_home, "regions");
+    let reimport_cache = slean_base::cache_dir_in(&reimport_home, "regions");
     let reimport_cache = reimport_cache.to_string_lossy();
     let reimport_home = reimport_home.to_string_lossy();
     let bin_path = std::env::join_paths(lean.parent().map(Path::to_path_buf).into_iter().chain(
@@ -460,7 +460,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             "importing A again after its cache entry was removed printed\n{reimported}"
         ));
     }
-    // spec 038 FR3: `leanexport` exports the modules a store holds (no `.olean` file beside them)
+    // spec 017 FR46: `leanexport` exports the modules a store holds (no `.olean` file beside them)
     // as it exports their `.olean` files. It runs `lean` from PATH: the toolchain's first.
     let bin = lean.parent().ok_or("the directory of lean")?;
     let path = std::env::join_paths(std::iter::once(bin.to_path_buf()).chain(
@@ -501,7 +501,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     for (what, path, n) in [("a store", "store", 3), ("own files", "own", 2)] {
         let cache_home = dir.join(format!("cache-parallel-{path}"));
         let cache_s = cache_home.to_string_lossy().into_owned();
-        let cache = slean_config::cache_dir_in(&cache_home, "regions");
+        let cache = slean_base::cache_dir_in(&cache_home, "regions");
         let env = [("LEAN_PATH", path), ("XDG_CACHE_HOME", cache_s.as_str())];
         let outs: Vec<Result<String, String>> = std::thread::scope(|s| {
             let runs: Vec<_> = (0..8)
@@ -545,7 +545,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     check_lake_archives(lean, dir)
 }
 
-/// spec 038 FR7: a build brings the region archive of each library directory whose region files it
+/// spec 017 FR49: a build brings the region archive of each library directory whose region files it
 /// writes up to date, and no other directory's (here under `SLEAN_TUNE=region-archives=build`, which
 /// every file system honours; by default only where copies share blocks). A native `lake build`
 /// writes `.slean` files and no region file: no archive. `lake build --olean` (Lake's `.olean`
@@ -647,7 +647,7 @@ fn check_lake_archives(lean: &Path, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// spec 038 FR4: a module's proofs stay on disk when its importers do not read them. Its region is
+/// spec 017 FR47: a module's proofs stay on disk when its importers do not read them. Its region is
 /// mapped whole from the region cache: a warm run that uses only its interface (`#eval p`) leaves
 /// the region mostly unread (a theorem holding a 1 MiB string), and a run that prints the proof
 /// (`#print big`) reads it, the positive control that the measurement sees reads. Linux only (the
@@ -692,7 +692,7 @@ fn check_lazy_proofs(lean: &Path, dir: &Path) -> Result<(), String> {
         let _ = std::fs::remove_file(&stats);
         let out = lean_run(lean, dir, &[file], &env)?;
         let line = std::fs::read_to_string(&stats).map_err(|e| format!("{stats_s}: {e}"))?;
-        // spec 038 FR4: the regions it read, at their base addresses on Linux (but for one placed
+        // spec 017 FR47: the regions it read, at their base addresses on Linux (but for one placed
         // elsewhere because its range was taken, a rare chance: at most one in a hundred), and
         // vouched for by the record its first run filled (none walked).
         let reads: Vec<u64> = line

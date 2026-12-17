@@ -1,4 +1,4 @@
-/-! spec 022 FR16: simp's exact rejection of candidate theorems. A candidate the shapes rule out
+/-! spec 023: simp's exact rejection of candidate theorems. A candidate the shapes rule out
 skips the unifier, and every output must stay what the unifier's failures leave: rewrites, errors,
 and the names of metavariables minted afterwards. -/
 

@@ -1,4 +1,4 @@
-//! `cargo xtask compiler-diff`: the compiler's output bar (spec 019 FR1). Compiles Lean modules
+//! `cargo xtask compiler-diff`: the compiler's output bar (spec 023 FR69). Compiles Lean modules
 //! of the reference toolchain's sources with the reference `lean` and with slean, from the same
 //! sources and the same dependency `.olean` files, and compares every file the two runs write
 //! (`.olean`, `.olean.server`, `.olean.private`, `.ilean`, `.ir`, `.c`) byte for byte.
@@ -8,14 +8,14 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const USAGE: &str = "  compiler-diff [--slean <lean>] [--reference <lean>] [--module M]... [--file F.lean]... [--sample N] [--jobs N] [--out DIR]
-      The compiler's output bar (spec 019 FR1): compiles Lean modules with the reference `lean`
+      The compiler's output bar (spec 023 FR69): compiles Lean modules with the reference `lean`
       (default: elan's v4.36.0) and with slean (default target/slean-toolchain/bin/lean), each
       with the reference's lib/lean as LEAN_PATH, and compares every file the two runs write
       (.olean, .olean.server, .olean.private, .ilean, .ir, .ir.sig, .c) byte for byte. --module
       names a module of the reference toolchain's sources (src/lean) and --file a Lean file
       (compiled as a module of its own directory); both repeatable. With neither: a deterministic
       sample of N (default 40) modules spread over Init, Std and Lean, some of the compiler's own
-      modules, and the regression inputs in crates/slean-lean/tests/compiler/diff. Fails on any
+      modules, and the regression inputs in ports/slean-lean/tests/compiler/diff. Fails on any
       difference or failed compile.
 ";
 
@@ -28,7 +28,7 @@ const ALWAYS: &[&str] = &[
 ];
 
 /// Regression inputs, compiled on every default run: each holds a case a port once got wrong.
-const CORPUS: &str = "crates/slean-lean/tests/compiler/diff";
+const CORPUS: &str = "ports/slean-lean/tests/compiler/diff";
 
 /// The `.lean` files of `dir`, sorted.
 fn corpus_files(dir: &Path) -> Result<Vec<PathBuf>, String> {
@@ -306,7 +306,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::sample;
 
-    /// spec 019 FR1: the default corpus spreads over the sources and keeps the compiler's own
+    /// spec 023 FR69: the default corpus spreads over the sources and keeps the compiler's own
     /// modules.
     #[test]
     fn sample_spreads_and_keeps_the_compiler() {

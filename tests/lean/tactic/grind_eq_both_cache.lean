@@ -1,6 +1,6 @@
 import Lean
 /-!
-spec 021 FR19: `modifyEnv` at and above `MetaM` clears `Meta.Cache`, as `MetaM`'s `MonadEnv`
+spec 023 FR29: `modifyEnv` at and above `MetaM` clears `Meta.Cache`, as `MetaM`'s `MonadEnv`
 instance does. grind's attribute handlers add their entries in `MetaM`: between the left- and
 right-hand side of a `grind _=_` theorem, the left-hand side's entry clears the cache, so the
 right-hand side recomputes what the reference recomputes, fresh names included. The port added

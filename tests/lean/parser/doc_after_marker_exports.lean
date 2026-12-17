@@ -1,6 +1,6 @@
 import Lean
 /-!
-spec 040 FR33: `Lean.Doc.Parser.afterMarker` and its lambdas are reached by name from code Lean
+spec 040: `Lean.Doc.Parser.afterMarker` and its lambdas are reached by name from code Lean
 exports for inlining (`metadataBlockFn.closer`'s `_lam_3` calls `afterMarker._lam_1`), so slean
 provides their symbols. Each runs here through `evalConst` (its native symbol), against the
 reference.

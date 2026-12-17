@@ -1,7 +1,7 @@
 import Lake
 import Lake.Load.Toml
 /-!
-spec 021 FR16: Lake's Reservoir JSON codecs (`RegistrySrc.toJson`/`fromJson?`,
+spec 023 FR26: Lake's Reservoir JSON codecs (`RegistrySrc.toJson`/`fromJson?`,
 `RegistryPkg.fromJson?`, `RegistryVer.fromJson?`), the TOML decoders `PathPatDescr.decodeToml`
 (with the string patterns it holds) and `decodeRoots`, and `PackageEntry.ofV6` (through a 0.6.0
 manifest), their results and error messages as Lean's compiled code has them.

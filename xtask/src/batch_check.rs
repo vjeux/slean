@@ -156,7 +156,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut mathlib_unix = previous["mathlib_unix"].as_u64().unwrap_or(0);
     // The instruction measurements this run wrote (the next run compares against them).
     let mut perf_out: Option<String> = previous["perf_file"].as_str().map(String::from);
-    // After landing (spec 004 FR2, DEC-3): lean-bench with the normal build every time, and
+    // After landing (spec 004 FR2, DEC-7): lean-bench with the normal build every time, and
     // Mathlib every few batches or every few hours, whichever comes later.
     if !asan && corpus == "lean-tests-smoke" {
         // spec 004 FR18: lean-bench measures the LTO (release) build.

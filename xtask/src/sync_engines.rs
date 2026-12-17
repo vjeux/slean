@@ -16,60 +16,46 @@ pub const USAGE: &str = "  sync-engines --to <branch> [--from <ref>] [--dry-run]
 /// spec 036 FR3, FR8: shared version-independent engine crates propagated verbatim across
 /// `lean-<minor>` release branches.
 pub const ENGINE_CRATES: &[&str] = &[
-    "lean-containers",
-    "lean-derive",
-    "lean-export-abi",
-    "lean-layout",
+    "slean-base",
+    "slean-rt-core",
+    "slean-rt",
+    "slean-rt-static",
+    "lean-abi",
     "lean-obj",
     "lean-obj-macros",
-    "slean-cadical",
-    "slean-cdn",
-    "slean-cli",
-    "slean-config",
-    "slean-db",
     "slean-driver",
-    "slean-hash",
-    "slean-image",
-    "slean-ir",
-    "slean-kcheck",
-    "slean-kernel",
-    "slean-leanc",
-    "slean-leantar",
-    "slean-ndjson",
+    "slean-cli",
     "slean-olean",
-    "slean-omega",
-    "slean-panic",
+    "slean-db",
+    "slean-image",
     "slean-record",
-    "slean-rt",
-    "slean-rt-core",
-    "slean-rt-macros",
-    "slean-rt-static",
-    "slean-rt-std",
-    "slean-sat",
-    "slean-snapshot-client",
     "slean-term",
+    "slean-kernel",
+    "slean-ir",
+    "slean-omega",
+    "slean-sat",
+    "slean-cadical",
+    "slean-olean-abi",
 ];
 
 /// spec 036 FR3, FR4, FR8: Lean-version-pinned port and bridge crates edited in place on each
 /// `lean-<minor>` branch (never synced across minors by `sync-engines`).
 pub const PORT_CRATES: &[&str] = &[
-    "lean-glue",
     "lean-types",
-    "slean-lean",
-    "slean-frontend",
     "slean-init",
+    "slean-sat-lean",
+    "slean-leanobj",
+    "slean-lean",
     "slean-kernel-lean",
     "slean-lake",
-    "slean-leanchecker",
     "slean-leanexport",
-    "slean-leanir",
-    "slean-leanobj",
-    "slean-olean-abi",
-    "slean-sat-lean",
+    "slean-frontend",
+    "slean-ir-capi",
+    "lean-glue",
 ];
 
 /// Non-compiler workspace tooling / oracle / fuzz / installer crates.
-pub const TOOL_CRATES: &[&str] = &["slean-fuzz", "slean-install", "slean-oracle"];
+pub const TOOL_CRATES: &[&str] = &["slean-install", "slean-oracle", "slean-fuzz"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CrateLayer {
@@ -130,7 +116,7 @@ pub fn classify_paths<S: AsRef<str>>(paths: &[S]) -> Result<CommitKind, String> 
             });
             continue;
         }
-        let Some(rest) = p.strip_prefix("crates/") else {
+        let Some(rest) = crate::util::strip_crate_root(&p) else {
             continue;
         };
         let Some((krate, _)) = rest.split_once('/') else {
@@ -344,7 +330,7 @@ mod tests {
     /// PORT_CRATES, or TOOL_CRATES so no crate is ever silently missed or double-classified.
     #[test]
     fn every_workspace_crate_is_classified() {
-        let root = crate::util::repo_root().join("crates");
+        let root = crate::util::repo_root();
         let mut seen = BTreeSet::new();
         for group in [ENGINE_CRATES, PORT_CRATES, TOOL_CRATES] {
             for &c in group {
@@ -355,7 +341,7 @@ mod tests {
             }
         }
         let mut missing = Vec::new();
-        for entry in std::fs::read_dir(&root).expect("crates dir") {
+        for entry in crate::util::read_crate_dirs(&root).expect("crates dir") {
             let entry = entry.expect("entry");
             if !entry.path().join("Cargo.toml").is_file() {
                 continue;
@@ -377,8 +363,8 @@ mod tests {
     fn classifies_engine_only_port_only_and_mixed_commits() {
         assert_eq!(
             classify_paths(&[
-                "crates/slean-kernel/src/whnf.rs",
-                "specs/014-fast-kernel/spec.md"
+                "engines/slean-kernel/src/whnf.rs",
+                "specs/014-kernel/spec.md"
             ])
             .unwrap(),
             CommitKind::EngineOnly {
@@ -386,7 +372,7 @@ mod tests {
             }
         );
         assert_eq!(
-            classify_paths(&["crates/slean-lean/src/elab/term/main.rs"]).unwrap(),
+            classify_paths(&["ports/slean-lean/src/elab/term/main.rs"]).unwrap(),
             CommitKind::PortOnly {
                 port_crates: vec!["slean-lean".into()],
             }
@@ -397,8 +383,8 @@ mod tests {
         );
         assert_eq!(
             classify_paths(&[
-                "crates/slean-kernel/src/whnf.rs",
-                "crates/slean-lean/src/elab/command.rs"
+                "engines/slean-kernel/src/whnf.rs",
+                "ports/slean-lean/src/elab/command.rs"
             ])
             .unwrap(),
             CommitKind::Mixed {
@@ -413,7 +399,7 @@ mod tests {
             }
         );
         assert_eq!(
-            classify_paths(&["crates/slean-kernel/src/whnf.rs", "xtask/src/lean_src.rs"]).unwrap(),
+            classify_paths(&["engines/slean-kernel/src/whnf.rs", "xtask/src/lean_src.rs"]).unwrap(),
             CommitKind::Mixed {
                 engine_crates: vec!["slean-kernel".into()],
                 port_crates: vec!["xtask/src/lean_src.rs".into()],
@@ -456,11 +442,11 @@ mod tests {
 
         git(&["init", "-b", "main"]);
         write(
-            "crates/slean-kernel/src/lib.rs",
+            "engines/slean-kernel/src/lib.rs",
             "pub fn k() -> u32 { 1 }\n",
         );
         write(
-            "crates/slean-lean/src/elab/lib.rs",
+            "ports/slean-lean/src/elab/lib.rs",
             "pub fn e() -> u32 { 1 }\n",
         );
         git(&["add", "."]);
@@ -469,14 +455,14 @@ mod tests {
 
         // Add one engine-only commit and one port-only commit on main.
         write(
-            "crates/slean-kernel/src/lib.rs",
+            "engines/slean-kernel/src/lib.rs",
             "pub fn k() -> u32 { 2 }\n",
         );
         git(&["add", "."]);
         git(&["commit", "-m", "engine: speedup k"]);
 
         write(
-            "crates/slean-lean/src/elab/lib.rs",
+            "ports/slean-lean/src/elab/lib.rs",
             "pub fn e() -> u32 { 2 }\n",
         );
         git(&["add", "."]);
@@ -491,11 +477,11 @@ mod tests {
         // Live sync propagates only the engine commit onto lean-4.36.
         sync_repo(&dir, "main", "lean-4.36", false).unwrap();
         assert_eq!(
-            std::fs::read_to_string(dir.join("crates/slean-kernel/src/lib.rs")).unwrap(),
+            std::fs::read_to_string(dir.join("engines/slean-kernel/src/lib.rs")).unwrap(),
             "pub fn k() -> u32 { 2 }\n"
         );
         assert_eq!(
-            std::fs::read_to_string(dir.join("crates/slean-lean/src/elab/lib.rs")).unwrap(),
+            std::fs::read_to_string(dir.join("ports/slean-lean/src/elab/lib.rs")).unwrap(),
             "pub fn e() -> u32 { 1 }\n"
         );
 
@@ -511,11 +497,11 @@ mod tests {
         // Add a mixed commit on main; sync-engines MUST refuse loudly.
         git(&["checkout", "main"]);
         write(
-            "crates/slean-kernel/src/lib.rs",
+            "engines/slean-kernel/src/lib.rs",
             "pub fn k() -> u32 { 3 }\n",
         );
         write(
-            "crates/slean-lean/src/elab/lib.rs",
+            "ports/slean-lean/src/elab/lib.rs",
             "pub fn e() -> u32 { 3 }\n",
         );
         git(&["add", "."]);
@@ -543,7 +529,7 @@ mod tests {
             "crates/slean-version/ must be deleted (spec 036 DEC-4)"
         );
         for krate in ENGINE_CRATES.iter().chain(PORT_CRATES.iter()) {
-            let dir = root.join("crates").join(krate);
+            let dir = crate::util::crate_dir(&root, krate);
             assert!(
                 !dir.join("ports-compat.txt").exists(),
                 "crates/{krate}/ports-compat.txt must be deleted (spec 036 FR9)"

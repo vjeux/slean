@@ -1,6 +1,6 @@
 import Lean
 /-!
-spec 020 FR9: discrimination tree queries called from interpreted code (`getMatch`,
+spec 023 FR40: discrimination tree queries called from interpreted code (`getMatch`,
 `getMatchWithExtra`, `getMatchLiberal`, `getUnify`, `mkPath`, `Key.lt`), on trees whose shapes
 (chains split into sorted nodes, values replaced or pushed) are printed with the candidates'
 order.

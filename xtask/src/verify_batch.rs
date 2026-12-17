@@ -6,7 +6,7 @@ use crate::snapshot::{
     uses_sorry_warning,
 };
 use serde_json::{Value, json};
-use slean_snapshot_client::holes::{find_sorries, splice};
+use slean_db::snapshot_client::holes::{find_sorries, splice};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 

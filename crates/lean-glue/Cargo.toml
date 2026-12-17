@@ -7,4 +7,4 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-lean-obj = { path = "../lean-obj" }
+lean-obj = { path = "../../engines/lean-obj" }

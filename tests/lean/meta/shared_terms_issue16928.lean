@@ -2,7 +2,7 @@
 Types with deeply shared subterms (lean4#16928): `getFunInfo`'s `collectDeps` and the
 `linter.unusedSectionVars` check of `elabFunValues` walk each shared subterm once in slean, as in
 Lean master (lean4#17021), where Lean v4.36.0 walks them as trees, exponentially in the sharing
-depth. The results must not change (spec 027 FR1, spec 001 FR1/FR3): the same messages and the
+depth. The results must not change (spec 027, spec 001 FR1/FR3): the same messages and the
 same .olean as the reference. The depth (20) keeps the reference's tree walks quick; slean also
 takes depth 40, which the reference never finishes.
 -/

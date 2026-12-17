@@ -1,5 +1,5 @@
 /-!
-spec 025 FR11: grind's ports run under Lean's `profileitM` categories. A child process runs
+spec 023 FR51: grind's ports run under Lean's `profileitM` categories. A child process runs
 `grind` with `-Dprofiler=true`; the grind and sym categories of its cumulative profiling times
 (their names: the times vary) are Lean's, `grind mark subsingleton` (`markNestedSubsingletons`,
 which grind's preprocessor runs on every fact) included.

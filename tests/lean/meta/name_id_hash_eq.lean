@@ -2,7 +2,7 @@ import Lean
 open Lean Meta
 
 /-!
-spec 026 FR8: `FVarId`, `MVarId` and `LevelMVarId` keys hash and compare as Lean's derived
+spec 016: `FVarId`, `MVarId` and `LevelMVarId` keys hash and compare as Lean's derived
 instances do, whichever side builds a map and whichever side probes it. Assignments and local
 declarations inserted by this file's own code (through the compiled instances) are found by the
 runtime's lookups (`instantiateMVars`, `instantiateLevelMVars`, `LocalContext.find?`), and the

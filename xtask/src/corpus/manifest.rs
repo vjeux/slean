@@ -1,4 +1,4 @@
-//! Corpus manifests (spec 041 FR1): pinned public Lean packages, one JSON file per tier under
+//! Corpus manifests (spec 040 FR64): pinned public Lean packages, one JSON file per tier under
 //! `corpus/`, and `corpus import`, which makes one from a harvested package list.
 
 use serde::{Deserialize, Serialize};
@@ -120,7 +120,7 @@ fn host(url: &str) -> Option<&str> {
     url.strip_prefix("https://")?.split('/').next()
 }
 
-/// spec 041 FR1: every entry names a public HTTPS URL on a public code host and a full
+/// spec 040 FR64: every entry names a public HTTPS URL on a public code host and a full
 /// commit; names are unique.
 pub fn validate(m: &Manifest) -> Result<(), String> {
     let mut seen = std::collections::BTreeSet::new();
@@ -268,7 +268,7 @@ mod tests {
 
     const REV: &str = "637fdbb8689a2b1fd8b3e6d3a2b7c0e2f1e0c9a8";
 
-    /// spec 041 FR1: entries need a full commit and a public HTTPS URL; names are unique.
+    /// spec 040 FR64: entries need a full commit and a public HTTPS URL; names are unique.
     #[test]
     fn manifests_pin_public_commits() {
         let ok = |p: Vec<Package>| {
@@ -301,7 +301,7 @@ mod tests {
         assert!(ok(vec![env]).is_err());
     }
 
-    /// spec 041 FR1: every checked-in tier manifest is valid.
+    /// spec 040 FR64: every checked-in tier manifest is valid.
     #[test]
     fn checked_in_tiers_are_valid() {
         let root = crate::util::repo_root();
@@ -316,7 +316,7 @@ mod tests {
         assert!(tier_path(&root, "nope").is_err());
     }
 
-    /// spec 041 FR1, FR20: every checked-in manifest under `corpus/` is valid, the other Lean
+    /// spec 040 FR64, FR80: every checked-in manifest under `corpus/` is valid, the other Lean
     /// versions' too (`v4.35-tier1`, `v4.34-alpoge-dec14`): pinned, public, one toolchain.
     #[test]
     fn checked_in_manifests_are_valid() {
@@ -338,7 +338,7 @@ mod tests {
         assert!(seen >= 2);
     }
 
-    /// spec 041 FR1: `import` keeps the filtered entries with full commits and public URLs, once.
+    /// spec 040 FR64: `import` keeps the filtered entries with full commits and public URLs, once.
     #[test]
     fn import_keeps_verified_pinned_entries() {
         let h = format!(

@@ -1,4 +1,4 @@
-//! `cargo xtask corpus closure` (spec 041): the import closures of a code base's modules within
+//! `cargo xtask corpus closure` (spec 040): the import closures of a code base's modules within
 //! its own sources, to choose the module slices of the mega tier: a slice target should build a
 //! closure of tens to a few hundred modules, not the whole code base.
 
@@ -150,7 +150,7 @@ pub fn run(
 mod tests {
     use super::*;
 
-    /// spec 041: slices are chosen by import closures read from headers as Lean reads them.
+    /// spec 040: slices are chosen by import closures read from headers as Lean reads them.
     #[test]
     fn closures_follow_header_imports() {
         let h = "/-! doc\n  /- nested -/ still doc -/\nmodule\n\npublic import A.B -- why\nimport all C\nmeta import D E\n\ndef x := 1\nimport Z\n";

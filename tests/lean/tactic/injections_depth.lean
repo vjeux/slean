@@ -1,5 +1,5 @@
 /-!
-spec 022 FR14: `injections` (`Lean/Meta/Tactic/Injection.lean`, `injections.go`) catches a failure
+spec 023 FR52: `injections` (`Lean/Meta/Tactic/Injection.lean`, `injections.go`) catches a failure
 anywhere in the descent into a hypothesis's new equalities, `recursion depth exceeded` at its
 maximum depth (5) included: it rolls back that hypothesis and goes on with the next one, and the
 tactic's `tryAssumption` then closes the goal. slean caught only the `injection` step itself, so

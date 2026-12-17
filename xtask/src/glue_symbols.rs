@@ -8,7 +8,7 @@ use std::path::Path;
 /// an `extern "C"` declaration or a call).
 pub(crate) fn rust_referenced_symbols(root: &Path) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
-    let mut stack = vec![root.join("crates")];
+    let mut stack = crate::util::crate_roots(&root);
     while let Some(dir) = stack.pop() {
         let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;

@@ -62,7 +62,7 @@ pub const USAGE: &str =
 ";
 
 pub const LEAN_VERSION: &str = "4.36.0";
-pub const DEFAULT_REPO: &str = slean_cdn::SLEAN_REPO;
+pub const DEFAULT_REPO: &str = slean_db::cdn::SLEAN_REPO;
 pub const SLEAN_BINARIES: [&str; 6] = [
     "lean",
     "lake",
@@ -374,7 +374,7 @@ impl Tag {
     }
 }
 
-/// spec 035 FR9: the bootstrapper of platform `p` (spec 037 FR7), `slean-install-<platform>` (on
+/// spec 035 FR9: the bootstrapper of platform `p` (spec 035 FR19), `slean-install-<platform>` (on
 /// Windows `slean-install-windows-x86_64.exe` so it keeps `.exe` without containing elan's
 /// `"windows."` archive needle, spec 035 FR3).
 pub fn bootstrapper_name(p: Platform) -> String {
@@ -393,12 +393,12 @@ pub fn parse_bootstrapper_name(name: &str) -> Option<Platform> {
     (bootstrapper_name(p) == name).then_some(p)
 }
 
-/// spec 038 DEC-2: the bootstrapper leaves the region cache holding every module of the installed
+/// spec 017 DEC-7: the bootstrapper leaves the region cache holding every module of the installed
 /// toolchain's Lean core, so that its first `lean` fills nothing. Checked by the modules' cache
 /// entries, then by a `lean` on `import Lean` against that cache writing none. The verify step's
 /// note ("" for a toolchain whose core is not a store).
 fn bootstrapped_core_is_cached(installed: &Path, cache_home: &Path) -> Result<String, String> {
-    let regions = slean_config::cache_dir_in(cache_home, "regions");
+    let regions = slean_base::cache_dir_in(cache_home, "regions");
     let regions = regions.as_path();
     let store = installed
         .join("lib/lean")
@@ -418,7 +418,7 @@ fn bootstrapped_core_is_cached(installed: &Path, cache_home: &Path) -> Result<St
     if let Some(first) = missing.first() {
         return Err(format!(
             "the bootstrapper left {} of the Lean core's {} modules out of the region cache, {first} \
-             first (spec 038 DEC-2)",
+             first (spec 017 DEC-7)",
             missing.len(),
             ids.len()
         ));
@@ -459,7 +459,7 @@ fn bootstrapped_core_is_cached(installed: &Path, cache_home: &Path) -> Result<St
     if after != before {
         return Err(format!(
             "`lean` on `import Lean` after the bootstrapper wrote {} modules into the region cache \
-             (spec 038 DEC-2)",
+             (spec 017 DEC-7)",
             after.saturating_sub(before)
         ));
     }
@@ -478,7 +478,7 @@ pub fn parse_archive_name(name: &str) -> Option<(Tag, Platform)> {
     (tag.archive(p) == name).then_some((tag, p))
 }
 
-// elan 4.5.0's path and symlink rules and its unpacking, shared with the bootstrapper (spec 037
+// elan 4.5.0's path and symlink rules and its unpacking, shared with the bootstrapper (spec 035
 // FR7), so that `release verify` checks the code users run.
 #[cfg(test)]
 use slean_install::strip_first_dir;
@@ -773,7 +773,7 @@ fn build(args: &Args) -> Result<(), String> {
     let root = util::repo_root();
     let toolchain = match args.value("toolchain") {
         Some(d) => PathBuf::from(d),
-        // The stock release another Lean version's `xtask slean` still builds over (spec 004 FR30):
+        // The stock release another Lean version's `xtask slean` still builds over (spec 002 FR28):
         // `--stock`, else elan's (found on Windows too: `USERPROFILE`, `lean.exe`); the default
         // version's builds over none (`--no-stock`).
         None => {
@@ -933,7 +933,7 @@ fn build(args: &Args) -> Result<(), String> {
         let n = core_from_source(&toolchain.join("lib/lean"), &stage.join("lib/lean"))?;
         eprintln!("release: Lean's core, {n} modules built from its sources by slean");
     }
-    // spec 035 FR8, spec 038 FR2: Lean core as one value store, `lib/lean/.store.slean`, which `lean`
+    // spec 035 FR8, spec 017 FR45: Lean core as one value store, `lib/lean/.store.slean`, which `lean`
     // reads in place (its regions mapped from the machine-local cache): no `.olean` in lib/lean.
     let core = if args.has("core-store") {
         let c = core_store_with(
@@ -980,6 +980,8 @@ fn build(args: &Args) -> Result<(), String> {
             "--porcelain",
             "--",
             "crates",
+            "engines",
+            "ports",
             "Cargo.toml",
             "Cargo.lock",
         ],
@@ -1036,7 +1038,7 @@ fn build(args: &Args) -> Result<(), String> {
     std::fs::write(sidecar(&archive, ".sha256"), format!("{sha}  {name}\n"))
         .map_err(|e| e.to_string())?;
     std::fs::remove_dir_all(&stage).map_err(|e| e.to_string())?;
-    // spec 035 FR9: the platform's bootstrapper (spec 037 FR7), beside the archive.
+    // spec 035 FR9: the platform's bootstrapper (spec 035 FR19), beside the archive.
     let boot = build_bootstrapper(&root, &out, platform)?;
     eprintln!(
         "release: {} ({} KB)",
@@ -1214,9 +1216,9 @@ fn check_stock(dir: &Path, lean: &str) -> Result<String, String> {
     let lib = dir.join("lib/lean");
     let foreign: Vec<&str> = [
         slean_db::native::STORE_FILE,
-        slean_cdn::core::STORE,
-        slean_cdn::core::MARKER,
-        slean_cdn::core::LOCK,
+        slean_db::cdn::core::STORE,
+        slean_db::cdn::core::MARKER,
+        slean_db::cdn::core::LOCK,
     ]
     .into_iter()
     .filter(|f| lib.join(f).exists())
@@ -1331,7 +1333,7 @@ fn build_bootstrapper(root: &Path, out: &Path, platform: Platform) -> Result<Pat
     std::fs::write(sidecar(&dst, ".sha256"), format!("{sha}  {name}\n"))
         .map_err(|e| e.to_string())?;
     if std::fs::metadata(&dst).map(|m| m.len()).unwrap_or(u64::MAX) > 50 << 20 {
-        return Err(format!("{name}: over 50 MB (spec 037 FR7)"));
+        return Err(format!("{name}: over 50 MB (spec 035 FR19)"));
     }
     Ok(dst)
 }
@@ -1459,11 +1461,11 @@ fn check_tree(dir: &Path, bundled_cc: bool) -> Result<(), String> {
             ));
         }
     }
-    // A toolchain whose Lean core is a store (FR8; spec 038 FR2) has no `.olean` files for it: the
-    // store (or, before spec 038, a store hydrated on first use) stands for them.
+    // A toolchain whose Lean core is a store (FR8; spec 017 FR45) has no `.olean` files for it: the
+    // store (or, before spec 017, a store hydrated on first use) stands for them.
     let lib = dir.join("lib/lean");
     let core = lib.join(slean_db::native::STORE_FILE).is_file()
-        || lib.join(slean_cdn::core::STORE).is_file();
+        || lib.join(slean_db::cdn::core::STORE).is_file();
     for f in [
         "lib/lean/Init.olean",
         "lib/lean/Std.olean",
@@ -1494,7 +1496,7 @@ pub(crate) struct CoreStore {
 
 /// spec 035 FR8: replaces `stage`'s Lean core, the module files of `lib/lean` (`.olean`,
 /// `.olean.server`, `.olean.private`, `.ir.sig`, `.ir`), with one value-store database,
-/// `lib/lean/slean-core.slean`, which the first run writes back (`slean_cdn::core`). The store
+/// `lib/lean/slean-core.slean`, which the first run writes back (`slean_db::cdn::core`). The store
 /// covers every module (each is a root), and is hydrated here and compared byte for byte with the
 /// files it replaces before any is removed; files that are not regions (`.ilean`, ...) stay.
 pub(crate) fn core_store(stage: &Path) -> Result<CoreStore, String> {
@@ -1503,7 +1505,7 @@ pub(crate) fn core_store(stage: &Path) -> Result<CoreStore, String> {
 
 /// [`core_store`], and for a core built from source, how many of its modules are `reference`'s (a
 /// stock release's `lib/lean`) byte for byte: if all are, the store is the stock-built one, and
-/// the CDN's deltas over it still apply (spec 037).
+/// the CDN's deltas over it still apply (spec 035).
 pub(crate) fn core_store_with(stage: &Path, reference: Option<&Path>) -> Result<CoreStore, String> {
     let lib_dir = stage.join("lib/lean");
     // spec 035 FR4, DEC-9: a core built from Lean's sources (`xtask slean --library-from-source`)
@@ -1536,7 +1538,7 @@ pub(crate) fn core_store_with(stage: &Path, reference: Option<&Path>) -> Result<
     roots.sort();
     let search = slean_olean::closure::SearchPath::new(vec![lib.clone()]);
     // The value store on its own (`values::to_file`): all a first run reads, without a database's
-    // interface tier (spec 018 FR14).
+    // interface tier (spec 017 FR42).
     let closure = slean_olean::closure::open_closure(&search, &roots)
         .map_err(|e| format!("Lean core store: {e}"))?;
     let enc = slean_db::values::encode(&closure).map_err(|e| format!("Lean core store: {e}"))?;
@@ -2092,7 +2094,7 @@ type SmokeStep<'a> = (
     Option<Bar>,
 );
 
-/// spec 038 FR4: `SLEAN_LOG=region-stats`'s `region-reads <read> <relocated> <walked> <shared>` of an import
+/// spec 017 FR47: `SLEAN_LOG=region-stats`'s `region-reads <read> <relocated> <walked> <shared>` of an import
 /// that loads its image: none walked and at most one region in a hundred relocated, the rest read in
 /// place (v4.36.0-slean.1.5.0: 12,095 read, 0 relocated on Linux, 40 on macOS). A store read twice
 /// (Dec 15: the second read of each core module's parts relocated, 19,352 read and 7,257
@@ -2118,13 +2120,13 @@ fn region_reads_in_place(stderr: &str) -> Result<(), String> {
     };
     if walked > 0 || relocated * 100 > read {
         return Err(format!(
-            "`{line}`: {relocated} of {read} regions relocated and {walked} walked, over at most one in a hundred relocated and none walked (spec 038 FR4)"
+            "`{line}`: {relocated} of {read} regions relocated and {walked} walked, over at most one in a hundred relocated and none walked (spec 017 FR47)"
         ));
     }
     Ok(())
 }
 
-/// spec 038 DEC-2: a smoke step's bar: the most user time (its waited-for children's included)
+/// spec 017 DEC-7: a smoke step's bar: the most user time (its waited-for children's included)
 /// and peak resident memory a release may take for it, so that a regression of the first run's
 /// region-cache fill, or of a warm import, fails the release instead of reaching users.
 #[derive(Clone, Copy)]
@@ -2133,7 +2135,7 @@ struct Bar {
     rss_mib: u64,
 }
 
-/// The bars of the three runs of `import Lean` (spec 038 DEC-2), from v4.36.0-slean.1.4.0 (perf-db, Dec
+/// The bars of the three runs of `import Lean` (spec 017 DEC-7), from v4.36.0-slean.1.4.0 (perf-db, Dec
 /// 14). The first, with a cold cache, fills the whole Lean core: 26-37 s user and 2.0-2.1 GB on
 /// Linux (user time grows with a shared machine's load), 29.5 s and 1.5 GB on an Apple Silicon
 /// laptop. Its import image is saved by the second run (an image is written the second time its key
@@ -2144,7 +2146,7 @@ const COLD_IMPORT_BAR: Bar = Bar {
     user_s: 70.0,
     rss_mib: 4608,
 };
-/// spec 038 DEC-2 (olean/db, Dec 16): the cold import's bar on Intel macOS (x86_64-apple-darwin), whose
+/// spec 017 DEC-7 (olean/db, Dec 16): the cold import's bar on Intel macOS (x86_64-apple-darwin), whose
 /// runners (the release workflow's macos-15-intel, a release-profile build without PGO) took 56-74 s
 /// user for the same fill on Dec 16 (the other platforms 22-40 s), so that 70 s failed there on a
 /// slower runner, not a regression; memory is barred as everywhere.
@@ -2186,7 +2188,7 @@ fn import_bars(tc: &Path, platform: Option<Platform>) -> [Option<Bar>; 3] {
     }
 }
 
-/// spec 038 DEC-2: a barred smoke step's report line, or the release's failure when the step took
+/// spec 017 DEC-7: a barred smoke step's report line, or the release's failure when the step took
 /// more user time or memory than its bar.
 fn under_bar(
     label: &str,
@@ -2198,7 +2200,7 @@ fn under_bar(
 ) -> Result<String, String> {
     if user > bar.user_s || mib > bar.rss_mib {
         return Err(format!(
-            "smoke `{label}`: {user:.1} s user and {mib} MiB at its peak, over its bar of {:.1} s and {} MiB, on {machine} (spec 038 DEC-2)",
+            "smoke `{label}`: {user:.1} s user and {mib} MiB at its peak, over its bar of {:.1} s and {} MiB, on {machine} (spec 017 DEC-7)",
             bar.user_s, bar.rss_mib
         ));
     }
@@ -2242,7 +2244,7 @@ fn machine() -> String {
     format!("{model}, {threads} threads")
 }
 
-/// spec 038 DEC-2, FR4: the three runs of `import Lean` with a cache of their own (`cache_env`: a
+/// spec 017 DEC-7, FR47: the three runs of `import Lean` with a cache of their own (`cache_env`: a
 /// HOME, and on Windows a LOCALAPPDATA, of their own), on every platform: the first fills it, under
 /// the cold bar, and leaves its import image's marker; the second saves the image, under the save
 /// bar; the third loads it, under the warm bar. Each run's image event is expected
@@ -2359,7 +2361,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     w(elab.join("ImportLean.lean"), "import Lean\n")?;
     w(proj.join("lakefile.toml"), SMOKE_LAKEFILE)?;
     w(proj.join("Smoke.lean"), "def Smoke.answer : Nat := 6 * 7\n")?;
-    // spec 038 FR1: the `.olean` opt-out, `SLEAN_OLEAN=1` (`lake build --olean`), in a project of its own.
+    // spec 017 FR44: the `.olean` opt-out, `SLEAN_OLEAN=1` (`lake build --olean`), in a project of its own.
     w(projo.join("lakefile.toml"), SMOKE_LAKEFILE)?;
     w(
         projo.join("Main.lean"),
@@ -2549,7 +2551,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             vec![],
             None,
         ),
-        // spec 038 FR1: the `.olean` opt-out on a toolchain whose core is a store: `lean` still reads
+        // spec 017 FR44: the `.olean` opt-out on a toolchain whose core is a store: `lean` still reads
         // the core from it, and `lake build` writes `.olean` files (a store-only core once broke
         // `SLEAN_OLEAN=1` altogether, Dec 14).
         (
@@ -2652,7 +2654,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
                     "smoke `{label}`: {st}, missing {missing:?}\nstdout:\n{stdout}\nstderr:\n{stderr}"
                 ));
             }
-            // spec 038 FR4: an import from its image reads the Lean core's regions in place.
+            // spec 017 FR47: an import from its image reads the Lean core's regions in place.
             if bar.is_some() && label.ends_with("from its import image)") {
                 region_reads_in_place(&stderr).map_err(|e| format!("smoke `{label}`: {e}"))?;
             }
@@ -2670,7 +2672,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     let olean = projo.join(".lake/build/lib/lean/Smoke.olean");
     if !olean.is_file() {
         return Err(format!(
-            "`SLEAN_OLEAN=1 lake build` wrote no {} (spec 038 FR1)",
+            "`SLEAN_OLEAN=1 lake build` wrote no {} (spec 017 FR44)",
             olean.display()
         ));
     }
@@ -2829,7 +2831,7 @@ fn fresh_dir() -> Result<PathBuf, String> {
     Ok(d)
 }
 
-/// spec 035 FR9, spec 038 DEC-2: removes what verify's smoke left in `work` that the bootstrapper's
+/// spec 035 FR9, spec 017 DEC-7: removes what verify's smoke left in `work` that the bootstrapper's
 /// check does not need: the caches its HOMEs filled (`home`, `home-256`: each about 2 GB of the Lean
 /// core's regions) and the unpacked toolchain `dest`.
 fn free_smoke(work: &Path, dest: &Path) {
@@ -2922,9 +2924,9 @@ fn verify(args: &Args) -> Result<(), String> {
         smoke_hidden(&dest, &work)?
     };
     steps.extend(smoke_steps);
-    // spec 035 FR8, spec 038 FR2: a Lean core shipped as `lib/lean/.store.slean` is read in place:
+    // spec 035 FR8, spec 017 FR45: a Lean core shipped as `lib/lean/.store.slean` is read in place:
     // after the smoke's runs, lib/lean still holds no `.olean` (its regions went to the run's own
-    // region cache, under its HOME). A store of the previous name (spec 035 FR8 before spec 038)
+    // region cache, under its HOME). A store of the previous name (spec 035 FR8 before spec 017)
     // was written into lib/lean by the first run instead.
     let lib = dest.join("lib/lean");
     if lib.join(slean_db::native::STORE_FILE).is_file() {
@@ -2943,7 +2945,7 @@ fn verify(args: &Args) -> Result<(), String> {
         if let Some(f) = oleans.first() {
             return Err(format!(
                 "{}: {} .olean files in lib/lean after the first runs, {} among them: the Lean core \
-                 is read from {} in place (spec 038 FR2)",
+                 is read from {} in place (spec 017 FR45)",
                 lib.display(),
                 oleans.len(),
                 f.display(),
@@ -2951,20 +2953,20 @@ fn verify(args: &Args) -> Result<(), String> {
             ));
         }
         steps.push(format!(
-            "ok: no .olean in lib/lean after the runs: the Lean core is read from {} (spec 038 FR2)",
+            "ok: no .olean in lib/lean after the runs: the Lean core is read from {} (spec 017 FR45)",
             slean_db::native::STORE_FILE
         ));
-    } else if lib.join(slean_cdn::core::STORE).is_file() {
-        if !lib.join(slean_cdn::core::MARKER).is_file() || !lib.join("Init.olean").is_file() {
+    } else if lib.join(slean_db::cdn::core::STORE).is_file() {
+        if !lib.join(slean_db::cdn::core::MARKER).is_file() || !lib.join("Init.olean").is_file() {
             return Err(format!(
                 "{}: the first run did not write the Lean core from {} (spec 035 FR8)",
                 lib.display(),
-                slean_cdn::core::STORE
+                slean_db::cdn::core::STORE
             ));
         }
         steps.push(format!(
             "ok: Lean core written into lib/lean from {} by the first run",
-            slean_cdn::core::STORE
+            slean_db::cdn::core::STORE
         ));
     }
     // spec 035 FR9: the bootstrapper beside the archive installs it, as a user's would from the
@@ -3021,8 +3023,8 @@ fn verify(args: &Args) -> Result<(), String> {
             .map_err(|e| format!("{}: {e}", installed.display()))?;
         let core = installed.join("lib/lean");
         if !v.status.success()
-            || (core.join(slean_cdn::core::STORE).is_file()
-                && !core.join(slean_cdn::core::MARKER).is_file())
+            || (core.join(slean_db::cdn::core::STORE).is_file()
+                && !core.join(slean_db::cdn::core::MARKER).is_file())
         {
             return Err(with_passed(
                 &steps,
@@ -3840,7 +3842,7 @@ mod tests {
     use super::*;
     use std::io::Cursor;
 
-    /// spec 038 FR4: an import from its image reads the core's regions in place: v4.36.0-slean.1.5.0's
+    /// spec 017 FR47: an import from its image reads the core's regions in place: v4.36.0-slean.1.5.0's
     /// counts on Linux and macOS pass, Dec 15's store read twice and any walk fail, and so does a run
     /// that reports none.
     #[test]
@@ -3997,7 +3999,7 @@ mod tests {
         );
     }
 
-    /// spec 038 DEC-2: only a toolchain whose Lean core is a value store has import bars; a gate
+    /// spec 017 DEC-7: only a toolchain whose Lean core is a value store has import bars; a gate
     /// build without one decodes the core's .olean files on every import, warm or not.
     #[test]
     fn only_a_core_store_is_barred() {
@@ -4024,7 +4026,7 @@ mod tests {
 
     /// spec 035 FR2 (DEC-1): tags are `v<lean version>-slean.<major>.<minor>.<patch>`, three
     /// non-negative integers without leading zeros; the single-integer `slean.<N>` is refused.
-    /// spec 038 DEC-2: a smoke step over its bar of user time or peak memory fails the release; one
+    /// spec 017 DEC-7: a smoke step over its bar of user time or peak memory fails the release; one
     /// under both is reported with its measurements.
     #[test]
     fn smoke_steps_over_their_bar_fail_the_release() {
@@ -4053,7 +4055,7 @@ mod tests {
         assert!(SAVE_IMPORT_BAR.user_s > WARM_IMPORT_BAR.user_s);
     }
 
-    /// spec 038 DEC-2, FR4: `release verify` runs `import Lean` three times on every platform,
+    /// spec 017 DEC-7, FR47: `release verify` runs `import Lean` three times on every platform,
     /// Windows included (whose release of Dec 17 ran two, barred its second, an image save, as the
     /// warm import, and measured neither's user time or memory): a cold fill under the cold bar, an
     /// image save under the save bar and an image load under the warm bar, each expecting its image
@@ -4124,7 +4126,7 @@ mod tests {
         assert_eq!(with_passed(&[], "first".into()), "first");
     }
 
-    /// spec 035 FR9, spec 038 DEC-2: before the bootstrapper fills a region cache of its own, verify
+    /// spec 035 FR9, spec 017 DEC-7: before the bootstrapper fills a region cache of its own, verify
     /// frees the smoke's (each of its HOMEs' about 2 GB) and the unpacked toolchain, and keeps the
     /// rest of its work directory (the Windows dry run of Dec 17 filled its runner's disk holding
     /// all three caches at once).
@@ -4172,8 +4174,8 @@ mod tests {
         crate::util::symlink_any(&sysroot.join("bin/lean"), &dir.join("bin/lean")).unwrap();
         check_stock(&dir, LEAN_VERSION).unwrap();
         for f in [
-            slean_cdn::core::MARKER,
-            slean_cdn::core::STORE,
+            slean_db::cdn::core::MARKER,
+            slean_db::cdn::core::STORE,
             slean_db::native::STORE_FILE,
         ] {
             std::fs::write(dir.join("lib/lean").join(f), b"").unwrap();
@@ -4331,7 +4333,7 @@ mod tests {
         assert!(yml.contains("workspaces: \". -> target\""));
         assert!(yml.contains("cache-all-crates: false"));
         assert!(!yml.contains("-> target/pgo"));
-        // spec 004 FR30: every version builds from its release, with no Lean build (nor its cache);
+        // spec 002 FR28: every version builds from its release, with no Lean build (nor its cache);
         // another version's PGO training files come from its sources at its tag.
         assert!(!yml.contains("lean-build"));
         assert!(!yml.contains("lean-deps"));

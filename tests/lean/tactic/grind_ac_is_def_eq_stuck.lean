@@ -1,5 +1,5 @@
 /-!
-spec 025 FR1: grind's AC module asks `Sym.synthInstance?` whether an operator is associative,
+spec 023 FR54: grind's AC module asks `Sym.synthInstance?` whether an operator is associative,
 commutative, idempotent or has an identity. That function catches type class resolution's internal
 `isDefEqStuck` exception and answers `none`. The ported `getOpId?` once called
 `Meta.synthInstance?`, which lets the exception through, so grind failed with

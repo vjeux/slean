@@ -24,14 +24,14 @@ pub struct Signature {
     /// The head constant of the codomain left after the declaration's own binders, when the IR
     /// takes more parameters than the type has binders (the monad, or a function type alias).
     pub monad: Option<NameId>,
-    /// spec 016 FR41: an unnamed `StateRefT σ m` over a monad `m` with a handle, keyed
+    /// spec 016: an unnamed `StateRefT σ m` over a monad `m` with a handle, keyed
     /// `StateRefT <σ> <m>` by the names of their head constants, so that a row of the handle
     /// tables can name the stack.
     pub anon_monad: Option<String>,
 }
 
 impl Signature {
-    /// The monad's name as the handle tables key it: an unnamed stack's key (spec 016 FR41), or
+    /// The monad's name as the handle tables key it: an unnamed stack's key (spec 016), or
     /// the head constant's name.
     pub fn monad_name(&self, tdb: &crate::abi::types::TypeDb) -> Option<String> {
         self.anon_monad
@@ -169,7 +169,7 @@ fn has_handle(n: &str) -> bool {
             .any(|(m, _, _, _)| *m == n)
 }
 
-/// spec 016 FR42: a type as an unnamed stack's key spells it: a constant by its name, an
+/// spec 016: a type as an unnamed stack's key spells it: a constant by its name, an
 /// application in parentheses with its arguments (instance arguments included), anything else
 /// (a bound variable, a lambda, a literal) as `_`.
 fn spell(tdb: &crate::abi::types::TypeDb, st: &Local, e: ExprId, depth: u32) -> String {
@@ -257,7 +257,7 @@ pub fn signature(
                     }
                     // `StateT σ m α` over a monad with a handle (`StructElabM := StateT State
                     // TermElabM`): the state is the declaration's own argument and its result is
-                    // `m (α × σ)`, so that `m`'s handle applies (spec 016 FR30).
+                    // `m (α × σ)`, so that `m`'s handle applies (spec 016).
                     if name.as_deref() == Some("StateT") {
                         let (_, args) = super::skeleton::spine(tdb, st, e);
                         let base = args
@@ -302,7 +302,7 @@ pub fn signature(
                             continue;
                         }
                     }
-                    // spec 016 FR41/FR42: `StateRefT' ω σ m α` or `ReaderT ρ m α` over a monad
+                    // spec 016: `StateRefT' ω σ m α` or `ReaderT ρ m α` over a monad
                     // with a handle, keyed by the spelled state or context type and `m`
                     // (`StateRefT Lean.CollectMVars.State Lean.Meta.MetaM`,
                     // `ReaderT (Std.TreeSet Lean.FVarId _) Lean.Compiler.LCNF.CompilerM`).

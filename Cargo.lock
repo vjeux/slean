@@ -694,30 +694,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "lean-containers"
+name = "lean-abi"
 version = "0.0.0"
 dependencies = [
- "lean-obj",
- "lean-types",
- "slean-hash",
- "slean-rt",
-]
-
-[[package]]
-name = "lean-derive"
-version = "0.0.0"
-dependencies = [
- "lean-export-abi",
- "proc-macro2",
- "quote",
- "syn",
-]
-
-[[package]]
-name = "lean-export-abi"
-version = "0.0.0"
-dependencies = [
- "lean-layout",
  "proc-macro2",
  "quote",
  "syn",
@@ -731,17 +710,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "lean-layout"
-version = "0.0.0"
-
-[[package]]
 name = "lean-obj"
 version = "0.0.0"
 dependencies = [
  "blake3",
  "lean-obj-macros",
- "slean-config",
- "slean-hash",
+ "slean-base",
  "slean-rt",
  "slean-rt-core",
  "xxhash-rust",
@@ -751,8 +725,7 @@ dependencies = [
 name = "lean-obj-macros"
 version = "0.0.0"
 dependencies = [
- "lean-export-abi",
- "lean-layout",
+ "lean-abi",
  "proc-macro2",
  "quote",
  "syn",
@@ -762,10 +735,10 @@ dependencies = [
 name = "lean-types"
 version = "0.0.0"
 dependencies = [
- "lean-derive",
  "lean-glue",
  "lean-obj",
- "slean-hash",
+ "lean-obj-macros",
+ "slean-base",
  "slean-rt",
  "slean-rt-core",
 ]
@@ -1083,6 +1056,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-base"
+version = "0.0.0"
+dependencies = [
+ "blake3",
+ "getrandom",
+]
+
+[[package]]
 name = "slean-cadical"
 version = "0.0.0"
 dependencies = [
@@ -1093,20 +1074,6 @@ dependencies = [
  "sha2",
  "slean-rt-core",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "slean-cdn"
-version = "0.0.0"
-dependencies = [
- "blake3",
- "rayon",
- "serde",
- "serde_json",
- "slean-config",
- "slean-db",
- "tar",
- "zstd",
 ]
 
 [[package]]
@@ -1121,14 +1088,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "slean-config"
-version = "0.0.0"
-dependencies = [
- "blake3",
- "getrandom",
-]
-
-[[package]]
 name = "slean-db"
 version = "0.0.0"
 dependencies = [
@@ -1137,9 +1096,12 @@ dependencies = [
  "num-bigint",
  "rayon",
  "rustc-hash",
- "slean-config",
+ "serde",
+ "serde_json",
+ "slean-base",
  "slean-olean",
  "slean-term",
+ "tar",
  "zstd",
 ]
 
@@ -1147,37 +1109,27 @@ dependencies = [
 name = "slean-driver"
 version = "0.0.0"
 dependencies = [
- "lean-containers",
  "lean-obj",
  "lean-types",
  "nix",
  "rayon",
  "serde_json",
+ "slean-base",
  "slean-cadical",
- "slean-cdn",
- "slean-config",
  "slean-db",
  "slean-frontend",
  "slean-image",
  "slean-init",
  "slean-ir",
- "slean-kcheck",
  "slean-kernel",
  "slean-lake",
  "slean-lean",
- "slean-leanc",
- "slean-leanchecker",
  "slean-leanexport",
- "slean-leanir",
  "slean-leanobj",
- "slean-leantar",
- "slean-ndjson",
  "slean-olean",
  "slean-olean-abi",
- "slean-panic",
  "slean-record",
  "slean-rt",
- "slean-snapshot-client",
  "slean-term",
 ]
 
@@ -1185,20 +1137,27 @@ dependencies = [
 name = "slean-frontend"
 version = "0.0.0"
 dependencies = [
- "lean-containers",
  "lean-obj",
  "lean-types",
+ "rayon",
+ "rustc-hash",
+ "slean-base",
+ "slean-db",
  "slean-image",
  "slean-init",
  "slean-ir",
  "slean-ir-capi",
+ "slean-kernel",
  "slean-kernel-lean",
+ "slean-lake",
  "slean-lean",
- "slean-leanc",
+ "slean-leanexport",
  "slean-leanobj",
+ "slean-olean",
  "slean-olean-abi",
  "slean-rt",
  "slean-sat-lean",
+ "slean-term",
 ]
 
 [[package]]
@@ -1218,17 +1177,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "slean-hash"
-version = "0.0.0"
-
-[[package]]
 name = "slean-image"
 version = "0.0.0"
 dependencies = [
  "blake3",
  "lean-obj",
  "libc",
- "slean-config",
+ "slean-base",
  "slean-init",
  "slean-ir",
  "slean-olean",
@@ -1242,10 +1197,9 @@ dependencies = [
 name = "slean-init"
 version = "0.0.0"
 dependencies = [
- "lean-containers",
  "lean-obj",
  "lean-types",
- "slean-hash",
+ "slean-base",
  "slean-leanobj",
  "slean-rt",
  "slean-rt-core",
@@ -1259,7 +1213,7 @@ version = "0.0.0"
 dependencies = [
  "serde_json",
  "sha2",
- "slean-cdn",
+ "slean-db",
  "tar",
  "zstd",
 ]
@@ -1276,11 +1230,9 @@ dependencies = [
  "cranelift-native",
  "cranelift-object",
  "object",
- "slean-config",
+ "slean-base",
  "slean-db",
- "slean-hash",
  "slean-olean",
- "slean-panic",
  "toml",
  "windows-sys 0.61.2",
 ]
@@ -1289,46 +1241,34 @@ dependencies = [
 name = "slean-ir-capi"
 version = "0.0.0"
 dependencies = [
- "lean-containers",
  "lean-obj",
  "lean-types",
  "slean-init",
  "slean-ir",
  "slean-lean",
-]
-
-[[package]]
-name = "slean-kcheck"
-version = "0.0.0"
-dependencies = [
- "blake3",
- "num-bigint",
- "rayon",
- "rustc-hash",
- "serde_json",
- "slean-config",
- "slean-db",
- "slean-kernel",
- "slean-ndjson",
- "slean-olean",
- "slean-rt-core",
- "slean-term",
- "zstd",
+ "slean-rt",
 ]
 
 [[package]]
 name = "slean-kernel"
 version = "0.0.0"
 dependencies = [
+ "blake3",
  "hashbrown 0.17.2",
  "libc",
  "num-bigint",
  "num-integer",
  "num-traits",
+ "rayon",
  "rustc-hash",
- "slean-config",
+ "serde_json",
+ "slean-base",
+ "slean-db",
+ "slean-olean",
+ "slean-rt-core",
  "slean-term",
  "smallvec",
+ "zstd",
 ]
 
 [[package]]
@@ -1340,7 +1280,7 @@ dependencies = [
  "libc",
  "num-bigint",
  "rustc-hash",
- "slean-config",
+ "slean-base",
  "slean-kernel",
  "slean-leanobj",
  "slean-rt",
@@ -1352,13 +1292,11 @@ dependencies = [
 name = "slean-lake"
 version = "0.0.0"
 dependencies = [
- "lean-containers",
- "lean-derive",
  "lean-obj",
+ "lean-obj-macros",
  "lean-types",
  "serde_json",
- "slean-cdn",
- "slean-config",
+ "slean-base",
  "slean-db",
  "slean-init",
  "slean-ir",
@@ -1367,10 +1305,8 @@ dependencies = [
  "slean-leanobj",
  "slean-olean",
  "slean-olean-abi",
- "slean-panic",
  "slean-rt",
  "slean-rt-core",
- "slean-rt-std",
 ]
 
 [[package]]
@@ -1378,18 +1314,16 @@ name = "slean-lean"
 version = "0.0.0"
 dependencies = [
  "blake3",
- "lean-containers",
  "lean-glue",
  "lean-obj",
  "lean-types",
  "nix",
  "rustc-hash",
  "serde_json",
+ "slean-base",
  "slean-cadical",
- "slean-config",
  "slean-db",
  "slean-frontend",
- "slean-hash",
  "slean-init",
  "slean-kernel",
  "slean-kernel-lean",
@@ -1400,7 +1334,6 @@ dependencies = [
  "slean-record",
  "slean-rt",
  "slean-rt-core",
- "slean-rt-std",
  "slean-sat",
  "slean-sat-lean",
  "slean-term",
@@ -1408,65 +1341,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "slean-leanc"
-version = "0.0.0"
-
-[[package]]
-name = "slean-leanchecker"
-version = "0.0.0"
-dependencies = [
- "lean-containers",
- "lean-obj",
- "lean-types",
- "rayon",
- "rustc-hash",
- "slean-config",
- "slean-db",
- "slean-frontend",
- "slean-init",
- "slean-ir",
- "slean-kcheck",
- "slean-kernel",
- "slean-lake",
- "slean-lean",
- "slean-leanexport",
- "slean-leanobj",
- "slean-olean",
- "slean-olean-abi",
- "slean-panic",
- "slean-rt",
- "slean-term",
-]
-
-[[package]]
 name = "slean-leanexport"
 version = "0.0.0"
 dependencies = [
- "lean-containers",
  "lean-obj",
  "lean-types",
+ "slean-base",
  "slean-init",
  "slean-ir",
  "slean-lean",
  "slean-leanobj",
- "slean-ndjson",
- "slean-panic",
- "slean-rt",
-]
-
-[[package]]
-name = "slean-leanir"
-version = "0.0.0"
-dependencies = [
- "lean-containers",
- "lean-obj",
- "lean-types",
- "slean-frontend",
- "slean-init",
- "slean-ir",
- "slean-lean",
- "slean-leanobj",
- "slean-panic",
+ "slean-olean",
  "slean-rt",
 ]
 
@@ -1474,37 +1359,13 @@ dependencies = [
 name = "slean-leanobj"
 version = "0.0.0"
 dependencies = [
- "lean-containers",
  "lean-obj",
  "lean-types",
- "slean-config",
+ "slean-base",
  "slean-db",
- "slean-hash",
  "slean-record",
  "slean-rt",
  "slean-term",
-]
-
-[[package]]
-name = "slean-leantar"
-version = "0.0.0"
-dependencies = [
- "hashbrown 0.17.2",
- "rayon",
- "serde",
- "serde_json",
- "zstd",
-]
-
-[[package]]
-name = "slean-ndjson"
-version = "0.0.0"
-dependencies = [
- "memchr",
- "rustc-hash",
- "slean-config",
- "slean-term",
- "smallvec",
 ]
 
 [[package]]
@@ -1514,27 +1375,29 @@ dependencies = [
  "blake3",
  "hashbrown 0.17.2",
  "libc",
+ "memchr",
  "memmap2",
  "nix",
  "rayon",
  "rustc-hash",
+ "serde",
  "serde_json",
- "slean-config",
- "slean-ndjson",
+ "slean-base",
  "slean-term",
+ "smallvec",
  "windows-sys 0.61.2",
+ "zstd",
 ]
 
 [[package]]
 name = "slean-olean-abi"
 version = "0.0.0"
 dependencies = [
- "lean-containers",
  "lean-obj",
  "lean-types",
  "libc",
  "rustc-hash",
- "slean-config",
+ "slean-base",
  "slean-init",
  "slean-lean",
  "slean-leanobj",
@@ -1549,7 +1412,7 @@ dependencies = [
 name = "slean-omega"
 version = "0.0.0"
 dependencies = [
- "slean-hash",
+ "slean-base",
 ]
 
 [[package]]
@@ -1571,10 +1434,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "slean-panic"
-version = "0.0.0"
-
-[[package]]
 name = "slean-record"
 version = "0.0.0"
 dependencies = [
@@ -1582,7 +1441,7 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "rustc-hash",
- "slean-config",
+ "slean-base",
  "slean-db",
  "slean-rt",
  "xxhash-rust",
@@ -1592,8 +1451,10 @@ dependencies = [
 name = "slean-rt"
 version = "0.0.0"
 dependencies = [
+ "lean-obj",
+ "lean-types",
+ "slean-base",
  "slean-rt-core",
- "slean-rt-std",
 ]
 
 [[package]]
@@ -1601,22 +1462,12 @@ name = "slean-rt-core"
 version = "0.0.0"
 dependencies = [
  "hashbrown 0.17.2",
+ "lean-obj-macros",
  "libc",
- "slean-config",
- "slean-hash",
+ "slean-base",
  "slean-init",
- "slean-rt-macros",
- "slean-rt-std",
+ "slean-rt",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "slean-rt-macros"
-version = "0.0.0"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn",
 ]
 
 [[package]]
@@ -1624,17 +1475,6 @@ name = "slean-rt-static"
 version = "0.0.0"
 dependencies = [
  "slean-rt",
-]
-
-[[package]]
-name = "slean-rt-std"
-version = "0.0.0"
-dependencies = [
- "lean-obj",
- "lean-types",
- "slean-hash",
- "slean-rt",
- "slean-rt-core",
 ]
 
 [[package]]
@@ -1654,19 +1494,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "slean-snapshot-client"
-version = "0.0.0"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
 name = "slean-term"
 version = "0.0.0"
 dependencies = [
  "hashbrown 0.17.2",
  "num-bigint",
- "slean-hash",
+ "slean-base",
 ]
 
 [[package]]
@@ -1948,8 +1781,7 @@ dependencies = [
  "blake3",
  "clap",
  "cpp_demangle",
- "lean-export-abi",
- "lean-layout",
+ "lean-abi",
  "memchr",
  "nix",
  "object",
@@ -1960,15 +1792,12 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "slean-cdn",
- "slean-config",
+ "slean-base",
  "slean-db",
- "slean-hash",
  "slean-install",
  "slean-ir",
  "slean-olean",
  "slean-oracle",
- "slean-snapshot-client",
  "slean-term",
  "syn",
  "tar",

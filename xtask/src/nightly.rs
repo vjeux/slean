@@ -2,7 +2,7 @@
 //! checkout's commit, every long check in one command, each step timed, the results compared
 //! with the previous night's. Steps (each a subprocess of this binary, so a step's failure is
 //! reported and the next one still runs):
-//! - `slean` (the toolchain under test, from the stock release: spec 004 FR30), `slean build --aot` in the oracle's
+//! - `slean` (the toolchain under test, from the stock release: spec 002 FR28), `slean build --aot` in the oracle's
 //!   Mathlib (the ahead-of-time library, loaded by default: spec 015 FR4);
 //! - `oracle mathlib` (Mathlib's export: kernel and declarations);
 //! - `oracle mathlib-modules` (every module recompiled, messages and outputs; images on with the

@@ -18,7 +18,7 @@ env:
   # invocation, xtask and slean-ir's own binary would link slean-lean code whose symbols only the
   # frontend group defines. Until `capi` is a crate of its own (runtime's build-perf plan, #9),
   # the frontend group (slean-frontend and the crates over it) builds and tests apart.
-  FRONTEND: -p slean-frontend -p slean-cli -p slean-leanir
+  FRONTEND: -p slean-frontend -p slean-cli -p slean-frontend
   # The rest of the workspace, less the crates one of whose test targets does not link, their
   # owners' to fix (each listed with why; its exclusion goes when it links):
   # - slean-driver (lib test), slean-fuzz (slean-fuzz-seeds, lib test, tests/boundaries.rs,
@@ -254,10 +254,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: >-
           cargo clippy --no-deps --all-targets
-          -p lean-glue -p slean-cdn -p slean-frontend -p slean-install
-          -p slean-leanc -p slean-ndjson -p slean-panic -p slean-rt
-          -p slean-rt-macros -p slean-rt-static -p slean-sat -p slean-sat-lean
-          -p slean-snapshot-client
+          -p lean-glue -p slean-db -p slean-frontend -p slean-install
+          -p slean-ir -p slean-olean -p slean-base -p slean-rt
+          -p lean-obj-macros -p slean-rt-static -p slean-sat -p slean-sat-lean
+          -p slean-db
           -- -D warnings
 
   # slean itself, on a fresh clone and both platforms, built as a release builds it: from Rust and

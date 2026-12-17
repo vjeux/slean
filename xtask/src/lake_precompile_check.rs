@@ -13,7 +13,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 pub const USAGE: &str = "  lake-precompile-check [--slean BIN] [--reference LAKE] [--lean-src DIR]
-      Checks spec 015 FR21 (spec 031 DEC-6) on Lean's tests/lake/tests/precompileLink workspace
+      Checks spec 015 FR21 (spec 031) on Lean's tests/lake/tests/precompileLink workspace
       (`precompileModules` over a `builtin_initialize`, `precompileLibrary`,
       `precompileImports`): slean's `lake build` of each importing target must succeed and report
       the messages Lean's precompiled build reports (its `#eval`s of the precompiled modules'
@@ -39,8 +39,8 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &Path)]) -> Resul
     let o = Command::new(exe)
         .args(args)
         .current_dir(dir)
-        // No CDN (spec 037 FR4: on by default): these checks build everything themselves; and no
-        // proof-term cache (spec 038 DEC-3), whose hits and misses would make builds compared here
+        // No CDN (spec 035 FR16: on by default): these checks build everything themselves; and no
+        // proof-term cache (spec 017 DEC-8), whose hits and misses would make builds compared here
         // differ (spec 040 FR54's parity defaults).
         .env("SLEAN_CDN", "0")
         .env("SLEAN_PROOF_CACHE", "0")

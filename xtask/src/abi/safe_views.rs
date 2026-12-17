@@ -25,7 +25,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-/// spec 016 FR45: the inductives whose generated `Kind::view` and `Kind::matches` are
+/// spec 016: the inductives whose generated `Kind::view` and `Kind::matches` are
 /// `#[inline]`: the ones every traversal views at each node (profiles: `Expr::view` was 14% self
 /// time on grind's cluster).
 const HOT_VIEWS: &[&str] = &["Lean.Expr", "Lean.Level", "Lean.Name"];
@@ -203,7 +203,7 @@ fn marker(rust_name: &str, g: &[u32]) -> String {
 }
 
 impl TypeDb {
-    /// spec 016 FR60: the types of `chosen` to emit given the ones the workspace names (`keep`):
+    /// spec 016: the types of `chosen` to emit given the ones the workspace names (`keep`):
     /// those, the ones lean-derive derives or `updates.txt` updates or that are hot, and every type
     /// their constructors' fields reach (a getter hands out its field's view, which the caller
     /// uses without naming it).
@@ -336,7 +336,7 @@ impl TypeDb {
             .map(|i| (i.name.clone(), i.module.clone()))
             .collect();
         self.assign_rust_names(&named);
-        // spec 016 FR60: only the types the workspace names, and the ones they reach (the names
+        // spec 016: only the types the workspace names, and the ones they reach (the names
         // above are those of every type, so that pruning renames none).
         if let Some(keep) = self.keep_types.clone() {
             let kept = self.types_reached(&chosen, &keep);
@@ -633,7 +633,7 @@ impl TypeDb {
     ) -> String {
         let r = repr.rust();
         let attrs = derive.map_or(String::new(), |(a, _)| a.clone());
-        // spec 016 FR61: one `lean_enum!` invocation (lean-types' `view_macros`), which expands to
+        // spec 016: one `lean_enum!` invocation (lean-types' `view_macros`), which expands to
         // the enumeration, its `from_repr` and its `BoxedScalar` impl.
         let mut s = format!("lean_enum! {{\n    \"{}\" {rust_name} {r}\n", ind.name);
         for l in attrs.lines() {
@@ -721,7 +721,7 @@ impl TypeDb {
         }
     }
 
-    /// spec 016 FR61: structure `c` as one `lean_structure!` invocation (lean-types'
+    /// spec 016: structure `c` as one `lean_structure!` invocation (lean-types'
     /// `view_macros`), which expands to what the rest of `safe_structure` writes; None for the
     /// shapes the macro leaves to it (computed fields, `_override` constructors, runtime-extended
     /// structures, a constructor without stored fields).
@@ -756,7 +756,7 @@ impl TypeDb {
                 continue;
             };
             let _ = write!(s, "        \"{}\" {}: {place}", f.lean_name, f.ident);
-            // spec 016 FR60: a functional update the workspace never calls is left out (but for
+            // spec 016: a functional update the workspace never calls is left out (but for
             // the types lean-derive derives, whose expansions are not in the sources).
             let bare = f.ident.trim_start_matches("r#");
             if self.derived.contains_key(&ind.name)
@@ -782,7 +782,7 @@ impl TypeDb {
         Some(s)
     }
 
-    /// spec 016 FR61: inductive type `ind` as one `lean_inductive!` invocation, which expands to
+    /// spec 016: inductive type `ind` as one `lean_inductive!` invocation, which expands to
     /// what the rest of `safe_inductive` writes; None for the shapes left to it (computed fields,
     /// `_override` constructors, the hot views' inlining).
     fn macro_inductive(
@@ -972,7 +972,7 @@ impl TypeDb {
                 "    fn {}(&self) -> {ret} {{\n        let c = self.obj().ctor().filter(|c| c.tag() == {} && {shape}).unwrap_or_else(|| panic!(\"{rust_name}: not a {rust_name}: {{:?}}\", self.obj()));\n        {r}\n    }}",
                 f.ident, c.cidx
             );
-            // spec 016 FR60: a functional update the workspace never calls is left out (but for the
+            // spec 016: a functional update the workspace never calls is left out (but for the
             // types lean-derive derives, whose expansions are not in the sources).
             let wanted = self.derived.contains_key(&ind.name)
                 || self.withs_needed.contains(&ind.name)
@@ -1063,7 +1063,7 @@ impl TypeDb {
             .iter()
             .filter(|c| !(c.num_objs == 0 && c.scalar_sz == 0))
             .collect();
-        // spec 016 FR45: a hot view's shape panics go through lean-obj's out-of-line
+        // spec 016: a hot view's shape panics go through lean-obj's out-of-line
         // `Obj::bad_shape`, which keeps its body small enough to inline into every caller.
         let hot = HOT_VIEWS.contains(&ind.name.as_str());
         let bad = |formatted: String| -> String {
@@ -1128,7 +1128,7 @@ impl TypeDb {
             obj_checks.join(", "),
             if obj_checks.is_empty() { "" } else { ", " }
         );
-        // spec 016 FR45: the hot views inline into their callers, so a caller's `match x.view()`
+        // spec 016: the hot views inline into their callers, so a caller's `match x.view()`
         // fuses with the view's own match instead of building the view enum through a call:
         // `#[inline(always)]`, since `#[inline]` left the decision to LLVM, which kept `Expr`'s
         // view a call (3.3% of grind's instructions went to building and re-matching its enum).
@@ -1189,7 +1189,7 @@ impl TypeDb {
     }
 }
 
-/// spec 016 FR61: where field `f` lives, as lean-types' `view_macros` read it (`obj(T, i)`,
+/// spec 016: where field `f` lives, as lean-types' `view_macros` read it (`obj(T, i)`,
 /// `boxed(F, T, i)`, `scalar(F, acc, off)`, `bool(acc, off)`, `enm(F, R, acc, off)`,
 /// `usize(i, byte)`), or None for a field with no storage.
 fn macro_place(f: &crate::abi::views::FieldView, num_objs: u32, g: &[u32]) -> Option<String> {
@@ -1219,7 +1219,7 @@ fn macro_place(f: &crate::abi::views::FieldView, num_objs: u32, g: &[u32]) -> Op
     })
 }
 
-/// spec 016 FR61: constructor `c`'s body as `lean_new!` reads it: `boxed <tag>`, or `<tag>
+/// spec 016: constructor `c`'s body as `lean_new!` reads it: `boxed <tag>`, or `<tag>
 /// [<object fields, in slot order>] <scalar size> [<(scalar field, accessor, offset)>...]`.
 fn macro_new(c: &CtorView, g: &[u32]) -> String {
     if c.num_objs == 0 && c.scalar_sz == 0 {
@@ -1411,7 +1411,7 @@ fn updater(f: &crate::abi::views::FieldView, c: &CtorView, g: &[u32]) -> Option<
     Some((decl, imp))
 }
 
-/// spec 016 FR49: the in-place update `update_<field>` of an object field (declaration and
+/// spec 016: the in-place update `update_<field>` of an object field (declaration and
 /// implementation): the field is taken out of the object (exclusive, copied first only when
 /// shared), `f` applied to it, and set back, so `f` gets the field exclusive when nothing else
 /// holds it (a `with_<field>(f(get))` would hand `f` a shared field, and copy it).
@@ -1451,7 +1451,7 @@ fn computed_fty(place: &Field) -> Option<String> {
     }
 }
 
-/// spec 026 FR7: the computed-field constructors and boxed-constructor accessors that lean-types
+/// spec 016: the computed-field constructors and boxed-constructor accessors that lean-types
 /// builds itself (`lean_types::computed`), with the functions: `Lean.Name` (Init.Prelude, whose
 /// hash formula Init fixes) and the ported modules' `Lean.Expr` and `Lean.Level`; no lean-glue import,
 /// no call into compiled code. Std's `BVExpr` stays Lean's `_override`s.

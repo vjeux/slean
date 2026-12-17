@@ -1,6 +1,6 @@
 import Lean
 /-!
-spec 024 FR5: the parser extension's entries are rebuilt at import in Lean's order. The token
+spec 023 FR63: the parser extension's entries are rebuilt at import in Lean's order. The token
 table and each category's tables are Lean's: the keys, and under each key the parsers (by the
 kinds they produce) with their priorities, in order. Longest-match and priority decisions depend
 on that order.

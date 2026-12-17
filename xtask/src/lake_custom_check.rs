@@ -133,7 +133,7 @@ fn run_lake(exe: &Path, dir: &Path, args: &[&str]) -> Result<Outcome, String> {
             s = s.replace(l.as_str(), "<lean>");
         }
         // A module's file is a `.slean` where stock Lean's is an `.olean` (DIFFERENCES.md:
-        // `.slean` module files; spec 038 FR2).
+        // `.slean` module files; spec 017 FR45).
         let s = s.replace(".slean", ".olean");
         without_times(&s).replace(" (<time>)", "")
     };

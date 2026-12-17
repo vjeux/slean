@@ -1,5 +1,5 @@
 //! `cargo xtask record-report`: compares two `SLEAN_LOG=record` files of the same file's
-//! elaboration by slean (before and after an edit; lean-patches/0070 and `slean_record`, spec 030
+//! elaboration by slean (before and after an edit; lean-patches/0070 and `slean_record`, spec 031
 //! FR1, FR9), command by command: which commands the second run could have reused from the first
 //! (the same syntax, and every read seeing what it saw then), and why the others could not.
 //! (Formerly slean-record's `slean-record-report` binary.)
@@ -9,7 +9,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 
 pub const USAGE: &str = "  record-report [--verbose] <before.jsonl> <after.jsonl>
-      spec 030 FR1, FR9: two SLEAN_LOG=record files of one file's elaboration (before and after
+      spec 031 FR87, FR95: two SLEAN_LOG=record files of one file's elaboration (before and after
       an edit), command by command: the commands of the second run that are new or edited, those
       it could have reused (the same syntax, every read of the first run seeing the same value),
       and why the others could not (the first read that changed or is no longer read, counted by
@@ -137,7 +137,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// spec 030 FR9: a command whose reads all see what they saw is reused, one whose read changed
+    /// spec 031 FR95: a command whose reads all see what they saw is reused, one whose read changed
     /// is invalidated by that read, and a command with new syntax is new.
     #[test]
     fn record_report_sorts_commands() {

@@ -2,7 +2,7 @@ import Lean
 open Lean Meta
 
 /-!
-spec 016 FR37: computed constants that now have Rust behind them (their modules initialize through
+spec 016: computed constants that now have Rust behind them (their modules initialize through
 `init!`). Each prints the value the module's initializer computed, which must match the reference.
 -/
 

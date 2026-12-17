@@ -1,4 +1,4 @@
-# spec 016 FR60: the Lean types the workspace names (written by `cargo xtask abi-gen --safe
+# spec 016: the Lean types the workspace names (written by `cargo xtask abi-gen --safe
 # --prune-types`): lean-types gets safe views of these and of the types they reach.
 Add
 Alternative

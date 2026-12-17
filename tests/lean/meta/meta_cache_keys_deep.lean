@@ -2,7 +2,7 @@ import Lean
 open Lean Meta
 
 /-!
-spec 026 FR8: the Meta caches' keys hash and compare as Lean's instances do. `inferType`'s and
+spec 016: the Meta caches' keys hash and compare as Lean's instances do. `inferType`'s and
 `whnf`'s keys use `Expr.equal`, so terms that differ only in a binder name deep inside are
 different keys (the second type keeps its own binder names); `isDefEq`'s keys, the
 function-information cache's keys (`nargs?` included) and discrimination tree keys tell apart terms

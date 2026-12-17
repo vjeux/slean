@@ -1,5 +1,5 @@
 // Tier-2 glue lean-types calls (SAFETY.md), hand-maintained.
-//! Lean's `Hashable` and `BEq` instances that lean-types' `HashEq` impls call (spec 026 FR8).
+//! Lean's `Hashable` and `BEq` instances that lean-types' `HashEq` impls call (spec 016).
 
 lean_obj::import! {
     /// `Lean.Level.beq`

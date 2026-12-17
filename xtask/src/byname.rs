@@ -72,137 +72,137 @@ const CALLS: &[(&str, usize)] = &[
 /// file and API; `--check` fails on any other computed-name site.
 pub const DYNAMIC: &[(&str, &str, &str)] = &[
     (
-        "crates/slean-rt-core/src/os.rs",
+        "engines/slean-rt-core/src/os.rs",
         "dlsym",
         "spec 035 FR11: slean-rt-core's cross-platform process symbol lookup wrapper (`dlsym(RTLD_DEFAULT, …)` on Unix; `slean_win_symtab_lookup` / `GetProcAddress` on Windows); names come from its callers",
     ),
     (
-        "crates/slean-rt-core/src/startup.rs",
+        "engines/slean-rt-core/src/startup.rs",
         "dlsym",
         "spec 035 FR10: `lean_initialize`'s shim initializers in a program on slean's libleanshared, the two literals its loop names (`slean_bundled_shim_initialize`, `slean_exe_shim_initialize`)",
     ),
     (
-        "crates/slean-image/src/lib.rs",
+        "engines/slean-image/src/lib.rs",
         "dynsym::lookup",
         "an import image's closure code (spec 003 FR14, spec 011 FR11): the names of its authenticated code table, each an exported Lean function (`l_…`, `verify::is_code_name`), resolved to check its closures",
     ),
     (
-        "crates/slean-image/src/lib.rs",
+        "engines/slean-image/src/lib.rs",
         "dlsym_addr",
         "an import image's closure code (spec 003 FR14): the same names as `dynsym::lookup` there (`l_…`, or `lp_…` for a Lake package's ahead-of-time compiled library), for a function a loaded library exports; a save names such a function only when this lookup gives back its address",
     ),
     (
-        "crates/slean-image/src/init_state.rs",
+        "engines/slean-image/src/init_state.rs",
         "dynsym::lookup",
         "spec 011 FR19: an import image's initializers' state, the `l_…` names of the exported object globals whose slots held the reference cells the imports' initializers wrote (found by walking the exported slots at the save, `dynsym::object_slots`), looked up again on a hit to restore each cell",
     ),
     (
-        "crates/slean-leanobj/src/port.rs",
+        "ports/slean-leanobj/src/port.rs",
         "*",
         "the port machinery's own wrappers: the name is their caller's (export! glue, macros), enumerated at the call sites",
     ),
     (
-        "crates/lean-obj/src/dynsym.rs",
+        "engines/lean-obj/src/dynsym.rs",
         "*",
         "lean-obj's dynsym wrappers: the name is their caller's",
     ),
     (
-        "crates/slean-ir/src/abi.rs",
+        "engines/slean-ir/src/abi.rs",
         "*",
         "slean-ir's lookup_symbol/dlopen wrappers: names from its callers (interpreter, JIT, AOT)",
     ),
     (
-        "crates/slean-ir-capi/src/lib.rs",
+        "ports/slean-ir-capi/src/lib.rs",
         "dynsym::lookup",
         "spec 004 FR36: the executable-symbol check slean-ir-capi registers into slean-ir (`abi::set_own_symbols_lack`), a wrapper: the name is its caller's (slean-ir's `surely_not_native`, a native declaration's symbol)",
     ),
     (
-        "crates/slean-ir/src/interp.rs",
+        "engines/slean-ir/src/interp.rs",
         "lookup_symbol",
         "the IR interpreter: the C symbol of a declaration it calls natively (its IR's extern/native name, or the mangled name of a compiled declaration: any declaration of the loaded modules)",
     ),
     (
-        "crates/slean-ir/src/jit/mod.rs",
+        "engines/slean-ir/src/jit/mod.rs",
         "lookup_symbol",
         "the JIT: C symbols of the declarations its IR calls (extern names, mangled compiled names)",
     ),
     (
-        "crates/slean-ir/src/jit/aot.rs",
+        "engines/slean-ir/src/jit/aot.rs",
         "lookup_symbol",
         "AOT: C symbols of the declarations a package's code calls",
     ),
     (
-        "crates/slean-ir/src/interp.rs",
+        "engines/slean-ir/src/interp.rs",
         "lookup_native",
         "the IR interpreter: the C symbol of a declaration it calls natively (boxed or mangled name, or its @[export] name), found only in slean's executable or a library slean-ir opened or the user named (spec 003 FR14)",
     ),
     (
-        "crates/slean-ir/src/jit/mod.rs",
+        "engines/slean-ir/src/jit/mod.rs",
         "lookup_native",
         "the JIT: C symbols of the declarations its IR calls (extern names, boxed wrappers, mangled compiled names), found only where spec 003 FR14 allows",
     ),
     (
-        "crates/slean-ir/src/jit/aot.rs",
+        "engines/slean-ir/src/jit/aot.rs",
         "lookup_native",
         "AOT: C symbols of the declarations a package's code calls, found only where spec 003 FR14 allows",
     ),
     (
-        "crates/slean-ir/src/precompile.rs",
+        "engines/slean-ir/src/precompile.rs",
         "lookup_native",
         "spec 015 FR21: whether slean may call the C function a library's @[extern] names (from its built IR or its source), asked, never called",
     ),
     (
-        "crates/slean-ir/src/jit/aot.rs",
+        "engines/slean-ir/src/jit/aot.rs",
         "dlopen",
         "AOT: the ahead-of-time libraries next to the Lean files (paths from their manifests)",
     ),
     (
-        "crates/slean-ir-capi/src/lib.rs",
+        "ports/slean-ir-capi/src/lib.rs",
         "lookup_symbol",
         "slean-ir's C API: `slean_cpp_<symbol>` for the C++ symbol its caller names; boxed forms of IR declarations",
     ),
     (
-        "crates/slean-ir/src/main.rs",
+        "engines/slean-ir/src/main.rs",
         "lookup_symbol",
         "slean-ir's test driver: the symbol given on its command line",
     ),
     (
-        "crates/slean-ir/tests/runtime_imports.rs",
+        "engines/slean-ir/tests/runtime_imports.rs",
         "lookup_symbol",
         "slean-ir's spec 015 FR15 test: each name of JIT_RUNTIME_IMPORTS (listed as jit-import rows)",
     ),
     (
-        "crates/slean-ir/src/jit/shim.rs",
+        "engines/slean-ir/src/jit/shim.rs",
         "lookup_symbol",
         "the plugin shim (spec 015 FR18): the symbols a library Dynlib.load opens imports (its ELF dynamic symbols), checked against this process",
     ),
     (
-        "crates/slean-ir/tests/plugin_shim.rs",
+        "engines/slean-ir/tests/plugin_shim.rs",
         "lookup_symbol",
         "slean-ir's spec 015 FR18 test: the symbols Lean's prebuilt Beam plugin imports",
     ),
     (
-        "crates/slean-ir/tests/plugin_shim.rs",
+        "engines/slean-ir/tests/plugin_shim.rs",
         "lookup_native",
         "slean-ir's spec 003 FR14 test: a function the loaded shim defines (one of its dynamic symbols)",
     ),
     (
-        "crates/slean-frontend/src/cpp/dynlib.rs",
+        "ports/slean-frontend/src/cpp/dynlib.rs",
         "*",
         "Lean's loadDynlib / Symbol.runAsInit: user dynlibs and the init symbols Lean's code names",
     ),
     (
-        "crates/lean-obj/src/builtin.rs",
+        "engines/lean-obj/src/builtin.rs",
         "*",
         "the builtin registry's fallback: the init function or global of a registered declaration (from its registry entry)",
     ),
     (
-        "crates/slean-kernel-lean/tests/libstdcxx_rehash_policy.rs",
+        "ports/slean-kernel-lean/tests/libstdcxx_rehash_policy.rs",
         "dlsym",
         "libstdc++'s rehash-policy symbols (C++ runtime, not Lean), compared with the kernel's port",
     ),
     (
-        "crates/lean-obj/tests/dynsym.rs",
+        "engines/lean-obj/tests/dynsym.rs",
         "dlsym_addr",
         "lean-obj's dynsym test: symbols of its own test binary",
     ),
@@ -286,7 +286,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let new = new_recursions(&rec);
     if check && !new.is_empty() {
         let mut msg = format!(
-            "byname-check: {} new self-recursive delegations (spec 040 FR41):\n",
+            "byname-check: {} new self-recursive delegations (spec 040):\n",
             new.len()
         );
         for r in new {
@@ -322,7 +322,7 @@ pub fn check(root: &Path) -> Result<(), String> {
     let rec: Vec<&Recursion> = new_recursions(&rec);
     if !rec.is_empty() {
         let mut msg = String::from(
-            "byname-check: ports whose call into compiled Lean is their own symbol: in the all-Rust binary they recurse until the stack overflows (spec 040 FR41; call the Rust code, or fix the fallback):\n",
+            "byname-check: ports whose call into compiled Lean is their own symbol: in the all-Rust binary they recurse until the stack overflows (spec 040; call the Rust code, or fix the fallback):\n",
         );
         for r in &rec {
             msg.push_str(&format!(
@@ -352,7 +352,7 @@ pub fn check(root: &Path) -> Result<(), String> {
 /// Every `.rs` file under `root/crates`, sorted.
 fn rust_files(root: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
-    let mut stack = vec![root.join("crates")];
+    let mut stack = crate::util::crate_roots(&root);
     while let Some(d) = stack.pop() {
         let Ok(rd) = std::fs::read_dir(&d) else {
             continue;
@@ -383,13 +383,12 @@ pub fn scan(root: &Path) -> Result<(Vec<Row>, Vec<Dynamic>, Vec<Recursion>), Str
             .unwrap_or(&path)
             .to_string_lossy()
             .replace('\\', "/");
-        let krate = rel
-            .strip_prefix("crates/")
+        let krate = crate::util::strip_crate_root(&rel)
             .and_then(|r| r.split('/').next())
             .unwrap_or("")
             .to_string();
         let text = std::fs::read_to_string(&path).map_err(|e| format!("{rel}: {e}"))?;
-        // spec 016 FR67: a crate's module-initializer table, the generated glue's module tables.
+        // spec 016: a crate's module-initializer table, the generated glue's module tables.
         if rel.ends_with(&format!("/{}", crate::module_init::FILE)) {
             scan_module_init(&krate, &rel, &text, &mut rows);
             continue;
@@ -766,7 +765,7 @@ fn push_site(
     });
 }
 
-/// spec 016 FR67: the names a crate's module-initializer table hands to the by-name APIs: its init
+/// spec 016: the names a crate's module-initializer table hands to the by-name APIs: its init
 /// steps' functions (`resolve`), its builtin steps' registrations the registry lacks (`resolve`),
 /// and its constants' declarations (`eval_constant`). Its initializers, globals and boxed forms
 /// are linked statics, reached by no name.
@@ -839,7 +838,7 @@ macro_rules! m { ($g:ident) => { $crate::port::resolve::<F>(stringify!($g)) } }
         assert!(dynamic[0].fed_by.is_empty(), "unreviewed");
     }
 
-    /// spec 040 FR41: a port whose fallback calls its own symbol through an `import!` item is found
+    /// spec 040: a port whose fallback calls its own symbol through an `import!` item is found
     /// (it recurses in the all-Rust binary), and one calling another port's symbol is not.
     #[test]
     fn a_port_calling_its_own_symbol_is_found() {
@@ -892,7 +891,7 @@ macro_rules! m { ($g:ident) => { $crate::port::resolve::<F>(stringify!($g)) } }
 }
 
 /// Lean's name mangling, as lean-obj-macros' builtin attributes compute the symbols they
-/// register (a copy of crates/lean-obj-macros/src/builtin.rs's: a proc-macro crate cannot be
+/// register (a copy of engines/lean-obj-macros/src/builtin.rs's: a proc-macro crate cannot be
 /// imported; keep the two in step).
 mod mangle {
 
@@ -1004,7 +1003,7 @@ mod mangle {
 
 /// A port whose call into compiled Lean comes back to itself in the finish tree (every port on,
 /// held ones included): the call's target symbol is provided by the port, or by a port that calls
-/// back into it (spec 040 FR41; the coordinator, Dec 12, found by perf-meta: `Expr.*!`
+/// back into it (spec 040; the coordinator, Dec 12, found by perf-meta: `Expr.*!`
 /// accessors whose panic path called `lean_calls::lean::expr::*_bang`, their own symbol).
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Recursion {
@@ -1033,7 +1032,7 @@ pub const KIND_MUTUAL: &str = "mutual: Rust recursion through the C symbol";
 /// the export! port blocks.
 fn providers(root: &Path) -> std::collections::BTreeMap<String, (String, String)> {
     let mut out = std::collections::BTreeMap::new();
-    let Ok(rd) = std::fs::read_dir(root.join("crates")) else {
+    let Ok(rd) = crate::util::read_crate_dirs(&root) else {
         return out;
     };
     for e in rd.flatten() {
@@ -1065,7 +1064,7 @@ fn providers(root: &Path) -> std::collections::BTreeMap<String, (String, String)
                     .or_insert_with(|| (krate.clone(), path.clone()));
             }
         }
-        // spec 016 FR67: an attributed crate's port entries are its functions' attributes.
+        // spec 016: an attributed crate's port entries are its functions' attributes.
         if crate::lean_export::is_attributed(&e.path())
             && let Ok(src) = crate::lean_export::scan(&e.path())
         {
@@ -1157,7 +1156,7 @@ fn fn_body<'a>(code: &'a str, name: &str) -> Option<(usize, &'a str)> {
 
 /// The source file of a crate-relative module path's items.
 fn module_file(root: &Path, krate: &str, segs: &[&str]) -> Option<PathBuf> {
-    let src = root.join("crates").join(krate).join("src");
+    let src = crate::util::crate_dir(&root, krate).join("src");
     if segs.is_empty() {
         return Some(src.join("lib.rs")).filter(|p| p.is_file());
     }
@@ -1213,7 +1212,7 @@ fn delegations(code: &str, body_at: usize, body: &str) -> Vec<(usize, String, St
 }
 
 /// Blanks out `slean_version::if_*!` arms that are compiled out on the default Lean version
-/// (v4.36.0), preserving newlines so reported line numbers stay exact (spec 036 FR4, spec 040 FR41).
+/// (v4.36.0), preserving newlines so reported line numbers stay exact (spec 036 FR4, spec 040).
 /// A port that forwards to a version's compiled original inside `if_ge_4_37!` or the then-arm of
 /// `if_else_ge_4_37!` (or inside `if_lt_4_36!` / `if_lt_4_35!` / `if_lt_4_34!` / the else-arm of
 /// `if_else_ge_4_36!`) does not recurse in the default all-Rust binary (and is held on that version).
@@ -1309,7 +1308,7 @@ fn blank_non_default_version_arms(code: &str) -> String {
     String::from_utf8(out).unwrap_or_default()
 }
 
-/// The finish tree's self-recursive delegations (spec 040 FR41).
+/// The finish tree's self-recursive delegations (spec 040).
 pub fn recursions(root: &Path) -> Vec<Recursion> {
     let provs = providers(root);
     // Each port function's delegations: (krate, path) → [(loc, via, symbol)].
@@ -1414,7 +1413,7 @@ pub fn recursions(root: &Path) -> Vec<Recursion> {
     out
 }
 
-/// The self-recursive delegations known when the check landed (spec 040 FR41), each its port's
+/// The self-recursive delegations known when the check landed (spec 040), each its port's
 /// owner's to fix: `port<TAB>symbol` lines. The check fails on any other; delete a line when its
 /// site is fixed.
 const KNOWN_RECURSIONS: &str = include_str!("byname_known_recursions.txt");
@@ -1432,11 +1431,11 @@ fn new_recursions(rec: &[Recursion]) -> Vec<&Recursion> {
 }
 
 /// The runtime functions slean-ir's JIT and AOT code import by name (`JIT_RUNTIME_IMPORTS` in
-/// crates/slean-ir/src/jit/mod.rs, kept complete by slean-ir's own test; spec 040 FR40): the
+/// engines/slean-ir/src/jit/mod.rs, kept complete by slean-ir's own test; spec 040 FR40): the
 /// JIT module resolves each through its symbol lookup (`dlsym`), an AOT library through a
 /// dynamic relocation, so the binary must export each.
 fn jit_imports(root: &Path, rows: &mut Vec<Row>) {
-    let rel = "crates/slean-ir/src/jit/mod.rs";
+    let rel = "engines/slean-ir/src/jit/mod.rs";
     let Ok(text) = std::fs::read_to_string(root.join(rel)) else {
         return;
     };
@@ -1467,7 +1466,7 @@ fn jit_imports(root: &Path, rows: &mut Vec<Row>) {
 mod version_arm_tests {
     use super::blank_non_default_version_arms;
 
-    /// spec 036 FR4, spec 040 FR41: version-gated branches compiled out on default v4.36.0 are
+    /// spec 036 FR4, spec 040: version-gated branches compiled out on default v4.36.0 are
     /// blanked for the self-recursion check while preserving line numbers and v4.36.0's own calls.
     #[test]
     fn non_default_version_arms_are_blanked_for_recursion_check() {

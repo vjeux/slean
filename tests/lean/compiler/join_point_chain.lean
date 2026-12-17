@@ -1,5 +1,5 @@
 /-!
-spec 019 FR5: join points under a growing scope. Each `let aᵢ₊₁ := if x == i then aᵢ + 1 else aᵢ * 2`
+spec 023 FR72: join points under a growing scope. Each `let aᵢ₊₁ := if x == i then aᵢ + 1 else aᵢ * 2`
 below becomes a join point whose scope holds every binding before it. JoinPointCommonArgs asks
 which jump arguments were in scope where each join point was defined, and the context extender
 backtracks the scope after each `cases` alternative. Both used to copy the whole scope per join point

@@ -90,7 +90,7 @@ mod win_dll;
 /// placeholder per task, so that tasks added concurrently cannot leave the two out of step.
 const EXTERNS_USAGE: &str =
     "  externs --lean-src <lean4 checkout> [--lean-lib DIR] [--out FILE] [--check]
-      Regenerate crates/slean-frontend/EXTERNS.md: every C/C++ function Lean's Lean code
+      Regenerate ports/slean-frontend/EXTERNS.md: every C/C++ function Lean's Lean code
       relies on, with its owner track. --lean-lib defaults to the checkout's
       build/release/stage1/lib/lean.
 ";
@@ -177,7 +177,7 @@ fn main() {
     // The oracle's exec helper (a child applying a stack limit or a private /etc/hosts before
     // running its program): first, while this process has one thread.
     slean_oracle::process::exec_helper_if_requested();
-    // spec 016 FR67: the generators read an attributed crate's port list from its attributes.
+    // spec 016: the generators read an attributed crate's port list from its attributes.
     let mut args = std::env::args().skip(1);
     let task = args.next();
     let result = match task.as_deref() {

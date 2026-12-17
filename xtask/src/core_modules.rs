@@ -452,7 +452,7 @@ fn equivalent(a: &Path, b: &Path, module: &str) -> Result<(), String> {
 }
 
 /// A module's own `.slean` as Lean's module image: its `.olean` part, and its `.olean.server` and
-/// `.olean.private` parts when it has them (spec 038's part files, `slean_db::native`).
+/// `.olean.private` parts when it has them (spec 017's part files, `slean_db::native`).
 pub(crate) fn slean_image(path: &Path, module: &str) -> Result<slean_olean::image::Image, String> {
     let held = slean_db::native::Held::Own(path.to_path_buf());
     let files = slean_db::native::module_files(&held, module, &Vec::new)

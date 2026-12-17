@@ -6,7 +6,7 @@
 
 ## Intent
 
-Reinforcement learning on proofs checks thousands of independent small files: the same header, usually `import Mathlib`, and one theorem with a candidate proof. Checking each file with its own `lean` process imports the header every time (gigabytes with Mathlib) and keeps one multi-GB process per parallel job. The Kimina Lean Server (arXiv:2504.21230) keeps REPL processes whose imports match a request's header. `slean verify-batch` goes further: one process per header imports it once and elaborates every file's commands on the imported environment in parallel, all files sharing it by reference. A file's verdict is the one `lean <file>` gives. The code is `crates/slean-driver/src/verify_batch.rs` (with `crates/slean-snapshot-client/src/batch.rs`) and `cargo xtask verify-batch`.
+Reinforcement learning on proofs checks thousands of independent small files: the same header, usually `import Mathlib`, and one theorem with a candidate proof. Checking each file with its own `lean` process imports the header every time (gigabytes with Mathlib) and keeps one multi-GB process per parallel job. The Kimina Lean Server (arXiv:2504.21230) keeps REPL processes whose imports match a request's header. `slean verify-batch` goes further: one process per header imports it once and elaborates every file's commands on the imported environment in parallel, all files sharing it by reference. A file's verdict is the one `lean <file>` gives. The code is `engines/slean-driver/src/verify_batch.rs` (with `engines/slean-db/src/snapshot_client/batch.rs`) and `cargo xtask verify-batch`.
 
 ## Requirements
 
@@ -42,7 +42,7 @@ Reinforcement learning on proofs checks thousands of independent small files: th
 
 ### DEC-1 — The Kimina row of perf/OPPORTUNITIES.md
 
-The coordinator gave the perf-snapshot track the import-header pooling row (spec 002 DEC-9 lists the optimization tracks) on Dec 12, 2026. perf-daemon's `slean daemon` (spec 030) already reuses an imported header across consecutive checks; it serves one request at a time and records what incremental builds need, so batch verification is a separate command, agreed with perf-daemon. Dec 12, 2026.
+The coordinator gave the perf-snapshot track the import-header pooling row (spec 002 DEC-9 lists the optimization tracks) on Dec 12, 2026. perf-daemon's `slean daemon` (spec 031) already reuses an imported header across consecutive checks; it serves one request at a time and records what incremental builds need, so batch verification is a separate command, agreed with perf-daemon. Dec 12, 2026.
 
 ### DEC-2 — In process, on the pool, one process for every header
 

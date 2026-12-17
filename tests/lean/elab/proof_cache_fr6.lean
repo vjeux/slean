@@ -1,5 +1,5 @@
 /-!
-spec 038 FR6: the proof-term cache (`SLEAN_PROOF_CACHE`) changes nothing a build prints or writes
+spec 017 FR48: the proof-term cache (`SLEAN_PROOF_CACHE`) changes nothing a build prints or writes
 to its `.olean` and `.ilean`. A child `lean` elaborates the same file with the cache off, then
 storing into a fresh cache, then served from it, then from damaged entries (a byte of their
 checksummed part flipped), then from swapped entries (each key holding another theorem's

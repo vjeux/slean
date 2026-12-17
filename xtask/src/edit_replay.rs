@@ -1,4 +1,4 @@
-//! Editing sessions on real files (spec 030 FR21), for `cargo xtask
+//! Editing sessions on real files (spec 031 FR97), for `cargo xtask
 //! lsp-replay` (FR23): seeded, reproducible edits of a file's commands, each applied to the last
 //! version (a tactic proof given a `skip`, a failing tactic or `sorry`; a theorem renamed or
 //! restated; a definition's body replaced by `sorry`; a theorem, an instance or an `open` added;
@@ -30,7 +30,7 @@ impl Rng {
 
 /// FNV-1a, to give each file its own edits under one seed.
 fn fnv1a(b: &[u8]) -> u64 {
-    slean_hash::fnv1a(slean_hash::FNV1A_OFFSET, b)
+    slean_base::hash::fnv1a(slean_base::hash::FNV1A_OFFSET, b)
 }
 
 /// A kind of edit, its name and its weight in the draw.
@@ -586,7 +586,7 @@ end Foo
         text.split('\n').collect()
     }
 
-    /// spec 030 FR21: the edits see a file's commands: docstrings and attributes join the
+    /// spec 031 FR97: the edits see a file's commands: docstrings and attributes join the
     /// declaration after them, and a comment's text starts nothing.
     #[test]
     fn edit_replay_finds_the_commands() {
@@ -625,7 +625,7 @@ end Foo
         apply(kind, FILE, FILE, 7, None, &mut rng).map(|(t, _)| t)
     }
 
-    /// spec 030 FR21: each kind of edit makes the change it names.
+    /// spec 031 FR97: each kind of edit makes the change it names.
     #[test]
     fn edit_replay_edits_do_what_they_say() {
         for seed in 0..16 {
@@ -698,7 +698,7 @@ end Foo
         }
     }
 
-    /// spec 030 FR21: a session is reproducible from its seed, and every kind shows up.
+    /// spec 031 FR97: a session is reproducible from its seed, and every kind shows up.
     #[test]
     fn edit_replay_sessions_are_reproducible() {
         let session = |seed: u64| {
@@ -719,7 +719,7 @@ end Foo
         }
     }
 
-    /// spec 030 FR21: comments nest, `--` ends a line outside them, strings hide both.
+    /// spec 031 FR97: comments nest, `--` ends a line outside them, strings hide both.
     #[test]
     fn comment_depth_follows_lean() {
         assert_eq!(comment_depth("/- a /- b -/", 0), 1);

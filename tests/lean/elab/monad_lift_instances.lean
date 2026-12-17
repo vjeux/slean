@@ -1,6 +1,6 @@
 import Lean
 /-!
-spec 021 FR16: `MonadLog` and `MonadInfoTree` through a `MonadLift`
+spec 023 FR26: `MonadLog` and `MonadInfoTree` through a `MonadLift`
 (`instMonadLogOfMonadLift`, `instMonadInfoTreeOfMonadLift`), as interpreted code builds them for a
 `ReaderT` over `CoreM`: every field lifted, `logMessage` and `modifyInfoState` through the lift.
 -/

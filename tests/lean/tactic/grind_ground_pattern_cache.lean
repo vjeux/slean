@@ -1,6 +1,6 @@
 import Lean.Elab.Tactic
 /-!
-spec 001 FR3, spec 025 FR1: E-matching a universe-polymorphic ground pattern argument runs
+spec 001 FR3, spec 023 FR54: E-matching a universe-polymorphic ground pattern argument runs
 `isDefEq` under `withoutModifyingMCtx`, which puts back both the metavariable context and
 `Meta.Cache`. The port put back only the metavariable context: what `isDefEq` cached there was
 found later where Lean computes it again, so `grind` took 21 fewer fresh names than the reference

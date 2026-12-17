@@ -1,4 +1,4 @@
-# spec 016 FR60: the functional updates (`with_<field>`) the workspace calls (written by
+# spec 016: the functional updates (`with_<field>`) the workspace calls (written by
 # `cargo xtask abi-gen --safe --prune-types`): lean-types' safe views get only these.
 with_
 with_abstract

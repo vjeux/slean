@@ -1,4 +1,4 @@
-//! Equivalent modules (spec 041 FR22, spec 001 DEC-7): a module's `.olean`, `.olean.server` and
+//! Equivalent modules (spec 040 FR82, spec 001 DEC-7): a module's `.olean`, `.olean.server` and
 //! `.olean.private` need not be byte-identical to the reference's, only the same module but for
 //! theorem proofs (`slean_olean::equiv`). Their bytes are compared first; a module whose parts
 //! differ is opened on both sides and accepted when equivalent, together with its parts' `.hash`
@@ -98,7 +98,7 @@ pub fn accept_equivalent(
 mod tests {
     use super::*;
 
-    /// spec 041 FR22: only modules whose `.olean` parts differ are opened; a tree that is gone
+    /// spec 040 FR82: only modules whose `.olean` parts differ are opened; a tree that is gone
     /// accepts nothing, and a module that cannot be read is reported, never accepted.
     #[test]
     fn only_modules_with_differing_parts_are_checked() {

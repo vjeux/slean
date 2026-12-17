@@ -3,7 +3,7 @@ open Lean
 
 /-!
 `Core.instantiateValueLevelParams` on a constant without a value throws Lean's error from Rust
-(spec 021 FR22), and on a definition returns its value.
+(spec 023 FR32), and on a definition returns its value.
 -/
 
 #eval show CoreM Unit from do

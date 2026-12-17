@@ -2,7 +2,7 @@ import Lean
 open Lean Meta
 
 /-!
-spec 040 FR33 (calls from code Lean exports for inlining count): entries for declarations that
+spec 040 (calls from code Lean exports for inlining count): entries for declarations that
 inlined user code calls by name — `DiscrTree.Trie.foldM` (through `DiscrTree.foldM`/`fold`),
 `viewSubexpr`'s `viewAux`, `instantiateLevelParamsArray`'s `getParamSubstArray`,
 `CheckAssignmentQuick.check`'s `checkImpl`, `typeOccursCheck`'s implementation, `letToHave`'s

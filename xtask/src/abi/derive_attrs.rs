@@ -199,7 +199,7 @@ pub const HAND_DERIVED: &[(&str, &str, &str)] = &[(
     "level_mvar_id_derived_repr",
 )];
 /// A `derive_emitted` path prefix, `scalar-default:<rust>|<value>`: a one-field structure over a
-/// scalar's derived default, a scalar constant (spec 016 FR36).
+/// scalar's derived default, a scalar constant (spec 016).
 pub const SCALAR_DEFAULT_PATH: &str = "scalar-default:";
 /// A `derive_emitted` path prefix: the row's export calls its HAND_DERIVED function.
 pub const HAND_DERIVED_PATH: &str = "hand-derived:";
@@ -962,11 +962,11 @@ impl TypeDb {
     fn rust_valued(&self) -> &FxHashSet<String> {
         self.rust_valued.get_or_init(|| {
             let mut out = FxHashSet::default();
-            let Ok(dirs) = std::fs::read_dir("crates") else {
+            let Ok(dirs) = crate::util::read_crate_dirs(std::path::Path::new(".")) else {
                 return out;
             };
             for d in dirs.flatten() {
-                // Every crate's port list, an attributed crate's included (spec 016 FR67).
+                // Every crate's port list, an attributed crate's included (spec 016).
                 let Some(text) = crate::abi::port_list(&d.path()) else {
                     continue;
                 };

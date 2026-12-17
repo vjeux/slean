@@ -1,5 +1,5 @@
-//! `cargo xtask lake-slean-check`: slean's `lake` (crates/slean-lake) against stock Lake v4.36.0,
-//! `.slean` module files included (spec 031 FR84, FR46; spec 038 FR2).
+//! `cargo xtask lake-slean-check`: slean's `lake` (ports/slean-lake) against stock Lake v4.36.0,
+//! `.slean` module files included (spec 031 FR84, FR46; spec 017 FR45).
 
 use crate::util::{Args, repo_root};
 use std::path::{Path, PathBuf};
@@ -12,9 +12,9 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 pub const USAGE: &str = "  lake-slean-check [--slean BIN]
-      Checks slean's `lake` (crates/slean-lake, the one Lake: spec 031 FR84) against stock Lake
+      Checks slean's `lake` (ports/slean-lake, the one Lake: spec 031 FR84) against stock Lake
       v4.36.0 (FR46) on generated workspaces: `.slean` module files built as `.olean` ones are
-      (spec 038 FR2: the same reports, traces, replays and rebuilds; `SLEAN_OLEAN=1` and
+      (spec 017 FR45: the same reports, traces, replays and rebuilds; `SLEAN_OLEAN=1` and
       `--olean` writing `.olean` files; module archives), and, each with stock Lake's output,
       exit code and files: failing and warning builds, ANSI mode, log levels, a root without
       default targets, `-K`/`-R`, executables, static libraries, a dependency's release and build
@@ -89,8 +89,8 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
     let o = Command::new(exe)
         .args(args)
         .current_dir(dir)
-        // No CDN (spec 037 FR4: on by default): these checks build everything themselves; and no
-        // proof-term cache (spec 038 DEC-3), whose hits and misses would make builds compared here
+        // No CDN (spec 035 FR16: on by default): these checks build everything themselves; and no
+        // proof-term cache (spec 017 DEC-8), whose hits and misses would make builds compared here
         // differ (spec 040 FR54's parity defaults).
         .env("SLEAN_CDN", "0")
         .env("SLEAN_PROOF_CACHE", "0")
@@ -113,7 +113,7 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
 }
 
 /// A native outcome as stock Lake would name its module artifacts: slean's native build keeps a
-/// module as its `.slean` file where Lake keeps `.olean` files (spec 038 FR2), so setups and
+/// module as its `.slean` file where Lake keeps `.olean` files (spec 017 FR45), so setups and
 /// queries name `X.slean` where stock Lake's name `X.olean`.
 fn olean_named(o: Outcome) -> Outcome {
     Outcome {
@@ -373,7 +373,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     let _ = std::fs::remove_dir_all(&scratch);
     let native_ws = fixture(&scratch.join("native"))?;
     let olean_ws = fixture(&scratch.join("olean"))?;
-    // Native mode is the default (spec 038 FR2, DEC-1); the `.olean` build asks for its files.
+    // Native mode is the default (spec 017 FR45, DEC-6); the `.olean` build asks for its files.
     let native_env = [("LEAN_SYSROOT", sysroot.as_str())];
     let olean_env = [("SLEAN_OLEAN", "1"), ("LEAN_SYSROOT", sysroot.as_str())];
     // The manifests first, the dependency's too (a workspace missing one goes to Lake's own build,
@@ -793,7 +793,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             got.1.join("\n")
         ),
     );
-    // 18. Lake's ANSI mode (`--ansi`, as on a terminal) natively (spec 031 FR23): the same
+    // 18. Lake's ANSI mode (`--ansi`, as on a terminal) natively (spec 031 FR11): the same
     // reports as Lake's own build in that mode, colored, only jobs with output, the spinner line
     // cleared before each (compared as a terminal shows them: each line's text after its last
     // carriage return, the clear-line sequence and leftover spinner lines dropped).
@@ -846,7 +846,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             got.1.join("\n")
         ),
     );
-    // 19. Log levels natively (spec 031 FR24): `--wfail`, `--iofail`, `--fail-level` fail the jobs
+    // 19. Log levels natively (spec 031 FR11): `--wfail`, `--iofail`, `--fail-level` fail the jobs
     // whose logs reach the level (shown whole, with the failing verb, listed, exit 1; a replay
     // fails them again), `--log-level` and `-q` hide lower entries: each as Lake's own build
     // reports it (trace lines aside), and natively.
@@ -969,7 +969,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         nt_wrong.is_empty(),
         nt_wrong.join("\n\n"),
     );
-    // 22. `-K` and `-R` (spec 031 FR1): a `lakefile.lean` reading `get_config?` is elaborated with
+    // 22. `-K` and `-R` (spec 031 FR11): a `lakefile.lean` reading `get_config?` is elaborated with
     // them, so its build passes what they select; a `lakefile.toml` reads neither.
     let kr = scratch.join("kopts");
     std::fs::create_dir_all(kr.join("K")).map_err(|e| e.to_string())?;
@@ -1004,7 +1004,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             k1.code, k1.out, k1.err, k2.code, k2.out, k2.err
         ),
     );
-    // 24. `lake exe` natively (spec 031 FR27): the executable built as Lake's own build builds it
+    // 24. `lake exe` natively (spec 031 FR11): the executable built as Lake's own build builds it
     // (its monitor on standard error, no success summary), then run with the arguments after it
     // verbatim, under Lake's augmented environment, its exit code Lake's; the same cold, as a
     // no-op, and for a lakefile.lean workspace from its recorded description, whose `lake env`
@@ -1080,7 +1080,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             rec.code, rec.out, rec.err
         ));
     }
-    // spec 031 FR10: `lake env` of the same workspace, as stock Lake prints it.
+    // spec 031 FR11: `lake env` of the same workspace, as stock Lake prints it.
     let env_native = run_in(
         &lean_ws,
         &lake,
@@ -1102,7 +1102,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     );
     // 25. A library whose default facets are `static` builds natively as stock Lake's build does
     // (its object files and `lib<libName>.a`, the monitor the same, durations and finishing order
-    // aside), and a native no-op then replays it all (spec 031 FR28).
+    // aside), and a native no-op then replays it all (spec 031 FR11).
     let static_ws = |name: &str| -> Result<PathBuf, String> {
         let d = scratch.join(name);
         self::write(
@@ -1155,7 +1155,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         ),
     );
     // 33. A dependency's GitHub release (`preferReleaseBuild`, spec 031 FR18), fetched by the
-    // native build (spec 031 FR29; step 35 compares its output with stock Lake's): the archive's
+    // native build (spec 031 FR11; step 35 compares its output with stock Lake's): the archive's
     // native binary removed, its other files kept, the build directory marked.
     let fr = scratch.join("fr18");
     let fr_dep = fr.join("dep");
@@ -1231,7 +1231,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             fr_run.err
         ),
     );
-    // 34. Lake's artifact cache, natively (spec 031 FR15, FR47): a dependency that writes it
+    // 34. Lake's artifact cache, natively (spec 031 FR11, FR11): a dependency that writes it
     // (`enableArtifactCache`) has its modules' outputs saved by a native build (its mappings
     // under its scope, its artifacts), an edited module saved again; with its first version
     // back and its build directory gone, its module is restored from the cache (not built), the
@@ -1289,7 +1289,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             "{first_log}(saved: {first_saved})\n{edited_log}(saved: {edited_saved})\n{restored_log}"
         ),
     );
-    // 35. A dependency's build cache fetched natively (spec 031 FR29): a dependency without a
+    // 35. A dependency's build cache fetched natively (spec 031 FR11): a dependency without a
     // build directory that prefers its GitHub release has it fetched (`dep:optRelease`, then
     // unpacked, stripped and marked, FR18) or, at a revision no tag names, fails to (`extraDep`
     // warns, the dependency is built from source), natively and with Lake's own build's output.
@@ -1464,7 +1464,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         bc_wrong.is_empty(),
         bc_wrong.join("\n\n"),
     );
-    // 51. `lake test` and `lake lint` natively (spec 031 FR30): a library test driver built as
+    // 51. `lake test` and `lake lint` natively (spec 031 FR11): a library test driver built as
     // `lake build` builds it (on standard output, no summary), an executable test driver built and
     // run with its configured arguments and those after `--` (its exit code Lake's), an executable
     // lint driver the same way; each natively, with the output and exit code of Lake's own.
@@ -1529,7 +1529,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         td_wrong.is_empty(),
         td_wrong.join("\n\n"),
     );
-    // 52. `lake clean` and the `check-*` commands natively (spec 031 FR30): each answers as Lake's
+    // 52. `lake clean` and the `check-*` commands natively (spec 031 FR11): each answers as Lake's
     // own does (output and exit code), natively; `lake clean dep` removes only the dependency's
     // build directory, `lake clean` every package's.
     let cl = scratch.join("clean");
@@ -1591,7 +1591,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         cl_wrong.is_empty(),
         cl_wrong.join("\n\n"),
     );
-    // 38. `lake new` and `lake init` natively (spec 031 FR33): every template and configuration
+    // 38. `lake new` and `lake init` natively (spec 031 FR11): every template and configuration
     // language (the math ones `--offline`), names Lake escapes or camel-cases, `init` naming the
     // package after its directory, an initialized package, and Lake's argument errors, as Lake's
     // own CLI runs them (stock Lake): the same exit code, standard output and error,
@@ -1694,7 +1694,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         init_wrong.is_empty(),
         init_wrong.join("\n\n"),
     );
-    // 39. `lake update` natively (spec 031 FR34), against stock Lake's in
+    // 39. `lake update` natively (spec 031 FR11), against stock Lake's in
     // a copy of the same workspace, step by step: a `lakefile.toml` root requiring a Git package
     // (which requires another, inherited), a path package and a Git `lakefile.lean` package with a
     // `post_update` hook (loaded and run in process, FR35); a first update, a no-op one, one after
@@ -1893,7 +1893,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         upd_wrong.is_empty(),
         upd_wrong.join("\n\n"),
     );
-    // 53. `lake cache clean` and `lake cache services` natively (spec 031 FR31): the workspace's
+    // 53. `lake cache clean` and `lake cache services` natively (spec 031 FR11): the workspace's
     // cache directory removed (the environment's, `LAKE_CACHE_DIR`; with it empty, the root
     // package's `.lake/cache`), and no services listed without a system configuration; each
     // natively, with Lake's own output, exit code and remaining directories.
@@ -1954,7 +1954,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         cc_wrong.is_empty(),
         cc_wrong.join("\n\n"),
     );
-    // 54. `lake cache stage`, `unstage` and `add` natively (spec 031 FR31): each case starts from
+    // 54. `lake cache stage`, `unstage` and `add` natively (spec 031 FR11): each case starts from
     // the same state (the cache Lake's own build filled, restored before each side) and ends, natively,
     // with Lake's own output, exit code, cache directory and staging directories.
     let cs = scratch.join("cache-stage");
@@ -2127,7 +2127,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         cs_wrong.is_empty(),
         cs_wrong.join("\n\n"),
     );
-    // 55. `lake serve` natively (spec 031 FR36): `lean --server` run with the root package's
+    // 55. `lake serve` natively (spec 031 FR11): `lean --server` run with the root package's
     // `moreGlobalServerArgs` and the arguments after `--` (an option Lean does not know makes the
     // server say so and exit, showing what it was given), and with none (the server sees its
     // input closed); natively, with Lake's own output and exit code. (The environment it gets is
@@ -2172,7 +2172,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         sv_wrong.is_empty(),
         sv_wrong.join("\n\n"),
     );
-    // 56. Lake's usage, version and help natively (spec 031 FR41): `lake`, `lake --version`, `lake
+    // 56. Lake's usage, version and help natively (spec 031 FR11): `lake`, `lake --version`, `lake
     // -h`, `lake help` and `lake help <cmd>` for every command Lake has help for (and one it has
     // not), `lake <cmd> --help` and `lake <cmd> -h` with leading options; each natively, with
     // Lake's own output and exit code.
@@ -2250,7 +2250,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         hp_wrong.is_empty(),
         hp_wrong.join("\n\n"),
     );
-    // 57. `lake pack`, `lake unpack` and `lake upload` natively (spec 031 FR42): the build
+    // 57. `lake pack`, `lake unpack` and `lake upload` natively (spec 031 FR11): the build
     // directory archived (to the default `.lake/<buildArchive>`, and verbosely to a file named),
     // unpacked into an emptied build directory, a missing archive's failure (`tar`'s output and
     // Lake's error), and an upload whose `gh` fails (a `gh` that is `false`, so nothing leaves the
@@ -2330,7 +2330,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         pk_wrong.join("\n\n"),
     );
     // 58. `lake script`, `lake scripts` and `lake run` natively for `lakefile.toml` packages
-    // (spec 031 FR32): nothing listed or run, Lake's errors for a script named (unknown, of a
+    // (spec 031 FR11): nothing listed or run, Lake's errors for a script named (unknown, of a
     // package of the workspace, too many `/`, no name to `doc`), the help subcommand and option;
     // each from a workspace without its manifest, natively, with Lake's own output and exit code.
     let sc = scratch.join("script");
@@ -2406,7 +2406,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         sc_wrong.join("\n\n"),
     );
     // 59. `lake version-tags` and `lake reservoir-config` natively for a `lakefile.toml` root
-    // (spec 031 FR43): its version-like Git tags (`v` and a digit, in `git tag`'s order) and its
+    // (spec 031 FR11): its version-like Git tags (`v` and a digit, in `git tag`'s order) and its
     // Reservoir configuration (every field configured, a license file and the README present,
     // one listed license file missing), and with every field at its default; each natively, with
     // Lake's own output and exit code.
@@ -2535,7 +2535,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         rv_wrong.is_empty(),
         rv_wrong.join("\n\n"),
     );
-    // 60. Lake's CLI errors natively (spec 031 FR45): unknown options and commands, missing and
+    // 60. Lake's CLI errors natively (spec 031 FR11): unknown options and commands, missing and
     // unexpected arguments, unknown packages and drivers, for every command the native path runs;
     // each natively, with Lake's own output and exit code (nothing goes to Lake for them).
     let er = scratch.join("errors");
@@ -2675,7 +2675,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         er_wrong.is_empty(),
         er_wrong.join("\n\n"),
     );
-    // 40. `lake resolve-deps` natively (spec 031 FR38: `loadWorkspace`), against Lake's own in a
+    // 40. `lake resolve-deps` natively (spec 031 FR11: `loadWorkspace`), against Lake's own in a
     // copy of the same workspace (step 39's packages, b's toolchain back to v4.36): without a
     // manifest (an update), from the manifest with the dependencies removed (cloned at their
     // locked revisions), a no-op, an extra argument, requirements whose revision changed (the
@@ -2741,7 +2741,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         rd_wrong.is_empty(),
         rd_wrong.join("\n\n"),
     );
-    // 41. `lake translate-config` natively (spec 031 FR39), against Lake's own in a copy of the
+    // 41. `lake translate-config` natively (spec 031 FR11), against Lake's own in a copy of the
     // same workspace for each case: a `lakefile.lean` to TOML (the old configuration kept as
     // `.bak`), to an output file, a `lakefile.toml` (`-f`) to Lean (Lean's pretty printer), and
     // Lake's errors (no language, an unknown one, extra arguments, an existing output): the same
@@ -2796,7 +2796,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         tc_wrong.is_empty(),
         tc_wrong.join("\n\n"),
     );
-    // 42. `lake shake` natively (spec 031 FR40: in this process, inside Lean's `main`), against
+    // 42. `lake shake` natively (spec 031 FR11: in this process, inside Lean's `main`), against
     // Lake's own in a copy of Lake's own test workspace (tests/lake/tests/shake: a module with
     // unneeded and missing imports), each built first: the report for a module, `--only`,
     // `--explain`, `--gh-style`, the default targets, `--add-downstream` twice (Lake's error), an
@@ -2889,7 +2889,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         shk_wrong.is_empty(),
         shk_wrong.join("\n\n"),
     );
-    // 43. `lake query` natively (spec 031 FR50: in this process, inside Lean's `main`), against
+    // 43. `lake query` natively (spec 031 FR11: in this process, inside Lean's `main`), against
     // Lake's own in copies of Lake's own test workspace (tests/lake/tests/query: a custom target,
     // module, package and library facets, an executable, dependencies), each with its library
     // built first: text and `--json` results, the default targets, several targets, an unknown
@@ -2939,7 +2939,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         q_wrong.is_empty(),
         q_wrong.join("\n\n"),
     );
-    // 44. `lake self-check` natively (spec 031 FR51): the installations and the Lean commit check
+    // 44. `lake self-check` natively (spec 031 FR11): the installations and the Lean commit check
     // as Lake's own prints them, with arguments (Lake's error) and options.
     let mut sc_wrong = Vec::new();
     for args in [
@@ -2969,7 +2969,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         sc_wrong.join("\n\n"),
     );
     // 45. `lake lean`, `lake query-kind`, `lake comparator`, `lake check` and `lake samply`
-    // natively (spec 031 FR52: in this process, inside Lean's `main`), against Lake's own in
+    // natively (spec 031 FR11: in this process, inside Lean's `main`), against Lake's own in
     // copies of Lake's own test workspaces (tests/lake/tests/{lean,kinds,challenge-simple-match,
     // check-multi,samply}; the sandbox `fake-bwrap.sh`, as their tests use): the same output, exit
     // code and log (durations and temporary files' names cut).
@@ -3085,7 +3085,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         lb_wrong.is_empty(),
         lb_wrong.join("\n\n"),
     );
-    // 46. Reservoir requirements natively (spec 031 FR53), against Lake's own, with a mock
+    // 46. Reservoir requirements natively (spec 031 FR11), against Lake's own, with a mock
     // Reservoir on 127.0.0.1 (`RESERVOIR_API_URL`; each answer HTTP 200, as Lake reads only the
     // body), whose packages' Git sources are local repositories: a package, its versions, Reservoir's
     // 404, a server error, invalid JSON, JSON that is not a package, a versions lookup that fails,
@@ -3367,7 +3367,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         rsv_wrong.is_empty(),
         rsv_wrong.join("\n\n"),
     );
-    // 47. `LAKE_PKG_URL_MAP` and package overrides natively (spec 031 FR53), against Lake's own,
+    // 47. `LAKE_PKG_URL_MAP` and package overrides natively (spec 031 FR11), against Lake's own,
     // on step 46's package: `lake update` of a Git requirement whose URL the map replaces (with a
     // URL nothing serves), of a Reservoir requirement the map redirects, and with a map that is not
     // JSON (Lake's error); `lake resolve-deps` from a manifest locking the package at `v1` with the
@@ -3476,7 +3476,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         ovr_wrong.join("\n\n"),
     );
     // 48. A `lakefile.lean` workspace no build has described, run by commands other than `build`
-    // (spec 031 FR35: the loader describes any command line from its load options; FR54: scripts
+    // (spec 031 FR11: the loader describes any command line from its load options; FR54: scripts
     // through the loader): `lake env`, `lake exe`, `lake clean`, `lake script list`/`run`/`doc`
     // and `lake run`; each the same output and exit code as stock Lake's (durations cut).
     let anyc = scratch.join("describe-any");
@@ -3520,7 +3520,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         any_wrong.is_empty(),
         any_wrong.join("\n\n"),
     );
-    // 61. Script test and lint drivers and builtin linting (spec 031 FR54): a `lakefile.lean`
+    // 61. Script test and lint drivers and builtin linting (spec 031 FR11): a `lakefile.lean`
     // package whose test and lint drivers are scripts (the description lists its scripts), run
     // with their configured arguments and those after `--`, and `lake lint --builtin-lint`; each
     // natively (Lake's own `script run`/`lint` in this process), with Lake's own output and exit
@@ -3566,7 +3566,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         sd_wrong.is_empty(),
         sd_wrong.join("\n\n"),
     );
-    // 62. `LAKE_PKG_URL_MAP` in `lake env` (spec 031 FR48): valid maps printed as Lake prints them
+    // 62. `LAKE_PKG_URL_MAP` in `lake env` (spec 031 FR11): valid maps printed as Lake prints them
     // (`Name.toString` keys, in order, a later spelling of a name replacing an earlier one) and
     // invalid ones failing with Lake's error (Lean's JSON parser's, `NameMap`'s, `Name`'s,
     // `String expected`), in and out of a workspace; each natively, with stock Lake's output and
@@ -3634,7 +3634,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         um_wrong.is_empty(),
         um_wrong.join("\n\n"),
     );
-    // 63. A cache service's artifacts downloaded when a module is restored (spec 031 FR47,
+    // 63. A cache service's artifacts downloaded when a module is restored (spec 031 FR11,
     // `resolveArtifact`): a package's outputs saved in a seed cache (`LAKE_ARTIFACT_CACHE`), served
     // by a mock S3 service, and its mappings alone recorded with the service and scope (as `lake
     // cache get --mappings-only` records them); a build without the build directory downloads
@@ -3816,7 +3816,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         dl_wrong.is_empty(),
         dl_wrong.join("\n\n"),
     );
-    // 64. `--old` natively (spec 031 FR49, `checkHashUpToDate'`): a module whose source changed but
+    // 64. `--old` natively (spec 031 FR11, `checkHashUpToDate'`): a module whose source changed but
     // whose artifacts are newer than it is up to date (its saved log replayed, its importers up to
     // date by hash), with and without `--no-build` and `-v`; a source newer than its artifacts is
     // rebuilt; without `--old` the edit is rebuilt. Each natively, with stock Lake's output, exit
@@ -3920,7 +3920,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         od_wrong.join("\n\n"),
     );
     // 65. `LAKE_OVERRIDE_LEAN` and a bootstrap root (`computeLakeCache`: the system cache, no
-    // `LEAN_GITHASH`) in `lake env` (spec 031 FR26, `findInstall?`): Lean's installation
+    // `LEAN_GITHASH`) in `lake env` (spec 031 FR11, `findInstall?`): Lean's installation
     // is `findLeanInstall?`'s (`LEAN_SYSROOT`, else `LEAN`'s `lean --print-prefix`), Lake's stays
     // the running one's: `LEAN`, `LEAN_SYSROOT`, `LEAN_AR`, `LEAN_CC`, `LEAN_GITHASH` (`lean
     // --githash`), `PATH` (Lake's `bin`, then Lean's) and the shared library path from Lean's, the
@@ -4112,7 +4112,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         img_wrong.join("\n\n"),
     );
     // 49. The root's configuration in `lake update`, `resolve-deps` and `translate-config`
-    // natively (spec 031 FR34, FR38, FR39, FR45): both `lakefile.lean` and `lakefile.toml` (Lake's
+    // natively (spec 031 FR11, FR11, FR11, FR11): both `lakefile.lean` and `lakefile.toml` (Lake's
     // info, the Lean one used), `-f` with and without an extension, a missing one, an unsupported
     // extension, a missing `-d` directory, a decoding error, `-R` on a `lakefile.lean` root, and
     // `resolve-deps` with an argument: each the same output, exit code and manifest as Lake's own;
@@ -4339,7 +4339,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         sfa_wrong.is_empty(),
         sfa_wrong.join("\n\n"),
     );
-    // 71. An import several packages provide, natively (spec 031 FR56; Lean's tests/pkg/mod_clash,
+    // 71. An import several packages provide, natively (spec 031 FR11; Lean's tests/pkg/mod_clash,
     // whose two dependencies are both named `dep`): every provider is built, and the import goes
     // through when their disambiguation hashes agree (the same module; a module system one whose
     // exported part is the same); otherwise the importer's job (or `setup-file`'s, with the file
@@ -4455,7 +4455,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         mc_wrong.is_empty(),
         mc_wrong.join("\n\n"),
     );
-    // 72. Module archives natively (spec 031 FR57): `+M:ltar` and a bare module's `M:ltar` build
+    // 72. Module archives natively (spec 031 FR11): `+M:ltar` and a bare module's `M:ltar` build
     // the module and pack its `.ltar` (with its hash file; verbosely, the `leantar` command its job
     // logs), a rebuild reuses it (verbosely: run), an up-to-date module whose artifacts are gone is
     // restored from its archive (verbosely: its replay, then the `leantar` command), and under
@@ -4484,7 +4484,7 @@ pub fn run(args: &Args) -> Result<(), String> {
                         .collect()
                 })
                 .unwrap_or_default();
-            // The module files slean's native build keeps as one `.slean` (spec 038 FR2) and stock
+            // The module files slean's native build keeps as one `.slean` (spec 017 FR45) and stock
             // Lake as `.olean` and IR files are left out.
             names.retain(|n| {
                 !(n.contains(".olean")
@@ -4551,7 +4551,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         }
         let rn = run_in(&ln, &lake, args, &[native_env[0]])?;
         let ro = run_in(&lo, &lake, args, &[native_env[0], REFERENCE])?;
-        // (A module's `.slean`, spec 038 FR2, named as stock Lake names its `.olean`.)
+        // (A module's `.slean`, spec 017 FR45, named as stock Lake names its `.olean`.)
         let rn = Outcome {
             code: rn.code,
             out: rn.out.replace(".slean", ".olean"),
@@ -4694,7 +4694,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         rf_wrong.is_empty(),
         rf_wrong.join("\n\n"),
     );
-    // 74. Workspace loading as Lake's (spec 031 FR59, from a survey of Lean's Lake test suite):
+    // 74. Workspace loading as Lake's (spec 031 FR11, from a survey of Lean's Lake test suite):
     // manifests of versions 0.4 (refused: `resolve-deps` and `update foo` fail, a bare `update`
     // warns and rebuilds it), 0.5 (its packages directory renamed) and 0.6 (read as `ofV6`
     // converts them); a root whose name needs escaping (`«hello-world»` in the manifest); an
@@ -4826,7 +4826,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         wl_wrong.is_empty(),
         wl_wrong.join("\n\n"),
     );
-    // 75. A module whose source is missing, natively (spec 031 FR80; Lean's
+    // 75. A module whose source is missing, natively (spec 031 FR11; Lean's
     // tests/lake/tests/badImport): its job fails with Lake's error reading it, each importer whose
     // import's transitive imports cannot be computed fails with `bad import`, an executable whose
     // root does with `bad imports (see the 'X' job for details)`, `setup-file` of an importer with
@@ -4922,7 +4922,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         bi_wrong.is_empty(),
         bi_wrong.join("\n\n"),
     );
-    // 76. Built-in facet targets natively (spec 031 FR81): a module's object file with exports
+    // 76. Built-in facet targets natively (spec 031 FR11): a module's object file with exports
     // (`+M:o`, verbosely, `+M:c.o.export`) and without (`+M:o.noexport`, verbosely,
     // `+M:c.o.noexport`), a library's `static` facet, an executable's `exe`, a module given by its
     // source's path (with a facet too), and an object file under `--no-build`. Each with stock Lake's output and exit code, and the same object files and
@@ -4980,7 +4980,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     for args in &ft_cases {
         let rn = run_in(&fnat, &lake, args, &[native_env[0]])?;
         let ro = run_in(&fref, &lake, args, &[native_env[0], REFERENCE])?;
-        // (A module's `.slean`, spec 038 FR2, named as stock Lake names its `.olean`.)
+        // (A module's `.slean`, spec 017 FR45, named as stock Lake names its `.olean`.)
         let rn = Outcome {
             code: rn.code,
             out: rn.out.replace(".slean", ".olean"),
@@ -5001,7 +5001,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         ft_wrong.is_empty(),
         ft_wrong.join("\n\n"),
     );
-    // 77. `setup-file` verbosely, natively (spec 031 FR82): every job, and the setup job with its
+    // 77. `setup-file` verbosely, natively (spec 031 FR11): every job, and the setup job with its
     // `file identified as module` for a workspace module (none for a file outside it), building and
     // then replaying the imports, the option before or after the command. Each with stock Lake's output and exit code.
     let sv = scratch.join("setup-verbose");
@@ -5026,7 +5026,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     ] {
         let rn = run_in(&svn, &lake, &args, &[native_env[0]])?;
         let ro = run_in(&svo, &lake, &args, &[native_env[0], REFERENCE])?;
-        // (A module's `.slean`, spec 038 FR2, named as stock Lake names its `.olean`.)
+        // (A module's `.slean`, spec 017 FR45, named as stock Lake names its `.olean`.)
         let rn = Outcome {
             code: rn.code,
             out: rn.out.replace(".slean", ".olean"),
@@ -5046,7 +5046,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         sv_wrong.is_empty(),
         sv_wrong.join("\n\n"),
     );
-    // 78. Postponed code generation natively (spec 031 FR83; Lean's tests/lake/tests/moduleCodegen):
+    // 78. Postponed code generation natively (spec 031 FR11; Lean's tests/lake/tests/moduleCodegen):
     // under `compiler.postponeCompile`, `lean` runs without `-c` and each module's `irArts` job runs
     // `leanir` on its `.irsetup.json`, replayed from its `.ir.trace` while up to date and rebuilt
     // when its `.ir` is gone; a module's `c` facet; an executable linking the IR's C; setup-file;
@@ -5146,7 +5146,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             ));
         }
         // Native mode: the same output with `.slean` files (the setup's import paths name the
-        // `.slean` in place of its `.olean` parts, spec 038 FR2, and `leanir`'s IR files).
+        // `.slean` in place of its `.olean` parts, spec 017 FR45, and `leanir`'s IR files).
         if args[0] != "setup-file" {
             let rd = run_in(&ppd, &lake, args, &[native_env[0]])?;
             let rd = Outcome {
@@ -5315,7 +5315,7 @@ fn copy_tree(src: &Path, dst: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// A mock Reservoir API on 127.0.0.1 (spec 031 FR53's check): each request's path answered with
+/// A mock Reservoir API on 127.0.0.1 (spec 031 FR11's check): each request's path answered with
 /// its body (HTTP 200), any other with a 404 "Not Found" page, until the check ends; its URL.
 fn mock_reservoir(routes: Vec<(String, String)>) -> Result<String, String> {
     use std::io::{Read, Write};
@@ -5348,7 +5348,7 @@ fn mock_reservoir(routes: Vec<(String, String)>) -> Result<String, String> {
     Ok(format!("http://127.0.0.1:{port}/v1"))
 }
 
-/// A mock file server on 127.0.0.1 (spec 031 FR47's check): each request's path answered with its
+/// A mock file server on 127.0.0.1 (spec 031 FR11's check): each request's path answered with its
 /// bytes (HTTP 200), any other with a 404, until the check ends; its URL.
 fn mock_files(routes: Vec<(String, Vec<u8>)>) -> Result<String, String> {
     use std::io::{Read, Write};

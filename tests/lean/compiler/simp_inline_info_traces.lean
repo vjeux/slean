@@ -1,6 +1,6 @@
 import Lean
 /-!
-The simplifier's local-function occurrence information (spec 019 FR3): with the trace option
+The simplifier's local-function occurrence information (spec 023 FR71): with the trace option
 `trace.Compiler.simp.inline.info` on (an unregistered class, so set in the scope's options rather
 than with `set_option`), the simplifier prints `FunDeclInfoMap.format`, one `binder ↦ repr info`
 line per local function, in `Std.HashMap.toList`'s order.

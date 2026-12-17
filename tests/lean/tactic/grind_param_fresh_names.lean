@@ -2,7 +2,7 @@ import Lean
 open Lean Meta
 
 /-!
-spec 025 FR2, FR5: a `grind` parameter without a modifier tries every modifier
+spec 023 FR55, FR57: a `grind` parameter without a modifier tries every modifier
 (`mkEMatchTheoremAndSuggest`); the `=_` attempt on an iff whose right-hand side is a `∀` fails
 after `detectOffsets`, a `Core.transform` that makes no free variables. The ported
 `detectOffsets` once ran as `Meta.transform`, which instantiates binders with fresh free

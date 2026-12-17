@@ -2,7 +2,7 @@ import Lean
 open Lean Meta Grind Arith
 
 /-!
-spec 027 FR5: ported code that Lean writes with `match_expr`/`let_expr` matches as Lean's compiled
+spec 027: ported code that Lean writes with `match_expr`/`let_expr` matches as Lean's compiled
 form does: `Expr.cleanupAnnotations` on the discriminant and on every function prefix of its
 application spine, the arguments as they are. Annotated discriminants (`mdata`, `optParam`,
 `outParam`) and an annotated function prefix match; an annotation on an argument is kept. The

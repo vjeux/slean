@@ -9,12 +9,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// The porting crates.
-const PORTING_CRATES: &[&str] = &[
-    "slean-lean",
-    "slean-lake",
-    "slean-oracle",
-    "lean-containers",
-];
+const PORTING_CRATES: &[&str] = &["slean-lean", "slean-lake", "slean-oracle"];
 
 /// The kinds of operation, in classification priority (a block's kind is its first match).
 const KINDS: &[(&str, &[&str])] = &[
@@ -403,7 +398,7 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // validated in an earlier process, walked on demand). +2 (Dec 12, coordinator's OK, olean/db's):
     // the compactor writes an external object as its value's replacement (an external child's tag
     // read, `compact_as_raw`; spec 003 FR15). +2 (Dec 13, coordinator's OK, olean/db's): a region read
-    // from bytes in memory (spec 038 FR1: `reader::read_bytes_with` and its extern
+    // from bytes in memory (spec 017 FR44: `reader::read_bytes_with` and its extern
     // `slean_compacted_region_read_bytes`). +1 (Dec 13, runtime, spec 036 FR3): `save_part` over
     // `save_part_as`, which lays out format 4 or 3.
     // +1 (windows-port, spec 035 FR11): #[cfg(windows)] EnumProcessModules/GetModuleFileNameW.
@@ -421,33 +416,29 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[];
 /// Tier-3 crates: their lib.rs (a bin-only crate's main.rs) MUST say `#![forbid(unsafe_code)]`
 /// (spec 003 FR1).
 pub(crate) const FORBID: &[&str] = &[
-    // spec 016 FR67: what #[lean_export]'s macro and xtask share (parsing, mangling, the port
+    // spec 016: what #[lean_export]'s macro and xtask share (parsing, mangling, the port
     // block an attribute stands for): no unsafe code.
-    "lean-export-abi",
+    "lean-abi",
     // The `slean` binary (Dec 15, vjeux's unsafe cleanup): its global allocator is slean-rt's, its
     // library setup entry a lean-obj-macros `#[c_entry]`.
     "slean-cli",
     // perf-jit: environment variables, cache directories and the per-user secret (spec 007).
-    "slean-config",
+    "slean-base",
     // The shared hash functions (Lean's mixHash and String.hash, FNV-1a): a leaf crate.
-    "slean-hash",
     // olean/db: omega's elimination over flat integers (spec 001 FR2).
     "slean-omega",
     // olean/db: the knowledge database (Dec 15: its mapping and in-place records went to slean-olean).
     "slean-db",
     // olean/db: the lean4export NDJSON codec and reader (Dec 15: its bulk expression writes go
     // through slean-term's `BulkWriter` and `Held`).
-    "slean-ndjson",
     // Init and Std in Rust (spec 002 FR29): ported code, on lean-types.
     "slean-init",
-    // perf-db: the CDN fetcher and the bootstrapper (spec 037).
-    "slean-cdn",
+    // perf-db: the CDN fetcher and the bootstrapper (spec 035).
     "slean-install",
     "slean-lean",
     "lean-types",
-    "slean-rt-std",
+    "slean-rt",
     "slean-oracle",
-    "lean-containers",
     "slean-sat",
     "slean-sat-lean",
     "slean-driver",
@@ -461,27 +452,16 @@ pub(crate) const FORBID: &[&str] = &[
     // forbid(unsafe_code) (now checked), and slean-panic, slean-rt-macros and lean-obj-macros do now
     // (the proc-macro crates' own code is safe; the `unsafe` in their expansions belongs to the crate
     // they expand in).
-    "lean-derive",
-    // Lean's constructor layout for #[lean_struct]/#[lean_enum] (spec 016 FR68): arithmetic only.
-    "lean-layout",
+    // Lean's constructor layout for #[lean_struct]/#[lean_enum] (spec 016): arithmetic only.
     "lean-obj-macros",
-    "slean-kcheck",
-    "slean-leanc",
-    "slean-leanchecker",
     "slean-leanexport",
-    "slean-leanir",
     // Lake's module archive tool (leangz 0.1.20's port): files read whole, not memory-mapped.
-    "slean-leantar",
-    "slean-panic",
-    "slean-rt",
-    "slean-rt-macros",
     "slean-rt-static",
-    "slean-snapshot-client",
     // perf-sat: the adversarial suites of the untrusted-input readers (spec 003 FR18).
     "slean-fuzz",
 ];
 
-/// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003 FR3).
+/// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003).
 pub(crate) const GLUE: &[&str] = &["lean-glue"];
 
 /// The crate roots of `crate_dir` that must say `#![forbid(unsafe_code)]`: `src/lib.rs`, and the
@@ -636,7 +616,10 @@ fn check_tier1() -> Result<(), String> {
     errors.extend(tier1_doc_errors(&doc, TIER1_BUDGETS));
     for &(c, budget) in TIER1_BUDGETS {
         let mut files = Vec::new();
-        rust_files(&Path::new("crates").join(c).join("src"), &mut files);
+        rust_files(
+            &crate::util::crate_dir(std::path::Path::new("."), c).join("src"),
+            &mut files,
+        );
         files.sort();
         let mut blocks = 0;
         for f in files {
@@ -658,7 +641,10 @@ fn check_tier1() -> Result<(), String> {
     }
     for &(c, budget) in PENDING_BUDGETS {
         let mut files = Vec::new();
-        rust_files(&Path::new("crates").join(c).join("src"), &mut files);
+        rust_files(
+            &crate::util::crate_dir(std::path::Path::new("."), c).join("src"),
+            &mut files,
+        );
         let mut blocks = 0;
         for f in files {
             let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
@@ -671,7 +657,7 @@ fn check_tier1() -> Result<(), String> {
         }
     }
     for c in FORBID {
-        let roots = crate_roots(&Path::new("crates").join(c));
+        let roots = crate_roots(&crate::util::crate_dir(std::path::Path::new("."), c));
         if roots.is_empty() {
             errors.push(format!("crates/{c}: a tier-3 crate with no crate root"));
         }
@@ -686,7 +672,7 @@ fn check_tier1() -> Result<(), String> {
             }
         }
     }
-    let mut dirs: Vec<String> = std::fs::read_dir("crates")
+    let mut dirs: Vec<String> = crate::util::read_crate_dirs(std::path::Path::new("."))
         .map_err(|e| format!("crates: {e}"))?
         .flatten()
         .filter(|e| e.path().join("Cargo.toml").exists())
@@ -705,7 +691,10 @@ fn check_tier1() -> Result<(), String> {
     }
     for c in GLUE {
         let mut files = Vec::new();
-        rust_files(&Path::new("crates").join(c).join("src"), &mut files);
+        rust_files(
+            &crate::util::crate_dir(std::path::Path::new("."), c).join("src"),
+            &mut files,
+        );
         for f in files {
             let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
             for (l, why) in glue_violations(&text) {
@@ -746,7 +735,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut per_file: Vec<(String, Counts)> = Vec::new();
     for c in &crates {
         let mut files = Vec::new();
-        rust_files(&Path::new("crates").join(c).join("src"), &mut files);
+        rust_files(
+            &crate::util::crate_dir(std::path::Path::new("."), c).join("src"),
+            &mut files,
+        );
         files.sort();
         for f in files {
             let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
@@ -910,7 +902,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// spec 003 FR3: glue files hold lean-obj macro invocations only.
+    /// spec 003: glue files hold lean-obj macro invocations only.
     #[test]
     fn glue_files_hold_macro_invocations_only() {
         let ok = "// generated\n//! doc\n\nlean_obj::import! {\n    /// d\n    pub fn f(a: lean_obj::Obj) -> lean_obj::Obj = \"l_f\";\n}\n";

@@ -210,30 +210,30 @@ fn write(to: &Path, text: &str) -> Result<(), String> {
 }
 
 /// spec 035 FR4, DEC-9: slean's own headers, which a release of the default Lean version carries as its
-/// `include/lean` (`crates/slean-rt/include/lean`, what slean's own C is compiled against): `lean.h`,
+/// `include/lean` (`engines/slean-rt/include/lean`, what slean's own C is compiled against): `lean.h`,
 /// Lean v4.36.0's object layout, tags and inline functions allocating through slean-rt, with no
 /// mimalloc, its `config.h` and `version.h`, and Lean's `lean_gmp.h` and `lean_libuv.h` as they are.
 /// The other Lean versions' releases take Lean's, filled in from its sources.
 pub const SLEAN_HEADERS: [(&str, &[u8]); 5] = [
     (
         "lean.h",
-        include_bytes!("../../crates/slean-rt/include/lean/lean.h"),
+        include_bytes!("../../engines/slean-rt/include/lean/lean.h"),
     ),
     (
         "config.h",
-        include_bytes!("../../crates/slean-rt/include/lean/config.h"),
+        include_bytes!("../../engines/slean-rt/include/lean/config.h"),
     ),
     (
         "version.h",
-        include_bytes!("../../crates/slean-rt/include/lean/version.h"),
+        include_bytes!("../../engines/slean-rt/include/lean/version.h"),
     ),
     (
         "lean_gmp.h",
-        include_bytes!("../../crates/slean-rt/include/lean/lean_gmp.h"),
+        include_bytes!("../../engines/slean-rt/include/lean/lean_gmp.h"),
     ),
     (
         "lean_libuv.h",
-        include_bytes!("../../crates/slean-rt/include/lean/lean_libuv.h"),
+        include_bytes!("../../engines/slean-rt/include/lean/lean_libuv.h"),
     ),
 ];
 
@@ -340,7 +340,7 @@ fn fetch_archive(asset: &Asset, cache: &Path) -> Result<PathBuf, String> {
     if !verified(&archive) {
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let part = dir.join(format!("{name}.part.{}", std::process::id()));
-        slean_cdn::curl(Path::new("curl"), asset.url, &part, false)?;
+        slean_db::cdn::curl(Path::new("curl"), asset.url, &part, false)?;
         if !verified(&part) {
             let _ = std::fs::remove_file(&part);
             return Err(format!(

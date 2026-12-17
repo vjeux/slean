@@ -1,4 +1,4 @@
-//! `corpus golden` (spec 041 FR11): a package's own stdin/stdout golden tests (the REPL's
+//! `corpus golden` (spec 040 FR73): a package's own stdin/stdout golden tests (the REPL's
 //! `test/*.in` against `*.expected.out`), run with each side's build of the package, each output
 //! compared with the expected one and with the other sides' byte for byte. The way the package's
 //! own test script runs them: one test per `*.in` in bytewise name order, the input on stdin,
@@ -201,7 +201,7 @@ pub fn report(rows: &[Row], nsides: usize) -> Vec<String> {
 mod tests {
     use super::*;
 
-    /// spec 041 FR11: the tests are the `*.in` files with an expected output, in bytewise order,
+    /// spec 040 FR73: the tests are the `*.in` files with an expected output, in bytewise order,
     /// and a side's output is compared with the expected one and with the other side's.
     #[test]
     fn golden_tests_compare_each_side_with_expected_and_each_other() {

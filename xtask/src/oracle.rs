@@ -35,7 +35,7 @@ struct OracleArgs {
     /// Only items whose id contains one of these substrings.
     #[arg(long)]
     filter: Vec<String>,
-    /// Only the Mathlib canary (`crates/slean-oracle/data/mathlib-canary.txt`): modules that caught
+    /// Only the Mathlib canary (`engines/slean-oracle/data/mathlib-canary.txt`): modules that caught
     /// regressions (spec 040 FR23), with `mathlib-modules`.
     #[arg(long)]
     canary: bool,
@@ -466,7 +466,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     // spec 040 FR56: the image directory stays bounded: two hours, 8 GB.
     let (pruned, freed) = prune_images(
-        &slean_config::cache_dir_in(&oracle_cache_home(&work), "images"),
+        &slean_base::cache_dir_in(&oracle_cache_home(&work), "images"),
         std::time::Duration::from_secs(2 * 3600),
         8 << 30,
     );
@@ -704,7 +704,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     .iter()
                     .filter(|x| x.status == Status::Declined)
                     // spec 040 FR45: the kernel's deterministic timeouts are deferred by rule,
-                    // as listed heartbeat differences are (spec 004 FR11).
+                    // as listed heartbeat differences are (spec 040 FR8).
                     .filter(|x| {
                         !x.decline_reason
                             .as_deref()
@@ -839,7 +839,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .to_string();
         let home =
             crate::util::cache_home_owning(&work.join("image-passes").join(&nonce), &["images"])?;
-        let dir = slean_config::cache_dir_in(&home, "images");
+        let dir = slean_base::cache_dir_in(&home, "images");
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let dir_s = home.to_string_lossy().to_string();
         // Each item's slean processes log to a file of their own, so that every item whose
@@ -1067,7 +1067,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 /// The Mathlib canary's file (spec 040 FR23).
-pub const CANARY_FILE: &str = "crates/slean-oracle/data/mathlib-canary.txt";
+pub const CANARY_FILE: &str = "engines/slean-oracle/data/mathlib-canary.txt";
 
 /// The modules of the canary file: one per line, `#` comments and blank lines skipped.
 pub fn canary_modules(text: &str) -> Vec<String> {

@@ -1,31 +1,31 @@
-//! `cargo xtask cdn` (spec 037): publishes prebuilt `.slean` databases on the CDN repository's
+//! `cargo xtask cdn` (spec 035): publishes prebuilt `.slean` databases on the CDN repository's
 //! GitHub Releases, one release per channel, with the channel's `index.json` (FR2, FR3, FR6).
 //! Driven from our own machines through `gh`, as `xtask release` is (spec 035 DEC-1).
 
 use crate::util::Args;
-use slean_cdn::{Channel, Entry, Index, SCHEMA};
+use slean_db::cdn::{Channel, Entry, Index, SCHEMA};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str =
     "  cdn publish --repo OWNER/REPO --object PROJECT=FILE [--object ...] [--dry-run]
       Publishes each .slean database FILE (`slean-db build --values`, then `pack`) as PROJECT
-      (`lean`, `mathlib@v4.36.0`) on its channel's release of the CDN repository (spec 037):
+      (`lean`, `mathlib@v4.36.0`) on its channel's release of the CDN repository (spec 035):
       creates the release if it is missing (never the latest release), uploads the objects,
       named by their BLAKE3-256 digest, that it lacks, then the channel's index.json. Refuses to
       change the object a published project names. --lake-files attaches the project's Lake files
-      (`cdn lake-files`) as `<digest>.lake.tar.zst` (spec 037 DEC-4). --dry-run prints the gh
+      (`cdn lake-files`) as `<digest>.lake.tar.zst` (spec 035 DEC-13). --dry-run prints the gh
       calls instead.
       --mirror DIR publishes to a local mirror, DIR/<channel tag>/, which a fetcher reads at
       file://DIR/<channel tag> (tests, and lake's use of the CDN, offline).
   cdn lake-files --workspace DIR --object FILE --out OUT
       Writes OUT, a tar.zst of the Lake files of FILE's modules in the built Lake workspace DIR:
       for each module, every file Lake wrote for it in its package's `.lake/build/lib/lean` and
-      `.lake/build/ir` but the compacted regions the value store holds (spec 037 DEC-4), at
+      `.lake/build/ir` but the compacted regions the value store holds (spec 035 DEC-13), at
       `<package>/lib/lean/...` and `<package>/ir/...` (the workspace is its directory name).
   cdn build --workspace DIR --toolchain DIR --project PROJECT --out DIR [--over STORE]
       Builds PROJECT's object and Lake files from the Lake workspace DIR with the release
-      toolchain DIR (spec 037 FR6): `lake build` there first, then the value store of every
+      toolchain DIR (spec 035 FR18): `lake build` there first, then the value store of every
       module the workspace's packages built (each a root) on its own, OUT/PROJECT.slean, or with
       --over, a delta over STORE (FR8: the toolchain's lib/lean/slean-core.slean), and their Lake files as OUT/PROJECT.lake.tar.zst; prints the `cdn
       publish` call that publishes both. Mathlib's needs ~40 GB of memory.
@@ -40,7 +40,7 @@ pub const USAGE: &str =
       Prints FILE's index entry and channel as JSON.
 ";
 
-/// The value store layout a channel names (spec 037 FR2): slean-db's own, so that a new layout is a
+/// The value store layout a channel names (spec 035 FR14): slean-db's own, so that a new layout is a
 /// new channel.
 const LAYOUT: u32 = slean_db::values::LAYOUT;
 
@@ -104,7 +104,7 @@ fn entry_of(path: &Path, project: &str) -> Result<(Channel, Entry), String> {
     let header = slean_db::format::parse_header(&bytes).map_err(|e| at(&e))?;
     let enc = slean_db::values::of_file(&bytes)
         .map_err(|e| at(&e))?
-        .ok_or_else(|| at(&"no value store (`cdn build` writes one; spec 037 FR1)"))?;
+        .ok_or_else(|| at(&"no value store (`cdn build` writes one; spec 035 FR13)"))?;
     drop(bytes);
     let mut modules: Vec<String> = slean_db::values::modules(&enc)
         .map_err(|e| at(&e))?
@@ -118,9 +118,9 @@ fn entry_of(path: &Path, project: &str) -> Result<(Channel, Entry), String> {
         lean_githash: header.githash,
         format: slean_db::format::VERSION,
         layout: LAYOUT,
-        revision: slean_cdn::REVISION,
+        revision: slean_db::cdn::REVISION,
     };
-    let (size, digest) = slean_cdn::digest_file(path)?;
+    let (size, digest) = slean_db::cdn::digest_file(path)?;
     let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
     let entry = Entry {
         project: project.to_string(),
@@ -138,15 +138,15 @@ fn entry_of(path: &Path, project: &str) -> Result<(Channel, Entry), String> {
 }
 
 /// The packages a published workspace pins (DEC-5): its own package at its checkout's commit,
-/// then its manifest's (`slean_cdn::install::pins`).
-fn publisher_pins(ws: &Path) -> Result<Vec<slean_cdn::PackageRev>, String> {
-    let root = slean_cdn::install::packages(ws)?.remove(0).0;
+/// then its manifest's (`slean_db::cdn::install::pins`).
+fn publisher_pins(ws: &Path) -> Result<Vec<slean_db::cdn::PackageRev>, String> {
+    let root = slean_db::cdn::install::packages(ws)?.remove(0).0;
     let rev = crate::release::git(ws, &["rev-parse", "HEAD"])?;
-    let mut pins = vec![slean_cdn::PackageRev {
+    let mut pins = vec![slean_db::cdn::PackageRev {
         name: root,
         rev: rev.trim().to_string(),
     }];
-    pins.extend(slean_cdn::install::pins(ws)?);
+    pins.extend(slean_db::cdn::install::pins(ws)?);
     Ok(pins)
 }
 
@@ -171,7 +171,7 @@ fn build(args: &Args) -> Result<(), String> {
     let out = PathBuf::from(args.value("out").ok_or("--out DIR")?);
     if !toolchain.join(crate::release::MANIFEST).is_file() {
         return Err(format!(
-            "{}: not a release toolchain (no {}): objects are built with one (spec 037 FR6)",
+            "{}: not a release toolchain (no {}): objects are built with one (spec 035 FR18)",
             toolchain.display(),
             crate::release::MANIFEST
         ));
@@ -226,7 +226,7 @@ pub(crate) fn build_project(
     }
     roots.sort();
     roots.dedup();
-    // spec 038 FR2: a toolchain whose Lean core is `lib/lean/.store.slean` has no `.olean` files
+    // spec 017 FR45: a toolchain whose Lean core is `lib/lean/.store.slean` has no `.olean` files
     // for it; the encoder reads module files, so the core is rebuilt from the store into a scratch
     // directory under `out` first (byte for byte the files the release replaced), which stands
     // for the toolchain's library in the search path (its first entry, as before).
@@ -277,7 +277,7 @@ pub(crate) fn build_project(
                 .map_err(|e| format!("{b}: {e}"))?;
             if closure.iter().map(|m| &m.name).ne(names.iter()) {
                 return Err(format!(
-                    "{b}: its modules do not open in its order from this toolchain (spec 037 FR8)"
+                    "{b}: its modules do not open in its order from this toolchain (spec 035 FR20)"
                 ));
             }
             let base_len = closure.len();
@@ -334,9 +334,9 @@ fn get(args: &Args) -> Result<(), String> {
     let ws = ws
         .canonicalize()
         .map_err(|e| format!("{}: {e}", ws.display()))?;
-    let packages = slean_cdn::install::packages(&ws)?;
-    let fetcher = slean_cdn::Fetcher::new(base);
-    let known = slean_cdn::Known {
+    let packages = slean_db::cdn::install::packages(&ws)?;
+    let fetcher = slean_db::cdn::Fetcher::new(base);
+    let known = slean_db::cdn::Known {
         formats: &[slean_db::format::VERSION],
         layouts: &[LAYOUT],
     };
@@ -347,7 +347,7 @@ fn get(args: &Args) -> Result<(), String> {
             .find(p)
             .ok_or_else(|| format!("{base}: no {p} in its index"))?,
         None => {
-            let pins = slean_cdn::install::pins(&ws)?;
+            let pins = slean_db::cdn::install::pins(&ws)?;
             index.for_pins(&pins).ok_or_else(|| {
                 format!("{base}: no object for the revisions {} pins", ws.display())
             })?
@@ -360,14 +360,14 @@ fn get(args: &Args) -> Result<(), String> {
         .fetch_lake_files(&entry)?
         .ok_or_else(|| format!("{project}: no Lake files in the index"))?;
     let over = args.value("over").map(Path::new);
-    // spec 038 FR2: as a package's `.store.slean` when Lake builds natively, else hydrated.
-    let mode = slean_cdn::install::mode_from_env();
-    let done = slean_cdn::install::install(&object, &entry, &lake, over, &packages, mode)?;
+    // spec 017 FR45: as a package's `.store.slean` when Lake builds natively, else hydrated.
+    let mode = slean_db::cdn::install::mode_from_env();
+    let done = slean_db::cdn::install::install(&object, &entry, &lake, over, &packages, mode)?;
     if let Some(s) = &done.store {
         eprintln!("cdn get: {project}: the object is {}", s.display());
     }
     let t = std::time::Instant::now();
-    match slean_cdn::install::fill_store(&done, over, &packages)? {
+    match slean_db::cdn::install::fill_store(&done, over, &packages)? {
         Some(0) => {}
         Some(n) => eprintln!(
             "cdn get: {project}: {n} modules into the region cache in {:.1} s",
@@ -387,18 +387,18 @@ fn get(args: &Args) -> Result<(), String> {
     Ok(())
 }
 
-/// The compacted regions of a module the value store holds (spec 018): a module's Lake files are
-/// every other file Lake wrote for it (spec 037 DEC-4).
+/// The compacted regions of a module the value store holds (spec 017): a module's Lake files are
+/// every other file Lake wrote for it (spec 035 DEC-13).
 const STORE_EXTS: [&str; 5] = ["olean", "olean.server", "olean.private", "ir", "ir.sig"];
 
-/// Native code Lake builds: never part of the Lake files (spec 037 DEC-4, spec 003 FR14).
+/// Native code Lake builds: never part of the Lake files (spec 035 DEC-13, spec 003 FR14).
 const NATIVE: [&str; 6] = ["c.o", "c.o.export", "c.o.noexport", "o", "so", "dylib"];
 
-/// The Lake files of `modules` in the built workspace `ws` (spec 037 DEC-4): (path in the archive,
+/// The Lake files of `modules` in the built workspace `ws` (spec 035 DEC-13): (path in the archive,
 /// file), sorted. A module is found in the package whose `lib/lean` holds its `.olean`; one that
 /// no package holds (the toolchain's `Init`, `Lean`, ...) has none.
 fn lake_files(ws: &Path, modules: &[String]) -> Result<Vec<(String, PathBuf)>, String> {
-    let packages = slean_cdn::install::packages(ws)?;
+    let packages = slean_db::cdn::install::packages(ws)?;
     let mut listings: std::collections::HashMap<PathBuf, Vec<String>> = Default::default();
     let mut out = Vec::new();
     for m in modules {
@@ -513,7 +513,7 @@ fn plan(
     let mut index = match &remote.index {
         Some(i) if i.channel != *channel => {
             return Err(format!(
-                "{}: the release's index is for {:?}, not {:?} (spec 037 FR2)",
+                "{}: the release's index is for {:?}, not {:?} (spec 035 FR14)",
                 channel.tag(),
                 i.channel,
                 channel
@@ -531,14 +531,14 @@ fn plan(
         actions.push(Action::CreateRelease {
             title: format!("slean-cdn {}", channel.tag()),
             notes: format!(
-                "Prebuilt slean databases for Lean {} ({}), database format {}, value store layout {}, channel revision {} (spec 037). Fetched by slean; see index.json.",
+                "Prebuilt slean databases for Lean {} ({}), database format {}, value store layout {}, channel revision {} (spec 035). Fetched by slean; see index.json.",
                 channel.lean_version, channel.lean_githash, channel.format, channel.layout, channel.revision
             ),
         });
     }
     let mut grew = remote.index.is_none();
     for (e, from) in objects {
-        // spec 037 DEC-7: a channel's objects are deltas over one Lean core; another core takes
+        // spec 035 DEC-16: a channel's objects are deltas over one Lean core; another core takes
         // another revision of the channel, so that the toolchains of each find their own objects.
         if let Some(b) = &e.base
             && let Some(other) = index
@@ -548,7 +548,7 @@ fn plan(
                 .find(|o| *o != b)
         {
             return Err(format!(
-                "{}: {} holds deltas over the Lean core {other}; this object is a delta over {b}: a new Lean core takes a new channel revision (slean_cdn::REVISION, spec 037 DEC-7)",
+                "{}: {} holds deltas over the Lean core {other}; this object is a delta over {b}: a new Lean core takes a new channel revision (slean_db::cdn::REVISION, spec 035 DEC-16)",
                 e.project,
                 channel.tag()
             ));
@@ -556,7 +556,7 @@ fn plan(
         match index.find(&e.project) {
             Some(old) if old.digest != e.digest || old.lake_files != e.lake_files => {
                 return Err(format!(
-                    "{} is published as {}; this object is {}: a published project never changes (spec 037 FR3), publish a new revision",
+                    "{} is published as {}; this object is {}: a published project never changes (spec 035 FR15), publish a new revision",
                     e.project, old.digest, e.digest
                 ));
             }
@@ -633,8 +633,8 @@ fn publish(args: &Args) -> Result<(), String> {
         let Some((e, _)) = objects.iter_mut().find(|(e, _)| e.project == project) else {
             return Err(format!("--lake-files {project}: no --object {project}=..."));
         };
-        let (size, digest) = slean_cdn::digest_file(Path::new(file))?;
-        let asset = slean_cdn::Asset {
+        let (size, digest) = slean_db::cdn::digest_file(Path::new(file))?;
+        let asset = slean_db::cdn::Asset {
             name: e.lake_files_name(),
             size,
             digest,
@@ -691,7 +691,7 @@ fn read_mirror(dir: &Path) -> Result<Remote, String> {
         .collect();
     let index = if assets.contains("index.json") {
         let text = std::fs::read_to_string(dir.join("index.json")).map_err(|e| e.to_string())?;
-        let known = slean_cdn::Known {
+        let known = slean_db::cdn::Known {
             formats: &[slean_db::format::VERSION],
             layouts: &[LAYOUT],
         };
@@ -807,7 +807,7 @@ fn read_remote(repo: &str, tag: &str) -> Result<Remote, String> {
             "--output",
             "-",
         ])?;
-        let known = slean_cdn::Known {
+        let known = slean_db::cdn::Known {
             formats: &[slean_db::format::VERSION],
             layouts: &[LAYOUT],
         };
@@ -851,7 +851,7 @@ mod tests {
         }
     }
 
-    /// spec 037 DEC-4: a module's Lake files are every file Lake wrote for it in its package's
+    /// spec 035 DEC-13: a module's Lake files are every file Lake wrote for it in its package's
     /// `lib/lean` and `ir` but the regions the value store holds, under `<package>/...` (the workspace
     /// is its directory name); a module no package holds has none.
     #[test]
@@ -909,11 +909,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
-    /// spec 037 FR3, FR6: a first publish creates the channel's release (never the latest), uploads
+    /// spec 035 FR15, FR18: a first publish creates the channel's release (never the latest), uploads
     /// the object and the index; publishing it again does nothing; a new project adds its object
     /// and an index entry; another object for a published project is refused, and so is an index
     /// of another channel.
-    /// spec 037 DEC-7: a channel holds deltas over one Lean core; an object over another core is
+    /// spec 035 DEC-16: a channel holds deltas over one Lean core; an object over another core is
     /// refused, to be published in a new revision of the channel.
     #[test]
     fn a_new_lean_core_takes_a_new_channel_revision() {

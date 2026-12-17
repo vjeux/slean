@@ -4,7 +4,7 @@
 //!   and its diagnostics, three proof edits (`didChange`) and theirs, `hover`, `definition`,
 //!   `completion`, a cancelled request, `didClose`, `shutdown` and `exit`, every answer checked,
 //!   and the file worker's peak resident memory bounded;
-//! - the proof-term cache in the language server and the REPL (spec 038 FR6): a file whose proofs
+//! - the proof-term cache in the language server and the REPL (spec 017 FR48): a file whose proofs
 //!   a batch build stored opens with them served from the cache, and its diagnostics, a goal and a
 //!   hover inside those proofs are the uncached session's; the REPL serves the same theorems, and
 //!   elaborates them for `allTactics` and `infotree`, its answers the uncached REPL's;
@@ -36,7 +36,7 @@ pub const USAGE: &str =
       Lake's day-1 commands in a new package with the toolchain's `lake` (new, build, exe, test,
       clean, env lean --version), and the proof-term cache: a file whose proofs a batch build
       stored, opened in the server and checked in the REPL with them served, every answer the
-      uncached one (spec 038 FR6), a program importing three closures in one process, the
+      uncached one (spec 017 FR48), a program importing three closures in one process, the
       first environment made before the second's extension was registered (spec 011 FR30), and
       an import extended from its base image, as a cold import makes it (spec 011 FR31).
       Each step must finish within SECS (default 60). Fails on any
@@ -431,7 +431,7 @@ fn cached_answers(
 }
 
 /// A REPL session on [`CACHED_FILE`]'s theorems: the commands alone (served from the cache), with
-/// `allTactics` and with `infotree` (both elaborated, spec 038 FR6).
+/// `allTactics` and with `infotree` (both elaborated, spec 017 FR48).
 const CACHED_REPL_SESSION: &str = "{\"cmd\": \"theorem add_comm' (a b : Nat) : a + b = b + a := by\\n  omega\\n\\ntheorem add_zero' (n : Nat) : n + 0 = n := Nat.add_zero n\\n\"}
 
 {\"cmd\": \"theorem add_comm' (a b : Nat) : a + b = b + a := by\\n  omega\\n\", \"allTactics\": true}
@@ -609,7 +609,7 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
     steps
 }
 
-/// spec 038 FR6 in the language server: a file whose proofs a batch build stored opens with them
+/// spec 017 FR48 in the language server: a file whose proofs a batch build stored opens with them
 /// served from the cache, and the goal and hover inside them are what the uncached session
 /// answers (the bodies elaborated again on demand).
 fn cache_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {

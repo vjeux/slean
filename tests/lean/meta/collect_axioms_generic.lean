@@ -2,7 +2,7 @@ import Lean
 open Lean Meta
 
 /-!
-spec 004 FR3: `collectAxioms` (over the caller's `Monad`/`MonadEnv`, as the compiled code builds
+spec 004: `collectAxioms` (over the caller's `Monad`/`MonadEnv`, as the compiled code builds
 it) and `InternalExceptionId.getName` are ported. These print slean's results, compared with
 Lean's.
 -/

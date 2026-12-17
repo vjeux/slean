@@ -1,6 +1,6 @@
 import Lean
 /-!
-spec 021 FR16: `logAt` gives a named error the error-description widget, as Lean's
+spec 023 FR26: `logAt` gives a named error the error-description widget, as Lean's
 `MessageData.appendDescriptionWidgetIfNamed` does: the widget `errorDescriptionWidget` (its
 JavaScript's hash) with the error's code and the manual's explanation URL as its props; a message
 without a name gets none.

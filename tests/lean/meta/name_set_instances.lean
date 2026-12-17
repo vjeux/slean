@@ -2,7 +2,7 @@ import Lean
 open Lean
 
 /-!
-spec 002 FR16, spec 004 FR3: Lean/Data/NameMap/Basic.lean's instances are closed terms built in
+spec 002 FR16, spec 004: Lean/Data/NameMap/Basic.lean's instances are closed terms built in
 Rust (closures of the functions or lambdas they wrap); `NameMap.filter` is ported. These print
 slean's results, compared with Lean's.
 -/

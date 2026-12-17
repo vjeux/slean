@@ -1,11 +1,11 @@
-//! `cargo xtask module-ab` (spec 005 FR10): an A/B of toolchains or settings on a project's
+//! `cargo xtask module-ab` (spec 004 FR47): an A/B of toolchains or settings on a project's
 //! modules, each compiled on its own as Lake compiles it (`lean -R ./. <flags> -o … -i … <file>`,
 //! the project's built imports on `LEAN_PATH`). Every configuration compiles every module (in
 //! parallel), its messages, exit code and every output file kept, and the outputs of each compared
 //! pair must be equal; with `--runs`, the modules are then compiled again one at a time, round
-//! after round, the configurations' order reversed every other round (spec 005 FR9), for wall
+//! after round, the configurations' order reversed every other round (spec 004 FR46), for wall
 //! time, `instructions:u` (where the machine counts them) and peak memory, the best of the runs
-//! that read nothing from disk (spec 005 FR1, FR2).
+//! that read nothing from disk (spec 004 FR38, FR39).
 use crate::util::{self, Args};
 use slean_oracle::perf::Best;
 use slean_oracle::process::{self as oproc, Usage};
@@ -69,7 +69,7 @@ fn parse_tc(spec: &str) -> Result<Tc, String> {
     })
 }
 
-/// The configurations' order in timed round `round` (spec 005 FR9): as given in even rounds,
+/// The configurations' order in timed round `round` (spec 004 FR46): as given in even rounds,
 /// reversed in odd ones, so that no configuration always runs right after another.
 fn round_order(configs: usize, round: usize) -> Vec<usize> {
     let mut v: Vec<usize> = (0..configs).collect();
@@ -105,7 +105,7 @@ fn compile(s: &Setup, tc: &Tc, module: &str, dir: &Path) -> Result<Usage, String
         .env("SLEAN_PROOF_CACHE", "0")
         // images off unless the configuration sets them: the oracle's runner kills each job's
         // process group, image savers included, so one toolchain may find images saved earlier
-        // outside it and another none (spec 005 FR10)
+        // outside it and another none (spec 004 FR47)
         .env("SLEAN_IMAGES", "0")
         .env_remove("LEAN_SYSROOT")
         .timeout(s.timeout);
@@ -434,7 +434,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// spec 005 FR10: a configuration is a compiler with its flags and environment variables.
+    /// spec 004 FR47: a configuration is a compiler with its flags and environment variables.
     #[test]
     fn module_ab_parses_configurations() {
         let tc =
@@ -451,7 +451,7 @@ mod tests {
         assert!(parse_tc("=/bin/lean").is_err());
     }
 
-    /// spec 005 FR9, FR10: timed rounds reverse the configurations' order every other round.
+    /// spec 004 FR46, FR47: timed rounds reverse the configurations' order every other round.
     #[test]
     fn module_ab_rounds_alternate_the_order() {
         assert_eq!(round_order(2, 0), vec![0, 1]);
@@ -460,7 +460,7 @@ mod tests {
         assert_eq!(round_order(3, 3), vec![2, 1, 0]);
     }
 
-    /// spec 005 FR10: two configurations' outputs must be equal byte for byte; the first
+    /// spec 004 FR47: two configurations' outputs must be equal byte for byte; the first
     /// difference is named (messages and exit codes only, when asked).
     #[test]
     fn module_ab_shows_the_first_difference() {

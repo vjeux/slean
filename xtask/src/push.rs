@@ -1253,7 +1253,7 @@ mod tests {
             assert!(ok, "git {args:?}: {out}");
         };
         let krate = |name: &str| {
-            let d = base.join("crates").join(name);
+            let d = crate::util::crate_dir(&base, name);
             std::fs::create_dir_all(d.join("src")).unwrap();
             std::fs::write(
                 d.join("Cargo.toml"),
@@ -1320,7 +1320,7 @@ mod tests {
     fn only_slow_retries_reserve_the_lock() {
         assert!(reserves("Cargo.lock changed"));
         assert!(!reserves(
-            "crates/lean-types (incoming) and xtask (pushed) are related"
+            "ports/lean-types (incoming) and xtask (pushed) are related"
         ));
     }
 
@@ -2168,7 +2168,7 @@ mod union_tests {
         let attrs = include_str!("../../.gitattributes");
         for f in [
             "xtask/src/abi/updates.txt",
-            "crates/slean-oracle/data/mathlib-canary.txt",
+            "engines/slean-oracle/data/mathlib-canary.txt",
         ] {
             assert!(
                 attrs.contains(&format!("{f} merge={}", crate::merge_lines::DRIVER)),

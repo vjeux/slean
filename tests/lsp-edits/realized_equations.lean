@@ -1,4 +1,4 @@
--- spec 030 FR18: a proof's `simp [f]` realizes `f`'s equation lemmas, whose entries in the tag
+-- spec 031: a proof's `simp [f]` realizes `f`'s equation lemmas, whose entries in the tag
 -- extensions (`protectedExt`, `auxRecExt`, …) and `backward.defeq` a realization writes outside the
 -- command's recording; made `sorry`, the proof realizes none. The states tell which keys differ
 -- (none but the lemmas'), so the later commands, which read none of them, are not elaborated again.
@@ -13,7 +13,7 @@ theorem u : (f 3).length = (f 2).length + 1 := t 2
 
 #check u
 -- lsp-edits: next version, answered fast
--- spec 030 FR18: a proof's `simp [f]` realizes `f`'s equation lemmas, whose entries in the tag
+-- spec 031: a proof's `simp [f]` realizes `f`'s equation lemmas, whose entries in the tag
 -- extensions (`protectedExt`, `auxRecExt`, …) and `backward.defeq` a realization writes outside the
 -- command's recording; made `sorry`, the proof realizes none. The states tell which keys differ
 -- (none but the lemmas'), so the later commands, which read none of them, are not elaborated again.
@@ -28,7 +28,7 @@ theorem u : (f 3).length = (f 2).length + 1 := t 2
 
 #check u
 -- lsp-edits: next version, answered fast
--- spec 030 FR18: a proof's `simp [f]` realizes `f`'s equation lemmas, whose entries in the tag
+-- spec 031: a proof's `simp [f]` realizes `f`'s equation lemmas, whose entries in the tag
 -- extensions (`protectedExt`, `auxRecExt`, …) and `backward.defeq` a realization writes outside the
 -- command's recording; made `sorry`, the proof realizes none. The states tell which keys differ
 -- (none but the lemmas'), so the later commands, which read none of them, are not elaborated again.

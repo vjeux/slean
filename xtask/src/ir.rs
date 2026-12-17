@@ -17,10 +17,10 @@ pub const USAGE: &str =
       `main` from it; --hot compiles each function just in time at its first interpreted call
       (SLEAN_JIT=1, SLEAN_TUNE=jit-threshold=1).
   ir-heartbeats --slean <slean binary> [--reference <release lean>] [--jobs N] [--runs N] [--timeout SECS] [--strict] [--verbose] [PATH...]
-      Elaborate each Lean file under PATH (default: crates/slean-ir/tests/heartbeats, commands
+      Elaborate each Lean file under PATH (default: engines/slean-ir/tests/heartbeats, commands
       that run the interpreter) command by command with slean and with a release `lean`
       (--reference, default $LEAN_SYSROOT/bin/lean, with its own library), and compare the
-      heartbeats of every command (crates/slean-ir/tests/lean/HbDriver.lean): maxHeartbeats
+      heartbeats of every command (engines/slean-ir/tests/lean/HbDriver.lean): maxHeartbeats
       limits depend on them. Each runs N times (default 3); commands whose heartbeats vary between
       runs (thread timing) are counted apart, with whether the release varies there too.
       Differences are reported; parity is deferred (spec 001 FR5), so only --strict fails on them. Panic backtraces are off
@@ -386,13 +386,13 @@ pub fn heartbeats(mut args: impl Iterator<Item = String>) -> Result<(), String> 
     let reference = canon(reference)?;
     let driver = canon(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../crates/slean-ir/tests/lean/HbDriver.lean"),
+            .join("../engines/slean-ir/tests/lean/HbDriver.lean"),
     )?;
     let mut files = Vec::new();
     if paths.is_empty() {
         // slean-ir's own suite of interpreter-heavy commands.
         paths.push(
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../crates/slean-ir/tests/heartbeats"),
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../engines/slean-ir/tests/heartbeats"),
         );
     }
     for p in &paths {

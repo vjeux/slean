@@ -2,7 +2,7 @@ import Lean
 open Lean Meta
 
 /-!
-spec 002 FR16, spec 004 FR3: Lean/Message.lean's coercions and `ToMessageData` instances are closed
+spec 002 FR16, spec 004: Lean/Message.lean's coercions and `ToMessageData` instances are closed
 terms built in Rust (closures of the functions or lambdas they wrap), and its lazy messages
 (`ofExpr`, `ofLevel`, `ofConstName`, `ofSyntax`, `lazy`) are closures of the compiled code's
 lambdas. These messages print slean's rendering, compared with Lean's.

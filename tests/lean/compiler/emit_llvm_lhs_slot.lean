@@ -1,6 +1,6 @@
 import Lean
 /-!
-spec 040 FR33: `Lean.IR.EmitLLVM.emitLhsSlot_` is reached by name from code Lean exports for
+spec 040: `Lean.IR.EmitLLVM.emitLhsSlot_` is reached by name from code Lean exports for
 inlining (its `_boxed` form), so slean provides its symbol: a variable's type and slot from the
 state's `var2val`, else the `unable to find variable` error. Checked against the reference.
 -/

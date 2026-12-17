@@ -1,11 +1,11 @@
-//! Corpus reports (spec 041 FR6, FR7): every run's raw data in JSON and a summary table
+//! Corpus reports (spec 040 FR69, FR70): every run's raw data in JSON and a summary table
 //! computed from it.
 
 use super::compare::Verdict;
 use super::prepare::{LakeProbes, Prepared, ProbeRun, SideRun};
 use serde::{Deserialize, Serialize};
 
-/// A run with more major page faults than this is not selected for timing (spec 005 DEC-2).
+/// A run with more major page faults than this is not selected for timing (spec 004 DEC-9).
 pub const MAJOR_FAULTS_LIMIT: u64 = 100;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -50,7 +50,7 @@ pub struct PackageResult {
 /// (FR17).
 pub const RSS_OUTLIER: f64 = 1.25;
 
-/// The run of `runs` that counts for timing (FR6, spec 005 FR1–FR2): the fastest without
+/// The run of `runs` that counts for timing (FR6, spec 004 FR38–FR39): the fastest without
 /// major faults, else the fastest.
 pub fn best(runs: &[SideRun]) -> Option<&SideRun> {
     let clean = runs
@@ -169,7 +169,7 @@ pub struct Report {
     pub jobs: usize,
     pub rounds: usize,
     pub cpus: Option<String>,
-    /// CPU model, CPU count and memory, no hostname (spec 005 FR7).
+    /// CPU model, CPU count and memory, no hostname (spec 004 FR44).
     pub machine: String,
     pub started_utc: String,
     /// FR18: slean ran with its own defaults and the verdicts compare Lean's results, not
@@ -229,7 +229,7 @@ impl Report {
             self.rounds
         );
         if self.out_of_the_box {
-            s.push_str("Out of the box (spec 041 FR18): slean ran with its own defaults (no SLEAN_* settings: native `.slean` files, the CDN and the proof-term cache as shipped), so its outputs are its own; each verdict says whether **Lean's results match** (exit status, failing targets, every module's messages).\n\n");
+            s.push_str("Out of the box (spec 040 FR78): slean ran with its own defaults (no SLEAN_* settings: native `.slean` files, the CDN and the proof-term cache as shipped), so its outputs are its own; each verdict says whether **Lean's results match** (exit status, failing targets, every module's messages).\n\n");
         }
         s.push_str("| package | category | verdict | ref exit | slean exit | jobs | outputs | ref wall | slean wall | speedup | ref CPU÷wall | slean CPU÷wall | ref RSS GB | slean RSS GB | ref no-op | slean no-op | no-op speedup | ref Ginstr | slean Ginstr | setup-file ref/slean | edit ref/slean |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
@@ -456,7 +456,7 @@ impl Report {
             return String::new();
         }
         let mut s = format!(
-            "\n## A/B experiment (spec 041 FR23): slean plain vs `{}`\n\nEach package's slean builds alternate plain, A/B, plain, A/B … from the same prepared tree; the last round both modes ran counts (run 1 fills each mode's own caches, so later rounds are equally warm on both sides; a best run per mode could pair one mode's cold run with the other's warm one), and every round's instruction ratio is listed. Ratios are plain ÷ A/B (above 1: the A/B environment is faster).\n\n| package | A/B Lean results | plain wall | A/B wall | wall ratio | plain CPU | A/B CPU | CPU ratio | plain Ginstr | A/B Ginstr | instr ratio | instr ratio by round | load1 plain / A/B |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n",
+            "\n## A/B experiment (spec 040 FR83): slean plain vs `{}`\n\nEach package's slean builds alternate plain, A/B, plain, A/B … from the same prepared tree; the last round both modes ran counts (run 1 fills each mode's own caches, so later rounds are equally warm on both sides; a best run per mode could pair one mode's cold run with the other's warm one), and every round's instruction ratio is listed. Ratios are plain ÷ A/B (above 1: the A/B environment is faster).\n\n| package | A/B Lean results | plain wall | A/B wall | wall ratio | plain CPU | A/B CPU | CPU ratio | plain Ginstr | A/B Ginstr | instr ratio | instr ratio by round | load1 plain / A/B |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n",
             self.ab_env.join(" ")
         );
         let (mut walls, mut cpus, mut instrs) = (vec![], vec![], vec![]);
@@ -600,7 +600,7 @@ mod tests {
         }
     }
 
-    /// spec 041 FR6: the fastest run without major faults counts, and a speedup is reported only
+    /// spec 040 FR69: the fastest run without major faults counts, and a speedup is reported only
     /// for packages whose builds agree.
     #[test]
     fn speedups_come_from_the_best_clean_runs_of_agreeing_packages() {
@@ -629,7 +629,7 @@ mod tests {
         assert_eq!(best(&all_faulty).unwrap().usage.wall_s, 2.0);
     }
 
-    /// spec 041 FR17: an agreeing package slower than the reference or above 1.25x its peak RSS
+    /// spec 040 FR77: an agreeing package slower than the reference or above 1.25x its peak RSS
     /// is an outlier, named in the report's summary; a differing package is never one.
     #[test]
     fn outliers_are_agreeing_packages_slower_or_heavier_than_the_reference() {
@@ -712,7 +712,7 @@ mod tests {
         );
     }
 
-    /// spec 041 FR19: counted instructions give each agreeing package its ref/slean instruction
+    /// spec 040 FR79: counted instructions give each agreeing package its ref/slean instruction
     /// ratio and the report its geometric mean; uncounted or differing packages have none.
     #[test]
     fn instruction_ratios_come_from_counted_agreeing_runs() {
@@ -778,12 +778,12 @@ mod tests {
             packages: vec![lean_match],
         }
         .markdown();
-        assert!(md.contains("Out of the box (spec 041 FR18)"));
+        assert!(md.contains("Out of the box (spec 040 FR78)"));
         assert!(md.contains("| 300.0 | 100.0 |"));
         assert!(md.contains("instruction ratio over the 1 agreeing packages with counts (reference / slean, above 1: slean does less work; load-independent, FR19): 3.000x"));
     }
 
-    /// spec 041 FR7: the table and totals come from the runs; no hostname reaches the report.
+    /// spec 040 FR70: the table and totals come from the runs; no hostname reaches the report.
     #[test]
     fn reports_are_computed_from_the_runs() {
         let p = |name: &str, r: f64, s: f64| PackageResult {
@@ -835,7 +835,7 @@ mod tests {
         assert_eq!(secs(125.0), "2m05s");
     }
 
-    /// spec 041 FR6: the report shows the cores each side kept busy (CPU ÷ wall) next to the
+    /// spec 040 FR69: the report shows the cores each side kept busy (CPU ÷ wall) next to the
     /// wall times, and their averages over the agreeing packages, so a speedup earned by keeping
     /// more cores busy is not read as a per-core one (lean-us-law, Dec 15: 17.5x in wall with
     /// stock at 8.5 cores and slean at 92).
@@ -886,7 +886,7 @@ mod tests {
         );
     }
 
-    /// spec 041 FR23: the A/B table compares the same round of both modes (the last one both
+    /// spec 040 FR83: the A/B table compares the same round of both modes (the last one both
     /// ran), never one mode's cold run 1 with the other's warm run 2, and lists every round's
     /// instruction ratio.
     #[test]
@@ -986,7 +986,7 @@ mod noop_tests {
         }
     }
 
-    /// spec 041 FR9: the no-op rebuild's speedup comes from the fastest no-op of each side, for
+    /// spec 040 FR71: the no-op rebuild's speedup comes from the fastest no-op of each side, for
     /// agreeing packages only.
     #[test]
     fn noop_rebuilds_are_timed_for_agreeing_packages() {

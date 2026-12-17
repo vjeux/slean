@@ -1,4 +1,4 @@
-//! The export entries of ported functions (spec 016 FR1, FR4, FR5): for each `ports.txt` line, the
+//! The export entries of ported functions (spec 016): for each `ports.txt` line, the
 //! `port` item of the module's `lean_obj::export!` invocation, which defines `l_X`, its `___boxed`
 //! form, its `_redArg` form and that one's `___boxed`, each calling the Rust function directly (spec
 //! 004 FR27: no port switch, no check mode). The Rust function takes the monad handle first (lean-types' `&mut` layers),
@@ -19,7 +19,7 @@ use std::fmt::Write as _;
 /// the porting crate's root); `unchecked` for an entry whose result the check cannot compare
 /// (dictionary forms returning an unrun monadic value), checked by its own harness instead;
 /// `value_only` for an entry returning an `EStateM.Result` whose state holds address-keyed
-/// containers, whose check compares only the value or error (spec 025 FR4); `via` the monad whose
+/// containers, whose check compares only the value or error (spec 023 FR57); `via` the monad whose
 /// handle a declaration with no kernel constant (a `_lam_N` and other compiler-made declarations,
 /// typed from their IR signature alone) takes for its trailing arguments.
 #[derive(Clone, Debug)]
@@ -34,7 +34,7 @@ pub struct Port {
     /// declaration has a type (a monadic one's typed glue would want a monad handle).
     pub ir: bool,
     /// A `# pending (reason): entry` line: its glue is generated and type-checked, but it is
-    /// neither exported nor swapped in (spec 016 FR27).
+    /// neither exported nor swapped in (spec 016).
     pub pending: bool,
 }
 
@@ -49,14 +49,14 @@ pub fn rust_path(p: &str) -> String {
     }
 }
 
-/// spec 016 FR31: whether a `ports.txt` line is `M = module`, swapping module `M` whole with no
+/// spec 016: whether a `ports.txt` line is `M = module`, swapping module `M` whole with no
 /// ported function.
 pub fn is_module_only(p: &Port) -> bool {
     p.rust == "module" && !p.pending
 }
 
 /// The entries of a `ports.txt` (`Lean.Decl.name = rust::path [(via Monad)] [(unchecked)|(value-only)]`,
-/// `#` comments), with the pending ones (`# pending (reason): entry`, spec 016 FR27).
+/// `#` comments), with the pending ones (`# pending (reason): entry`, spec 016).
 pub fn read_ports(text: &str) -> Result<Vec<Port>, String> {
     text.lines()
         .map(str::trim)
@@ -113,7 +113,7 @@ pub fn read_ports(text: &str) -> Result<Vec<Port>, String> {
         .and_then(one_per_declaration)
 }
 
-/// spec 016 FR48: one entry per declaration. A repeated identical entry (as a line-union merge
+/// spec 016: one entry per declaration. A repeated identical entry (as a line-union merge
 /// leaves) reads as one, a pending line beside the same entry switched on as the switched-on
 /// entry; two entries differing in anything else fail with the declaration's name.
 fn one_per_declaration(ports: Vec<Port>) -> Result<Vec<Port>, String> {
@@ -217,7 +217,7 @@ pub fn port_items(
     ports: &[Port],
 ) -> Result<PortItems, String> {
     // Each declaration under its name as Lean prints it (`Lean.Compiler.«term◾»`) and unescaped
-    // (`Lean.Compiler.term◾`, the form the constants' lookup takes, spec 016 FR46).
+    // (`Lean.Compiler.term◾`, the form the constants' lookup takes, spec 016).
     let by_name: rustc_hash::FxHashMap<String, &Decl> = decls
         .iter()
         .flat_map(|d| {
@@ -238,7 +238,7 @@ pub fn port_items(
     ordered.sort_by_key(|p| !p.rust.starts_with("derived::"));
     for p in ordered {
         let Some(&d) = by_name.get(&p.lean) else {
-            // spec 016 FR46: a constant for a closed term EmitC boxes (`._boxed_const_N`, in a
+            // spec 016: a constant for a closed term EmitC boxes (`._boxed_const_N`, in a
             // module's `lean_consts`) is no IR declaration on some Lean versions (v4.37): its global
             // is its name's C symbol.
             if p.rust.contains("lean_consts::") && is_boxed_const(&p.lean) {
@@ -257,7 +257,7 @@ pub fn port_items(
         if d.params().is_empty() && matches!(d, Decl::Fdecl { .. }) {
             let sym = c_name(d.name());
             if d.result_type().is_scalar() {
-                // spec 016 FR36: a scalar constant, stored as its C type.
+                // spec 016: a scalar constant, stored as its C type.
                 let t = super::skeleton::c_type(d.result_type())
                     .ok_or_else(|| format!("{}: a scalar constant of no C type", p.lean))?;
                 let _ = writeln!(code, "    global {sym}: {t} = {};", rust_path(&p.rust));
@@ -290,7 +290,7 @@ pub fn port_items(
             );
             symbols.push(sym.clone());
             if let Some(b) = by_name.get(&format!("{}._boxed", p.lean)) {
-                // spec 016 FR34: the boxed form is its own declaration, named by its C name
+                // spec 016: the boxed form is its own declaration, named by its C name
                 // (mangled for an `@[export]` declaration's, which has no export name).
                 let bsym = c_name(b.name());
                 let _ = writeln!(code, "        boxed {bsym};");
@@ -316,7 +316,7 @@ pub fn port_items(
             .zip(d.params())
             .filter(|(sp, q)| sp.from_monad && q.ty != IrType::Void)
             .count();
-        // A value-state monad (`MacroM`, spec 016 FR33) has no export glue yet: its arguments stay
+        // A value-state monad (`MacroM`, spec 016) has no export glue yet: its arguments stay
         // raw, as before it had a handle.
         let handle = IMPORT_HANDLES.iter().find(|(m, _, n, roles)| {
             monad.as_deref() == Some(*m) && *n == slots && !roles.contains('v')
@@ -399,7 +399,7 @@ pub fn port_items(
                     p.lean
                 ));
             };
-            // spec 016 FR35: the boxed form compiled code has for every `@[extern]` declaration
+            // spec 016: the boxed form compiled code has for every `@[extern]` declaration
             // with parameters (`ExplicitBoxing.requiresBoxedVersion`), built in Rust over the
             // native (so over a `static inline` lean.h function too, which has no C symbol).
             let boxed = if d.params().is_empty() {
@@ -429,7 +429,7 @@ pub fn port_items(
         );
         symbols.push(sym.clone());
         if let Some(b) = by_name.get(&format!("{}._boxed", p.lean)) {
-            // spec 016 FR34: the boxed form is its own declaration, named by its C name (mangled
+            // spec 016: the boxed form is its own declaration, named by its C name (mangled
             // for an `@[export]` declaration's, which has no export name).
             let bsym = c_name(b.name());
             let _ = writeln!(code, "        boxed {bsym};");
@@ -437,7 +437,7 @@ pub fn port_items(
         }
         let red_name = format!("{}._redArg", p.lean);
         // A `_redArg` form the crate ports itself (a ports.txt line naming `X._redArg`) is that
-        // port's entry, not a `red_arg` of `X`'s (spec 016 FR32).
+        // port's entry, not a `red_arg` of `X`'s (spec 016).
         if let Some(red) = reds.iter().find(|r| r.name.to_string() == red_name)
             && let Some(rd) = by_name.get(&red_name)
             && !ports.iter().any(|q| q.lean == red_name)
@@ -570,7 +570,7 @@ mod tests {
     use super::*;
     use slean_ir::types::Param;
 
-    /// spec 016 FR46: a closed term EmitC boxes is named `…._boxed_const_N`.
+    /// spec 016: a closed term EmitC boxes is named `…._boxed_const_N`.
     #[test]
     fn boxed_constants_are_recognized() {
         assert!(super::is_boxed_const(
@@ -587,7 +587,7 @@ mod tests {
         Param { x: i, borrow, ty }
     }
 
-    /// spec 016 FR48: a repeated identical entry (as a line-union merge leaves) reads as one
+    /// spec 016: a repeated identical entry (as a line-union merge leaves) reads as one
     /// entry, a pending line beside its switched-on entry as the switched-on one; a different
     /// entry for the same declaration fails, naming it.
     #[test]
@@ -607,7 +607,7 @@ mod tests {
         assert!(read_ports(pending_elsewhere).is_err());
     }
 
-    /// spec 016 FR1: a `(via Monad)` suffix parses before the check flags.
+    /// spec 016: a `(via Monad)` suffix parses before the check flags.
     #[test]
     fn ports_via_suffix() {
         let ps = read_ports(
@@ -639,7 +639,7 @@ mod tests {
         assert!(read_ports(differing).is_err());
     }
 
-    /// spec 016 FR1: a lambda's entry is typed from its IR signature: captured and explicit
+    /// spec 016: a lambda's entry is typed from its IR signature: captured and explicit
     /// arguments as objects or scalars, the trailing context and state reference as the
     /// `CommandElabM` handle's slots, the world dropped.
     #[test]
@@ -690,7 +690,7 @@ mod tests {
         );
     }
 
-    /// spec 016 FR27: `# pending` entries are read as pending ports (a reason may hold colons);
+    /// spec 016: `# pending` entries are read as pending ports (a reason may hold colons);
     /// other comments are skipped.
     #[test]
     fn pending_entries_are_read_as_pending_ports() {
@@ -713,7 +713,7 @@ mod tests {
         );
     }
 
-    /// spec 016 FR27: an entry splits at its last ` = `, so a declaration whose name holds `=`
+    /// spec 016: an entry splits at its last ` = `, so a declaration whose name holds `=`
     /// (the parsers `syntax` generates for `grind_filter`'s comparisons) is read whole.
     #[test]
     fn a_name_holding_an_equals_sign_is_read_whole() {
@@ -730,7 +730,7 @@ mod tests {
         );
     }
 
-    /// spec 016 FR29: a port path is relative to the crate unless it starts with `::`.
+    /// spec 016: a port path is relative to the crate unless it starts with `::`.
     #[test]
     fn rust_paths_are_crate_relative_or_absolute() {
         assert_eq!(
@@ -743,7 +743,7 @@ mod tests {
         );
     }
 
-    /// spec 016 FR31: `M = module` is a module-only line; a function port is not.
+    /// spec 016: `M = module` is a module-only line; a function port is not.
     #[test]
     fn module_lines_are_module_only() {
         let ports = super::read_ports("Lean = module\nLean.f = a::f\n").expect("the lines parse");

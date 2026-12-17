@@ -2,7 +2,7 @@ import Lean
 open Lean Meta
 
 /-!
-spec 004 FR3: `resolveLocalName` (Lean/ResolveName.lean, over the caller's dictionaries, as the
+spec 004: `resolveLocalName` (Lean/ResolveName.lean, over the caller's dictionaries, as the
 compiled code builds it) is ported with its lambdas and `loop`. This prints slean's results,
 compared with Lean's.
 -/

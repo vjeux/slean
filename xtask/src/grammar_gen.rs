@@ -1,4 +1,4 @@
-//! `cargo xtask grammar-gen` (runtime track, SAFETY.md §4, spec 024 FR4): Lean's built-in
+//! `cargo xtask grammar-gen` (runtime track, SAFETY.md §4, spec 023 FR62): Lean's built-in
 //! grammars as safe calls to the ported combinators, generated from the grammar definitions in
 //! the .olean files (never from the IR).
 //!
@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "  grammar-gen [--lib <lib/lean>] (<module>... | --inventory <module>... | --emit <module> --out <file.rs> [--ports <rust::module>])
-      spec 024 FR4: reads the grammar definitions of each module from its .olean (parsers,
+      spec 023 FR62: reads the grammar definitions of each module from its .olean (parsers,
       formatters, parenthesizers: values built from combinators). By default it prints each
       definition as calls with explicit arguments, and which are code (to port by hand).
       --inventory prints, per kind, the constants the values apply, with counts and defining
@@ -326,7 +326,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let (text, ports_lines, left_out) =
             crate::grammar_gen_init::emit_init_module(&lib, m, &krate)?;
         let out = out.ok_or("--emit-init needs --out <file.rs>")?;
-        // spec 016 FR67: the attributed crate's #[lean_export]s on these functions stay.
+        // spec 016: the attributed crate's #[lean_export]s on these functions stay.
         let text = match std::fs::read_to_string(&out) {
             Ok(old) => crate::lean_export::carry_attributes(&old, &text),
             Err(_) => text,
@@ -360,7 +360,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             emit_module(&lib, m, &out_crate(out.as_deref()))?
         };
         let out = out.ok_or("--emit needs --out <file.rs>")?;
-        // spec 016 FR67: the attributed crate's #[lean_export]s on these functions stay.
+        // spec 016: the attributed crate's #[lean_export]s on these functions stay.
         let text = match std::fs::read_to_string(&out) {
             Ok(old) => crate::lean_export::carry_attributes(&old, &text),
             Err(_) => text,
@@ -899,8 +899,8 @@ pub fn show(t: &Term, params: &[String]) -> String {
     }
 }
 
-/// What a module generated into `out_crate` calls, by Lean name (spec 024 FR4): the ports of the
-/// crates `out_crate` reaches (spec 016 FR67: their `#[lean_export]` functions, `out_crate`'s own
+/// What a module generated into `out_crate` calls, by Lean name (spec 023 FR62): the ports of the
+/// crates `out_crate` reaches (spec 016: their `#[lean_export]` functions, `out_crate`'s own
 /// as `crate::`, a dependency's by the dependency's name), lean-types' `externs` (a declaration
 /// the runtime implements, spec 006 FR11) and those crates' `lean_globals` readers (a global, spec
 /// 016 FR59). A declaration two crates port is left out.
@@ -946,19 +946,19 @@ fn callees_key(root: &Path, out_crate: &str) -> u64 {
         m.len().hash(&mut h);
         m.modified().ok().hash(&mut h);
     }
-    let cargo = root.join("crates").join(out_crate).join("Cargo.toml");
+    let cargo = crate::util::crate_dir(&root, out_crate).join("Cargo.toml");
     let deps = std::fs::read_to_string(&cargo)
         .map(|t| crate::util::workspace_deps(&t))
         .unwrap_or_default();
     let mut files = vec![cargo];
     for krate in std::iter::once(out_crate).chain(deps.keys().map(String::as_str)) {
-        let dir = root.join("crates").join(krate);
+        let dir = crate::util::crate_dir(&root, krate);
         if crate::lean_export::is_attributed(&dir) {
             crate::util::walk(&dir.join("src"), &mut files);
         }
     }
-    crate::util::walk(&root.join("crates/lean-types/src/externs"), &mut files);
-    for e in std::fs::read_dir(root.join("crates"))
+    crate::util::walk(&root.join("ports/lean-types/src/externs"), &mut files);
+    for e in crate::util::read_crate_dirs(&root)
         .into_iter()
         .flatten()
         .flatten()
@@ -1023,7 +1023,7 @@ fn callees_from_text(text: &str) -> Option<BTreeMap<String, Callee>> {
 
 /// [`callees`], scanned.
 fn callees_table(root: &Path, out_crate: &str) -> Result<BTreeMap<String, Callee>, String> {
-    let deps = std::fs::read_to_string(root.join("crates").join(out_crate).join("Cargo.toml"))
+    let deps = std::fs::read_to_string(crate::util::crate_dir(&root, out_crate).join("Cargo.toml"))
         .map(|t| crate::util::workspace_deps(&t))
         .unwrap_or_default();
     // The path `out_crate` names a crate's items by, when it reaches that crate.
@@ -1043,7 +1043,7 @@ fn callees_table(root: &Path, out_crate: &str) -> Result<BTreeMap<String, Callee
     let mut owner: BTreeMap<String, String> = BTreeMap::new();
     let mut twice = BTreeSet::new();
     for krate in reached {
-        let dir = root.join("crates").join(krate);
+        let dir = crate::util::crate_dir(&root, krate);
         if !crate::lean_export::is_attributed(&dir) {
             continue;
         }
@@ -1072,7 +1072,7 @@ fn callees_table(root: &Path, out_crate: &str) -> Result<BTreeMap<String, Callee
         out.remove(&d);
     }
     if let Some(b) = base("lean-types") {
-        let externs = root.join("crates/lean-types/src/externs");
+        let externs = root.join("ports/lean-types/src/externs");
         for (decl, c) in import_items(&externs, &format!("{b}::externs"))? {
             out.entry(decl).or_insert(c);
         }
@@ -1099,7 +1099,9 @@ fn callees_table(root: &Path, out_crate: &str) -> Result<BTreeMap<String, Callee
 
 /// The crate directory a source file is in (`crates/<it>/src/..`).
 fn crate_of_file(root: &Path, file: &Path) -> Option<String> {
-    let rel = file.strip_prefix(root.join("crates")).ok()?;
+    let rel = crate::util::CRATE_ROOTS
+        .iter()
+        .find_map(|r| file.strip_prefix(root.join(r)).ok())?;
     Some(
         rel.components()
             .next()?
@@ -1112,7 +1114,7 @@ fn crate_of_file(root: &Path, file: &Path) -> Option<String> {
 /// A port as generated code calls it: its parameters' types as its source writes them
 /// (`&mut MetaM<'_>`, `Obj`), whether each is borrowed (`&T`), and the monad handle it runs in
 /// (its attribute's `monad =`, else its first parameter's, `&mut FormatterM<'_>`).
-fn port_callee(path: String, sig: &syn::Signature, args: &lean_export_abi::ExportArgs) -> Callee {
+fn port_callee(path: String, sig: &syn::Signature, args: &lean_abi::ExportArgs) -> Callee {
     let tys: Vec<&syn::Type> = sig
         .inputs
         .iter()
@@ -1251,7 +1253,7 @@ pub fn out_crate(out: Option<&Path>) -> String {
             .components()
             .map(|c| c.as_os_str().to_string_lossy().to_string());
         while let Some(c) = it.next() {
-            if c == "crates" {
+            if c == "crates" || c == "engines" || c == "ports" {
                 return it.next();
             }
         }
@@ -1456,7 +1458,7 @@ pub fn emit_module(lib: &Path, module: &str, out_crate: &str) -> Result<Emitted,
     let file = module.replace('.', "/");
     let holder = copyright_holder(&file);
     let mut out = format!(
-        "//! Port of Lean v4.36.0's `src/{file}.lean` (Copyright {holder}, Apache\n//! 2.0): its parsers, generated by `cargo xtask grammar-gen --emit {module}` from their\n//! definitions in {file}.olean (spec 024 FR4), as calls to the ported combinators.\n//! Hand-maintained: rerunning the command rewrites it.\n\n#![forbid(unsafe_code)]\n\nuse lean_obj::{{LString, Nat}};\nuse lean_types::lean::parser::types::Parser;\n#[allow(unused_imports)]\nuse lean_types::prelude::*;\n\nuse slean_lean::core::rt::names::name;\n"
+        "//! Port of Lean v4.36.0's `src/{file}.lean` (Copyright {holder}, Apache\n//! 2.0): its parsers, generated by `cargo xtask grammar-gen --emit {module}` from their\n//! definitions in {file}.olean (spec 023 FR62), as calls to the ported combinators.\n//! Hand-maintained: rerunning the command rewrites it.\n\n#![forbid(unsafe_code)]\n\nuse lean_obj::{{LString, Nat}};\nuse lean_types::lean::parser::types::Parser;\n#[allow(unused_imports)]\nuse lean_types::prelude::*;\n\nuse slean_lean::core::rt::names::name;\n"
     );
     let mut left_out = Vec::new();
     let mut attr_left_out: Vec<String> = Vec::new();
@@ -1561,7 +1563,7 @@ pub fn emit_module(lib: &Path, module: &str, out_crate: &str) -> Result<Emitted,
     if !out.contains("Nat::") && !out.contains(": Nat") {
         out = out.replacen("use lean_obj::{LString, Nat};", "use lean_obj::LString;", 1);
     }
-    // spec 024 FR13: the parsers inside one `parser_fns!` invocation (the module's own declarative
+    // spec 023 FR68: the parsers inside one `parser_fns!` invocation (the module's own declarative
     // macro), one line each, broken past 120 columns: rustfmt leaves a macro invocation as written.
     const HEADER_END: &str = "use slean_lean::core::rt::names::name;\n";
     if let Some(at) = out.find(HEADER_END).map(|i| i + HEADER_END.len())
@@ -1582,7 +1584,7 @@ pub fn emit_module(lib: &Path, module: &str, out_crate: &str) -> Result<Emitted,
     Ok((out, left_out, emitted))
 }
 
-/// spec 024 FR13: the declarative macro a generated parser module's functions are written in.
+/// spec 023 FR68: the declarative macro a generated parser module's functions are written in.
 const PARSER_FNS_MACRO: &str = "
 /// The module's parsers, laid out one line each by the generator.
 macro_rules! parser_fns {
@@ -1694,7 +1696,7 @@ fn readers_of(text: &str) -> Vec<(String, String, String)> {
 /// (the crate directory, the path below its `lean_globals` with `r#` kept, the declaration).
 fn readers(root: &std::path::Path) -> BTreeMap<String, (String, String, String)> {
     let mut out = BTreeMap::new();
-    for e in std::fs::read_dir(root.join("crates"))
+    for e in crate::util::read_crate_dirs(&root)
         .into_iter()
         .flatten()
         .flatten()
@@ -1715,7 +1717,7 @@ fn readers(root: &std::path::Path) -> BTreeMap<String, (String, String, String)>
 mod tests {
     use super::*;
 
-    /// spec 024 FR4: generated code calls what the crates it reaches port: its own crate's
+    /// spec 023 FR62: generated code calls what the crates it reaches port: its own crate's
     /// `#[lean_export]` functions as `crate::`, a dependency's by the dependency's name, an extern
     /// of lean-types and a global's reader; not a crate it does not depend on, nor a declaration two
     /// crates port. A port's types are as its source writes them, its monad handle its first
@@ -1725,7 +1727,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("grammar-callees-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let krate = |name: &str, deps: &str, lib: &str| {
-            let dir = root.join("crates").join(name);
+            let dir = crate::util::crate_dir(&root, name);
             crate::lean_export::attributed_crate_for_test(&dir, lib);
             let toml = format!("[package]\nname = \"{name}\"\n\n[dependencies]\n{deps}");
             std::fs::write(dir.join("Cargo.toml"), toml).unwrap();
@@ -1754,7 +1756,7 @@ mod tests {
             "",
             "#[lean_obj::lean_export(\"A.other\")]\npub fn g() {}\n",
         );
-        let externs = root.join("crates/lean-types/src/externs/init");
+        let externs = root.join("ports/lean-types/src/externs/init");
         std::fs::create_dir_all(&externs).unwrap();
         std::fs::write(
             externs.join("io.rs"),
@@ -1788,7 +1790,7 @@ mod tests {
         assert!(!from_dep.contains_key("A.own"));
         let _ = std::fs::remove_dir_all(&root);
         assert_eq!(
-            out_crate(Some(Path::new("crates/slean-lean/src/elab/term/gen_pp.rs"))),
+            out_crate(Some(Path::new("ports/slean-lean/src/elab/term/gen_pp.rs"))),
             "slean-lean"
         );
         assert_eq!(out_crate(Some(Path::new("/tmp/x.rs"))), "slean-lean");
@@ -1805,7 +1807,7 @@ mod tests {
         }
     }
 
-    /// spec 024 FR4: a grammar becomes calls to the ported combinators, borrowed parameters get
+    /// spec 023 FR62: a grammar becomes calls to the ported combinators, borrowed parameters get
     /// references, globals are read, and a function used as a value is reported (its definition
     /// is left out: a closure over a port needs a partial application).
     #[test]
@@ -1900,7 +1902,7 @@ mod tests {
         assert_eq!(e, "crate::parser::level::HOLE.get().clone()");
     }
 
-    /// spec 024 FR4: the generator reads an import's signature (lean-types' externs) for borrowed
+    /// spec 023 FR62: the generator reads an import's signature (lean-types' externs) for borrowed
     /// parameters, and
     /// names generated definitions after their Lean names.
     #[test]

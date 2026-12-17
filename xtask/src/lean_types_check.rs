@@ -1,5 +1,5 @@
-//! spec 016 FR68, FR69: what abi-gen reads of lean-types' modules, each Lean module's
-//! `#[lean_struct]`/`#[lean_enum]` items in `crates/lean-types/src/<module path>.rs`
+//! spec 016: what abi-gen reads of lean-types' modules, each Lean module's
+//! `#[lean_struct]`/`#[lean_enum]` items in `ports/lean-types/src/<module path>.rs`
 //! (`Lean.Message` → `src/lean/message.rs`, the rollout of Dec 16 having moved all of them out of
 //! the generated views):
 //! - [`verify`]: a module's items against abi-gen's view of the module from the IR (each field's
@@ -25,11 +25,11 @@ fn module_file(root: &Path, rel: &str) -> PathBuf {
     root.join(parts.join("/") + ".rs")
 }
 
-/// The hand-written file of a migrated Lean module, if it was migrated (spec 016 FR68):
-/// `crates/lean-types/src/<path>.rs`, which `abi-gen --safe` leaves the module to.
+/// The hand-written file of a migrated Lean module, if it was migrated (spec 016):
+/// `ports/lean-types/src/<path>.rs`, which `abi-gen --safe` leaves the module to.
 pub fn migrated_file(module: &str) -> Option<PathBuf> {
     let rel = crate::abi::types::module_path(module);
-    let p = module_file(Path::new("crates/lean-types/src"), &rel);
+    let p = module_file(Path::new("ports/lean-types/src"), &rel);
     p.exists().then_some(p)
 }
 
@@ -350,8 +350,8 @@ fn lower_first(v: &str) -> String {
 
 /// The store lean-obj-macros gives a field of type `ty` (`None`: an object), mirroring
 /// `lean_struct::store_of` without `#[lean(scalar = ..)]`.
-fn prim_store(ty: &Type) -> Option<lean_layout::FieldKind> {
-    use lean_layout::FieldKind;
+fn prim_store(ty: &Type) -> Option<lean_abi::layout::FieldKind> {
+    use lean_abi::layout::FieldKind;
     let Type::Path(p) = ty else { return None };
     let id = p.path.get_ident()?.to_string();
     Some(match id.as_str() {
@@ -378,7 +378,7 @@ fn repr_size(r: &str) -> Option<u8> {
 mod tests {
     use super::*;
 
-    /// spec 016 FR69: an item derives only the instances its kind marker's `#[derive(..)]` (abi-gen's
+    /// spec 016: an item derives only the instances its kind marker's `#[derive(..)]` (abi-gen's
     /// model of lean-derive) has; another one is refused, naming the type and the derive.
     #[test]
     fn an_item_derives_only_what_the_model_takes() {
@@ -421,7 +421,7 @@ pub enum Sign { Negative }
         assert!(e.contains("Float.Model.UnpackedFloat.Sign: LeanBEq"), "{e}");
     }
 
-    /// spec 016 FR68: a migrated module's items are checked against abi-gen's view of the module
+    /// spec 016: a migrated module's items are checked against abi-gen's view of the module
     /// (from the IR): the same layout passes; a field moved, a scalar retyped, a missing or an
     /// extra type fail, naming the type.
     #[test]
@@ -710,7 +710,7 @@ fn written_fields(
     pre: &str,
     what: &str,
 ) -> Result<(Vec<FieldDesc>, (usize, usize)), String> {
-    use lean_layout::{FieldKind, Place as P};
+    use lean_abi::layout::{FieldKind, Place as P};
     let mut descs = Vec::new();
     let mut kinds = Vec::new();
     let mut scalars = Vec::new();
@@ -731,7 +731,7 @@ fn written_fields(
             place: Place::Obj(0),
         });
     }
-    let l = lean_layout::layout(&kinds).map_err(|e| format!("{what}: {e}"))?;
+    let l = lean_abi::layout::layout(&kinds).map_err(|e| format!("{what}: {e}"))?;
     for ((d, p), (scalar, ty)) in descs.iter_mut().zip(&l.places).zip(&scalars) {
         d.place = match (p, scalar) {
             (P::Object(i), _) => Place::Obj(*i),
@@ -892,7 +892,7 @@ fn written_types(text: &str, pre: &str) -> Result<BTreeMap<String, TypeDesc>, St
     Ok(out)
 }
 
-/// spec 016 FR68 (FR70's layout check): a migrated module's `#[lean_struct]`/`#[lean_enum]` items
+/// spec 016 (FR70's layout check): a migrated module's `#[lean_struct]`/`#[lean_enum]` items
 /// still lay out Lean's types as abi-gen's view of them does (`generated`, computed from the
 /// oleans): the same types, fields, names, types, places and shapes. abi-gen --safe runs it on
 /// every migrated module, since nothing regenerates their files.
@@ -917,7 +917,7 @@ const INSTANCE_CLASSES: &[&str] = &[
     "Inhabited",
 ];
 
-/// spec 016 FR69: an item derives only the instances abi-gen's model of lean-derive takes
+/// spec 016: an item derives only the instances abi-gen's model of lean-derive takes
 /// (derive_attrs.rs: each field's type has the instance, and lean-types' is Lean's). The model's
 /// verdict is the `#[derive(..)]` of the type's kind marker in the view (`generated`). A derive
 /// over a field the Rust type misdescribes (a one-field structure stored as its scalar, whose
@@ -1048,7 +1048,7 @@ fn verify_derives(module: &str, generated: &str, text: &str, file: &str) -> Resu
         Ok(())
     } else {
         Err(format!(
-            "{module} (spec 016 FR69): {file} derives instances abi-gen's model of lean-derive \
+            "{module} (spec 016): {file} derives instances abi-gen's model of lean-derive \
              refuses (a field whose Rust type has another instance than its Lean type; see abi-gen \
              --safe's \"cannot generate yet\" list):\n  {}",
             refused.join("\n  ")
@@ -1096,7 +1096,7 @@ fn verify_text(module: &str, generated: &str, text: &str, file: &str) -> Result<
         Ok(())
     } else {
         Err(format!(
-            "{module} (spec 016 FR68): its migrated items do not match Lean's layout:\n  {}",
+            "{module} (spec 016): its migrated items do not match Lean's layout:\n  {}",
             diffs.join("\n  ")
         ))
     }

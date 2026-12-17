@@ -2,7 +2,7 @@ import Lean
 /-!
 `Lean.Compiler.IR.Format`'s private formatters (`formatArg`, `formatLitVal`, `formatCtorInfo`,
 `formatExpr`, `formatIRType`, `formatParam`) reached by name from user code that inlines their
-`ToFormat` instances (spec 040 FR33: such marks are live), and through the IR result trace.
+`ToFormat` instances (spec 040: such marks are live), and through the IR result trace.
 -/
 
 open Lean IR

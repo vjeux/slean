@@ -1,5 +1,5 @@
 //! `cargo xtask lake-cdn-check`: slean's `lake build` takes a dependency the CDN publishes instead
-//! of building it (spec 037 FR4), and is Lean's own when the CDN is absent or broken (FR5).
+//! of building it (spec 035 FR16), and is Lean's own when the CDN is absent or broken (FR5).
 
 use crate::util::{Args, repo_root};
 use std::path::{Path, PathBuf};
@@ -12,7 +12,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
-      Checks spec 037 FR4 and FR5 in generated workspaces: a git dependency of two modules,
+      Checks spec 035 FR16 and FR17 in generated workspaces: a git dependency of two modules,
       published to a local mirror (`cdn build`'s object and Lake files, `cdn publish --mirror`),
       and a workspace requiring it, and a second git dependency no object holds, at those
       revisions, cloned unbuilt (`lake update`). With SLEAN_CDN naming the mirror and SLEAN_OLEAN=1, slean's
@@ -23,7 +23,7 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       `lake build --no-cdn` and the mirror named (nothing fetched), slean's
       build must be Lean's, exit code, stdout and stderr (the workspace's directory as `<ws>`,
       durations and job numbers aside, lines in any order) (FR5). In native mode, the default
-      (spec 038 FR2), the object must be installed as the dependency's `.store.slean`, nothing
+      (spec 017 FR45), the object must be installed as the dependency's `.store.slean`, nothing
       hydrated, only the other dependency and the workspace built, and a second build must fetch
       and build nothing; its first build prefetches the object while the workspace is described
       (FR9), and after `lake clean` a build installs it again rather than building it (FR4).
@@ -42,7 +42,7 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         .args(args)
         .current_dir(dir)
         .env_remove("SLEAN_CDN")
-        // No proof-term cache (spec 038 DEC-3), whose hits and misses would make the builds compared
+        // No proof-term cache (spec 017 DEC-8), whose hits and misses would make the builds compared
         // here differ (spec 040 FR54's parity defaults).
         .env("SLEAN_PROOF_CACHE", "0")
         .env_remove("SLEAN_LOG")
@@ -393,7 +393,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             lines(&nocdn_log)
         ));
     }
-    // spec 038 FR2: a native build gets the object as the dependency's store, nothing hydrated.
+    // spec 017 FR45: a native build gets the object as the dependency's store, nothing hydrated.
     let native_ws = copy("native")?;
     let native_log = scratch.join("native.log");
     let native_log_s = format!("cdn={}", native_log.display());
@@ -416,7 +416,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         && store.is_file()
         && !hydrated
         && nlog.contains("installed")
-        // spec 037 FR9: its assets fetched while the workspace was described.
+        // spec 035 FR21: its assets fetched while the workspace was described.
         && nlog.contains("prefetched");
     println!(
         " 7. native, SLEAN_CDN           exit {}  {}",

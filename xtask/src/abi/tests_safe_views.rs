@@ -2,7 +2,7 @@
 
 use crate::abi::types::TypeDb;
 
-/// spec 016 FR45: the hot inductives' `Kind::view` (Expr here; Level and Name too) is
+/// spec 016: the hot inductives' `Kind::view` (Expr here; Level and Name too) is
 /// `#[inline]`, so a caller's `match e.view()` fuses with it; a cold one (Literal, in the same
 /// module) stays a call. The computed-field accessors (Expr's `data` here) are `#[inline]` too.
 #[test]
@@ -26,7 +26,7 @@ fn hot_views_are_inline() {
     );
 }
 
-/// spec 016 FR49: a structure's object field gets an in-place `update_<field>` only when asked
+/// spec 016: a structure's object field gets an in-place `update_<field>` only when asked
 /// for (Core.Cache's instLevelType here, not its sibling instLevelValue).
 #[test]
 fn in_place_updates_on_request() {

@@ -61,7 +61,7 @@ fn cargo(args: &[&str]) -> Result<(), String> {
 
 /// The workspace packages whose directory holds one of `files` (paths relative to the root).
 /// The workspace's crates, each with the workspace crates it depends on directly (`cargo
-/// metadata --no-deps`), keyed by the directory under the root (`crates/slean-lake`, `xtask`).
+/// metadata --no-deps`), keyed by the directory under the root (`ports/slean-lake`, `xtask`).
 pub fn crate_graph() -> Result<std::collections::BTreeMap<String, Vec<String>>, String> {
     let root = repo_root();
     let o = std::process::Command::new("cargo")
@@ -114,8 +114,8 @@ pub fn crate_graph() -> Result<std::collections::BTreeMap<String, Vec<String>>, 
 }
 
 /// The Lean modules two crates swap (an entry for the same module in two crates'
-/// module-initializer tables, spec 016 FR67): each defines the module's exports, so a binary
-/// holding both fails to link. An error names each such module and its crates (spec 004 FR15).
+/// module-initializer tables, spec 016): each defines the module's exports, so a binary
+/// holding both fails to link. An error names each such module and its crates (spec 004).
 pub fn check_unique_swaps(root: &std::path::Path) -> Result<(), String> {
     let swaps = module_swaps(root);
     let twice: Vec<String> = swaps
@@ -137,7 +137,7 @@ pub fn check_unique_swaps(root: &std::path::Path) -> Result<(), String> {
 /// it.
 pub fn module_swaps(root: &std::path::Path) -> std::collections::BTreeMap<String, Vec<String>> {
     let mut out: std::collections::BTreeMap<String, Vec<String>> = Default::default();
-    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+    let Ok(dirs) = crate::util::read_crate_dirs(&root) else {
         return out;
     };
     for d in dirs.flatten() {
@@ -262,7 +262,7 @@ fn touched_packages(files: &[&str]) -> Vec<String> {
     for f in files {
         let mut parts = f.split('/');
         let pkg = match (parts.next(), parts.next()) {
-            (Some("crates"), Some(name)) => name.to_string(),
+            (Some("crates" | "engines" | "ports"), Some(name)) => name.to_string(),
             (Some("xtask"), _) => "xtask".to_string(),
             _ => continue,
         };
@@ -383,7 +383,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         ));
     }
     clean_index(&git(&["status", "--porcelain", "--untracked-files=no"])?)?;
-    // spec 004 FR15: a Lean module swapped by two crates defines its exports twice (a link error
+    // spec 004: a Lean module swapped by two crates defines its exports twice (a link error
     // in any binary holding both); checked in milliseconds, in retries too (Dec 10: 6343478a's
     // slean-data block for Lean.Meta.Tactic.Grind.Extension, which slean-grind swaps, broke every
     // push's workspace build).
@@ -523,7 +523,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let checks = std::thread::spawn(move || -> Result<(), String> {
         eprintln!("pre-push: spec-check");
         crate::specs::run(std::iter::empty())?;
-        // spec 003 FR1–FR3 (tier-3 forbid, unsafe budgets, the glue lint): CI runs it too.
+        // spec 003 FR1 (tier-3 forbid, unsafe budgets, the glue lint): CI runs it too.
         eprintln!("pre-push: unsafe-report --check");
         crate::unsafe_report::run(&["--check".to_string()])?;
         // spec 040 FR40: no by-name lookup whose names cannot be enumerated (seconds).
@@ -532,7 +532,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // spec 007 FR8: every SLEAN_* variable, log area, feature, key and flag is listed.
         eprintln!("pre-push: env-check");
         crate::env_check::check(&crate::util::repo_root())?;
-        // spec 016 FR70: every #[lean_export] and every import!'s ownership against the IR, and
+        // spec 016: every #[lean_export] and every import!'s ownership against the IR, and
         // every lean_ports! table's marks against the attributes (spec 004 FR20).
         eprintln!("pre-push: abi-verify");
         crate::lean_export::verify_cmd(std::iter::empty())?;
@@ -730,7 +730,7 @@ mod tests {
         );
     }
 
-    /// spec 004 FR15: a Lean module swapped by two crates (an entry for it in both crates'
+    /// spec 004: a Lean module swapped by two crates (an entry for it in both crates'
     /// module-initializer tables) is refused, naming the module and the crates.
     #[test]
     fn a_module_swapped_by_two_crates_is_refused() {
@@ -773,10 +773,10 @@ mod tests {
             ("crates/b", vec!["crates/c"]),
             ("crates/c", vec![]),
             ("crates/d", vec![]),
-            ("crates/slean-lean", vec![]),
-            ("crates/slean-lake", vec![]),
-            ("crates/lean-obj", vec![]),
-            ("xtask", vec!["crates/lean-obj"]),
+            ("ports/slean-lean", vec![]),
+            ("ports/slean-lake", vec![]),
+            ("engines/lean-obj", vec![]),
+            ("xtask", vec!["engines/lean-obj"]),
         ]
         .into_iter()
         .map(|(k, v)| (k.to_string(), v.into_iter().map(String::from).collect()))
@@ -785,7 +785,7 @@ mod tests {
         assert_eq!(why(&["crates/d/src/x.rs"], &["crates/a/src/y.rs"]), None);
         assert_eq!(
             why(
-                &["specs/004-gates/spec.md", "README.md"],
+                &["specs/004-gates-and-benchmarks/spec.md", "README.md"],
                 &["crates/a/src/y.rs"]
             ),
             None
@@ -808,17 +808,17 @@ mod tests {
         assert_eq!(
             why(
                 &[
-                    "crates/slean-lean/src/meta/x.rs",
-                    "crates/slean-lean/src/module_init.rs"
+                    "ports/slean-lean/src/meta/x.rs",
+                    "ports/slean-lean/src/module_init.rs"
                 ],
                 &[
-                    "crates/slean-lake/src/build/y.rs",
-                    "crates/slean-lake/src/module_init.rs"
+                    "ports/slean-lake/src/build/y.rs",
+                    "ports/slean-lake/src/module_init.rs"
                 ]
             ),
             None
         );
-        assert!(why(&["crates/lean-obj/src/lib.rs"], &["xtask/src/push.rs"]).is_some());
+        assert!(why(&["engines/lean-obj/src/lib.rs"], &["xtask/src/push.rs"]).is_some());
     }
 
     /// spec 004 DEC-7: a land format-checks the packages holding the Rust files it changes, each
@@ -855,8 +855,8 @@ mod tests {
     #[test]
     fn pre_push_refuses_untracked_rust_sources() {
         assert_eq!(
-            untracked_sources("?? crates/slean-lean/src/data/name_map.rs\n?? notes.txt\n M x.rs\n"),
-            vec!["crates/slean-lean/src/data/name_map.rs"]
+            untracked_sources("?? ports/slean-lean/src/data/name_map.rs\n?? notes.txt\n M x.rs\n"),
+            vec!["ports/slean-lean/src/data/name_map.rs"]
         );
         assert!(untracked_sources("?? perf/out.json\n").is_empty());
     }
@@ -873,7 +873,7 @@ mod tests {
     /// build's `cargo check --all-targets` type-checks it once; its tests are integration tests.
     #[test]
     fn the_lean_crate_has_no_unit_test_target() {
-        let root = crate::util::repo_root().join("crates/slean-lean");
+        let root = crate::util::repo_root().join("ports/slean-lean");
         let manifest = std::fs::read_to_string(root.join("Cargo.toml")).unwrap();
         let lib = manifest
             .split("\n[")

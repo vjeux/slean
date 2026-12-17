@@ -366,15 +366,15 @@ pub struct TypeDb {
     /// spec 002 FR17: the declarations with a Rust value in the workspace (`TypeDb::rust_valued`).
     pub rust_valued: std::sync::OnceLock<FxHashSet<String>>,
     /// `<structure>.<field>`: the object fields whose safe views get an in-place update
-    /// `update_<field>` (spec 016 FR49; `abi-gen --safe` reads them from
+    /// `update_<field>` (spec 016; `abi-gen --safe` reads them from
     /// xtask/src/abi/updates.txt).
     pub updates: FxHashSet<String>,
     /// The ones [`TypeDb::emit_safe_views`] generated.
     pub updates_emitted: std::sync::Mutex<FxHashSet<String>>,
-    /// spec 016 FR60: the types the workspace names (xtask/src/abi/types-used.txt): when
+    /// spec 016: the types the workspace names (xtask/src/abi/types-used.txt): when
     /// set, [`TypeDb::emit_safe_views`] emits only those and the types they reach.
     pub keep_types: Option<FxHashSet<String>>,
-    /// spec 016 FR60: the functional updates (`with_<field>`) the workspace calls
+    /// spec 016: the functional updates (`with_<field>`) the workspace calls
     /// (xtask/src/abi/with-used.txt): when set, the others are left out, but for the types
     /// lean-derive derives.
     pub keep_withs: Option<FxHashSet<String>>,
@@ -611,7 +611,7 @@ pub fn rust_ident(s: &str) -> String {
 
 impl TypeDb {
     /// Loads the closure of `Init`, `Std`, `Lean` and `Lake` from a toolchain's `lib/lean`
-    /// (supporting `.olean`, per-module `.slean`, and packed `.store.slean`, spec 038 FR3 /
+    /// (supporting `.olean`, per-module `.slean`, and packed `.store.slean`, spec 017 FR46 /
     /// spec 036 FR2).
     pub fn load(lib: &Path) -> Result<TypeDb, String> {
         const ROOTS: &[&str] = &["Init", "Std", "Lean", "Lake", "LeanExport"];
@@ -821,7 +821,7 @@ impl TypeDb {
             ExprView::Pi(..) => {
                 // A function value, unless it is a type former or a proposition (erased). `e`, not
                 // `ty`: a borrowed closure parameter (`@& (α → β)`) is a Pi under metadata, and
-                // `closure_type` reads binders from the Pi itself (spec 016 FR11).
+                // `closure_type` reads binders from the Pi itself (spec 016).
                 if self.is_type_former(t, e) {
                     RustTy::Erased
                 } else {
@@ -1051,7 +1051,7 @@ mod tests {
         assert_eq!(RustTy::Erased.abi(), Abi::Erased);
     }
 
-    /// spec 036 FR2, spec 038 FR3: `TypeDb::load`, `calls::module_ir`, `calls::decl_ranges`, and
+    /// spec 036 FR2, spec 017 FR46: `TypeDb::load`, `calls::module_ir`, `calls::decl_ranges`, and
     /// `FileEnv::open_modules` read a `.store.slean` directory with zero `.olean` or `.ir` files
     /// on disk, matching direct `.olean` loading identically.
     #[test]

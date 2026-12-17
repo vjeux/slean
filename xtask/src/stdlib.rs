@@ -123,7 +123,7 @@ fn mtime(p: &Path) -> Option<SystemTime> {
 /// `bin` (one with `leanc` beside it), whose bundled clang has no system headers. A path, or a
 /// name found nowhere else, is kept. The main compile and the weak-originals step both use it, and
 /// the object cache's stamp records it, so a different compiler recompiles everything
-/// (spec 002 FR15).
+/// (spec 002).
 fn resolve_cc(name: &str) -> String {
     resolve_cc_in(name, std::env::var_os("PATH").as_deref())
 }
@@ -281,7 +281,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         "target"
     });
-    // The profile (spec 004 FR18, DEC-3, DEC-5): `gate` (no LTO, relinks in seconds) for the gates
+    // The profile (spec 004 FR18, DEC-7, DEC-5): `gate` (no LTO, relinks in seconds) for the gates
     // and the lander; `release` (thin LTO, no debug info) with --lto, and for the PGO variants,
     // whose numbers and baselines come from it; `release-debug` (`release` with line
     // tables) with --debuginfo, and for memcheck and asan, whose reports name source lines.
@@ -590,7 +590,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             _ => true,
         };
         if built.iter().any(|(exe, _)| stale(exe)) {
-            let main = root.join("crates/slean-cli/src/main.rs");
+            let main = root.join("engines/slean-cli/src/main.rs");
             std::fs::File::options()
                 .append(true)
                 .open(&main)
@@ -1395,7 +1395,7 @@ pub fn link_tools(bin: &Path, tools: &[&str], target: &str) -> Result<(), String
     Ok(())
 }
 
-/// spec 004 FR30: the stock toolchain the build takes Lean's code from (its sources' C, its
+/// spec 002 FR28: the stock toolchain the build takes Lean's code from (its sources' C, its
 /// archives' symbols, its CaDiCaL and system libraries): `--toolchain-base` when given and usable,
 /// else elan's release of the Lean version when it can serve ([`crate::stock_lean::usable`]); there
 /// is no Lean build. Another Lean version links Lean's unported modules, which slean compiles
@@ -1448,7 +1448,7 @@ fn pgo_mode(args: &Args) -> Result<Pgo, String> {
 /// Under the PIE default, rustc's x86-64 Linux target calls every function it cannot prove local
 /// (one of another codegen unit) through the GOT, with relocations the linker cannot relax; the
 /// static relocation model makes those calls, and accesses to statics, direct.
-/// The cargo profile of a toolchain build (spec 004 FR18, FR21, FR25, DEC-3, DEC-5): `gate` by
+/// The cargo profile of a toolchain build (spec 004 FR18, FR21, FR25, DEC-7, DEC-5): `gate` by
 /// default; `release` (thin LTO, no debug info) for `--lto`, BOTH `--pgo-generate` and `--pgo-use`
 /// (same-commit lean-bench A/B showed a non-LTO `-O2` `pgo-gen` regresses all 15 elab benchmarks
 /// by +13–24% instructions:u by losing cross-crate thin-LTO profile context);
@@ -1486,7 +1486,7 @@ fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo) -> Vec<String>
         Pgo::Generate => flags.push("-Cprofile-generate".to_string()),
         Pgo::Use(p) => flags.push(format!("-Cprofile-use={}", p.display())),
     }
-    // spec 004 FR27: `--cfg slean_no_crosscheck` on every build but the PGO ones. A no-op since
+    // spec 004: `--cfg slean_no_crosscheck` on every build but the PGO ones. A no-op since
     // check mode went (Phase 1B step 4), it keeps the gate builds' codegen flags, and so their
     // target directory (target/<triple>/gate), as they were: drop it only with a change that
     // rebuilds everything anyway (IR, Dec 13).
@@ -1838,7 +1838,7 @@ mod tests {
         }
     }
 
-    /// spec 004 FR30: every Lean version builds from its release (a usable `--toolchain-base`, else
+    /// spec 002 FR28: every Lean version builds from its release (a usable `--toolchain-base`, else
     /// elan's), another version too: it links Lean's unported modules, compiled by slean from the C
     /// the release's `lean --c` generates for every package (never the release's objects: linked
     /// into slean, a 4.37 tactic read a shifted argument, Dec 15). There is no Lean build: a
@@ -1873,7 +1873,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// spec 009 FR3, DEC-2: a release build aborts on a panic; the profiles we iterate and test with
+    /// spec 010 FR45, DEC-4: a release build aborts on a panic; the profiles we iterate and test with
     /// (dev, gate, xtask) unwind, so their deliberate catches catch.
     #[test]
     fn release_aborts_and_the_iterating_profiles_unwind() {
@@ -2068,15 +2068,15 @@ mod tests {
     /// every crate past slean-rt); slean-rt-static builds the runtime's archive instead.
     #[test]
     fn no_crate_depends_on_a_static_or_dynamic_library_crate() {
-        let crates = crate::util::repo_root().join("crates");
-        let manifests: Vec<(String, String)> = std::fs::read_dir(&crates)
-            .unwrap()
-            .flatten()
-            .filter_map(|d| {
-                let toml = std::fs::read_to_string(d.path().join("Cargo.toml")).ok()?;
-                Some((d.file_name().to_string_lossy().to_string(), toml))
-            })
-            .collect();
+        let manifests: Vec<(String, String)> =
+            crate::util::read_crate_dirs(&crate::util::repo_root())
+                .unwrap()
+                .flatten()
+                .filter_map(|d| {
+                    let toml = std::fs::read_to_string(d.path().join("Cargo.toml")).ok()?;
+                    Some((d.file_name().to_string_lossy().to_string(), toml))
+                })
+                .collect();
         let libraries: Vec<&String> = manifests
             .iter()
             .filter(|(_, toml)| {
@@ -2261,10 +2261,7 @@ mod tests {
     #[test]
     fn build_scripts_watch_only_paths() {
         for c in ["slean-cli"] {
-            let path = crate::util::repo_root()
-                .join("crates")
-                .join(c)
-                .join("build.rs");
+            let path = crate::util::crate_dir(&crate::util::repo_root(), c).join("build.rs");
             let text = std::fs::read_to_string(&path).unwrap();
             for line in text.lines().filter(|l| l.contains("ends_with(\".a\")")) {
                 assert!(
@@ -2375,7 +2372,7 @@ mod tests {
             ));
         }
     }
-    /// spec 004 FR27: every build but the PGO ones keeps passing the no-op `--cfg
+    /// spec 004: every build but the PGO ones keeps passing the no-op `--cfg
     /// slean_no_crosscheck`, so the gate builds keep their codegen flags and target directory; the
     /// PGO builds don't (positive control).
     #[test]
@@ -2391,7 +2388,7 @@ mod tests {
         assert!(!off(&binary_rustflags("release", false, &Pgo::Generate)));
     }
 
-    /// spec 002 FR15: a bare compiler name resolves past a Lean toolchain's `bin` (`leanc` beside
+    /// spec 002: a bare compiler name resolves past a Lean toolchain's `bin` (`leanc` beside
     /// it: its clang has no system headers); without one, the first on `PATH` wins; a path stays.
     #[test]
     fn bare_cc_skips_lean_toolchains() {
@@ -2637,8 +2634,8 @@ pub(crate) const TOOLCHAIN_LIBRARIES: [&str; 5] = [
     "slean-cli",
     "slean-lake",
     "slean-leanexport",
-    "slean-leanir",
-    "slean-leanchecker",
+    "slean-frontend",
+    "slean-frontend",
 ];
 
 fn toolchain_cargo_args(profile: &str, features: &[&str], packages: &[&str]) -> Vec<String> {

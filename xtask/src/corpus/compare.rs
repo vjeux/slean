@@ -1,4 +1,4 @@
-//! Comparing two builds of one prepared tree (spec 041 FR3–FR5): the files each wrote, their
+//! Comparing two builds of one prepared tree (spec 040 FR66–FR68): the files each wrote, their
 //! messages as Lake prints them, and the verdict.
 
 use serde::{Deserialize, Serialize};
@@ -689,7 +689,7 @@ mod tests {
     use super::*;
     use slean_oracle::process::Exit;
 
-    /// spec 041 FR4: job counters, times and completion order, and the toolchain and workspace
+    /// spec 040 FR67: job counters, times and completion order, and the toolchain and workspace
     /// paths, are all that is normalized; the job blocks keep their messages.
     #[test]
     fn logs_are_compared_as_lake_prints_them() {
@@ -726,7 +726,7 @@ mod tests {
         assert_eq!(normalize_log(lake, &[]), normalize_log(native, &[]));
     }
 
-    /// spec 041 FR18: Lean's results that differ only in metavariable numbers (`?m.93` against
+    /// spec 040 FR78: Lean's results that differ only in metavariable numbers (`?m.93` against
     /// `?m.99` in a message both sides print) are told apart from other differences; a message
     /// that differs in anything else stays a plain difference.
     #[test]
@@ -761,7 +761,7 @@ mod tests {
         assert_eq!(v, Verdict::LeanDiffers);
     }
 
-    /// spec 041 FR18: Lean's results that differ only where one side hit a deterministic heartbeat
+    /// spec 040 FR78: Lean's results that differ only where one side hit a deterministic heartbeat
     /// timeout (its dependents only import-checked, `Ran`) are told apart from other differences.
     #[test]
     fn heartbeat_timeout_differences_are_told_apart() {
@@ -814,7 +814,7 @@ mod tests {
         assert_eq!(v, Verdict::LeanDiffers);
     }
 
-    /// spec 041 FR18: a package's own target (`pkg/target`) is compared on its status only: what
+    /// spec 040 FR78: a package's own target (`pkg/target`) is compared on its status only: what
     /// its tools print (a parallel `make`'s lines, in any order) is not Lean's result, while its
     /// failure on one side still differs.
     #[test]
@@ -849,7 +849,7 @@ mod tests {
         );
     }
 
-    /// spec 041 FR18: out of the box, the builds are compared on Lean's results only: equal
+    /// spec 040 FR78: out of the box, the builds are compared on Lean's results only: equal
     /// messages with other outputs, verbs, traces and job counts match; a different message or exit
     /// status does not, and says so plainly.
     #[test]
@@ -910,7 +910,7 @@ mod tests {
         );
     }
 
-    /// spec 041 FR5: one verdict per package; a failure on both sides with equal messages and
+    /// spec 040 FR68: one verdict per package; a failure on both sides with equal messages and
     /// outputs is a same-failure, not a slean failure.
     #[test]
     fn verdicts_tell_failures_apart() {
@@ -987,7 +987,7 @@ mod tests {
         assert_eq!(heartbeat_only_blocks(&h1, &h1), 0);
     }
 
-    /// spec 041 FR3: outputs are the files a build created, restamped or deleted; only traces
+    /// spec 040 FR66: outputs are the files a build created, restamped or deleted; only traces
     /// and JSON files are compared with the toolchain path replaced.
     #[test]
     fn outputs_are_what_the_build_wrote() {
@@ -1078,7 +1078,7 @@ pub fn is_archive_marker(rel: &str) -> bool {
 
 #[cfg(test)]
 mod archive_marker_tests {
-    /// spec 041 FR3 (spec 031 FR18): the marker of an unpacked build archive is not compared.
+    /// spec 040 FR66 (spec 031 FR18): the marker of an unpacked build archive is not compared.
     #[test]
     fn archive_markers_are_not_outputs() {
         assert!(super::is_archive_marker(

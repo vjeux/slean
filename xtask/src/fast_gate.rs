@@ -8,7 +8,7 @@ use std::path::Path;
 
 pub const USAGE: &str = "  fast-gate [--write-costs [REPORT]]
       The merge gate's tier for this tree's changes against origin/main (spec 004 FR2: docs,
-      tool, local subsystem or core). --write-costs writes crates/slean-oracle/data/
+      tool, local subsystem or core). --write-costs writes engines/slean-oracle/data/
       lean-tests-costs.tsv (each test's slean wall time) from a full lean-tests report (default
       the work directory's lean-tests-latest.json), the costs the gate's selection reads.
 ";
@@ -21,8 +21,8 @@ pub const LOCAL: &[(&str, &[&str])] = &[
     ("slean-sat-lean", &["bv_decide", "bv", "sat", "lrat"]),
     ("slean-cadical", &["bv_decide", "sat"]),
     ("slean-kernel", &["kernel", "defeq", "tests/elab_bench/"]),
-    ("slean-ndjson", &["export", "ndjson"]),
-    ("slean-snapshot-client", &["snapshot"]),
+    ("slean-olean", &["export", "ndjson"]),
+    ("slean-db", &["snapshot"]),
     ("slean-oracle", &[]),
 ];
 
@@ -31,8 +31,8 @@ pub const LOCAL: &[(&str, &[&str])] = &[
 pub const CORE: &[&str] = &[
     "slean-rt-core",
     "slean-rt",
-    "slean-rt-macros",
-    "slean-rt-std",
+    "lean-obj-macros",
+    "slean-rt",
     "lean-obj",
     "lean-obj-macros",
     "slean-olean-abi",
@@ -63,7 +63,7 @@ pub enum Tier {
 
 /// The crate a repository path belongs to (`crates/<name>/…`), or `xtask`.
 fn crate_of(p: &str) -> Option<&str> {
-    if let Some(rest) = p.strip_prefix("crates/") {
+    if let Some(rest) = crate::util::strip_crate_root(&p) {
         return rest.split('/').next();
     }
     if p.starts_with("xtask/") {
@@ -73,7 +73,7 @@ fn crate_of(p: &str) -> Option<&str> {
 }
 
 /// Whether `path` is glue every crate calling through it reaches: generated (`<crate>/src/gen/…`),
-/// a crate's module-initializer table (`<crate>/src/module_init.rs`, spec 016 FR67, which replaced
+/// a crate's module-initializer table (`<crate>/src/module_init.rs`, spec 016, which replaced
 /// the generated exports), or one of the generators.
 pub fn is_generated_glue(path: &str) -> bool {
     path.contains("/src/gen/")
@@ -318,7 +318,7 @@ pub fn crate_tests(crates: &[String]) -> Result<(), String> {
     let rest: Vec<&String> = rest
         .into_iter()
         .filter(|c| {
-            let dir = root.join("crates").join(c.as_str());
+            let dir = crate::util::crate_dir(&root, c.as_str());
             // spec 006 FR11: a crate the commits delete (merged into another) has no tests left.
             if !dir.join("Cargo.toml").is_file() {
                 println!("gate unit tests: {c} skipped: the crate is gone");
@@ -359,14 +359,14 @@ pub fn crate_tests(crates: &[String]) -> Result<(), String> {
 /// slean-kcheck's `builtins`). A kernel suite in a new test file joins this list.
 pub const SOUNDNESS_SUITES: &[(&[&str], &str, &str)] = &[
     (
-        &["slean-kernel", "slean-kernel-lean", "slean-kcheck"],
-        "slean-kcheck",
+        &["slean-kernel", "slean-kernel-lean", "slean-kernel"],
+        "slean-kernel",
         "builtins",
     ),
     // The kernel soundness audit's reproducers (Dec 14, spec 014 FR20).
     (
-        &["slean-kernel", "slean-kernel-lean", "slean-kcheck"],
-        "slean-kcheck",
+        &["slean-kernel", "slean-kernel-lean", "slean-kernel"],
+        "slean-kernel",
         "soundness",
     ),
 ];
@@ -386,7 +386,7 @@ pub fn soundness_runs(crates: &[String]) -> Vec<Vec<String>> {
 }
 
 /// The committed costs file (from the last full run: `cargo xtask fast-gate --write-costs`).
-pub const COSTS_FILE: &str = "crates/slean-oracle/data/lean-tests-costs.tsv";
+pub const COSTS_FILE: &str = "engines/slean-oracle/data/lean-tests-costs.tsv";
 
 /// Directory-group and subsystem sizes of the core tier's stratified smoke.
 pub const PER_GROUP: usize = 20;
@@ -513,8 +513,8 @@ mod tests {
         assert_eq!(
             soundness_runs(&v(&["slean-kernel"])),
             [
-                v(&["test", "-p", "slean-kcheck", "--test", "builtins"]),
-                v(&["test", "-p", "slean-kcheck", "--test", "soundness"])
+                v(&["test", "-p", "slean-kernel", "--test", "builtins"]),
+                v(&["test", "-p", "slean-kernel", "--test", "soundness"])
             ]
         );
         assert!(soundness_runs(&v(&["slean-lean"])).is_empty());
@@ -608,15 +608,15 @@ mod tests {
             Tier::Core { .. }
         ));
         assert!(matches!(
-            tier(&v(&["crates/slean-lean/src/gen/lean_globals.rs"])),
+            tier(&v(&["ports/slean-lean/src/gen/lean_globals.rs"])),
             Tier::Core { .. }
         ));
         assert!(matches!(
-            tier(&v(&["crates/slean-lean/src/module_init.rs"])),
+            tier(&v(&["ports/slean-lean/src/module_init.rs"])),
             Tier::Core { .. }
         ));
         assert!(matches!(
-            tier(&v(&["crates/slean-sat/src/core.rs"])),
+            tier(&v(&["engines/slean-sat/src/core.rs"])),
             Tier::Local { .. }
         ));
     }
@@ -627,11 +627,14 @@ mod tests {
     #[test]
     fn changes_are_tested_by_their_risk() {
         assert_eq!(
-            tier(&v(&["specs/004-gates/spec.md", "perf/startup-gate.txt"])),
+            tier(&v(&[
+                "specs/004-gates-and-benchmarks/spec.md",
+                "perf/startup-gate.txt"
+            ])),
             Tier::Docs
         );
         assert_eq!(tier(&v(&["xtask/src/oracle.rs"])), Tier::Tool);
-        match tier(&v(&["crates/slean-sat/src/a.rs", "specs/x.md"])) {
+        match tier(&v(&["engines/slean-sat/src/a.rs", "specs/x.md"])) {
             Tier::Local { crates, keywords } => {
                 assert_eq!(crates, v(&["slean-sat"]));
                 assert_eq!(keywords, v(&["bv", "bv_decide", "lrat", "sat"]));
@@ -640,13 +643,13 @@ mod tests {
         }
         assert!(matches!(
             tier(&v(&[
-                "crates/slean-sat/src/a.rs",
-                "crates/slean-lean/src/env/b.rs"
+                "engines/slean-sat/src/a.rs",
+                "ports/slean-lean/src/env/b.rs"
             ])),
             Tier::Core { .. }
         ));
         assert!(matches!(
-            tier(&v(&["crates/slean-lean/src/tactic/a.rs"])),
+            tier(&v(&["ports/slean-lean/src/tactic/a.rs"])),
             Tier::Core { .. }
         ));
         assert!(matches!(tier(&v(&["Cargo.lock"])), Tier::Core { .. }));
@@ -688,7 +691,7 @@ mod unlinked_tests {
     fn unit_tests_skipped_for_main_are_real_crates_with_reasons() {
         let root = crate::util::repo_root();
         for (c, why) in super::UNIT_TESTS_UNLINKED {
-            assert!(root.join("crates").join(c).is_dir(), "{c}");
+            assert!(crate::util::crate_dir(&root, c).is_dir(), "{c}");
             assert!(!why.is_empty());
         }
     }

@@ -2,7 +2,7 @@ import Lean
 open Lean Meta
 
 /-!
-spec 027 FR16: a projection's index is a natural number of any size. `inferType` of one past
+spec 027: a projection's index is a natural number of any size. `inferType` of one past
 the structure's fields, a machine word or not, fails with "invalid projection" and the index as
 written, printing such a projection (which infers its type) prints it, and `whnf` leaves it as
 it is, also for a structure with parameters (where a wrapped index would name a parameter).

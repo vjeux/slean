@@ -1,12 +1,12 @@
 //! `cargo xtask bench-summary --dir <results>`: a benchmark run's summary.json from its result
-//! files and manifest (slean_oracle::bench; spec 005 FR3 and FR5): best runs without disk
+//! files and manifest (slean_oracle::bench; spec 004 FR40 and FR42): best runs without disk
 //! reads, fast paths proven engaged in every timed run, totals computed from the data.
 
 use crate::util::{Args, repo_root};
 
 pub const USAGE: &str = "  bench-summary --dir DIR [--check]
       Write DIR/summary.json from DIR/manifest.json and the lean-bench runner files and logs it
-      names (spec 005): each program's best run among those without major page faults, whether
+      names (spec 004): each program's best run among those without major page faults, whether
       the fast paths it relies on engaged in every timed run (else it is not counted), and the
       totals per run, configuration and group, also over the programs every configuration
       counts. --check compares with the committed summary.json instead of writing it.
@@ -85,7 +85,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// spec 005 FR7: committed results carry their raw data, a manifest and a summary, and no
+    /// spec 004 FR44: committed results carry their raw data, a manifest and a summary, and no
     /// hostname or home path anywhere under perf/.
     #[test]
     fn perf_results_carry_raw_data_and_no_hostnames() {

@@ -1,4 +1,4 @@
-//! The lander (spec 004 FR16/FR17): agents `cargo xtask submit` their gated HEAD to
+//! The lander (spec 004 FR16/FR16): agents `cargo xtask submit` their gated HEAD to
 //! `land/<holder>`; one `cargo xtask lander` loop composes every ready branch onto main in a
 //! warm persistent worktree, checks the union once (an incremental build, through `cargo xtask
 //! push`, which also takes the push lock for the push itself), lands it, and bounces
@@ -628,7 +628,12 @@ fn compose(dir: &Path, set: &[&Branch]) -> Result<(), (usize, String)> {
     git(dir, &["checkout", "-q", "-f", "--detach", "origin/main"]).map_err(e)?;
     // Untracked leftovers of an interrupted attempt (a check killed midway) go too, so the
     // union starts from main exactly (Dec 11: a dirty tree failed every later push's rebase).
-    let _ = git(dir, &["clean", "-fdq", "--", "crates", "xtask", "specs"]);
+    let _ = git(
+        dir,
+        &[
+            "clean", "-fdq", "--", "crates", "engines", "ports", "xtask", "specs",
+        ],
+    );
     for (i, b) in set.iter().enumerate() {
         let head = git(dir, &["rev-parse", "HEAD"])
             .map_err(e)?
@@ -1220,7 +1225,7 @@ fn attempt_docs(dir: &Path, b: &Branch) -> usize {
 /// crate's Cargo.toml; whether any file changed.
 fn dedupe_manifests(dir: &Path) -> bool {
     let mut changed = false;
-    let Ok(rd) = std::fs::read_dir(dir.join("crates")) else {
+    let Ok(rd) = crate::util::read_crate_dirs(&dir) else {
         return false;
     };
     for e in rd.flatten() {
@@ -1255,11 +1260,11 @@ mod tests {
     /// control: an output naming none is kept as is).
     #[test]
     fn conflict_bounces_lead_with_the_conflicted_files() {
-        let out = "CONFLICT (content): Merge conflict in crates/slean-lean/src/lean_globals.rs\nCONFLICT (content): Merge conflict in crates/slean-lean/src/module_init.rs\nerror: could not apply 544bd48";
+        let out = "CONFLICT (content): Merge conflict in ports/slean-lean/src/lean_globals.rs\nCONFLICT (content): Merge conflict in ports/slean-lean/src/module_init.rs\nerror: could not apply 544bd48";
         let n = super::conflict_note(out);
         assert!(
             n.starts_with(
-                "conflict(s), the reason for the bounce: crates/slean-lean/src/lean_globals.rs, crates/slean-lean/src/module_init.rs\n"
+                "conflict(s), the reason for the bounce: ports/slean-lean/src/lean_globals.rs, ports/slean-lean/src/module_init.rs\n"
             ),
             "{n}"
         );
@@ -1650,11 +1655,11 @@ mod fr19_tests {
     #[test]
     fn documentation_paths_are_told_apart() {
         for p in [
-            "specs/004-gates/spec.md",
+            "specs/004-gates-and-benchmarks/spec.md",
             "README.md",
             "porting/owner-splits.md",
             "perf/OPPORTUNITIES.md",
-            "crates/slean-lean/README.md",
+            "ports/slean-lean/README.md",
         ] {
             assert!(super::is_doc_path(p), "{p}");
         }
@@ -1663,7 +1668,7 @@ mod fr19_tests {
             "Cargo.toml",
             "crates/x/Cargo.lock",
             "xtask/src/abi/updates.txt",
-            "crates/lean-export-abi/import-handles.txt",
+            "engines/lean-abi/import-handles.txt",
             ".cargo/config.toml",
             "perf/startup-gate.rs",
         ] {
@@ -2061,10 +2066,10 @@ mod main_fault_tests {
         // The reports every pre-push prints before its error don't make two failures alike.
         let reports = "slean-kernel: 11 unsafe blocks (budget 11)\nslean-term: 37 unsafe blocks (budget 37)\n";
         let d = format!(
-            "{reports}error: env-check: not listed in specs/007:\n  SLEAN_FOO_BAR (crates/slean-cli/src/main.rs:145)\nerror: push: pre-push failed; nothing was pushed"
+            "{reports}error: env-check: not listed in specs/007:\n  SLEAN_FOO_BAR (engines/slean-cli/src/main.rs:145)\nerror: push: pre-push failed; nothing was pushed"
         );
         let e = format!(
-            "{reports}error: byname-check: by-name lookups whose names cannot be enumerated statically:\n  crates/slean-ir/tests/plugin_shim.rs:72 lookup_native some\nerror: push: pre-push failed; nothing was pushed"
+            "{reports}error: byname-check: by-name lookups whose names cannot be enumerated statically:\n  engines/slean-ir/tests/plugin_shim.rs:72 lookup_native some\nerror: push: pre-push failed; nothing was pushed"
         );
         assert_ne!(super::failure_signature(&d), super::failure_signature(&e));
         assert!(super::failure_signature(&d).contains("SLEAN_FOO_BAR"));

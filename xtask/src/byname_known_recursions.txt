@@ -1,4 +1,4 @@
-# spec 040 FR41: the ports whose call into compiled Lean (an import! item) is their own
+# spec 040: the ports whose call into compiled Lean (an import! item) is their own
 # symbol, known when the check landed (Dec 12, 2026). In the all-Rust binary each recurses until
 # the stack overflows. `cargo xtask byname-check --check` fails on any site not listed; the
 # port's owner deletes its line when the site is fixed. Format: port<TAB>symbol.

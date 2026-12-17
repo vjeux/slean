@@ -2,7 +2,7 @@ import Lean
 open Lean
 
 /-! The module constants that a swapped module's initializer computes, given Rust values so the
-module starts without its compiled original (spec 016 FR37), against Lean: PersistentHashMap's
+module starts without its compiled original (spec 016), against Lean: PersistentHashMap's
 shift/branching/maxDepth/maxCollisions, PersistentArray's initShift/branching/tooBig, SubExpr.Pos's
 maxChildren/typeCoord/root and instances, Structural's maxCombinationSize, and structures that
 use them (a hash map with colliding keys, an array past one node). -/

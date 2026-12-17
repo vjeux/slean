@@ -1,5 +1,5 @@
 /-!
-spec 019 FR1 (exact output): LCNF's simplifier on a `casesOn` of a `Nat` literal of 2^64 or more
+spec 023 FR69 (exact output): LCNF's simplifier on a `casesOn` of a `Nat` literal of 2^64 or more
 (a curve order: `ZMod p`'s `val` cases on `p`). Matching the literal against `k + 1` binds `k` to
 the literal minus one, as a `Nat`; slean's port bound it to 2^64 - 1 for every literal that does
 not fit 64 bits, so `pred2 big` computed 2^64 - 2 and every such declaration shared one wrong

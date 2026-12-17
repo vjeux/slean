@@ -1,4 +1,4 @@
--- spec 030 FR18: a command that reads the file map (here its number of lines, as Mathlib's
+-- spec 031: a command that reads the file map (here its number of lines, as Mathlib's
 -- longFile linter does) records no read: an edit that adds a line above it must not keep its
 -- message, which would show the old count.
 import Lean
@@ -12,7 +12,7 @@ theorem a (n : Nat) : n + 0 = n := by
 
 #lines
 -- lsp-edits: next version
--- spec 030 FR18: a command that reads the file map (here its number of lines, as Mathlib's
+-- spec 031: a command that reads the file map (here its number of lines, as Mathlib's
 -- longFile linter does) records no read: an edit that adds a line above it must not keep its
 -- message, which would show the old count.
 import Lean

@@ -1,0 +1,47 @@
+[package]
+name = "slean-kernel"
+description = "The slean type checker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Operation counters of the evaluation-based checker (SLEAN_NBE_STATS); off by default
+# because they cost instructions on its hottest paths.
+nbe-stats = []
+# slean-rt's heap as the global allocator instead of the system's, for comparing the two.
+rt-heap = ["dep:slean-rt-core"]
+
+[dependencies]
+hashbrown = { workspace = true }
+rustc-hash = { workspace = true }
+smallvec = { workspace = true }
+num-bigint = { workspace = true }
+num-traits = { workspace = true }
+num-integer = { workspace = true }
+slean-base = { path = "../slean-base" }
+slean-term = { path = "../slean-term" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = { workspace = true }
+# `--digest`: the store digest (spec 014 FR5).
+blake3 = { workspace = true }
+# slean-kcheck
+slean-olean = { path = "../slean-olean" }
+# slean-kcheck
+slean-db = { path = "../slean-db" }
+# `--olean --cold-proofs`: the closure decoded on a pool of its own.
+rayon = { workspace = true }
+# `corpus`: the Step 3 call corpus's JSON lines and numerals.
+serde_json = { workspace = true }
+
+# The feature `rt-heap`'s global allocator (`main.rs`).
+slean-rt-core = { path = "../slean-rt-core", optional = true }
+[[bin]]
+name = "slean-kcheck"
+path = "src/kcheck/main.rs"
+
+[dev-dependencies]
+# slean-kcheck
+zstd = { workspace = true }

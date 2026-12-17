@@ -20,7 +20,7 @@ pub const USAGE: &str =
       Compile each test of a Lean test pile with Lean v4.36.0 to C, link it with slean-rt
       (or Lean's own runtime with --runtime lean) and Lean's prebuilt Init/Std, and check its
       output and exit code like Lean's suite. --bench uses the benchmark sizes. --dir runs the
-      .lean files of another directory (slean-rt's own: crates/slean-rt/tests/lean).
+      .lean files of another directory (slean-rt's own: engines/slean-rt/tests/lean).
       --update-expected (with --runtime lean only) writes each test's .out.expected from the
       output of Lean's own runtime.
 ";
@@ -465,7 +465,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         toolchain: toolchain_dir()?,
         runtime_slean,
         rt_lib: root.join("target/release/libslean_rt_static.a"),
-        include: root.join("crates/slean-rt/include"),
+        include: root.join("engines/slean-rt/include"),
         tmp: tmp.clone(),
         bench: args.has("bench"),
         timeout: Duration::from_secs(600),
@@ -684,7 +684,7 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
         toolchain: toolchain_dir()?,
         runtime_slean: true,
         rt_lib: root.join("target/release/libslean_rt_static.a"),
-        include: root.join("crates/slean-rt/include"),
+        include: root.join("engines/slean-rt/include"),
         tmp: tmp.clone(),
         bench: true,
         timeout: Duration::from_secs(1800),

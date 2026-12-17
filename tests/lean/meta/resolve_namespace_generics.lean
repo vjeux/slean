@@ -2,7 +2,7 @@ import Lean
 open Lean Elab Command
 
 /-!
-spec 004 FR3: `resolveNamespaceCore`, `resolveNamespace` and `resolveUniqueNamespace`
+spec 004: `resolveNamespaceCore`, `resolveNamespace` and `resolveUniqueNamespace`
 (Lean/ResolveName.lean, over the caller's dictionaries, as the compiled code builds them) are
 ported, their errors included. These print slean's results, compared with Lean's.
 -/

@@ -1,4 +1,4 @@
-//! spec 004 FR30: `cargo xtask slean` from the stock toolchain alone, without a Lean build (no
+//! spec 002 FR28: `cargo xtask slean` from the stock toolchain alone, without a Lean build (no
 //! CMake stage 1, no GMP or libuv build). What the multi-call binary links of Lean's compiled code
 //! comes from elan's release of the Lean version slean targets:
 //!
@@ -67,7 +67,7 @@ pub fn modules(stock: &Path, packages: &[&str]) -> Result<HashMap<String, String
             .all(|c| !c.is_empty() && c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_'))
         {
             return Err(format!(
-                "{module}: a module name this build cannot mangle (spec 004 FR30)"
+                "{module}: a module name this build cannot mangle (spec 002 FR28)"
             ));
         }
         out.insert(mangle_module(&module), module);
@@ -140,7 +140,7 @@ pub fn extract(
             .collect();
         let [module] = found[..] else {
             return Err(format!(
-                "{}({}): defines the initializer of {} known modules, not one (spec 004 FR30)",
+                "{}({}): defines the initializer of {} known modules, not one (spec 002 FR28)",
                 archive.display(),
                 String::from_utf8_lossy(member.name()),
                 found.len()
@@ -165,7 +165,7 @@ pub fn extract(
 
 #[cfg(test)]
 mod tests {
-    /// spec 004 FR30: a release is usable with its `lean`, sources and archives, and without CaDiCaL's
+    /// spec 002 FR28: a release is usable with its `lean`, sources and archives, and without CaDiCaL's
     /// archive, which slean does not link and v4.35's release does not ship (its build fell back to a
     /// Lean build that no longer exists, Dec 15).
     #[test]
@@ -195,7 +195,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// spec 004 FR30: a module's initializer is found by Lean's mangling of its name.
+    /// spec 002 FR28: a module's initializer is found by Lean's mangling of its name.
     #[test]
     fn module_names_mangle_as_lean_does() {
         assert_eq!(

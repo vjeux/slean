@@ -1,6 +1,6 @@
 import Lean
 /-!
-spec 021 FR16: the monad-generic `evalConst` and `evalConstCheck` (src/Lean/MonadEnv.lean), as
+spec 023 FR26: the monad-generic `evalConst` and `evalConstCheck` (src/Lean/MonadEnv.lean), as
 interpreted code calls them with `CoreM`'s instances: a constant's value, `checkMeta` honoured, an
 unknown constant or an unexpected type thrown as the environment's error message.
 -/

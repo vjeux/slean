@@ -2,7 +2,7 @@ import Lean
 open Lean Meta
 
 /-!
-spec 004 FR3: Lean/Structure.lean's `getStructureResolutionOrder` and `getAllParentStructures`
+spec 004: Lean/Structure.lean's `getStructureResolutionOrder` and `getAllParentStructures`
 (over the caller's dictionaries, as the compiled code builds them) and the private
 `findParentProjStruct?.go`, `getPathToBaseStructure?.go`, `getStructureFieldsFlattenedAux` and
 `getFnForFieldUsing?` are ported. These print slean's results, compared with Lean's.

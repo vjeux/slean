@@ -2,7 +2,7 @@ import Lean
 open Lean Elab Tactic
 
 /-!
-`Core.wrapAsyncAsSnapshot`'s isolated action in Rust (spec 021 FR21): what a proof elaborated
+`Core.wrapAsyncAsSnapshot`'s isolated action in Rust (spec 023 FR31): what a proof elaborated
 asynchronously logs or prints is reported through its snapshot, its output captured by the
 isolated streams.
 -/

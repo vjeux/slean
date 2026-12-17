@@ -3,10 +3,10 @@
 //! toolchain just linked, and installed in place of the release's module files. The sources are a
 //! release's, pinned by version and cached (`lean_src::ensure`); the build is slean's own Lake on
 //! a bootstrap package mirroring Lean's `src/lakefile.toml.in` (its libraries, globs, options and
-//! Lean arguments), each module elaborated by slean and written in slean's native format (spec 038:
+//! Lean arguments), each module elaborated by slean and written in slean's native format (spec 017:
 //! a `.slean` per module, its `.ilean` beside it). The toolchain's `lib/lean` then holds them,
 //! and none of the release's `.olean`, `.olean.server`, `.olean.private`, `.ir` or `.ir.sig` files:
-//! slean finds a module's `.slean` where its `.olean` would be (spec 038 FR3).
+//! slean finds a module's `.slean` where its `.olean` would be (spec 017 FR46).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -366,7 +366,7 @@ fn toolchain_key(toolchain: &Path) -> Result<String, String> {
     let bytes = std::fs::read(&lean).map_err(|e| format!("{}: {e}", lean.display()))?;
     Ok(format!(
         "{:016x}",
-        slean_hash::fnv1a(slean_hash::FNV1A_OFFSET, &bytes)
+        slean_base::hash::fnv1a(slean_base::hash::FNV1A_OFFSET, &bytes)
     ))
 }
 
@@ -387,7 +387,7 @@ fn build_env(
     // directory: on its drive and removed with it, not in the user's cache (the Windows runner's system
     // drive, which held the user's cache, filled up during the release's verify on Dec 17).
     env.push(("XDG_CACHE_HOME", cache));
-    // spec 038 FR6: a strict-parity build, with the proof-term cache off: a hit serves a proof an
+    // spec 017 FR48: a strict-parity build, with the proof-term cache off: a hit serves a proof an
     // earlier elaboration built, and a module records the entries it stores, so a warm cache
     // changed the library's bytes (NatLemmas: 640 KB against 2.2 MB cold, 509 modules differing
     // only in proofs).
@@ -547,7 +547,7 @@ pub(crate) fn build_and_install(
 
 #[cfg(test)]
 mod tests {
-    /// spec 004 FR31, spec 002 FR30, spec 038 FR6: the library build's `lake` sees `PATH`, `HOME` and,
+    /// spec 004 FR31, spec 002 FR30, spec 017 FR48: the library build's `lake` sees `PATH`, `HOME` and,
     /// when set, `SLEAN_LOG` (the bootstrap closure's cold-tail trace), and nothing else of the
     /// caller's; the proof-term cache is off (a strict-parity build); its caches are its own, in its
     /// directory (`XDG_CACHE_HOME`), not the user's (the Windows runner's system drive filled up on

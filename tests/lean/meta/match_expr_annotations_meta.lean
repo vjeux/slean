@@ -2,7 +2,7 @@ import Lean
 open Lean Meta
 
 /-!
-spec 027 FR5: the Meta recognizers ported in slean-meta (Offset's `evalNat` and `isOffset?`,
+spec 027: the Meta recognizers ported in slean-meta (Offset's `evalNat` and `isOffset?`,
 LitValues' `getNatValue?`, AppBuilder's `mkOfEqTrue`) match as Lean's compiled `match_expr`
 does, so an annotated function prefix such as `([mdata] Nat.succ) 2` (Mathlib's patterns carry
 `_patWithRef` annotations on their heads) matches `Nat.succ 2`, and an annotated discriminant is

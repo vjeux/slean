@@ -1,7 +1,7 @@
 import Lean
 open Lean Meta
 
-/-! spec 004 FR3 (meta-match batch 22): the `MonadMCtx`-generic dependency tests
+/-! spec 004 (meta-match batch 22): the `MonadMCtx`-generic dependency tests
 `exprDependsOn'`, `localDeclDependsOn'`, `localDeclDependsOnPred` and `findExprDependsOn`, for
 free variables, unassigned and assigned metavariables, and non-variables. -/
 

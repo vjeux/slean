@@ -1,6 +1,6 @@
 import Lean
 /-!
-spec 002 FR16 / spec 019: the `implemented_by` targets of LCNF.Basic's `update*!` functions
+spec 002 FR16 / spec 023: the `implemented_by` targets of LCNF.Basic's `update*!` functions
 (`updateLetImp`, `updateContImp`, `LetValue.updateArgsImp`, …), called from Lean. An update that
 changes nothing returns the very object (pointer-equal), and one that changes a field builds a new
 value (`updateCont!` on a `jp` included). The wrong-constructor case (`unreachable!`) is left out:

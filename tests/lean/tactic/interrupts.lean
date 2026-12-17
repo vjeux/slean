@@ -5,7 +5,7 @@ neither `try … catch` (`Tactic.tryCatchRestore`), nor `tryCatchRuntimeEx`, nor
 fallback, nor `evalTactic`'s fallback between alternatives. An interrupt reaching a command is
 cancellation: it ends the command silently, so a message here would mean something caught it.
 
-spec 022 FR2, FR6: internal exceptions other than unsupportedSyntax and abortTactic propagate at
+spec 023 FR42, FR46: internal exceptions other than unsupportedSyntax and abortTactic propagate at
 once; no catch flavour catches an interrupt.
 -/
 open Lean Elab Tactic

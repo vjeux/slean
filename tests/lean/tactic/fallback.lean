@@ -7,7 +7,7 @@ the last one tried (the first declared, #3770) is rethrown. `[no_fallback]` stop
 error, `throwUnsupportedSyntax` declines without being reported, and an abort (`done` with goals
 left) counts as a failure. `trace.Elab.tactic.backtrack` shows each failure.
 
-spec 022 FR1, FR2, FR3: dispatch order, fallback and restore, the reported failure.
+spec 023 FR41, FR42, FR43: dispatch order, fallback and restore, the reported failure.
 -/
 open Lean Elab Tactic Meta
 

@@ -2,7 +2,7 @@ import Lean
 open Lean Meta
 
 /-!
-spec 004 FR3: `MetavarContext.isWellFormed` (over the caller's `Monad`/`MonadMCtx`, as the
+spec 004: `MetavarContext.isWellFormed` (over the caller's `Monad`/`MonadMCtx`, as the
 compiled code builds it) is ported with its lambdas. This prints slean's results, compared with
 Lean's.
 -/

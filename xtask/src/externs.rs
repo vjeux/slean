@@ -1,5 +1,5 @@
 //! `cargo xtask externs`: the inventory of every C/C++ function Lean's own Lean code relies on,
-//! written to `crates/slean-frontend/EXTERNS.md`.
+//! written to `ports/slean-frontend/EXTERNS.md`.
 //!
 //! Sources of truth, all from a Lean checkout and its build:
 //! - `@[extern]`/`@[export]` attributes scanned from the Lean sources (`lean_scan`);
@@ -320,7 +320,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let out = args
         .value("out")
         .map(PathBuf::from)
-        .unwrap_or_else(|| util::repo_root().join("crates/slean-frontend/EXTERNS.md"));
+        .unwrap_or_else(|| util::repo_root().join("ports/slean-frontend/EXTERNS.md"));
     let ex = Externs::load(&lean_src, &lean_lib)?;
     for w in &ex.warnings {
         eprintln!("warning: {w}");

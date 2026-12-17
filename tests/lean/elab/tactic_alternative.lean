@@ -2,7 +2,7 @@ import Lean
 open Lean Elab Tactic
 
 /-!
-spec 016 FR37: `instAlternativeTacticM`, a computed constant now built in Rust: `failure` throws
+spec 016: `instAlternativeTacticM`, a computed constant now built in Rust: `failure` throws
 "Failed" and `<|>` is `Tactic.orElse`.
 -/
 

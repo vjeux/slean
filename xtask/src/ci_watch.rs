@@ -122,7 +122,7 @@ fn gh(args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&o.stdout).to_string())
 }
 
-const REPO: &str = slean_cdn::SLEAN_REPO;
+const REPO: &str = slean_db::cdn::SLEAN_REPO;
 
 /// What ci-watch found: the report lines, and whether main's latest finished run failed.
 pub struct Watch {
@@ -295,12 +295,12 @@ mod tests {
             !seen.contains(&4),
             "a run still in progress is not seen yet"
         );
-        let log = "check\tRun cargo test --workspace\t2026-12-09T06:15:32.9239162Z test transformers_and_abbreviations_get_handles ... FAILED\ncheck\tRun cargo test --workspace\t2026-12-09T06:16:44.7219353Z thread '<unnamed>' (7542) panicked at crates/slean-term/src/chunked.rs:162:9:\ncheck\tx\t2026-12-09T06:16:44.8615617Z test result: FAILED. 1 passed; 1 failed\n";
+        let log = "check\tRun cargo test --workspace\t2026-12-09T06:15:32.9239162Z test transformers_and_abbreviations_get_handles ... FAILED\ncheck\tRun cargo test --workspace\t2026-12-09T06:16:44.7219353Z thread '<unnamed>' (7542) panicked at engines/slean-term/src/chunked.rs:162:9:\ncheck\tx\t2026-12-09T06:16:44.8615617Z test result: FAILED. 1 passed; 1 failed\n";
         assert_eq!(
             failure_lines(log),
             vec![
                 "test transformers_and_abbreviations_get_handles ... FAILED".to_string(),
-                "thread '<unnamed>' (7542) panicked at crates/slean-term/src/chunked.rs:162:9:"
+                "thread '<unnamed>' (7542) panicked at engines/slean-term/src/chunked.rs:162:9:"
                     .to_string()
             ]
         );

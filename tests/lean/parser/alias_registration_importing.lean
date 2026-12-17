@@ -1,6 +1,6 @@
 import Lean.Parser.Extension
 /-!
-spec 024 FR11: `Parser.registerAliasCore` accepts registrations whenever `Lean.initializing` holds,
+spec 023 FR66: `Parser.registerAliasCore` accepts registrations whenever `Lean.initializing` holds,
 which includes running imported modules' `initialize` declarations (`withImporting`): Mathlib
 registers parser aliases from `initialize` at import. slean's port once checked `IO.initializing`
 alone and failed `import Mathlib` with "aliases can only be registered during initialization".

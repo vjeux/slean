@@ -1,4 +1,4 @@
-//! `cargo xtask slean-format-check` (spec 038 FR1, FR3): the gated toolchain's `lean` writes a
+//! `cargo xtask slean-format-check` (spec 017 FR44, FR46): the gated toolchain's `lean` writes a
 //! module as one `.slean` file holding exactly what it writes as `.olean` files, `SLEAN_OLEAN=1`
 //! keeps the `.olean` files, and `leanchecker` finds and replays a module held in its own `.slean`
 //! or in a directory's store.
@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const USAGE: &str = "  slean-format-check [--lean PATH]
-      spec 038 FR1: compiles a `module` file and a plain one with `lean -o M.olean` and with
+      spec 017 FR44: compiles a `module` file and a plain one with `lean -o M.olean` and with
       `lean -o M.slean`, and checks that each `.slean` is a one-module value store whose files,
       rebuilt, are the `.olean` files byte for byte, and that `SLEAN_OLEAN=1` writes `.olean`
-      files for `-o M.slean`; spec 038 FR3: `leanchecker` replays each module from its own
+      files for `-o M.slean`; spec 017 FR46: `leanchecker` replays each module from its own
       `.slean` alone and from a directory's `.store.slean`. PATH defaults to
       target/slean-toolchain/bin/lean.
 ";
@@ -166,7 +166,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             ));
         }
         println!("ok: {stem}.lean: SLEAN_OLEAN=1 writes the .olean files");
-        // spec 038 FR3: `leanchecker` finds and replays the module from its own `.slean`, with no
+        // spec 017 FR46: `leanchecker` finds and replays the module from its own `.slean`, with no
         // `.olean` beside it, and from a directory's store.
         let own = dir.join(format!("{stem}-own"));
         std::fs::create_dir_all(&own).map_err(|e| e.to_string())?;

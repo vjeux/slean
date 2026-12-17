@@ -1,7 +1,7 @@
 import Lean
 open Lean Meta Elab Term Tactic
 
-/-! spec 004 FR3 (meta-match batch 24): `asTask`/`asTask'` at `CoreM`, `MetaM`, `TermElabM` and
+/-! spec 004 (meta-match batch 24): `asTask`/`asTask'` at `CoreM`, `MetaM`, `TermElabM` and
 `TacticM`: the task's value, the state it ended in installed by the action the task holds (its
 messages logged), the cancellation hook, and the task's exception rethrown. -/
 

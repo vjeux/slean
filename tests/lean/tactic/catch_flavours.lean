@@ -8,7 +8,7 @@ messages a failed attempt leaves behind:
 - neither catches a runtime exception (maximum recursion depth), `tryCatchRuntimeEx` does;
 - `observing?`, `first`, `<|>` and `try` restore like `try ... catch`, and traces always survive.
 
-spec 022 FR6, FR7: catch flavours and restore rules.
+spec 023 FR46, FR47: catch flavours and restore rules.
 -/
 open Lean Elab Tactic Meta
 

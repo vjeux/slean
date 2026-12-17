@@ -1,4 +1,4 @@
--- spec 030 FR18: a definition's closed term (extracted to an auxiliary constant, cached by term in
+-- spec 031: a definition's closed term (extracted to an auxiliary constant, cached by term in
 -- `closedTermCacheExt`) and its IR declaration change; the later definition compiles another closed
 -- term and its `#eval` runs its own code. The compiler's caches and IR declarations are read by key
 -- (a term, a declaration's name) and its extensions are not printed, so the later commands are not
@@ -11,7 +11,7 @@ def g (n : Nat) : List Nat := n :: [40, 50]
 
 #eval g 1
 -- lsp-edits: next version, answered fast
--- spec 030 FR18: a definition's closed term (extracted to an auxiliary constant, cached by term in
+-- spec 031: a definition's closed term (extracted to an auxiliary constant, cached by term in
 -- `closedTermCacheExt`) and its IR declaration change; the later definition compiles another closed
 -- term and its `#eval` runs its own code. The compiler's caches and IR declarations are read by key
 -- (a term, a declaration's name) and its extensions are not printed, so the later commands are not
@@ -24,7 +24,7 @@ def g (n : Nat) : List Nat := n :: [40, 50]
 
 #eval g 1
 -- lsp-edits: next version, answered fast
--- spec 030 FR18: a definition's closed term (extracted to an auxiliary constant, cached by term in
+-- spec 031: a definition's closed term (extracted to an auxiliary constant, cached by term in
 -- `closedTermCacheExt`) and its IR declaration change; the later definition compiles another closed
 -- term and its `#eval` runs its own code. The compiler's caches and IR declarations are read by key
 -- (a term, a declaration's name) and its extensions are not printed, so the later commands are not

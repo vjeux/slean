@@ -2,7 +2,7 @@ import Lean
 open Lean
 
 /-!
-spec 004 FR3: Lean/Data/Position.lean's private loops (`FileMap.ofString.loop`,
+spec 004: Lean/Data/Position.lean's private loops (`FileMap.ofString.loop`,
 `FileMap.toPosition.loop` and `toColumn`) and `Position`'s instances (closed terms of closures of
 their lambdas) are ported. These print slean's results, compared with Lean's.
 -/

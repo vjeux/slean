@@ -1,4 +1,4 @@
-//! `corpus bench` (spec 041 FR10): one command timed in one tree with each of several
+//! `corpus bench` (spec 040 FR72): one command timed in one tree with each of several
 //! toolchains, alternating their order every round, in the environment the corpus builds use.
 //! It measures what a no-op `lake build` costs (loading, planning, trace checks) for a change to
 //! Lake's code paths, before against after.
@@ -131,7 +131,7 @@ pub fn summary(runs: &Runs) -> String {
 mod tests {
     use super::*;
 
-    /// spec 041 FR10: a toolchain's runs are summarized by their minimum, median and maximum,
+    /// spec 040 FR72: a toolchain's runs are summarized by their minimum, median and maximum,
     /// with the fewest instructions when counted.
     #[test]
     fn bench_summaries_are_min_median_max() {

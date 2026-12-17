@@ -2,7 +2,7 @@ import Lean
 set_option linter.unusedVariables false
 open Lean Meta
 
-/-! spec 004 FR3 (meta-match batch 21): `MatcherApp.transform` over a stateful monad
+/-! spec 004 (meta-match batch 21): `MatcherApp.transform` over a stateful monad
 (`StateT (List String) MetaM`, so the generic entry runs): the callbacks' state threads through
 the telescopes, in the matcher's and the splitter's branch, with and without equalities. -/
 

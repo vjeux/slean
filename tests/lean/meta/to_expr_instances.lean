@@ -2,7 +2,7 @@ import Lean
 open Lean
 
 /-!
-spec 002 FR16, spec 004 FR3: Lean/ToExpr.lean's nullary `ToExpr` instances are closed terms built
+spec 002 FR16, spec 004: Lean/ToExpr.lean's nullary `ToExpr` instances are closed terms built
 in Rust (`ToExpr.mk` of the closures of the functions or lambdas they wrap, and the type). Each
 instance's `toExpr` and `toTypeExpr` here print slean's, compared with Lean's.
 -/

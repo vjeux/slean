@@ -2,7 +2,7 @@ import Lean
 open Lean Meta
 
 /-!
-spec 004 FR3: `isInaccessiblePrivateName` and `instMonadResolveNameOfMonadLift`
+spec 004: `isInaccessiblePrivateName` and `instMonadResolveNameOfMonadLift`
 (Lean/ResolveName.lean, as the compiled code builds them) are ported. This prints slean's
 results, compared with Lean's.
 -/

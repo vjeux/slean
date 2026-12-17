@@ -1,5 +1,5 @@
 {
-  "description": "Lean v4.34.1: the 15 Alpöge–Anonymous–Claude Lean proof projects of Deicyde/alpoge-dec14 (an unmodified mirror of the files Andrew Sutherland posted; credit to Levent Alpöge, an anonymous collaborator and Claude; verification by Andrew Sutherland), one package per project, each pinned to Lean v4.34.1 and Mathlib d13f23b723. Run with `corpus run --manifest corpus/v4.34-alpoge-dec14.json --allow-other-reference --reference <stock v4.34.1> --slean <slean for v4.34.1>` (spec 041 FR20).",
+  "description": "Lean v4.34.1: the 15 Alpöge–Anonymous–Claude Lean proof projects of Deicyde/alpoge-dec14 (an unmodified mirror of the files Andrew Sutherland posted; credit to Levent Alpöge, an anonymous collaborator and Claude; verification by Andrew Sutherland), one package per project, each pinned to Lean v4.34.1 and Mathlib d13f23b723. Run with `corpus run --manifest corpus/v4.34-alpoge-dec14.json --allow-other-reference --reference <stock v4.34.1> --slean <slean for v4.34.1>` (spec 040 FR80).",
   "toolchain": "leanprover/lean4:v4.34.1",
   "packages": [
     {

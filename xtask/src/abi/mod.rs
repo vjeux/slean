@@ -17,7 +17,7 @@ pub mod types;
 pub mod views;
 
 /// A crate's port list, given its directory (`crates/<name>`): its attributes and lean_ports!
-/// table, as `cargo xtask` reads them (spec 016 FR67).
+/// table, as `cargo xtask` reads them (spec 016).
 pub fn port_list(dir: &std::path::Path) -> Option<String> {
     crate::lean_export::ports_text_raw(dir).ok()
 }

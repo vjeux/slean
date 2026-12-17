@@ -133,7 +133,12 @@ fn xtask(root: &Path, args: &[&str]) -> Result<bool, String> {
 /// with the C compile path, Dec 16; a bisection still builds older commits).
 fn build(root: &Path, rev: &str) -> Result<bool, String> {
     git(root, &["checkout", "-q", "-f", "--detach", rev])?;
-    git(root, &["clean", "-fdq", "--", "crates", "xtask", "specs"])?;
+    git(
+        root,
+        &[
+            "clean", "-fdq", "--", "crates", "engines", "ports", "xtask", "specs",
+        ],
+    )?;
     let main_rs = std::fs::read_to_string(root.join("xtask/src/main.rs")).unwrap_or_default();
     if has_task(&main_rs, "stdlib") && !xtask(root, &["stdlib"])? {
         return Ok(false);
@@ -872,7 +877,7 @@ pub fn versions_line(head: &str, results: &[(&str, Option<String>)], secs: u64) 
     )
 }
 
-/// spec 004 FR6: the proof-term cache's parity at scale (spec 038 DEC-3 turns it on by default,
+/// spec 004 FR6: the proof-term cache's parity at scale (spec 017 DEC-8 turns it on by default,
 /// and every other oracle run keeps it off, spec 040 FR54): Lean's Lake and pkg tests run twice
 /// with one fresh cache, cold then warm, each logging every theorem's outcome
 /// (`SLEAN_LOG=proof-cache`). Either pass failing (a build output that differs included) fails
@@ -1397,7 +1402,7 @@ fn image_check_in(
 ) -> Result<String, String> {
     // The check's own image cache (its cache home, the user's other caches linked).
     let home = crate::util::cache_home_owning(&dir.join("cache-home"), &["images"])?;
-    let images = slean_config::cache_dir_in(&home, "images");
+    let images = slean_base::cache_dir_in(&home, "images");
     // The image directory exists first: with SLEAN_IMAGES=always nothing else creates it, and a
     // save lock in a missing directory reads as `busy`.
     std::fs::create_dir_all(&images).map_err(|e| e.to_string())?;
@@ -1789,11 +1794,11 @@ mod tests {
     /// control: every version compiling is a pass).
     #[test]
     fn the_other_versions_are_reported() {
-        let cargo = "   Compiling slean-init v0.0.0\nerror[E0432]: unresolved import `lean_types::init::grind::ring::field_solver`\n  --> crates/slean-init/src/tactics/init/grind/ring/field_solver.rs:10:36\n   |\nerror[E0433]: cannot find `field_solver` in `ring`\n  --> crates/slean-init/src/gen/derived/x.rs:12:84\nerror: could not compile `slean-init` (lib) due to 2 previous errors\n";
+        let cargo = "   Compiling slean-init v0.0.0\nerror[E0432]: unresolved import `lean_types::init::grind::ring::field_solver`\n  --> ports/slean-init/src/tactics/init/grind/ring/field_solver.rs:10:36\n   |\nerror[E0433]: cannot find `field_solver` in `ring`\n  --> ports/slean-init/src/gen/derived/x.rs:12:84\nerror: could not compile `slean-init` (lib) due to 2 previous errors\n";
         let e = first_errors(cargo, 4);
         assert_eq!(
             e,
-            "error[E0432]: unresolved import `lean_types::init::grind::ring::field_solver` (crates/slean-init/src/tactics/init/grind/ring/field_solver.rs:10:36); error[E0433]: cannot find `field_solver` in `ring` (crates/slean-init/src/gen/derived/x.rs:12:84)"
+            "error[E0432]: unresolved import `lean_types::init::grind::ring::field_solver` (ports/slean-init/src/tactics/init/grind/ring/field_solver.rs:10:36); error[E0433]: cannot find `field_solver` in `ring` (ports/slean-init/src/gen/derived/x.rs:12:84)"
         );
         let (line, all) = versions_line("abc", &[("4.35.0", Some(e)), ("4.37.0", None)], 600);
         assert!(!all);

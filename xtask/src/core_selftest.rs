@@ -1,5 +1,5 @@
 //! `cargo xtask core-selftest`: the differential tests of slean-core's Rust twins against Lean's
-//! compiled code. Each crates/slean-lean/tests/core/lean/*.lean is run with the slean toolchain's
+//! compiled code. Each ports/slean-lean/tests/core/lean/*.lean is run with the slean toolchain's
 //! `lean --run` (the twins are reached through `@[extern]` declarations of `namespace
 //! SleanCore`) and must exit 0.
 
@@ -7,27 +7,27 @@ use std::path::Path;
 use std::process::Command;
 
 pub const USAGE: &str = "  core-selftest
-      Run slean-core's differential tests (crates/slean-lean/tests/core/lean/*.lean) with
+      Run slean-core's differential tests (ports/slean-lean/tests/core/lean/*.lean) with
       target/slean-toolchain/bin/lean --run; each compares a Rust twin with Lean's compiled code.
 ";
 
 pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
-    run_dir(Path::new("crates/slean-lean/tests/core/lean"))
+    run_dir(Path::new("ports/slean-lean/tests/core/lean"))
 }
 
 pub const ABI_USAGE: &str = "  abi-selftest
-      Run the runtime tests of the generated glue (crates/slean-lean/tests/core/abi/*.lean:
+      Run the runtime tests of the generated glue (ports/slean-lean/tests/core/abi/*.lean:
       import!/global! items, export!'s native entries and hooks, an import! pap, the startup
       registrations check) with target/slean-toolchain/bin/lean --run.
 ";
 
 /// `cargo xtask abi-selftest`: the generated glue against Lean's compiled code.
 pub fn run_abi(_args: impl Iterator<Item = String>) -> Result<(), String> {
-    run_dir(Path::new("crates/slean-lean/tests/core/abi"))
+    run_dir(Path::new("ports/slean-lean/tests/core/abi"))
 }
 
 pub const TACTIC_USAGE: &str = "  tactic-selftest
-      Run slean-tactic's differential tests (crates/slean-lean/tests/tactic/lean/*.lean) with
+      Run slean-tactic's differential tests (ports/slean-lean/tests/tactic/lean/*.lean) with
       target/slean-toolchain/bin/lean --run: the generic symbols of ported modules, which Lean
       code reaches only through `@[extern]` entry points, against the compiled originals.
 ";
@@ -35,7 +35,7 @@ pub const TACTIC_USAGE: &str = "  tactic-selftest
 /// `cargo xtask tactic-selftest`: slean-tactic's ports of generic code against Lean's compiled
 /// code.
 pub fn run_tactic(_args: impl Iterator<Item = String>) -> Result<(), String> {
-    run_dir(Path::new("crates/slean-lean/tests/tactic/lean"))
+    run_dir(Path::new("ports/slean-lean/tests/tactic/lean"))
 }
 
 /// Runs each `.lean` file of `dir` with the slean toolchain's `lean --run`; each run must exit 0.
@@ -84,7 +84,7 @@ pub fn run_dir_with(lean: &Path, dir: &Path) -> Result<(), String> {
 }
 
 pub const ELAB_DECL_USAGE: &str = "  elab-decl-selftest
-      Run slean-elab-decl's differential tests (crates/slean-lean/tests/elab_decl/lean/*.lean) with
+      Run slean-elab-decl's differential tests (ports/slean-lean/tests/elab_decl/lean/*.lean) with
       target/slean-toolchain/bin/lean --run: the generic symbols of ported modules, reached only
       through `@[extern]` entry points, against the compiled originals.
 ";
@@ -92,16 +92,16 @@ pub const ELAB_DECL_USAGE: &str = "  elab-decl-selftest
 /// `cargo xtask elab-decl-selftest`: slean-elab-decl's ports of generic code against Lean's
 /// compiled code.
 pub fn run_elab_decl(_args: impl Iterator<Item = String>) -> Result<(), String> {
-    run_dir(Path::new("crates/slean-lean/tests/elab_decl/lean"))
+    run_dir(Path::new("ports/slean-lean/tests/elab_decl/lean"))
 }
 
 /// The test directories the landing gate runs (spec 004 FR2), relative to the repository root.
 pub const GATE_SELFTEST_DIRS: &[&str] = &[
-    "crates/slean-lean/tests/core/lean",
-    "crates/slean-lean/tests/core/abi",
-    "crates/slean-lean/tests/tactic/lean",
-    "crates/slean-lean/tests/elab_decl/lean",
-    "crates/slean-lean/tests/elab/lean",
+    "ports/slean-lean/tests/core/lean",
+    "ports/slean-lean/tests/core/abi",
+    "ports/slean-lean/tests/tactic/lean",
+    "ports/slean-lean/tests/elab_decl/lean",
+    "ports/slean-lean/tests/elab/lean",
 ];
 
 /// spec 004 FR2: every differential selftest with the gated toolchain's `lean`; the failures of

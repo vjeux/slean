@@ -1,6 +1,6 @@
 import Lean
 /-!
-spec 002 FR16 / spec 019: LCNF.Basic's accessors and predicates (`FunDecl.*`, `Cases.*`,
+spec 002 FR16 / spec 023: LCNF.Basic's accessors and predicates (`FunDecl.*`, `Cases.*`,
 `CtorInfo.isRef/isScalar/type`, `Param.toExpr/toArg`, `Arg.toLetValue`, `CodeDecl.fvarId`,
 `Code.isDecl/isFun/isReturnOf/toCodeDecl!`, `Decl.size/getArity/isCasesOnParam?`, the
 inline-attribute queries, `LitValue.toExpr`, `LetValue.toExpr`, `Cases.getCtorNames`,

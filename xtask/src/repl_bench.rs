@@ -2,7 +2,7 @@
 //! session, the way prover harnesses drive it: `import Mathlib`, short theorems each checked on
 //! that environment, and a tactic-mode search from one proof state. Each workload runs with the
 //! client waiting for each response and with the client writing its requests at once
-//! (pipelined), in rounds that alternate the order of the two sides (spec 005 FR9); a pool of
+//! (pipelined), in rounds that alternate the order of the two sides (spec 004 FR46); a pool of
 //! processes per side measures the memory the processes share.
 
 use std::io::{BufRead, BufReader, Write};
@@ -662,7 +662,7 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
     }
     let mut report = serde_json::Map::new();
     println!(
-        "repl bench: {} rounds, sides in alternating order (spec 005 FR9); best round shown",
+        "repl bench: {} rounds, sides in alternating order (spec 004 FR46); best round shown",
         rounds
     );
     println!(

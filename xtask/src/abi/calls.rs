@@ -112,7 +112,7 @@ fn uses(b: &FnBody, out: &mut Vec<Use>) {
 }
 
 /// Resolves `name`'s `.olean` path on `search_path`: an `.olean` file directly, else a `.slean`
-/// module or `.store.slean` entry materialized through `slean_db::native::resolve` (spec 038 FR3,
+/// module or `.store.slean` entry materialized through `slean_db::native::resolve` (spec 017 FR46,
 /// spec 036 FR2).
 pub(crate) fn resolve_olean(search_path: &[PathBuf], name: &Name) -> Option<PathBuf> {
     if let Some(p) = find_module_file(search_path, name, "olean") {
@@ -902,7 +902,7 @@ fn ctor_field_names(tdb: &crate::abi::types::TypeDb, ctor: &str, num_params: u32
     out
 }
 
-/// spec 016 FR53: whether the C symbol `s` names a function the compiler made (a specialization, a
+/// spec 016: whether the C symbol `s` names a function the compiler made (a specialization, a
 /// lambda, a `_redArg` form) rather than a declaration of the source.
 pub fn compiler_made(s: &str) -> bool {
     s.ends_with("___redArg")

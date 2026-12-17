@@ -1,4 +1,4 @@
-//! spec 016 FR67: a macro-by-example expander for the `#[lean_export]` scanner: the items a
+//! spec 016: a macro-by-example expander for the `#[lean_export]` scanner: the items a
 //! crate's own `macro_rules!` generate, so a function a macro writes (with the attributes its
 //! invocation forwards through `$(#[$m:meta])*`) is read like one written out.
 
@@ -373,7 +373,7 @@ mod tests {
         parse_macro_rules(item.mac.tokens).unwrap()
     }
 
-    /// spec 016 FR69: a separator is one of rustc's tokens, joined punctuation included: a derived
+    /// spec 016: a separator is one of rustc's tokens, joined punctuation included: a derived
     /// item's instantiation macro takes its module as `$($m:ident)::+`.
     #[test]
     fn a_path_separator_separates_a_repetition() {
@@ -393,7 +393,7 @@ mod tests {
         assert_eq!(out, "f(a,b;);");
     }
 
-    /// spec 016 FR67: a crate's own macro expands as rustc would: repetitions with separators,
+    /// spec 016: a crate's own macro expands as rustc would: repetitions with separators,
     /// forwarded attributes, fragments of several kinds; the functions it writes are items.
     #[test]
     fn a_macro_by_example_expands_to_its_functions() {

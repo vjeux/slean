@@ -1,6 +1,6 @@
 import Lean
 /-!
-spec 019 FR1 (exact output): `Lean.Compiler.LCNF.PhaseExt`'s lookups and saves, ported to Rust
+spec 023 FR69 (exact output): `Lean.Compiler.LCNF.PhaseExt`'s lookups and saves, ported to Rust
 (they used to run the compiled originals), against Lean's own: `getDeclAt?` per phase (the impure
 phase's error included), `getLocalDeclAt?`, `getLocalImpureDecl?`, `getImpureSignature?`, a
 declaration saved with `Decl.saveBase`/`saveMono` read back, and the module's `.olean` (the saved

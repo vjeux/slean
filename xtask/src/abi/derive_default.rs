@@ -1,6 +1,6 @@
 //! `deriving Inhabited`'s default values for lean-derive (spec 002 FR17): the kernel value of
 //! each `<inst>.default` definition, read from the .olean, written as the Rust expression that
-//! builds it (spec 024 DEC-1: data generated from definitions, never from compiled code).
+//! builds it (spec 023 DEC-8: data generated from definitions, never from compiled code).
 //!
 //! The translation reads constructor applications, literals and the definitions they reach
 //! (instances, `{}`, `#[]`, small arithmetic on literals), substituting a definition's

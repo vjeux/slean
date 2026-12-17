@@ -14,14 +14,14 @@
 use std::path::{Path, PathBuf};
 
 /// The crates whose sources are not the binary's: they pass variables to what they run.
-const TOOL_CRATES: &[&str] = &["slean-oracle", "slean-config"];
+const TOOL_CRATES: &[&str] = &["slean-oracle", "slean-base"];
 
 pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
     let root = crate::util::repo_root();
     let found = check(&root)?;
     eprintln!(
         "env-check: {found} SLEAN_* names in the crates, all listed ({} not yet migrated: spec 007 FR8)",
-        slean_config::env::LEGACY_VARS.len()
+        slean_base::env::LEGACY_VARS.len()
     );
     Ok(())
 }
@@ -29,7 +29,9 @@ pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
 /// The number of `SLEAN_*` names found; an error naming each unlisted one.
 pub fn check(root: &Path) -> Result<usize, String> {
     let mut files = vec![];
-    collect(&root.join("crates"), &mut files);
+    for r in crate::util::crate_roots(&root) {
+        collect(&r, &mut files);
+    }
     files.sort();
     let mut errors = vec![];
     let mut found = 0;
@@ -44,13 +46,13 @@ pub fn check(root: &Path) -> Result<usize, String> {
     }
     // FR10: the retired names, everywhere they could still be set.
     let mut all = vec![];
-    for dir in ["crates", "xtask/src", "tests"] {
+    for dir in ["crates", "engines", "ports", "xtask/src", "tests"] {
         collect_all(&root.join(dir), &mut all);
     }
     all.sort();
     for f in &all {
         let rel = f.strip_prefix(root).unwrap_or(f).display().to_string();
-        if rel == "crates/slean-config/src/env.rs" || rel == "xtask/src/env_check.rs" {
+        if rel == "engines/slean-base/src/env.rs" || rel == "xtask/src/env_check.rs" {
             continue;
         }
         let Ok(text) = std::fs::read_to_string(f) else {
@@ -82,7 +84,10 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
             if name == "tests" || name == "benches" || name == "target" || name.starts_with('.') {
                 continue;
             }
-            if p.parent() == Some(dir) && dir.ends_with("crates") && TOOL_CRATES.contains(&&*name) {
+            if p.parent() == Some(dir)
+                && (dir.ends_with("crates") || dir.ends_with("engines") || dir.ends_with("ports"))
+                && TOOL_CRATES.contains(&&*name)
+            {
                 continue;
             }
             collect(&p, out);
@@ -126,11 +131,11 @@ fn retired_in(text: &str) -> Vec<(usize, String)> {
             if before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_') {
                 continue;
             }
-            if slean_config::env::RETIRED.contains(&name) {
+            if slean_base::env::RETIRED.contains(&name) {
                 out.push((
                     i + 1,
                     format!(
-                        "`{name}` was retired by spec 007: its setting, if any, is now a SLEAN_LOG / SLEAN_OFF / SLEAN_TUNE / SLEAN_DEBUG item or SLEAN_INTERNAL_* (crates/slean-config/src/env.rs)"
+                        "`{name}` was retired by spec 007: its setting, if any, is now a SLEAN_LOG / SLEAN_OFF / SLEAN_TUNE / SLEAN_DEBUG item or SLEAN_INTERNAL_* (engines/slean-base/src/env.rs)"
                     ),
                 ));
             }
@@ -142,7 +147,7 @@ fn retired_in(text: &str) -> Vec<(usize, String)> {
 /// The problems of one source: an unlisted variable in a string literal, or an unlisted area,
 /// feature, key or flag passed to slean-config's accessors. `found` counts the names seen.
 fn problems(text: &str, found: &mut usize) -> Vec<(usize, String)> {
-    use slean_config::env::{DEBUG_FLAGS, LOG_AREAS, OFF_FEATURES, TUNE_KEYS, is_known_var};
+    use slean_base::env::{DEBUG_FLAGS, LOG_AREAS, OFF_FEATURES, TUNE_KEYS, is_known_var};
     let mut out = vec![];
     for (i, line) in text.lines().enumerate() {
         let mut rest = line;
@@ -163,11 +168,11 @@ fn problems(text: &str, found: &mut usize) -> Vec<(usize, String)> {
             }
         }
         for (call, list, what) in [
-            ("slean_config::log(\"", LOG_AREAS, "SLEAN_LOG area"),
-            ("slean_config::logln!(\"", LOG_AREAS, "SLEAN_LOG area"),
-            ("slean_config::off(\"", OFF_FEATURES, "SLEAN_OFF feature"),
-            ("slean_config::debug(\"", DEBUG_FLAGS, "SLEAN_DEBUG flag"),
-            ("slean_config::tune(\"", TUNE_KEYS, "SLEAN_TUNE key"),
+            ("slean_base::log(\"", LOG_AREAS, "SLEAN_LOG area"),
+            ("slean_base::logln!(\"", LOG_AREAS, "SLEAN_LOG area"),
+            ("slean_base::off(\"", OFF_FEATURES, "SLEAN_OFF feature"),
+            ("slean_base::debug(\"", DEBUG_FLAGS, "SLEAN_DEBUG flag"),
+            ("slean_base::tune(\"", TUNE_KEYS, "SLEAN_TUNE key"),
         ] {
             let mut rest = line;
             while let Some(at) = rest.find(call) {
@@ -179,9 +184,9 @@ fn problems(text: &str, found: &mut usize) -> Vec<(usize, String)> {
                 }
             }
         }
-        // `slean_config::tune::<T>("key")`
+        // `slean_base::tune::<T>("key")`
         let mut rest = line;
-        while let Some(at) = rest.find("slean_config::tune::<") {
+        while let Some(at) = rest.find("slean_base::tune::<") {
             let arg = &rest[at..];
             rest = &arg[1..];
             if let Some(q) = arg.find(">(\"") {
@@ -221,7 +226,7 @@ mod tests {
         let ok = "let a = std::env::var_os(\"SLEAN_JIT\"); let p = \"SLEAN_\"; let f = format!(\"SLEAN_PAD_{i}\");";
         assert!(problems(ok, &mut n).is_empty());
         assert_eq!(n, 1);
-        let bad = "let a = std::env::var_os(\"SLEAN_NO_SUCH_KNOB\");\nslean_config::log(\"no-such-area\");\nslean_config::tune::<u32>(\"no-such-key\");\nslean_config::logln!(\"other-area\", \"x\");";
+        let bad = "let a = std::env::var_os(\"SLEAN_NO_SUCH_KNOB\");\nslean_base::log(\"no-such-area\");\nslean_base::tune::<u32>(\"no-such-key\");\nslean_base::logln!(\"other-area\", \"x\");";
         let p = problems(bad, &mut n);
         assert_eq!(p.len(), 4, "{p:?}");
         assert_eq!(p[0].0, 1);

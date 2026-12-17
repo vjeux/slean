@@ -1,6 +1,6 @@
 import Lean
 /-!
-spec 024 FR4: Lean.Parser.Level's parsers generated from their definitions (slean-grammar) are
+spec 023 FR62: Lean.Parser.Level's parsers generated from their definitions (slean-grammar) are
 Lean's. Code outside the module reads the generated constants: their infos (first tokens,
 tokens, kinds) and the syntax each one parses from an input are printed here, along with
 declarations whose universe levels use every form.

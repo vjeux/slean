@@ -39,7 +39,7 @@ pub(crate) static HANDLES: std::sync::LazyLock<
 });
 
 /// The rows of a handle table file: its lines other than blank ones and `#` comments, each split
-/// at its tabs (spec 016 FR40).
+/// at its tabs (spec 016).
 pub fn table_rows(text: &'static str) -> impl Iterator<Item = Vec<&'static str>> {
     text.lines()
         .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
@@ -482,13 +482,13 @@ fn module_render(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Decl]) ->
 /// The monads whose trailing arguments a call into compiled Lean passes as one handle
 /// (lean-types' `monad` layers), their numbers of trailing arguments, and what the check does
 /// with each slot, in compiled order (`-` a context, `c` a state cell it compares, `r` a state
-/// cell it only restores between its two runs: grind's goal, grind and sym states, spec 025 FR5).
-/// The rows live in crates/lean-export-abi/import-handles.txt (spec 016 FR40).
+/// cell it only restores between its two runs: grind's goal, grind and sym states, spec 023 FR57).
+/// The rows live in engines/lean-abi/import-handles.txt (spec 016).
 pub(crate) static IMPORT_HANDLES: std::sync::LazyLock<
     Vec<(&'static str, &'static str, usize, &'static str)>,
 > = std::sync::LazyLock::new(|| {
     table_rows(include_str!(
-        "../../../../crates/lean-export-abi/import-handles.txt"
+        "../../../../engines/lean-abi/import-handles.txt"
     ))
     .map(|f| {
         (
@@ -687,7 +687,7 @@ fn function(
 mod tests {
     use super::*;
 
-    /// spec 016 FR20: the functions lean.h defines `static inline` (return types with pointers
+    /// spec 016: the functions lean.h defines `static inline` (return types with pointers
     /// included) are found, so that the skeleton skips the externs they implement; declarations
     /// with a symbol (`LEAN_EXPORT`) are not.
     #[test]
@@ -710,7 +710,7 @@ mod tests {
         assert_eq!(found.len(), 4, "{found:?}");
     }
 
-    /// spec 016 FR40: the handle tables parse from their data files, comments skipped: each import
+    /// spec 016: the handle tables parse from their data files, comments skipped: each import
     /// handle has one role character per slot, and each view handle names its fields.
     #[test]
     fn handle_tables_parse_with_one_role_per_slot() {

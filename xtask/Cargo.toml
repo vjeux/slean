@@ -10,29 +10,25 @@ publish = false
 clap = { workspace = true, features = ["derive"] }
 object = { workspace = true, features = ["read_core", "archive", "elf", "macho", "coff", "pe", "std"] }
 blake3 = { workspace = true }
-# `release verify`'s barred smoke steps (spec 038 DEC-2): a run's user time and peak memory, on Windows
+# `release verify`'s barred smoke steps (spec 017 DEC-7): a run's user time and peak memory, on Windows
 # too (GetProcessTimes, GetProcessMemoryInfo).
 wait4 = { workspace = true }
 cpp_demangle = { workspace = true }
-slean-config = { path = "../crates/slean-config" }
-slean-oracle = { path = "../crates/slean-oracle" }
-# `cargo xtask snapshot`: the proof-state snapshot RPC's client (spec 032).
-slean-snapshot-client = { path = "../crates/slean-snapshot-client" }
-slean-ir = { path = "../crates/slean-ir" }
 # FNV-1a for the records other tools compare (the Lean build's patch set, the ports fingerprints).
-slean-hash = { path = "../crates/slean-hash" }
+slean-base = { path = "../engines/slean-base" }
+slean-oracle = { path = "../engines/slean-oracle" }
+# `cargo xtask snapshot`: the proof-state snapshot RPC's client (spec 032).
+# `cargo xtask cdn` (spec 035): the CDN index and its entries.
+slean-db = { path = "../engines/slean-db" }
+slean-ir = { path = "../engines/slean-ir" }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-slean-db = { path = "../crates/slean-db" }
-# `cargo xtask cdn` (spec 037): the CDN index and its entries.
-slean-cdn = { path = "../crates/slean-cdn" }
-slean-install = { path = "../crates/slean-install" }
-slean-olean = { path = "../crates/slean-olean" }
-slean-term = { path = "../crates/slean-term" }
+slean-install = { path = "../engines/slean-install" }
+slean-olean = { path = "../engines/slean-olean" }
+slean-term = { path = "../engines/slean-term" }
 rayon = { workspace = true }
 rustc-hash = { workspace = true }
-lean-export-abi = { path = "../crates/lean-export-abi" }
-lean-layout = { path = "../crates/lean-layout" }
+lean-abi = { path = "../engines/lean-abi" }
 # `cargo xtask release` (spec 035): the archives elan installs, written and read with the tar
 # crate elan itself unpacks them with, and their SHA-256 checksums.
 tar = { workspace = true }
@@ -44,5 +40,5 @@ proc-macro2 = { workspace = true, features = ["span-locations"] }
 quote = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
-# `cargo xtask lake-slean-check` step 14 (spec 031 FR22): SIGTERM to a build's `lake`.
+# `cargo xtask lake-slean-check` step 14 (spec 031 FR11): SIGTERM to a build's `lake`.
 nix = { workspace = true, features = ["signal", "process"] }

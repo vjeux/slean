@@ -4,7 +4,7 @@
 use crate::abi::calls::exports::{Port, port_items};
 use crate::abi::types::TypeDb;
 
-/// spec 016 FR16: a `ports.txt` line naming an `@[extern]` declaration (no compiled body) becomes
+/// spec 016: a `ports.txt` line naming an `@[extern]` declaration (no compiled body) becomes
 /// a `native` entry under the extern's C symbol, typed and owned as its IR says, and needs no
 /// swap; an `@[export]` definition (it has a body) stays a port, under its export symbol.
 #[test]
@@ -76,7 +76,7 @@ fn extern_declarations_become_native_entries() {
     );
 }
 
-/// spec 016 FR32: a `_redArg` whose full form no longer calls it (the simplifier inlined the
+/// spec 016: a `_redArg` whose full form no longer calls it (the simplifier inlined the
 /// call back) keeps the full form's used parameters, in order: `Grind.getRoot._redArg` takes
 /// `getRoot`'s expression, goal cell and Meta/Core slots (parameters 0, 1, 7–10).
 #[test]
@@ -105,7 +105,7 @@ fn red_args_read_the_used_parameters_when_the_call_was_inlined() {
     );
 }
 
-/// spec 016 FR36: a scalar constant ported in Rust is a `global` of its C type
+/// spec 016: a scalar constant ported in Rust is a `global` of its C type
 /// (`Lean.Compiler.LCNF.instInhabitedPurity`, a `UInt8`).
 #[test]
 fn scalar_constants_are_global_ports_of_their_c_type() {
@@ -148,7 +148,7 @@ fn scalar_constants_are_global_ports_of_their_c_type() {
     );
 }
 
-/// spec 016 FR34: an `@[export]` declaration's boxed entry is its `._boxed` declaration's mangled
+/// spec 016: an `@[export]` declaration's boxed entry is its `._boxed` declaration's mangled
 /// C name (`Lean.mkBoolDataValueEx`, exported as `lean_mk_bool_data_value`, boxes as
 /// `l_Lean_mkBoolDataValueEx___boxed`), the symbol compiled callers use.
 #[test]

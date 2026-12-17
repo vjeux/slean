@@ -1,4 +1,4 @@
--- spec 030 FR18: a private or protected theorem's proof made `sorry` writes the same keys of
+-- spec 031: a private or protected theorem's proof made `sorry` writes the same keys of
 -- `privateConstKindsExt` and `protectedExt` again: the later commands, which read neither
 -- theorem, are not elaborated again. (Proofs by `decide`: a proof by `rfl` is a definitional
 -- equation, `defeqAttr`, which a later message's printing may read.)
@@ -10,7 +10,7 @@ theorem r : 3 = 3 := rfl
 
 #check r
 -- lsp-edits: next version, answered fast
--- spec 030 FR18: a private or protected theorem's proof made `sorry` writes the same keys of
+-- spec 031: a private or protected theorem's proof made `sorry` writes the same keys of
 -- `privateConstKindsExt` and `protectedExt` again: the later commands, which read neither
 -- theorem, are not elaborated again. (Proofs by `decide`: a proof by `rfl` is a definitional
 -- equation, `defeqAttr`, which a later message's printing may read.)
@@ -22,7 +22,7 @@ theorem r : 3 = 3 := rfl
 
 #check r
 -- lsp-edits: next version, answered fast
--- spec 030 FR18: a private or protected theorem's proof made `sorry` writes the same keys of
+-- spec 031: a private or protected theorem's proof made `sorry` writes the same keys of
 -- `privateConstKindsExt` and `protectedExt` again: the later commands, which read neither
 -- theorem, are not elaborated again. (Proofs by `decide`: a proof by `rfl` is a definitional
 -- equation, `defeqAttr`, which a later message's printing may read.)

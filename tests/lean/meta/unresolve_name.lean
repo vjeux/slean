@@ -2,7 +2,7 @@ import Lean
 open Lean Meta
 
 /-!
-spec 004 FR3: `unresolveNameGlobal?` (with `tryResolve` and `unresolveNameCore`),
+spec 004: `unresolveNameGlobal?` (with `tryResolve` and `unresolveNameCore`),
 `unresolveNameGlobal` and the `AvoidingLocals` variants (over the caller's dictionaries) are
 ported. This prints slean's results, compared with Lean's.
 -/

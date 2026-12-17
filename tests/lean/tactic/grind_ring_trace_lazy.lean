@@ -1,5 +1,5 @@
 /-!
-spec 025 FR2: grind's commutative ring module builds the messages of its `trace_goal[…]` and
+spec 023 FR55: grind's commutative ring module builds the messages of its `trace_goal[…]` and
 `trace[…]` calls only when the trace class is enabled. Both are `doElem` macros, expanded before the
 do-notation lifts nested actions, so a `(← c.denoteExpr)` or `(← mkEq a b)` in a message lands
 inside the macro's `if (← isTracingEnabledFor cls)` branch. The ported `EqCnstr` once ran those

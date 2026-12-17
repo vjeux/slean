@@ -1,7 +1,7 @@
 import Lean.Server.Test.Cancel
 
 /-!
-spec 021 FR19: `evalTactic` running a non-builtin tactic elaborator (here `wait_for_sync`, from
+spec 023 FR29: `evalTactic` running a non-builtin tactic elaborator (here `wait_for_sync`, from
 `Lean.Server.Test.Cancel`) records its module through `TacticM`'s `modifyEnv`. That is MetaM's
 `modifyEnv`, which also resets the Meta cache, so the second `inferInstance` below synthesizes the
 instance again. A port that recorded the module with Core's `modifyEnv` kept the cache and drew

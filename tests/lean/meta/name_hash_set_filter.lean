@@ -1,7 +1,7 @@
 import Lean
 open Lean
 
-/-! spec 004 FR3 (meta-match batch 23): `NameHashSet.filter`, its result's element order
+/-! spec 004 (meta-match batch 23): `NameHashSet.filter`, its result's element order
 (the buckets filtered in place) included. -/
 
 #eval

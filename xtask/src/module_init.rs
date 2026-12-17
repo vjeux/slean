@@ -1,4 +1,4 @@
-//! spec 016 FR67: a crate's module initializers as one hand-maintained table
+//! spec 016: a crate's module initializers as one hand-maintained table
 //! (`src/module_init.rs`, `lean_obj::lean_module_init!`), in place of the generated exports'
 //! module tables. `cargo xtask abi-gen --module-init --crate <crate>` writes it from the IR (the
 //! module tables abi-gen derives, read back), and `cargo xtask abi-verify` checks that it
@@ -130,10 +130,10 @@ pub(crate) fn from_exports(
         let m = module_of_stem
             .get(stem)
             .ok_or_else(|| format!("{stem}: no module has this initializer stem"))?;
-        if lean_export_abi::module_initializer(m) != stem {
+        if lean_abi::module_initializer(m) != stem {
             return Err(format!(
                 "{m}: its initializer stem is {stem}, not its name's ({})",
-                lean_export_abi::module_initializer(m)
+                lean_abi::module_initializer(m)
             ));
         }
         Ok(m.clone())
@@ -233,7 +233,7 @@ pub(crate) fn from_exports(
 /// The table's text: one entry per module, a field per line, a long list one item per line.
 pub(crate) fn render(entries: &[Entry]) -> String {
     let mut s = String::from(
-        "//! The initializers of this crate's swapped modules (spec 016 FR67): per module, its imports, the\n\
+        "//! The initializers of this crate's swapped modules (spec 016): per module, its imports, the\n\
          //! imports each phase initializes when they differ from every import at run time, the globals its\n\
          //! init entries set, its init steps in its compiled initializer's order and its `@[extern]`\n\
          //! declarations' boxed forms. Hand-maintained; `cargo xtask abi-verify` checks it against the IR\n\
@@ -414,7 +414,7 @@ pub(crate) fn tables_of(dir: &std::path::Path) -> Vec<Entry> {
 mod tests {
     use super::*;
 
-    /// spec 016 FR67: a module table of the generated exports becomes a table entry (names for
+    /// spec 016: a module table of the generated exports becomes a table entry (names for
     /// stems, default phases left out, comments and empty fields dropped) that reads back the same,
     /// and a table that says otherwise than the IR is reported at its module and field.
     #[test]

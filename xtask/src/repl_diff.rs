@@ -4,7 +4,7 @@
 //! REPL's own test script captures them) are compared byte for byte: the reference REPL's own
 //! test suite, generated inputs (malformed JSON, unknown fields, invalid and stale ids, empty and
 //! very large inputs, pickling round trips, every option), and recorded sessions. Any difference
-//! fails. Each run of a test goes through `corpus golden`'s runner (spec 041 FR11).
+//! fails. Each run of a test goes through `corpus golden`'s runner (spec 040 FR73).
 
 use crate::corpus::golden::{Side, run_one, tests_in};
 use std::path::{Path, PathBuf};
@@ -747,7 +747,7 @@ fn pickle_suite(sides: &Sides, out: &Path, timeout_s: u64) -> Result<Vec<Row>, S
             exits: [base.1.clone(), exit.clone()],
         });
     }
-    // spec 038 FR3: the candidate's own format. Pickles to paths not ending in `.olean` are `.slean`
+    // spec 017 FR46: the candidate's own format. Pickles to paths not ending in `.olean` are `.slean`
     // files (a value store's `SLEANDB1`), which the candidate reads back and answers on as the
     // reference does on its own `.olean` pickles (the reference cannot read them).
     let nd = dir.join("candidate-native");

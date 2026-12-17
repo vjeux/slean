@@ -1,4 +1,4 @@
-//! spec 016 FR57: an `import!` `pap` item over a function with a boxed form names that form.
+//! spec 016: an `import!` `pap` item over a function with a boxed form names that form.
 //!
 //! Lean applies a closure with owned arguments. A function with borrowed (`@&`) parameters has a
 //! `___boxed` form that takes them owned and releases them after the call; its plain `l_X` form
@@ -9,7 +9,7 @@
 //! `incremental/lsp-proof-edit`).
 //!
 //! The boxed forms are those of the ported functions whose `#[lean_export]` says `boxed`
-//! (spec 016 FR67: abi-verify checks it against the IR).
+//! (spec 016: abi-verify checks it against the IR).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -18,7 +18,7 @@ use std::path::Path;
 /// boxed)]` functions under `root` (`l_X` for `l_X___boxed`).
 pub fn boxed_bases(root: &Path) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
-    for e in std::fs::read_dir(root.join("crates"))
+    for e in crate::util::read_crate_dirs(root)
         .into_iter()
         .flatten()
         .flatten()
@@ -116,7 +116,9 @@ fn rust_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
 /// Every `pap` item under `crates/` naming a plain form that has a boxed one: `path:line: symbol`.
 pub fn tree_violations(root: &Path) -> Vec<String> {
     let mut files = vec![];
-    rust_files(&root.join("crates"), &mut files);
+    for r in crate::util::crate_roots(root) {
+        rust_files(&r, &mut files);
+    }
     files.sort();
     let boxed = boxed_bases(root);
     let mut out = vec![];
@@ -140,7 +142,7 @@ pub fn tree_violations(root: &Path) -> Vec<String> {
 mod tests {
     use super::*;
 
-    /// spec 016 FR57: the check finds a `pap` over a plain form that has a boxed one, on one line or
+    /// spec 016: the check finds a `pap` over a plain form that has a boxed one, on one line or
     /// two, and passes one over the boxed form or over a function without one.
     #[test]
     fn a_pap_over_a_plain_form_with_a_boxed_one_is_found() {
@@ -160,7 +162,7 @@ mod tests {
         );
     }
 
-    /// spec 016 FR57 with spec 036 FR2: a `pap` inside an `if_ge_4_<minor>!` block for a newer Lean
+    /// spec 016 with spec 036 FR2: a `pap` inside an `if_ge_4_<minor>!` block for a newer Lean
     /// names that version's symbol, so it is not judged by the default version's boxed forms
     /// (v4.37's `realizeConst._lam_4` has none, v4.36's does); one in a block for the default
     /// version or older, or after the newer block closes, still is.
@@ -179,7 +181,7 @@ mod tests {
         assert_eq!(gate_minor("let x = 1;"), None);
     }
 
-    /// spec 016 FR57: no `pap` item of the tree names the plain form of a function with a boxed
+    /// spec 016: no `pap` item of the tree names the plain form of a function with a boxed
     /// form.
     #[test]
     fn no_pap_of_the_tree_names_a_plain_form_with_a_boxed_one() {

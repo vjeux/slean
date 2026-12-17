@@ -2,10 +2,10 @@
 //! snapshot RPC (spec 032) against a toolchain, through `slean-snapshot-client`.
 
 use serde_json::{Value, json};
+use slean_db::snapshot_client::holes::{Hole, find_sorries, hole_text, splice};
+use slean_db::snapshot_client::lsp::LspError;
+use slean_db::snapshot_client::session::{BranchArgs, SnapshotSession, anon_kib, rss_kib};
 use slean_oracle::process::{Spec, run};
-use slean_snapshot_client::holes::{Hole, find_sorries, hole_text, splice};
-use slean_snapshot_client::lsp::LspError;
-use slean_snapshot_client::session::{BranchArgs, SnapshotSession, anon_kib, rss_kib};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 

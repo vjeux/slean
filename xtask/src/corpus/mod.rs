@@ -1,4 +1,4 @@
-//! `cargo xtask corpus` (spec 041): real-world Lean packages built end to end by the reference
+//! `cargo xtask corpus` (spec 040): real-world Lean packages built end to end by the reference
 //! Lean v4.36.0 and by slean's toolchain from the same prepared tree, compared by exit code,
 //! messages and every file each build writes, with each side's wall time and peak memory.
 //!
@@ -36,7 +36,7 @@ use std::time::Duration;
 pub const USAGE: &str =
     "  corpus [run] [--tier smoke|reservoir|mega | --manifest FILE] [--slean DIR] [--filter S]...
       Build real-world Lake packages end to end with the reference Lean v4.36.0 and with slean's
-      toolchain from the same prepared tree (spec 041); compare exit codes, messages and every
+      toolchain from the same prepared tree (spec 040); compare exit codes, messages and every
       file each build writes, with wall time and peak RSS; write <out>/report.{json,md}.
       `corpus list` prints a selection, `corpus report FILE` reprints a report's table, and
       `corpus import --harvest FILE --out FILE` makes a manifest from a harvested package list, and
@@ -51,7 +51,7 @@ const RESULT_VERSION: u64 = 5;
 #[derive(Parser)]
 #[command(
     name = "cargo xtask corpus",
-    about = "Build real-world Lake packages with the reference Lean v4.36.0 and with slean, and compare (spec 041)"
+    about = "Build real-world Lake packages with the reference Lean v4.36.0 and with slean, and compare (spec 040)"
 )]
 struct CorpusArgs {
     /// `run` (the default), `list`, `report FILE`, `closure DIR...` or `import`.
@@ -155,7 +155,7 @@ struct CorpusArgs {
     /// Pin every build to these CPUs (a taskset list such as 0-11).
     #[arg(long)]
     cpus: Option<String>,
-    /// Builds per side, interleaved; the fastest run without major faults counts (spec 005).
+    /// Builds per side, interleaved; the fastest run without major faults counts (spec 004).
     #[arg(long, default_value_t = 1)]
     rounds: usize,
     /// Packages fetched and prepared at once.
@@ -302,7 +302,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "import-repos" => {
             // The repositories: a page's GitHub links (--from-page) or a file of URLs.
             let urls: Vec<String> = if let Some(page) = &a.from_page {
-                let body = slean_cdn::curl_get(std::path::Path::new("curl"), page, Some(120))
+                let body = slean_db::cdn::curl_get(std::path::Path::new("curl"), page, Some(120))
                     .map_err(|e| format!("{page}: could not be fetched ({e})"))?;
                 census::github_repos(&String::from_utf8_lossy(&body))
             } else {
@@ -530,7 +530,7 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
         })
         .collect::<Result<_, _>>()?;
     // spec 040 FR54: builds compared with the reference get the oracle's parity defaults (the
-    // proof-term cache and the CDN off, spec 038 DEC-3) unless `--slean-env` sets them. Out of the
+    // proof-term cache and the CDN off, spec 017 DEC-8) unless `--slean-env` sets them. Out of the
     // box (FR18) slean runs as users get it: no parity defaults and no extra environment.
     if a.out_of_the_box && !slean_env.is_empty() {
         return Err("--out-of-the-box runs slean with its own defaults: no --slean-env".into());
@@ -851,7 +851,7 @@ fn run_package(
     for round in 0..rounds {
         let r = setup(&reference.dir, "reference", round, vec![]);
         let s = slean.map(|d| setup(d, "slean", round, slean_env.to_vec()));
-        // Interleaved, alternating which side goes first (spec 005 FR1).
+        // Interleaved, alternating which side goes first (spec 004 FR38).
         if round % 2 == 0 {
             sides.push(r);
             sides.extend(s);
@@ -1212,7 +1212,7 @@ pub fn judge(
 mod args_tests {
     use clap::Parser;
 
-    /// spec 041 FR20: `--allow-other-reference` lets a run take another Lean version's stock
+    /// spec 040 FR80: `--allow-other-reference` lets a run take another Lean version's stock
     /// toolchain as its reference; without it the reference must be v4.36.0.
     #[test]
     fn other_lean_versions_need_allow_other_reference() {
@@ -1231,7 +1231,7 @@ mod args_tests {
 mod ab_tests {
     use clap::Parser;
 
-    /// spec 041 FR23: an A/B run alternates plain and A/B builds after the first plain round,
+    /// spec 040 FR83: an A/B run alternates plain and A/B builds after the first plain round,
     /// `--ab-rounds` of each, the A/B builds with the extra environment (`{log}` expanded).
     #[test]
     fn ab_builds_alternate_with_plain_ones() {

@@ -1,5 +1,5 @@
 /-!
-spec 022 FR13: `exact?`'s search runs under Lean's `profileitM` category
+spec 023 FR51: `exact?`'s search runs under Lean's `profileitM` category
 `librarySearch` (`Lean/Meta/Tactic/LibrarySearch.lean`, `librarySearch'`). A child process runs
 `exact?` with `-Dprofiler=true`; the `librarySearch` category of its cumulative profiling times is
 Lean's. Before, slean reported the search under `tactic execution` instead.

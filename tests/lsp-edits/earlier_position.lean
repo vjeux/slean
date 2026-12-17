@@ -1,4 +1,4 @@
--- spec 030 FR18: a later command's message can point before the edit (Lean's
+-- spec 031: a later command's message can point before the edit (Lean's
 -- tests/elab/wfWithSidecondition.lean: a `variable` binder's error, logged where a later
 -- declaration uses it); only positions after the edited lines move.
 section setup
@@ -117,7 +117,7 @@ noncomputable def Tree.map (f : α → β) : Tree α → Tree β :=
 
 end examples
 -- lsp-edits: next version
--- spec 030 FR18: a later command's message can point before the edit (Lean's
+-- spec 031: a later command's message can point before the edit (Lean's
 -- tests/elab/wfWithSidecondition.lean: a `variable` binder's error, logged where a later
 -- declaration uses it); only positions after the edited lines move.
 section setup

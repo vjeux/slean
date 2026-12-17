@@ -1,6 +1,6 @@
 import Lean
 /-!
-spec 020 FR1, FR2: type class resolution tries instances in Lean's order (priority, then the
+spec 023 FR34, FR35: type class resolution tries instances in Lean's order (priority, then the
 most recently declared first, local instances before global ones), answers the same queries with
 the same instances, and traces the search node for node: goals, the instance list, `apply`,
 `tryResolve`, answers, resumption, the cache, and the result.

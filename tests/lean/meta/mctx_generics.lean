@@ -2,7 +2,7 @@ import Lean
 open Lean Meta
 
 /-!
-spec 004 FR3: Lean/MetavarContext.lean's monad-generic accessors and updates (`setMCtx`,
+spec 004: Lean/MetavarContext.lean's monad-generic accessors and updates (`setMCtx`,
 `getLevelMVarAssignment?`, `isLevelMVarAssigned`, `assignLevelMVar`, `MVarId.assign`,
 `MVarId.isDelayedAssigned`, `MVarId.isAssignedOrDelayedAssigned`, `MVarId.isInstanceTyped`,
 `MVarId.markInstanceTyped`, `MetavarContext.findLevelDecl?`) are ported, as the compiled code
