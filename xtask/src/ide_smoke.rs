@@ -12,8 +12,9 @@
 //!   `lake clean` and `lake env lean --version`;
 //! - several import closures in one process (spec 011 FR30): a program importing `Init.Prelude`,
 //!   then a module whose initializer registers an extension, then `Init.Prelude` again, which
-//!   writes the first environment's module data; and an import whose image is extended from the
-//!   image of its first modules (spec 011 FR31), its environment the cold import's.
+//!   writes the first environment's module data; an import whose image is extended from the
+//!   image of its first modules (spec 011 FR31), its environment the cold import's; and a REPL
+//!   session's imports kept in its process (spec 011 FR32), answered as fresh imports.
 //!
 //! None needs Mathlib or the network, so it runs in gates and CI.
 
@@ -439,6 +440,16 @@ const CACHED_REPL_SESSION: &str = "{\"cmd\": \"theorem add_comm' (a b : Nat) : a
 
 /// The REPL's answers to [`CACHED_REPL_SESSION`] with `env` added to its environment.
 fn repl_answers(bin: &Path, dir: &Path, env: &[(String, String)]) -> Result<String, String> {
+    repl_session(bin, dir, env, CACHED_REPL_SESSION)
+}
+
+/// The REPL's answers to `session`, run in `dir` with the variables `env`.
+fn repl_session(
+    bin: &Path,
+    dir: &Path,
+    env: &[(String, String)],
+    session: &str,
+) -> Result<String, String> {
     use std::io::Write as _;
     let mut cmd = Command::new(bin);
     cmd.arg("repl")
@@ -455,7 +466,7 @@ fn repl_answers(bin: &Path, dir: &Path, env: &[(String, String)]) -> Result<Stri
         .stdin
         .take()
         .ok_or("no stdin")?
-        .write_all(CACHED_REPL_SESSION.as_bytes())
+        .write_all(session.as_bytes())
         .map_err(|e| e.to_string())?;
     let o = child.wait_with_output().map_err(|e| e.to_string())?;
     if !o.status.success() {
@@ -883,6 +894,41 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             return Err(format!("extended without the walk:\n{fast}\ncold:\n{cold}"));
         }
         Ok("the base image extended by 43 modules, with and without the walk, the environment a cold import makes".into())
+    });
+    // spec 011 FR32 Tier 1: a REPL session's imports kept in its process: the same header again,
+    // then one importing 43 more modules (an extension of the first in memory), answer as the
+    // session importing only the last header does
+    step(&mut steps, "env: imports kept in one process", || {
+        let req = |text: &str| format!("{}\n\n", json!({ "cmd": text }).to_string());
+        let base = format!("{BASE_IMPORT}#eval 1\n");
+        let session = format!("{}{}{}", req(&base), req(&base), req(EXTENDED_IMPORT));
+        let images = [
+            (
+                "XDG_CACHE_HOME".to_string(),
+                dir.join("xdg-repl").display().to_string(),
+            ),
+            ("SLEAN_IMAGES".to_string(), "0".to_string()),
+        ];
+        let kept = repl_session(bin, dir, &images, &session)?;
+        let alone = repl_session(bin, dir, &images, &req(EXTENDED_IMPORT))?;
+        // the last answer of the session (its environment's id aside) is the lone session's
+        let last = |out: &str| -> Option<String> {
+            let answer = out.trim().rsplit("\n\n").next()?.to_string();
+            Some(
+                answer
+                    .lines()
+                    .filter(|l| !l.trim_start().starts_with("\"env\""))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            )
+        };
+        if last(&kept).is_none()
+            || last(&kept) != last(&alone)
+            || !kept.contains("depends on axioms: [propext]")
+        {
+            return Err(format!("kept:\n{kept}\nalone:\n{alone}"));
+        }
+        Ok("a header again and one of 43 more modules, answered as a fresh import".into())
     });
     steps
 }

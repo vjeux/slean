@@ -1,5 +1,5 @@
 //! `slean repl --serve SOCKET` (spec 034 FR6): one process serving the sessions of many clients
-//! over a Unix socket, so that they share what they import (the header cache) instead of each
+//! over a Unix socket, so that they share what they import (the environment loader's imports, spec 011 FR32) instead of each
 //! process building its own copy of `import Mathlib`. Each connection is one REPL session, the
 //! protocol unchanged; `slean repl` with `SLEAN_REPL_SERVER=SOCKET` is such a client, so that a
 //! harness that starts its REPL processes as before gets them served by one process. The end of

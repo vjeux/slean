@@ -159,7 +159,7 @@ enum HeaderUse {
     Preload,
 }
 
-/// spec 034 FR13: imports `input`'s header into the header cache, unless it is there, its lazy
+/// spec 034 FR13: imports `input`'s header through the environment loader (spec 011 FR32), its lazy
 /// imported states computed and the environment frozen, so that the sessions a forking server
 /// forks afterwards find it there and share its pages.
 pub fn preload_header(input: &str) -> Result<(), IoError> {
@@ -218,49 +218,31 @@ fn process_input_as(
                 r.snd().fst().clone(),
                 r.snd().snd().clone(),
             );
-            // The header's text: the input up to where its parse stopped.
-            use lean_types::init::prelude::PosRawApi as _;
-            use lean_types::lean::parser::module::ModuleParserStateApi as _;
-            let end = parser_state
-                .pos()
-                .byte_idx()
-                .to_u64()
-                .map_or(input.len(), |n| n as usize);
-            let header_text = input.get(..end).unwrap_or(input).to_string();
-            let cached = slean_lean::data::vocab::message::to_array(&messages)
-                .is_empty()
-                .then(|| header_cache_get(&header_text))
-                .flatten();
-            let (env, messages) = match cached {
-                Some(env) => (env, messages),
-                None => {
-                    let r = slean_lean::elab::import::process_header(
-                        header,
-                        opts.clone(),
-                        messages.clone(),
-                        input_ctx.clone(),
-                        0,
-                        LArray::from_vec(vec![]),
-                        false,
-                        lean_types::init::prelude::Name::anonymous(),
-                    )?;
-                    let (env, out) = (r.fst().clone(), r.snd().clone());
-                    match header_use {
-                        HeaderUse::Session => prefetch_lazy_states(&env),
-                        HeaderUse::Preload => {
-                            // Computed now, on this thread (a forking server runs no other), and
-                            // frozen: every forked session then reads them where they are.
-                            slean_lean::env::lazy_import::force_all(&env, 0, 1);
-                            lean_obj::Value::as_obj(&env).freeze_persistent();
-                        }
+            // spec 011 FR32: the header's import through the process's environment loader (its
+            // imports' environments kept, `leakEnv`: the same imports again reuse one, with a fresh
+            // map of realized constants, and more imports extend one in memory)
+            let (env, messages) = {
+                let r = slean_lean::elab::import::process_header(
+                    header,
+                    opts.clone(),
+                    messages.clone(),
+                    input_ctx.clone(),
+                    0,
+                    LArray::from_vec(vec![]),
+                    true,
+                    lean_types::init::prelude::Name::anonymous(),
+                )?;
+                let (env, out) = (r.fst().clone(), r.snd().clone());
+                match header_use {
+                    HeaderUse::Session => prefetch_lazy_states(&env),
+                    HeaderUse::Preload => {
+                        // Computed now, on this thread (a forking server runs no other), and
+                        // frozen: every forked session then reads them where they are.
+                        slean_lean::env::lazy_import::force_all(&env, 0, 1);
+                        lean_obj::Value::as_obj(&env).freeze_persistent();
                     }
-                    if slean_lean::data::vocab::message::to_array(&messages).is_empty()
-                        && slean_lean::data::vocab::message::to_array(&out).is_empty()
-                    {
-                        header_cache_put(header_text, &env);
-                    }
-                    (env, out)
                 }
+                (env, out)
             };
             drop(guard);
             if header_use == HeaderUse::Preload {
@@ -745,68 +727,6 @@ fn prefetch_lazy_states(env: &lean_types::lean::environment::LeanEnvironment) {
 
 /// The threads [`prefetch_lazy_states`] uses at most.
 const PREFETCH_THREADS: usize = 8;
-
-/// Headers imported before, by their text, each with the environment its import gave (spec 034
-/// FR6): a request on no environment whose header was imported without a message gets that
-/// environment instead of a new import, with a fresh map of realized constants
-/// (`fresh_realizations`), the one mutable part a new import makes. The rest is what importing
-/// the same modules again would build: the oleans cannot change during a session, and each
-/// module's initializers run once a process (`interpretedModInits`) either way.
-static HEADER_CACHE: std::sync::Mutex<
-    Vec<(
-        String,
-        lean_obj::Shared<lean_types::lean::environment::LeanEnvironment>,
-    )>,
-> = std::sync::Mutex::new(Vec::new());
-
-/// How many headers the cache keeps (the oldest goes first).
-const HEADER_CACHE_SIZE: usize = 8;
-
-fn header_cache_get(text: &str) -> Option<lean_types::lean::environment::LeanEnvironment> {
-    let env = HEADER_CACHE
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .iter()
-        .find(|(t, _)| t == text)?
-        .1
-        .get()
-        .clone();
-    Some(fresh_realizations(env))
-}
-
-fn header_cache_put(text: String, env: &lean_types::lean::environment::LeanEnvironment) {
-    let mut cache = HEADER_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    if cache.iter().any(|(t, _)| *t == text) {
-        return;
-    }
-    if cache.len() >= HEADER_CACHE_SIZE {
-        cache.remove(0);
-    }
-    cache.push((text, lean_obj::Shared::new(env.clone())));
-}
-
-/// `env` as a new import leaves it: its import realization context with a new, empty map of
-/// realized constants (`finalizeImport` makes one per import; Lean/Environment.lean), so that no
-/// constant one request realized is reused by another.
-fn fresh_realizations(
-    env: lean_types::lean::environment::LeanEnvironment,
-) -> lean_types::lean::environment::LeanEnvironment {
-    use lean_types::lean::environment::{
-        LeanEnvironmentApi as _, RealizationContext, RealizationContextApi as _,
-    };
-    let Some(ctx) = env.import_realization_ctx_q().get().cloned() else {
-        return env;
-    };
-    let map = lean_calls::init::system::st::prim_mk_ref::<lean_obj::Obj, _>(
-        <lean_types::lean_std::data::tree_map::basic::TreeMap<
-            lean_types::init::prelude::Name,
-            lean_obj::Obj,
-        > as lean_containers::TreeMapExt<lean_types::init::prelude::Name, lean_obj::Obj>>::empty(
-        ),
-    );
-    let ctx = RealizationContext::mk(ctx.env().clone(), ctx.opts().clone(), map.into_obj());
-    env.with_import_realization_ctx_q(lean_types::Option::some(ctx))
-}
 
 /// spec 034 FR6: the state a request's environment records, without what no later request reads.
 /// `doElab` (Lean/Language/Lean.lean) resets a command's messages, trace state, snapshot tasks and
