@@ -1629,6 +1629,7 @@ dependencies = [
  "slean-hash",
  "slean-init",
  "slean-rt-macros",
+ "slean-rt-std",
  "windows-sys 0.61.2",
 ]
 

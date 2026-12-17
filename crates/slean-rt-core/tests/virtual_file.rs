@@ -7,6 +7,8 @@ use slean_rt_core::io::{VirtualFile, lean_io_metadata, lean_io_realpath, set_vir
 use slean_rt_core::lean::*;
 // the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
 use slean_init as _;
+// slean-rt-std's C entries those ports call (big-number arithmetic, float printing)
+use slean_rt_std as _;
 
 const SIZE: u64 = 1234;
 const MTIME: (i64, u32) = (1_700_000_000, 5);

@@ -60,6 +60,9 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(slean_no_crosscheck)"] }
 [dev-dependencies]
 # The Init functions the runtime calls, ported to Rust (spec 010 FR20, spec 002 FR29).
 slean-init = { path = "../slean-init" }
+# slean-rt-std's C entries (big-number arithmetic, float printing), which slean-init's ports and
+# lean-obj's inline arithmetic call: the integration tests link them (`use slean_rt_std as _`).
+slean-rt-std = { path = "../slean-rt-std", features = ["abi"] }
 
 # spec 010 FR27: a fork from a quiet task manager, without the test harness's threads.
 [[test]]

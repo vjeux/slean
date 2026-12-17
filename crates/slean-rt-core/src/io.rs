@@ -1122,6 +1122,14 @@ pub unsafe extern "C-unwind" fn lean_io_get_random_bytes(nbytes: usize) -> lean_
     // SAFETY: IO3: each call fills bytes `done..` of a fresh byte array of capacity `nbytes`,
     // within its remaining room; the size is set once all are filled.
     unsafe {
+        // spec 010 FR42: as v4.36.0's runtime, a size whose array would overflow the address space
+        // is an out-of-memory IO error, before anything is allocated (not an abort).
+        if lean_alloc_sarray_would_overflow(1, nbytes) {
+            return lean_io_result_mk_error(lean_decode_io_error(
+                libc::ENOMEM,
+                core::ptr::null_mut(),
+            ));
+        }
         let res = lean_alloc_sarray(1, 0, nbytes);
         let mut done = 0;
         while done < nbytes {

@@ -259,6 +259,15 @@ pub unsafe fn lean_array_swap(a: lean_obj_arg, i: b_lean_obj_arg, j: b_lean_obj_
 // ---------------------------------------------------------------------------------------------
 // Scalar arrays
 
+/// `lean_alloc_sarray_would_overflow` (lean.h): whether a scalar array of `capacity` elements of
+/// `elem_size` bytes has more bytes, with its header, than `size_t` holds.
+pub fn lean_alloc_sarray_would_overflow(elem_size: u32, capacity: usize) -> bool {
+    (elem_size as usize)
+        .checked_mul(capacity)
+        .and_then(|n| n.checked_add(core::mem::size_of::<lean_sarray_object>()))
+        .is_none()
+}
+
 /// # Safety
 /// The runtime's allocator is set up. Returns a fresh scalar array of `capacity` elements of
 /// `elem_size` bytes, whose first `size` elements (`size <= capacity`) the caller writes before
