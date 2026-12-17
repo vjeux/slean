@@ -10,10 +10,11 @@
 //!   bucket's `AssocList` (`nil` = `box 0`, `cons key value tail` = constructor 1);
 //! - `insert` of an existing key replaces key and value in place (`AssocList.replace`).
 //!
-//! The maps are built as those Lean objects directly, with no other map on the way: each thread owns
-//! a contiguous range of every map's buckets and conses the entries of its buckets in import order;
-//! a key two modules both define is settled after, in import order. (Three open-addressed Rust maps
-//! copied into Lean's took a third of a Mathlib import's page faults here.)
+//! The maps are built as those Lean objects directly, with no other map on the way: threads each
+//! scatter a run of the modules' entries by the thread owning their bucket (a contiguous range of
+//! every map's buckets), then each thread conses its own entries in import order; a key two modules
+//! both define is settled after, in import order. (Three open-addressed Rust maps copied into Lean's
+//! took a third of a Mathlib import's page faults here.)
 //!
 //! The constants follow `finalizeImport`'s rule: the first copy of a name stays unless a later
 //! one subsumes it (`subsumesInfo`); a copy neither subsumes is an import error, left to Lean's
@@ -302,9 +303,70 @@ struct Dup {
     counted: bool,
 }
 
-/// Conses each entry of `sources` whose bucket is in `owned` onto its list, in order, after
-/// setting `owned`'s lists empty; an entry whose key is there already goes to `dups` (to
-/// [`resolve`]), or is skipped without them (`insertIfNew`). Returns how many keys it added.
+/// The numbers of a map's entries in import order: each source's entries after the earlier
+/// sources' (`base[s]`, then its index), `base` ending with the total.
+fn bases(sources: &[Source<'_>]) -> Vec<usize> {
+    let mut base = Vec::with_capacity(sources.len() + 1);
+    let mut n = 0;
+    base.push(0);
+    for s in sources {
+        n += s.hashes.len();
+        base.push(n);
+    }
+    base
+}
+
+/// `n` contiguous runs of the sources with about as many entries each.
+fn runs(base: &[usize], n: usize) -> Vec<std::ops::Range<usize>> {
+    let (sources, total) = (base.len() - 1, base[base.len() - 1]);
+    let mut out = Vec::with_capacity(n);
+    let mut start = 0;
+    for r in 1..=n {
+        let want = total * r / n;
+        let mut end = start;
+        while end < sources && (r == n || base[end + 1] <= want) {
+            end += 1;
+        }
+        out.push(start..end);
+        start = end;
+    }
+    out
+}
+
+/// The entries of the sources `run` by the owner of their bucket (`2^tbits` owners, as
+/// [`Buckets::owned`] shares the buckets): each owner's entry numbers, in import order.
+fn scatter(
+    b: &Buckets,
+    sources: &[Source<'_>],
+    base: &[usize],
+    run: std::ops::Range<usize>,
+    tbits: u32,
+) -> Vec<Vec<u32>> {
+    let shift = b.bits - tbits.min(b.bits);
+    let owners = 1usize << tbits.min(b.bits);
+    let n = base[run.end] - base[run.start];
+    let mut lists: Vec<Vec<u32>> = (0..1usize << tbits)
+        .map(|o| {
+            Vec::with_capacity(if o < owners {
+                n / owners + n / (4 * owners) + 16
+            } else {
+                0
+            })
+        })
+        .collect();
+    for si in run {
+        for (i, &h) in sources[si].hashes.iter().enumerate() {
+            lists[b.bucket(h) >> shift].push((base[si] + i) as u32);
+        }
+    }
+    lists
+}
+
+/// Conses entries of `sources` onto their buckets' lists, in import order, after setting
+/// `owned`'s lists empty: every entry when `lists` is `None` (one thread owns every bucket), else
+/// the entries of each run's list for this thread (`lists[run][t]`, [`scatter`]), whose buckets
+/// are in `owned`. An entry whose key is there already goes to `dups` (to [`resolve`]), or is
+/// skipped without them (`insertIfNew`). Returns how many keys it added.
 ///
 /// # Safety
 /// The sources are live, as the objects they reach; no other thread touches `owned`'s buckets.
@@ -312,49 +374,70 @@ unsafe fn fill(
     b: &Buckets,
     owned: std::ops::Range<usize>,
     sources: &[Source<'_>],
+    base: &[usize],
+    lists: Option<(&[Vec<Vec<u32>>], usize)>,
     mut dups: Option<&mut Vec<Dup>>,
     persistent: bool,
 ) -> usize {
     // SAFETY: the function's contract: the owned lists are this thread's alone.
     unsafe {
         let slots = lean_array_cptr(b.arr as Obj);
-        for i in owned.clone() {
+        for i in owned {
             *slots.add(i) = lean_box(0);
         }
         let mut added = 0;
-        for s in sources {
-            for (i, &h) in s.hashes.iter().enumerate() {
-                let bi = b.bucket(h);
-                if !owned.contains(&bi) {
-                    continue;
-                }
-                let (k, v) = s.entry(i);
-                match b.cell(bi, k, h) {
-                    Some(cell) => {
-                        if let Some(d) = dups.as_deref_mut() {
-                            d.push(Dup {
-                                pos: s.module << 32 | i as u64,
-                                cell: cell as usize,
-                                key: k as usize,
-                                val: v as usize,
-                                counted: s.counted,
-                            });
-                        }
+        let mut add = |s: &Source<'_>, i: usize, h: u64| {
+            let bi = b.bucket(h);
+            let (k, v) = s.entry(i);
+            match b.cell(bi, k, h) {
+                Some(cell) => {
+                    if let Some(d) = dups.as_deref_mut() {
+                        d.push(Dup {
+                            pos: s.module << 32 | i as u64,
+                            cell: cell as usize,
+                            key: k as usize,
+                            val: v as usize,
+                            counted: s.counted,
+                        });
                     }
-                    None => {
-                        let c = lean_alloc_ctor(1, 3, 0);
-                        if persistent {
-                            (*c).m_rc = 0;
+                }
+                None => {
+                    let c = lean_alloc_ctor(1, 3, 0);
+                    if persistent {
+                        (*c).m_rc = 0;
+                    }
+                    if s.counted {
+                        lean_inc(k);
+                        lean_inc(v);
+                    }
+                    lean_ctor_set(c, 0, k);
+                    lean_ctor_set(c, 1, v);
+                    lean_ctor_set(c, 2, *slots.add(bi));
+                    *slots.add(bi) = c;
+                    added += 1;
+                }
+            }
+        };
+        match lists {
+            None => {
+                for s in sources {
+                    for (i, &h) in s.hashes.iter().enumerate() {
+                        add(s, i, h);
+                    }
+                }
+            }
+            Some((lists, t)) => {
+                // The entry numbers rise run after run: the source is found by moving forward.
+                let mut si = 0;
+                for run in lists {
+                    for &g in &run[t] {
+                        let g = g as usize;
+                        while base[si + 1] <= g {
+                            si += 1;
                         }
-                        if s.counted {
-                            lean_inc(k);
-                            lean_inc(v);
-                        }
-                        lean_ctor_set(c, 0, k);
-                        lean_ctor_set(c, 1, v);
-                        lean_ctor_set(c, 2, *slots.add(bi));
-                        *slots.add(bi) = c;
-                        added += 1;
+                        let s = &sources[si];
+                        let i = g - base[si];
+                        add(s, i, s.hashes[i]);
                     }
                 }
             }
@@ -587,9 +670,11 @@ impl ConstMaps {
 /// an exported module (null otherwise); `persistent`: the maps are a leaked environment's, made
 /// persistent.
 ///
-/// Each map is built as Lean's objects directly: the names' hashes taken on threads, then each
-/// thread fills the buckets it owns of all three maps in import order ([`fill`]), and the keys two
-/// modules both define are settled last, in import order ([`resolve`]). Module data that is not
+/// Each map is built as Lean's objects directly: the names' hashes taken on threads; threads each
+/// scatter a run of the modules' entries by the thread owning their bucket ([`scatter`]: one pass
+/// over the hashes); each thread fills the buckets it owns of all three maps from its own entries,
+/// in import order ([`fill`]); and the keys two modules both define are settled last, in import
+/// order ([`resolve`]). Module data that is not
 /// persistent (built in memory) is counted: the map's references are then taken on one thread.
 ///
 /// # Safety
@@ -756,14 +841,62 @@ pub unsafe fn build_maps(
         let module = buckets(num_private + num_extra);
         let public = buckets(num_public);
         // One thread for counted module data (the references it takes) or a small import, else a
-        // power of two of them, each owning that share of every map's buckets.
+        // power of two of them (one per 32,768 entries, at most the cores), each owning that share
+        // of every map's buckets.
         let any_counted = [&private_src, &module_src, &public_src]
             .iter()
             .any(|ss| ss.iter().any(|s| s.counted));
-        let tbits = if any_counted || num_private + num_extra < 1 << 12 {
+        let tbits = if any_counted {
             0
         } else {
-            threads.ilog2()
+            threads.ilog2().min(
+                ((num_private + num_extra) >> 15)
+                    .checked_ilog2()
+                    .unwrap_or(0),
+            )
+        };
+        let (private_base, module_base, public_base) =
+            (bases(&private_src), bases(&module_src), bases(&public_src));
+        // Each map's entries by the owner of their bucket, from runs of its sources, each run
+        // scattered by a thread of its own (one pass over the hashes, in place of each owner
+        // scanning them all).
+        let (private_lists, module_lists, public_lists) = if tbits == 0 {
+            Default::default()
+        } else {
+            let n = 1usize << tbits;
+            let (pr, mr, ur) = (
+                runs(&private_base, n),
+                runs(&module_base, n),
+                runs(&public_base, n),
+            );
+            let (private, module, public) = (&private, &module, &public);
+            let (private_src, module_src, public_src) = (&private_src, &module_src, &public_src);
+            let (private_base, module_base, public_base) =
+                (&private_base, &module_base, &public_base);
+            let parts: Vec<_> = std::thread::scope(|s| {
+                let hs: Vec<_> = (0..n)
+                    .map(|r| {
+                        let (p, m, u) = (pr[r].clone(), mr[r].clone(), ur[r].clone());
+                        s.spawn(move || {
+                            (
+                                scatter(private, private_src, private_base, p, tbits),
+                                scatter(module, module_src, module_base, m, tbits),
+                                scatter(public, public_src, public_base, u, tbits),
+                            )
+                        })
+                    })
+                    .collect();
+                hs.into_iter()
+                    .map(|h| h.join().expect("scattering entries"))
+                    .collect()
+            });
+            let mut lists: (Vec<_>, Vec<_>, Vec<_>) = Default::default();
+            for (p, m, u) in parts {
+                lists.0.push(p);
+                lists.1.push(m);
+                lists.2.push(u);
+            }
+            lists
         };
         let build = |t: usize| {
             let (mut private_dups, mut public_dups) = (Vec::new(), Vec::new());
@@ -771,6 +904,8 @@ pub unsafe fn build_maps(
                 &private,
                 private.owned(t, tbits),
                 &private_src,
+                &private_base,
+                (tbits > 0).then_some((private_lists.as_slice(), t)),
                 Some(&mut private_dups),
                 persistent,
             );
@@ -778,6 +913,8 @@ pub unsafe fn build_maps(
                 &module,
                 module.owned(t, tbits),
                 &module_src,
+                &module_base,
+                (tbits > 0).then_some((module_lists.as_slice(), t)),
                 None,
                 persistent,
             );
@@ -785,6 +922,8 @@ pub unsafe fn build_maps(
                 &public,
                 public.owned(t, tbits),
                 &public_src,
+                &public_base,
+                (tbits > 0).then_some((public_lists.as_slice(), t)),
                 Some(&mut public_dups),
                 persistent,
             );
