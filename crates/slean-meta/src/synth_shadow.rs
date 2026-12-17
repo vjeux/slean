@@ -557,6 +557,10 @@ fn with_counts(f: impl FnOnce(&mut Counts)) {
                         "synth-shadow tries: {} (failed with no binders {}, failed under binders {})",
                         pn(12), pn(10), pn(11)
                     );
+                    eprintln!(
+                        "synth-shadow getUnify: {} calls, {} trie nodes visited, {} reduceDT",
+                        pn(7), pn(5), pn(6)
+                    );
                 }
                 eprintln!(
                     "synth-shadow instances memo: {} hits, {} closed misses, {} goals with metavariables; reduceDT {:.1} ms",

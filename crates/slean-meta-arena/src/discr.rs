@@ -210,6 +210,7 @@ fn eta_expanded_strict<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Opti
 /// `reduce e` (not at the root) and `reduceUntilBadKey e` (at the root): weak head normal form
 /// with reducible unfolding and strict eta.
 fn reduce_dt<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, root: bool) -> R<ExprId> {
+    crate::synth::PHASE_NODES[6].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     crate::synth::timed(13, || reduce_dt_impl(chk, e, root))
 }
 
@@ -359,6 +360,7 @@ pub fn get_unify<C: ArenaCtx, S: TrieSource<C>>(
     d: &mut S,
     e: ExprId,
 ) -> R<Vec<S::Value>> {
+    crate::synth::PHASE_NODES[7].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Reducible;
     C::with_config(chk, cfg, |chk| {
@@ -394,6 +396,7 @@ fn process<C: ArenaCtx, S: TrieSource<C>>(
     c: &S::Node,
     result: &mut Vec<S::Value>,
 ) -> R<()> {
+    crate::synth::PHASE_NODES[5].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let view = d.view(chk, c);
     if skip > 0 {
         return match &*view {
@@ -429,6 +432,12 @@ fn process<C: ArenaCtx, S: TrieSource<C>>(
     };
     match &*view {
         TrieView::Chain(key, child) => {
+            // A star edge takes any argument: its key matters only for the `isDefEqStuck` it may
+            // throw, which needs a metavariable (in the argument, or in the value of a `let`
+            // variable it mentions).
+            if *key == Key::Star && !chk.st.expr(e).has_expr_mvar() && !chk.st.expr(e).has_fvar() {
+                return process(chk, d, 0, todo, child, result);
+            }
             let (k, e) = get_key(chk, e, false, false)?;
             if k == Key::Star {
                 process(chk, d, key.arity(), todo, child, result)
@@ -444,6 +453,13 @@ fn process<C: ArenaCtx, S: TrieSource<C>>(
         TrieView::Node(_, children) => {
             if children.is_empty() {
                 return Ok(());
+            }
+            if children.len() == 1
+                && children[0].0 == Key::Star
+                && !chk.st.expr(e).has_expr_mvar()
+                && !chk.st.expr(e).has_fvar()
+            {
+                return process(chk, d, 0, todo, &children[0].1, result);
             }
             let (k, e) = get_key(chk, e, false, false)?;
             if k == Key::Star {

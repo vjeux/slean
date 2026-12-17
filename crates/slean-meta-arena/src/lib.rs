@@ -678,6 +678,19 @@ impl MCtx {
         self.instance_typed = snap.instance_typed.clone();
     }
 
+    /// Puts `snap`'s state in place and answers the current one ([`MCtx::restore`] and
+    /// [`MCtx::snapshot`] at once, without copying either).
+    pub fn exchange(&mut self, snap: Snap) -> Snap {
+        Snap {
+            evalue: std::mem::replace(&mut self.evalue, snap.evalue),
+            lvalue: std::mem::replace(&mut self.lvalue, snap.lvalue),
+            etrail: std::mem::replace(&mut self.etrail, snap.etrail),
+            ltrail: std::mem::replace(&mut self.ltrail, snap.ltrail),
+            mvar_counter: std::mem::replace(&mut self.mvar_counter, snap.mvar_counter),
+            instance_typed: std::mem::replace(&mut self.instance_typed, snap.instance_typed),
+        }
+    }
+
     /// A fresh name from the generator (`mkFreshId`).
     pub fn fresh_name(&mut self, st: &mut slean_term::Local<'_>) -> NameId {
         let n = st.mk_name_num(self.ngen.prefix, self.ngen.idx);

@@ -1109,10 +1109,10 @@ fn with_mctx<C: ArenaCtx, T>(
     mctx: &Snap,
     k: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
 ) -> R<T> {
-    let saved = snapshot(chk);
-    restore(chk, mctx);
+    // The current state moved out and back: one copy (of `mctx`) instead of three.
+    let saved = timed(9, || chk.ctx.mctx_mut().exchange(mctx.clone()));
     let r = k(chk);
-    restore(chk, &saved);
+    chk.ctx.mctx_mut().exchange(saved);
     r
 }
 
@@ -1745,7 +1745,8 @@ fn synth_instance_impl<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<
         };
         main(chk, t, max)
     })();
-    restore(chk, &saved);
+    // The state before moved back in (the search's dropped): no copy.
+    chk.ctx.mctx_mut().exchange(saved);
     mctx(chk).depth = depth;
     let r = r?;
     C::nested_cache(chk, closed).insert(nkey, r.clone());
