@@ -777,9 +777,6 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     // commit, then check once with the generation step skipped for exactly that commit (the
     // coordinator: check → drift → commit → recheck ran the regeneration twice per union).
     let t_gen = std::time::Instant::now();
-    // Hand-written lines after a generated block's end marker must survive the regeneration
-    // (tactic-do, Dec 10: the derived-instances regeneration rewrote slean-data's ports.txt from
-    // its marker to the end of the file and silently dropped 7 hand-written lines).
     // The same dependency line added on both sides of a merge at different places is doubled,
     // which cargo refuses (olean/db, Dec 10: eight crates' `slean-data` keys): keep the first.
     if dedupe_manifests(dir) {
@@ -790,11 +787,10 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
                 "commit",
                 "-q",
                 "-m",
-                "Cargo.toml keys and ports.txt entries a merge doubled verbatim, deduplicated (lander)",
+                "Cargo.toml keys a merge doubled verbatim, deduplicated (lander)",
             ],
         );
     }
-    let tails = ports_tails(dir);
     set_phase(&set, "regenerate", 1200);
     // A union changing generator code regenerates everything (`gen-check --all`): which outputs a
     // generator change affects is not knowable from the changed files (Dec 11: gen1's union
@@ -855,16 +851,6 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     let drift = gen_out.contains("differ from the commit once regenerated");
     let mut gen_checked = String::new();
     let mut pre_fail: Option<String> = None;
-    let dropped = dropped_tail_lines(dir, &tails);
-    if pre_fail.is_none() && !dropped.is_empty() {
-        let msg = format!(
-            "pre-push failed: the regeneration would drop hand-written lines inside or after a generated block (move them above the block's header): {}",
-            dropped.join("; ")
-        );
-        println!("lander: {msg}");
-        let _ = git(dir, &["checkout", "--", "."]);
-        pre_fail = Some(msg);
-    }
     if pre_fail.is_none() && !gen_ok && !drift {
         // The regeneration itself failed: its output is the union's failure (never a dirty tree
         // handed to the push, whose rebase would then fail for every branch: Dec 11, IR).
@@ -1047,9 +1033,7 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     // of bisecting with a full check per step (Dec 11: the tails guard and a spec-check error
     // each cost two 20-minute attempts).
     if failed && set.len() > 1 {
-        let culprits: Vec<&Branch> = if out.contains("would drop hand-written lines") {
-            tail_culprits(dir, &set)
-        } else if out.contains("error: spec ") {
+        let culprits: Vec<&Branch> = if out.contains("error: spec ") {
             spec_culprits(dir, &set, &out)
         } else {
             vec![]
@@ -1488,74 +1472,6 @@ pub fn sides_disjoint(
         || crate::gen_check::selected(generators, branch_side).is_empty()
 }
 
-/// The lines after `# ---- end of …` markers in every crate's ports.txt: hand-written lines that a
-/// generated block's regeneration must keep.
-fn ports_tails(dir: &Path) -> Vec<(std::path::PathBuf, Vec<String>)> {
-    let mut out = vec![];
-    let Ok(rd) = std::fs::read_dir(dir.join("crates")) else {
-        return out;
-    };
-    for e in rd.flatten() {
-        let p = e.path().join("ports.txt");
-        let Ok(t) = std::fs::read_to_string(&p) else {
-            continue;
-        };
-        // Hand lines a regeneration would drop: after a generated block's end marker, and inside
-        // the block (anything not of its generated `NAME = derived::fn` form: Dec 11, 80 module and
-        // initFn lines placed under the header vanished in a union's regeneration).
-        let (mut after, mut inside) = (false, false);
-        let mut lines = vec![];
-        let mut kept = vec![];
-        for l in t.lines() {
-            if l.starts_with("# ---- end of ") {
-                inside = false;
-                after = true;
-                kept.append(&mut lines);
-                continue;
-            }
-            if l.starts_with("# ---- ") && l.contains("generated") {
-                inside = true;
-                after = false;
-                kept.append(&mut lines);
-                continue;
-            }
-            if inside && !l.trim().is_empty() && !is_generated_line(l) {
-                kept.push(l.to_string());
-            }
-            if after && !l.trim().is_empty() {
-                lines.push(l.to_string());
-            }
-        }
-        lines.append(&mut kept);
-        if !lines.is_empty() {
-            out.push((p, lines));
-        }
-    }
-    out
-}
-
-/// The recorded tail lines a regeneration removed (file: first lines).
-fn dropped_tail_lines(_dir: &Path, tails: &[(std::path::PathBuf, Vec<String>)]) -> Vec<String> {
-    let mut out = vec![];
-    for (p, lines) in tails {
-        let now = std::fs::read_to_string(p).unwrap_or_default();
-        let have: std::collections::HashSet<&str> = now.lines().collect();
-        let gone: Vec<&String> = lines
-            .iter()
-            .filter(|l| !have.contains(l.as_str()))
-            .collect();
-        if !gone.is_empty() {
-            out.push(format!(
-                "{}: {} line(s), e.g. {}",
-                p.display(),
-                gone.len(),
-                gone[0]
-            ));
-        }
-    }
-    out
-}
-
 /// Drops repeated identical lines (the same `key = value`) within a TOML section of every
 /// crate's Cargo.toml; whether any file changed.
 fn dedupe_manifests(dir: &Path) -> bool {
@@ -1576,37 +1492,6 @@ fn dedupe_manifests(dir: &Path) -> bool {
             if t.starts_with('[') {
                 seen.clear();
             } else if t.contains('=') && !t.starts_with('#') && !seen.insert(t.to_string()) {
-                dropped = true;
-                continue;
-            }
-            out.push_str(l);
-            out.push('\n');
-        }
-        if dropped && std::fs::write(&p, out).is_ok() {
-            changed = true;
-        }
-    }
-    // A ports.txt entry repeated verbatim (the same key, path and state) is one entry twice: a
-    // branch re-adding entries main already has (IR's six PushProj lines next to kernel's, Dec 10)
-    // made the generated export! define their module twice. Comment lines are left alone.
-    let Ok(rd) = std::fs::read_dir(dir.join("crates")) else {
-        return changed;
-    };
-    for e in rd.flatten() {
-        let p = e.path().join("ports.txt");
-        let Ok(text) = std::fs::read_to_string(&p) else {
-            continue;
-        };
-        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
-        let mut out = String::new();
-        let mut dropped = false;
-        for l in text.lines() {
-            let t = l.trim();
-            if !t.is_empty()
-                && !t.starts_with('#')
-                && t.contains(" = ")
-                && !seen.insert(t.to_string())
-            {
                 dropped = true;
                 continue;
             }
@@ -1639,11 +1524,11 @@ mod tests {
         assert_eq!(super::conflict_note(gen_only), gen_only);
     }
 
-    /// spec 004 FR20: identical lines a merge doubled within a crate's Cargo.toml section, and
-    /// ports.txt entries repeated verbatim, are deduplicated in the composed union; distinct lines
-    /// and comments stay (positive control: a clean tree changes nothing).
+    /// spec 004 FR20: identical lines a merge doubled within a crate's Cargo.toml section are
+    /// deduplicated in the composed union; distinct lines stay (positive control: a clean tree
+    /// changes nothing).
     #[test]
-    fn doubled_manifest_keys_and_port_entries_are_deduplicated() {
+    fn doubled_manifest_keys_are_deduplicated() {
         let root = std::env::temp_dir().join(format!("lander-dedupe-{}", std::process::id()));
         let c = root.join("crates/x");
         std::fs::create_dir_all(&c).unwrap();
@@ -1652,18 +1537,10 @@ mod tests {
             "[package]\nname = \"x\"\n\n[dependencies]\nslean-data = { path = \"../slean-data\" }\nlean-obj = { path = \"../lean-obj\" }\nslean-data = { path = \"../slean-data\" }\n",
         )
         .unwrap();
-        std::fs::write(
-            c.join("ports.txt"),
-            "# a comment\nLean.A.f = a::f\n# a comment\nLean.A.g = a::g\nLean.A.f = a::f\n",
-        )
-        .unwrap();
         assert!(super::dedupe_manifests(&root));
         let toml = std::fs::read_to_string(c.join("Cargo.toml")).unwrap();
         assert_eq!(toml.matches("slean-data =").count(), 1, "{toml}");
         assert!(toml.contains("lean-obj ="));
-        let ports = std::fs::read_to_string(c.join("ports.txt")).unwrap();
-        assert_eq!(ports.matches("Lean.A.f = a::f").count(), 1, "{ports}");
-        assert_eq!(ports.matches("# a comment").count(), 2, "{ports}");
         assert!(!super::dedupe_manifests(&root));
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -1756,7 +1633,7 @@ fn kill_group(pid: u32) {
 }
 
 /// A path the documentation fast lane accepts (spec 004 FR19): specs, Markdown, porting/ and
-/// perf/ notes; never Rust, a Cargo file, ports.txt, calls*.txt, handles.txt, lean-patches/ or
+/// perf/ notes; never Rust, a Cargo file, calls*.txt, handles.txt, lean-patches/ or
 /// .cargo/.
 pub fn is_doc_path(p: &str) -> bool {
     let p = p.trim();
@@ -1767,7 +1644,6 @@ pub fn is_doc_path(p: &str) -> bool {
         || p.starts_with("perf/");
     let code = p.ends_with(".rs")
         || name.starts_with("Cargo.")
-        || name == "ports.txt"
         || (name.starts_with("calls") && name.ends_with(".txt"))
         || name == "handles.txt"
         || name.ends_with("-handles.txt")
@@ -1947,54 +1823,6 @@ fn publish_status(dir: &Path, text: &str) -> bool {
     .is_ok_and(|r| r.0)
 }
 
-/// The branches whose own ports.txt files carry hand lines after a generated block's end
-/// marker (what the regeneration would drop): the tails guard's culprits.
-fn tail_culprits<'a>(dir: &Path, set: &[&'a Branch]) -> Vec<&'a Branch> {
-    // Hand lines at risk: after a generated block's end marker, or inside the block in any form
-    // other than its generated `NAME = derived::fn` lines.
-    let tail = |text: &str| -> Vec<String> {
-        let (mut inside, mut after) = (false, false);
-        let mut out = vec![];
-        for l in text.lines() {
-            if l.starts_with("# ---- end of ") {
-                inside = false;
-                after = true;
-                continue;
-            }
-            if l.starts_with("# ---- ") && l.contains("generated") {
-                inside = true;
-                after = false;
-                continue;
-            }
-            if !l.trim().is_empty() && (after || (inside && !is_generated_line(l))) {
-                out.push(l.to_string());
-            }
-        }
-        out
-    };
-    set.iter()
-        .copied()
-        .filter(|b| {
-            let files = git(
-                dir,
-                &["diff", "--name-only", &format!("origin/main...{}", b.tip)],
-            )
-            .map(|r| r.1)
-            .unwrap_or_default();
-            files.lines().filter(|f| f.ends_with("ports.txt")).any(|f| {
-                let theirs = git(dir, &["show", &format!("{}:{f}", b.tip)])
-                    .map(|r| r.1)
-                    .unwrap_or_default();
-                let main = git(dir, &["show", &format!("origin/main:{f}")])
-                    .map(|r| r.1)
-                    .unwrap_or_default();
-                let (t, m) = (tail(&theirs), tail(&main));
-                t.iter().any(|l| !m.contains(l))
-            })
-        })
-        .collect()
-}
-
 /// The branches touching the spec a spec-check failure names (`error: spec <id> FR<n>: …`).
 fn spec_culprits<'a>(dir: &Path, set: &[&'a Branch], out: &str) -> Vec<&'a Branch> {
     let ids: Vec<String> = out
@@ -2074,7 +1902,7 @@ mod fr19_tests {
     }
 
     /// spec 004 FR19: the documentation fast lane takes specs, Markdown and porting/perf notes,
-    /// and no Rust, Cargo, ports, calls, handles, lean-patches or .cargo file.
+    /// and no Rust, Cargo, calls, handles, lean-patches or .cargo file.
     #[test]
     fn documentation_paths_are_told_apart() {
         for p in [
@@ -2090,7 +1918,6 @@ mod fr19_tests {
             "xtask/src/lander.rs",
             "Cargo.toml",
             "crates/x/Cargo.lock",
-            "crates/x/ports.txt",
             "crates/lean-abi-gen/calls-aux.txt",
             "crates/lean-abi-gen/import-handles.txt",
             ".cargo/config.toml",
@@ -2106,67 +1933,6 @@ mod fr19_tests {
         assert_eq!(super::chrono_like(0), "1970-01-01 00:00 UTC");
         assert_eq!(super::chrono_like(1796978161), "2026-12-11 08:36 UTC");
     }
-}
-
-#[cfg(test)]
-mod tails_tests {
-    /// spec 004 FR20: hand lines inside a generated block (not of its `= derived::` form) are at
-    /// risk like those after its end marker; the block's generated lines are not (Dec 11: 80
-    /// module and initFn lines under the header vanished in a union's regeneration).
-    #[test]
-    fn hand_lines_inside_a_generated_block_are_guarded() {
-        let dir = std::env::temp_dir().join(format!("lander-tails-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("crates/c")).unwrap();
-        std::fs::write(
-            dir.join("crates/c/ports.txt"),
-            "A = a::f\n\
-             # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----\n\
-             Lean.M = module\n\
-             X.instBEqY.beq = derived::x_beq\n\
-             # pending (init! would interpret): X.instBEqY = derived::x_inst\n\
-             # ---- end of derived instances ----\n\
-             # ---- generated constants ----\n\
-             Y.c = gen_constants::c_y\n\
-             # pending (generated constants, interpreted): Y.d = gen_constants::c_d\n\
-             # ---- end of generated constants ----\n\
-             B = b::g\n",
-        )
-        .unwrap();
-        let tails = super::ports_tails(&dir);
-        let lines: Vec<&String> = tails.iter().flat_map(|(_, l)| l).collect();
-        assert!(lines.iter().any(|l| *l == "Lean.M = module"), "{lines:?}");
-        assert!(lines.iter().any(|l| *l == "B = b::g"), "{lines:?}");
-        // Positive control: the generated lines and the hand line above the header are not at risk.
-        assert!(
-            !lines
-                .iter()
-                .any(|l| l.contains("derived::") || l.contains("gen_constants::")),
-            "{lines:?}"
-        );
-        assert!(!lines.iter().any(|l| *l == "A = a::f"), "{lines:?}");
-        // A regeneration that drops the inside line is reported.
-        std::fs::write(
-            dir.join("crates/c/ports.txt"),
-            "A = a::f\n\
-             # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----\n\
-             X.instBEqY.beq = derived::x_beq\n\
-             # ---- end of derived instances ----\n\
-             B = b::g\n",
-        )
-        .unwrap();
-        let dropped = super::dropped_tail_lines(&dir, &tails);
-        assert_eq!(dropped.len(), 1, "{dropped:?}");
-        assert!(dropped[0].contains("Lean.M = module"), "{dropped:?}");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}
-
-/// A line a generated ports.txt block writes itself: `NAME = derived::fn` (spec 002 FR17's derived
-/// instances), pending forms included. Anything else inside a block is hand-written, and a
-/// regeneration would drop it.
-fn is_generated_line(l: &str) -> bool {
-    l.contains(" = derived::") || l.contains(" = gen_")
 }
 
 /// The last branch that failed alone: holder, tip, failure signature, main.
