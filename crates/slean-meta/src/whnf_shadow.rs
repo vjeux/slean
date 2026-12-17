@@ -205,6 +205,20 @@ fn report(s: &Stats) {
         s.enter_ns as f64 / 1e6,
         s.exit_ns as f64 / 1e6
     );
+    SETUP_NS.with(|t| {
+        let t = t.borrow();
+        eprintln!(
+            "{}-shadow setup (this thread, all classes) ms: begin {:.1}, inputs {:.1}, collect {:.1}, hints {:.1}, contexts {:.1}, lend+rest {:.1}, start {:.1}",
+            s.class,
+            t[0] as f64 / 1e6,
+            t[1] as f64 / 1e6,
+            t[2] as f64 / 1e6,
+            t[3] as f64 / 1e6,
+            t[4] as f64 / 1e6,
+            t[5] as f64 / 1e6,
+            t[6] as f64 / 1e6
+        );
+    });
     if samples_enabled() {
         let mut heads: Vec<(&String, &(u64, u64, u64))> =
             s.by_head.iter().flat_map(|m| m.iter()).collect();
@@ -2041,7 +2055,7 @@ fn shadow_at(
                 *session = None;
             }
             let out = shadow_question(
-                chk, dec, session, class, input, want, &lctx, &mctx, &after, ngen, samples,
+                chk, dec, session, class, input, want, &lctx, &mctx, &after, ngen, samples, obj_ns,
             );
             session_kept = chk.ctx.session_kept;
             too_big =
@@ -2118,6 +2132,12 @@ impl GlueSession {
     }
 }
 
+thread_local! {
+    /// Nanoseconds of a question's setup by step: begin, decoding the inputs, collect, hints,
+    /// local contexts and declarations, lending and the rest, the starting context.
+    static SETUP_NS: std::cell::RefCell<[u64; 7]> = const { std::cell::RefCell::new([0; 7]) };
+}
+
 /// The overlay's size past which the arena starts over (its terms are never freed otherwise).
 const ARENA_EXPRS_MAX: usize = 4 << 20;
 /// The number of decoded roots kept alive past which the arena starts over.
@@ -2150,9 +2170,10 @@ fn shadow_question(
     after: &lean_types::lean::metavar_context::MetavarContext,
     ngen: Option<(Name, u64)>,
     samples: bool,
+    obj_ns: u64,
 ) -> Outcome {
     let out = shadow_question_on(
-        chk, dec, session, class, input, want, lctx, mctx, after, ngen, samples,
+        chk, dec, session, class, input, want, lctx, mctx, after, ngen, samples, obj_ns,
     );
     if !chk.ctx.fvar_objs.is_empty() {
         give_back_fvars(chk, dec);
@@ -2174,9 +2195,17 @@ fn shadow_question_on(
     after: &lean_types::lean::metavar_context::MetavarContext,
     ngen: Option<(Name, u64)>,
     samples: bool,
+    obj_ns: u64,
 ) -> Outcome {
     let t0 = std::time::Instant::now();
+    let lap = |i: usize, t: &mut std::time::Instant| {
+        let now = std::time::Instant::now();
+        SETUP_NS.with(|s| s.borrow_mut()[i] += (now - *t).as_nanos() as u64);
+        *t = now;
+    };
+    let mut t = t0;
     dec.begin(lctx.clone(), Some(mctx.clone()));
+    lap(0, &mut t);
     let Some(id) = dec.expr(&mut chk.st, input.as_obj()) else {
         return Outcome::Skipped;
     };
@@ -2186,11 +2215,14 @@ fn shadow_question_on(
     let Some(rid) = dec.expr(&mut chk.st, other.as_obj()) else {
         return Outcome::Skipped;
     };
+    lap(1, &mut t);
     if dec.collect(&mut chk.st, &[id, rid]).is_none() {
         return Outcome::Skipped;
     }
+    lap(2, &mut t);
     // The unification hints' heads, as the checker's names.
     chk.ctx.hints = Some(crate::unification_hint::recorded_hints_tree(&chk.ctx.env));
+    lap(3, &mut t);
     // The question's local context: a new metavariable's at its position.
     let base_lctx = dec.lctx_list(&mut chk.st, lctx);
     // Each metavariable's local context: its free variables in order, numbered as the
@@ -2217,6 +2249,7 @@ fn shadow_question_on(
         });
         ids.push((i.term, i.id));
     }
+    lap(4, &mut t);
     // The free variables' declarations and objects, lent to the context for the question
     // (as many entries as numbers: the matcher's own variables come after them).
     lend_fvars(chk, dec);
@@ -2281,7 +2314,9 @@ fn shadow_question_on(
         let (d, l, e, la, b) = rerun.clone().expect("samples keep the starting context");
         make_ctx(d, l, e, la, b)
     };
+    lap(5, &mut t);
     chk.ctx.arena = make_ctx(decls, ldecls, base.0, base.1, base_lctx);
+    lap(6, &mut t);
     chk.ctx.mvar_ids = ids;
     let decode_ns = t0.elapsed().as_nanos() as u64;
     let t1 = std::time::Instant::now();
@@ -2330,10 +2365,26 @@ fn shadow_question_on(
             return Outcome::Differ { decode_ns, sample };
         }
         return match res {
-            Ok(b) if b == real => Outcome::Agree {
-                decode_ns,
-                native_ns,
-            },
+            Ok(b) if b == real => {
+                // The first questions where the engine is much slower than Meta, with its steps.
+                let slow =
+                    (samples && native_ns > 1_000_000 && native_ns > 4 * obj_ns && slow_sampled())
+                        .then(|| {
+                            let head = format!(
+                                "native {:.2} ms Meta {:.2} ms IN {} =?= {}",
+                                native_ns as f64 / 1e6,
+                                obj_ns as f64 / 1e6,
+                                clip(chk.pp(id)),
+                                clip(chk.pp(rid))
+                            );
+                            head + &steps(chk)
+                        });
+                Outcome::Agree {
+                    decode_ns,
+                    native_ns,
+                    slow,
+                }
+            }
             Ok(b) => {
                 let sample = samples.then(|| {
                     let head = format!(
@@ -2373,6 +2424,7 @@ fn shadow_question_on(
         Ok(x) if x == rid || eq_mod_mdata(&chk.st, x, rid) => Outcome::Agree {
             decode_ns,
             native_ns,
+            slow: None,
         },
         Ok(x) => Outcome::Differ {
             decode_ns,
@@ -2419,7 +2471,13 @@ fn record_outcome(class: Class, input: &Expr, obj_ns: u64, outcome: Outcome, kep
             Outcome::Agree {
                 decode_ns,
                 native_ns,
+                slow,
             } => {
+                if let Some(x) = slow
+                    && s.samples.len() < 80
+                {
+                    s.samples.push(format!("SLOW {}: {x}", head_name(input)));
+                }
                 s.agree += 1;
                 s.obj_ns += obj_ns;
                 s.native_ns += native_ns;
@@ -2691,6 +2749,8 @@ enum Outcome {
     Agree {
         decode_ns: u64,
         native_ns: u64,
+        /// The question and the engine's steps, for the first ones much slower than Meta.
+        slow: Option<String>,
     },
     Differ {
         decode_ns: u64,
@@ -2702,6 +2762,18 @@ enum Outcome {
         sample: Option<String>,
     },
     Skipped,
+}
+
+/// Whether a question much slower natively than in Meta is shown (the first few per thread).
+fn slow_sampled() -> bool {
+    thread_local! {
+        static SHOWN: Cell<u32> = const { Cell::new(0) };
+    }
+    SHOWN.with(|c| {
+        let n = c.get();
+        c.set(n + 1);
+        n < 3
+    })
 }
 
 /// The name of `e`'s head constant, or its kind.
