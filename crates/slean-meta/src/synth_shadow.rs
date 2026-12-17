@@ -47,6 +47,9 @@ pub(crate) struct SynthState {
     getunify_ns: u64,
     /// `synthInstance.maxSize`: a nested resolution's maximum answer size.
     max_size: usize,
+    /// The nested resolutions' answers whose keys have metavariables (this question's only).
+    nested_open:
+        slean_meta_arena::FxHashMap<slean_meta_arena::synth::NestedKey, Option<AbstractResult>>,
 }
 
 /// The instance index's tree, its root decoded once per question, its nodes on request.
@@ -442,16 +445,16 @@ impl SynthHost for MetaCtx {
 
     fn nested_cache<'c>(
         chk: &'c mut slean_kernel::Checker<'_, Self>,
+        closed: bool,
     ) -> &'c mut slean_meta_arena::FxHashMap<
         slean_meta_arena::synth::NestedKey,
         Option<AbstractResult>,
     > {
-        &mut state(chk)
-            .tree
-            .as_mut()
-            .expect("the instance tree")
-            .memo
-            .nested
+        let s = state(chk);
+        if !closed {
+            return &mut s.nested_open;
+        }
+        &mut s.tree.as_mut().expect("the instance tree").memo.nested
     }
 
     fn level_mvar_at_depth(chk: &mut slean_kernel::Checker<'_, Self>, l: LevelId) -> bool {
@@ -636,6 +639,7 @@ pub(crate) fn shadow(
                 .to_u64()
                 .map_or(usize::MAX, |v| v as usize)
         },
+        nested_open: Default::default(),
     }));
     let menv = ctx.env.clone();
     let fallback = move |n: &Obj| -> Option<Obj> {
@@ -1340,6 +1344,7 @@ pub(crate) fn synth_pending_outside(
             steps: 0,
             getunify_ns: 0,
             max_size: seed.max_size,
+            nested_open: Default::default(),
         }));
         let r = slean_meta_arena::synth::synth_pending(chk, m);
         if let Some(s) = chk.ctx.synth.take()

@@ -123,6 +123,7 @@ pub trait SynthHost: ArenaCtx {
     /// runs): their raw key ([`NestedKey`]) to the search's answer.
     fn nested_cache<'c>(
         chk: &'c mut Checker<'_, Self>,
+        closed: bool,
     ) -> &'c mut FxHashMap<NestedKey, Option<AbstractResult>>;
 }
 
@@ -1717,7 +1718,11 @@ fn synth_instance_impl<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<
         synth_pending_depth: chk.ctx.config().synth_pending_depth,
         max_result_size: max,
     };
-    if let Some(r) = C::nested_cache(chk).get(&nkey).cloned() {
+    // A key without metavariables has an answer without them: it holds for the questions after
+    // this one too. Another (an outer metavariable in it, which an answer can mention) holds for
+    // this question only.
+    let closed = !chk.st.expr(key).has_mvar();
+    if let Some(r) = C::nested_cache(chk, closed).get(&nkey).cloned() {
         return apply_abstract_result(chk, ty, r);
     }
     // `withNewMCtxDepth (allowLevelAssignments := true)`: a deeper context, restored after.
@@ -1735,12 +1740,13 @@ fn synth_instance_impl<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<
     restore(chk, &saved);
     mctx(chk).depth = depth;
     let r = r?;
-    C::nested_cache(chk).insert(nkey, r.clone());
+    C::nested_cache(chk, closed).insert(nkey, r.clone());
     apply_abstract_result(chk, ty, r)
 }
 
 /// `synthPendingImp m`: a resolution of the metavariable's class type, assigned to it.
 pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
+    crate::trace(|| format!("synthPending {}", chk.pp(m)));
     let Some(d) = chk.ctx.mctx().decl(m) else {
         return decline("synthPending: a metavariable the question did not decode");
     };
@@ -1776,6 +1782,14 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
     let Some(v) = r else {
         return Ok(false);
     };
+    crate::trace(|| {
+        format!(
+            "synthPending {} : {} := {}",
+            chk.pp(m),
+            chk.pp(ty),
+            chk.pp(v)
+        )
+    });
     if chk.ctx.mctx().value(m).is_some() {
         return Ok(false);
     }
