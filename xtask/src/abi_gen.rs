@@ -6232,6 +6232,42 @@ fn derived_exports(
     // Each written function's crate, Rust name and the compiler-made functions it calls.
     let mut callees: std::collections::HashMap<String, (String, String, Vec<String>)> =
         Default::default();
+    // spec 016 FR69: the compiler-made functions of a method the derive now defines (its
+    // `_closed_N` terms, `_lam_N`, `_redArg`, `spec_N`, made under its name) served only that
+    // method's IR translation: they are left out unless a declaration outside such a method
+    // calls them (one written above, or compiled; the callee pass below adds what written
+    // functions call). The specializations made at it elsewhere (`Array.repr._at_.<method>…`)
+    // follow: only written functions' callees are written.
+    let derive_fns: std::collections::HashSet<&str> = covered
+        .iter()
+        .filter(|(_, (_, f))| *f)
+        .map(|(d, _)| d.as_str())
+        .collect();
+    let made_in_derived = |s: &str| {
+        s.match_indices('.')
+            .any(|(i, _)| derive_fns.contains(&s[..i]))
+    };
+    let mut called_outside: std::collections::HashSet<String> = Default::default();
+    if !derive_fns.is_empty() {
+        for module in owners.keys() {
+            let Some(ir) = module_ir(module) else {
+                continue;
+            };
+            for d in &ir.decls {
+                let slean_ir::types::Decl::Fdecl { name, body, .. } = d else {
+                    continue;
+                };
+                let caller = name.to_string_escaped(false);
+                if derive_fns.contains(caller.as_str()) || made_in_derived(&caller) {
+                    continue;
+                }
+                let mut cs = Vec::new();
+                body.callees(&mut cs);
+                called_outside.extend(cs.iter().map(|c| c.to_string_escaped(false)));
+            }
+        }
+    }
+    let mut pruned = 0usize;
     for (decl, why) in ir_decls {
         if !seen.insert(decl.clone()) {
             continue;
@@ -6334,6 +6370,16 @@ fn derived_exports(
         if nullary {
             continue;
         }
+        if made_in_derived(&decl)
+            && !called_outside.contains(&decl)
+            && !called_outside.contains(&format!("{decl}._boxed"))
+        {
+            pruned += 1;
+            if debug {
+                eprintln!("derive from IR left out: {decl}: made in a method the derive defines");
+            }
+            continue;
+        }
         // `T.ctorElim` and the constructor `ctor`'s `T.ctor.elim` are both `t_ctor_elim`:
         // numbered apart.
         let names = fn_names.entry(c.to_string()).or_default();
@@ -6407,6 +6453,11 @@ fn derived_exports(
                 }
             }
         }
+    }
+    if pruned > 0 {
+        eprintln!(
+            "abi-gen --safe: {pruned} compiler-made functions of methods the derive defines left out (spec 016 FR69)"
+        );
     }
     for (c, decl, f) in own_red_arg {
         let red_decl = format!("{decl}._redArg");
