@@ -17,33 +17,6 @@ slean_version::if_ge_4_37! {
     use std::path::{Path, PathBuf};
     use std::sync::Once;
 
-    // Lean's `Init` exports that slean-rt's runtime refers to (the test links no compiled Lean).
-    #[unsafe(no_mangle)]
-    pub unsafe extern "C-unwind" fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object {
-        unsafe {
-            let e = lean_alloc_ctor(18, 1, 0);
-            lean_ctor_set(e, 0, s);
-            e
-        }
-    }
-
-    #[unsafe(no_mangle)]
-    pub unsafe extern "C-unwind" fn lean_io_eprintln(s: *mut lean_object) -> *mut lean_object {
-        unsafe {
-            eprintln!(
-                "{}",
-                CStr::from_ptr(lean_string_cstr(s) as *const std::ffi::c_char).to_string_lossy()
-            );
-            lean_dec(s);
-            lean_io_result_mk_ok(lean_box(0))
-        }
-    }
-
-    #[unsafe(no_mangle)]
-    pub unsafe extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *mut lean_object {
-        h
-    }
-
     fn init() {
         static INIT: Once = Once::new();
         // SAFETY: initializes slean-rt once for the test process.

@@ -19,37 +19,6 @@ const MAP_NOREPLACE: libc::c_int = libc::MAP_FIXED_NOREPLACE;
 #[cfg(not(target_os = "linux"))]
 const MAP_NOREPLACE: libc::c_int = 0;
 
-// Lean's `Init` exports that slean-rt's runtime refers to (the tests link no compiled Lean code).
-
-/// `IO.userError` (`IO.Error.userError` is the 19th constructor of `IO.Error`).
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        let e = lean_alloc_ctor(18, 1, 0);
-        lean_ctor_set(e, 0, s);
-        e
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_io_eprintln(s: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        eprintln!(
-            "{}",
-            CStr::from_ptr(lean_string_cstr(s) as *const std::ffi::c_char).to_string_lossy()
-        );
-        lean_dec(s);
-        lean_io_result_mk_ok(lean_box(0))
-    }
-}
-
-/// `IO.FS.Stream.ofHandle`: the runtime wraps the standard handles at initialization; these tests
-/// never use the streams, so the handle stands in for its stream.
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *mut lean_object {
-    h
-}
-
 fn init() {
     static INIT: Once = Once::new();
     // Initializes slean-rt once for the test process.
@@ -963,19 +932,4 @@ pub unsafe extern "C-unwind" fn lean_level_mk_data(
     // SAFETY: Lean passes the depth borrowed.
     let depth: &lean_obj::Nat = unsafe { lean_obj::ffi::borrow(&depth) };
     slean_leanobj::level::mk_data(h, depth.as_obj(), has_mvar, has_param).unwrap()
-}
-
-/// `Name.hash`'s override (the cached hash of `Name.str`/`Name.num`, 1723 for `anonymous`),
-/// compiled Lean code this binary does not link.
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn l_Lean_Name_hash___override(n: *mut lean_object) -> u64 {
-    // SAFETY: a borrowed `Name`: boxed `anonymous`, or a constructor whose scalar area starts with
-    // its hash after its two fields.
-    unsafe {
-        if lean_is_scalar(n) {
-            1723
-        } else {
-            lean_ctor_get_uint64(n, 2 * 8)
-        }
-    }
 }

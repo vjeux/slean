@@ -10,29 +10,6 @@ use std::ffi::CStr;
 use std::path::PathBuf;
 use std::sync::Once;
 
-/// `IO.userError` (`IO.Error.userError` is the 19th constructor of `IO.Error`).
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        let e = lean_alloc_ctor(18, 1, 0);
-        lean_ctor_set(e, 0, s);
-        e
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_io_eprintln(s: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        lean_dec(s);
-        lean_io_result_mk_ok(lean_box(0))
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *mut lean_object {
-    h
-}
-
 fn temp_dir() -> PathBuf {
     std::env::temp_dir().join(format!("slean-olean-validation-{}", std::process::id()))
 }

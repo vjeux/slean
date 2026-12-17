@@ -170,12 +170,11 @@ fn shared_read(path: &str, deps: &[RegionView]) -> Option<Loaded> {
     };
     SHARED_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     // the identity of the file read, as a read records it
-    if let Source::File(id) | Source::Archived { source: id, .. } = now {
-        identities()
-            .lock()
-            .unwrap()
-            .insert(path.as_bytes().into(), id);
-    }
+    let (Source::File(id) | Source::Archived { source: id, .. }) = now;
+    identities()
+        .lock()
+        .unwrap()
+        .insert(path.as_bytes().into(), id);
     Some(loaded)
 }
 
