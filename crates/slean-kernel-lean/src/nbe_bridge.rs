@@ -52,23 +52,6 @@ use slean_term::{Frozen, Terms};
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
-/// Whether the evaluation-based kernel's definitional-equality rules are those of Lean
-/// 4.`minor`'s kernel: it decides as the kernels up to v4.36 do (it passed the GRH and oracle runs
-/// on v4.35, kernel-perf). v4.37 eta-expands partially applied structure constructors, checks
-/// proof irrelevance before `whnf_core`, leaves a proof major premise as it is and eta-expands one
-/// only for a recursor eliminating into all universes: there the evaluation-based kernel rejected
-/// `tests/elab/12520_1.lean`'s examples, which v4.37 accepts.
-fn fast_kernel_rules_match(minor: usize) -> bool {
-    minor < 37
-}
-
-/// The evaluation-based kernel decides (spec 036 FR3): the Lean version slean targets has its
-/// rules; otherwise slean-kernel's reference port, which follows that version's
-/// ([`slean_kernel::Checker::v4_37`]).
-fn evaluation_kernel_decides() -> bool {
-    fast_kernel_rules_match(slean_version::TARGET.minor())
-}
-
 /// The fast kernel's verdict on a declaration.
 #[derive(Clone, Debug)]
 pub(crate) enum Verdict {
@@ -240,13 +223,10 @@ fn check_caught(env: &Environment, d: &LDecl) -> Verdict {
 ///
 /// slean-kernel decides every declaration, in a batch elaboration (`lean` on one file, spec 010
 /// FR17) as in a long-lived process (the language server's file workers, `--run`, the REPL,
-/// Lake): its evaluation-based kernel, and its port of Lean's type checker for an inductive
-/// block's generated terms, the quotient package, Lean's exceptions and whatever the
-/// evaluation-based kernel declines. A declaration's own terms go with its check, loaded constants come without
-/// their values, and the stores are pooled across threads and bounded ([`with_known`]).
-///
-/// spec 036 FR3: on a Lean version whose kernel rules differ from the evaluation-based kernel's,
-/// the port decides, following that version's rules ([`evaluation_kernel_decides`]).
+/// Lake): its evaluation-based kernel, with the target version's kernel rules (spec 036 FR3), and
+/// its port of Lean's type checker for an inductive block's generated terms and the quotient
+/// package. A declaration's own terms go with its check, loaded constants come without their
+/// values, and the stores are pooled across threads and bounded ([`with_known`]).
 pub(crate) fn add_checked(
     env: &Environment,
     d: &LDecl,
@@ -321,9 +301,6 @@ fn decide(
     if matches!(kind, DeclKind::Inductive | DeclKind::Quot) {
         return inductive(env, d, diag);
     }
-    if !evaluation_kernel_decides() {
-        return by_port(env, d);
-    }
     let (mut v, mut counts) = counted_check(env, d, diag);
     // spec 014 FR31: out of this thread's stack, the check runs again on a thread with a large one.
     if matches!(&v, Verdict::Decline(why) if why == slean_kernel::nbe::OUT_OF_STACK) {
@@ -358,8 +335,9 @@ fn decide(
         Verdict::Decline(why) if why == slean_kernel::nbe::OUT_OF_STACK || why == TOO_DEEP => {
             Err(Box::new(K::DeepRecursion))
         }
-        // Out of the evaluation-based kernel's reach: the port decides.
-        _ => by_port(env, d),
+        // Out of the evaluation-based kernel's reach, which no declaration of Lean's tests or
+        // library meets (spec 014 FR15): no second checker takes it.
+        other => declined(env, d, &other.label()),
     }
 }
 
@@ -556,15 +534,6 @@ fn info_cval(c: &LInfo) -> &LConstantVal {
         LInfoView::CtorInfo { val } => val.to_constant_val(),
         LInfoView::RecInfo { val } => val.to_constant_val(),
         _ => unreachable!("a constant info"),
-    }
-}
-
-/// slean-kernel's port of Lean's type checker decides `d` (spec 014 FR15).
-fn by_port(env: &Environment, d: &LDecl) -> R<Environment> {
-    match port_check(env, d, decl_kind(d)) {
-        Ok(Port::Accepts) => env.add_unchecked(d),
-        Ok(Port::Rejects(ex)) => Err(ex),
-        Err(why) => declined(env, d, &why),
     }
 }
 
@@ -1718,7 +1687,7 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
     let run = || -> (slean_kernel::R<()>, Option<slean_kernel::nbe::Buffers>, Option<String>) {
                     if room < slean_kernel::tc::STACK_MARGIN {
                         return (
-                            slean_kernel::tc::decline("no stack room for the check"),
+                            slean_kernel::tc::decline(slean_kernel::nbe::OUT_OF_STACK),
                             Some(buffers),
                             None,
                         );
@@ -1730,6 +1699,7 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                             slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
                                 frozen, env_ref, buffers, &loading,
                             );
+                        w.set_v4_37(crate::V4_37);
                         w.set_stack_room(room);
                         // The port has the room it had alone (spec 014 FR31), not the worker's
                         // margin for a declaration it takes after the evaluation-based checker.
@@ -1756,6 +1726,7 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                     let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
                         frozen, env_ref, buffers, &loading,
                     );
+                    w.set_v4_37(crate::V4_37);
                     w.set_stack_room(room);
                     // A runaway check stops (past the scope's heartbeat limit, counted in
                     // slean-kernel's steps) and a cancelled one too, both without a verdict: the
@@ -2721,6 +2692,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
                 frozen, &known.env, buffers, &loading,
             );
+            w.set_v4_37(crate::V4_37);
             // This thread's own stack: a check that needs more declines. The port uses what is
             // left but a small buffer for its loader's calls into Lean (spec 014 FR31; Lean's
             // tests/elab_bench/simp_congr checks a large inductive's auxiliary definitions on a
@@ -3166,114 +3138,6 @@ fn out_of_stack(e: &slean_kernel::tc::KernelError) -> bool {
     e.failure == slean_kernel::Failure::Decline && e.msg == DEEP_RECURSION_DECLINE
 }
 
-/// What slean-kernel's reference port made of a declaration ([`port_check`]).
-enum Port {
-    /// Accepted.
-    Accepts,
-    /// Rejected, with Lean's exception.
-    Rejects(Box<crate::exception::KernelError>),
-}
-
-/// slean-kernel's reference port's check of `d`.
-fn port_check(env: &Environment, d: &LDecl, kind: DeclKind) -> Result<Port, String> {
-    with_known(|known| {
-        let skip = match prepare(known, env, d) {
-            Ok(skip) => skip,
-            // The declaration's own checks, made by decoding (spec 014 FR31): its rejection.
-            Err(Verdict::Refused(m)) => {
-                return Ok(Port::Rejects(crate::exception::other(env, &m)));
-            }
-            Err(v) => return Err(format!("decoding: {}", v.label())),
-        };
-        let frozen = known.store.as_ref().ok_or("no store")?;
-        let theorems = known.theorems;
-        let loading = slean_kernel::Loading::new(Loader::new(
-            env,
-            theorems,
-            &skip,
-            &known.locals_held,
-            &known.serials,
-            &known.objs,
-            &known.names,
-            &known.kvt,
-        ));
-        let env_ref = &known.env;
-        let kvt = &known.kvt;
-        let room = crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN);
-        let run = || -> Result<Port, String> {
-            if room == 0 {
-                return Ok(Port::Rejects(Box::new(
-                    crate::exception::KernelError::DeepRecursion,
-                )));
-            }
-            let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
-            tc.set_stack_room(room);
-            lean_limits(&mut tc);
-            // The declaration's terms, their objects and metadata kept for the report.
-            let mut by_id: FxHashMap<ExprId, Expr> = FxHashMap::default();
-            let mut kvs: Vec<Obj> = Vec::new();
-            let mut unsupported = None;
-            let mut decode = |local: &mut slean_term::Local<'_>| {
-                let mut dec = Dec::new(local, Memo::default(), theorems);
-                dec.scratch = true;
-                dec.by_id = Some(FxHashMap::default());
-                dec.mdatas = Some((Vec::new(), FxHashMap::default()));
-                let r = decode_own(d, &mut dec);
-                unsupported = dec.unsupported;
-                by_id = dec.by_id.take().unwrap_or_default();
-                kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
-                r
-            };
-            let r = if kind == DeclKind::Inductive {
-                tc.add_inductive_decoded(|local| decode(local).1.expect("an inductive block"))
-                    .map(|_| ())
-            } else {
-                tc.check_own_decoded(|local| {
-                    let (own, _) = decode(local);
-                    let mut decls = vec![own[0].clone()];
-                    decls.extend(own);
-                    decls
-                })
-            };
-            if let Some(why) = unsupported {
-                return Err(format!("unsupported ({why})"));
-            }
-            if let Some(timeout) = lean_limits_back(&tc) {
-                return Ok(Port::Rejects(timeout));
-            }
-            let e = match r {
-                Ok(()) => return Ok(Port::Accepts),
-                Err(e) => e,
-            };
-            if out_of_stack(&e) {
-                return Ok(Port::Rejects(Box::new(
-                    crate::exception::KernelError::DeepRecursion,
-                )));
-            }
-            if e.failure != slean_kernel::Failure::Reject {
-                return Err(format!(
-                    "the reference port declines ({})",
-                    one_line(&e.msg)
-                ));
-            }
-            let Some(rej) = e.detail.as_deref() else {
-                return Err(format!("no report of Lean's ({})", one_line(&e.msg)));
-            };
-            encode_rejection(env, Some(d), &tc.st, &e.msg, rej, (by_id, kvs, kvt), None)
-                .map(Port::Rejects)
-                .ok_or_else(|| "a term not given back".into())
-        };
-        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run))
-            .unwrap_or_else(|_| Err("a panic".into()));
-        let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
-        let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
-        let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
-        drop(loading);
-        known.keep_loaded(imported, fresh, asked);
-        r
-    })
-}
-
 /// Lean's exception for slean-kernel's rejection `rej` of `d` (its terms in `t`, the objects they
 /// were decoded from in `by_id`, its metadata in `kvs`): the local context's variables named as the
 /// reference names its own (`_kernel_fresh.<n>`), the environment with `d` for a rejection of a
@@ -3394,10 +3258,7 @@ fn encode_rejection<T: Terms>(
 /// environment (spec 013 FR9, spec 014 FR15), with the recursion budget of the speculation's
 /// scope: whether it accepts.
 pub(crate) fn speculate_check(env: &Environment, d: &LDecl) -> bool {
-    // spec 036 FR3: where its rules are not the target version's, the evaluation-based kernel
-    // decides nothing, speculatively either (v4.37 leaves a proof major premise unreduced: an
-    // acceptance under v4.36's rules would stand).
-    if decl_kind(d) == DeclKind::Inductive || !evaluation_kernel_decides() {
+    if decl_kind(d) == DeclKind::Inductive {
         return false;
     }
     DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
@@ -3423,21 +3284,6 @@ mod tests {
             DEEP_RECURSION_DECLINE
         ))));
         assert!(PORT_STACK_MARGIN < slean_kernel::tc::STACK_MARGIN);
-    }
-
-    /// spec 036 FR3 with spec 014 FR15: on a Lean version whose kernel rules differ from the
-    /// evaluation-based kernel's (v4.37), slean-kernel's reference port decides, following that
-    /// version's rules (v4.37's tests/elab/12520_1.lean); up to v4.36 the evaluation-based kernel.
-    #[test]
-    fn the_port_decides_where_the_kernel_rules_differ() {
-        for minor in 33..=36 {
-            assert!(fast_kernel_rules_match(minor), "4.{minor}");
-        }
-        assert!(!fast_kernel_rules_match(37));
-        assert_eq!(
-            evaluation_kernel_decides(),
-            slean_version::TARGET.minor() < 37
-        );
     }
 
     /// spec 014 FR15: a big numeral is decoded from its limbs: the value, whatever the limbs.

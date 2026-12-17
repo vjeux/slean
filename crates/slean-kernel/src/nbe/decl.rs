@@ -557,6 +557,10 @@ pub struct Worker<
 /// Local terms the reference port keeps before starting a new session, at most.
 const REF_SESSION_EXPRS: usize = 1 << 22;
 
+/// How many times [`Worker::check_decoded`] checks a declaration again after loading the constants
+/// its check looked up unloaded: each time loads at least one more.
+const MISSED_RETRIES: u32 = 8;
+
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Worker<'a, OVERLAY, FLAT, L>
 {
@@ -636,6 +640,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.vk.set_stack_room(bytes);
         self.tc
             .set_stack_room(bytes.saturating_sub(crate::tc::STACK_MARGIN));
+    }
+
+    /// Follows Lean v4.37's kernel rules (spec 036 FR3), both checkers: structure eta against a
+    /// partially applied constructor, proof irrelevance before `whnf_core`, a proof major premise
+    /// left as it is.
+    pub fn set_v4_37(&mut self, on: bool) {
+        self.vk.v4_37 = on;
+        self.tc.v4_37 = on;
     }
 
     /// Checks declaration `k` of an export whose constants are all in the environment (or
@@ -817,7 +829,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if self.vk.session_full() {
             self.vk.reset_session();
         }
-        for k in 1.. {
+        let (mut k, mut retries) = (1, 0);
+        loop {
             // Decoded terms last until the session ends (a declined declaration ends it).
             if vk_epoch != Some(self.vk.epoch) {
                 decls = decode(&mut self.vk.st);
@@ -829,8 +842,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             r = self.check_decoded_one(&decls, k, &mut port, &mut decode);
             if r.is_err() {
+                // A decline that followed lookups the loader had not answered (spec 014 FR15):
+                // the declaration is checked again, on a new session, with those constants
+                // loaded (no second checker takes it, vjeux, Dec 17, 2026).
+                if retries < MISSED_RETRIES && self.load_missed()? {
+                    retries += 1;
+                    continue;
+                }
                 break;
             }
+            k += 1;
         }
         // The closed constants' values the check noted, for the checks after it (spec 014 FR23).
         if r.is_ok() {
@@ -839,6 +860,22 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.vk.clear_own();
         self.tc.clear_own();
         r
+    }
+
+    /// Starts a new session with the constants the last check looked up without asking the
+    /// loader for them loaded: whether there was one to load.
+    fn load_missed(&mut self) -> R<bool> {
+        let names = std::mem::take(&mut *self.vk.missed_names.borrow_mut());
+        if names.is_empty() {
+            return Ok(false);
+        }
+        self.vk.reset_session();
+        let mut loaded = false;
+        for n in names {
+            self.vk.ensure_const(n)?;
+            loaded |= self.vk.decl_any(n).is_some();
+        }
+        Ok(loaded)
     }
 
     /// [`Worker::check_decoded`] of declaration `k` of `decls` (the evaluation-based checker's
@@ -857,6 +894,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 unreachable!()
             };
             self.vk.missed.set(false);
+            self.vk.missed_names.borrow_mut().clear();
             let r = match self.vk.check_constant(c) {
                 Err(mut e) if e.failure != Failure::Decline && self.vk.missed.get() => {
                     e.failure = Failure::Decline;
@@ -1596,5 +1634,135 @@ mod tests {
         // The other kind of read (`b_whnf`) agrees here.
         let r = w.params_differ(&src, a, bad, 1, true, &[], BlockVis::Before);
         assert_eq!(r.expect("no failure"), Some(Some(0)));
+    }
+
+    /// spec 036 FR3: Lean v4.37's structure eta against a partially applied constructor (Lean
+    /// v4.37's tests/elab/12520_1.lean): `T.mk (x True.intro).val =?= x` (`x : True → T`, `T`
+    /// a structure of a `Bool` and a proof of `True`) holds with v4.37's rules, not with v4.36's;
+    /// `f =?= Box.mk` (`f : Bool → Box`, `Box` a structure of one `Bool`) holds with neither
+    /// (12520_1's declarations that must be rejected).
+    #[test]
+    fn v4_37_eta_expands_a_partially_applied_constructor() {
+        use slean_term::decl::{AxiomVal, ConstantVal, ConstructorVal, InductiveVal};
+        let store = slean_term::Store::new();
+        let (decls, lhs, x, f, box_mk) = {
+            let mut b = store.builder();
+            let n = |b: &mut slean_term::Builder<'_>, s: &str| b.mk_name_str(NameId::ANONYMOUS, s);
+            let sub = |b: &mut slean_term::Builder<'_>, p: NameId, s: &str| b.mk_name_str(p, s);
+            let (t_true, t_bool, t_t, t_box) = (
+                n(&mut b, "True"),
+                n(&mut b, "Bool"),
+                n(&mut b, "T"),
+                n(&mut b, "Box"),
+            );
+            let (intro, bfalse, btrue, mk, bmk) = (
+                sub(&mut b, t_true, "intro"),
+                sub(&mut b, t_bool, "false"),
+                sub(&mut b, t_bool, "true"),
+                sub(&mut b, t_t, "mk"),
+                sub(&mut b, t_box, "mk"),
+            );
+            let (nx, nf, h) = (n(&mut b, "x"), n(&mut b, "f"), n(&mut b, "h"));
+            let one = b.mk_succ(LevelId::ZERO);
+            let (prop, ty) = (b.mk_sort(LevelId::ZERO), b.mk_sort(one));
+            let c = |b: &mut slean_term::Builder<'_>, n: NameId| b.mk_const(n, LevelsId::EMPTY);
+            let (e_true, e_bool, e_t, e_box) = (
+                c(&mut b, t_true),
+                c(&mut b, t_bool),
+                c(&mut b, t_t),
+                c(&mut b, t_box),
+            );
+            let pi = |b: &mut slean_term::Builder<'_>, d: ExprId, r: ExprId| {
+                b.mk_pi(h, d, r, BinderInfo::Default)
+            };
+            let true_t = pi(&mut b, e_true, e_t);
+            let mk_ty = {
+                let r = pi(&mut b, e_true, e_t);
+                pi(&mut b, e_bool, r)
+            };
+            let bool_box = pi(&mut b, e_bool, e_box);
+            let cval = |name, ty| ConstantVal {
+                name,
+                level_params: vec![],
+                ty,
+            };
+            let ind = |name, ty, ctors: Vec<NameId>| InductiveVal {
+                cval: cval(name, ty),
+                num_params: 0,
+                num_indices: 0,
+                all: vec![name],
+                ctors,
+                num_nested: 0,
+                is_rec: false,
+                is_unsafe: false,
+                is_reflexive: false,
+            };
+            let ctor = |name, ty, induct, cidx, num_fields| ConstructorVal {
+                cval: cval(name, ty),
+                induct,
+                cidx,
+                num_params: 0,
+                num_fields,
+                is_unsafe: false,
+            };
+            let block = |types, ctors| ExportDecl::Inductive {
+                types,
+                ctors,
+                recs: vec![],
+            };
+            let axiom = |name, ty| {
+                ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+                    cval: cval(name, ty),
+                    is_unsafe: false,
+                }))
+            };
+            let decls = vec![
+                block(
+                    vec![ind(t_true, prop, vec![intro])],
+                    vec![ctor(intro, e_true, t_true, 0, 0)],
+                ),
+                block(
+                    vec![ind(t_bool, ty, vec![bfalse, btrue])],
+                    vec![
+                        ctor(bfalse, e_bool, t_bool, 0, 0),
+                        ctor(btrue, e_bool, t_bool, 1, 0),
+                    ],
+                ),
+                block(
+                    vec![ind(t_t, ty, vec![mk])],
+                    vec![ctor(mk, mk_ty, t_t, 0, 2)],
+                ),
+                block(
+                    vec![ind(t_box, ty, vec![bmk])],
+                    vec![ctor(bmk, bool_box, t_box, 0, 1)],
+                ),
+                axiom(nx, true_t),
+                axiom(nf, bool_box),
+            ];
+            // `T.mk (x True.intro).val`
+            let (e_x, e_intro, e_mk) = (c(&mut b, nx), c(&mut b, intro), c(&mut b, mk));
+            let app = b.mk_app(e_x, e_intro);
+            let val = b.mk_proj(t_t, 0, app);
+            let lhs = b.mk_app(e_mk, val);
+            let (e_f, e_bmk) = (c(&mut b, nf), c(&mut b, bmk));
+            (decls, lhs, e_x, e_f, e_bmk)
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        for v4_37 in [false, true] {
+            let mut w: Vk<'_> = Vk::new(&store, &env);
+            w.v4_37 = v4_37;
+            let mut eq = |a: ExprId, b: ExprId| {
+                let (a, b) = (
+                    w.eval(a, EnvId::EMPTY, Sub::ID).expect("a value"),
+                    w.eval(b, EnvId::EMPTY, Sub::ID).expect("a value"),
+                );
+                w.def_eq(a, b).expect("no failure")
+            };
+            assert_eq!(eq(lhs, x), v4_37, "v4.37: {v4_37}");
+            assert_eq!(eq(x, lhs), v4_37, "v4.37: {v4_37}");
+            assert!(!eq(f, box_mk), "v4.37: {v4_37}");
+            assert!(!eq(box_mk, f), "v4.37: {v4_37}");
+        }
     }
 }

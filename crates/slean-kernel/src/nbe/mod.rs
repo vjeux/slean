@@ -511,6 +511,9 @@ pub(crate) struct Vk<
     /// A lookup found no constant where a loader may have had one: a rejection that follows
     /// is no verdict.
     missed: std::cell::Cell<bool>,
+    /// The names of those lookups, for the check to run again with them loaded
+    /// ([`Worker::check_decoded`]).
+    missed_names: std::cell::RefCell<Vec<NameId>>,
     base: &'a Frozen,
     /// `base`'s expressions, read without synchronization.
     exprs: ExprTable<'a>,
@@ -535,6 +538,9 @@ pub(crate) struct Vk<
     safety: DefinitionSafety,
     /// The safety mode of the inductive block the reference port is checking.
     block_safety: DefinitionSafety,
+    /// Lean v4.37's kernel rules (spec 036 FR3): structure eta against a partially applied
+    /// constructor, proof irrelevance before `whnf_core`, a proof major premise left as it is.
+    pub(crate) v4_37: bool,
     /// Copies of the reference port's terms in this checker's overlay (spec 014 FR9), made in
     /// session `copied_in`.
     copier: crate::copy::Copier,
@@ -1025,6 +1031,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             block_defs: smallvec::SmallVec::new(),
             safety: DefinitionSafety::Safe,
             block_safety: DefinitionSafety::Safe,
+            v4_37: false,
             copier: crate::copy::Copier::default(),
             copied_in: u64::MAX,
             port_block: None,
@@ -1061,6 +1068,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             epoch: 0,
             session_key: 0,
             missed: std::cell::Cell::new(false),
+            missed_names: std::cell::RefCell::new(Vec::new()),
             poll_left: POLL_EVERY,
             poll_interval: POLL_EVERY,
             steps: 0,
@@ -1707,6 +1715,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Some(c) => *c,
             None => {
                 self.missed.set(true);
+                self.missed_names.borrow_mut().push(n);
                 None
             }
         }
