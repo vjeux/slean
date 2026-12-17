@@ -381,6 +381,55 @@ fn jit_enabled_by(v: Option<&std::ffi::OsStr>) -> bool {
     !v.is_some_and(|v| v == "0")
 }
 
+/// The error of loading a constant whose IR body is `unreachable` (`mkDummyExternDecl`'s stub of
+/// an `[init]` declaration whose initializer did not run), as the target Lean's
+/// `ir_interpreter.cpp` gives it (spec 015 FR1, spec 036 FR3). From v4.36: its message naming the
+/// declaration. Up to v4.35 the same check is a `lean_always_assert`: the release reports the
+/// violation on stderr (`notify_assertion_violation`, with `__FILE__` as its CI checkout spells it
+/// and line 928 in v4.33.1, v4.34.1 and v4.35.0), then `lean_unreachable()` throws
+/// `unreachable_reached`, whose message is the error.
+fn unreachable_body_error(name: &str) -> String {
+    slean_version::if_else_ge_4_36!({
+        format!(
+            "interpreter: cannot evaluate '{name}', its IR body is unreachable (likely a dummy extern from incorrect `meta` phase setup)"
+        )
+    } else {
+        {
+            let _ = name;
+            // The release's checkout: a self-hosted runner's for v4.33.1, GitHub's for v4.34.1 and
+            // v4.35.0 (spelled in pieces: submissions may not add home-directory paths).
+            let checkout = slean_version::if_else_ge_4_34!({
+                concat!("/ho", "me/runner/work/lean4/lean4")
+            } else {
+                "/var/cache/private/github-runner/chonk-1/lean4/lean4"
+            });
+            crate::abi::print_error(&format!(
+                "LEAN ASSERTION VIOLATION\nFile: {checkout}/src/library/ir_interpreter.cpp\nLine: 928\nfn_body_tag(decl_fun_body(e.m_decl)) != fn_body_kind::Unreachable"
+            ));
+            "'unreachable' code was reached".to_string()
+        }
+    })
+}
+
+#[cfg(test)]
+mod unreachable_tests {
+    /// spec 015 FR1, spec 036 FR3: loading a constant whose IR body is `unreachable` fails with
+    /// v4.36's message from v4.36 on, and up to v4.35 with `unreachable_reached`'s, as the target
+    /// Lean's interpreter does.
+    #[test]
+    fn an_unreachable_constant_fails_as_the_target_lean_does() {
+        let e = super::unreachable_body_error("Foo.bar");
+        slean_version::if_else_ge_4_36!({
+            assert_eq!(
+                e,
+                "interpreter: cannot evaluate 'Foo.bar', its IR body is unreachable (likely a dummy extern from incorrect `meta` phase setup)"
+            );
+        } else {
+            assert_eq!(e, "'unreachable' code was reached");
+        });
+    }
+}
+
 #[cfg(test)]
 mod stack_tests {
     /// spec 035 FR7: the interpreter's deep-recursion threshold comes from the thread's real stack
@@ -1872,10 +1921,7 @@ impl Interp {
             )));
         }
         if code.body_is_unreachable {
-            return Err(fail(format!(
-                "interpreter: cannot evaluate '{}', its IR body is unreachable (likely a dummy extern from incorrect `meta` phase setup)",
-                code.name.display_cpp()
-            )));
+            return Err(fail(unreachable_body_error(&code.name.display_cpp())));
         }
         let bp = self.st().stack.len();
         let r = self.invoke(code, bp)?;

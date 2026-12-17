@@ -55,7 +55,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `oracle lean-tests`; slean-ir `an_extern_without_its_wrapper_calls_its_c_function`, `stock_lean_links_init_std_and_lean`, `a_user_extern_without_its_wrapper_still_reports_it` | unit, integration |
+| FR1 | `oracle lean-tests`; slean-ir `an_unreachable_constant_fails_as_the_target_lean_does`, `an_extern_without_its_wrapper_calls_its_c_function`, `stock_lean_links_init_std_and_lean`, `a_user_extern_without_its_wrapper_still_reports_it` | unit, integration |
 | FR2 | `oracle heartbeats` | integration |
 | FR3 | slean-ir `interp::jit_switch_tests::jit_is_on_unless_slean_jit_is_zero`; slean-ir `jit_calls_an_extern_named_as_its_own_symbol_with_every_parameter`; `oracle lean-tests`, `slean-tests`, `compiler-diff` and `cargo xtask core-selftest`, `abi-selftest` and `tactic-selftest` (the JIT on; core-selftest's container tests call externs whose C name is the declaration's own symbol, which the JIT called without their irrelevant parameters until Dec 12); `oracle lean-tests` with `SLEAN_TUNE=jit-threshold=1`; `oracle mathlib-modules` with and without the JIT (Dec 12, `SLEAN_IMAGES=0`: 8,710 identical in both, the same 3 failing, 134,238 G instructions against 137,812 G; Dec 9, main b060912a, `--strict`: 8,713/8,713, 2,719 s against 1,636 s) | unit, integration, corpus |
 | FR4 | xtask `images-aot-check` (every run loads the library `slean build --aot` made); `oracle lean-tests`; `oracle mathlib-modules` | unit, integration, corpus |
