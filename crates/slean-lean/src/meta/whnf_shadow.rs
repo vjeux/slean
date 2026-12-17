@@ -513,7 +513,8 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         chk: &mut slean_kernel::Checker<'_, Self>,
         c: NameId,
     ) -> Option<slean_meta_arena::ProjInfo> {
-        const_facts(chk, c).projection
+        let f = const_facts(chk, c);
+        f.projection(chk)
     }
 
     fn is_class(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> bool {
@@ -594,7 +595,8 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         chk: &mut slean_kernel::Checker<'_, Self>,
         c: NameId,
     ) -> slean_kernel::R<()> {
-        if const_facts(chk, c).hidden {
+        let f = const_facts(chk, c);
+        if f.hidden(&chk.ctx.env) {
             return slean_meta_arena::decline(
                 "a definition this module sees as an axiom (its value not exposed)",
             );
@@ -1118,11 +1120,11 @@ impl ReduceCtx for MetaCtx {
             chk.st.app_spine(e, &mut args);
             args
         };
-        if let Some(info) = &facts.matcher {
+        if let Some(info) = facts.matcher(&chk.ctx.env) {
             let args = args(chk);
             return reduce_matcher(chk, f, &args, info);
         }
-        if facts.aux_recursor {
+        if facts.aux_recursor(&chk.ctx.env) {
             return Ok(chk.unfold_head_definition(e));
         }
         let Some(info) = chk.find_or_load_const(c) else {
@@ -1187,11 +1189,11 @@ impl ReduceCtx for MetaCtx {
         if !chk.ctx.smart_unfolding {
             return unfold_default(chk, e, &facts, has_args);
         }
-        let Some((params, value)) = &facts.sunfold else {
+        let Some((params, value)) = facts.sunfold(&chk.ctx.env) else {
             // `unfoldDefinition?`: an application of a matcher is left to `whnfCore`; the
             // matcher alone (its `.const` case) unfolds like any definition (`cond.match_1 =?=
             // List.filter.match_1`, two matchers with the same value).
-            if has_args && facts.matcher.is_some() {
+            if has_args && facts.matcher(&chk.ctx.env).is_some() {
                 return Ok(Delta::Stop);
             }
             return unfold_default(chk, e, &facts, has_args);
@@ -1760,14 +1762,104 @@ fn reduce_quot_rec(
 /// parameters and value), its projection information, and whether it is imported (what was read
 /// of an imported constant holds while the imports do: [`ImportedMemo`]).
 pub(crate) struct ConstFacts {
-    matcher: Option<lean_types::lean::meta::r#match::matcher_info::MatcherInfo>,
-    aux_recursor: bool,
-    sunfold: Option<(Vec<Name>, Expr)>,
-    projection: Option<slean_meta_arena::ProjInfo>,
+    name: Name,
     imported: bool,
+    /// Each fact read of the environment when first asked (most constants a reduction meets are
+    /// asked one or two of them: whether it is a matcher, say, not its smart unfolding).
+    matcher:
+        std::cell::OnceCell<Option<lean_types::lean::meta::r#match::matcher_info::MatcherInfo>>,
+    aux_recursor: std::cell::OnceCell<bool>,
+    sunfold: std::cell::OnceCell<Option<(Vec<Name>, Expr)>>,
+    projection: std::cell::OnceCell<Option<slean_meta_arena::ProjInfo>>,
     /// Meta's environment has the constant as something other than a definition or theorem
     /// (`findAsync?`: a definition whose value is not exposed to this module is an axiom there).
-    hidden: bool,
+    hidden: std::cell::OnceCell<bool>,
+}
+
+impl ConstFacts {
+    /// `getMatcherInfo?`
+    fn matcher(
+        &self,
+        env: &lean_types::lean::environment::LeanEnvironment,
+    ) -> Option<&lean_types::lean::meta::r#match::matcher_info::MatcherInfo> {
+        self.matcher
+            .get_or_init(|| {
+                if crate::meta::imports::may_be_matcher_name(&self.name) {
+                    crate::meta::imports::get_matcher_info_q(env, &self.name)
+                } else {
+                    None
+                }
+            })
+            .as_ref()
+    }
+
+    /// `isAuxRecursor`
+    fn aux_recursor(&self, env: &lean_types::lean::environment::LeanEnvironment) -> bool {
+        *self
+            .aux_recursor
+            .get_or_init(|| crate::meta::completion_name::is_aux_recursor(env, &self.name))
+    }
+
+    /// `unfoldDefinition?`: `env.find? (skipRealize := true) (mkSmartUnfoldingNameFor c)`; a
+    /// `_sunfold` not realized yet leaves `c` to its own value (`fib 50 = 12586269025 := rfl`
+    /// unfolds `Nat.brecOn`, whose `below` shares every value, not the exponential `_sunfold`).
+    fn sunfold(
+        &self,
+        env: &lean_types::lean::environment::LeanEnvironment,
+    ) -> Option<&(Vec<Name>, Expr)> {
+        self.sunfold
+            .get_or_init(|| {
+                let sname = Name::str(self.name.clone(), lean_obj::LString::new("_sunfold"));
+                crate::env::environment::find(env, &sname, true).and_then(|ci| match ci.view() {
+                    ConstantInfoView::DefnInfo { val } => {
+                        let params: Vec<Name> = val
+                            .to_constant_val()
+                            .level_params()
+                            .iter()
+                            .cloned()
+                            .collect();
+                        Some((params, val.value().clone()))
+                    }
+                    _ => None,
+                })
+            })
+            .as_ref()
+    }
+
+    /// `getProjectionFnInfo?`
+    fn projection(
+        &self,
+        chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    ) -> Option<slean_meta_arena::ProjInfo> {
+        use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
+        *self.projection.get_or_init(|| {
+            crate::core::proj_fns::get_projection_fn_info_q(chk.ctx.env.clone(), self.name.clone())
+                .get()
+                .cloned()
+                .map(|p| slean_meta_arena::ProjInfo {
+                    ctor: chk.ctx.name_id(&mut chk.st, p.ctor_name()),
+                    num_params: p.num_params().to_u64().unwrap_or(0) as u32,
+                    i: p.i().to_u64().unwrap_or(0) as u32,
+                    from_class: p.from_class(),
+                })
+        })
+    }
+
+    /// Whether Meta's environment has the constant as something other than a definition or
+    /// theorem ([`ConstFacts::hidden`]).
+    fn hidden(&self, env: &lean_types::lean::environment::LeanEnvironment) -> bool {
+        *self.hidden.get_or_init(|| {
+            crate::env::environment::find_async_either_with(env, &self.name, false, |c| {
+                !c.is_some_and(|c| {
+                    matches!(
+                        c.kind(),
+                        lean_types::lean::environment::ConstantKind::Defn
+                            | lean_types::lean::environment::ConstantKind::Thm
+                    )
+                })
+            })
+        })
+    }
 }
 
 /// What reduction read of imported constants, kept with the arena across Meta's environments
@@ -1798,58 +1890,16 @@ fn const_facts(chk: &mut slean_kernel::Checker<'_, MetaCtx>, c: NameId) -> std::
     if let Some(f) = chk.ctx.imported.borrow().facts.get(&c) {
         return f.clone();
     }
-    use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
     let name = chk.ctx.name_obj(&chk.st, c);
-    let env = chk.ctx.env.clone();
-    let matcher = if crate::meta::imports::may_be_matcher_name(&name) {
-        crate::meta::imports::get_matcher_info_q(&env, &name)
-    } else {
-        None
-    };
-    let aux_recursor = crate::meta::completion_name::is_aux_recursor(&env, &name);
-    // `unfoldDefinition?`: `env.find? (skipRealize := true) (mkSmartUnfoldingNameFor c)`; a
-    // `_sunfold` not realized yet leaves `c` to its own value (`fib 50 = 12586269025 := rfl`
-    // unfolds `Nat.brecOn`, whose `below` shares every value, not the exponential `_sunfold`).
-    let sname = Name::str(name.clone(), lean_obj::LString::new("_sunfold"));
-    let sunfold =
-        crate::env::environment::find(&env, &sname, true).and_then(|ci| match ci.view() {
-            ConstantInfoView::DefnInfo { val } => {
-                let params: Vec<Name> = val
-                    .to_constant_val()
-                    .level_params()
-                    .iter()
-                    .cloned()
-                    .collect();
-                Some((params, val.value().clone()))
-            }
-            _ => None,
-        });
-    let projection = crate::core::proj_fns::get_projection_fn_info_q(env.clone(), name.clone())
-        .get()
-        .cloned()
-        .map(|p| slean_meta_arena::ProjInfo {
-            ctor: chk.ctx.name_id(&mut chk.st, p.ctor_name()),
-            num_params: p.num_params().to_u64().unwrap_or(0) as u32,
-            i: p.i().to_u64().unwrap_or(0) as u32,
-            from_class: p.from_class(),
-        });
-    let imported = crate::env::environment::is_imported_const(&env, &name);
-    let hidden = crate::env::environment::find_async_either_with(&env, &name, false, |c| {
-        !c.is_some_and(|c| {
-            matches!(
-                c.kind(),
-                lean_types::lean::environment::ConstantKind::Defn
-                    | lean_types::lean::environment::ConstantKind::Thm
-            )
-        })
-    });
+    let imported = crate::env::environment::is_imported_const(&chk.ctx.env, &name);
     let f = std::rc::Rc::new(ConstFacts {
-        matcher,
-        aux_recursor,
-        sunfold,
-        projection,
+        name,
         imported,
-        hidden,
+        matcher: Default::default(),
+        aux_recursor: Default::default(),
+        sunfold: Default::default(),
+        projection: Default::default(),
+        hidden: Default::default(),
     });
     if imported {
         chk.ctx.imported.borrow_mut().facts.insert(c, f.clone());
@@ -1873,7 +1923,7 @@ fn unfold_default(
     if !has_args
         || !chk.ctx.reducible_class_field
         || chk.ctx.transparency != T::Reducible
-        || !facts.projection.is_some_and(|p| p.from_class)
+        || !facts.projection(chk).is_some_and(|p| p.from_class)
     {
         return Ok(Delta::Kernel);
     }
