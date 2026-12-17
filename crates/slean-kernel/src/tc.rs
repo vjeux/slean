@@ -33,6 +33,13 @@ pub struct Session {
     unfold: FxHashMap<u32, ExprId>,
 }
 
+impl Session {
+    /// Forgets the names it found no constant for: another environment may declare them.
+    pub fn forget_missing(&mut self) {
+        self.loaded_consts.retain(|_, c| c.is_some());
+    }
+}
+
 /// A set of the checker's caches of reduction facts ([`Checker::swap_caches`]).
 #[derive(Default)]
 pub struct Caches {

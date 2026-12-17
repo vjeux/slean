@@ -354,6 +354,9 @@ struct MetaCtx {
     facts: RefCell<FxHashMap<NameId, std::rc::Rc<ConstFacts>>>,
     /// `_sunfold` bodies at universe levels, decoded ([`MetaCtx`]'s `delta`).
     sunfold_values: RefCell<FxHashMap<(NameId, slean_term::LevelsId), ExprId>>,
+    /// This file's constants the session loaded, with the objects they were decoded from
+    /// ([`continue_session`]).
+    session_locals: RefCell<FxHashMap<NameId, Obj>>,
     /// Whether a constant is a class (`isClass`), for the session.
     classes: RefCell<FxHashMap<NameId, bool>>,
     /// Matchers' types and values at universe levels ([`reduce_matcher`]).
@@ -373,6 +376,9 @@ struct MetaCtx {
     cache_sets: Vec<(u32, slean_kernel::Caches)>,
     /// LOCAL ONLY: type class resolution's question (synth_shadow).
     synth: Option<Box<synth_shadow::SynthState>>,
+    /// What a question other than a resolution keeps to run `synthPending` natively
+    /// ([`synth_shadow::synth_pending_outside`]).
+    pub(crate) synth_seed: Option<Box<synth_shadow::SynthSeed>>,
 }
 
 /// Lean's `TransparencyMode` as the native engine's.
@@ -506,6 +512,8 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     ) -> slean_kernel::R<bool> {
         if chk.ctx.synth.is_some() {
             slean_meta_arena::synth::synth_pending(chk, m)
+        } else if chk.ctx.synth_seed.is_some() {
+            synth_shadow::synth_pending_outside(chk, m)
         } else {
             slean_meta_arena::default_synth_pending(chk, m)
         }
@@ -2385,8 +2393,10 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         classes: RefCell::new(FxHashMap::default()),
         facts: RefCell::new(FxHashMap::default()),
         sunfold_values: RefCell::new(FxHashMap::default()),
+        session_locals: RefCell::new(FxHashMap::default()),
         cache_sets: Vec::new(),
         synth: None,
+        synth_seed: None,
     }
 }
 
@@ -2423,7 +2433,7 @@ fn shadow_at(
         base.ctor().expect("a visibility map").field(0).clone()
     });
     let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
-    let ctx = new_meta_ctx(m);
+    let mut ctx = new_meta_ctx(m);
     {
         // The engine's cache keys are Meta's only if its configuration is Meta's.
         use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
@@ -2446,6 +2456,13 @@ fn shadow_at(
     // The context after the call: what Meta assigned.
     let after = m.mctx();
     let mctx = mctx.unwrap_or_else(|| after.clone());
+    // A metavariable the engine assigns by `synthPending` is resolved natively in its context.
+    let (canon, max_size) = synth_shadow::synth_options(&m.inner().options());
+    ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
+        mctx: mctx.clone(),
+        canon,
+        max_size,
+    }));
     let samples = samples_enabled();
     // A constant Meta's environment has that its kernel environment lacks (this file's, not
     // checked yet) is decoded from Meta's.
@@ -2489,6 +2506,7 @@ fn shadow_at(
                 if !kept {
                     *dec = Dec::new(lctx.clone());
                     *session = None;
+                    synth_shadow::drop_memo();
                 }
                 let out = shadow_question(
                     chk, dec, session, class, input, want, &lctx, &mctx, &after, ngen, samples,
@@ -2589,6 +2607,7 @@ struct GlueSession {
     unfold: FxHashMap<(u8, bool, NameId), bool>,
     facts: FxHashMap<NameId, std::rc::Rc<ConstFacts>>,
     sunfold_values: FxHashMap<(NameId, slean_term::LevelsId), ExprId>,
+    locals: FxHashMap<NameId, Obj>,
     env: usize,
 }
 
@@ -2605,6 +2624,7 @@ impl GlueSession {
             unfold: std::mem::take(&mut *chk.ctx.unfold.borrow_mut()),
             facts: std::mem::take(&mut *chk.ctx.facts.borrow_mut()),
             sunfold_values: std::mem::take(&mut *chk.ctx.sunfold_values.borrow_mut()),
+            locals: std::mem::take(&mut *chk.ctx.session_locals.borrow_mut()),
             env: chk.ctx.env.as_obj().addr(),
         }
     }
@@ -2620,7 +2640,42 @@ impl GlueSession {
         *chk.ctx.unfold.borrow_mut() = self.unfold;
         *chk.ctx.facts.borrow_mut() = self.facts;
         *chk.ctx.sunfold_values.borrow_mut() = self.sunfold_values;
+        *chk.ctx.session_locals.borrow_mut() = self.locals;
     }
+}
+
+/// Continues the previous question's session on `chk` (`false`: none, or not in this environment).
+/// In another environment, what it decoded holds while each of this file's constants it loaded is
+/// the same object there (a constant declared again, as after backtracking, is another): the
+/// decoded constants, values and facts about them carry over, attributes (reducibility, classes)
+/// are asked again.
+pub(crate) fn continue_session(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    session: &mut Option<GlueSession>,
+) -> bool {
+    let Some(mut prev) = session.take() else {
+        slean_kernel_lean::nbe_bridge::take_meta_locals();
+        return false;
+    };
+    prev.locals
+        .extend(slean_kernel_lean::nbe_bridge::take_meta_locals());
+    let env = chk.ctx.env.as_obj().addr();
+    if prev.env != env {
+        let same = prev.locals.iter().all(|(&n, o)| {
+            let name = chk.ctx.name_obj(&chk.st, n);
+            slean_env::environment::find(&chk.ctx.env, &name, false)
+                .is_some_and(|c| c.as_obj().ptr_eq(o))
+        });
+        if !same {
+            return false;
+        }
+        prev.kernel.forget_missing();
+        prev.unfold.clear();
+        prev.classes.clear();
+        prev.env = env;
+    }
+    prev.put(chk);
+    true
 }
 
 thread_local! {
@@ -2747,11 +2802,8 @@ fn shadow_question_on(
     // The free variables' declarations and objects, lent to the context for the question
     // (as many entries as numbers: the matcher's own variables come after them).
     lend_fvars(chk, dec);
-    // The previous question's session continues while Meta's environment is the same.
-    if let Some(prev) = session.take()
-        && prev.env == chk.ctx.env.as_obj().addr()
-    {
-        prev.put(chk);
+    // The previous question's session continues ([`continue_session`]).
+    if continue_session(chk, session) {
         chk.ctx.session_kept = true;
     }
     let ldecls = std::mem::take(&mut dec.lmvars)
