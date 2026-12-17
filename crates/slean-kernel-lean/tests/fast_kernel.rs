@@ -509,10 +509,11 @@ fn data(name: &str) -> PathBuf {
 }
 
 /// `lean`'s output on the test file, with `env` set.
-/// The output Lean's test suite expects of its test at `path`: its `.expected.out`, else none.
+/// The output Lean's test suite expects of its test at `path`: its `.out.expected`, else none.
 fn lean_test_expected(path: &std::path::Path) -> String {
     let mut p = path.as_os_str().to_owned();
-    p.push(".expected.out");
+    // Lean v4.36.0's tests keep their expected output in `<file>.out.expected`.
+    p.push(".out.expected");
     std::fs::read_to_string(p).unwrap_or_default()
 }
 
@@ -530,7 +531,28 @@ fn run(lean: &PathBuf, file: &str, env: &[(&str, String)]) -> String {
 /// `lean`'s output on the file at `path`, with `env` set, run from the file's directory on its name
 /// (so its messages name the file as Lean's expected outputs do).
 fn run_path(lean: &PathBuf, path: &std::path::Path, env: &[(&str, String)]) -> String {
+    run_path_with(lean, path, &[], env)
+}
+
+/// The flags Lean's elab test runner passes `lean` (tests/elab/run_test.sh), whose output its
+/// `.out.expected` files hold.
+const LEAN_TEST_ARGS: &[&str] = &[
+    "--root=..",
+    "-DprintMessageEndPos=true",
+    "-Dlinter.all=false",
+    "-DElab.inServer=true",
+    "-Dcompiler.postponeCompile=false",
+];
+
+/// [`run_path`] with `args` before the file.
+fn run_path_with(
+    lean: &PathBuf,
+    path: &std::path::Path,
+    args: &[&str],
+    env: &[(&str, String)],
+) -> String {
     let mut c = Command::new(lean);
+    c.args(args);
     if let (Some(dir), Some(name)) = (path.parent(), path.file_name()) {
         c.current_dir(dir).arg(name);
     } else {
@@ -594,9 +616,10 @@ fn structures_over_the_files_own_constants_are_not_rejected() {
                 std::process::id()
             ));
             let _ = std::fs::remove_file(&log);
-            let out = run_path(
+            let out = run_path_with(
                 &lean,
                 &path,
+                LEAN_TEST_ARGS,
                 &[
                     (
                         "SLEAN_TUNE",

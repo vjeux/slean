@@ -4,32 +4,36 @@
 //! a cached hash.
 
 use crate::obj::ObjExt as _;
-use crate::obj::{Obj, mk_string, string_to_str};
-
-lean_obj::import! {
-    fn lean_name_mk_string(p: Obj, s: Obj) -> Obj = "lean_name_mk_string";
-    fn lean_name_mk_numeral(p: Obj, n: Obj) -> Obj = "lean_name_mk_numeral";
-}
+use crate::obj::{Obj, string_to_str};
+use lean_obj::{LString, Value as _};
+use lean_types::init::prelude::{Name, NameApi as _};
 
 /// `name(prefix, s)` (C++ `name(name const &, char const *)`).
 pub fn name_mk_str(prefix: &Obj, s: &str) -> Obj {
-    let s = mk_string(s);
-    lean_name_mk_string(prefix.clone(), s)
+    Name::str(Name::cast_ref(prefix).clone(), LString::new(s)).into_obj()
 }
 
 /// `name(prefix, string_ref)`.
 pub fn name_mk_string_obj(prefix: &Obj, s: &Obj) -> Obj {
-    lean_name_mk_string(prefix.clone(), s.clone())
+    Name::str(Name::cast_ref(prefix).clone(), LString::cast_ref(s).clone()).into_obj()
 }
 
 /// `name(prefix, unsigned k)`.
 pub fn name_mk_num(prefix: &Obj, k: u32) -> Obj {
-    lean_name_mk_numeral(prefix.clone(), crate::nat::Nat::from_u64(u64::from(k)))
+    Name::num(
+        Name::cast_ref(prefix).clone(),
+        lean_obj::Nat::from_u64(u64::from(k)),
+    )
+    .into_obj()
 }
 
 /// `name(prefix, nat const & k)`.
 pub fn name_mk_num_obj(prefix: &Obj, k: &Obj) -> Obj {
-    lean_name_mk_numeral(prefix.clone(), k.clone())
+    Name::num(
+        Name::cast_ref(prefix).clone(),
+        lean_obj::Nat::cast_ref(k).clone(),
+    )
+    .into_obj()
 }
 
 /// `name{"A", "B", ...}`.
@@ -62,12 +66,6 @@ pub fn name_is_anonymous(n: &Obj) -> bool {
 #[inline]
 pub fn name_is_string(n: &Obj) -> bool {
     !n.is_scalar() && n.obj_tag() == 1
-}
-
-/// `is_numeral`.
-#[inline]
-pub fn name_is_numeral(n: &Obj) -> bool {
-    !n.is_scalar() && n.obj_tag() == 2
 }
 
 /// `get_prefix`.
@@ -150,11 +148,6 @@ impl NameGenerator {
     }
 }
 
-lean_obj::import! {
-    fn lean_name_append_after(n: Obj, s: Obj) -> Obj = "lean_name_append_after";
-    fn lean_name_append_index_after(n: Obj, i: Obj) -> Obj = "lean_name_append_index_after";
-}
-
 /// `is_atomic`.
 pub fn name_is_atomic(n: &Obj) -> bool {
     name_is_anonymous(n) || name_is_anonymous(name_prefix(n))
@@ -180,17 +173,6 @@ pub fn name_concat(n1: &Obj, n2: &Obj) -> Obj {
     }
 }
 
-/// `append_after(char const *)`.
-pub fn name_append_after_str(n: &Obj, s: &str) -> Obj {
-    let s = mk_string(s);
-    lean_name_append_after(n.clone(), s)
-}
-
-/// `append_after(unsigned)`.
-pub fn name_append_after_idx(n: &Obj, i: u32) -> Obj {
-    lean_name_append_index_after(n.clone(), crate::nat::Nat::from_u64(u64::from(i)))
-}
-
 /// `replace_prefix`.
 pub fn name_replace_prefix(n: &Obj, prefix: &Obj, new_prefix: &Obj) -> Obj {
     if name_eq(n, prefix) {
@@ -207,59 +189,5 @@ pub fn name_replace_prefix(n: &Obj, prefix: &Obj, new_prefix: &Obj) -> Obj {
         name_mk_string_obj(&p, name_string(n))
     } else {
         name_mk_num_obj(&p, name_numeral(n))
-    }
-}
-
-/// `is_prefix_of(n1, n2)`.
-pub fn name_is_prefix_of(n1: &Obj, n2: &Obj) -> bool {
-    if name_is_atomic(n2) {
-        return name_eq(n1, n2);
-    }
-    fn limbs(n: &Obj) -> Vec<&Obj> {
-        let mut v = Vec::new();
-        let mut c = n;
-        while !c.is_scalar() {
-            v.push(c);
-            c = name_prefix(c);
-        }
-        v.reverse();
-        v
-    }
-    let (l1, l2) = (limbs(n1), limbs(n2));
-    if l1.len() > l2.len() {
-        return false;
-    } else if l1.len() == l2.len() && name_hash(n1) as u32 != name_hash(n2) as u32 {
-        return false;
-    }
-    for (i1, i2) in l1.iter().zip(l2.iter()) {
-        if i1.obj_tag() != i2.obj_tag() {
-            return false;
-        }
-        if name_is_string(i1) {
-            if crate::obj::string_to_str(name_string(i1))
-                != crate::obj::string_to_str(name_string(i2))
-            {
-                return false;
-            }
-        } else if !crate::nat::Nat::eq(name_numeral(i1), name_numeral(i2)) {
-            return false;
-        }
-    }
-    true
-}
-
-/// `quick_cmp`: by 32-bit hash, then structurally.
-pub fn name_quick_cmp(a: &Obj, b: &Obj) -> std::cmp::Ordering {
-    use std::cmp::Ordering::*;
-    if a.ptr_eq(b) {
-        return Equal;
-    }
-    let (h1, h2) = (name_hash(a) as u32, name_hash(b) as u32);
-    if h1 != h2 {
-        if h1 < h2 { Less } else { Greater }
-    } else if name_eq(a, b) {
-        Equal
-    } else {
-        crate::level::name_cmp(a, b)
     }
 }

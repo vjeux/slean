@@ -1,46 +1,31 @@
 //! Expressions over Lean objects (`kernel/expr.h`, `kernel/expr.cpp` of Lean v4.36.0).
 //!
-//! Constructors go through Lean's exported `lean_expr_mk_*` functions (so cached data and
-//! hashes are Lean's), each consuming copies of its arguments like the C++ `to_obj_arg`.
+//! Constructors are lean-types' (`Expr::app` and the rest compute the cached data and hashes as
+//! Lean does), each consuming copies of its arguments like the C++ `to_obj_arg`.
 
-use crate::nat::Nat;
+use crate::obj::Obj;
 use crate::obj::ObjExt as _;
-use crate::obj::{Obj, list_is_nil, list_iter};
+use lean_obj::Value as _;
+use lean_types::List;
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{Expr, ExprApi as _, Literal};
+use lean_types::lean::level::Level;
 
 lean_obj::import! {
-    fn lean_expr_mk_lit(l: Obj) -> Obj = "lean_expr_mk_lit";
-    fn lean_expr_mk_mdata(m: Obj, e: Obj) -> Obj = "lean_expr_mk_mdata";
-    fn lean_expr_mk_proj(
-        s: Obj,
-        idx: Obj,
-        e: Obj,
-    ) -> Obj = "lean_expr_mk_proj";
-    fn lean_expr_mk_bvar(idx: Obj) -> Obj = "lean_expr_mk_bvar";
-    fn lean_expr_mk_fvar(n: Obj) -> Obj = "lean_expr_mk_fvar";
-    fn lean_expr_mk_const(n: Obj, ls: Obj) -> Obj = "lean_expr_mk_const";
-    fn lean_expr_mk_app(f: Obj, a: Obj) -> Obj = "lean_expr_mk_app";
-    fn lean_expr_mk_sort(l: Obj) -> Obj = "lean_expr_mk_sort";
-    fn lean_expr_mk_lambda(
-        n: Obj,
-        t: Obj,
-        e: Obj,
-        bi: u8,
-    ) -> Obj = "lean_expr_mk_lambda";
-    fn lean_expr_mk_forall(
-        n: Obj,
-        t: Obj,
-        e: Obj,
-        bi: u8,
-    ) -> Obj = "lean_expr_mk_forall";
-    fn lean_expr_mk_let(
-        n: Obj,
-        t: Obj,
-        v: Obj,
-        b: Obj,
-        nondep: u8,
-    ) -> Obj = "lean_expr_mk_let";
     fn lean_lit_type(l: Obj) -> Obj = "lean_lit_type";
     fn lean_expr_consume_type_annotations(e: Obj) -> Obj = "lean_expr_consume_type_annotations";
+}
+
+fn expr(e: &Obj) -> Expr {
+    Expr::cast_ref(e).clone()
+}
+
+fn name(n: &Obj) -> Name {
+    Name::cast_ref(n).clone()
+}
+
+fn binder_info(bi: BinderInfo) -> lean_types::lean::expr::BinderInfo {
+    lean_types::lean::expr::BinderInfo::from_repr(bi as u8)
 }
 
 /// `expr_kind`, the constructor tags of `Expr`.
@@ -114,12 +99,6 @@ pub fn expr_kind(e: &Obj) -> ExprKind {
 #[inline]
 pub fn expr_data(e: &Obj) -> u64 {
     e.get_u64(e.num_objs() * 8)
-}
-
-/// `hash` (Lean's 32-bit structural hash, from the cached data).
-#[inline]
-pub fn expr_hash(e: &Obj) -> u32 {
-    expr_data(e) as u32
 }
 
 /// `has_fvar`.
@@ -287,19 +266,6 @@ pub fn let_nondep(e: &Obj) -> bool {
     e.get_u8(4 * 8 + 8) != 0
 }
 
-/// `is_bvar(e, i)`.
-pub fn is_bvar_idx(e: &Obj, i: u32) -> bool {
-    is_bvar(e) && {
-        let n = Nat::view(bvar_idx(e));
-        n.is_small() && n.get_small_value() == i as usize
-    }
-}
-
-/// `is_const(e, n)`.
-pub fn is_const_named(e: &Obj, n: &Obj) -> bool {
-    is_const(e) && crate::name::name_eq(const_name(e), n)
-}
-
 /// `is_eqp`.
 #[inline]
 pub fn is_eqp(a: &Obj, b: &Obj) -> bool {
@@ -319,22 +285,6 @@ pub fn lit_value_nat(l: &Obj) -> &Obj {
 /// `literal::get_string`.
 pub fn lit_value_string(l: &Obj) -> &Obj {
     l.field(0)
-}
-/// `literal::is_zero`.
-pub fn literal_is_zero(l: &Obj) -> bool {
-    literal_is_nat(l) && Nat::view(lit_value_nat(l)).is_zero()
-}
-/// `operator==` on literals.
-pub fn literal_eq(a: &Obj, b: &Obj) -> bool {
-    if a.obj_tag() != b.obj_tag() {
-        return false;
-    }
-    if literal_is_nat(a) {
-        Nat::eq(lit_value_nat(a), lit_value_nat(b))
-    } else {
-        crate::obj::string_to_str(lit_value_string(a))
-            == crate::obj::string_to_str(lit_value_string(b))
-    }
 }
 /// `literal(nat)`.
 pub fn mk_literal_nat(v: Obj) -> Obj {
@@ -356,34 +306,38 @@ pub fn lit_type(l: &Obj) -> Obj {
 // Constructors.
 
 pub fn mk_lit(l: &Obj) -> Obj {
-    lean_expr_mk_lit(l.clone())
+    Expr::lit(Literal::cast_ref(l).clone()).into_obj()
 }
 pub fn mk_mdata(m: &Obj, e: &Obj) -> Obj {
-    lean_expr_mk_mdata(m.clone(), e.clone())
+    Expr::mdata(
+        lean_types::lean::data::kv_map::KVMap::cast_ref(m).clone(),
+        expr(e),
+    )
+    .into_obj()
 }
 pub fn mk_proj(s: &Obj, idx: &Obj, e: &Obj) -> Obj {
-    lean_expr_mk_proj(s.clone(), idx.clone(), e.clone())
+    Expr::proj(name(s), lean_obj::Nat::cast_ref(idx).clone(), expr(e)).into_obj()
 }
 pub fn mk_bvar(idx: &Obj) -> Obj {
-    lean_expr_mk_bvar(idx.clone())
+    Expr::bvar(lean_obj::Nat::cast_ref(idx).clone()).into_obj()
 }
 pub fn mk_fvar(n: &Obj) -> Obj {
-    lean_expr_mk_fvar(n.clone())
+    Expr::fvar(lean_types::lean::expr::FVarId::cast_ref(n).clone()).into_obj()
 }
 pub fn mk_const(n: &Obj, ls: &Obj) -> Obj {
-    lean_expr_mk_const(n.clone(), ls.clone())
+    Expr::r#const(name(n), List::<Level>::cast_ref(ls).clone()).into_obj()
 }
 pub fn mk_app(f: &Obj, a: &Obj) -> Obj {
-    lean_expr_mk_app(f.clone(), a.clone())
+    Expr::app(expr(f), expr(a)).into_obj()
 }
 pub fn mk_sort(l: &Obj) -> Obj {
-    lean_expr_mk_sort(l.clone())
+    Expr::sort(Level::cast_ref(l).clone()).into_obj()
 }
 pub fn mk_lambda(n: &Obj, t: &Obj, e: &Obj, bi: BinderInfo) -> Obj {
-    lean_expr_mk_lambda(n.clone(), t.clone(), e.clone(), bi as u8)
+    Expr::lam(name(n), expr(t), expr(e), binder_info(bi)).into_obj()
 }
 pub fn mk_pi(n: &Obj, t: &Obj, e: &Obj, bi: BinderInfo) -> Obj {
-    lean_expr_mk_forall(n.clone(), t.clone(), e.clone(), bi as u8)
+    Expr::forall_e(name(n), expr(t), expr(e), binder_info(bi)).into_obj()
 }
 pub fn mk_binding(k: ExprKind, n: &Obj, t: &Obj, e: &Obj, bi: BinderInfo) -> Obj {
     if k == ExprKind::Pi {
@@ -393,7 +347,7 @@ pub fn mk_binding(k: ExprKind, n: &Obj, t: &Obj, e: &Obj, bi: BinderInfo) -> Obj
     }
 }
 pub fn mk_let(n: &Obj, t: &Obj, v: &Obj, b: &Obj, nondep: bool) -> Obj {
-    lean_expr_mk_let(n.clone(), t.clone(), v.clone(), b.clone(), u8::from(nondep))
+    Expr::let_e(name(n), expr(t), expr(v), expr(b), nondep).into_obj()
 }
 
 /// `mk_app(f, num_args, args)`.
@@ -489,28 +443,6 @@ pub fn get_app_num_args(e: &Obj) -> usize {
 }
 
 // Updates (return `e` itself, copied, when the children are pointer-equal).
-
-pub fn update_mdata(e: &Obj, t: &Obj) -> Obj {
-    if !is_eqp(mdata_expr(e), t) {
-        mk_mdata(mdata_data(e), t)
-    } else {
-        e.clone()
-    }
-}
-pub fn update_proj(e: &Obj, t: &Obj) -> Obj {
-    if !is_eqp(proj_expr(e), t) {
-        mk_proj(proj_sname(e), proj_idx(e), t)
-    } else {
-        e.clone()
-    }
-}
-pub fn update_app(e: &Obj, new_fn: &Obj, new_arg: &Obj) -> Obj {
-    if !is_eqp(app_fn(e), new_fn) || !is_eqp(app_arg(e), new_arg) {
-        mk_app(new_fn, new_arg)
-    } else {
-        e.clone()
-    }
-}
 pub fn update_binding(e: &Obj, new_domain: &Obj, new_body: &Obj) -> Obj {
     if !is_eqp(binding_domain(e), new_domain) || !is_eqp(binding_body(e), new_body) {
         mk_binding(
@@ -548,30 +480,9 @@ pub fn update_const(e: &Obj, new_levels: &Obj) -> Obj {
         e.clone()
     }
 }
-pub fn update_let(e: &Obj, new_type: &Obj, new_value: &Obj, new_body: &Obj) -> Obj {
-    if !is_eqp(let_type(e), new_type)
-        || !is_eqp(let_value(e), new_value)
-        || !is_eqp(let_body(e), new_body)
-    {
-        mk_let(let_name(e), new_type, new_value, new_body, let_nondep(e))
-    } else {
-        e.clone()
-    }
-}
-
 /// `consume_type_annotations`.
 pub fn consume_type_annotations(e: &Obj) -> Obj {
     lean_expr_consume_type_annotations(e.clone())
-}
-
-/// The number of elements of a `levels` list (convenience).
-pub fn levels_len(ls: &Obj) -> usize {
-    list_iter(ls).count()
-}
-
-/// `is_nil(levels)`.
-pub fn levels_is_nil(ls: &Obj) -> bool {
-    list_is_nil(ls)
 }
 
 // `initialize_expr`'s persistent objects (C++ builds them at initialization, outside any
@@ -585,11 +496,6 @@ static PROP: lean_obj::LeanLazy<Obj> =
 pub fn initialize_expr() {
     DEFAULT_NAME.get();
     PROP.get();
-}
-
-/// `mk_Prop` (a copy of the persistent `Sort 0`).
-pub fn mk_prop() -> Obj {
-    PROP.get().clone()
 }
 
 /// `mk_arrow(t, e)`.

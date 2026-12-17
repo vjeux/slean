@@ -8,19 +8,8 @@ use crate::name::*;
 use crate::obj::ObjExt as _;
 use crate::obj::{Obj, list_head, list_is_nil, list_iter, list_of, list_tail};
 use lean_obj::Value as _;
-use std::sync::OnceLock;
-
-lean_obj::import! {
-    fn lean_level_hash(l: Obj) -> u32 = "lean_level_hash";
-    fn lean_level_depth(l: Obj) -> u32 = "lean_level_depth";
-    fn lean_level_has_mvar(l: Obj) -> u8 = "lean_level_has_mvar";
-    fn lean_level_has_param(l: Obj) -> u8 = "lean_level_has_param";
-    fn lean_level_mk_zero(u: Obj) -> Obj = "lean_level_mk_zero";
-    fn lean_level_mk_succ(l: Obj) -> Obj = "lean_level_mk_succ";
-    fn lean_level_mk_param(n: Obj) -> Obj = "lean_level_mk_param";
-    fn lean_level_mk_max(a: Obj, b: Obj) -> Obj = "lean_level_mk_max";
-    fn lean_level_mk_imax(a: Obj, b: Obj) -> Obj = "lean_level_mk_imax";
-}
+use lean_types::init::prelude::Name;
+use lean_types::lean::level::{Level, LevelApi as _};
 
 /// `level_kind`.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -64,9 +53,6 @@ pub fn is_imax(l: &Obj) -> bool {
 pub fn is_param(l: &Obj) -> bool {
     level_kind(l) == LevelKind::Param
 }
-pub fn is_level_mvar(l: &Obj) -> bool {
-    level_kind(l) == LevelKind::MVar
-}
 pub fn succ_of(l: &Obj) -> &Obj {
     l.field(0)
 }
@@ -83,40 +69,11 @@ pub fn level_id(l: &Obj) -> &Obj {
     l.field(0)
 }
 
-/// The cached `Level.data` of a level that is not zero: Lean stores it after the object fields of
-/// every constructor (`leanprover/lean4#17084`: read in place instead of calling Lean's accessors,
-/// which take and release a reference per read).
-#[inline]
-fn level_data(l: &Obj) -> u64 {
-    l.get_u64(l.num_objs() * 8)
-}
-
-/// `Level.data` of `Level.zero`, which is a scalar and stores none: what Lean's accessors return
-/// for it, asked once (Lean code compares levels before the kernel initializes).
-fn zero_data() -> u64 {
-    static Z: OnceLock<u64> = OnceLock::new();
-    *Z.get_or_init(|| {
-        let z = Obj::boxed(0);
-        // Lean's `Level` accessors on the scalar `Level.zero`; they allocate nothing.
-        let (h, d, m, p) = (
-            lean_level_hash(z.clone()),
-            lean_level_depth(z.clone()),
-            lean_level_has_mvar(z.clone()),
-            lean_level_has_param(z.clone()),
-        );
-        // `lean_level_mk_data`'s layout: hash, then the flags at bits 32 and 33, the depth from
-        // bit 40.
-        u64::from(h) | (u64::from(m != 0) << 32) | (u64::from(p != 0) << 33) | (u64::from(d) << 40)
-    })
-}
-
+/// The cached `Level.data`, read in place (`leanprover/lean4#17084`: Lean's accessors take and
+/// release a reference per read); `Level.zero`, a scalar, stores none and has Lean's constant data.
 #[inline]
 fn data_of(l: &Obj) -> u64 {
-    if level_kind(l) == LevelKind::Zero {
-        zero_data()
-    } else {
-        level_data(l)
-    }
+    Level::cast_ref(l).data()
 }
 
 /// `hash`.
@@ -134,29 +91,22 @@ pub fn get_depth(l: &Obj) -> u32 {
 pub fn level_has_param(l: &Obj) -> bool {
     (data_of(l) >> 33) & 1 == 1
 }
-/// `has_mvar`.
-#[inline]
-pub fn level_has_mvar(l: &Obj) -> bool {
-    (data_of(l) >> 32) & 1 == 1
-}
-
 pub fn mk_succ(l: &Obj) -> Obj {
-    lean_level_mk_succ(l.clone())
+    Level::succ(Level::cast_ref(l).clone()).into_obj()
 }
 pub fn mk_max_core(a: &Obj, b: &Obj) -> Obj {
-    lean_level_mk_max(a.clone(), b.clone())
+    Level::max(Level::cast_ref(a).clone(), Level::cast_ref(b).clone()).into_obj()
 }
 pub fn mk_imax_core(a: &Obj, b: &Obj) -> Obj {
-    lean_level_mk_imax(a.clone(), b.clone())
+    Level::imax(Level::cast_ref(a).clone(), Level::cast_ref(b).clone()).into_obj()
 }
 pub fn mk_univ_param(n: &Obj) -> Obj {
-    lean_level_mk_param(n.clone())
+    Level::param(Name::cast_ref(n).clone()).into_obj()
 }
 
 // `initialize_level`'s persistent levels (C++ builds them at initialization, outside any
 // heartbeat budget; `LeanLazy` builds them on first use under a heartbeat save/restore).
-static LEVEL_ZERO: lean_obj::LeanLazy<Obj> =
-    lean_obj::LeanLazy::new(|| lean_level_mk_zero(Obj::boxed(0)));
+static LEVEL_ZERO: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| Level::zero().into_obj());
 static LEVEL_ONE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| mk_succ(LEVEL_ZERO.get()));
 
 /// `initialize_level`.

@@ -1,81 +1,34 @@
 //! Declarations and constant infos over Lean objects (`kernel/declaration.h`,
 //! `kernel/declaration.cpp` of Lean v4.36.0).
 
-use crate::expr::*;
 use crate::obj::ObjExt as _;
 use crate::obj::{Obj, list_length};
-
-lean_obj::import! {
-    fn lean_reducibility_hints_get_height(o: Obj) -> u32 = "lean_reducibility_hints_get_height";
-    fn lean_axiom_val_is_unsafe(v: Obj) -> u8 = "lean_axiom_val_is_unsafe";
-    fn lean_mk_definition_val(
-        n: Obj,
-        lparams: Obj,
-        ty: Obj,
-        value: Obj,
-        hints: Obj,
-        safety: u8,
-        all: Obj,
-    ) -> Obj = "lean_mk_definition_val";
-    fn lean_definition_val_get_safety(v: Obj) -> u8 = "lean_definition_val_get_safety";
-    fn lean_opaque_val_is_unsafe(v: Obj) -> u8 = "lean_opaque_val_is_unsafe";
-    fn lean_mk_quot_val(
-        n: Obj,
-        lparams: Obj,
-        ty: Obj,
-        k: u8,
-    ) -> Obj = "lean_mk_quot_val";
-    fn lean_mk_inductive_val(
-        n: Obj,
-        lparams: Obj,
-        ty: Obj,
-        nparams: Obj,
-        nindices: Obj,
-        all: Obj,
-        cnstrs: Obj,
-        nnested: Obj,
-        rec: u8,
-        unsafe_: u8,
-        is_refl: u8,
-    ) -> Obj = "lean_mk_inductive_val";
-    fn lean_inductive_val_is_rec(v: Obj) -> u8 = "lean_inductive_val_is_rec";
-    fn lean_inductive_val_is_unsafe(v: Obj) -> u8 = "lean_inductive_val_is_unsafe";
-    fn lean_inductive_val_is_reflexive(v: Obj) -> u8 = "lean_inductive_val_is_reflexive";
-    fn lean_mk_constructor_val(
-        n: Obj,
-        lparams: Obj,
-        ty: Obj,
-        induct: Obj,
-        cidx: Obj,
-        nparams: Obj,
-        nfields: Obj,
-        unsafe_: u8,
-    ) -> Obj = "lean_mk_constructor_val";
-    fn lean_constructor_val_is_unsafe(v: Obj) -> u8 = "lean_constructor_val_is_unsafe";
-    fn lean_mk_recursor_val(
-        n: Obj,
-        lparams: Obj,
-        ty: Obj,
-        all: Obj,
-        nparams: Obj,
-        nindices: Obj,
-        nmotives: Obj,
-        nminors: Obj,
-        rules: Obj,
-        k: u8,
-        unsafe_: u8,
-    ) -> Obj = "lean_mk_recursor_val";
-    fn lean_recursor_k(v: Obj) -> u8 = "lean_recursor_k";
-    fn lean_recursor_is_unsafe(v: Obj) -> u8 = "lean_recursor_is_unsafe";
-    fn lean_is_unsafe_inductive_decl(d: Obj) -> u8 = "lean_is_unsafe_inductive_decl";
-}
+use lean_obj::Value as _;
+use lean_types::List;
+use lean_types::init::prelude::Name;
+use lean_types::lean::declaration as decl;
+use lean_types::lean::declaration::{
+    AxiomValApi as _, ConstantValApi as _, ConstructorValApi as _, DefinitionValApi as _,
+    InductiveValApi as _, OpaqueValApi as _, QuotValApi as _, RecursorRuleApi as _,
+    RecursorValApi as _,
+};
+use lean_types::lean::expr::Expr;
 
 fn nat_small(o: &Obj) -> usize {
     o.unbox().unwrap_or(0)
 }
 
-fn mk_nat(v: usize) -> Obj {
-    crate::nat::Nat::from_u64(v as u64)
+fn mk_nat(v: usize) -> lean_obj::Nat {
+    lean_obj::Nat::from_u64(v as u64)
+}
+
+/// The `ConstantVal` a constant info's value starts with.
+fn constant_val(n: &Obj, lparams: &Obj, ty: &Obj) -> decl::ConstantVal {
+    decl::ConstantVal::mk(
+        Name::cast_ref(n).clone(),
+        List::<Name>::cast_ref(lparams).clone(),
+        Expr::cast_ref(ty).clone(),
+    )
 }
 
 /// `definition_safety`.
@@ -114,42 +67,11 @@ pub fn hints_kind(h: &Obj) -> HintsKind {
     }
 }
 
-/// `is_regular`.
-pub fn hints_is_regular(h: &Obj) -> bool {
-    hints_kind(h) == HintsKind::Regular
-}
-
 /// `get_height`.
 pub fn hints_height(h: &Obj) -> u32 {
-    lean_reducibility_hints_get_height(h.clone())
-}
-
-/// `compare(h1, h2)`.
-pub fn compare_hints(h1: &Obj, h2: &Obj) -> i32 {
-    let (k1, k2) = (hints_kind(h1), hints_kind(h2));
-    if k1 == k2 {
-        if k1 == HintsKind::Regular {
-            let (a, b) = (hints_height(h1), hints_height(h2));
-            if a == b {
-                0
-            } else if a > b {
-                -1
-            } else {
-                1
-            }
-        } else {
-            0
-        }
-    } else if k1 == HintsKind::Opaque {
-        1
-    } else if k2 == HintsKind::Opaque {
-        -1
-    } else if k1 == HintsKind::Abbreviation {
-        -1
-    } else if k2 == HintsKind::Abbreviation {
-        1
-    } else {
-        unreachable!()
+    match decl::ReducibilityHints::cast_ref(h).view() {
+        decl::ReducibilityHintsView::Regular { a0 } => a0,
+        _ => 0,
     }
 }
 
@@ -207,7 +129,7 @@ impl<'a> Val<'a> {
         self.0.field(2)
     }
     pub fn get_safety(&self) -> DefinitionSafety {
-        DefinitionSafety::from_u8(lean_definition_val_get_safety(self.0.clone()))
+        DefinitionSafety::from_u8(decl::DefinitionVal::cast_ref(self.0).safety() as u8)
     }
     // InductiveVal: nparams (1), nindices (2), all (3), ctors (4), nnested (5).
     pub fn ind_nparams(&self) -> usize {
@@ -222,20 +144,17 @@ impl<'a> Val<'a> {
     pub fn ind_cnstrs(&self) -> &'a Obj {
         self.0.field(4)
     }
-    pub fn ind_ncnstrs(&self) -> usize {
-        list_length(self.ind_cnstrs())
-    }
     pub fn ind_nnested(&self) -> usize {
         nat_small(self.0.field(5))
     }
     pub fn inductive_is_rec(&self) -> bool {
-        lean_inductive_val_is_rec(self.0.clone()) != 0
+        decl::InductiveVal::cast_ref(self.0).is_rec()
     }
     pub fn inductive_is_unsafe(&self) -> bool {
-        lean_inductive_val_is_unsafe(self.0.clone()) != 0
+        decl::InductiveVal::cast_ref(self.0).is_unsafe()
     }
     pub fn inductive_is_reflexive(&self) -> bool {
-        lean_inductive_val_is_reflexive(self.0.clone()) != 0
+        decl::InductiveVal::cast_ref(self.0).is_reflexive()
     }
     // ConstructorVal: induct (1), cidx (2), nparams (3), nfields (4).
     pub fn ctor_induct(&self) -> &'a Obj {
@@ -251,7 +170,7 @@ impl<'a> Val<'a> {
         nat_small(self.0.field(4))
     }
     pub fn constructor_is_unsafe(&self) -> bool {
-        lean_constructor_val_is_unsafe(self.0.clone()) != 0
+        decl::ConstructorVal::cast_ref(self.0).is_unsafe()
     }
     // RecursorVal: all (1), nparams (2), nindices (3), nmotives (4), nminors (5), rules (6).
     pub fn rec_all(&self) -> &'a Obj {
@@ -276,27 +195,16 @@ impl<'a> Val<'a> {
         self.0.field(6)
     }
     pub fn rec_is_k(&self) -> bool {
-        lean_recursor_k(self.0.clone()) != 0
+        decl::RecursorVal::cast_ref(self.0).k()
     }
     pub fn recursor_is_unsafe(&self) -> bool {
-        lean_recursor_is_unsafe(self.0.clone()) != 0
-    }
-    /// `recursor_val::get_major_induct`.
-    pub fn rec_major_induct(&self) -> &'a Obj {
-        let n = self.rec_major_idx();
-        let mut t = self.get_type();
-        for _ in 0..n {
-            t = binding_body(t);
-        }
-        t = binding_domain(t);
-        t = get_app_fn(t);
-        const_name(t)
+        decl::RecursorVal::cast_ref(self.0).is_unsafe()
     }
     pub fn axiom_is_unsafe(&self) -> bool {
-        lean_axiom_val_is_unsafe(self.0.clone()) != 0
+        decl::AxiomVal::cast_ref(self.0).is_unsafe()
     }
     pub fn opaque_is_unsafe(&self) -> bool {
-        lean_opaque_val_is_unsafe(self.0.clone()) != 0
+        decl::OpaqueVal::cast_ref(self.0).is_unsafe()
     }
 }
 
@@ -350,26 +258,11 @@ impl ConstantInfo {
     pub fn is_definition(&self) -> bool {
         self.kind() == ConstantInfoKind::Definition
     }
-    pub fn is_axiom(&self) -> bool {
-        self.kind() == ConstantInfoKind::Axiom
-    }
     pub fn is_theorem(&self) -> bool {
         self.kind() == ConstantInfoKind::Theorem
     }
-    pub fn is_opaque(&self) -> bool {
-        self.kind() == ConstantInfoKind::Opaque
-    }
     pub fn is_inductive(&self) -> bool {
         self.kind() == ConstantInfoKind::Inductive
-    }
-    pub fn is_constructor(&self) -> bool {
-        self.kind() == ConstantInfoKind::Constructor
-    }
-    pub fn is_recursor(&self) -> bool {
-        self.kind() == ConstantInfoKind::Recursor
-    }
-    pub fn is_quot(&self) -> bool {
-        self.kind() == ConstantInfoKind::Quot
     }
     pub fn get_name(&self) -> &Obj {
         self.to_val().get_name()
@@ -399,19 +292,10 @@ impl ConstantInfo {
             g_opaque()
         }
     }
-    pub fn to_definition_val(&self) -> Val<'_> {
-        self.to_val()
-    }
     pub fn to_inductive_val(&self) -> Val<'_> {
         self.to_val()
     }
-    pub fn to_constructor_val(&self) -> Val<'_> {
-        self.to_val()
-    }
     pub fn to_recursor_val(&self) -> Val<'_> {
-        self.to_val()
-    }
-    pub fn to_quot_val(&self) -> Val<'_> {
         self.to_val()
     }
     /// `is_unsafe`.
@@ -465,15 +349,14 @@ pub fn mk_definition_val(
     safety: DefinitionSafety,
     all: &Obj,
 ) -> Obj {
-    lean_mk_definition_val(
-        n.clone(),
-        lparams.clone(),
-        ty.clone(),
-        val.clone(),
-        hints.clone(),
-        safety as u8,
-        all.clone(),
+    decl::DefinitionVal::mk(
+        constant_val(n, lparams, ty),
+        Expr::cast_ref(val).clone(),
+        decl::ReducibilityHints::cast_ref(hints).clone(),
+        decl::DefinitionSafety::from_repr(safety as u8),
+        List::<Name>::cast_ref(all).clone(),
     )
+    .into_obj()
 }
 
 /// `quot_kind`.
@@ -488,13 +371,21 @@ pub enum QuotKind {
 
 /// `quot_val(...)`.
 pub fn mk_quot_val(n: &Obj, lparams: &Obj, ty: &Obj, k: QuotKind) -> Obj {
-    lean_mk_quot_val(n.clone(), lparams.clone(), ty.clone(), k as u8)
+    decl::QuotVal::mk(
+        constant_val(n, lparams, ty),
+        decl::QuotKind::from_repr(k as u8),
+    )
+    .into_obj()
 }
 
 /// `recursor_rule(cnstr, nfields, rhs)`.
 pub fn mk_recursor_rule(cnstr: &Obj, nfields: usize, rhs: &Obj) -> Obj {
-    let n = mk_nat(nfields);
-    Obj::mk_cnstr(0, &[cnstr, &n, rhs])
+    decl::RecursorRule::mk(
+        Name::cast_ref(cnstr).clone(),
+        mk_nat(nfields),
+        Expr::cast_ref(rhs).clone(),
+    )
+    .into_obj()
 }
 
 /// `inductive_val(...)`.
@@ -512,19 +403,18 @@ pub fn mk_inductive_val(
     unsafe_: bool,
     is_refl: bool,
 ) -> Obj {
-    lean_mk_inductive_val(
-        n.clone(),
-        lparams.clone(),
-        ty.clone(),
+    decl::InductiveVal::mk(
+        constant_val(n, lparams, ty),
         mk_nat(nparams),
         mk_nat(nindices),
-        all.clone(),
-        cnstrs.clone(),
+        List::<Name>::cast_ref(all).clone(),
+        List::<Name>::cast_ref(cnstrs).clone(),
         mk_nat(nnested),
-        u8::from(rec),
-        u8::from(unsafe_),
-        u8::from(is_refl),
+        rec,
+        unsafe_,
+        is_refl,
     )
+    .into_obj()
 }
 
 /// `constructor_val(...)`.
@@ -539,16 +429,15 @@ pub fn mk_constructor_val(
     nfields: usize,
     unsafe_: bool,
 ) -> Obj {
-    lean_mk_constructor_val(
-        n.clone(),
-        lparams.clone(),
-        ty.clone(),
-        induct.clone(),
+    decl::ConstructorVal::mk(
+        constant_val(n, lparams, ty),
+        Name::cast_ref(induct).clone(),
         mk_nat(cidx),
         mk_nat(nparams),
         mk_nat(nfields),
-        u8::from(unsafe_),
+        unsafe_,
     )
+    .into_obj()
 }
 
 /// `recursor_val(...)`.
@@ -566,19 +455,18 @@ pub fn mk_recursor_val(
     k: bool,
     unsafe_: bool,
 ) -> Obj {
-    lean_mk_recursor_val(
-        n.clone(),
-        lparams.clone(),
-        ty.clone(),
-        all.clone(),
+    decl::RecursorVal::mk(
+        constant_val(n, lparams, ty),
+        List::<Name>::cast_ref(all).clone(),
         mk_nat(nparams),
         mk_nat(nindices),
         mk_nat(nmotives),
         mk_nat(nminors),
-        rules.clone(),
-        u8::from(k),
-        u8::from(unsafe_),
+        List::<decl::RecursorRule>::cast_ref(rules).clone(),
+        k,
+        unsafe_,
     )
+    .into_obj()
 }
 
 /// `declaration_kind`.
@@ -618,7 +506,13 @@ pub fn decl_is_unsafe(d: &Obj) -> bool {
         DeclKind::Axiom => decl_val(d).axiom_is_unsafe(),
         DeclKind::Theorem | DeclKind::Quot => false,
         DeclKind::Opaque => decl_val(d).opaque_is_unsafe(),
-        DeclKind::Inductive => lean_is_unsafe_inductive_decl(d.clone()) != 0,
+        DeclKind::Inductive => matches!(
+            decl::Declaration::cast_ref(d).view(),
+            decl::DeclarationView::InductDecl {
+                is_unsafe: true,
+                ..
+            }
+        ),
         DeclKind::MutualDefinition => true,
     }
 }

@@ -5,10 +5,6 @@
 use crate::obj::Obj;
 use lean_obj::Value;
 
-lean_obj::import! {
-    fn lean_nat_size_in_bytes(a: &lean_obj::Nat) -> usize = "lean_nat_size_in_bytes";
-}
-
 /// A borrowed view of a `Nat` object.
 #[derive(Clone, Copy)]
 pub struct Nat<'a>(&'a Obj);
@@ -36,16 +32,6 @@ impl<'a> Nat<'a> {
     /// `is_zero`.
     pub fn is_zero(self) -> bool {
         self.is_small() && self.get_small_value() == 0
-    }
-
-    /// `n <= v`.
-    pub fn le_u64(self, v: u64) -> bool {
-        self.is_small() && (self.get_small_value() as u64) <= v
-    }
-
-    /// `lean_nat_size_in_bytes`.
-    pub fn size_in_bytes(self) -> usize {
-        lean_nat_size_in_bytes(self.nat())
     }
 
     /// The little-endian 64-bit limbs of a big number (no leading zeros); `None` for a small one.
@@ -118,15 +104,5 @@ impl Nat<'_> {
     /// `nat_eq`.
     pub fn eq(a: &Obj, b: &Obj) -> bool {
         lean_obj::Nat::cast_ref(a) == lean_obj::Nat::cast_ref(b)
-    }
-
-    /// `nat_le`.
-    pub fn le(a: &Obj, b: &Obj) -> bool {
-        lean_obj::Nat::cast_ref(a) <= lean_obj::Nat::cast_ref(b)
-    }
-
-    /// `a > b`.
-    pub fn gt(a: &Obj, b: &Obj) -> bool {
-        lean_obj::Nat::cast_ref(a) > lean_obj::Nat::cast_ref(b)
     }
 }
