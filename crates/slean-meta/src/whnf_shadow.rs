@@ -82,6 +82,12 @@ enum Want<'a> {
     Native(&'a Expr),
 }
 
+/// Whether promoted questions are counted and reported (`SLEAN_DEBUG=defeq-native-stats`).
+fn native_stats_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| slean_config::debug("defeq-native-stats"))
+}
+
 /// Whether the native engine answers Meta's outermost `isDefEq` (`SLEAN_DEFEQ_NATIVE`), read
 /// once.
 fn native_def_eq_on() -> bool {
@@ -2449,6 +2455,8 @@ fn shadow_at(
         PERSIST.with(|p| *p.borrow_mut() = Some(persist));
     }
     let (outcome, promotion) = match outcome {
+        // Promoted questions are counted only when asked (`SLEAN_DEBUG=defeq-native-stats`).
+        Outcome::Native { promotion, .. } if !native_stats_on() => return Some(promotion),
         Outcome::Native {
             decode_ns,
             native_ns,
