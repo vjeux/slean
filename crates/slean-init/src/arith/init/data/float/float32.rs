@@ -33,6 +33,7 @@ pub fn inst_inhabited_float32() -> f32 {
 }
 
 /// `Float32.abs` (`@[extern "fabsf"]`): the sign bit cleared.
+#[lean_obj::lean_export("Float32.abs", symbol = "fabsf", boxed)]
 pub fn abs(x: f32) -> f32 {
     x.abs()
 }

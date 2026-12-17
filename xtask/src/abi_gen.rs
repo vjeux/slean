@@ -2307,15 +2307,22 @@ fn write_exports(
                 Err(e) => return Err(e),
             };
             if !pi.natives.is_empty() {
-                // The `@[extern]` declarations named: entries under their C symbols.
-                let nname = format!("{}_natives", module.replace('.', "_").to_lowercase());
-                let _ = writeln!(
-                    out,
-                    "lean_obj::export! {{\n    natives {nname};\n{}}}\n",
-                    pi.natives
-                );
-                entries += pi.natives.lines().count();
-                mods.push(nname);
+                // The `@[extern]` declarations named: entries under their C symbols. spec 016
+                // FR67: an attributed crate's are its attributes' glue (`symbol = "<C symbol>"`),
+                // checked here; the rest get `native fn` items.
+                let natives = match &source {
+                    Some(src) => crate::lean_export::check_natives(&pi.natives, src, &mut check),
+                    None => pi.natives.clone(),
+                };
+                if !natives.is_empty() {
+                    let nname = format!("{}_natives", module.replace('.', "_").to_lowercase());
+                    let _ = writeln!(
+                        out,
+                        "lean_obj::export! {{\n    natives {nname};\n{natives}}}\n"
+                    );
+                    entries += natives.lines().count();
+                    mods.push(nname);
+                }
             }
             let (mut items, mut symbols) = (pi.code, pi.symbols);
             if let Some(lams) = v36_lam_by_module.get(module) {

@@ -280,6 +280,4 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean_std::time::zoned::recurring_rule::{"Std.Time.TimeZone.DaylightSavingRule", "Std.Time.TimeZone.RecurringRule", "Std.Time.TimeZone.TransitionRule", "Std.Time.TimeZone.TransitionSpec"};
     derived ::lean_types::lean_std::time::zoned::time_zone::{"Std.Time.TimeZone", "Std.Time.TimeZone.Offset"};
     derived ::lean_types::lean_std::time::zoned::zone_rules::{"Std.Time.TimeZone.LocalTimeType", "Std.Time.TimeZone.StdWall", "Std.Time.TimeZone.Transition", "Std.Time.TimeZone.UTLocal", "Std.Time.TimeZone.ZoneRules"};
-    native "Float.abs" = crate::arith::init::data::float::float::abs;
-    native "Float32.abs" = crate::arith::init::data::float::float32::abs;
 }

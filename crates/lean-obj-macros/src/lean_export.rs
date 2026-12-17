@@ -104,13 +104,6 @@ impl Parse for PortsTable {
                         table.derived.push((root, module, items));
                     }
                 }
-                // An `@[extern]` declaration whose C entry is a runtime symbol (`fabs`): abi-gen's
-                // `native fn` item calls the function.
-                "native" => {
-                    input.parse::<LitStr>()?;
-                    input.parse::<Token![=]>()?;
-                    input.parse::<syn::Path>()?;
-                }
                 "module" | "owns" => {
                     input.parse::<LitStr>()?;
                 }
@@ -135,7 +128,7 @@ impl Parse for PortsTable {
                     return Err(syn::Error::new(
                         k.span(),
                         format!(
-                            "`{w}`: expected `module`, `owns`, `unreferenced`, `export`, `derived` or `native`"
+                            "`{w}`: expected `module`, `owns`, `unreferenced`, `export` or `derived`"
                         ),
                     ));
                 }
