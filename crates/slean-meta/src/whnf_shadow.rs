@@ -1874,6 +1874,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
             is_def_eq_stuck_ex: cfg.is_def_eq_stuck_ex(),
             unification_hints: cfg.unification_hints(),
             offset_cnstrs: cfg.offset_cnstrs(),
+            config_univ_approx: cfg.univ_approx(),
             in_type_class_resolution: m.context().in_type_class_resolution(),
             univ_approx: m.context().univ_approx(),
             synth_pending_depth: m

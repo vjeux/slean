@@ -101,6 +101,9 @@ pub struct Config {
     pub unification_hints: bool,
     /// `offsetCnstrs`
     pub offset_cnstrs: bool,
+    /// `univApprox` (the configuration's: whether `processPostponed` may approximate; the
+    /// context's own is [`Config::univ_approx`]).
+    pub config_univ_approx: bool,
     /// The context's `inTypeClassResolution`.
     pub in_type_class_resolution: bool,
     /// The context's `univApprox`.
@@ -140,7 +143,7 @@ impl Config {
             | b(self.beta) << 13
             | b(self.zeta) << 14
             | b(self.zeta_delta) << 15
-            | b(self.univ_approx) << 16
+            | b(self.config_univ_approx) << 16
             | (self.eta_struct as u64) << 17
             | (self.proj as u64) << 19
             | b(self.zeta_have) << 21
@@ -170,7 +173,7 @@ impl Config {
             is_def_eq_stuck_ex: false,
             unification_hints: true,
             offset_cnstrs: true,
-            univ_approx: true,
+            config_univ_approx: true,
             ..self
         }
     }
