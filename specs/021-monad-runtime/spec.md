@@ -47,7 +47,7 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 | FR2 | `state_guard_updates_in_place`; `state_guard_puts_back_on_unwind`; `ci check` (the borrow checker rejects a call while a guard is alive) | unit, CI |
 | FR3 | `borrowed_read_keeps_state_exclusive` | unit |
 | FR4 | `oracle lean-tests`; `oracle tc-unifier-traces` | integration |
-| FR5 | `runtime_exceptions_are_recognized`; `try_catch_lets_runtime_exceptions_through`; `oracle slean-tests` (tests/lean/tactic/catch_flavours.lean); `xtask lint-exceptions`; `lint_exceptions_recognizes_error_matches` | unit, integration, CI |
+| FR5 | `runtime_exceptions_are_recognized`; `try_catch_lets_runtime_exceptions_through`; `oracle slean-tests` (tests/lean/tactic/catch_flavours.lean) | unit, integration, CI |
 | FR6 | `oracle slean-tests` (tests/lean/tactic/fallback.lean, recovery.lean); `oracle lean-tests` (tc_cache_check_hits_stale) | integration |
 | FR7 | `closure_call_passes_the_world` | unit |
 | FR8 | `closure_reentrant_application`; `ci check` (the Fn + 'static bound on Closure::from_fn) | unit, CI |
@@ -57,7 +57,7 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 | FR12 | `lean_ref_gets_sets_and_modifies` | unit |
 | FR13 | the oracle's hourly duplicate-helper listing; `review: no crate defines its own throwError` | unit, review |
 | FR14 | `oracle lean-tests` (tests/pkg/*: hygiene of macros expanded in module-system private scopes, which caught the main-module quotation context on Dec 11; 4561/0/2) | integration |
-| FR15 | `review: no local copy of a shared helper outside slean-core/slean-env, and no Rust naming a compiled logAt/throwError/getConstInfo specialization`; the oracle's hourly copy list; `xtask refscan --calls` | review, CI |
+| FR15 | `review: no local copy of a shared helper outside slean-core/slean-env, and no Rust naming a compiled logAt/throwError/getConstInfo specialization`; the oracle's hourly copy list | review, CI |
 | FR16 | `oracle lean-tests` (message, synthetic-sorry and warningAsError tests); `oracle slean-tests` (unknown-constant messages, tests/lean/meta/linter_*.lean, tests/lean/elab/error_description_widget.lean: a named error's description widget; tests/lean/env/eval_const_generic.lean: the generic evalConst/evalConstCheck; tests/lean/elab/monad_lift_instances.lean: MonadLog and MonadInfoTree through a MonadLift; tests/lean/env/lake_decoders.lean: Lake's Reservoir JSON codecs, PathPatDescr.decodeToml, decodeRoots and PackageEntry.ofV6) | integration |
 | FR17 | `xtask core-selftest` (crates/slean-core/tests/lean/log_at_reads_monad_options_field_0.lean: the generic logAt, compiled and Rust, over unspecializable dictionaries reads warningAsError from getOptions); `oracle slean-tests` on linter_init_generic.lean and unused_decidable_linter.lean (compiled generic callers on MetaM's dictionaries) | integration |
 | FR18 | `xtask core-selftest` (crates/slean-core/tests/lean/defaults_match_the_compiled_closed_constants.lean: rt::defaults' four empty-structure values against Lean's, structurally, after its positive control) | integration |

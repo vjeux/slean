@@ -586,8 +586,8 @@ impl RustIndex {
     /// gate in `lib.rs` / `mod.rs` or at the top of `path`.
     fn module_excluded_on(&self, root: &Path, krate: &str, path: &Path, minor: LeanMinor) -> bool {
         let src = root.join("crates").join(krate).join("src");
-        let gates = crate::import_drift::module_gates(path, &src);
-        !crate::import_drift::compiled_for(&gates, minor.minor() as u32)
+        let gates = crate::version_gates::module_gates(path, &src);
+        !crate::version_gates::compiled_for(&gates, minor.minor() as u32)
     }
 
     /// True if any Rust code outside `exports`/`tests` calls `fn_name(` from a function that is

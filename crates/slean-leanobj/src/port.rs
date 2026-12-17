@@ -13,8 +13,8 @@ use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
 
 /// With `SLEAN_LOG=originals=<file>`, appends each symbol looked up at run time (a compiled
-/// original, `slean_lean_<symbol>`) to the file, one per line (spec 007 FR4): the originals a run reaches, for
-/// `cargo xtask link-check --discover` (spec 040 FR27). Each lookup site resolves once.
+/// original, `slean_lean_<symbol>`) to the file, one per line (spec 007 FR4): the originals a run reaches. Each lookup site
+/// resolves once.
 fn log_original(name: &[u8]) {
     static LOG: OnceLock<Option<slean_config::LogTarget>> = OnceLock::new();
     if let Some(t) = LOG.get_or_init(|| slean_config::log("originals")) {

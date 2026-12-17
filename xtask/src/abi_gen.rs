@@ -1612,7 +1612,7 @@ fn write_exports(
     let obj = flag("--obj").unwrap_or_else(|| PathBuf::from("target/slean/obj"));
     let stock = sysroot.to_path_buf();
     // spec 016 FR46: a generated constant may call the runtime's own C symbols.
-    lean_abi_gen::calls::constants::set_runtime_symbols(crate::port_sigs::runtime_c_symbols());
+    lean_abi_gen::calls::constants::set_runtime_symbols(crate::ir_skeleton::runtime_c_symbols());
     let only: Vec<std::ffi::OsString> = args
         .windows(2)
         .filter(|w| w[0] == "--crate")
@@ -1626,7 +1626,7 @@ fn write_exports(
     // migration to attributes reads them).
     let keep_internal = args.iter().any(|a| a == "--keep-internal");
     // `--init-gaps`: for each generated module left without `init_steps` (its compiled
-    // initializer runs: `xtask originals`' "original initializers"), print the computed constants
+    // initializer runs), print the computed constants
     // that have no Rust behind it (spec 016 FR37's condition), the ports its init! steps wait for.
     let init_gaps = args.iter().any(|a| a == "--init-gaps");
     // spec 016 FR46: `--constants` writes each crate's generated closed constants (src/gen/
@@ -1725,13 +1725,13 @@ fn write_exports(
     let import_orders: std::collections::HashMap<String, Vec<(String, bool)>> = env
         .module_infos()?
         .iter()
-        .map(|m| (m.name.to_string(), crate::port_sigs::import_order_of(m)))
+        .map(|m| (m.name.to_string(), crate::ir_skeleton::import_order_of(m)))
         .collect();
     stamp("import orders", t1);
     // spec 002 FR29: the initializer chains the glue writes skip the Init and Std modules that have
     // nothing to initialize (see `flatten_inits`).
     let init_chains = InitChains::new(&env, &search_for_inits(sysroot))?;
-    let rust_named = crate::link_check::rust_referenced_symbols(&crate::util::repo_root());
+    let rust_named = crate::glue_symbols::rust_referenced_symbols(&crate::util::repo_root());
     let t1 = std::time::Instant::now();
     let mut st = slean_term::Local::new(tdb.db.terms());
     let _ = &obj;
@@ -2385,7 +2385,7 @@ fn write_exports(
                     init_std_objs = Some(init_std_objects(&stock, minor)?);
                 }
                 let objs = init_std_objs.as_ref().expect("just set");
-                crate::port_sigs::skeleton_parts(
+                crate::ir_skeleton::skeleton_parts(
                     module,
                     &ir,
                     &env,
@@ -2395,7 +2395,7 @@ fn write_exports(
                     &import_order,
                 )?
             } else {
-                crate::port_sigs::skeleton_parts_from_ir(
+                crate::ir_skeleton::skeleton_parts_from_ir(
                     &ir,
                     &env,
                     &skip,
@@ -2592,8 +2592,8 @@ fn write_exports(
                     // it is never translated over the hold, and a translated function imports it.
                     let held: BTreeSet<String> = text
                         .lines()
-                        .filter_map(crate::perf_ports::classify)
-                        .filter_map(|(_, e)| e.split_once(" = ").map(|(n, _)| n.trim().to_string()))
+                        .filter_map(held_entry)
+                        .filter_map(|e| e.split_once(" = ").map(|(n, _)| n.trim().to_string()))
                         .collect();
                     {
                         use lean_abi_gen::calls::constants::Callees as _;
@@ -2920,20 +2920,12 @@ fn write_exports(
                     forced.len()
                 );
             }
-            let krate = dir
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
             // The registrations are the init steps of the crate's glue (from the IR's init entries,
             // the same before and after this run regenerates it).
             let glue = std::fs::read_to_string(dir.join("src").join("gen").join("exports.rs"))
                 .unwrap_or_default();
-            let attrs = crate::builtin_attrs::fr19_constant_attributes(
-                &search,
-                &glue,
-                &krate,
-                &generated.ports,
-            );
+            let attrs =
+                crate::builtin_attrs::fr19_constant_attributes(&search, &glue, &generated.ports);
             // The section rewrite works on the port list as written (its `derived` lines unexpanded).
             let raw = crate::lean_export::ports_text_raw(&dir).map_err(|e| e.to_string())?;
             write_constants(
@@ -3796,8 +3788,8 @@ fn rewrite_constants_section(
 /// `src/lib.rs`) and their entries in ports.txt's generated section, new ones pending until their
 /// landing gate (`on`: every one switched on). A crate with none has neither. A constant whose
 /// declaration Lean registers (a parser, a doc string: init steps in the crate's glue `exports`)
-/// carries the attributes `builtin-attrs --fr19` writes on a port (spec 002 FR19): `attrs`, by its
-/// function (`builtin_attrs::fr19_constant_attributes`).
+/// carries its registration attributes (spec 002 FR19): `attrs`, by its function
+/// (`builtin_attrs::fr19_constant_attributes`).
 fn write_constants(
     dir: &std::path::Path,
     text: &str,
@@ -3901,7 +3893,7 @@ const COMPACT_CONST_HEAD: &str = "lean_obj::lean_const! { pub ";
 
 /// spec 002 FR19 on spec 016 FR46's file: each registered constant's attribute block (by its
 /// function's name) above its `pub fn`, in place of its doc comment when the block carries Lean's
-/// doc string (as `builtin-attrs --fr19` writes it on a port); in a compact constant, inside its
+/// doc string (as `builtin_attrs::fr19_attribute` writes it); in a compact constant, inside its
 /// `lean_const!` before `pub`.
 fn with_fr19_attributes(
     text: &str,
@@ -4047,10 +4039,10 @@ fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), St
         // spec 016 FR3: the generated initializers run the imports `ordered_imports` lists, from
         // the header; C's initializers run exactly those, in that order.
         {
-            let header = crate::port_sigs::import_order_of(&m);
+            let header = crate::ir_skeleton::import_order_of(&m);
             let stems: std::collections::BTreeSet<&str> =
                 header.iter().map(|(s, _)| s.as_str()).collect();
-            let lists = crate::port_sigs::ordered_imports(&module, &header, &stems, &stems)?;
+            let lists = crate::ir_skeleton::ordered_imports(&module, &header, &stems, &stems)?;
             let phases: Vec<(&str, Vec<String>, &Vec<&str>)> =
                 if c_init_calls(&text, &runtime).is_some() {
                     vec![
@@ -7241,7 +7233,7 @@ fn unreferenced_symbols(ports: &str) -> std::collections::HashSet<String> {
         .map(str::trim)
         .filter_map(|l| {
             let (_, name) = l.strip_prefix("# unreferenced (")?.split_once("): ")?;
-            Some(crate::refscan::c_symbol(name.trim()))
+            Some(crate::ports_check::c_symbol(name.trim()))
         })
         .collect()
 }
@@ -7529,7 +7521,7 @@ impl InitChains {
                 .trim_start_matches("initialize_")
                 .to_string();
             module_of_stem.insert(stem, m.name.to_string());
-            imports.insert(m.name.to_string(), crate::port_sigs::import_order_of(m));
+            imports.insert(m.name.to_string(), crate::ir_skeleton::import_order_of(m));
         }
         let mut rust = std::collections::BTreeSet::new();
         if let Ok(dirs) = std::fs::read_dir("crates") {
@@ -8792,7 +8784,7 @@ fn collect_live_internal_symbols(
     let jobs = std::thread::available_parallelism()
         .map(|n| n.get().min(16))
         .unwrap_or(8);
-    let per_file = crate::port_sigs::for_each_ir(lib_dir, jobs, ir_exposed_callees)?;
+    let per_file = crate::ir_skeleton::for_each_ir(lib_dir, jobs, ir_exposed_callees)?;
     for names in per_file {
         for n in names {
             let s = env.export_name(&n).unwrap_or_else(|| env.symbol_stem(&n));
@@ -9094,4 +9086,44 @@ fn is_do_elaborator_module(m: &str) -> bool {
 /// Whether `m` is the module `root` or one of its submodules.
 fn is_module_tree(m: &str, root: &str) -> bool {
     m == root || m.strip_prefix(root).is_some_and(|r| r.starts_with('.'))
+}
+
+/// The entry of a ports.txt line that holds a declaration off (`# compiled (…): `, `# pending
+/// (…): `, `# draft (…): ` before `Lean.X = path`), or None (an active entry, a plain comment).
+fn held_entry(line: &str) -> Option<&str> {
+    let rest = line.trim().strip_prefix("# ")?;
+    let (head, entry) = rest.split_once("): ")?;
+    (entry.contains(" = ")
+        && ["draft", "compiled (", "pending"]
+            .iter()
+            .any(|p| head.starts_with(p)))
+    .then_some(entry)
+}
+
+#[cfg(test)]
+mod held_entry_tests {
+    /// A held entry's declaration stays off in the constants generator: compiled, pending and
+    /// draft lines are held, an active entry and a plain comment are not (positive control).
+    #[test]
+    fn held_entries_are_read_from_commented_lines() {
+        for l in [
+            "# compiled (hot at start-up: 0.02 G): Lean.Parser.nodeInfo._lam_0 = basic::node_info_lam_0",
+            "# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.X = a::b",
+            "# draft (its glue does not type-check yet, spec 016 FR27): Lean.D = a::d",
+        ] {
+            assert!(
+                super::held_entry(l).is_some_and(|e| e.contains(" = ")),
+                "{l}"
+            );
+        }
+        assert_eq!(super::held_entry("Lean.A = a::a"), None);
+        assert_eq!(
+            super::held_entry("# Ported Lean declarations and their Rust functions."),
+            None
+        );
+        assert_eq!(
+            super::held_entry("# unreferenced (oracle refscan: none): Lean.B"),
+            None
+        );
+    }
 }

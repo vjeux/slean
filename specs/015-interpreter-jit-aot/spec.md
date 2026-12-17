@@ -71,7 +71,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 | FR14 | Mathlib.Algebra.Order.Monoid.Canonical.Basic with `SLEAN_JIT=1`, ten processes at a time, 120 runs (Dec 12: 6 aborted on a freed environment before, none after); `oracle mathlib-modules` with `SLEAN_JIT=1` | corpus |
 | FR15 | slean-ir `jit::runtime_import_tests::every_runtime_import_is_listed`; `cargo xtask byname-check` (its `jit-import` rows) | unit, integration |
 | FR16 | `oracle lean-tests`, `slean-tests`, `core-selftest` (externs of test files, implemented in the binary); `import Mathlib` with its ahead-of-time library current (every Mathlib module native) and stale (none) (Dec 12) | integration, corpus |
-| FR17 | slean-ir `probe::tests::native_misses_logged_only_for_gaps`, `probe::tests::each_symbol_logged_once_appended`; an all-Rust `link-check` binary run with `SLEAN_LOG=probe` set | unit, integration |
+| FR17 | slean-ir `probe::tests::native_misses_logged_only_for_gaps`, `probe::tests::each_symbol_logged_once_appended` | unit, integration |
 | FR18 | slean-ir `plugin_shim::a_shim_defines_what_the_process_lacks_and_imports_what_it_has`, `a_shim_compiles_the_boxed_wrapper_of_what_it_compiles`, `abi::native_tests::registered_symbols_are_not_bindable`, `jit::shim::tests::a_core_stores_modules_are_read_where_they_are_held`, `name::tests::mangled_names_demangle_to_their_names`, `name::tests::names_hash_as_lean_does`, `plugin_shim::an_aot_library_calling_functions_slean_lacks_gets_their_shim`, `jit::shim::soname_tests`, `jit::shim::tests`, `jit::aot::tests::concurrent_links_of_one_library_all_succeed` (processes building one shim at once); `misc_dir/plugin` and `pkg/lean-beam` on the all-Rust binary (`link-check --run-tests`) | unit, integration |
 | FR19 | slean-ir `name::tests::names_display_as_cpp_does` | unit |
 | FR20 | tests/lean/compiler/interpretation_profiler_category.lean | integration |
@@ -82,7 +82,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 | FR25 | slean-ir `a_constructor_passed_only_to_non_escaping_parameters_is_on_the_stack`; review: the landing gate on a `--cold-tail` toolchain compiled with `SLEAN_DEBUG=stack-sentinel` (no abort) and with it off | unit, review |
 | FR26 | slean-ir `plugin_shim::closure_calls_use_lean_apply_n_direct` | integration |
 | FR27 | tests/lean/compiler/int_fast_paths.lean (slean-tests: every edge of the small range, and the loop after the JIT compiled it, against stock Lean) | integration |
-| FR28 | slean-ir `interp::env_factory_tests::closures_set_the_factory_before_reading_it`; review: `xtask bootstrap`'s second library build (`-Dinterpreter.prefer_native=false`) | integration, review |
+| FR28 | slean-ir `interp::env_factory_tests::closures_set_the_factory_before_reading_it` | integration, review |
 | FR29 | slean-ir `interp::reuse_tests::interpreter_errors_return_without_unwinding` (outside any `catch`, and through `catch`); `oracle lean-tests --full-corpus` on a `panic = "abort"` build (tests/elab/decideNative.lean among them) | unit, integration |
 | FR30 | slean-ir `interp::reuse_tests::init_values_are_stored_and_listed_by_name` | unit |
 | FR31 | slean-ir `interp::env_factory_tests::the_stub_entry_binds_the_runtime_first`; review: olean/db's import-image control (a restored hit evaluating a restored stub closure) | unit |

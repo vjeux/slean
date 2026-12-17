@@ -473,3 +473,21 @@ mod cache_home_tests {
         let _ = std::fs::remove_dir_all(&t);
     }
 }
+
+/// Lean v4.36.0's toolchain, the reference the checks compare against: `$LEAN_SYSROOT`, else elan's
+/// copy.
+pub fn reference_sysroot() -> Result<std::path::PathBuf, String> {
+    if let Some(p) = std::env::var_os("LEAN_SYSROOT") {
+        return Ok(std::path::PathBuf::from(p));
+    }
+    let home = std::env::var_os("HOME").ok_or("set LEAN_SYSROOT")?;
+    let p = std::path::PathBuf::from(home).join(".elan/toolchains/leanprover--lean4---v4.36.0");
+    if p.join("lib").join("lean").is_dir() {
+        Ok(p)
+    } else {
+        Err(format!(
+            "Lean v4.36.0 not found at {} (set LEAN_SYSROOT)",
+            p.display()
+        ))
+    }
+}

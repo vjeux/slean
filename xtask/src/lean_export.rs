@@ -1746,50 +1746,6 @@ pub(crate) fn edit_table(dir: &Path, edit: impl FnOnce(&mut PortsTable)) -> Resu
     std::fs::write(&lib, out).map_err(|e| format!("{}: {e}", lib.display()))
 }
 
-/// spec 016 FR67: a tool's rewrite of attributed crate `dir`'s port list (the text
-/// `ports_text` read, with entries switched on or off, `# unreferenced` marks added or
-/// dropped) written back to its sources: each attributed function's `pending`, and its table's
-/// `unreferenced` entries.
-pub(crate) fn apply_port_list(dir: &Path, text: &str) -> Result<(), String> {
-    let src = scan(dir)?;
-    let by_lean: HashMap<&str, &FnSite> =
-        src.exports().map(|f| (f.args().lean.as_str(), f)).collect();
-    let mut edits = Vec::new();
-    let mut unreferenced = Vec::new();
-    for l in text.lines() {
-        let t = l.trim();
-        if let Some(rest) = t.strip_prefix("# unreferenced (")
-            && let Some((why, d)) = rest.split_once("): ")
-        {
-            unreferenced.push((d.trim().to_string(), why.to_string()));
-            continue;
-        }
-        let (pending, entry) = match t
-            .strip_prefix("# pending (")
-            .and_then(|r| r.split_once("): "))
-        {
-            Some((why, e)) => (Some(why.to_string()), e),
-            None if !t.starts_with('#') => (None, t),
-            None => continue,
-        };
-        let Some((lean, _)) = entry.rsplit_once(" = ") else {
-            continue;
-        };
-        if let Some(f) = by_lean.get(lean.trim())
-            && f.args().pending != pending
-        {
-            let mut a = f.args().clone();
-            a.pending = pending;
-            edits.push(((*f).clone(), a));
-        }
-    }
-    set_attributes(&edits)?;
-    if unreferenced != src.table.unreferenced {
-        edit_table(dir, |t| t.unreferenced = unreferenced)?;
-    }
-    Ok(())
-}
-
 /// Rewrites each function's `#[lean_export]` to its new arguments (inserting one where it has
 /// none).
 pub(crate) fn set_attributes(edits: &[(FnSite, ExportArgs)]) -> Result<(), String> {
@@ -2850,48 +2806,6 @@ mod tests {
         let sa = scan(&root.join("crates/a")).unwrap();
         let own: Vec<&str> = sa.exports().map(|f| f.args().lean.as_str()).collect();
         assert_eq!(own, ["A.own"]);
-        std::fs::remove_dir_all(&root).unwrap();
-    }
-
-    /// spec 016 FR67: a tool's rewrite of an attributed crate's port list (`perf-ports --on`,
-    /// `refscan --mark`) goes back to its sources: an entry switched on loses its attribute's
-    /// `pending`, a mark joins its table, and the list then reads as the tool wrote it.
-    #[test]
-    fn a_port_list_rewrite_goes_back_to_the_attributes() {
-        let root = std::env::temp_dir().join(format!("lean-apply-{}", std::process::id()));
-        let dir = root.join("crates/c");
-        std::fs::create_dir_all(dir.join("src/gen")).unwrap();
-        std::fs::write(dir.join("src/gen/exports.rs"), "").unwrap();
-        std::fs::write(
-            dir.join("src/lib.rs"),
-            "#[lean_obj::lean_export(\"A.f\", pending = \"perf: slower\")]\npub fn f(n: Name) -> Name {\n    n\n}\n",
-        )
-        .unwrap();
-        let text = ports_text(&dir).unwrap();
-        assert!(
-            text.contains("# pending (perf: slower): A.f = f\n"),
-            "{text}"
-        );
-        let written = format!(
-            "{}# unreferenced (oracle refscan x: no reference): A.g\n",
-            text.replace("# pending (perf: slower): A.f = f", "A.f = f")
-        );
-        apply_port_list(&dir, &written).unwrap();
-        let lib = std::fs::read_to_string(dir.join("src/lib.rs")).unwrap();
-        assert!(
-            lib.starts_with("#[lean_obj::lean_export(\"A.f\")]\npub fn f"),
-            "{lib}"
-        );
-        assert!(
-            lib.contains("    unreferenced \"A.g\" = \"oracle refscan x: no reference\";\n"),
-            "{lib}"
-        );
-        let after = ports_text(&dir).unwrap();
-        assert!(after.contains("\nA.f = f\n"), "{after}");
-        assert!(
-            after.contains("# unreferenced (oracle refscan x: no reference): A.g\n"),
-            "{after}"
-        );
         std::fs::remove_dir_all(&root).unwrap();
     }
 

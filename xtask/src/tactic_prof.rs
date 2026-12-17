@@ -10,7 +10,7 @@
 //!   compiled code. Every IR declaration of the toolchain's modules (their specializations and
 //!   lambdas included, which live in the module that created them) is mapped to its C symbol.
 
-use crate::porting;
+use crate::owners;
 use crate::util::{self, Args};
 use slean_ir::name::{mangled_boxed_name, package_symbol_prefix};
 use std::collections::{BTreeMap, HashMap};
@@ -78,9 +78,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // perf.
     let lib = match args.value("lib") {
         Some(l) => PathBuf::from(l),
-        None => crate::downstream_summary::reference_sysroot()?
-            .join("lib")
-            .join("lean"),
+        None => crate::util::reference_sysroot()?.join("lib").join("lean"),
     };
     let symbols = Symbols::load(&lib, jobs)?;
     let aggs = util::par_map(&perfs, jobs, |p| read_perf(p, &symbols));
@@ -238,7 +236,7 @@ impl Symbols {
         for ((name, olean), ir) in mods.iter().zip(irs) {
             let ir = ir.map_err(|e| format!("{}: {e:?}", olean.display()))?;
             let m = s.modules.len() as u32;
-            s.owners.push(porting::owner(name));
+            s.owners.push(owners::owner(name));
             s.modules.push(name.clone());
             let prefix = package_symbol_prefix(ir.package.as_deref());
             for d in &ir.decls {

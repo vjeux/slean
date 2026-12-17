@@ -66,7 +66,7 @@ fn build(lake: &Path, root: &Path, k: u32, stock: bool) -> Result<(String, Strin
     )?;
     let stock_lake;
     let exe = if stock {
-        stock_lake = crate::downstream_summary::reference_sysroot()?.join("bin/lake");
+        stock_lake = crate::util::reference_sysroot()?.join("bin/lake");
         stock_lake.as_path()
     } else {
         lake

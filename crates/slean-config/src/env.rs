@@ -167,7 +167,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "originals",
-        "Each compiled original (`slean_lean_<symbol>`) looked up at run time (link-check --discover).",
+        "Each compiled original (`slean_lean_<symbol>`) looked up at run time.",
     ),
     e(
         "nbe-stats",

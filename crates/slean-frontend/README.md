@@ -26,8 +26,6 @@ Without `SLEAN_INTERNAL_LINK_ARGS` (set by `cargo xtask slean`), `cargo build` p
 
 A function exported under a C symbol (export!'s native form, or `#[unsafe(no_mangle)]` in tier 1) in any workspace crate that `slean-cli` depends on replaces Lean's C/C++ definition of the same symbol. `cargo xtask slean` finds these functions by scanning the crates' sources. It copies Lean's archives to `target/slean/cpp` with each replaced definition renamed out of the way (`slean_cpp_<symbol>`). The scan does not evaluate `cfg`, so never gate such a function behind a feature: turn a replacement on or off with the dependency edge. A change is held to stock Lean's outcomes by the oracle (spec 013 FR8 for the kernel).
 
-- `cargo xtask cpp-usage [--symbols]` lists the C/C++ object files slean still needs and the symbols it references in each. This is the work list.
-
 The ports are faithful to Lean's allocation and reference-counting behavior, which decides what Lean caches and what it counts as heartbeats. The expression utilities live in [slean-leanobj](../slean-leanobj), shared with the kernel port. `src/cpp` holds their C exports and the frontend's own ports: `instantiateMVars`, dynamic libraries, build configuration.
 
 ## Validating

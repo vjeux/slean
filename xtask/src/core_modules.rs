@@ -97,7 +97,7 @@ pub fn check_with(
 /// proofs that differ, or the first difference.
 fn compare_modules(olean: &Path, slean: &Path, name: &str) -> Result<usize, String> {
     let x = slean_olean::image::Image::open_module(olean).map_err(|e| e.to_string())?;
-    let y = crate::bootstrap::slean_image(slean, name)?;
+    let y = slean_image(slean, name)?;
     slean_olean::equiv::equivalent(&x, &y)
         .map(|e| e.proofs_differ.len())
         .map_err(|e| {
@@ -238,7 +238,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .map_err(|e| format!("{j}: {e}"))?;
     }
     if let Some(other) = args.value("against") {
-        let c = crate::bootstrap::compare_libraries(&lib, &Path::new(other).join("lib/lean"))?;
+        let c = compare_libraries(&lib, &Path::new(other).join("lib/lean"))?;
         let identical = c.equivalent == 0
             && c.differ.is_empty()
             && c.only_first.is_empty()
@@ -352,6 +352,169 @@ mod tests {
             ),
             "{line}"
         );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+/// Two library builds' `.slean` files, module by module.
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct Comparison {
+    pub(crate) same: usize,
+    /// Different bytes, the same module but for theorem proofs (spec 001 DEC-7).
+    pub(crate) equivalent: usize,
+    pub(crate) differ: Vec<String>,
+    pub(crate) only_first: Vec<String>,
+    pub(crate) only_second: Vec<String>,
+}
+
+impl Comparison {
+    pub(crate) fn describe(&self) -> String {
+        let few = |v: &[String]| v.iter().take(10).cloned().collect::<Vec<_>>().join(", ");
+        let mut parts = vec![format!("{} modules identical", self.same)];
+        if self.equivalent > 0 {
+            parts.push(format!(
+                "{} the same but for theorem proofs (spec 001 DEC-7)",
+                self.equivalent
+            ));
+        }
+        if !self.differ.is_empty() {
+            parts.push(format!(
+                "{} differ ({})",
+                self.differ.len(),
+                few(&self.differ)
+            ));
+        }
+        if !self.only_first.is_empty() {
+            parts.push(format!(
+                "{} only in the first build ({})",
+                self.only_first.len(),
+                few(&self.only_first)
+            ));
+        }
+        if !self.only_second.is_empty() {
+            parts.push(format!(
+                "{} only in the second ({})",
+                self.only_second.len(),
+                few(&self.only_second)
+            ));
+        }
+        parts.join("; ")
+    }
+}
+
+/// Compares the `.slean` files under `a` and `b` byte for byte, by path relative to each.
+pub(crate) fn compare_libraries(a: &Path, b: &Path) -> Result<Comparison, String> {
+    let sleans = |dir: &Path| -> Result<std::collections::BTreeSet<PathBuf>, String> {
+        let mut files = Vec::new();
+        util::walk(dir, &mut files);
+        files
+            .into_iter()
+            .filter(|f| f.extension().is_some_and(|e| e == "slean"))
+            .map(|f| {
+                f.strip_prefix(dir)
+                    .map(Path::to_path_buf)
+                    .map_err(|e| e.to_string())
+            })
+            .collect()
+    };
+    let (fa, fb) = (sleans(a)?, sleans(b)?);
+    let name = |p: &PathBuf| p.with_extension("").to_string_lossy().replace('/', ".");
+    let mut c = Comparison::default();
+    for p in &fa {
+        if !fb.contains(p) {
+            c.only_first.push(name(p));
+            continue;
+        }
+        let read = |d: &Path| std::fs::read(d.join(p)).map_err(|e| format!("{}: {e}", p.display()));
+        if read(a)? == read(b)? {
+            c.same += 1;
+        } else {
+            match equivalent(&a.join(p), &b.join(p), &name(p)) {
+                Ok(()) => c.equivalent += 1,
+                Err(why) => {
+                    eprintln!("core-modules: {} differs: {why}", name(p));
+                    c.differ.push(name(p));
+                }
+            }
+        }
+    }
+    c.only_second = fb.difference(&fa).map(name).collect();
+    Ok(c)
+}
+
+/// Whether two module files (each a module's own `.slean`) hold the same module but for theorem
+/// proofs (`slean_olean::equiv`, spec 001 DEC-7); `Err` names the first difference.
+fn equivalent(a: &Path, b: &Path, module: &str) -> Result<(), String> {
+    let (x, y) = (slean_image(a, module)?, slean_image(b, module)?);
+    slean_olean::equiv::equivalent(&x, &y)
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+/// A module's own `.slean` as Lean's module image: its `.olean` part, and its `.olean.server` and
+/// `.olean.private` parts when it has them (spec 038's part files, `slean_db::native`).
+pub(crate) fn slean_image(path: &Path, module: &str) -> Result<slean_olean::image::Image, String> {
+    let held = slean_db::native::Held::Own(path.to_path_buf());
+    let files = slean_db::native::module_files(&held, module, &Vec::new)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut parts = Vec::new();
+    for ext in slean_db::values::DATA_SUFFIXES {
+        if let Some((_, bytes)) = files.iter().find(|(e, _)| *e == ext) {
+            let at = PathBuf::from(format!("{}{ext}", path.with_extension("").display()));
+            parts.push(
+                slean_olean::image::Part::from_vec(at, bytes.clone()).map_err(|e| e.to_string())?,
+            );
+        }
+    }
+    if parts.is_empty() {
+        return Err(format!("{}: no .olean part", path.display()));
+    }
+    slean_olean::image::Image::from_parts(parts).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod comparison_tests {
+    use super::*;
+
+    fn scratch(tag: &str) -> PathBuf {
+        let d =
+            std::env::temp_dir().join(format!("slean-core-modules-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    /// The comparison of two library builds names the modules whose `.slean` differ or that only
+    /// one build made.
+    #[test]
+    fn the_fixpoint_names_the_modules_that_differ() {
+        let root = scratch("fix");
+        let (a, b) = (root.join("a"), root.join("b"));
+        for (d, f, text) in [
+            (&a, "Init/Prelude.slean", "x"),
+            (&b, "Init/Prelude.slean", "x"),
+            (&a, "Init/Core.slean", "1"),
+            (&b, "Init/Core.slean", "2"),
+            (&a, "Init/Only.slean", "a"),
+            (&b, "Std/New.slean", "b"),
+            (&a, "Init/Prelude.ilean", "ignored"),
+        ] {
+            let p = d.join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, text).unwrap();
+        }
+        let c = compare_libraries(&a, &b).unwrap();
+        assert_eq!(
+            c,
+            Comparison {
+                same: 1,
+                equivalent: 0,
+                differ: vec!["Init.Core".into()],
+                only_first: vec!["Init.Only".into()],
+                only_second: vec!["Std.New".into()],
+            }
+        );
+        assert!(c.describe().contains("1 differ (Init.Core)"));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -29,12 +29,12 @@ pub struct Generator {
 }
 
 /// The ABI generators' inputs: lean-abi-gen, abi-gen's driver, and the runtime's exports, over which the
-/// boxed forms of `@[extern]` declarations and the generated constants are built (port_sigs'
+/// boxed forms of `@[extern]` declarations and the generated constants are built (ir_skeleton's
 /// `runtime_c_symbols`).
 const ABI_INPUTS: &[&str] = &[
     "crates/lean-abi-gen/",
     "xtask/src/abi_gen.rs",
-    "xtask/src/port_sigs.rs",
+    "xtask/src/ir_skeleton.rs",
     "crates/slean-rt-core/src/lean_h_exports.rs",
     "crates/slean-rt-std/src/exports.rs",
     // spec 016 FR67, FR70: what #[lean_export] expands to and how it is checked.

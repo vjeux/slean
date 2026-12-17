@@ -238,7 +238,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             &sizes,
             &entries,
             &starts,
-            &|m| crate::porting::owner(m).to_string(),
+            &|m| crate::owners::owner(m).to_string(),
             since,
             now,
         );

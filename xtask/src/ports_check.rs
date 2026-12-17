@@ -142,7 +142,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             for (decl, m, a) in stale_marks(&text) {
                 overridden.push(format!(
-                    "crates/{krate}/ports.txt: {decl} is marked `# unreferenced` at line {m} but provided by the active entry at line {a} (a stale mark: `cargo xtask refscan --drop-stale-marks` drops it)"
+                    "crates/{krate}/ports.txt: {decl} is marked `# unreferenced` at line {m} but provided by the active entry at line {a} (a stale mark: delete the `# unreferenced` line)"
                 ));
             }
         }
@@ -278,10 +278,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
     units.sort();
-    let mut replaced = crate::link_check::rust_provided(&root);
+    let mut replaced = crate::glue_symbols::rust_provided(&root);
     replaced.extend(no_mangle_items(&root));
     replaced.extend(glue_forwards_and_initializers(&root));
-    let dead = crate::refscan::marked_symbols(&root);
+    let dead = marked_symbols(&root);
     let mut referenced: BTreeSet<String> = BTreeSet::new();
     let mut defs_of = vec![];
     for (m, o) in &units {
@@ -720,5 +720,57 @@ mod move_tests {
         let out = generated_states_lost(&base, &head);
         assert_eq!(out.len(), 1, "{out:?}");
         assert!(out[0].contains("Lean.Html.Syntax.instBEqInterpView is off"));
+    }
+}
+
+/// A Lean name's C symbol (`_private.M.0.f` → `l___private_M_0__f`).
+pub fn c_symbol(name: &str) -> String {
+    slean_ir::name::Name::parse_escaped(name).mangle("l_")
+}
+
+/// The C symbols of the declarations a `# unreferenced (…): NAME` line marks dead: their code is
+/// dead by that claim, so its references keep nothing alive in other modules (kernel, Dec 11:
+/// DenoteExpr's dead denoteIneq kept Linear.Util's getLeFn live).
+pub(crate) fn marked_symbols(root: &Path) -> std::collections::HashSet<String> {
+    let mut out = std::collections::HashSet::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let Ok(text) = crate::lean_export::ports_text(&d.path()) else {
+            continue;
+        };
+        for l in text.lines().map(str::trim) {
+            if let Some(rest) = l.strip_prefix("# unreferenced (")
+                && let Some((_, name)) = rest.split_once("): ")
+            {
+                out.insert(c_symbol(name.trim()));
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod marked_tests {
+    /// spec 040 FR33: the code of a declaration a `# unreferenced` line marks dead keeps nothing
+    /// alive in other modules: its symbol is in the marked set, an active entry's is not
+    /// (positive control: an unmarked root has none).
+    #[test]
+    fn marked_declarations_are_read_from_unreferenced_lines() {
+        use super::marked_symbols;
+        let root = std::env::temp_dir().join(format!("refscan-marked-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("crates/x")).unwrap();
+        std::fs::write(
+            root.join("crates/x/ports.txt"),
+            "Lean.A.f = a::f\n# unreferenced (oracle refscan abc: no reference): _private.Lean.M.0.Lean.g\n",
+        )
+        .unwrap();
+        let marked = marked_symbols(&root);
+        assert!(marked.contains("l___private_Lean_M_0__Lean_g"));
+        assert!(!marked.contains("l_Lean_A_f"));
+        std::fs::write(root.join("crates/x/ports.txt"), "Lean.A.f = a::f\n").unwrap();
+        assert!(marked_symbols(&root).is_empty());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

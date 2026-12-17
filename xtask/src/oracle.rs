@@ -309,22 +309,6 @@ pub fn lock_corpus(work: &std::path::Path, name: &str) -> Result<std::fs::File, 
     Ok(f)
 }
 
-/// A work directory of its own next to the shared one (`<shared>/../<name>`), its sources,
-/// toolchains, tools and result cache shared read-mostly through symlinks, its run trees its own:
-/// for a run beside others of the same corpus (spec 040 FR29: Lean's tests run in place).
-pub fn isolated_work(name: &str) -> Result<PathBuf, String> {
-    let shared = work_dir(None);
-    let work = shared.with_file_name(name);
-    std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
-    for d in ["src", "toolchains", "tools", "cache"] {
-        if !work.join(d).exists() && shared.join(d).exists() {
-            crate::util::symlink_any(&shared.join(d), &work.join(d))
-                .map_err(|e| format!("{}: {e}", work.join(d).display()))?;
-        }
-    }
-    Ok(work)
-}
-
 pub fn work_dir(explicit: Option<PathBuf>) -> PathBuf {
     explicit
         .or_else(|| std::env::var_os("SLEAN_ORACLE_DIR").map(PathBuf::from))
@@ -503,7 +487,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             &sizes,
             &entries,
             &starts,
-            &|m| crate::porting::owner(m).to_string(),
+            &|m| crate::owners::owner(m).to_string(),
             since,
             now,
         );

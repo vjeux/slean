@@ -3046,8 +3046,8 @@ fn task_map_list_maps_the_results_in_order() {
     );
 }
 
-/// spec 002 FR31: `Name`'s computed-field overrides (`Lean.Name.str._override`, `num._override`,
-/// `hash._override`, which a B0 needs at start-up) build the same names, with the same hash, as
+/// spec 002 FR29: `Name`'s computed-field overrides (`Lean.Name.str._override`, `num._override`,
+/// `hash._override`, which start-up needs) build the same names, with the same hash, as
 /// `Name.str`/`Name.num` and `Hashable Name`.
 #[test]
 fn name_overrides_build_names_with_their_hash() {

@@ -254,8 +254,7 @@ fn toolchain_key(toolchain: &Path) -> Result<String, String> {
 /// The environment of the library build's `lake`: `PATH` (the toolchain's `bin` first) and `HOME`,
 /// nothing else of the caller's, but `SLEAN_LOG` when it is set: a log changes no output, and
 /// `SLEAN_LOG=cold-tail-trace=<file>` must reach every `lean` the build runs for the bootstrap
-/// closure (`xtask slean --cold-tail --cold-tail-trace`, then `xtask link-check --hits`; spec 002
-/// FR30).
+/// closure (spec 002 FR30).
 fn build_env(
     path: std::ffi::OsString,
     home: Option<std::ffi::OsString>,
@@ -277,14 +276,13 @@ fn build_env(
 }
 
 /// Builds Lean's library from `src` (a release's `src` directory) with `toolchain`'s `lake` in
-/// `out` (`extra_env` added to its environment), then installs each module's `.slean` and `.ilean` in the toolchain's `lib/lean`, removing
+/// `out`, then installs each module's `.slean` and `.ilean` in the toolchain's `lib/lean`, removing
 /// the release's files of that module there (links into the mirrored release: removing one never
 /// touches the release itself; spec 035 FR10's mirror).
 pub(crate) fn build_and_install(
     toolchain: &Path,
     src: &Path,
     out: &Path,
-    extra_env: &[(&str, std::ffi::OsString)],
 ) -> Result<LibraryBuild, String> {
     let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
     let start = std::time::Instant::now();
@@ -332,10 +330,6 @@ pub(crate) fn build_and_install(
                     cmd.env(k, v);
                 }
             }
-        }
-        // The caller's own additions (`xtask bootstrap`'s measuring pass: `SLEAN_B0_IR`, its log).
-        for (k, v) in extra_env {
-            cmd.env(k, v);
         }
         let log = out.join(log);
         let status = run_logged(
