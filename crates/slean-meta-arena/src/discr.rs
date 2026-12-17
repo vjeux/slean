@@ -241,15 +241,29 @@ fn get_key<C: ArenaCtx>(
         ExprView::Str(s) => Key::Lit(LitKey::Str(s)),
         ExprView::Const(c, _) => {
             if chk.ctx.config().is_def_eq_stuck_ex && chk.st.expr(e).has_expr_mvar() {
-                // A reducible head, a matcher whose discriminants hold a metavariable, or a
-                // recursor throws `isDefEqStuck` (the Lean way answers; a matcher declines
-                // here without reading its discriminants).
-                let rec = matches!(
+                // A reducible head, a matcher a discriminant of which holds a metavariable, or a
+                // recursor: the resolution may succeed once they are assigned (`isDefEqStuck`).
+                if C::is_reducible(chk, c) {
+                    return crate::throw_stuck();
+                }
+                if C::is_matcher(chk, c) {
+                    let Some((first, n)) = C::matcher_discrs(chk, c) else {
+                        return decline("getUnify: a matcher's discriminants unknown");
+                    };
+                    let (first, n) = (first as usize, n as usize);
+                    let stuck = args
+                        .iter()
+                        .skip(first)
+                        .take(n)
+                        .any(|&a| chk.st.expr(a).has_expr_mvar());
+                    if stuck {
+                        return crate::throw_stuck();
+                    }
+                } else if matches!(
                     chk.find_or_load_const(c).as_deref(),
                     Some(slean_term::decl::ConstantInfo::Rec(_))
-                );
-                if C::is_reducible(chk, c) || C::is_matcher(chk, c) || rec {
-                    return decline("getUnify: a key stuck on a metavariable (isDefEqStuckEx)");
+                ) {
+                    return crate::throw_stuck();
                 }
             }
             Key::Const(c, nargs)

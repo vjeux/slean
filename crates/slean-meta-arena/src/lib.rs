@@ -653,6 +653,12 @@ pub trait ArenaCtx: ReduceCtx {
     /// `isMatcherCore env c`
     fn is_matcher(chk: &mut Checker<'_, Self>, c: NameId) -> bool;
 
+    /// A matcher's discriminants: `(getFirstDiscrPos, numDiscrs)` of its `MatcherInfo` (`None`
+    /// when unknown).
+    fn matcher_discrs(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<(u32, u32)> {
+        None
+    }
+
     /// `unfoldProjInstWhenInstances? e`
     fn unfold_proj_inst(chk: &mut Checker<'_, Self>, e: ExprId) -> R<Option<ExprId>>;
 

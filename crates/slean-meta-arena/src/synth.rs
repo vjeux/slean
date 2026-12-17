@@ -1619,7 +1619,12 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
         return Ok(false);
     }
     cfg.synth_pending_depth += 1;
-    let r = C::with_config(chk, cfg, |chk| synth_instance(chk, ty))?;
+    // `catchInternalId isDefEqStuckExceptionId (synthInstance? ..) (fun _ => pure none)`
+    let r = match C::with_config(chk, cfg, |chk| synth_instance(chk, ty)) {
+        Ok(r) => r,
+        Err(e) if crate::is_stuck(&e) => None,
+        Err(e) => return Err(e),
+    };
     let Some(v) = r else {
         return Ok(false);
     };

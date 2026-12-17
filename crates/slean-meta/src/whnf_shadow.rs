@@ -413,6 +413,15 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
             && crate::imports::get_matcher_info_q(&chk.ctx.env, &n).is_some()
     }
 
+    fn matcher_discrs(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> Option<(u32, u32)> {
+        use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
+        let n = chk.ctx.name_obj(&chk.st, c);
+        let i = crate::imports::get_matcher_info_q(&chk.ctx.env, &n)?;
+        let p = i.num_params().to_u64()? as u32;
+        let d = i.num_discrs().to_u64()? as u32;
+        Some((p + 1, d))
+    }
+
     fn unfold_proj_inst(
         chk: &mut slean_kernel::Checker<'_, Self>,
         e: ExprId,
