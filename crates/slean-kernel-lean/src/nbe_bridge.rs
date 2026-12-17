@@ -2335,6 +2335,9 @@ pub fn with_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
     })
 }
 
+/// The room an emptied arena keeps for the next store's terms ([`with_persistent_meta_checker`]).
+const ARENA_ROOM: usize = 1 << 16;
+
 /// The Meta engine's arena between [`with_persistent_meta_checker`] calls: the checker's overlay
 /// (the terms decoded or made in earlier calls) and the store it is on.
 #[derive(Default)]
@@ -2383,17 +2386,17 @@ pub fn with_persistent_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
         );
         loader.fallback = Some(fallback);
         let loading = slean_kernel::Loading::new(loader);
-        let parts = if arena.store == (known.id, known.thaws) {
-            arena.parts.take()
-        } else {
-            // Another store's overlay: its ids mean nothing here.
-            drop(arena.parts.take());
-            None
-        };
-        let kept = parts.is_some();
-        let (st, seed) = match parts {
-            Some((p, seed)) => (slean_term::Local::from_parts(frozen, p), Some(seed)),
-            None => (frozen.local(), None),
+        let same = arena.store == (known.id, known.thaws);
+        let (kept, st, seed) = match arena.parts.take() {
+            Some((p, seed)) if same => (true, slean_term::Local::from_parts(frozen, p), Some(seed)),
+            // Another store's overlay: its ids mean nothing here. It is emptied (its room kept, up
+            // to a bound) rather than dropped and made again.
+            Some((p, _)) => {
+                let mut st = slean_term::Local::from_parts(frozen, p);
+                st.clear_and_shrink(ARENA_ROOM);
+                (false, st, None)
+            }
+            None => (false, frozen.local(), None),
         };
         let mut chk = slean_kernel::Checker::with_ctx_on(st, &known.env, ctx, seed);
         chk.set_loader(&loading);
