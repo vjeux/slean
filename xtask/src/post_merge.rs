@@ -2128,8 +2128,8 @@ mod tests {
                 ("slean-x", c)
             ])),
             [
-                "module Init.Meta.Defs in slean-data and slean-init",
-                "symbol l_Array_getSepElems in slean-data and slean-init"
+                "module Init.Meta.Defs in slean-init and slean-lean",
+                "symbol l_Array_getSepElems in slean-init and slean-lean"
             ]
         );
         assert!(duplicate_exports(&files(&[("slean-init", a), ("slean-x", c)])).is_empty());

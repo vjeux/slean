@@ -647,7 +647,7 @@ mod tests {
         let root = repo_root();
         let all = generators(&root);
         let ours = ["crates/slean-lean/ports.txt"];
-        let theirs = ["xtask/src/abi_gen.rs", "crates/slean-lean/ports.txt"];
+        let theirs = ["xtask/src/abi_gen.rs", "crates/slean-lake/ports.txt"];
         let (run, touched) = retry_plan(&all, &ours, &theirs);
         let g = run
             .iter()
@@ -659,7 +659,7 @@ mod tests {
             args.windows(2)
                 .any(|w| w[0] == "--crate" && w[1] == "slean-lean")
         );
-        assert!(!args.iter().any(|a| a == "slean-lean"), "{args:?}");
+        assert!(!args.iter().any(|a| a == "slean-lake"), "{args:?}");
     }
 
     /// spec 016 FR28: gen-check reruns the port exports for the crates whose `ports.txt` or
@@ -676,9 +676,9 @@ mod tests {
             &root,
             g,
             &[
-                "crates/slean-lean/ports.txt",
-                "crates/slean-lean/src/meta/gen/exports.rs",
-                "crates/slean-lean/src/meta/lib.rs",
+                "crates/slean-lake/ports.txt",
+                "crates/slean-lean/src/gen/exports.rs",
+                "crates/slean-lean/src/meta/mod.rs",
             ],
             &[],
         );
@@ -688,7 +688,7 @@ mod tests {
             .filter(|w| w[0] == "--crate")
             .map(|w| w[1].as_str())
             .collect();
-        assert_eq!(named, ["slean-lean", "slean-lean"]);
+        assert_eq!(named, ["slean-lake", "slean-lean"]);
         let forced = run_args(
             &root,
             g,
@@ -755,16 +755,16 @@ mod tests {
             vec!["safe views and glue", "closed constants", "port exports"]
         );
         assert_eq!(
-            names(&["crates/slean-lean/src/elab/gen/constants.rs"]),
+            names(&["crates/slean-lean/src/gen/constants.rs"]),
             vec!["closed constants"]
         );
         // spec 016 FR59: the storage a crate's exports define decides its `lean_globals` readers.
         assert_eq!(
-            names(&["crates/slean-lean/src/elab/gen/exports.rs"]),
+            names(&["crates/slean-lean/src/gen/exports.rs"]),
             vec!["lean-calls", "safe views and glue", "port exports"]
         );
         assert!(
-            names(&["crates/slean-lean/src/parser/gen/lean_globals.rs"])
+            names(&["crates/slean-lean/src/gen/lean_globals.rs"])
                 .contains(&"lean-calls".to_string())
         );
         assert!(
@@ -795,8 +795,8 @@ mod tests {
             both(
                 &["crates/slean-lean/ports.txt"],
                 &[
-                    "crates/slean-lean/ports.txt",
-                    "crates/slean-lean/src/meta/gen/exports.rs"
+                    "crates/slean-lake/ports.txt",
+                    "crates/slean-lake/src/gen/exports.rs"
                 ]
             )
             .is_empty()
@@ -850,7 +850,7 @@ mod tests {
             pairs(&[
                 &[],
                 &["crates/slean-lean/ports.txt"],
-                &["crates/slean-lean/ports.txt"],
+                &["crates/slean-init/ports.txt"],
                 &["crates/slean-lake/ports.txt"]
             ])
             .is_empty()

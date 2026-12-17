@@ -8341,7 +8341,7 @@ mod tests {
         ] {
             assert_eq!(
                 super::fr17_violations(&[hand(d)], &derived),
-                vec![format!("slean-env: {d}")]
+                vec![format!("slean-lean: {d}")]
             );
         }
         // Hand-written code that is not a derived instance passes.

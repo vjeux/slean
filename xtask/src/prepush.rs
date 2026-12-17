@@ -855,7 +855,7 @@ mod tests {
             why(
                 &[
                     "crates/slean-lean/ports.txt",
-                    "crates/slean-lean/src/meta/gen/exports.rs"
+                    "crates/slean-lean/src/gen/exports.rs"
                 ],
                 &[
                     "crates/slean-lake/ports.txt",

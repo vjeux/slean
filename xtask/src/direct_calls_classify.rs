@@ -745,7 +745,7 @@ mod tests {
         let deps: BTreeSet<String> = ["slean-lean".to_string()].into();
         assert_eq!(
             with_deps(toml, &deps),
-            "[package]\nname = \"x\"\n\n[dependencies]\na = { path = \"../a\" }\nb = { path = \"../b\" }\nslean-pp = { path = \"../slean-pp\" }\n\n[dev-dependencies]\nc = { path = \"../c\" }\n"
+            "[package]\nname = \"x\"\n\n[dependencies]\na = { path = \"../a\" }\nb = { path = \"../b\" }\nslean-lean = { path = \"../slean-lean\" }\n\n[dev-dependencies]\nc = { path = \"../c\" }\n"
         );
     }
 

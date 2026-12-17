@@ -576,7 +576,7 @@ mod tests {
             Tier::Core { .. }
         ));
         assert!(matches!(
-            tier(&v(&["crates/slean-lean/src/grind/gen/exports.rs"])),
+            tier(&v(&["crates/slean-lean/src/gen/exports.rs"])),
             Tier::Core { .. }
         ));
         assert!(matches!(
@@ -598,7 +598,7 @@ mod tests {
         match tier(&v(&["crates/slean-sat/src/a.rs", "specs/x.md"])) {
             Tier::Local { crates, keywords } => {
                 assert_eq!(crates, v(&["slean-sat"]));
-                assert_eq!(keywords, v(&["bv_decide", "bv", "sat", "lrat"]));
+                assert_eq!(keywords, v(&["bv", "bv_decide", "lrat", "sat"]));
             }
             t => panic!("{t:?}"),
         }

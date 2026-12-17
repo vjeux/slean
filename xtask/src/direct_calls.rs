@@ -2909,12 +2909,12 @@ mod tests {
     fn absolute_port_paths_name_their_crate() {
         let root = std::env::temp_dir().join(format!("slean-dc-abs-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        for c in ["slean-lean", "slean-lean"] {
+        for c in ["slean-lake", "slean-lean"] {
             std::fs::create_dir_all(root.join("crates").join(c)).unwrap();
         }
         std::fs::write(
-            root.join("crates/slean-lean/ports.txt"),
-            "Lean.ppDedent.formatter = ::slean_lean::pp::formatter::pp_dedent_formatter\nLean.Parser.x = a::x\n",
+            root.join("crates/slean-lake/ports.txt"),
+            "Lean.ppDedent.formatter = ::slean_lean::pp::formatter::pp_dedent_formatter\nLake.x = a::x\n",
         )
         .unwrap();
         let all = all_port_paths(&root);
@@ -2922,12 +2922,12 @@ mod tests {
             all.get("Lean.ppDedent.formatter"),
             Some(&(
                 "slean-lean".to_string(),
-                "formatter::pp_dedent_formatter".to_string()
+                "pp::formatter::pp_dedent_formatter".to_string()
             ))
         );
         assert_eq!(
-            all.get("Lean.Parser.x"),
-            Some(&("slean-lean".to_string(), "a::x".to_string()))
+            all.get("Lake.x"),
+            Some(&("slean-lake".to_string(), "a::x".to_string()))
         );
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2947,7 +2947,7 @@ mod tests {
         let statics: BTreeMap<String, String> = [
             (
                 "lean::parser::types::MAX_PREC".to_string(),
-                "slean_parser".to_string(),
+                "slean_lean".to_string(),
             ),
             ("lean::meta::match::EXT".to_string(), "crate".to_string()),
         ]
@@ -3364,7 +3364,7 @@ mod tests {
             counted("crates/slean-lean/src/elab/a/b.rs").as_deref(),
             Some("slean-lean")
         );
-        assert_eq!(counted("crates/slean-lean/src/elab/gen/constants.rs"), None);
+        assert_eq!(counted("crates/slean-lean/src/gen/constants.rs"), None);
         assert_eq!(counted("crates/lean-calls/src/lean/expr.rs"), None);
         assert_eq!(counted("crates/slean-lean/tests/elab/t.rs"), None);
         let base: BTreeMap<String, usize> = [("a".to_string(), 3), ("b".to_string(), 4)]

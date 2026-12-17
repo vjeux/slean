@@ -1141,18 +1141,18 @@ fn str_literal_len(s: &str) -> Option<usize> {
 mod tests {
     use super::*;
 
-    /// spec 004 FR1: a pretty-printer module reaches slean-pp's direct formatters as its crate can:
-    /// `crate::direct` in slean-pp, `slean_lean::pp::direct` in a crate depending on it, else a local
+    /// spec 004 FR1: a pretty-printer module reaches slean-lean's direct formatters as its crate can:
+    /// `crate::pp::direct` in slean-lean, `slean_lean::pp::direct` in a crate depending on it, else a local
     /// module registering nothing.
     #[test]
     fn direct_formatters_follow_the_output_crate() {
         let text = "fn f(x: slean_lean::pp::direct::DirectFormatter) {}\n".to_string();
         assert_eq!(
             direct_module_in(text.clone(), "slean-lean", false),
-            "fn f(x: crate::direct::DirectFormatter) {}\n"
+            "fn f(x: crate::pp::direct::DirectFormatter) {}\n"
         );
-        assert_eq!(direct_module_in(text.clone(), "slean-lean", true), text);
-        let shimmed = direct_module_in(text, "slean-lean", false);
+        assert_eq!(direct_module_in(text.clone(), "slean-lake", true), text);
+        let shimmed = direct_module_in(text, "slean-init", false);
         assert!(
             shimmed.starts_with("fn f(x: direct::DirectFormatter) {}\n"),
             "{shimmed}"

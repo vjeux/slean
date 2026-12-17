@@ -391,9 +391,7 @@ mod tests {
     /// path through a crate's other modules is none.
     #[test]
     fn globals_readers_are_found() {
-        let roots: Vec<String> = ["slean_parser", "slean_meta", "crate"]
-            .map(String::from)
-            .into();
+        let roots: Vec<String> = ["slean_lean", "crate"].map(String::from).into();
         let text = "use slean_lean::lean_globals::lean::parser as gp;\nfn f() {\n    let a = slean_lean::lean_globals::lean::parser::types::MAX_PREC.get();\n    let b = gp::basic::SKIP.get();\n    let c = crate::lean_globals::lean::x::Y.get();\n    let d = slean_lean::meta::other::Z.get();\n}\n";
         let mut u = Usage::default();
         crate_usage(&[text.to_string()], &mut u, &roots);
