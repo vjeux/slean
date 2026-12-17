@@ -1669,8 +1669,7 @@ fn write_globals(
     // The globals each crate's glue defines storage for, and the readers the workspace reaches
     // through the crates' own `lean_globals` modules (`--prune` rescans them).
     let abi_dir = (!is_default).then(|| abi_out_dir(minor));
-    let storage =
-        crate::globals_gen::version_storage(std::path::Path::new("."), abi_dir.as_deref());
+    let storage = crate::globals_gen::storage(std::path::Path::new("."));
     let globals_used_file = std::path::Path::new("crates/lean-abi-gen/globals-used.txt");
     let globals_used: BTreeSet<String> = if prune {
         crate::globals_usage::globals_workspace(std::path::Path::new("."))
@@ -2911,7 +2910,7 @@ struct InitChains {
     module_of_stem: std::collections::HashMap<String, String>,
     /// module name -> its imports' stems, with their `meta` flag, in header order
     imports: std::collections::HashMap<String, Vec<(String, bool)>>,
-    /// modules a crate's export glue initializes in Rust (its previous generation's blocks)
+    /// the modules the crates' module-initializer tables swap (initialized in Rust)
     rust: std::collections::BTreeSet<String>,
     search: Vec<PathBuf>,
     /// the C symbols of Lean globals Rust code reads (`static X: T = "l_x";`, in every crate)
@@ -2936,16 +2935,7 @@ impl InitChains {
         let mut rust = std::collections::BTreeSet::new();
         if let Ok(dirs) = std::fs::read_dir("crates") {
             for d in dirs.flatten() {
-                let text = std::fs::read_to_string(d.path().join("src/gen/exports.rs"))
-                    .unwrap_or_default();
-                for line in text.lines() {
-                    if let Some(rest) = line.trim().strip_prefix("module ")
-                        && let Some((_, m)) = rest.split_once(" = \"")
-                    {
-                        rust.insert(m.trim_end_matches(';').trim_end_matches('"').to_string());
-                    }
-                }
-                // spec 016 FR67: a crate's module-initializer table.
+                // spec 016 FR67: the modules a crate's module-initializer table swaps.
                 rust.extend(
                     crate::module_init::tables_of(&d.path())
                         .into_iter()

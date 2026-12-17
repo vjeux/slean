@@ -3,54 +3,18 @@
 //!
 //! A Lean global (a constant's value, an initializer's result) is a `lean_object*` the crate
 //! porting its module defines: a constant's `#[lean_export]` (spec 016 FR22), else its module
-//! table's `globals [..]` list (`pub static mut <sym>` in `crate::exports::<module>`). Its reader (a
-//! `lean_obj::global!` item bound to the C symbol) is the defining crate's own Rust item, under its
-//! Lean module's path (`slean_lean::lean_globals::lean::parser::types::MAX_PREC`). A crate's readers
-//! are the ones the workspace reads (crates/lean-abi-gen/globals-used.txt).
+//! table's `globals [..]` list (a `pub static mut <sym>` its `lean_module_init!` entry expands
+//! to). Its reader (a `lean_obj::global!` item bound to the C symbol) is the defining crate's own
+//! Rust item, under its Lean module's path (`slean_lean::lean_globals::lean::parser::types::MAX_PREC`).
+//! A crate's readers are the ones the workspace reads (crates/lean-abi-gen/globals-used.txt).
 
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The global symbols one glue file defines `lean_object*` storage for, each with the
-/// identifier of its `export!` module (`module <ident> = "<Module>";`): its `global <sym> = ..;`
-/// ports and its `globals [..]` lists.
-pub fn storage_of(text: &str) -> Vec<(String, String)> {
-    let ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
-    let mut out = vec![];
-    let mut module = String::new();
-    for line in text.lines() {
-        let t = line.trim_start();
-        // A pending block (`pending <ident>;`, glue type-checked only) defines no storage: its
-        // `global` lines are not the module above it (slean-init's Init.Data.Rat.Basic constants were
-        // read from Init.Data.UInt.Basic's block, which has no such symbol).
-        if t.starts_with("pending ") {
-            module.clear();
-            continue;
-        }
-        if let Some(rest) = t.strip_prefix("module ") {
-            module = rest.chars().take_while(|&c| ident(c)).collect();
-        } else if let Some(rest) = t.strip_prefix("global ") {
-            let sym: String = rest.chars().take_while(|&c| ident(c)).collect();
-            if !sym.is_empty() && !module.is_empty() {
-                out.push((sym, module.clone()));
-            }
-        } else if let Some(rest) = t.strip_prefix("globals [") {
-            for tok in rest.split(|c: char| !ident(c)) {
-                if !tok.is_empty() && !module.is_empty() {
-                    out.push((tok.to_string(), module.clone()));
-                }
-            }
-        }
-    }
-    out
-}
-
-/// Every crate's glue storage for one Lean version: symbol → (crate directory, `export!` module
-/// identifier). The default version's glue is `crates/<crate>/src/gen/exports.rs`; another's,
-/// `<abi dir>/exports/<crate>.rs`.
-pub fn storage(
-    root: &std::path::Path,
-    abi_dir: Option<&std::path::Path>,
-) -> BTreeMap<String, (String, String)> {
+/// Every crate's glue storage: symbol → (crate directory, `export!` module identifier). The
+/// globals and scalar globals of each crate's module-initializer table (spec 016 FR67), under
+/// their module's identifier, and the constants whose #[lean_export] defines their global
+/// (spec 016 FR22), under none.
+pub fn storage(root: &std::path::Path) -> BTreeMap<String, (String, String)> {
     let mut out = BTreeMap::new();
     let mut dirs: Vec<String> = std::fs::read_dir(root.join("crates"))
         .into_iter()
@@ -60,29 +24,15 @@ pub fn storage(
         .collect();
     dirs.sort();
     for krate in dirs {
-        let file = match abi_dir {
-            None => root.join("crates").join(&krate).join("src/gen/exports.rs"),
-            Some(d) => d.join("exports").join(format!("{krate}.rs")),
-        };
-        let text = std::fs::read_to_string(&file).unwrap_or_default();
-        for (sym, module) in storage_of(&text) {
-            out.entry(sym).or_insert_with(|| (krate.clone(), module));
-        }
-        // spec 016 FR67: the globals a crate's module-initializer table defines.
-        if abi_dir.is_none() {
-            for e in crate::module_init::tables_of(&root.join("crates").join(&krate)) {
-                let ident = e.module.replace('.', "_").to_lowercase();
-                for g in e.globals.iter().chain(&e.scalar_globals) {
-                    let sym = g.split(':').next().unwrap_or(g).trim().to_string();
-                    out.entry(sym)
-                        .or_insert_with(|| (krate.clone(), ident.clone()));
-                }
+        for e in crate::module_init::tables_of(&root.join("crates").join(&krate)) {
+            let ident = e.module.replace('.', "_").to_lowercase();
+            for g in e.globals.iter().chain(&e.scalar_globals) {
+                let sym = g.split(':').next().unwrap_or(g).trim().to_string();
+                out.entry(sym)
+                    .or_insert_with(|| (krate.clone(), ident.clone()));
             }
         }
-        // spec 016 FR22: a constant whose #[lean_export] defines its global (no module table line).
-        if abi_dir.is_none()
-            && let Ok(src) = crate::lean_export::scan(&root.join("crates").join(&krate))
-        {
+        if let Ok(src) = crate::lean_export::scan(&root.join("crates").join(&krate)) {
             for f in src.exports() {
                 let a = f.args();
                 if a.module.is_some() {
@@ -203,42 +153,17 @@ pub fn render_file_with(
     s
 }
 
-/// The lines declaring a crate's `lean_globals` module (the default version's file under `src/gen/`,
-/// another's under the ABI directory, as its `exports`), inserted after its `exports` lines;
-/// `None` when they are there or the crate has no `exports` module.
+/// The lines declaring a crate's `lean_globals` module (`src/gen/lean_globals.rs`), inserted after
+/// its `module_init` line (spec 016 FR67); `None` when they are there or the crate has no
+/// module-initializer table.
 pub fn wire_lib(lib_rs: &str, _krate: &str) -> Option<String> {
     if lib_rs.contains("pub mod lean_globals;") {
         return None;
     }
-    let anchor = "pub mod exports;\n";
+    let anchor = "pub mod module_init;\n";
     let at = lib_rs.find(anchor)? + anchor.len();
     let lines = "#[path = \"gen/lean_globals.rs\"]\npub mod lean_globals;\n";
     Some(format!("{}{lines}{}", &lib_rs[..at], &lib_rs[at..]))
-}
-
-/// [`storage`] for one Lean version, keeping the default version's crate ownership first:
-/// callers across all versions name `<default-crate>::lean_globals::...` (e.g.
-/// `slean_init::lean_globals::init::meta::defs::GITHASH`), and non-default `lean_globals` files
-/// bind by C symbol (`lean_obj::global!`), so a symbol that also appears in an alphabetically
-/// earlier crate's exports on another version must stay in the default version's crate. Version-
-/// specific globals absent from the default version are filled in from `abi_dir`. spec 016 FR59.
-pub fn version_storage(
-    root: &std::path::Path,
-    abi_dir: Option<&std::path::Path>,
-) -> BTreeMap<String, (String, String)> {
-    let mut out = storage(root, None);
-    if abi_dir.is_some() {
-        for (sym, (krate, module)) in storage(root, abi_dir) {
-            match out.get_mut(&sym) {
-                Some((def_krate, def_mod)) if *def_krate == krate => *def_mod = module,
-                Some(_) => {}
-                None => {
-                    out.insert(sym, (krate, module));
-                }
-            }
-        }
-    }
-    out
 }
 
 /// The readers of one crate's `lean_globals` file: (module path, `r#` kept; name; the declaration its
@@ -301,74 +226,27 @@ mod tests {
     /// spec 016 FR59: the storage a glue file defines, by module; the skeleton's items parsed and
     /// rendered back by symbol and as the crate's own readers; the crate's file nests them under their module
     /// paths; lib.rs gets the module once.
-    /// spec 016 FR59: another Lean version's storage is its own glue's, completed from the default
-    /// version's while its own is not generated yet.
-    #[test]
-    fn another_versions_storage_falls_back_to_the_default_glue() {
-        let root = std::env::temp_dir().join(format!("slean-globals-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(root.join("crates/slean-lean/src/gen")).unwrap();
-        std::fs::write(
-            root.join("crates/slean-lean/src/gen/exports.rs"),
-            "    module lean_util_pp_ext {\n        global l_Lean_ppExt = |m| m;\n        globals [l_Lean_instInhabitedPPFns];\n",
-        )
-        .unwrap();
-        let abi = root.join("abi");
-        std::fs::create_dir_all(abi.join("exports")).unwrap();
-        let st = version_storage(&root, Some(&abi));
-        assert_eq!(
-            st.get("l_Lean_instInhabitedPPFns"),
-            Some(&("slean-lean".to_string(), "lean_util_pp_ext".to_string()))
-        );
-        std::fs::write(
-            abi.join("exports/slean-lean.rs"),
-            "    module lean_util_pp_ext_v {\n        global l_Lean_ppExt = |m| m;\n",
-        )
-        .unwrap();
-        let st = version_storage(&root, Some(&abi));
-        assert_eq!(st["l_Lean_ppExt"].1, "lean_util_pp_ext_v");
-        assert_eq!(st["l_Lean_instInhabitedPPFns"].1, "lean_util_pp_ext");
-        // An alphabetically earlier crate listing the same symbol in another version's glue must
-        // not steal ownership from the default version's crate (`slean-lean`).
-        std::fs::create_dir_all(root.join("crates/slean-init/src/gen")).unwrap();
-        std::fs::write(
-            abi.join("exports/slean-init.rs"),
-            "    module other_mod {\n        globals [l_Lean_ppExt];\n",
-        )
-        .unwrap();
-        let st = version_storage(&root, Some(&abi));
-        assert_eq!(st["l_Lean_ppExt"].0, "slean-lean");
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    /// spec 016 FR59: the globals of a pending block (type-checked glue) have no storage, not the
-    /// storage of the module block before it.
-    #[test]
-    fn a_pending_blocks_globals_have_no_storage() {
-        let glue = "lean_obj::export! {\n    module init_data_uint_basic = \"Init.Data.UInt.Basic\";\n    globals [l_instLEUInt16];\n}\n\nlean_obj::export! {\n    pending init_data_rat_basic_pending;\n    global l_Rat_instNatCast = crate::gen_constants::c_l_rat_instnatcast;\n}\n";
-        assert_eq!(
-            storage_of(glue),
-            [(
-                "l_instLEUInt16".to_string(),
-                "init_data_uint_basic".to_string()
-            )]
-        );
-    }
-
     #[test]
     fn readers_are_generated_into_the_defining_crate() {
-        let glue = "lean_obj::export! {\n    module lean_parser_types = \"Lean.Parser.Types\";\n    aliases [l_A];\n    globals [l_Lean_Parser_g, l_Lean_Parser_h];\n    scalar_globals [l_S: u8];\n    global l_Lean_Parser_maxPrec = crate::safe::constants::max_prec;\n}\nlean_obj::export! {\n    module lean_parser_basic = \"Lean.Parser.Basic\";\n    globals [];\n    global l_Lean_Parser_skip = crate::basic::skip;\n}\n";
-        let st = storage_of(glue);
+        let root = std::env::temp_dir().join(format!("slean-globals-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        crate::lean_export::attributed_crate_for_test(&root.join("crates/slean-lean"), "");
+        std::fs::write(
+            root.join("crates/slean-lean").join(crate::module_init::FILE),
+            "lean_obj::lean_module_init! {\n    \"Lean.Parser.Types\" {\n        globals [l_Lean_Parser_g, l_Lean_Parser_h];\n        scalar_globals [l_S: u8];\n    }\n    \"Lean.Parser.Basic\" {\n        imports [\"Lean.Parser.Types\"];\n    }\n}\n",
+        )
+        .unwrap();
+        let st: Vec<(String, (String, String))> = storage(&root).into_iter().collect();
         assert_eq!(
             st,
             [
                 ("l_Lean_Parser_g", "lean_parser_types"),
                 ("l_Lean_Parser_h", "lean_parser_types"),
-                ("l_Lean_Parser_maxPrec", "lean_parser_types"),
-                ("l_Lean_Parser_skip", "lean_parser_basic"),
+                ("l_S", "lean_parser_types"),
             ]
-            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .map(|(a, b)| (a.to_string(), ("slean-lean".to_string(), b.to_string())))
         );
+        let _ = std::fs::remove_dir_all(&root);
         let body = "    /// `Lean.Parser.maxPrec`\n    pub static MAX_PREC: lean_obj::Nat = \"l_Lean_Parser_maxPrec\";\n";
         let items = parse_items(body);
         assert_eq!(items.len(), 1);
@@ -389,10 +267,10 @@ mod tests {
                 "pub mod lean {\npub mod parser {\npub mod types {\nlean_obj::global! {\n"
             )
         );
-        let lib = "pub mod a;\n#[path = \"gen/exports.rs\"]\npub mod exports;\npub mod b;\n";
+        let lib = "pub mod a;\npub mod module_init;\npub mod b;\n";
         let wired = wire_lib(lib, "slean-lean").expect("wired");
         assert!(wired.contains(
-            "pub mod exports;\n#[path = \"gen/lean_globals.rs\"]\npub mod lean_globals;\n"
+            "pub mod module_init;\n#[path = \"gen/lean_globals.rs\"]\npub mod lean_globals;\n"
         ));
         assert!(wire_lib(&wired, "slean-lean").is_none());
         let formatted = "pub mod lean {\n    pub mod meta {\n        pub mod r#match {\n            lean_obj::global! {\n                /// `Lean.Meta.Match.ext`\n                pub static EXT: lean_obj::Obj = \"l_X\";\n            }\n        }\n        lean_obj::global! {\n            /// `Lean.Meta.y`\n            pub static Y: lean_obj::Obj = \"l_Y\";\n        }\n    }\n}\n";

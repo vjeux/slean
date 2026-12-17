@@ -73,9 +73,13 @@ fn crate_of(p: &str) -> Option<&str> {
     None
 }
 
-/// Whether `path` is generated glue (`<crate>/src/gen/…`) or one of its generators.
+/// Whether `path` is glue every crate calling through it reaches: generated (`<crate>/src/gen/…`),
+/// a crate's module-initializer table (`<crate>/src/module_init.rs`, spec 016 FR67, which replaced
+/// the generated exports), or one of the generators.
 pub fn is_generated_glue(path: &str) -> bool {
-    path.contains("/src/gen/") || GLUE_GENERATORS.contains(&path)
+    path.contains("/src/gen/")
+        || path.ends_with("/src/module_init.rs")
+        || GLUE_GENERATORS.contains(&path)
 }
 
 /// The xtask sources that write the crates' generated glue.
@@ -605,7 +609,11 @@ mod tests {
             Tier::Core { .. }
         ));
         assert!(matches!(
-            tier(&v(&["crates/slean-lean/src/gen/exports.rs"])),
+            tier(&v(&["crates/slean-lean/src/gen/lean_globals.rs"])),
+            Tier::Core { .. }
+        ));
+        assert!(matches!(
+            tier(&v(&["crates/slean-lean/src/module_init.rs"])),
             Tier::Core { .. }
         ));
         assert!(matches!(
