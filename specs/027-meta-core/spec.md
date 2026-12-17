@@ -52,7 +52,7 @@ slean runs Lean's Meta core in Rust (crates/slean-meta): type inference (`Lean.M
 | FR14 | `oracle slean-tests` (tests/lean/meta/aux_def_memo.lean: imported auxiliary recursors (Nat.casesOn, Nat.recOn, Eq.ndrec), one of the current module (T.casesOn), and imported definitions that are not (id, Nat.add), each reduced by whnfCore three times; output equal to reference Lean's) | integration |
 | FR15 | `oracle slean-tests` (tests/lean/meta/whnf_shadow.lean: a file reducing matchers, auxiliary recursors, structural recursion, its own constants, projections under isDefEq, let variables and instance projections elaborates in a child process to the same output with both shadows on as with them off) | integration |
 | FR16 | `oracle slean-tests` (tests/lean/meta/proj_index_big.lean: inferType and printing of a projection of a two-field structure at indices 1, 2, 2^63-1, 2^63, 2^64-1, 2^64 and 2^128, and whnf and whnfCore of Prod.mk's projections at 0, 1, 2 and around 2^64; output equal to reference Lean's) | integration |
-| FR17 | `oracle slean-tests` (tests/lean/meta/defeq_shadow_agree.lean: a file with a `have` under `cbv`, a pair's match under `simp` with binder name hints and a `Fin (1 + 1)` literal under `grind` elaborates in a child process under `SLEAN_DEBUG=defeq-shadow` with no differing `isDefEq` on standard error) | integration |
+| FR17 | `oracle slean-tests` (tests/lean/meta/defeq_shadow_agree.lean: a file with a have under cbv, a pair's match under simp with binder name hints and a Fin 2 literal written 1 + 1 under grind elaborates in a child process under the defeq shadow with no differing isDefEq on standard error) | integration |
 
 ## Decision log
 
