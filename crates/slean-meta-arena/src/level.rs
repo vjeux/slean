@@ -199,28 +199,21 @@ pub(crate) fn instantiate_params<C: ArenaCtx>(
             let v2 = instantiate_params(chk, v, ps, ls);
             if v2 == v { u } else { chk.st.mk_succ(v2) }
         }
-        // `updateMax!`/`updateIMax!`: the level itself when neither side changed.
+        // `updateMax!`/`updateIMax!`: `mkLevelMax'`, or `simpLevelMax'` keeping the level when
+        // neither side changed (the same level).
         LevelView::Max(a, b) => {
-            let (a2, b2) = (
+            let (a, b) = (
                 instantiate_params(chk, a, ps, ls),
                 instantiate_params(chk, b, ps, ls),
             );
-            if a2 == a && b2 == b {
-                u
-            } else {
-                mk_level_max_prime(chk, a2, b2)
-            }
+            mk_level_max_prime(chk, a, b)
         }
         LevelView::IMax(a, b) => {
-            let (a2, b2) = (
+            let (a, b) = (
                 instantiate_params(chk, a, ps, ls),
                 instantiate_params(chk, b, ps, ls),
             );
-            if a2 == a && b2 == b {
-                u
-            } else {
-                mk_level_imax_prime(chk, a2, b2)
-            }
+            mk_level_imax_prime(chk, a, b)
         }
         // `getParamSubst ps ls n`: the first `ps[i] == n` with an `ls[i]`.
         LevelView::Param(n) => match ps.iter().position(|&p| p == n) {

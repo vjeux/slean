@@ -354,8 +354,10 @@ pub(crate) trait LevelOps: TermsMut {
     }
 
     /// Replaces universe parameters `ps[i]` by `ls[i]`: the kernel's `instantiate` on levels,
-    /// which rebuilds with the simplifying `mk_max`/`mk_imax`, or with `meta` Meta's
-    /// `Level.substParams` (Lean/Level.lean), which rebuilds with `mkLevelMax'`/`mkLevelIMax'`.
+    /// which rebuilds a changed `max`/`imax` with the simplifying `mk_max`/`mk_imax`, or with
+    /// `meta` Meta's `Level.substParams` (Lean/Level.lean), whose `updateMax!`/`updateIMax!`
+    /// simplify every `max`/`imax` with a parameter (`mkLevelMax'`, or `simpLevelMax'` keeping
+    /// the level when neither side changed: the same level).
     fn instantiate_level(
         &mut self,
         l: LevelId,
@@ -381,10 +383,10 @@ pub(crate) trait LevelOps: TermsMut {
                     self.instantiate_level(a, ps, ls, meta),
                     self.instantiate_level(b, ps, ls, meta),
                 );
-                if a2 == a && b2 == b {
-                    l
-                } else if meta {
+                if meta {
                     self.mk_level_max_prime(a2, b2)
+                } else if a2 == a && b2 == b {
+                    l
                 } else {
                     self.mk_max_simp(a2, b2)
                 }
@@ -394,10 +396,10 @@ pub(crate) trait LevelOps: TermsMut {
                     self.instantiate_level(a, ps, ls, meta),
                     self.instantiate_level(b, ps, ls, meta),
                 );
-                if a2 == a && b2 == b {
-                    l
-                } else if meta {
+                if meta {
                     self.mk_level_imax_prime(a2, b2)
+                } else if a2 == a && b2 == b {
+                    l
                 } else {
                     self.mk_imax_simp(a2, b2)
                 }
@@ -448,7 +450,8 @@ mod tests {
 
     /// spec 027 FR17: Meta instantiates universe parameters with `mkLevelMax'`, the kernel with
     /// C++'s `mk_max`: `max 1 v` at `v := u+1` is `u+1` for Meta and stays `max 1 (u+1)` for the
-    /// kernel; `max v w` with neither instantiated stays as it was for both.
+    /// kernel; `max v w` with neither instantiated stays as it was for both, and `max v v` with
+    /// neither instantiated is `v` for Meta (`simpLevelMax'`).
     #[test]
     fn meta_level_instantiation() {
         let store = Store::new();
@@ -468,6 +471,9 @@ mod tests {
         assert_eq!(s.instantiate_level(m, &[v], &[su], false), raw);
         let kept = s.mk_max(pv, pw);
         assert_eq!(s.instantiate_level(kept, &[u], &[one], true), kept);
+        let twice = s.mk_max(pv, pv);
+        assert_eq!(s.instantiate_level(twice, &[u], &[one], true), pv);
+        assert_eq!(s.instantiate_level(twice, &[u], &[one], false), twice);
         // `mkLevelIMax'`: a never-zero right side makes it a `max`.
         let im = s.mk_imax(pw, pv);
         let im2 = s.instantiate_level(im, &[v], &[su], true);
