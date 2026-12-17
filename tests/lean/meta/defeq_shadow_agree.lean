@@ -4,7 +4,9 @@ process with `SLEAN_DEBUG=defeq-shadow` reports no differing `isDefEq`: `have` v
 alone by the pattern assignment (`simpAssignmentArg`'s `getValue?`), a pair's `casesOn` reduced
 with its fields in declaration order (`toCtorWhenStructure`'s `mkProjFn`), and a smart-unfolded
 `Nat.add` whose match is stuck on a pending instance (`smartUnfoldingReduce?`'s `goMatch`:
-`synthPending`, then the match again). (The reference prints no shadow counts.)
+`synthPending`, then the match again), and two matchers with the same value compared
+(`unfoldDefinition?`'s `.const` case unfolds a matcher alone). (The reference prints no shadow
+counts.)
 -/
 
 def dir : System.FilePath := "defeq_shadow_agree_dir"
@@ -29,6 +31,10 @@ theorem zip_hint (l1 : List α) (l2 : List β) (f : α → β → γ) :
 set_option backward.grind.normalizer false in
 example {C : Type} (h : Fin 2 → C) : h (@OfNat.ofNat (Fin (1 + 1)) 0 Fin.instOfNat) = h 0 := by
   grind
+
+theorem filter_singleton' {α : Type} {p : α → Bool} {a : α} :
+    [a].filter p = bif p a then [a] else [] :=
+  rfl
 
 #check @zip_hint
 "

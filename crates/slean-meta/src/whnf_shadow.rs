@@ -1167,7 +1167,10 @@ impl ReduceCtx for MetaCtx {
             return unfold_default(chk, e, &facts, has_args);
         }
         let Some((params, value)) = &facts.sunfold else {
-            if facts.matcher.is_some() {
+            // `unfoldDefinition?`: an application of a matcher is left to `whnfCore`; the
+            // matcher alone (its `.const` case) unfolds like any definition (`cond.match_1 =?=
+            // List.filter.match_1`, two matchers with the same value).
+            if has_args && facts.matcher.is_some() {
                 return Ok(Delta::Stop);
             }
             return unfold_default(chk, e, &facts, has_args);
