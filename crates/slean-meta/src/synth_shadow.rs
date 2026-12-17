@@ -49,12 +49,18 @@ pub(crate) struct SynthState {
     infer_key: u64,
     /// Nanoseconds spent in `getUnify` (decoding the instance tree's nodes and walking them).
     getunify_ns: u64,
+    /// The cache entries Lean would add that the question computed (funInfo, inferType): what a
+    /// flip replays.
+    fresh_fun_info: u64,
+    fresh_infer: u64,
 }
 
 /// The instance index's tree, its root decoded once per question, its nodes on request.
 pub(crate) struct InstTree {
-    root: Vec<(Key, Obj)>,
-    root_by_key: FxHashMap<Key, usize>,
+    /// Lean's tree: the root map is searched with the key encoded (Lean's hash map), decoded
+    /// whole only for a star query.
+    d: DiscrTree<lean_types::lean::meta::instances::InstanceEntry>,
+    root_all: Option<Vec<(Key, Obj)>>,
     unknown_fvars: u32,
 }
 
@@ -137,61 +143,73 @@ fn decode_entry(
 }
 
 impl InstTree {
-    fn new(
-        chk: &mut slean_kernel::Checker<'_, MetaCtx>,
-        d: &DiscrTree<lean_types::lean::meta::instances::InstanceEntry>,
-    ) -> InstTree {
-        let mut entries: Vec<(ObjKey, Obj)> = Vec::new();
-        d.root()
-            .foldl((), |(), k, c| entries.push((k.clone(), c.as_obj().clone())));
-        if std::env::var_os("PELAB_SYNTH_DEBUG_ROOT").is_some() {
-            use lean_types::lean::meta::discr_tree::types::KeyApi as _;
-            let n = Name::str(
-                Name::str(Name::anonymous(), lean_obj::LString::new("Std")),
-                lean_obj::LString::new("LawfulBEqOrd"),
-            );
-            let k = ObjKey::r#const(n, lean_obj::Nat::small(3));
-            eprintln!(
-                "synth-debug root: {} entries, find LawfulBEqOrd/3: {}",
-                entries.len(),
-                d.root().find(&k).is_some()
-            );
-        }
-        let mut unknown_fvars = 0;
-        let mut root = Vec::with_capacity(entries.len());
-        let mut root_by_key = FxHashMap::default();
-        for (k, c) in entries {
-            let k = decode_key(chk, &k, &mut unknown_fvars);
-            if std::env::var_os("PELAB_SYNTH_DEBUG_ROOT").is_some()
-                && let Key::Const(n, a) = &k
-            {
-                eprintln!(
-                    "synth-debug root {} {a} id {}",
-                    chk.st.name_to_string(*n),
-                    n.0
-                );
-            }
-            root_by_key.entry(k.clone()).or_insert(root.len());
-            root.push((k, c));
-        }
+    fn new(d: &DiscrTree<lean_types::lean::meta::instances::InstanceEntry>) -> InstTree {
         InstTree {
-            root,
-            root_by_key,
-            unknown_fvars,
+            d: d.clone(),
+            root_all: None,
+            unknown_fvars: 0,
         }
     }
+}
+
+/// Lean's key for `k` (`None` for a free variable the question did not decode: no root key
+/// of Lean's tree is it).
+fn encode_key(chk: &slean_kernel::Checker<'_, MetaCtx>, k: &Key) -> Option<ObjKey> {
+    use lean_types::lean::expr::{Literal, LiteralApi as _};
+    use lean_types::lean::meta::discr_tree::types::KeyApi as _;
+    let nat = |n: u32| lean_obj::Nat::small(n as usize);
+    Some(match k {
+        Key::Const(n, a) => ObjKey::r#const(chk.ctx.name_obj(&chk.st, *n), nat(*a)),
+        Key::FVar(x, a) => {
+            let TExprView::FVar(FVarId(i)) = chk.st.expr_view(*x) else {
+                return None;
+            };
+            if i & FOREIGN_FVAR == 0 {
+                return None;
+            }
+            let o = chk.ctx.fvar_objs.get((i & !FOREIGN_FVAR) as usize)?;
+            ObjKey::fvar(
+                <lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone(),
+                nat(*a),
+            )
+        }
+        Key::Lit(LitKey::Nat(v)) => {
+            ObjKey::lit(Literal::nat_val(lean_obj::Nat::from_limbs(&v.to_u64_digits())))
+        }
+        Key::Lit(LitKey::Str(s)) => {
+            ObjKey::lit(Literal::str_val(lean_obj::LString::new(chk.st.str(*s))))
+        }
+        Key::Star => ObjKey::star(),
+        Key::Other => ObjKey::other(),
+        Key::Arrow => ObjKey::arrow(),
+        Key::Proj(n, i, a) => ObjKey::proj(chk.ctx.name_obj(&chk.st, *n), nat(*i), nat(*a)),
+    })
 }
 
 impl TrieSource<MetaCtx> for InstTree {
     type Node = Obj;
     type Value = InstanceEntry;
 
-    fn root_find(&mut self, _chk: &mut slean_kernel::Checker<'_, MetaCtx>, k: &Key) -> Option<Obj> {
-        self.root_by_key.get(k).map(|&i| self.root[i].1.clone())
+    fn root_find(&mut self, chk: &mut slean_kernel::Checker<'_, MetaCtx>, k: &Key) -> Option<Obj> {
+        let ok = encode_key(chk, k)?;
+        self.d.root().find(&ok).map(|c| c.as_obj().clone())
     }
 
-    fn root_all(&mut self, _chk: &mut slean_kernel::Checker<'_, MetaCtx>) -> Vec<(Key, Obj)> {
-        self.root.clone()
+    fn root_all(&mut self, chk: &mut slean_kernel::Checker<'_, MetaCtx>) -> Vec<(Key, Obj)> {
+        if self.root_all.is_none() {
+            let mut entries: Vec<(ObjKey, Obj)> = Vec::new();
+            self.d
+                .root()
+                .foldl((), |(), k, c| entries.push((k.clone(), c.as_obj().clone())));
+            let mut unknown = self.unknown_fvars;
+            let all = entries
+                .into_iter()
+                .map(|(k, c)| (decode_key(chk, &k, &mut unknown), c))
+                .collect();
+            self.unknown_fvars = unknown;
+            self.root_all = Some(all);
+        }
+        self.root_all.clone().expect("decoded above")
     }
 
     fn view(
@@ -321,6 +339,9 @@ static SETUP_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::ne
 static NATIVE_ALL_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static GETUNIFY_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static OBJ_ALL_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static FRESH_FUN_INFO: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static FRESH_INFER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static QUESTIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 fn with_counts(f: impl FnOnce(&mut Counts)) {
     static HOOKED: std::sync::Once = std::sync::Once::new();
@@ -353,6 +374,12 @@ fn with_counts(f: impl FnOnce(&mut Counts)) {
                     SETUP_NS.load(Relaxed) as f64 / 1e6,
                     NATIVE_ALL_NS.load(Relaxed) as f64 / 1e6,
                     GETUNIFY_NS.load(Relaxed) as f64 / 1e6
+                );
+                eprintln!(
+                    "synth-shadow replay: {} questions, fresh funInfo {} inferType {}",
+                    QUESTIONS.load(Relaxed),
+                    FRESH_FUN_INFO.load(Relaxed),
+                    FRESH_INFER.load(Relaxed)
                 );
             }
         })
@@ -458,6 +485,8 @@ pub(crate) fn shadow(
         infer_cache,
         infer_key: infer_type_config_key(m),
         getunify_ns: 0,
+        fresh_fun_info: 0,
+        fresh_infer: 0,
     }));
     let menv = ctx.env.clone();
     let fallback = move |n: &Obj| -> Option<Obj> {
@@ -551,7 +580,7 @@ pub(crate) fn shadow(
             prefix,
             idx: ngen_before.idx().to_u64().unwrap_or(0),
         };
-        let tree = InstTree::new(chk, &globals);
+        let tree = InstTree::new(&globals);
         {
             let s = state(chk);
             s.local_insts = li;
@@ -579,6 +608,9 @@ pub(crate) fn shadow(
         let native_ns = t0.elapsed().as_nanos() as u64;
         NATIVE_ALL_NS.fetch_add(native_ns, std::sync::atomic::Ordering::Relaxed);
         GETUNIFY_NS.fetch_add(state(chk).getunify_ns, std::sync::atomic::Ordering::Relaxed);
+        FRESH_FUN_INFO.fetch_add(state(chk).fresh_fun_info, std::sync::atomic::Ordering::Relaxed);
+        FRESH_INFER.fetch_add(state(chk).fresh_infer, std::sync::atomic::Ordering::Relaxed);
+        QUESTIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let r = match r {
             Ok(r) => r,
             Err(e) => return Out::Declined(e.msg.clone()),
@@ -730,17 +762,13 @@ pub(super) fn fun_info_cached(
     if chk.ctx.synth.is_none() {
         return false;
     }
-    if let TExprView::Const(_, ls) = chk.st.expr_view(f)
-        && !chk
-            .st
-            .levels(ls)
-            .iter()
-            .any(|&l| chk.st.level(l).has_mvar())
-    {
-        return true;
-    }
+    let realize = matches!(chk.st.expr_view(f), TExprView::Const(_, ls)
+        if !chk.st.levels(ls).iter().any(|&l| chk.st.level(l).has_mvar()));
     let Some(e) = encode_head(chk, f) else {
-        return false;
+        if chk.ctx.arena.quiet == 0 {
+            state(chk).fresh_fun_info += 1;
+        }
+        return realize;
     };
     let t = chk.ctx.transparency as u64;
     let s = chk.ctx.synth.as_ref().expect("checked above");
@@ -749,7 +777,11 @@ pub(super) fn fun_info_cached(
         e,
         lean_types::Option::from_option(nargs.map(|n| lean_obj::Nat::small(n as usize))),
     );
-    s.fun_info.find(&key).is_some()
+    let hit = s.fun_info.find(&key).is_some();
+    if !hit && chk.ctx.arena.quiet == 0 {
+        state(chk).fresh_fun_info += 1;
+    }
+    hit || realize
 }
 
 /// The first subterms where `a` and `b` differ (walking both in parallel), for the report.
@@ -877,5 +909,9 @@ pub(super) fn infer_type_cached(chk: &mut slean_kernel::Checker<'_, MetaCtx>, e:
     };
     let s = chk.ctx.synth.as_ref().expect("checked above");
     let key = lean_types::lean::meta::basic::ExprConfigCacheKey::mk(x, s.infer_key);
-    s.infer_cache.find(&key).is_some()
+    let hit = s.infer_cache.find(&key).is_some();
+    if !hit && chk.ctx.arena.quiet == 0 {
+        state(chk).fresh_infer += 1;
+    }
+    hit
 }
