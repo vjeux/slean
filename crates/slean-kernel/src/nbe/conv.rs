@@ -326,11 +326,16 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     ReducibilityHints::Regular(_) => EARLY_PROBE,
                     _ => ABBREV_PROBE,
                 };
-                if self.probe(budget, |k| k.def_eq_args(t, s))? == Some(true) {
-                    return Ok(true);
+                match self.probe(budget, |k| k.def_eq_args(t, s))? {
+                    Some(true) => return Ok(true),
+                    Some(false) => {
+                        self.deq_fail.insert(key, ());
+                        self.log(super::region::Undo::DeqFail(key));
+                    }
+                    // Out of budget, no difference found: lazy delta still compares them in full
+                    // for a deep head (spec 014 FR38).
+                    None => {}
                 }
-                self.deq_fail.insert(key, ());
-                self.log(super::region::Undo::DeqFail(key));
             }
         }
         let mut t_n = super::dbg_scope!(self, "whnf_core1", self.whnf_core(t))?;

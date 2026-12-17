@@ -420,3 +420,37 @@ fn stuck_recursor_applications_compare_their_arguments_first() {
     let r = verdict(nat_export(&names, &lines), Duration::from_secs(60));
     assert!(r.is_ok(), "{r:?}");
 }
+
+/// spec 014 FR38: a common deep head's arguments are compared in full even after the entry
+/// probe ran out of its budget on them (a probe that ran out found no difference): `deep (slow
+/// 100000) =?= deep 0` (`deep x := Nat.rec (fun _ => Nat) x (fun _ ih => ih) 10^18`, height 10)
+/// holds by its arguments, `slow 100000` reducing to `0` in more steps than the probe's budget,
+/// where unfolding `deep` on both sides recurses 10^18 times (gruszka-verify's CFSG
+/// `KernelD43.GX.eq`: `String.ofList` of two lists of 80,000 characters, 63 minutes and 89 GiB).
+#[test]
+fn a_deep_head_s_arguments_are_compared_in_full_after_the_probe_runs_out() {
+    let mut lines = SLOW.to_vec();
+    lines.extend([
+        r#"{"natVal":"100000","ie":49}"#,
+        r#"{"const":{"name":22,"us":[]},"ie":50}"#,
+        r#"{"app":{"arg":49,"fn":50},"ie":51}"#,
+        r#"{"app":{"arg":5,"fn":41},"ie":52}"#,
+        r#"{"app":{"arg":44,"fn":52},"ie":53}"#,
+        r#"{"app":{"arg":48,"fn":53},"ie":54}"#,
+        r#"{"ie":55,"lam":{"binderInfo":"default","body":54,"name":29,"type":1}}"#,
+        r#"{"def":{"name":23,"type":2,"value":55,"levelParams":[],"all":[23],"hints":{"regular":10},"safety":"safe"}}"#,
+        r#"{"const":{"name":23,"us":[]},"ie":56}"#,
+        r#"{"app":{"arg":51,"fn":56},"ie":57}"#,
+        r#"{"app":{"arg":6,"fn":56},"ie":58}"#,
+        r#"{"app":{"arg":58,"fn":38},"ie":59}"#,
+        r#"{"axiom":{"name":21,"type":59,"levelParams":[],"isUnsafe":false}}"#,
+        r#"{"app":{"arg":57,"fn":38},"ie":60}"#,
+        r#"{"const":{"name":21,"us":[]},"ie":61}"#,
+        r#"{"thm":{"name":26,"type":60,"value":61,"levelParams":[],"all":[26]}}"#,
+    ]);
+    let names = [
+        "Q", "q", "slow", "deep", "unused", "unused2", "check", "n", "ih", "x", "y",
+    ];
+    let r = verdict(nat_export(&names, &lines), Duration::from_secs(30));
+    assert!(r.is_ok(), "{r:?}");
+}
