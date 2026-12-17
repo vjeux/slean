@@ -235,9 +235,11 @@ fn profileit<T: Value>(
 
 // ---- the linter runners ----
 
-fn linters<T: Value>(r: &Obj) -> LArray<T> {
-    let r = LeanRef::<LArray<Obj>>::new(r.clone()).expect("the linters are a reference");
-    LArray::from_obj(r.get().into_obj())
+use crate::elab::linter_registries::Registry;
+
+/// The command's environment (whose imports' linters run: spec 011 FR32).
+fn env_of(m: &mut CommandM<'_>) -> lean_types::lean::environment::LeanEnvironment {
+    m.with_state(|s| s.env().clone())
 }
 
 /// `Linter.codeQualityLogExt.getState env`.
@@ -397,8 +399,8 @@ pub fn run_linters(
             crate::core::rt::trace::default_trace_result,
             |_, _| Ok(text("running linters")),
             |m| {
-                let linters: LArray<Linter> =
-                    linters(crate::lean_globals::lean::elab::command::LINTERS_REF.get());
+                let env = env_of(m);
+                let linters: LArray<Linter> = Registry::Linters.visible_array(&env);
                 let _ = crate::elab::info_tree::batch::next_linter_epoch();
                 let mut produced = Produced::new();
                 let proof_cache_mark = crate::elab::proof_cache::linters_mark(m);
@@ -498,8 +500,8 @@ pub fn run_module_linters(
             crate::core::rt::trace::default_trace_result,
             |_, _| Ok(text("running module linters")),
             |m| {
-                let linters: LArray<ModuleLinter> =
-                    linters(crate::lean_globals::lean::elab::command::MODULE_LINTERS_REF.get());
+                let env = env_of(m);
+                let linters: LArray<ModuleLinter> = Registry::Module.visible_array(&env);
                 let mut produced = Produced::new();
                 for linter in linters.iter() {
                     let n = linter.name().clone();
@@ -588,8 +590,11 @@ pub fn run_stateful_linters(
             crate::core::rt::trace::default_trace_result,
             |_, _| Ok(text("running stateful linters")),
             |m| {
-                let linters: LArray<StatefulLinterEntry> =
-                    linters(crate::lean_globals::lean::elab::command::STATEFUL_LINTERS_REF.get());
+                // The environment's stateful linters, at their registry indices (their states'
+                // indices); the others' states pass through (spec 011 FR32).
+                let env = env_of(m);
+                let all: LArray<StatefulLinterEntry> = Registry::Stateful.all();
+                let linters: Vec<(usize, StatefulLinterEntry)> = Registry::Stateful.visible(&env);
                 let mut produced = Produced::new();
                 // `run phase idx onError act`.
                 let mut run = |m: &mut CommandM<'_>,
@@ -620,8 +625,10 @@ pub fn run_stateful_linters(
                         &idx.to_string(),
                     )
                 };
-                let mut pre_st: Vec<Obj> = Vec::with_capacity(linters.len());
-                for (i, l) in linters.iter().enumerate() {
+                let mut pre_st: Vec<Obj> =
+                    vec![lean_types::Option::<Obj>::none().into_obj(); all.len()];
+                for (i, l) in linters.iter() {
+                    let i = *i;
                     let v = run(
                         m,
                         "pre",
@@ -633,11 +640,17 @@ pub fn run_stateful_linters(
                                 .map_err(Exception::from_obj)
                         },
                     )?;
-                    pre_st.push(v);
+                    pre_st[i] = v;
                 }
                 let pre_st = LArray::from_vec(pre_st);
-                let mut post_st: Vec<Obj> = Vec::with_capacity(linters.len());
-                for (i, l) in linters.iter().enumerate() {
+                // A linter the environment does not run keeps its state.
+                let mut post_st: Vec<Obj> = all
+                    .iter()
+                    .enumerate()
+                    .map(|(i, l)| prev.get(i).cloned().unwrap_or_else(|| l.init().clone()))
+                    .collect();
+                for (i, l) in linters.iter() {
+                    let i = *i;
                     let v = run(
                         m,
                         "post",
@@ -657,7 +670,7 @@ pub fn run_stateful_linters(
                                 .map_err(Exception::from_obj)
                         },
                     )?;
-                    post_st.push(v);
+                    post_st[i] = v;
                 }
                 produced.resolve(m, itp.as_ref(), cqp.as_ref());
                 Ok(LArray::<Obj>::from_vec(post_st))
@@ -682,8 +695,7 @@ fn prev_at(prev: &LArray<Obj>, i: usize) -> Obj {
 /// `initialLinterStates`: every stateful linter's initial state.
 pub fn initial_linter_states() -> LArray<Obj> {
     {
-        let linters: LArray<StatefulLinterEntry> =
-            linters(crate::lean_globals::lean::elab::command::STATEFUL_LINTERS_REF.get());
+        let linters: LArray<StatefulLinterEntry> = Registry::Stateful.all();
         LArray::from_vec(linters.iter().map(|l| l.init().clone()).collect())
     }
 }
@@ -1086,9 +1098,10 @@ pub fn run_linters_async_le_4_35(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray
 /// synchronously when `Elab.async` is off, else as a snapshot task.
 pub fn run_module_linters_async(m: &mut CommandM<'_>, cmds: LArray<Syntax>) -> R<()> {
     const DESC: &str = "Lean.Elab.Command.runModuleLintersAsync";
-    let ls: LArray<ModuleLinter> =
-        linters(crate::lean_globals::lean::elab::command::MODULE_LINTERS_REF.get());
-    if ls.is_empty() {
+    if Registry::Module
+        .visible_array::<ModuleLinter>(&env_of(m))
+        .is_empty()
+    {
         return Ok(());
     }
     let cq_promise: Promise<LArray<CodeQualityLogEntry>> = lean_calls::init::system::promise::new();
@@ -1139,9 +1152,10 @@ pub fn run_module_linters_async(m: &mut CommandM<'_>, cmds: LArray<Syntax>) -> R
 /// states are this run's (a promise, the initial states if it never resolves).
 pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     const DESC: &str = "Lean.Elab.Command.runStatefulLintersAsync";
-    let ls: LArray<StatefulLinterEntry> =
-        linters(crate::lean_globals::lean::elab::command::STATEFUL_LINTERS_REF.get());
-    if ls.is_empty() {
+    if Registry::Stateful
+        .visible::<StatefulLinterEntry>(&env_of(m))
+        .is_empty()
+    {
         return Ok(());
     }
     // v4.34 collects no code-quality entries (v4.35's `codeQualityEntriesPromise?`).
@@ -1287,14 +1301,15 @@ pub fn register_stateful_linter_impl(
             LString::new("stateful linters can only be registered during initialization"),
         ));
     }
-    let r = LeanRef::<LArray<Obj>>::new(
-        crate::lean_globals::lean::elab::command::STATEFUL_LINTERS_REF
-            .get()
-            .clone(),
-    )
-    .expect("the stateful linters are a reference");
-    let ls = r.get();
-    let idx = ls.len();
+    // Tagged with the module whose initializers register it (spec 011 FR32).
+    let idx = Registry::Stateful.push_with(|idx| stateful_entry(init, pre, post, idx));
+    Ok(StatefulLinter::from_obj(
+        Nat::from_u64(idx as u64).into_obj(),
+    ))
+}
+
+/// The registry entry of the stateful linter `init`, `pre`, `post` at index `idx`.
+fn stateful_entry(init: Obj, pre: Obj, post: Obj, idx: usize) -> Obj {
     let idx_obj = Nat::from_u64(idx as u64).into_obj();
     // `fun l => l.prevState prev` (its type arguments and `Inhabited` instance unused).
     fn read_prev(prev: Obj) -> Obj {
@@ -1340,11 +1355,7 @@ pub fn register_stateful_linter_impl(
                 vec![stx, own, own_pre, read_prev(prev), read_pre.into_obj()],
             )
         });
-    let entry = StatefulLinterEntry::mk(init, pre_fn.into_obj(), post_fn.into_obj());
-    r.set(ls.push(entry.into_obj()));
-    Ok(StatefulLinter::from_obj(
-        Nat::from_u64(idx as u64).into_obj(),
-    ))
+    StatefulLinterEntry::mk(init, pre_fn.into_obj(), post_fn.into_obj()).into_obj()
 }
 
 /// The entries at their compiled signatures.

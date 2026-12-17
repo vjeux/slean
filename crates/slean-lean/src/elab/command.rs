@@ -1716,28 +1716,21 @@ pub fn without_command_incrementality(
     m.with_ctx(&ctx, |m| run(m, &act))
 }
 
-fn linters_ref(r: &lean_obj::Obj) -> lean_obj::monad::LeanRef<lean_obj::LArray<Obj>> {
-    lean_obj::monad::LeanRef::<lean_obj::LArray<Obj>>::new(r.clone())
-        .expect("the linters are a reference")
-}
-
-/// `addLinter l`: `l` appended to the registered linters.
+/// `addLinter l`: `l` appended to the registered linters, tagged with the module whose
+/// initializers register it (spec 011 FR32).
 pub fn add_linter(
     l: lean_types::lean::elab::command::Linter,
 ) -> core::result::Result<(), lean_types::init::system::io_error::Error> {
-    let r = linters_ref(crate::lean_globals::lean::elab::command::LINTERS_REF.get());
-    let ls = r.get();
-    r.set(ls.push(l.into_obj()));
+    crate::elab::linter_registries::Registry::Linters.push(l.into_obj());
     Ok(())
 }
 
-/// `addModuleLinter l`: `l` appended to the registered module linters.
+/// `addModuleLinter l`: `l` appended to the registered module linters, tagged with the module
+/// whose initializers register it (spec 011 FR32).
 pub fn add_module_linter(
     l: lean_types::lean::elab::command::ModuleLinter,
 ) -> core::result::Result<(), lean_types::init::system::io_error::Error> {
-    let r = linters_ref(crate::lean_globals::lean::elab::command::MODULE_LINTERS_REF.get());
-    let ls = r.get();
-    r.set(ls.push(l.into_obj()));
+    crate::elab::linter_registries::Registry::Module.push(l.into_obj());
     Ok(())
 }
 

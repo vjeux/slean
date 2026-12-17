@@ -572,7 +572,7 @@ pub fn process_do_elab(
     let orig_info_enabled = init.info_state().enabled();
     let batch_policy = if crate::elab::info_tree::batch::is_batch() {
         let main_mod = crate::env::environment::main_module(init.env());
-        let linters = crate::elab::info_tree::batch::registered_linters();
+        let linters = crate::elab::info_tree::batch::registered_linters(init.env());
         crate::elab::info_tree::batch::command_policy(scope.opts(), &stx, &main_mod, &linters)
     } else {
         crate::elab::info_tree::batch::CommandPolicy::FULL

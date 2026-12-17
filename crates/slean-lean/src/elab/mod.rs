@@ -58,6 +58,7 @@ pub mod import;
 pub mod info_trees;
 pub mod inherit_doc;
 pub mod linter;
+pub mod linter_registries;
 pub mod open;
 pub mod info_tree {
     pub mod basic;

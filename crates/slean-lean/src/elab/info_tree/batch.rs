@@ -693,15 +693,9 @@ pub fn command_policy(
     }
 }
 
-/// Read the current registered `LINTERS_REF` array.
-pub fn registered_linters() -> LArray<Linter> {
-    let r = lean_obj::monad::LeanRef::<LArray<Linter>>::new(
-        crate::lean_globals::lean::elab::command::LINTERS_REF
-            .get()
-            .clone(),
-    )
-    .expect("lintersRef is a reference");
-    r.get()
+/// The linters `env` runs: its imports' registered `LINTERS_REF` entries (spec 011 FR32).
+pub fn registered_linters(env: &lean_types::lean::environment::LeanEnvironment) -> LArray<Linter> {
+    crate::elab::linter_registries::Registry::Linters.visible_array(env)
 }
 
 #[cfg(test)]
