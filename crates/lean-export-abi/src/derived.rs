@@ -331,6 +331,7 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
                 .iter()
                 .find(|(c, _)| c == class)
                 .map_or(0, |(_, n)| *n),
+            raw: is_raw(&head.lean),
         };
         cx.emit(&mut out);
     }
@@ -771,6 +772,12 @@ fn parametric(p: &Par, out: &mut Vec<DerivedExport>) {
     }
 }
 
+/// Whether ports type the values of Lean type `lean` raw, an enumeration's as its index and an
+/// object's as `Obj`: Lake's (abi-gen's port blocks give Lake's modules no views).
+fn is_raw(lean: &str) -> bool {
+    lean.starts_with("Lake.") || lean.starts_with("_private.Lake.")
+}
+
 struct Cx<'a> {
     ty: &'a Ident,
     /// An enumeration's representation (`u8`), or `None` for an object.
@@ -783,38 +790,83 @@ struct Cx<'a> {
     inst_const: bool,
     /// The type's value parameters the method takes first, unread.
     extra: usize,
+    /// The ports type the values raw ([`is_raw`]): the method takes any value of the right
+    /// representation (a generic parameter) and reads it as the type.
+    raw: bool,
 }
 
-/// One parameter: its Rust type, whether it is passed borrowed, and its representation.
+/// One parameter: its Rust type, whether it is passed borrowed, and its representation; a raw
+/// value's generic parameter and bound, and the statement that reads it as its type.
 struct Param {
     name: Ident,
     ty: TokenStream,
     borrowed: bool,
     scalar: Option<&'static str>,
+    generic: Option<(Ident, TokenStream)>,
+    read: TokenStream,
 }
 
 impl Cx<'_> {
     /// The value parameter `name` of the type.
     fn value(&self, name: &str) -> Param {
         let t = self.ty;
+        let n = format_ident!("{name}");
+        if self.raw {
+            // Any value of the representation: an index, or an object.
+            let g = format_ident!("V{}", name.to_uppercase());
+            return match self.enum_repr {
+                Some(r) => Param {
+                    ty: quote!(#g),
+                    borrowed: false,
+                    scalar: Some(r),
+                    generic: Some((g, quote!(::lean_types::BoxedScalar))),
+                    read: quote!(let #n: #t = <#t as ::lean_types::BoxedScalar>::from_bits(
+                        ::lean_types::BoxedScalar::to_bits(#n)
+                    );),
+                    name: n,
+                },
+                None if self.borrowed => Param {
+                    ty: quote!(&#g),
+                    borrowed: true,
+                    scalar: None,
+                    generic: Some((g, quote!(::lean_obj::Value))),
+                    read: quote!(let #n: &#t = ::lean_obj::retype_ref(#n);),
+                    name: n,
+                },
+                None => Param {
+                    ty: quote!(#g),
+                    borrowed: false,
+                    scalar: None,
+                    generic: Some((g, quote!(::lean_obj::Value))),
+                    read: quote!(let #n: #t = ::lean_obj::retype(#n);),
+                    name: n,
+                },
+            };
+        }
         match self.enum_repr {
             Some(r) => Param {
-                name: format_ident!("{name}"),
+                name: n,
                 ty: quote!(#t),
                 borrowed: false,
                 scalar: Some(r),
+                generic: None,
+                read: TokenStream::new(),
             },
             None if self.borrowed => Param {
-                name: format_ident!("{name}"),
+                name: n,
                 ty: quote!(&#t),
                 borrowed: true,
                 scalar: None,
+                generic: None,
+                read: TokenStream::new(),
             },
             None => Param {
-                name: format_ident!("{name}"),
+                name: n,
                 ty: quote!(#t),
                 borrowed: false,
                 scalar: None,
+                generic: None,
+                read: TokenStream::new(),
             },
         }
     }
@@ -843,6 +895,7 @@ impl Cx<'_> {
         ret: TokenStream,
         ret_scalar: Option<Option<&'static str>>,
         body: TokenStream,
+        raw_ret: Option<TokenStream>,
     ) {
         let rust = format_ident!("{}", snake(self.decl));
         let extras: Vec<Param> = (0..self.extra)
@@ -853,11 +906,32 @@ impl Cx<'_> {
                     ty: quote!(#g),
                     borrowed: false,
                     scalar: None,
+                    generic: None,
+                    read: TokenStream::new(),
                 }
             })
             .collect();
-        let gens: Vec<Ident> = (0..self.extra).map(|i| format_ident!("P{i}")).collect();
+        let mut gens: Vec<TokenStream> = (0..self.extra)
+            .map(|i| {
+                let g = format_ident!("P{i}");
+                quote!(#g)
+            })
+            .collect();
         let params: Vec<Param> = extras.into_iter().chain(params).collect();
+        gens.extend(
+            params
+                .iter()
+                .filter_map(|p| p.generic.as_ref().map(|(g, b)| quote!(#g: #b))),
+        );
+        // A raw value's method returning the type's objects (`fromJson?`'s `Except`): the ports'
+        // raw type of its result.
+        let (ret, body) = match raw_ret {
+            Some(raw) => (raw.clone(), quote!(::lean_obj::retype::<#ret, #raw>(#body))),
+            None => (ret, body),
+        };
+        let extra = gens.len();
+        let reads: Vec<&TokenStream> = params.iter().map(|p| &p.read).collect();
+        let body = quote!(#(#reads)* #body);
         let names: Vec<&Ident> = params.iter().map(|p| &p.name).collect();
         let tys: Vec<&TokenStream> = params.iter().map(|p| &p.ty).collect();
         let bound = self.rt_bound();
@@ -880,10 +954,7 @@ impl Cx<'_> {
         };
         out.push(DerivedExport {
             lean: self.decl.to_string(),
-            kind: DerivedKind::Fn {
-                rust,
-                extra: self.extra,
-            },
+            kind: DerivedKind::Fn { rust, extra },
             sig,
             args,
             body: quote!({ #body }),
@@ -956,7 +1027,7 @@ impl Cx<'_> {
                         )),
                     ),
                 };
-                self.method(out, vec![a, b], ret, scalar, body);
+                self.method(out, vec![a, b], ret, scalar, body, None);
             }
             "Hashable" => {
                 let x = self.value("x");
@@ -967,6 +1038,7 @@ impl Cx<'_> {
                     quote!(u64),
                     Some(None),
                     quote!(::lean_types::derive::Hashable::hash(#rx)),
+                    None,
                 );
             }
             "Repr" => {
@@ -978,6 +1050,8 @@ impl Cx<'_> {
                     ty: quote!(&::lean_obj::Nat),
                     borrowed: true,
                     scalar: None,
+                    generic: None,
+                    read: TokenStream::new(),
                 };
                 self.method(
                     out,
@@ -988,6 +1062,7 @@ impl Cx<'_> {
                         #rx,
                         ::lean_types::derive::prec_of(prec)
                     )),
+                    None,
                 );
             }
             "ToJson" => {
@@ -999,6 +1074,7 @@ impl Cx<'_> {
                     quote!(::lean_types::lean::data::json::basic::Json),
                     None,
                     quote!(::lean_types::derive::ToJson::to_json::<#rt>(#rx)),
+                    None,
                 );
             }
             "FromJson" => {
@@ -1012,6 +1088,8 @@ impl Cx<'_> {
                     },
                     borrowed: self.borrowed,
                     scalar: None,
+                    generic: None,
+                    read: TokenStream::new(),
                 };
                 let rx = Self::as_ref(&x);
                 let out_ty = if self.enum_repr.is_some() {
@@ -1019,14 +1097,19 @@ impl Cx<'_> {
                 } else {
                     quote!(#t)
                 };
+                let except =
+                    quote!(::lean_types::init::prelude::Except<::lean_obj::LString, #out_ty>);
                 self.method(
                     out,
                     vec![x],
-                    quote!(::lean_types::init::prelude::Except<::lean_obj::LString, #out_ty>),
+                    except.clone(),
                     None,
                     quote!(::lean_types::derive::except(
                         <#out_ty as ::lean_types::derive::FromJson>::from_json::<#rt>(#rx)
                     )),
+                    self.raw.then(|| {
+                        quote!(::lean_types::init::prelude::Except<::lean_obj::LString, ::lean_obj::Obj>)
+                    }),
                 );
             }
             "Inhabited" => self.inhabited(out),
@@ -1265,6 +1348,62 @@ mod tests {
     /// spec 016 FR69: an object's comparison borrows its arguments; the overrides name the
     /// instance and change how a method takes its value; a parametric type's method takes its type
     /// parameters' instances first and runs at their `Via`s, its instance staying abi-gen's.
+    /// spec 016 FR69: the ports type Lake's values raw (abi-gen's port blocks give Lake's modules
+    /// no views): its derived functions take any value of the representation, read as the type,
+    /// and `fromJson?` returns its result with a raw payload.
+    #[test]
+    fn lake_s_values_are_taken_raw() {
+        use quote::ToTokens;
+        let item: syn::Item = syn::parse_quote! {
+            #[lean_obj::lean_enum("Lake.JobAction")]
+            #[derive(LeanBEq, LeanFromJson)]
+            pub enum JobAction { Unknown, Replay }
+        };
+        let e = exports(&item).unwrap();
+        let sig = |lean: &str| {
+            let x = e.iter().find(|x| x.lean == lean).unwrap();
+            let extra = match &x.kind {
+                DerivedKind::Fn { extra, .. } => *extra,
+                DerivedKind::Closure { .. } => usize::MAX,
+            };
+            (
+                x.sig.to_token_stream().to_string(),
+                extra,
+                x.body.to_string(),
+            )
+        };
+        let (beq, extra, body) = sig("Lake.instBEqJobAction.beq");
+        assert_eq!(
+            beq,
+            "fn lake_inst_beq_job_action_beq < R , VA : :: lean_types :: BoxedScalar , VB : :: \
+             lean_types :: BoxedScalar > (a : VA , b : VB) -> bool"
+        );
+        assert_eq!(extra, 2, "the turbofish fills VA and VB");
+        assert!(body.contains("from_bits"), "{body}");
+        let (from, extra, _) = sig("Lake.instFromJsonJobAction.fromJson");
+        assert!(
+            from.ends_with(
+                "-> :: lean_types :: init :: prelude :: Except < :: lean_obj :: LString , :: \
+                 lean_obj :: Obj >"
+            ),
+            "{from}"
+        );
+        assert_eq!(extra, 0);
+        // An object, borrowed by the comparisons: any `&Value`.
+        let item: syn::Item = syn::parse_quote! {
+            #[lean_obj::lean_struct("Lake.Glob")]
+            #[derive(LeanBEq)]
+            pub struct Glob { name: crate::init::prelude::Name }
+        };
+        let e = exports(&item).unwrap();
+        let beq = e.iter().find(|x| x.lean == "Lake.instBEqGlob.beq").unwrap();
+        assert_eq!(
+            beq.sig.to_token_stream().to_string(),
+            "fn lake_inst_beq_glob_beq < R , VA : :: lean_obj :: Value , VB : :: lean_obj :: \
+             Value > (a : & VA , b : & VB) -> bool"
+        );
+    }
+
     #[test]
     fn overrides_and_parametric_types() {
         let item: syn::Item = syn::parse_quote! {
