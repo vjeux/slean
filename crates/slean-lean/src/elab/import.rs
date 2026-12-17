@@ -198,6 +198,7 @@ pub(crate) fn import_modules_with_image(
         &crate::data::util::path::search_path_dirs(),
     );
     if let Some(env) = frozen_get(key) {
+        slean_config::logln!("env-loader", "kept {}", modules_of(&env));
         return Ok(env);
     }
     let body = move || -> Result<LeanEnvironment, IoError> {
@@ -300,6 +301,7 @@ pub(crate) fn import_modules_with_image(
                     .get()
                     .cloned()
             {
+                slean_config::logln!("env-loader", "image {}", modules_of(&env));
                 return on_hit(env);
             }
             // spec 011 FR31: an extended import without the walk: its regions and base image mapped
@@ -326,6 +328,15 @@ pub(crate) fn import_modules_with_image(
                     )?;
                     // the import's state is the walk's: the cold finalization's when the base
                     // cannot be extended
+                    let n = s.module_names().len();
+                    match &extended {
+                        Some(_) => slean_config::logln!(
+                            "env-loader",
+                            "extend {} {n} manifest",
+                            modules_of(&base_env)
+                        ),
+                        None => slean_config::logln!("env-loader", "cold {n} manifest declined"),
+                    }
                     let env = match extended {
                         Some(env) => env,
                         None => crate::env::module_data::finalize_import(
@@ -376,14 +387,24 @@ pub(crate) fn import_modules_with_image(
                 // of a file page makes the 64 KiB around it resident (olean/db, a small interface fix).
                 std::mem::forget(s);
                 std::mem::forget(st);
+                slean_config::logln!("env-loader", "image {}", module_names.len());
                 return on_hit(env);
             }
+            // why the import is finalized cold, if it is (`SLEAN_LOG=env-loader`)
+            let mut why: Vec<&str> = Vec::new();
             // spec 011 FR32 Tier 1: an import this process made of the import's first modules (the
             // same regions: unchanged files are read once per process), extended with the others,
             // when no save of the import's image follows (FR29)
-            if import_image_will_save() == 0
-                && let Some((base_env, n)) = in_memory_base(&s)
-            {
+            let kept = if import_image_will_save() == 0 {
+                in_memory_base(&s)
+            } else {
+                why.push("its image is saved");
+                None
+            };
+            if kept.is_none() && why.is_empty() {
+                why.push("no kept import of its first modules");
+            }
+            if let Some((base_env, n)) = kept {
                 crate::env::keyed_decls_attribute::flush_all_pending();
                 let extended = crate::env::module_data::extend_import(
                     &base_env,
@@ -398,6 +419,9 @@ pub(crate) fn import_modules_with_image(
                     false,
                 )?;
                 crate::env::keyed_decls_attribute::flush_all_pending();
+                if extended.is_none() {
+                    why.push("the kept import declined");
+                }
                 if let Some(env) = extended {
                     // the key's sighting (FR12)
                     import_image_save(
@@ -409,7 +433,7 @@ pub(crate) fn import_modules_with_image(
                         &regions,
                         &env,
                     )?;
-                    let _ = n;
+                    slean_config::logln!("env-loader", "extend {n} {} memory", module_names.len());
                     std::mem::forget(s);
                     std::mem::forget(st);
                     if let (Some(hook), Some(args)) = (PRELOAD_HOOK.get(), hook_args.clone()) {
@@ -420,7 +444,11 @@ pub(crate) fn import_modules_with_image(
             }
             // spec 011 FR31: the image of the import's first modules the miss found (its best
             // base, when no save follows: FR29), extended with the other modules
-            if let Some(base) = import_image_extend_base().get().cloned() {
+            let disk_base = import_image_extend_base().get().cloned();
+            if disk_base.is_none() {
+                why.push("no saved base");
+            }
+            if let Some(base) = disk_base {
                 use lean_types::ProdApi as _;
                 let (key, n) = (base.fst().clone(), base.snd().to_small().unwrap_or(0));
                 let (base_names, base_regions) = image_key_of(&s, n);
@@ -433,6 +461,9 @@ pub(crate) fn import_modules_with_image(
                     &base_regions,
                     &regions,
                 )?;
+                if loaded.get().is_none() {
+                    why.push("the saved base did not load");
+                }
                 if let Some(base_env) = loaded.get().cloned() {
                     // its modules' initializers' state restored, or they run (as a hit's), then
                     // the other modules' run in the extension's finalization
@@ -451,6 +482,9 @@ pub(crate) fn import_modules_with_image(
                         false,
                     )?;
                     crate::env::keyed_decls_attribute::flush_all_pending();
+                    if extended.is_none() {
+                        why.push("the saved base declined");
+                    }
                     if let Some(env) = extended {
                         // the key's sighting (FR12: its marker, so that its recurrence saves its
                         // own image), then the manifest of a run without the walk
@@ -465,6 +499,11 @@ pub(crate) fn import_modules_with_image(
                         )?;
                         let shape = lean_obj::LByteArray::from_slice(&import_shape_bytes(&s));
                         import_image_note_extend(&key, n as u32, &module_names, &regions, &shape);
+                        slean_config::logln!(
+                            "env-loader",
+                            "extend {n} {} image",
+                            module_names.len()
+                        );
 
                         std::mem::forget(s);
                         std::mem::forget(st);
@@ -478,6 +517,12 @@ pub(crate) fn import_modules_with_image(
             // spec 011 FR19: what the modules' initializers change (they run in `finalize_import`) is
             // recorded for the image saved below; the builtin tables' parked entries (spec 017 FR24)
             // go in before and after, so that the window's table writes go through their references.
+            slean_config::logln!(
+                "env-loader",
+                "cold {} {}",
+                module_names.len(),
+                why.join("; ")
+            );
             let recording = !crate::env::load_dynlib::any_loaded() && import_image_init_begin();
             crate::env::keyed_decls_attribute::flush_all_pending();
             let env = crate::env::module_data::finalize_import(
@@ -1480,6 +1525,12 @@ fn frozen_get(key: u64) -> Option<LeanEnvironment> {
         return None;
     }
     Some(fresh_realizations(frozen[k].env.get().clone()))
+}
+
+/// The number of modules `env` imports (`SLEAN_LOG=env-loader`'s lines).
+fn modules_of(env: &LeanEnvironment) -> usize {
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    crate::env::environment::header(env).module_names().len()
 }
 
 /// spec 011 FR32 Tier 1: keeps the import `env` this process made (`key`, its arguments'), for the

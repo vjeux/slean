@@ -238,6 +238,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each kernel check's speculative check (spec 013 FR9): used, or why not.",
     ),
     e(
+        "env-loader",
+        "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `image <modules>` (an image hit), `extend <base modules> <modules> <memory|image|manifest>`, or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend.",
+    ),
+    e(
         "region-stats",
         "What the run read of regions, as it exits: `regions <mapped> <resident>` bytes of the region cache's mappings (where `/proc` is), then `region-reads <read> <relocated> <walked>` (spec 038 FR4).",
     ),

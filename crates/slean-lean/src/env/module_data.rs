@@ -1685,6 +1685,12 @@ pub fn extend_import(
     .map(Some)
 }
 
+/// spec 011 FR32: no extension of a base, logged with `why` (`SLEAN_LOG=env-loader`).
+fn declined<T>(why: std::fmt::Arguments<'_>) -> Option<T> {
+    slean_config::logln!("env-loader", "declined {why}");
+    None
+}
+
 /// spec 011 FR31: what an extended import's extensions continue from: the base's extension states
 /// and its number of modules (the first modules of the import).
 pub(crate) struct ExtendBase {
@@ -1881,21 +1887,37 @@ fn extended_const_maps(
             && b.has_data() == e.has_data()
             && b.ir_phases() as u8 == e.ir_phases() as u8
     };
-    if nb > parts.modules.len()
-        || header.is_module() != is_module
-        || base_modules
-            .iter()
-            .zip(&parts.modules)
-            .any(|(b, m)| !same(b, m))
+    if nb > parts.modules.len() {
+        return declined(format_args!(
+            "{nb} base modules for {}",
+            parts.modules.len()
+        ));
+    }
+    if header.is_module() != is_module {
+        return declined(format_args!("isModule {}", header.is_module()));
+    }
+    if let Some((b, m)) = base_modules
+        .iter()
+        .zip(&parts.modules)
+        .find(|(b, m)| !same(b, m))
     {
-        return None;
+        let walk = m.to_effective_import().to_import().module().clone();
+        return if b.to_import().module() == &walk {
+            declined(format_args!("flags of {}", name_string(&walk)))
+        } else {
+            declined(format_args!(
+                "{} where the import has {}",
+                name_string(b.to_import().module()),
+                name_string(&walk)
+            ))
+        };
     }
     let (private, public) = (base.base().private(), base.base().public());
     let local = |k: &lean_types::lean::environment::KernelEnvironment| {
         !PersistentHashMap::<Name, ConstantInfo>::cast_ref(k.constants().map2()).is_empty()
     };
     if local(private) || local(public) {
-        return None;
+        return declined(format_args!("local constants"));
     }
     let mut private_map = private.constants().map1().clone();
     let mut public_map = public.constants().map1().clone();
@@ -1921,7 +1943,7 @@ fn extended_const_maps(
         || !same(const2mod.as_obj(), num_private + num_extra)
         || (is_module && !same(public_map.as_obj(), num_public))
     {
-        return None;
+        return declined(format_args!("bucket counts"));
     }
     for (j, (d, ir)) in parts
         .module_data
@@ -1933,7 +1955,7 @@ fn extended_const_maps(
         let idx = Nat::small(j);
         for (n, c) in d.const_names().iter().zip(d.constants().iter()) {
             if private_map.contains(n) {
-                return None;
+                return declined(format_args!("{} defined twice", name_string(n)));
             }
             private_map = private_map.insert(n.clone(), c.clone());
             const2mod = const2mod.insert_if_new(n.clone(), idx.clone());
@@ -1951,7 +1973,7 @@ fn extended_const_maps(
         {
             for (n, c) in d.const_names().iter().zip(d.constants().iter()) {
                 if public_map.contains(n) {
-                    return None;
+                    return declined(format_args!("{} public twice", name_string(n)));
                 }
                 public_map = public_map.insert(n.clone(), c.clone());
             }
