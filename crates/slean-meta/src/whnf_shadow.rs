@@ -257,6 +257,8 @@ struct MetaCtx {
     cache_sets: FxHashMap<u32, (slean_kernel::Caches, FxHashMap<NameId, bool>)>,
     /// LOCAL ONLY: type class resolution's question (synth_shadow).
     synth: Option<Box<synth_shadow::SynthState>>,
+    /// Lean's Meta caches as the question started (`fun_info_cached`, `infer_type_cached`).
+    pub(crate) lean_caches: Option<Box<synth_shadow::LeanCaches>>,
 }
 
 /// Lean's `TransparencyMode` as the native engine's.
@@ -1874,6 +1876,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         unfold: RefCell::new(FxHashMap::default()),
         cache_sets: FxHashMap::default(),
         synth: None,
+        lean_caches: None,
     }
 }
 
