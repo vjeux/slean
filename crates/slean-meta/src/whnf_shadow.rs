@@ -1829,9 +1829,32 @@ thread_local! {
     static PERSIST: RefCell<Option<Persist>> = const { RefCell::new(None) };
 }
 
-/// One question on the checker: decoded, run natively, compared with Meta's answer.
+/// One question on the checker: decoded, run natively, compared with Meta's answer. The free
+/// variables lent to the context come back to the decoder at the end.
 #[allow(clippy::too_many_arguments)]
 fn shadow_question(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    dec: &mut Dec,
+    class: Class,
+    input: &Expr,
+    want: Want<'_>,
+    lctx: &lean_types::lean::local_context::LocalContext,
+    mctx: &lean_types::lean::metavar_context::MetavarContext,
+    after: &lean_types::lean::metavar_context::MetavarContext,
+    ngen: Option<(Name, u64)>,
+    samples: bool,
+) -> Outcome {
+    let out = shadow_question_on(
+        chk, dec, class, input, want, lctx, mctx, after, ngen, samples,
+    );
+    if !chk.ctx.fvar_objs.is_empty() {
+        give_back_fvars(chk, dec);
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+fn shadow_question_on(
     chk: &mut slean_kernel::Checker<'_, MetaCtx>,
     dec: &mut Dec,
     class: Class,
@@ -1890,9 +1913,7 @@ fn shadow_question(
     }
     // The free variables' declarations and objects, lent to the context for the question
     // (as many entries as numbers: the matcher's own variables come after them).
-    dec.fvar_decls.resize(dec.fvar_objs.len(), None);
-    chk.ctx.fvars = std::mem::take(&mut dec.fvar_decls);
-    chk.ctx.fvar_objs = std::mem::take(&mut dec.fvar_objs);
+    lend_fvars(chk, dec);
     let ldecls = std::mem::take(&mut dec.lmvars)
         .into_iter()
         .map(|i| slean_meta_arena::LMVarDecl {
@@ -1939,7 +1960,6 @@ fn shadow_question(
         // Meta's steps on the checker (slean-meta-arena), assigning.
         let res = slean_meta_arena::defeq::is_def_eq(chk, id, rid);
         let native_ns = t1.elapsed().as_nanos() as u64;
-        give_back_fvars(chk, dec);
         // Both true with metavariables: each one decoded unassigned has the same value on
         // both sides afterwards (none, or equal up to metadata maps once instantiated).
         // The engine's steps on a differing question, redone from the decoded context.
@@ -2020,7 +2040,6 @@ fn shadow_question(
         Class::WhnfCore | Class::DefEq | Class::DefEqMVars => chk.whnf_core(id, false, false),
     };
     let native_ns = t1.elapsed().as_nanos() as u64;
-    give_back_fvars(chk, dec);
     match res {
         Ok(x) if x == rid || eq_mod_mdata(&chk.st, x, rid) => Outcome::Agree {
             decode_ns,
@@ -2043,6 +2062,14 @@ fn shadow_question(
             sample: None,
         },
     }
+}
+
+/// The decoder's free variables (declarations, objects) lent to the context for a question, as
+/// many declarations as numbers: the matcher's own variables come after them.
+fn lend_fvars(chk: &mut slean_kernel::Checker<'_, MetaCtx>, dec: &mut Dec) {
+    dec.fvar_decls.resize(dec.fvar_objs.len(), None);
+    chk.ctx.fvars = std::mem::take(&mut dec.fvar_decls);
+    chk.ctx.fvar_objs = std::mem::take(&mut dec.fvar_objs);
 }
 
 /// The free variables lent to the context for a question, back to the decoder (the matcher's
@@ -2954,7 +2981,9 @@ fn assignment_differs(
                 .map(|v| slean_meta_arena::inst(chk, v))
         })
         .collect();
-    // Meta's values, decoded and read with its context afterwards, instantiated with it.
+    // Meta's values, decoded and read with its context afterwards (the free variables back with
+    // the decoder meanwhile), instantiated with it.
+    give_back_fvars(chk, dec);
     let lctx = dec.lctx.clone();
     dec.begin(lctx, Some(after.clone()));
     let mut real = Vec::with_capacity(mvars.len());
@@ -2967,10 +2996,14 @@ fn assignment_differs(
                 dec.collect(&mut chk.st, &[vid])?;
                 Some(vid)
             }
-            None if delayed => return Some(format!("{}: REAL delayed", chk.pp(*term))),
+            None if delayed => {
+                lend_fvars(chk, dec);
+                return Some(format!("{}: REAL delayed", chk.pp(*term)));
+            }
             None => None,
         });
     }
+    lend_fvars(chk, dec);
     let after_ctx = slean_meta_arena::MCtx::new(
         0,
         0,
