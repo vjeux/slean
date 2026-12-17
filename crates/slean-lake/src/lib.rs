@@ -52,13 +52,11 @@ pub mod version;
 /// Every entry point of the ported modules, referenced from `lake` so the linker keeps them:
 /// the interpreter finds them by name.
 pub fn entry_points() -> Vec<*const ()> {
-    exports::entry_points()
+    module_init::entry_points()
 }
 
-/// The ported modules' generated C entries (`cargo xtask abi-gen --exports` from `ports.txt`):
-/// `lean_obj::export!` invocations only (spec 016 FR12).
-#[path = "gen/exports.rs"]
-pub mod exports;
+/// The ported modules' initializers, one `lean_obj::lean_module_init!` table (spec 016 FR67).
+pub mod module_init;
 
 // spec 016 FR67: the lines of this crate's port list that name no function of its own.
 lean_obj::lean_ports! {
