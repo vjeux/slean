@@ -49,11 +49,13 @@ mod idtable;
 mod infer;
 mod memomap;
 mod region;
+mod terms;
 mod value;
 mod whnf;
 
 pub use self::Buffers as WorkerBuffers;
 pub use decl::{NbeOptions, Worker, check_export_nbe, check_nbe_with_env, check_nbe_with_loader};
+pub use terms::{Query, QueryAnswer, QueryTerms};
 
 use hashbrown::HashTable;
 use rustc_hash::FxHashMap;
@@ -659,6 +661,17 @@ pub(crate) struct Vk<
     /// Its universe parameters as `Param` levels.
     uparams: LevelsId,
     uparam_names: Vec<NameId>,
+    /// Answering a query (spec 014 FR29, [`Worker::query`]): universe parameters no declaration
+    /// declares are accepted (`Kernel.check`'s `check_ignore_undefined_universes`), and the
+    /// variables of `let`s a check opens keep their names ([`Vk::local_names`]), for the `let`s of
+    /// the type it gives back.
+    query: bool,
+    /// Under [`Vk::query`], the names of the `let` and binder variables opened, by local index,
+    /// and the binders' infos.
+    local_names: FxHashMap<u32, NameId>,
+    local_bis: FxHashMap<u32, BinderInfo>,
+    /// A query's read-back state while it runs ([`Vk::answer`]), for the terms of its exceptions.
+    query_rb: Option<terms::ReadBack>,
     /// Bumped when a check depends on the universe parameters in scope.
     scoped: u64,
     /// Lean's `eager_reduce` mode (an argument `eagerReduce _ _` is being checked).
@@ -1025,6 +1038,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             level_eq: FxHashMap::default(),
             uparams: LevelsId::EMPTY,
             uparam_names: Vec::new(),
+            query: false,
+            local_names: FxHashMap::default(),
+            local_bis: FxHashMap::default(),
+            query_rb: None,
             block_defs: smallvec::SmallVec::new(),
             safety: DefinitionSafety::Safe,
             block_safety: DefinitionSafety::Safe,
@@ -2799,7 +2816,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Rejects a level that mentions a universe parameter the declaration does not have.
     fn check_level(&mut self, l: LevelId) -> R<()> {
-        if !self.st.level(l).has_param() {
+        if !self.st.level(l).has_param() || self.query {
             return Ok(());
         }
         self.scoped += 1;

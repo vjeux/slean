@@ -623,6 +623,74 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.vk.into_buffers()
     }
 
+    /// The terms of the worker's overlay: a query's decoded terms and its answer
+    /// ([`Worker::query`]).
+    pub fn terms(&self) -> &slean_term::Local<'a> {
+        &self.vk.st
+    }
+
+    /// spec 014 FR29: query `q` on the terms `decode` gives (decoded into the worker's overlay),
+    /// answered by the evaluation-based kernel. The local context's declarations become its own
+    /// locals, in order; a term the answer reads back names them by their terms.
+    pub fn query(
+        &mut self,
+        q: super::Query,
+        decode: impl FnOnce(&mut slean_term::Local<'a>) -> super::QueryTerms,
+    ) -> R<super::QueryAnswer> {
+        let terms = decode(&mut self.vk.st);
+        self.vk.query = true;
+        let mut opened: Vec<super::value::V> = Vec::with_capacity(terms.locals.len());
+        let r = self.query_in(q, &terms, &mut opened);
+        for &x in opened.iter().rev() {
+            self.vk.close(x);
+        }
+        self.vk.query = false;
+        r
+    }
+
+    /// [`Worker::query`] once decoded: the locals opened go to `opened`.
+    fn query_in(
+        &mut self,
+        q: super::Query,
+        terms: &super::QueryTerms,
+        opened: &mut Vec<super::value::V>,
+    ) -> R<super::QueryAnswer> {
+        use super::value::{EnvId, Sub, V};
+        let mut env = EnvId::EMPTY;
+        let mut fvars: Vec<ExprId> = Vec::with_capacity(terms.locals.len());
+        let mut locals: rustc_hash::FxHashMap<u32, ExprId> = rustc_hash::FxHashMap::default();
+        // The variables of no declaration first: locals of no known type.
+        for &fv in &terms.outside {
+            let x = self.vk.open_local(V::NONE, V::NONE);
+            opened.push(x);
+            locals.insert(self.vk.node(x).a, fv);
+            env = self.vk.push(env, x);
+            fvars.push(fv);
+        }
+        for &(fv, ty, val) in &terms.locals {
+            let ty = crate::expr::abstract_fvars(&mut self.vk.st, ty, &fvars);
+            let ty = self.vk.eval(ty, env, Sub::ID)?;
+            let val = match val {
+                Some(v) => {
+                    let v = crate::expr::abstract_fvars(&mut self.vk.st, v, &fvars);
+                    self.vk.eval(v, env, Sub::ID)?
+                }
+                None => V::NONE,
+            };
+            let x = self.vk.open_local(ty, val);
+            opened.push(x);
+            locals.insert(self.vk.node(x).a, fv);
+            env = self.vk.push(env, x);
+            fvars.push(fv);
+        }
+        let args: Vec<ExprId> = terms
+            .args
+            .iter()
+            .map(|&a| crate::expr::abstract_fvars(&mut self.vk.st, a, &fvars))
+            .collect();
+        self.vk.answer(q, &args, env, locals)
+    }
+
     /// Uses `values` for the theorem values left out of the store (spec 014 FR12).
     pub fn set_theorem_values(&mut self, values: Option<crate::TheoremSource>) {
         self.vk.set_theorem_values(values.clone());
