@@ -249,63 +249,6 @@ pub fn match_congr_eqs_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::
     .is_some() as u8
 }
 
-/// [`match_eqs_reserved_name_predicate`] over borrowed arguments:
-/// `isMatchEqName?`'s first test (`.str p s` with an equation suffix or `splitter`) read in place,
-/// the whole function only for a name that passes it.
-fn match_eqs_reserved_name_predicate_ref(
-    env: &lean_types::lean::environment::LeanEnvironment,
-    n: &lean_types::init::prelude::Name,
-) -> bool {
-    use lean_types::OptionApi as _;
-    match str_parts(n) {
-        Some((_, s)) if crate::meta::eqns::is_eqn_reserved_name_suffix(s) || s == "splitter" => {
-            crate::meta_match::match_::match_eqs::private_entries::is_match_eq_name_q(
-                env.clone(),
-                n.clone(),
-            )
-            .get()
-            .is_some()
-        }
-        _ => false,
-    }
-}
-
-/// [`match_congr_eqs_reserved_name_predicate`] over borrowed arguments: `isMatchCongrEqName?`'s
-/// first test (`.str p s` with a `congr_eq_<n>` suffix) read in place, the whole function only for
-/// a name that passes it.
-fn match_congr_eqs_reserved_name_predicate_ref(
-    env: &lean_types::lean::environment::LeanEnvironment,
-    n: &lean_types::init::prelude::Name,
-) -> bool {
-    use lean_types::OptionApi as _;
-    match str_parts(n) {
-        Some((_, s)) if crate::meta_match::match_::basic::is_congr_eqn_reserved_name_suffix(s) => {
-            crate::meta_match::match_::match_eqs::private_entries::is_match_congr_eq_name_q(
-                env.clone(),
-                n.clone(),
-            )
-            .get()
-            .is_some()
-        }
-        _ => false,
-    }
-}
-
-/// SparseCasesOnEq's `isName` over borrowed arguments:
-/// `.str p "else_eq"` with sparse `casesOn` information for `p`.
-fn sparse_cases_on_eq_reserved_name_predicate_ref(
-    env: &lean_types::lean::environment::LeanEnvironment,
-    n: &lean_types::init::prelude::Name,
-) -> bool {
-    match str_parts(n) {
-        Some((p, "else_eq")) => {
-            crate::meta_match::constructions::sparse_cases_on::get_sparse_cases_on_info_core(env, p)
-                .is_some()
-        }
-        _ => false,
-    }
-}
-
 // Up to v4.36: v4.37 passes an `isCandidate` filter to `registerReservedNamePredicate` and these
 // initFns are held there (their `_lam_0` is now that filter).
 
