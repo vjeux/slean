@@ -626,6 +626,8 @@ fn archived_regions_read_like_files() {
 #[test]
 fn unchanged_regions_are_shared_by_their_reads() {
     init();
+    // a process that imports several times shares its reads' regions
+    slean_olean_abi::reader::share_regions();
     let lib = lib_lean();
     let rel = "Init/Data/Array/Basic.olean";
     let originals = parts(&lib.join(rel));

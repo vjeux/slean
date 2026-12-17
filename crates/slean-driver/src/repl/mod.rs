@@ -557,6 +557,9 @@ pub fn error_value(msg: &str) -> Json {
 
 /// `slean repl`: Lean's runtime initialized as `lean`'s is, then the reference REPL's `main`.
 pub fn main(args: &[String]) -> i32 {
+    // spec 011 FR32: a session imports a header per request on no environment; the server, every
+    // session's (the same files read once, and a kept import extended in memory).
+    slean_olean_abi::reader::share_regions();
     // spec 034 FR6: one process serving many clients' sessions.
     if let Some(i) = args.iter().position(|a| a == "--serve") {
         let Some(path) = args.get(i + 1) else {

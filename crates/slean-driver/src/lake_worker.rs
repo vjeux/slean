@@ -32,6 +32,8 @@ pub const FLAG: &str = "--lake-worker";
 
 /// `lean --lake-worker`; returns the exit code.
 pub fn main() -> i32 {
+    // spec 011 FR32: each request's import in this process
+    slean_olean_abi::reader::share_regions();
     // Native code of the packages, as the frontend loads it (spec 015 FR4), before the setup: the
     // children inherit it.
     crate::aot::load_from_env();

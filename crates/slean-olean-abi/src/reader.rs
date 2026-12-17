@@ -144,6 +144,19 @@ fn shared() -> &'static std::sync::Mutex<SharedRegions> {
 /// How many reads a region an earlier read loaded served (spec 011 FR32).
 static SHARED_READS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
+/// Whether this process shares its reads' regions ([`share_regions`]).
+static SHARING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// spec 011 FR32: this process's reads of unchanged files share their regions from now on: a
+/// process that imports several times (the REPL, verify-batch's worker, a persistent lake worker,
+/// the language server's zygote) calls it before its first import. A process that imports once
+/// (`lean FILE`) reads each region file once and keeps no table (the startup gate: the table's
+/// bookkeeping cost about 22M instructions on an image-less `import Lean`, whose region files are
+/// each read once).
+pub fn share_regions() {
+    SHARING.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// spec 011 FR32: the region an earlier read of `path` loaded, when the file is what it was then and
 /// `deps` are the regions it was read with, in order: held once more, nothing mapped, read,
 /// validated or fixed up again (a second fixup of the bytes the first one fixed would corrupt them).
@@ -313,7 +326,7 @@ pub unsafe fn read_file_with(
 ) -> Result<Loaded, String> {
     // spec 011 FR32: an unchanged file a read of this process loaded as data is that read's region
     // (heap images and snapshots with closures are read each time: slean-image releases its own)
-    let shareable = !policy.allow_code;
+    let shareable = !policy.allow_code && SHARING.load(std::sync::atomic::Ordering::Relaxed);
     if shareable && let Some(l) = shared_read(path, &deps) {
         return Ok(l);
     }

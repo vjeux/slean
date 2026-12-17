@@ -600,6 +600,8 @@ fn emit(v: &Json) {
 /// Runs one header group in this process: Lean starts as the `lean` executable does, imports the
 /// header once and elaborates the files on the pool.
 fn run_here(snippets: Vec<Snippet>, jobs: usize) -> Result<Vec<Json>, String> {
+    // spec 011 FR32: every header group's import in this process
+    slean_olean_abi::reader::share_regions();
     let n = snippets.len();
     let _ = JOB.set(Mutex::new(Some(Job {
         snippets,

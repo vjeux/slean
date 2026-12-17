@@ -40,6 +40,8 @@ pub fn main(args: &[String]) -> i32 {
         eprintln!("usage: lean {FLAG} <socket>");
         return 2;
     };
+    // spec 011 FR32: its preloads, then each worker's import, in processes forked from it
+    slean_olean_abi::reader::share_regions();
     match serve(Path::new(socket)) {
         Ok(()) => 0,
         Err(e) => {
