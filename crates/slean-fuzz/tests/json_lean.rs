@@ -10,16 +10,6 @@ use lean_types::init::prelude::ExceptView;
 use slean_fuzz::{run, seeds};
 use std::path::PathBuf;
 
-/// Lean's compiled `String.quote`, which this test is linked without: `Json.parse` quotes a
-/// duplicate object key in its error message, and the key unquoted serves (the argument is owned);
-/// [`same`] compares those messages up to the key.
-#[unsafe(no_mangle)]
-pub extern "C" fn l_String_quote(
-    s: *mut slean_rt::lean::lean_object,
-) -> *mut slean_rt::lean::lean_object {
-    s
-}
-
 /// Reads `<file>`'s inputs (each its byte length, a newline, then its bytes) and writes, for
 /// each, `ok <Json.compress j>` or `err <message>` the same way to stdout.
 const DRIVER: &str = r#"import Lean.Data.Json

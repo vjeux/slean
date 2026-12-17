@@ -25,6 +25,8 @@ blake3 = { workspace = true }
 windows-sys = { workspace = true, features = ["Win32_System_LibraryLoader"] }
 
 [dev-dependencies]
-# Tests link slean-rt's own runtime.
+# Tests link slean-rt's own runtime, and Lean's Init ports, which define what the runtime takes
+# from Init (`IO.FS.Stream.ofHandle`, `IO.userError`).
 slean-rt = { path = "../slean-rt", features = ["abi"] }
+slean-init = { path = "../slean-init" }
 slean-term = { path = "../slean-term" }

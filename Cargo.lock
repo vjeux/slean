@@ -1256,6 +1256,7 @@ dependencies = [
  "lean-obj",
  "libc",
  "slean-config",
+ "slean-init",
  "slean-ir",
  "slean-olean",
  "slean-olean-abi",

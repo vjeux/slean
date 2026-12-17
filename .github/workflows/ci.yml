@@ -21,28 +21,23 @@ env:
   FRONTEND: -p slean-frontend -p slean-cli -p slean-leanir
   # The rest of the workspace, less the crates one of whose test targets does not link, their
   # owners' to fix (each listed with why; its exclusion goes when it links):
-  # - slean-driver (lib test), slean-fuzz (slean-fuzz-seeds, lib test) and slean-lake (lib test):
-  #   Init's and Std's module initializers (`initialize_Init_Meta`, ...), which only slean-cli's
-  #   binary PROVIDEs as no-ops;
+  # - slean-driver (lib test), slean-fuzz (slean-fuzz-seeds, lib test, tests/boundaries.rs,
+  #   json_lean.rs) and slean-lake (lib test): Init's and Std's module initializers
+  #   (`initialize_Init_Meta`, ...), which only slean-cli's binary PROVIDEs as no-ops;
   # - slean-lean (lib test), slean-leanexport (lib test), slean-leanchecker (lib test,
   #   tests/lazy.rs) and slean-olean-abi (tests/expr_data.rs): slean-ir `capi`'s, slean-image's
   #   and slean-frontend's symbols (`lean_eval_const`, `slean_import_image_fast`, ...);
   # - slean-lean (tests/elab_error_utils.rs, elab_scoped.rs, parser_safe_units.rs) and slean-lake
-  #   (tests/core_state.rs): their own `lean_io_eprintln`, which slean-init now defines too;
-  #   slean-fuzz (tests/boundaries.rs, json_lean.rs): `l_String_quote` and others, likewise;
-  #   slean-rt-core (tests/virtual_file.rs): `lean_big_int64_to_int`, likewise;
-  # - slean-image (tests/image.rs): Init's `lean_stream_of_handle`, `lean_mk_io_user_error`
-  #   (slean-init, not linked).
+  #   (tests/core_state.rs): their own `lean_io_eprintln`, which slean-init now defines too.
   REST: >-
     --workspace
     --exclude slean-frontend --exclude slean-driver --exclude slean-cli --exclude slean-fuzz
     --exclude slean-leanchecker --exclude slean-leanir
-    --exclude slean-image --exclude slean-lake --exclude slean-lean --exclude slean-leanexport
-    --exclude slean-olean-abi --exclude slean-rt-core
+    --exclude slean-lake --exclude slean-lean --exclude slean-leanexport --exclude slean-olean-abi
   # The tests that read Lean v4.36.0's own toolchain (`LEAN_SYSROOT`, or `lean` on PATH: its
   # `.olean` files, its `lean`), which CI does not install: lean-abi-gen's (12), slean-cli's (1),
-  # slean-db's (41), slean-ir's (33) and slean-olean's (11). A test leaves the list once it reads
-  # what slean builds instead.
+  # slean-db's (41), slean-image's (8), slean-ir's (33) and slean-olean's (11). A test leaves the
+  # list once it reads what slean builds instead.
   STOCK_LEAN_TESTS: >-
     --skip export_names_box_under_the_mangled_name
     --skip extern_declarations_become_native_entries
@@ -98,6 +93,14 @@ env:
     --skip the_same_closure_gives_the_same_store
     --skip value_store_unpacks_to_the_module_files
     --skip version_4_parts_round_trip
+    --skip an_image_never_overlaps_its_dependency_regions
+    --skip census_counts_without_forcing
+    --skip every_cut_and_flip_of_an_image_is_refused
+    --skip graph_round_trips_mapped_and_relocated
+    --skip images_of_unlisted_code_are_not_saved
+    --skip import_cache_hits_only_identical_keys
+    --skip markers_certify_only_the_identity_they_name
+    --skip tampered_images_are_refused
     --skip aot_libraries_bind_lazily_and_interpose
     --skip literals_are_built_at_first_use_without_the_initializer
     --skip compile_pile
