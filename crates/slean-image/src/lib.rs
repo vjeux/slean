@@ -3313,6 +3313,14 @@ pub fn save_follows(
             .is_some_and(|size| too_big(size, max_bytes()))
 }
 
+/// spec 011 FR32: `slean_import_image_will_save : Bool` (no world argument): whether the last miss's
+/// save will write an image ([`save_follows`]), which the import's walk then finalizes cold for
+/// (recording what its initializers change, FR19) rather than extending a base.
+#[unsafe(no_mangle)]
+pub extern "C" fn slean_import_image_will_save() -> u8 {
+    u8::from(SAVE_FOLLOWS.load(std::sync::atomic::Ordering::Relaxed))
+}
+
 /// spec 011 FR19: `slean_import_image_init_begin : IO Bool` (no world argument; the importer calls
 /// it right before the import runs its modules' initializers, on a miss): starts recording what
 /// they change (`init_state::begin`), for the image the import saves.

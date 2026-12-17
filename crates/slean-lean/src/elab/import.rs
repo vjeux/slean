@@ -68,6 +68,8 @@ lean_obj::import! {
     /// count, the shape and the regions of the import its extended import's manifest records, every
     /// region mapped as its walk mapped it; none when the manifest does not hold (nothing mapped).
     fn import_image_fast_extend() -> core::result::Result<LOption<Prod<LeanEnvironment, Prod<Nat, Prod<lean_obj::LByteArray, LArray<lean_types::lean::compacted_region::CompactedRegion>>>>>, IoError> = "slean_import_image_fast_extend";
+    /// spec 011 FR32: whether the last miss's save will write an image (the import then finalizes cold).
+    fn import_image_will_save() -> u8 = "slean_import_image_will_save";
     /// spec 011 FR26: the environment of an import image found before the walk, through the manifest its
     /// save wrote under the import's pre-key (the imports, options, trust level, flags, the search
     /// path `search` and Lake's artifacts `arts`), when it still holds; none otherwise (nothing mapped).
@@ -182,6 +184,21 @@ fn import_modules_with_image(
         crate::data::data::options::get_bool(&opts, &n, false)
     };
     let prof_opts = opts.clone();
+    // spec 011 FR32 Tier 1 (and spec 042 FR2): an import this process made already, unless a file
+    // changed since; every import it makes is kept for the later ones
+    let key = import_key(
+        &imports,
+        &opts,
+        trust_level,
+        &plugins,
+        leak_env,
+        level,
+        &arts,
+        &crate::data::util::path::search_path_dirs(),
+    );
+    if let Some(env) = frozen_get(key) {
+        return Ok(env);
+    }
     let body = move || -> Result<LeanEnvironment, IoError> {
         for imp in imports.iter() {
             if matches!(
@@ -192,20 +209,6 @@ fn import_modules_with_image(
                     LString::new("import failed, trying to import module with anonymous name"),
                 ));
             }
-        }
-        // spec 042 FR2: an import the worker zygote made and froze, unless a file changed since.
-        let key = import_key(
-            &imports,
-            &opts,
-            trust_level,
-            &plugins,
-            leak_env,
-            level,
-            &arts,
-            &crate::data::util::path::search_path_dirs(),
-        );
-        if let Some(env) = frozen_get(key) {
-            return Ok(env);
         }
         let hook_args = PRELOAD_HOOK.get().map(|_| {
             pack_import_args(
@@ -374,6 +377,46 @@ fn import_modules_with_image(
                 std::mem::forget(st);
                 return on_hit(env);
             }
+            // spec 011 FR32 Tier 1: an import this process made of the import's first modules (the
+            // same regions: unchanged files are read once per process), extended with the others,
+            // when no save of the import's image follows (FR29)
+            if import_image_will_save() == 0
+                && let Some((base_env, n)) = in_memory_base(&s)
+            {
+                crate::env::keyed_decls_attribute::flush_all_pending();
+                let extended = crate::env::module_data::extend_import(
+                    &base_env,
+                    &s,
+                    imports.clone(),
+                    opts.clone(),
+                    trust_level,
+                    true,
+                    true,
+                    lean_types::lean::environment::OLeanLevel::from_repr(level),
+                    level != 2,
+                    false,
+                )?;
+                crate::env::keyed_decls_attribute::flush_all_pending();
+                if let Some(env) = extended {
+                    // the key's sighting (FR12)
+                    import_image_save(
+                        &imports,
+                        &opts,
+                        trust_level,
+                        flags,
+                        &module_names,
+                        &regions,
+                        &env,
+                    )?;
+                    let _ = n;
+                    std::mem::forget(s);
+                    std::mem::forget(st);
+                    if let (Some(hook), Some(args)) = (PRELOAD_HOOK.get(), hook_args.clone()) {
+                        hook(args);
+                    }
+                    return Ok(env);
+                }
+            }
             // spec 011 FR31: the image of the import's first modules the miss found (its best
             // base, when no save follows: FR29), extended with the other modules
             if let Some(base) = import_image_extend_base().get().cloned() {
@@ -482,8 +525,14 @@ fn import_modules_with_image(
         run_init.set(Obj::boxed(0));
         r
     };
+    let keep = |r: Result<LeanEnvironment, IoError>| {
+        if let Ok(env) = &r {
+            frozen_put(key, env);
+        }
+        r
+    };
     if !profiler {
-        return body();
+        return keep(body());
     }
     // `profileitIO "import" opts`: the body as an `IO` action timed under "import".
     // The closure `profileitIOUnsafe` applies (on this thread, before it returns) takes the body
@@ -502,7 +551,7 @@ fn import_modules_with_image(
         Name::anonymous(),
     );
     IMPORT_BODY.with(|b| b.borrow_mut().take());
-    r
+    keep(r)
 }
 
 /// spec 011 FR31: the walk's shape of the import `s`, for its extended import's manifest: the
@@ -1279,8 +1328,8 @@ struct Frozen {
 /// The zygote's frozen imports, newest last; inherited by the workers it forks.
 static FROZEN: std::sync::Mutex<Vec<Frozen>> = std::sync::Mutex::new(Vec::new());
 
-/// How many imports the zygote keeps (the oldest goes first).
-const FROZEN_MAX: usize = 3;
+/// How many imports a process keeps (the oldest goes first; spec 011 FR32 Tier 1).
+const FROZEN_MAX: usize = 8;
 
 /// What a forked worker does with an import it made itself: asks the zygote to make it too.
 type PreloadHook = Box<dyn Fn(Obj) + Send + Sync>;
@@ -1417,6 +1466,70 @@ fn frozen_get(key: u64) -> Option<LeanEnvironment> {
     Some(fresh_realizations(frozen[k].env.get().clone()))
 }
 
+/// spec 011 FR32 Tier 1: keeps the import `env` this process made (`key`, its arguments'), for the
+/// later imports of the process: the same arguments (while no module's file changed) and the imports
+/// of more modules after its own ([`in_memory_base`]). Its objects are persistent (`leakEnv`): kept
+/// or not, they are never freed.
+fn frozen_put(key: u64, env: &LeanEnvironment) {
+    {
+        let frozen = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
+        if frozen.iter().any(|f| f.key == key) {
+            return;
+        }
+    }
+    let files = module_files(env);
+    let mut frozen = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
+    frozen.retain(|f| f.key != key);
+    if frozen.len() >= FROZEN_MAX {
+        frozen.remove(0);
+    }
+    frozen.push(Frozen {
+        key,
+        env: lean_obj::Shared::new(env.clone()),
+        files,
+    });
+}
+
+/// spec 011 FR32 Tier 1: the environment of an import this process made whose modules are the first
+/// of the import `s`, in its order, read from the same regions (an unchanged file is read once per
+/// process, slean-olean-abi's shared regions): the one with the most modules, and their number.
+fn in_memory_base(
+    s: &lean_types::lean::environment::ImportState,
+) -> Option<(LeanEnvironment, usize)> {
+    use lean_types::lean::compacted_region::CompactedRegionApi as _;
+    use lean_types::lean::environment::{EnvironmentHeaderApi as _, ImportStateApi as _};
+    let names = s.module_names();
+    let frozen = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
+    let mut best: Option<(LeanEnvironment, usize)> = None;
+    for f in frozen.iter() {
+        let b = f.env.get();
+        let header = crate::env::environment::header(b);
+        let bnames = header.module_names();
+        let nb = bnames.len();
+        if nb == 0 || nb > names.len() || best.as_ref().is_some_and(|(_, n)| *n >= nb) {
+            continue;
+        }
+        if !bnames
+            .iter()
+            .zip(names.iter())
+            .all(|(a, n)| lean_calls::init::prelude::name_beq(a, n))
+        {
+            continue;
+        }
+        let (_, regions) = image_key_of(s, nb);
+        let bregions = header.regions();
+        let same = regions.len() == bregions.len()
+            && regions
+                .iter()
+                .zip(bregions.iter())
+                .all(|(x, y)| x.root().as_obj().ptr_eq(y.root().as_obj()));
+        if same {
+            best = Some((b.clone(), nb));
+        }
+    }
+    best
+}
+
 /// `env` as a new import leaves it: its import realization context with a new, empty map of
 /// realized constants (`finalizeImport` makes one per import; Lean/Environment.lean).
 pub fn fresh_realizations(env: LeanEnvironment) -> LeanEnvironment {
@@ -1464,19 +1577,9 @@ pub fn preload_import(args: Obj) -> Result<bool, IoError> {
     let env =
         import_modules_with_image(imports, opts, trust_level, plugins, leak_env, level, arts)?;
     // Its lazily imported states stay lazy: each worker computes the ones it reads (computing all
-    // of Mathlib's here would hold gigabytes no worker reads).
+    // of Mathlib's here would hold gigabytes no worker reads). Kept by the import (Tier 1).
     env.as_obj().freeze_persistent();
-    let files = module_files(&env);
-    let mut frozen = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
-    frozen.retain(|f| f.key != key);
-    if frozen.len() >= FROZEN_MAX {
-        frozen.remove(0);
-    }
-    frozen.push(Frozen {
-        key,
-        env: lean_obj::Shared::new(env),
-        files,
-    });
+    let _ = key;
     Ok(true)
 }
 
