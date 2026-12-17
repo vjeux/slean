@@ -19,7 +19,7 @@ use lean_containers::PersistentHashMapExt as _;
 use lean_obj::{Obj, Value};
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::local_context::{LocalContextApi as _, LocalDeclView};
+use lean_types::lean::local_context::LocalDeclView;
 use slean_kernel::ctx::{FOREIGN_FVAR, ReduceCtx};
 use slean_kernel::tc::LocalDecl;
 use slean_leanobj::fx::{FxHashMap, FxHashSet};
@@ -593,6 +593,18 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         chk.ctx.imported.borrow_mut().nat_heads = Some(heads);
     }
 
+    fn check_unfoldable(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        c: NameId,
+    ) -> slean_kernel::R<()> {
+        if const_facts(chk, c).hidden {
+            return slean_meta_arena::decline(
+                "a definition this module sees as an axiom (its value not exposed)",
+            );
+        }
+        Ok(())
+    }
+
     fn static_name(chk: &mut slean_kernel::Checker<'_, Self>, dotted: &'static str) -> NameId {
         if let Some(&n) = chk.ctx.imported.borrow().names.get(dotted) {
             return n;
@@ -1155,6 +1167,7 @@ impl ReduceCtx for MetaCtx {
         ) {
             return Ok(Delta::Kernel);
         }
+        <MetaCtx as slean_meta_arena::ArenaCtx>::check_unfoldable(chk, c)?;
         if !chk.ctx.unfold_ok(&chk.st, &info) {
             // `unfoldProjInstWhenInstances?`: a class projection at `instances` (or
             // `implicit`) unfolds when its instance reduces to a constructor.
@@ -1752,6 +1765,9 @@ pub(crate) struct ConstFacts {
     sunfold: Option<(Vec<Name>, Expr)>,
     projection: Option<slean_meta_arena::ProjInfo>,
     imported: bool,
+    /// Meta's environment has the constant as something other than a definition or theorem
+    /// (`findAsync?`: a definition whose value is not exposed to this module is an axiom there).
+    hidden: bool,
 }
 
 /// What reduction read of imported constants, kept with the arena across Meta's environments
@@ -1818,12 +1834,22 @@ fn const_facts(chk: &mut slean_kernel::Checker<'_, MetaCtx>, c: NameId) -> std::
             from_class: p.from_class(),
         });
     let imported = crate::env::environment::is_imported_const(&env, &name);
+    let hidden = crate::env::environment::find_async_either_with(&env, &name, false, |c| {
+        !c.is_some_and(|c| {
+            matches!(
+                c.kind(),
+                lean_types::lean::environment::ConstantKind::Defn
+                    | lean_types::lean::environment::ConstantKind::Thm
+            )
+        })
+    });
     let f = std::rc::Rc::new(ConstFacts {
         matcher,
         aux_recursor,
         sunfold,
         projection,
         imported,
+        hidden,
     });
     if imported {
         chk.ctx.imported.borrow_mut().facts.insert(c, f.clone());

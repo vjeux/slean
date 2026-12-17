@@ -1416,10 +1416,17 @@ fn is_def_eq_proj_delta<C: ArenaCtx>(
 fn delta_candidate<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     t: ExprId,
-) -> Option<(NameId, ReducibilityHints, bool)> {
-    let (c, _) = const_head(chk, t)?;
-    let info = chk.find_or_load_const(c)?;
-    match &*info {
+) -> R<Option<(NameId, ReducibilityHints, bool)>> {
+    let Some((c, _)) = const_head(chk, t) else {
+        return Ok(None);
+    };
+    let Some(info) = chk.find_or_load_const(c) else {
+        return Ok(None);
+    };
+    if matches!(&*info, ConstantInfo::Thm(_) | ConstantInfo::Defn(_)) {
+        C::check_unfoldable(chk, c)?;
+    }
+    Ok(match &*info {
         ConstantInfo::Thm(_) => (chk.ctx.config().transparency == Transparency::All).then_some((
             c,
             ReducibilityHints::Opaque,
@@ -1430,7 +1437,7 @@ fn delta_candidate<C: ArenaCtx>(
             C::unfold_ok(&chk.ctx, &chk.st, &info).then_some((c, hints, true))
         }
         _ => Some((c, ReducibilityHints::Opaque, false)),
-    }
+    })
 }
 
 /// `ReducibilityHints.lt a b` (Lean/Declaration.lean): `a` unfolds first, an abbreviation before
@@ -1485,8 +1492,8 @@ fn is_def_eq_delta_step<C: ArenaCtx>(
             },
         }
     };
-    let ti = delta_candidate(chk, t);
-    let si = delta_candidate(chk, s);
+    let ti = delta_candidate(chk, t)?;
+    let si = delta_candidate(chk, s)?;
     match (ti, si) {
         (None, None) => Ok(DeltaStep::Unknown),
         (Some(_), None) => match unfold_definition(chk, t)? {
@@ -1606,8 +1613,8 @@ fn try_heuristic<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) ->
 /// `isDefEqDelta t s` and the strategies it picks between (`unfoldBothDefEq`,
 /// `unfoldNonProjFnDefEq`, `unfoldReducibleDefEq`, `unfoldDefEq`, `unfoldComparingHeadsDefEq`).
 fn is_def_eq_delta<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
-    let ti = delta_candidate(chk, t);
-    let si = delta_candidate(chk, s);
+    let ti = delta_candidate(chk, t)?;
+    let si = delta_candidate(chk, s)?;
     match (ti, si) {
         (None, None) => Ok(LB::Undef),
         (Some(_), None) => match unfold_definition(chk, t)? {
