@@ -526,185 +526,227 @@ pub(crate) fn shadow(
     }
     OBJ_ALL_NS.fetch_add(obj_ns, std::sync::atomic::Ordering::Relaxed);
     let setup_t0 = std::time::Instant::now();
-    let out = slean_kernel_lean::nbe_bridge::with_meta_checker(&kenv, &fallback, ctx, |chk| {
-        let mut dec = Dec::new(lctx.clone());
-        dec.begin(lctx.clone(), Some(before.clone()));
-        let Some(tid) = dec.expr(&mut chk.st, ty.as_obj()) else {
-            return Out::Skipped;
-        };
-        let mut li = Vec::new();
-        for (c, fv) in &local_insts {
-            let Some(fid) = dec.expr(&mut chk.st, fv.as_obj()) else {
-                return Out::Skipped;
-            };
-            let cid = chk.ctx.name_id(&mut chk.st, c);
-            li.push((cid, fid));
-        }
-        let mut roots = vec![tid];
-        roots.extend(li.iter().map(|&(_, f)| f));
-        if dec.collect(&mut chk.st, &roots).is_none() {
-            return Out::Skipped;
-        }
-        dec.fvar_decls.resize(dec.fvar_objs.len(), None);
-        chk.ctx.fvars = dec.fvar_decls.clone();
-        // The unification hints' heads, as the checker's names.
-        chk.ctx.hints = Some(crate::unification_hint::recorded_hints_tree(&chk.ctx.env));
-        chk.ctx.fvar_objs = dec.fvar_objs.clone();
-        // The question's local context, ordered as Lean's (the decoded free variables numbered
-        // as decoded, the others after them): new metavariables of the ambient context get it.
-        let scope = dec.lctx_list(&mut chk.st, &lctx);
-        let mut mdecls = Vec::with_capacity(dec.mvars.len());
-        let mut ids = Vec::new();
-        let mut user_names = FxHashMap::default();
-        for i in std::mem::take(&mut dec.mvars) {
-            let mlctx = dec.lctx_list(&mut chk.st, &i.lctx);
-            let mscope = mlctx.iter().copied().collect();
-            if let Some(d) = crate::meta_basic::mctx_find_decl(&before, &i.id) {
-                use lean_types::lean::metavar_context::MetavarDeclApi as _;
-                let un = chk.ctx.name_id(&mut chk.st, d.user_name());
-                user_names.insert(i.term, un);
+    // The arena and the decoder's records, shared with the isDefEq shadow on this thread.
+    let mut persist = PERSIST
+        .with(|p| p.borrow_mut().take())
+        .unwrap_or_else(|| Persist {
+            arena: Default::default(),
+            dec: Dec::new(lctx.clone()),
+        });
+    let Persist { arena, dec: pdec } = &mut persist;
+    let mut too_big = false;
+    let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
+        &kenv,
+        &fallback,
+        arena,
+        ctx,
+        |chk, kept| {
+            if !kept {
+                *pdec = Dec::new(lctx.clone());
             }
-            mdecls.push(slean_meta_arena::MVarDecl {
-                term: i.term,
-                ty: i.ty,
-                lctx: mlctx,
-                scope: mscope,
-                kind: match i.kind {
-                    0 => slean_meta_arena::MVarKind::Natural,
-                    1 => slean_meta_arena::MVarKind::Synthetic,
-                    _ => slean_meta_arena::MVarKind::SyntheticOpaque,
-                },
-                depth: i.depth,
-                num_scope_args: i.num_scope_args,
-                instance_typed: i.instance_typed,
-            });
-            ids.push((i.term, i.id));
-        }
-        let ldecls = std::mem::take(&mut dec.lmvars)
-            .into_iter()
-            .map(|i| slean_meta_arena::LMVarDecl {
-                level: i.level,
-                depth: i.depth,
-            })
-            .collect();
-        let (depth, level_assign_depth) = (
-            before.depth().to_u64().unwrap_or(0) as u32,
-            before.level_assign_depth().to_u64().unwrap_or(0) as u32,
-        );
-        chk.ctx.arena = slean_meta_arena::MCtx::new(
-            depth,
-            level_assign_depth,
-            mdecls,
-            ldecls,
-            std::mem::take(&mut dec.eassigned),
-            std::mem::take(&mut dec.lassigned),
-        );
-        chk.ctx.mvar_ids = ids;
-        let prefix = chk.ctx.name_id(&mut chk.st, ngen_before.name_prefix());
-        chk.ctx.arena.ngen = slean_meta_arena::NameGen {
-            prefix,
-            idx: ngen_before.idx().to_u64().unwrap_or(0),
-        };
-        let tree = InstTree::new(&globals);
-        {
-            let s = state(chk);
-            s.local_insts = li;
-            s.scope = scope;
-            s.user_names = user_names;
-            s.tree = Some(tree);
-        }
-        SETUP_NS.fetch_add(
-            setup_t0.elapsed().as_nanos() as u64,
-            std::sync::atomic::Ordering::Relaxed,
-        );
-        let t0 = std::time::Instant::now();
-        let debug = std::env::var_os("PELAB_SYNTH_DEBUG").is_some();
-        let (r, steps) = if debug {
-            slean_meta_arena::with_trace(300, || {
-                slean_meta_arena::synth::main(chk, tid, max_result_size)
-            })
-        } else {
-            (
-                slean_meta_arena::synth::main(chk, tid, max_result_size),
-                Vec::new(),
-            )
-        };
-        let steps = steps.join("\n    ");
-        let native_ns = t0.elapsed().as_nanos() as u64;
-        NATIVE_ALL_NS.fetch_add(native_ns, std::sync::atomic::Ordering::Relaxed);
-        GETUNIFY_NS.fetch_add(state(chk).getunify_ns, std::sync::atomic::Ordering::Relaxed);
-        FRESH_FUN_INFO.fetch_add(
-            state(chk).fresh_fun_info,
-            std::sync::atomic::Ordering::Relaxed,
-        );
-        FRESH_INFER.fetch_add(state(chk).fresh_infer, std::sync::atomic::Ordering::Relaxed);
-        QUESTIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let r = match r {
-            Ok(r) => r,
-            Err(e) => return Out::Declined(e.msg.clone()),
-        };
-        let names_agree = Some(chk.ctx.arena.ngen.idx) == ngen_after.to_u64();
-        if !names_agree && std::env::var_os("PELAB_SYNTH_DEBUG").is_some() {
-            let base = ngen_before.idx().to_u64().unwrap_or(0);
-            eprintln!(
-                "synth-names: lean +{} native +{} for {}\n    {}",
-                ngen_after.to_u64().unwrap_or(0).wrapping_sub(base),
-                chk.ctx.arena.ngen.idx.wrapping_sub(base),
-                clip(chk.pp(tid)),
-                if std::env::var_os("PELAB_SYNTH_DEBUG_STEPS").is_some() {
-                    steps.as_str()
-                } else {
-                    ""
+            let dec = &mut *pdec;
+            let mut moved = false;
+            let out = (|| {
+                dec.begin(lctx.clone(), Some(before.clone()));
+                let Some(tid) = dec.expr(&mut chk.st, ty.as_obj()) else {
+                    return Out::Skipped;
+                };
+                let mut li = Vec::new();
+                for (c, fv) in &local_insts {
+                    let Some(fid) = dec.expr(&mut chk.st, fv.as_obj()) else {
+                        return Out::Skipped;
+                    };
+                    let cid = chk.ctx.name_id(&mut chk.st, c);
+                    li.push((cid, fid));
                 }
-            );
-        }
-        match (result, r) {
-            (None, None) => Out::Agree(names_agree, native_ns),
-            (Some(want), Some(got)) => {
-                let want_expr = dec.expr(&mut chk.st, want.expr().as_obj());
-                let want_params: Vec<NameId> = want
-                    .param_names()
-                    .iter()
-                    .map(|n| chk.ctx.name_id(&mut chk.st, n))
-                    .collect();
-                let want_num = want.mvars().len();
-                let ok = want_expr == Some(got.expr)
-                    && want_params == got.param_names
-                    && want_num == got.num_mvars;
-                if ok {
-                    Out::Agree(names_agree, native_ns)
-                } else {
-                    let diff = want_expr.map_or(String::new(), |w| {
-                        let (x, y) = first_diff(chk, w, got.expr);
-                        format!(
-                            " | FIRST DIFF lean {} vs native {}",
-                            clip(chk.pp(x)),
-                            clip(chk.pp(y))
-                        )
+                let mut roots = vec![tid];
+                roots.extend(li.iter().map(|&(_, f)| f));
+                if dec.collect(&mut chk.st, &roots).is_none() {
+                    return Out::Skipped;
+                }
+                // The unification hints' tree.
+                chk.ctx.hints = Some(crate::unification_hint::recorded_hints_tree(&chk.ctx.env));
+                // The question's local context, ordered as Lean's (the decoded free variables numbered
+                // as decoded, the others after them): new metavariables of the ambient context get it.
+                let scope = dec.lctx_list(&mut chk.st, &lctx);
+                let mut mdecls = Vec::with_capacity(dec.mvars.len());
+                let mut ids = Vec::new();
+                let mut user_names = FxHashMap::default();
+                for i in std::mem::take(&mut dec.mvars) {
+                    let mlctx = dec.lctx_list(&mut chk.st, &i.lctx);
+                    let mscope = mlctx.iter().copied().collect();
+                    if let Some(d) = crate::meta_basic::mctx_find_decl(&before, &i.id) {
+                        use lean_types::lean::metavar_context::MetavarDeclApi as _;
+                        let un = chk.ctx.name_id(&mut chk.st, d.user_name());
+                        user_names.insert(i.term, un);
+                    }
+                    mdecls.push(slean_meta_arena::MVarDecl {
+                        term: i.term,
+                        ty: i.ty,
+                        lctx: mlctx,
+                        scope: mscope,
+                        kind: match i.kind {
+                            0 => slean_meta_arena::MVarKind::Natural,
+                            1 => slean_meta_arena::MVarKind::Synthetic,
+                            _ => slean_meta_arena::MVarKind::SyntheticOpaque,
+                        },
+                        depth: i.depth,
+                        num_scope_args: i.num_scope_args,
+                        instance_typed: i.instance_typed,
                     });
-                    Out::Differ(format!(
-                        "{} | LEAN {} | NATIVE {}{diff}{}{}",
+                    ids.push((i.term, i.id));
+                }
+                let ldecls = std::mem::take(&mut dec.lmvars)
+                    .into_iter()
+                    .map(|i| slean_meta_arena::LMVarDecl {
+                        level: i.level,
+                        depth: i.depth,
+                    })
+                    .collect();
+                let (depth, level_assign_depth) = (
+                    before.depth().to_u64().unwrap_or(0) as u32,
+                    before.level_assign_depth().to_u64().unwrap_or(0) as u32,
+                );
+                // The decoder's tables lent to the checker (after the last `lctx_list`).
+                dec.fvar_decls.resize(dec.fvar_objs.len(), None);
+                chk.ctx.fvars = std::mem::take(&mut dec.fvar_decls);
+                chk.ctx.fvar_objs = std::mem::take(&mut dec.fvar_objs);
+                moved = true;
+                chk.ctx.arena = slean_meta_arena::MCtx::new(
+                    depth,
+                    level_assign_depth,
+                    mdecls,
+                    ldecls,
+                    std::mem::take(&mut dec.eassigned),
+                    std::mem::take(&mut dec.lassigned),
+                );
+                chk.ctx.mvar_ids = ids;
+                // The context new metavariables of `isDefEqBinding`'s and the hints' telescopes extend.
+                chk.ctx.arena.base_lctx = scope.clone();
+                let prefix = chk.ctx.name_id(&mut chk.st, ngen_before.name_prefix());
+                chk.ctx.arena.ngen = slean_meta_arena::NameGen {
+                    prefix,
+                    idx: ngen_before.idx().to_u64().unwrap_or(0),
+                };
+                let tree = InstTree::new(&globals);
+                {
+                    let s = state(chk);
+                    s.local_insts = li;
+                    s.scope = scope;
+                    s.user_names = user_names;
+                    s.tree = Some(tree);
+                }
+                SETUP_NS.fetch_add(
+                    setup_t0.elapsed().as_nanos() as u64,
+                    std::sync::atomic::Ordering::Relaxed,
+                );
+                let t0 = std::time::Instant::now();
+                let debug = std::env::var_os("PELAB_SYNTH_DEBUG").is_some();
+                let (r, steps) = if debug {
+                    slean_meta_arena::with_trace(300, || {
+                        slean_meta_arena::synth::main(chk, tid, max_result_size)
+                    })
+                } else {
+                    (
+                        slean_meta_arena::synth::main(chk, tid, max_result_size),
+                        Vec::new(),
+                    )
+                };
+                let steps = steps.join("\n    ");
+                let native_ns = t0.elapsed().as_nanos() as u64;
+                NATIVE_ALL_NS.fetch_add(native_ns, std::sync::atomic::Ordering::Relaxed);
+                GETUNIFY_NS.fetch_add(state(chk).getunify_ns, std::sync::atomic::Ordering::Relaxed);
+                FRESH_FUN_INFO.fetch_add(
+                    state(chk).fresh_fun_info,
+                    std::sync::atomic::Ordering::Relaxed,
+                );
+                FRESH_INFER.fetch_add(state(chk).fresh_infer, std::sync::atomic::Ordering::Relaxed);
+                QUESTIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let r = match r {
+                    Ok(r) => r,
+                    Err(e) => return Out::Declined(e.msg.clone()),
+                };
+                if moved {
+                    // The decoder's tables back before decoding Lean's answer.
+                    dec.fvar_objs = std::mem::take(&mut chk.ctx.fvar_objs);
+                    dec.fvar_decls = std::mem::take(&mut chk.ctx.fvars);
+                    moved = false;
+                }
+                let names_agree = Some(chk.ctx.arena.ngen.idx) == ngen_after.to_u64();
+                if !names_agree && std::env::var_os("PELAB_SYNTH_DEBUG").is_some() {
+                    let base = ngen_before.idx().to_u64().unwrap_or(0);
+                    eprintln!(
+                        "synth-names: lean +{} native +{} for {}\n    {}",
+                        ngen_after.to_u64().unwrap_or(0).wrapping_sub(base),
+                        chk.ctx.arena.ngen.idx.wrapping_sub(base),
                         clip(chk.pp(tid)),
-                        want_expr.map_or("?".to_string(), |e| clip(chk.pp(e))),
-                        clip(chk.pp(got.expr)),
+                        if std::env::var_os("PELAB_SYNTH_DEBUG_STEPS").is_some() {
+                            steps.as_str()
+                        } else {
+                            ""
+                        }
+                    );
+                }
+                match (result, r) {
+                    (None, None) => Out::Agree(names_agree, native_ns),
+                    (Some(want), Some(got)) => {
+                        let want_expr = dec.expr(&mut chk.st, want.expr().as_obj());
+                        let want_params: Vec<NameId> = want
+                            .param_names()
+                            .iter()
+                            .map(|n| chk.ctx.name_id(&mut chk.st, n))
+                            .collect();
+                        let want_num = want.mvars().len();
+                        let ok = want_expr == Some(got.expr)
+                            && want_params == got.param_names
+                            && want_num == got.num_mvars;
+                        if ok {
+                            Out::Agree(names_agree, native_ns)
+                        } else {
+                            let diff = want_expr.map_or(String::new(), |w| {
+                                let (x, y) = first_diff(chk, w, got.expr);
+                                format!(
+                                    " | FIRST DIFF lean {} vs native {}",
+                                    clip(chk.pp(x)),
+                                    clip(chk.pp(y))
+                                )
+                            });
+                            Out::Differ(format!(
+                                "{} | LEAN {} | NATIVE {}{diff}{}{}",
+                                clip(chk.pp(tid)),
+                                want_expr.map_or("?".to_string(), |e| clip(chk.pp(e))),
+                                clip(chk.pp(got.expr)),
+                                if debug { "\n    " } else { "" },
+                                steps
+                            ))
+                        }
+                    }
+                    (Some(_), None) => Out::Differ(format!(
+                        "{} | LEAN some | NATIVE none{}{}",
+                        clip(chk.pp(tid)),
                         if debug { "\n    " } else { "" },
                         steps
-                    ))
+                    )),
+                    (None, Some(got)) => Out::Differ(format!(
+                        "{} | LEAN none | NATIVE {}",
+                        clip(chk.pp(tid)),
+                        clip(chk.pp(got.expr))
+                    )),
                 }
+            })();
+            if moved {
+                // The decoder's tables back from the checker (which may have added variables).
+                dec.fvar_objs = std::mem::take(&mut chk.ctx.fvar_objs);
+                dec.fvar_decls = std::mem::take(&mut chk.ctx.fvars);
             }
-            (Some(_), None) => Out::Differ(format!(
-                "{} | LEAN some | NATIVE none{}{}",
-                clip(chk.pp(tid)),
-                if debug { "\n    " } else { "" },
-                steps
-            )),
-            (None, Some(got)) => Out::Differ(format!(
-                "{} | LEAN none | NATIVE {}",
-                clip(chk.pp(tid)),
-                clip(chk.pp(got.expr))
-            )),
-        }
-    });
+            too_big =
+                chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
+            out
+        },
+    );
+    if !too_big {
+        PERSIST.with(|p| *p.borrow_mut() = Some(persist));
+    }
     let _ = AbstractResult::clone;
     let _: Option<StdHashSet<u32>> = None;
     with_counts(|c| match out {
