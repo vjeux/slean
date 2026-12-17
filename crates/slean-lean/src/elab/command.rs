@@ -1070,9 +1070,13 @@ pub fn lift_io(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
 /// `withLoggingExceptions x`: `x` with its exception logged (`withLogging`), and any exception
 /// from the logging itself dropped (`EIO.catchExceptions … fun _ => pure ()`).
 pub fn with_logging_exceptions(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
-    if let Err(ex) = run(m, &x) {
-        let _ = log_exception(m, ex);
-    }
+    // `withLogging x` (`try x catch ex => logException ex`, `Command.tryCatch`), then
+    // `EIO.catchExceptions`: Lean catches every exception here.
+    let _ = lean_obj::except::try_catch_runtime(
+        m,
+        |m| run(m, &x).map(|_| ()),
+        |m, ex| log_exception(m, ex),
+    );
     Ok(Obj::boxed(0))
 }
 

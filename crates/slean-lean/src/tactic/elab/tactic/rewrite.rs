@@ -92,10 +92,8 @@ fn with_instances_type_check_note<R>(
     e: &Expr,
     x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
 ) -> MetaResult<R> {
-    match x(m) {
-        Ok(r) => Ok(r),
-        Err(ex) => Err(type_check_note(m, e, ex)?),
-    }
+    // `Meta.mapError x (· ++ typeCheckNote)`: its `try .. catch` (`Core.tryCatch`).
+    lean_obj::except::try_catch(m, x, |m, ex| Err(type_check_note(m, e, ex)?))
 }
 
 /// `withInstancesTypeCheckNote e x` in `TacticM`.
@@ -104,10 +102,9 @@ pub(crate) fn with_instances_type_check_note_tactic<R>(
     e: &Expr,
     x: impl FnOnce(&mut lean_types::monad::TacticM<'_>) -> MetaResult<R>,
 ) -> MetaResult<R> {
-    match x(t) {
-        Ok(r) => Ok(r),
-        Err(ex) => Err(type_check_note(t.inner_mut().inner_mut(), e, ex)?),
-    }
+    lean_obj::except::try_catch(t, x, |t, ex| {
+        Err(type_check_note(t.inner_mut().inner_mut(), e, ex)?)
+    })
 }
 
 /// The error `withInstancesTypeCheckNote e` makes of `ex`: an error message gets the lazy note.

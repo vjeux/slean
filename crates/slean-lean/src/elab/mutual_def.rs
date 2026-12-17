@@ -122,9 +122,10 @@ pub fn check(
         check_modifiers(m, mods, first.to_def_view().modifiers())?;
         check_kinds(m, kind, first.to_def_view().kind())
     })();
-    match r {
-        Ok(()) => Ok(()),
-        Err(ex) => match ex.view() {
+    lean_obj::except::try_catch(
+        m,
+        |_| r,
+        |_, ex| match ex.view() {
             ExceptionView::Error { r#ref, msg } => Err(Exception::error(
                 r#ref.clone(),
                 MessageData::compose(
@@ -134,7 +135,7 @@ pub fn check(
             )),
             _ => Err(ex),
         },
-    }
+    )
 }
 
 /// `registerFailedToInferDefTypeInfo type view`: the error to report if the declaration's type
@@ -1487,11 +1488,11 @@ fn elab_fun_value_telescope(
                 &ty,
                 &val_stx,
                 view.r#ref(),
-            )
+            )?
         } else {
             None
         };
-        if let Some((v, children)) = probe.as_ref().and_then(|p| p.hit(m)) {
+        if let Some((v, children)) = probe.as_ref().map(|p| p.hit(m)).transpose()?.flatten() {
             // No tactic of the body runs: its incremental tactic snapshot is the dummy a body
             // without tactics gets (`mkTacTask`), not a promise left to its holder (in the language
             // server, a deferred body keeps the header alive, and the reporter would wait for it).
@@ -3174,10 +3175,12 @@ pub fn elab_mutual_def_process_deriving(
                         })
                     })
                 })();
-                match r {
-                    Ok(()) => Ok(()),
-                    Err(ex) => crate::core::rt::log::log_exception(m, &ex),
-                }
+                // `withLogging`: `try .. catch ex => logException ex`.
+                lean_obj::except::try_catch(
+                    m,
+                    |_| r,
+                    |m, ex| crate::core::rt::log::log_exception(m, &ex),
+                )
             })?;
         }
     }

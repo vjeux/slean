@@ -1101,6 +1101,7 @@ pub fn norm(
     rhs2: RingExpr,
 ) -> NormResult {
     let vars = PersistentArray::<Expr>::cast_ref(vars);
+    // not a Lean exception: `renameAll` is pure, its error a `panic!`'s default.
     let (vs, r) = match rename_all(vars, &[&lhs, &rhs, &lhs2, &rhs2]) {
         Ok(x) => x,
         Err(_) => (LArray::new(), mk_var_rename(&LArray::new())),

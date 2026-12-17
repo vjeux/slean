@@ -604,7 +604,9 @@ mod calls {
     /// `mvarId.setType type`.
     pub fn set_type(m: &mut MetaM<'_>, id: &MVarId, ty: Expr) {
         // `setType` only updates the metavariable context.
-        let _ = crate::meta::meta_basic::exports::mvar_id_set_type(m, id.clone(), ty);
+        m.modify_mctx(|mctx| {
+            crate::data::vocab::metavar_context::set_mvar_type(mctx, id.clone(), ty)
+        });
     }
 
     /// `n.eraseMacroScopes`.

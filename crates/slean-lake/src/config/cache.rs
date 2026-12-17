@@ -274,6 +274,7 @@ fn artifact_of(descr: Obj, p: FilePath, mtime: Obj) -> Obj {
 /// `Lake.Cache.getArtifact? cache descr`: the cached artifact, if its file exists.
 pub fn get_artifact_q(cache: Obj, descr: Obj) -> LOption<Obj> {
     let (p, m) = artifact_in(cache, descr.clone());
+    // not a Lean exception: the artifact's `IO` error.
     match m {
         Ok(mtime) => LOption::some(artifact_of(descr, p, mtime.into_obj())),
         Err(_) => LOption::none(),
@@ -284,6 +285,7 @@ pub fn get_artifact_q(cache: Obj, descr: Obj) -> LOption<Obj> {
 pub fn get_artifact(cache: Obj, descr: Obj) -> Result<Obj, LString> {
     let (p, m) = artifact_in(cache, descr.clone());
     let ps = p.to_string().as_str().to_string();
+    // not a Lean exception: the artifact's `IO` error.
     match m {
         Ok(mtime) => Ok(artifact_of(descr, p, mtime.into_obj())),
         Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => {

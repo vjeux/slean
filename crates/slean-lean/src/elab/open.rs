@@ -782,12 +782,9 @@ impl OpenDeclM for CommandM<'_> {
     fn get_options(&mut self) -> Options {
         use lean_types::lean::elab::command::scope::ScopeApi as _;
         crate::elab::command::get_scope(self)
-            .map(|s| s.opts().clone())
-            .unwrap_or_else(|_| {
-                crate::lean_globals::lean::data::options::EMPTY
-                    .get()
-                    .clone()
-            })
+            .expect("getScope does not throw")
+            .opts()
+            .clone()
     }
     fn get_ref(&mut self) -> Syntax {
         use lean_types::lean::elab::command::ContextApi as _;
@@ -813,14 +810,16 @@ impl OpenDeclM for CommandM<'_> {
     fn get_curr_namespace(&mut self) -> Name {
         use lean_types::lean::elab::command::scope::ScopeApi as _;
         crate::elab::command::get_scope(self)
-            .map(|s| s.curr_namespace().clone())
-            .unwrap_or_else(|_| Name::anonymous())
+            .expect("getScope does not throw")
+            .curr_namespace()
+            .clone()
     }
     fn get_open_decls(&mut self) -> List<OpenDecl> {
         use lean_types::lean::elab::command::scope::ScopeApi as _;
         crate::elab::command::get_scope(self)
-            .map(|s| s.open_decls().clone())
-            .unwrap_or_else(|_| List::nil())
+            .expect("getScope does not throw")
+            .open_decls()
+            .clone()
     }
 }
 

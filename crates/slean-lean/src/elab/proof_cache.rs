@@ -34,6 +34,7 @@ use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, SyntaxView};
 use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView, KVMap, KVMapApi};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::elab::info_tree::types::InfoTree;
+use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{
     BinderInfo, Expr, ExprApi, ExprView, Literal, LiteralApi, LiteralView,
 };
@@ -947,6 +948,7 @@ fn resolve_foreign(
     core: &mut lean_types::monad::CoreM<'_>,
     entry: &Entry,
     header_ty: &Expr,
+    uncaught: &mut Option<Exception>,
 ) -> Option<Vec<Expr>> {
     use crate::core::rt::CoreOps as _;
     use lean_types::expr_data::ExprDataApi as _;
@@ -963,10 +965,16 @@ fn resolve_foreign(
                     if !crate::env::environment::contains(core.env(), n.clone(), true)
                         && crate::env::resolve_name::is_reserved_name(core.env(), n.clone())
                     {
-                        let _ = crate::meta::reserved_name_action::execute_reserved_name_action(
-                            core,
-                            n.clone(),
-                        );
+                        // A failure leaves the source missing, below.
+                        or_miss(core, uncaught, |core| {
+                            crate::meta::reserved_name_action::execute_reserved_name_action(
+                                core,
+                                n.clone(),
+                            )
+                        });
+                        if uncaught.is_some() {
+                            return None;
+                        }
                     }
                     let (ty, val) = source_terms(&core.env(), n)?;
                     match entry.sources.get(i)? {
@@ -1902,7 +1910,8 @@ fn let_rec_count(m: &mut TermM<'_>) -> usize {
 
 /// The probe of a theorem `decl` (universe parameters `lparams`) whose body `stx` is elaborated
 /// against `ty` under the section variables `vars` and its binders `xs`; `None` when the cache
-/// is off or the type holds what the key does not represent.
+/// is off or the type holds what the key does not represent. An interrupt or a runtime exception
+/// is thrown (spec 003 FR11).
 pub fn probe(
     m: &mut TermM<'_>,
     decl: &Name,
@@ -1913,6 +1922,52 @@ pub fn probe(
     ty: &Expr,
     stx: &Syntax,
     decl_stx: &Syntax,
+) -> Result<Option<Probe>, Exception> {
+    let mut uncaught = None;
+    let p = probe_or_miss(
+        m,
+        decl,
+        lparams,
+        vars,
+        xs,
+        header_ty,
+        ty,
+        stx,
+        decl_stx,
+        &mut uncaught,
+    );
+    uncaught.map_or(Ok(p), Err)
+}
+
+/// A computation's value, or `None` (a miss) when it throws; an interrupt or a runtime
+/// exception (heartbeats, recursion depth) also goes to `uncaught`, which the caller throws
+/// rather than elaborate the body (spec 003 FR11).
+fn or_miss<M: ?Sized, T>(
+    m: &mut M,
+    uncaught: &mut Option<Exception>,
+    x: impl FnOnce(&mut M) -> Result<T, Exception>,
+) -> Option<T> {
+    match lean_obj::except::try_catch(m, |m| x(m).map(Some), |_, _| Ok(None)) {
+        Ok(v) => v,
+        Err(ex) => {
+            *uncaught = Some(ex);
+            None
+        }
+    }
+}
+
+/// [`probe`]'s body, `uncaught` what it throws.
+fn probe_or_miss(
+    m: &mut TermM<'_>,
+    decl: &Name,
+    lparams: &List<Name>,
+    vars: &LArray<Expr>,
+    xs: &LArray<Expr>,
+    header_ty: &Expr,
+    ty: &Expr,
+    stx: &Syntax,
+    decl_stx: &Syntax,
+    uncaught: &mut Option<Exception>,
 ) -> Option<Probe> {
     use lean_types::expr_data::ExprDataApi as _;
     dir()?;
@@ -1955,16 +2010,17 @@ pub fn probe(
         }
     }
     let fvars = telescope(vars, xs);
-    let closed_ty = crate::meta::binding::mk_forall_fvars(
-        m.inner_mut(),
-        &fvars,
-        ty.clone(),
-        false,
-        true,
-        false,
-        BinderInfo::Default,
-    )
-    .ok()?;
+    let closed_ty = or_miss(m.inner_mut(), uncaught, |m| {
+        crate::meta::binding::mk_forall_fvars(
+            m,
+            &fvars,
+            ty.clone(),
+            false,
+            true,
+            false,
+            BinderInfo::Default,
+        )
+    })?;
     let closed_ty = {
         use crate::meta::basic::MetaOps as _;
         m.inner_mut().instantiate_mvars(closed_ty)
@@ -2027,8 +2083,23 @@ pub fn probe(
 
 impl Probe {
     /// The cached proof over the telescope, when there is one and the kernel accepts it against
-    /// the current type (spec 038 FR6); `None` sends the caller to elaborate the body.
-    pub fn hit(&self, m: &mut TermM<'_>) -> Option<(Expr, PersistentArray<InfoTree>)> {
+    /// the current type (spec 038 FR6); `None` sends the caller to elaborate the body. An
+    /// interrupt or a runtime exception is thrown (spec 003 FR11).
+    pub fn hit(
+        &self,
+        m: &mut TermM<'_>,
+    ) -> Result<Option<(Expr, PersistentArray<InfoTree>)>, Exception> {
+        let mut uncaught = None;
+        let h = self.hit_or_miss(m, &mut uncaught);
+        uncaught.map_or(Ok(h), Err)
+    }
+
+    /// [`Probe::hit`]'s body, `uncaught` what it throws.
+    fn hit_or_miss(
+        &self,
+        m: &mut TermM<'_>,
+        uncaught: &mut Option<Exception>,
+    ) -> Option<(Expr, PersistentArray<InfoTree>)> {
         use crate::core::rt::CoreOps as _;
         use lean_types::expr_data::ExprDataApi as _;
         let start = Instant::now();
@@ -2071,12 +2142,13 @@ impl Probe {
                             start.elapsed().as_micros(),
                         );
                     }
-                    if crate::meta::reserved_name_action::execute_reserved_name_action(
-                        core,
-                        n.clone(),
-                    )
-                    .is_err()
-                    {
+                    let realized = or_miss(core, uncaught, |core| {
+                        crate::meta::reserved_name_action::execute_reserved_name_action(
+                            core,
+                            n.clone(),
+                        )
+                    });
+                    if realized.is_none() {
                         log("miss-realize", &self.decl, start.elapsed().as_micros());
                         return None;
                     }
@@ -2091,8 +2163,8 @@ impl Probe {
                 use crate::meta::basic::MetaOps as _;
                 m.inner_mut().instantiate_mvars(self.header_ty.clone())
             };
-            let filled =
-                resolve_foreign(m.inner_mut().inner_mut(), &entry, &header).and_then(|objs| {
+            let filled = resolve_foreign(m.inner_mut().inner_mut(), &entry, &header, uncaught)
+                .and_then(|objs| {
                     let body = fill_foreign(&entry.body, &objs)?;
                     let mut aux = Vec::with_capacity(entry.aux.len());
                     for a in &entry.aux {
@@ -2168,7 +2240,7 @@ impl Probe {
                 }
             }
             let names = named_constants(m.inner_mut().inner_mut(), &terms);
-            let missing = missing_constants(m.inner_mut().inner_mut(), &names, &own);
+            let missing = missing_constants(m.inner_mut().inner_mut(), &names, &own, uncaught)?;
             if !missing.is_empty() {
                 log(
                     &format!("miss-aux({})", missing.join(",")),
@@ -2239,7 +2311,11 @@ impl Probe {
                         val.clone(),
                         List::from_vec(vec![name.clone()]),
                     ));
-                    if crate::env::add_decl::add_decl(core, d, false).is_err() {
+                    if or_miss(core, uncaught, |core| {
+                        crate::env::add_decl::add_decl(core, d, false)
+                    })
+                    .is_none()
+                    {
                         log("miss-aux-add", &self.decl, start.elapsed().as_micros());
                         return None;
                     }
@@ -2705,11 +2781,14 @@ fn proj_structs_of(e: &Expr, out: &mut Vec<Name>) {
     }
 }
 
+/// The constants of `names` the environment lacks (`None` when an interrupt or a runtime
+/// exception went to `uncaught`).
 fn missing_constants(
     core: &mut lean_types::monad::CoreM<'_>,
     names: &[Name],
     own: &std::collections::HashSet<String>,
-) -> Vec<String> {
+    uncaught: &mut Option<Exception>,
+) -> Option<Vec<String>> {
     use crate::core::rt::CoreOps as _;
     let mut missing = Vec::new();
     for n in names {
@@ -2720,19 +2799,24 @@ fn missing_constants(
         if own.contains(&s) {
             continue;
         }
-        if crate::env::resolve_name::is_reserved_name(core.env(), n.clone())
-            && crate::meta::reserved_name_action::execute_reserved_name_action(core, n.clone())
-                .is_ok()
-            && crate::env::environment::contains(core.env(), n.clone(), true)
-        {
-            continue;
+        if crate::env::resolve_name::is_reserved_name(core.env(), n.clone()) {
+            let realized = or_miss(core, uncaught, |core| {
+                crate::meta::reserved_name_action::execute_reserved_name_action(core, n.clone())
+            });
+            if uncaught.is_some() {
+                return None;
+            }
+            if realized.is_some() && crate::env::environment::contains(core.env(), n.clone(), true)
+            {
+                continue;
+            }
         }
         missing.push(s);
         if missing.len() == 5 {
             break;
         }
     }
-    missing
+    Some(missing)
 }
 
 /// A kernel exception's kind, and the constant of an unknown-constant error (for the log).

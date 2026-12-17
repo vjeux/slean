@@ -27,6 +27,7 @@ pub fn erase_head(n: Name) -> Name {
     };
     let (pre, last) = rest;
     let pre = erase_head(pre);
+    // not a Lean exception: a string component (`Ok`) or a numeric one.
     match last {
         Ok(s) => Name::str(pre, s),
         Err(i) => Name::num(pre, i),

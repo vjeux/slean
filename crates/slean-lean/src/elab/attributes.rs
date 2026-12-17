@@ -226,10 +226,13 @@ pub fn elab_attrs_cmd(
         let a = m.with_ctx(&ctx, |m| {
             crate::elab::mutual_def::with_exporting_cmd(m, false, |m| elab_attr(m, attr))
         });
-        match a {
-            Ok(a) => attrs.push(a),
-            Err(ex) => crate::elab::command::log_exception(m, ex)?,
-        }
+        // `try .. catch ex => logException ex` (`Command.tryCatch`).
+        let a = lean_obj::except::try_catch_runtime(
+            m,
+            |_| a.map(Some),
+            |m, ex| crate::elab::command::log_exception(m, ex).map(|()| None),
+        )?;
+        attrs.extend(a);
     }
     Ok(lean_obj::LArray::from_vec(attrs))
 }

@@ -769,6 +769,7 @@ pub(crate) fn save_artifact_in(
     set_read_only(file, !text && exe)?;
     if !slean_init::system::init::system::io::path_exists(&cache_file) {
         create_parent_dirs(cache_file.clone())?;
+        // not a Lean exception: the file's text (`Ok`) or its bytes.
         match &contents {
             Ok(normalized) => write_file_if_new(&cache_file, normalized)?,
             Err(bytes) => {
@@ -934,6 +935,7 @@ fn m_time_check_up_to_date(
 ) -> bool {
     use lean_types::init::system::io::{SystemTime, SystemTimeApi};
     let r = lean_obj::closure::Closure::cast_ref(get_m_time).apply2(info.clone(), Obj::boxed(0));
+    // not a Lean exception: `getMTime`'s `IO` error.
     match lean_obj::closure::decode_est_out(r) {
         Ok(mt) => {
             let mt = SystemTime::cast_ref(&mt);

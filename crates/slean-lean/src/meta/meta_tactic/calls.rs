@@ -145,17 +145,19 @@ pub fn assign(m: &mut MetaM<'_>, id: &MVarId, val: Expr) {
 /// `mvarId.setKind kind`.
 pub fn set_kind(m: &mut MetaM<'_>, id: &MVarId, kind: MetavarKind) {
     // `setKind` only updates the metavariable context.
-    let _ = crate::meta::meta_basic::exports::mvar_id_set_kind(
-        m,
-        id.clone(),
-        lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
-    );
+    m.modify_mctx(|mctx| {
+        crate::data::vocab::metavar_context::set_mvar_kind(
+            mctx,
+            id.clone(),
+            lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
+        )
+    });
 }
 
 /// `mvarId.setType type`.
 pub fn set_type(m: &mut MetaM<'_>, id: &MVarId, ty: Expr) {
     // `setType` only updates the metavariable context.
-    let _ = crate::meta::meta_basic::exports::mvar_id_set_type(m, id.clone(), ty);
+    m.modify_mctx(|mctx| crate::data::vocab::metavar_context::set_mvar_type(mctx, id.clone(), ty));
 }
 
 /// `n.eraseMacroScopes`.

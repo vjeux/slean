@@ -2153,6 +2153,7 @@ pub fn logger_io_to_base_io(x: Obj, cfg: &Obj) -> lean_types::Option<Obj> {
     let (s, use_ansi) = stream_and_ansi(c.field(0), ansi_mode);
     let logger = logger_io_k_pap(s, boxed_u8(out_lv), boxed_u8(use_ansi)).into_obj();
     let r = lean_obj::closure::decode_est_out(apply(&x, vec![logger, Obj::boxed(0)]));
+    // not a Lean exception: `LoggerIO`'s error, a log position (`toBaseIO`).
     lean_types::Option::from_obj(match r {
         Ok(a) => Obj::new_ctor(1, [a], 0).finish(),
         Err(_) => Obj::boxed(0),
@@ -2181,6 +2182,7 @@ pub fn logger_io_capture_log(x: Obj) -> lean_types::Prod<lean_types::Option<Obj>
             Obj::boxed(0),
         ],
     ));
+    // not a Lean exception: `LoggerIO`'s error, a log position.
     let a = match res {
         Ok(a) => Obj::new_ctor(1, [a], 0).finish(),
         Err(_) => Obj::boxed(0),
@@ -2208,6 +2210,7 @@ pub fn logger_io_run_q(x: Obj) -> lean_types::Prod<lean_types::Option<Obj>, Obj>
 /// `Lake.LoggerIO.run?' self logger`: the action's value with the given logger.
 pub fn logger_io_run_q_prime(x: Obj, logger: Obj) -> lean_types::Option<Obj> {
     let r = lean_obj::closure::decode_est_out(apply(&x, vec![logger, Obj::boxed(0)]));
+    // not a Lean exception: `LoggerIO`'s error, a log position (`toBaseIO`).
     lean_types::Option::from_obj(match r {
         Ok(a) => Obj::new_ctor(1, [a], 0).finish(),
         Err(_) => Obj::boxed(0),

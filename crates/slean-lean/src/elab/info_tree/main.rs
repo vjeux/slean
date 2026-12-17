@@ -1144,6 +1144,7 @@ pub fn delab_term_info_doc_string_q(
     };
     let r = lean_obj::closure::Closure::cast_ref(&act)
         .apply2(pp_ctx.into_obj(), lean_obj::Obj::boxed(0));
+    // not a Lean exception: the action's `IO` error.
     match lean_obj::closure::decode_est_out(r) {
         Ok(s) => Ok(LOption::some(LString::from_obj(s))),
         Err(e) => {

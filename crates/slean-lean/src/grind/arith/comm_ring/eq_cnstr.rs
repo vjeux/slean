@@ -129,7 +129,7 @@ pub(crate) fn unreachable_at<T>(
 
 /// `panic! msg` in a monad over `GoalM`: the message, then `GoalM`'s `default`.
 pub(crate) fn panic_goal<T>(g: &mut GoalM<'_>, msg: &str) -> Res<T> {
-    let _ = panic_m::<()>(msg);
+    let _ = panic_m::<()>(msg); // not a Lean exception: `panic_m`'s default, after its message
     crate::grind::handles::throw_error(g, m!("<GoalM action default value>"))
 }
 

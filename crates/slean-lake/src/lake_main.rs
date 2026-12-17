@@ -118,6 +118,7 @@ pub fn ensure_frontend() {
         runtime_initialize_lake_dsl,
         runtime_initialize_lake_cli_main,
     ] {
+        // not a Lean exception: an initializer's `IO` error.
         if lean_obj::closure::decode_est_out(init(1)).is_err() {
             eprintln!("lake: initializing Lean's frontend failed");
         }
@@ -133,6 +134,7 @@ pub fn ensure_frontend() {
         initialize_lake_cli_actions,
         initialize_lake_version,
     ] {
+        // not a Lean exception: an initializer's `IO` error.
         if lean_obj::closure::decode_est_out(init(0)).is_err() {
             eprintln!("lake: initializing Lake's modules failed");
         }

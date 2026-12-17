@@ -707,28 +707,27 @@ pub fn synthesize_pending_inst_mvar(
             lean_types::Option::none(),
             &extra_error_msg_q,
         );
-        let ex = match r {
-            Ok(b) => return Ok(b),
-            Err(ex) => ex,
-        };
-        if crate::env::exception::is_interrupt(&ex) || crate::env::core_m::is_runtime(ex.clone()) {
-            return Err(ex);
-        }
-        if matches!(ex.view(), ExceptionView::Error { .. }) {
-            crate::core::rt::log::log_exception(m, &ex)?;
-            return Ok(true);
-        }
-        // `unreachable!`, as Lean reports it.
-        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-            &lean_obj::LString::new("Lean.Elab.SyntheticMVars"),
-            &lean_obj::LString::new(
-                "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizePendingInstMVar",
-            ),
-            lean_obj::Nat::from_u64(85),
-            lean_obj::Nat::from_u64(26),
-            &lean_obj::LString::new("unreachable code has been reached"),
-        );
-        crate::core::rt::monad_env::panic_throw_default(msg)
+        lean_obj::except::try_catch(
+            m,
+            |_| r,
+            |m, ex| {
+                if matches!(ex.view(), ExceptionView::Error { .. }) {
+                    crate::core::rt::log::log_exception(m, &ex)?;
+                    return Ok(true);
+                }
+                // `unreachable!`, as Lean reports it.
+                let msg = slean_init::system::init::util::mk_panic_message_with_decl(
+                    &lean_obj::LString::new("Lean.Elab.SyntheticMVars"),
+                    &lean_obj::LString::new(
+                        "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizePendingInstMVar",
+                    ),
+                    lean_obj::Nat::from_u64(85),
+                    lean_obj::Nat::from_u64(26),
+                    &lean_obj::LString::new("unreachable code has been reached"),
+                );
+                crate::core::rt::monad_env::panic_throw_default(msg)
+            },
+        )
     })
 }
 

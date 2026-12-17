@@ -620,16 +620,14 @@ fn prepend_error<T>(
 ) -> MetaResult<T> {
     use crate::core::rt::trace::TraceM;
     use lean_types::lean::exception::ExceptionView;
-    match x(m) {
-        Ok(v) => Ok(v),
-        Err(ex) => match ex.view() {
-            ExceptionView::Error { r#ref, msg } => {
-                let composed =
-                    calls::message_append(prefix, crate::core::rt::message::indent_d(msg.clone()));
-                let msg2 = m.inner_mut().add_message_context(composed)?;
-                Err(Exception::error(r#ref.clone(), msg2))
-            }
-            _ => Err(ex),
-        },
-    }
+    // `mapErrorImp`'s `try .. catch` (`Core.tryCatch`).
+    lean_obj::except::try_catch(m, x, |m, ex| match ex.view() {
+        ExceptionView::Error { r#ref, msg } => {
+            let composed =
+                calls::message_append(prefix, crate::core::rt::message::indent_d(msg.clone()));
+            let msg2 = m.inner_mut().add_message_context(composed)?;
+            Err(Exception::error(r#ref.clone(), msg2))
+        }
+        _ => Err(ex),
+    })
 }

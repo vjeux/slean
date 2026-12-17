@@ -86,13 +86,12 @@ fn commit_when_some_no_ex<R>(
     x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<Option<R>>,
 ) -> MetaResult<Option<R>> {
     let s = m.save_state()?;
-    match x(m) {
-        Ok(Some(r)) => Ok(Some(r)),
-        Ok(None) | Err(_) => {
-            m.restore(&s)?;
-            Ok(None)
-        }
+    // `try commitWhenSome? x? catch _ => return none` (`Core.tryCatch`).
+    let r = lean_obj::except::try_catch(m, x, |_, _| Ok(None))?;
+    if r.is_none() {
+        m.restore(&s)?;
     }
+    Ok(r)
 }
 
 fn is_app(e: &Expr) -> bool {
@@ -174,13 +173,14 @@ pub fn congr_implies_q(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Option
         }
         Ok(List::from_vec(vec![gs[0].clone(), gs[1].clone()]))
     })();
-    match r {
-        Ok(gs) => Ok(Some(gs)),
-        Err(_) => {
+    lean_obj::except::try_catch(
+        m,
+        |_| r.map(Some),
+        |m, _| {
             m.restore(&s)?;
             Ok(None)
-        }
-    }
+        },
+    )
 }
 
 /// `mvarId.congrCore`.
@@ -249,17 +249,22 @@ fn congr_n_go(
     }
     // `observing? mvarId.congrCore`.
     let s = m.save_state()?;
-    match congr_core(m, &g) {
-        Ok(gs) => {
+    let gs = lean_obj::except::try_catch(
+        m,
+        |m| congr_core(m, &g).map(Some),
+        |m, _| {
+            m.restore(&s)?;
+            Ok(None)
+        },
+    )?;
+    match gs {
+        Some(gs) => {
             for g2 in gs.iter() {
                 congr_n_go(m, n - 1, g2, close_pre, close_post, acc)?;
             }
             Ok(())
         }
-        Err(_) => {
-            m.restore(&s)?;
-            congr_n_post(m, &g, close_post, acc)
-        }
+        None => congr_n_post(m, &g, close_post, acc),
     }
 }
 

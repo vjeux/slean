@@ -1142,6 +1142,7 @@ pub fn wans_lam_3(f: Obj, ctx: &Obj, desc: Obj, a: Obj) -> Obj {
                 None => WANS_EMPTY_TREE.get().clone(),
             }
         }
+        // `(f a).toBaseIO`'s `.error _ => default`: Lean catches every exception here.
         Err(_) => crate::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_DEFAULT
             .get()
             .clone()
@@ -1233,9 +1234,10 @@ fn compile_decls_impl(m: &mut CoreM<'_>, decls: Obj) -> Result<Obj, Exception> {
 /// (rethrown when `logErrors`).
 pub fn do_compile_lam_0(m: &mut CoreM<'_>, decls: Obj, log_errors: u8) -> Result<Obj, Exception> {
     let state = save_state(m)?;
-    match compile_decls_impl(m, decls.clone()) {
-        Ok(r) => Ok(r),
-        Err(e) => {
+    lean_obj::except::try_catch(
+        m,
+        |m| compile_decls_impl(m, decls.clone()),
+        |m, e| {
             saved_state_restore(m, &state)?;
             for d in LArray::<Name>::cast_ref(&decls).iter() {
                 let d = d.clone();
@@ -1244,8 +1246,8 @@ pub fn do_compile_lam_0(m: &mut CoreM<'_>, decls: Obj, log_errors: u8) -> Result
                 });
             }
             if log_errors != 0 { Err(e) } else { Ok(unit()) }
-        }
-    }
+        },
+    )
 }
 
 /// `compileDecls.doCompile decls logErrors` (private): nothing when the kernel rejected one of the
@@ -1580,6 +1582,7 @@ pub fn import_m_run_core_m(
         st.as_obj().clone(),
         Obj::boxed(0),
     );
+    // `CoreM.toIO`, the exception an `IO` error: Lean catches every exception here.
     match lean_obj::closure::decode_est_out(r) {
         Ok(a) => Ok(a),
         Err(e) => {

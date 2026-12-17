@@ -1016,6 +1016,7 @@ fn run_command_elab<R>(
         false,
     );
     let (r, s_new) = lean_obj::monad::Layer::run_io(&cmd_ctx, s.command_state().clone(), x);
+    // `EIO.toIO'`, the exception an `IO` error: Lean catches every exception here.
     match r {
         Err(e) => {
             let msg = crate::env::exception::to_message_data(e);

@@ -608,7 +608,6 @@ pub fn elab_exit(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
 /// `elabChoiceAux choiceStx i`: the first alternative from `i` on whose elaborator accepts it
 /// (recorded as the choice node's resolution).
 pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: Nat) -> CommandResult<()> {
-    use lean_types::lean::exception::ExceptionView;
     if !(i < slean_init::core_data::init::prelude::syntax_get_num_args(&choice_stx)) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
@@ -631,11 +630,9 @@ pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: Nat) -> Comm
     })();
     match r {
         Ok(()) => Ok(()),
+        // `catchInternalId unsupportedSyntaxExceptionId`.
         Err(ex) => {
-            let unsupported = !crate::env::exception::is_interrupt(&ex)
-                && matches!(ex.view(), ExceptionView::Internal { id, .. }
-                    if lean_obj::Value::as_obj(id).unbox() == lean_obj::Value::as_obj(crate::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get()).unbox());
-            if unsupported {
+            if crate::elab::exception::is_unsupported_syntax_exception(&ex) {
                 elab_choice_aux(m, choice_stx, i.add(&Nat::from_u64(1)))
             } else {
                 Err(ex)

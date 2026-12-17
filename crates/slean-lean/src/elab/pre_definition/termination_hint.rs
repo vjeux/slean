@@ -381,6 +381,7 @@ pub fn elab_termination_hints_generic(
         failure.borrow_mut().get_or_insert((r.clone(), msg.clone()));
         Exception::error(r.clone(), msg)
     };
+    // not a Lean exception: the checks' own failure, which `record` built, thrown below.
     match elab_termination_hints_core(stx, &record) {
         Ok(hints) => {
             lean_obj::closure::Closure::cast_ref(inst_monad.to_applicative().to_pure().pure())

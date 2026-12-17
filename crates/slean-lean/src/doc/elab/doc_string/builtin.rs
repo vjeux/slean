@@ -3382,6 +3382,7 @@ pub fn lean_run_command(
             })
         })
     };
+    // `EIO.toIO'`: Lean catches every exception here.
     let cmd_state = match r {
         Err(e) => {
             let e = Exception::from_obj(e);
@@ -3406,6 +3407,7 @@ pub fn lean_run_command(
             None => cmd_log_info(&mut cm, None, out_msg),
         }
     });
+    // `EIO.toIO'`: Lean catches every exception here.
     match r {
         Err(_) => Ok(cmd_state),
         Ok(_) => Ok(st),

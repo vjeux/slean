@@ -227,38 +227,35 @@ fn lit_value_is_possible_ref(v: &lean_types::lean::compiler::lcnf::basic::LitVal
     }
 }
 
-/// `PP.run (PP.ppFVar fvarId)`: the binder name, else the variable's name.
-fn pp_fvar(m: &mut CompilerM<'_>, f: &FVarId) -> String {
-    let n = match get_binder_name(m, f) {
-        Ok(n) => n,
-        Err(_) => f.name().clone(),
-    };
-    crate::compiler_ir::compiler::old::name_to_string(&n)
+/// `PP.run (PP.ppFVar fvarId)`: the binder name, else (`try .. catch _`) the variable's name.
+fn pp_fvar(m: &mut CompilerM<'_>, f: &FVarId) -> Res<String> {
+    let n = lean_obj::except::try_catch(m, |m| get_binder_name(m, f), |_, _| Ok(f.name().clone()))?;
+    Ok(crate::compiler_ir::compiler::old::name_to_string(&n))
 }
 
 impl Reason {
     /// `OwnReason.toString`.
-    fn to_string(&self, m: &mut CompilerM<'_>) -> String {
+    fn to_string(&self, m: &mut CompilerM<'_>) -> Res<String> {
         use Reason::*;
-        match self {
-            ResetReuse(f) => format!("used in reset reuse {}", pp_fvar(m, f)),
-            ConstructorResult(f) => format!("result of ctor call {}", pp_fvar(m, f)),
-            ConstructorArg(f) => format!("argument to constructor call {}", pp_fvar(m, f)),
-            ForwardProjectionProp(f) => format!("fwd projection propagation {}", pp_fvar(m, f)),
-            BackwardProjectionProp(f) => format!("bkwd projection propagation {}", pp_fvar(m, f)),
-            FunctionCallResult(f) => format!("result of function call {}", pp_fvar(m, f)),
-            LiteralResult(f) => format!("allocated literal {}", pp_fvar(m, f)),
-            FunctionCallArg(f) => format!("owned function argument {}", pp_fvar(m, f)),
-            FvarCall(f) => format!("argument to closure call {}", pp_fvar(m, f)),
-            PartialApplication(f) => format!("argument to pap {}", pp_fvar(m, f)),
+        Ok(match self {
+            ResetReuse(f) => format!("used in reset reuse {}", pp_fvar(m, f)?),
+            ConstructorResult(f) => format!("result of ctor call {}", pp_fvar(m, f)?),
+            ConstructorArg(f) => format!("argument to constructor call {}", pp_fvar(m, f)?),
+            ForwardProjectionProp(f) => format!("fwd projection propagation {}", pp_fvar(m, f)?),
+            BackwardProjectionProp(f) => format!("bkwd projection propagation {}", pp_fvar(m, f)?),
+            FunctionCallResult(f) => format!("result of function call {}", pp_fvar(m, f)?),
+            LiteralResult(f) => format!("allocated literal {}", pp_fvar(m, f)?),
+            FunctionCallArg(f) => format!("owned function argument {}", pp_fvar(m, f)?),
+            FvarCall(f) => format!("argument to closure call {}", pp_fvar(m, f)?),
+            PartialApplication(f) => format!("argument to pap {}", pp_fvar(m, f)?),
             TailCallPreservation(n) => format!(
                 "tail call preservation of {}",
                 crate::compiler_ir::compiler::old::name_to_string(n)
             ),
-            JpArgPropagation(f) => format!("backward propagation from JP {}", pp_fvar(m, f)),
-            JpTailCallPreservation(f) => format!("JP tail call preservation {}", pp_fvar(m, f)),
+            JpArgPropagation(f) => format!("backward propagation from JP {}", pp_fvar(m, f)?),
+            JpTailCallPreservation(f) => format!("JP tail call preservation {}", pp_fvar(m, f)?),
             OwnedAnnotation => "Annotated as owned".to_string(),
-        }
+        })
     }
 
     /// `OwnReason.isForced`.
@@ -319,11 +316,11 @@ impl Infer {
             let msg = if blocked {
                 format!(
                     "user annotation blocked owning {}: {}",
-                    pp_fvar(m, f),
-                    reason.to_string(m)
+                    pp_fvar(m, f)?,
+                    reason.to_string(m)?
                 )
             } else {
-                format!("own {}: {}", pp_fvar(m, f), reason.to_string(m))
+                format!("own {}: {}", pp_fvar(m, f)?, reason.to_string(m)?)
             };
             crate::core::rt::trace::add_trace(
                 &mut CompilerTrace(m),

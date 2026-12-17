@@ -309,6 +309,7 @@ pub fn entry_solver_extension_get_state_core(
     {
         Some(s) => Ok(s),
         None => {
+            // not a Lean exception: `panic_m`'s default, after its message.
             let _ = crate::grind::handles::panic_m::<()>(
                 "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
             );

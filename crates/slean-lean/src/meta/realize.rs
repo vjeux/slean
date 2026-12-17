@@ -668,6 +668,7 @@ pub mod exports {
         );
         let (res, st) = super::run_realization(act.into_obj(), &ctx, env.clone());
         let desc = || lean_obj::LString::new("Lean.Meta.realizeValue.realizeAndReport");
+        // `act.run' |>.run coreCtx { env } |>.toBaseIO`: Lean catches every exception here.
         let result: RealizeValueResult = match res {
             Ok(pair) => {
                 let pair = lean_types::Prod::<lean_obj::LString, Obj>::from_obj(pair);
@@ -828,6 +829,7 @@ pub mod exports {
                 ::lean_obj::retype(r),
             )
         };
+        // `act.run' |>.run coreCtx { env } |>.toBaseIO`: Lean catches every exception here.
         match res {
             Ok(pair) => {
                 let pair = lean_types::Prod::<lean_obj::LString, Obj>::from_obj(pair);

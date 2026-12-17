@@ -461,6 +461,7 @@ pub fn entry_get_cutsat_assignment_q(
     goal: &Goal,
     node: &ENode,
 ) -> Result<LOption<Rat>, lean_types::init::system::io_error::Error> {
+    // not a Lean exception: pure, its error a `panic!`'s default.
     Ok(get_cutsat_assignment_q(goal, node).unwrap_or_else(|_| LOption::none()))
 }
 

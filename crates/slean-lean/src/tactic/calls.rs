@@ -209,17 +209,19 @@ pub fn set_mvar_user_name(mctx: MetavarContext, id: &MVarId, user_name: Name) ->
 /// `mvarId.setKind kind`.
 pub fn set_kind(m: &mut MetaM<'_>, id: &MVarId, kind: MetavarKind) {
     // `setKind` only updates the metavariable context.
-    let _ = crate::meta::meta_basic::exports::mvar_id_set_kind(
-        m,
-        id.clone(),
-        lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
-    );
+    m.modify_mctx(|mctx| {
+        crate::data::vocab::metavar_context::set_mvar_kind(
+            mctx,
+            id.clone(),
+            lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
+        )
+    });
 }
 
 /// `mvarId.setType type`.
 pub fn set_type(m: &mut MetaM<'_>, id: &MVarId, ty: Expr) {
     // `setType` only updates the metavariable context.
-    let _ = crate::meta::meta_basic::exports::mvar_id_set_type(m, id.clone(), ty);
+    m.modify_mctx(|mctx| crate::data::vocab::metavar_context::set_mvar_type(mctx, id.clone(), ty));
 }
 
 /// `n.eraseMacroScopes`.
@@ -1132,11 +1134,13 @@ pub fn with_assignable_synthetic_opaque_term<R>(
 /// `mvarId.setKind kind`.
 pub fn set_mvar_kind(m: &mut MetaM<'_>, g: &MVarId, kind: MetavarKind) {
     // `setKind` only modifies the metavariable context; it does not throw.
-    let _ = crate::meta::meta_basic::exports::mvar_id_set_kind(
-        m,
-        g.clone(),
-        lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
-    );
+    m.modify_mctx(|mctx| {
+        crate::data::vocab::metavar_context::set_mvar_kind(
+            mctx,
+            g.clone(),
+            lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
+        )
+    });
 }
 
 /// `isDefEqGuarded a b`: `isDefEq`, `false` on an exception.

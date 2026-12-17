@@ -561,6 +561,7 @@ pub fn entry_to_attribute(k: &EMatchTheoremKind, min_indexable: bool) -> LString
 
 /// `explainFailure`'s C entry signature.
 pub fn entry_explain_failure(k: &EMatchTheoremKind) -> LString {
+    // not a Lean exception: pure, its error a `panic!`'s default.
     LString::new(explain_failure(k).unwrap_or(""))
 }
 

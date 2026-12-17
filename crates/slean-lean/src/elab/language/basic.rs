@@ -386,6 +386,7 @@ static WITH_HEADER_EXCEPTIONS_DESC: LeanLazy<LString> = LeanLazy::new(|| {
 /// error.
 pub fn with_header_exceptions(ex: Obj, act: Obj, ctx: &ProcessingContext) -> Obj {
     let r = Closure::cast_ref(&act).apply2(ctx.clone().into_obj(), Obj::boxed(0));
+    // not a Lean exception: the action's `IO` error (`(act ctx).toBaseIO`).
     match decode_est_out(r) {
         Ok(a) => a,
         Err(e) => {

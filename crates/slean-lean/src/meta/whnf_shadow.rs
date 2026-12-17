@@ -1353,6 +1353,7 @@ fn shadow_at(
                 }
                 r => r,
             };
+            // not a Lean exception: the reference checker's.
             return match res {
                 Ok(b) if b == real => Outcome::Agree {
                     decode_ns,
@@ -1376,6 +1377,7 @@ fn shadow_at(
             Class::WhnfCore | Class::DefEq | Class::DefEqMVars => chk.whnf_core(id, false, false),
         };
         let native_ns = t1.elapsed().as_nanos() as u64;
+        // not a Lean exception: the reference checker's.
         match res {
             Ok(x) if x == rid || eq_mod_mdata(&chk.st, x, rid) => Outcome::Agree {
                 decode_ns,

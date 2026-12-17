@@ -2059,6 +2059,7 @@ pub mod instance_lams {
         let ctx = lean_types::lean::environment::Context::mk(env, opts);
         // an `ImportM` action: `ReaderT ImportM.Context IO`, applied to its context and the world
         let r = lean_obj::closure::Closure::from_obj(x).apply2(ctx.into_obj(), Obj::boxed(0));
+        // not a Lean exception: the `IO` error, lifted below.
         match lean_obj::closure::decode_est_out(r) {
             Ok(v) => Ok(v),
             Err(e) => {

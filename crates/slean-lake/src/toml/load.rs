@@ -286,6 +286,7 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
     drop(st);
     let ctx = core_context(field(&ictx_obj, 1).clone(), field(&ictx_obj, 2).clone());
     let r = elab_toml(stx, &ctx, &sref);
+    // `act.run .. |>.toBaseIO`: Lean catches every exception here.
     match lean_obj::closure::decode_est_out(r) {
         Ok(t) => {
             let st = ref_get(&sref);

@@ -1185,6 +1185,7 @@ fn const_import_entries(
             ));
             Some(Ok(Value::from_obj(a)))
         }
+        // `(cm.run cctx cstate).toBaseIO`'s `.error e`: Lean catches every exception here.
         Err(e) => Some(Err(ImportFailure::mk(
             mod_name.clone(),
             name,

@@ -1967,6 +1967,7 @@ pub fn peek_result(
     r: (ParserState, Result<Syntax, ParserState>),
 ) -> lean_types::Prod<ParserState, lean_types::init::prelude::Except<ParserState, Syntax>> {
     use lean_types::init::prelude::{Except, ExceptApi};
+    // not a Lean exception: the parser's own result.
     let e = match r.1 {
         Ok(stx) => Except::ok(stx),
         Err(s) => Except::error(s),
@@ -2853,6 +2854,7 @@ pub fn indexed(
         .clone();
     let found =
         |n: &Name| -> List<Obj> { token_map_get(&map, n).cloned().unwrap_or_else(List::nil) };
+    // not a Lean exception: the parser's own result.
     match stx {
         Err(s2) => (s2, List::nil()),
         Ok(stx) => match stx.view() {

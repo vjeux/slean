@@ -193,12 +193,24 @@ fn constants_of(m: &mut lean_types::monad::MetaM<'_>, e: Expr, out: &mut Vec<Nam
     );
 }
 
-/// `ppGoal g` as text.
-fn pp_goal(m: &mut lean_types::monad::MetaM<'_>, g: &MVarId) -> String {
-    match crate::meta::pp_goal::exports::pp_goal(m, g) {
-        Ok(f) => format_to_string(f).as_str().to_string(),
-        Err(e) => format!("<goal could not be printed: {}>", exception_text(e)),
-    }
+/// `ppGoal g` as text, a placeholder when it throws (interrupts and runtime exceptions passed on).
+fn pp_goal(
+    m: &mut lean_types::monad::MetaM<'_>,
+    g: &MVarId,
+) -> Result<String, lean_types::lean::exception::Exception> {
+    lean_obj::except::try_catch(
+        m,
+        |m| {
+            crate::meta::pp_goal::exports::pp_goal(m, g)
+                .map(|f| format_to_string(f).as_str().to_string())
+        },
+        |_, e| {
+            Ok(format!(
+                "<goal could not be printed: {}>",
+                exception_text(e)
+            ))
+        },
+    )
 }
 
 /// An exception's message as text.
@@ -313,7 +325,7 @@ pub fn capture(
             let mut goals_pp = Vec::new();
             let mut constants = Vec::new();
             for g in goals.iter() {
-                goals_pp.push(pp_goal(m, g));
+                goals_pp.push(pp_goal(m, g).map_err(Value::into_obj)?);
                 let decl = m.get_mvar_decl(g).map_err(Value::into_obj)?;
                 constants_of(m, decl.r#type().clone(), &mut constants);
                 for d in crate::server::support::lctx_decls(decl.lctx()) {
@@ -537,6 +549,7 @@ fn parse_tactic(env: &LeanEnvironment, candidate: &str) -> Result<ParsedCandidat
     if candidate.trim_end().contains('\n') {
         let lines: Vec<String> = candidate.lines().map(|l| format!("  {l}")).collect();
         let wrapped = format!("by\n{}", lines.join("\n"));
+        // not a Lean exception: a parse error.
         if let Ok(by) = ok(parse("term", &wrapped)) {
             let by_kind = crate::server::support::name(&["Lean", "Parser", "Term", "byTactic"]);
             if slean_init::core_data::init::prelude::syntax_get_kind(by.clone()) == by_kind {
@@ -547,10 +560,12 @@ fn parse_tactic(env: &LeanEnvironment, candidate: &str) -> Result<ParsedCandidat
             }
         }
     }
+    // not a Lean exception: parse errors.
     let first_err = match ok(parse("tactic", candidate)) {
         Ok(stx) => return Ok(ParsedCandidate { stx, wrapped: None }),
         Err(e) => e,
     };
+    // not a Lean exception: a parse error.
     match ok(parse("tactic", &format!("({candidate})"))) {
         Ok(stx) => Ok(ParsedCandidate { stx, wrapped: None }),
         Err(_) => Err(first_err),
@@ -666,7 +681,11 @@ fn kernel_check(
     );
     // A proposition is checked as a theorem; a data hole (`def f : Nat → Nat := sorry`) as an
     // opaque definition, the kernel refusing a theorem whose type is not a proposition.
-    let is_prop = crate::meta::infer_type::exports::is_prop(m, ty.clone()).unwrap_or(true);
+    let is_prop = lean_obj::except::try_catch(
+        m,
+        |m| crate::meta::infer_type::exports::is_prop(m, ty.clone()),
+        |_, _| Ok(true),
+    )?;
     let decl = if is_prop {
         Declaration::thm_decl(TheoremVal::mk(
             ConstantVal::mk(name.clone(), level_params, ty),
@@ -978,7 +997,11 @@ pub fn run_candidate(
                 }
             } else {
                 let m = tm.inner_mut();
-                s.remaining_pp = remaining.iter().map(|g| pp_goal(m, g)).collect();
+                s.remaining_pp = remaining
+                    .iter()
+                    .map(|g| pp_goal(m, g))
+                    .collect::<Result<_, _>>()
+                    .map_err(Value::into_obj)?;
             }
             *sc.lock().expect("branch scratch") = s;
             Ok(remaining.into_obj())

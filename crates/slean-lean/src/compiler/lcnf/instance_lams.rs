@@ -66,6 +66,6 @@ pub fn simp_m_bind(
             args.extend(slots());
             app(&f, args)
         }
-        Err(e) => Obj::new_ctor(1, [e], 0).finish(),
+        Err(e) => lean_obj::closure::est_out(Err(e)),
     }
 }

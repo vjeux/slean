@@ -631,6 +631,7 @@ fn import_shape_bytes(s: &lean_types::lean::environment::ImportState) -> Vec<u8>
         }
         out.extend_from_slice(&(comps.len() as u32).to_le_bytes());
         for comp in comps.iter().rev() {
+            // not a Lean exception: a string component (`Err`) or a numeric one.
             match comp {
                 Err(bytes) => {
                     out.push(1);

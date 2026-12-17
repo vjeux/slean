@@ -1762,6 +1762,7 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
     }
     let default_header = Obj::boxed(0);
     for i in order {
+        // not a Lean exception: a header's `IO` error.
         match &headers[i] {
             Ok(h) => {
                 let stx = h.as_ref().map_or(&default_header, |h| &h.header);
@@ -1798,7 +1799,7 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
         add.sort_by(|a, b| {
             (!a.is_exported, name_string(&a.module)).cmp(&(!b.is_exported, name_string(&b.module)))
         });
-        let Ok(Some(h)) = header else { continue };
+        let Ok(Some(h)) = header else { continue }; // not a Lean exception: an `IO` error
         let (_, _, imports) = decode_header(&h.header);
         let source = h.source();
         let text = source.as_str();

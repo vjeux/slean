@@ -150,7 +150,7 @@ pub fn push(m: &mut FormatterM<'_>, f: Format) -> FResult<Obj> {
 }
 
 fn push_text(m: &mut FormatterM<'_>, s: LString) {
-    let _ = push(m, Format::text(s));
+    push(m, Format::text(s)).expect("push does not throw");
 }
 
 /// `resetLeadWord`: no automatic whitespace between the next tokens.

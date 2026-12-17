@@ -223,6 +223,7 @@ pub fn elab_run_io(
                 move |m, _| {
                     let r = lean_obj::closure::Closure::cast_ref(io.get())
                         .call(m.inner_mut().inner_mut().inner_mut(), vec![]);
+                    // not a Lean exception: the action's `IO` error (`io.toBaseIO`).
                     Ok(match r {
                         Ok(x) => Obj::new_ctor(1, [x], 0).finish(),
                         Err(e) => Obj::new_ctor(0, [e], 0).finish(),

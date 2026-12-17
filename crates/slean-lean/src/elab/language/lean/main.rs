@@ -161,6 +161,7 @@ pub fn is_before_edit_pos(pos: &PosRaw, ctx: &LeanProcessingContext) -> bool {
 /// `act`'s exception as a header error.
 pub fn with_header_exceptions(ex: Obj, act: Obj, ctx: &LeanProcessingContext) -> Obj {
     let r = Closure::cast_ref(&act).apply2(ctx.clone().into_obj(), Obj::boxed(0));
+    // not a Lean exception: the action's `IO` error (`(act ctx).toBaseIO`).
     match decode_est_out(r) {
         Ok(a) => a,
         Err(e) => Closure::cast_ref(&ex).apply1(header_error_snapshot(e, ctx).into_obj()),
@@ -628,14 +629,13 @@ pub fn process_do_elab(
                 }
                 Ok(())
             })();
-            if let Err(ex) = r {
-                {
-                    let _ = crate::elab::command::log_exception_spec(
-                        m,
-                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ex)),
-                    );
-                }
-            }
+            // `withLoggingExceptions`: `withLogging` (`Command.tryCatch`), then
+            // `EIO.catchExceptions`: Lean catches every exception here.
+            let _ = lean_obj::except::try_catch_runtime(
+                m,
+                |_| r,
+                |m, ex| crate::elab::command::log_exception(m, ex),
+            );
         })
     });
     if auto_elided && !cmd_state.info_state().enabled() {
@@ -1523,6 +1523,7 @@ fn parse_cmd_trace_task(
             let (r, s) = lean_obj::monad::Layer::run_io(&core_ctx, st, |m| {
                 crate::elab::language::util::entries::trace(m, tree)
             });
+            // `let .ok (_, s) ← EIO.toBaseIO .. | ..`: Lean catches every exception here.
             if r.is_err() {
                 return lean_types::Task::pure(SnapshotTree::mk(
                     empty_snapshot(&PARSE_CMD_DESC),

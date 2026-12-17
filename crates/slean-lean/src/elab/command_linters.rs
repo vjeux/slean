@@ -176,7 +176,7 @@ pub fn with_trace_node<T>(
         return res;
     }
     let r = m.ctx().r#ref().clone();
-    // `try msg res catch _ => …`, through `MonadAlwaysExcept`: every exception.
+    // `try msg res catch _ => …`, through `MonadAlwaysExcept`: Lean catches every exception here.
     let message = match msg(m, &res) {
         Ok(msg) => msg,
         Err(_) => text("<exception thrown while producing trace node message>"),

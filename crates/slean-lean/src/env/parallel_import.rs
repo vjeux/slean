@@ -139,6 +139,7 @@ fn run(f: &Obj, entries: Obj) -> Done {
     ));
     lean_types::externs::init::system::io::set_stdout(old_out);
     lean_types::externs::init::system::io::set_stderr(old_err);
+    // not a Lean exception: the import's `IO` error, handed back.
     let (ok, v) = match r {
         Ok(v) => (true, v),
         Err(e) => (false, e),

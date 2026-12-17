@@ -71,9 +71,17 @@ fn first_m<R>(
 ) -> MetaResult<R> {
     for lem in lems {
         let s = m.save_state()?;
-        match act(m, lem) {
-            Ok(r) => return Ok(r),
-            Err(_) => m.restore(&s)?,
+        // `Meta.orElse`: `try x catch _ => restoreState s; y` (`Core.tryCatch`).
+        let r = lean_obj::except::try_catch(
+            m,
+            |m| act(m, lem).map(Some),
+            |m, _| {
+                m.restore(&s)?;
+                Ok(None)
+            },
+        )?;
+        if let Some(r) = r {
+            return Ok(r);
         }
     }
     // `firstM` on an empty list is `failure`; the outer `<|>` restores and throws the message.
