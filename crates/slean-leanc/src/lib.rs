@@ -21,9 +21,67 @@ pub const LEANC_EXTRA_CC_FLAGS: &str = "-fstack-clash-protection -ffp-contract=o
 /// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
 #[cfg(target_os = "macos")]
 pub const LEANC_EXTRA_CC_FLAGS: &str = "-fstack-clash-protection -ffp-contract=off -fdata-sections -ffunction-sections -fvisibility=hidden";
+/// Windows `LEANC_EXTRA_CC_FLAGS` by Lean minor version (`-mno-incremental-linker-compatible` was
+/// added in v4.35.0; spec 035 FR11, spec 036 FR3).
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+const fn windows_extra_cc_flags(minor: u32) -> &'static str {
+    if minor >= 35 {
+        "-fstack-clash-protection -ffp-contract=off -mno-incremental-linker-compatible -fdata-sections -ffunction-sections"
+    } else {
+        "-fstack-clash-protection -ffp-contract=off -fdata-sections -ffunction-sections"
+    }
+}
+
+/// Windows non-default static linker flags by Lean minor version (`-lLeanExport` from v4.35,
+/// `-lcadical` from v4.36; spec 035 FR11, spec 036 FR3).
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+const fn windows_stock_static_linker_flags(minor: u32) -> &'static str {
+    if minor >= 36 {
+        "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
+         -Wl,--start-group -lInit -lleanrt -Wl,--end-group -lcadical -lc++ -lc++abi \
+         -lLake -lLeanExport -lgmp -luv -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv \
+         -lws2_32 -ldbghelp -lole32 -lshell32 -lssl -lcrypto -lcrypt32 -lgdi32 -lucrtbase \
+         -Wl,--stack,104857600 -licu -Wl,--gc-sections -lm -lbcrypt -pthread"
+    } else if minor >= 35 {
+        "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
+         -Wl,--start-group -lInit -lleanrt -Wl,--end-group -lc++ -lc++abi \
+         -lLake -lLeanExport -lgmp -luv -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv \
+         -lws2_32 -ldbghelp -lole32 -lshell32 -lssl -lcrypto -lcrypt32 -lgdi32 -lucrtbase \
+         -Wl,--stack,104857600 -licu -Wl,--gc-sections -lm -lbcrypt -pthread"
+    } else {
+        "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
+         -Wl,--start-group -lInit -lleanrt -Wl,--end-group -lc++ -lc++abi \
+         -lLake -lgmp -luv -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv \
+         -lws2_32 -ldbghelp -lole32 -lshell32 -lssl -lcrypto -lcrypt32 -lgdi32 -lucrtbase \
+         -Wl,--stack,104857600 -licu -Wl,--gc-sections -lm -lbcrypt -pthread"
+    }
+}
+
+/// Windows non-default shared linker flags by Lean minor version (`-lcadical` from v4.36,
+/// `-lleanshared_3` from v4.37; spec 035 FR11, spec 036 FR3).
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+const fn windows_stock_shared_linker_flags(minor: u32) -> &'static str {
+    if minor >= 37 {
+        "-lcadical -lc++ -lc++abi -lLake_shared -lInit_shared -lleanshared_3 -lleanshared_2 \
+         -lleanshared_1 -lleanshared -lgmp -luv -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv \
+         -lws2_32 -ldbghelp -lole32 -lshell32 -lssl -lcrypto -lcrypt32 -lgdi32 -lucrtbase \
+         -Wl,--stack,104857600 -licu -Wl,--gc-sections -lm -lbcrypt -pthread"
+    } else if minor >= 36 {
+        "-lcadical -lc++ -lc++abi -lLake_shared -lInit_shared -lleanshared_2 -lleanshared_1 \
+         -lleanshared -lgmp -luv -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv -lws2_32 \
+         -ldbghelp -lole32 -lshell32 -lssl -lcrypto -lcrypt32 -lgdi32 -lucrtbase \
+         -Wl,--stack,104857600 -licu -Wl,--gc-sections -lm -lbcrypt -pthread"
+    } else {
+        "-lc++ -lc++abi -lLake_shared -lInit_shared -lleanshared_2 -lleanshared_1 \
+         -lleanshared -lgmp -luv -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv -lws2_32 \
+         -ldbghelp -lole32 -lshell32 -lssl -lcrypto -lcrypt32 -lgdi32 -lucrtbase \
+         -Wl,--stack,104857600 -licu -Wl,--gc-sections -lm -lbcrypt -pthread"
+    }
+}
+
 /// (Windows: the stock x86_64-w64-windows-gnu toolchain's value, spec 035 FR11.)
 #[cfg(target_os = "windows")]
-pub const LEANC_EXTRA_CC_FLAGS: &str = "-fstack-clash-protection -ffp-contract=off -mno-incremental-linker-compatible -fdata-sections -ffunction-sections";
+pub const LEANC_EXTRA_CC_FLAGS: &str = windows_extra_cc_flags(slean_version::LEAN_MINOR);
 
 /// Flags for the C compiler bundled with the toolchain (`getInternalCFlags`; `ROOT` is the
 /// toolchain directory).
@@ -88,11 +146,7 @@ pub const LEANC_STATIC_LINKER_FLAGS: &str = if slean_version::TARGET.is_default(
      -lws2_32 -ldbghelp -lole32 -lshell32 -lbcrypt -lucrtbase \
      -Wl,--stack,104857600 -Wl,--gc-sections -lm -pthread"
 } else {
-    "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
-     -Wl,--start-group -lInit -lleanrt -Wl,--end-group -lcadical -lc++ -lc++abi \
-     -lLake -lLeanExport -lgmp -luv -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv \
-     -lws2_32 -ldbghelp -lole32 -lshell32 -lssl -lcrypto -lcrypt32 -lgdi32 -lucrtbase \
-     -Wl,--stack,104857600 -licu -Wl,--gc-sections -lm -lbcrypt -pthread"
+    windows_stock_static_linker_flags(slean_version::LEAN_MINOR)
 };
 
 /// Linker flags for linking against Lean's shared libraries (`getLinkerFlags' false`): slean's
@@ -131,10 +185,7 @@ pub const LEANC_SHARED_LINKER_FLAGS: &str = if slean_version::TARGET.is_default(
     "-lleanshared -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv -lws2_32 -ldbghelp \
      -lole32 -lshell32 -lbcrypt -lucrtbase -Wl,--stack,104857600 -Wl,--gc-sections -lm -pthread"
 } else {
-    "-lcadical -lc++ -lc++abi -lLake_shared -lInit_shared -lleanshared_2 -lleanshared_1 \
-     -lleanshared -lgmp -luv -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv -lws2_32 \
-     -ldbghelp -lole32 -lshell32 -lssl -lcrypto -lcrypt32 -lgdi32 -lucrtbase \
-     -Wl,--stack,104857600 -licu -Wl,--gc-sections -lm -lbcrypt -pthread"
+    windows_stock_shared_linker_flags(slean_version::LEAN_MINOR)
 };
 
 /// Flags for the linker bundled with the toolchain (`getInternalLinkerFlags`): stock Lean's,
@@ -520,6 +571,33 @@ mod tests {
             assert!(LEANC_CC.ends_with("/bin/clang"));
             assert!(!stdout.contains("-lleanmanifest"));
         }
+    }
+
+    /// spec 036 FR3: Windows non-default leanc flags gate `-mno-incremental-linker-compatible`
+    /// and `-lLeanExport` (>= 4.35), `-lcadical` (>= 4.36), and `-lleanshared_3` (>= 4.37).
+    #[test]
+    fn windows_non_default_leanc_flags_match_version_gates() {
+        for v in [33, 34] {
+            assert!(!windows_extra_cc_flags(v).contains("-mno-incremental-linker-compatible"));
+            assert!(!windows_stock_static_linker_flags(v).contains("-lLeanExport"));
+            assert!(!windows_stock_static_linker_flags(v).contains("-lcadical"));
+            assert!(!windows_stock_shared_linker_flags(v).contains("-lcadical"));
+            assert!(!windows_stock_shared_linker_flags(v).contains("-lleanshared_3"));
+        }
+        assert!(windows_extra_cc_flags(35).contains("-mno-incremental-linker-compatible"));
+        assert!(windows_stock_static_linker_flags(35).contains("-lLeanExport"));
+        assert!(!windows_stock_static_linker_flags(35).contains("-lcadical"));
+        assert!(!windows_stock_shared_linker_flags(35).contains("-lcadical"));
+        assert!(!windows_stock_shared_linker_flags(35).contains("-lleanshared_3"));
+
+        assert!(windows_stock_static_linker_flags(36).contains("-lLeanExport"));
+        assert!(windows_stock_static_linker_flags(36).contains("-lcadical"));
+        assert!(windows_stock_shared_linker_flags(36).contains("-lcadical"));
+        assert!(!windows_stock_shared_linker_flags(36).contains("-lleanshared_3"));
+
+        assert!(windows_stock_static_linker_flags(37).contains("-lcadical"));
+        assert!(windows_stock_shared_linker_flags(37).contains("-lcadical"));
+        assert!(windows_stock_shared_linker_flags(37).contains("-lleanshared_3"));
     }
 
     /// spec 035 FR4, DEC-9: a toolchain without its C compiler (slean's Linux and macOS releases)

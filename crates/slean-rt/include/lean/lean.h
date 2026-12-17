@@ -32,6 +32,11 @@ call `lean_free_small_object` (generated code never does).
 
 #include <lean/config.h>
 
+#if defined(__clang__) && LEAN_VERSION_MINOR >= 37
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wconversion"
+#endif
+
 #ifdef __cplusplus
 #include <atomic>
 #include <stdlib.h>
@@ -3958,4 +3963,8 @@ LEAN_EXPORT lean_object * lean_run_main(lean_object * (*main_fn)(int, char **), 
 
 #ifdef __cplusplus
 }
+#endif
+
+#if defined(__clang__) && LEAN_VERSION_MINOR >= 37
+#pragma clang diagnostic pop
 #endif
