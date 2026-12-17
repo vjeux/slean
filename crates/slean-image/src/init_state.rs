@@ -193,6 +193,17 @@ fn end_with(slots: &[(&[u8], usize, usize)], skip: &[Obj]) -> Result<Summary, St
             );
         }
     }
+    // spec 011 FR32: each cell the initializers wrote, by its label, for the registries a process's
+    // several import closures must each see their own part of (`SLEAN_LOG=image-stats`)
+    if slean_config::log("image-stats").is_some() {
+        for (label, _, _) in &by_global {
+            let label = LString::from_obj(label.clone());
+            stats!("slean-image: initializers' cell {}", label.as_str());
+        }
+        for (label, _, _) in &by_name {
+            stats!("slean-image: initializers' cell [init] {label:?}");
+        }
+    }
     // The objects the cells held before (the builtin initialization's): referred to, not kept
     // ([`Baseline`]); cell `i` is the `i`th of the globals' cells then the named ones.
     let roots: Vec<(u32, Obj)> = by_global
@@ -520,10 +531,11 @@ impl<'a> Rewrite<'a> {
 
 /// spec 011 FR19: a fingerprint of `o` the same in every process running this binary: its kind,
 /// constructor tag, scalar bytes, string bytes, scalar array, and its children's, two levels down
-/// (no address: a closure's function is its arity). A reference to an older object resolves by
-/// position (a path from a cell's value), and the hit's object there must have the fingerprint the
-/// saving process's had: a builtin initialization that built a registry in another shape (another
-/// insertion order) would otherwise put another object in its place.
+/// (no address: a closure's function is its arity, and a Rust closure without data's entry, its
+/// first fixed argument, is its offset from a fixed point of the binary). A reference to an older
+/// object resolves by position (a path from a cell's value), and the hit's object there must have
+/// the fingerprint the saving process's had: a builtin initialization that built a registry in
+/// another shape (another insertion order) would otherwise put another object in its place.
 fn fingerprint(o: &Obj) -> u64 {
     use std::hash::{Hash, Hasher};
     fn go(o: &Obj, depth: u32, h: &mut std::hash::DefaultHasher) {
@@ -553,9 +565,18 @@ fn fingerprint(o: &Obj) -> u64 {
                 (4u8, b).hash(h);
                 &[]
             }
-            Node::Closure { arity, fixed, .. } => {
+            Node::Closure { fun, arity, fixed } => {
                 (5u8, arity, fixed.len()).hash(h);
-                fixed
+                // A Rust closure without data keeps its entry's address as its first fixed
+                // argument (a boxed scalar), which moves between runs of this position-independent
+                // binary: its offset from a fixed point of the binary instead (no addresses).
+                match lean_obj::graph::unboxed_entry_offset(fun, fixed) {
+                    Some(entry) => {
+                        entry.hash(h);
+                        &fixed[1..]
+                    }
+                    None => fixed,
+                }
             }
             Node::Thunk(v) => {
                 (6u8, v.is_some()).hash(h);
@@ -1033,6 +1054,16 @@ mod tests {
     /// A stand-in for an exported object global: its slot.
     static SLOT: AtomicUsize = AtomicUsize::new(0);
 
+    /// An object an image cannot hold, as Rust code is (Mathlib's `Std.Mutex.new`, Lean's
+    /// `envExtensionsRef` entries): an external object of a class with no compaction. A closure of
+    /// a plain Rust function is no longer one: `Closure::from_fn` makes it an ordinary Lean
+    /// closure (spec 003 FR13).
+    fn external_object() -> Obj {
+        struct Opaque;
+        impl lean_obj::external::ExternalValue for Opaque {}
+        lean_obj::external::ExternalClass::<Opaque>::of().wrap(Opaque)
+    }
+
     fn cell_value(c: &LeanRef<Obj>) -> Option<usize> {
         c.get().unbox()
     }
@@ -1154,10 +1185,11 @@ mod tests {
         assert!(end_with(&slots, &[]).is_ok());
         assert!(take_pending().is_some());
 
-        // a value holding an external object: kept by the recording (no walk of the values, which
-        // reach the whole environment); the save then fails on it and names the entry
+        // a value holding an external object, two objects deep: kept by the recording (no walk of
+        // the values, which reach the whole environment); the save then fails on it and names the
+        // entry
         assert!(begin());
-        let rust = lean_obj::closure::Closure::from_fn(1, |a| a[0].clone()).into_obj();
+        let rust = Obj::new_ctor(0, [external_object()], 0).finish();
         cell.set(Obj::new_ctor(0, [Obj::boxed(7), rust], 0).finish());
         assert!(end_with(&slots, &[]).is_ok());
         let state = take_pending().unwrap();
@@ -1167,7 +1199,8 @@ mod tests {
         );
         // a state whose values hold no external object is kept as it is
         assert!(without_refused(&state_of_plain(), &[]).unwrap().is_none());
-        // within a visit budget too small to reach the external object: nothing named
+        // within a visit budget too small to reach the external object (two objects above it):
+        // nothing named
         assert!(refused_entries(&state, 2, &[]).is_empty());
         // a cell holding one cannot be left out
         let why = without_refused(&state, &[]).unwrap_err();
@@ -1184,7 +1217,7 @@ mod tests {
         // an `[init]` value holding an external object (Mathlib's `Std.Mutex.new`), whose declaration
         // wrote no cell: left out of the state, its declaration run again on a hit
         let external = || {
-            let rust = lean_obj::closure::Closure::from_fn(1, |a| a[0].clone()).into_obj();
+            let rust = external_object();
             Obj::new_ctor(0, [rust], 0).finish()
         };
         let state_of = |named: Vec<Obj>| {
@@ -1246,7 +1279,7 @@ mod tests {
         // initializer appends to: the state refers to the older elements instead of holding them, and a
         // hit resolves the references against its own registry
         let rust = |i: usize| {
-            let f = lean_obj::closure::Closure::from_fn(1, |a| a[0].clone()).into_obj();
+            let f = external_object();
             Obj::new_ctor(0, [Obj::boxed(i), f], 0).finish()
         };
         let registry = |n: usize| LArray::from_vec((0..n).map(rust).collect::<Vec<_>>()).into_obj();
@@ -1408,5 +1441,50 @@ mod tests {
             );
             cell.set(older.clone());
         }
+    }
+
+    /// spec 011 FR19: a fingerprint has no addresses: a Rust closure without data, whose first
+    /// fixed argument is its entry's address (`Closure::from_fn_with`), fingerprints the same in
+    /// another run of this binary, whose code is mapped elsewhere (the hit of an image whose
+    /// initializers' state refers to `Lean.Compiler.LCNF.mkOrderedDeclSetExt`'s extension declined
+    /// for that reason, Dec 17).
+    #[test]
+    fn a_closure_fingerprint_is_the_same_in_every_run() {
+        const CHILD: &str = "INIT_STATE_FINGERPRINT_CHILD";
+        let print = || {
+            let c = lean_obj::closure::Closure::from_fn_with([Obj::boxed(7)], 1, |caps, _| {
+                caps[0].clone()
+            });
+            (
+                fingerprint(&c.into_obj()),
+                fingerprint as fn(&Obj) -> u64 as usize,
+            )
+        };
+        if std::env::var_os(CHILD).is_some() {
+            let (f, code) = print();
+            println!("fingerprint {f} {code}");
+            return;
+        }
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "init_state::tests::a_closure_fingerprint_is_the_same_in_every_run",
+                "--nocapture",
+            ])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        let line = text
+            .lines()
+            .find_map(|l| l.strip_prefix("fingerprint "))
+            .unwrap_or_else(|| panic!("the child printed no fingerprint: {text}"));
+        let mut words = line.split_whitespace().map(|w| w.parse::<usize>().unwrap());
+        let (child, child_code) = (words.next().unwrap(), words.next().unwrap());
+        let (here, code) = print();
+        assert_eq!(
+            child as u64, here,
+            "the same closure fingerprints otherwise in another run (code at {child_code:#x} there, {code:#x} here)"
+        );
     }
 }

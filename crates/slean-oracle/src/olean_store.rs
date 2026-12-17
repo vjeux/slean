@@ -1,6 +1,7 @@
 //! spec 001 DEC-8, spec 040 FR58: build outputs whose `.olean` parts differ in bytes from the
 //! reference's are compared as modules (`slean_olean::equiv`): the same module but for the order
-//! and sharing of its objects and theorem proofs within DEC-7's guardrails. `.ilean`, `.ir` and
+//! and sharing of its objects and theorem proofs within DEC-7's guardrails. An `.ir` is compared as its
+//! module's IR (spec 001 DEC-9, `crate::ir_equiv`); `.ilean` and
 //! every other output stay compared byte for byte.
 //!
 //! Collecting a run's outputs keeps a copy of each `.olean` part under its hash in the oracle's
@@ -19,6 +20,12 @@ pub const PARTS: &[&str] = &[".olean", ".olean.server", ".olean.private"];
 /// Sets the store's directory (the first call wins).
 pub fn set_dir(dir: PathBuf) {
     let _ = DIR.set(dir);
+}
+
+/// spec 001 DEC-9: whether an output is a module's IR (`.ir`) or its signatures (`.ir.sig`), also kept
+/// so that an `.ir` whose bytes differ can be decoded on both sides (`crate::ir_equiv`).
+pub fn is_ir(path: &str) -> bool {
+    path.ends_with(".ir") || path.ends_with(".ir.sig")
 }
 
 /// The module (the output path without its part suffix) of an `.olean` part's path.
@@ -115,6 +122,19 @@ pub fn compare_modules(
     out
 }
 
+/// spec 001 DEC-9: two modules' IR declarations, decoded from their `.olean` (`Lean.IR.declMapExt`,
+/// where a module without the module system keeps them), the same up to the renumbering
+/// (`crate::ir_equiv`).
+fn ir_same(a: &slean_olean::image::Image, b: &slean_olean::image::Image) -> bool {
+    match (
+        slean_ir::load::decode_module(a),
+        slean_ir::load::decode_module(b),
+    ) {
+        (Ok(x), Ok(y)) => crate::ir_equiv::equivalent(&x, &y).is_ok(),
+        _ => false,
+    }
+}
+
 /// Opens both sides' modules from their kept parts and checks them with `slean_olean::equiv`.
 pub fn equivalent_parts(
     reference: &[(&str, PathBuf)],
@@ -139,7 +159,7 @@ pub fn equivalent_parts(
     };
     let verdict = open("reference", reference).and_then(|a| {
         let b = open("slean", slean)?;
-        slean_olean::equiv::equivalent(&a, &b)
+        slean_olean::equiv::equivalent_with(&a, &b, &ir_same)
             .map(|_| ())
             .map_err(|e| e.to_string())
     });

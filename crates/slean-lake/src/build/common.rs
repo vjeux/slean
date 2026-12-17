@@ -26,6 +26,7 @@ use lean_types::init::system::io_error::{Error as IoError, ErrorApi, ErrorView a
 use lean_types::lean::data::json::basic::Json;
 use lean_types::lean_std::data::tree_map::raw::basic::Raw;
 use lean_types::{Boxed, Option as LOption, Prod};
+use slean_lean::data::data::json_parse::Reader;
 
 lean_obj::import! {
     /// `Lake.JsonObject.insertJson`
@@ -83,7 +84,7 @@ fn jarr(v: Vec<Json>) -> Json {
 }
 
 fn pretty(j: &Json) -> String {
-    slean_data::data::json::pretty(j.clone(), &Nat::from_u64(80))
+    slean_lean::data::data::json::pretty(j.clone(), &Nat::from_u64(80))
         .as_str()
         .to_string()
 }
@@ -379,292 +380,158 @@ fn parse_metadata(contents: LString) -> Decoded<Obj> {
     if let Some(m) = parse_metadata_fast(contents.as_str()) {
         return Ok(m);
     }
-    match slean_data::data::json_parse::parse(contents).view() {
+    match slean_lean::data::data::json_parse::parse(contents).view() {
         ExceptView::Ok { a0 } => from_json(a0.obj()),
         ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
     }
 }
 
-// ----- spec 031 FR85 step 2.1: a trace as Lake writes it, decoded without its JSON tree.
+// ----- spec 031 FR85 step 2.1: a trace as Lake writes it, decoded without its JSON tree, on
+// Lean's JSON parser read step by step (slean-lean's `json_parse::Reader`).
 
-/// A reader over a trace file's text.
-struct TraceText<'a> {
-    s: &'a str,
-    pos: usize,
-}
-
-impl<'a> TraceText<'a> {
-    fn bytes(&self) -> &'a [u8] {
-        self.s.as_bytes()
-    }
-
-    /// Past JSON's whitespace (`Json.Parser.ws`'s: space, tab, newline, return).
-    fn ws(&mut self) {
-        while let Some(c) = self.bytes().get(self.pos) {
-            if matches!(c, b' ' | b'\t' | b'\n' | b'\r') {
-                self.pos += 1;
-            } else {
-                break;
+/// A trace input's value: strings and arrays of them, nested (`depth` levels left).
+fn input_value(r: &mut Reader<'_>, depth: usize) -> Option<Json> {
+    match r.peek()? {
+        b'"' => Some(jstr(&r.string()?)),
+        b'[' if depth > 0 => {
+            r.eat(b'[')?;
+            let mut v = Vec::new();
+            if r.eat(b']').is_some() {
+                return Some(jarr(v));
             }
-        }
-    }
-
-    /// The next byte past whitespace.
-    fn peek(&mut self) -> Option<u8> {
-        self.ws();
-        self.bytes().get(self.pos).copied()
-    }
-
-    /// `c`, past whitespace.
-    fn eat(&mut self, c: u8) -> Option<()> {
-        (self.peek()? == c).then(|| self.pos += 1)
-    }
-
-    /// A string without escapes or control characters (any of them: `None`). Its end is searched
-    /// for over the bytes (the position stays out of the loop).
-    fn plain_str(&mut self) -> Option<&'a str> {
-        self.eat(b'"')?;
-        let start = self.pos;
-        let rest = self.bytes().get(start..)?;
-        let n = rest
-            .iter()
-            .position(|&c| c == b'"' || c == b'\\' || c < 0x20)?;
-        if rest[n] != b'"' {
-            return None;
-        }
-        self.pos = start + n + 1;
-        Some(&self.s[start..start + n])
-    }
-
-    /// `true` or `false`.
-    fn boolean(&mut self) -> Option<bool> {
-        self.ws();
-        for (lit, b) in [("true", true), ("false", false)] {
-            if self.s[self.pos..].starts_with(lit) {
-                self.pos += lit.len();
-                return Some(b);
-            }
-        }
-        None
-    }
-
-    /// Past a string from its opening quote, escapes included.
-    fn skip_string(&mut self) -> Option<()> {
-        let b = self.bytes();
-        let mut i = self.pos + 1;
-        loop {
-            i += b.get(i..)?.iter().position(|&c| c == b'"' || c == b'\\')?;
-            if b[i] == b'"' {
-                self.pos = i + 1;
-                return Some(());
-            }
-            i += 2;
-        }
-    }
-
-    /// The text of the JSON value here, its brackets matched outside strings, unread (Lean's
-    /// parser reads it, and refuses what is no JSON value).
-    fn skip_value(&mut self) -> Option<&'a str> {
-        self.ws();
-        let start = self.pos;
-        match *self.bytes().get(self.pos)? {
-            b'"' => self.skip_string()?,
-            b'[' | b'{' => {
-                let mut depth = 0usize;
-                loop {
-                    match *self.bytes().get(self.pos)? {
-                        b'"' => {
-                            self.skip_string()?;
-                            continue;
-                        }
-                        b'[' | b'{' => depth += 1,
-                        b']' | b'}' => {
-                            depth -= 1;
-                            if depth == 0 {
-                                self.pos += 1;
-                                break;
-                            }
-                        }
-                        _ => {}
-                    }
-                    self.pos += 1;
-                }
-            }
-            _ => {
-                while let Some(&c) = self.bytes().get(self.pos) {
-                    if matches!(c, b',' | b'}' | b']' | b' ' | b'\t' | b'\n' | b'\r') {
-                        break;
-                    }
-                    self.pos += 1;
-                }
-            }
-        }
-        Some(&self.s[start..self.pos])
-    }
-
-    /// A trace input's value: strings and arrays of them, nested (`depth` levels left).
-    fn input_value(&mut self, depth: usize) -> Option<Json> {
-        match self.peek()? {
-            b'"' => Some(jstr(self.plain_str()?)),
-            b'[' if depth > 0 => {
-                self.pos += 1;
-                let mut v = Vec::new();
-                if self.peek()? == b']' {
-                    self.pos += 1;
-                    return Some(jarr(v));
-                }
-                loop {
-                    v.push(self.input_value(depth - 1)?);
-                    match self.peek()? {
-                        b',' => self.pos += 1,
-                        b']' => {
-                            self.pos += 1;
-                            return Some(jarr(v));
-                        }
-                        _ => return None,
-                    }
-                }
-            }
-            _ => None,
-        }
-    }
-
-    /// `log`: entries `{"message": …, "level": …}` (in either order), as `LogEntry`'s derived
-    /// `FromJson` makes them (`LogLevel`'s: its constructors' names).
-    fn log(&mut self) -> Option<Obj> {
-        self.eat(b'[')?;
-        let mut out = Vec::new();
-        if self.peek()? == b']' {
-            self.pos += 1;
-            return Some(LArray::from_vec(out).into_obj());
-        }
-        loop {
-            self.eat(b'{')?;
-            let (mut message, mut level) = (None, None);
             loop {
-                let k = self.plain_str()?;
-                self.eat(b':')?;
-                match k {
-                    "message" if message.is_none() => message = Some(self.plain_str()?),
-                    "level" if level.is_none() => {
-                        level = Some(match self.plain_str()? {
-                            "trace" => 0u8,
-                            "info" => 1,
-                            "warning" => 2,
-                            "error" => 3,
-                            _ => return None,
-                        })
+                v.push(input_value(r, depth - 1)?);
+                match r.peek()? {
+                    b',' => r.eat(b',')?,
+                    b']' => {
+                        r.eat(b']')?;
+                        return Some(jarr(v));
                     }
                     _ => return None,
                 }
-                match self.peek()? {
-                    b',' => self.pos += 1,
-                    b'}' => {
-                        self.pos += 1;
-                        break;
-                    }
-                    _ => return None,
-                }
-            }
-            out.push(
-                Obj::new_ctor(0, [LString::new(message?).into_obj()], 1)
-                    .u8(0, level?)
-                    .finish(),
-            );
-            match self.peek()? {
-                b',' => self.pos += 1,
-                b']' => {
-                    self.pos += 1;
-                    return Some(LArray::from_vec(out).into_obj());
-                }
-                _ => return None,
             }
         }
+        _ => None,
     }
+}
 
-    /// `inputs`: `[caption, value]` pairs, as `decode_inputs` makes them.
-    fn inputs(&mut self) -> Option<Obj> {
-        self.eat(b'[')?;
-        let mut out = Vec::new();
-        if self.peek()? == b']' {
-            self.pos += 1;
-            return Some(LArray::from_vec(out).into_obj());
-        }
+/// `log`: entries `{"message": …, "level": …}` (in either order), as `LogEntry`'s derived
+/// `FromJson` makes them (`LogLevel`'s: its constructors' names).
+fn log_entries(r: &mut Reader<'_>) -> Option<Obj> {
+    r.eat(b'[')?;
+    let mut out = Vec::new();
+    if r.eat(b']').is_some() {
+        return Some(LArray::from_vec(out).into_obj());
+    }
+    loop {
+        r.eat(b'{')?;
+        let (mut message, mut level) = (None, None);
         loop {
-            self.eat(b'[')?;
-            let k = self.plain_str()?;
-            self.eat(b',')?;
-            let v = self.input_value(64)?;
-            self.eat(b']')?;
-            out.push(Prod::new(LString::new(k), v));
-            match self.peek()? {
-                b',' => self.pos += 1,
-                b']' => {
-                    self.pos += 1;
-                    return Some(LArray::from_vec(out).into_obj());
+            let k = r.string()?;
+            r.eat(b':')?;
+            match k.as_ref() {
+                "message" if message.is_none() => message = Some(r.string()?),
+                "level" if level.is_none() => {
+                    level = Some(match r.string()?.as_ref() {
+                        "trace" => 0u8,
+                        "info" => 1,
+                        "warning" => 2,
+                        "error" => 3,
+                        _ => return None,
+                    })
                 }
                 _ => return None,
             }
+            match r.peek()? {
+                b',' => r.eat(b',')?,
+                b'}' => {
+                    r.eat(b'}')?;
+                    break;
+                }
+                _ => return None,
+            }
+        }
+        out.push(
+            Obj::new_ctor(0, [LString::new(&message?).into_obj()], 1)
+                .u8(0, level?)
+                .finish(),
+        );
+        match r.peek()? {
+            b',' => r.eat(b',')?,
+            b']' => {
+                r.eat(b']')?;
+                return Some(LArray::from_vec(out).into_obj());
+            }
+            _ => return None,
         }
     }
 }
 
-/// A JSON value's text read by Lean's parser.
-fn parse_json(s: &str) -> Option<Json> {
-    match slean_data::data::json_parse::parse(LString::new(s)).view() {
-        ExceptView::Ok { a0 } => Some(a0.clone()),
-        ExceptView::Error { .. } => None,
+/// `inputs`: `[caption, value]` pairs, as `decode_inputs` makes them.
+fn input_pairs(r: &mut Reader<'_>) -> Option<Obj> {
+    r.eat(b'[')?;
+    let mut out = Vec::new();
+    if r.eat(b']').is_some() {
+        return Some(LArray::from_vec(out).into_obj());
+    }
+    loop {
+        r.eat(b'[')?;
+        let k = r.string()?;
+        r.eat(b',')?;
+        let v = input_value(r, 64)?;
+        r.eat(b']')?;
+        out.push(Prod::new(LString::new(&k), v));
+        match r.peek()? {
+            b',' => r.eat(b',')?,
+            b']' => {
+                r.eat(b']')?;
+                return Some(LArray::from_vec(out).into_obj());
+            }
+            _ => return None,
+        }
     }
 }
 
 /// `BuildMetadata.parse` of a trace of this schema version as Lake writes it: its properties
 /// (`synthetic`, `schemaVersion`, `outputs`, `log`, `inputs`, `depHash`, each at most once, in any
 /// order) decoded as `fromJsonObject?` decodes them, without the JSON tree of the whole trace:
-/// `inputs` (most of a trace) straight into its pairs and `log` into its entries, `outputs` through
-/// Lean's parser. Anything else (another property or schema version, a number, an
-/// escape, a malformed trace) is `None`, and the whole trace goes through Lean's parser and the
-/// full decoder, with their errors.
+/// `inputs` (most of a trace) straight into its pairs, `log` into its entries and `outputs` as
+/// Lean's parser reads a value, all on Lean's parser read step by step. Anything else (another
+/// property or schema version, a number where a string goes, a malformed trace) is `None`, and the
+/// whole trace goes through Lean's parser and the full decoder, with their errors.
 fn parse_metadata_fast(text: &str) -> Option<Obj> {
-    let mut t = TraceText { s: text, pos: 0 };
-    t.eat(b'{')?;
+    let mut r = Reader::new(text);
+    r.eat(b'{')?;
     let (mut synthetic, mut schema, mut outputs, mut log, mut inputs, mut dep) =
         (None, None, None, None, None, None);
     loop {
-        let k = t.plain_str()?;
-        t.eat(b':')?;
-        match k {
-            "synthetic" if synthetic.is_none() => synthetic = Some(t.boolean()?),
-            "schemaVersion" if schema.is_none() => schema = Some(t.plain_str()?),
-            "outputs" if outputs.is_none() => outputs = Some(t.skip_value()?),
-            "log" if log.is_none() => log = Some(t.log()?),
-            "inputs" if inputs.is_none() => inputs = Some(t.inputs()?),
-            "depHash" if dep.is_none() => dep = Some(t.plain_str()?),
+        let k = r.string()?;
+        r.eat(b':')?;
+        match k.as_ref() {
+            "synthetic" if synthetic.is_none() => synthetic = Some(r.boolean()?),
+            "schemaVersion" if schema.is_none() => schema = Some(r.string()?),
+            "outputs" if outputs.is_none() => outputs = Some(r.value()?),
+            "log" if log.is_none() => log = Some(log_entries(&mut r)?),
+            "inputs" if inputs.is_none() => inputs = Some(input_pairs(&mut r)?),
+            "depHash" if dep.is_none() => dep = Some(r.string()?),
             _ => return None,
         }
-        match t.peek()? {
-            b',' => t.pos += 1,
+        match r.peek()? {
+            b',' => r.eat(b',')?,
             b'}' => {
-                t.pos += 1;
+                r.eat(b'}')?;
                 break;
             }
             _ => return None,
         }
     }
-    t.ws();
-    if t.pos != text.len() || schema? != SCHEMA_VERSION {
+    if !r.at_end() || schema? != SCHEMA_VERSION {
         return None;
     }
     let dep_hash = trace::of_hex_opt(dep?.as_bytes())?;
     let outputs = match outputs {
-        None => LOption::none(),
-        Some(s) => {
-            let j = parse_json(s)?;
-            if j.obj().unbox() == Some(0) {
-                LOption::none()
-            } else {
-                LOption::some(j)
-            }
-        }
+        Some(j) if j.obj().unbox() != Some(0) => LOption::some(j),
+        _ => LOption::none(),
     };
     Some(metadata(
         inputs.unwrap_or_else(empty_array),
@@ -902,10 +769,12 @@ pub(crate) fn save_artifact_in(
     set_read_only(file, !text && exe)?;
     if !slean_init::system::init::system::io::path_exists(&cache_file) {
         create_parent_dirs(cache_file.clone())?;
+        // not a Lean exception: the file's text (`Ok`) or its bytes.
         match &contents {
             Ok(normalized) => write_file_if_new(&cache_file, normalized)?,
             Err(bytes) => {
-                if let Err(e) = lean_calls::init::system::io::hard_link(file, &cache_file) {
+                if let Err(e) = lean_types::externs::init::system::io::hard_link(file, &cache_file)
+                {
                     if !matches!(e.view(), IoErrorView::AlreadyExists { .. }) {
                         write_bin_file_if_new(&cache_file, bytes)?;
                     }
@@ -980,7 +849,7 @@ pub fn restore_artifact(file: FilePath, art: Obj, exe: bool, log: Obj) -> Obj {
                 &format!("found artifact in cache: {}", path_string(&art_path)),
             );
             log.io(create_parent_dirs(file.clone()))?;
-            match lean_calls::init::system::io::hard_link(&art_path, &file) {
+            match lean_types::externs::init::system::io::hard_link(&art_path, &file) {
                 Err(e) => {
                     let msg = slean_init::system::init::system::io_error::to_string(e);
                     log.push(
@@ -1066,6 +935,7 @@ fn m_time_check_up_to_date(
 ) -> bool {
     use lean_types::init::system::io::{SystemTime, SystemTimeApi};
     let r = lean_obj::closure::Closure::cast_ref(get_m_time).apply2(info.clone(), Obj::boxed(0));
+    // not a Lean exception: `getMTime`'s `IO` error.
     match lean_obj::closure::decode_est_out(r) {
         Ok(mt) => {
             let mt = SystemTime::cast_ref(&mt);
@@ -1247,7 +1117,7 @@ pub(crate) fn build_action_in(
         }
         return Err(m.log.error("target is out-of-date and needs to be rebuilt"));
     }
-    let start = lean_calls::init::system::io::mono_ms_now();
+    let start = lean_types::externs::init::system::io::mono_ms_now();
     let r = (|| {
         let ini = m.log.pos();
         let a = m.run(build)?;
@@ -1261,7 +1131,7 @@ pub(crate) fn build_action_in(
             .io(crate::util::io::remove_file_if_exists(&no_build_file))?;
         Ok(a)
     })();
-    let end = lean_calls::init::system::io::mono_ms_now();
+    let end = lean_types::externs::init::system::io::mono_ms_now();
     let elapsed = end.sub(&start).to_u64().unwrap_or(0);
     m.add_build_time(elapsed);
     r
@@ -1633,7 +1503,7 @@ pub fn resolve_artifact_output(
             resolve_artifact_in(&mut m, a0.clone(), &service, &scope, exe)
         }
         ExceptView::Error { a0 } => {
-            let fmt = slean_data::data::json::render(data);
+            let fmt = slean_lean::data::data::json::render(data);
             let text = slean_init::core_data::init::data::format::basic::pretty(
                 fmt,
                 &Nat::from_u64(80),
@@ -3373,11 +3243,20 @@ mod tests {
         }
     }
 
+    /// A JSON value's text read by Lean's parser.
+    fn parse_json(s: &str) -> Option<Json> {
+        match slean_lean::data::data::json_parse::parse(LString::new(s)).view() {
+            ExceptView::Ok { a0 } => Some(a0.clone()),
+            ExceptView::Error { .. } => None,
+        }
+    }
+
     /// spec 031 FR85 step 2.1: a trace as Lake writes it decodes without its JSON tree into the
     /// metadata the full decoder makes of Lean's JSON (`inputs`' pairs, `log`'s entries, `outputs`,
-    /// `depHash`, `synthetic`, in any order, whitespace anywhere JSON allows); any other trace is left to
-    /// the full decoder (an escape, a number, another property, a property twice, another schema
-    /// version, a malformed hash, trailing text).
+    /// `depHash`, `synthetic`, in any order, whitespace anywhere JSON allows, strings with escapes
+    /// decoded as Lean's parser decodes them); any other trace is left to the full decoder (a
+    /// number where a string goes, another property, a property twice, another schema version, a
+    /// malformed hash, trailing text).
     #[test]
     fn traces_decode_as_lakes_without_their_json_tree() {
         let lake = "{\"synthetic\": false,\n \"schemaVersion\": \"2025-09-10\",\n \"outputs\":\n {\"rs\": \"d045d66b8bedb3df.ir.sig\",\n  \"o\":\n  [\"dbb353787f332778.olean\",\n   \"c7bb3c5f3cd7bf19.olean.server\"],\n  \"m\": true,\n  \"c\": \"2c499d2d1a430079.c\"},\n \"inputs\":\n [[\"deps\",\n   [[\"batteries/Batteries:extraDep\",\n     [[\"@batteries:extraDep\", \"00000000000006bb\"]]],\n    [\"imports\", \"00000000000006bb\"]]],\n  [\"libs\", []],\n  [\"Lean 4.36.0, commit 611c117\", \"bd5dd4b1191d6a49\"]],\n \"depHash\": \"3143573bcda4e95d\"}";
@@ -3385,13 +3264,13 @@ mod tests {
             lake,
             "{\"depHash\":\"3143573bcda4e95d\",\"schemaVersion\":\"2025-09-10\"}",
             "{\"schemaVersion\": \"2025-09-10\", \"outputs\": null, \"synthetic\": true, \"inputs\": [], \"depHash\": \"0000000000000000\"}",
+            "{\"schemaVersion\": \"2025-09-10\", \"inputs\": [[\"a\\\"b\", \"0000000000000001\"]], \"depHash\": \"0000000000000000\"}",
         ] {
             let fast = parse_metadata_fast(t).expect("a trace as Lake writes it");
             let full = from_json(parse_json(t).expect("JSON").obj()).expect("a trace");
             assert!(same(&fast, &full), "{t}");
         }
         for t in [
-            "{\"schemaVersion\": \"2025-09-10\", \"inputs\": [[\"a\\\"b\", \"0000000000000001\"]], \"depHash\": \"0000000000000000\"}",
             "{\"schemaVersion\": \"2025-09-10\", \"inputs\": [[\"a\", 1]], \"depHash\": \"0000000000000000\"}",
             "{\"schemaVersion\": \"2025-09-10\", \"extra\": 1, \"depHash\": \"0000000000000000\"}",
             "{\"schemaVersion\": \"2025-09-10\", \"depHash\": \"0000000000000000\", \"depHash\": \"0000000000000001\"}",
@@ -3403,10 +3282,12 @@ mod tests {
         ] {
             assert!(parse_metadata_fast(t).is_none(), "{t}");
         }
-        // A log's entries, as `LogEntry`'s derived `FromJson` makes them; an entry of another
-        // level or with an escape is the full decoder's.
+        // A log's entries, as `LogEntry`'s derived `FromJson` makes them (compared with expected
+        // values: the full decoder's `LogEntry` instance needs Lake's initializers, which this test
+        // does not run), escapes decoded as Lean's parser decodes them; an entry of another level,
+        // or a string with a control character, is the full decoder's.
         let log = parse_metadata_fast(
-            "{\"schemaVersion\": \"2025-09-10\", \"log\": [{\"message\": \"m\", \"level\": \"warning\"}, {\"level\": \"trace\", \"message\": \"é\"}], \"depHash\": \"0000000000000000\"}",
+            "{\"schemaVersion\": \"2025-09-10\", \"log\": [{\"message\": \"m\", \"level\": \"warning\"}, {\"level\": \"trace\", \"message\": \"é\"}, {\"message\": \"a\\nb \\u00e9\", \"level\": \"info\"}], \"depHash\": \"0000000000000000\"}",
         )
         .expect("a trace with a log");
         let entries = LArray::<Obj>::cast_ref(log.ctor().unwrap().field(2)).clone();
@@ -3418,19 +3299,21 @@ mod tests {
                 .map(|c| (LString::cast_ref(c.field(0)).as_str().to_string(), c.u8(0)))
                 .unwrap()
         };
-        assert_eq!(entries.len(), 2);
+        assert_eq!(entries.len(), 3);
         assert_eq!(entry(0), ("m".to_string(), 2));
         assert_eq!(entry(1), ("é".to_string(), 0));
+        assert_eq!(entry(2), ("a\nb é".to_string(), 1));
         for t in [
             "{\"schemaVersion\": \"2025-09-10\", \"log\": [{\"message\": \"m\", \"level\": \"warn\"}], \"depHash\": \"0000000000000000\"}",
-            "{\"schemaVersion\": \"2025-09-10\", \"log\": [{\"message\": \"a\\nb\", \"level\": \"info\"}], \"depHash\": \"0000000000000000\"}",
+            "{\"schemaVersion\": \"2025-09-10\", \"log\": [{\"message\": \"a\nb\", \"level\": \"info\"}], \"depHash\": \"0000000000000000\"}",
         ] {
             assert!(parse_metadata_fast(t).is_none(), "{t}");
         }
-        let mut t = TraceText {
-            s: "{\"a\": [\"]\", {\"b\": \"}\\\"\"}], \"c\": 1}",
-            pos: 6,
-        };
-        assert_eq!(t.skip_value(), Some("[\"]\", {\"b\": \"}\\\"\"}]"));
     }
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    lean_obj::lean_const! { pub c_l_lake_buildo_lam_2_boxed_const_1 "Lake.buildO._lam_2._boxed_const_1" = { let x_1 = { 1723u64 }; lean_obj::ffi::IntoBoxed::into_boxed(x_1) } }
 }

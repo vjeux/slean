@@ -11,7 +11,7 @@
 //! the record of validated files is: whoever can write the cache directory cannot make an import
 //! read other modules than the files name. An entry is found by the file's whole identity
 //! ([`FileId`]), so a file rewritten or replaced (its change time moves) is summarized again. Tests keep
-//! their own logs through `XDG_CACHE_HOME`; `SLEAN_OFF=module-summaries` keeps none.
+//! their own logs through `XDG_CACHE_HOME`; without a cache directory none is kept.
 
 use crate::archive::FileId;
 use rustc_hash::FxHashMap;
@@ -300,13 +300,9 @@ struct Record {
     shards: FxHashMap<Vec<u8>, Shard>,
 }
 
-/// Where the logs are, or `None` when there are none.
+/// Where the logs are, or `None` when there are none (no cache directory).
 fn logs_dir() -> Option<PathBuf> {
-    if slean_config::env::off("module-summaries") {
-        None
-    } else {
-        slean_config::cache_dir("module-summaries")
-    }
+    slean_config::cache_dir("module-summaries")
 }
 
 /// The library a module file belongs to, whose log holds its summary: the path up to its last

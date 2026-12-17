@@ -141,6 +141,7 @@ fn an_aot_library_calling_functions_slean_lacks_gets_their_shim() {
     let env = FileEnv::open_modules(&[slean_ir::Name::from_dotted("Use")], &search).unwrap();
     let info = env
         .module_infos()
+        .unwrap()
         .into_iter()
         .find(|m| m.name.to_string() == "Use")
         .expect("Use");
@@ -281,6 +282,7 @@ fn closure_calls_use_lean_apply_n_direct() {
     .unwrap();
     let info = env
         .module_infos()
+        .unwrap()
         .into_iter()
         .find(|m| m.name == name)
         .expect("Ap");

@@ -16,6 +16,7 @@ pub(crate) fn of_nanoseconds_int(n: Int) -> Duration {
 }
 
 /// `Std.Time.Duration.ofNanoseconds s`.
+#[lean_obj::lean_export("Std.Time.Duration.ofNanoseconds", boxed)]
 pub fn of_nanoseconds(s: &UnitVal) -> Duration {
     of_nanoseconds_int(Int::cast_ref(s.as_obj()).clone())
 }

@@ -153,22 +153,25 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         stat!(self.infer_misses);
         self.count_step()?;
         self.guard()?;
-        let mark = self.scoped;
+        let (mark, mode_mark) = (self.scoped, self.mode_uses);
         let t = self.infer_miss(e, &n, env, sub, infer_only)?;
-        let tag = if infer_only || self.scoped == mark {
+        // A check that used a constant only the declaration's safety mode or block allows holds
+        // for that declaration alone: it is kept for inference (spec 014 FR15).
+        let checked = !infer_only && self.mode_uses == mode_mark;
+        let tag = if !checked || self.scoped == mark {
             LevelsId::EMPTY
         } else {
             self.uparams
         };
-        self.infer_memo[infer_only as usize].insert(key, (t, tag));
-        self.log(super::region::Undo::InferMemo(infer_only as u8, key));
+        self.infer_memo[usize::from(!checked)].insert(key, (t, tag));
+        self.log(super::region::Undo::InferMemo(u8::from(!checked), key));
         let entry = InferEntry {
             e: e.0,
             env: env.0,
             sub: sub.0,
             t,
             tag,
-            checked: !infer_only,
+            checked,
         };
         self.infer_cache[slot] = entry;
         self.dirty[super::D_INFER].mark(slot, INFER_CACHE);
@@ -219,25 +222,41 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             ));
         }
         if !infer_only {
-            if d.is_unsafe() {
-                return reject(format!(
-                    "invalid declaration, it uses unsafe declaration '{}'",
-                    self.name_str(c)
-                ));
-            }
-            if let ConstantInfo::Defn(x) = d
-                && x.safety == DefinitionSafety::Partial
-            {
-                return reject(format!(
-                    "invalid declaration, safe declaration must not contain partial declaration '{}'",
-                    self.name_str(c)
-                ));
+            let partial =
+                matches!(d, ConstantInfo::Defn(x) if x.safety == DefinitionSafety::Partial);
+            if d.is_unsafe() || partial || !self.block_defs.is_empty() {
+                self.restricted_use(c, d.is_unsafe(), partial)?;
             }
             let levels: smallvec::SmallVec<[LevelId; 4]> =
                 smallvec::SmallVec::from_slice(self.st.levels(ls));
             for l in levels {
                 self.check_level(l)?;
             }
+        }
+        Ok(())
+    }
+
+    /// [`Vk::const_use`] of an unsafe or partial constant `c`, or of any while an unsafe or partial
+    /// definition's block is visible. Lean's `infer_constant`: an unsafe constant only in an unsafe
+    /// declaration, a partial one in an unsafe or partial one. A use only the declaration's safety
+    /// mode or block allows is counted ([`Vk::infer_slow`] keeps what it made for inference alone).
+    #[cold]
+    #[inline(never)]
+    fn restricted_use(&mut self, c: NameId, is_unsafe: bool, partial: bool) -> R<()> {
+        if is_unsafe && self.safety != DefinitionSafety::Unsafe {
+            return reject(format!(
+                "invalid declaration, it uses unsafe declaration '{}'",
+                self.name_str(c)
+            ));
+        }
+        if partial && self.safety == DefinitionSafety::Safe {
+            return reject(format!(
+                "invalid declaration, safe declaration must not contain partial declaration '{}'",
+                self.name_str(c)
+            ));
+        }
+        if is_unsafe || partial || self.block_defs.contains(&c) {
+            self.mode_uses += 1;
         }
         Ok(())
     }
@@ -327,14 +346,17 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let l = crate::level::LevelOps::mk_imax_simp(&mut self.st, u, v);
                 Ok(self.mk_sort(l))
             }
-            ExprView::Let(_, t, val, b, _) => {
+            ExprView::Let(n, t, val, b, _) => {
                 if !infer_only {
                     let s = self.infer(t, env, sub, false)?;
                     self.ensure_sort(s)?;
                     let tv = self.eval(t, env, sub)?;
                     let vt = self.infer(val, env, sub, false)?;
                     if !self.def_eq(vt, tv)? {
-                        return reject("type mismatch at let-declaration");
+                        return reject(format!(
+                            "let-declaration type mismatch '{}'",
+                            self.name_str(n)
+                        ));
                     }
                     // The body is checked with the variable free and bound to its value, as
                     // Lean's kernel checks it: a comparison folds `Nat` arithmetic only on terms
@@ -357,9 +379,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             ExprView::NatSmall(_) => self.lit_type(true, infer_only),
             ExprView::NatBig(id) => {
                 if crate::tc::nat_bytes(self.st.nat(id)) > crate::tc::nat_max_size() {
-                    return reject(
-                        "the kernel refused a `Nat` numeral because its size exceeds the maximum",
-                    );
+                    return reject(crate::tc::NAT_TOO_BIG);
                 }
                 self.lit_type(true, infer_only)
             }

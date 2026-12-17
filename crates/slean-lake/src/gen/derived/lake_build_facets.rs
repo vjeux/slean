@@ -6,44 +6,8 @@ use super::*;
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
+use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-/// `Lake.instInhabitedModuleExportInfo.default`.
-pub fn lake_inst_inhabited_module_export_info_default() -> lean_types::lake::build::facets::ModuleExportInfo {
-    <lean_types::lake::build::facets::ModuleExportInfo as Inhabited>::default_value()
-}
-/// `Lake.instInhabitedModuleExportInfo`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_module_export_info() -> lean_types::init::prelude::Inhabited<lean_types::lake::build::facets::ModuleExportInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::build::facets::ModuleExportInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lake::build::facets::ModuleExportInfo>>::mk(
-        <lean_types::lake::build::facets::ModuleExportInfo as Inhabited>::default_value())
-}
-/// `Lake.instInhabitedModuleImportInfo.default`.
-pub fn lake_inst_inhabited_module_import_info_default() -> lean_types::lake::build::facets::ModuleImportInfo {
-    <lean_types::lake::build::facets::ModuleImportInfo as Inhabited>::default_value()
-}
-/// `Lake.instInhabitedModuleImportInfo`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_module_import_info() -> lean_types::init::prelude::Inhabited<lean_types::lake::build::facets::ModuleImportInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::build::facets::ModuleImportInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lake::build::facets::ModuleImportInfo>>::mk(
-        <lean_types::lake::build::facets::ModuleImportInfo as Inhabited>::default_value())
-}
-/// `Lake.instInhabitedModuleLinkInfo.default`.
-pub fn lake_inst_inhabited_module_link_info_default() -> lean_types::lake::build::facets::ModuleLinkInfo {
-    <lean_types::lake::build::facets::ModuleLinkInfo as Inhabited>::default_value()
-}
-/// `Lake.instInhabitedModuleLinkInfo`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_module_link_info() -> lean_types::init::prelude::Inhabited<lean_types::lake::build::facets::ModuleLinkInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::build::facets::ModuleLinkInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lake::build::facets::ModuleLinkInfo>>::mk(
-        <lean_types::lake::build::facets::ModuleLinkInfo as Inhabited>::default_value())
-}
-/// `Lake.instInhabitedModuleMetaExportInfo.default`.
-pub fn lake_inst_inhabited_module_meta_export_info_default() -> lean_types::lake::build::facets::ModuleMetaExportInfo {
-    <lean_types::lake::build::facets::ModuleMetaExportInfo as Inhabited>::default_value()
-}
-/// `Lake.instInhabitedModuleMetaExportInfo`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_module_meta_export_info() -> lean_types::init::prelude::Inhabited<lean_types::lake::build::facets::ModuleMetaExportInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::build::facets::ModuleMetaExportInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lake::build::facets::ModuleMetaExportInfo>>::mk(
-        <lean_types::lake::build::facets::ModuleMetaExportInfo as Inhabited>::default_value())
-}
 /// `Lake.instReprModuleFacet`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_inst_repr_module_facet<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);

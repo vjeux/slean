@@ -81,6 +81,9 @@ impl ExtendedMantissa {
 
 /// `Nat.repeatTR.loop` specialized to `ExtendedMantissa.shiftRightOne` in `shiftToExponent`
 /// (`em >>> n`).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Nat.Basic.0.Nat.repeatTR.loop._at_.Float.Model.UnpackedFloat.shiftToExponent.spec_0"
+)]
 pub fn repeat_tr_loop_at_shift_to_exponent(n: Obj, em: Obj) -> Obj {
     ExtendedMantissa::of_obj(&em)
         .shift_right(&Nat::from_obj(n))
@@ -144,6 +147,7 @@ pub(crate) fn normalize_spec(
 
 /// `ExtendedMantissa.instHShiftRightNat`'s `hShiftRight em n` (`instHShiftRightNat._lam_0`): `em >>> n`, i.e.
 /// `n.repeat shiftRightOne em`, at once.
+#[lean_obj::lean_export("Float.Model.UnpackedFloat.ExtendedMantissa.instHShiftRightNat._lam_0")]
 pub fn extended_mantissa_inst_hshift_right_nat_lam_0(em: Obj, n: Obj) -> Obj {
     ExtendedMantissa::of_obj(&em)
         .shift_right(&<Nat as lean_obj::Value>::from_obj(n))
@@ -151,6 +155,7 @@ pub fn extended_mantissa_inst_hshift_right_nat_lam_0(em: Obj, n: Obj) -> Obj {
 }
 
 /// `UnpackedFloat.normalize spec mantissa exponent zeroSign`.
+#[lean_obj::lean_export("Float.Model.UnpackedFloat.normalize", boxed, repr(x3 = u8))]
 pub fn normalize(spec: &Format, mantissa: &Int, exponent: &Int, zero_sign: Sign) -> UnpackedFloat {
     normalize_spec(&Spec::of(spec), mantissa, exponent, zero_sign).into_lean()
 }
@@ -197,4 +202,16 @@ mod tests {
             }
         }
     }
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_float_model_unpackedfloat_extendedmantissa_insthshiftrightnat_lam_0_0() -> lean_obj::closure::Closure = "l_Float_Model_UnpackedFloat_ExtendedMantissa_instHShiftRightNat___lam__0" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.UnpackedFloat.ExtendedMantissa.instHShiftRightNat")] pub c_l_float_model_unpackedfloat_extendedmantissa_insthshiftrightnat "Float.Model.UnpackedFloat.ExtendedMantissa.instHShiftRightNat" = {
+        obj(p_l_float_model_unpackedfloat_extendedmantissa_insthshiftrightnat_lam_0_0())
+    } }
 }

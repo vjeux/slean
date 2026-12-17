@@ -1,16 +1,9 @@
 //! The scoreboard's repository sections (perf/README.md): spec coverage (`spec-check --json`)
 //! and unsafe code per crate against its budget (`unsafe-report --json`, SAFETY.md, spec 003).
-//! `cargo xtask perf` appends them to the page it writes; `cargo xtask scoreboard` rewrites the
-//! page from the committed results without measuring anything.
+//! `cargo xtask perf` appends them to the page it writes.
 
 use crate::util::repo_root;
 use std::collections::BTreeMap;
-
-pub const USAGE: &str = "  scoreboard [--print]
-      Rewrite perf/README.md from the committed results in perf/results with the current spec
-      coverage (spec-check) and unsafe code per crate against its budget (unsafe-report), without
-      measuring; --print prints the page instead.
-";
 
 /// Runs this xtask binary with `args` in the repository root and returns its stdout.
 fn xtask_stdout(args: &[&str]) -> Result<String, String> {
@@ -137,21 +130,4 @@ pub fn unsafe_section() -> Result<String, String> {
 /// Both sections, for the end of the page.
 pub fn sections() -> Result<String, String> {
     Ok(format!("\n{}\n{}", specs_section()?, unsafe_section()?))
-}
-
-pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args: Vec<String> = args.collect();
-    let print = args.iter().any(|a| a == "--print");
-    if let Some(bad) = args.iter().find(|a| *a != "--print") {
-        return Err(format!("scoreboard: unknown argument {bad}\n{USAGE}"));
-    }
-    let page = crate::perf::page(None)?;
-    if print {
-        println!("{page}");
-        return Ok(());
-    }
-    let path = repo_root().join("perf").join("README.md");
-    slean_oracle::cache::write_atomic(&path, page.as_bytes())?;
-    println!("wrote {}", path.display());
-    Ok(())
 }

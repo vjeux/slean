@@ -9,6 +9,7 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `String.instHashableRaw.hash`.
+#[lean_obj::lean_export("String.instHashableRaw.hash", boxed)]
 pub fn string_inst_hashable_raw_hash(x: &lean_types::init::prelude::PosRaw) -> u64 {
     Hashable::hash(x)
 }
@@ -17,6 +18,7 @@ lean_obj::import! {
     pap fn string_inst_hashable_raw_closure() -> lean_obj::closure::Closure = "l_String_instHashableRaw_hash___boxed" / 1;
 }
 /// `String.instHashableRaw`: the closure over its one method.
+#[lean_obj::lean_export("String.instHashableRaw")]
 pub fn string_inst_hashable_raw() -> lean_types::init::prelude::Hashable<lean_types::init::prelude::PosRaw> {
     <lean_types::init::prelude::Hashable<lean_types::init::prelude::PosRaw> as lean_types::init::prelude::HashableApi<lean_types::init::prelude::PosRaw>>::mk(
         lean_obj::Value::into_obj(string_inst_hashable_raw_closure()))

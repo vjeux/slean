@@ -5,11 +5,13 @@ use crate::arith::num::{int, is_neg, of_nat};
 use lean_obj::{Int, Nat};
 
 /// `Int.not a`: `ofNat n ↦ negSucc n`, `negSucc n ↦ ofNat n`, that is `-a - 1`.
+#[lean_obj::lean_export("Int.not", boxed)]
 pub fn not(a: &Int) -> Int {
     a.neg().sub(&int(1))
 }
 
 /// `Int.shiftRight a s`: `ofNat n ↦ ofNat (n >>> s)`, `negSucc n ↦ negSucc (n >>> s)`.
+#[lean_obj::lean_export("Int.shiftRight", boxed)]
 pub fn shift_right(a: &Int, s: &Nat) -> Int {
     if is_neg(a) {
         // `a = negSucc n` with `n = -a - 1`.
@@ -22,6 +24,7 @@ pub fn shift_right(a: &Int, s: &Nat) -> Int {
 
 /// `Int.shiftLeft a s`: `ofNat n ↦ ofNat (n <<< s)`, `negSucc n ↦ negSucc (((n + 1) <<< s) - 1)`,
 /// that is `a * 2 ^ s`.
+#[lean_obj::lean_export("Int.shiftLeft", boxed)]
 pub fn shift_left(a: &Int, s: &Nat) -> Int {
     if is_neg(a) {
         of_nat(&a.nat_abs().shiftl(s)).neg()
@@ -58,4 +61,18 @@ mod tests {
         assert_eq!(shift_right(&big, &nat(100)).to_i64(), Some(-3));
         assert_eq!(shift_right(&int(-1), &nat(1000)).to_i64(), Some(-1));
     }
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_int_not_boxed_0() -> lean_obj::closure::Closure = "l_Int_not___boxed" / 1;
+        pap fn p_l_int_shiftleft_boxed_0() -> lean_obj::closure::Closure = "l_Int_shiftLeft___boxed" / 2;
+        pap fn p_l_int_shiftright_boxed_0() -> lean_obj::closure::Closure = "l_Int_shiftRight___boxed" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instComplement")] pub c_l_int_instcomplement "Int.instComplement" = { obj(p_l_int_not_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instHShiftLeftNat")] pub c_l_int_insthshiftleftnat "Int.instHShiftLeftNat" = { obj(p_l_int_shiftleft_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instHShiftRightNat")] pub c_l_int_insthshiftrightnat "Int.instHShiftRightNat" = { obj(p_l_int_shiftright_boxed_0()) } }
 }

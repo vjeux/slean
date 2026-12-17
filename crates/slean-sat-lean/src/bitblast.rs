@@ -23,20 +23,11 @@ use slean_sat::bitblast::{
 };
 use slean_sat::lrat::Nat;
 
-slean_version::if_else_ge_4_37!({
-    /// `Std.Tactic.BVDecide.BVLogicalExpr`: from v4.37 an inductive of its own (the same
-    /// constructors, with a computed `hashCode`) instead of `BoolExpr BVPred`.
-    pub use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr;
-    use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
-        BVLogicalExprView as BoolExprView, Gate,
-    };
-} else {
-    use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::{
-        BoolExpr, BoolExprView, Gate,
-    };
-    /// `Std.Tactic.BVDecide.BVLogicalExpr`.
-    pub type BVLogicalExpr = BoolExpr<BVPred>;
-});
+use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::{
+    BoolExpr, BoolExprView, Gate,
+};
+/// `Std.Tactic.BVDecide.BVLogicalExpr`.
+pub type BVLogicalExpr = BoolExpr<BVPred>;
 
 /// Widths and indices past this are left to the compiled original.
 const LIMIT: u64 = 1 << 32;
@@ -342,12 +333,12 @@ fn verify_flat(bv: &BVLogicalExpr, cert: &LString) -> bool {
 
 /// `verifyBVExpr` certificate parameter: owned `LString` in >= v4.36, borrowed `&LString` in
 /// <= v4.35 (spec 036 FR4).
-type CertArg<'a> = slean_version::if_else_ge_4_36!({ LString } else { &'a LString });
+type CertArg<'a> = LString;
 
 /// `Reflect.verifyBVExpr bv cert`: `verifyCert (AIG.toCNF bv.bitblast.relabelNat) cert`.
 /// `relabelNat` only renames the atoms, which `toCNF` never reads (its variables are node
 /// indices), so the flat AIG's CNF is the one `verifyCert` gets.
 pub fn verify_bv_expr(bv: BVLogicalExpr, cert: CertArg<'_>) -> bool {
-    let cert_ref: &LString = slean_version::if_else_ge_4_36!({ &cert } else { cert });
+    let cert_ref: &LString = &cert;
     verify_flat(&bv, cert_ref)
 }

@@ -19,21 +19,10 @@ use slean_leanexport as _;
 fn keep_entry_points() {
     // Keep slean-ir's interpreter entry points in the link: Lake evaluates lakefiles.
     std::hint::black_box(slean_frontend::interpreter_entry_points());
-    // And the elaborator core's ports, which the Lean code linked here calls.
-    std::hint::black_box(slean_frontend::meta_entry_points());
+    // And the ports of Lean's own code (Lake parses, elaborates and compiles lakefiles).
+    std::hint::black_box(slean_frontend::lean_entry_points());
     // And the kernel the elaborator calls.
     std::hint::black_box(slean_frontend::kernel_entry_points());
-    // And the parser ports (Lake parses lakefiles).
-    std::hint::black_box(slean_frontend::parser_entry_points());
-    // And the tactics track's ports (Lake elaborates lakefiles, whose tactics they run).
-    std::hint::black_box(slean_frontend::tactic_entry_points());
-    // And the match compiler's ports (Lake elaborates lakefiles' `match`es).
-    std::hint::black_box(slean_frontend::meta_match_entry_points());
-    std::hint::black_box(slean_frontend::simp_entry_points());
-    // And the compiler ports (Lake compiles lakefiles' definitions).
-    std::hint::black_box(slean_frontend::compiler_entry_points());
-    // And the declaration elaborators' ports (Lake elaborates lakefiles' structures).
-    std::hint::black_box(slean_frontend::elab_decl_entry_points());
     // And Lake's own ports.
     std::hint::black_box(slean_lake::entry_points());
     std::hint::black_box(slean_leanexport::entry_points());
@@ -50,11 +39,6 @@ fn run(_args: Vec<CString>) -> i32 {
     eprintln!("lake: built without Lake (build it with `cargo xtask slean`)");
     1
 }
-
-// The coverage hooks Lean's instrumented C calls (`cargo xtask slean --coverage`); linked only
-// when named.
-#[cfg(feature = "coverage")]
-use slean_coverage as _;
 
 /// `lake`'s `main`: the multi-call `lean` runs it when started as `lake` (spec 004 FR26).
 pub fn main() -> ! {
@@ -122,7 +106,7 @@ pub fn main() -> ! {
         let given = utf8.len();
         utf8.retain(|a| a != "--olean");
         // spec 037 FR4: `--no-cdn`, slean's own option, fetches nothing; Lean's Lake never sees it.
-        slean_build::lake::cdn::take_no_cdn(&mut utf8);
+        slean_lake::cdn::take_no_cdn(&mut utf8);
         if utf8.len() != given {
             relayed = Some(utf8);
         }
@@ -137,5 +121,5 @@ pub fn main() -> ! {
             .map(|a| os_to_cstring(&a).expect("command-line argument contains a NUL byte"))
             .collect(),
     };
-    std::process::exit(run(args));
+    slean_rt::io::process_exit(run(args));
 }

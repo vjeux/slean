@@ -267,7 +267,7 @@ pub fn rec_build_with_index(
             return error(log, &msg);
         };
         let ck = Name::cast_ref(field(&config, 0));
-        if !lean_calls::init::prelude::name_beq(ck, &kind) {
+        if !lean_types::externs::init::prelude::name_beq(ck, &kind) {
             let msg = format!(
                 "invalid target '{}': input target is of kind '{}', but facet expects '{}'",
                 info_s().as_str(),

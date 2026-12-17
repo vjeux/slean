@@ -116,7 +116,7 @@ pub fn verdict_in(measured: u64, baseline: Option<u64>, name: &str) -> Result<St
     );
     if pct > ALLOWED_PERCENT {
         Err(format!(
-            "{line}: over the allowed +{ALLOWED_PERCENT}%. A port costs startup time: `cargo xtask originals --init-interp` lists the modules whose init! interprets, and SLEAN_RUST=<modules> narrows it down"
+            "{line}: over the allowed +{ALLOWED_PERCENT}%. A port costs startup time: `cargo xtask abi-gen --exports --init-gaps --force` lists the modules left without Rust initializer steps"
         ))
     } else {
         Ok(line)

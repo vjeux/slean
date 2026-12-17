@@ -1,7 +1,7 @@
 //! spec 016 FR67: `#[lean_export]`'s expansion — the `export!` port block lean-export-abi derives
 //! from the attribute's arguments and the function's signature, expanded as `export!` expands a
 //! generated one (its C entries, boxed and `_redArg` forms and slot), next to the function, with
-//! the slot's registration in lean-obj's registry; and `lean_ports!`, the crate's port-list lines
+//! the slot's entry in the binary's link section; and `lean_ports!`, the crate's port-list lines
 //! that name no function (read by xtask, expanded to nothing).
 
 use crate::export::{Port, expand_pending_named, expand_port};
@@ -25,20 +25,13 @@ pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
     let glue = if a.pending.is_some() {
         expand_pending_named(&port, &format_ident!("__lean_export_pending_{}", ident))?
     } else {
+        // The slot's entry, in the binary's link section (spec 016 FR26): an attributed function
+        // has no module table to join.
         let (tokens, _symbols, reg) = expand_port(&port, false)?;
-        let symbol = port.symbol().to_string();
-        let reg = reg.unwrap_or_default();
+        let entry = reg.map(|e| quote!(::lean_obj::lean_export_entry!(__LEAN_EXPORT_ENTRY = #e);));
         quote! {
             #tokens
-            fn __lean_export_register() {
-                #reg
-            }
-            ::lean_obj::lean_export_entry!(
-                __LEAN_EXPORT_ENTRY = ::lean_obj::lean_export::ExportEntry {
-                    symbol: #symbol,
-                    register: __lean_export_register,
-                }
-            );
+            #entry
         }
     };
     // Another Lean version's build (spec 036) takes its exports from its own generated glue.
@@ -53,16 +46,69 @@ pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
 }
 
 /// `lean_ports! { module "M"; owns "M"; unreferenced "D" = "reason"; export "D" = ::krate::f; }`.
-pub(crate) struct PortsTable;
+pub(crate) struct PortsTable {
+    /// `derived ::lean_types::<m>::{"Lean.T", ..}`: the items whose derived functions this crate
+    /// instantiates (spec 016 FR69): the crate (`lean_types`), the module path, the Lean names.
+    pub(crate) derived: Vec<(Ident, Vec<Ident>, Vec<String>)>,
+}
+
+impl PortsTable {
+    /// spec 016 FR69: each listed item's instantiation over the crate's runtime
+    /// (`::lean_types::__lean_derived_<..>!(RT, lean::message)`); a bare module instantiates
+    /// nothing here.
+    pub(crate) fn expand(&self) -> syn::Result<Tokens> {
+        let krate = std::env::var("CARGO_PKG_NAME").unwrap_or_default();
+        let rt: syn::Path = syn::parse_str(lean_export_abi::derived::runtime_of(&krate))?;
+        let mut out = Tokens::new();
+        for (root, module, items) in &self.derived {
+            for lean in items {
+                let name = format_ident!("{}", lean_export_abi::derived::instantiation_name(lean));
+                out.extend(quote!(::#root::#name!(#rt, #(#module)::*);));
+            }
+        }
+        Ok(out)
+    }
+}
 
 impl Parse for PortsTable {
     fn parse(input: ParseStream) -> syn::Result<Self> {
+        let mut table = PortsTable {
+            derived: Vec::new(),
+        };
         while !input.is_empty() {
             let k: Ident = input.parse()?;
             match k.to_string().as_str() {
                 // A module whose `#[derive(Lean..)]` items export instances of a module this
-                // crate swaps (spec 016 FR69).
+                // crate swaps (spec 016 FR69), all of them or the listed ones
+                // (`::lean_types::<m>::{"Lean.T", ..}`).
                 "derived" => {
+                    input.parse::<Option<Token![::]>>()?;
+                    let root: Ident = input.parse()?;
+                    let mut module = Vec::new();
+                    let mut items = None;
+                    while input.peek(Token![::]) {
+                        input.parse::<Token![::]>()?;
+                        if input.peek(syn::token::Brace) {
+                            let c;
+                            syn::braced!(c in input);
+                            let l =
+                                syn::punctuated::Punctuated::<LitStr, Token![,]>::parse_terminated(
+                                    &c,
+                                )?;
+                            items = Some(l.into_iter().map(|s| s.value()).collect::<Vec<_>>());
+                            break;
+                        }
+                        module.push(input.call(syn::ext::IdentExt::parse_any)?);
+                    }
+                    if let Some(items) = items {
+                        table.derived.push((root, module, items));
+                    }
+                }
+                // An `@[extern]` declaration whose C entry is a runtime symbol (`fabs`): abi-gen's
+                // `native fn` item calls the function.
+                "native" => {
+                    input.parse::<LitStr>()?;
+                    input.parse::<Token![=]>()?;
                     input.parse::<syn::Path>()?;
                 }
                 "module" | "owns" => {
@@ -89,13 +135,36 @@ impl Parse for PortsTable {
                     return Err(syn::Error::new(
                         k.span(),
                         format!(
-                            "`{w}`: expected `module`, `owns`, `unreferenced`, `export` or `derived`"
+                            "`{w}`: expected `module`, `owns`, `unreferenced`, `export`, `derived` or `native`"
                         ),
                     ));
                 }
             }
             input.parse::<Token![;]>()?;
         }
-        Ok(PortsTable)
+        Ok(table)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 016 FR69: a lean_ports! table's `derived` line listing items instantiates each over
+    /// the crate's runtime (`__lean_derived_<..>!(RT, <module path>)`); a bare module instantiates
+    /// nothing (its functions are the generated exports' until its items are listed).
+    #[test]
+    fn a_derived_item_list_instantiates_each_item() {
+        let t: PortsTable = syn::parse_quote! {
+            module "Lean.Message";
+            derived ::lean_types::lean::message::{"Lean.BaseMessage", "Lean.MessageSeverity"};
+            derived ::lean_types::lean::r#match;
+        };
+        let out = t.expand().unwrap().to_string().replace(' ', "");
+        assert_eq!(
+            out,
+            "::lean_types::__lean_derived_l_Lean_BaseMessage!(::slean_lean::data::derive_rt::Rt,lean::message);\
+             ::lean_types::__lean_derived_l_Lean_MessageSeverity!(::slean_lean::data::derive_rt::Rt,lean::message);"
+        );
     }
 }

@@ -1,7 +1,8 @@
 //! Links the `slean` binary. When `SLEAN_INTERNAL_LINK_ARGS` names the link arguments file `cargo
-//! xtask stdlib` writes (Windows' symbol table, a non-default Lean version's unported modules), it
-//! links those; without it, the default version links the whole pure-Rust binary by itself (spec
-//! 002 FR28/FR29: `cargo build --release -p slean-cli`), with no compiled Lean code at all.
+//! xtask slean` writes (the pure-Rust link flags, the no-op initializers, the gate profile's traps,
+//! Windows' symbol table), it links those; without it, the default version links the whole
+//! pure-Rust binary by itself (spec 002 FR28/FR29: `cargo build --release -p slean-cli`), with no
+//! compiled Lean code at all.
 
 fn main() {
     println!("cargo::rustc-check-cfg=cfg(slean_linked)");
@@ -26,18 +27,11 @@ fn main() {
             println!("cargo::rustc-link-search=native={}", lib.display());
         }
     }
-    // `ported.txt` (next to the link arguments): the modules of Lean's implementation and
-    // whether a Rust port replaces each, for `slean --slean-ported`.
-    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("ported.txt");
     let Ok(path) = std::env::var("SLEAN_INTERNAL_LINK_ARGS") else {
-        std::fs::write(&out, "").unwrap();
         pure_rust_link();
         return;
     };
     println!("cargo::rerun-if-changed={path}");
-    let ported = std::path::Path::new(&path).with_file_name("ported.txt");
-    println!("cargo::rerun-if-changed={}", ported.display());
-    std::fs::write(&out, std::fs::read_to_string(&ported).unwrap_or_default()).unwrap();
     let text = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("SLEAN_INTERNAL_LINK_ARGS={path}: {e}"));
     for arg in text.lines().map(str::trim).filter(|l| !l.is_empty()) {

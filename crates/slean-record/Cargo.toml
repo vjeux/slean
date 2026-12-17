@@ -1,6 +1,6 @@
 [package]
 name = "slean-record"
-description = "Read recording for slean's incremental builds (INCREMENTAL.md, sections 2, 3 and 11): frames, reads, verifying traces; a leaf crate, so that every port can record"
+description = "Read recording for slean's incremental builds: frames, reads, verifying traces; a leaf crate, so that every port can record"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

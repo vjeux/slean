@@ -84,7 +84,7 @@ fn apply_macos_deployment_target(cmd: &mut Command) {
 }
 
 pub const USAGE: &str =
-    "  slean [--toolchain-base DIR] [--out DIR] [--jobs N] [--coverage | --memcheck | --asan]
+    "  slean [--toolchain-base DIR] [--out DIR] [--jobs N] [--memcheck | --asan]
       `cargo build -p slean-cli --bin slean` (the `gate` profile, or `release` with --lto): the
       multi-call binary (spec 004 FR26), every tool in one, linked with no compiled Lean code at
       all (spec 002 FR28/FR29: no libInit.a, libStd.a or `.ir`; the initializers pure Rust needs
@@ -109,8 +109,7 @@ pub const USAGE: &str =
       builds target/slean-pgo-toolchain with a merged profile; --pgo does both, training on every
       eighth file of lean4's tests/elab and merging with rustup's llvm-profdata (llvm-tools).
       --pgo builds the release and benchmark toolchain (the nightly's; ~10% fewer cycles than
-      --lto), with the port switches compiled out (SLEAN_RUST and SLEAN_RUST_CHECK ignored);
-      --lto is the quick build for A/B loops and keeps them.
+      --lto); --lto is the quick build for A/B loops.
       The thin-LTO builds have no debug info (the `release` profile); --debuginfo (with --lto
       or --pgo) builds them with line tables (`release-debug`, for perf annotate or a symbolized
       backtrace), as are the --memcheck and --asan builds.
@@ -161,7 +160,6 @@ const SLEAN_FLAGS: &[&str] = &[
 /// The switches `cargo xtask slean` takes. None links Lean's compiled `.ir` (spec 002 FR30, DEC-15:
 /// the cold tail's `--cold-tail*` and `--c-init-std` are gone).
 const SLEAN_SWITCHES: &[&str] = &[
-    "coverage",
     "memcheck",
     "asan",
     "lto",
@@ -199,15 +197,17 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
 
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
-    let coverage = args.has("coverage");
     let memcheck = args.has("memcheck");
     let asan = args.has("asan");
-    if [coverage, memcheck, asan].iter().filter(|b| **b).count() > 1 {
-        return Err("--coverage, --memcheck and --asan are separate builds".into());
+    if memcheck && asan {
+        return Err("--memcheck and --asan are separate builds".into());
     }
     let pgo = pgo_mode(&args)?;
-    if pgo != Pgo::Off && (coverage || memcheck || asan) {
-        return Err("--pgo-generate and --pgo-use are builds of their own, without --coverage, --memcheck or --asan".into());
+    if pgo != Pgo::Off && (memcheck || asan) {
+        return Err(
+            "--pgo-generate and --pgo-use are builds of their own, without --memcheck or --asan"
+                .into(),
+        );
     }
     // slean-rt is the runtime: the C symbols slean's Rust crates define replace Lean's C++.
     if args.value("runtime").is_some_and(|r| r != "slean") {
@@ -219,9 +219,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 040 FR19: the build stamp goes first, so a build that fails anywhere below leaves a
     // toolchain the oracle refuses; it is written last.
     let root = util::repo_root();
-    let tc_name = if coverage {
-        "target/slean-coverage-toolchain".to_string()
-    } else if memcheck {
+    let tc_name = if memcheck {
         "target/slean-memcheck-toolchain".to_string()
     } else if asan {
         "target/slean-asan-toolchain".to_string()
@@ -252,11 +250,10 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         toolchain_profile(
             args.has("lto") || pgo != Pgo::Off,
             pgo == Pgo::Generate,
-            coverage,
             memcheck || asan,
             args.has("debuginfo"),
         )?,
-        coverage || memcheck || asan,
+        memcheck || asan,
         &pgo,
     )
     .iter()
@@ -281,11 +278,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         std::fs::remove_dir_all(&toolchain_dir)
             .map_err(|e| format!("{}: {e}", toolchain_dir.display()))?;
     }
-    // A coverage, memcheck or PGO build has its own Cargo target directory and toolchain, beside
-    // the normal ones.
-    let target = root.join(if coverage {
-        "target/coverage"
-    } else if memcheck {
+    // A memcheck or PGO build has its own Cargo target directory and toolchain, beside the normal
+    // ones.
+    let target = root.join(if memcheck {
         "target/memcheck"
     } else if asan {
         "target/asan"
@@ -297,22 +292,19 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         "target"
     });
     // The profile (spec 004 FR18, DEC-3, DEC-5): `gate` (no LTO, relinks in seconds) for the gates
-    // and the lander; `release` (thin LTO, no debug info) with --lto, and for the coverage and PGO
-    // variants, whose numbers and baselines come from it; `release-debug` (`release` with line
+    // and the lander; `release` (thin LTO, no debug info) with --lto, and for the PGO variants,
+    // whose numbers and baselines come from it; `release-debug` (`release` with line
     // tables) with --debuginfo, and for memcheck and asan, whose reports name source lines.
     let profile = toolchain_profile(
         args.has("lto") || pgo != Pgo::Off,
         pgo == Pgo::Generate,
-        coverage,
         memcheck || asan,
         args.has("debuginfo"),
     )?;
     // The binaries' own codegen flags (spec 004 FR21, FR22), under an explicit target so that
     // they stay off build scripts and procedural macros.
-    let codegen = binary_rustflags(profile, coverage || memcheck || asan, &pgo);
-    let features: Vec<&str> = if coverage {
-        vec!["--features", "slean-runtime,coverage"]
-    } else if memcheck {
+    let codegen = binary_rustflags(profile, memcheck || asan, &pgo);
+    let features: Vec<&str> = if memcheck {
         vec!["--features", "slean-runtime,memcheck"]
     } else if asan {
         // an explicit target keeps the sanitizer off build scripts and procedural macros
@@ -717,7 +709,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             None => crate::lean_src::ensure(minor)?.join("src"),
         };
         let out = root.join("target/slean-library").join(minor.minor_str());
-        let b = crate::library_src::build_and_install(&toolchain, &src, &out, &[])?;
+        let b = crate::library_src::build_and_install(&toolchain, &src, &out)?;
         eprintln!(
             "library: {} modules built from {} in {:.0} s (spec 004 FR31)",
             b.modules,
@@ -778,12 +770,13 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
 /// target/slean-pgo-toolchain. The training elaborates every eighth file of lean4's tests/elab
 /// (by name), so the benchmarks (lean-bench, tests/elab_bench) stay out of it.
 fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
-    if ["pgo-generate", "pgo-use", "coverage", "memcheck", "asan"]
+    if ["pgo-generate", "pgo-use", "memcheck", "asan"]
         .iter()
         .any(|f| args.has(f))
     {
         return Err(
-            "--pgo makes its own --pgo-generate and --pgo-use builds, without --coverage, --memcheck or --asan".into(),
+            "--pgo makes its own --pgo-generate and --pgo-use builds, without --memcheck or --asan"
+                .into(),
         );
     }
     let root = util::repo_root();
@@ -1176,8 +1169,8 @@ fn pure_rust_link_flags(linker: Linker) -> Vec<String> {
     tail
 }
 
-/// spec 004 FR31, spec 035 DEC-9: writes `out/link-args.txt` and `out/ported.txt` for a pure-Rust
-/// (`--no-stock`) link of `slean` with zero stock Lean archives, zero C, and zero `.ir`.
+/// spec 004 FR31, spec 035 DEC-9: writes `out/link-args.txt` for a pure-Rust (`--no-stock`) link of
+/// `slean` with zero stock Lean archives, zero C, and zero `.ir`.
 fn write_pure_rust_link_args(
     args: &Args,
     out: &Path,
@@ -1196,27 +1189,56 @@ fn write_pure_rust_link_args(
         let symtab = build_win_symtab(&cc, out, &[], rust_symbols, &BTreeSet::new())?;
         lines.push(symtab.display().to_string());
     }
+    // On Linux aarch64, `linux_uses_lld()` returns true when `ld.lld` is on PATH (e.g. PGO's LLVM
+    // bin) so `gate_link_files` appends `-Wl,--error-limit=0`; pass `-fuse-ld=lld` so `cc` links
+    // with lld instead of GNU ld.bfd (spec 035 FR4, DEC-9).
+    if cfg!(all(target_os = "linux", target_arch = "aarch64")) && ld_lld_on_path() {
+        lines.push("-fuse-ld=lld".into());
+    }
     lines.extend(pure_rust_link_flags(Linker::host()));
     // spec 002 FR29: the export glue's calls to initializers pure Rust needs none of resolve to a
-    // no-op (an ELF linker script's PROVIDE only binds a symbol nothing else defines).
-    if matches!(Linker::host(), Linker::Gnu) {
-        let list = crate::util::repo_root().join(crate::abi_gen::NOOP_INITIALIZERS);
-        let text = std::fs::read_to_string(&list).unwrap_or_default();
-        let script: String = text
-            .lines()
-            .filter(|l| !l.is_empty() && !l.starts_with('#'))
-            .map(|s| format!("PROVIDE({s} = slean_noop_module_initializer);\n"))
-            .collect();
-        let ld = out.join("noop-initializers.ld");
-        write_if_changed(&ld, &script)?;
-        // The no-op lives in slean-rt-core's rlib, which nothing else references by that name.
-        lines.push("-Wl,-u,slean_noop_module_initializer".into());
-        lines.push(ld.display().to_string());
-    }
+    // no-op, bound only where nothing else defines them ([`noop_initializer_args`]).
+    let list = crate::util::repo_root().join(crate::abi_gen::NOOP_INITIALIZERS);
+    let text = std::fs::read_to_string(&list).unwrap_or_default();
+    let syms: Vec<&str> = text
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .collect();
+    lines.extend(noop_initializer_args(Linker::host(), &syms, out)?);
     let link_file = out.join("link-args.txt");
     write_if_changed(&link_file, &(lines.join("\n") + "\n"))?;
-    write_if_changed(&out.join("ported.txt"), "")?;
     Ok(link_file)
+}
+
+/// The no-op module initializer every initializer of `syms` (the initializers pure Rust needs
+/// none of, spec 002 FR29) resolves to when nothing else defines it: an ELF linker script's
+/// `PROVIDE`, written beside the link arguments in `out`; on Windows lld's `/alternatename`, the
+/// same rule for a COFF link (lld's MinGW driver has no linker scripts); on macOS ld64's `-alias`
+/// (Mach-O names: a leading underscore), which binds unconditionally, as no Rust code defines
+/// these initializers (abi-gen lists only those); each with the no-op pulled out of
+/// slean-rt-core's archive, which nothing else references by that name.
+fn noop_initializer_args(linker: Linker, syms: &[&str], out: &Path) -> Result<Vec<String>, String> {
+    const NOOP: &str = "slean_noop_module_initializer";
+    match linker {
+        Linker::Gnu => {
+            let script: String = syms
+                .iter()
+                .map(|s| format!("PROVIDE({s} = {NOOP});\n"))
+                .collect();
+            let ld = out.join("noop-initializers.ld");
+            write_if_changed(&ld, &script)?;
+            Ok(vec![format!("-Wl,-u,{NOOP}"), ld.display().to_string()])
+        }
+        Linker::LldMingw => Ok(std::iter::once(format!("-Wl,-u,{NOOP}"))
+            .chain(
+                syms.iter()
+                    .map(|s| format!("-Wl,-Xlink=-alternatename:{s}={NOOP}")),
+            )
+            .collect()),
+        Linker::Ld64 => Ok(std::iter::once(format!("-Wl,-u,_{NOOP}"))
+            .chain(syms.iter().map(|s| format!("-Wl,-alias,_{NOOP},_{s}")))
+            .collect()),
+    }
 }
 
 /// spec 004 FR31, spec 035 DEC-9: assembles a standalone slean toolchain directory with ZERO stock
@@ -1247,6 +1269,13 @@ fn assemble_standalone_toolchain(
         .ok_or("xtask slean --no-stock: unsupported host platform")?;
     let lean_source = crate::lean_src::ensure(minor)?;
     crate::release_src::install(&lean_source, dir, minor.default_version_str(), platform)?;
+    // spec 035 FR11 (perf-db, small change): on Windows the toolchain carries LLVM-MinGW's C toolchain
+    // and runtime DLLs, as its release does: its binaries load libunwind and libc++ from `bin`, and
+    // `leanc` (the library's static archives, users' executables) runs `bin/clang.exe` and links
+    // `lib/lean/libleanmanifest.a`.
+    if cfg!(windows) {
+        crate::release_src::install_windows_c_toolchain(dir, &lean_source)?;
+    }
     Ok(dir.to_path_buf())
 }
 
@@ -1481,7 +1510,7 @@ fn pgo_mode(args: &Args) -> Result<Pgo, String> {
 }
 
 /// The Rust codegen flags of the toolchain binaries' build, beyond the profile's: a thin-LTO
-/// build (`release` without coverage, memcheck or asan instrumentation) compiles non-PIC
+/// build (`release` without memcheck or asan instrumentation) compiles non-PIC
 /// (`-Crelocation-model=static`, spec 004 FR22), and a PGO build adds its profile flag (FR21).
 /// Under the PIE default, rustc's x86-64 Linux target calls every function it cannot prove local
 /// (one of another codegen unit) through the GOT, with relocations the linker cannot relax; the
@@ -1489,13 +1518,12 @@ fn pgo_mode(args: &Args) -> Result<Pgo, String> {
 /// The cargo profile of a toolchain build (spec 004 FR18, FR21, FR25, DEC-3, DEC-5): `gate` by
 /// default; `release` (thin LTO, no debug info) for `--lto`, BOTH `--pgo-generate` and `--pgo-use`
 /// (same-commit lean-bench A/B showed a non-LTO `-O2` `pgo-gen` regresses all 15 elab benchmarks
-/// by +13–24% instructions:u by losing cross-crate thin-LTO profile context), and coverage;
+/// by +13–24% instructions:u by losing cross-crate thin-LTO profile context);
 /// `release-debug` (`release` with line tables) for them with `--debuginfo`, and for the memcheck
 /// and asan builds (`checked`), whose reports name source lines.
 fn toolchain_profile(
     release: bool,
     _pgo_generate: bool,
-    coverage: bool,
     checked: bool,
     debuginfo: bool,
 ) -> Result<&'static str, String> {
@@ -1504,7 +1532,7 @@ fn toolchain_profile(
     }
     Ok(if checked || debuginfo {
         "release-debug"
-    } else if release || coverage {
+    } else if release {
         "release"
     } else {
         "gate"
@@ -1524,12 +1552,6 @@ fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo) -> Vec<String>
         Pgo::Off => {}
         Pgo::Generate => flags.push("-Cprofile-generate".to_string()),
         Pgo::Use(p) => flags.push(format!("-Cprofile-use={}", p.display())),
-    }
-    // spec 004 FR23: the release toolchain (both PGO builds, so the profile matches the code it
-    // optimizes) has no port switches.
-    if *pgo != Pgo::Off {
-        flags.push("--cfg".to_string());
-        flags.push("slean_release".to_string());
     }
     // spec 004 FR27: `--cfg slean_no_crosscheck` on every build but the PGO ones. A no-op since
     // check mode went (Phase 1B step 4), it keeps the gate builds' codegen flags, and so their
@@ -1555,9 +1577,7 @@ fn scan_mirrors_binaries(codegen: &[String], asan: bool) -> bool {
 fn out_dir(args: &Args) -> PathBuf {
     args.value("out").map(PathBuf::from).unwrap_or_else(|| {
         let minor = parse_minor(args).unwrap_or(slean_version::LeanMinor::V4_36);
-        let base = if args.has("coverage") {
-            "target/slean-coverage"
-        } else if args.has("memcheck") {
+        let base = if args.has("memcheck") {
             "target/slean-memcheck"
         } else if args.has("asan") {
             "target/slean-asan"
@@ -1841,147 +1861,6 @@ fn cc_lib_dir(cc: &str, file: &str) -> Option<PathBuf> {
     } else {
         None
     }
-}
-
-pub const CPP_USAGE: &str = "  cpp-usage [--symbols] [--why]
-      The C and C++ object files of Lean's archives that slean still needs, as the linker
-      selects them for the link arguments of the last `cargo xtask slean` (replaced definitions
-      excluded): starting from what the Lean libraries and `lean_main` reference, every archive
-      member defining a needed symbol is needed, with its own references. Per archive and
-      object file, the number of its symbols that are referenced. The work list for replacing
-      Lean's C++. --symbols lists the referenced symbols, demangled; --why names the objects
-      whose references pull each object file in (up to 4, with one symbol each).
-";
-
-/// `cargo xtask cpp-usage`.
-pub fn cpp_usage(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &[])?;
-    args.check(&["symbols", "why"])?;
-    let show_symbols = args.has("symbols");
-    let show_why = args.has("why");
-    let link_file = out_dir(&args).join("link-args.txt");
-    let link_args = std::fs::read_to_string(&link_file).map_err(|e| {
-        format!(
-            "{}: {e} (run `cargo xtask slean` first)",
-            link_file.display()
-        )
-    })?;
-    // Whole archives (Lean's compiled libraries) and the archive group (Lean's C/C++).
-    let (mut whole, mut group) = (Vec::new(), Vec::new());
-    let (mut in_whole, mut in_group) = (false, false);
-    for line in link_args.lines() {
-        match line {
-            "-Wl,--whole-archive" => in_whole = true,
-            "-Wl,--no-whole-archive" => in_whole = false,
-            "-Wl,--start-group" => in_group = true,
-            "-Wl,--end-group" => in_group = false,
-            l if l.ends_with(".a") && in_whole => {
-                whole.push((l.to_string(), crate::symbols::Library::read(Path::new(l))?))
-            }
-            l if l.ends_with(".a") && in_group => group.push((
-                l.to_string(),
-                crate::symbols::Library::read_strong(Path::new(l))?,
-            )),
-            _ => {}
-        }
-    }
-    let mut provided: BTreeSet<String> = whole.iter().flat_map(|(_, l)| l.defined()).collect();
-    let file_name = |p: &str| {
-        Path::new(p)
-            .file_name()
-            .map(|f| f.to_string_lossy().into_owned())
-            .unwrap_or_default()
-    };
-    // (symbol, the object that references it)
-    let mut needed: Vec<(String, String)> = whole
-        .iter()
-        .flat_map(|(p, l)| {
-            let lib = file_name(p);
-            l.members.iter().flat_map(move |m| {
-                let who = format!("{lib}:{}", m.name);
-                m.undefined.iter().map(move |u| (u.clone(), who.clone()))
-            })
-        })
-        .collect();
-    // slean's Rust `main` calls Lean's C++ shell.
-    needed.push(("lean_main".into(), "slean's main".into()));
-    let mut definer = std::collections::BTreeMap::new();
-    for (a, (_, lib)) in group.iter().enumerate() {
-        for (m, member) in lib.members.iter().enumerate() {
-            for s in &member.defined {
-                definer.entry(s.clone()).or_insert((a, m));
-            }
-        }
-    }
-    let mut used: std::collections::BTreeMap<(usize, usize), BTreeSet<String>> = Default::default();
-    let mut why: std::collections::BTreeMap<
-        (usize, usize),
-        std::collections::BTreeMap<String, String>,
-    > = Default::default();
-    while let Some((s, who)) = needed.pop() {
-        let Some(&(a, m)) = definer.get(&s) else {
-            continue;
-        };
-        let first = !used.contains_key(&(a, m));
-        used.entry((a, m)).or_default().insert(s.clone());
-        why.entry((a, m))
-            .or_default()
-            .entry(who)
-            .or_insert_with(|| s.clone());
-        if first {
-            let member = &group[a].1.members[m];
-            let me = format!("{}:{}", file_name(&group[a].0), member.name);
-            provided.extend(member.defined.iter().cloned());
-            needed.extend(
-                member
-                    .undefined
-                    .iter()
-                    .filter(|u| !provided.contains(*u))
-                    .map(|u| (u.clone(), me.clone())),
-            );
-        }
-    }
-    let mut total = (0, 0);
-    for (a, (path, lib)) in group.iter().enumerate() {
-        let mut rows: Vec<(&str, usize, &BTreeSet<String>)> = used
-            .iter()
-            .filter(|((ua, _), _)| *ua == a)
-            .map(|((_, m), syms)| (lib.members[*m].name.as_str(), syms.len(), syms))
-            .collect();
-        rows.sort_by(|x, y| y.1.cmp(&x.1).then(x.0.cmp(y.0)));
-        let syms: usize = rows.iter().map(|r| r.1).sum();
-        println!(
-            "{path}: {} of {} members needed, {syms} symbols referenced",
-            rows.len(),
-            lib.members.len()
-        );
-        for (name, n, syms) in &rows {
-            println!("  {name}: {n}");
-            if show_why {
-                let m = lib.members.iter().position(|x| x.name == *name).unwrap();
-                if let Some(w) = why.get(&(a, m)) {
-                    for (who, s) in w.iter().take(4) {
-                        println!("    <- {who} ({})", crate::externs::demangle(s));
-                    }
-                    if w.len() > 4 {
-                        println!("    <- ... {} more", w.len() - 4);
-                    }
-                }
-            }
-            if show_symbols {
-                for s in syms.iter() {
-                    println!("    {}", crate::externs::demangle(s));
-                }
-            }
-        }
-        total.0 += rows.len();
-        total.1 += syms;
-    }
-    println!(
-        "total: {} object files needed, {} symbols referenced",
-        total.0, total.1
-    );
-    Ok(())
 }
 
 #[cfg(test)]
@@ -2302,14 +2181,13 @@ mod tests {
     #[test]
     fn release_builds_have_no_debug_info_unless_asked() {
         use super::toolchain_profile as p;
-        assert_eq!(p(false, false, false, false, false), Ok("gate"));
-        assert_eq!(p(true, true, false, false, false), Ok("release"));
-        assert_eq!(p(true, false, false, false, false), Ok("release"));
-        assert_eq!(p(false, false, true, false, false), Ok("release"));
-        assert_eq!(p(true, false, false, false, true), Ok("release-debug"));
-        assert_eq!(p(true, false, false, true, false), Ok("release-debug"));
-        assert_eq!(p(false, false, false, true, false), Ok("release-debug"));
-        assert!(p(false, false, false, false, true).is_err());
+        assert_eq!(p(false, false, false, false), Ok("gate"));
+        assert_eq!(p(true, true, false, false), Ok("release"));
+        assert_eq!(p(true, false, false, false), Ok("release"));
+        assert_eq!(p(true, false, false, true), Ok("release-debug"));
+        assert_eq!(p(true, false, true, false), Ok("release-debug"));
+        assert_eq!(p(false, false, true, false), Ok("release-debug"));
+        assert!(p(false, false, false, true).is_err());
         let toml = std::fs::read_to_string(crate::util::repo_root().join("Cargo.toml")).unwrap();
         let section = |name: &str| -> String {
             let start = toml
@@ -2327,6 +2205,44 @@ mod tests {
         let release_debug = section("release-debug");
         assert!(release_debug.contains("inherits = \"release\""));
         assert!(release_debug.contains("debug = 1"));
+    }
+
+    /// spec 002 FR29: the initializers pure Rust needs none of resolve to the no-op: an ELF linker
+    /// script's `PROVIDE` and lld's `/alternatename` on Windows (lld's MinGW driver has no linker
+    /// scripts) where nothing else defines them, ld64's `-alias` on macOS, with the no-op pulled out
+    /// of its archive.
+    #[test]
+    fn noop_initializers_resolve_where_nothing_defines_them() {
+        use super::{Linker, noop_initializer_args};
+        let tmp = std::env::temp_dir().join(format!("slean-noop-inits-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        let syms = ["initialize_Init_RCases", "runtime_initialize_Init_RCases"];
+        let gnu = noop_initializer_args(Linker::Gnu, &syms, &tmp).unwrap();
+        assert_eq!(gnu[0], "-Wl,-u,slean_noop_module_initializer");
+        assert_eq!(
+            std::fs::read_to_string(&gnu[1]).unwrap(),
+            "PROVIDE(initialize_Init_RCases = slean_noop_module_initializer);\n\
+             PROVIDE(runtime_initialize_Init_RCases = slean_noop_module_initializer);\n"
+        );
+        assert_eq!(
+            noop_initializer_args(Linker::LldMingw, &syms, &tmp).unwrap(),
+            [
+                "-Wl,-u,slean_noop_module_initializer",
+                "-Wl,-Xlink=-alternatename:initialize_Init_RCases=slean_noop_module_initializer",
+                "-Wl,-Xlink=-alternatename:runtime_initialize_Init_RCases=\
+                 slean_noop_module_initializer",
+            ]
+        );
+        assert_eq!(
+            noop_initializer_args(Linker::Ld64, &syms, &tmp).unwrap(),
+            [
+                "-Wl,-u,_slean_noop_module_initializer",
+                "-Wl,-alias,_slean_noop_module_initializer,_initialize_Init_RCases",
+                "-Wl,-alias,_slean_noop_module_initializer,_runtime_initialize_Init_RCases",
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     /// spec 004 FR31, spec 035 DEC-9: `--no-stock` links `slean` with host system flags only (zero
@@ -2353,7 +2269,6 @@ mod tests {
         let args = Args::parse(std::iter::empty(), &[]).unwrap();
         let link = write_pure_rust_link_args(&args, &tmp, &BTreeSet::new()).unwrap();
         assert_eq!(link, tmp.join("link-args.txt"));
-        assert!(tmp.join("ported.txt").is_file());
         let text = std::fs::read_to_string(&link).unwrap();
         assert!(
             !text.contains(".a"),
@@ -2368,7 +2283,6 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn tools_are_links_to_the_multicall_binary() {
-        use std::os::unix::fs::MetadataExt;
         let tmp = std::env::temp_dir().join(format!("slean-tool-links-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).unwrap();
@@ -2479,23 +2393,6 @@ mod tests {
             binary_rustflags("release", false, &Pgo::Use(p))[static_reloc.len()],
             "-Cprofile-use=/t/slean.profdata"
         );
-    }
-
-    /// spec 004 FR23: the release toolchain (both PGO builds) compiles the port switches out
-    /// (`--cfg slean_release`); `--lto`, the gate and the instrumented builds keep them.
-    #[test]
-    fn release_toolchain_compiles_out_the_port_switches() {
-        use super::{Pgo, binary_rustflags};
-        let release = |f: &[String]| {
-            f.windows(2)
-                .any(|w| w[0] == "--cfg" && w[1] == "slean_release")
-        };
-        let p = std::path::PathBuf::from("/t/slean.profdata");
-        assert!(release(&binary_rustflags("release", false, &Pgo::Generate)));
-        assert!(release(&binary_rustflags("release", false, &Pgo::Use(p))));
-        assert!(!release(&binary_rustflags("release", false, &Pgo::Off)));
-        assert!(!release(&binary_rustflags("gate", false, &Pgo::Off)));
-        assert!(!release(&binary_rustflags("release", true, &Pgo::Off)));
     }
 
     /// spec 004 FR18: the gate build's symbol scan builds the libraries under the binaries' own

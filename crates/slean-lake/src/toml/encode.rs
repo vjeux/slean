@@ -64,7 +64,8 @@ pub fn to_toml_file_path(p: Obj) -> Obj {
 /// `Lake.instToTomlName._lam_0`: `toToml ·.toString`.
 pub fn to_toml_name(n: Obj) -> Obj {
     string_value(
-        slean_init::core_data::init::data::to_string::name::name_to_string(Name::from_obj(n), true).into_obj(),
+        slean_init::core_data::init::data::to_string::name::name_to_string(Name::from_obj(n), true)
+            .into_obj(),
     )
 }
 

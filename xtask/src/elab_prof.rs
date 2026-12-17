@@ -1,5 +1,5 @@
 //! `cargo xtask elab-prof`: where Lean's elaborator spends its time, for the elaborator-core
-//! track (ELABORATOR.md).
+//! track.
 //!
 //! `run` elaborates files with a `lean` binary under Lean's own profiler (`-Dprofiler=true`) and,
 //! unless `--no-perf`, under `perf record` with call graphs (frame pointers by default, which a
@@ -35,7 +35,7 @@ pub const USAGE: &str =
       (its `import` lines); --module-prefix P keeps the modules starting with P. --sample N
       picks N of them uniformly (deterministic per --seed).
       --lean-path sets LEAN_PATH (e.g. `lake env printenv LEAN_PATH` in a Mathlib checkout);
-      --env sets other variables (SLEAN_META=off, SLEAN_RUST_CHECK=…, ...).
+      --env sets other variables (SLEAN_LOG=…, SLEAN_TUNE=…, ...).
   elab-prof compare A B [--metric instructions|cycles|user|wall] [--top N]
       For the files of run directories A and B: the ratio B/A of the metric (total, geometric
       mean, extremes), and whether Lean's messages (the output without profiler lines) are

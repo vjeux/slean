@@ -75,10 +75,10 @@ pub fn main(args: &[String]) -> i32 {
         slean_db::native::max_bytes(),
     );
     if has("proofs") {
-        slean_elab::proof_cache::gc();
+        slean_lean::elab::proof_cache::gc();
     }
     if has("exact-index") {
-        slean_meta::exact_index::gc();
+        slean_lean::meta::exact_index::gc();
     }
     slean_cdn::gc_cache(&root.join("cdn"), Path::new(""));
     // slean-db's unpacked compact databases (spec 018 FR11): whole files, safe to remove while mapped.

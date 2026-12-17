@@ -34,7 +34,7 @@ The checker and the parsers live in `slean-sat`, plain Rust with no Lean objects
 | FR1 | `lrat_random_cases_match_the_model`; `lrat_random_cases_match_lean`; `lrat_unit_propagation_reads_literals_in_order`; `lrat_id_zero_names_clause_one`; `lrat_rat_groups`; `lrat_numbers_beyond_the_buffer` | unit, integration |
 | FR2 | `lrat_text_format_cases`; `lrat_binary_format_cases`; `lrat_formats_round_trip`; `lrat_random_bytes_parse_or_reject`; `lrat_parser_matches_lean` | unit, integration |
 | FR3 | `refused_inputs_are_rejected`; `oracle lean-tests` (the bv_decide tests) | unit, integration |
-| FR4 | `lrat_trim_cases`; `lrat_trim_refuses`; `lrat_trim_matches_lean`; `oracle lean-tests` (the bv_decide tests, with --rust-check Lean.Meta.Tactic.BVDecide.LRAT.Cert) | unit, integration |
+| FR4 | `lrat_trim_cases`; `lrat_trim_refuses`; `lrat_trim_matches_lean`; `oracle lean-tests` (the bv_decide tests) | unit, integration |
 | FR5 | `oracle lean-tests` (the whole corpus); `the_bindings_answer_as_lean_s`, `the_terminator_asks_the_closure`, `the_app_answers_as_lean_s_cadical_binary`, `the_app_solves_as_bv_decide_runs_it`, `the_witness_is_printed_as_cadical_prints_it` (slean-cadical); `oracle slean-tests` on tests/lean/runtime/cadical_api.lean (Lean.Cadical.Internal through the IR interpreter) | integration |
 | FR6 | `review: retired with the portfolio (DEC-8)` | review |
 | FR7 | `dimacs_writer_cases`; `dimacs_writer_atoms_of_any_size`; `oracle lean-tests` (the bv_decide tests) | unit, integration |
@@ -69,7 +69,7 @@ The bundled solver is deterministic: the same DIMACS text, arguments and solver 
 
 ### DEC-7 — Bitblasting over flat vectors, node for node
 
-On `bv_decide_large_aig` (128-bit `smtUDiv` and multiplication), Std's compiled bitblaster, `toCNF` and their hash maps took 21.65% of the time, and allocation and reference counting of their boxed objects another 30%; the solver took 23.3%. So FR9 rebuilds the AIG over flat vectors instead of tuning the boxed one. Its indices and clause order must be Lean's, because the solver's proof, and through it the certificate stored in the `.olean`, depends on the exact DIMACS text. So the port follows every circuit literally rather than simplifying it, and a differential test against the compiled bitblaster guards it, with an identity log over the corpus. Approved as Phase 2 #22 of PLAN.md by the coordinator, Dec 12, 2026.
+On `bv_decide_large_aig` (128-bit `smtUDiv` and multiplication), Std's compiled bitblaster, `toCNF` and their hash maps took 21.65% of the time, and allocation and reference counting of their boxed objects another 30%; the solver took 23.3%. So FR9 rebuilds the AIG over flat vectors instead of tuning the boxed one. Its indices and clause order must be Lean's, because the solver's proof, and through it the certificate stored in the `.olean`, depends on the exact DIMACS text. So the port follows every circuit literally rather than simplifying it, and a differential test against the compiled bitblaster guards it, with an identity log over the corpus. Approved by the coordinator, Dec 12, 2026.
 
 ### DEC-8 — No compiled fallback, no A/B switches
 

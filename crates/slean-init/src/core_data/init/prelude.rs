@@ -35,33 +35,33 @@ macro_rules! kinds {
 // Closed terms (spec 002 FR16): the syntax node kinds.
 kinds! {
     /// `Lean.choiceKind`.
-    choice_kind, CHOICE_KIND = "choice";
+    #[lean_obj::lean_export("Lean.choiceKind")] choice_kind, CHOICE_KIND = "choice";
     /// `Lean.nullKind`.
-    null_kind, NULL_KIND = "null";
+    #[lean_obj::lean_export("Lean.nullKind")] null_kind, NULL_KIND = "null";
     /// `Lean.groupKind`.
-    group_kind, GROUP_KIND = "group";
+    #[lean_obj::lean_export("Lean.groupKind")] group_kind, GROUP_KIND = "group";
     /// `Lean.identKind`.
-    ident_kind, IDENT_KIND = "ident";
+    #[lean_obj::lean_export("Lean.identKind")] ident_kind, IDENT_KIND = "ident";
     /// `Lean.strLitKind`.
-    str_lit_kind, STR_LIT_KIND = "str";
+    #[lean_obj::lean_export("Lean.strLitKind")] str_lit_kind, STR_LIT_KIND = "str";
     /// `Lean.charLitKind`.
-    char_lit_kind, CHAR_LIT_KIND = "char";
+    #[lean_obj::lean_export("Lean.charLitKind")] char_lit_kind, CHAR_LIT_KIND = "char";
     /// `Lean.numLitKind`.
-    num_lit_kind, NUM_LIT_KIND = "num";
+    #[lean_obj::lean_export("Lean.numLitKind")] num_lit_kind, NUM_LIT_KIND = "num";
     /// `Lean.hexnumKind`.
-    hexnum_kind, HEXNUM_KIND = "hexnum";
+    #[lean_obj::lean_export("Lean.hexnumKind")] hexnum_kind, HEXNUM_KIND = "hexnum";
     /// `Lean.scientificLitKind`.
-    scientific_lit_kind, SCIENTIFIC_LIT_KIND = "scientific";
+    #[lean_obj::lean_export("Lean.scientificLitKind")] scientific_lit_kind, SCIENTIFIC_LIT_KIND = "scientific";
     /// `Lean.nameLitKind`.
-    name_lit_kind, NAME_LIT_KIND = "name";
+    #[lean_obj::lean_export("Lean.nameLitKind")] name_lit_kind, NAME_LIT_KIND = "name";
     /// `Lean.fieldIdxKind`.
-    field_idx_kind, FIELD_IDX_KIND = "fieldIdx";
+    #[lean_obj::lean_export("Lean.fieldIdxKind")] field_idx_kind, FIELD_IDX_KIND = "fieldIdx";
     /// `Lean.hygieneInfoKind`.
-    hygiene_info_kind, HYGIENE_INFO_KIND = "hygieneInfo";
+    #[lean_obj::lean_export("Lean.hygieneInfoKind")] hygiene_info_kind, HYGIENE_INFO_KIND = "hygieneInfo";
     /// `Lean.interpolatedStrLitKind`.
-    interpolated_str_lit_kind, INTERPOLATED_STR_LIT_KIND = "interpolatedStrLitKind";
+    #[lean_obj::lean_export("Lean.interpolatedStrLitKind")] interpolated_str_lit_kind, INTERPOLATED_STR_LIT_KIND = "interpolatedStrLitKind";
     /// `Lean.interpolatedStrKind`.
-    interpolated_str_kind, INTERPOLATED_STR_KIND = "interpolatedStrKind";
+    #[lean_obj::lean_export("Lean.interpolatedStrKind")] interpolated_str_kind, INTERPOLATED_STR_KIND = "interpolatedStrKind";
 }
 
 /// `` `missing ``: `Syntax.getKind`'s pseudo kind of `Syntax.missing`.
@@ -77,16 +77,19 @@ static MAX_REC_DEPTH_ERROR_MESSAGE: LeanLazy<LString> = LeanLazy::new(|| {
 });
 
 /// `Lean.maxRecDepthErrorMessage`.
+#[lean_obj::lean_export("Lean.maxRecDepthErrorMessage")]
 pub fn max_rec_depth_error_message() -> LString {
     MAX_REC_DEPTH_ERROR_MESSAGE.get().clone()
 }
 
 /// `Lean.firstFrontendMacroScope`: `reservedMacroScope + 1`, with `reservedMacroScope := 0`.
+#[lean_obj::lean_export("Lean.firstFrontendMacroScope")]
 pub fn first_frontend_macro_scope() -> Nat {
     Nat::small(1)
 }
 
 /// `System.Platform.numBits`: the word size (`getNumBits ()`, `lean_system_platform_nbits`).
+#[lean_obj::lean_export("System.Platform.numBits")]
 pub fn system_platform_num_bits() -> Nat {
     Nat::small(usize::BITS as usize)
 }
@@ -94,17 +97,20 @@ pub fn system_platform_num_bits() -> Nat {
 // ----- Numbers and characters -----
 
 /// `instDecidableEqNat`.
+#[lean_obj::lean_export("instDecidableEqNat", boxed)]
 pub fn inst_decidable_eq_nat(a: &Nat, b: &Nat) -> bool {
     a == b
 }
 
 /// `BitVec.ofNat n i`: `i` modulo `2 ^ n` (a `BitVec` is its `Fin`, a `Fin` its value).
+#[lean_obj::lean_export("BitVec.ofNat", boxed)]
 pub fn bit_vec_of_nat(n: &Nat, i: &Nat) -> BitVec {
     let m = Nat::small(2).pow(n);
     BitVec::mk(Fin::mk(i.modulo(&m)))
 }
 
 /// `Char.ofNat n`: the character `n` when it is a Unicode scalar value, else `'\0'`.
+#[lean_obj::lean_export("Char.ofNat", boxed)]
 pub fn char_of_nat(n: &Nat) -> char {
     n.to_u64()
         .and_then(|v| u32::try_from(v).ok())
@@ -113,6 +119,7 @@ pub fn char_of_nat(n: &Nat) -> char {
 }
 
 /// `Char.utf8Size c`: the length of `c`'s UTF-8 encoding.
+#[lean_obj::lean_export("Char.utf8Size", boxed)]
 pub fn char_utf8_size(c: char) -> Nat {
     let v = c as u32;
     Nat::small(if v <= 0x7F {
@@ -129,17 +136,20 @@ pub fn char_utf8_size(c: char) -> Nat {
 // ----- Substrings -----
 
 /// `Substring.Raw.bsize`: the byte length of the substring (`stopPos - startPos`, truncated).
+#[lean_obj::lean_export("Substring.Raw.bsize", boxed)]
 pub fn substring_raw_bsize(s: &SubstringRaw) -> Nat {
     s.stop_pos().byte_idx().sub(s.start_pos().byte_idx())
 }
 
 /// `String.toRawSubstring s`: all of `s`.
+#[lean_obj::lean_export("String.toRawSubstring")]
 pub fn string_to_raw_substring(s: LString) -> SubstringRaw {
     let end = PosRaw::mk(Nat::small(s.as_bytes().len()));
     SubstringRaw::mk(s, PosRaw::mk(Nat::small(0)), end)
 }
 
 /// `String.toRawSubstring'`: `String.toRawSubstring`, not inlined.
+#[lean_obj::lean_export("String.toRawSubstring'")]
 pub fn string_to_raw_substring_prime(s: LString) -> SubstringRaw {
     string_to_raw_substring(s)
 }
@@ -147,62 +157,74 @@ pub fn string_to_raw_substring_prime(s: LString) -> SubstringRaw {
 // ----- Names -----
 
 /// `Lean.Name.mkStr` (`@[export lean_name_mk_string]`).
+#[lean_obj::lean_export("Lean.Name.mkStr", symbol = "lean_name_mk_string")]
 pub fn name_mk_str(p: Name, s: LString) -> Name {
     Name::str(p, s)
 }
 
 /// `Lean.Name.mkNum` (`@[export lean_name_mk_numeral]`).
+#[lean_obj::lean_export("Lean.Name.mkNum", symbol = "lean_name_mk_numeral")]
 pub fn name_mk_num(p: Name, v: Nat) -> Name {
     Name::num(p, v)
 }
 
 /// `Lean.Name.str._override` (Init/Prelude.lean): the constructor Lean's compiler makes for `Name`'s
 /// computed field `hash`, which `Name.str` computes as it builds the name.
+#[lean_obj::lean_export("Lean.Name.str._override")]
 pub fn name_str_override(p: Name, s: LString) -> Name {
     Name::str(p, s)
 }
 
 /// `Lean.Name.num._override` (Init/Prelude.lean): `Name.num` with its computed hash.
+#[lean_obj::lean_export("Lean.Name.num._override")]
 pub fn name_num_override(p: Name, v: Nat) -> Name {
     Name::num(p, v)
 }
 
 /// `Lean.Name.hash._override` (Init/Prelude.lean): the computed field `hash` of `Name`.
+#[lean_obj::lean_export("Lean.Name.hash._override", boxed)]
 pub fn name_hash_override(n: &Name) -> u64 {
     lean_types::derive::Hashable::hash(n)
 }
 
 /// `Lean.Name.mkSimple s`: `.str .anonymous s`.
+#[lean_obj::lean_export("Lean.Name.mkSimple")]
 pub fn name_mk_simple(s: LString) -> Name {
     Name::str(Name::anonymous(), s)
 }
 
 /// `Lean.Name.mkStr1`.
+#[lean_obj::lean_export("Lean.Name.mkStr1")]
 pub fn name_mk_str1(s1: LString) -> Name {
     Name::str(Name::anonymous(), s1)
 }
 
 /// `Lean.Name.mkStr2`.
+#[lean_obj::lean_export("Lean.Name.mkStr2")]
 pub fn name_mk_str2(s1: LString, s2: LString) -> Name {
     Name::str(name_mk_str1(s1), s2)
 }
 
 /// `Lean.Name.mkStr3`.
+#[lean_obj::lean_export("Lean.Name.mkStr3")]
 pub fn name_mk_str3(s1: LString, s2: LString, s3: LString) -> Name {
     Name::str(name_mk_str2(s1, s2), s3)
 }
 
 /// `Lean.Name.mkStr4`.
+#[lean_obj::lean_export("Lean.Name.mkStr4")]
 pub fn name_mk_str4(s1: LString, s2: LString, s3: LString, s4: LString) -> Name {
     Name::str(name_mk_str3(s1, s2, s3), s4)
 }
 
 /// `Lean.Name.mkStr5`.
+#[lean_obj::lean_export("Lean.Name.mkStr5")]
 pub fn name_mk_str5(s1: LString, s2: LString, s3: LString, s4: LString, s5: LString) -> Name {
     Name::str(name_mk_str4(s1, s2, s3, s4), s5)
 }
 
 /// `Lean.Name.mkStr6`.
+#[lean_obj::lean_export("Lean.Name.mkStr6")]
 pub fn name_mk_str6(
     s1: LString,
     s2: LString,
@@ -216,6 +238,7 @@ pub fn name_mk_str6(
 
 /// `Lean.Name.mkStr7`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Name.mkStr7")]
 pub fn name_mk_str7(
     s1: LString,
     s2: LString,
@@ -230,6 +253,7 @@ pub fn name_mk_str7(
 
 /// `Lean.Name.mkStr8`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Name.mkStr8")]
 pub fn name_mk_str8(
     s1: LString,
     s2: LString,
@@ -244,6 +268,7 @@ pub fn name_mk_str8(
 }
 
 /// `Lean.Name.appendCore n m`: `m`'s components after `n`'s, macro scopes ignored.
+#[lean_obj::lean_export("Lean.Name.appendCore", boxed)]
 pub fn name_append_core(n: &Name, m: Name) -> Name {
     match m.view() {
         NameView::Str { pre, str } => Name::str(name_append_core(n, pre.clone()), str.clone()),
@@ -253,6 +278,7 @@ pub fn name_append_core(n: &Name, m: Name) -> Name {
 }
 
 /// `Lean.Name.hasMacroScopes`: whether the last string component is `_hyg`.
+#[lean_obj::lean_export("Lean.Name.hasMacroScopes", boxed)]
 pub fn name_has_macro_scopes(n: &Name) -> bool {
     let mut n = n;
     loop {
@@ -282,6 +308,7 @@ fn erase_macro_scopes_aux(n: &Name) -> Name {
 }
 
 /// `Lean.Name.eraseMacroScopes`.
+#[lean_obj::lean_export("Lean.Name.eraseMacroScopes", boxed)]
 pub fn name_erase_macro_scopes(n: &Name) -> Name {
     if name_has_macro_scopes(n) {
         erase_macro_scopes_aux(n)
@@ -299,6 +326,7 @@ fn simp_macro_scopes_aux(n: &Name) -> Name {
 }
 
 /// `Lean.Name.simpMacroScopes`.
+#[lean_obj::lean_export("Lean.Name.simpMacroScopes")]
 pub fn name_simp_macro_scopes(n: Name) -> Name {
     if name_has_macro_scopes(&n) {
         simp_macro_scopes_aux(&n)
@@ -414,6 +442,7 @@ fn extract_macro_scopes_aux(n: &Name) -> MacroScopesView {
 }
 
 /// `Lean.extractMacroScopes n`: the view `addMacroScope` built `n` from.
+#[lean_obj::lean_export("Lean.extractMacroScopes")]
 pub fn extract_macro_scopes(n: Name) -> MacroScopesView {
     if name_has_macro_scopes(&n) {
         extract_macro_scopes_aux(&n)
@@ -423,6 +452,7 @@ pub fn extract_macro_scopes(n: Name) -> MacroScopesView {
 }
 
 /// `Lean.MacroScopesView.review`: the name a view stands for.
+#[lean_obj::lean_export("Lean.MacroScopesView.review")]
 pub fn macro_scopes_view_review(view: MacroScopesView) -> Name {
     if view.scopes().is_nil() {
         return view.name().clone();
@@ -437,6 +467,7 @@ pub fn macro_scopes_view_review(view: MacroScopesView) -> Name {
 }
 
 /// `Lean.addMacroScope ctx n scp`.
+#[lean_obj::lean_export("Lean.addMacroScope")]
 pub fn add_macro_scope(ctx: Name, n: Name, scp: Nat) -> Name {
     if name_has_macro_scopes(&n) {
         let view = extract_macro_scopes(n.clone());
@@ -461,6 +492,7 @@ pub fn add_macro_scope(ctx: Name, n: Name, scp: Nat) -> Name {
 }
 
 /// `Lean.Name.append a b`: `b` after `a`, keeping the macro scopes of the one that has them.
+#[lean_obj::lean_export("Lean.Name.append")]
 pub fn name_append(a: Name, b: Name) -> Name {
     match (name_has_macro_scopes(&a), name_has_macro_scopes(&b)) {
         (true, true) => panic_default(
@@ -485,6 +517,7 @@ pub fn name_append(a: Name, b: Name) -> Name {
 // ----- Source positions -----
 
 /// `Lean.SourceInfo.getPos? info canonicalOnly`.
+#[lean_obj::lean_export("Lean.SourceInfo.getPos?", boxed)]
 pub fn source_info_get_pos_q(info: &SourceInfo, canonical_only: bool) -> LOption<PosRaw> {
     match info.view() {
         SourceInfoView::Original { pos, .. } => LOption::some(pos.clone()),
@@ -496,6 +529,7 @@ pub fn source_info_get_pos_q(info: &SourceInfo, canonical_only: bool) -> LOption
 }
 
 /// `Lean.SourceInfo.getTailPos? info canonicalOnly`.
+#[lean_obj::lean_export("Lean.SourceInfo.getTailPos?", boxed)]
 pub fn source_info_get_tail_pos_q(info: &SourceInfo, canonical_only: bool) -> LOption<PosRaw> {
     match info.view() {
         SourceInfoView::Original { end_pos, .. } => LOption::some(end_pos.clone()),
@@ -509,21 +543,25 @@ pub fn source_info_get_tail_pos_q(info: &SourceInfo, canonical_only: bool) -> LO
 // ----- Syntax -----
 
 /// `Lean.Syntax.node1`.
+#[lean_obj::lean_export("Lean.Syntax.node1")]
 pub fn syntax_node1(info: SourceInfo, kind: Name, a1: Syntax) -> Syntax {
     Syntax::node(info, kind, LArray::from_vec(vec![a1]))
 }
 
 /// `Lean.Syntax.node2`.
+#[lean_obj::lean_export("Lean.Syntax.node2")]
 pub fn syntax_node2(info: SourceInfo, kind: Name, a1: Syntax, a2: Syntax) -> Syntax {
     Syntax::node(info, kind, LArray::from_vec(vec![a1, a2]))
 }
 
 /// `Lean.Syntax.node3`.
+#[lean_obj::lean_export("Lean.Syntax.node3")]
 pub fn syntax_node3(info: SourceInfo, kind: Name, a1: Syntax, a2: Syntax, a3: Syntax) -> Syntax {
     Syntax::node(info, kind, LArray::from_vec(vec![a1, a2, a3]))
 }
 
 /// `Lean.Syntax.node4`.
+#[lean_obj::lean_export("Lean.Syntax.node4")]
 pub fn syntax_node4(
     info: SourceInfo,
     kind: Name,
@@ -536,6 +574,7 @@ pub fn syntax_node4(
 }
 
 /// `Lean.Syntax.node5`.
+#[lean_obj::lean_export("Lean.Syntax.node5")]
 pub fn syntax_node5(
     info: SourceInfo,
     kind: Name,
@@ -550,6 +589,7 @@ pub fn syntax_node5(
 
 /// `Lean.Syntax.node6`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Syntax.node6")]
 pub fn syntax_node6(
     info: SourceInfo,
     kind: Name,
@@ -565,6 +605,7 @@ pub fn syntax_node6(
 
 /// `Lean.Syntax.node7`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Syntax.node7")]
 pub fn syntax_node7(
     info: SourceInfo,
     kind: Name,
@@ -584,16 +625,19 @@ pub fn syntax_node7(
 }
 
 /// `Lean.mkNode k args`: a node without source information.
+#[lean_obj::lean_export("Lean.mkNode")]
 pub fn mk_node(k: Name, args: LArray<Syntax>) -> TSyntax {
     TSyntax::mk(Syntax::node(SourceInfo::none(), k, args))
 }
 
 /// `Lean.mkNullNode args`.
+#[lean_obj::lean_export("Lean.mkNullNode")]
 pub fn mk_null_node(args: LArray<Syntax>) -> Syntax {
     Syntax::node(SourceInfo::none(), null_kind(), args)
 }
 
 /// `Lean.Syntax.getKind`: a node's kind, and the pseudo kinds of the other syntax.
+#[lean_obj::lean_export("Lean.Syntax.getKind")]
 pub fn syntax_get_kind(stx: Syntax) -> Name {
     match stx.view() {
         SyntaxView::Node { kind, .. } => kind.clone(),
@@ -604,6 +648,7 @@ pub fn syntax_get_kind(stx: Syntax) -> Name {
 }
 
 /// `Lean.Syntax.setKind`.
+#[lean_obj::lean_export("Lean.Syntax.setKind")]
 pub fn syntax_set_kind(stx: Syntax, k: Name) -> Syntax {
     match stx.view() {
         SyntaxView::Node { info, args, .. } => Syntax::node(info.clone(), k, args.clone()),
@@ -612,11 +657,13 @@ pub fn syntax_set_kind(stx: Syntax, k: Name) -> Syntax {
 }
 
 /// `Lean.Syntax.isOfKind`.
+#[lean_obj::lean_export("Lean.Syntax.isOfKind", boxed)]
 pub fn syntax_is_of_kind(stx: Syntax, k: &Name) -> bool {
     syntax_get_kind(stx) == *k
 }
 
 /// `Lean.Syntax.getArg stx i`: the `i`th argument of a node, else `missing`.
+#[lean_obj::lean_export("Lean.Syntax.getArg", boxed)]
 pub fn syntax_get_arg(stx: &Syntax, i: &Nat) -> Syntax {
     match stx.view() {
         SyntaxView::Node { args, .. } => i
@@ -629,6 +676,7 @@ pub fn syntax_get_arg(stx: &Syntax, i: &Nat) -> Syntax {
 }
 
 /// `Lean.Syntax.getArgs`.
+#[lean_obj::lean_export("Lean.Syntax.getArgs", boxed)]
 pub fn syntax_get_args(stx: &Syntax) -> LArray<Syntax> {
     match stx.view() {
         SyntaxView::Node { args, .. } => args.clone(),
@@ -637,6 +685,7 @@ pub fn syntax_get_args(stx: &Syntax) -> LArray<Syntax> {
 }
 
 /// `Lean.Syntax.getNumArgs`.
+#[lean_obj::lean_export("Lean.Syntax.getNumArgs", boxed)]
 pub fn syntax_get_num_args(stx: &Syntax) -> Nat {
     match stx.view() {
         SyntaxView::Node { args, .. } => Nat::small(args.len()),
@@ -651,6 +700,7 @@ fn syntax_is_node_of(stx: Syntax, k: &Name, n: &Nat) -> bool {
 }
 
 /// `Lean.Syntax.getOptional?`: the argument of a one-argument null node.
+#[lean_obj::lean_export("Lean.Syntax.getOptional?", boxed)]
 pub fn syntax_get_optional_q(stx: &Syntax) -> LOption<Syntax> {
     match stx.view() {
         SyntaxView::Node { kind, args, .. } if *kind == *NULL_KIND.get() && args.len() == 1 => {
@@ -661,16 +711,19 @@ pub fn syntax_get_optional_q(stx: &Syntax) -> LOption<Syntax> {
 }
 
 /// `Lean.Syntax.isMissing`.
+#[lean_obj::lean_export("Lean.Syntax.isMissing", boxed)]
 pub fn syntax_is_missing(stx: &Syntax) -> bool {
     matches!(stx.view(), SyntaxView::Missing)
 }
 
 /// `Lean.Syntax.isIdent`.
+#[lean_obj::lean_export("Lean.Syntax.isIdent", boxed)]
 pub fn syntax_is_ident(stx: &Syntax) -> bool {
     matches!(stx.view(), SyntaxView::Ident { .. })
 }
 
 /// `Lean.Syntax.getId`: an identifier's name, else `anonymous`.
+#[lean_obj::lean_export("Lean.Syntax.getId", boxed)]
 pub fn syntax_get_id(stx: &Syntax) -> Name {
     match stx.view() {
         SyntaxView::Ident { val, .. } => val.clone(),
@@ -679,6 +732,7 @@ pub fn syntax_get_id(stx: &Syntax) -> Name {
 }
 
 /// `Lean.Syntax.getInfo?`.
+#[lean_obj::lean_export("Lean.Syntax.getInfo?", boxed)]
 pub fn syntax_get_info_q(stx: &Syntax) -> LOption<SourceInfo> {
     match stx.view() {
         SyntaxView::Atom { info, .. }
@@ -690,6 +744,7 @@ pub fn syntax_get_info_q(stx: &Syntax) -> LOption<SourceInfo> {
 
 /// `Lean.Syntax.getHeadInfo?`: the source information of the first token, or of the first node
 /// that has some.
+#[lean_obj::lean_export("Lean.Syntax.getHeadInfo?", boxed)]
 pub fn syntax_get_head_info_q(stx: &Syntax) -> LOption<SourceInfo> {
     match stx.view() {
         SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => {
@@ -713,6 +768,7 @@ pub fn syntax_get_head_info_q(stx: &Syntax) -> LOption<SourceInfo> {
 }
 
 /// `Lean.Syntax.getHeadInfo`.
+#[lean_obj::lean_export("Lean.Syntax.getHeadInfo", boxed)]
 pub fn syntax_get_head_info(stx: &Syntax) -> SourceInfo {
     syntax_get_head_info_q(stx)
         .get()
@@ -721,12 +777,14 @@ pub fn syntax_get_head_info(stx: &Syntax) -> SourceInfo {
 }
 
 /// `Lean.Syntax.getPos? stx canonicalOnly`.
+#[lean_obj::lean_export("Lean.Syntax.getPos?", boxed)]
 pub fn syntax_get_pos_q(stx: &Syntax, canonical_only: bool) -> LOption<PosRaw> {
     source_info_get_pos_q(&syntax_get_head_info(stx), canonical_only)
 }
 
 /// `Lean.Syntax.getTailPos? stx canonicalOnly`: the end of the last token, or of the last node
 /// that has one.
+#[lean_obj::lean_export("Lean.Syntax.getTailPos?", boxed)]
 pub fn syntax_get_tail_pos_q(stx: &Syntax, canonical_only: bool) -> LOption<PosRaw> {
     let info = match stx.view() {
         SyntaxView::Atom { info, .. }
@@ -750,6 +808,7 @@ pub fn syntax_get_tail_pos_q(stx: &Syntax, canonical_only: bool) -> LOption<PosR
 }
 
 /// `Lean.SourceInfo.fromRef ref canonical`: synthetic source information spanning `ref`.
+#[lean_obj::lean_export("Lean.SourceInfo.fromRef", boxed)]
 pub fn source_info_from_ref(r: &Syntax, canonical: bool) -> SourceInfo {
     let span = |canonical_only: bool| match (
         syntax_get_pos_q(r, canonical_only).get(),
@@ -773,16 +832,19 @@ pub fn source_info_from_ref(r: &Syntax, canonical: bool) -> SourceInfo {
 }
 
 /// `Lean.mkAtom val`.
+#[lean_obj::lean_export("Lean.mkAtom")]
 pub fn mk_atom(val: LString) -> Syntax {
     Syntax::atom(SourceInfo::none(), val)
 }
 
 /// `Lean.mkAtomFrom src val canonical`.
+#[lean_obj::lean_export("Lean.mkAtomFrom", boxed)]
 pub fn mk_atom_from(src: &Syntax, val: LString, canonical: bool) -> Syntax {
     Syntax::atom(source_info_from_ref(src, canonical), val)
 }
 
 /// `Lean.replaceRef ref oldRef`: `ref` when it has a position, else `oldRef`.
+#[lean_obj::lean_export("Lean.replaceRef", boxed)]
 pub fn replace_ref(r: &Syntax, old_ref: &Syntax) -> Syntax {
     if syntax_get_pos_q(r, false).get().is_some() {
         r.clone()
@@ -792,11 +854,13 @@ pub fn replace_ref(r: &Syntax, old_ref: &Syntax) -> Syntax {
 }
 
 /// `Lean.Syntax.matchesNull stx n`: a null node with `n` arguments.
+#[lean_obj::lean_export("Lean.Syntax.matchesNull", boxed)]
 pub fn syntax_matches_null(stx: Syntax, n: &Nat) -> bool {
     syntax_is_node_of(stx, NULL_KIND.get(), n)
 }
 
 /// `Lean.Syntax.matchesIdent stx id`: an identifier for `id`, macro scopes ignored.
+#[lean_obj::lean_export("Lean.Syntax.matchesIdent", boxed)]
 pub fn syntax_matches_ident(stx: &Syntax, id: &Name) -> bool {
     syntax_is_ident(stx)
         && name_erase_macro_scopes(&syntax_get_id(stx)) == name_erase_macro_scopes(id)
@@ -805,16 +869,19 @@ pub fn syntax_matches_ident(stx: &Syntax, id: &Name) -> bool {
 // ----- Instances -----
 
 /// `Lean.instInhabitedName`: `⟨Name.anonymous⟩`.
+#[lean_obj::lean_export("Lean.instInhabitedName")]
 pub fn inst_inhabited_name() -> Inhabited<Name> {
     Inhabited::mk(Name::anonymous())
 }
 
 /// `Lean.instInhabitedSyntax`: `⟨Syntax.missing⟩`.
+#[lean_obj::lean_export("Lean.instInhabitedSyntax")]
 pub fn inst_inhabited_syntax() -> Inhabited<Syntax> {
     Inhabited::mk(Syntax::missing())
 }
 
 /// `panic msg`: `panicCore msg` (`lean_panic_fn`), the instance's default its value.
+#[lean_obj::lean_export("panic", erased = [0], boxed, red_arg(x1 borrowed, x2), red_arg_boxed)]
 pub fn panic(inst: &Inhabited<lean_obj::Obj>, msg: LString) -> lean_obj::Obj {
     lean_obj::lean_h::panic_fn_borrowed(inst.as_obj(), msg)
 }
@@ -823,6 +890,7 @@ static BYTE_ARRAY_EMPTY: LeanLazy<lean_types::ByteArray> =
     LeanLazy::new(|| lean_types::ByteArray::from_obj(lean_obj::LByteArray::new().into_obj()));
 
 /// `ByteArray.empty`: `ByteArray.emptyWithCapacity 0`.
+#[lean_obj::lean_export("ByteArray.empty")]
 pub fn byte_array_empty() -> lean_types::ByteArray {
     BYTE_ARRAY_EMPTY.get().clone()
 }
@@ -853,6 +921,7 @@ pub(crate) fn monad_pure(inst: &Monad<lean_obj::Obj>, a: lean_obj::Obj) -> lean_
 
 /// `Lean.withRef ref x`: `x` under `ref`, or under the current reference when `ref` has no
 /// position (`replaceRef`).
+#[lean_obj::lean_export("Lean.withRef", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn with_ref(
     inst: Monad<lean_obj::Obj>,
     inst_ref: MonadRef<lean_obj::Obj>,
@@ -875,6 +944,7 @@ pub fn with_ref(
 }
 
 /// `Lean.withRef? ref? x`.
+#[lean_obj::lean_export("Lean.withRef?", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn with_ref_q(
     inst: Monad<lean_obj::Obj>,
     inst_ref: MonadRef<lean_obj::Obj>,
@@ -898,6 +968,7 @@ fn macro_result<T: Value>(o: lean_obj::Obj) -> EStateResult<MacroException, Macr
 }
 
 /// `Lean.Macro.expandMacro? stx`: the methods' `expandMacro?`.
+#[lean_obj::lean_export("Lean.Macro.expandMacro?", boxed)]
 pub fn macro_expand_macro_q(
     stx: Syntax,
     ctx: &MacroContext,
@@ -912,6 +983,7 @@ pub fn macro_expand_macro_q(
 }
 
 /// `Lean.Macro.getCurrNamespace`: the methods' `getCurrNamespace`.
+#[lean_obj::lean_export("Lean.Macro.getCurrNamespace", boxed)]
 pub fn macro_get_curr_namespace(
     ctx: &MacroContext,
     s: MacroState,
@@ -923,6 +995,7 @@ pub fn macro_get_curr_namespace(
 }
 
 /// `Lean.Macro.hasDecl declName`: the methods' `hasDecl`.
+#[lean_obj::lean_export("Lean.Macro.hasDecl", boxed)]
 pub fn macro_has_decl(
     decl_name: Name,
     ctx: &MacroContext,
@@ -937,6 +1010,7 @@ pub fn macro_has_decl(
 }
 
 /// `Lean.Macro.resolveGlobalName n`: the methods' `resolveGlobalName`.
+#[lean_obj::lean_export("Lean.Macro.resolveGlobalName", boxed)]
 pub fn macro_resolve_global_name(
     n: Name,
     ctx: &MacroContext,
@@ -951,6 +1025,7 @@ pub fn macro_resolve_global_name(
 }
 
 /// `Lean.Macro.throwUnsupported`: `throw Exception.unsupportedSyntax`.
+#[lean_obj::lean_export("Lean.Macro.throwUnsupported", erased = [0], boxed, red_arg(x2))]
 pub fn macro_throw_unsupported(
     _ctx: &MacroContext,
     s: MacroState,
@@ -959,6 +1034,7 @@ pub fn macro_throw_unsupported(
 }
 
 /// `instInhabitedOfMonad`: `default := pure default`.
+#[lean_obj::lean_export("instInhabitedOfMonad", erased = [0, 1], red_arg(x2, x3))]
 pub fn inst_inhabited_of_monad(
     inst: Monad<lean_obj::Obj>,
     inst_a: Inhabited<lean_obj::Obj>,
@@ -967,6 +1043,7 @@ pub fn inst_inhabited_of_monad(
 }
 
 /// `List.lengthTRAux as n`: `n` plus the length of `as`.
+#[lean_obj::lean_export("List.lengthTRAux", erased = [0], boxed, red_arg(x1 borrowed, x2), red_arg_boxed)]
 pub fn list_length_tr_aux(as_: &List<lean_obj::Obj>, n: Nat) -> Nat {
     n.add(&Nat::from_u64(as_.iter().count() as u64))
 }
@@ -979,6 +1056,7 @@ fn estate_ok(a: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `Macro.instInhabitedMethods.default`'s `expandMacro? _ := pure none` (`_lam_0`).
+#[lean_obj::lean_export("Lean.Macro.instInhabitedMethods.default._lam_0", boxed)]
 pub fn macro_default_expand_macro_q_lam(
     _stx: &lean_obj::Obj,
     _ctx: &lean_obj::Obj,
@@ -988,6 +1066,7 @@ pub fn macro_default_expand_macro_q_lam(
 }
 
 /// Its `getCurrNamespace := pure .anonymous` (`_lam_1`).
+#[lean_obj::lean_export("Lean.Macro.instInhabitedMethods.default._lam_1", boxed)]
 pub fn macro_default_get_curr_namespace_lam(
     _ctx: &lean_obj::Obj,
     s: lean_obj::Obj,
@@ -996,6 +1075,7 @@ pub fn macro_default_get_curr_namespace_lam(
 }
 
 /// Its `hasDecl _ := pure false` (`_lam_2`).
+#[lean_obj::lean_export("Lean.Macro.instInhabitedMethods.default._lam_2", boxed)]
 pub fn macro_default_has_decl_lam(
     _n: &lean_obj::Obj,
     _ctx: &lean_obj::Obj,
@@ -1005,6 +1085,7 @@ pub fn macro_default_has_decl_lam(
 }
 
 /// Its `resolveNamespace _ := pure []` (`_lam_3`).
+#[lean_obj::lean_export("Lean.Macro.instInhabitedMethods.default._lam_3", boxed)]
 pub fn macro_default_resolve_lam(
     _n: &lean_obj::Obj,
     _ctx: &lean_obj::Obj,
@@ -1014,6 +1095,7 @@ pub fn macro_default_resolve_lam(
 }
 
 /// Its `resolveGlobalName _ := pure []` (`_lam_4`).
+#[lean_obj::lean_export("Lean.Macro.instInhabitedMethods.default._lam_4", boxed)]
 pub fn macro_default_resolve_global_name_lam(
     n: &lean_obj::Obj,
     ctx: &lean_obj::Obj,
@@ -1023,6 +1105,7 @@ pub fn macro_default_resolve_global_name_lam(
 }
 
 /// `Macro.instMonadQuotationMacroM`'s `getCurrMacroScope` (`_lam_0`): the context's scope.
+#[lean_obj::lean_export("Lean.Macro.instMonadQuotationMacroM._lam_0", boxed)]
 pub fn macro_get_curr_macro_scope_lam(ctx: &lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     estate_ok(
         MacroContext::cast_ref(ctx)
@@ -1034,6 +1117,7 @@ pub fn macro_get_curr_macro_scope_lam(ctx: &lean_obj::Obj, s: lean_obj::Obj) -> 
 }
 
 /// Its `getContext` (`_lam_1`): the context's quotation context.
+#[lean_obj::lean_export("Lean.Macro.instMonadQuotationMacroM._lam_1", boxed)]
 pub fn macro_get_context_lam(ctx: &lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     estate_ok(
         MacroContext::cast_ref(ctx)
@@ -1045,6 +1129,7 @@ pub fn macro_get_context_lam(ctx: &lean_obj::Obj, s: lean_obj::Obj) -> lean_obj:
 }
 
 /// `Macro.instMonadRefMacroM`'s `getRef` (`_lam_0`): the context's reference.
+#[lean_obj::lean_export("Lean.Macro.instMonadRefMacroM._lam_0", boxed)]
 pub fn macro_get_ref_lam(
     ctx: &lean_obj::Obj,
     _unit: &lean_obj::Obj,
@@ -1054,6 +1139,7 @@ pub fn macro_get_ref_lam(
 }
 
 /// Its `withRef ref x` (`_lam_1`): `x` under the context with `ref` (already replaced).
+#[lean_obj::lean_export("Lean.Macro.instMonadRefMacroM._lam_1", erased = [0], boxed)]
 pub fn macro_with_ref_lam(
     r: lean_obj::Obj,
     x: lean_obj::Obj,
@@ -1074,6 +1160,7 @@ pub fn macro_with_ref_lam(
 
 /// `PrettyPrinter.instMonadQuotationUnexpandM`'s `withFreshMacroScope x` (`_lam_1`): `x` itself
 /// (`UnexpandM` has no scopes), applied to the reference and the state.
+#[lean_obj::lean_export("Lean.PrettyPrinter.instMonadQuotationUnexpandM._lam_1", erased = [0], boxed)]
 pub fn unexpand_with_fresh_macro_scope_lam(
     x: lean_obj::Obj,
     r: &lean_obj::Obj,
@@ -1083,6 +1170,7 @@ pub fn unexpand_with_fresh_macro_scope_lam(
 }
 
 /// Its `withRef ref x` (`_lam_0`): `x` under the new reference.
+#[lean_obj::lean_export("Lean.PrettyPrinter.instMonadQuotationUnexpandM._lam_0", erased = [0], boxed)]
 pub fn unexpand_with_ref_lam(
     r: lean_obj::Obj,
     x: lean_obj::Obj,
@@ -1093,6 +1181,7 @@ pub fn unexpand_with_ref_lam(
 }
 
 /// `instMinNat`'s `min` (`_lam_0`).
+#[lean_obj::lean_export("instMinNat._lam_0", boxed)]
 pub fn inst_min_nat_lam(a: &lean_obj::Obj, b: &lean_obj::Obj) -> lean_obj::Obj {
     if Nat::cast_ref(a) <= Nat::cast_ref(b) {
         a.clone()
@@ -1102,6 +1191,7 @@ pub fn inst_min_nat_lam(a: &lean_obj::Obj, b: &lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `Lean.SourceInfo.getTrailing? info`: an original's trailing whitespace.
+#[lean_obj::lean_export("Lean.SourceInfo.getTrailing?", boxed)]
 pub fn source_info_get_trailing_q(info: &SourceInfo) -> LOption<SubstringRaw> {
     match info.view() {
         SourceInfoView::Original { trailing, .. } => LOption::some(trailing.clone()),
@@ -1110,6 +1200,7 @@ pub fn source_info_get_trailing_q(info: &SourceInfo) -> LOption<SubstringRaw> {
 }
 
 /// `withTheReader ρ f x`: the instance's `withReader f x` (a `MonadWithReaderOf` is its function).
+#[lean_obj::lean_export("withTheReader", erased = [0, 1, 3], red_arg(x2, x4, x5))]
 pub fn with_the_reader(
     inst: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>,
     f: lean_obj::Obj,
@@ -1119,6 +1210,7 @@ pub fn with_the_reader(
 }
 
 /// `getHeadInfo?.loop args i` (private): the first head information of `args[i:]`.
+#[lean_obj::lean_export("_private.Init.Prelude.0.Lean.Syntax.getHeadInfo?.loop", boxed)]
 pub fn syntax_get_head_info_q_loop(args: &LArray<Syntax>, i: Nat) -> LOption<SourceInfo> {
     let start = i.to_u64().map_or(usize::MAX, |i| i as usize);
     for a in args.as_slice().iter().skip(start) {
@@ -1132,6 +1224,7 @@ pub fn syntax_get_head_info_q_loop(args: &LArray<Syntax>, i: Nat) -> LOption<Sou
 
 /// `getTailPos?.loop canonicalOnly args i` (private): the first tail position of `args`, read
 /// from the end, skipping its last `i`.
+#[lean_obj::lean_export("_private.Init.Prelude.0.Lean.Syntax.getTailPos?.loop", boxed)]
 pub fn syntax_get_tail_pos_q_loop(
     canonical_only: bool,
     args: &LArray<Syntax>,
@@ -1175,23 +1268,13 @@ lean_obj::import! {
 
 // spec 036 FR4: Lean 4.35 split `___redArg` on `ReaderT.instMonad{Functor,Lift}` and
 // `EStateM.instMonad`; on <= v4.34 their compiled lambdas have no `___redArg` segment.
-slean_version::if_ge_4_35! {
-    lean_obj::import! {
-        pap fn p_reader_monad_map() -> lean_obj::closure::Closure = "l_ReaderT_instMonadFunctor___redArg___lam__0" / 4;
-        pap fn p_reader_monad_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
-        pap fn p_estate_map_const() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__0" / 5;
-        pap fn p_estate_seq() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__1" / 5;
-        pap fn p_estate_seq_left() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__2" / 5;
-    }
-}
-slean_version::if_lt_4_35! {
-    lean_obj::import! {
-        pap fn p_reader_monad_map() -> lean_obj::closure::Closure = "l_ReaderT_instMonadFunctor___lam__0" / 4;
-        pap fn p_reader_monad_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___lam__0___boxed" / 3;
-        pap fn p_estate_map_const() -> lean_obj::closure::Closure = "l_EStateM_instMonad___lam__0" / 5;
-        pap fn p_estate_seq() -> lean_obj::closure::Closure = "l_EStateM_instMonad___lam__1" / 5;
-        pap fn p_estate_seq_left() -> lean_obj::closure::Closure = "l_EStateM_instMonad___lam__2" / 5;
-    }
+
+lean_obj::import! {
+    pap fn p_reader_monad_map() -> lean_obj::closure::Closure = "l_ReaderT_instMonadFunctor___redArg___lam__0" / 4;
+    pap fn p_reader_monad_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+    pap fn p_estate_map_const() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__0" / 5;
+    pap fn p_estate_seq() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__1" / 5;
+    pap fn p_estate_seq_left() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__2" / 5;
 }
 
 /// An erased argument (`◾`).
@@ -1239,6 +1322,7 @@ fn reader_applicative(monad: &lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `ReaderT.instFunctorOfMonad` (`[Monad m] : Functor (ReaderT ρ m)`, untyped).
+#[lean_obj::lean_export("ReaderT.instFunctorOfMonad", erased = [0, 1], red_arg(x2))]
 pub fn reader_t_inst_functor_of_monad(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
 ) -> lean_types::init::prelude::Functor<lean_obj::Obj> {
@@ -1246,6 +1330,7 @@ pub fn reader_t_inst_functor_of_monad(
 }
 
 /// `ReaderT.instApplicativeOfMonad` (`[Monad m] : Applicative (ReaderT ρ m)`, untyped).
+#[lean_obj::lean_export("ReaderT.instApplicativeOfMonad", erased = [0, 1])]
 pub fn reader_t_inst_applicative_of_monad(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
 ) -> lean_types::init::prelude::Applicative<lean_obj::Obj> {
@@ -1262,16 +1347,19 @@ fn reader_monad(monad: lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `ReaderT.instMonadFunctor` (`MonadFunctor m (ReaderT ρ m)`, untyped): its `monadMap`.
+#[lean_obj::lean_export("ReaderT.instMonadFunctor", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn reader_t_inst_monad_functor() -> lean_types::init::prelude::MonadFunctor<lean_obj::Obj> {
     Value::from_obj(p_reader_monad_map().into_obj())
 }
 
 /// `ReaderT.instMonadLift` (`MonadLift m (ReaderT ρ m)`, untyped): its `monadLift`.
+#[lean_obj::lean_export("ReaderT.instMonadLift", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn reader_t_inst_monad_lift() -> lean_types::init::prelude::MonadLift<lean_obj::Obj> {
     Value::from_obj(p_reader_monad_lift().into_obj())
 }
 
 /// `instBEqOfDecidableEq` (`[DecidableEq α] : BEq α`, untyped): `beq a b := decide (a = b)`.
+#[lean_obj::lean_export("instBEqOfDecidableEq", erased = [0], red_arg(x1))]
 pub fn inst_beq_of_decidable_eq(
     dec_eq: lean_obj::Obj,
 ) -> lean_types::init::prelude::BEq<lean_obj::Obj> {
@@ -1280,6 +1368,7 @@ pub fn inst_beq_of_decidable_eq(
 
 /// `EStateM.instMonad` (untyped): `EStateM.map`, `pure`, `seqRight` and `bind`, with the
 /// instance's `mapConst`, `seq` and `seqLeft` lambdas.
+#[lean_obj::lean_export("EStateM.instMonad", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn e_state_m_inst_monad() -> lean_types::init::prelude::Monad<lean_obj::Obj> {
     let functor = dict([
         p_estate_map(erased(), erased()).into_obj(),
@@ -1321,12 +1410,14 @@ fn monad_quotation(
 
 /// `instMonadQuotationOfMonadFunctorOfMonadLift`'s `withFreshMacroScope` step (`_redArg._lam_0
 /// withFresh x`, untyped): `withFreshMacroScope x`.
+#[lean_obj::lean_export("Lean.instMonadQuotationOfMonadFunctorOfMonadLift._redArg._lam_0", erased = [1])]
 pub fn inst_monad_quotation_lam_0(with_fresh: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::Obj {
     app_e1(&with_fresh, x)
 }
 
 /// `instMonadQuotationOfMonadFunctorOfMonadLift`'s lifted step (`_redArg._lam_1 monadMap k x`,
 /// untyped): `monadMap k x`.
+#[lean_obj::lean_export("Lean.instMonadQuotationOfMonadFunctorOfMonadLift._redArg._lam_1", erased = [2])]
 pub fn inst_monad_quotation_lam_1(
     monad_map: lean_obj::Obj,
     k: lean_obj::Obj,
@@ -1337,6 +1428,7 @@ pub fn inst_monad_quotation_lam_1(
 
 /// `instMonadRefOfMonadLiftOfMonadFunctor` (`[MonadLift m n] [MonadFunctor m n] [MonadRef m] :
 /// MonadRef n`, `_redArg`, untyped): `getRef` lifted, `withRef ref x` through `monadMap`.
+#[lean_obj::lean_export("Lean.instMonadRefOfMonadLiftOfMonadFunctor._redArg")]
 pub fn inst_monad_ref_of_monad_lift_of_monad_functor(
     monad_lift: lean_obj::Obj,
     monad_map: lean_obj::Obj,
@@ -1348,6 +1440,7 @@ pub fn inst_monad_ref_of_monad_lift_of_monad_functor(
 
 /// `instMonadRefOfMonadLiftOfMonadFunctor`'s inner step (`_redArg._lam_0 withRef ref x`, untyped):
 /// `withRef ref x`.
+#[lean_obj::lean_export("Lean.instMonadRefOfMonadLiftOfMonadFunctor._redArg._lam_0", erased = [2])]
 pub fn inst_monad_ref_lam_0(
     with_ref: lean_obj::Obj,
     stx: lean_obj::Obj,
@@ -1358,6 +1451,7 @@ pub fn inst_monad_ref_lam_0(
 
 /// `instMonadRefOfMonadLiftOfMonadFunctor`'s `withRef` (`_redArg._lam_1 withRef monadMap ref x`,
 /// untyped): `monadMap (withRef ref) x`.
+#[lean_obj::lean_export("Lean.instMonadRefOfMonadLiftOfMonadFunctor._redArg._lam_1", erased = [2])]
 pub fn inst_monad_ref_lam_1(
     with_ref: lean_obj::Obj,
     monad_map: lean_obj::Obj,
@@ -1369,16 +1463,19 @@ pub fn inst_monad_ref_lam_1(
 }
 
 /// `ReaderT.instApplicativeOfMonad._redArg` (untyped).
+#[lean_obj::lean_export("ReaderT.instApplicativeOfMonad._redArg")]
 pub fn reader_t_inst_applicative_of_monad_red_arg(monad: lean_obj::Obj) -> lean_obj::Obj {
     reader_applicative(&monad)
 }
 
 /// `ReaderT.instMonad._redArg` (untyped).
+#[lean_obj::lean_export("ReaderT.instMonad._redArg")]
 pub fn reader_t_inst_monad_red_arg(monad: lean_obj::Obj) -> lean_obj::Obj {
     reader_monad(monad)
 }
 
 /// `ReaderT.instMonad` (`[Monad m] : Monad (ReaderT ρ m)`): its applicative and `ReaderT.bind`.
+#[lean_obj::lean_export("ReaderT.instMonad", erased = [0, 1])]
 pub fn reader_t_inst_monad(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
 ) -> lean_types::init::prelude::Monad<lean_obj::Obj> {
@@ -1387,6 +1484,7 @@ pub fn reader_t_inst_monad(
 
 /// `instMonadQuotationOfMonadFunctorOfMonadLift` (`[MonadFunctor m n] [MonadLift m n]
 /// [MonadQuotation m] : MonadQuotation n`).
+#[lean_obj::lean_export("Lean.instMonadQuotationOfMonadFunctorOfMonadLift", erased = [0, 1])]
 pub fn inst_monad_quotation_of_monad_functor_of_monad_lift(
     monad_map: lean_types::init::prelude::MonadFunctor<lean_obj::Obj>,
     monad_lift: lean_types::init::prelude::MonadLift<lean_obj::Obj>,
@@ -1400,6 +1498,7 @@ pub fn inst_monad_quotation_of_monad_functor_of_monad_lift(
 }
 
 /// `instMonadQuotationOfMonadFunctorOfMonadLift._redArg` (untyped).
+#[lean_obj::lean_export("Lean.instMonadQuotationOfMonadFunctorOfMonadLift._redArg")]
 pub fn inst_monad_quotation_of_monad_functor_of_monad_lift_red_arg(
     monad_map: lean_obj::Obj,
     monad_lift: lean_obj::Obj,
@@ -1413,6 +1512,7 @@ lean_obj::import! {
 }
 
 /// `ReaderT.pure a := fun _ => pure a` (`[Monad m]`).
+#[lean_obj::lean_export("ReaderT.pure", erased = [0, 1, 3], boxed)]
 pub fn reader_t_pure(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     a: lean_obj::Obj,
@@ -1422,11 +1522,13 @@ pub fn reader_t_pure(
 }
 
 /// `ReaderT.pure._redArg monad a` (untyped).
+#[lean_obj::lean_export("ReaderT.pure._redArg")]
 pub fn reader_t_pure_red_arg(monad: lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj {
     app_e1(&field(&field(&monad, 0), 1), a)
 }
 
 /// `ReaderT.bind x f := fun r => x r >>= fun a => f a r` (`[Monad m]`).
+#[lean_obj::lean_export("ReaderT.bind", erased = [0, 1, 3, 4], boxed)]
 pub fn reader_t_bind(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     x: lean_obj::Obj,
@@ -1437,6 +1539,7 @@ pub fn reader_t_bind(
 }
 
 /// `ReaderT.bind._redArg monad x f r` (untyped).
+#[lean_obj::lean_export("ReaderT.bind._redArg", boxed)]
 pub fn reader_t_bind_red_arg(
     monad: lean_obj::Obj,
     x: lean_obj::Obj,
@@ -1449,6 +1552,7 @@ pub fn reader_t_bind_red_arg(
 }
 
 /// `ReaderT.bind`'s continuation (`_redArg._lam_0 f r a`, untyped): `f a r`.
+#[lean_obj::lean_export("ReaderT.bind._redArg._lam_0", boxed)]
 pub fn reader_t_bind_lam_0(f: lean_obj::Obj, r: &lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj {
     lean_obj::closure::Closure::cast_ref(&f).apply2(a, r.clone())
 }
@@ -1473,6 +1577,7 @@ fn estate_run(
 }
 
 /// `EStateM.pure a s := .ok a s` (untyped).
+#[lean_obj::lean_export("EStateM.pure", erased = [0, 1, 2], red_arg(x3, x4))]
 pub fn e_state_m_pure(a: lean_obj::Obj, s: lean_obj::Obj) -> EStateResult3 {
     Value::from_obj(estate_ok_obj(a, s))
 }
@@ -1481,6 +1586,7 @@ pub fn e_state_m_pure(a: lean_obj::Obj, s: lean_obj::Obj) -> EStateResult3 {
 type EStateResult3 = lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>;
 
 /// `EStateM.map f x s` (untyped): `.ok (f a) s'` when `x s` is `.ok a s'`, else its error.
+#[lean_obj::lean_export("EStateM.map", erased = [0, 1, 2, 3], red_arg(x4, x5, x6))]
 pub fn e_state_m_map(f: lean_obj::Obj, x: lean_obj::Obj, s: lean_obj::Obj) -> EStateResult3 {
     Value::from_obj(match estate_run(&x, s) {
         Ok((a, s)) => estate_ok_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(a), s),
@@ -1489,6 +1595,7 @@ pub fn e_state_m_map(f: lean_obj::Obj, x: lean_obj::Obj, s: lean_obj::Obj) -> ES
 }
 
 /// `EStateM.seqRight x y s` (untyped): `y () s'` when `x s` is `.ok _ s'`, else its error.
+#[lean_obj::lean_export("EStateM.seqRight", erased = [0, 1, 2, 3], red_arg(x4, x5, x6))]
 pub fn e_state_m_seq_right(x: lean_obj::Obj, y: lean_obj::Obj, s: lean_obj::Obj) -> EStateResult3 {
     Value::from_obj(match estate_run(&x, s) {
         Ok((_, s)) => lean_obj::closure::Closure::cast_ref(&y).apply2(lean_obj::Obj::boxed(0), s),
@@ -1497,6 +1604,7 @@ pub fn e_state_m_seq_right(x: lean_obj::Obj, y: lean_obj::Obj, s: lean_obj::Obj)
 }
 
 /// `EStateM.bind x f s` (untyped): `f a s'` when `x s` is `.ok a s'`, else its error.
+#[lean_obj::lean_export("EStateM.bind", erased = [0, 1, 2, 3], red_arg(x4, x5, x6))]
 pub fn e_state_m_bind(x: lean_obj::Obj, f: lean_obj::Obj, s: lean_obj::Obj) -> EStateResult3 {
     Value::from_obj(match estate_run(&x, s) {
         Ok((a, s)) => lean_obj::closure::Closure::cast_ref(&f).apply2(a, s),
@@ -1507,16 +1615,19 @@ pub fn e_state_m_bind(x: lean_obj::Obj, f: lean_obj::Obj, s: lean_obj::Obj) -> E
 // ---- spec 002 FR28: the prelude functions slean's Rust calls (until now through forwarders) ----
 
 /// `id a`.
+#[lean_obj::lean_export("id", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn id(a: &lean_obj::Obj) -> lean_obj::Obj {
     a.clone()
 }
 
 /// `Function.const β a b`: `a`.
+#[lean_obj::lean_export("Function.const", erased = [0, 1], boxed, red_arg(x2 borrowed), red_arg_boxed)]
 pub fn function_const(a: &lean_obj::Obj, _b: &lean_obj::Obj) -> lean_obj::Obj {
     a.clone()
 }
 
 /// `Function.comp f g x`: `f (g x)`.
+#[lean_obj::lean_export("Function.comp", erased = [0, 1, 2], red_arg(x3, x4, x5))]
 pub fn function_comp(f: lean_obj::Obj, g: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::Obj {
     use lean_obj::closure::Closure;
     let gx = Closure::cast_ref(&g).apply1(x);
@@ -1524,11 +1635,13 @@ pub fn function_comp(f: lean_obj::Obj, g: lean_obj::Obj, x: lean_obj::Obj) -> le
 }
 
 /// `EStateM.get s`: `Result.ok s s`.
+#[lean_obj::lean_export("EStateM.get", erased = [0, 1], red_arg(x2))]
 pub fn estate_m_get(s: lean_obj::Obj) -> EStateResult<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj> {
     EStateResult::ok(s.clone(), s)
 }
 
 /// `ReaderT.read r`: `pure r` in the base monad.
+#[lean_obj::lean_export("ReaderT.read", erased = [0, 1], boxed, red_arg(x2, x3 borrowed), red_arg_boxed)]
 pub fn reader_t_read(monad: Monad<lean_obj::Obj>, r: &lean_obj::Obj) -> lean_obj::Obj {
     use lean_obj::closure::Closure;
     let pure = monad.to_applicative().to_pure().pure().clone();
@@ -1536,6 +1649,7 @@ pub fn reader_t_read(monad: Monad<lean_obj::Obj>, r: &lean_obj::Obj) -> lean_obj
 }
 
 /// `liftM x` (`monadLift`): the `MonadLiftT` instance (its one field, `monadLift`) applied.
+#[lean_obj::lean_export("liftM", erased = [0, 1, 3], red_arg(x2, x4))]
 pub fn lift_m(
     inst: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>,
     x: lean_obj::Obj,
@@ -1545,6 +1659,7 @@ pub fn lift_m(
 }
 
 /// `instMonadLiftT m`: `⟨fun x => x⟩`.
+#[lean_obj::lean_export("instMonadLiftT", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn inst_monad_lift_t() -> lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj> {
     use lean_obj::closure::Closure;
     let lift = Closure::from_fn(2, |mut a| a.pop().expect("x"));
@@ -1552,6 +1667,7 @@ pub fn inst_monad_lift_t() -> lean_types::init::prelude::MonadLiftT<lean_obj::Ob
 }
 
 /// `modify f`: `modifyGet fun s => (PUnit.unit, f s)`.
+#[lean_obj::lean_export("modify", erased = [0, 1], red_arg(x2, x3))]
 pub fn modify(
     inst: lean_types::init::prelude::MonadState<lean_obj::Obj>,
     f: lean_obj::Obj,
@@ -1567,6 +1683,7 @@ pub fn modify(
 }
 
 /// `List.map f as`.
+#[lean_obj::lean_export("List.map", erased = [0, 1], red_arg(x2, x3))]
 pub fn list_map(f: lean_obj::Obj, xs: List<lean_obj::Obj>) -> List<lean_obj::Obj> {
     use lean_obj::closure::Closure;
     let f = Closure::cast_ref(&f);
@@ -1574,6 +1691,7 @@ pub fn list_map(f: lean_obj::Obj, xs: List<lean_obj::Obj>) -> List<lean_obj::Obj
 }
 
 /// `Option.map f o`.
+#[lean_obj::lean_export("Option.map", erased = [0, 1], red_arg(x2, x3))]
 pub fn option_map(f: lean_obj::Obj, o: LOption<lean_obj::Obj>) -> LOption<lean_obj::Obj> {
     use lean_obj::closure::Closure;
     match o.get() {
@@ -1583,22 +1701,26 @@ pub fn option_map(f: lean_obj::Obj, o: LOption<lean_obj::Obj>) -> LOption<lean_o
 }
 
 /// `Bool.decEq a b`.
+#[lean_obj::lean_export("Bool.decEq", boxed)]
 pub fn bool_dec_eq(a: bool, b: bool) -> bool {
     a == b
 }
 
 /// `instDecidableEqString a b` (`String.decEq`).
+#[lean_obj::lean_export("instDecidableEqString", boxed)]
 pub fn inst_decidable_eq_string(a: &LString, b: &LString) -> bool {
     a.as_bytes() == b.as_bytes()
 }
 
 /// `instDecidableEqRaw a b`: `String.Pos.Raw`'s equality, of the byte indices.
+#[lean_obj::lean_export("instDecidableEqRaw", boxed)]
 pub fn inst_decidable_eq_raw(a: &PosRaw, b: &PosRaw) -> bool {
     a.byte_idx() == b.byte_idx()
 }
 
 /// `Lean.Macro.withFreshMacroScope x`: `x` run with the state's `macroScope` as the context's
 /// `currMacroScope`, the state's then incremented.
+#[lean_obj::lean_export("Lean.Macro.withFreshMacroScope", erased = [0], boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed)]
 pub fn macro_with_fresh_macro_scope(
     x: lean_obj::Obj,
     ctx: &MacroContext,
@@ -1613,11 +1735,13 @@ pub fn macro_with_fresh_macro_scope(
 }
 
 /// `instMaxUInt32`'s `max` (`_lam_0`): `if x ≤ y then y else x`.
+#[lean_obj::lean_export("instMaxUInt32._lam_0", boxed)]
 pub fn inst_max_uint32_lam(x: u32, y: u32) -> u32 {
     if x <= y { y } else { x }
 }
 
 /// `instMinUInt32`'s `min` (`_lam_0`): `if x ≤ y then x else y`.
+#[lean_obj::lean_export("instMinUInt32._lam_0", boxed)]
 pub fn inst_min_uint32_lam(x: u32, y: u32) -> u32 {
     if x <= y { x } else { y }
 }
@@ -1641,6 +1765,7 @@ fn estate_split(r: lean_obj::Obj) -> Result<(lean_obj::Obj, lean_obj::Obj), lean
 
 /// `EStateM.instMonad`'s `mapConst a x s` (`_redArg._lam_0`): `x s` with its value replaced by
 /// `a`.
+#[lean_obj::lean_export("EStateM.instMonad._redArg._lam_0", erased = [0, 1])]
 pub fn estate_monad_lam_0(a: lean_obj::Obj, x: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     match estate_split(pb::ap1(&x, s)) {
         Ok((_, s)) => estate_ok(a, s),
@@ -1650,6 +1775,7 @@ pub fn estate_monad_lam_0(a: lean_obj::Obj, x: lean_obj::Obj, s: lean_obj::Obj) 
 
 /// `EStateM.instMonad`'s `seq f x s` (`_redArg._lam_1`): `g a` of `f s = ok g s'` and
 /// `x () s' = ok a s''`.
+#[lean_obj::lean_export("EStateM.instMonad._redArg._lam_1", erased = [0, 1])]
 pub fn estate_monad_lam_1(f: lean_obj::Obj, x: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     match estate_split(pb::ap1(&f, s)) {
         Err(r) => r,
@@ -1661,6 +1787,7 @@ pub fn estate_monad_lam_1(f: lean_obj::Obj, x: lean_obj::Obj, s: lean_obj::Obj) 
 }
 
 /// `EStateM.instMonad`'s `seqLeft x y s` (`_redArg._lam_2`): `x s`'s value after `y () s'`.
+#[lean_obj::lean_export("EStateM.instMonad._redArg._lam_2", erased = [0, 1])]
 pub fn estate_monad_lam_2(x: lean_obj::Obj, y: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     match estate_split(pb::ap1(&x, s)) {
         Err(r) => r,
@@ -1672,6 +1799,7 @@ pub fn estate_monad_lam_2(x: lean_obj::Obj, y: lean_obj::Obj, s: lean_obj::Obj) 
 }
 
 /// `Lean.Macro.throwError._redArg msg ctx s`: `error (Exception.error ctx.ref msg) s`.
+#[lean_obj::lean_export("Lean.Macro.throwError._redArg", boxed)]
 pub fn macro_throw_error_red_arg(
     msg: lean_obj::Obj,
     ctx: &lean_obj::Obj,
@@ -1684,6 +1812,7 @@ pub fn macro_throw_error_red_arg(
 
 /// `Lean.Macro.throwErrorAt._redArg ref msg ctx s`: `throwError msg` under
 /// `withRef ref` (`replaceRef ref ctx.ref`).
+#[lean_obj::lean_export("Lean.Macro.throwErrorAt._redArg", boxed)]
 pub fn macro_throw_error_at_red_arg(
     r#ref: &lean_obj::Obj,
     msg: lean_obj::Obj,
@@ -1697,11 +1826,13 @@ pub fn macro_throw_error_at_red_arg(
 }
 
 /// `ReaderT`'s applicative: `b () r` (`instApplicativeOfMonad._redArg._lam_0`).
+#[lean_obj::lean_export("ReaderT.instApplicativeOfMonad._redArg._lam_0")]
 pub fn reader_app_lam_0(b: lean_obj::Obj, r: lean_obj::Obj, _u: lean_obj::Obj) -> lean_obj::Obj {
     pb::ap2(&b, pb::e(), r)
 }
 
 /// `seqRight a b r` (`_redArg._lam_1`): the base `a r *> fun _ => b () r`.
+#[lean_obj::lean_export("ReaderT.instApplicativeOfMonad._redArg._lam_1", erased = [1, 2])]
 pub fn reader_app_lam_1(
     seq_right: lean_obj::Obj,
     a: lean_obj::Obj,
@@ -1715,11 +1846,13 @@ pub fn reader_app_lam_1(
 }
 
 /// `x () r` (`_redArg._lam_2`).
+#[lean_obj::lean_export("ReaderT.instApplicativeOfMonad._redArg._lam_2")]
 pub fn reader_app_lam_2(x: lean_obj::Obj, r: lean_obj::Obj, _u: lean_obj::Obj) -> lean_obj::Obj {
     pb::ap2(&x, pb::e(), r)
 }
 
 /// `seqLeft a b r` (`_redArg._lam_3`): the base `a r <* fun _ => b () r`.
+#[lean_obj::lean_export("ReaderT.instApplicativeOfMonad._redArg._lam_3", erased = [1, 2])]
 pub fn reader_app_lam_3(
     seq_left: lean_obj::Obj,
     a: lean_obj::Obj,
@@ -1733,6 +1866,7 @@ pub fn reader_app_lam_3(
 }
 
 /// `seq f x r` (`_redArg._lam_4`): the base `f r <*> fun _ => x () r`.
+#[lean_obj::lean_export("ReaderT.instApplicativeOfMonad._redArg._lam_4", erased = [1, 2])]
 pub fn reader_app_lam_4(
     seq: lean_obj::Obj,
     f: lean_obj::Obj,
@@ -1746,6 +1880,7 @@ pub fn reader_app_lam_4(
 }
 
 /// `ReaderT`'s functor: `map f x r` (`instFunctorOfMonad._redArg._lam_0`): `f <$> x r`.
+#[lean_obj::lean_export("ReaderT.instFunctorOfMonad._redArg._lam_0", erased = [1, 2])]
 pub fn reader_functor_lam_0(
     functor: lean_obj::Obj,
     f: lean_obj::Obj,
@@ -1756,6 +1891,7 @@ pub fn reader_functor_lam_0(
 }
 
 /// `mapConst a x r` (`_redArg._lam_1`): `Functor.mapConst a (x r)`.
+#[lean_obj::lean_export("ReaderT.instFunctorOfMonad._redArg._lam_1", erased = [1, 2])]
 pub fn reader_functor_lam_1(
     functor: lean_obj::Obj,
     a: lean_obj::Obj,
@@ -1766,6 +1902,7 @@ pub fn reader_functor_lam_1(
 }
 
 /// `ReaderT`'s `throw e r` (`instMonadExceptOf._redArg._lam_0`): the base `throw e`.
+#[lean_obj::lean_export("ReaderT.instMonadExceptOf._redArg._lam_0", erased = [1], boxed)]
 pub fn reader_except_lam_0(
     exc: lean_obj::Obj,
     err: lean_obj::Obj,
@@ -1775,6 +1912,7 @@ pub fn reader_except_lam_0(
 }
 
 /// `tryCatch`'s handler (`_redArg._lam_1`): `c e r`.
+#[lean_obj::lean_export("ReaderT.instMonadExceptOf._redArg._lam_1")]
 pub fn reader_except_lam_1(
     c: lean_obj::Obj,
     r: lean_obj::Obj,
@@ -1784,6 +1922,7 @@ pub fn reader_except_lam_1(
 }
 
 /// `tryCatch x c r` (`_redArg._lam_2`): `tryCatchThe ε (x r) (fun e => c e r)`.
+#[lean_obj::lean_export("ReaderT.instMonadExceptOf._redArg._lam_2", erased = [1])]
 pub fn reader_except_lam_2(
     exc: lean_obj::Obj,
     x: lean_obj::Obj,
@@ -1797,6 +1936,7 @@ pub fn reader_except_lam_2(
 }
 
 /// `ReaderT`'s `monadMap f x ctx` (`instMonadFunctor._redArg._lam_0`): `f (x ctx)`.
+#[lean_obj::lean_export("ReaderT.instMonadFunctor._redArg._lam_0", erased = [0])]
 pub fn reader_monad_functor_lam_0(
     f: lean_obj::Obj,
     x: lean_obj::Obj,
@@ -1806,22 +1946,26 @@ pub fn reader_monad_functor_lam_0(
 }
 
 /// `ReaderT`'s `monadLift x _` (`instMonadLift._redArg._lam_0`): `x`.
+#[lean_obj::lean_export("ReaderT.instMonadLift._redArg._lam_0", erased = [0], boxed)]
 pub fn reader_monad_lift_lam_0(x: &lean_obj::Obj, _r: &lean_obj::Obj) -> lean_obj::Obj {
     x.clone()
 }
 
 /// `instBEqOfDecidableEq`'s `beq a b` (`_redArg._lam_0`): `decide (a = b)`.
+#[lean_obj::lean_export("instBEqOfDecidableEq._redArg._lam_0", boxed)]
 pub fn beq_of_decidable_eq_lam_0(dec: lean_obj::Obj, a: lean_obj::Obj, b: lean_obj::Obj) -> u8 {
     pb::ap2(&dec, a, b).unbox().unwrap_or(0) as u8
 }
 
 /// `instMonadLiftT m`'s `monadLift x` (`_redArg._lam_0`): `x`.
+#[lean_obj::lean_export("instMonadLiftT._redArg._lam_0", erased = [0], boxed)]
 pub fn monad_lift_t_lam_0(x: &lean_obj::Obj) -> lean_obj::Obj {
     x.clone()
 }
 
 /// `instMonadLiftTOfMonadLift`'s `monadLift x` (`_redArg._lam_0`): `MonadLift.monadLift
 /// (monadLift x)`.
+#[lean_obj::lean_export("instMonadLiftTOfMonadLift._redArg._lam_0", erased = [2])]
 pub fn monad_lift_t_of_monad_lift_lam_0(
     lift_t: lean_obj::Obj,
     lift: lean_obj::Obj,
@@ -1831,6 +1975,7 @@ pub fn monad_lift_t_of_monad_lift_lam_0(
 }
 
 /// `instMonadStateOfMonadStateOf`'s `modifyGet f` (`_redArg._lam_0`): `MonadStateOf.modifyGet f`.
+#[lean_obj::lean_export("instMonadStateOfMonadStateOf._redArg._lam_0", erased = [1])]
 pub fn monad_state_of_monad_state_of_lam_0(
     modify_get: lean_obj::Obj,
     f: lean_obj::Obj,
@@ -1840,6 +1985,7 @@ pub fn monad_state_of_monad_state_of_lam_0(
 
 /// `instance [MonadStateOf σ m] : MonadState σ m` (`_redArg`): its `get` and `set`, `modifyGet`
 /// through `lam_0`.
+#[lean_obj::lean_export("instMonadStateOfMonadStateOf._redArg")]
 pub fn monad_state_of_monad_state_of_red_arg(inst: lean_obj::Obj) -> lean_obj::Obj {
     let (get, set, modify_get) = (
         pb::field(&inst, 0),
@@ -1853,6 +1999,7 @@ pub fn monad_state_of_monad_state_of_red_arg(inst: lean_obj::Obj) -> lean_obj::O
 }
 
 /// `instMonadStateOfOfMonadLift`'s `set s` (`_redArg._lam_0`): `monadLift (set s)`.
+#[lean_obj::lean_export("instMonadStateOfOfMonadLift._redArg._lam_0")]
 pub fn monad_state_of_of_monad_lift_lam_0(
     set: lean_obj::Obj,
     lift: lean_obj::Obj,
@@ -1862,6 +2009,7 @@ pub fn monad_state_of_of_monad_lift_lam_0(
 }
 
 /// `instMonadStateOfOfMonadLift`'s `modifyGet f` (`_redArg._lam_1`): `monadLift (modifyGet f)`.
+#[lean_obj::lean_export("instMonadStateOfOfMonadLift._redArg._lam_1", erased = [2])]
 pub fn monad_state_of_of_monad_lift_lam_1(
     modify_get: lean_obj::Obj,
     lift: lean_obj::Obj,
@@ -1872,6 +2020,7 @@ pub fn monad_state_of_of_monad_lift_lam_1(
 
 /// `instance [MonadLift m n] [MonadStateOf σ m] : MonadStateOf σ n` (`_redArg`): `get`, `set`
 /// and `modifyGet` lifted.
+#[lean_obj::lean_export("instMonadStateOfOfMonadLift._redArg")]
 pub fn monad_state_of_of_monad_lift_red_arg(
     lift: lean_obj::Obj,
     inst: lean_obj::Obj,
@@ -1892,25 +2041,208 @@ pub fn monad_state_of_of_monad_lift_red_arg(
 }
 
 /// `Array.mkArray0` (`_redArg`): `#[]` (`emptyWithCapacity 0`).
+#[lean_obj::lean_export("Array.mkArray0._redArg", world, boxed)]
 pub fn array_mk_array0_red_arg() -> lean_obj::Obj {
     lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![]).into_obj()
 }
 
 /// `instance [Add α] : HAdd α α α := ⟨fun a b => Add.add a b⟩` (`instHAdd._redArg._lam_0`).
+#[lean_obj::lean_export("instHAdd._redArg._lam_0")]
 pub fn inst_hadd_lam(add: lean_obj::Obj, a: lean_obj::Obj, b: lean_obj::Obj) -> lean_obj::Obj {
     crate::core_data::init::control::plumbing::ap2(&add, a, b)
 }
 
 /// `instance [NatPow α] : Pow α Nat := ⟨fun a n => NatPow.pow a n⟩` (`instPowNat._redArg._lam_0`).
+#[lean_obj::lean_export("instPowNat._redArg._lam_0")]
 pub fn inst_pow_nat_lam(pow: lean_obj::Obj, a: lean_obj::Obj, n: lean_obj::Obj) -> lean_obj::Obj {
     crate::core_data::init::control::plumbing::ap2(&pow, a, n)
 }
 
 /// `instance [Mul α] : SMul α α := ⟨fun x y => x * y⟩` (`instSMulOfMul._redArg._lam_0`).
+#[lean_obj::lean_export("instSMulOfMul._redArg._lam_0")]
 pub fn inst_smul_of_mul_lam(
     mul: lean_obj::Obj,
     x: lean_obj::Obj,
     y: lean_obj::Obj,
 ) -> lean_obj::Obj {
     crate::core_data::init::control::plumbing::ap2(&mul, x, y)
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_lean_nat_pow(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "lean_nat_pow";
+        fn f_lean_system_platform_nbits(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_system_platform_nbits";
+        pap fn p_l_estatem_bind_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_bind" / 7;
+        pap fn p_l_estatem_instmonad_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__0" / 5;
+        pap fn p_l_estatem_instmonad_redarg_lam_1_0() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__1" / 5;
+        pap fn p_l_estatem_instmonad_redarg_lam_2_0() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__2" / 5;
+        pap fn p_l_estatem_map_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_map" / 7;
+        pap fn p_l_estatem_pure_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_pure" / 5;
+        pap fn p_l_estatem_seqright_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_seqRight" / 7;
+        pap fn p_l_instmaxuint32_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMaxUInt32___lam__0___boxed" / 2;
+        pap fn p_l_instminnat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMinNat___lam__0___boxed" / 2;
+        pap fn p_l_instminuint32_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMinUInt32___lam__0___boxed" / 2;
+        pap fn p_l_lean_macro_instinhabitedmethods_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_instInhabitedMethods_default___lam__0___boxed" / 3;
+        pap fn p_l_lean_macro_instinhabitedmethods_default_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_instInhabitedMethods_default___lam__1___boxed" / 2;
+        pap fn p_l_lean_macro_instinhabitedmethods_default_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_instInhabitedMethods_default___lam__2___boxed" / 3;
+        pap fn p_l_lean_macro_instinhabitedmethods_default_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_instInhabitedMethods_default___lam__3___boxed" / 3;
+        pap fn p_l_lean_macro_instinhabitedmethods_default_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_instInhabitedMethods_default___lam__4___boxed" / 3;
+        pap fn p_l_lean_macro_instmonadquotationmacrom_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_instMonadQuotationMacroM___lam__0___boxed" / 2;
+        pap fn p_l_lean_macro_instmonadquotationmacrom_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_instMonadQuotationMacroM___lam__1___boxed" / 2;
+        pap fn p_l_lean_macro_instmonadrefmacrom_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_instMonadRefMacroM___lam__0___boxed" / 3;
+        pap fn p_l_lean_macro_instmonadrefmacrom_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_instMonadRefMacroM___lam__1___boxed" / 5;
+        pap fn p_l_lean_macro_withfreshmacroscope_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_withFreshMacroScope___boxed" / 4;
+        pap fn p_l_lean_name_append_0() -> lean_obj::closure::Closure = "l_Lean_Name_append" / 2;
+        pap fn p_l_lean_name_beq_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Name_beq___boxed" / 2;
+        pap fn p_l_lean_name_hash_override_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Name_hash___override___boxed" / 1;
+        pap fn p_l_lean_prettyprinter_instmonadquotationunexpandm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_PrettyPrinter_instMonadQuotationUnexpandM___lam__0___boxed" / 5;
+        pap fn p_l_lean_prettyprinter_instmonadquotationunexpandm_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_PrettyPrinter_instMonadQuotationUnexpandM___lam__1___boxed" / 4;
+        pap fn p_l_nat_add_boxed_0() -> lean_obj::closure::Closure = "l_Nat_add___boxed" / 2;
+        pap fn p_l_nat_div_boxed_0() -> lean_obj::closure::Closure = "l_Nat_div___boxed" / 2;
+        pap fn p_l_nat_mod_boxed_0() -> lean_obj::closure::Closure = "l_Nat_mod___boxed" / 2;
+        pap fn p_l_nat_mul_boxed_0() -> lean_obj::closure::Closure = "l_Nat_mul___boxed" / 2;
+        pap fn p_l_nat_pow_boxed_0() -> lean_obj::closure::Closure = "l_Nat_pow___boxed" / 2;
+        pap fn p_l_nat_sub_boxed_0() -> lean_obj::closure::Closure = "l_Nat_sub___boxed" / 2;
+        pap fn p_l_readert_bind_boxed_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_bind___boxed" / 8;
+        pap fn p_l_readert_pure_boxed_5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_pure___boxed" / 6;
+        pap fn p_l_readert_read_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_read___boxed" / 4;
+        pap fn p_l_string_hash_boxed_0() -> lean_obj::closure::Closure = "l_String_hash___boxed" / 1;
+    }
+    lean_obj::lean_const! { pub(crate) c_l_estatem_instmonad_redarg_closed_9 "EStateM.instMonad._redArg._closed_9" = {
+        let x_1 = obj(p_l_estatem_bind_2(boxed(0), boxed(0)));
+        let v197_x_1 = obj(p_l_estatem_seqright_2(boxed(0), boxed(0)));
+        let v197_x_2 = obj(p_l_estatem_instmonad_redarg_lam_2_0());
+        let v197_x_3 = obj(p_l_estatem_instmonad_redarg_lam_1_0());
+        let v197_x_4 = obj(p_l_estatem_pure_2(boxed(0), boxed(0)));
+        let v194_x_1 = obj(p_l_estatem_instmonad_redarg_lam_0_0());
+        let v194_x_2 = obj(p_l_estatem_map_2(boxed(0), boxed(0)));
+        let v197_x_5 = ctor(0, [v194_x_2.clone(), v194_x_1.clone()], 0).finish();
+        let x_2 = ctor(0, [v197_x_5.clone(), v197_x_4.clone(), v197_x_3.clone(), v197_x_2.clone(), v197_x_1.clone()], 0).finish();
+        ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAddNat")] pub c_l_instaddnat "instAddNat" = { obj(p_l_nat_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableString")] pub c_l_insthashablestring "instHashableString" = { obj(p_l_string_hash_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedNat")] pub c_l_instinhabitednat "instInhabitedNat" = { nat(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedNonemptyType")] pub c_l_instinhabitednonemptytype "instInhabitedNonemptyType" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedRaw")] pub c_l_instinhabitedraw "instInhabitedRaw" = { nat(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedRaw_1")] pub c_l_instinhabitedraw_1 "instInhabitedRaw_1" = {
+        let v398_x_1 = nat(0);
+        let v398_x_2 = c_l_instinhabitedraw_1_closed_0();
+        ctor(0, [v398_x_2.clone(), v398_x_1.clone(), v398_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_instinhabitedraw_1_closed_0 "instInhabitedRaw_1._closed_0" = { s("") } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedSort")] pub c_l_instinhabitedsort "instInhabitedSort" = { boxed(0) } }
+    /// `instInhabitedUInt16`
+    #[lean_obj::lean_export("instInhabitedUInt16")]
+    pub fn c_l_instinhabiteduint16() -> u16 {
+        0u16
+    }
+    /// `instInhabitedUInt32`
+    #[lean_obj::lean_export("instInhabitedUInt32")]
+    pub fn c_l_instinhabiteduint32() -> u32 {
+        0u32
+    }
+    /// `instInhabitedUInt64`
+    #[lean_obj::lean_export("instInhabitedUInt64")]
+    pub fn c_l_instinhabiteduint64() -> u64 {
+        0u64
+    }
+    /// `instInhabitedUInt8`
+    #[lean_obj::lean_export("instInhabitedUInt8")]
+    pub fn c_l_instinhabiteduint8() -> u8 {
+        0u8
+    }
+    /// `instInhabitedUSize`
+    #[lean_obj::lean_export("instInhabitedUSize")]
+    pub fn c_l_instinhabitedusize() -> usize {
+        let v400_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        ({
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v400_x_1);
+            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
+        }) as usize
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLENat")] pub c_l_instlenat "instLENat" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLEUInt32")] pub c_l_instleuint32 "instLEUInt32" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLEUInt8")] pub c_l_instleuint8 "instLEUInt8" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTNat")] pub c_l_instltnat "instLTNat" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTUInt32")] pub c_l_instltuint32 "instLTUInt32" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTUInt8")] pub c_l_instltuint8 "instLTUInt8" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxUInt32")] pub c_l_instmaxuint32 "instMaxUInt32" = { obj(p_l_instmaxuint32_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinNat")] pub c_l_instminnat "instMinNat" = { obj(p_l_instminnat_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinUInt32")] pub c_l_instminuint32 "instMinUInt32" = { obj(p_l_instminuint32_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMulNat")] pub c_l_instmulnat "instMulNat" = { obj(p_l_nat_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instNatPowNat")] pub c_l_instnatpownat "instNatPowNat" = { obj(p_l_nat_pow_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instSubNat")] pub c_l_instsubnat "instSubNat" = { obj(p_l_nat_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.defaultMaxRecDepth")] pub c_l_lean_defaultmaxrecdepth "Lean.defaultMaxRecDepth" = { nat(512) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instAppendName")] pub c_l_lean_instappendname "Lean.instAppendName" = { obj(p_l_lean_name_append_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHashableName")] pub c_l_lean_insthashablename "Lean.instHashableName" = { obj(p_l_lean_name_hash_override_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedMacroScopesView")] pub c_l_lean_instinhabitedmacroscopesview "Lean.instInhabitedMacroScopesView" = {
+        let v1287_x_1 = boxed(0);
+        let v1287_x_2 = boxed(0);
+        ctor(0, [v1287_x_2.clone(), v1287_x_2.clone(), v1287_x_2.clone(), v1287_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedParserDescr")] pub c_l_lean_instinhabitedparserdescr "Lean.instInhabitedParserDescr" = { let v1288_x_1 = c_l_instinhabitedraw_1_closed_0(); ctor(5, [v1288_x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedSourceInfo")] pub c_l_lean_instinhabitedsourceinfo "Lean.instInhabitedSourceInfo" = { boxed(2) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instInhabitedMethods")] pub c_l_lean_macro_instinhabitedmethods "Lean.Macro.instInhabitedMethods" = { c_l_lean_macro_instinhabitedmethods_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instInhabitedMethods.default")] pub c_l_lean_macro_instinhabitedmethods_default "Lean.Macro.instInhabitedMethods.default" = {
+        let v1301_x_1 = obj(p_l_lean_macro_instinhabitedmethods_default_lam_4_boxed_0());
+        let v1301_x_2 = obj(p_l_lean_macro_instinhabitedmethods_default_lam_3_boxed_0());
+        let v1301_x_3 = obj(p_l_lean_macro_instinhabitedmethods_default_lam_2_boxed_0());
+        let v1301_x_4 = obj(p_l_lean_macro_instinhabitedmethods_default_lam_1_boxed_0());
+        let v1301_x_5 = obj(p_l_lean_macro_instinhabitedmethods_default_lam_0_boxed_0());
+        ctor(0, [v1301_x_5.clone(), v1301_x_4.clone(), v1301_x_3.clone(), v1301_x_2.clone(), v1301_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instInhabitedMethodsRef")] pub c_l_lean_macro_instinhabitedmethodsref "Lean.Macro.instInhabitedMethodsRef" = { c_l_lean_macro_instinhabitedmethods_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instMonadQuotationMacroM")] pub c_l_lean_macro_instmonadquotationmacrom "Lean.Macro.instMonadQuotationMacroM" = {
+        let v1305_x_1 = obj(p_l_lean_macro_withfreshmacroscope_boxed_0());
+        let v1305_x_2 = obj(p_l_lean_macro_instmonadquotationmacrom_lam_1_boxed_0());
+        let v1305_x_3 = obj(p_l_lean_macro_instmonadquotationmacrom_lam_0_boxed_0());
+        let v1305_x_4 = c_l_lean_macro_instmonadrefmacrom();
+        ctor(0, [v1305_x_4.clone(), v1305_x_3.clone(), v1305_x_2.clone(), v1305_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instMonadRefMacroM")] pub c_l_lean_macro_instmonadrefmacrom "Lean.Macro.instMonadRefMacroM" = {
+        let v1310_x_1 = obj(p_l_lean_macro_instmonadrefmacrom_lam_1_boxed_0());
+        let v1309_x_1 = obj(p_l_lean_macro_instmonadrefmacrom_lam_0_boxed_0());
+        let v1308_x_1 = c_l_estatem_instmonad_redarg_closed_9();
+        let v1309_x_2 = obj(p_l_readert_read_boxed_3(boxed(0), boxed(0), v1308_x_1.clone()));
+        let v1309_x_3 = c_l_estatem_instmonad_redarg_closed_9();
+        let v1310_x_2 = obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), v1309_x_3.clone(), boxed(0), boxed(0), v1309_x_2.clone(), v1309_x_1.clone()));
+        ctor(0, [v1310_x_2.clone(), v1310_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.MethodsRefPointed")] pub c_l_lean_macro_methodsrefpointed "Lean.Macro.MethodsRefPointed" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.anonymous._override")] pub c_l_lean_name_anonymous_override "Lean.Name.anonymous._override" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.instBEq")] pub c_l_lean_name_instbeq "Lean.Name.instBEq" = { obj(p_l_lean_name_beq_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.instMonadQuotationUnexpandM")] pub c_l_lean_prettyprinter_instmonadquotationunexpandm "Lean.PrettyPrinter.instMonadQuotationUnexpandM" = {
+        let v5143_x_1 = obj(p_l_lean_prettyprinter_instmonadquotationunexpandm_lam_1_boxed_0());
+        let v5141_x_1 = s("_fakeMod");
+        let v5142_x_1 = f_l_lean_name_mkstr1(v5141_x_1.clone());
+        let v5142_x_2 = c_l_estatem_instmonad_redarg_closed_9();
+        let v5143_x_2 = obj(p_l_readert_pure_boxed_5(boxed(0), boxed(0), v5142_x_2.clone(), boxed(0), v5142_x_1.clone()));
+        let v5139_x_1 = nat(0);
+        let v5139_x_2 = c_l_estatem_instmonad_redarg_closed_9();
+        let v5143_x_3 = obj(p_l_readert_pure_boxed_5(boxed(0), boxed(0), v5139_x_2.clone(), boxed(0), v5139_x_1.clone()));
+        let v5138_x_1 = obj(p_l_lean_prettyprinter_instmonadquotationunexpandm_lam_0_boxed_0());
+        let v5137_x_1 = c_l_estatem_instmonad_redarg_closed_9();
+        let v5138_x_2 = obj(p_l_readert_read_boxed_3(boxed(0), boxed(0), v5137_x_1.clone()));
+        let v5143_x_4 = ctor(0, [v5138_x_2.clone(), v5138_x_1.clone()], 0).finish();
+        ctor(0, [v5143_x_4.clone(), v5143_x_3.clone(), v5143_x_2.clone(), v5143_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.reservedMacroScope")] pub c_l_lean_reservedmacroscope "Lean.reservedMacroScope" = { nat(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instDiv")] pub c_l_nat_instdiv "Nat.instDiv" = { obj(p_l_nat_div_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instMod")] pub c_l_nat_instmod "Nat.instMod" = { obj(p_l_nat_mod_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("UInt16.size")] pub c_l_uint16_size "UInt16.size" = { nat(65536) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("UInt32.size")] pub c_l_uint32_size "UInt32.size" = { nat(4294967296) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("UInt64.size")] pub c_l_uint64_size "UInt64.size" = { obj(lean_obj::Nat::from_limbs(&[0, 1])) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("UInt8.size")] pub c_l_uint8_size "UInt8.size" = { nat(256) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Unit.unit")] pub c_l_unit_unit "Unit.unit" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("USize.size")] pub c_l_usize_size "USize.size" = {
+        let v8052_x_1 = boxed(0);
+        let v8258_x_1 = f_lean_system_platform_nbits(v8052_x_1.clone());
+        let v8258_x_2 = nat(2);
+        f_lean_nat_pow(&v8258_x_2, &v8258_x_1)
+    } }
 }

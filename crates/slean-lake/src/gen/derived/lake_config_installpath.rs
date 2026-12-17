@@ -6,23 +6,8 @@ use super::*;
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
+use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-/// `Lake.instInhabitedElanInstall.default`.
-pub fn lake_inst_inhabited_elan_install_default() -> lean_types::lake::config::install_path::ElanInstall {
-    <lean_types::lake::config::install_path::ElanInstall as Inhabited>::default_value()
-}
-/// `Lake.instInhabitedElanInstall`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_elan_install() -> lean_types::init::prelude::Inhabited<lean_types::lake::config::install_path::ElanInstall> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::config::install_path::ElanInstall> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::install_path::ElanInstall>>::mk(
-        <lean_types::lake::config::install_path::ElanInstall as Inhabited>::default_value())
-}
-/// `Lake.instReprElanInstall.repr`.
-pub fn lake_inst_repr_elan_install_repr(x: lean_obj::Obj,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(<lean_types::lake::config::install_path::ElanInstall as lean_obj::Value>::cast_ref(&x),
-        lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instReprElanInstall.repr`.
     pap fn lake_inst_repr_elan_install_closure() -> lean_obj::closure::Closure = "l_Lake_instReprElanInstall_repr___boxed" / 2;
@@ -32,12 +17,6 @@ pub fn lake_inst_repr_elan_install() -> lean_types::init::data::repr::Repr<lean_
     <lean_types::init::data::repr::Repr<lean_types::lake::config::install_path::ElanInstall> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::install_path::ElanInstall>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_elan_install_closure()))
 }
-/// `Lake.instReprLakeInstall.repr`.
-pub fn lake_inst_repr_lake_install_repr(x: lean_obj::Obj,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(<lean_types::lake::config::install_path::LakeInstall as lean_obj::Value>::cast_ref(&x),
-        lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instReprLakeInstall.repr`.
     pap fn lake_inst_repr_lake_install_closure() -> lean_obj::closure::Closure = "l_Lake_instReprLakeInstall_repr___boxed" / 2;
@@ -46,12 +25,6 @@ lean_obj::import! {
 pub fn lake_inst_repr_lake_install() -> lean_types::init::data::repr::Repr<lean_types::lake::config::install_path::LakeInstall> {
     <lean_types::init::data::repr::Repr<lean_types::lake::config::install_path::LakeInstall> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::install_path::LakeInstall>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_lake_install_closure()))
-}
-/// `Lake.instReprLeanInstall.repr`.
-pub fn lake_inst_repr_lean_install_repr(x: lean_obj::Obj,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(<lean_types::lake::config::install_path::LeanInstall as lean_obj::Value>::cast_ref(&x),
-        lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instReprLeanInstall.repr`.

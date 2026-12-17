@@ -63,23 +63,12 @@ lean_obj::global! {
     pub static PACKAGE_BUILD_CACHE: Name = "l_Lake_Package_buildCacheFacet";
 }
 
-slean_version::if_ge_4_36! {
-    lean_obj::global! {
-        pub static LEAN_LIB_ELAB_ARTS: Name = "l_Lake_LeanLib_elabArtsFacet";
-        pub static LEAN_LIB_IR_ARTS: Name = "l_Lake_LeanLib_irArtsFacet";
-        pub static MODULE_ELAB_ARTS: Name = "l_Lake_Module_elabArtsFacet";
-        pub static MODULE_IR_ARTS: Name = "l_Lake_Module_irArtsFacet";
-        pub static MODULE_META_EXPORT_INFO: Name = "l_Lake_Module_metaExportInfoFacet";
-    }
-}
-slean_version::if_lt_4_36! {
-    lean_obj::global! {
-        pub static LEAN_LIB_ELAB_ARTS: Name = "l_Lake_LeanLib_leanArtsFacet";
-        pub static LEAN_LIB_IR_ARTS: Name = "l_Lake_LeanLib_leanArtsFacet";
-        pub static MODULE_ELAB_ARTS: Name = "l_Lake_Module_leanArtsFacet";
-        pub static MODULE_IR_ARTS: Name = "l_Lake_Module_leanArtsFacet";
-        pub static MODULE_META_EXPORT_INFO: Name = "l_Lake_Module_exportInfoFacet";
-    }
+lean_obj::global! {
+    pub static LEAN_LIB_ELAB_ARTS: Name = "l_Lake_LeanLib_elabArtsFacet";
+    pub static LEAN_LIB_IR_ARTS: Name = "l_Lake_LeanLib_irArtsFacet";
+    pub static MODULE_ELAB_ARTS: Name = "l_Lake_Module_elabArtsFacet";
+    pub static MODULE_IR_ARTS: Name = "l_Lake_Module_irArtsFacet";
+    pub static MODULE_META_EXPORT_INFO: Name = "l_Lake_Module_metaExportInfoFacet";
 }
 
 lean_obj::global! {

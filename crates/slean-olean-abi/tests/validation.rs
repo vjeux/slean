@@ -10,29 +10,6 @@ use std::ffi::CStr;
 use std::path::PathBuf;
 use std::sync::Once;
 
-/// `IO.userError` (`IO.Error.userError` is the 19th constructor of `IO.Error`).
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        let e = lean_alloc_ctor(18, 1, 0);
-        lean_ctor_set(e, 0, s);
-        e
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_io_eprintln(s: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        lean_dec(s);
-        lean_io_result_mk_ok(lean_box(0))
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *mut lean_object {
-    h
-}
-
 fn temp_dir() -> PathBuf {
     std::env::temp_dir().join(format!("slean-olean-validation-{}", std::process::id()))
 }
@@ -155,6 +132,66 @@ fn a_corrupted_olean_is_refused_cleanly() {
         rc[HEADER + 8..HEADER + 12].copy_from_slice(&1i32.to_le_bytes());
         let e = read(&write("Count.olean", &rc), &[]).unwrap_err();
         assert!(e.contains(REFUSED) && e.contains("reference count"), "{e}");
+    }
+}
+
+/// The tag of compiled Lean's closures (`LeanClosure`): code a region file may never hold.
+const CLOSURE_TAG: u8 = 245;
+
+/// spec 003 FR14, spec 017 FR22: a module's IR part (`.ir`, read after its `.ir.sig` part, as an
+/// import's `readIRPartsOfMod` reads them) is validated as an `.olean` is: a pristine copy reads;
+/// with an object's tag made unknown, or made a closure's, it is refused with a message carrying
+/// `REFUSED`, and nothing crashes.
+#[test]
+fn a_corrupted_ir_part_is_refused_cleanly() {
+    let _serial = serial();
+    init();
+    let lib = lib_lean();
+    let sig = std::fs::read(lib.join("Init/Prelude.ir.sig")).unwrap();
+    let ir = std::fs::read(lib.join("Init/Prelude.ir")).unwrap();
+    let d = temp_dir().join("ir");
+    std::fs::create_dir_all(&d).unwrap();
+    let write = |name: &str, b: &[u8]| {
+        let p = d.join(name);
+        std::fs::write(&p, b).unwrap();
+        p
+    };
+    // SAFETY: the externs on region files of this test.
+    unsafe {
+        let sig_region =
+            region_of(read(&write("Prelude.ir.sig", &sig), &[]).expect("the signature part reads"));
+        let ok = read(&write("Prelude.ir", &ir), &[sig_region]).expect("a pristine copy reads");
+        free(region_of(ok));
+        let mut tag = ir.clone();
+        tag[HEADER + 8 + 7] = 255;
+        let e = read(&write("Tag.ir", &tag), &[sig_region]).unwrap_err();
+        assert!(e.contains(REFUSED), "{e}");
+        let mut closure = ir.clone();
+        closure[HEADER + 8 + 7] = CLOSURE_TAG;
+        let e = read(&write("Closure.ir", &closure), &[sig_region]).unwrap_err();
+        assert!(e.contains(REFUSED), "{e}");
+        free(sig_region);
+    }
+}
+
+/// spec 003 FR14, spec 027 FR7: the exact index's caches (its saved trees and module slices, under
+/// the cache directory) are region files read through `lean_compacted_region_read`, refused as an
+/// `.olean` is when one holds a closure: a cache can hold no code.
+#[test]
+fn an_exact_index_cache_holding_a_closure_is_refused() {
+    let _serial = serial();
+    init();
+    let bytes = std::fs::read(lib_lean().join("Init/Prelude.olean")).unwrap();
+    let d = temp_dir().join("exact-index");
+    std::fs::create_dir_all(&d).unwrap();
+    let mut closure = bytes.clone();
+    closure[HEADER + 8 + 7] = CLOSURE_TAG;
+    let p = d.join("0123456789abcdef.slice");
+    std::fs::write(&p, &closure).unwrap();
+    // SAFETY: the externs on region files of this test.
+    unsafe {
+        let e = read(&p, &[]).unwrap_err();
+        assert!(e.contains(REFUSED), "{e}");
     }
 }
 

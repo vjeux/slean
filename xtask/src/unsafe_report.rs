@@ -1,5 +1,5 @@
 //! `cargo xtask unsafe-report [--files] [--json] [--check] [CRATE...]`: the `unsafe` code of the porting
-//! crates (PORT-DESIGN.md's subsystem crates by default), per crate and per kind of operation,
+//! crates (the subsystem crates by default), per crate and per kind of operation,
 //! for the memory-safety work: every `unsafe { }` block and `unsafe fn`, each block classified
 //! by what it does (raw field access, reference counts, handles from or to raw pointers, calls
 //! of compiled Lean, building objects, closures, state cells, globals, runtime/IO). Generated
@@ -8,29 +8,11 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// The porting crates (PORT-DESIGN.md section 6).
+/// The porting crates.
 const PORTING_CRATES: &[&str] = &[
-    "slean-core",
-    "slean-meta",
-    "slean-meta-match",
-    "slean-simp",
-    "slean-elab",
-    "slean-tactic",
-    "slean-tactic-meta",
-    "slean-tactic-do",
-    "slean-grind",
-    "slean-sym",
-    "slean-doc",
-    "slean-elab-decl",
-    "slean-parser",
-    "slean-pp",
-    "slean-compiler",
-    "slean-compiler-ir",
+    "slean-lean",
     "slean-lake",
-    "slean-server",
     "slean-oracle",
-    "slean-env",
-    "slean-data",
     "lean-containers",
 ];
 
@@ -273,9 +255,12 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // already do the same, and the array builder's push through LArray::push.
     // +2 (runtime, spec 011 FR19): graph::with_fields, the shallow copies (a constructor's and a
     // closure's) through which an import image's initializers' state refers to older objects.
-    ("lean-obj", 150),
-    // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
-    ("slean-coverage", 7),
+    // +3 (Dec 16, frontend, spec 003 FR13, spec 006 FR13): a zero-sized Rust closure's Lean
+    // closure, made by `from_fn` and its siblings with no external object or box: its
+    // allocation, its trampolines' body (one macro) and its entry's conjuring of the closure.
+    // +1 (Dec 16, frontend, spec 003 FR8): `Obj::make_mut` makes a multi-threaded object it holds
+    // the only reference to single-threaded (its count set to 1) before updating it in place.
+    ("lean-obj", 154),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
     // solver's C++ API and libc's memory streams.
     ("slean-cadical", 47),
@@ -334,7 +319,11 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // +2 (perf-snapshot, Dec 15, runtime-reviewed, spec 011 FR10, FR22): the `flock` of a key's
     // `.saving` lock, and `sysconf(_SC_CLK_TCK)` for the Lake build's start time.
     // +1 (runtime, spec 011 FR19): slean_import_image_init_end_skipping borrows the environment.
-    ("slean-image", 18),
+    // +3 (perf-snapshot, Dec 16, spec 011 FR31): the base image an import extends, loaded with its
+    // key's files checked and its references into the import's regions; an extended import without
+    // the walk: the manifest written from the walk's regions (their roots and buffer offsets), and
+    // the regions mapped as it says, rebuilt as the walk made them, with the base image loaded.
+    ("slean-image", 21),
     // spec 003 DEC-4 (Dec 12, perf-rt and frontend): the runtime core (SAFETY.md tier 1: object
     // layouts, the allocator, tasks, IO, the lean.h mirrors, the libuv port), every block under a
     // SAFETY comment or its function's `# Safety` contract. 938 -> 873 on the way: -17 perf-rt
@@ -426,13 +415,12 @@ pub(crate) const FORBID: &[&str] = &[
     // The `slean` binary (Dec 15, vjeux's unsafe cleanup): its global allocator is slean-rt's, its
     // library setup entry a lean-obj-macros `#[c_entry]`.
     "slean-cli",
-    // Lake-compatible builds (Dec 15, vjeux's unsafe cleanup): the AOT build's runtime
-    // initialization is slean-ir's safe `abi::initialize_runtime_module`.
-    "slean-build",
     // perf-jit: environment variables, cache directories and the per-user secret (spec 007).
     "slean-config",
     // The shared hash functions (Lean's mixHash and String.hash, FNV-1a): a leaf crate.
     "slean-hash",
+    // Step 3: the native Meta engines (isDefEq, SynthInstance, DiscrTree) on the kernel's arena.
+    "slean-meta-arena",
     // olean/db: omega's elimination over flat integers (spec 001 FR2).
     "slean-omega",
     // olean/db: the knowledge database (Dec 15: its mapping and in-place records went to slean-olean).
@@ -445,28 +433,11 @@ pub(crate) const FORBID: &[&str] = &[
     // perf-db: the CDN fetcher and the bootstrapper (spec 037).
     "slean-cdn",
     "slean-install",
-    "slean-elab",
-    "slean-doc",
+    "slean-lean",
     "lean-types",
-    "slean-grammar",
-    "slean-parser",
     "slean-rt-std",
-    "slean-compiler",
-    "slean-compiler-ir",
-    "slean-tactic",
-    "slean-tactic-meta",
-    "slean-tactic-do",
-    "slean-simp",
-    "slean-pp",
-    "slean-server",
-    "slean-reuse",
     "slean-oracle",
-    "slean-env",
-    "slean-data",
     "lean-containers",
-    "slean-sym",
-    "slean-meta-match",
-    "slean-elab-decl",
     "slean-sat",
     "slean-sat-lean",
     "slean-driver",
@@ -475,11 +446,8 @@ pub(crate) const FORBID: &[&str] = &[
     // heartbeat-reset hook a registered function instead of an exported symbol.
     "slean-kernel-lean",
     // spec 003 DEC-4: no hand-written unsafe, forbid(unsafe_code) already in their lib.rs
-    "slean-core",
-    "slean-grind",
     "slean-lake",
     // spec 031 FR25: Lake's exported functions through lean_obj::import! only.
-    "slean-meta",
     "slean-version",
     // spec 003 DEC-4 (Dec 12): every crate is on a list. These already said
     // forbid(unsafe_code) (now checked), and slean-panic, slean-rt-macros and lean-obj-macros do now
@@ -743,6 +711,8 @@ fn check_tier1() -> Result<(), String> {
             }
         }
     }
+    // spec 003 FR11: ported code catches Lean exceptions only through Lean's combinators.
+    errors.extend(crate::catch_check::check(Path::new("."))?);
     if errors.is_empty() {
         println!("unsafe-report --check: OK");
         Ok(())
@@ -855,16 +825,11 @@ fn glue_violations(text: &str) -> Vec<(usize, &'static str)> {
         if depth == 0 {
             let ok = code.is_empty()
                 || code.starts_with("#![")
-                || code == "#[cfg(not(slean_non_default_abi))]"
-                || code == "#[cfg(slean_non_default_abi)]"
                 || (code.starts_with("pub mod ") && code.ends_with(';'))
                 || code.starts_with("lean_obj::import!")
                 || code.starts_with("lean_obj::global!")
                 || code.starts_with("lean_obj::export!")
-                || code.starts_with("lean_obj::trampoline!")
-                || code.starts_with("slean_version::if_")
-                || code.starts_with("slean_version::lean_glue_compat_mods!")
-                || code.starts_with("slean_version::lean_calls_non_default_abi_mods!");
+                || code.starts_with("lean_obj::trampoline!");
             if !ok {
                 out.push((i + 1, "not a macro invocation"));
             }
@@ -893,7 +858,7 @@ mod tests {
     /// check.
     #[test]
     fn every_crate_is_on_one_list() {
-        assert!(unlisted(&["lean-obj", "slean-elab", "lean-calls", "slean-olean-abi"]).is_empty());
+        assert!(unlisted(&["lean-obj", "slean-lean", "lean-calls", "slean-olean-abi"]).is_empty());
         assert_eq!(unlisted(&["slean-new-crate"]), [("slean-new-crate", 0)]);
     }
 

@@ -19,8 +19,14 @@
 
 #![forbid(unsafe_code)]
 
+/// spec 015: the ahead-of-time library of a workspace's packages (`slean build --aot`).
+mod aot;
+/// `slean build`, `slean setup-file`, `slean serve`: slean's `lake` and the AOT library.
+mod build_cli;
 mod export;
 mod gc;
+#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+mod lake_worker;
 mod repl;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod worker_zygote;
@@ -38,11 +44,6 @@ fn unsupported(reason: &str) -> ! {
     eprintln!("slean: unsupported: {reason}");
     std::process::exit(2);
 }
-
-// The coverage hooks Lean's instrumented C calls (`cargo xtask slean --coverage`); linked only
-// when named.
-#[cfg(feature = "coverage")]
-use slean_coverage as _;
 
 /// The toolchain's tools this binary also is (spec 004 FR26): `bin/lake`, `bin/leanc`,
 /// `bin/leanexport`, `bin/leanchecker`, `bin/leanir`, `bin/kcheck`, `bin/leantar` and `bin/leanmake`
@@ -111,15 +112,6 @@ fn started_as_repl(args: &[std::ffi::OsString]) -> bool {
         .is_some_and(|p| slean_rt::io::tool_named(p, &["repl"]).is_some())
 }
 
-/// The modules of Lean's implementation and whether a Rust port replaces each (`module\tported`
-/// lines), as the binary's link arguments recorded them: [`main`]'s argument.
-static PORTED: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
-
-/// [`PORTED`], empty before [`main`] sets it.
-fn ported_txt() -> &'static str {
-    PORTED.get().copied().unwrap_or("")
-}
-
 /// spec 035 FR10: what a program linked against slean's `libleanshared` needs of [`main`]'s setup
 /// before Lean runs in it (slean's `lean_initialize` calls it through the binary's export
 /// `slean_library_setup`): the Lean core in place, the module lookups of a store-held core, the
@@ -128,8 +120,8 @@ pub fn library_setup() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         slean_cdn::core::ensure_own();
-        slean_env::native_slean::install_store_hook();
-        slean_data::util::path::set_store_modules_hook(slean_db::native::store_modules);
+        slean_lean::env::native_slean::install_store_hook();
+        slean_lean::data::util::path::set_store_modules_hook(slean_db::native::store_modules);
         slean_panic::install_hook();
         slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
     });
@@ -170,10 +162,8 @@ fn shim_objects(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// The `slean` binary's `main` (the multi-call `lean`, spec 004 FR26): `ported` is the binary's
-/// `ported.txt`.
-pub fn main(ported: &'static str) {
-    let _ = PORTED.set(ported);
+/// The `slean` binary's `main` (the multi-call `lean`, spec 004 FR26).
+pub fn main() {
     // spec 010 FR38: glibc's heap tuned before anything allocates much
     slean_rt::alloc::tune_system_heap();
     // spec 035 FR8: a release whose Lean core is a store writes it into lib/lean on its first run,
@@ -182,8 +172,8 @@ pub fn main(ported: &'static str) {
     // spec 038 FR1: modules found in a search-path directory's `.store.slean`; FR3: `findAllWithExt`
     // lists them too. Before `run_as_tool`, so that `leanchecker`, `lake` and the other tools find
     // modules held natively as `lean` does.
-    slean_env::native_slean::install_store_hook();
-    slean_data::util::path::set_store_modules_hook(slean_db::native::store_modules);
+    slean_lean::env::native_slean::install_store_hook();
+    slean_lean::data::util::path::set_store_modules_hook(slean_db::native::store_modules);
     // spec 035 FR10: leanc's links planned for slean's toolchain (a program importing Lean or Lake
     // on slean's `libleanshared`, with its shim), before `run_as_tool` starts `leanc`.
     slean_leanc::set_link_planner(slean_ir::exe_link::plan_leanc);
@@ -195,7 +185,7 @@ pub fn main(ported: &'static str) {
     let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
     let version = env!("CARGO_PKG_VERSION");
     // lean-patches/0070's command hooks, which Lean's compiled code (later on the link line) calls.
-    std::hint::black_box(slean_build::record::entry_points());
+    std::hint::black_box(slean_record::entry_points());
     // spec 030 FR2: while recording, a task records into the frame of the query that spawned it.
     if slean_config::log("record").is_some() {
         carry_frames_to_tasks();
@@ -268,33 +258,6 @@ pub fn main(ported: &'static str) {
                 }
             });
         }
-        Some("--slean-ported") => {
-            // One JSON line per module of Lean's implementation (not `Init`/`Std`): whether a
-            // Rust port replaces its compiled code (written by `cargo xtask slean`). A port that
-            // still forwards some entry points to the original is not `ported`; its line counts
-            // the real Rust entry points and the required ones.
-            let status: std::collections::HashMap<&str, (usize, usize)> =
-                slean_olean_abi::lean::port_status()
-                    .into_iter()
-                    .chain(slean_grind::port_status())
-                    .map(|(m, real, required)| (m, (real, required)))
-                    .collect();
-            for line in ported_txt().lines() {
-                if let Some((module, ported)) = line.split_once('\t') {
-                    match status.get(module) {
-                        Some(&(real, required)) => println!(
-                            "{{\"module\": \"{module}\", \"ported\": {}, \"real\": {real}, \"required\": {required}}}",
-                            ported == "1" && real == required
-                        ),
-                        None => println!(
-                            "{{\"module\": \"{module}\", \"ported\": {}}}",
-                            ported == "1"
-                        ),
-                    }
-                }
-            }
-            return;
-        }
         Some("check") => {
             let rest: Vec<String> = args[2..]
                 .iter()
@@ -317,14 +280,14 @@ pub fn main(ported: &'static str) {
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
-            std::process::exit(slean_build::cli::main(&rest));
+            std::process::exit(build_cli::main(&rest));
         }
         Some("setup-file") => {
             let rest: Vec<String> = args[2..]
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
-            std::process::exit(slean_build::cli::setup_file(&rest));
+            std::process::exit(build_cli::setup_file(&rest));
         }
         Some("serve") => {
             let rest: Vec<String> = args[2..]
@@ -332,7 +295,7 @@ pub fn main(ported: &'static str) {
                 .map(|a| a.to_string_lossy().into_owned())
                 .filter(|a| a != "--")
                 .collect();
-            std::process::exit(slean_build::cli::serve(&rest));
+            std::process::exit(build_cli::serve(&rest));
         }
         // spec 007 FR9: every cache under its budget now, and what no version reads removed.
         Some("gc") => {
@@ -354,6 +317,11 @@ pub fn main(ported: &'static str) {
             .collect();
         std::process::exit(worker_zygote::main(&rest));
     }
+    // spec 031 FR66: the worker slean's `lake build` runs its modules in.
+    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+    if args.get(1).is_some_and(|a| a == lake_worker::FLAG) {
+        std::process::exit(lake_worker::main());
+    }
     #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
     if args.get(1).is_some_and(|a| a == "--worker") {
         let rest: Vec<String> = args[1..]
@@ -367,7 +335,7 @@ pub fn main(ported: &'static str) {
     // spec 038 DEC-3: `--no-proof-cache` turns the proof-term cache off (slean-elab's
     // `proof_cache`, on by default); Lean's own option parsing never sees it.
     let args: Vec<std::ffi::OsString> = if args.iter().skip(1).any(|a| a == "--no-proof-cache") {
-        slean_elab::proof_cache::disable();
+        slean_lean::elab::proof_cache::disable();
         let mut it = args.into_iter();
         it.next()
             .into_iter()
@@ -376,20 +344,20 @@ pub fn main(ported: &'static str) {
     } else {
         args
     };
-    // Native code of the packages, from `slean build` (unless SLEAN_OFF=aot): decided from the
+    // Native code of the packages, from `slean build`: decided from the
     // imported modules (spec 015 FR4).
-    slean_build::aot::load_from_env();
+    crate::aot::load_from_env();
     // spec 038 FR4: how much of the region cache's mappings the run read (SLEAN_LOG=region-stats),
     // written as the process exits: Lean's shell ends with `IO.Process.exit`.
     if slean_config::log("region-stats").is_some() {
         slean_rt::io::at_exit(write_region_stats);
     }
-    slean_olean_abi::externs::set_olean_read_hook(slean_build::aot::note_import);
+    slean_olean_abi::externs::set_olean_read_hook(crate::aot::note_import);
     match slean_frontend::lean_main_with(&args) {
         Some(code) => {
             // The shell returned without `IO.Process.exit` (a failure before the frontend ran).
             write_region_stats();
-            std::process::exit(code)
+            slean_rt::io::process_exit(code)
         }
         None => unsupported(&format!(
             "this build of slean {version} does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_INTERNAL_LINK_ARGS (see crates/slean-frontend/README.md)"
@@ -576,7 +544,7 @@ fn check(args: &[String]) -> i32 {
 pub fn carry_frames_to_tasks() -> bool {
     #[cfg(feature = "slean-runtime")]
     {
-        let (capture, enter, exit, release) = slean_build::record::task_context_hooks();
+        let (capture, enter, exit, release) = slean_record::task_context_hooks();
         slean_rt::task_context::set_task_context_hooks(slean_rt::task_context::TaskContextHooks {
             capture,
             enter,
@@ -607,10 +575,14 @@ mod repl_name_tests {
 
 /// spec 038 FR4 (`SLEAN_LOG=region-stats`), as the process exits: the region cache's mappings
 /// (`regions <mapped> <resident>`, where `/proc` is) and the regions read
-/// (`region-reads <read> <relocated> <walked>`: those away from their base address, whose every
-/// pointer the reader fixed, and those walked to validate them), on every system.
+/// (`region-reads <read> <relocated> <walked> <shared>`: those away from their base address, whose
+/// every pointer the reader fixed, those walked to validate them, and the reads a region an earlier
+/// read loaded served, spec 011 FR32), on every system.
 fn write_region_stats() {
     slean_db::native::write_region_stats();
-    let (read, relocated, walked) = slean_olean_abi::reader::read_counts();
-    slean_config::logln!("region-stats", "region-reads {read} {relocated} {walked}");
+    let (read, relocated, walked, shared) = slean_olean_abi::reader::read_counts();
+    slean_config::logln!(
+        "region-stats",
+        "region-reads {read} {relocated} {walked} {shared}"
+    );
 }

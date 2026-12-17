@@ -89,7 +89,7 @@ mod tests {
 /// `Lake.Internal.getCurl`: `CURL` from the environment, else `curl`.
 pub fn get_curl() -> LString {
     use lean_types::containers::OptionApi;
-    match lean_calls::init::system::io::get_env(&LString::new("CURL")).get() {
+    match lean_types::externs::init::system::io::get_env(&LString::new("CURL")).get() {
         Some(s) => s.clone(),
         None => LString::new("curl"),
     }
@@ -297,7 +297,9 @@ pub fn foldl_utf8(c: char, f: lean_obj::Obj, init: lean_obj::Obj) -> lean_obj::O
     use lean_obj::Value;
     let g = utf8_pure_k_pap(f).into_obj();
     foldl_utf8_m(
-        slean_init::lean_globals::init::control::id::INST_MONAD.get().clone(),
+        slean_init::lean_globals::init::control::id::INST_MONAD
+            .get()
+            .clone(),
         c,
         g,
         init,

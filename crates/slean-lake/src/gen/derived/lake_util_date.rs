@@ -6,27 +6,8 @@ use super::*;
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
+use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-/// `Lake.instDecidableEqDate.decEq`.
-pub fn lake_inst_decidable_eq_date_dec_eq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-    DecEq::dec_eq(<lean_types::lake::util::date::Date as lean_obj::Value>::cast_ref(a),
-        <lean_types::lake::util::date::Date as lean_obj::Value>::cast_ref(b))
-}
-/// `Lake.instInhabitedDate.default`.
-pub fn lake_inst_inhabited_date_default() -> lean_types::lake::util::date::Date {
-    <lean_types::lake::util::date::Date as Inhabited>::default_value()
-}
-/// `Lake.instInhabitedDate`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_date() -> lean_types::init::prelude::Inhabited<lean_types::lake::util::date::Date> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::util::date::Date> as lean_types::init::prelude::InhabitedApi<lean_types::lake::util::date::Date>>::mk(
-        <lean_types::lake::util::date::Date as Inhabited>::default_value())
-}
-/// `Lake.instOrdDate.ord`.
-pub fn lake_inst_ord_date_ord(a: &lean_obj::Obj, b: &lean_obj::Obj) -> lean_types::init::data::ord::basic::Ordering {
-    lean_types::derive::lean_ordering(LeanOrd::ord(<lean_types::lake::util::date::Date as lean_obj::Value>::cast_ref(a),
-        <lean_types::lake::util::date::Date as lean_obj::Value>::cast_ref(b)))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instOrdDate.ord`.
     pap fn lake_inst_ord_date_closure() -> lean_obj::closure::Closure = "l_Lake_instOrdDate_ord___boxed" / 2;
@@ -35,12 +16,6 @@ lean_obj::import! {
 pub fn lake_inst_ord_date() -> lean_types::init::data::ord::basic::Ord<lean_types::lake::util::date::Date> {
     <lean_types::init::data::ord::basic::Ord<lean_types::lake::util::date::Date> as lean_types::init::data::ord::basic::OrdApi<lean_types::lake::util::date::Date>>::mk(
         lean_obj::Value::into_obj(lake_inst_ord_date_closure()))
-}
-/// `Lake.instReprDate.repr`.
-pub fn lake_inst_repr_date_repr(x: lean_obj::Obj,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(<lean_types::lake::util::date::Date as lean_obj::Value>::cast_ref(&x),
-        lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instReprDate.repr`.

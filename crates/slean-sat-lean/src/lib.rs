@@ -5,14 +5,10 @@
 
 #![forbid(unsafe_code)]
 
-slean_version::if_ge_4_36! {
-    pub mod bitblast;
-    pub mod lrat;
-}
-#[cfg(not(slean_non_default_abi))]
+pub mod bitblast;
 #[path = "gen/exports.rs"]
 pub mod exports;
-slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-sat-lean.rs";);
+pub mod lrat;
 
 /// The C entries of the replacements: a reference from code the binary runs keeps them linked.
 pub fn entry_points() -> Vec<*const ()> {

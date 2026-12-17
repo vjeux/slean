@@ -53,7 +53,7 @@ fn process_commands_with_info_trees(
     let command_state = command_state.with_info_state(info);
     // `IO.processCommands`: the language processor's first command, published (for a time
     // limit, spec 034 FR9), then every command waited for.
-    let task = slean_elab::language::lean::main::process_commands(
+    let task = slean_lean::elab::language::lean::main::process_commands(
         &input_ctx,
         parser_state,
         command_state,
@@ -63,7 +63,7 @@ fn process_commands_with_info_trees(
         p(&task);
     }
     let initial = task.get().clone();
-    let st = slean_elab::frontend::io_process_commands_incrementally_go(
+    let st = slean_lean::elab::frontend::io_process_commands_incrementally_go(
         input_ctx,
         initial,
         task,
@@ -71,11 +71,11 @@ fn process_commands_with_info_trees(
     );
     use lean_types::lean::elab::frontend::{IncrementalStateApi as _, StateApi as _};
     let s = st.to_state().command_state().clone();
-    let messages = slean_data::vocab::message::to_array(s.messages())
+    let messages = slean_lean::data::vocab::message::to_array(s.messages())
         .iter()
         .cloned()
         .collect();
-    let trees = slean_data::data::persistent_array::to_list(s.info_state().trees())
+    let trees = slean_lean::data::data::persistent_array::to_list(s.info_state().trees())
         .iter()
         .cloned()
         .collect();
@@ -111,19 +111,19 @@ pub fn process_input_with(
     publish: Option<&Publish<'_>>,
     hits: bool,
 ) -> Result<Processed, IoError> {
-    let off = slean_elab::proof_cache::hits_option();
+    let off = slean_lean::elab::proof_cache::hits_option();
     let hits_off = |s: CommandState| {
         if hits {
             s
         } else {
             with_scope_opts(s, |o| {
-                slean_data::data::options::set_bool(o, off.clone(), false)
+                slean_lean::data::data::options::set_bool(o, off.clone(), false)
             })
         }
     };
     let restore = |mut p: Processed| {
         if !hits {
-            p.after = with_scope_opts(p.after, |o| slean_data::data::options::erase(o, &off));
+            p.after = with_scope_opts(p.after, |o| slean_lean::data::data::options::erase(o, &off));
         }
         p
     };
@@ -142,53 +142,32 @@ fn process_input_inner(
     publish: Option<&Publish<'_>>,
     hits_off: &dyn Fn(CommandState) -> CommandState,
 ) -> Result<Processed, IoError> {
-    Ok(
-        process_input_as(input, cmd_state, publish, HeaderUse::Session, hits_off)?
-            .expect("a session's input is processed"),
-    )
+    process_input_as(input, cmd_state, publish, hits_off)
 }
 
-/// What an import of a header is for.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum HeaderUse {
-    /// A session's request: its commands follow; the imported states are computed in the
-    /// background ([`prefetch_lazy_states`]).
-    Session,
-    /// A forking server's preload (spec 034 FR13): the header only, its imported states computed
-    /// now and the environment frozen (spec 010 FR26), so that every forked session shares it.
-    Preload,
-}
-
-/// spec 034 FR13: imports `input`'s header into the header cache, unless it is there, its lazy
-/// imported states computed and the environment frozen, so that the sessions a forking server
-/// forks afterwards find it there and share its pages.
-pub fn preload_header(input: &str) -> Result<(), IoError> {
-    process_input_as(input, None, None, HeaderUse::Preload, &|s| s).map(|_| ())
-}
-
-/// [`process_input`], or with [`HeaderUse::Preload`] its header's import only (`None`).
+/// [`process_input`]: on no environment, the header imported first (its imported states computed
+/// in the background, [`prefetch_lazy_states`]).
 fn process_input_as(
     input: &str,
     cmd_state: Option<&CommandState>,
     publish: Option<&Publish<'_>>,
-    header_use: HeaderUse,
     hits_off: &dyn Fn(CommandState) -> CommandState,
-) -> Result<Option<Processed>, IoError> {
+) -> Result<Processed, IoError> {
     // One import at a time in the process (spec 034 FR6, FR8): two imports at once (two
     // requests on no environment checked in parallel) lose each other's modules. The search path
     // and the initializer flag are process-wide too.
     let guard = IMPORTS.lock().unwrap_or_else(|e| e.into_inner());
     let sysroot = super::sysroot()
         .map_err(|e| slean_init::system::init::system::io_error::user_error(LString::new(&e)))?;
-    slean_data::util::path::init_search_path(sysroot, lean_types::List::nil())?;
-    slean_data::util::importing_flag::enable_initializers_execution();
-    let input_ctx = slean_parser::safe::extension::ext_entries3::mk_input_context(
+    slean_lean::data::util::path::init_search_path(sysroot, lean_types::List::nil())?;
+    slean_lean::data::util::importing_flag::enable_initializers_execution();
+    let input_ctx = slean_lean::parser::safe::extension::ext_entries3::mk_input_context(
         LString::new(input),
         LString::new("<input>"),
         true,
         PosRaw::mk(Nat::small(input.len())),
     );
-    let opts = slean_data::lean_globals::lean::data::options::EMPTY
+    let opts = slean_lean::lean_globals::lean::data::options::EMPTY
         .get()
         .clone();
     match cmd_state {
@@ -200,7 +179,7 @@ fn process_input_as(
                         PosRaw::mk(Nat::small(0)),
                     )
                 } else {
-                    slean_parser::safe::module::parse_header(input_ctx.clone()).map(
+                    slean_lean::parser::safe::module::parse_header(input_ctx.clone()).map(
                 lean_obj::retype::<
                     _,
                     lean_types::Prod<
@@ -218,79 +197,50 @@ fn process_input_as(
                 r.snd().fst().clone(),
                 r.snd().snd().clone(),
             );
-            // The header's text: the input up to where its parse stopped.
-            use lean_types::init::prelude::PosRawApi as _;
-            use lean_types::lean::parser::module::ModuleParserStateApi as _;
-            let end = parser_state
-                .pos()
-                .byte_idx()
-                .to_u64()
-                .map_or(input.len(), |n| n as usize);
-            let header_text = input.get(..end).unwrap_or(input).to_string();
-            let cached = slean_data::vocab::message::to_array(&messages)
-                .is_empty()
-                .then(|| header_cache_get(&header_text))
-                .flatten();
-            let (env, messages) = match cached {
-                Some(env) => (env, messages),
-                None => {
-                    let r = slean_elab::import::process_header(
-                        header,
-                        opts.clone(),
-                        messages.clone(),
-                        input_ctx.clone(),
-                        0,
-                        LArray::from_vec(vec![]),
-                        false,
-                        lean_types::init::prelude::Name::anonymous(),
-                    )?;
-                    let (env, out) = (r.fst().clone(), r.snd().clone());
-                    match header_use {
-                        HeaderUse::Session => prefetch_lazy_states(&env),
-                        HeaderUse::Preload => {
-                            // Computed now, on this thread (a forking server runs no other), and
-                            // frozen: every forked session then reads them where they are.
-                            slean_env::lazy_import::force_all(&env, 0, 1);
-                            lean_obj::Value::as_obj(&env).freeze_persistent();
-                        }
-                    }
-                    if slean_data::vocab::message::to_array(&messages).is_empty()
-                        && slean_data::vocab::message::to_array(&out).is_empty()
-                    {
-                        header_cache_put(header_text, &env);
-                    }
-                    (env, out)
-                }
+            // spec 011 FR32: the header's import through the process's environment loader (its
+            // imports' environments kept, `leakEnv`: the same imports again reuse one, with a fresh
+            // map of realized constants, and more imports extend one in memory)
+            let (env, messages) = {
+                let r = slean_lean::elab::import::process_header(
+                    header,
+                    opts.clone(),
+                    messages.clone(),
+                    input_ctx.clone(),
+                    0,
+                    LArray::from_vec(vec![]),
+                    true,
+                    lean_types::init::prelude::Name::anonymous(),
+                )?;
+                let (env, out) = (r.fst().clone(), r.snd().clone());
+                prefetch_lazy_states(&env);
+                (env, out)
             };
             drop(guard);
-            if header_use == HeaderUse::Preload {
-                return Ok(None);
-            }
-            let header_only = slean_elab::command::mk_state(env, messages, opts);
+            let header_only = slean_lean::elab::command::mk_state(env, messages, opts);
             let (after, messages, trees) = process_commands_with_info_trees(
                 input_ctx,
                 parser_state,
                 hits_off(header_only.clone()),
                 publish,
             )?;
-            Ok(Some(Processed {
+            Ok(Processed {
                 initial: header_only,
                 after,
                 messages,
                 trees,
-            }))
+            })
         }
         Some(before) => {
             drop(guard);
             let parser_state = lean_types::lean::parser::module::ModuleParserState::default_value();
             let (after, messages, trees) =
                 process_commands_with_info_trees(input_ctx, parser_state, before.clone(), publish)?;
-            Ok(Some(Processed {
+            Ok(Processed {
                 initial: before.clone(),
                 after,
                 messages,
                 trees,
-            }))
+            })
         }
     }
 }
@@ -308,7 +258,7 @@ pub fn message_json(m: &LMessage) -> Json {
         MessageSeverity::Warning => "warning",
         MessageSeverity::Error => "error",
     };
-    let data = slean_data::vocab::message_format::message_to_string(m.data().clone());
+    let data = slean_lean::data::vocab::message_format::message_to_string(m.data().clone());
     let end_pos = match m.end_pos().get() {
         Some(p) => pos_json(p),
         None => Json::null(),
@@ -404,7 +354,7 @@ fn command_data(
             .filter(|m| m.severity() == MessageSeverity::Error)
             .count();
         let warned = processed.messages.iter().any(|m| {
-            let t = slean_data::vocab::message_format::message_to_string(m.data().clone());
+            let t = slean_lean::data::vocab::message_format::message_to_string(m.data().clone());
             t.as_str().contains("declaration uses `sorry`")
                 || t.as_str().contains("declaration uses 'sorry'")
         });
@@ -578,17 +528,18 @@ pub fn compute_sorries(
                 SorryType::Term(_, None) => continue,
                 SorryType::Tactic(g) => {
                     let cci = s.ctx.to_command_context_info();
-                    let lctx = match slean_data::vocab::metavar_context::find_decl_q(cci.mctx(), &g)
-                        .get()
-                    {
-                        Some(decl) => decl.lctx().clone(),
-                        None => {
-                            return Err(Uncaught(format!(
-                                "unknown metavariable '{}'",
-                                super::infotree::mvar_string(&g)
-                            )));
-                        }
-                    };
+                    let lctx =
+                        match slean_lean::data::vocab::metavar_context::find_decl_q(cci.mctx(), &g)
+                            .get()
+                        {
+                            Some(decl) => decl.lctx().clone(),
+                            None => {
+                                return Err(Uncaught(format!(
+                                    "unknown metavariable '{}'",
+                                    super::infotree::mvar_string(&g)
+                                )));
+                            }
+                        };
                     super::snapshots::ProofSnapshot::create(
                         &s.ctx,
                         Some(lctx),
@@ -738,85 +689,12 @@ fn prefetch_lazy_states(env: &lean_types::lean::environment::LeanEnvironment) {
         let _ = std::thread::Builder::new()
             .name("slean-repl-prefetch".into())
             .stack_size(256 << 20)
-            .spawn(move || slean_env::lazy_import::force_all(env.get(), part, parts));
+            .spawn(move || slean_lean::env::lazy_import::force_all(env.get(), part, parts));
     }
 }
 
 /// The threads [`prefetch_lazy_states`] uses at most.
 const PREFETCH_THREADS: usize = 8;
-
-/// Headers imported before, by their text, each with the environment its import gave (spec 034
-/// FR6): a request on no environment whose header was imported without a message gets that
-/// environment instead of a new import, with a fresh map of realized constants
-/// (`fresh_realizations`), the one mutable part a new import makes. The rest is what importing
-/// the same modules again would build: the oleans cannot change during a session, and each
-/// module's initializers run once a process (`interpretedModInits`) either way.
-/// `SLEAN_OFF=repl-header-cache` imports every time.
-static HEADER_CACHE: std::sync::Mutex<
-    Vec<(
-        String,
-        lean_obj::Shared<lean_types::lean::environment::LeanEnvironment>,
-    )>,
-> = std::sync::Mutex::new(Vec::new());
-
-/// How many headers the cache keeps (the oldest goes first).
-const HEADER_CACHE_SIZE: usize = 8;
-
-fn header_cache_enabled() -> bool {
-    !slean_config::off("repl-header-cache")
-}
-
-fn header_cache_get(text: &str) -> Option<lean_types::lean::environment::LeanEnvironment> {
-    if !header_cache_enabled() {
-        return None;
-    }
-    let env = HEADER_CACHE
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .iter()
-        .find(|(t, _)| t == text)?
-        .1
-        .get()
-        .clone();
-    Some(fresh_realizations(env))
-}
-
-fn header_cache_put(text: String, env: &lean_types::lean::environment::LeanEnvironment) {
-    if !header_cache_enabled() {
-        return;
-    }
-    let mut cache = HEADER_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    if cache.iter().any(|(t, _)| *t == text) {
-        return;
-    }
-    if cache.len() >= HEADER_CACHE_SIZE {
-        cache.remove(0);
-    }
-    cache.push((text, lean_obj::Shared::new(env.clone())));
-}
-
-/// `env` as a new import leaves it: its import realization context with a new, empty map of
-/// realized constants (`finalizeImport` makes one per import; Lean/Environment.lean), so that no
-/// constant one request realized is reused by another.
-fn fresh_realizations(
-    env: lean_types::lean::environment::LeanEnvironment,
-) -> lean_types::lean::environment::LeanEnvironment {
-    use lean_types::lean::environment::{
-        LeanEnvironmentApi as _, RealizationContext, RealizationContextApi as _,
-    };
-    let Some(ctx) = env.import_realization_ctx_q().get().cloned() else {
-        return env;
-    };
-    let map = lean_calls::init::system::st::prim_mk_ref::<lean_obj::Obj, _>(
-        <lean_types::lean_std::data::tree_map::basic::TreeMap<
-            lean_types::init::prelude::Name,
-            lean_obj::Obj,
-        > as lean_containers::TreeMapExt<lean_types::init::prelude::Name, lean_obj::Obj>>::empty(
-        ),
-    );
-    let ctx = RealizationContext::mk(ctx.env().clone(), ctx.opts().clone(), map.into_obj());
-    env.with_import_realization_ctx_q(lean_types::Option::some(ctx))
-}
 
 /// spec 034 FR6: the state a request's environment records, without what no later request reads.
 /// `doElab` (Lean/Language/Lean.lean) resets a command's messages, trace state, snapshot tasks and

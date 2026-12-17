@@ -57,7 +57,9 @@ fn elab_expansion(m: &mut TermM<'_>, stx: Syntax, exp: Syntax, expected: Obj) ->
 
 /// `mkCIdentFrom ref c` (not canonical).
 fn mk_c_ident_from(r: &Syntax, c: &str) -> Syntax {
-    Syntax::from_obj(slean_init::core_data::init::meta::defs::mk_c_ident_from(r, name(c), false).into_obj())
+    Syntax::from_obj(
+        slean_init::core_data::init::meta::defs::mk_c_ident_from(r, name(c), false).into_obj(),
+    )
 }
 
 /// `Syntax.mkApp f args`.
@@ -85,15 +87,12 @@ fn mk_str_lit(s: LString, info: lean_types::init::prelude::SourceInfo) -> Syntax
 pub fn elab_name_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<Expr> {
     let expected = expected.into_obj();
     let env = term_env(m);
-    if !slean_env::environment::contains(env.clone(), package_decl_name(), true) {
-        let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
-            "`__name__` can only be used after the `package` declaration",
-        ));
-        return slean_elab::term::term_elab_m::throw_error_spec(
-            m,
-            msg,
-        )
-        .map(|_| unreachable!("throwError returns no value"));
+    if !slean_lean::env::environment::contains(env.clone(), package_decl_name(), true) {
+        let msg = slean_lean::data::vocab::message_format::string_to_message_data_port(
+            LString::new("`__name__` can only be used after the `package` declaration"),
+        );
+        return slean_lean::elab::term::term_elab_m::throw_error_spec(m, msg)
+            .map(|_| unreachable!("throwError returns no value"));
     }
     let (idx, pkg_name) = name_ext_state_of(env);
     let name_stx = if pkg_name.as_obj().unbox() == Some(0) {
@@ -121,7 +120,10 @@ pub fn elab_dir_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<
     let exp = match dir.ctor().filter(|c| c.tag() == 1) {
         Some(c) => {
             let s = LString::cast_ref(c.field(0)).clone();
-            let lit = mk_str_lit(s, slean_init::core_data::init::prelude::source_info_from_ref(&stx, false));
+            let lit = mk_str_lit(
+                s,
+                slean_init::core_data::init::prelude::source_info_from_ref(&stx, false),
+            );
             mk_app(mk_c_ident_from(&stx, "System.FilePath.mk"), vec![lit])
         }
         None => mk_app(
@@ -136,7 +138,7 @@ pub fn elab_dir_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<
 fn ext_state_or_none(ext: &Obj, env: lean_types::lean::environment::LeanEnvironment) -> Obj {
     let mode = ext.ctor().expect("an EnvExtension").field(2).clone();
     let none = Obj::boxed(0);
-    slean_env::environment::get_state_unsafe(
+    slean_lean::env::environment::get_state_unsafe(
         lean_types::init::prelude::Inhabited::cast_ref(&none),
         lean_types::lean::environment::EnvExtension::cast_ref(ext),
         env,
@@ -166,14 +168,18 @@ pub(crate) fn quote_name(n: Name) -> Syntax {
             use lean_types::ListApi;
             let joined: Vec<String> = parts.iter().map(|s| s.as_str().to_string()).collect();
             let lit = format!("`{}", joined.join("."));
-            let name_lit =
-                slean_init::core_data::init::meta::defs::syntax_mk_name_lit(LString::new(&lit), quote::none_info());
+            let name_lit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
+                LString::new(&lit),
+                quote::none_info(),
+            );
             quote::mk_node(
                 &name("Lean.Parser.Term.quotedName"),
                 vec![Syntax::from_obj(name_lit.into_obj())],
             )
         }
-        None => Syntax::from_obj(slean_init::core_data::init::meta::defs::quote_name_mk(n).into_obj()),
+        None => {
+            Syntax::from_obj(slean_init::core_data::init::meta::defs::quote_name_mk(n).into_obj())
+        }
     }
 }
 
@@ -193,7 +199,7 @@ pub fn elab_get_config(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R
         use lean_types::lean::data::kv_map::{KVMap, KVMapApi};
         use lean_types::lean::exception::ExceptionApi;
         return Err(Exception::internal(
-            slean_elab::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
+            slean_lean::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
                 .get()
                 .clone(),
             KVMap::mk({
@@ -209,7 +215,8 @@ pub fn elab_get_config(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R
     let exp = match opts.ctor().filter(|c| c.tag() == 1) {
         Some(c) => {
             let found: Obj =
-                slean_data::data::name_map::basic::name_map_find_q(c.field(0), &key_id).into_obj();
+                slean_lean::data::data::name_map::basic::name_map_find_q(c.field(0), &key_id)
+                    .into_obj();
             let q = term_quot(m);
             match found.ctor().filter(|c| c.tag() == 1) {
                 Some(v) => {
@@ -269,9 +276,13 @@ fn with_macro_expansion(
     use lean_types::prelude::*;
     let lctx = m.inner().ctx().lctx().clone();
     let (b, a) = (before.clone(), after.clone());
-    slean_elab::info_tree::main::with_info_context(
+    slean_lean::elab::info_tree::main::with_info_context(
         m,
-        |m| slean_elab::term::term_elab_m::with_push_macro_expansion_stack(m, before, after, x),
+        |m| {
+            slean_lean::elab::term::term_elab_m::with_push_macro_expansion_stack(
+                m, before, after, x,
+            )
+        },
         move |_| {
             Ok(Info::of_macro_expansion_info(MacroExpansionInfo::mk(
                 lctx, b, a,

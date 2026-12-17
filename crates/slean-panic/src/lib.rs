@@ -83,3 +83,51 @@ mod report_tests {
         assert!(report.contains("backtrace:"), "{report}");
     }
 }
+
+#[cfg(test)]
+mod export_tests {
+    /// An exported function as the generated glue makes one: `extern "C"`, called from C (here
+    /// through a function pointer, as compiled Lean calls an export), its Rust body panicking.
+    extern "C" fn an_export(x: u8) -> u8 {
+        if x > 0 {
+            panic!("the export's panic");
+        }
+        x
+    }
+
+    /// spec 003 FR9: a panic in an exported function never unwinds into C: the process aborts,
+    /// having reported the panic's message, its location and a backtrace. The test runs itself in
+    /// a child process, which calls the export with the hook a binary installs.
+    #[test]
+    fn a_panic_in_an_export_aborts_with_its_message() {
+        const CHILD: &str = "SLEAN_INTERNAL_PANIC_EXPORT_CHILD";
+        if std::env::var_os(CHILD).is_some() {
+            super::install_hook();
+            let f: extern "C" fn(u8) -> u8 = an_export;
+            std::hint::black_box(f)(std::hint::black_box(1));
+            unreachable!("the export returned");
+        }
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "export_tests::a_panic_in_an_export_aborts_with_its_message",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(!out.status.success(), "the child returned: {err}");
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::ExitStatusExt;
+            assert_eq!(out.status.signal(), Some(6), "aborted (SIGABRT): {err}");
+        }
+        assert!(err.contains("slean: Rust panic in thread"), "{err}");
+        assert!(err.contains("the export's panic"), "{err}");
+        assert!(err.contains("src/lib.rs:"), "{err}");
+        assert!(err.contains("backtrace:"), "{err}");
+        assert!(!err.contains("unreachable"), "{err}");
+    }
+}

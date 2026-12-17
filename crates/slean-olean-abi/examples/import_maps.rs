@@ -1,6 +1,7 @@
 //! Time `import::build_maps` (finalizeImport's constant maps) on a real closure:
 //! `import_maps <root module> <search dir>...`. Every module chain is read through
-//! `lean_compacted_region_read`, then the maps are built and turned into Lean objects.
+//! `lean_compacted_region_read`, then the maps are built (Lean objects), with the minor page faults
+//! and system time that took.
 
 use slean_olean::closure::{SearchPath, mod_name, open_closure};
 use slean_olean_abi::externs::lean_compacted_region_read;
@@ -8,28 +9,6 @@ use slean_olean_abi::import::build_maps;
 use slean_rt::lean::*;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        let e = lean_alloc_ctor(18, 1, 0);
-        lean_ctor_set(e, 0, s);
-        e
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_io_eprintln(s: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        lean_dec(s);
-        lean_io_result_mk_ok(lean_box(0))
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *mut lean_object {
-    h
-}
 
 fn parts(base: &Path) -> Vec<PathBuf> {
     let mut v = vec![base.to_path_buf()];
@@ -67,6 +46,17 @@ unsafe fn read_module(files: &[PathBuf]) -> *mut lean_object {
     }
 }
 
+/// This process's minor page faults and system CPU time (`getrusage`).
+fn usage() -> (i64, std::time::Duration) {
+    // SAFETY: `getrusage` fills the struct.
+    let mut r: libc::rusage = unsafe { std::mem::zeroed() };
+    unsafe { libc::getrusage(libc::RUSAGE_SELF, &mut r) };
+    let sys = std::time::Duration::from_micros(
+        r.ru_stime.tv_sec as u64 * 1_000_000 + r.ru_stime.tv_usec as u64,
+    );
+    (r.ru_minflt as i64, sys)
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let root = &args[0];
@@ -81,16 +71,17 @@ fn main() {
         .map(|m| unsafe { read_module(&parts(&m.path)) })
         .collect();
     let read = t.elapsed();
+    let (f0, s0) = usage();
     let t = Instant::now();
-    let maps = unsafe { build_maps(&data, &[], None) }.unwrap();
+    let maps = unsafe { build_maps(&data, &[], None, false) }.unwrap();
     let built = t.elapsed();
-    let t = Instant::now();
-    let objs = unsafe { maps.to_lean(false) };
-    let lean = t.elapsed();
+    let (f1, s1) = usage();
     let n = maps.constants_to_list().len();
-    std::hint::black_box(objs.private);
+    std::hint::black_box(maps.private);
     println!(
-        "{} modules, {n} constants: read {read:.2?}, maps {built:.2?}, Lean objects {lean:.2?}",
-        closure.len()
+        "{} modules, {n} constants: read {read:.2?}, maps {built:.2?} ({} minor faults, {:.2?} system)",
+        closure.len(),
+        f1 - f0,
+        s1 - s0
     );
 }

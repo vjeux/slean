@@ -10,7 +10,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::init::system::io::eprintln_aux as eprintln;
 use lean_obj::closure::{Closure, est_out};
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
@@ -79,7 +78,7 @@ pub fn serve(config: Obj, args: &LArray<LString>) -> Result<u32, IoError> {
             )
         }
         None => {
-            eprintln(LString::new(
+            slean_init::system::init::system::io::eprintln_aux(LString::new(
                 "warning: package configuration has errors, falling back to plain `lean --server`",
             ))?;
             let mut vars: Vec<Obj> = env_base_vars(env.clone()).iter().cloned().collect();
@@ -135,7 +134,10 @@ fn setup_file_panic(decl: &str, line: u64, msg: &str) -> lean_obj::Obj {
 /// `setupFile.print! msg`: `IO.println msg`, `0`; a failure panics and gives `1`.
 pub fn setup_file_print(msg: LString) -> u32 {
     let s = format!("{}\n", msg.as_str());
-    match put_str(lean_calls::init::system::io::get_stdout(), LString::new(&s)) {
+    match put_str(
+        lean_types::externs::init::system::io::get_stdout(),
+        LString::new(&s),
+    ) {
         Ok(_) => 0,
         Err(e) => {
             let e = slean_init::system::init::system::io_error::to_string(Value::from_obj(e));
@@ -147,7 +149,7 @@ pub fn setup_file_print(msg: LString) -> u32 {
             use lean_types::BoxedApi as _;
             let default: lean_types::init::prelude::Inhabited<lean_types::Boxed<u32>> =
                 Value::from_obj(lean_types::Boxed::new(1u32).into_obj());
-            let _ = lean_calls::init::prelude::panic_core(&default, Value::from_obj(msg));
+            let _ = lean_types::externs::init::prelude::panic_core(&default, Value::from_obj(msg));
             1
         }
     }
@@ -155,7 +157,10 @@ pub fn setup_file_print(msg: LString) -> u32 {
 
 /// `setupFile.eprint! msg`: `IO.eprint msg`, a failure caught by a panic.
 pub fn setup_file_eprint(msg: LString) {
-    if let Err(e) = put_str(lean_calls::init::system::io::get_stderr(), msg.clone()) {
+    if let Err(e) = put_str(
+        lean_types::externs::init::system::io::get_stderr(),
+        msg.clone(),
+    ) {
         let e = slean_init::system::init::system::io_error::to_string(Value::from_obj(e));
         let text = format!(
             "Failed to print `setup-file` error: {}\nOriginal error:\n{}",
@@ -168,7 +173,7 @@ pub fn setup_file_eprint(msg: LString) {
             &text,
         );
         let default: lean_types::init::prelude::Inhabited<Obj> = Value::from_obj(Obj::boxed(0));
-        let _ = lean_calls::init::prelude::panic_core(&default, Value::from_obj(msg));
+        let _ = lean_types::externs::init::prelude::panic_core(&default, Value::from_obj(msg));
     }
 }
 
@@ -231,7 +236,7 @@ pub fn setup_file_entry(
         let shared =
             lean_types::init::system::file_path::FilePath::cast_ref(field(field(lake, 4), 0))
                 .clone();
-        let plugin = slean_env::setup::plugin_of_file_path(shared).into_obj();
+        let plugin = slean_lean::env::setup::plugin_of_file_path(shared).into_obj();
         let setup = Obj::new_ctor(
             0,
             [
@@ -247,12 +252,13 @@ pub fn setup_file_entry(
         )
         .u8(0, 0)
         .finish();
-        let json =
-            slean_env::derived::lean_inst_to_json_module_setup_to_json(Value::from_obj(setup));
-        return setup_file_print(slean_data::data::json::compress(json));
+        let json = ::lean_types::lean::setup::lean_inst_to_json_module_setup_to_json::<
+            ::slean_lean::data::derive_rt::Rt,
+        >(Value::from_obj(setup));
+        return setup_file_print(slean_lean::data::data::json::compress(json));
     }
     if let Some(err_log) =
-        lean_calls::init::system::io::get_env(&LString::new(INVALID_CONFIG_ENV_VAR)).get()
+        lean_types::externs::init::system::io::get_env(&LString::new(INVALID_CONFIG_ENV_VAR)).get()
     {
         setup_file_eprint(err_log.clone());
         setup_file_eprint(LString::new(
@@ -285,13 +291,23 @@ pub fn setup_file_entry(
     );
     match crate::build::run::workspace_run_build(ws, build.into_obj(), build_config) {
         Ok(setup) => {
-            let json =
-                slean_env::derived::lean_inst_to_json_module_setup_to_json(Value::from_obj(setup));
-            setup_file_print(slean_data::data::json::compress(json))
+            let json = ::lean_types::lean::setup::lean_inst_to_json_module_setup_to_json::<
+                ::slean_lean::data::derive_rt::Rt,
+            >(Value::from_obj(setup));
+            setup_file_print(slean_lean::data::data::json::compress(json))
         }
         Err(_) => {
             setup_file_eprint(LString::new("Failed to build module dependencies.\n"));
             1
         }
+    }
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    /// `Lake.noConfigFileCode`
+    pub fn c_l_lake_noconfigfilecode() -> u32 {
+        2u32
     }
 }

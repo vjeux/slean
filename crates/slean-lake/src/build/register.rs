@@ -93,7 +93,7 @@ fn register(ctx: &Obj, caption: LString, job: Obj, optional: bool) -> Obj {
 /// success, non-empty output is logged as `stdout/stderr:` information.
 #[allow(clippy::too_many_arguments)]
 fn with_logged_io(log: Obj, run: impl FnOnce(Obj) -> Obj) -> Obj {
-    use lean_calls::init::system::io::{of_buffer, set_stderr, set_stdout};
+    use lean_calls::init::system::io::of_buffer;
     let empty = Obj::new_ctor(
         0,
         [
@@ -105,11 +105,11 @@ fn with_logged_io(log: Obj, run: impl FnOnce(Obj) -> Obj) -> Obj {
     .finish();
     let buf = st_mk_ref_r(empty);
     let stream = of_buffer(buf.clone());
-    let old_out = set_stdout(stream.clone());
-    let old_err = set_stderr(stream);
+    let old_out = lean_types::externs::init::system::io::set_stdout(stream.clone());
+    let old_err = lean_types::externs::init::system::io::set_stderr(stream);
     let r = run(log);
-    let _ = set_stdout(old_out);
-    let _ = set_stderr(old_err);
+    let _ = lean_types::externs::init::system::io::set_stdout(old_out);
+    let _ = lean_types::externs::init::system::io::set_stderr(old_err);
     let c = r.ctor().expect("an EResult");
     if c.tag() != 0 {
         return r;
@@ -124,7 +124,7 @@ fn with_logged_io(log: Obj, run: impl FnOnce(Obj) -> Obj) -> Obj {
     let out = match String::from_utf8(bytes) {
         Ok(out) => out,
         Err(_) => {
-            let _: Obj = lean_calls::init::prelude::panic_core(
+            let _: Obj = lean_types::externs::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::mk(LString::new("").into_obj()),
                 LString::new(
                     "PANIC at String.fromUTF8! Init.Data.String.Basic:193:46: invalid UTF-8 string",

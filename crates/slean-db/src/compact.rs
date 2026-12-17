@@ -5,8 +5,8 @@
 //! database is unpacked once into the database it stands for, which is mapped as any other:
 //! [`crate::Db::open`] keeps the unpacked file in slean's cache, its `unpacked-db` (by the compact
 //! file's identity, so a rewritten file is unpacked again; `slean gc` bounds it, its share of
-//! `cache-max-gb`; `SLEAN_TUNE=db-cache-dir=<dir>` names another directory,
-//! `SLEAN_OFF=db-cache` keeps it in memory).
+//! `cache-max-gb`; `SLEAN_TUNE=db-cache-dir=<dir>` names another directory; in memory when it
+//! cannot be written).
 
 use crate::Db;
 use crate::error::{Error, Result};
@@ -105,11 +105,9 @@ pub fn unpack(b: &[u8]) -> Result<Vec<u8>> {
     Ok(format::assemble(&h.lean_version, &h.githash, &sections))
 }
 
-/// The directory unpacked databases are kept in, or `None` to keep them in memory.
+/// The directory unpacked databases are kept in, or `None` (no cache directory) to keep them in
+/// memory.
 fn cache_dir() -> Option<PathBuf> {
-    if slean_config::off("db-cache") {
-        return None;
-    }
     slean_config::tune::<PathBuf>("db-cache-dir").or_else(|| slean_config::cache_dir("unpacked-db"))
 }
 

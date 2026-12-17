@@ -164,6 +164,7 @@ pub fn self_exe() -> std::io::Result<PathBuf> {
 /// program after `--`. Returns when the process is not a helper.
 pub fn exec_helper_if_requested() {
     let args: Vec<OsString> = std::env::args_os().collect();
+    crate::diff_shim::run_if_invoked(&args);
     if args.get(1).map(|a| a.as_os_str()) != Some(OsStr::new(EXEC_HELPER)) {
         HELPER_READY.store(true, std::sync::atomic::Ordering::Relaxed);
         return;

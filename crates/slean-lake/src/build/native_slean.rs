@@ -1,14 +1,14 @@
-//! spec 038 FR2: Lake's own module build in native mode (the default: not `SLEAN_OLEAN=1`), as
-//! slean-build's native build (its `slean_files`): a module is built as its
+//! spec 038 FR2: Lake's own module build in native mode (the default: not `SLEAN_OLEAN=1`), on
+//! [`crate::slean_files`]: a module is built as its
 //! own `.slean` and found where `lean` finds it (its library directory's store or its own
 //! `.slean`, or a store of another of the workspace's library directories, as a CDN install
 //! places it); its artifacts are that file, hashed as its parts (the `.olean` files' bytes), so
 //! that the traces are Lake's and importers' `--setup` names the file in Lake's shape.
 
 use crate::config::module as md;
+use crate::slean_files::{self, Held};
 use lean_obj::{LString, Obj};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
-use slean_build::lake::slean_files::{self, Held};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -228,7 +228,10 @@ fn recorded_part_hashes(
     let mut out = HashMap::new();
     let mut add = |v: &serde_json::Value| -> Option<()> {
         let (h, ext) = v.as_str()?.split_once('.')?;
-        out.insert(format!(".{ext}"), crate::build::trace::of_hex_opt(h.as_bytes())?);
+        out.insert(
+            format!(".{ext}"),
+            crate::build::trace::of_hex_opt(h.as_bytes())?,
+        );
         Some(())
     };
     let recorded = (|| {
@@ -279,7 +282,10 @@ mod tests {
             super::cached_file(dir, 0x0546_9c2b_3dd9_b5fc),
             dir.join("05469c2b3dd9b5fc.slean")
         );
-        assert_eq!(super::cached_file(dir, 1), dir.join("0000000000000001.slean"));
+        assert_eq!(
+            super::cached_file(dir, 1),
+            dir.join("0000000000000001.slean")
+        );
     }
 
     /// spec 038 FR2: a natively held module's part hashes come from its trace's outputs descriptor
@@ -311,10 +317,7 @@ mod tests {
             .unwrap()
             .expect("recorded");
         assert_eq!(p.len(), 5);
-        assert_eq!(
-            p[".olean.private"],
-            3
-        );
+        assert_eq!(p[".olean.private"], 3);
         assert_eq!(p[".ir"], 5);
         // A trace without the content id: a CDN install's, taken for a module a store holds, not
         // for a module's own `.slean` (Lake's tests/lake/tests/rebuild: the previous build's trace).

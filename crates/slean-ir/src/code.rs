@@ -38,9 +38,13 @@ impl std::hash::Hasher for FxHasher {
             self.add(u64::from_le_bytes(*w));
         }
         if !rest.is_empty() {
-            let mut b = [0u8; 8];
-            b[..rest.len()].copy_from_slice(rest);
-            self.add(u64::from_le_bytes(b));
+            // The last bytes assembled in a register: copying them to a buffer called `memcpy`
+            // for every string hashed (spec 015 FR34: a name's components, at each intern).
+            let w = rest
+                .iter()
+                .rev()
+                .fold(0u64, |w, &b| (w << 8) | u64::from(b));
+            self.add(w);
         }
     }
 
@@ -110,14 +114,20 @@ pub fn intern(n: &Name) -> FnId {
         }
     }
     let mut i = interner().write().unwrap();
-    if let Some(&id) = i.ids.get(n) {
-        return id;
+    let next = i.names.len() as FnId;
+    // One hash for the lookup and the insertion (spec 015 FR34).
+    let id = *i.ids.entry(n.clone()).or_insert(next);
+    if id == next {
+        i.names.push(n.clone());
+        i.by_addr.insert(n.addr(), id);
     }
-    let id = i.names.len() as FnId;
-    i.names.push(n.clone());
-    i.ids.insert(n.clone(), id);
-    i.by_addr.insert(n.addr(), id);
     id
+}
+
+/// The id of a function name interned before, without interning it.
+pub fn interned(n: &Name) -> Option<FnId> {
+    let i = interner().read().unwrap();
+    i.by_addr.get(&n.addr()).or_else(|| i.ids.get(n)).copied()
 }
 
 /// The name of a function id.
@@ -304,6 +314,14 @@ pub struct Code {
 }
 
 impl Code {
+    /// Whether this code was compiled from a persistent `Decl` object: an imported declaration's
+    /// (read from its module's file), not one of the module being elaborated.
+    pub fn is_imported(&self) -> bool {
+        // SAFETY: the code keeps its `Decl` object alive (`origin`).
+        self.origin != 0
+            && unsafe { crate::abi::lean_is_persistent(self.origin as crate::abi::Obj) }
+    }
+
     /// The native code callers should use: the thoroughly compiled version once there is one, else
     /// the code compiled just in time, if any.
     pub fn jit_code(&self) -> Option<JitCode> {

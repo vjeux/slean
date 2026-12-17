@@ -136,16 +136,19 @@ fn format_stx_aux(max_depth: Option<&Nat>, show_info: bool, depth: &Nat, stx: &S
 }
 
 /// `Lean.Syntax.formatStx stx maxDepth showInfo`.
+#[lean_obj::lean_export("Lean.Syntax.formatStx", boxed)]
 pub fn syntax_format_stx(stx: Syntax, max_depth: LOption<Nat>, show_info: bool) -> Format {
     format_stx_aux(max_depth.get(), show_info, &Nat::small(0), &stx)
 }
 
 /// `Syntax.instToFormat`'s `format stx` (`_lam_0`): `stx.formatStx none false`.
+#[lean_obj::lean_export("Lean.Syntax.instToFormat._lam_0")]
 pub fn syntax_inst_to_format_lam(stx: lean_obj::Obj) -> lean_obj::Obj {
     syntax_format_stx(Syntax::from_obj(stx), LOption::none(), false).into_obj()
 }
 
 /// `Syntax.instToString`'s `toString f` (`_lam_0`): the format at the default width.
+#[lean_obj::lean_export("Lean.Syntax.instToString._lam_0")]
 pub fn syntax_inst_to_string_lam(f: lean_obj::Obj) -> lean_obj::Obj {
     let w = crate::core_data::init::data::format::basic::def_width();
     crate::core_data::init::data::format::basic::pretty(
@@ -155,4 +158,22 @@ pub fn syntax_inst_to_string_lam(f: lean_obj::Obj) -> lean_obj::Obj {
         Nat::small(0),
     )
     .into_obj()
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, obj};
+    lean_obj::import! {
+        pap fn p_l_function_comp_5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Function_comp" / 6;
+        pap fn p_l_lean_syntax_insttoformat_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Syntax_instToFormat___lam__0" / 1;
+        pap fn p_l_lean_syntax_insttostring_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Syntax_instToString___lam__0" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.instToFormat")] pub c_l_lean_syntax_insttoformat "Lean.Syntax.instToFormat" = { c_l_lean_syntax_insttoformat_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_syntax_insttoformat_closed_0 "Lean.Syntax.instToFormat._closed_0" = { obj(p_l_lean_syntax_insttoformat_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.instToString")] pub c_l_lean_syntax_insttostring "Lean.Syntax.instToString" = {
+        let v5225_x_1 = c_l_lean_syntax_insttoformat_closed_0();
+        let v5225_x_2 = obj(p_l_lean_syntax_insttostring_lam_0_0());
+        obj(p_l_function_comp_5(boxed(0), boxed(0), boxed(0), v5225_x_2.clone(), v5225_x_1.clone()))
+    } }
 }

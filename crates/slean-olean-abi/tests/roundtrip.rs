@@ -19,37 +19,6 @@ const MAP_NOREPLACE: libc::c_int = libc::MAP_FIXED_NOREPLACE;
 #[cfg(not(target_os = "linux"))]
 const MAP_NOREPLACE: libc::c_int = 0;
 
-// Lean's `Init` exports that slean-rt's runtime refers to (the tests link no compiled Lean code).
-
-/// `IO.userError` (`IO.Error.userError` is the 19th constructor of `IO.Error`).
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        let e = lean_alloc_ctor(18, 1, 0);
-        lean_ctor_set(e, 0, s);
-        e
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_io_eprintln(s: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        eprintln!(
-            "{}",
-            CStr::from_ptr(lean_string_cstr(s) as *const std::ffi::c_char).to_string_lossy()
-        );
-        lean_dec(s);
-        lean_io_result_mk_ok(lean_box(0))
-    }
-}
-
-/// `IO.FS.Stream.ofHandle`: the runtime wraps the standard handles at initialization; these tests
-/// never use the streams, so the handle stands in for its stream.
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *mut lean_object {
-    h
-}
-
 fn init() {
     static INIT: Once = Once::new();
     // Initializes slean-rt once for the test process.
@@ -650,6 +619,103 @@ fn archived_regions_read_like_files() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
+/// spec 011 FR32: a module's parts read again in the same process, unchanged, with the same
+/// dependencies, are the first read's regions (the same roots and bytes, nothing read or fixed up
+/// again, counted as shared reads), held until every read freed them; a rewritten part, or the
+/// same file with other dependencies, is read afresh. From the files and through an archive.
+#[test]
+fn unchanged_regions_are_shared_by_their_reads() {
+    init();
+    // a process that imports several times shares its reads' regions
+    slean_olean_abi::reader::share_regions();
+    let lib = lib_lean();
+    let rel = "Init/Data/Array/Basic.olean";
+    let originals = parts(&lib.join(rel));
+    for archived in [false, true] {
+        let dir = temp_dir(if archived {
+            "shared-archive"
+        } else {
+            "shared-files"
+        });
+        let copies: Vec<PathBuf> = originals
+            .iter()
+            .map(|f| dir.join(f.strip_prefix(&lib).unwrap()))
+            .collect();
+        std::fs::create_dir_all(copies[0].parent().unwrap()).unwrap();
+        for (o, c) in originals.iter().zip(&copies) {
+            std::fs::copy(o, c).unwrap();
+        }
+        if archived {
+            slean_olean_abi::archive::build(&dir).unwrap();
+        }
+        // SAFETY: reads and frees regions through the externs.
+        unsafe {
+            let shared = || slean_olean_abi::reader::read_counts().3;
+            let buffer = |region: *mut lean_object| {
+                (lean_ctor_get(region, 1) as usize).wrapping_sub(lean_ctor_get_usize(region, 4))
+                    as *mut u8
+            };
+            let first = read_chain(&copies);
+            let before = shared();
+            let second = read_chain(&copies);
+            assert_eq!(shared() - before, copies.len() as u64, "every part shared");
+            for (a, b) in first.iter().zip(&second) {
+                assert_eq!(a.0, b.0, "the same root");
+                assert_eq!(buffer(a.1), buffer(b.1), "the same bytes");
+                assert_eq!(slean_olean_abi::reader::shared_holders(buffer(a.1)), 2);
+            }
+            // the same file with other dependencies (none): read afresh
+            let name = mk_str(copies[1].to_str().unwrap());
+            let none = mk_array(&[]);
+            let other = io_value(lean_compacted_region_read(name, none));
+            lean_dec(name);
+            lean_dec(none);
+            if let Ok(pair) = other {
+                let region = lean_ctor_get(pair, 1);
+                assert_ne!(buffer(region), buffer(first[1].1), "other dependencies");
+                lean_inc(region);
+                lean_dec(pair);
+                io_value(lean_compacted_region_free(region)).unwrap();
+            }
+            // the first reads freed: the regions stay (the second reads hold them)
+            let main = buffer(first[0].1);
+            for (_, region) in first.into_iter().rev() {
+                io_value(lean_compacted_region_free(region)).unwrap();
+            }
+            assert_eq!(slean_olean_abi::reader::shared_holders(main), 1);
+            assert!(
+                slean_olean_abi::reader::region_data_section(main as usize).is_some(),
+                "still validated and mapped"
+            );
+            for (_, region) in second.into_iter().rev() {
+                io_value(lean_compacted_region_free(region)).unwrap();
+            }
+            assert_eq!(slean_olean_abi::reader::shared_holders(main), 0);
+            assert!(
+                slean_olean_abi::reader::region_data_section(main as usize).is_none(),
+                "released with its last read"
+            );
+
+            // the main part rewritten in place (a new change time): read afresh, from its file
+            let third = read_chain(&copies);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            std::fs::write(&copies[0], std::fs::read(&originals[0]).unwrap()).unwrap();
+            let before = shared();
+            let fourth = read_chain(&copies);
+            assert_eq!(
+                shared() - before,
+                0,
+                "a rewritten part and its dependents read afresh"
+            );
+            assert_ne!(buffer(third[0].1), buffer(fourth[0].1));
+            for (_, region) in third.into_iter().chain(fourth).rev() {
+                io_value(lean_compacted_region_free(region)).unwrap();
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
 /// spec 036 FR3: v4.37's format 4 is format 3's layout under version 4, closures or not, with its
 /// trailer (closure offsets and library table) reserved in the compactor at once: each reservation
 /// rounds up to 8 bytes, so without closures the reserved size is the file's (format 3 reserved
@@ -701,8 +767,8 @@ fn expression_data_recomputes_exactly() {
     use lean_types::lean::environment::{ModuleData, ModuleDataApi};
     use lean_types::lean::expr::{Expr, ExprApi, ExprView};
     use lean_types::prelude::*;
-    use slean_data::vocab::declaration::{ci_type, value_q};
-    use slean_data::vocab::expr as x;
+    use slean_lean::data::vocab::declaration::{ci_type, value_q};
+    use slean_lean::data::vocab::expr as x;
     init();
     let lib = lib_lean();
     let mut seen = std::collections::HashSet::new();
@@ -814,7 +880,7 @@ fn expression_data_recomputes_exactly() {
                     rebuilt.data(),
                     e.data(),
                     "{m}: {} rebuilt with another Expr.data",
-                    slean_data::vocab::expr::ctor_name(&e).as_str()
+                    slean_lean::data::vocab::expr::ctor_name(&e).as_str()
                 );
                 checked += 1;
             }
@@ -868,19 +934,4 @@ pub unsafe extern "C-unwind" fn lean_level_mk_data(
     // SAFETY: Lean passes the depth borrowed.
     let depth: &lean_obj::Nat = unsafe { lean_obj::ffi::borrow(&depth) };
     slean_leanobj::level::mk_data(h, depth.as_obj(), has_mvar, has_param).unwrap()
-}
-
-/// `Name.hash`'s override (the cached hash of `Name.str`/`Name.num`, 1723 for `anonymous`),
-/// compiled Lean code this binary does not link.
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn l_Lean_Name_hash___override(n: *mut lean_object) -> u64 {
-    // SAFETY: a borrowed `Name`: boxed `anonymous`, or a constructor whose scalar area starts with
-    // its hash after its two fields.
-    unsafe {
-        if lean_is_scalar(n) {
-            1723
-        } else {
-            lean_ctor_get_uint64(n, 2 * 8)
-        }
-    }
 }

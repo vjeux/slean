@@ -240,7 +240,7 @@ pub fn to_opaque(j: Obj) -> Obj {
 /// `Job.wait?`: the job's value once its task finishes, if it succeeded.
 pub(crate) fn wait_q(j: &Obj) -> Option<Obj> {
     let task: Task<Obj> = Task::cast_ref(field(j, 0)).clone();
-    let r = lean_calls::init::system::io::io_wait(task);
+    let r = lean_types::externs::init::system::io::io_wait(task);
     let c = r.ctor().expect("a JobResult");
     (c.tag() == 0).then(|| c.field(0).clone())
 }

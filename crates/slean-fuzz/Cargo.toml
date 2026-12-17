@@ -11,7 +11,7 @@ slean-olean = { path = "../slean-olean" }
 slean-olean-abi = { path = "../slean-olean-abi" }
 slean-db = { path = "../slean-db" }
 slean-image = { path = "../slean-image" }
-slean-data = { path = "../slean-data" }
+slean-lean = { path = "../slean-lean" }
 slean-driver = { path = "../slean-driver" }
 slean-term = { path = "../slean-term" }
 lean-obj = { path = "../lean-obj" }

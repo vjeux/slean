@@ -16,6 +16,7 @@ fn join_sep(xs: Vec<Format>, sep: &Format) -> Format {
 }
 
 /// `String.toFormat s`: the lines of `s` joined by `Format.line`.
+#[lean_obj::lean_export("String.toFormat")]
 pub fn string_to_format(s: LString) -> Format {
     let lines: Vec<Format> = s
         .as_str()
@@ -26,6 +27,7 @@ pub fn string_to_format(s: LString) -> Format {
 }
 
 /// `instToFormatRaw` (`String.Pos.Raw`)'s `format p` (`_lam_0`): its byte index's digits.
+#[lean_obj::lean_export("instToFormatRaw._lam_0")]
 pub fn inst_to_format_pos_raw_lam(p: lean_obj::Obj) -> lean_obj::Obj {
     let digits = crate::core_data::init::data::repr::nat_repr_fast(lean_obj::Nat::from_obj(p));
     Format::text(digits).into_obj()
@@ -48,6 +50,7 @@ fn list_format(
 
 /// `instance [ToFormat α] : ToFormat (Array α)`: `format a := "#" ++ format a.toList` (a
 /// `ToFormat` is its `format`).
+#[lean_obj::lean_export("instToFormatArray", erased = [0], red_arg(x1))]
 pub fn inst_to_format_array(
     inst: lean_types::init::data::format::basic::ToFormat<lean_obj::Obj>,
 ) -> lean_types::init::data::format::basic::ToFormat<lean_obj::LArray<lean_obj::Obj>> {
@@ -60,4 +63,14 @@ pub fn inst_to_format_array(
         Format::append(Format::text(LString::new("#")), list_format(inst, list)).into_obj()
     });
     ToFormat::from_obj(f.into_obj())
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_insttoformatraw_lam_0_0() -> lean_obj::closure::Closure = "l_instToFormatRaw___lam__0" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToFormatRaw")] pub c_l_insttoformatraw "instToFormatRaw" = { obj(p_l_insttoformatraw_lam_0_0()) } }
 }

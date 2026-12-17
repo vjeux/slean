@@ -197,7 +197,7 @@ fn is_blank(s: &str) -> bool {
 }
 
 fn get_env(var: &str) -> Option<String> {
-    lean_calls::init::system::io::get_env(&LString::new(var))
+    lean_types::externs::init::system::io::get_env(&LString::new(var))
         .get()
         .map(|s| s.as_str().to_string())
 }
@@ -307,7 +307,8 @@ pub fn lake_build_home_q(lake: FilePath) -> LOption<FilePath> {
 fn lake_install_of_exe(lake: &FilePath) -> Option<Obj> {
     let home = path(&build_home(lake.to_string().as_str())?);
     let (install, lib) = lake_install_at(&home, Some(lake.clone()));
-    slean_init::system::init::system::io::path_exists(&join_fp(&lib, "Lake.olean")).then_some(install)
+    slean_init::system::init::system::io::path_exists(&join_fp(&lib, "Lake.olean"))
+        .then_some(install)
 }
 
 /// `Lake.getLakeInstall? lake`: the build home of the executable, if it holds `Lake.olean`.
@@ -338,7 +339,7 @@ pub fn find_elan_install_q() -> LOption<Obj> {
 /// is next to it.
 pub fn find_lake_lean_joint_home_q() -> LOption<FilePath> {
     use crate::config::module::{add_extension, join, parent};
-    let Ok(app) = lean_calls::init::system::io::app_path() else {
+    let Ok(app) = lean_types::externs::init::system::io::app_path() else {
         return LOption::none();
     };
     let Some(dir) = parent(app.to_string().as_str()) else {
@@ -354,7 +355,7 @@ pub fn find_lake_lean_joint_home_q() -> LOption<FilePath> {
 
 /// `Lake.findLakeInstall?`: the running executable's build home, else `LAKE_HOME`.
 pub fn find_lake_install_q() -> LOption<Obj> {
-    if let Ok(app) = lean_calls::init::system::io::app_path()
+    if let Ok(app) = lean_types::externs::init::system::io::app_path()
         && let Some(lake) = lake_install_of_exe(&app)
     {
         return LOption::some(lake);
@@ -378,12 +379,12 @@ fn strings(a: LArray<LString>) -> Obj {
 /// and Lean's C and linker flags).
 fn lean_install_default(sysroot: &FilePath, githash: LString, ar: FilePath) -> [Obj; 21] {
     let sub = |p: &str| join_fp(sysroot, p).into_obj();
-    let c_flags = slean_compiler_ir::lean_globals::lean::compiler::ffi::GET_C_FLAGS_PRIME
+    let c_flags = slean_lean::lean_globals::lean::compiler::ffi::GET_C_FLAGS_PRIME
         .get()
         .clone()
         .push(LString::new("-Wno-unused-command-line-argument"));
-    let link_static = slean_compiler_ir::compiler::ffi::get_linker_flags_prime(true);
-    let link_shared = slean_compiler_ir::compiler::ffi::get_linker_flags_prime(false);
+    let link_static = slean_lean::compiler_ir::compiler::ffi::get_linker_flags_prime(true);
+    let link_shared = slean_lean::compiler_ir::compiler::ffi::get_linker_flags_prime(false);
     [
         sysroot.clone().into_obj(),
         githash.into_obj(),
@@ -450,11 +451,12 @@ fn lean_install_get(sysroot: &FilePath, collocated: bool) -> Obj {
     }
     let bundled = lean_cc_exe(sysroot.clone());
     if path_exists(&bundled) {
-        let link = slean_compiler_ir::compiler::ffi::get_internal_linker_flags(sysroot).into_obj();
+        let link =
+            slean_lean::compiler_ir::compiler::ffi::get_internal_linker_flags(sysroot).into_obj();
         f[14] = bundled.into_obj();
         f[18] = concat(
             &f[15],
-            &slean_compiler_ir::compiler::ffi::get_internal_c_flags(sysroot).into_obj(),
+            &slean_lean::compiler_ir::compiler::ffi::get_internal_c_flags(sysroot).into_obj(),
         );
         f[19] = concat(&link, &f[16]);
         f[20] = concat(&link, &f[17]);
@@ -708,11 +710,12 @@ pub fn with_custom_cc(i: Obj, cc: LString) -> Obj {
 /// and linker flags.
 pub fn with_internal_cc(sysroot: &FilePath, i: Obj, cc: FilePath) -> Obj {
     let (mut f, _) = install_fields(&i);
-    let link = slean_compiler_ir::compiler::ffi::get_internal_linker_flags(sysroot).into_obj();
+    let link =
+        slean_lean::compiler_ir::compiler::ffi::get_internal_linker_flags(sysroot).into_obj();
     f[14] = cc.into_obj();
     f[18] = concat(
         &f[15],
-        &slean_compiler_ir::compiler::ffi::get_internal_c_flags(sysroot).into_obj(),
+        &slean_lean::compiler_ir::compiler::ffi::get_internal_c_flags(sysroot).into_obj(),
     );
     f[19] = concat(&link, &f[16]);
     f[20] = concat(&link, &f[17]);
@@ -794,12 +797,12 @@ pub fn inst_inhabited_elan_install() -> Obj {
 pub fn inst_inhabited_lean_install() -> Obj {
     let sysroot = empty_path;
     let c_flags = || {
-        slean_compiler_ir::lean_globals::lean::compiler::ffi::GET_C_FLAGS_PRIME
+        slean_lean::lean_globals::lean::compiler::ffi::GET_C_FLAGS_PRIME
             .get()
             .clone()
             .push(LString::new("-Wno-unused-command-line-argument"))
     };
-    let link_flags = |s: bool| slean_compiler_ir::compiler::ffi::get_linker_flags_prime(s);
+    let link_flags = |s: bool| slean_lean::compiler_ir::compiler::ffi::get_linker_flags_prime(s);
     let fields = [
         sysroot().into_obj(),
         LString::new("").into_obj(),
@@ -874,4 +877,116 @@ pub fn inst_inhabited_lake_install() -> Obj {
         0,
     )
     .finish()
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lake_leancexe(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leancExe";
+        fn f_l_lake_leanexe(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leanExe";
+        fn f_l_lake_leanirexe(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leanirExe";
+        fn f_l_lake_leanshareddynlib(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leanSharedDynlib";
+        fn f_l_lake_leanshareddynlibs(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leanSharedDynlibs";
+        fn f_l_lake_leantarexe(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leantarExe";
+        fn f_l_lake_nametosharedlib(a0: &lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lake_nameToSharedLib";
+        fn f_l_lean_compiler_ffi_getlinkerflags_x27(a0: u8) -> lean_obj::Obj = "l_Lean_Compiler_FFI_getLinkerFlags_x27";
+        fn f_l_system_filepath_addextension(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_System_FilePath_addExtension";
+        fn f_l_system_filepath_join(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_System_FilePath_join";
+    }
+    lean_obj::global! {
+        pub static G_L_LAKE_DEFAULTBINDIR: lean_obj::Obj = "l_Lake_defaultBinDir";
+        pub static G_L_LAKE_DEFAULTBUILDDIR: lean_obj::Obj = "l_Lake_defaultBuildDir";
+        pub static G_L_LAKE_DEFAULTLEANLIBDIR: lean_obj::Obj = "l_Lake_defaultLeanLibDir";
+        pub static G_L_LEAN_COMPILER_FFI_GETCFLAGS_X27: lean_obj::Obj = "l_Lean_Compiler_FFI_getCFlags_x27";
+        pub static G_L_SYSTEM_FILEPATH_EXEEXTENSION: lean_obj::Obj = "l_System_FilePath_exeExtension";
+    }
+    lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedelaninstall_default_closed_0 "Lake.instInhabitedElanInstall.default._closed_0" = { s("") } }
+    lean_obj::lean_const! { pub c_l_lake_instinhabitedlakeinstall "Lake.instInhabitedLakeInstall" = { c_l_lake_instinhabitedlakeinstall_default() } }
+    lean_obj::lean_const! { pub c_l_lake_instinhabitedlakeinstall_default "Lake.instInhabitedLakeInstall.default" = {
+        let v268_x_1 = G_L_SYSTEM_FILEPATH_EXEEXTENSION.get().clone();
+        let v268_x_2 = s("lake");
+        let v214_x_1 = f_l_system_filepath_addextension(v268_x_2.clone(), &v268_x_1);
+        let v214_x_2 = c_l_lake_instinhabitedlakeinstall_default_closed_1();
+        let v215_x_1 = f_l_system_filepath_join(v214_x_2.clone(), v214_x_1.clone());
+        let _x_1 = nat(0);
+        let v213_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v213_x_2 = 0u8;
+        let v213_x_3 = c_l_lake_instinhabitedlakeinstall_default_closed_3();
+        let v211_x_1 = 0u8;
+        let v211_x_2 = c_l_lake_instinhabitedlakeinstall_default_closed_3();
+        let v212_x_1 = f_l_lake_nametosharedlib(&v211_x_2, v211_x_1);
+        let v212_x_2 = c_l_lake_instinhabitedlakeinstall_default_closed_2();
+        let v213_x_4 = f_l_system_filepath_join(v212_x_2.clone(), v212_x_1.clone());
+        let v215_x_2 = ctor(0, [v213_x_4.clone(), v213_x_3.clone(), v213_x_1.clone(), v213_x_1.clone()], 1).u8(0, v213_x_2).finish();
+        let v215_x_3 = c_l_lake_instinhabitedlakeinstall_default_closed_2();
+        let v215_x_4 = c_l_lake_instinhabitedlakeinstall_default_closed_1();
+        let v215_x_5 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        ctor(0, [v215_x_5.clone(), v215_x_5.clone(), v215_x_4.clone(), v215_x_3.clone(), v215_x_2.clone(), v215_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedlakeinstall_default_closed_0 "Lake.instInhabitedLakeInstall.default._closed_0" = {
+        let x_1 = G_L_LAKE_DEFAULTBUILDDIR.get().clone();
+        let x_2 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        f_l_system_filepath_join(x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedlakeinstall_default_closed_1 "Lake.instInhabitedLakeInstall.default._closed_1" = {
+        let x_1 = G_L_LAKE_DEFAULTBINDIR.get().clone();
+        let x_2 = c_l_lake_instinhabitedlakeinstall_default_closed_0();
+        f_l_system_filepath_join(x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedlakeinstall_default_closed_2 "Lake.instInhabitedLakeInstall.default._closed_2" = {
+        let x_1 = G_L_LAKE_DEFAULTLEANLIBDIR.get().clone();
+        let x_2 = c_l_lake_instinhabitedlakeinstall_default_closed_0();
+        f_l_system_filepath_join(x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedlakeinstall_default_closed_3 "Lake.instInhabitedLakeInstall.default._closed_3" = { s("Lake") } }
+    lean_obj::lean_const! { pub c_l_lake_instinhabitedleaninstall "Lake.instInhabitedLeanInstall" = { c_l_lake_instinhabitedleaninstall_default() } }
+    lean_obj::lean_const! { pub c_l_lake_instinhabitedleaninstall_default "Lake.instInhabitedLeanInstall.default" = {
+        let v226_x_1 = 0u8;
+        let v227_x_1 = f_l_lean_compiler_ffi_getlinkerflags_x27(v226_x_1);
+        let v225_x_1 = 1u8;
+        let v227_x_2 = f_l_lean_compiler_ffi_getlinkerflags_x27(v225_x_1);
+        let v224_x_1 = s("-Wno-unused-command-line-argument");
+        let v224_x_2 = G_L_LEAN_COMPILER_FFI_GETCFLAGS_X27.get().clone();
+        let v227_x_3 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v224_x_2.clone()).push(v224_x_1.clone()));
+        let v227_x_4 = 1u8;
+        let v227_x_5 = s("cc");
+        let v227_x_6 = s("ar");
+        let v220_x_1 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        let v227_x_7 = f_l_lake_leanshareddynlib(v220_x_1.clone());
+        let v219_x_1 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        let v227_x_8 = f_l_lake_leanshareddynlibs(v219_x_1.clone());
+        let v218_x_1 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        let v227_x_9 = f_l_lake_leantarexe(v218_x_1.clone());
+        let v234_x_1 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        let v227_x_10 = f_l_lake_leancexe(v234_x_1.clone());
+        let v233_x_1 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        let v227_x_11 = f_l_lake_leanirexe(v233_x_1.clone());
+        let v232_x_1 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        let v227_x_12 = f_l_lake_leanexe(v232_x_1.clone());
+        let v208_x_1 = s("bin");
+        let v208_x_2 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        let v227_x_13 = f_l_system_filepath_join(v208_x_2.clone(), v208_x_1.clone());
+        let v227_x_14 = c_l_lake_instinhabitedleaninstall_default_closed_3();
+        let v231_x_1 = s("include");
+        let v231_x_2 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        let v227_x_15 = f_l_system_filepath_join(v231_x_2.clone(), v231_x_1.clone());
+        let v229_x_1 = c_l_lake_leanexe_closed_0();
+        let v229_x_2 = c_l_lake_instinhabitedleaninstall_default_closed_3();
+        let v227_x_16 = f_l_system_filepath_join(v229_x_2.clone(), v229_x_1.clone());
+        let v228_x_1 = c_l_lake_leanexe_closed_0();
+        let v217_x_1 = s("src");
+        let v217_x_2 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        let v228_x_2 = f_l_system_filepath_join(v217_x_2.clone(), v217_x_1.clone());
+        let v227_x_17 = f_l_system_filepath_join(v228_x_2.clone(), v228_x_1.clone());
+        let v227_x_18 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        ctor(0, [v227_x_18.clone(), v227_x_18.clone(), v227_x_17.clone(), v227_x_16.clone(), v227_x_15.clone(), v227_x_14.clone(), v227_x_13.clone(), v227_x_12.clone(), v227_x_11.clone(), v227_x_10.clone(), v227_x_9.clone(), v227_x_8.clone(), v227_x_7.clone(), v227_x_6.clone(), v227_x_5.clone(), v227_x_3.clone(), v227_x_2.clone(), v227_x_1.clone(), v227_x_3.clone(), v227_x_2.clone(), v227_x_1.clone()], 1).u8(0, v227_x_4).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedleaninstall_default_closed_3 "Lake.instInhabitedLeanInstall.default._closed_3" = {
+        let x_1 = s("lib");
+        let x_2 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        f_l_system_filepath_join(x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_leanexe_closed_0 "Lake.leanExe._closed_0" = { s("lean") } }
 }

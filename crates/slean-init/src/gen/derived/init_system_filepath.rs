@@ -9,11 +9,13 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `System.instDecidableEqFilePath.decEq`.
+#[lean_obj::lean_export("System.instDecidableEqFilePath.decEq", boxed)]
 pub fn system_inst_decidable_eq_file_path_dec_eq(a: &lean_types::init::system::file_path::FilePath,
         b: &lean_types::init::system::file_path::FilePath) -> bool {
     DecEq::dec_eq(a, b)
 }
 /// `System.instHashableFilePath.hash`.
+#[lean_obj::lean_export("System.instHashableFilePath.hash", boxed)]
 pub fn system_inst_hashable_file_path_hash(x: &lean_types::init::system::file_path::FilePath) -> u64 {
     Hashable::hash(x)
 }
@@ -22,15 +24,18 @@ lean_obj::import! {
     pap fn system_inst_hashable_file_path_closure() -> lean_obj::closure::Closure = "l_System_instHashableFilePath_hash___boxed" / 1;
 }
 /// `System.instHashableFilePath`: the closure over its one method.
+#[lean_obj::lean_export("System.instHashableFilePath")]
 pub fn system_inst_hashable_file_path() -> lean_types::init::prelude::Hashable<lean_types::init::system::file_path::FilePath> {
     <lean_types::init::prelude::Hashable<lean_types::init::system::file_path::FilePath> as lean_types::init::prelude::HashableApi<lean_types::init::system::file_path::FilePath>>::mk(
         lean_obj::Value::into_obj(system_inst_hashable_file_path_closure()))
 }
 /// `System.instInhabitedFilePath.default`.
+#[lean_obj::lean_export("System.instInhabitedFilePath.default")]
 pub fn system_inst_inhabited_file_path_default() -> lean_types::init::system::file_path::FilePath {
     <lean_types::init::system::file_path::FilePath as Inhabited>::default_value()
 }
 /// `System.instInhabitedFilePath`: its default (a one-field class is its field).
+#[lean_obj::lean_export("System.instInhabitedFilePath")]
 pub fn system_inst_inhabited_file_path() -> lean_types::init::prelude::Inhabited<lean_types::init::system::file_path::FilePath> {
     <lean_types::init::prelude::Inhabited<lean_types::init::system::file_path::FilePath> as lean_types::init::prelude::InhabitedApi<lean_types::init::system::file_path::FilePath>>::mk(
         <lean_types::init::system::file_path::FilePath as Inhabited>::default_value())

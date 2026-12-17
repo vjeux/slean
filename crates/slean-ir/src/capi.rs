@@ -10,7 +10,6 @@
 //! contexts and stub declarations) is the few audited blocks left.
 use std::sync::{Arc, OnceLock, RwLock};
 
-use lean_calls::init::prelude as lprelude;
 use lean_obj::ffi::{as_raw, into_raw};
 use lean_obj::{LString, Nat, Obj as LObj, Value};
 use lean_types::init::prelude::Name as LName;
@@ -52,28 +51,47 @@ fn str_bytes(s: &LObj) -> &[u8] {
     unsafe { abi::lean_string_bytes(raw(s)) }
 }
 
-/// Persistent Lean `Name` objects of function ids.
+/// Persistent Lean `Name` objects of function ids. A name is made from the object of its longest
+/// proper prefix when that was made already, one constructor for the last component (spec 015
+/// FR34: a constant's closed terms, `c._closed_<i>`, are named after it, and each one the
+/// interpreter loads is looked up by its name).
 fn name_obj(f: FnId) -> LName {
     static C: OnceLock<RwLock<FxMap<FnId, Held<LName>>>> = OnceLock::new();
     let c = C.get_or_init(Default::default);
     if let Some(n) = c.read().unwrap().get(&f) {
         return n.0.clone();
     }
-    let n = lean_name(&name_of(f));
+    let name = name_of(f);
+    let comps = name.comps();
+    let parent = comps
+        .len()
+        .checked_sub(1)
+        .filter(|&k| k > 0)
+        .and_then(|k| crate::code::interned(&Name::from_comps(comps[..k].to_vec())))
+        .and_then(|p| c.read().unwrap().get(&p).map(|h| h.0.clone()));
+    let n = match parent {
+        Some(p) => lean_name_from(p, &comps[comps.len() - 1..]),
+        None => lean_name_from(Value::from_obj(LObj::boxed(0)), comps),
+    };
     c.write().unwrap().insert(f, Held(n.clone()));
     n
 }
 
-/// A new persistent Lean `Name`. Lean's C++ interpreter passes the IR's own name objects to the
-/// environment queries, so building these is not counted in heartbeats.
-fn lean_name(n: &Name) -> LName {
+/// A new persistent Lean `Name`: `base` (persistent, or anonymous) extended by `comps`. Lean's C++
+/// interpreter passes the IR's own name objects to the environment queries, so building these is
+/// not counted in heartbeats.
+fn lean_name_from(base: LName, comps: &[Comp]) -> LName {
     abi::without_heartbeats(|| {
-        let mut o: LName = Value::from_obj(LObj::boxed(0));
+        let mut o = base;
         // Lean's constructors compute the cached hash.
-        for c in n.comps() {
+        for c in comps {
             o = match c {
-                Comp::Str(s) => lprelude::mk_str(o, LString::new(s)),
-                Comp::Num(i) => lprelude::mk_num(o, Nat::small(*i as usize)),
+                Comp::Str(s) => {
+                    slean_init::core_data::init::prelude::name_mk_str(o, LString::new(s))
+                }
+                Comp::Num(i) => {
+                    slean_init::core_data::init::prelude::name_mk_num(o, Nat::small(*i as usize))
+                }
             };
         }
         if !o.as_obj().is_scalar() {
@@ -190,17 +208,20 @@ fn decl_name_obj(d: &LObj) -> &LObj {
 }
 
 /// The code of the (borrowed) `Decl` object `d`: its signature now, its body when first run.
-fn lazy_code(d: &LObj) -> Result<Code, String> {
-    let name = name_of(name_id(decl_name_obj(d)));
+/// `known` is the function `d` was found for, whose name is its own (spec 015 FR34: decoding the
+/// name object again cost a search of the interned names).
+fn lazy_code(d: &LObj, known: Option<FnId>) -> Result<Code, String> {
+    let name = name_of(known.unwrap_or_else(|| name_id(decl_name_obj(d))));
     let sig = Decoder::new()
         .decl_signature(LiveObj(raw(d)), Some(name))
         .map_err(|e| e.to_string())?;
     let r = Held(d.clone());
+    let decl_name = sig.name.clone();
     let source: crate::code::BodySource = Box::new(move || {
         // The whole `Held` (`Send`), not its field.
         let r = &r;
         let decl = Decoder::new()
-            .decl(LiveObj(raw(&r.0)))
+            .decl(LiveObj(raw(&r.0)), Some(decl_name.clone()))
             .map_err(|e| e.to_string())?;
         crate::code::compile_body(&decl)
     });
@@ -216,8 +237,9 @@ fn lazy_code(d: &LObj) -> Result<Code, String> {
     )
 }
 
-/// The code of the (borrowed) `Decl` object `d`, compiling it on first use.
-fn decl_code(d: &LObj) -> Arc<Code> {
+/// The code of the (borrowed) `Decl` object `d`, compiling it on first use; `known` is the
+/// function it was found for, if any (see [`lazy_code`]).
+fn decl_code(d: &LObj, known: Option<FnId>) -> Arc<Code> {
     let persistent = is_persistent(d);
     let addr = d.addr();
     {
@@ -231,7 +253,7 @@ fn decl_code(d: &LObj) -> Arc<Code> {
             return code.clone();
         }
     }
-    let code = Arc::new(lazy_code(d).unwrap_or_else(|e| {
+    let code = Arc::new(lazy_code(d, known).unwrap_or_else(|e| {
         interp::throw(format!(
             "decoding the IR of {}: {e}",
             name_of(name_id(decl_name_obj(d)))
@@ -261,6 +283,10 @@ pub struct LeanEnv {
     /// References to both, for an environment that outlives its creating call
     /// ([`LeanEnv::new_owned`]).
     _held: Option<(LeanEnvironment, Options)>,
+    /// The last function whose module [`LeanEnv::imported_module`] found, and that module: a
+    /// symbol lookup asks it twice in a row (`module_has_native_code`, then `native_names`),
+    /// and the search costs a query of the imports' map (spec 015 FR34).
+    module_memo: std::sync::Mutex<Option<(FnId, Option<(usize, ImportedModule)>)>>,
 }
 
 // SAFETY: the objects are only read and reference-counted, which Lean does from any thread.
@@ -269,6 +295,7 @@ unsafe impl Send for LeanEnv {}
 unsafe impl Sync for LeanEnv {}
 
 /// An imported module: its index among the imports and its name.
+#[derive(Clone)]
 struct ImportedModule {
     idx: lean_obj::Nat,
     name: lean_types::init::prelude::Name,
@@ -278,26 +305,37 @@ impl LeanEnv {
     /// The imported module that declares `f`, if any: a key (its name's object, which the imports
     /// keep alive) and the module.
     fn imported_module(&self, f: &Name) -> Option<(usize, ImportedModule)> {
+        let id = intern(f);
+        let mut memo = self.module_memo.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((g, m)) = &*memo
+            && *g == id
+        {
+            return m.clone();
+        }
         let env = self.env();
-        let opt_idx = slean_env::environment::get_module_idx_for_q(env, &name_obj(intern(f)));
-        let idx = opt_idx.get()?;
-        let names = slean_env::environment::all_imported_module_names(env);
-        let name = idx.to_u64().and_then(|i| names.get(i as usize))?.clone();
-        Some((
-            as_raw(&name) as usize,
-            ImportedModule {
-                idx: idx.clone(),
-                name,
-            },
-        ))
+        let opt_idx = slean_lean::env::environment::get_module_idx_for_q(env, &name_obj(id));
+        let found = opt_idx.get().and_then(|idx| {
+            let names = slean_lean::env::environment::all_imported_module_names(env);
+            let name = idx.to_u64().and_then(|i| names.get(i as usize))?.clone();
+            Some((
+                as_raw(&name) as usize,
+                ImportedModule {
+                    idx: idx.clone(),
+                    name,
+                },
+            ))
+        });
+        *memo = Some((id, found.clone()));
+        found
     }
 
     /// An imported module's name and its initializer's symbol.
     fn module_init_symbol(&self, m: &ImportedModule) -> (Name, String) {
-        let pkg = slean_compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
-            self.env(),
-            &m.idx,
-        );
+        let pkg =
+            slean_lean::compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
+                self.env(),
+                &m.idx,
+            );
         let module_name = name_of(name_id(m.name.as_obj()));
         let init = crate::name::module_init_fn_name(
             &module_name,
@@ -318,6 +356,7 @@ impl LeanEnv {
             env: env as RawLean,
             opts: opts as RawLean,
             _held: None,
+            module_memo: Default::default(),
         }
     }
 
@@ -339,6 +378,7 @@ impl LeanEnv {
             env: self.env,
             opts: self.opts,
             _held: Some((self.env().clone(), self.opts().clone())),
+            module_memo: Default::default(),
         }
     }
 
@@ -351,6 +391,7 @@ impl LeanEnv {
             env: self.env,
             opts: self.opts,
             _held: Some((env, opts)),
+            module_memo: Default::default(),
         }
     }
 
@@ -367,16 +408,18 @@ impl LeanEnv {
     /// `find_ir_decl` / `find_ir_decl_boxed`: the `Option Decl` of `f`.
     fn find_decl(&self, f: FnId, boxed: bool) -> lean_types::Option<IrDecl> {
         let find = if boxed {
-            slean_compiler_ir::compiler::ir::compiler_m::find_interp_decl_boxed
+            slean_lean::compiler_ir::compiler::ir::compiler_m::find_interp_decl_boxed
         } else {
-            slean_compiler_ir::compiler::ir::compiler_m::find_interp_decl
+            slean_lean::compiler_ir::compiler::ir::compiler_m::find_interp_decl
         };
         find(self.env().clone(), name_obj(f))
     }
 
     fn find(&self, f: FnId, boxed: bool) -> Option<Arc<Code>> {
         let opt = self.find_decl(f, boxed);
-        opt.get().map(|d| decl_code(d.as_obj()))
+        // The declaration found for `f` is named `f`; `f._boxed`'s name is decoded.
+        opt.get()
+            .map(|d| decl_code(d.as_obj(), (!boxed).then_some(f)))
     }
 
     /// An `Option Name` query of `f`, decoded.
@@ -403,7 +446,7 @@ impl Env for LeanEnv {
     }
 
     fn symbol_stem(&self, f: &Name) -> String {
-        slean_compiler_ir::compiler::mod_pkg_ext::get_symbol_stem(
+        slean_lean::compiler_ir::compiler::mod_pkg_ext::get_symbol_stem(
             self.env().clone(),
             name_obj(intern(f)),
         )
@@ -411,21 +454,29 @@ impl Env for LeanEnv {
         .to_string()
     }
 
-    fn native_names(&self, f: &Name) -> (String, String) {
-        let s = slean_compiler_ir::compiler::mod_pkg_ext::get_symbol_stem(
-            self.env().clone(),
-            name_obj(intern(f)),
-        );
-        // `mk_mangled_boxed_name(mangled)` takes a new reference to the stem, which C++ keeps:
-        // the stem is shared, so the append copies it, as in C++.
-        let b = slean_compiler_ir::compiler::name_mangling::mk_mangled_boxed_name(s.clone());
-        (s.as_str().to_string(), b.as_str().to_string())
+    fn native_names(&self, f: &Name, boxed: bool) -> (String, Option<String>) {
+        // `getSymbolStem` (`symbol_stem`), with the declaring module this lookup's
+        // `module_has_native_code` found, mangling the decoded name: the stem is made as a Rust
+        // string, and the boxed name only for a declaration that has a boxed version (spec 015
+        // FR34).
+        use slean_lean::compiler_ir::compiler::mod_pkg_ext;
+        let pkg = match self.imported_module(f) {
+            Some((_, m)) => {
+                mod_pkg_ext::environment_get_module_package_by_idx_q(self.env(), &m.idx)
+            }
+            None => mod_pkg_ext::environment_get_module_package_q(self.env().clone()),
+        };
+        let stem = f.mangle(&crate::name::package_symbol_prefix(
+            pkg.get().map(|p| p.as_str()),
+        ));
+        let boxed = boxed.then(|| crate::name::mangled_boxed_name(&stem));
+        (stem, boxed)
     }
 
     fn export_name(&self, f: &Name) -> Option<String> {
         // `name::get_string`: the last string component.
         self.name_query(
-            slean_compiler_ir::compiler::export_attr::get_export_name_for_q,
+            slean_lean::compiler_ir::compiler::export_attr::get_export_name_for_q,
             f,
         )
         .map(|n| n.last_str().unwrap_or_default().to_string())
@@ -433,7 +484,7 @@ impl Env for LeanEnv {
 
     fn has_init_attr(&self, f: &Name) -> bool {
         self.name_query(
-            slean_compiler_ir::compiler::init_attr::get_init_fn_name_for_q,
+            slean_lean::compiler_ir::compiler::init_attr::get_init_fn_name_for_q,
             f,
         )
         .is_some()
@@ -466,14 +517,14 @@ impl Env for LeanEnv {
 
     fn regular_init_fn_name(&self, f: &Name) -> Option<Name> {
         self.name_query(
-            slean_compiler_ir::compiler::init_attr::get_regular_init_fn_name_for_q,
+            slean_lean::compiler_ir::compiler::init_attr::get_regular_init_fn_name_for_q,
             f,
         )
     }
 
     fn sorry_dep(&self, f: &Name) -> Option<Name> {
         self.name_query(
-            slean_compiler_ir::compiler::ir::compiler_m::get_sorry_dep,
+            slean_lean::compiler_ir::compiler::ir::compiler_m::get_sorry_dep,
             f,
         )
     }
@@ -481,7 +532,7 @@ impl Env for LeanEnv {
     fn time_interpretation(&self, decl: Option<FnId>, f: &mut dyn FnMut()) {
         // `time_task t("interpretation", opts, fn)` in `with_interpreter`: nothing to time with the
         // profiler off.
-        if !slean_data::util::profile::get_profiler(self.opts().clone()) {
+        if !slean_lean::data::util::profile::get_profiler(self.opts().clone()) {
             return f();
         }
         /// The `Unit → α` closure `profileit` applies once: its fixed argument boxes the address
@@ -523,7 +574,7 @@ impl Env for LeanEnv {
         let prefer = name_obj(
             *PREFER.get_or_init(|| intern(&Name::from_dotted("interpreter.prefer_native"))),
         );
-        slean_data::data::options::option_get_bool(self.opts().clone(), prefer, true)
+        slean_lean::data::data::options::option_get_bool(self.opts().clone(), prefer, true)
     }
 
     fn closure_decl(&self, code: &Code) -> Obj {
@@ -535,13 +586,13 @@ impl Env for LeanEnv {
     unsafe fn stub_code(&self, o: Obj) -> Arc<Code> {
         let p = o as RawLean;
         // SAFETY: a `Decl` object stored by `closure_decl`, alive while the closure is.
-        decl_code(unsafe { lean_obj::ffi::borrow::<LObj>(&p) })
+        decl_code(unsafe { lean_obj::ffi::borrow::<LObj>(&p) }, None)
     }
 
     fn main_returns_uint32(&self) -> bool {
         // Reading the `ConstantInfo` of `main` in the kernel environment.
-        let kenv = slean_env::environment::to_kernel_env(self.env().clone());
-        let o = slean_env::environment::kernel_find_q(
+        let kenv = slean_lean::env::environment::to_kernel_env(self.env().clone());
+        let o = slean_lean::env::environment::kernel_find_q(
             kenv,
             name_obj(intern(&Name::from_dotted("main"))),
         );
@@ -591,10 +642,10 @@ impl crate::jit::JitEnv for LeanEnv {
         // tactic's code, say): the compiler waits for none of them, leaving such a function to
         // the interpreter until that environment is ready.
         let n = name_obj(intern(f));
-        if slean_env::environment::get_module_idx_for_q(self.env(), &n)
+        if slean_lean::env::environment::get_module_idx_for_q(self.env(), &n)
             .get()
             .is_none()
-            && lean_calls::init::system::io::get_task_state(&self.env().checked()) != 2
+            && lean_types::externs::init::system::io::get_task_state(&self.env().checked()) != 2
         {
             return None;
         }
@@ -611,7 +662,7 @@ fn decoded_decl(d: &LObj) -> Option<Arc<crate::types::Decl>> {
     if persistent && let Some(x) = cache.read().unwrap().get(&d.addr()) {
         return Some(x.clone());
     }
-    let decl = Arc::new(Decoder::new().decl(LiveObj(raw(d))).ok()?);
+    let decl = Arc::new(Decoder::new().decl(LiveObj(raw(d)), None).ok()?);
     if persistent {
         cache.write().unwrap().insert(d.addr(), decl.clone());
     }
@@ -651,7 +702,10 @@ fn with_lean_env<R>(env: Obj, opts: Obj, decl: FnId, f: impl FnOnce(&Interp) -> 
 /// `Name.str .anonymous s` built as C++'s `name(char const *)` does: `ir_interpreter.cpp` builds
 /// such names (for `main`), and what they allocate counts in heartbeats.
 fn cpp_name(s: &str) -> LName {
-    lprelude::mk_str(Value::from_obj(LObj::boxed(0)), LString::new(s))
+    slean_init::core_data::init::prelude::name_mk_str(
+        Value::from_obj(LObj::boxed(0)),
+        LString::new(s),
+    )
 }
 
 /// `evalConstCore (Î±) (env : @& Environment) (opts : @& Options) (constName : @& Name) :

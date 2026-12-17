@@ -762,8 +762,9 @@ fn build(args: &Args) -> Result<(), String> {
     let root = util::repo_root();
     let toolchain = match args.value("toolchain") {
         Some(d) => PathBuf::from(d),
-        // The stock release `xtask slean` still builds over (spec 004 FR30, until its `--no-stock`):
-        // `--stock`, else elan's (found on Windows too: `USERPROFILE`, `lean.exe`).
+        // The stock release another Lean version's `xtask slean` still builds over (spec 004 FR30):
+        // `--stock`, else elan's (found on Windows too: `USERPROFILE`, `lean.exe`); the default
+        // version's builds over none (`--no-stock`).
         None => {
             let base = args
                 .value("stock")
@@ -908,15 +909,19 @@ fn build(args: &Args) -> Result<(), String> {
     // spec 035 FR4, FR11, DEC-9: a Windows release's C toolchain from LLVM-MinGW's pinned release,
     // and its executables' manifest library built from Lean's sources, not the stock copy's.
     if platform == Platform::Windows && tag.lean == LEAN_VERSION {
-        let mingw = crate::release_src::llvm_mingw()?;
-        let n = crate::release_src::layout_llvm_mingw(&mingw, &stage)?;
-        eprintln!(
-            "release: the C toolchain, {n} files, from {} (pinned)",
-            crate::release_src::LLVM_MINGW.root
-        );
         if cfg!(windows) {
-            crate::release_src::build_manifest_lib(&stage, &lean_source, &mingw)?;
-            eprintln!("release: lib/lean/libleanmanifest.a built from Lean's src/shell");
+            let n = crate::release_src::install_windows_c_toolchain(&stage, &lean_source)?;
+            eprintln!(
+                "release: the C toolchain, {n} files, from {} (pinned), and lib/lean/libleanmanifest.a from Lean's src/shell",
+                crate::release_src::LLVM_MINGW.root
+            );
+        } else {
+            let mingw = crate::release_src::llvm_mingw()?;
+            let n = crate::release_src::layout_llvm_mingw(&mingw, &stage)?;
+            eprintln!(
+                "release: the C toolchain, {n} files, from {} (pinned)",
+                crate::release_src::LLVM_MINGW.root
+            );
         }
     }
     // spec 035 FR4, DEC-9: a toolchain whose library slean built from Lean's sources
@@ -1081,13 +1086,14 @@ fn build_toolchain(
     if lean != LEAN_VERSION {
         cmd.args(["--lean-version", lean]);
     }
-    // spec 035 FR4, DEC-9: the default Lean version's releases carry the library slean builds from
-    // Lean's sources (on Windows too, where it is the release's once its toolchain links with
-    // slean's own DLLs, FR10), and so take nothing from a stock toolchain.
+    // spec 035 FR4, DEC-9, spec 004 FR31: the default Lean version's toolchain is built with nothing
+    // from a stock release (`--no-stock`: slean's own link, headers, sources and libraries) and
+    // carries the library slean builds from Lean's sources, so its release takes nothing from stock
+    // Lean on any platform (the release workflow installs no elan). Another Lean version still
+    // builds over its stock release (`stock`: `--stock`, else elan's).
     if lean == LEAN_VERSION {
-        cmd.arg("--library-from-source");
-    }
-    if let Some(s) = stock {
+        cmd.args(["--no-stock", "--library-from-source"]);
+    } else if let Some(s) = stock {
         cmd.arg("--toolchain-base").arg(s);
     }
     if let Some(j) = jobs {
@@ -1890,6 +1896,28 @@ fn machine_path<'a>(
     None
 }
 
+/// The files of Lean's sources whose `__FILE__`, as Lean's release builds name it (GitHub's runners
+/// check leanprover/lean4 out at `$HOME/work/lean4/lean4`), slean's binaries hold byte for byte
+/// (slean-rt-core's `RELEASE_LLVM_CPP`: llvm.cpp's `unreachable` report, as stock Lean prints it).
+const LEAN_RELEASE_FILES: [&str; 1] = ["src/library/llvm.cpp"];
+
+/// spec 035 FR4: [`LEAN_RELEASE_FILES`] under each of `needles` (this machine's directories) as Lean's
+/// CI checkout there: they name the machine Lean's release was built on, a runner whose home the
+/// release workflow's shares, not this build, whose checkout is elsewhere. With no stock toolchain
+/// to read them from ([`stock_paths`]), these are the paths slean's binaries hold on purpose.
+fn leans_release_paths(needles: &[String]) -> BTreeSet<Vec<u8>> {
+    let ours = util::repo_root();
+    needles
+        .iter()
+        .filter(|n| !ours.starts_with(format!("{n}work/lean4/lean4")))
+        .flat_map(|n| {
+            LEAN_RELEASE_FILES
+                .iter()
+                .map(move |f| format!("{n}work/lean4/lean4/{f}").into_bytes())
+        })
+        .collect()
+}
+
 /// spec 035 FR4: the paths into `needles` that the stock toolchain's binaries hold (its `bin` and
 /// its `.a`, `.so` and `.dylib` libraries). They name the machine Lean's release was built on:
 /// GitHub's runners, whose home is ours in the release workflow (DEC-7), and slean's binaries hold
@@ -1975,7 +2003,8 @@ fn check_unpacked_with(
         .iter()
         .map(|d| format!("{}/", d.display()))
         .collect();
-    let lean_paths = stock_paths(stock, &needles);
+    let mut lean_paths = stock_paths(stock, &needles);
+    lean_paths.extend(leans_release_paths(&needles));
     for rel in &all {
         let p = dir.join(rel);
         let md = std::fs::symlink_metadata(&p).map_err(|e| e.to_string())?;
@@ -2061,7 +2090,7 @@ type SmokeStep<'a> = (
     Option<Bar>,
 );
 
-/// spec 038 FR4: `SLEAN_LOG=region-stats`'s `region-reads <read> <relocated> <walked>` of an import
+/// spec 038 FR4: `SLEAN_LOG=region-stats`'s `region-reads <read> <relocated> <walked> <shared>` of an import
 /// that loads its image: none walked and at most one region in a hundred relocated, the rest read in
 /// place (v4.36.0-slean.1.5.0: 12,095 read, 0 relocated on Linux, 40 on macOS). A store read twice
 /// (Dec 15: the second read of each core module's parts relocated, 19,352 read and 7,257
@@ -2080,8 +2109,10 @@ fn region_reads_in_place(stderr: &str) -> Result<(), String> {
                 .map_err(|_| format!("`{line}`: not a count"))
         })
         .collect::<Result<_, _>>()?;
-    let [read, relocated, walked] = n[..] else {
-        return Err(format!("`{line}`: expected three counts"));
+    // a release before spec 011 FR32's shared regions reports three counts
+    let (read, relocated, walked) = match n[..] {
+        [read, relocated, walked] | [read, relocated, walked, _] => (read, relocated, walked),
+        _ => return Err(format!("`{line}`: expected three or four counts")),
     };
     if walked > 0 || relocated * 100 > read {
         return Err(format!(
@@ -3763,6 +3794,10 @@ mod tests {
             .is_ok()
         );
         assert!(region_reads_in_place("region-reads 12095 40 0").is_ok());
+        assert!(
+            region_reads_in_place("region-reads 12095 0 0 7").is_ok(),
+            "shared reads"
+        );
         let twice = region_reads_in_place("region-reads 19353 7257 0").unwrap_err();
         assert!(twice.contains("7257 of 19353"), "{twice}");
         assert!(region_reads_in_place("region-reads 12095 0 3").is_err());
@@ -3805,6 +3840,13 @@ mod tests {
             ("/u/runner/", "/u/runner/work/slean/slean/crates/a.rs")
         );
         assert!(machine_path(&held, &needles, &BTreeSet::new()).is_some());
+        // With no stock toolchain (a release assembled with nothing from stock): Lean's CI path of
+        // llvm.cpp, which slean's runtime reproduces, is still Lean's, and a path past it is not.
+        let release = leans_release_paths(&needles);
+        assert_eq!(machine_path(&held, &needles, &release), None);
+        assert_eq!(machine_path(jammed, &needles, &release), None);
+        assert!(machine_path(extended, &needles, &release).is_some());
+        assert!(machine_path(&ours, &needles, &release).is_some());
         let _ = std::fs::remove_dir_all(&stock);
     }
 

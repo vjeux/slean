@@ -259,11 +259,12 @@ pub trait Env: Send + Sync {
     }
     /// `getSymbolStem`: the C symbol of `f` without the boxed suffix.
     fn symbol_stem(&self, f: &Name) -> String;
-    /// The symbol stem of `f` and its boxed version (`get_symbol_stem` then
-    /// `mk_mangled_boxed_name`).
-    fn native_names(&self, f: &Name) -> (String, String) {
+    /// The symbol stem of `f` and, when `boxed`, its boxed version (`get_symbol_stem` then
+    /// `mk_mangled_boxed_name`): a nullary declaration has no boxed version, so its name is not
+    /// made (fewer allocations than `ir_interpreter.cpp`'s, so fewer heartbeats: spec 015 FR2).
+    fn native_names(&self, f: &Name, boxed: bool) -> (String, Option<String>) {
         let stem = self.symbol_stem(f);
-        let boxed = mangled_boxed_name(&stem);
+        let boxed = boxed.then(|| mangled_boxed_name(&stem));
         (stem, boxed)
     }
     /// `getExportNameFor?`.
@@ -1274,8 +1275,13 @@ impl Interp {
         // An extern's implementation may live anywhere; any other declaration's native code is
         // its module's, compiled with the module's initializer.
         if code.is_extern || (wants_native && self.env.module_has_native_code(&code.name)) {
-            let (mut mangled, boxed) = self.env.native_names(&code.name);
-            let p = abi::lookup_native(&boxed);
+            // `ExplicitBoxing.requiresBoxedVersion`: a declaration without parameters has no
+            // boxed version, so only its own symbol is looked up (spec 015 FR34: the lookup of a
+            // symbol no process defines costs the dynamic linker a scan of every object).
+            let (mut mangled, boxed) = self.env.native_names(&code.name, !code.params.is_empty());
+            let p = boxed
+                .as_deref()
+                .map_or(std::ptr::null_mut(), abi::lookup_native);
             if !p.is_null() {
                 r = Some(Native {
                     addr: p,
@@ -1290,7 +1296,10 @@ impl Interp {
                 r = entry(code, None, p);
                 if r.is_none() {
                     // An extern's own symbol is its boxed wrapper's, the one Lean compiles.
-                    missed = Some(if code.is_extern { boxed } else { mangled });
+                    missed = Some(match boxed {
+                        Some(b) if code.is_extern => b,
+                        _ => mangled,
+                    });
                 }
             }
             // A declaration of the module being elaborated never runs code of an ahead-of-time
@@ -1299,8 +1308,7 @@ impl Interp {
             if let Some(n) = r
                 && code.origin != 0
                 && !code.is_extern
-                // SAFETY: the code keeps its `Decl` object alive.
-                && !unsafe { abi::lean_is_persistent(code.origin as abi::Obj) }
+                && !code.is_imported()
                 && abi::in_aot_library(n.addr as usize)
             {
                 r = None;
@@ -1686,7 +1694,9 @@ impl Interp {
             self.call_native(f, code, nat, n, arg)
         } else {
             if code.is_extern {
-                let (mangled, boxed) = self.env.native_names(&code.name);
+                // The message names the boxed symbol as Lean's does, whatever the arity.
+                let (mangled, boxed) = self.env.native_names(&code.name, true);
+                let boxed = boxed.unwrap_or_default();
                 return Err(fail(format!(
                     "Could not find native implementation of external declaration '{}' (symbols '{}' or '{}').\nFor declarations from `Init`, `Std`, or `Lean`, you need to set `supportInterpreter := true` in the relevant `lean_exe` statement in your `lakefile.lean`.",
                     code.name.display_cpp(),
@@ -2134,10 +2144,21 @@ pub fn type_returns_uint32<V: View>(cinfo: V) -> crate::decode::Result<bool> {
     Ok(false)
 }
 
-/// `runBoxed`: `call_boxed` after the `sorry` check.
+/// `runBoxed`: `call_boxed` after the `sorry` check. The check reads the `sorryDep?` of the
+/// declaration `getSorryDep` finds (`findEnvDecl`): for an imported declaration (a persistent
+/// `Decl` object, read from its module's file) that is the one the interpreter runs, already
+/// decoded in its code, so no second search of the module's declarations is made (spec 015
+/// FR34); the module being elaborated's are asked of the environment.
 pub fn run_boxed(interp: &Interp, f: FnId, args: &mut [Obj]) -> IResult<Obj> {
-    let name = name_of(f);
-    if let Some(d) = interp.env.sorry_dep(&name) {
+    let imported = match interp.slot(f) {
+        Ok((code, _)) if code.is_imported() => Some(code.sorry_dep.clone()),
+        _ => None,
+    };
+    let dep = match imported {
+        Some(dep) => dep,
+        None => interp.env.sorry_dep(&name_of(f)),
+    };
+    if let Some(d) = dep {
         return Err(fail(format!(
             "cannot evaluate code because '{}' uses 'sorry' and/or contains errors",
             d.display_cpp()
@@ -2367,5 +2388,97 @@ mod stock_library_tests {
         let m = |s: &str| super::stock_library_module(&Name::from_dotted(s));
         assert!(m("Init") && m("Init.Data.Array.Basic") && m("Std.Time") && m("Lean.Elab.Term"));
         assert!(!m("Lake.Build") && !m("Mathlib.Data.Nat") && !m("Initial.Thing") && !m("User"));
+    }
+}
+
+#[cfg(test)]
+mod native_lookup_tests {
+    use super::*;
+    use crate::types::{Decl, DeclInfo, FnBody, IrType, Param, Terminal};
+    use std::sync::Mutex;
+
+    /// Declarations named `….unary` take one parameter, the others none; each question about
+    /// the native names of a declaration is recorded with whether it asked for the boxed one.
+    struct Asked(Mutex<Vec<(String, bool)>>);
+
+    impl Env for Asked {
+        fn code(&self, f: FnId) -> Option<Arc<Code>> {
+            let name = name_of(f);
+            let params = if name.to_string().ends_with(".unary") {
+                vec![Param {
+                    x: 1,
+                    borrow: false,
+                    ty: IrType::Object,
+                }]
+            } else {
+                Vec::new()
+            };
+            let d = Decl::Fdecl {
+                name,
+                params,
+                ty: IrType::Object,
+                body: FnBody {
+                    instrs: Vec::new(),
+                    term: Terminal::Unreachable,
+                },
+                info: DeclInfo {
+                    sorry_dep: None,
+                    max_jp: 0,
+                    max_var: 1,
+                },
+            };
+            Some(Arc::new(crate::code::compile(&d).unwrap()))
+        }
+        fn symbol_stem(&self, f: &Name) -> String {
+            f.mangle("l_")
+        }
+        fn native_names(&self, f: &Name, boxed: bool) -> (String, Option<String>) {
+            self.0.lock().unwrap().push((f.to_string(), boxed));
+            let stem = self.symbol_stem(f);
+            let b = boxed.then(|| mangled_boxed_name(&stem));
+            (stem, b)
+        }
+        fn export_name(&self, _: &Name) -> Option<String> {
+            None
+        }
+        fn has_init_attr(&self, _: &Name) -> bool {
+            false
+        }
+        fn regular_init_fn_name(&self, _: &Name) -> Option<Name> {
+            None
+        }
+        fn sorry_dep(&self, _: &Name) -> Option<Name> {
+            None
+        }
+        fn main_returns_uint32(&self) -> bool {
+            false
+        }
+        fn identity(&self) -> (usize, usize) {
+            (abi::lean_box(34) as usize, abi::lean_box(0) as usize)
+        }
+        fn closure_ctx(&self) -> (Obj, Obj) {
+            let (a, b) = self.identity();
+            (a as Obj, b as Obj)
+        }
+    }
+
+    /// spec 015 FR34: a declaration without parameters has no boxed version
+    /// (`ExplicitBoxing.requiresBoxedVersion`), so the lookup of its native code neither makes
+    /// nor looks up a boxed name (8,123 `ParserDescr` constants under `import Lean` each missed
+    /// it in a scan of every loaded object); a declaration with parameters still asks for it.
+    #[test]
+    fn a_nullary_declaration_is_looked_up_without_a_boxed_name() {
+        let asked = Arc::new(Asked(Mutex::new(Vec::new())));
+        let i = Interp::new(asked.clone());
+        for n in ["fr34NativeLookup.nullary", "fr34NativeLookup.unary"] {
+            let _ = i.slot(intern(&Name::from_dotted(n)));
+        }
+        assert_eq!(
+            *asked.0.lock().unwrap(),
+            vec![
+                ("fr34NativeLookup.nullary".to_string(), false),
+                ("fr34NativeLookup.unary".to_string(), true),
+            ]
+        );
     }
 }

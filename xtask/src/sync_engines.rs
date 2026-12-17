@@ -22,12 +22,10 @@ pub const ENGINE_CRATES: &[&str] = &[
     "lean-layout",
     "lean-obj",
     "lean-obj-macros",
-    "slean-build",
     "slean-cadical",
     "slean-cdn",
     "slean-cli",
     "slean-config",
-    "slean-coverage",
     "slean-db",
     "slean-driver",
     "slean-hash",
@@ -59,17 +57,8 @@ pub const PORT_CRATES: &[&str] = &[
     "lean-calls",
     "lean-glue",
     "lean-types",
-    "slean-compiler",
-    "slean-compiler-ir",
-    "slean-core",
-    "slean-data",
-    "slean-doc",
-    "slean-elab",
-    "slean-elab-decl",
-    "slean-env",
+    "slean-lean",
     "slean-frontend",
-    "slean-grammar",
-    "slean-grind",
     "slean-init",
     "slean-kernel-lean",
     "slean-lake",
@@ -77,19 +66,8 @@ pub const PORT_CRATES: &[&str] = &[
     "slean-leanexport",
     "slean-leanir",
     "slean-leanobj",
-    "slean-meta",
-    "slean-meta-match",
     "slean-olean-abi",
-    "slean-parser",
-    "slean-pp",
-    "slean-reuse",
     "slean-sat-lean",
-    "slean-server",
-    "slean-simp",
-    "slean-sym",
-    "slean-tactic",
-    "slean-tactic-do",
-    "slean-tactic-meta",
 ];
 
 /// Non-compiler workspace tooling / oracle / fuzz / installer crates.
@@ -415,9 +393,9 @@ mod tests {
             }
         );
         assert_eq!(
-            classify_paths(&["crates/slean-elab/src/term/main.rs"]).unwrap(),
+            classify_paths(&["crates/slean-lean/src/elab/term/main.rs"]).unwrap(),
             CommitKind::PortOnly {
-                port_crates: vec!["slean-elab".into()],
+                port_crates: vec!["slean-lean".into()],
             }
         );
         assert_eq!(
@@ -427,12 +405,12 @@ mod tests {
         assert_eq!(
             classify_paths(&[
                 "crates/slean-kernel/src/whnf.rs",
-                "crates/slean-elab/src/command.rs"
+                "crates/slean-lean/src/elab/command.rs"
             ])
             .unwrap(),
             CommitKind::Mixed {
                 engine_crates: vec!["slean-kernel".into()],
-                port_crates: vec!["slean-elab".into()],
+                port_crates: vec!["slean-lean".into()],
             }
         );
         assert_eq!(
@@ -488,7 +466,10 @@ mod tests {
             "crates/slean-kernel/src/lib.rs",
             "pub fn k() -> u32 { 1 }\n",
         );
-        write("crates/slean-elab/src/lib.rs", "pub fn e() -> u32 { 1 }\n");
+        write(
+            "crates/slean-lean/src/elab/lib.rs",
+            "pub fn e() -> u32 { 1 }\n",
+        );
         git(&["add", "."]);
         git(&["commit", "-m", "base"]);
         git(&["branch", "lean-4.36"]);
@@ -501,7 +482,10 @@ mod tests {
         git(&["add", "."]);
         git(&["commit", "-m", "engine: speedup k"]);
 
-        write("crates/slean-elab/src/lib.rs", "pub fn e() -> u32 { 2 }\n");
+        write(
+            "crates/slean-lean/src/elab/lib.rs",
+            "pub fn e() -> u32 { 2 }\n",
+        );
         git(&["add", "."]);
         git(&["commit", "-m", "port: v4.37 elab change"]);
 
@@ -518,7 +502,7 @@ mod tests {
             "pub fn k() -> u32 { 2 }\n"
         );
         assert_eq!(
-            std::fs::read_to_string(dir.join("crates/slean-elab/src/lib.rs")).unwrap(),
+            std::fs::read_to_string(dir.join("crates/slean-lean/src/elab/lib.rs")).unwrap(),
             "pub fn e() -> u32 { 1 }\n"
         );
 
@@ -537,15 +521,76 @@ mod tests {
             "crates/slean-kernel/src/lib.rs",
             "pub fn k() -> u32 { 3 }\n",
         );
-        write("crates/slean-elab/src/lib.rs", "pub fn e() -> u32 { 3 }\n");
+        write(
+            "crates/slean-lean/src/elab/lib.rs",
+            "pub fn e() -> u32 { 3 }\n",
+        );
         git(&["add", "."]);
         git(&["commit", "-m", "mixed: touches kernel and elab"]);
 
         let err = sync_repo(&dir, "main", "lean-4.36", true).unwrap_err();
         assert!(err.contains("mix engine and port crates"), "{err}");
         assert!(err.contains("slean-kernel"), "{err}");
-        assert!(err.contains("slean-elab"), "{err}");
+        assert!(err.contains("slean-lean"), "{err}");
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 036 FR9: main and every lean-<minor> branch carry zero `ports-compat.txt` files, zero
+    /// multi-version `compat/` overlay trees, zero `compat_entries.rs` files, zero `lean_4_3*`
+    /// Cargo features in port crates, and zero `slean_version::if_*_4_3*!` macro invocations in
+    /// port crates.
+    #[test]
+    fn zero_port_compat_files_overlays_or_version_macros() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("workspace root");
+        for krate in PORT_CRATES {
+            let dir = root.join("crates").join(krate);
+            assert!(
+                !dir.join("ports-compat.txt").exists(),
+                "crates/{krate}/ports-compat.txt must be deleted (spec 036 FR9)"
+            );
+            assert!(
+                !dir.join("compat").exists(),
+                "crates/{krate}/compat/ overlay tree must be deleted (spec 036 FR9)"
+            );
+            let manifest = std::fs::read_to_string(dir.join("Cargo.toml")).unwrap_or_default();
+            for feat in [
+                "lean_4_33",
+                "lean_4_34",
+                "lean_4_35",
+                "lean_4_36",
+                "lean_4_37",
+            ] {
+                assert!(
+                    !manifest.contains(feat),
+                    "crates/{krate}/Cargo.toml must not declare {feat} (spec 036 FR9)"
+                );
+            }
+            let mut files = Vec::new();
+            crate::util::walk(&dir.join("src"), &mut files);
+            for f in files {
+                if f.file_name().is_some_and(|n| n == "compat_entries.rs") {
+                    panic!("{} must be deleted (spec 036 FR9)", f.display());
+                }
+                if f.extension().is_some_and(|e| e == "rs") {
+                    let text = std::fs::read_to_string(&f).unwrap_or_default();
+                    for (idx, line) in text.lines().enumerate() {
+                        let code = line.split("//").next().unwrap_or("");
+                        assert!(
+                            !code.contains("slean_version::if_"),
+                            "{}:{}: port crate must not invoke slean_version::if_* (spec 036 FR9)",
+                            f.display(),
+                            idx + 1
+                        );
+                    }
+                }
+            }
+        }
+        assert!(
+            !root.join("crates/slean-version/compat").exists(),
+            "crates/slean-version/compat/ overlay tree must be deleted (spec 036 FR9)"
+        );
     }
 }

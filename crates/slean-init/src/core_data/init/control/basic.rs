@@ -34,42 +34,49 @@ fn app2(f: &Obj, a: Obj, b: Obj) -> Obj {
 }
 
 /// `Functor.mapRev x f := f <$> x` (`<&>`).
+#[lean_obj::lean_export("Functor.mapRev", erased = [0, 2, 3], red_arg(x1, x4, x5))]
 pub fn functor_map_rev(functor: Functor<Obj>, x: Obj, f: Obj) -> Obj {
     let functor = functor.into_obj();
     Closure::from_obj(proj(&functor, 0)).apply(vec![erased(), erased(), f, x])
 }
 
 /// `Functor.discard x := Functor.mapConst PUnit.unit x`.
+#[lean_obj::lean_export("Functor.discard", erased = [0, 1], red_arg(x2, x3))]
 pub fn functor_discard(functor: Functor<Obj>, x: Obj) -> Obj {
     let functor = functor.into_obj();
     Closure::from_obj(proj(&functor, 1)).apply(vec![erased(), erased(), unit(), x])
 }
 
 /// `Bind.bindLeft f x := x >>= f` (`=<<`), over the `Bind` instance (its `bind`).
+#[lean_obj::lean_export("Bind.bindLeft", erased = [0, 1, 2], red_arg(x3, x4, x5))]
 pub fn bind_bind_left(bind: Bind<Obj>, f: Obj, x: Obj) -> Obj {
     let bind = bind.into_obj();
     app_bind(&bind, x, f)
 }
 
 /// `Bind.kleisliRight f g a := f a >>= g` (`>=>`).
+#[lean_obj::lean_export("Bind.kleisliRight", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn bind_kleisli_right(bind: Bind<Obj>, f: Obj, g: Obj, a: Obj) -> Obj {
     let bind = bind.into_obj();
     app_bind(&bind, app1(&f, a), g)
 }
 
 /// `Bind.kleisliLeft g f a := f a >>= g` (`<=<`).
+#[lean_obj::lean_export("Bind.kleisliLeft", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn bind_kleisli_left(bind: Bind<Obj>, g: Obj, f: Obj, a: Obj) -> Obj {
     let bind = bind.into_obj();
     app_bind(&bind, app1(&f, a), g)
 }
 
 /// `ForInStep.value`: the value of `.done` or `.yield`.
+#[lean_obj::lean_export("ForInStep.value", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn for_in_step_value(step: &ForInStep<Obj>) -> Obj {
     let step = step.obj();
     proj(step, 0)
 }
 
 /// `guard p := if p then pure () else failure`, over the `Alternative` instance.
+#[lean_obj::lean_export("guard", erased = [0, 2], boxed, red_arg(x1, x3), red_arg_boxed)]
 pub fn guard(alternative: Alternative<Obj>, p: bool) -> Obj {
     let alternative = alternative.into_obj();
     if p {
@@ -80,21 +87,8 @@ pub fn guard(alternative: Alternative<Obj>, p: bool) -> Obj {
     }
 }
 
-slean_version::if_else_ge_4_35!({} else {
-    /// spec 036 FR2: `guard` for Lean 4.34 and earlier, where the condition parameter has ABI type
-    /// `Decidable` instead of `Bool`.
-    pub fn guard_le_4_34(
-        alternative: Alternative<Obj>,
-        p: lean_types::init::prelude::Decidable,
-    ) -> Obj {
-        guard(
-            alternative,
-            matches!(p, lean_types::init::prelude::Decidable::IsTrue),
-        )
-    }
-});
-
 /// `optional x := some <$> x <|> pure none`.
+#[lean_obj::lean_export("optional", erased = [0, 2], red_arg(x1, x3))]
 pub fn optional(alternative: Alternative<Obj>, x: Obj) -> Obj {
     let alternative = alternative.into_obj();
     let applicative = proj(&alternative, 0);
@@ -107,16 +101,19 @@ pub fn optional(alternative: Alternative<Obj>, x: Obj) -> Obj {
 }
 
 /// `some` (`optional`'s `_redArg._lam_0`).
+#[lean_obj::lean_export("optional._redArg._lam_0")]
 pub fn optional_lam_0(a: Obj) -> Obj {
     some(a)
 }
 
 /// `fun _ => pure none` (`optional`'s `_redArg._lam_1`).
+#[lean_obj::lean_export("optional._redArg._lam_1")]
 pub fn optional_lam_1(pure: Obj, _u: Obj) -> Obj {
     app_e1(&pure, Obj::boxed(0))
 }
 
 /// `instance [ForIn' m ρ α d] : ForIn m ρ α`: `forIn x b f := forIn' x b fun a _ => f a`.
+#[lean_obj::lean_export("instForInOfForIn'", erased = [0, 1, 2], red_arg(x4))]
 pub fn inst_for_in_of_for_in2(
     _membership: Membership<Obj>,
     for_in2: ForIn_<Obj, Obj>,
@@ -126,17 +123,20 @@ pub fn inst_for_in_of_for_in2(
 }
 
 /// `fun a _ => f a` (its `_redArg._lam_0`).
+#[lean_obj::lean_export("instForInOfForIn'._redArg._lam_0", erased = [2])]
 pub fn inst_for_in_lam_0(f: Obj, a: Obj, b: Obj) -> Obj {
     app2(&f, a, b)
 }
 
 /// `forIn x b f` (its `_redArg._lam_1`).
+#[lean_obj::lean_export("instForInOfForIn'._redArg._lam_1", erased = [1])]
 pub fn inst_for_in_lam_1(for_in2: Obj, x: Obj, b: Obj, f: Obj) -> Obj {
     let g = pap(p_for_in_lam_0(), vec![f]);
     Closure::from_obj(for_in2).apply(vec![erased(), x, b, g])
 }
 
 /// `instance [MonadControl n o] [MonadControlT m n] : MonadControlT m o`.
+#[lean_obj::lean_export("instMonadControlTOfMonadControl", erased = [0, 1, 2], red_arg(x3, x4))]
 pub fn inst_monad_control_t_of_monad_control(
     outer: MonadControl<Obj>,
     inner: MonadControlT<Obj, Obj>,
@@ -157,17 +157,20 @@ pub fn inst_monad_control_t_of_monad_control(
 }
 
 /// `fun x => runInBase₂ (runInBase₁ x)` (its `_redArg._lam_0`).
+#[lean_obj::lean_export("instMonadControlTOfMonadControl._redArg._lam_0", erased = [2])]
 pub fn inst_monad_control_t_lam_0(run1: Obj, run2: Obj, x: Obj) -> Obj {
     let y = app_e1(&run1, x);
     app_e1(&run2, y)
 }
 
 /// The inner `liftWith`'s body (its `_redArg._lam_1`).
+#[lean_obj::lean_export("instMonadControlTOfMonadControl._redArg._lam_1")]
 pub fn inst_monad_control_t_lam_1(run1: Obj, f: Obj, run2: Obj) -> Obj {
     app1(&f, pap(p_control_t_lam_0(), vec![run1, run2]))
 }
 
 /// The outer `liftWith`'s body (its `_redArg._lam_2`).
+#[lean_obj::lean_export("instMonadControlTOfMonadControl._redArg._lam_2")]
 pub fn inst_monad_control_t_lam_2(inner: Obj, f: Obj, run1: Obj) -> Obj {
     let k = pap(p_control_t_lam_1(), vec![run1, f]);
     app_e1(&proj(&inner, 0), k)
@@ -175,24 +178,28 @@ pub fn inst_monad_control_t_lam_2(inner: Obj, f: Obj, run1: Obj) -> Obj {
 
 /// `liftWith f := MonadControl.liftWith fun x₂ => liftWith fun x₁ => f (x₁ ∘ x₂)` (its
 /// `_redArg._lam_3`).
+#[lean_obj::lean_export("instMonadControlTOfMonadControl._redArg._lam_3", erased = [2])]
 pub fn inst_monad_control_t_lam_3(outer: Obj, inner: Obj, f: Obj) -> Obj {
     let k = pap(p_control_t_lam_2(), vec![inner, f]);
     app_e1(&proj(&outer, 0), k)
 }
 
 /// `restoreM := MonadControl.restoreM ∘ restoreM` (its `_redArg._lam_4`).
+#[lean_obj::lean_export("instMonadControlTOfMonadControl._redArg._lam_4", erased = [2])]
 pub fn inst_monad_control_t_lam_4(outer: Obj, inner: Obj, x: Obj) -> Obj {
     let y = app_e1(&proj(&inner, 1), x);
     app_e1(&proj(&outer, 1), y)
 }
 
 /// `instance [Alternative f] : OrElse (f α) := ⟨Alternative.orElse⟩`.
+#[lean_obj::lean_export("instOrElseOfAlternative", erased = [0, 1], red_arg(x2))]
 pub fn inst_or_else_of_alternative(alternative: Alternative<Obj>) -> OrElse<Obj> {
     let alternative = alternative.into_obj();
     OrElse::from_obj({ Closure::from_obj(proj(&alternative, 2)).apply1(erased()) })
 }
 
 /// `instance : ToBool Bool := ⟨id⟩` (its `_lam_0`).
+#[lean_obj::lean_export("instToBoolBool._lam_0", boxed)]
 pub fn inst_to_bool_bool_lam_0(b: u8) -> u8 {
     b
 }
@@ -201,21 +208,25 @@ pub fn inst_to_bool_bool_lam_0(b: u8) -> u8 {
 // => x`, `restoreM x := pure x`, its lambdas as compiled (spec 002 FR28). ----
 
 /// `liftWith`'s `runInBase` (`_redArg._lam_0`): `fun x => x`.
+#[lean_obj::lean_export("instMonadControlTOfPure._redArg._lam_0", erased = [0], boxed)]
 pub fn monad_control_t_of_pure_lam_0(x: &Obj) -> Obj {
     x.clone()
 }
 
 /// `liftWith f` (`_redArg._lam_1`, over `runInBase`): `f runInBase`.
+#[lean_obj::lean_export("instMonadControlTOfPure._redArg._lam_1", erased = [1])]
 pub fn monad_control_t_of_pure_lam_1(run: Obj, f: Obj) -> Obj {
     Closure::cast_ref(&f).apply1(run)
 }
 
 /// `restoreM x` (`_redArg._lam_2`, over the `Pure` instance): `pure x`.
+#[lean_obj::lean_export("instMonadControlTOfPure._redArg._lam_2", erased = [1])]
 pub fn monad_control_t_of_pure_lam_2(pure: Obj, x: Obj) -> Obj {
     Closure::cast_ref(&pure).apply2(Obj::boxed(0), x)
 }
 
 /// `instMonadControlTOfPure._redArg pure`: `⟨liftWith, restoreM⟩` (`stM` erased).
+#[lean_obj::lean_export("instMonadControlTOfPure._redArg")]
 pub fn monad_control_t_of_pure_red_arg(pure: Obj) -> Obj {
     use super::plumbing::pap;
     let run = pap(vec![], 2, |_, mut a| a.pop().expect("x"));
@@ -226,4 +237,14 @@ pub fn monad_control_t_of_pure_red_arg(pure: Obj) -> Obj {
         monad_control_t_of_pure_lam_2(c[0].clone(), a.pop().expect("x"))
     });
     Obj::new_ctor(0, [lift_with, restore], 0).finish()
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_insttoboolbool_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToBoolBool___lam__0___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToBoolBool")] pub c_l_insttoboolbool "instToBoolBool" = { obj(p_l_insttoboolbool_lam_0_boxed_0()) } }
 }

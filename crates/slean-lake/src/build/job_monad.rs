@@ -393,7 +393,7 @@ fn zip_tasks(
         // A `sync` map of a finished task runs at once (`lean_task_map_core`): `f` then gets `rx`
         // unmarked, still exclusive when only this job held it.
         let other_task = lean_types::Task::<Obj>::cast_ref(other.get());
-        if sync && lean_calls::init::system::io::get_task_state(other_task) == 2 {
+        if sync && lean_types::externs::init::system::io::get_task_state(other_task) == 2 {
             let ry = lean_obj::LTask::<Obj>::cast_ref(other.get()).get().clone();
             return lean_obj::LTask::pure(f(rx, ry)).into_obj();
         }
@@ -642,7 +642,7 @@ pub fn collect_array(jobs: &LArray<Obj>, caption: LString) -> Obj {
 /// `Lake.Job.wait self`: the job's result, once its task has finished.
 pub fn wait(j: Obj) -> Obj {
     let task = lean_types::Task::<Obj>::from_obj(job_field(&j, 0));
-    lean_calls::init::system::io::io_wait(task)
+    lean_types::externs::init::system::io::io_wait(task)
 }
 
 // ----- Spawning jobs and continuing them: `sync`, `async`, `mapM`, `bindM`, with
@@ -721,7 +721,7 @@ fn default_state() -> Obj {
 /// output and error redirected into a buffer (restored afterwards); on success, non-empty
 /// output is logged as `stdout/stderr:` information.
 fn with_logged_io(c: &Ctx, act: &Obj, s: Obj) -> Obj {
-    use lean_calls::init::system::io::{of_buffer, set_stderr, set_stdout};
+    use lean_calls::init::system::io::of_buffer;
     let empty = Obj::new_ctor(
         0,
         [
@@ -733,11 +733,11 @@ fn with_logged_io(c: &Ctx, act: &Obj, s: Obj) -> Obj {
     .finish();
     let buf = st_mk_ref_j(empty);
     let stream = of_buffer(buf.clone());
-    let old_out = set_stdout(stream.clone());
-    let old_err = set_stderr(stream);
+    let old_out = lean_types::externs::init::system::io::set_stdout(stream.clone());
+    let old_err = lean_types::externs::init::system::io::set_stderr(stream);
     let r = c.run(act, s);
-    let _ = set_stdout(old_out);
-    let _ = set_stderr(old_err);
+    let _ = lean_types::externs::init::system::io::set_stdout(old_out);
+    let _ = lean_types::externs::init::system::io::set_stderr(old_err);
     let (tag, a, s) = result_parts(&r);
     if tag != 0 {
         return r;
@@ -752,7 +752,7 @@ fn with_logged_io(c: &Ctx, act: &Obj, s: Obj) -> Obj {
     let out = match String::from_utf8(bytes) {
         Ok(out) => out,
         Err(_) => {
-            let _: Obj = lean_calls::init::prelude::panic_core(
+            let _: Obj = lean_types::externs::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::mk(LString::new("").into_obj()),
                 LString::new(
                     "PANIC at String.fromUTF8! Init.Data.String.Basic:193:46: invalid UTF-8 string",
@@ -822,7 +822,7 @@ pub fn job_async(
         with_logged_io(&c, act.get(), default_state())
     });
     let task: lean_types::Task<Obj> =
-        lean_calls::init::system::io::base_io_as_task(body.into_obj(), prio);
+        lean_types::externs::init::system::io::base_io_as_task(body.into_obj(), prio);
     job_with(task.into_obj(), kind, caption.into_obj())
 }
 
@@ -890,7 +890,7 @@ pub fn map_m(
     });
     let task = lean_types::Task::<Obj>::from_obj(job_field(&j, 0));
     let t: lean_types::Task<Obj> =
-        lean_calls::init::system::io::base_io_map_task(k.into_obj(), task, prio, sync);
+        lean_types::externs::init::system::io::base_io_map_task(k.into_obj(), task, prio, sync);
     with_task(&j, t.into_obj(), kind)
 }
 
@@ -947,7 +947,7 @@ pub fn bind_m(
     });
     let task = lean_types::Task::<Obj>::from_obj(job_field(&j, 0));
     let t: lean_types::Task<Obj> =
-        lean_calls::init::system::io::base_io_bind_task(task, k.into_obj(), prio, sync);
+        lean_types::externs::init::system::io::base_io_bind_task(task, k.into_obj(), prio, sync);
     with_task(&j, t.into_obj(), kind)
 }
 

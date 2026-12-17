@@ -8,24 +8,12 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Std.Time.instInhabitedWeekday.default`: a scalar constant.
-pub fn std_time_inst_inhabited_weekday_default() -> u8 {
-    <lean_types::lean_std::time::date::unit::weekday::Weekday as Inhabited>::default_value() as u8
-}
-/// `Std.Time.instInhabitedWeekday`: its default (a one-field class is its field), a scalar constant.
-pub fn std_time_inst_inhabited_weekday() -> u8 {
-    std_time_inst_inhabited_weekday_default()
-}
-/// `Std.Time.instReprWeekday.repr`.
-pub fn std_time_inst_repr_weekday_repr(x: lean_types::lean_std::time::date::unit::weekday::Weekday,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.instReprWeekday.repr`.
     pap fn std_time_inst_repr_weekday_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprWeekday_repr___boxed" / 2;
 }
 /// `Std.Time.instReprWeekday`: the closure over its one method.
+#[lean_obj::lean_export("Std.Time.instReprWeekday")]
 pub fn std_time_inst_repr_weekday() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::date::unit::weekday::Weekday>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::date::unit::weekday::Weekday>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean_std::time::date::unit::weekday::Weekday>>>::mk(
         lean_obj::Value::into_obj(std_time_inst_repr_weekday_closure()))

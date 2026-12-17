@@ -18,7 +18,7 @@
 //! sealed with keyed BLAKE3 (a MAC) under a key only the user can read (slean-config's secret,
 //! spec 007 FR2, outside the cache directory): whoever can write the cache directory cannot vouch
 //! for a file. An entry is checked when its identity is looked up. Tests keep
-//! their own record through `XDG_CACHE_HOME`; `SLEAN_OFF=olean-validated` keeps none (every
+//! their own record through `XDG_CACHE_HOME`; without a cache directory none is kept (every
 //! region is walked).
 
 use crate::archive::FileId;
@@ -214,11 +214,7 @@ fn same(a: &[u8; 32], b: &[u8; 32]) -> bool {
 }
 
 fn record_path() -> Option<PathBuf> {
-    if slean_config::env::off("olean-validated") {
-        None
-    } else {
-        Some(slean_config::cache_root()?.join(format!("olean-validated-v{VERSION}")))
-    }
+    Some(slean_config::cache_root()?.join(format!("olean-validated-v{VERSION}")))
 }
 
 struct Record {

@@ -32,7 +32,7 @@ fn name(parts: &[&str]) -> Name {
 /// `{ fileName := "", fileMap := default, snap? := none, cancelTk? := none }`: the context
 /// `runCommand` gives an environment made without one.
 pub fn default_command_context() -> CommandContext {
-    let file_map = slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+    let file_map = slean_lean::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
         .get()
         .clone();
     let pos = <lean_types::init::prelude::PosRaw as lean_types::init::prelude::PosRawApi>::mk(
@@ -77,7 +77,7 @@ pub fn default_command_context() -> CommandContext {
 /// `env.constants.map₂`: the constants added on top of the imports.
 fn constants_map2(env: &LeanEnvironment) -> Obj {
     use lean_types::lean::data::s_map::SMapApi as _;
-    slean_env::environment::constants(env.clone())
+    slean_lean::env::environment::constants(env.clone())
         .map2()
         .clone()
 }
@@ -104,10 +104,10 @@ fn replay_to_elab_env(env: LeanEnvironment, map2: &Obj) -> LeanEnvironment {
         .into_iter()
         .fold(HMap::empty(), |m, (k, v)| m.insert(k, v));
     map.fold(env, |env, _, ci| {
-        if slean_data::vocab::declaration::is_unsafe(ci) || is_partial(ci) {
+        if slean_lean::data::vocab::declaration::is_unsafe(ci) || is_partial(ci) {
             env
         } else {
-            slean_env::environment::lake_add(env, ci.clone())
+            slean_lean::env::environment::lake_add(env, ci.clone())
         }
     })
 }
@@ -116,10 +116,10 @@ fn replay_to_elab_env(env: LeanEnvironment, map2: &Obj) -> LeanEnvironment {
 fn import_modules(
     imports: LArray<lean_types::lean::setup::Import>,
 ) -> Result<LeanEnvironment, IoError> {
-    slean_data::util::importing_flag::enable_initializers_execution();
-    slean_env::module_data::import_modules(
+    slean_lean::data::util::importing_flag::enable_initializers_execution();
+    slean_lean::env::module_data::import_modules(
         imports,
-        slean_data::lean_globals::lean::data::options::EMPTY
+        slean_lean::lean_globals::lean::data::options::EMPTY
             .get()
             .clone(),
         0,
@@ -153,7 +153,7 @@ fn activate_open_scopes(
         .unwrap_or_default();
     let ((), state) = Layer::run_io(ctx, state, |cm| {
         for ns in &opens {
-            slean_elab::log::activate_scoped(cm, ns);
+            slean_lean::elab::log::activate_scoped(cm, ns);
         }
     });
     state
@@ -178,7 +178,7 @@ pub fn pickle_command(p: &CommandSnapshot, path: &str) -> Result<(), IoError> {
     )
     .finish();
     let data = lean_types::Prod::new(
-        slean_env::environment::imports(env).into_obj(),
+        slean_lean::env::environment::imports(env).into_obj(),
         lean_types::Prod::new(
             constants_map2(env),
             lean_types::Prod::new(compact, p.cmd_context.clone().into_obj()),
@@ -226,10 +226,10 @@ pub fn unpickle_command(path: &str) -> Result<CommandSnapshot, IoError> {
     let compact = parts[2]
         .ctor()
         .ok_or_else(|| not_a_pickle("a command snapshot"))?;
-    let state = slean_elab::command::mk_state(
+    let state = slean_lean::elab::command::mk_state(
         env,
-        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
-        slean_data::lean_globals::lean::data::options::EMPTY
+        slean_lean::lean_globals::lean::message::EMPTY.get().clone(),
+        slean_lean::lean_globals::lean::data::options::EMPTY
             .get()
             .clone(),
     )
@@ -251,14 +251,14 @@ pub fn unpickle_command(path: &str) -> Result<CommandSnapshot, IoError> {
 fn activate_scoped_env(env: LeanEnvironment, ns: &Name) -> LeanEnvironment {
     type AnyScopedExt = lean_types::lean::scoped_env_extension::ScopedEnvExtension<Obj, Obj, Obj>;
     let r = lean_obj::monad::LeanRef::<LArray<Obj>>::new(
-        slean_env::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
+        slean_lean::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
             .get()
             .clone(),
     )
     .expect("scopedEnvExtensionsRef is a reference");
     let mut env = env;
     for ext in r.get().iter() {
-        env = slean_env::scoped_env_extension::activate_scoped(
+        env = slean_lean::env::scoped_env_extension::activate_scoped(
             AnyScopedExt::from_obj(ext.clone()),
             env,
             ns.clone(),
@@ -301,7 +301,7 @@ fn core_state_with(
         lean_types::lean::data::persistent_array::PersistentArray::empty(),
     );
     let cache = lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map());
-    let messages = slean_data::lean_globals::lean::message::EMPTY.get().clone();
+    let messages = slean_lean::lean_globals::lean::message::EMPTY.get().clone();
     let info = <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
         true,
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
@@ -320,7 +320,7 @@ fn core_state_with(
                 cache,
                 lean_types::compat::recorded_deps_mk(
                     LArray::new(),
-                    slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
+                    slean_lean::lean_globals::lean::data::options::EMPTY.get().clone(),
                     LArray::new(),
                     Nat::small(0),
                     Nat::small(0),
@@ -368,7 +368,7 @@ pub fn pickle_proof(p: &super::snapshots::ProofSnapshot, path: &str) -> Result<(
     let compact_meta = Obj::new_ctor(
         0,
         [
-            slean_meta::basic_state::exports::context_config(mc).into_obj(),
+            slean_lean::meta::basic_state::exports::context_config(mc).into_obj(),
             mc.lctx().clone().into_obj(),
             mc.local_instances().clone().into_obj(),
             mc.def_eq_ctx_q().clone().into_obj(),
@@ -379,7 +379,7 @@ pub fn pickle_proof(p: &super::snapshots::ProofSnapshot, path: &str) -> Result<(
     .finish();
     // `{ termContext with }`, from the fields `Term.Context` has (REPL/Snapshots.lean); the
     // others at `CompactableTermContext`'s defaults.
-    let tc = slean_elab::term::term_elab_m::default_term_context().into_obj();
+    let tc = slean_lean::elab::term::term_elab_m::default_term_context().into_obj();
     let c = tc.ctor().expect("Term.Context");
     let compact_term = Obj::new_ctor(
         0,
@@ -411,7 +411,7 @@ pub fn pickle_proof(p: &super::snapshots::ProofSnapshot, path: &str) -> Result<(
         true,
     );
     let items: Vec<Obj> = vec![
-        slean_env::environment::imports(env).into_obj(),
+        slean_lean::env::environment::imports(env).into_obj(),
         constants_map2(env),
         compact_core,
         p.core_context.clone().into_obj(),
@@ -469,7 +469,7 @@ pub fn unpickle_proof(
     let meta = parts[5]
         .ctor()
         .ok_or_else(|| not_a_pickle("a meta context"))?;
-    let meta_context = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let meta_context = slean_lean::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone()
         .with_lctx(lean_types::lean::local_context::LocalContext::from_obj(
@@ -506,11 +506,11 @@ fn save_pickle(
     key: &Name,
     data: &lean_types::lean::environment::ModuleData,
 ) -> Result<(), IoError> {
-    if path.ends_with(".olean") || slean_env::module_data::olean_forced() {
-        slean_env::module_data::save_module_data(&FilePath::mk(LString::new(path)), key, data)
+    if path.ends_with(".olean") || slean_lean::env::module_data::olean_forced() {
+        slean_lean::env::module_data::save_module_data(&FilePath::mk(LString::new(path)), key, data)
             .map(|_| ())
     } else {
-        slean_env::native_slean::save_object(std::path::Path::new(path), key, data)
+        slean_lean::env::native_slean::save_object(std::path::Path::new(path), key, data)
     }
 }
 
@@ -532,8 +532,8 @@ fn read_pickle(
         .is_ok()
         && &magic == slean_db::format::MAGIC;
     if slean {
-        slean_env::native_slean::read_object(std::path::Path::new(path))
+        slean_lean::env::native_slean::read_object(std::path::Path::new(path))
     } else {
-        slean_env::module_data::read_module_data(&FilePath::mk(LString::new(path)))
+        slean_lean::env::module_data::read_module_data(&FilePath::mk(LString::new(path)))
     }
 }

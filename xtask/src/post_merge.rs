@@ -511,7 +511,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     );
     if tests_ran && failing.is_empty() && !ok {
         println!(
-            "post-merge: {head}: the landing gate failed beyond its tests (a startup gate, above)"
+            "post-merge: {head}: the landing gate failed beyond its tests (its errors above: a startup gate or the selftests)"
         );
     }
     // Each culprit with the new failures it caused (spec 004 FR6).
@@ -1264,7 +1264,11 @@ pub const PERF_ITEMS: &[&str] = &[
 /// G). Import images off too: a new binary's first runs build its image, so a run's count depended on
 /// whether the image had been saved yet (kernel perf, Dec 15: core/structural read 84, then 77, then
 /// 68.5 G on one build; the cycle at 8a044f27 flagged +6.5%). Changing it starts a new baseline.
-pub const PERF_ENV: &[&str] = &["SLEAN_JIT=0", "SLEAN_OFF=par-kernel", "SLEAN_IMAGES=0"];
+pub const PERF_ENV: &[&str] = &[
+    "SLEAN_JIT=0",
+    "SLEAN_TUNE=par-kernel-workers=0",
+    "SLEAN_IMAGES=0",
+];
 
 /// spec 004 FR6: rounds per item, the best kept: a run that read its files from disk (more than
 /// 100 major faults) gives no measure, and on a busy box the first run of mathlib/startup often
@@ -1421,7 +1425,6 @@ fn perf_measure(root: &Path, items: &[String]) -> Result<PerfMeasure, String> {
         PERF_RUNS,
         "--busy-ok",
         "--no-write",
-        "--no-port-progress",
         "--mode",
         "elab",
         "--out",
@@ -1742,7 +1745,11 @@ mod tests {
     fn perf_baselines_are_kept_per_environment() {
         assert_eq!(
             super::PERF_ENV,
-            ["SLEAN_JIT=0", "SLEAN_OFF=par-kernel", "SLEAN_IMAGES=0"]
+            [
+                "SLEAN_JIT=0",
+                "SLEAN_TUNE=par-kernel-workers=0",
+                "SLEAN_IMAGES=0"
+            ]
         );
         assert_eq!(super::PERF_RUNS, "2");
         let env = super::PERF_ENV.join(" ");
@@ -2049,7 +2056,7 @@ mod tests {
     }
 
     /// spec 004 FR6, spec 036 FR5: the versions check runs every abi-gen generator gen-check
-    /// knows for the version, closed constants included (positive control: grammar-gen, which is
+    /// knows for the version, the port exports included (positive control: grammar-gen, which is
     /// no abi-gen generator, is left out).
     #[test]
     fn every_abi_generator_runs_for_another_version() {
@@ -2062,7 +2069,7 @@ mod tests {
                     && s[s.len() - 2..] == ["--lean-version", "4.35.0"]
             })
         };
-        assert!(has(&["abi-gen", "--exports", "--constants"]), "{steps:?}");
+        assert!(has(&["abi-gen", "--exports", "--force"]), "{steps:?}");
         assert!(has(&["abi-gen", "--safe"]), "{steps:?}");
         assert!(has(&["abi-gen", "--calls"]), "{steps:?}");
         assert!(steps.iter().all(|s| s[1] == "abi-gen"), "{steps:?}");
@@ -2115,13 +2122,13 @@ mod tests {
         };
         assert_eq!(
             duplicate_exports(&files(&[
-                ("slean-data", b),
+                ("slean-lean", b),
                 ("slean-init", a),
                 ("slean-x", c)
             ])),
             [
-                "module Init.Meta.Defs in slean-data and slean-init",
-                "symbol l_Array_getSepElems in slean-data and slean-init"
+                "module Init.Meta.Defs in slean-init and slean-lean",
+                "symbol l_Array_getSepElems in slean-init and slean-lean"
             ]
         );
         assert!(duplicate_exports(&files(&[("slean-init", a), ("slean-x", c)])).is_empty());

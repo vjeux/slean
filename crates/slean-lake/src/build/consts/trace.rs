@@ -195,7 +195,7 @@ pub fn inst_get_mtime_text_file_path() -> Obj {
 }
 
 // ----- The instances' lambdas, ported and exported: each instance above that closes over a
-// compiled lambda is the `pap` of the lambda's symbol (spec 002 FR16; PORTING.md: a
+// compiled lambda is the `pap` of the lambda's symbol (spec 002 FR16: a
 // `Closure::from_fn` cannot be compacted).
 
 /// `Lake.BuildTrace.instCoeHash._lam_0`: `ofHash` with the caption `<hash>`.
@@ -259,4 +259,17 @@ lean_obj::import! {
     pap fn mtime_min_lam_0_pap() -> Closure = "l_Lake_MTime_instMin___lam__0___boxed" / 2;
     pap fn mtime_max_lam_0_pap() -> Closure = "l_Lake_MTime_instMax___lam__0___boxed" / 2;
     pap fn text_file_path_lam_0_pap() -> Closure = "l_Lake_instCoeTextFilePathFilePath___lam__0___boxed" / 1;
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    /// `Lake.Hash.instNilTrace`
+    pub fn c_l_lake_hash_instniltrace() -> u64 {
+        1723u64
+    }
+    /// `Lake.Hash.nil`
+    pub fn c_l_lake_hash_nil() -> u64 {
+        1723u64
+    }
 }

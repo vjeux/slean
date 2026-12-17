@@ -221,7 +221,7 @@ pub fn get_q(inst: FromJson<Obj>, obj: &Raw, prop: LString) -> Except<LString, L
     match get_json_q(obj, &prop).get() {
         None => Except::ok(LOption::none()),
         Some(val) => {
-            let r = slean_data::data::json_from_to::option_from_json_q(
+            let r = slean_lean::data::data::json_from_to::option_from_json_q(
                 inst,
                 Json::from_obj(val.clone()),
             );

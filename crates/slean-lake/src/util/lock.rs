@@ -32,8 +32,8 @@ fn create(lock_file: &FilePath) -> Result<Obj, IoError> {
         slean_init::system::init::system::io::create_dir_all(FilePath::mk(LString::new(&dir)))?;
     }
     // Failing if the file exists is not POSIX, but every supported platform has it.
-    let h = lean_calls::init::system::io::mk(lock_file, MODE_WRITE_NEW)?;
-    let pid = lean_calls::init::system::io::get_pid();
+    let h = lean_types::externs::init::system::io::mk(lock_file, MODE_WRITE_NEW)?;
+    let pid = lean_types::externs::init::system::io::get_pid();
     lean_calls::init::system::io::handle_put_str_ln(&h, LString::new(&pid.to_string()))
 }
 
@@ -48,7 +48,7 @@ pub fn busy_acquire_lock_file_busy_loop(
         match create(&lock_file) {
             Err(e) if matches!(e.view(), ErrorView::AlreadyExists { .. }) => {
                 if first {
-                    let stderr = lean_calls::init::system::io::get_stderr();
+                    let stderr = lean_types::externs::init::system::io::get_stderr();
                     let msg = format!(
                         "warning: waiting for prior `lake build` invocation to finish... (remove '{}' if stuck)",
                         lock_file.to_string().as_str()

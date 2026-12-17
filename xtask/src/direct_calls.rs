@@ -1,4 +1,4 @@
-//! `cargo xtask direct-calls` (PLAN.md Phase 2: direct Rust-to-Rust calls): a crate's calls
+//! `cargo xtask direct-calls` (direct Rust-to-Rust calls): a crate's calls
 //! through lean-calls to declarations the crate ports itself become direct calls of the Rust
 //! functions its ports.txt names. A lean-calls function is Lean's ABI: an exported entry and its
 //! glue per call (the swap and check machinery included), for a function defined in this crate.
@@ -353,7 +353,7 @@ pub fn port_paths(text: &str) -> BTreeMap<String, String> {
             let p = p.split(" (").next().unwrap_or(p).trim();
             (d.trim().to_string(), p.to_string())
         })
-        .filter(|(_, p)| !p.is_empty() && !p.starts_with("gen_constants::") && !p.contains(' '))
+        .filter(|(_, p)| !p.is_empty() && !p.contains("lean_consts::") && !p.contains(' '))
         .collect()
 }
 
@@ -403,7 +403,7 @@ pub fn all_port_paths(root: &Path) -> BTreeMap<String, (String, String)> {
             .to_string_lossy()
             .to_string();
         for (decl, path) in port_paths(&text) {
-            // An absolute path (`::slean_pp::formatter::f`) names another crate's function: its
+            // An absolute path (`::slean_lean::pp::formatter::f`) names another crate's function: its
             // crate is that one, the path relative to it.
             let (name, path) = match path.strip_prefix("::").and_then(|p| p.split_once("::")) {
                 Some((ident, rest)) if d.with_file_name(ident.replace('_', "-")).is_dir() => {
@@ -419,10 +419,55 @@ pub fn all_port_paths(root: &Path) -> BTreeMap<String, (String, String)> {
     for d in twice {
         out.remove(&d);
     }
+    // spec 006 FR11: a declaration with no Rust port whose symbol the runtime defines has a typed
+    // import in lean-types' `externs`: a crossing of it goes there.
+    for (decl, path) in externs(root) {
+        out.entry(decl)
+            .or_insert_with(|| ("lean-types".to_string(), path));
+    }
     out
 }
 
-/// The Rust paths `krate` can call each ported declaration by: its own ports as `crate::<path>`,
+/// lean-types' `externs` (spec 006 FR11): Lean declaration → `externs::<module>::<fn>`, a module
+/// named by a keyword raw (`r#match`).
+pub fn externs(root: &Path) -> BTreeMap<String, String> {
+    const KEYWORDS: [&str; 8] = ["match", "mod", "type", "fn", "impl", "macro", "use", "do"];
+    let src = root.join("crates/lean-types/src/externs");
+    let mut files = vec![];
+    util::walk(&src, &mut files);
+    let mut out = BTreeMap::new();
+    for f in files
+        .iter()
+        .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+    {
+        let Ok(rel) = f.strip_prefix(&src) else {
+            continue;
+        };
+        let module = rel
+            .with_extension("")
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().to_string())
+            .filter(|c| c != "mod")
+            .map(|c| {
+                if KEYWORDS.contains(&c.as_str()) {
+                    format!("r#{c}")
+                } else {
+                    c
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("::");
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        for (path, decl) in decls_of(&module, &text) {
+            out.insert(decl, format!("externs::{path}"));
+        }
+    }
+    out
+}
+
+/// The Rust paths `krate` can call each ported declaration by): its own ports as `crate::<path>`,
 /// a workspace dependency's as `<ident>::<path>`.
 pub fn callable_ports(
     krate: &str,
@@ -1108,9 +1153,10 @@ pub fn tidy_uses(
 
 /// The lean-types enums lean-calls passes as their constructor index (`u8`) and the ports take
 /// as themselves: short name → path (`Purity` → `lean_types::lean::compiler::lcnf::basic::Purity`),
-/// each generated enum with a `from_repr(v: u8)`; a short name two modules share is left out.
+/// each `#[lean_enum]` enumeration (spec 016 FR68: `src/<module path>.rs`, with a
+/// `from_repr(v: u8)`); a short name two modules share is left out.
 pub fn repr_enums(root: &Path) -> BTreeMap<String, String> {
-    let gen_dir = root.join("crates/lean-types/src/gen");
+    let gen_dir = root.join("crates/lean-types/src");
     let mut files = vec![];
     util::walk(&gen_dir, &mut files);
     files.sort();
@@ -1123,11 +1169,19 @@ pub fn repr_enums(root: &Path) -> BTreeMap<String, String> {
         let Ok(rel) = f.strip_prefix(&gen_dir) else {
             continue;
         };
+        // A keyword's module is its raw identifier (`match.rs` is `r#match`).
         let module = rel
             .with_extension("")
             .components()
             .map(|c| c.as_os_str().to_string_lossy().to_string())
             .filter(|c| c != "mod")
+            .map(|c| {
+                if syn::parse_str::<syn::Ident>(&c).is_ok() {
+                    c
+                } else {
+                    format!("r#{c}")
+                }
+            })
             .collect::<Vec<_>>()
             .join("::");
         let text = std::fs::read_to_string(f).unwrap_or_default();
@@ -1143,9 +1197,37 @@ pub fn repr_enums(root: &Path) -> BTreeMap<String, String> {
     out
 }
 
-/// One generated lean-types file's enums with a `from_repr(v: u8)`: (name, path).
+/// One lean-types file's enums with a `from_repr(v: u8)`: (name, path). A `#[lean_enum]`
+/// enumeration (unit constructors, at most 256) is one, as are a generated view's.
 pub fn repr_enums_of(module: &str, text: &str) -> Vec<(String, String)> {
     let mut out = vec![];
+    let path_of = |n: &str| {
+        if module.is_empty() {
+            format!("lean_types::{n}")
+        } else {
+            format!("lean_types::{module}::{n}")
+        }
+    };
+    if text.contains("lean_enum(")
+        && let Ok(file) = syn::parse_file(text)
+    {
+        for item in &file.items {
+            if let syn::Item::Enum(e) = item
+                && e.attrs.iter().any(|a| {
+                    a.path()
+                        .segments
+                        .last()
+                        .is_some_and(|s| s.ident == "lean_enum")
+                })
+                && e.variants.len() <= 256
+                && e.variants
+                    .iter()
+                    .all(|v| matches!(v.fields, syn::Fields::Unit))
+            {
+                out.push((e.ident.to_string(), path_of(&e.ident.to_string())));
+            }
+        }
+    }
     let mut current: Option<String> = None;
     let mut macro_enum = false;
     for line in text.lines() {
@@ -1652,11 +1734,15 @@ fn write_record(
 /// ratchet does not count it (`// lean-calls: the Rust entry takes an untyped array`).
 pub const MARKER: &str = "// lean-calls:";
 
-/// The counted lean-calls prefixes: Lean's and Lake's declarations (Init and Std stay).
-pub(crate) const PREFIXES: [&str; 3] = [
+/// The counted lean-calls prefixes: every compiled declaration lean-calls imports, Init's and Std's
+/// included, now that slean-lean holds the Lean ports and slean-init the Init/Std ones (spec 006
+/// FR11: lean-calls goes once nothing crosses it).
+pub(crate) const PREFIXES: [&str; 5] = [
     "lean_calls::lean::",
     "lean_calls::lake::",
     "lean_calls::lean_export::",
+    "lean_calls::init::",
+    "lean_calls::lean_std::",
 ];
 
 /// Whether `path` (no trailing `::`) is a counted lean-calls path or one of its modules.
@@ -2904,30 +2990,67 @@ mod tests {
     /// spec 016 FR54: a port with the port check's notes (`(unchecked)`, `(value-only)`) or a
     /// `(via M)` note is as callable as any.
     /// spec 016 FR54: a port line naming another crate's function by an absolute path
-    /// (`::slean_pp::formatter::f`) is that crate's port, called as `slean_pp::formatter::f`.
+    /// (`::slean_lean::pp::formatter::f`) is that crate's port, called as `slean_lean::pp::formatter::f`.
     #[test]
     fn absolute_port_paths_name_their_crate() {
         let root = std::env::temp_dir().join(format!("slean-dc-abs-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        for c in ["slean-grammar", "slean-pp"] {
+        for c in ["slean-lake", "slean-lean"] {
             std::fs::create_dir_all(root.join("crates").join(c)).unwrap();
         }
         std::fs::write(
-            root.join("crates/slean-grammar/ports.txt"),
-            "Lean.ppDedent.formatter = ::slean_pp::formatter::pp_dedent_formatter\nLean.Parser.x = a::x\n",
+            root.join("crates/slean-lake/ports.txt"),
+            "Lean.ppDedent.formatter = ::slean_lean::pp::formatter::pp_dedent_formatter\nLake.x = a::x\n",
         )
         .unwrap();
         let all = all_port_paths(&root);
         assert_eq!(
             all.get("Lean.ppDedent.formatter"),
             Some(&(
-                "slean-pp".to_string(),
-                "formatter::pp_dedent_formatter".to_string()
+                "slean-lean".to_string(),
+                "pp::formatter::pp_dedent_formatter".to_string()
             ))
         );
         assert_eq!(
-            all.get("Lean.Parser.x"),
-            Some(&("slean-grammar".to_string(), "a::x".to_string()))
+            all.get("Lake.x"),
+            Some(&("slean-lake".to_string(), "a::x".to_string()))
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// spec 016 FR71: an import in lean-types' `externs` is a port of lean-types at its module path
+    /// (a keyword module raw); a ports.txt port of the same declaration wins (positive control).
+    #[test]
+    fn externs_are_lean_types_ports() {
+        let root = std::env::temp_dir().join(format!("slean-dc-ext-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let ext = root.join("crates/lean-types/src/externs/lean/meta/match");
+        std::fs::create_dir_all(&ext).unwrap();
+        std::fs::write(
+            ext.join("match_eqs.rs"),
+            "lean_obj::import! {\n    /// `Lean.Meta.Match.getEquationsForImpl`\n    pub fn get_equations_for_impl(n0: Name) -> Name = \"lean_get_match_equations_for\";\n    /// `panicCore`\n    pub fn panic_core(msg0: LString) -> Obj = \"lean_panic_fn\";\n}\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(root.join("crates/slean-init")).unwrap();
+        std::fs::write(
+            root.join("crates/slean-init/ports.txt"),
+            "panicCore = core_data::panic_core\n",
+        )
+        .unwrap();
+        let all = all_port_paths(&root);
+        assert_eq!(
+            all.get("Lean.Meta.Match.getEquationsForImpl"),
+            Some(&(
+                "lean-types".to_string(),
+                "externs::lean::meta::r#match::match_eqs::get_equations_for_impl".to_string()
+            ))
+        );
+        assert_eq!(
+            all.get("panicCore"),
+            Some(&(
+                "slean-init".to_string(),
+                "core_data::panic_core".to_string()
+            ))
         );
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2947,7 +3070,7 @@ mod tests {
         let statics: BTreeMap<String, String> = [
             (
                 "lean::parser::types::MAX_PREC".to_string(),
-                "slean_parser".to_string(),
+                "slean_lean".to_string(),
             ),
             ("lean::meta::match::EXT".to_string(), "crate".to_string()),
         ]
@@ -2958,13 +3081,13 @@ mod tests {
         assert_eq!(rs.len(), 3, "{rs:?}");
         assert_eq!(
             rs[0].to,
-            "slean_parser::lean_globals::lean::parser::types::MAX_PREC"
+            "slean_lean::lean_globals::lean::parser::types::MAX_PREC"
         );
         assert_eq!(
             (rs[1].from.as_str(), rs[1].to.as_str()),
             (
                 "MAX_PREC",
-                "slean_parser::lean_globals::lean::parser::types::MAX_PREC"
+                "slean_lean::lean_globals::lean::parser::types::MAX_PREC"
             )
         );
         assert_eq!(rs[2].to, "crate::lean_globals::lean::meta::r#match::EXT");
@@ -3019,7 +3142,7 @@ mod tests {
         .into();
         let ports: BTreeMap<String, String> = [(
             "Lean.getState".to_string(),
-            "slean_env::environment::persistent_get_state".to_string(),
+            "slean_lean::env::environment::persistent_get_state".to_string(),
         )]
         .into();
         let src = "let s = lean_calls::lean::environment::get_state::<Obj>(ext, env);\n";
@@ -3028,11 +3151,14 @@ mod tests {
             plain[0].from,
             "lean_calls::lean::environment::get_state::<Obj>"
         );
-        assert_eq!(plain[0].to, "slean_env::environment::persistent_get_state");
+        assert_eq!(
+            plain[0].to,
+            "slean_lean::env::environment::persistent_get_state"
+        );
         let generic = rewrites_of(Path::new("a.rs"), src, &calls, &ports, &|_| true);
         assert_eq!(
             generic[0].to,
-            "slean_env::environment::persistent_get_state::<Obj>"
+            "slean_lean::env::environment::persistent_get_state::<Obj>"
         );
         assert_eq!(
             retype_of(
@@ -3063,8 +3189,8 @@ mod tests {
     fn aliased_crossings_count_as_written_out() {
         let aliased = "use lean_calls::lean::meta::basic as cm;\nuse lean_calls::lean::meta::{\n    self as lcm,\n    whnf::{whnf, whnf_r as wr},\n};\nuse lean_calls::init::prelude as ip;\nuse lean_calls::lean::expr;\n\nfn f() {\n    let a = cm::get_lctx(m)?;\n    let b = lcm::infer_type::infer(m, e)?;\n    let c = whnf(m, e)? + wr(m, e)?;\n    let d = ip::hash(s);\n    let e = expr::app(f, x) + x.cm + calc::f() + other::cm::g();\n    let expr = e.clone();\n    g(expr, &expr);\n}\n";
         let written = "fn f() {\n    let a = lean_calls::lean::meta::basic::get_lctx(m)?;\n    let b = lean_calls::lean::meta::infer_type::infer(m, e)?;\n    let c = lean_calls::lean::meta::whnf::whnf(m, e)? + lean_calls::lean::meta::whnf::whnf_r(m, e)?;\n    let d = lean_calls::init::prelude::hash(s);\n    let e = lean_calls::lean::expr::app(f, x) + x.cm + calc::f() + other::cm::g();\n}\n";
-        assert_eq!(crossings_in(written), 5);
-        assert_eq!(crossings_in(aliased), 5, "the aliased form counts the same");
+        assert_eq!(crossings_in(written), 6);
+        assert_eq!(crossings_in(aliased), 6, "the aliased form counts the same");
         let uses = lc_uses(aliased);
         let names: Vec<(&str, &str)> = uses
             .iter()
@@ -3077,6 +3203,7 @@ mod tests {
                 ("lcm", "lean_calls::lean::meta"),
                 ("whnf", "lean_calls::lean::meta::whnf::whnf"),
                 ("wr", "lean_calls::lean::meta::whnf::whnf_r"),
+                ("ip", "lean_calls::init::prelude"),
                 ("expr", "lean_calls::lean::expr"),
             ]
         );
@@ -3094,8 +3221,8 @@ mod tests {
         .map(|(a, b)| (a.to_string(), b.to_string()))
         .collect();
         let ports: BTreeMap<String, String> = [
-            ("Lean.Meta.getLCtx", "slean_meta::basic::get_lctx"),
-            ("Lean.Meta.whnf", "slean_meta::whnf::whnf"),
+            ("Lean.Meta.getLCtx", "slean_lean::meta::basic::get_lctx"),
+            ("Lean.Meta.whnf", "slean_lean::meta::whnf::whnf"),
         ]
         .into_iter()
         .map(|(a, b)| (a.to_string(), b.to_string()))
@@ -3109,11 +3236,11 @@ mod tests {
         assert_eq!(
             got,
             [
-                (4, "cm::get_lctx", "slean_meta::basic::get_lctx"),
-                (5, "whnf", "slean_meta::whnf::whnf"),
+                (4, "cm::get_lctx", "slean_lean::meta::basic::get_lctx"),
+                (5, "whnf", "slean_lean::meta::whnf::whnf"),
             ]
         );
-        let after = "use lean_calls::lean::meta::basic as cm;\nuse lean_calls::lean::meta::whnf::whnf;\nfn f() {\n    let a = slean_meta::basic::get_lctx(m)?;\n    let c = slean_meta::whnf::whnf(m, e)?;\n    let k = cm::other(m);\n}\n";
+        let after = "use lean_calls::lean::meta::basic as cm;\nuse lean_calls::lean::meta::whnf::whnf;\nfn f() {\n    let a = slean_lean::meta::basic::get_lctx(m)?;\n    let c = slean_lean::meta::whnf::whnf(m, e)?;\n    let k = cm::other(m);\n}\n";
         let (out, n) = without_unused_uses(after);
         assert_eq!(n, 1, "{out}");
         assert!(
@@ -3223,7 +3350,7 @@ mod tests {
         );
     }
 
-    /// spec 016 FR54 (PLAN.md Phase 2): a lean-calls call of a declaration the crate ports is
+    /// spec 016 FR54: a lean-calls call of a declaration the crate ports is
     /// rewritten to the Rust function its ports.txt names; one of an unported declaration, a
     /// `use` line, a non-call path and a generated constant's entry are left alone.
     #[test]
@@ -3243,7 +3370,7 @@ mod tests {
             Some("Lean.A.h")
         );
         let ports = port_paths(
-            "Lean.A.f = a::entries::f (via M)\n# unreferenced (x): Lean.A.g\nLean.A.h = gen_constants::d_h\n",
+            "Lean.A.f = a::entries::f (via M)\n# unreferenced (x): Lean.A.g\nLean.A.h = a::lean_consts::c_h\n",
         );
         let all: BTreeMap<String, (String, String)> = ports
             .into_iter()
@@ -3289,6 +3416,18 @@ mod tests {
         );
         assert_eq!(
             macro_enums,
+            vec![(
+                "Purity".to_string(),
+                "lean_types::lean::compiler::lcnf::basic::Purity".to_string()
+            )]
+        );
+        // spec 016 FR68: a `#[lean_enum]` enumeration; an inductive (fields) is not one.
+        let item_enums = repr_enums_of(
+            "lean::compiler::lcnf::basic",
+            "#[lean_obj::lean_enum(\"Lean.Compiler.LCNF.Purity\")]\n#[derive(LeanBEq)]\npub enum Purity {\n    Pure,\n    Impure,\n}\n\n#[lean_obj::lean_enum(\"Lean.Compiler.LCNF.Arg\")]\npub enum Arg {\n    Erased,\n    Fvar(crate::lean::expr::FVarId),\n}\n",
+        );
+        assert_eq!(
+            item_enums,
             vec![(
                 "Purity".to_string(),
                 "lean_types::lean::compiler::lcnf::basic::Purity".to_string()
@@ -3350,20 +3489,20 @@ mod tests {
         assert_eq!(call_extent(text, 2, "crate::a::f"), None);
     }
 
-    /// spec 016 FR55: crossings into Lean and Lake are counted (not Init's, not in comments, not
-    /// on a line marked as necessary) in crates' sources outside lean-calls and abi-gen's
+    /// spec 016 FR55: every lean-calls crossing is counted, Init's and Std's included (not in comments,
+    /// not on a line marked as necessary) in crates' sources outside lean-calls and abi-gen's
     /// src/gen/; a crate holding more than at the base fails the check, whatever its count.
     #[test]
     fn crossings_only_go_down() {
         let src = "let a = lean_calls::lean::expr::app(f, x);\n// lean_calls::lean::expr::app\nlet b = lean_calls::init::prelude::hash(s) + lean_calls::lake::a::b(c);\nlet c = lean_calls::lean_export::x::y();\nlet d = lean_calls::lean::e::f(x); // lean-calls: untyped entry\n";
-        assert_eq!(crossings_in(src), 3);
+        assert_eq!(crossings_in(src), 4);
         assert_eq!(
-            counted("crates/slean-elab/src/a/b.rs").as_deref(),
-            Some("slean-elab")
+            counted("crates/slean-lean/src/elab/a/b.rs").as_deref(),
+            Some("slean-lean")
         );
-        assert_eq!(counted("crates/slean-elab/src/gen/constants.rs"), None);
+        assert_eq!(counted("crates/slean-lean/src/gen/constants.rs"), None);
         assert_eq!(counted("crates/lean-calls/src/lean/expr.rs"), None);
-        assert_eq!(counted("crates/slean-elab/tests/t.rs"), None);
+        assert_eq!(counted("crates/slean-lean/tests/elab/t.rs"), None);
         let base: BTreeMap<String, usize> = [("a".to_string(), 3), ("b".to_string(), 4)]
             .into_iter()
             .collect();
@@ -3409,7 +3548,7 @@ mod tests {
         );
     }
 
-    /// spec 016 FR54 (PLAN.md Phase 2): reverting a rewrite also restores the index its
+    /// spec 016 FR54: reverting a rewrite also restores the index its
     /// converted arguments had, and only inside its own call.
     #[test]
     fn a_reverted_rewrite_gets_its_indices_back() {

@@ -271,7 +271,7 @@ pub unsafe extern "C" fn lean_compacted_region_save(
             .map_err(|e| format!("failed to write '{path}': {e}"))
             .and_then(|bytes| {
                 // spec 038: kept in memory by a `.slean` writer (slean-env's `capture_saves`).
-                let Some(bytes) = slean_env::native_slean::capture_save(&path, bytes) else {
+                let Some(bytes) = slean_lean::env::native_slean::capture_save(&path, bytes) else {
                     return Ok(());
                 };
                 write_atomically(&path, &bytes)?;
@@ -318,7 +318,7 @@ unsafe fn mk_compacted_region(
 
 /// Called with the path of each module's main `.olean` as it is read, before any module
 /// initializer runs: slean decides from the imported modules which ahead-of-time libraries to
-/// load (`slean_build::aot::note_import`). Set once at startup.
+/// load (slean-driver's `aot::note_import`). Set once at startup.
 static OLEAN_READ_HOOK: std::sync::OnceLock<fn(&std::path::Path)> = std::sync::OnceLock::new();
 
 /// Sets the hook called with each module's main `.olean` path as it is read.
@@ -334,7 +334,7 @@ fn held_part(path: &str) -> Option<std::sync::Arc<[u8]>> {
     if std::fs::symlink_metadata(path).is_ok() {
         return None;
     }
-    slean_env::native_slean::held_part_bytes(path)
+    slean_lean::env::native_slean::held_part_bytes(path)
 }
 
 /// `Lean.CompactedRegion.read fname depRegions : IO (α × CompactedRegion)`.
@@ -436,8 +436,11 @@ pub unsafe extern "C" fn lean_compacted_region_free(region: lean_obj_arg) -> lea
         // structure (now or later) touches nothing freed. It has no reference count.
         lean_ctor_set(region, 1, lean_box(0));
         lean_dec_ref(region);
-        slean_olean::archive::forget_region(buffer as usize);
-        release(buffer, size, is_mmap);
+        // spec 011 FR32: a region other reads still hold stays
+        if crate::reader::shared_release(buffer) {
+            slean_olean::archive::forget_region(buffer as usize);
+            release(buffer, size, is_mmap);
+        }
         lean_io_result_mk_ok(lean_box(0))
     }
 }

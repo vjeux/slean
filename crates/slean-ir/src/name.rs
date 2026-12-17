@@ -195,9 +195,49 @@ impl Name {
         r
     }
 
+    /// `Name.hash`, the hash Lean caches in every name object: `mixHash` of the prefix's hash and
+    /// the last component's (`String.hash`, or the number itself), from 1723 for `anonymous`.
+    pub fn lean_hash(&self) -> u64 {
+        self.0.iter().fold(1723, |h, c| {
+            slean_hash::mix_hash(
+                h,
+                match c {
+                    Comp::Str(s) => slean_hash::string_hash(s.as_bytes()),
+                    Comp::Num(n) => *n,
+                },
+            )
+        })
+    }
+
+    /// `Name.demangle?` (Lean.Compiler.NameMangling): the name whose mangling (`Name.mangle n ""`)
+    /// is `s`, if any: `Name.demangle s`, checked by mangling it back.
+    pub fn demangle(s: &str) -> Option<Name> {
+        let chars: Vec<char> = s.chars().collect();
+        let mut d = Demangler {
+            s: &chars,
+            comps: Vec::new(),
+        };
+        d.name_start(0)?;
+        let n = Name::from_comps(d.comps);
+        let mut back = String::with_capacity(s.len());
+        mangle_aux(&n.0, &mut back);
+        (back == s).then_some(n)
+    }
+
     /// `Name.mangle pre`: the C symbol of this name with the given prefix (usually `l_`).
     pub fn mangle(&self, pre: &str) -> String {
-        let mut r = String::from(pre);
+        // Room for the usual symbol (a separator per component, few escapes): growing the string
+        // a character at a time cost as much as mangling it.
+        let len: usize = self
+            .0
+            .iter()
+            .map(|c| match c {
+                Comp::Str(s) => s.len() + 4,
+                Comp::Num(_) => 8,
+            })
+            .sum();
+        let mut r = String::with_capacity(pre.len() + len);
+        r.push_str(pre);
         mangle_aux(&self.0, &mut r);
         r
     }
@@ -273,21 +313,43 @@ fn escape_part(s: &str) -> Option<String> {
 /// `String.Internal.mangle`.
 pub fn mangle_str(s: &str) -> String {
     let mut r = String::with_capacity(s.len());
-    for c in s.chars() {
-        let v = c as u32;
+    mangle_str_into(s, &mut r);
+    r
+}
+
+/// `String.Internal.mangle s`, appended to `r`. A component of letters and digits only (most of
+/// them) is copied whole (spec 015 FR34: the interpreter mangles the name of every constant it
+/// loads to look its symbol up).
+fn mangle_str_into(s: &str, r: &mut String) {
+    // Runs of letters and digits are copied whole; `_` doubles and any other character is
+    // escaped by its code point in lowercase hexadecimal, written by hand (`write!` cost more
+    // than the rest of a symbol lookup).
+    let mut run = 0;
+    for (i, c) in s.char_indices() {
         if c.is_ascii_alphanumeric() {
-            r.push(c);
-        } else if c == '_' {
-            r.push_str("__");
-        } else if v < 0x100 {
-            let _ = write!(r, "_x{v:02x}");
-        } else if v < 0x10000 {
-            let _ = write!(r, "_u{v:04x}");
-        } else {
-            let _ = write!(r, "_U{v:08x}");
+            continue;
+        }
+        r.push_str(&s[run..i]);
+        run = i + c.len_utf8();
+        let v = c as u32;
+        let (tag, digits) = match v {
+            0x5f => {
+                r.push_str("__");
+                continue;
+            }
+            0..0x100 => ('x', 2),
+            0x100..0x10000 => ('u', 4),
+            _ => ('U', 8),
+        };
+        r.push('_');
+        r.push(tag);
+        for k in (0..digits).rev() {
+            r.push(char::from(
+                b"0123456789abcdef"[(v >> (4 * k)) as usize & 15],
+            ));
         }
     }
-    r
+    r.push_str(&s[run..]);
 }
 
 fn check_lower_hex(k: usize, s: &[u8]) -> bool {
@@ -318,27 +380,28 @@ fn need_disambiguation(prev: &[Comp], next: &str) -> bool {
         || check_disambiguation(next.as_bytes())
 }
 
-/// `Name.mangleAux`.
+/// `Name.mangleAux`, appended to `r`: each component is mangled in place, and the disambiguating
+/// `00` inserted before it when its mangled form needs one.
 fn mangle_aux(n: &[Comp], r: &mut String) {
     let Some((last, init)) = n.split_last() else {
         return;
     };
     match last {
         Comp::Str(s) => {
-            let m = mangle_str(s);
             if init.is_empty() {
-                if check_disambiguation(m.as_bytes()) {
-                    r.push_str("00");
+                let start = r.len();
+                mangle_str_into(s, r);
+                if check_disambiguation(&r.as_bytes()[start..]) {
+                    r.insert_str(start, "00");
                 }
-                r.push_str(&m);
             } else {
                 mangle_aux(init, r);
-                r.push_str(if need_disambiguation(init, &m) {
-                    "_00"
-                } else {
-                    "_"
-                });
-                r.push_str(&m);
+                r.push('_');
+                let start = r.len();
+                mangle_str_into(s, r);
+                if need_disambiguation(init, &r[start..]) {
+                    r.insert_str(start, "00");
+                }
             }
         }
         Comp::Num(i) => {
@@ -348,6 +411,126 @@ fn mangle_aux(n: &[Comp], r: &mut String) {
             }
             let _ = write!(r, "{i}_");
         }
+    }
+}
+
+/// `Name.demangleAux` with its `decodeNum` and `nameStart` (Lean.Compiler.NameMangling, Lean
+/// v4.36.0), over the characters `s` of a mangled name, adding the components it reads to
+/// `comps`; `None` where a number does not fit in 64 bits (a component slean-ir cannot hold).
+struct Demangler<'a> {
+    s: &'a [char],
+    comps: Vec<Comp>,
+}
+
+impl Demangler<'_> {
+    fn push_str(&mut self, acc: String) {
+        self.comps.push(Comp::Str(acc.into()));
+    }
+
+    /// `parseLowerHex? k s p 0`: `k` lowercase hexadecimal digits at `p`, and the position after.
+    fn lower_hex(&self, k: usize, p: usize) -> Option<(usize, u32)> {
+        let mut v = 0u32;
+        for i in 0..k {
+            let d = match *self.s.get(p + i)? {
+                c @ '0'..='9' => c as u32 - 48,
+                c @ 'a'..='f' => c as u32 - 87,
+                _ => return None,
+            };
+            v = (v << 4) | d;
+        }
+        Some((p + k, v))
+    }
+
+    /// `demangleAux s p res acc ucount` (its tail calls as a loop).
+    fn aux(&mut self, mut p: usize, mut acc: String, mut ucount: usize) -> Option<()> {
+        let underscores = |n: usize| std::iter::repeat_n('_', n / 2);
+        loop {
+            let Some(&ch) = self.s.get(p) else {
+                acc.extend(underscores(ucount));
+                self.push_str(acc);
+                return Some(());
+            };
+            p += 1;
+            if ch == '_' {
+                ucount += 1;
+                continue;
+            }
+            if ucount % 2 == 0 {
+                acc.extend(underscores(ucount));
+                acc.push(ch);
+                ucount = 0;
+                continue;
+            }
+            if ch.is_ascii_digit() {
+                let mut done = std::mem::take(&mut acc);
+                done.extend(underscores(ucount));
+                self.push_str(done);
+                if ch == '0' && self.s.get(p) == Some(&'0') {
+                    p += 1;
+                    ucount = 0;
+                    continue;
+                }
+                return self.decode_num(p, ch as u64 - 48);
+            }
+            let hex = match ch {
+                'x' => self.lower_hex(2, p),
+                'u' => self.lower_hex(4, p),
+                'U' => self.lower_hex(8, p),
+                _ => None,
+            };
+            if let Some((q, v)) = hex {
+                acc.extend(underscores(ucount));
+                // `Char.ofNat`: the null character for a value that is no character.
+                acc.push(char::from_u32(v).unwrap_or('\0'));
+                p = q;
+                ucount = 0;
+                continue;
+            }
+            let done = std::mem::take(&mut acc);
+            self.push_str(done);
+            acc.extend(underscores(ucount));
+            acc.push(ch);
+            ucount = 0;
+        }
+    }
+
+    /// `decodeNum s p res n`: the digits of a numeric component, then the `_` after it and the
+    /// separator before the next component.
+    fn decode_num(&mut self, mut p: usize, mut n: u64) -> Option<()> {
+        loop {
+            let Some(&ch) = self.s.get(p) else {
+                self.comps.push(Comp::Num(n));
+                return Some(());
+            };
+            p += 1;
+            if ch.is_ascii_digit() {
+                n = n.checked_mul(10)?.checked_add(ch as u64 - 48)?;
+                continue;
+            }
+            self.comps.push(Comp::Num(n));
+            if p == self.s.len() {
+                return Some(());
+            }
+            return self.name_start(p + 1);
+        }
+    }
+
+    /// `nameStart s p res`.
+    fn name_start(&mut self, mut p: usize) -> Option<()> {
+        let Some(&ch) = self.s.get(p) else {
+            return Some(());
+        };
+        p += 1;
+        if ch.is_ascii_digit() {
+            if ch == '0' && self.s.get(p) == Some(&'0') {
+                return self.aux(p + 1, String::new(), 0);
+            }
+            return self.decode_num(p, ch as u64 - 48);
+        }
+        if ch == '_' {
+            return self.aux(p, String::new(), 1);
+        }
+        self.aux(p, ch.to_string(), 0)
     }
 }
 
@@ -465,6 +648,152 @@ mod tests {
         assert_eq!(
             module_init_fn_name(&n("Mathlib.Tactic"), Some("mathlib"), IrPhases::Comptime),
             "meta_initialize_mathlib_Mathlib_Tactic"
+        );
+    }
+
+    /// `String.Internal.mangle` as Lean writes it, a character at a time (the reference for
+    /// [`mangle_str_into`]).
+    fn reference_mangle_str(s: &str) -> String {
+        let mut r = String::new();
+        for c in s.chars() {
+            let v = c as u32;
+            if c.is_ascii_alphanumeric() {
+                r.push(c);
+            } else if c == '_' {
+                r.push_str("__");
+            } else if v < 0x100 {
+                let _ = write!(r, "_x{v:02x}");
+            } else if v < 0x10000 {
+                let _ = write!(r, "_u{v:04x}");
+            } else {
+                let _ = write!(r, "_U{v:08x}");
+            }
+        }
+        r
+    }
+
+    /// `Name.mangleAux` as Lean writes it, one string per component (the reference for
+    /// [`mangle_aux`], which mangles in place).
+    fn reference_mangle(n: &[Comp]) -> String {
+        let Some((last, init)) = n.split_last() else {
+            return String::new();
+        };
+        match last {
+            Comp::Str(s) => {
+                let m = reference_mangle_str(s);
+                if init.is_empty() {
+                    if check_disambiguation(m.as_bytes()) {
+                        format!("00{m}")
+                    } else {
+                        m
+                    }
+                } else {
+                    let sep = if need_disambiguation(init, &m) {
+                        "_00"
+                    } else {
+                        "_"
+                    };
+                    format!("{}{sep}{m}", reference_mangle(init))
+                }
+            }
+            Comp::Num(i) if init.is_empty() => format!("{i}_"),
+            Comp::Num(i) => format!("{}_{i}_", reference_mangle(init)),
+        }
+    }
+
+    /// spec 015 FR34: mangling a name in place, a component of letters and digits copied whole,
+    /// gives Lean's `Name.mangle`: every pair of components among escapes, underscores, digits,
+    /// disambiguated starts, non-ASCII letters and numbers.
+    #[test]
+    fn mangling_in_place_matches_lean() {
+        let comps = [
+            Comp::Str("Lean".into()),
+            Comp::Str("_closed_3".into()),
+            Comp::Str("a_".into()),
+            Comp::Str("x1".into()),
+            Comp::Str("1x".into()),
+            Comp::Str("_x41".into()),
+            Comp::Str("u0041".into()),
+            Comp::Str("U0001f600".into()),
+            Comp::Str("\u{1f600}".into()),
+            Comp::Str("\u{3b1}\u{2081}".into()),
+            Comp::Str("a\u{271d}".into()),
+            Comp::Str("b'".into()),
+            Comp::Str("a.b c\u{ab}\u{7f}\u{100}\u{ffff}\u{10000}".into()),
+            Comp::Str("".into()),
+            Comp::Str("_".into()),
+            Comp::Num(0),
+            Comp::Num(42),
+        ];
+        for a in &comps {
+            for b in &comps {
+                for n in [vec![a.clone()], vec![a.clone(), b.clone()]] {
+                    let name = Name::from_comps(n.clone());
+                    assert_eq!(
+                        name.mangle("l_"),
+                        format!("l_{}", reference_mangle(&n)),
+                        "{name:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// spec 015 FR34: a mangled name demangles to the name it came from (`Name.demangle?`), every
+    /// pair of components among escapes, underscores, digits, disambiguated starts, non-ASCII
+    /// letters and numbers; a string no name mangles to is refused; `Lean.Shell`'s specializations
+    /// of `IO.println` (which a program on `Lean` imports) demangle to names that mangle back.
+    #[test]
+    fn mangled_names_demangle_to_their_names() {
+        let comps = [
+            Comp::Str("Lean".into()),
+            Comp::Str("_closed_3".into()),
+            Comp::Str("a_".into()),
+            Comp::Str("1x".into()),
+            Comp::Str("_x41".into()),
+            Comp::Str("\u{1f600}".into()),
+            Comp::Str("\u{3b1}\u{2081}".into()),
+            Comp::Str("b'".into()),
+            Comp::Str("".into()),
+            Comp::Str("_".into()),
+            Comp::Str("__".into()),
+            Comp::Num(0),
+            Comp::Num(42),
+        ];
+        for a in &comps {
+            for b in &comps {
+                for c in [vec![a.clone()], vec![a.clone(), b.clone()]] {
+                    let n = Name::from_comps(c);
+                    assert_eq!(Name::demangle(&n.mangle("")).as_ref(), Some(&n), "{n:?}");
+                }
+            }
+        }
+        assert_eq!(Name::demangle(""), Some(Name::anonymous()));
+        for bad in ["_x4", "a__b_", "_", "a.b", "99999999999999999999999_"] {
+            let back = Name::demangle(bad).map(|n| n.mangle(""));
+            assert!(back.is_none() || back.as_deref() == Some(bad), "{bad}");
+        }
+        for s in [
+            "IO_println___at___00__private_Lean_Shell_0__Lean_ShellOptions_process_spec__3",
+            "IO_print___at___00IO_println___at___00__private_Lean_Shell_0__Lean_ShellOptions_process_spec__3_spec__5",
+        ] {
+            let n = Name::demangle(s).expect(s);
+            assert_eq!(n.mangle("l_"), format!("l_{s}"));
+            assert_eq!(n.comps().first(), Some(&Comp::Str("IO".into())));
+        }
+    }
+
+    /// spec 015 FR34: `Name.hash` as Lean caches it in name objects (Lean v4.36.0: `` `Nat.hash ``
+    /// is `mixHash 1723 "Nat".hash`, a number component hashes as itself), 1723 for `anonymous`.
+    #[test]
+    fn names_hash_as_lean_does() {
+        assert_eq!(Name::anonymous().lean_hash(), 1723);
+        let nat = slean_hash::mix_hash(1723, 7337748955408223552);
+        assert_eq!(n("Nat").lean_hash(), nat);
+        assert_eq!(n("Nat").num(3).lean_hash(), slean_hash::mix_hash(nat, 3));
+        assert_eq!(
+            n("Nat").str("add").lean_hash(),
+            slean_hash::mix_hash(nat, slean_hash::string_hash(b"add"))
         );
     }
 }

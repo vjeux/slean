@@ -18,7 +18,7 @@ use lean_types::lean::elab::info_tree::types::{
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::local_context::LocalContext;
 use lean_types::prelude::*;
-use slean_meta::basic::MetaOps as _;
+use slean_lean::meta::basic::MetaOps as _;
 
 /// `InfoTree.filter p` (holes never kept): the nodes satisfying `p`, each over its kept
 /// descendants, in place of the others.
@@ -29,7 +29,7 @@ pub fn filter(t: &InfoTree, p: &dyn Fn(&Info) -> bool) -> Vec<InfoTree> {
             .map(|c| InfoTree::context(i.clone(), c))
             .collect(),
         InfoTreeView::Node { i, children } => {
-            let kids: Vec<InfoTree> = slean_data::data::persistent_array::to_list(children)
+            let kids: Vec<InfoTree> = slean_lean::data::data::persistent_array::to_list(children)
                 .iter()
                 .flat_map(|c| filter(c, p))
                 .collect();
@@ -186,7 +186,7 @@ fn syntax_json(stx: &Syntax, ctx: &ContextInfo, lctx: &LocalContext) -> Json {
         cci.curr_namespace().clone(),
         cci.open_decls().clone(),
     );
-    let f = slean_env::pp_ext::pp_term(
+    let f = slean_lean::env::pp_ext::pp_term(
         pp_ctx,
         lean_types::init::prelude::TSyntax::from_obj(stx.clone().into_obj()),
     );
@@ -205,7 +205,7 @@ fn pp_expr(
 ) -> Result<String, Uncaught> {
     let r = run_meta_m_in(ctx, lctx.clone(), vec![e.clone().into_obj()], |m, caps| {
         let e = m.instantiate_mvars(lean_types::lean::expr::Expr::from_obj(caps[0].clone()));
-        slean_meta::basic_misc::exports::pp_expr(m, e).map(Value::into_obj)
+        slean_lean::meta::basic_misc::exports::pp_expr(m, e).map(Value::into_obj)
     })
     .map_err(super::io_uncaught)?;
     Ok(format_string(
@@ -222,7 +222,7 @@ fn goal_state(
     let gs = LArray::<Obj>::from_vec(goals.iter().map(|g| g.clone().into_obj()).collect());
     let r = run_meta_m_in(
         ctx,
-        slean_data::lean_globals::lean::local_context::EMPTY
+        slean_lean::lean_globals::lean::local_context::EMPTY
             .get()
             .clone(),
         vec![mctx.clone().into_obj(), gs.into_obj()],
@@ -233,7 +233,7 @@ fn goal_state(
             let mut out = vec![];
             for g in LArray::<Obj>::cast_ref(&caps[1]).iter() {
                 out.push(
-                    slean_meta::pp_goal::exports::pp_goal(m, &MVarId::from_obj(g.clone()))?
+                    slean_lean::meta::pp_goal::exports::pp_goal(m, &MVarId::from_obj(g.clone()))?
                         .into_obj(),
                 );
             }
@@ -260,7 +260,7 @@ fn strings(v: Vec<String>) -> Json {
 pub fn to_json(t: &InfoTree, ctx: Option<ContextInfo>) -> Result<Json, Uncaught> {
     match t.view() {
         InfoTreeView::Context { i, t } => {
-            let ctx = slean_elab::info_tree::basic::merge_into_outer_q(
+            let ctx = slean_lean::elab::info_tree::basic::merge_into_outer_q(
                 i.clone(),
                 match ctx {
                     Some(c) => lean_types::Option::some(c),
@@ -302,7 +302,7 @@ pub fn to_json(t: &InfoTree, ctx: Option<ContextInfo>) -> Result<Json, Uncaught>
                             syntax_json(
                                 e.stx(),
                                 &ctx,
-                                &slean_data::lean_globals::lean::local_context::EMPTY
+                                &slean_lean::lean_globals::lean::local_context::EMPTY
                                     .get()
                                     .clone(),
                             ),
@@ -333,7 +333,7 @@ pub fn to_json(t: &InfoTree, ctx: Option<ContextInfo>) -> Result<Json, Uncaught>
                 _ => Json::null(),
             };
             let mut kids = vec![];
-            for c in slean_data::data::persistent_array::to_list(children).iter() {
+            for c in slean_lean::data::data::persistent_array::to_list(children).iter() {
                 kids.push(to_json(c, Some(ctx.clone()))?);
             }
             Ok(mk_obj(vec![
@@ -348,13 +348,16 @@ pub fn to_json(t: &InfoTree, ctx: Option<ContextInfo>) -> Result<Json, Uncaught>
             };
             let r = run_meta_m_in(
                 &ctx,
-                slean_data::lean_globals::lean::local_context::EMPTY
+                slean_lean::lean_globals::lean::local_context::EMPTY
                     .get()
                     .clone(),
                 vec![mvar_id.clone().into_obj()],
                 |m, caps| {
-                    slean_meta::pp_goal::exports::pp_goal(m, &MVarId::from_obj(caps[0].clone()))
-                        .map(Value::into_obj)
+                    slean_lean::meta::pp_goal::exports::pp_goal(
+                        m,
+                        &MVarId::from_obj(caps[0].clone()),
+                    )
+                    .map(Value::into_obj)
                 },
             )
             .map_err(super::io_uncaught)?;

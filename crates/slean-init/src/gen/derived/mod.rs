@@ -23,8 +23,6 @@ mod init_data_int_linear;
 pub use init_data_int_linear::*;
 mod init_data_nat_internal_linear;
 pub use init_data_nat_internal_linear::*;
-mod init_data_nat_internal_som;
-pub use init_data_nat_internal_som::*;
 mod init_data_ord_basic;
 pub use init_data_ord_basic::*;
 mod init_data_rat_basic;
@@ -53,14 +51,10 @@ mod init_omega_constraint;
 pub use init_omega_constraint::*;
 mod init_omega_linearcombo;
 pub use init_omega_linearcombo::*;
-mod init_prelude;
-pub use init_prelude::*;
 mod init_system_filepath;
 pub use init_system_filepath::*;
 mod init_system_io;
 pub use init_system_io::*;
-mod init_try;
-pub use init_try::*;
 mod std_internal_parsec_basic;
 pub use std_internal_parsec_basic::*;
 mod std_internal_uv_system;
@@ -118,9 +112,9 @@ lean_types::lean_items! {
 pub fn repr_inst(decl: &str) -> lean_obj::Obj {
     match decl {
         "Std.Time.Day.instReprOrdinal" => lean_obj::Value::into_obj(
-        crate::gen_constants::c_l_std_time_day_instreprordinal()),
+        crate::system::lean_std::time::instances::lean_consts::c_l_std_time_day_instreprordinal()),
         "Std.Time.Hour.instReprOrdinal" => lean_obj::Value::into_obj(
-        crate::gen_constants::c_l_std_time_hour_instreprordinal()),
+        crate::system::lean_std::time::instances::lean_consts::c_l_std_time_hour_instreprordinal()),
         "Std.Time.Internal.Bounded.instRepr int:0 int:365" => lean_obj::Value::into_obj(
         crate::system::lean_std::time::instances::bounded_inst_repr(&lean_obj::Int::from_i64(0), &lean_obj::Int::from_i64(
         365))),
@@ -128,23 +122,23 @@ pub fn repr_inst(decl: &str) -> lean_obj::Obj {
         crate::system::lean_std::time::instances::bounded_inst_repr(&lean_obj::Int::from_i64(1), &lean_obj::Int::from_i64(
         365))),
         "Std.Time.Minute.instReprOrdinal" => lean_obj::Value::into_obj(
-        crate::gen_constants::c_l_std_time_minute_instreprordinal()),
+        crate::system::lean_std::time::instances::lean_consts::c_l_std_time_minute_instreprordinal()),
         "Std.Time.Month.instReprOrdinal" => lean_obj::Value::into_obj(
-        crate::gen_constants::c_l_std_time_month_instreprordinal()),
+        crate::system::lean_std::time::instances::lean_consts::c_l_std_time_month_instreprordinal()),
         "Std.Time.Nanosecond.instReprOrdinal" => lean_obj::Value::into_obj(
-        crate::gen_constants::c_l_std_time_nanosecond_instreprordinal()),
+        crate::system::lean_std::time::instances::lean_consts::c_l_std_time_nanosecond_instreprordinal()),
         "Std.Time.Nanosecond.instReprSpan" => lean_obj::Value::into_obj(
-        crate::gen_constants::c_l_std_time_nanosecond_instreprspan()),
+        crate::system::lean_std::time::instances::lean_consts::c_l_std_time_nanosecond_instreprspan()),
         "Std.Time.Second.instReprOffset" => lean_obj::Value::into_obj(
-        crate::gen_constants::c_l_std_time_second_instreproffset()),
+        crate::system::lean_std::time::instances::lean_consts::c_l_std_time_second_instreproffset()),
         "Std.Time.Second.instReprOrdinal true" => lean_obj::Value::into_obj(
         crate::system::lean_std::time::instances::second_inst_repr_ordinal(true)),
         "Std.Time.Week.Aligned.instReprOrdinal" => lean_obj::Value::into_obj(
-        crate::gen_constants::c_l_std_time_week_aligned_instreprordinal()),
+        crate::system::lean_std::time::instances::lean_consts::c_l_std_time_week_aligned_instreprordinal()),
         "Std.Time.Weekday.instReprOrdinal" => lean_obj::Value::into_obj(
-        crate::gen_constants::c_l_std_time_weekday_instreprordinal()),
+        crate::system::lean_std::time::calendar::lean_consts::c_l_std_time_weekday_instreprordinal()),
         "Std.Time.instReprDuration_1" => lean_obj::Value::into_obj(
-        crate::gen_constants::c_l_std_time_instreprduration_1()),
+        crate::system::lean_std::time::calendar::lean_consts::c_l_std_time_instreprduration_1()),
         _ => panic!("no instance object {decl} (abi-gen --safe)"),
     }
 }

@@ -34,6 +34,21 @@ pub(crate) struct FnSite {
     pub attr: Option<((usize, usize), ExportArgs)>,
     /// The file's `use … as …` renames and `type … = …;` aliases (name → original name).
     pub renames: std::sync::Arc<HashMap<String, String>>,
+    /// A function a crate's own macro writes (`mbe`): its attribute is written in the
+    /// invocation, inline before the function's name there.
+    pub inline: Option<Inline>,
+}
+
+/// Where a macro-written function's attribute is, in its macro's invocation.
+#[derive(Clone)]
+pub(crate) struct Inline {
+    /// The function's name in the invocation: its line (1-based) and column; `None` when the
+    /// macro writes the name itself (no attribute can go before it in the invocation).
+    pub at: Option<(usize, usize)>,
+    /// Its `#[lean_export]`'s first and last positions (line, column), if it has one.
+    pub attr: Option<((usize, usize), (usize, usize))>,
+    /// The macro writing it, and the file defining that macro.
+    pub writer: Option<MacroDef>,
 }
 
 impl FnSite {
@@ -41,9 +56,10 @@ impl FnSite {
         &self.attr.as_ref().expect("an attributed function").1
     }
 
-    /// A function of a generated file (derived instances, generated constants).
+    /// A function of a generated file (derived instances) or a closed constant (spec 016 FR70: a
+    /// module's `lean_consts`).
     pub fn generated(&self) -> bool {
-        self.rust.starts_with("derived::") || self.rust.starts_with("gen_constants::")
+        self.rust.starts_with("derived::") || self.rust.contains("lean_consts::")
     }
 
     fn rename(&self) -> impl Fn(&str) -> String + '_ {
@@ -68,6 +84,9 @@ pub(crate) struct PortsTable {
     /// `derived ::lean_types::module;`: the derived instances that module's `#[derive(Lean..)]`
     /// items export (spec 016 FR69).
     pub derived: Vec<String>,
+    /// `native "Float.abs" = crate::path;`: an `@[extern]` declaration whose C entry is a runtime
+    /// symbol (`fabs`): abi-gen's `native fn` item, calling the function.
+    pub natives: Vec<(String, String)>,
 }
 
 /// A crate's functions and port table.
@@ -78,6 +97,9 @@ pub(crate) struct CrateSource {
     /// Its table's `derived` entries (spec 016 FR69): a declaration and the instantiated derive
     /// function its port block calls.
     pub derived: Vec<(String, String)>,
+    /// Its `pub use crate::a::f as g;` re-exports: the alias's path (`m::g`), the function's
+    /// (`a::f`), and where the item is (file, line).
+    pub aliases: Vec<(String, String, PathBuf, usize)>,
 }
 
 impl CrateSource {
@@ -127,16 +149,13 @@ fn root_of(dir: &Path) -> PathBuf {
 }
 
 /// The derived-instance runtime crate `dir`'s ports instantiate a derive's functions with
-/// (`R: JsonRt + ReprRt`): its own for slean-data and slean-init (which cannot name slean-data),
-/// slean-data's for the others, as their generated derived functions use.
+/// (`R: JsonRt + ReprRt`): its own for slean-init (which cannot name slean-lean), slean-lean's
+/// (`data::derive_rt`) for slean-lean and the others, as their generated derived functions use.
 fn runtime_of(dir: &Path) -> &'static str {
-    if dir
-        .file_name()
-        .is_some_and(|n| n == "slean-data" || n == "slean-init")
-    {
-        "crate::derive_rt::Rt"
-    } else {
-        "::slean_data::derive_rt::Rt"
+    match dir.file_name().and_then(|n| n.to_str()) {
+        Some("slean-init") => "crate::derive_rt::Rt",
+        Some("slean-lean") => "crate::data::derive_rt::Rt",
+        _ => "::slean_lean::data::derive_rt::Rt",
     }
 }
 
@@ -158,7 +177,11 @@ pub(crate) fn derived_entries(
         .join("crates")
         .join(krate.replace('_', "-"))
         .join("src");
-    let rel = module.join("/");
+    let rel = module
+        .iter()
+        .map(|s| s.trim_start_matches("r#"))
+        .collect::<Vec<_>>()
+        .join("/");
     let file = [src.join(format!("{rel}.rs")), src.join(&rel).join("mod.rs")]
         .into_iter()
         .find(|f| f.exists())
@@ -223,15 +246,24 @@ fn module_of(rel: &Path) -> Option<String> {
     if s.starts_with("gen/derived/") {
         return Some("derived".into());
     }
-    if s == "gen/constants.rs" {
-        return Some("gen_constants".into());
-    }
     let s = s.strip_suffix(".rs")?;
     let s = s.strip_suffix("/mod").unwrap_or(s);
     if s == "lib" || s == "main" {
         return Some(String::new());
     }
-    Some(s.replace('/', "::"))
+    // A module named after a keyword is written raw (`impl.rs` is `r#impl`).
+    Some(
+        s.split('/')
+            .map(|seg| {
+                if syn::parse_str::<syn::Ident>(seg).is_ok() {
+                    seg.to_string()
+                } else {
+                    format!("r#{seg}")
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("::"),
+    )
 }
 
 fn rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -295,10 +327,11 @@ fn collect_renames(items: &[syn::Item], out: &mut HashMap<String, String>) {
     for item in items {
         match item {
             syn::Item::Use(u) => tree(&u.tree, out),
-            syn::Item::Type(t) if t.generics.params.is_empty() => {
+            // `type Al = AssocList<Obj, Obj>;`, `type LOption<T> = lean_types::Option<T>;`: the
+            // alias names its target's type.
+            syn::Item::Type(t) => {
                 if let syn::Type::Path(p) = &*t.ty
                     && let Some(seg) = p.path.segments.last()
-                    && matches!(seg.arguments, syn::PathArguments::None)
                 {
                     out.insert(t.ident.to_string(), seg.ident.to_string());
                 }
@@ -350,6 +383,13 @@ fn parse_table(tokens: proc_macro2::TokenStream, t: &mut PortsTable) -> Result<(
                     let path = quote::quote!(#p).to_string().replace(' ', "");
                     t.exports.push((v.value(), path));
                 }
+                "native" => {
+                    input.parse::<syn::Token![=]>()?;
+                    let p: syn::Path = input.parse()?;
+                    let path = quote::quote!(#p).to_string().replace(' ', "");
+                    let path = path.strip_prefix("crate::").unwrap_or(&path).to_string();
+                    t.natives.push((v.value(), path));
+                }
                 w => return Err(syn::Error::new(k.span(), format!("lean_ports!: `{w}`"))),
             }
             input.parse::<syn::Token![;]>()?;
@@ -359,7 +399,7 @@ fn parse_table(tokens: proc_macro2::TokenStream, t: &mut PortsTable) -> Result<(
     syn::parse::Parser::parse2(parser, tokens).map_err(|e| e.to_string())
 }
 
-/// The function an `export` entry names in another crate (`::slean_data::a::b::f`), with its
+/// The function an `export` entry names in another crate (`::slean_lean::data::a::b::f`), with its
 /// `#[lean_export]`: read from that crate's file for module `a::b` (`src/a/b.rs`, `src/a/b/mod.rs`,
 /// or an inline module of a parent's file); its path stays absolute.
 fn foreign_fn(root: &Path, path: &str) -> Result<FnSite, String> {
@@ -374,7 +414,11 @@ fn foreign_fn(root: &Path, path: &str) -> Result<FnSite, String> {
     let src = dir.join("src");
     let local = rest.join("::");
     for k in (0..=module.len()).rev() {
-        let prefix = module[..k].join("/");
+        let prefix = module[..k]
+            .iter()
+            .map(|s| s.trim_start_matches("r#"))
+            .collect::<Vec<_>>()
+            .join("/");
         let candidates = if k == 0 {
             vec![src.join("lib.rs")]
         } else {
@@ -390,16 +434,21 @@ fn foreign_fn(root: &Path, path: &str) -> Result<FnSite, String> {
             let parsed = syn::parse_file(&text).map_err(|e| format!("{}: {e}", f.display()))?;
             let mut renames = HashMap::new();
             collect_renames(&parsed.items, &mut renames);
+            let mut macros = HashMap::new();
+            collect_macros(&parsed.items, &f, &mut macros);
             let lines: Vec<&str> = text.lines().collect();
             let mut found = CrateSource::default();
-            walk(
-                &parsed.items,
-                &module[..k].join("::"),
-                &f,
-                &lines,
-                &std::sync::Arc::new(renames),
-                &mut found,
-            )?;
+            let cx = WalkCtx {
+                file: &f,
+                lines: &lines,
+                renames: &std::sync::Arc::new(renames),
+                macros: &macros,
+                depth: 0,
+                invocation: None,
+                writer: None,
+                overlay: &HashMap::new(),
+            };
+            walk(&parsed.items, &module[..k].join("::"), &cx, &mut found)?;
             if let Some(mut site) = found.fns.into_iter().find(|s| s.rust == local) {
                 site.rust = path.to_string();
                 return Ok(site);
@@ -460,46 +509,219 @@ fn fn_start(f: &syn::ItemFn, lines: &[&str]) -> (usize, String) {
     (line, indent)
 }
 
-#[allow(clippy::too_many_arguments)]
+/// What a walk over one file's items reads besides the items: the file, its lines, its renames,
+/// its own macros (`macro_rules!`, expanded where invoked), and whether the items are a macro's
+/// expansion (how deep).
+struct WalkCtx<'a> {
+    file: &'a Path,
+    lines: &'a [&'a str],
+    renames: &'a std::sync::Arc<HashMap<String, String>>,
+    macros: &'a Macros,
+    /// The macro whose expansion the items are (the innermost), and its file.
+    writer: Option<MacroDef>,
+    /// Edited sources not yet written (`scan_overlay`), read before the files.
+    overlay: &'a HashMap<PathBuf, String>,
+    depth: usize,
+    /// The outermost invocation being expanded: its first and last positions (line, column).
+    invocation: Option<((usize, usize), (usize, usize))>,
+}
+
+/// The `macro_rules!` a file defines (at any module depth), by name.
+/// A macro definition: the macro, and the file defining it.
+type MacroDef = (std::rc::Rc<crate::mbe::Macro>, PathBuf);
+/// Macro definitions by name.
+type Macros = HashMap<String, MacroDef>;
+
+fn collect_macros(items: &[syn::Item], file: &Path, out: &mut Macros) {
+    for item in items {
+        match item {
+            syn::Item::Macro(m) if m.mac.path.is_ident("macro_rules") => {
+                if let Some(id) = &m.ident
+                    && let Ok(def) = crate::mbe::parse_macro_rules(m.mac.tokens.clone())
+                {
+                    out.insert(id.to_string(), (std::rc::Rc::new(def), file.to_path_buf()));
+                }
+            }
+            syn::Item::Mod(md) => {
+                if let Some((_, items)) = &md.content {
+                    collect_macros(items, file, out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 fn walk(
     items: &[syn::Item],
     module: &str,
-    file: &Path,
-    lines: &[&str],
-    renames: &std::sync::Arc<HashMap<String, String>>,
+    cx: &WalkCtx,
     out: &mut CrateSource,
 ) -> Result<(), String> {
+    let file = cx.file;
     for item in items {
         match item {
             syn::Item::Fn(f) => {
-                let attr = match f.attrs.iter().find(|a| is_lean_export(a)) {
-                    Some(a) => {
-                        let args: ExportArgs = a.parse_args().map_err(|e| {
-                            format!(
-                                "{}:{}: #[lean_export]: {e}",
-                                file.display(),
-                                a.span().start().line
-                            )
-                        })?;
-                        Some(((a.span().start().line, a.span().end().line), args))
-                    }
-                    None => None,
-                };
-                let (line, indent) = fn_start(f, lines);
                 let name = f.sig.ident.to_string();
-                out.fns.push(FnSite {
-                    file: file.to_path_buf(),
-                    rust: if module.is_empty() {
+                let rust = if module.is_empty() {
+                    name
+                } else {
+                    format!("{module}::{name}")
+                };
+                // A macro-written function: its attribute goes inline in the invocation, before
+                // its name there.
+                let inside = |s: proc_macro2::LineColumn| {
+                    cx.invocation
+                        .is_some_and(|(a, b)| (s.line, s.column) >= a && (s.line, s.column) <= b)
+                };
+                // A function written out in a macro's invocation (`lean_items! { pub fn … }`) is
+                // edited as written; one the macro writes takes its attribute inline before its
+                // name, when the name is the invocation's (the macro's own name takes none).
+                let written_out = cx.depth == 0 || inside(f.sig.fn_token.span.start());
+                let (line, indent, at) = if written_out {
+                    let (l, i) = fn_start(f, cx.lines);
+                    (l, i, None)
+                } else {
+                    let s = f.sig.ident.span().start();
+                    // Before the name's visibility when the invocation writes one
+                    // (`pub c_x "X" = …`): an attribute precedes it (a matcher's
+                    // `$(#[$m:meta])* $vis:vis $name:ident`).
+                    let col = cx.lines.get(s.line - 1).map_or(s.column, |l| {
+                        let before: String = l.chars().take(s.column).collect();
+                        let t = before.trim_end();
+                        let word_start = |b: usize| {
+                            t[..b]
+                                .chars()
+                                .last()
+                                .is_none_or(|c| !c.is_alphanumeric() && c != '_')
+                        };
+                        let vis = if t.ends_with(')') {
+                            t.rfind("pub(")
+                                .filter(|&b| word_start(b) && !t[b..t.len() - 1].contains(')'))
+                        } else {
+                            t.strip_suffix("pub")
+                                .map(str::len)
+                                .filter(|&b| word_start(b))
+                        };
+                        vis.map_or(s.column, |b| t[..b].chars().count())
+                    });
+                    (
+                        s.line,
+                        String::new(),
+                        Some(inside(s).then_some((s.line, col))),
+                    )
+                };
+                // One site per `#[lean_export]` (a function may port several declarations: its
+                // own and its `_redArg`'s, each its own C entry); one with none.
+                let mut attrs = Vec::new();
+                for a in f.attrs.iter().filter(|a| is_lean_export(a)) {
+                    let args: ExportArgs = a.parse_args().map_err(|e| {
+                        format!(
+                            "{}:{}: #[lean_export]: {e}",
+                            file.display(),
+                            a.span().start().line
+                        )
+                    })?;
+                    let (s, e) = if !written_out {
+                        // A forwarded attribute's `#[ ]` are the macro's own tokens; its meta is
+                        // the invocation's (`edited_texts` widens it to the `#[…]` there).
+                        (a.meta.span().start(), a.meta.span().end())
+                    } else {
+                        (a.span().start(), a.span().end())
+                    };
+                    attrs.push(Some((
+                        ((s.line, e.line), args),
+                        ((s.line, s.column), (e.line, e.column)),
+                    )));
+                }
+                if attrs.is_empty() {
+                    attrs.push(None);
+                }
+                for attr in attrs {
+                    let inline = at.map(|at| Inline {
+                        at,
+                        attr: attr.as_ref().map(|(_, cols)| *cols),
+                        writer: cx.writer.clone(),
+                    });
+                    out.fns.push(FnSite {
+                        file: file.to_path_buf(),
+                        rust: rust.clone(),
+                        line,
+                        indent: indent.clone(),
+                        sig: f.sig.clone(),
+                        attr: attr.map(|(a, _)| a),
+                        renames: cx.renames.clone(),
+                        inline,
+                    });
+                }
+            }
+            syn::Item::Use(u) if matches!(u.vis, syn::Visibility::Public(_)) => {
+                // `pub use crate::a::f as g;`, `pub use super::{f, h};`: a function named again
+                // here (its path from the crate root resolved through `crate`, `super`, `self`).
+                fn names_in(
+                    t: &syn::UseTree,
+                    prefix: &mut Vec<String>,
+                    out: &mut Vec<(String, Vec<String>)>,
+                ) {
+                    match t {
+                        syn::UseTree::Path(p) => {
+                            prefix.push(p.ident.to_string());
+                            names_in(&p.tree, prefix, out);
+                            prefix.pop();
+                        }
+                        syn::UseTree::Rename(r) => {
+                            let mut path = prefix.clone();
+                            path.push(r.ident.to_string());
+                            out.push((r.rename.to_string(), path));
+                        }
+                        syn::UseTree::Name(n) => {
+                            let mut path = prefix.clone();
+                            path.push(n.ident.to_string());
+                            out.push((n.ident.to_string(), path));
+                        }
+                        syn::UseTree::Group(g) => {
+                            g.items.iter().for_each(|t| names_in(t, prefix, out))
+                        }
+                        syn::UseTree::Glob(_) => {}
+                    }
+                }
+                let mut found = Vec::new();
+                names_in(&u.tree, &mut Vec::new(), &mut found);
+                let here: Vec<String> = if module.is_empty() {
+                    Vec::new()
+                } else {
+                    module.split("::").map(String::from).collect()
+                };
+                for (name, path) in found {
+                    let (mut target, mut rest): (Vec<String>, &[String]) =
+                        match path.first().map(String::as_str) {
+                            Some("crate") => (Vec::new(), &path[1..]),
+                            Some("self") => (here.clone(), &path[1..]),
+                            Some("super") => {
+                                (here[..here.len().saturating_sub(1)].to_vec(), &path[1..])
+                            }
+                            // A child module's (`pub use initialize::{init, new};`); another
+                            // crate's path names no function of this one, so it resolves to none.
+                            Some(_) => (here.clone(), &path[..]),
+                            None => continue,
+                        };
+                    while rest.first().map(String::as_str) == Some("super") {
+                        target.pop();
+                        rest = &rest[1..];
+                    }
+                    target.extend(rest.iter().cloned());
+                    let alias = if module.is_empty() {
                         name
                     } else {
                         format!("{module}::{name}")
-                    },
-                    line,
-                    indent,
-                    sig: f.sig.clone(),
-                    attr,
-                    renames: renames.clone(),
-                });
+                    };
+                    out.aliases.push((
+                        alias,
+                        target.join("::"),
+                        file.to_path_buf(),
+                        u.span().start().line,
+                    ));
+                }
             }
             syn::Item::Mod(m) => {
                 if let Some((_, items)) = &m.content {
@@ -508,30 +730,167 @@ fn walk(
                     } else {
                         format!("{module}::{}", m.ident)
                     };
-                    walk(items, &sub, file, lines, renames, out)?;
+                    walk(items, &sub, cx, out)?;
                 }
             }
             syn::Item::Macro(m) => {
-                if m.mac
-                    .path
-                    .segments
-                    .last()
-                    .is_some_and(|s| s.ident == "lean_ports")
-                {
+                let last = m.mac.path.segments.last().map(|s| s.ident.to_string());
+                if last.as_deref() == Some("lean_ports") {
                     parse_table(m.mac.tokens.clone(), &mut out.table)
                         .map_err(|e| format!("{}: {e}", file.display()))?;
-                } else if on_default_version(&m.mac.path)
-                    && let Ok(f) = syn::parse2::<syn::File>(m.mac.tokens.clone())
-                {
-                    // A macro of items (`lean_items! { … }`, `if_ge_4_35! { … }`) the default
-                    // version compiles.
-                    walk(&f.items, module, file, lines, renames, out)?;
+                } else if m.ident.is_some() {
+                    // A `macro_rules!` definition (collected before the walk).
+                } else if let Some(branch) = version_branch(&m.mac) {
+                    // `if_else_ge_4_36!({ … } else { … })`: the default version's branch.
+                    if let Ok(f) = syn::parse2::<syn::File>(branch) {
+                        walk(&f.items, module, cx, out)?;
+                    }
+                } else if is_version_gate(&m.mac.path) {
+                    if on_default_version(&m.mac.path)
+                        && let Ok(f) = syn::parse2::<syn::File>(m.mac.tokens.clone())
+                    {
+                        walk(&f.items, module, cx, out)?;
+                    }
+                } else if let Some(def) = macro_named(&m.mac.path, cx) {
+                    // An invocation of a crate's own macro (this file's, this crate's, or another
+                    // workspace crate's exported one): the items it writes, as rustc would expand
+                    // them (a macro that expands to another stops at a depth of 8).
+                    if cx.depth < 8
+                        && let Some(ts) = crate::mbe::expand(&def.0, &m.mac.tokens)
+                        && let Ok(f) = syn::parse2::<syn::File>(ts)
+                    {
+                        let span = m.mac.delimiter.span().join();
+                        let deeper = WalkCtx {
+                            file: cx.file,
+                            lines: cx.lines,
+                            renames: cx.renames,
+                            macros: cx.macros,
+                            depth: cx.depth + 1,
+                            invocation: cx.invocation.or(Some((
+                                (span.start().line, span.start().column),
+                                (span.end().line, span.end().column),
+                            ))),
+                            writer: Some(def.clone()),
+                            overlay: cx.overlay,
+                        };
+                        walk(&f.items, module, &deeper, out)?;
+                    }
+                } else if let Ok(f) = syn::parse2::<syn::File>(m.mac.tokens.clone()) {
+                    // A macro of items it writes as they are (`lean_items! { … }`).
+                    walk(&f.items, module, cx, out)?;
                 }
             }
             _ => {}
         }
     }
     Ok(())
+}
+
+/// Whether a macro is one of slean-version's gates (`if_ge_4_35!`, `if_lt_4_37!`, `if_4_36!`,
+/// `if_else_ge_4_36!`).
+fn is_version_gate(path: &syn::Path) -> bool {
+    path.segments.last().is_some_and(|s| {
+        let n = s.ident.to_string();
+        ["if_ge_4_", "if_lt_4_", "if_4_", "if_else_"]
+            .iter()
+            .any(|p| n.starts_with(p))
+    })
+}
+
+/// The branch the default version compiles of `if_else_ge_4_N!({ then } else { els })` (also
+/// `if_else_lt_4_N!`, `if_else_4_N!`).
+fn version_branch(mac: &syn::Macro) -> Option<proc_macro2::TokenStream> {
+    let name = mac.path.segments.last()?.ident.to_string();
+    let rest = name.strip_prefix("if_else_")?;
+    let default = slean_version::LeanMinor::ALL
+        .iter()
+        .find(|m| m.is_default())
+        .map_or(0, |m| m.minor());
+    let v = |p: &str| rest.strip_prefix(p).and_then(|n| n.parse::<usize>().ok());
+    let then = if let Some(n) = v("ge_4_") {
+        default >= n
+    } else if let Some(n) = v("lt_4_") {
+        default < n
+    } else {
+        default == v("4_")?
+    };
+    let toks: Vec<proc_macro2::TokenTree> = mac.tokens.clone().into_iter().collect();
+    match toks.as_slice() {
+        [
+            proc_macro2::TokenTree::Group(a),
+            proc_macro2::TokenTree::Ident(e),
+            proc_macro2::TokenTree::Group(b),
+        ] if e == "else" => Some(if then { a.stream() } else { b.stream() }),
+        _ => None,
+    }
+}
+
+thread_local! {
+    /// Every crate's own `macro_rules!`, by crate directory, read once (`macro_named`).
+    static CRATE_MACROS: std::cell::RefCell<
+        HashMap<PathBuf, std::rc::Rc<Macros>>,
+    > = Default::default();
+}
+
+/// The macros a crate's sources define, by name (`#[macro_export]` ones included).
+fn crate_macros(dir: &Path, overlay: &HashMap<PathBuf, String>) -> std::rc::Rc<Macros> {
+    let read = || {
+        let mut out = HashMap::new();
+        for f in default_files(&dir.join("src")) {
+            let text = match overlay.get(&f) {
+                Some(t) => Some(t.clone()),
+                None => std::fs::read_to_string(&f).ok(),
+            };
+            if let Some(text) = text
+                && text.contains("macro_rules!")
+                && let Ok(parsed) = syn::parse_file(&text)
+            {
+                collect_macros(&parsed.items, &f, &mut out);
+            }
+        }
+        std::rc::Rc::new(out)
+    };
+    // Edited sources not yet written (a migration's) are read afresh.
+    if overlay.keys().any(|f| f.starts_with(dir)) {
+        return read();
+    }
+    CRATE_MACROS.with(|c| {
+        c.borrow_mut()
+            .entry(dir.to_path_buf())
+            .or_insert_with(read)
+            .clone()
+    })
+}
+
+/// The macro an invocation names: the file's own, its crate's (`name!`, `crate::name!`), or a
+/// workspace crate's (`slean_lean::builtin_options!`).
+fn macro_named(path: &syn::Path, cx: &WalkCtx) -> Option<MacroDef> {
+    let segs: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
+    // The crate the file is in: the directory above its `src`.
+    let own = cx
+        .file
+        .ancestors()
+        .find(|p| p.file_name().is_some_and(|n| n == "src"))
+        .and_then(Path::parent)?;
+    match segs.as_slice() {
+        [name] => cx
+            .macros
+            .get(name)
+            .cloned()
+            .or_else(|| crate_macros(own, cx.overlay).get(name).cloned()),
+        // `crate::name!`, `crate::a::b::name!` (a `pub(crate) use` re-export): the crate's macro of
+        // that name.
+        [k, .., name] if k == "crate" => crate_macros(own, cx.overlay).get(name).cloned(),
+        // `krate::name!`, `krate::a::name!`: a workspace crate's.
+        [k, .., name] => {
+            let dir = own.parent()?.join(k.replace('_', "-"));
+            dir.join("src")
+                .is_dir()
+                .then(|| crate_macros(&dir, cx.overlay).get(name).cloned())
+                .flatten()
+        }
+        _ => None,
+    }
 }
 
 /// The source files of a crate that only another Lean version compiles: a module declared inside a
@@ -591,6 +950,15 @@ fn default_files(src: &Path) -> Vec<PathBuf> {
 
 /// Every function of crate `dir` (with its `#[lean_export]`, if any) and its port table.
 pub(crate) fn scan(dir: &Path) -> Result<CrateSource, String> {
+    scan_overlay(dir, &HashMap::new())
+}
+
+/// [`scan`], reading a file's text from `overlay` when it holds one (a migration's edits before
+/// they are written).
+pub(crate) fn scan_overlay(
+    dir: &Path,
+    overlay: &HashMap<PathBuf, String>,
+) -> Result<CrateSource, String> {
     let src = dir.join("src");
     let files = default_files(&src);
     let mut out = CrateSource::default();
@@ -599,19 +967,27 @@ pub(crate) fn scan(dir: &Path) -> Result<CrateSource, String> {
         let Some(module) = module_of(rel) else {
             continue;
         };
-        let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+        let text = match overlay.get(&f) {
+            Some(t) => t.clone(),
+            None => std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?,
+        };
         let parsed = syn::parse_file(&text).map_err(|e| format!("{}: {e}", f.display()))?;
         let mut renames = HashMap::new();
         collect_renames(&parsed.items, &mut renames);
+        let mut macros = HashMap::new();
+        collect_macros(&parsed.items, &f, &mut macros);
         let lines: Vec<&str> = text.lines().collect();
-        walk(
-            &parsed.items,
-            &module,
-            &f,
-            &lines,
-            &std::sync::Arc::new(renames),
-            &mut out,
-        )?;
+        let cx = WalkCtx {
+            file: &f,
+            lines: &lines,
+            renames: &std::sync::Arc::new(renames),
+            macros: &macros,
+            depth: 0,
+            invocation: None,
+            writer: None,
+            overlay,
+        };
+        walk(&parsed.items, &module, &cx, &mut out)?;
     }
     // Another crate's table may name one of these functions (its module is that crate's): it is
     // that crate's port, not this one's.
@@ -712,7 +1088,7 @@ pub(crate) fn derived_inputs(root: &Path) -> Vec<String> {
         .flatten()
         .flatten()
     {
-        let Ok(text) = std::fs::read_to_string(e.path().join("ports.txt")) else {
+        let Ok(text) = ports_text_raw(&e.path()) else {
             continue;
         };
         for l in text.lines() {
@@ -765,7 +1141,7 @@ pub(crate) fn render_text(c: &CrateSource) -> String {
     for f in c.exports() {
         if f.rust.starts_with("derived::") {
             derived.push_str(&entry_line(f));
-        } else if f.rust.starts_with("gen_constants::") {
+        } else if f.rust.contains("lean_consts::") {
             constants.push_str(&entry_line(f));
         } else {
             s.push_str(&entry_line(f));
@@ -774,7 +1150,7 @@ pub(crate) fn render_text(c: &CrateSource) -> String {
     for m in &c.table.modules {
         s.push_str(&format!("{m} = module\n"));
     }
-    for (d, rust) in &c.derived {
+    for (d, rust) in &c.table.natives {
         s.push_str(&format!("{d} = {rust}\n"));
     }
     for m in &c.table.owns {
@@ -783,9 +1159,17 @@ pub(crate) fn render_text(c: &CrateSource) -> String {
     for (d, why) in &c.table.unreferenced {
         s.push_str(&format!("# unreferenced ({why}): {d}\n"));
     }
-    if !derived.is_empty() {
+    // The table's `derived` modules head the derived section, as a ports.txt's do (`ports_text`
+    // expands them; abi-gen's derived writer rewrites them).
+    let lines: String = c
+        .table
+        .derived
+        .iter()
+        .map(|p| format!("derived {p}\n"))
+        .collect();
+    if !derived.is_empty() || !lines.is_empty() {
         let sec = &crate::abi_gen::DERIVED_SECTION;
-        s.push_str(&format!("\n{}\n{derived}{}\n", sec.begin, sec.end));
+        s.push_str(&format!("\n{}\n{lines}{derived}{}\n", sec.begin, sec.end));
     }
     if !constants.is_empty() {
         s.push_str(&format!(
@@ -803,15 +1187,17 @@ pub(crate) fn render_text(c: &CrateSource) -> String {
 /// what the glue's encoding depends on (export! converts an object result through its type's
 /// `Value` impl, whatever the type).
 fn ret_class(r: &str) -> String {
-    let (eio, t) = match r.strip_prefix("eio ") {
-        Some(t) => ("eio ", t),
-        None => ("", r),
-    };
-    let c = match t {
-        "()" | "u8" | "u16" | "u32" | "u64" | "usize" | "f32" | "f64" => t,
+    // An `EIO` result is the IO result object whatever its value's type (a scalar's boxed in it:
+    // `eio u32` and `eio Boxed<u32>` are one ABI).
+    if r.starts_with("eio ") {
+        return "eio".to_string();
+    }
+    // `()` is `box(0)`, an object in C.
+    let c = match r {
+        "u8" | "u16" | "u32" | "u64" | "usize" | "f32" | "f64" => r,
         _ => "object",
     };
-    format!("{eio}{c}")
+    c.to_string()
 }
 
 fn is_object(k: &str) -> bool {
@@ -819,19 +1205,22 @@ fn is_object(k: &str) -> bool {
         k,
         "_ O" | "void" | "slot" | "slot owned" | "slot scalar u8" | "u8" | "u16" | "u32" | "u64"
     ) && !matches!(k, "usize" | "f32" | "f64")
+        && !k.contains(" as ")
 }
 
-/// Whether an argument's kind matches the IR's: equal, or any object view where the IR types it
-/// only as an object (a declaration with no kernel constant, a type parameter).
+/// Whether an argument's kind matches the IR's (spec 016 FR70): equal, or two object views of
+/// the same ownership — in C an object argument is a `lean_object*`, borrowed or owned, whatever
+/// view of it either side names (`Environment` and `LeanEnvironment`, `Trie` and `Trie<Obj>`).
 fn param_matches(expected: &str, actual: &str) -> bool {
     if expected == actual {
         return true;
     }
-    match (expected.strip_prefix('&'), actual.strip_prefix('&')) {
-        (Some(e), Some(a)) => e == "Obj" && is_object(a),
-        (None, None) => expected == "Obj" && is_object(actual) && !actual.starts_with('&'),
-        _ => false,
-    }
+    let split = |k: &str| match k.strip_prefix('&') {
+        Some(k) => (true, k.to_string()),
+        None => (false, k.to_string()),
+    };
+    let ((eb, e), (ab, a)) = (split(expected), split(actual));
+    eb == ab && is_object(&e) && is_object(&a)
 }
 
 /// What differs between the ABI abi-gen derives from the IR (`expected`) and an attribute's
@@ -962,7 +1351,67 @@ pub(crate) fn args_from_block(
             _ => {}
         }
     }
-    a.io = sk.params.iter().any(|p| p == "void") && sk.via.is_none();
+    // A world argument with no monad: `io` when the result is `EIO`, `world` (BaseIO) when plain.
+    let world = sk.params.iter().any(|p| p == "void") && sk.via.is_none();
+    a.io = world && sk.ret.starts_with("eio ");
+    a.world = world && !sk.ret.starts_with("eio ");
+    // An argument the function takes generically (`P0`, `&A2`) has the block's C type
+    // (`types`): the instance the glue calls it at.
+    let generics: Vec<String> = f
+        .sig
+        .generics
+        .type_params()
+        .map(|t| t.ident.to_string())
+        .collect();
+    if !generics.is_empty() {
+        let rust: Vec<&syn::Type> = f
+            .sig
+            .inputs
+            .iter()
+            .filter_map(|x| match x {
+                syn::FnArg::Typed(t) => Some(&*t.ty),
+                syn::FnArg::Receiver(_) => None,
+            })
+            .collect();
+        let rust = if first_handle(&f.sig).is_some() {
+            &rust[1..]
+        } else {
+            &rust[..]
+        };
+        let mentions_generic = |t: &syn::Type| {
+            quote::quote!(#t)
+                .to_string()
+                .split(|c: char| !c.is_alphanumeric() && c != '_')
+                .any(|w| generics.iter().any(|g| g == w))
+        };
+        let mut j = 0;
+        for (i, p) in sk.params.iter().enumerate() {
+            if p == "_ O" {
+                continue;
+            }
+            if p == "void" || p.starts_with("slot") {
+                break;
+            }
+            let Some(t) = rust.get(j) else {
+                break;
+            };
+            j += 1;
+            if mentions_generic(t)
+                && let Some(Some(raw)) = sk.tys.get(i)
+            {
+                // As written (`&lean_types::List<…>`), not as tokens print.
+                let t = raw
+                    .replace(" :: ", "::")
+                    .replace(":: ", "::")
+                    .replace("< ", "<")
+                    .replace(" >", ">")
+                    .replace(" <", "<")
+                    .replace("& ", "&")
+                    .replace(" ,", ",");
+                a.types.push((i, t));
+            }
+        }
+    }
     if let Some(h) = &sk.via {
         let implied = a
             .via
@@ -1173,6 +1622,57 @@ pub(crate) fn check_items(items: &str, src: &CrateSource, check: &mut Check) -> 
     out
 }
 
+/// The re-exports a migration replaced with attributes (`pub use crate::a::f as g;`, named only
+/// by the port list): each one-line item whose alias the crate's sources name nowhere else is
+/// deleted (no dead code).
+fn remove_unused_aliases(
+    dir: &Path,
+    aliases: &[(String, String, PathBuf, usize)],
+) -> Result<(), String> {
+    if aliases.is_empty() {
+        return Ok(());
+    }
+    let mut files = Vec::new();
+    rs_files(&dir.join("src"), &mut files);
+    let texts: Vec<(PathBuf, String)> = files
+        .into_iter()
+        .filter_map(|f| std::fs::read_to_string(&f).ok().map(|t| (f, t)))
+        .collect();
+    let mut by_file: BTreeMap<&Path, Vec<usize>> = BTreeMap::new();
+    for (alias, _, file, line) in aliases {
+        let ident = alias.rsplit("::").next().unwrap_or(alias);
+        let named_elsewhere = texts.iter().any(|(f, t)| {
+            t.lines().enumerate().any(|(i, l)| {
+                (f != file || i + 1 != *line)
+                    && l.split(|c: char| !c.is_alphanumeric() && c != '_')
+                        .any(|w| w == ident)
+            })
+        });
+        let single_line = texts
+            .iter()
+            .find(|(f, _)| f == file)
+            .and_then(|(_, t)| t.lines().nth(line - 1))
+            .is_some_and(|l| l.trim_start().starts_with("pub use ") && l.trim_end().ends_with(';'));
+        if !named_elsewhere && single_line {
+            by_file.entry(file.as_path()).or_default().push(*line);
+        }
+    }
+    for (file, mut lines) in by_file {
+        lines.sort_unstable();
+        lines.dedup();
+        let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let kept: Vec<&str> = text
+            .lines()
+            .enumerate()
+            .filter(|(i, _)| lines.binary_search(&(i + 1)).is_err())
+            .map(|(_, l)| l)
+            .collect();
+        std::fs::write(file, format!("{}\n", kept.join("\n")))
+            .map_err(|e| format!("{}: {e}", file.display()))?;
+    }
+    Ok(())
+}
+
 /// spec 016 FR67: the `lean_ports!` table's text, entries in its order (modules, owned modules,
 /// unreferenced declarations, other crates' functions, derived modules).
 fn render_table(t: &PortsTable) -> String {
@@ -1191,6 +1691,9 @@ fn render_table(t: &PortsTable) -> String {
     }
     for path in &t.derived {
         s.push_str(&format!("    derived {path};\n"));
+    }
+    for (d, path) in &t.natives {
+        s.push_str(&format!("    native {d:?} = crate::{path};\n"));
     }
     s.push_str("}\n");
     s
@@ -1241,80 +1744,119 @@ pub(crate) fn edit_table(dir: &Path, edit: impl FnOnce(&mut PortsTable)) -> Resu
     std::fs::write(&lib, out).map_err(|e| format!("{}: {e}", lib.display()))
 }
 
-/// spec 016 FR67: a tool's rewrite of attributed crate `dir`'s port list (the text
-/// `ports_text` read, with entries switched on or off, `# unreferenced` marks added or
-/// dropped) written back to its sources: each attributed function's `pending`, and its table's
-/// `unreferenced` entries.
-pub(crate) fn apply_port_list(dir: &Path, text: &str) -> Result<(), String> {
-    let src = scan(dir)?;
-    let by_lean: HashMap<&str, &FnSite> =
-        src.exports().map(|f| (f.args().lean.as_str(), f)).collect();
-    let mut edits = Vec::new();
-    let mut unreferenced = Vec::new();
-    for l in text.lines() {
-        let t = l.trim();
-        if let Some(rest) = t.strip_prefix("# unreferenced (")
-            && let Some((why, d)) = rest.split_once("): ")
-        {
-            unreferenced.push((d.trim().to_string(), why.to_string()));
-            continue;
-        }
-        let (pending, entry) = match t
-            .strip_prefix("# pending (")
-            .and_then(|r| r.split_once("): "))
-        {
-            Some((why, e)) => (Some(why.to_string()), e),
-            None if !t.starts_with('#') => (None, t),
-            None => continue,
-        };
-        let Some((lean, _)) = entry.rsplit_once(" = ") else {
-            continue;
-        };
-        if let Some(f) = by_lean.get(lean.trim())
-            && f.args().pending != pending
-        {
-            let mut a = f.args().clone();
-            a.pending = pending;
-            edits.push(((*f).clone(), a));
-        }
-    }
-    set_attributes(&edits)?;
-    if unreferenced != src.table.unreferenced {
-        edit_table(dir, |t| t.unreferenced = unreferenced)?;
+/// Rewrites each function's `#[lean_export]` to its new arguments (inserting one where it has
+/// none).
+pub(crate) fn set_attributes(edits: &[(FnSite, ExportArgs)]) -> Result<(), String> {
+    for (file, text) in edited_texts(edits, &[])? {
+        std::fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()))?;
     }
     Ok(())
 }
 
-/// Rewrites each function's `#[lean_export]` to its new arguments (inserting one where it has
-/// none).
-pub(crate) fn set_attributes(edits: &[(FnSite, ExportArgs)]) -> Result<(), String> {
+/// A text inserted at a (line, column) of a file (`mbe::forwarding_insertions`).
+pub(crate) type Insertion = (PathBuf, (usize, usize), String);
+
+/// The files `set_attributes` would write, with their new text, `extra`'s insertions made too. A
+/// written function's attribute takes whole lines above it; a macro-written function's goes
+/// inline in the invocation, before its name there (`#[lean_obj::lean_export(..)] name => …`).
+pub(crate) fn edited_texts(
+    edits: &[(FnSite, ExportArgs)],
+    extra: &[Insertion],
+) -> Result<HashMap<PathBuf, String>, String> {
     let mut by_file: BTreeMap<&Path, Vec<&(FnSite, ExportArgs)>> = BTreeMap::new();
     for e in edits {
         by_file.entry(e.0.file.as_path()).or_default().push(e);
     }
-    for (file, mut es) in by_file {
+    for (f, ..) in extra {
+        by_file.entry(f.as_path()).or_default();
+    }
+    let mut out = HashMap::new();
+    for (file, es) in by_file {
         let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
-        let mut lines: Vec<String> = text.lines().map(String::from).collect();
-        // Bottom up, so each edit's line numbers stay valid.
-        es.sort_by_key(|(f, _)| std::cmp::Reverse(f.line));
+        // Each line's byte offset; a (line, column) position's.
+        let starts: Vec<usize> = std::iter::once(0)
+            .chain(text.match_indices('\n').map(|(i, _)| i + 1))
+            .collect();
+        let at = |(line, col): (usize, usize)| -> usize {
+            let s = starts.get(line - 1).copied().unwrap_or(text.len());
+            let l = &text[s..];
+            s + l.char_indices().nth(col).map_or(l.len(), |(i, _)| i)
+        };
+        let line_start = |line: usize| starts.get(line - 1).copied().unwrap_or(text.len());
+        // (start, end, replacement), applied from the last.
+        let mut spans: Vec<(usize, usize, String)> = Vec::new();
         for (f, a) in es {
-            let new: Vec<String> = a.attribute(&f.indent).lines().map(String::from).collect();
-            match &f.attr {
-                Some(((l0, l1), _)) => {
-                    lines.splice(l0 - 1..*l1, new);
+            match &f.inline {
+                Some(inl) => {
+                    let attr = format!("#[lean_obj::lean_export({})]", a.render());
+                    match inl.attr {
+                        // The meta's span, widened to the `#[` before it and the `]` after.
+                        Some((s, e)) => {
+                            let (s, e) = (at(s), at(e));
+                            let open = text[..s]
+                                .trim_end()
+                                .strip_suffix('[')
+                                .map(|t| t.trim_end())
+                                .and_then(|t| t.strip_suffix('#'))
+                                .map(str::len);
+                            let close = text[e..]
+                                .find(|c: char| !c.is_whitespace())
+                                .filter(|&i| text[e + i..].starts_with(']'));
+                            match (open, close) {
+                                (Some(o), Some(c)) => spans.push((o, e + c + 1, attr)),
+                                _ => {
+                                    return Err(format!(
+                                        "{}: no `#[…]` around {}'s attribute in its macro's invocation",
+                                        file.display(),
+                                        a.lean
+                                    ));
+                                }
+                            }
+                        }
+                        None => {
+                            let Some(p) = inl.at.map(at) else {
+                                return Err(format!(
+                                    "{}: {} ({}): its macro writes its name itself: its attribute cannot go in the invocation",
+                                    file.display(),
+                                    a.lean,
+                                    f.rust
+                                ));
+                            };
+                            spans.push((p, p, format!("{attr} ")));
+                        }
+                    }
                 }
                 None => {
-                    lines.splice(f.line - 1..f.line - 1, new);
+                    let mut new = a.attribute(&f.indent);
+                    if !new.ends_with('\n') {
+                        new.push('\n');
+                    }
+                    match &f.attr {
+                        Some(((l0, l1), _)) => {
+                            spans.push((line_start(*l0), line_start(l1 + 1), new))
+                        }
+                        None => {
+                            let p = line_start(f.line);
+                            spans.push((p, p, new));
+                        }
+                    }
                 }
             }
         }
-        let mut out = lines.join("\n");
-        if text.ends_with('\n') {
-            out.push('\n');
+        for (f, pos, s) in extra {
+            if f.as_path() == file {
+                let p = at(*pos);
+                spans.push((p, p, s.clone()));
+            }
         }
-        std::fs::write(file, out).map_err(|e| format!("{}: {e}", file.display()))?;
+        spans.sort_by_key(|s| std::cmp::Reverse((s.0, s.1)));
+        let mut t = text.clone();
+        for (s, e, r) in spans {
+            t.replace_range(s..e, &r);
+        }
+        out.insert(file.to_path_buf(), t);
     }
-    Ok(())
+    Ok(out)
 }
 
 /// spec 016 FR67: a generator's section of an attributed crate (the derived instances', the
@@ -1332,15 +1874,34 @@ pub(crate) fn write_section(
         .split_once(begin)
         .map(|(_, r)| r.split_once(end).map_or(r, |(b, _)| b))
         .unwrap_or("");
-    if let Some(l) = body.lines().find(|l| l.trim().starts_with("derived ::")) {
-        // An attributed crate names such a module in its lean_ports! table (`derived ::m;`).
+    // The section's `derived ::module` lines are the crate's lean_ports! table's `derived`
+    // entries (spec 016 FR69): the table gets exactly them; the rest are attributes.
+    let derived: Vec<String> = body
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("derived "))
+        .map(|p| p.trim().to_string())
+        .collect();
+    if let Some(l) = body
+        .lines()
+        .find(|l| l.trim().starts_with("# pending (") && l.contains("): derived "))
+    {
         return Err(format!(
-            "{}: `{}`: an attributed crate's generated section holds attributes only: add `{};` to its lean_ports! table",
+            "{}: `{}`: a module's derived functions cannot be pending",
             dir.display(),
-            l.trim(),
             l.trim()
         ));
     }
+    // Only the derived section names them: another generator's section (the generated
+    // constants') leaves the table's `derived` entries as they are.
+    if begin == crate::abi_gen::DERIVED_SECTION.begin && derived != old.table.derived {
+        edit_table(dir, |t| t.derived = derived)?;
+    }
+    let body: String = body
+        .lines()
+        .filter(|l| !l.trim().starts_with("derived "))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    let body = body.as_str();
     let ports = lean_abi_gen::calls::exports::read_ports(body)?;
     let reasons: HashMap<String, String> = body
         .lines()
@@ -1524,7 +2085,7 @@ pub(crate) fn check_imports(
     }
     let needed: std::collections::HashSet<&str> = sites.iter().map(|s| s.symbol.as_str()).collect();
     let mut params: HashMap<String, Vec<(IrType, bool)>> = HashMap::new();
-    for m in env.module_infos() {
+    for m in env.module_infos()? {
         let Ok(ir) = lean_abi_gen::calls::module_ir(search, &m.name.to_string()) else {
             continue;
         };
@@ -1634,7 +2195,16 @@ pub fn migrate_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String>
 
 /// The `port` blocks of a crate's generated exports, by declaration, and its `global` lines, by
 /// Rust path.
-fn exports_items(dir: &Path) -> Result<(HashMap<String, String>, HashMap<String, String>), String> {
+/// A crate's generated exports' items: its port blocks by declaration, its globals' functions
+/// (path → symbol), and the functions of its `native fn` items (an `@[extern]` declaration whose
+/// C entry is a runtime symbol, `fabs`).
+type ExportsItems = (
+    HashMap<String, String>,
+    HashMap<String, String>,
+    std::collections::HashSet<String>,
+);
+
+fn exports_items(dir: &Path) -> Result<ExportsItems, String> {
     let p = dir.join("src").join("gen").join("exports.rs");
     let text = std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
     let (blocks, other) = split_items(&text);
@@ -1651,7 +2221,16 @@ fn exports_items(dir: &Path) -> Result<(HashMap<String, String>, HashMap<String,
             ))
         })
         .collect();
-    Ok((blocks.into_iter().collect(), globals))
+    let natives = other
+        .iter()
+        .filter_map(|l| {
+            let rest = l.trim().strip_prefix("native fn ")?;
+            let (_, path) = rest.trim_end_matches(';').rsplit_once(" = ")?;
+            let path = path.split_whitespace().next()?;
+            Some(path.strip_prefix("crate::").unwrap_or(path).to_string())
+        })
+        .collect();
+    Ok((blocks.into_iter().collect(), globals, natives))
 }
 
 /// spec 016 FR67: moves every entry of `dir`'s ports.txt onto its function as a `#[lean_export]`
@@ -1673,13 +2252,14 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
             .into_iter()
             .map(String::from),
     )?;
-    let (blocks, globals) = exports_items(dir)?;
+    let (blocks, globals, natives) = exports_items(dir)?;
     let root = dir.parent().and_then(Path::parent).unwrap_or(Path::new(""));
     let src = scan(dir)?;
     let sites: HashMap<&str, &FnSite> = src.fns.iter().map(|f| (f.rust.as_str(), f)).collect();
     let mut table = src.table.clone();
     let mut edits = Vec::new();
     let mut errors = Vec::new();
+    let mut used_aliases: Vec<(String, String, PathBuf, usize)> = Vec::new();
     for raw in text.lines() {
         let l = raw.trim();
         if l.is_empty() {
@@ -1731,15 +2311,30 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
         } else {
             match sites.get(p.rust.as_str()) {
                 Some(s) => (*s).clone(),
-                None => {
-                    errors.push(format!(
-                        "{}: no function {} in {}",
-                        p.lean,
-                        p.rust,
-                        dir.display()
-                    ));
-                    continue;
-                }
+                // A re-export (`pub use crate::a::f as g;`): another attribute on `f`, its own C
+                // entry; the re-export goes once nothing else names it.
+                None => match src
+                    .aliases
+                    .iter()
+                    .find(|(a, ..)| *a == p.rust)
+                    .and_then(|al| sites.get(al.1.as_str()).map(|s| (al, s)))
+                {
+                    Some((al, s)) => {
+                        used_aliases.push(al.clone());
+                        let mut s = (*s).clone();
+                        s.attr = None;
+                        s
+                    }
+                    None => {
+                        errors.push(format!(
+                            "{}: no function {} in {}",
+                            p.lean,
+                            p.rust,
+                            dir.display()
+                        ));
+                        continue;
+                    }
+                },
             }
         };
         let f = &site;
@@ -1780,6 +2375,11 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
                     continue;
                 }
             }
+        } else if natives.contains(&p.rust) {
+            // An `@[extern]` declaration whose C entry is a runtime symbol: abi-gen keeps its
+            // `native fn` item; the table names it.
+            table.natives.push((p.lean.clone(), p.rust.clone()));
+            continue;
         } else {
             errors.push(format!(
                 "{} ({}): abi-gen generated no port block or global for it",
@@ -1792,6 +2392,43 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
         }
         edits.push((site, args));
     }
+    // A macro-written function's attribute goes in its invocation, and its macro forwards it to
+    // the function: a macro that does not yet is taught to (`$(#[$x_lean:meta])*` before the
+    // name's binding, `$(#[$x_lean])*` before its `fn`, `mbe::forwarding_insertions`). The edited
+    // sources are read back before anything is written.
+    let mut forwarding: Vec<Insertion> = Vec::new();
+    let mut taught = std::collections::HashSet::new();
+    for (f, _) in &edits {
+        if let Some(Inline {
+            writer: Some((m, file)),
+            ..
+        }) = &f.inline
+            && taught.insert((file.clone(), std::rc::Rc::as_ptr(m) as usize))
+        {
+            for (at, s) in crate::mbe::forwarding_insertions(m) {
+                forwarding.push((file.clone(), at, s));
+            }
+        }
+    }
+    let texts = edited_texts(&edits, &forwarding)?;
+    if edits.iter().any(|(f, _)| f.inline.is_some()) {
+        let after = scan_overlay(dir, &texts)?;
+        let got: std::collections::HashSet<(&str, &str)> = after
+            .exports()
+            .map(|f| (f.rust.as_str(), f.args().lean.as_str()))
+            .collect();
+        for (f, a) in &edits {
+            if f.inline.is_some() && !got.contains(&(f.rust.as_str(), a.lean.as_str())) {
+                errors.push(format!(
+                    "{} ({}, {}:{}): its macro does not forward the attribute to the function, and cannot be taught to (its name is no `$x:ident` binding)",
+                    a.lean,
+                    f.rust,
+                    f.file.display(),
+                    f.line
+                ));
+            }
+        }
+    }
     if !errors.is_empty() {
         return Err(format!(
             "migrate-ports-to-macro: {} entr{} cannot move (nothing written):\n  {}",
@@ -1800,13 +2437,17 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
             errors.join("\n  ")
         ));
     }
-    set_attributes(&edits)?;
+    for (file, text) in &texts {
+        std::fs::write(file, text).map_err(|e| format!("{}: {e}", file.display()))?;
+    }
+    remove_unused_aliases(dir, &used_aliases)?;
     let table_empty = |t: &PortsTable| {
         t.modules.is_empty()
             && t.owns.is_empty()
             && t.unreferenced.is_empty()
             && t.exports.is_empty()
             && t.derived.is_empty()
+            && t.natives.is_empty()
     };
     if !table_empty(&table) {
         edit_table(dir, |t| *t = table)?;
@@ -1841,6 +2482,156 @@ pub fn verify_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// spec 016 FR70: a closed constant (`lean_obj::lean_const!`, lean-obj's exported macro) in its
+    /// module's `lean_consts` is scanned from its expansion: the function it defines, with its
+    /// attributes.
+    #[test]
+    fn compact_constants_are_functions_of_their_crate() {
+        let root = std::env::temp_dir().join(format!("lean-scan-cst-{}", std::process::id()));
+        let obj = root.join("crates/lean-obj/src");
+        let src = root.join("crates/c/src");
+        std::fs::create_dir_all(&obj).unwrap();
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(
+            obj.join("lib.rs"),
+            include_str!("../../crates/lean-obj/src/cst.rs"),
+        )
+        .unwrap();
+        std::fs::write(src.join("lib.rs"), "pub mod m;\n").unwrap();
+        std::fs::write(
+            src.join("m.rs"),
+            "pub mod lean_consts {\n    use lean_obj::cst::boxed;\n    lean_obj::lean_const! { pub c_l_m_x \"M.x\" = { boxed(0) } }\n    lean_obj::lean_const! {\n    /// doc\n    #[lean_obj::lean_export(\"M.y\")]\n    pub(crate) c_l_m_y = { let x_1 = boxed(1); x_1 } }\n}\n",
+        )
+        .unwrap();
+        let c = scan(&root.join("crates/c")).unwrap();
+        let fns: Vec<&str> = c.fns.iter().map(|f| f.rust.as_str()).collect();
+        assert_eq!(fns, ["m::lean_consts::c_l_m_x", "m::lean_consts::c_l_m_y"]);
+        let leans: Vec<&str> = c.exports().map(|f| f.args().lean.as_str()).collect();
+        assert_eq!(leans, ["M.y"]);
+        assert!(c.fns.iter().all(|f| f.generated()));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// spec 016 FR67: the scanner reads a function's every `#[lean_export]` (one site each, as a
+    /// declaration and its `_redArg` may share a function), a `pub use crate::…::f as g;`
+    /// re-export (a declaration ported under another name), a module named after a keyword
+    /// (`r#impl`), and an alias's target type.
+    #[test]
+    fn the_scanner_reads_every_way_a_function_is_named() {
+        let root = std::env::temp_dir().join(format!("lean-scan-{}", std::process::id()));
+        let src = root.join("crates/c/src");
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(
+            src.join("lib.rs"),
+            "pub mod r#impl;\npub use crate::r#impl::f as g;\nlean_obj::lean_ports! {\n    native \"Float.abs\" = crate::r#impl::abs;\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            src.join("impl.rs"),
+            "type Al = AssocList<Obj, Obj>;\n#[lean_obj::lean_export(\"A.f\")]\n#[lean_obj::lean_export(\"A.f._redArg\")]\npub fn f(a: &Al) -> bool { true }\npub fn abs(x: f64) -> f64 { x.abs() }\npub mod exports {\n    pub use super::{f, abs as fabs};\n}\nmod inner {\n    pub fn h() {}\n}\npub use inner::h;\n",
+        )
+        .unwrap();
+        let c = scan(&root.join("crates/c")).unwrap();
+        let leans: Vec<&str> = c.exports().map(|f| f.args().lean.as_str()).collect();
+        assert_eq!(leans, ["A.f", "A.f._redArg"]);
+        assert!(c.exports().all(|f| f.rust == "r#impl::f"));
+        let aliases: Vec<(&str, &str)> = c
+            .aliases
+            .iter()
+            .map(|(a, t, ..)| (a.as_str(), t.as_str()))
+            .collect();
+        assert_eq!(
+            aliases,
+            [
+                ("r#impl::exports::f", "r#impl::f"),
+                ("r#impl::exports::fabs", "r#impl::abs"),
+                ("r#impl::h", "r#impl::inner::h"),
+                ("g", "r#impl::f")
+            ]
+        );
+        assert_eq!(
+            c.table.natives,
+            [("Float.abs".to_string(), "r#impl::abs".to_string())]
+        );
+        assert!(render_text(&c).contains("\nFloat.abs = r#impl::abs\n"));
+        assert!(
+            render_table(&c.table).contains("    native \"Float.abs\" = crate::r#impl::abs;\n")
+        );
+        let f = c.exports().next().unwrap();
+        assert_eq!((f.rename())("Al"), "AssocList");
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// spec 016 FR67: a function the crate's own macro writes is scanned from the macro's
+    /// expansion; its attribute is written inline in the invocation, before its name, and read
+    /// back when the macro forwards it — not when it does not.
+    #[test]
+    fn a_macro_written_function_takes_its_attribute_in_the_invocation() {
+        let root = std::env::temp_dir().join(format!("lean-mbe-{}", std::process::id()));
+        let src = root.join("crates/c/src");
+        std::fs::create_dir_all(&src).unwrap();
+        let lib = src.join("lib.rs");
+        std::fs::write(
+            &lib,
+            "macro_rules! infos {\n    ($($(#[$m:meta])* $f:ident => $v:expr),* $(,)?) => {\n        $( $(#[$m])* pub fn $f(t: &Obj) -> Obj { t.clone() } )*\n    };\n}\n\ninfos!(a => 1, b => 2);\n\nmacro_rules! plain {\n    ($($f:ident),*) => { $( pub fn $f(t: Obj) -> Obj { t } )* };\n}\n\nplain!(c);\n",
+        )
+        .unwrap();
+        let dir = root.join("crates/c");
+        let c = scan(&dir).unwrap();
+        let names: Vec<&str> = c.fns.iter().map(|f| f.rust.as_str()).collect();
+        assert_eq!(names, ["a", "b", "c"]);
+        assert_eq!(c.fns[0].inline.as_ref().map(|i| i.at), Some(Some((7, 7))));
+        let edit = |f: &FnSite, lean: &str| {
+            (
+                f.clone(),
+                ExportArgs {
+                    lean: lean.into(),
+                    ..Default::default()
+                },
+            )
+        };
+        let edits = [edit(&c.fns[0], "X.a"), edit(&c.fns[2], "X.c")];
+        let texts = edited_texts(&edits, &[]).unwrap();
+        assert!(
+            texts[&lib].contains("infos!(#[lean_obj::lean_export(\"X.a\")] a => 1, b => 2);"),
+            "{}",
+            texts[&lib]
+        );
+        let after = scan_overlay(&dir, &texts).unwrap();
+        let leans: Vec<(&str, &str)> = after
+            .exports()
+            .map(|f| (f.rust.as_str(), f.args().lean.as_str()))
+            .collect();
+        // `plain!` forwards no attribute: its invocation no longer matches, `c` is gone.
+        assert_eq!(leans, [("a", "X.a")]);
+        assert!(!after.fns.iter().any(|f| f.rust == "c"));
+        // Taught to forward (`mbe::forwarding_insertions`), `plain!` passes `c`'s attribute on.
+        let w = c.fns[2].inline.as_ref().unwrap().writer.clone().unwrap();
+        let fwd: Vec<Insertion> = crate::mbe::forwarding_insertions(&w.0)
+            .into_iter()
+            .map(|(at, s)| (w.1.clone(), at, s))
+            .collect();
+        let taught = edited_texts(&edits, &fwd).unwrap();
+        assert!(
+            taught[&lib].contains("($($(#[$f_lean:meta])* $f:ident),*)"),
+            "{}",
+            taught[&lib]
+        );
+        let after = scan_overlay(&dir, &taught).unwrap();
+        let leans: Vec<(&str, &str)> = after
+            .exports()
+            .map(|f| (f.rust.as_str(), f.args().lean.as_str()))
+            .collect();
+        assert_eq!(leans, [("a", "X.a"), ("c", "X.c")]);
+        // An inline attribute is replaced in place.
+        std::fs::write(&lib, &texts[&lib]).unwrap();
+        let c = scan(&dir).unwrap();
+        let a = c.exports().next().unwrap();
+        let texts = edited_texts(&[edit(a, "X.a2")], &[]).unwrap();
+        assert!(texts[&lib].contains("infos!(#[lean_obj::lean_export(\"X.a2\")] a => 1"));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
     fn site(src: &str) -> FnSite {
         let f: syn::ItemFn = syn::parse_str(src).unwrap();
         FnSite {
@@ -1851,6 +2642,7 @@ mod tests {
             sig: f.sig,
             attr: None,
             renames: Default::default(),
+            inline: None,
         }
     }
 
@@ -1871,6 +2663,32 @@ mod tests {
         );
     }
 
+    /// spec 016 FR67: an argument a function takes generically (`P0`) gets the block's C type
+    /// (`types(x0 = "…")`), so its attribute expands to the IR's block — a borrowed list here.
+    #[test]
+    fn a_generic_argument_takes_the_irs_type() {
+        let block = "    port \"Lean.Syntax.instReprTSyntax.repr\" = crate::m::r {\n        fn l_Lean_Syntax_instReprTSyntax_repr(x0: &lean_types::List<lean_types::init::prelude::Name>, x1: lean_types::init::prelude::TSyntax, x2: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;\n        boxed l_Lean_Syntax_instReprTSyntax_repr___boxed;\n    }\n";
+        let f = site("fn r<P0>(_p0: P0, x: TSyntax, prec: &Nat) -> Format { todo!() }");
+        let base = ExportArgs {
+            lean: "Lean.Syntax.instReprTSyntax.repr".into(),
+            ..Default::default()
+        };
+        let a = args_from_block(block, &f, &base).unwrap();
+        assert_eq!(
+            a.types,
+            [(
+                0,
+                "&lean_types::List<lean_types::init::prelude::Name>".to_string()
+            )]
+        );
+        assert_eq!(
+            a.render(),
+            "\"Lean.Syntax.instReprTSyntax.repr\", boxed, types(x0 = \"&lean_types::List<lean_types::init::prelude::Name>\")"
+        );
+        let back: ExportArgs = syn::parse_str(&a.render()).unwrap();
+        assert_eq!(back, a);
+    }
+
     /// spec 016 FR70: an attribute whose function takes an argument borrowed that the IR passes
     /// owned is refused, loudly.
     #[test]
@@ -1883,6 +2701,27 @@ mod tests {
         };
         let e = args_from_block(block, &f, &base).unwrap_err();
         assert!(e.contains("x0: &Name (IR: Name)"), "{e}");
+    }
+
+    /// spec 016 FR70: in C an object argument is a `lean_object*`: two views of one ownership agree
+    /// (an alias, a type argument left out), a borrow and an owned one or an object and a scalar do
+    /// not; `()` is `box(0)`, an object.
+    #[test]
+    fn object_views_of_one_ownership_agree() {
+        assert!(param_matches("LeanEnvironment", "Environment"));
+        assert!(param_matches("&Trie<Obj>", "&Trie"));
+        assert!(param_matches(
+            "Expr",
+            "impl std :: borrow :: Borrow < Expr >"
+        ));
+        assert!(!param_matches("&Name", "Name"));
+        assert!(!param_matches("usize", "Obj"));
+        assert!(!param_matches("u8 as Kind", "Kind"));
+        assert_eq!(ret_class("eio ()"), ret_class("eio Obj"));
+        // An `EIO` result's value is boxed in the result object, whatever its type (`Lake.Script.run`
+        // returns `Boxed<u32>` for the IR's `eio u32`); a plain scalar result is no object.
+        assert_eq!(ret_class("eio u32"), ret_class("eio Boxed<u32>"));
+        assert_ne!(ret_class("u8"), ret_class("Obj"));
     }
 
     /// spec 016 FR70: an import's ownership is checked against its callee's IR: a borrow of what
@@ -1968,45 +2807,43 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
-    /// spec 016 FR67: a tool's rewrite of an attributed crate's port list (`perf-ports --on`,
-    /// `refscan --mark`) goes back to its sources: an entry switched on loses its attribute's
-    /// `pending`, a mark joins its table, and the list then reads as the tool wrote it.
+    /// spec 016 FR67: when the invocation writes the function's visibility before its name
+    /// (`lean_const! { pub c "X" = … }`), the attribute goes before the visibility, where a
+    /// matcher's `$(#[$m:meta])* $vis:vis $name:ident` reads it.
     #[test]
-    fn a_port_list_rewrite_goes_back_to_the_attributes() {
-        let root = std::env::temp_dir().join(format!("lean-apply-{}", std::process::id()));
-        let dir = root.join("crates/c");
-        std::fs::create_dir_all(dir.join("src/gen")).unwrap();
-        std::fs::write(dir.join("src/gen/exports.rs"), "").unwrap();
+    fn an_attribute_goes_before_the_invocations_visibility() {
+        let root = std::env::temp_dir().join(format!("lean-vis-{}", std::process::id()));
+        let src = root.join("crates/c/src");
+        std::fs::create_dir_all(&src).unwrap();
+        let lib = src.join("lib.rs");
         std::fs::write(
-            dir.join("src/lib.rs"),
-            "#[lean_obj::lean_export(\"A.f\", pending = \"perf: slower\")]\npub fn f(n: Name) -> Name {\n    n\n}\n",
+            &lib,
+            "macro_rules! k {\n    ($(#[$m:meta])* $vis:vis $name:ident $lean:literal = $body:expr) => {\n        $(#[$m])* $vis fn $name() -> Obj { $body }\n    };\n}\n\nk! { pub c \"X.c\" = { todo!() } }\n",
         )
         .unwrap();
-        let text = ports_text(&dir).unwrap();
+        let dir = root.join("crates/c");
+        let c = scan(&dir).unwrap();
+        assert_eq!(c.fns[0].inline.as_ref().map(|i| i.at), Some(Some((7, 5))));
+        let edits = [(
+            c.fns[0].clone(),
+            ExportArgs {
+                lean: "X.c".into(),
+                ..Default::default()
+            },
+        )];
+        let texts = edited_texts(&edits, &[]).unwrap();
         assert!(
-            text.contains("# pending (perf: slower): A.f = f\n"),
-            "{text}"
+            texts[&lib]
+                .contains("k! { #[lean_obj::lean_export(\"X.c\")] pub c \"X.c\" = { todo!() } }"),
+            "{}",
+            texts[&lib]
         );
-        let written = format!(
-            "{}# unreferenced (oracle refscan x: no reference): A.g\n",
-            text.replace("# pending (perf: slower): A.f = f", "A.f = f")
-        );
-        apply_port_list(&dir, &written).unwrap();
-        let lib = std::fs::read_to_string(dir.join("src/lib.rs")).unwrap();
-        assert!(
-            lib.starts_with("#[lean_obj::lean_export(\"A.f\")]\npub fn f"),
-            "{lib}"
-        );
-        assert!(
-            lib.contains("    unreferenced \"A.g\" = \"oracle refscan x: no reference\";\n"),
-            "{lib}"
-        );
-        let after = ports_text(&dir).unwrap();
-        assert!(after.contains("\nA.f = f\n"), "{after}");
-        assert!(
-            after.contains("# unreferenced (oracle refscan x: no reference): A.g\n"),
-            "{after}"
-        );
+        let after = scan_overlay(&dir, &texts).unwrap();
+        let leans: Vec<(&str, &str)> = after
+            .exports()
+            .map(|f| (f.rust.as_str(), f.args().lean.as_str()))
+            .collect();
+        assert_eq!(leans, [("c", "X.c")]);
         std::fs::remove_dir_all(&root).unwrap();
     }
 
@@ -2026,15 +2863,19 @@ mod tests {
         .unwrap();
         let rt = "crate::derive_rt::Rt";
         let text = "Lean.Foo = foo\n# --- derived ---\nderived ::lean_types::lean::message\n";
+        // The instance's method, then the enumeration's eliminators (stage 3b: `.elim` per
+        // constructor, generic in its motive and minor premise, and `ctorElim`).
+        let entries = "Lean.instBEqMessageSeverity.beq = ::lean_types::lean::message::lean_inst_beq_message_severity_beq::<crate::derive_rt::Rt>\nLean.MessageSeverity.information.elim = ::lean_types::lean::message::lean_message_severity_information_elim::<crate::derive_rt::Rt, _, _>\nLean.MessageSeverity.warning.elim = ::lean_types::lean::message::lean_message_severity_warning_elim::<crate::derive_rt::Rt, _, _>\nLean.MessageSeverity.error.elim = ::lean_types::lean::message::lean_message_severity_error_elim::<crate::derive_rt::Rt, _, _>\nLean.MessageSeverity.ctorElim = ::lean_types::lean::message::lean_message_severity_ctor_elim::<crate::derive_rt::Rt, _, _, _>\n";
         assert_eq!(
             expand_derived(&root, text, rt).unwrap(),
-            "Lean.Foo = foo\n# --- derived ---\nLean.instBEqMessageSeverity.beq = ::lean_types::lean::message::lean_inst_beq_message_severity_beq::<crate::derive_rt::Rt>\n"
+            format!("Lean.Foo = foo\n# --- derived ---\n{entries}")
         );
         let pending = "# pending (why): derived ::lean_types::lean::message\n";
-        assert_eq!(
-            expand_derived(&root, pending, rt).unwrap(),
-            "# pending (why): Lean.instBEqMessageSeverity.beq = ::lean_types::lean::message::lean_inst_beq_message_severity_beq::<crate::derive_rt::Rt>\n"
-        );
+        let pending_entries: String = entries
+            .lines()
+            .map(|l| format!("# pending (why): {l}\n"))
+            .collect();
+        assert_eq!(expand_derived(&root, pending, rt).unwrap(), pending_entries);
         std::fs::remove_dir_all(&root).unwrap();
     }
 
@@ -2073,5 +2914,81 @@ mod tests {
             crate::abi_gen::DERIVED_SECTION.begin,
             crate::abi_gen::DERIVED_SECTION.end
         )));
+        // The table's `derived` modules head the derived section, as a ports.txt's.
+        c.table.derived.push("::lean_types::lean::message".into());
+        assert!(render_text(&c).contains(&format!(
+            "{}\nderived ::lean_types::lean::message\nLean.inst = derived::lean_inst\n",
+            crate::abi_gen::DERIVED_SECTION.begin
+        )));
+    }
+
+    /// spec 016 FR67: lean-abi-gen reads an attributed crate's port list through xtask's reader
+    /// (its attributes rendered), not through its ports.txt, which it no longer has.
+    #[test]
+    fn the_generators_read_an_attributed_crates_port_list() {
+        let root = std::env::temp_dir().join(format!("lean-plist-{}", std::process::id()));
+        let dir = root.join("crates/c");
+        std::fs::create_dir_all(dir.join("src/gen")).unwrap();
+        std::fs::write(dir.join("src/gen/exports.rs"), "").unwrap();
+        std::fs::write(
+            dir.join("src/lib.rs"),
+            "#[lean_obj::lean_export(\"Lean.f\")]\npub fn f(x: u8) -> u8 { x }\n",
+        )
+        .unwrap();
+        lean_abi_gen::set_port_list_reader(|d| ports_text_raw(d).ok());
+        let text = lean_abi_gen::port_list(&dir).unwrap();
+        assert!(text.contains("\nLean.f = f\n"), "{text}");
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// spec 016 FR69: an attributed crate's derived section, as abi-gen's derived writer renders
+    /// it, gives its `derived ::module` lines to the crate's lean_ports! table (created when it has
+    /// none), another generator's section (the constants') leaves them, and a stale one leaves it.
+    #[test]
+    fn a_derived_line_goes_to_the_table() {
+        let root = std::env::temp_dir().join(format!("lean-dsec-{}", std::process::id()));
+        let dir = root.join("crates/c");
+        std::fs::create_dir_all(dir.join("src/gen")).unwrap();
+        std::fs::create_dir_all(root.join("crates/lean-types/src/lean")).unwrap();
+        std::fs::write(root.join("crates/lean-types/src/lean/message.rs"), "").unwrap();
+        std::fs::write(dir.join("src/gen/exports.rs"), "").unwrap();
+        std::fs::write(dir.join("src/lib.rs"), "pub fn f() {}\n").unwrap();
+        let sec = &crate::abi_gen::DERIVED_SECTION;
+        let section = |lines: &str| format!("{}\n{lines}{}\n", sec.begin, sec.end);
+        let old = scan(&dir).unwrap();
+        write_section(
+            &dir,
+            &section("derived ::lean_types::lean::message\n"),
+            sec.begin,
+            sec.end,
+            &old,
+        )
+        .unwrap();
+        let lib = std::fs::read_to_string(dir.join("src/lib.rs")).unwrap();
+        assert!(
+            lib.contains("lean_obj::lean_ports! {\n    derived ::lean_types::lean::message;\n}\n"),
+            "{lib}"
+        );
+        let old = scan(&dir).unwrap();
+        assert_eq!(old.table.derived, ["::lean_types::lean::message"]);
+        // The constants' section names no derived module, and keeps the table's.
+        let constants = format!(
+            "{}\n{}\n",
+            crate::abi_gen::CONSTANTS_BEGIN,
+            crate::abi_gen::CONSTANTS_END
+        );
+        write_section(
+            &dir,
+            &constants,
+            crate::abi_gen::CONSTANTS_BEGIN,
+            crate::abi_gen::CONSTANTS_END,
+            &old,
+        )
+        .unwrap();
+        let old = scan(&dir).unwrap();
+        assert_eq!(old.table.derived, ["::lean_types::lean::message"]);
+        write_section(&dir, &section(""), sec.begin, sec.end, &old).unwrap();
+        assert!(scan(&dir).unwrap().table.derived.is_empty());
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

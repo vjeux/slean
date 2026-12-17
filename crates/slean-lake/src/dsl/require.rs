@@ -142,8 +142,12 @@ fn expand_from_source(src: &Syntax, ctx: &Obj, state: Obj) -> Result<Syntax, Obj
             "Bool.false"
         };
         let b = Syntax::from_obj(
-            slean_init::core_data::init::meta::defs::mk_c_ident_from(&quote::missing(), name(b), false)
-                .into_obj(),
+            slean_init::core_data::init::meta::defs::mk_c_ident_from(
+                &quote::missing(),
+                name(b),
+                false,
+            )
+            .into_obj(),
         );
         return Ok(q.node(
             &name("Lean.Parser.Term.app"),
@@ -268,7 +272,9 @@ fn expand_dep_spec_s(stx: Syntax, doc: Option<Syntax>, ctx: &Obj, state: Obj) ->
                     return None;
                 }
                 let sub = quote::arg(&g, 3);
-                if !slean_init::core_data::init::meta::defs::syntax_is_none(&sub) && !matches_null(&sub, 2) {
+                if !slean_init::core_data::init::meta::defs::syntax_is_none(&sub)
+                    && !matches_null(&sub, 2)
+                {
                     return None;
                 }
                 Some(quote::arg(&at, 1))

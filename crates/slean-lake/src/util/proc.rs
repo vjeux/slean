@@ -14,7 +14,7 @@ use lean_types::init::system::io::{
     Output, OutputApi, SpawnArgs, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi,
 };
 
-fn cmd_log(args: &SpawnArgs) -> String {
+pub(crate) fn cmd_log(args: &SpawnArgs) -> String {
     let mut env = String::new();
     for kv in args.env().iter() {
         let k = kv.fst().as_str();
@@ -66,11 +66,7 @@ fn io_output(
     args: SpawnArgs,
     input: &LOption<LString>,
 ) -> Result<Output, lean_types::init::system::io_error::Error> {
-    slean_version::if_else_ge_4_37!({
-        lean_calls::init::system::io::output(args, input.clone())
-    } else {
-        lean_calls::init::system::io::output(args, input)
-    })
+    lean_calls::init::system::io::output(args, input)
 }
 
 pub(crate) fn raw_proc_in(
@@ -169,9 +165,9 @@ pub fn capture_proc_q(args: SpawnArgs) -> LOption<LString> {
 pub fn test_proc(args: SpawnArgs) -> bool {
     let cfg = StdioConfig::mk(Stdio::Null, Stdio::Null, Stdio::Null);
     let args = args.with_to_stdio_config(cfg.clone());
-    match lean_calls::init::system::io::spawn(args) {
+    match lean_types::externs::init::system::io::spawn(args) {
         Ok(child) => matches!(
-            lean_calls::init::system::io::child_wait(&cfg, &child),
+            lean_types::externs::init::system::io::child_wait(&cfg, &child),
             Ok(0)
         ),
         Err(_) => false,

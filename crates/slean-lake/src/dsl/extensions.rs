@@ -25,7 +25,7 @@ fn lake_name(s: &str) -> Name {
 /// `registerEnvExtension mkInitial` with the defaults spelled out: no `replay?`,
 /// `asyncMode := .mainOnly`, `name := decl_name%`, `trackGen := false`, `logWrites := false`.
 fn register(mk_initial: Closure, name: &str) -> Result<Obj, IoError> {
-    slean_env::environment::register_env_extension(
+    slean_lean::env::environment::register_env_extension(
         Shared::new(mk_initial.into_obj()).into_inner(),
         lean_types::Option::none(),
         AsyncMode::main_only(),

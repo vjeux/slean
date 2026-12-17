@@ -659,12 +659,14 @@ fn run_lean(p: &Obj, it: &It) -> R<Obj> {
 }
 
 /// `parseNum size` (private).
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseNum", boxed)]
 pub fn parse_num(size: &Nat, it: It) -> ParseResult<Nat, It> {
     let r = parse_num_r(it.fst().as_str(), offset(&it), nat(size.as_obj()));
     lean_obj::retype(result(&it, r.map(|(j, n)| (j, n.into_obj()))))
 }
 
 /// `parseNum`'s digit parser (`satisfy Char.isDigit`, `parseNum._lam_0`).
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseNum._lam_0")]
 pub fn parse_num_digit(it: Obj) -> Obj {
     let it = It::from_obj(it);
     let r = digit(it.fst().as_str(), offset(&it));
@@ -672,12 +674,14 @@ pub fn parse_num_digit(it: Obj) -> Obj {
 }
 
 /// `parseFlexibleNum size` (private).
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseFlexibleNum", boxed)]
 pub fn parse_flexible_num(size: &Nat, it: It) -> ParseResult<Nat, It> {
     let r = parse_flexible_num_r(it.fst().as_str(), offset(&it), nat(size.as_obj()));
     lean_obj::retype(result(&it, r.map(|(j, n)| (j, n.into_obj()))))
 }
 
 /// `parseNatToBounded p` into `lo … hi` (private).
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseNatToBounded")]
 pub fn parse_nat_to_bounded(lo: Nat, hi: Nat, p: Obj, it: It) -> ParseResult<Obj, It> {
     let r = run_lean(&p, &it).map(|(j, v)| (j, Nat::from_obj(v)));
     let (lo, hi) = (
@@ -688,6 +692,7 @@ pub fn parse_nat_to_bounded(lo: Nat, hi: Nat, p: Obj, it: It) -> ParseResult<Obj
 }
 
 /// `parseSigned p` (private).
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseSigned")]
 pub fn parse_signed(p: Obj, it: It) -> ParseResult<Int, It> {
     let s = it.fst().as_str();
     let r = parse_signed_r(s, offset(&it), |_, i| {
@@ -697,6 +702,7 @@ pub fn parse_signed(p: Obj, it: It) -> ParseResult<Int, It> {
 }
 
 /// `exactlyChars.go p size acc count` (private): `p` until `size` characters are read.
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.exactlyChars.go", boxed)]
 pub fn exactly_chars_go(
     p: Obj,
     size: &Nat,
@@ -720,6 +726,7 @@ pub fn exactly_chars_go(
 }
 
 /// `parseWith config modifier` (private), run on `it`.
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseWith")]
 pub fn parse_with(config_obj: FormatConfig, modifier: Modifier, it: It) -> ParseResult<Obj, It> {
     let cfg = config(config_obj.as_obj());
     let r = parse_with_r(&cfg, modifier.as_obj(), it.fst().as_str(), offset(&it));
@@ -728,6 +735,7 @@ pub fn parse_with(config_obj: FormatConfig, modifier: Modifier, it: It) -> Parse
 
 /// `builderParser.go format func` (private, for the builder `func`): each modifier parsed and
 /// given to `func`, each literal skipped, then `func`'s date and the end of the input.
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.GenericFormat.builderParser.go", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn builder_parser_go(
     config_obj: FormatConfig,
     format: List<FormatPart>,
@@ -770,6 +778,7 @@ pub fn builder_parser_go(
 }
 
 /// `GenericFormat.parseBuilder`'s parser (`parseBuilder._redArg._lam_0`): `builderParser.go`.
+#[lean_obj::lean_export("Std.Time.GenericFormat.parseBuilder._redArg._lam_0")]
 pub fn parse_builder_lam(config_obj: Obj, format: Obj, func: Obj, it: Obj) -> Obj {
     let (c, f) = (FormatConfig::from_obj(config_obj), List::from_obj(format));
     builder_parser_go(c, f, func, It::from_obj(it)).into_obj()
@@ -777,6 +786,7 @@ pub fn parse_builder_lam(config_obj: Obj, format: Obj, func: Obj, it: Obj) -> Ob
 
 /// `Std.Time.GenericFormat.parseBuilder format builder input`: the builder's date, or
 /// `offset N: <error>`.
+#[lean_obj::lean_export("Std.Time.GenericFormat.parseBuilder", erased = [1], boxed, red_arg(x2, x3, x4))]
 pub fn parse_builder(
     _aw: &Awareness,
     format: GenericFormat,
@@ -1070,4 +1080,39 @@ pub(crate) fn generic_parse(
         };
         format!("offset {at}: {msg}")
     })
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj};
+    lean_obj::import! {
+        pap fn p_l_std_time_awareness_instcoetimezone_lam_0_0() -> lean_obj::closure::Closure = "l_Std_Time_Awareness_instCoeTimeZone___lam__0" / 1;
+        pap fn p_l_std_time_instcoemodifierformatpart_lam_0_0() -> lean_obj::closure::Closure = "l_Std_Time_instCoeModifierFormatPart___lam__0" / 1;
+        pap fn p_l_std_time_instcoestringformatpart_lam_0_0() -> lean_obj::closure::Closure = "l_Std_Time_instCoeStringFormatPart___lam__0" / 1;
+    }
+    lean_obj::global! {
+        pub static G_L_STD_TIME_DATEFORMAT_ENUS: lean_obj::Obj = "l_Std_Time_DateFormat_enUS";
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseFormatPart._closed_0._boxed_const_1")] pub c_l_private_std_time_format_basic_0_std_time_parseformatpart_closed_0_boxed_const_1 "_private.Std.Time.Format.Basic.0.Std.Time.parseFormatPart._closed_0._boxed_const_1" = {
+        let x_1 = 34u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseFormatPart._closed_1._boxed_const_1")] pub c_l_private_std_time_format_basic_0_std_time_parseformatpart_closed_1_boxed_const_1 "_private.Std.Time.Format.Basic.0.Std.Time.parseFormatPart._closed_1._boxed_const_1" = {
+        let x_1 = 39u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseOffset._lam_0._boxed_const_1")] pub c_l_private_std_time_format_basic_0_std_time_parseoffset_lam_0_boxed_const_1 "_private.Std.Time.Format.Basic.0.Std.Time.parseOffset._lam_0._boxed_const_1" = {
+        let x_1 = 58u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Awareness.instCoeTimeZone")] pub c_l_std_time_awareness_instcoetimezone "Std.Time.Awareness.instCoeTimeZone" = { obj(p_l_std_time_awareness_instcoetimezone_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instCoeModifierFormatPart")] pub c_l_std_time_instcoemodifierformatpart "Std.Time.instCoeModifierFormatPart" = { obj(p_l_std_time_instcoemodifierformatpart_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instCoeStringFormatPart")] pub c_l_std_time_instcoestringformatpart "Std.Time.instCoeStringFormatPart" = { obj(p_l_std_time_instcoestringformatpart_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedFormatConfig")] pub c_l_std_time_instinhabitedformatconfig "Std.Time.instInhabitedFormatConfig" = { c_l_std_time_instinhabitedformatconfig_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedFormatConfig.default")] pub c_l_std_time_instinhabitedformatconfig_default "Std.Time.instInhabitedFormatConfig.default" = {
+        let v7513_x_1 = G_L_STD_TIME_DATEFORMAT_ENUS.get().clone();
+        let v7513_x_2 = 0u8;
+        ctor(0, [v7513_x_1.clone()], 1).u8(0, v7513_x_2).finish()
+    } }
 }

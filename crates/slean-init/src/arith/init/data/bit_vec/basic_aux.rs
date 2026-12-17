@@ -7,6 +7,7 @@ use lean_obj::Nat;
 use lean_types::init::prelude::BitVec;
 
 /// `BitVec.ofNatClamp w n`: `n` if `n < 2 ^ w`, else `2 ^ w - 1`.
+#[lean_obj::lean_export("BitVec.ofNatClamp", boxed)]
 pub fn of_nat_clamp(w: &Nat, n: &Nat) -> BitVec {
     if lt_two_pow(n, w) {
         mk(n.clone())
@@ -16,11 +17,13 @@ pub fn of_nat_clamp(w: &Nat, n: &Nat) -> BitVec {
 }
 
 /// `BitVec.add x y`: `BitVec.ofNat n (x.toNat + y.toNat)`.
+#[lean_obj::lean_export("BitVec.add", boxed)]
 pub fn add(n: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
     of_nat(n, &val(x).add(val(y)))
 }
 
 /// `BitVec.sub x y`: `BitVec.ofNat n ((2 ^ n - y.toNat) + x.toNat)`.
+#[lean_obj::lean_export("BitVec.sub", boxed)]
 pub fn sub(n: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
     of_nat(n, &two_pow(n).sub(val(y)).add(val(x)))
 }

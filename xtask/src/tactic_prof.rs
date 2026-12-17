@@ -1,5 +1,5 @@
 //! `cargo xtask tactic-prof`: where the time of tactic execution goes, to order the tactics
-//! track's port by profile share (PORT-DESIGN.md, "Order: by profile share").
+//! track's port by profile share (by profile share).
 //!
 //! It reads `cargo xtask elab-prof run` directories made with `--lean-arg -Dprofiler.threshold=0`:
 //! - Lean's profiler prints `tactic execution of K took T` for every `evalTactic` call on syntax
@@ -10,7 +10,7 @@
 //!   compiled code. Every IR declaration of the toolchain's modules (their specializations and
 //!   lambdas included, which live in the module that created them) is mapped to its C symbol.
 
-use crate::porting;
+use crate::owners;
 use crate::util::{self, Args};
 use slean_ir::name::{mangled_boxed_name, package_symbol_prefix};
 use std::collections::{BTreeMap, HashMap};
@@ -24,7 +24,7 @@ pub const USAGE: &str = "  tactic-prof DIR... [--top N] [--owner NAME] [--lib DI
       Lean's profiler time of `tactic execution` per syntax kind (the exclusive time of each
       `evalTactic` call: nested tactics, type class inference, simp and the kernel excluded), and
       from the perf samples the self and inclusive time of each Lean module's compiled code,
-      per owner (PORTING.md), with the modules of --owner (default tactics) listed. Symbols come
+      per owner, with the modules of --owner (default tactics) listed. Symbols come
       from the IR of the library --lib (default: the reference toolchain's lib/lean); inclusive
       times need call stacks, i.e. a Lean built with frame pointers (Lean's own CMake build with `-fno-omit-frame-pointer`).
       --unmapped N lists the N hottest leaf symbols that are not the library's compiled code.
@@ -78,9 +78,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // perf.
     let lib = match args.value("lib") {
         Some(l) => PathBuf::from(l),
-        None => crate::downstream_summary::reference_sysroot()?
-            .join("lib")
-            .join("lean"),
+        None => crate::util::reference_sysroot()?.join("lib").join("lean"),
     };
     let symbols = Symbols::load(&lib, jobs)?;
     let aggs = util::par_map(&perfs, jobs, |p| read_perf(p, &symbols));
@@ -238,7 +236,7 @@ impl Symbols {
         for ((name, olean), ir) in mods.iter().zip(irs) {
             let ir = ir.map_err(|e| format!("{}: {e:?}", olean.display()))?;
             let m = s.modules.len() as u32;
-            s.owners.push(porting::owner(name));
+            s.owners.push(owners::owner(name));
             s.modules.push(name.clone());
             let prefix = package_symbol_prefix(ir.package.as_deref());
             for d in &ir.decls {

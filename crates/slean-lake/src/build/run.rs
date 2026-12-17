@@ -68,7 +68,7 @@ fn print_str(out: &Stream, s: &str) {
             e.as_str(),
             quoted.as_str()
         );
-        let _: Obj = lean_calls::init::prelude::panic_core(
+        let _: Obj = lean_types::externs::init::prelude::panic_core(
             &Inhabited::mk(Obj::boxed(0)),
             LString::new(&msg),
         );
@@ -374,7 +374,7 @@ fn scan_jobs_core(
     let mut still = LArray::<Obj>::new();
     for j in unfinished.iter().chain(new.iter()) {
         let task = lean_types::Task::<Obj>::cast_ref(field(j, 0));
-        match lean_calls::init::system::io::get_task_state(task) {
+        match lean_types::externs::init::system::io::get_task_state(task) {
             2 => {
                 report_job_core(j, ctx, s);
                 s.job_no = s.job_no.add(&Nat::from_u64(1));
@@ -404,7 +404,7 @@ pub fn scan_jobs(
 
 /// The rest of the update period (`updateFrequency` since the last update), in milliseconds.
 fn rest_of_period(ctx: &Ctx, s: &State) -> u64 {
-    let now = lean_calls::init::system::io::mono_ms_now();
+    let now = lean_types::externs::init::system::io::mono_ms_now();
     let elapsed = now
         .to_u64()
         .unwrap_or(u64::MAX)
@@ -417,15 +417,15 @@ fn sleep_core(ctx: &Ctx, s: &mut State) {
     if sleep > 0 {
         let _ = slean_init::system::init::system::io::sleep(sleep as u32);
     }
-    s.last_update = lean_calls::init::system::io::mono_ms_now();
+    s.last_update = lean_types::externs::init::system::io::mono_ms_now();
 }
 
 /// Whether every job of `jobs` is done (`IO.getTaskState` is `finished`).
 fn all_finished(jobs: &LArray<Obj>) -> bool {
     jobs.iter().all(|j| {
-        lean_calls::init::system::io::get_task_state(lean_types::Task::<Obj>::cast_ref(field(
-            j, 0,
-        ))) == 2
+        lean_types::externs::init::system::io::get_task_state(lean_types::Task::<Obj>::cast_ref(
+            field(j, 0),
+        )) == 2
     })
 }
 
@@ -436,7 +436,7 @@ fn all_finished(jobs: &LArray<Obj>) -> bool {
 /// printed at the next scan as after any period.
 fn sleep_until_done_core(ctx: &Ctx, s: &mut State, unfinished: &LArray<Obj>) {
     sleep_until(rest_of_period(ctx, s), || all_finished(unfinished));
-    s.last_update = lean_calls::init::system::io::mono_ms_now();
+    s.last_update = lean_types::externs::init::system::io::mono_ms_now();
 }
 
 /// Sleeps `ms` milliseconds, or until `done()` holds (checked every millisecond).
@@ -590,7 +590,7 @@ fn run_monitor(
         total_jobs: Nat::from_u64(0),
         failures,
         reset_ctrl,
-        last_update: lean_calls::init::system::io::mono_ms_now(),
+        last_update: lean_types::externs::init::system::io::mono_ms_now(),
         spinner_idx: 0,
         wants_rebuild: false,
     };
@@ -1033,7 +1033,7 @@ pub fn finalize_build(
     }
     let wants_rebuild = mres.ctor().expect("a MonitorResult").u8(0) != 0;
     if cfg.ctor().expect("a BuildConfig").u8(2) != 0 && wants_rebuild {
-        return lean_calls::init::system::io::exit::<Obj>(3);
+        return lean_types::externs::init::system::io::exit::<Obj>(3);
     }
     Err(lean_types::init::system::io_error::Error::user_error(
         LString::cast_ref(rc.field(0)).clone(),
@@ -1149,11 +1149,17 @@ mod tests {
     fn the_monitor_wakes_when_the_jobs_are_done() {
         let t = Instant::now();
         sleep_until(10_000, || true);
-        assert!(t.elapsed() < Duration::from_secs(1), "done jobs end the sleep at once");
+        assert!(
+            t.elapsed() < Duration::from_secs(1),
+            "done jobs end the sleep at once"
+        );
 
         let t = Instant::now();
         sleep_until(30, || false);
-        assert!(t.elapsed() >= Duration::from_millis(30), "running jobs wait the period");
+        assert!(
+            t.elapsed() >= Duration::from_millis(30),
+            "running jobs wait the period"
+        );
 
         let done = Arc::new(AtomicBool::new(false));
         let flag = done.clone();
@@ -1163,7 +1169,52 @@ mod tests {
         });
         let t = Instant::now();
         sleep_until(10_000, || done.load(Ordering::SeqCst));
-        assert!(t.elapsed() < Duration::from_secs(5), "a job finishing mid-period ends it");
+        assert!(
+            t.elapsed() < Duration::from_secs(5),
+            "a job finishing mid-period ends it"
+        );
         finisher.join().unwrap();
     }
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    /// `Lake.noBuildCode`
+    pub fn c_l_lake_nobuildcode() -> u32 {
+        3u32
+    }
+    lean_obj::lean_const! { pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_1 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_1" = {
+        let x_1 = 10493u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_2 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_2" = {
+        let x_1 = 10491u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_3 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_3" = {
+        let x_1 = 10431u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_4 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_4" = {
+        let x_1 = 10367u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_5 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_5" = {
+        let x_1 = 10463u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_6 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_6" = {
+        let x_1 = 10479u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_7 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_7" = {
+        let x_1 = 10487u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_8 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_8" = {
+        let x_1 = 10494u32;
+        boxed(x_1 as usize)
+    } }
 }

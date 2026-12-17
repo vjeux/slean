@@ -495,7 +495,7 @@ impl TrieArrays {
     }
 }
 
-/// Merkle fingerprints of a trie in one environment (INCREMENTAL.md 6): per visible node, over
+/// Merkle fingerprints of a trie in one environment: per visible node, over
 /// its key, its values' fingerprints in the environment's order and its children's in array
 /// order; and the whole tree's over its roots in fold order.
 pub struct Merkle {

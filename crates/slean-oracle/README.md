@@ -87,7 +87,7 @@ be equal on both sides, and the reference's must equal what its Lake build wrote
 
 ## Heartbeats (information)
 
-Heartbeats decide every `maxHeartbeats` error; PORT-DESIGN.md asks that slean never charge
+Heartbeats decide every `maxHeartbeats` error; slean must never charge
 more than Lean and be exact where Lean's tests assert a timeout. `cargo xtask oracle heartbeats`
 elaborates each sample file command by command on both sides (`Lean.Elab.Frontend.processCommand`
 with `leakEnv := true` as `lean file.lean` imports, `Elab.async` off, `IO.getNumHeartbeats` read
@@ -108,24 +108,6 @@ core programs, the runtime track's `#hb` probe, and test files for ported code i
 
 ## Quick checks and variants
 
-- Choosing tests by the code a change reaches (PORT-DESIGN.md 5): `cargo xtask slean --coverage`
-  builds a slean whose compiled Lean code records each function it enters (Lean's generated C
-  with `-fsanitize-coverage=func,trace-pc-guard,pc-table`, hooks in crates/slean-coverage; its
-  own target directory and toolchain, `target/slean-coverage-toolchain`). `cargo xtask oracle
-  coverage --slean target/slean-coverage-toolchain/bin/lean` runs Lean's tests with it, each
-  test's processes writing their reached functions to the test's own directory, and builds the
-  index: for each Lean module, the tests that enter any of its compiled functions, minus what
-  every process reaches (the functions of a baseline that only starts, imports `Init`, imports
-  `Lean` and starts Lake: module initializers and the import path); `--index-only` rebuilds the
-  index from the last run's files. Measured at a92eef2: 4,562 of 4,563 tests write coverage;
-  2,027 modules are reached beyond the baseline, by a median of 114 tests (612 modules by at
-  most 50; Lean.Elab.Deriving.SizeOf 27, Lean.Elab.Tactic.Omega.Frontend 570, the unifier and
-  type class resolution by almost all). Then any
-  corpus of Lean's tests takes `--affected Lean.Meta.SynthInstance,Lean.Elab.Deriving.*` (module
-  names, a trailing `*` for a prefix) or `--affected-by origin/main` (the Lean files named in the
-  comments of the Rust files changed since that revision) and runs only those tests, at most
-  `--affected-max` (300) of them: those reaching the most of the modules' functions. The index
-  is of the code before the port: rebuild it when Lean's code moves, not for each port.
 - `lean-tests-smoke`: every 15th test of Lean's suite (305 of 4563, from every directory), about
   four minutes on 40 cores; the full `lean-tests` stays the landing bar.
 - `--variant KEY=VALUE` (repeatable) with `--variant-base KEY=VALUE`: runs the corpus with the
@@ -137,27 +119,6 @@ core programs, the runtime track's `#hb` probe, and test files for ported code i
   (each item's slean processes log to a `SLEAN_LOG=image` file of their own: an item that saved an
   image must hit it when run again), each compared with the reference and with
   images off.
-- `port-progress --rate-since <unix>`: the share of Lean's implementation ported, and per agent
-  the ports, Lean code lines ported and lines per hour since that time (a port counts from the
-  first commit naming its module; partial ports by their share of real entry points). The perf
-  README's port section shows the last 24 hours.
-
-## Rust ports of Lean's implementation
-
-slean replaces Lean's Lean-written implementation module by module (PORTING.md). The oracle
-checks each port on its own and counts what is ported:
-- `--rust <all|none|modules>` runs slean with exactly those ports switched in
-  (`SLEAN_RUST`); `--rust each` runs the corpus once with every port off, then once per port
-  alone, and lists each port's regressions against the run with every port off (any
-  regression fails);
-- `--rust-check <all|modules>` runs the Lean original and the Rust port side by side at
-  every call (`SLEAN_RUST_CHECK`) and reports the mismatches by module and function (any
-  mismatch fails); `--crosscheck` does the same for the C++ replacements
-  (`SLEAN_CROSSCHECK`, which aborts on the first difference);
-- `cargo xtask oracle port-progress` prints the share of Lean's implementation (the lean4
-  sources outside `Init` and `Std`, 210,446 code lines in 1,424 modules at v4.36.0) that
-  `slean --slean-ported` reports as replaced, by area; `cargo xtask perf` records it with each
-  run in [`perf/`](../../perf).
 
 ## What slean must do for the oracle
 

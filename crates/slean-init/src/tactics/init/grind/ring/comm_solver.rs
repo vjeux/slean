@@ -73,16 +73,19 @@ fn is_unit(m: &Mon) -> bool {
 // Monomials
 
 /// `Power.varLt p₁ p₂`: `p₁.x < p₂.x`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Power.varLt", boxed)]
 pub fn power_var_lt(p1: &Power, p2: &Power) -> bool {
     p1.x() < p2.x()
 }
 
 /// `Mon.ofVar x`: `x ^ 1`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.ofVar")]
 pub fn mon_of_var(x: Nat) -> Mon {
     Mon::mult(power(x, Nat::small(1)), Mon::unit())
 }
 
 /// `Mon.concat m₁ m₂`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.concat", boxed)]
 pub fn mon_concat(m1: Mon, m2: &Mon) -> Mon {
     let mut pws = Vec::new();
     let mut cur = m1;
@@ -97,6 +100,7 @@ pub fn mon_concat(m1: Mon, m2: &Mon) -> Mon {
 }
 
 /// `Mon.mulPow pw m`: `pw` multiplied into the sorted monomial `m`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.mulPow")]
 pub fn mon_mul_pow(pw: Power, m: Mon) -> Mon {
     match m.view() {
         MonView::Unit => Mon::mult(pw, Mon::unit()),
@@ -115,6 +119,7 @@ pub fn mon_mul_pow(pw: Power, m: Mon) -> Mon {
 }
 
 /// `Mon.mulPow_nc pw m`: `pw` multiplied on the left of the non-commutative monomial `m`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.mulPow_nc")]
 pub fn mon_mul_pow_nc(pw: Power, m: Mon) -> Mon {
     match m.view() {
         MonView::Unit => Mon::mult(pw, Mon::unit()),
@@ -131,6 +136,7 @@ pub fn mon_mul_pow_nc(pw: Power, m: Mon) -> Mon {
 }
 
 /// `Mon.length m`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.length", boxed)]
 pub fn mon_length(m: &Mon) -> Nat {
     let mut n = 0u64;
     let mut cur = m.clone();
@@ -166,17 +172,20 @@ fn mon_mul_go(fuel: u64, m1: Mon, m2: Mon) -> Mon {
 }
 
 /// `Mon.mul.go fuel m₁ m₂`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.mul.go", boxed)]
 pub fn mon_mul_go_entry(fuel: &Nat, m1: Mon, m2: Mon) -> Mon {
     mon_mul_go(fuel.to_u64().unwrap_or(u64::MAX), m1, m2)
 }
 
 /// `Mon.mul m₁ m₂`: `go hugeFuel m₁ m₂`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.mul")]
 pub fn mon_mul(m1: Mon, m2: Mon) -> Mon {
     mon_mul_go(HUGE_FUEL, m1, m2)
 }
 
 /// `Mon.mul_nc m₁ m₂`: the non-commutative product (the last power of `m₁` merged with the first
 /// of `m₂`).
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.mul_nc")]
 pub fn mon_mul_nc(m1: Mon, m2: Mon) -> Mon {
     match m1.view() {
         MonView::Unit => m2,
@@ -189,6 +198,7 @@ pub fn mon_mul_nc(m1: Mon, m2: Mon) -> Mon {
 }
 
 /// `Mon.degree m`: the sum of the exponents.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.degree", boxed)]
 pub fn degree(m: &Mon) -> Nat {
     let mut d = Nat::small(0);
     let mut cur = m.clone();
@@ -206,6 +216,7 @@ fn var_revlex_ord(x: &Nat, y: &Nat) -> Ordering {
 }
 
 /// `Var.revlex x y`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Var.revlex", boxed, ret_repr = u8)]
 pub fn var_revlex(x: &Nat, y: &Nat) -> u8 {
     ord_u8(var_revlex_ord(x, y))
 }
@@ -216,11 +227,13 @@ fn power_revlex_ord(k1: &Nat, k2: &Nat) -> Ordering {
 }
 
 /// `powerRevlex k₁ k₂`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.powerRevlex", boxed, ret_repr = u8)]
 pub fn power_revlex(k1: &Nat, k2: &Nat) -> u8 {
     ord_u8(power_revlex_ord(k1, k2))
 }
 
 /// `Power.revlex p₁ p₂`: by variable, then by exponent, both reversed.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Power.revlex", boxed, ret_repr = u8)]
 pub fn power_revlex_p(p1: &Power, p2: &Power) -> u8 {
     ord_u8(then(var_revlex_ord(p1.x(), p2.x()), || {
         power_revlex_ord(p1.k(), p2.k())
@@ -248,16 +261,19 @@ fn mon_revlex_ord(m1: &Mon, m2: &Mon) -> Ordering {
 }
 
 /// `Mon.revlexWF m₁ m₂`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.revlexWF", boxed, ret_repr = u8)]
 pub fn mon_revlex_wf(m1: &Mon, m2: &Mon) -> u8 {
     ord_u8(mon_revlex_ord(m1, m2))
 }
 
 /// `Mon.revlexFuel fuel m₁ m₂`: `revlexWF` once the fuel runs out, the same order before.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.revlexFuel", boxed, ret_repr = u8)]
 pub fn mon_revlex_fuel(_fuel: &Nat, m1: &Mon, m2: &Mon) -> u8 {
     ord_u8(mon_revlex_ord(m1, m2))
 }
 
 /// `Mon.revlex m₁ m₂`: `revlexFuel hugeFuel m₁ m₂`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.revlex", boxed, ret_repr = u8)]
 pub fn mon_revlex(m1: &Mon, m2: &Mon) -> u8 {
     ord_u8(mon_revlex_ord(m1, m2))
 }
@@ -268,11 +284,13 @@ fn mon_grevlex_ord(m1: &Mon, m2: &Mon) -> Ordering {
 }
 
 /// `Mon.grevlex m₁ m₂`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.grevlex", boxed, ret_repr = u8)]
 pub fn grevlex(m1: &Mon, m2: &Mon) -> u8 {
     ord_u8(mon_grevlex_ord(m1, m2))
 }
 
 /// `Mon.degreeOf m x`: the exponent of `x` in `m`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.degreeOf", boxed)]
 pub fn degree_of(m: &Mon, x: &Nat) -> Nat {
     let mut cur = m.clone();
     while let MonView::Mult { p, m: rest } = cur.view() {
@@ -286,6 +304,7 @@ pub fn degree_of(m: &Mon, x: &Nat) -> Nat {
 }
 
 /// `Mon.cancelVar m x`: `m` without its power of `x`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.cancelVar", boxed)]
 pub fn mon_cancel_var(m: Mon, x: &Nat) -> Mon {
     match m.view() {
         MonView::Unit => Mon::unit(),
@@ -327,16 +346,19 @@ fn prepend(ts: Vec<(Int, Mon)>, tail: Poly) -> Poly {
 }
 
 /// `Poly.ofMon m`: `1 * m + 0`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.ofMon")]
 pub fn of_mon(m: Mon) -> Poly {
     Poly::add(int(1), m, Poly::num(int(0)))
 }
 
 /// `Poly.ofVar x`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.ofVar")]
 pub fn poly_of_var(x: Nat) -> Poly {
     of_mon(mon_of_var(x))
 }
 
 /// `Poly.isSorted p`: each monomial greater than the next.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.isSorted", boxed)]
 pub fn is_sorted(p: &Poly) -> bool {
     let (ts, _) = terms(p);
     ts.windows(2)
@@ -350,11 +372,13 @@ fn add_const_go(k: &Int, p: Poly) -> Poly {
 }
 
 /// `Poly.addConst.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.addConst.go", boxed)]
 pub fn poly_add_const_go(k: &Int, p: Poly) -> Poly {
     add_const_go(k, p)
 }
 
 /// `Poly.addConst p k`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.addConst", boxed)]
 pub fn add_const(p: Poly, k: &Int) -> Poly {
     if is_zero(k) { p } else { add_const_go(k, p) }
 }
@@ -386,11 +410,13 @@ fn insert_go(k: &Int, m: &Mon, p: Poly) -> Poly {
 }
 
 /// `Poly.insert.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.insert.go")]
 pub fn poly_insert_go(k: Int, m: Mon, p: Poly) -> Poly {
     insert_go(&k, &m, p)
 }
 
 /// `Poly.insert k m p`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.insert")]
 pub fn poly_insert(k: Int, m: Mon, p: Poly) -> Poly {
     if is_zero(&k) {
         p
@@ -402,6 +428,7 @@ pub fn poly_insert(k: Int, m: Mon, p: Poly) -> Poly {
 }
 
 /// `Poly.concat p₁ p₂`: `p₁`'s terms in front of `p₂`, `p₁`'s constant added to `p₂`'s.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.concat")]
 pub fn poly_concat(p1: Poly, p2: Poly) -> Poly {
     let (ts, c) = terms(&p1);
     prepend(ts, add_const(p2, &c))
@@ -417,11 +444,13 @@ fn mul_const_go(k: &Int, p: &Poly) -> Poly {
 }
 
 /// `Poly.mulConst.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulConst.go", boxed)]
 pub fn poly_mul_const_go(k: &Int, p: Poly) -> Poly {
     mul_const_go(k, &p)
 }
 
 /// `Poly.mulConst k p`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulConst", boxed)]
 pub fn mul_const(k: &Int, p: Poly) -> Poly {
     if is_zero(k) {
         Poly::num(int(0))
@@ -449,11 +478,13 @@ fn mul_mon_go(k: &Int, m: &Mon, p: &Poly) -> Poly {
 }
 
 /// `Poly.mulMon.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulMon.go", boxed)]
 pub fn poly_mul_mon_go(k: &Int, m: Mon, p: Poly) -> Poly {
     mul_mon_go(k, &m, &p)
 }
 
 /// `Poly.mulMon k m p`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulMon", boxed)]
 pub fn mul_mon(k: &Int, m: Mon, p: Poly) -> Poly {
     if is_zero(k) {
         Poly::num(int(0))
@@ -475,11 +506,13 @@ fn mul_mon_nc_go(k: &Int, m: &Mon, p: &Poly, acc: Poly) -> Poly {
 }
 
 /// `Poly.mulMon_nc.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulMon_nc.go", boxed)]
 pub fn poly_mul_mon_nc_go(k: &Int, m: Mon, p: Poly, acc: Poly) -> Poly {
     mul_mon_nc_go(k, &m, &p, acc)
 }
 
 /// `Poly.mulMon_nc k m p`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulMon_nc", boxed)]
 pub fn mul_mon_nc(k: &Int, m: Mon, p: Poly) -> Poly {
     if is_zero(k) {
         Poly::num(int(0))
@@ -547,11 +580,13 @@ fn combine_go(fuel: u64, p1: Poly, p2: Poly) -> Poly {
 }
 
 /// `Poly.combine.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.combine.go")]
 pub fn poly_combine_go(fuel: Nat, p1: Poly, p2: Poly) -> Poly {
     combine_go(fuel.to_u64().unwrap_or(u64::MAX), p1, p2)
 }
 
 /// `Poly.combine p₁ p₂`: `go hugeFuel p₁ p₂`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.combine")]
 pub fn combine(p1: Poly, p2: Poly) -> Poly {
     combine_go(HUGE_FUEL, p1, p2)
 }
@@ -567,11 +602,13 @@ fn mul_go(p2: &Poly, p1: &Poly, acc: Poly) -> Poly {
 }
 
 /// `Poly.mul.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mul.go")]
 pub fn poly_mul_go(p2: Poly, p1: Poly, acc: Poly) -> Poly {
     mul_go(&p2, &p1, acc)
 }
 
 /// `Poly.mul p₁ p₂`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mul")]
 pub fn poly_mul(p1: Poly, p2: Poly) -> Poly {
     mul_go(&p2, &p1, Poly::num(int(0)))
 }
@@ -587,16 +624,19 @@ fn mul_nc_go(p2: &Poly, p1: &Poly, acc: Poly) -> Poly {
 }
 
 /// `Poly.mul_nc.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mul_nc.go")]
 pub fn poly_mul_nc_go(p2: Poly, p1: Poly, acc: Poly) -> Poly {
     mul_nc_go(&p2, &p1, acc)
 }
 
 /// `Poly.mul_nc p₁ p₂`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mul_nc")]
 pub fn poly_mul_nc(p1: Poly, p2: Poly) -> Poly {
     mul_nc_go(&p2, &p1, Poly::num(int(0)))
 }
 
 /// `Poly.pow p k`: `p * (p * (… * p))`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.pow", boxed)]
 pub fn poly_pow(p: Poly, k: &Nat) -> Poly {
     let Some(k) = k.to_u64() else {
         panic!("Poly.pow: an exponent that fits no memory");
@@ -615,6 +655,7 @@ pub fn poly_pow(p: Poly, k: &Nat) -> Poly {
 }
 
 /// `Poly.pow_nc p k`: `((p * p) * …) * p`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.pow_nc", boxed)]
 pub fn poly_pow_nc(p: Poly, k: &Nat) -> Poly {
     let Some(k) = k.to_u64() else {
         panic!("Poly.pow_nc: an exponent that fits no memory");
@@ -633,6 +674,7 @@ pub fn poly_pow_nc(p: Poly, k: &Nat) -> Poly {
 }
 
 /// `Expr.toPoly e`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Expr.toPoly")]
 pub fn to_poly(e: Expr) -> Poly {
     to_poly_ref(&e)
 }
@@ -661,6 +703,7 @@ fn to_poly_ref(e: &Expr) -> Poly {
 }
 
 /// `Expr.toPoly_nc e`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Expr.toPoly_nc")]
 pub fn to_poly_nc(e: Expr) -> Poly {
     to_poly_nc_ref(&e)
 }
@@ -692,6 +735,7 @@ fn to_poly_nc_ref(e: &Expr) -> Poly {
 
 /// `Poly.cancelVar' c x p acc`: each term divisible by `c ^ n` (`n` its degree in `x`, `n > 0`)
 /// divided by it with `x` removed, the terms inserted into `acc`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.cancelVar'", boxed)]
 pub fn cancel_var_prime(c: &Int, x: &Nat, p: Poly, acc: Poly) -> Poly {
     let (ts, k0) = terms(&p);
     let mut acc = acc;
@@ -708,6 +752,7 @@ pub fn cancel_var_prime(c: &Int, x: &Nat, p: Poly, acc: Poly) -> Poly {
 }
 
 /// `Poly.cancelVar c x p`: `cancelVar' c x p (.num 0)`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.cancelVar", boxed)]
 pub fn poly_cancel_var(c: &Int, x: &Nat, p: Poly) -> Poly {
     cancel_var_prime(c, x, p, Poly::num(int(0)))
 }
@@ -732,11 +777,13 @@ fn gcd_coeffs_go(p: &Poly, acc: Nat) -> Nat {
 }
 
 /// `Poly.gcdCoeffs.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.gcdCoeffs.go", boxed)]
 pub fn poly_gcd_coeffs_go(p: &Poly, acc: Nat) -> Nat {
     gcd_coeffs_go(p, acc)
 }
 
 /// `Poly.gcdCoeffs p`: the gcd of the coefficients, the constant included.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.gcdCoeffs", boxed)]
 pub fn gcd_coeffs(p: &Poly) -> Nat {
     match p.view() {
         PolyView::Num { k } => k.nat_abs(),
@@ -745,6 +792,7 @@ pub fn gcd_coeffs(p: &Poly) -> Nat {
 }
 
 /// `Poly.divConst p a`: each coefficient divided by `a` (`Int.ediv`).
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.divConst", boxed)]
 pub fn div_const(p: Poly, a: &Int) -> Poly {
     let (ts, c) = terms(&p);
     prepend(
@@ -761,16 +809,19 @@ fn max_degree_of_go(x: &Nat, p: &Poly, max: Nat) -> Nat {
 }
 
 /// `Poly.maxDegreeOf.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.maxDegreeOf.go", boxed)]
 pub fn poly_max_degree_of_go(x: &Nat, p: &Poly, max: Nat) -> Nat {
     max_degree_of_go(x, p, max)
 }
 
 /// `Poly.maxDegreeOf p x`: the largest exponent of `x`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.maxDegreeOf", boxed)]
 pub fn max_degree_of(p: &Poly, x: &Nat) -> Nat {
     max_degree_of_go(x, p, Nat::small(0))
 }
 
 /// `Poly.normEq0 p c`: the terms whose coefficient is divisible by `c` dropped.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.normEq0")]
 pub fn norm_eq0(p: Poly, c: Nat) -> Poly {
     let (ts, k) = terms(&p);
     let tail = if is_zero(&emod_c(&k, &c)) {
@@ -790,6 +841,7 @@ pub fn norm_eq0(p: Poly, c: Nat) -> Poly {
 // The `IsCharP` variants: coefficients modulo the characteristic `c`.
 
 /// `Poly.addConstC p k c`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.addConstC", boxed)]
 pub fn add_const_c(p: Poly, k: &Int, c: Nat) -> Poly {
     let (ts, k2) = terms(&p);
     prepend(ts, Poly::num(emod_c(&k2.add(k), &c)))
@@ -822,11 +874,13 @@ fn insert_c_go(m: &Mon, c: &Nat, k: &Int, p: Poly) -> Poly {
 }
 
 /// `Poly.insertC.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.insertC.go")]
 pub fn poly_insert_c_go(m: Mon, c: Nat, k: Int, p: Poly) -> Poly {
     insert_c_go(&m, &c, &k, p)
 }
 
 /// `Poly.insertC k m p c`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.insertC", boxed)]
 pub fn poly_insert_c(k: &Int, m: Mon, p: Poly, c: Nat) -> Poly {
     let k = emod_c(k, &c);
     if is_zero(&k) {
@@ -850,11 +904,13 @@ fn mul_const_c_go(k: &Int, c: &Nat, p: &Poly) -> Poly {
 }
 
 /// `Poly.mulConstC.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulConstC.go", boxed)]
 pub fn poly_mul_const_c_go(k: &Int, c: Nat, p: Poly) -> Poly {
     mul_const_c_go(k, &c, &p)
 }
 
 /// `Poly.mulConstC k p c`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulConstC", boxed)]
 pub fn mul_const_c(k: &Int, p: Poly, c: Nat) -> Poly {
     let k = emod_c(k, &c);
     if is_zero(&k) {
@@ -886,11 +942,13 @@ fn mul_mon_c_go(m: &Mon, c: &Nat, k: &Int, p: &Poly) -> Poly {
 }
 
 /// `Poly.mulMonC.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulMonC.go", boxed)]
 pub fn poly_mul_mon_c_go(k: &Int, m: Mon, c: Nat, p: Poly) -> Poly {
     mul_mon_c_go(&m, &c, k, &p)
 }
 
 /// `Poly.mulMonC k m p c`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulMonC", boxed)]
 pub fn mul_mon_c(k: &Int, m: Mon, p: Poly, c: Nat) -> Poly {
     let k = emod_c(k, &c);
     if is_zero(&k) {
@@ -913,11 +971,13 @@ fn mul_mon_c_nc_go(m: &Mon, c: &Nat, k: &Int, p: &Poly, acc: Poly) -> Poly {
 }
 
 /// `Poly.mulMonC_nc.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulMonC_nc.go", boxed)]
 pub fn poly_mul_mon_c_nc_go(k: &Int, m: Mon, c: Nat, p: Poly, acc: Poly) -> Poly {
     mul_mon_c_nc_go(&m, &c, k, &p, acc)
 }
 
 /// `Poly.mulMonC_nc k m p c`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulMonC_nc", boxed)]
 pub fn mul_mon_c_nc(k: &Int, m: Mon, p: Poly, c: Nat) -> Poly {
     let k = emod_c(k, &c);
     if is_zero(&k) {
@@ -930,6 +990,7 @@ pub fn mul_mon_c_nc(k: &Int, m: Mon, p: Poly, c: Nat) -> Poly {
 }
 
 /// `Poly.combineC p₁ p₂ c`: the sum of two sorted polynomials, coefficients modulo `c`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.combineC")]
 pub fn combine_c(p1: Poly, p2: Poly, c: Nat) -> Poly {
     let mut out: Vec<(Int, Mon)> = Vec::new();
     let (mut p1, mut p2) = (p1, p2);
@@ -994,11 +1055,13 @@ fn mul_c_go(p2: &Poly, c: &Nat, p1: &Poly, acc: Poly) -> Poly {
 }
 
 /// `Poly.mulC.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulC.go")]
 pub fn poly_mul_c_go(p2: Poly, c: Nat, p1: Poly, acc: Poly) -> Poly {
     mul_c_go(&p2, &c, &p1, acc)
 }
 
 /// `Poly.mulC p₁ p₂ c`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulC")]
 pub fn poly_mul_c(p1: Poly, p2: Poly, c: Nat) -> Poly {
     mul_c_go(&p2, &c, &p1, Poly::num(int(0)))
 }
@@ -1014,16 +1077,19 @@ fn mul_c_nc_go(p2: &Poly, c: &Nat, p1: &Poly, acc: Poly) -> Poly {
 }
 
 /// `Poly.mulC_nc.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulC_nc.go")]
 pub fn poly_mul_c_nc_go(p2: Poly, c: Nat, p1: Poly, acc: Poly) -> Poly {
     mul_c_nc_go(&p2, &c, &p1, acc)
 }
 
 /// `Poly.mulC_nc p₁ p₂ c`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulC_nc")]
 pub fn poly_mul_c_nc(p1: Poly, p2: Poly, c: Nat) -> Poly {
     mul_c_nc_go(&p2, &c, &p1, Poly::num(int(0)))
 }
 
 /// `Poly.powC p k c`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.powC", boxed)]
 pub fn poly_pow_c(p: Poly, k: &Nat, c: Nat) -> Poly {
     let Some(k) = k.to_u64() else {
         panic!("Poly.powC: an exponent that fits no memory");
@@ -1042,6 +1108,7 @@ pub fn poly_pow_c(p: Poly, k: &Nat, c: Nat) -> Poly {
 }
 
 /// `Poly.powC_nc p k c`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.powC_nc", boxed)]
 pub fn poly_pow_c_nc(p: Poly, k: &Nat, c: Nat) -> Poly {
     let Some(k) = k.to_u64() else {
         panic!("Poly.powC_nc: an exponent that fits no memory");
@@ -1098,21 +1165,32 @@ fn to_poly_c_go(c: &Nat, nc: bool, e: &Expr) -> Poly {
 }
 
 /// `Expr.toPolyC.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Expr.toPolyC.go")]
 pub fn expr_to_poly_c_go(c: Nat, e: Expr) -> Poly {
     to_poly_c_go(&c, false, &e)
 }
 
 /// `Expr.toPolyC e c`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Expr.toPolyC")]
 pub fn expr_to_poly_c(e: Expr, c: Nat) -> Poly {
     to_poly_c_go(&c, false, &e)
 }
 
 /// `Expr.toPolyC_nc.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Expr.toPolyC_nc.go")]
 pub fn expr_to_poly_c_nc_go(c: Nat, e: Expr) -> Poly {
     to_poly_c_go(&c, true, &e)
 }
 
 /// `Expr.toPolyC_nc e c`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Expr.toPolyC_nc")]
 pub fn to_poly_c_nc(e: Expr, c: Nat) -> Poly {
     to_poly_c_go(&c, true, &e)
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::nat;
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.CommRing.hugeFuel")] pub c_l_lean_grind_commring_hugefuel "Lean.Grind.CommRing.hugeFuel" = { nat(1000000) } }
 }

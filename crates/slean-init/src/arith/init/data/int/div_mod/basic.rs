@@ -6,6 +6,7 @@ use lean_obj::{Int, Nat};
 use std::cmp::Ordering;
 
 /// `Int.fdiv a b`: division rounding toward negative infinity, `a / 0 = 0`.
+#[lean_obj::lean_export("Int.fdiv", boxed)]
 pub fn fdiv(a: &Int, b: &Int) -> Int {
     // `| 0, _ => 0 | ofNat m, ofNat n => ofNat (m / n) | ofNat (m+1), -[n+1] => -[m / (n+1) +1]
     //  | -[_+1], 0 => 0 | -[m+1], ofNat (n+1) => -[m / (n+1) +1]
@@ -34,6 +35,7 @@ fn negsucc(n: &Nat) -> Int {
 }
 
 /// `Int.fmod a b`: the modulus of [`fdiv`], with the sign of `b`.
+#[lean_obj::lean_export("Int.fmod", boxed)]
 pub fn fmod(a: &Int, b: &Int) -> Int {
     // `| 0, _ => 0 | ofNat m, ofNat n => ofNat (m % n)
     //  | ofNat (m+1), -[n+1] => subNatNat (m % (n+1)) n
@@ -58,6 +60,7 @@ pub fn fmod(a: &Int, b: &Int) -> Int {
 
 /// `Int.bmod x m`: `x % m` moved to `[-m / 2, m / 2)`: `r := x % m`, `r` if `r < (m + 1) / 2`,
 /// else `r - m` (`%` Euclidean).
+#[lean_obj::lean_export("Int.bmod", boxed)]
 pub fn bmod(x: &Int, m: Nat) -> Int {
     let mi = of_nat(&m);
     let r = x.emod(&mi);
@@ -67,6 +70,7 @@ pub fn bmod(x: &Int, m: Nat) -> Int {
 
 /// `Int.bdiv x m`: the quotient matching [`bmod`]: `0` if `m = 0`, else `x / m`, plus 1 when
 /// `bmod` moved the remainder down (`/` and `%` Euclidean).
+#[lean_obj::lean_export("Int.bdiv", boxed)]
 pub fn bdiv(x: &Int, m: Nat) -> Int {
     if m.is_zero() {
         return int(0);
@@ -119,4 +123,16 @@ mod tests {
             }
         }
     }
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_int_ediv_boxed_0() -> lean_obj::closure::Closure = "l_Int_ediv___boxed" / 2;
+        pap fn p_l_int_emod_boxed_0() -> lean_obj::closure::Closure = "l_Int_emod___boxed" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instDiv")] pub c_l_int_instdiv "Int.instDiv" = { obj(p_l_int_ediv_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instMod")] pub c_l_int_instmod "Int.instMod" = { obj(p_l_int_emod_boxed_0()) } }
 }

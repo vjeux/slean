@@ -15,19 +15,13 @@
 pub(crate) const V4_37: bool = slean_version::TARGET.minor() >= 37;
 
 pub mod cases_on;
-pub mod declaration;
 pub mod environment;
 pub mod exception;
-pub mod expr;
 pub mod ffi;
-pub mod instantiate;
 pub mod interrupt;
-pub mod level;
 pub mod local_ctx;
 pub mod name;
-pub mod nat;
 pub mod nbe_bridge;
-pub mod obj;
 pub mod spec;
 
 /// The kernel entry points this crate exports in place of Lean's C++ ones. A reference from code
@@ -59,9 +53,6 @@ pub fn initialize() {
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(|| {
         let before = slean_leanobj::abi::heartbeats();
-        level::initialize_level();
-        expr::initialize_expr();
-        declaration::initialize_declaration();
         cases_on::initialize_cases_on();
         slean_leanobj::abi::set_heartbeats(before);
     });

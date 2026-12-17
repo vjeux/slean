@@ -19,34 +19,6 @@ const MAP_NOREPLACE: libc::c_int = libc::MAP_FIXED_NOREPLACE;
 #[cfg(not(target_os = "linux"))]
 const MAP_NOREPLACE: libc::c_int = 0;
 
-/// `IO.userError` (`IO.Error.userError` is the 19th constructor of `IO.Error`).
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        let e = lean_alloc_ctor(18, 1, 0);
-        lean_ctor_set(e, 0, s);
-        e
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_io_eprintln(s: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        eprintln!(
-            "{}",
-            CStr::from_ptr(lean_string_cstr(s) as *const std::ffi::c_char).to_string_lossy()
-        );
-        lean_dec(s);
-        lean_io_result_mk_ok(lean_box(0))
-    }
-}
-
-/// `IO.FS.Stream.ofHandle`: unused here, the handle stands in for its stream.
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *mut lean_object {
-    h
-}
-
 fn find(dir: &Path, out: &mut Vec<PathBuf>) {
     for e in std::fs::read_dir(dir).unwrap() {
         let e = e.unwrap();

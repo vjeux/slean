@@ -355,10 +355,6 @@ pub struct Ctx {
     pub logs: PathBuf,
     file_hashes: Mutex<HashMap<PathBuf, (u64, i128, H)>>,
     slean_tc: std::sync::OnceLock<Result<PathBuf, String>>,
-    /// `cargo xtask oracle coverage`: each item's slean runs write their reached functions under
-    /// `<dir>/<hash of the item id>/` (`SLEAN_INTERNAL_COVERAGE_DIR`), and slean results are neither read
-    /// from nor written to the cache.
-    pub coverage: Option<PathBuf>,
     /// A `SLEAN_LOG` area given a file of its own per item on the slean side (`--images` checks
     /// each item's image log): the area and the directory of the files.
     pub item_logs: Option<(String, PathBuf)>,
@@ -369,6 +365,15 @@ pub struct Ctx {
     /// --fresh <root>` and compare its exit code and output with the reference's, instead of
     /// `slean check --olean` (spec 001 FR8: the same CLI on both sides).
     pub olean_leanchecker: bool,
+}
+
+/// The file name an item's own outputs go by (its kept outputs, its per-item log, its perf
+/// files): a hash of its id. The key's tag is the one it was made with when the coverage runs
+/// named their directories so, which keeps every such path where it was.
+pub fn item_key(id: &str) -> String {
+    let mut k = KeyBuilder::new("coverage-item");
+    k.str(id);
+    k.finish().hex()
 }
 
 /// The reference toolchain's identity, the key of its cached results: its commit, its shared
@@ -425,7 +430,6 @@ impl Ctx {
             logs,
             file_hashes: Mutex::new(HashMap::new()),
             slean_tc: std::sync::OnceLock::new(),
-            coverage: None,
             item_logs: None,
             keep_outputs: None,
             olean_leanchecker: false,
@@ -493,19 +497,12 @@ impl Ctx {
     /// (`SLEAN_LOG=<area>=<dir>/<item>.log`, spec 007 FR4).
     pub fn item_log_of(&self, id: &str) -> Option<(String, String)> {
         self.item_logs.as_ref().map(|(area, dir)| {
-            let file = dir.join(format!("{}.log", crate::coverage::item_key(id)));
+            let file = dir.join(format!("{}.log", item_key(id)));
             (
                 "SLEAN_LOG".to_string(),
                 format!("{area}={}", file.display()),
             )
         })
-    }
-
-    /// Where an item's slean runs write their coverage (`cargo xtask oracle coverage`).
-    pub fn coverage_dir_of(&self, id: &str) -> Option<PathBuf> {
-        self.coverage
-            .as_ref()
-            .map(|d| d.join(crate::coverage::item_key(id)))
     }
 
     /// A fresh log file path for one run.
@@ -889,6 +886,9 @@ pub struct ScriptSide {
     pub bin: PathBuf,
     /// Tools supplied for the tests, next on `PATH` (see [`crate::tools`]).
     pub tools_bin: PathBuf,
+    /// On slean's side, a directory before [`ScriptSide::tools_bin`] holding the `diff` that
+    /// compares Lean's test outputs by spec 040 FR45 and spec 001 DEC-9 ([`crate::diff_shim`]).
+    pub shim_bin: Option<PathBuf>,
     /// Identity of the side (reference toolchain, or slean binary and reference toolchain).
     pub id: H,
     pub is_slean: bool,
@@ -915,10 +915,16 @@ struct ScriptRun {
     artifacts: BTreeMap<String, String>,
 }
 
-/// The extensions of the build outputs compared byte for byte (PORT-DESIGN.md: the .olean bytes
+/// The extensions of the build outputs compared byte for byte (the .olean bytes
 /// the writer produces are part of the results bar).
-const ARTIFACT_EXTENSIONS: &[&str] =
-    &[".olean", ".olean.server", ".olean.private", ".ilean", ".ir"];
+const ARTIFACT_EXTENSIONS: &[&str] = &[
+    ".olean",
+    ".olean.server",
+    ".olean.private",
+    ".ilean",
+    ".ir",
+    ".ir.sig",
+];
 
 /// The names of the two sides' script trees (`runs/<corpus>/<name>`): the same length, so that
 /// the slean side's build outputs can be compared with its tree's path replaced by the
@@ -1010,7 +1016,7 @@ fn collect_artifacts_with(
                     replace_bytes(&mut bytes, from, to);
                 }
                 let hex = crate::hash::bytes(&bytes).hex();
-                if crate::olean_store::module_of(key).is_some() {
+                if crate::olean_store::module_of(key).is_some() || crate::olean_store::is_ir(key) {
                     crate::olean_store::put(&hex, &bytes);
                 }
                 hex
@@ -1065,7 +1071,9 @@ fn replace_bytes(bytes: &mut [u8], from: &[u8], to: &[u8]) {
 
 /// The differences between two sides' build outputs, one line per file (none: identical). An
 /// `.olean` part whose bytes differ is no difference when its module is the reference's (spec 001
-/// DEC-8, spec 040 FR58: `slean_olean::equiv`); `.ilean`, `.ir` and the rest compare byte for byte.
+/// DEC-8, spec 040 FR58: `slean_olean::equiv`), nor an `.ir` whose module's IR is the reference's up to the
+/// renumbering of Lean's name generator (spec 001 DEC-9: `crate::ir_equiv`); `.ilean` and the rest
+/// compare byte for byte.
 pub fn artifact_differences(
     reference: &BTreeMap<String, String>,
     slean: &BTreeMap<String, String>,
@@ -1118,7 +1126,13 @@ pub fn artifact_differences_with(
                         "{p}: bytes differ, and the module is not the reference's: {why}"
                     )),
                     Some(Verdict::Unknown) => out.push(format!("{p}: bytes differ {NOT_COMPARED}")),
-                    None => out.push(format!("{p}: bytes differ")),
+                    None => match store.and_then(|st| ir_verdict(reference, slean, p, st)) {
+                        Some(Ok(())) => {}
+                        Some(Err(why)) => out.push(format!(
+                            "{p}: bytes differ, and the module's IR is not the reference's: {why}"
+                        )),
+                        None => out.push(format!("{p}: bytes differ")),
+                    },
                 }
             }
             _ => {}
@@ -1128,6 +1142,33 @@ pub fn artifact_differences_with(
         out.push(format!("{p}: written by slean only"));
     }
     out
+}
+
+/// spec 001 DEC-9: an `.ir` output whose bytes differ, its module's IR compared up to the
+/// renumbering of Lean's name generator (`crate::ir_equiv`), both sides' `.ir` and `.ir.sig` read
+/// from `store`; `None` for any other output, or when a side's files were not kept.
+fn ir_verdict(
+    reference: &BTreeMap<String, String>,
+    slean: &BTreeMap<String, String>,
+    path: &str,
+    store: &Path,
+) -> Option<Result<(), String>> {
+    if !path.ends_with(".ir") {
+        return None;
+    }
+    let sig = format!("{path}.sig");
+    let kept = |side: &BTreeMap<String, String>| -> Option<[PathBuf; 2]> {
+        Some([
+            crate::olean_store::get(store, side.get(&sig)?)?,
+            crate::olean_store::get(store, side.get(path)?)?,
+        ])
+    };
+    let (r, s) = (kept(reference)?, kept(slean)?);
+    let read = |files: [PathBuf; 2]| -> Result<slean_ir::load::ModuleIr, String> {
+        let img = slean_olean::image::Image::open_chain(&files).map_err(|e| e.to_string())?;
+        slean_ir::load::decode_module(&img).map_err(|e| e.to_string())
+    };
+    Some(read(r).and_then(|a| crate::ir_equiv::equivalent(&a, &read(s)?)))
 }
 
 /// The reason given on the first line that holds `slean: unsupported:` (anywhere in the line:
@@ -1334,17 +1375,17 @@ pub fn slean_toolchain(ctx: &Ctx, sl: &Slean) -> Result<PathBuf, String> {
 pub const TEST_BIN_LAYOUT: u64 = 2;
 
 /// The version of how script items run and what a run records: bump it whenever that changes,
-/// so cached results of the old way are never reused (spec 004 FR4). 11: slean's linked lake runs as a
+/// so cached results of the old way are never reused (spec 004 FR4). 12: a module's `.ir.sig` is recorded and its `.ir` and `.ir.sig` kept, to compare its IR up to the renumbering (spec 001 DEC-9). 11: slean's linked lake runs as a
 /// link (perf-daemon, Dec 12). 10: both sides padded to
 /// slean::ENV_SLOTS variables. 9: the trees moved to
 /// side-ref/side-sln (build outputs embed their path).
-pub const SCRIPT_KEY_VERSION: u64 = 11;
+pub const SCRIPT_KEY_VERSION: u64 = 12;
 
-/// The same for command items. 6: slean's linked lake runs as a link. 5: padded to
+/// The same for command items. 7: as script items' 12. 6: slean's linked lake runs as a link. 5: padded to
 /// slean::ENV_SLOTS variables. 4: build outputs of
 /// commands run in a copy are recorded, and
 /// the key starts with the harness key.
-pub const CMD_KEY_VERSION: u64 = 6;
+pub const CMD_KEY_VERSION: u64 = 7;
 
 /// The start of a result's key: its kind, the harness version, and the side's identity (the
 /// toolchain, and for slean every variable of its environment: `Slean::with_env`).
@@ -1421,6 +1462,9 @@ fn script_key(
         k.str(addr).str(name);
     }
     // The supplied tools are part of the environment.
+    if side.shim_bin.is_some() {
+        k.str("diff-shim").u64(crate::diff_shim::VERSION);
+    }
     for tool in ["python3", "curl"] {
         let p = side.tools_bin.join(tool);
         k.str(tool).str(
@@ -1535,10 +1579,7 @@ fn run_script_once(
     };
     let item_env = item_slean_env(&item.id);
     let key = script_key(ctx, side, t, src_tree, item_env)?;
-    // A coverage run must run slean: its results are not cached.
-    let cached = !(side.is_slean && ctx.coverage.is_some());
-    if cached
-        && !fresh
+    if !fresh
         && let Some(r) = ctx.cache.get::<ScriptRun>(ns, &key)
         && reusable(side.is_slean, &r)
     {
@@ -1548,6 +1589,10 @@ fn run_script_once(
     // The side's toolchain first, then the supplied tools, then elan (some tests need it), then
     // the oracle's PATH.
     let mut path = std::ffi::OsString::from(&side.bin);
+    if let Some(shim) = &side.shim_bin {
+        path.push(":");
+        path.push(shim);
+    }
     path.push(":");
     path.push(&side.tools_bin);
     let elan_bin = toolchain::elan_home().join("bin");
@@ -1599,9 +1644,6 @@ fn run_script_once(
         std::fs::create_dir_all(trace.parent().unwrap()).map_err(|e| e.to_string())?;
         let _ = std::fs::remove_file(&trace);
         spec = spec.env("SLEAN_INTERNAL_TRACE", &trace);
-        if let Some(d) = ctx.coverage_dir_of(&item.id) {
-            spec = spec.env("SLEAN_INTERNAL_COVERAGE_DIR", d);
-        }
         if let Some((var, file)) = ctx.item_log_of(&item.id) {
             spec = spec.env(var, file);
         }
@@ -1705,7 +1747,7 @@ fn run_script_once(
     if crashed {
         log_crash(ctx, &item.id, side, &r);
     }
-    if cached && !crashed && cacheable(side.is_slean, &r, cpus()) {
+    if !crashed && cacheable(side.is_slean, &r, cpus()) {
         ctx.cache.put(ns, &key, &r)?;
     }
     Ok(r)
@@ -2314,12 +2356,7 @@ fn run_cmd_side_with(
     } else {
         "reference-cmd"
     };
-    // A coverage run must run slean: its results are not cached.
-    let cached = !(slean_side && ctx.coverage.is_some());
-    if cached
-        && !fresh
-        && let Some(r) = ctx.cache.get::<CmdRun>(ns, &key)
-    {
+    if !fresh && let Some(r) = ctx.cache.get::<CmdRun>(ns, &key) {
         return Ok((r, true));
     }
     let dir = cmd_dir(ctx, item, t, slean_side)?;
@@ -2330,7 +2367,6 @@ fn run_cmd_side_with(
         .join(format!("{}-{key}.txt", std::process::id()));
     std::fs::create_dir_all(trace.parent().unwrap()).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(&trace);
-    let coverage = ctx.coverage_dir_of(&item.id);
     let item_log = ctx.item_log_of(&item.id);
     let mk = |s: &Step| -> Result<Spec, String> {
         let spec = cmd_step_spec(t, s, &bin, &dir)?;
@@ -2341,9 +2377,6 @@ fn run_cmd_side_with(
                     spec.env("SLEAN_INTERNAL_TRACE", &trace),
                     item_slean_env(&item.id),
                 );
-                if let Some(d) = &coverage {
-                    spec = spec.env("SLEAN_INTERNAL_COVERAGE_DIR", d);
-                }
                 if let Some((var, file)) = &item_log {
                     spec = spec.env(var, file);
                 }
@@ -2415,7 +2448,7 @@ fn run_cmd_side_with(
         }
     };
     let _ = std::fs::remove_file(&trace);
-    if !run.exit.limit() && cached {
+    if !run.exit.limit() {
         ctx.cache.put(ns, &key, &run)?;
     }
     Ok((run, false))
@@ -2945,8 +2978,8 @@ mod tests {
     }
 
     /// spec 040 FR52: a module's native `.slean` counts as the build outputs it holds (each part
-    /// compared as the file the reference writes; `.ir.sig`, which the reference's outputs aren't
-    /// compared on, left out), never as a `.slean` of its own; an unreadable one shows (positive
+    /// compared as the file the reference writes, `.ir.sig` included: an `.ir` is decoded with its
+    /// signatures, spec 001 DEC-9), never as a `.slean` of its own; an unreadable one shows (positive
     /// control: plain files are collected as before).
     #[test]
     fn native_slean_files_count_as_their_parts() {
@@ -2976,6 +3009,7 @@ mod tests {
             [
                 "lib/lean/A/B.ilean",
                 "lib/lean/A/B.ir",
+                "lib/lean/A/B.ir.sig",
                 "lib/lean/A/B.olean",
                 "lib/lean/A/B.olean.server",
                 "lib/lean/A/C.slean"

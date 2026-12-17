@@ -27,7 +27,7 @@ use lean_types::lean::local_context::LocalContextApi as _;
 use lean_types::lean::meta::basic::StateApi as _;
 use lean_types::lean::util::trace::{TraceElemApi as _, TraceStateApi as _};
 use lean_types::prelude::*;
-use slean_meta::basic::MetaOps as _;
+use slean_lean::meta::basic::MetaOps as _;
 
 type LMessage = lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>;
 
@@ -35,7 +35,7 @@ type LMessage = lean_types::lean::message::BaseMessage<lean_types::lean::message
 pub fn core_to_io_message(e: &Exception) -> String {
     match e.view() {
         ExceptionView::Error { msg, .. } => {
-            slean_data::vocab::message_format::message_to_string(msg.clone())
+            slean_lean::data::vocab::message_format::message_to_string(msg.clone())
                 .as_str()
                 .to_string()
         }
@@ -49,7 +49,7 @@ impl ProofSnapshot {
     /// its error as an `IO.userError`), then run (`runSyntax`).
     pub fn run_string(&self, t: &str) -> Result<ProofSnapshot, String> {
         use lean_types::init::prelude::ExceptView;
-        let r = slean_parser::safe::extension::ext_entries3::run_parser_category(
+        let r = slean_lean::parser::safe::extension::ext_entries3::run_parser_category(
             self.core_state.env().clone(),
             Name::str(Name::anonymous(), lean_obj::LString::new("tactic")),
             lean_obj::LString::new(t),
@@ -72,19 +72,21 @@ impl ProofSnapshot {
         let goals = lean_types::List::from_vec(self.goals.clone());
         let term_state = self.term_state.clone();
         let (r, mut p) = self.run_meta_m(|m| {
-            slean_elab::term::term_elab_m::term_elab_m_run_with(
+            slean_lean::elab::term::term_elab_m::term_elab_m_run_with(
                 m,
-                slean_elab::term::term_elab_m::default_term_context(),
+                slean_lean::elab::term::term_elab_m::default_term_context(),
                 term_state,
                 |tm| {
                     let (r, tactic_state) =
                         Layer::run(&tactic_ctx, TacticState::mk(goals), tm.reborrow(), |t2| {
                             let mut t3 = t2.reborrow();
                             let t: &mut lean_types::monad::TacticM<'_> = &mut t3;
-                            slean_tactic::elab::tactic::basic::exports::eval_tactic_export(t, stx)
+                            slean_lean::tactic::elab::tactic::basic::exports::eval_tactic_export(
+                                t, stx,
+                            )
                         });
                     r?;
-                    slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(
+                    slean_lean::elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(
                         tm, false,
                     )?;
                     Ok(tactic_state)
@@ -99,12 +101,13 @@ impl ProofSnapshot {
 
     /// `new.newMessages old?`: the messages after the old snapshot's.
     pub fn new_messages(&self, old: Option<&ProofSnapshot>) -> Vec<LMessage> {
-        let all: Vec<LMessage> = slean_data::vocab::message::to_list(self.core_state.messages())
-            .iter()
-            .cloned()
-            .collect();
+        let all: Vec<LMessage> =
+            slean_lean::data::vocab::message::to_list(self.core_state.messages())
+                .iter()
+                .cloned()
+                .collect();
         let skip = old.map_or(0, |o| {
-            slean_data::vocab::message::to_list(o.core_state.messages()).len()
+            slean_lean::data::vocab::message::to_list(o.core_state.messages()).len()
         });
         all.into_iter().skip(skip).collect()
     }
@@ -112,7 +115,7 @@ impl ProofSnapshot {
     /// `new.newTraces old?`: the trace messages after the old snapshot's, printed and trimmed.
     pub fn new_traces(&self, old: Option<&ProofSnapshot>) -> Vec<String> {
         let traces = |p: &ProofSnapshot| -> Vec<lean_types::lean::util::trace::TraceElem> {
-            slean_data::data::persistent_array::to_list(p.core_state.trace_state().traces())
+            slean_lean::data::data::persistent_array::to_list(p.core_state.trace_state().traces())
                 .iter()
                 .cloned()
                 .collect()
@@ -122,7 +125,7 @@ impl ProofSnapshot {
             .into_iter()
             .skip(skip)
             .map(|t| {
-                slean_data::vocab::message_format::message_to_string(t.msg().clone())
+                slean_lean::data::vocab::message_format::message_to_string(t.msg().clone())
                     .as_str()
                     .trim_matches(super::is_ascii_ws)
                     .to_string()
@@ -135,12 +138,13 @@ impl ProofSnapshot {
     pub fn new_info_trees(&self, old: Option<&ProofSnapshot>) -> Vec<InfoTree> {
         let info = self.core_state.info_state();
         let skip = old.map_or(0, |o| {
-            slean_data::data::persistent_array::to_list(o.core_state.info_state().trees()).len()
+            slean_lean::data::data::persistent_array::to_list(o.core_state.info_state().trees())
+                .len()
         });
-        slean_data::data::persistent_array::to_list(info.trees())
+        slean_lean::data::data::persistent_array::to_list(info.trees())
             .iter()
             .skip(skip)
-            .map(|t| slean_elab::info_tree::basic::substitute(t.clone(), info.assignment()))
+            .map(|t| slean_lean::elab::info_tree::basic::substitute(t.clone(), info.assignment()))
             .collect()
     }
 
@@ -210,12 +214,12 @@ fn collect_fvars(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Vec<Expr> {
     collect_fvars_aux(e, &mut names);
     let lctx = m.lctx().clone();
     let mut out = vec![];
-    for d in slean_data::data::persistent_array::to_list(lctx.decls()).iter() {
+    for d in slean_lean::data::data::persistent_array::to_list(lctx.decls()).iter() {
         let Some(d) = d.get() else { continue };
-        if slean_data::vocab::local_context::is_implementation_detail(d) {
+        if slean_lean::data::vocab::local_context::is_implementation_detail(d) {
             continue;
         }
-        let id = slean_data::vocab::local_context::fvar_id(d);
+        let id = slean_lean::data::vocab::local_context::fvar_id(d);
         use lean_types::lean::expr::FVarIdApi as _;
         if names.contains(&name_key(id.name())) {
             out.push(Expr::fvar(id));
@@ -236,7 +240,7 @@ fn abstract_all_lambda_fvars(
         if fvars.is_empty() {
             break;
         }
-        e = slean_meta::binding::exports::mk_lambda_fvars(
+        e = slean_lean::meta::binding::exports::mk_lambda_fvars(
             m,
             &LArray::from_vec(fvars),
             e,
@@ -264,7 +268,7 @@ pub fn proof_status(p: &ProofSnapshot) -> Result<String, String> {
         let goal = root_goals[0].clone();
         m.with_mvar_context(&goal.clone(), |m| {
             let Some(pf) =
-                slean_data::vocab::metavar_context::get_expr_assignment_core_q(&mctx, &goal)
+                slean_lean::data::vocab::metavar_context::get_expr_assignment_core_q(&mctx, &goal)
                     .get()
                     .cloned()
             else {
@@ -290,14 +294,18 @@ pub fn proof_status(p: &ProofSnapshot) -> Result<String, String> {
             }
             use lean_types::lean::util::collect_level_params::StateApi as _;
             let empty =
-                slean_data::lean_globals::lean::util::collect_level_params::INST_INHABITED_STATE
+                slean_lean::lean_globals::lean::util::collect_level_params::INST_INHABITED_STATE
                     .get()
                     .default()
                     .clone();
-            let used =
-                slean_data::util::collect_level_params::collect_level_params(empty, pft.clone());
-            let used =
-                slean_data::util::collect_level_params::collect_level_params(used, pf.clone());
+            let used = slean_lean::data::util::collect_level_params::collect_level_params(
+                empty,
+                pft.clone(),
+            );
+            let used = slean_lean::data::util::collect_level_params::collect_level_params(
+                used,
+                pf.clone(),
+            );
             let params: Vec<Name> = used.params().iter().cloned().collect();
             let decl = lean_types::lean::declaration::Declaration::defn_decl(
                 lean_types::lean::declaration::DefinitionVal::mk(
@@ -312,14 +320,14 @@ pub fn proof_status(p: &ProofSnapshot) -> Result<String, String> {
                     lean_types::List::from_vec(vec![Name::anonymous()]),
                 ),
             );
-            if let Err(ex) = slean_env::add_decl::add_decl(m.inner_mut(), decl, false) {
-                let md = slean_env::exception::to_message_data(ex);
+            if let Err(ex) = slean_lean::env::add_decl::add_decl(m.inner_mut(), decl, false) {
+                let md = slean_lean::env::exception::to_message_data(ex);
                 return Ok(format!(
                     "Error: kernel type check failed: {}",
-                    slean_data::vocab::message_format::message_to_string(md).as_str()
+                    slean_lean::data::vocab::message_format::message_to_string(md).as_str()
                 ));
             }
-            if slean_data::util::sorry::has_sorry(&pf) {
+            if slean_lean::data::util::sorry::has_sorry(&pf) {
                 return Ok("Incomplete: contains sorry".to_string());
             }
             Ok("Completed".to_string())

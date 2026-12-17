@@ -3,7 +3,8 @@
 use slean_rt::lean::{
     LeanArray, LeanMaxCtorTag, LeanString, lean_alloc_ctor, lean_box, lean_ctor_num_objs,
     lean_ctor_obj_cptr, lean_ctor_scalar_cptr, lean_ctor_set_tag, lean_dec, lean_inc,
-    lean_internal_get_rc, lean_is_scalar, lean_object, lean_ptr_tag, lean_unbox,
+    lean_internal_get_rc, lean_internal_set_rc, lean_is_scalar, lean_object, lean_ptr_tag,
+    lean_unbox,
 };
 use std::marker::PhantomData;
 
@@ -163,68 +164,53 @@ impl Obj {
         }
     }
 
-    /// The constructor object for in-place update: `self` itself when exclusive, else a copy
-    /// (fields retained, scalars copied) that replaces `self`. `None` for a non-constructor.
-    /// Inlined (every `{ s with … }` of the ports goes through it): the exclusive case is the
-    /// header reads alone, the copy out of line.
+    /// The constructor object for in-place update: `self` itself when this handle holds its only
+    /// reference, single- or multi-threaded (a count of 1 or -1, Lean's `is_likely_unshared`),
+    /// else a copy (fields retained, scalars copied) that replaces `self`. `None` for a
+    /// non-constructor. Inlined (every `{ s with … }` of the ports goes through it): the
+    /// single-threaded case is the header reads alone, the copy out of line.
+    ///
+    /// A multi-threaded object held once is updated in place too, where Lean's
+    /// `lean_is_exclusive` (and compiled code's reuse) copies it: an `IO.Ref`'s `Std.DTreeMap`,
+    /// taken out of the reference by the thread updating it, has a multi-threaded count of one,
+    /// and copying its path on every insertion was 65% of a Lake no-op's copies (perf-elab-kernel,
+    /// Dec 16). A persistent, sticky or shared object is copied.
+    ///
+    /// Sound because objects cross threads only through counted references (task closures and
+    /// results, references, promises, [`crate::Shared`]), and a borrowed reference never leaves
+    /// the thread of the owned one it borrows from: a count of -1 that this handle holds means no
+    /// other thread holds or borrows the object, nor any multi-threaded object refers to it. The
+    /// count is read atomically, and the acquire fence after it pairs with the release decrement
+    /// that dropped the last other reference, so that thread's reads of the object happen before
+    /// this update. The object then becomes single-threaded (count 1), as a copy would be: what
+    /// it is given stays single-threaded and what it holds stays as it is (a single-threaded
+    /// object may hold multi-threaded ones), and publishing it to another thread marks it again,
+    /// as any single-threaded object (marking each value given to it instead made startup's
+    /// updates of imported environments mark whole graphs: +27% instructions, oracle cycle 242).
     #[inline]
     pub fn make_mut(&mut self) -> Option<CtorMut<'_>> {
         let (num_objs, scalar_size) = {
             let c = self.ctor()?;
             (c.num_objs, c.scalar_size)
         };
-        if !self.is_exclusive() {
-            self.unshare();
-        }
-        Some(CtorMut {
-            obj: self,
-            num_objs,
-            scalar_size,
-            mt: false,
-        })
-    }
-
-    /// [`Obj::make_mut`] that also updates a multi-threaded object in place when this handle holds
-    /// its only reference (count -1, Lean's `is_likely_unshared`), where `make_mut` copies it: an
-    /// `IO.Ref`'s `Std.DTreeMap`, taken out of the reference by the thread updating it, has a
-    /// multi-threaded count of one, and `make_mut` copied its whole path on every insertion
-    /// (perf-elab-kernel, Dec 16: 65% of a Lake no-op's copies). A persistent, sticky or shared
-    /// object is copied, as by `make_mut`.
-    ///
-    /// Sound because objects cross threads only through counted references (task closures and
-    /// results, references, promises, [`crate::Shared`]), and a borrowed reference never leaves
-    /// the thread of the owned one it borrows from: a count of -1 that this handle holds means no
-    /// other thread holds or borrows the object. The count is read atomically, and the acquire
-    /// fence after it pairs with the release decrement that dropped the last other reference, so
-    /// that thread's reads of the object happen before this update. The object stays
-    /// multi-threaded, so every field set through the returned [`CtorMut`] is marked
-    /// multi-threaded (as [`crate::Shared::new`] marks) before any other thread can reach it again
-    /// (through a counted reference this thread publishes, with its own synchronization).
-    #[inline]
-    pub fn make_mut_unshared(&mut self) -> Option<CtorMut<'_>> {
-        let (num_objs, scalar_size) = {
-            let c = self.ctor()?;
-            (c.num_objs, c.scalar_size)
-        };
-        let mt = match self.rc() {
-            1 => false,
+        match self.rc() {
+            1 => {}
             -1 => {
                 // The release decrements of the other threads' references happen before this
                 // update (they read the count -1 this load read, or a value before it), so their
                 // reads of the object do too.
                 std::sync::atomic::fence(std::sync::atomic::Ordering::Acquire);
-                true
+                // SAFETY: a live heap object (a constructor with a count of -1) whose only
+                // reference this handle holds, and whose other threads' accesses happen before
+                // (the fence): no one else reads or writes its count meanwhile.
+                unsafe { lean_internal_set_rc(self.ptr, 1) };
             }
-            _ => {
-                self.unshare();
-                false
-            }
-        };
+            _ => self.unshare(),
+        }
         Some(CtorMut {
             obj: self,
             num_objs,
             scalar_size,
-            mt,
         })
     }
 
@@ -503,15 +489,12 @@ impl CtorInit {
     }
 }
 
-/// A constructor object being updated in place: exclusive ([`Obj::make_mut`]) or held by its only
-/// reference ([`Obj::make_mut_unshared`]); no other thread or handle reads it meanwhile.
+/// A constructor object being updated in place ([`Obj::make_mut`]): held by its only reference, so
+/// no other thread or handle reads it meanwhile.
 pub struct CtorMut<'a> {
     obj: &'a mut Obj,
     num_objs: usize,
     scalar_size: usize,
-    /// The object is multi-threaded (`make_mut_unshared` of its only reference): fields set are
-    /// marked multi-threaded.
-    mt: bool,
 }
 
 impl CtorMut<'_> {
@@ -521,14 +504,8 @@ impl CtorMut<'_> {
         if i >= self.num_objs {
             field_out_of_range(i, self.num_objs);
         }
-        let v = if self.mt {
-            crate::Shared::new(v).into_inner()
-        } else {
-            v
-        };
-        // SAFETY: in range; the object is exclusive or held by its only reference (make_mut,
-        // make_mut_unshared), so no one else reads the slot; the old field's reference is
-        // released, the new one taken over (marked multi-threaded in a multi-threaded object).
+        // SAFETY: in range; the object is held by its only reference (make_mut), so no one else
+        // reads the slot; the old field's reference is released, the new one taken over.
         unsafe {
             let slot = lean_ctor_obj_cptr(self.obj.ptr).add(i);
             drop(Obj::from_raw(*slot));
@@ -548,8 +525,8 @@ impl CtorMut<'_> {
             self.num_objs,
             self.scalar_size
         );
-        // SAFETY: the object is a constructor no one else reads (make_mut, make_mut_unshared), so
-        // no one else reads its header; the new constructor has the cell's layout (checked above), so its fields and
+        // SAFETY: the object is a constructor no one else reads (make_mut), so no one else reads
+        // its header; the new constructor has the cell's layout (checked above), so its fields and
         // scalars stay where they are.
         unsafe { lean_ctor_set_tag(self.obj.ptr, tag) }
     }
@@ -604,8 +581,7 @@ impl CtorMut<'_> {
         if off + bytes.len() > self.scalar_size {
             scalar_out_of_range(off, bytes.len(), self.scalar_size);
         }
-        // SAFETY: in range of the scalar area of an object no one else reads (make_mut,
-        // make_mut_unshared).
+        // SAFETY: in range of the scalar area of an object no one else reads (make_mut).
         unsafe {
             std::ptr::copy_nonoverlapping(
                 bytes.as_ptr(),

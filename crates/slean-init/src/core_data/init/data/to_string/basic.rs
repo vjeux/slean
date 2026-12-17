@@ -28,11 +28,13 @@ fn to_string_with(inst: &Obj, a: Obj) -> LString {
 }
 
 /// `instToStringBool`'s `toString b` (`_lam_0`).
+#[lean_obj::lean_export("instToStringBool._lam_0", boxed)]
 pub fn inst_to_string_bool_lam(b: u8) -> Obj {
     LString::new(if b != 0 { "true" } else { "false" }).into_obj()
 }
 
 /// `instToStringFormat`'s `toString f` (`_lam_0`): the format at the default width.
+#[lean_obj::lean_export("instToStringFormat._lam_0")]
 pub fn inst_to_string_format_lam(f: Obj) -> Obj {
     pretty(
         Format::from_obj(f),
@@ -44,11 +46,13 @@ pub fn inst_to_string_format_lam(f: Obj) -> Obj {
 }
 
 /// `instToStringString`'s `toString s` (`_lam_0`): the string itself.
+#[lean_obj::lean_export("instToStringString._lam_0", boxed)]
 pub fn inst_to_string_string_lam(s: &Obj) -> Obj {
     s.clone()
 }
 
 /// `instToStringOption`'s `toString o` (`_redArg._lam_0`): `none`, else `(some <a>)`.
+#[lean_obj::lean_export("instToStringOption._redArg._lam_0")]
 pub fn inst_to_string_option_lam(inst: Obj, o: Obj) -> Obj {
     match lean_types::Option::<Obj>::from_obj(o).get() {
         None => LString::new("none").into_obj(),
@@ -60,6 +64,7 @@ pub fn inst_to_string_option_lam(inst: Obj, o: Obj) -> Obj {
 }
 
 /// `instToStringProd`'s `toString (a, b)` (`_redArg._lam_0`): `(<a>, <b>)`.
+#[lean_obj::lean_export("instToStringProd._redArg._lam_0")]
 pub fn inst_to_string_prod_lam(inst_a: Obj, inst_b: Obj, p: Obj) -> Obj {
     let p = Prod::<Obj, Obj>::from_obj(p);
     let a = to_string_with(&inst_a, p.fst().clone());
@@ -68,16 +73,19 @@ pub fn inst_to_string_prod_lam(inst_a: Obj, inst_b: Obj, p: Obj) -> Obj {
 }
 
 /// `instToStringUInt16`'s `toString` (`instToStringUInt16._lam_0`): `n.toNat`'s decimal digits.
+#[lean_obj::lean_export("instToStringUInt16._lam_0", boxed)]
 pub fn inst_to_string_uint16_lam_0(n: u16) -> LString {
     crate::core_data::init::data::repr::nat_repr_fast(Nat::small(usize::from(n)))
 }
 
 /// `instToStringUInt32`'s `toString` (`instToStringUInt32._lam_0`): `n.toNat`'s decimal digits.
+#[lean_obj::lean_export("instToStringUInt32._lam_0", boxed)]
 pub fn inst_to_string_uint32_lam_0(n: u32) -> LString {
     crate::core_data::init::data::repr::nat_repr_fast(Nat::small(n as usize))
 }
 
 /// `instToStringUInt8._lam_0 n`: `Nat.repr n.toNat` (decimal).
+#[lean_obj::lean_export("instToStringUInt8._lam_0", boxed)]
 pub fn inst_to_string_uint8_lam(n: u8) -> Obj {
     crate::core_data::init::data::repr::nat_repr_fast(Nat::small(n as usize)).into_obj()
 }
@@ -99,22 +107,60 @@ mod tests {
 }
 
 /// `instToStringChar`'s `toString c` (`_lam_0`): `String.singleton c`.
+#[lean_obj::lean_export("instToStringChar._lam_0", boxed)]
 pub fn inst_to_string_char_lam(c: u32) -> Obj {
     let c = char::from_u32(c).unwrap_or('A');
     LString::new("").push(c).into_obj()
 }
 
 /// `instToStringPUnit`'s `toString ()` (`_lam_0`): `"()"`.
+#[lean_obj::lean_export("instToStringPUnit._lam_0")]
 pub fn inst_to_string_punit_lam(_u: Obj) -> Obj {
     LString::new("()").into_obj()
 }
 
 /// `instToStringUInt64`'s `toString n` (`_lam_0`): the decimal digits.
+#[lean_obj::lean_export("instToStringUInt64._lam_0", boxed)]
 pub fn inst_to_string_uint64_lam(n: u64) -> Obj {
     LString::new(&n.to_string()).into_obj()
 }
 
 /// `instToStringUSize`'s `toString n` (`_lam_0`): the decimal digits.
+#[lean_obj::lean_export("instToStringUSize._lam_0", boxed)]
 pub fn inst_to_string_usize_lam(n: usize) -> Obj {
     LString::new(&n.to_string()).into_obj()
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_insttostringbool_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringBool___lam__0___boxed" / 1;
+        pap fn p_l_insttostringchar_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringChar___lam__0___boxed" / 1;
+        pap fn p_l_insttostringformat_lam_0_0() -> lean_obj::closure::Closure = "l_instToStringFormat___lam__0" / 1;
+        pap fn p_l_insttostringpunit_lam_0_0() -> lean_obj::closure::Closure = "l_instToStringPUnit___lam__0" / 1;
+        pap fn p_l_insttostringstring_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringString___lam__0___boxed" / 1;
+        pap fn p_l_insttostringuint16_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringUInt16___lam__0___boxed" / 1;
+        pap fn p_l_insttostringuint32_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringUInt32___lam__0___boxed" / 1;
+        pap fn p_l_insttostringuint64_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringUInt64___lam__0___boxed" / 1;
+        pap fn p_l_insttostringuint8_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringUInt8___lam__0___boxed" / 1;
+        pap fn p_l_insttostringusize_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringUSize___lam__0___boxed" / 1;
+        pap fn p_l_nat_reprfast_0() -> lean_obj::closure::Closure = "l_Nat_reprFast" / 1;
+        pap fn p_l_substring_raw_internal_tostring_boxed_0() -> lean_obj::closure::Closure = "l_Substring_Raw_Internal_toString___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringBool")] pub c_l_insttostringbool "instToStringBool" = { obj(p_l_insttostringbool_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringChar")] pub c_l_insttostringchar "instToStringChar" = { obj(p_l_insttostringchar_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringFormat")] pub c_l_insttostringformat "instToStringFormat" = { obj(p_l_insttostringformat_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringNat")] pub c_l_insttostringnat "instToStringNat" = { c_l_insttostringnat_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_insttostringnat_closed_0 "instToStringNat._closed_0" = { obj(p_l_nat_reprfast_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringPUnit")] pub c_l_insttostringpunit "instToStringPUnit" = { obj(p_l_insttostringpunit_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringRaw")] pub c_l_insttostringraw "instToStringRaw" = { obj(p_l_substring_raw_internal_tostring_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringRaw_1")] pub c_l_insttostringraw_1 "instToStringRaw_1" = { c_l_insttostringnat_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringString")] pub c_l_insttostringstring "instToStringString" = { obj(p_l_insttostringstring_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt16")] pub c_l_insttostringuint16 "instToStringUInt16" = { obj(p_l_insttostringuint16_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt32")] pub c_l_insttostringuint32 "instToStringUInt32" = { obj(p_l_insttostringuint32_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt64")] pub c_l_insttostringuint64 "instToStringUInt64" = { obj(p_l_insttostringuint64_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt8")] pub c_l_insttostringuint8 "instToStringUInt8" = { obj(p_l_insttostringuint8_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUSize")] pub c_l_insttostringusize "instToStringUSize" = { obj(p_l_insttostringusize_lam_0_boxed_0()) } }
 }

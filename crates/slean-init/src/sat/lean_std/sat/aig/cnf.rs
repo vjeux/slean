@@ -189,88 +189,58 @@ fn push_clauses(clauses: LArray<Clause<Nat>>, new: &Clauses) -> LArray<Clause<Na
     new.iter().fold(clauses, |acc, c| acc.push(clause(c)))
 }
 
-slean_version::if_else_ge_4_36!({
-    fn marks_of(aig: &AIG<Obj>, marks: &[bool]) -> Cache<Obj> {
-        debug_assert_eq!(aig.decls().len(), marks.len());
-        Cache::mk(LArray::from_vec(
-            marks.iter().map(|&b| Boxed::new(b)).collect(),
-        ))
-    }
+fn marks_of(aig: &AIG<Obj>, marks: &[bool]) -> Cache<Obj> {
+    debug_assert_eq!(aig.decls().len(), marks.len());
+    Cache::mk(LArray::from_vec(
+        marks.iter().map(|&b| Boxed::new(b)).collect(),
+    ))
+}
 
-    /// `toCNF.State.empty aig`: no clauses, no node marked.
-    pub fn empty(_inst1: &Hashable<Obj>, _inst2: &Obj, aig: &AIG<Obj>) -> State<Obj> {
-        let marks = vec![false; aig.decls().len()];
-        State::mk(CNF::mk(LArray::new()), marks_of(aig, &marks))
-    }
+/// `toCNF.State.empty aig`: no clauses, no node marked.
+#[lean_obj::lean_export("Std.Sat.AIG.toCNF.State.empty", erased = [0], boxed, red_arg(x3 borrowed), red_arg_boxed)]
+pub fn empty(_inst1: &Hashable<Obj>, _inst2: &Obj, aig: &AIG<Obj>) -> State<Obj> {
+    let marks = vec![false; aig.decls().len()];
+    State::mk(CNF::mk(LArray::new()), marks_of(aig, &marks))
+}
 
-    /// `toCNF' entry state`: `state` extended with the CNF of the nodes below `entry`'s.
-    pub fn to_cnf_prime(
-        _inst1: &Hashable<Obj>,
-        _inst2: &Obj,
-        entry: Entrypoint<Obj>,
-        state: State<Obj>,
-    ) -> State<Obj> {
-        let aig = entry.aig();
-        let decls = aig.decls();
-        let mut marks: Vec<bool> = state.cache().marks().iter().map(|b| b.get()).collect();
-        let mut new = Clauses::new();
-        let root = entry
-            .r#ref()
-            .gate()
-            .to_u64()
-            .expect("an AIG reference is an array index") as usize;
-        go(decls, root, &mut marks, &mut new);
-        let clauses = push_clauses(state.cnf().clauses().clone(), &new);
-        State::mk(CNF::mk(clauses), marks_of(aig, &marks))
-    }
+/// `toCNF' entry state`: `state` extended with the CNF of the nodes below `entry`'s.
+#[lean_obj::lean_export("Std.Sat.AIG.toCNF'", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3, x4), red_arg_boxed)]
+pub fn to_cnf_prime(
+    _inst1: &Hashable<Obj>,
+    _inst2: &Obj,
+    entry: Entrypoint<Obj>,
+    state: State<Obj>,
+) -> State<Obj> {
+    let aig = entry.aig();
+    let decls = aig.decls();
+    let mut marks: Vec<bool> = state.cache().marks().iter().map(|b| b.get()).collect();
+    let mut new = Clauses::new();
+    let root = entry
+        .r#ref()
+        .gate()
+        .to_u64()
+        .expect("an AIG reference is an array index") as usize;
+    go(decls, root, &mut marks, &mut new);
+    let clauses = push_clauses(state.cnf().clauses().clone(), &new);
+    State::mk(CNF::mk(clauses), marks_of(aig, &marks))
+}
 
-    /// `toCNF entry`: the CNF of the nodes below `entry`'s, and the unit clause asserting it.
-    pub fn to_cnf(_inst1: &Hashable<Obj>, _inst2: &Obj, entry: Entrypoint<Obj>) -> CNF<Nat> {
-        let aig = entry.aig();
-        let decls = aig.decls();
-        let mut marks = vec![false; decls.len()];
-        let mut new = Clauses::new();
-        let r = entry.r#ref();
-        let root = r
-            .gate()
-            .to_u64()
-            .expect("an AIG reference is an array index") as usize;
-        go(decls, root, &mut marks, &mut new);
-        new.push(vec![(root, !r.invert())]);
-        CNF::mk(push_clauses(LArray::new(), &new))
-    }
-} else {
-    // spec 036 FR2, FR3: up to v4.35, `Std.Sat.AIG.toCNF`, `State`, and `Cache` are monomorphic
-    // in `Nat` (no `Hashable`/`BEq` parameters, no `toCNF'`).
-    fn marks_of(aig: &AIG<Nat>, marks: &[bool]) -> Cache {
-        debug_assert_eq!(aig.decls().len(), marks.len());
-        Cache::mk(LArray::from_vec(
-            marks.iter().map(|&b| Boxed::new(b)).collect(),
-        ))
-    }
-
-    /// `toCNF.State.empty aig`: no clauses, no node marked.
-    pub fn empty(aig: &AIG<Nat>) -> State {
-        let marks = vec![false; aig.decls().len()];
-        State::mk(CNF::mk(LArray::new()), marks_of(aig, &marks))
-    }
-
-    /// `toCNF entry`: the CNF of the nodes below `entry`'s, and the unit clause asserting it.
-    pub fn to_cnf(entry: Entrypoint<Nat>) -> CNF<Nat> {
-        let aig = entry.aig();
-        let decls = aig.decls();
-        let mut marks = vec![false; decls.len()];
-        let mut new = Clauses::new();
-        let r = entry.r#ref();
-        let root = r
-            .gate()
-            .to_u64()
-            .expect("an AIG reference is an array index") as usize;
-        go(::lean_obj::retype_ref(decls), root, &mut marks, &mut new);
-        new.push(vec![(root, !r.invert())]);
-        CNF::mk(push_clauses(LArray::new(), &new))
-    }
-});
+/// `toCNF entry`: the CNF of the nodes below `entry`'s, and the unit clause asserting it.
+#[lean_obj::lean_export("Std.Sat.AIG.toCNF", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3), red_arg_boxed)]
+pub fn to_cnf(_inst1: &Hashable<Obj>, _inst2: &Obj, entry: Entrypoint<Obj>) -> CNF<Nat> {
+    let aig = entry.aig();
+    let decls = aig.decls();
+    let mut marks = vec![false; decls.len()];
+    let mut new = Clauses::new();
+    let r = entry.r#ref();
+    let root = r
+        .gate()
+        .to_u64()
+        .expect("an AIG reference is an array index") as usize;
+    go(decls, root, &mut marks, &mut new);
+    new.push(vec![(root, !r.invert())]);
+    CNF::mk(push_clauses(LArray::new(), &new))
+}
 
 /// `toCNF.Cache.cast cache hprefix` (Std/Sat/AIG/CNF.lean): the marks of the smaller AIG's nodes,
 /// then `false` for each node of `aig2` beyond them (a cache is its marks; an AIG's first field is

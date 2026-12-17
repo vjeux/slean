@@ -1,8 +1,9 @@
 //! Checking declarations with the evaluation-based checker, and the parallel driver.
 //!
-//! Axioms, definitions, theorems and opaque constants are checked by [`Vk`]. Inductive
-//! blocks, quotient constants and unsafe or partial definitions go to the reference port
-//! ([`crate::tc::Checker`]), which each worker keeps next to its [`Vk`].
+//! Axioms, definitions, theorems and opaque constants, of any safety, are checked by [`Vk`].
+//! Inductive blocks and quotient constants go to the reference port ([`crate::tc::Checker`]),
+//! which each worker keeps next to its [`Vk`]: the evaluation-based checker decides an inductive
+//! block's terms for it.
 
 use slean_term::decl::*;
 use slean_term::*;
@@ -63,7 +64,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         {
             match loading.loader().load(cv.name, &mut self.st) {
                 Ok(Some(_)) => {
-                    return reject(format!("already declared '{}'", self.name_str(cv.name)));
+                    return reject(format!(
+                        "constant has already been declared '{}'",
+                        self.name_str(cv.name)
+                    ));
                 }
                 Ok(None) => {}
                 Err(m) => {
@@ -75,7 +79,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
         }
         if self.decl(cv.name).is_some() {
-            return reject(format!("already declared '{}'", self.name_str(cv.name)));
+            return reject(format!(
+                "constant has already been declared '{}'",
+                self.name_str(cv.name)
+            ));
         }
         for (i, p) in cv.level_params.iter().enumerate() {
             if cv.level_params[..i].contains(p) {
@@ -95,13 +102,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let node = self.ex(e);
         if node.has_mvar() {
             return reject(format!(
-                "declaration '{}' has metavariables",
+                "declaration has metavariables '{}'",
                 self.name_str(n)
             ));
         }
         if node.has_fvar() {
             return reject(format!(
-                "declaration '{}' has free variables",
+                "declaration has free variables '{}'",
                 self.name_str(n)
             ));
         }
@@ -181,25 +188,61 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn check_constant_inner(&mut self, c: &ConstantInfo) -> R<()> {
         match c {
             ConstantInfo::Axiom(a) => {
+                self.safety = if a.is_unsafe {
+                    DefinitionSafety::Unsafe
+                } else {
+                    DefinitionSafety::Safe
+                };
                 self.check_header(&a.cval)?;
                 Ok(())
             }
+            ConstantInfo::Defn(d) if d.safety != DefinitionSafety::Safe => {
+                // Lean adds unsafe and partial definitions with `add_mutual` (spec 014 FR15): the
+                // header is checked, the whole block added, then the value checked in the block's
+                // safety mode (a partial `_unsafe_rec` calls itself). An export does not say
+                // whether Lean added it alone or as a block, so it sees itself and its block: the
+                // definitions of `all` of its safety, universe parameters and `all` (Mathlib's
+                // `compile_inductive` gives its partial definitions their inductive types' `all`).
+                self.safety = d.safety;
+                self.check_header(&d.cval)?;
+                self.block_defs.clear();
+                self.block_defs.push(d.cval.name);
+                for &n in &d.all {
+                    if n != d.cval.name
+                        && let Some(ConstantInfo::Defn(m)) = self.decl_any(n)
+                        && m.safety == d.safety
+                        && m.cval.level_params == d.cval.level_params
+                        && m.all == d.all
+                    {
+                        self.block_defs.push(n);
+                    }
+                }
+                // What the check learns from the block's visibility and the safety mode is kept
+                // for this declaration alone (`Vk::infer_slow`, spec 014 FR20).
+                let r = self.check_value(&d.cval, d.value);
+                self.block_defs.clear();
+                r
+            }
             ConstantInfo::Defn(d) => {
+                self.safety = DefinitionSafety::Safe;
                 self.check_header(&d.cval)?;
                 self.check_value(&d.cval, d.value)
             }
             ConstantInfo::Thm(t) => {
+                self.safety = DefinitionSafety::Safe;
                 let l = self.check_header(&t.cval)?;
                 if !crate::level::LevelOps::normalizes_to_zero(&self.st, l) {
                     return reject(format!(
-                        "theorem type is not Prop, '{}'",
+                        "type of theorem '{}' is not a proposition",
                         self.name_str(t.cval.name)
                     ));
                 }
                 let v = self.theorem_value(t.cval.name, t.value)?;
                 self.check_value(&t.cval, v)
             }
+            // Checked safe, unsafe or not, as the reference port checks it.
             ConstantInfo::Opaque(o) => {
+                self.safety = DefinitionSafety::Safe;
                 self.check_header(&o.cval)?;
                 self.check_value(&o.cval, o.value)
             }
@@ -212,35 +255,31 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 /// their own terms (`Checker::check_inductive_block_with`), in the environment Lean's kernel
 /// checks each in: the constants before the block for the types of its types, those and its
 /// inductive types for its constructors' types, the whole block for its recursors' types.
-/// A term the evaluation-based checker declines on is left to the reference port.
+/// A term the evaluation-based checker declines on is left to the reference port. The port's
+/// terms are copied into this checker's overlay first (an export's are the store's, the same in
+/// both).
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     crate::inductive::BlockChecker for Vk<'_, OVERLAY, FLAT, L>
 {
     fn check_block_term(
         &mut self,
+        src: &slean_term::Local<'_>,
         e: ExprId,
         lparams: &[NameId],
         vis: crate::inductive::BlockVis,
     ) -> R<bool> {
-        use crate::inductive::BlockVis;
-        let k = self.block;
-        let (limit, types) = match vis {
-            BlockVis::Before => (k, u32::MAX),
-            BlockVis::Types => (k, k),
-            BlockVis::All => (k.saturating_add(1), u32::MAX),
+        self.make_room();
+        let Some(e) = self.port_term(src, e) else {
+            return Ok(false);
         };
-        if self.session_full() {
-            self.reset_session();
-        }
-        let saved = (self.limit, self.block_types);
-        self.limit = limit;
-        self.block_types = types;
-        self.begin(lparams);
+        let lparams = self.port_names(src, lparams);
+        let saved = self.block_scope(&lparams, vis);
         let r = self.infer(e, EnvId::EMPTY, Sub::ID, false);
         (self.limit, self.block_types) = saved;
         match r {
             Ok(_) => Ok(true),
-            Err(err) if err.failure == Failure::Decline => {
+            // After a lookup the loader did not answer, a rejection is no verdict (spec 014 FR15).
+            Err(err) if err.failure == Failure::Decline || (L::LOADS && self.missed.get()) => {
                 // A resource limit, possibly mid-way through an operation: a new session.
                 self.reset_session();
                 Ok(false)
@@ -248,21 +287,260 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Err(err) => Err(err),
         }
     }
+
+    fn begin_block(&mut self, src: &slean_term::Local<'_>, d: &crate::inductive::IndDecl) {
+        self.block_safety = if d.is_unsafe {
+            DefinitionSafety::Unsafe
+        } else {
+            DefinitionSafety::Safe
+        };
+        // A loader's check holds the block as the port has it; an export's environment holds it.
+        self.port_block = L::LOADS.then(|| (d.clone(), Vec::new()));
+        self.copied_in = u64::MAX;
+        self.sync_port(src);
+    }
+
+    fn declare_generated(&mut self, src: &slean_term::Local<'_>, generated: &[ConstantInfo]) {
+        if let Some((_, g)) = &mut self.port_block {
+            *g = generated.to_vec();
+            self.copied_in = u64::MAX;
+            self.sync_port(src);
+        }
+    }
+
+    fn params_differ(
+        &mut self,
+        src: &slean_term::Local<'_>,
+        a: ExprId,
+        b: ExprId,
+        n: usize,
+        b_whnf: bool,
+        lparams: &[NameId],
+        vis: crate::inductive::BlockVis,
+    ) -> R<Option<Option<usize>>> {
+        self.make_room();
+        let (Some(a), Some(b)) = (self.port_term(src, a), self.port_term(src, b)) else {
+            return Ok(None);
+        };
+        let lparams = self.port_names(src, lparams);
+        let saved = self.block_scope(&lparams, vis);
+        let mut opened: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
+        let r = self.params_differ_walk(a, b, n, b_whnf, &mut opened);
+        for &x in opened.iter().rev() {
+            self.close(x);
+        }
+        (self.limit, self.block_types) = saved;
+        match r {
+            // After a lookup the loader did not answer, a difference is no verdict.
+            Ok(Some(_)) if L::LOADS && self.missed.get() => Ok(None),
+            Ok(d) => Ok(Some(d)),
+            // The terms were checked first: a failure here is a resource limit or a constant
+            // out of reach, and the reference port decides.
+            Err(_) => {
+                self.reset_session();
+                Ok(None)
+            }
+        }
+    }
 }
 
-/// Whether the evaluation-based checker handles a declaration (otherwise the reference
-/// port does).
-fn handled(d: &ExportDecl) -> bool {
-    match d {
-        ExportDecl::Constant(c) => match c {
-            ConstantInfo::Axiom(a) => !a.is_unsafe,
-            ConstantInfo::Defn(d) => d.safety == DefinitionSafety::Safe,
-            ConstantInfo::Thm(_) => true,
-            ConstantInfo::Opaque(o) => !o.is_unsafe,
-            _ => false,
-        },
-        ExportDecl::Inductive { .. } => false,
+/// How deep a term of the reference port's overlay is copied (deeper: the port decides).
+const PORT_TERM_DEPTH: usize = 4096;
+
+impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
+    /// Term `e` of the reference port's overlay `src`, in this checker's (spec 014 FR9); `None`
+    /// when it is too deep to copy.
+    fn port_term(&mut self, src: &slean_term::Local<'_>, e: ExprId) -> Option<ExprId> {
+        if !e.is_local() {
+            return Some(e);
+        }
+        self.sync_port(src);
+        self.copier.expr(src, &mut self.st, e, PORT_TERM_DEPTH)
     }
+
+    /// A new session when this one is full, before a block's terms are copied into it.
+    fn make_room(&mut self) {
+        if self.session_full() {
+            self.reset_session();
+        }
+    }
+
+    /// Names of the reference port's overlay `src`, in this checker's.
+    fn port_names(&mut self, src: &slean_term::Local<'_>, ns: &[NameId]) -> Vec<NameId> {
+        self.sync_port(src);
+        ns.iter()
+            .map(|&n| self.copier.name(src, &mut self.st, n))
+            .collect()
+    }
+
+    /// Copies made in another session are gone, and the port's block is declared again: its
+    /// inductive types (for [`crate::inductive::BlockVis::Types`]), or every constant it generated
+    /// once it did, at the block's order.
+    fn sync_port(&mut self, src: &slean_term::Local<'_>) {
+        if self.copied_in == self.epoch {
+            return;
+        }
+        self.copier.clear();
+        self.copied_in = self.epoch;
+        let Some(loading) = self.loading else {
+            return;
+        };
+        let Some((d, generated)) = self.port_block.take() else {
+            return;
+        };
+        let mut own: Vec<ConstantInfo> = Vec::new();
+        if generated.is_empty() {
+            let all: Vec<NameId> = d.types.iter().map(|t| t.name).collect();
+            for t in &d.types {
+                own.push(ConstantInfo::Induct(InductiveVal {
+                    cval: ConstantVal {
+                        name: t.name,
+                        level_params: d.lparams.clone(),
+                        ty: t.ty,
+                    },
+                    num_params: d.nparams,
+                    num_indices: 0,
+                    all: all.clone(),
+                    // Its constructors are not declared yet.
+                    ctors: Vec::new(),
+                    num_nested: 0,
+                    is_rec: false,
+                    is_unsafe: d.is_unsafe,
+                    is_reflexive: false,
+                }));
+            }
+        } else {
+            own.extend(
+                generated
+                    .iter()
+                    .filter(|c| matches!(c, ConstantInfo::Induct(_) | ConstantInfo::Ctor(_)))
+                    .cloned(),
+            );
+        }
+        for c in own {
+            // An environment that holds the block has it as it is.
+            if self.env.get(c.name()).is_some() {
+                continue;
+            }
+            if let Some(c) = self.port_constant(src, &c) {
+                self.own_consts
+                    .insert(c.name(), (loading.hold(c), self.block));
+            }
+        }
+        self.port_block = Some((d, generated));
+    }
+
+    /// An inductive type or constructor of the reference port's overlay, in this checker's.
+    fn port_constant(
+        &mut self,
+        src: &slean_term::Local<'_>,
+        c: &ConstantInfo,
+    ) -> Option<ConstantInfo> {
+        let cval = |w: &mut Self, v: &ConstantVal| -> Option<ConstantVal> {
+            Some(ConstantVal {
+                name: w.copier.name(src, &mut w.st, v.name),
+                level_params: v
+                    .level_params
+                    .iter()
+                    .map(|&n| w.copier.name(src, &mut w.st, n))
+                    .collect(),
+                ty: w.copier.expr(src, &mut w.st, v.ty, PORT_TERM_DEPTH)?,
+            })
+        };
+        Some(match c {
+            ConstantInfo::Induct(v) => ConstantInfo::Induct(InductiveVal {
+                cval: cval(self, &v.cval)?,
+                all: v
+                    .all
+                    .iter()
+                    .map(|&n| self.copier.name(src, &mut self.st, n))
+                    .collect(),
+                ctors: v
+                    .ctors
+                    .iter()
+                    .map(|&n| self.copier.name(src, &mut self.st, n))
+                    .collect(),
+                ..v.clone()
+            }),
+            ConstantInfo::Ctor(v) => ConstantInfo::Ctor(ConstructorVal {
+                cval: cval(self, &v.cval)?,
+                induct: self.copier.name(src, &mut self.st, v.induct),
+                ..v.clone()
+            }),
+            _ => return None,
+        })
+    }
+
+    /// Sets up a check of an inductive block's term with universe parameters `lparams`, seeing
+    /// the constants `vis` names ([`crate::inductive::BlockChecker`]): the visibility it replaces,
+    /// for the caller to put back.
+    fn block_scope(&mut self, lparams: &[NameId], vis: crate::inductive::BlockVis) -> (u32, u32) {
+        use crate::inductive::BlockVis;
+        let k = self.block;
+        let (limit, types) = match vis {
+            BlockVis::Before => (k, u32::MAX),
+            BlockVis::Types => (k, k),
+            BlockVis::All => (k.saturating_add(1), u32::MAX),
+        };
+        let saved = (self.limit, self.block_types);
+        self.limit = limit;
+        self.block_types = types;
+        self.begin(lparams);
+        self.safety = self.block_safety;
+        if L::LOADS {
+            self.missed.set(false);
+        }
+        saved
+    }
+
+    /// [`crate::inductive::BlockChecker::params_differ`]'s walk, the locals it opens pushed on
+    /// `opened`.
+    fn params_differ_walk(
+        &mut self,
+        a: ExprId,
+        b: ExprId,
+        n: usize,
+        b_whnf: bool,
+        opened: &mut smallvec::SmallVec<[V; 8]>,
+    ) -> R<Option<usize>> {
+        let mut va = self.eval(a, EnvId::EMPTY, Sub::ID)?;
+        let mut vb = self.eval(b, EnvId::EMPTY, Sub::ID)?;
+        for i in 0..n {
+            va = self.whnf(va)?;
+            if b_whnf {
+                vb = self.whnf(vb)?;
+            }
+            // Fewer binders than parameters: the reference port's walk reports it.
+            if self.tag(va) != Tag::Pi || self.tag(vb) != Tag::Pi {
+                return Ok(None);
+            }
+            let (da, db) = (self.dom(va)?, self.dom(vb)?);
+            if !self.def_eq(db, da)? {
+                return Ok(Some(i));
+            }
+            let x = self.open_local(da, V::NONE);
+            opened.push(x);
+            va = self.inst(va, x)?;
+            vb = self.inst(vb, x)?;
+        }
+        Ok(None)
+    }
+}
+
+/// Whether the evaluation-based checker decides a declaration: every axiom, definition, theorem
+/// and opaque constant, of any safety (spec 014 FR15). The reference port checks the quotient
+/// package's constants, and inductive blocks with the evaluation-based checker deciding their
+/// terms (FR9).
+fn handled(d: &ExportDecl) -> bool {
+    matches!(
+        d,
+        ExportDecl::Constant(
+            ConstantInfo::Axiom(_)
+                | ConstantInfo::Defn(_)
+                | ConstantInfo::Thm(_)
+                | ConstantInfo::Opaque(_)
+        )
+    )
 }
 
 /// One kernel thread: the evaluation-based checker and the reference port.
@@ -455,13 +733,64 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
+    /// The reference port, for what a caller sets up and reads around
+    /// [`Worker::add_inductive_decoded`] (its limits, its unfolding counts, the store its generated
+    /// constants are in) and for the quotient package (`Checker::add_quot`).
+    pub fn port(&mut self) -> &mut Checker<'a> {
+        &mut self.tc
+    }
+
+    /// Lean's `add_inductive` for the inductive declaration `decode` writes into the reference
+    /// port's overlay (spec 014 FR9, FR15): the port builds the constants the block generates,
+    /// which it returns, and the evaluation-based checker decides on copies of the block's terms
+    /// (its types', its constructors' and the generated recursors' types, whether their
+    /// parameters match), the port deciding what it declines. Needs a loader
+    /// ([`Worker::with_loader`]).
+    pub fn add_inductive_decoded(
+        &mut self,
+        decode: impl FnOnce(&mut slean_term::Local<'a>) -> crate::inductive::IndDecl,
+    ) -> R<Vec<ConstantInfo>> {
+        let loading = self
+            .vk
+            .loading
+            .expect("add_inductive_decoded needs a worker with a loader (Worker::with_loader)");
+        let d = decode(&mut self.tc.st);
+        // The block is the check's only own declaration, at order 1.
+        self.vk.set_own(&[], loading);
+        self.vk.block = 1;
+        let r = self.add_inductive_on_both(&d);
+        self.vk.port_block = None;
+        r
+    }
+
+    fn add_inductive_on_both(&mut self, d: &crate::inductive::IndDecl) -> R<Vec<ConstantInfo>> {
+        use crate::inductive::BlockChecker;
+        let (generated, deferred) = self.tc.add_inductive_with(d, Some(&mut self.vk))?;
+        if deferred {
+            // The generated recursors' types, which Lean's kernel checks once the whole block is
+            // declared (inductive.cpp's `check_recursors`).
+            self.vk.declare_generated(&self.tc.st, &generated);
+            for c in &generated {
+                if let ConstantInfo::Rec(r) = c {
+                    let (ty, lps) = (r.cval.ty, &r.cval.level_params);
+                    let vis = crate::inductive::BlockVis::All;
+                    if !self.vk.check_block_term(&self.tc.st, ty, lps, vis)? {
+                        self.tc.fresh_for_counts();
+                        self.tc.check(ty, lps)?;
+                    }
+                }
+            }
+        }
+        Ok(generated)
+    }
+
     /// Checks declarations `1..` of what `decode` writes into this worker's overlay, each at its
     /// order (entry 0 is never checked), as [`Worker::check`] would with them in the environment,
     /// and drops their terms with the session (spec 014 FR15): a check holds only the
     /// declarations in flight. The worker decodes after starting a new session if the current
     /// one is full, and again, into whichever overlay checks next, after a session ends: the
     /// reference port's for a declaration it checks (an inductive block, the quotient package,
-    /// an unsafe or partial definition, one the evaluation-based checker declines), the
+    /// one the evaluation-based checker declines), the
     /// evaluation-based checker's after a new session. `decode` must write the same
     /// declarations each time. Stops at the first failure. Needs a loader
     /// ([`Worker::with_loader`]).
@@ -804,13 +1133,9 @@ fn check_nbe_impl<
                         // it reached (spec 014 FR28).
                         let retry = w.vk.heavy_gate().and_then(|g| {
                             let mut q = deferred.lock().unwrap_or_else(|p| p.into_inner());
-                            let &(k, ticket, reached) = q.front()?;
-                            let bytes = super::heavy::retry_reservation(reached, g.budget());
-                            g.try_reserve(ticket, bytes).then(|| {
-                                q.pop_front();
-                                in_flight.fetch_add(1, Ordering::SeqCst);
-                                (k, ticket, bytes)
-                            })
+                            let r = super::heavy::take_deferred(&mut q, g)?;
+                            in_flight.fetch_add(1, Ordering::SeqCst);
+                            Some(r)
                         });
                         let k = match retry {
                             Some((k, _, _)) => k,
@@ -872,7 +1197,18 @@ fn check_nbe_impl<
                                 w.vk.reset_session();
                                 w.vk.heavy_resume(ticket, bytes);
                             }
-                            let r = w.check(decls, k);
+                            let held: usize = w.vk.held_bytes().iter().sum();
+                            let mut r = w.check(decls, k);
+                            // Deferred having met an older session's bytes: checked again at once on
+                            // a session of its own (spec 014 FR28).
+                            if r.is_err()
+                                && retry.is_none()
+                                && !super::heavy::defer_from(held)
+                                && w.vk.take_deferral().is_some()
+                            {
+                                w.vk.reset_session();
+                                r = w.check(decls, k);
+                            }
                             current.store(0, Ordering::Relaxed);
                             if r.is_err()
                                 && let Some((ticket, bytes)) = w.vk.take_deferral()
@@ -1213,5 +1549,51 @@ fn own_ok(d: &ExportDecl, i: usize) -> u32 {
     match d {
         ExportDecl::Inductive { types, .. } => u32::from(i >= types.len()),
         ExportDecl::Constant(_) => 0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::inductive::{BlockChecker, BlockVis};
+
+    /// spec 014 FR9: whether an inductive block's parameters match is the evaluation-based
+    /// checker's decision, made definitionally: a constructor's parameter whose type is the
+    /// block's written as a redex matches, one of another type does not (at its index), and with
+    /// no parameter to compare nothing differs.
+    #[test]
+    fn a_block_s_parameters_are_compared_definitionally() {
+        let store = slean_term::Store::new();
+        let (a, good, bad) = {
+            let mut b = store.builder();
+            let x = b.mk_name_str(NameId::ANONYMOUS, "x");
+            let one = b.mk_succ(LevelId::ZERO);
+            let two = b.mk_succ(one);
+            let (s0, s1, s2) = (b.mk_sort(LevelId::ZERO), b.mk_sort(one), b.mk_sort(two));
+            // The block's first type, `(x : Sort 1) → Sort 1`.
+            let a = b.mk_pi(x, s1, s1, BinderInfo::Default);
+            // `(x : (fun y : Sort 2 => y) (Sort 1)) → Sort 1`, and `(x : Sort 0) → Sort 1`.
+            let v0 = b.mk_bvar(0);
+            let id = b.mk_lam(x, s2, v0, BinderInfo::Default);
+            let redex = b.mk_app(id, s1);
+            let good = b.mk_pi(x, redex, s1, BinderInfo::Default);
+            let bad = b.mk_pi(x, s0, s1, BinderInfo::Default);
+            (a, good, bad)
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        // The port's overlay: the terms are the store's, the same in every overlay.
+        let src = store.local();
+        let differ = |w: &mut Vk<'_>, b, n| {
+            w.params_differ(&src, a, b, n, false, &[], BlockVis::Before)
+                .expect("no failure")
+        };
+        assert_eq!(differ(&mut w, good, 1), Some(None));
+        assert_eq!(differ(&mut w, bad, 1), Some(Some(0)));
+        assert_eq!(differ(&mut w, bad, 0), Some(None));
+        // The other kind of read (`b_whnf`) agrees here.
+        let r = w.params_differ(&src, a, bad, 1, true, &[], BlockVis::Before);
+        assert_eq!(r.expect("no failure"), Some(Some(0)));
     }
 }

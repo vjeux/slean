@@ -604,7 +604,7 @@ pub fn emit_init_module(
          use lean_types::containers::OptionApi;\n\
          use lean_types::init::prelude::{{Name, NameApi}};\n\
          use lean_types::lean::parser::extension::{{AliasValue, AliasValueApi, ParserAliasInfo, ParserAliasInfoApi}};\n\n\
-         use slean_core::rt::names::{{Part as P, name_parts as name}};\n"
+         use slean_lean::core::rt::names::{{Part as P, name_parts as name}};\n"
     );
     if !imports.is_empty() {
         out.push_str(&format!("\nlean_obj::import! {{\n{imports}}}\n"));

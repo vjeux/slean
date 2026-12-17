@@ -67,7 +67,8 @@ pub fn inst_monad_error_except_string_lam_0(msg: Obj) -> Obj {
 
 /// `Lake.instMonadErrorIO._lam_0`: `throw <| IO.userError msg`.
 pub fn inst_monad_error_io_lam_0(msg: Obj) -> Obj {
-    let e = slean_init::system::init::system::io_error::user_error(lean_obj::LString::from_obj(msg));
+    let e =
+        slean_init::system::init::system::io_error::user_error(lean_obj::LString::from_obj(msg));
     Obj::new_ctor(1, [e.into_obj()], 0).finish()
 }
 

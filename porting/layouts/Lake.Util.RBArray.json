@@ -1,3 +1,0 @@
-{"module": "Lake.Util.RBArray", "types": [
-{"ctors":[{"built_by":{"Lake.Util.RBArray":4},"ctor":"Lake.RBArray.mk","field_reads":{"toArray":{"Lake.Util.RBArray":18},"toTreeMap":{"Lake.Util.RBArray":5,"Lake.Util.StoreInsts":2}},"fields":["toTreeMap","toArray"],"matched_by":{"Lake.Util.RBArray":22,"Lake.Util.StoreInsts":2}}],"type":"Lake.RBArray"}
-]}

@@ -39,6 +39,7 @@ fn of_vars(mut xs: Vec<Nat>) -> Seq {
 }
 
 /// `Expr.toSeq' e s`: the variables of `e`, left to right, in front of `s`.
+#[lean_obj::lean_export("Lean.Grind.AC.Expr.toSeq'", boxed)]
 pub fn expr_to_seq_prime(e: &Expr, s: Seq) -> Seq {
     match e.view() {
         ExprView::Var { x } => Seq::cons(x.clone(), s),
@@ -47,6 +48,7 @@ pub fn expr_to_seq_prime(e: &Expr, s: Seq) -> Seq {
 }
 
 /// `Expr.toSeq e`: the variables of `e`, left to right.
+#[lean_obj::lean_export("Lean.Grind.AC.Expr.toSeq")]
 pub fn to_seq(e: Expr) -> Seq {
     match e.view() {
         ExprView::Var { x } => Seq::var(x.clone()),
@@ -58,6 +60,7 @@ pub fn to_seq(e: Expr) -> Seq {
 }
 
 /// `Seq.erase0 s`: the unit `0` erased, unless it is all that is left.
+#[lean_obj::lean_export("Lean.Grind.AC.Seq.erase0")]
 pub fn erase0(s: Seq) -> Seq {
     match s.view() {
         SeqView::Var { .. } => s,
@@ -77,6 +80,7 @@ pub fn erase0(s: Seq) -> Seq {
 
 /// `Seq.insert x s`: `x` inserted before the first variable it is less than (the sorted insertion
 /// when `s` is sorted).
+#[lean_obj::lean_export("Lean.Grind.AC.Seq.insert")]
 pub fn insert(x: Nat, s: Seq) -> Seq {
     let xs = vars(&s);
     let mut out = Vec::with_capacity(xs.len() + 1);
@@ -100,11 +104,13 @@ pub fn insert(x: Nat, s: Seq) -> Seq {
 }
 
 /// `Seq.sort' s acc`: the variables of `s` inserted into `acc` one at a time.
+#[lean_obj::lean_export("Lean.Grind.AC.Seq.sort'")]
 pub fn sort_prime(s: Seq, acc: Seq) -> Seq {
     vars(&s).into_iter().fold(acc, |acc, x| insert(x, acc))
 }
 
 /// `Seq.sort s`: insertion sort.
+#[lean_obj::lean_export("Lean.Grind.AC.Seq.sort")]
 pub fn sort(s: Seq) -> Seq {
     match s.view() {
         SeqView::Var { .. } => s,
@@ -116,6 +122,7 @@ pub fn sort(s: Seq) -> Seq {
 }
 
 /// `Seq.eraseDup s`: adjacent duplicates erased (all duplicates when `s` is sorted).
+#[lean_obj::lean_export("Lean.Grind.AC.Seq.eraseDup")]
 pub fn erase_dup(s: Seq) -> Seq {
     let mut xs = vars(&s);
     // From the right, as Lean's recursion: each variable is compared with the head of the
@@ -132,6 +139,7 @@ pub fn erase_dup(s: Seq) -> Seq {
 }
 
 /// `Seq.concat s₁ s₂`.
+#[lean_obj::lean_export("Lean.Grind.AC.Seq.concat")]
 pub fn concat(s1: Seq, s2: Seq) -> Seq {
     cons_all(vars(&s1), s2)
 }
@@ -178,11 +186,20 @@ fn union_fuel(fuel: u64, s1: Seq, s2: Seq) -> Seq {
 }
 
 /// `Seq.unionFuel`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.AC.Seq.unionFuel", boxed)]
 pub fn union_fuel_entry(fuel: &Nat, s1: Seq, s2: Seq) -> Seq {
     union_fuel(fuel.to_u64().unwrap_or(u64::MAX), s1, s2)
 }
 
 /// `Seq.union s₁ s₂`: `unionFuel hugeFuel s₁ s₂`.
+#[lean_obj::lean_export("Lean.Grind.AC.Seq.union")]
 pub fn union(s1: Seq, s2: Seq) -> Seq {
     union_fuel(HUGE_FUEL, s1, s2)
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::nat;
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.AC.hugeFuel")] pub c_l_lean_grind_ac_hugefuel "Lean.Grind.AC.hugeFuel" = { nat(1000000) } }
 }

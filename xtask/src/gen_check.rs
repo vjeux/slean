@@ -29,12 +29,11 @@ pub struct Generator {
 }
 
 /// The ABI generators' inputs: lean-abi-gen, abi-gen's driver, and the runtime's exports, over which the
-/// boxed forms of `@[extern]` declarations and the generated constants are built (port_sigs'
-/// `runtime_c_symbols`).
+/// boxed forms of `@[extern]` declarations are built (ir_skeleton's `runtime_c_symbols`).
 const ABI_INPUTS: &[&str] = &[
     "crates/lean-abi-gen/",
     "xtask/src/abi_gen.rs",
-    "xtask/src/port_sigs.rs",
+    "xtask/src/ir_skeleton.rs",
     "crates/slean-rt-core/src/lean_h_exports.rs",
     "crates/slean-rt-std/src/exports.rs",
     // spec 016 FR67, FR70: what #[lean_export] expands to and how it is checked.
@@ -101,37 +100,6 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             ]),
         },
         Generator {
-            // spec 016 FR46: each crate's closed constants and their ports.txt section, from the
-            // other entries, before the exports that port them.
-            name: "closed constants".into(),
-            args: strs(&["abi-gen", "--exports", "--constants"]),
-            inputs: with_ports(&["/ports.txt"]),
-            // Its module line in src/lib.rs is written once, as derived/mod.rs's is, not an output.
-            outputs: strs(&["/src/gen/constants.rs", "/ports.txt"]),
-        },
-        Generator {
-            // spec 016 FR50: slean-lake's configuration encoders, from Lake's elaborated
-            // `mkDeclFields`/`toToml` definitions (an entry switched on stays on).
-            name: "lake encoders".into(),
-            args: strs(&["abi-gen", "--exports", "--encoders"]),
-            inputs: with(&[]),
-            outputs: strs(&[
-                "crates/slean-lake/src/gen/encoders.rs",
-                "crates/slean-lake/ports.txt",
-            ]),
-        },
-        Generator {
-            // spec 016 FR51: slean-lake's configuration TOML decoders, from Lake's elaborated
-            // `decodeToml`/`ConfigTomlInfo` definitions (an entry switched on stays on).
-            name: "lake decoders".into(),
-            args: strs(&["abi-gen", "--exports", "--decoders"]),
-            inputs: with(&[]),
-            outputs: strs(&[
-                "crates/slean-lake/src/gen/decoders.rs",
-                "crates/slean-lake/ports.txt",
-            ]),
-        },
-        Generator {
             name: "port exports".into(),
             args: strs(&["abi-gen", "--exports", "--force"]),
             inputs: with_ports(&["/ports.txt"]),
@@ -159,7 +127,7 @@ pub fn generators(root: &Path) -> Vec<Generator> {
                 "xtask/src/grammar_gen.rs".to_string(),
                 "xtask/src/grammar_gen_pp.rs".to_string(),
                 "xtask/src/grammar_gen_init.rs".to_string(),
-                "crates/slean-grammar/direct-calls.txt".to_string(),
+                "crates/slean-lean/direct-calls.txt".to_string(),
                 // The output crate's record and dependencies decide its direct paths.
                 format!("crates/{krate}/direct-calls.txt"),
                 format!("crates/{krate}/Cargo.toml"),
@@ -668,8 +636,8 @@ mod tests {
     fn a_retry_regenerates_only_our_crates() {
         let root = repo_root();
         let all = generators(&root);
-        let ours = ["crates/slean-tactic/ports.txt"];
-        let theirs = ["xtask/src/abi_gen.rs", "crates/slean-grind/ports.txt"];
+        let ours = ["crates/slean-lean/ports.txt"];
+        let theirs = ["xtask/src/abi_gen.rs", "crates/slean-lake/ports.txt"];
         let (run, touched) = retry_plan(&all, &ours, &theirs);
         let g = run
             .iter()
@@ -679,9 +647,9 @@ mod tests {
         assert!(!args.iter().any(|a| a == "--force"), "{args:?}");
         assert!(
             args.windows(2)
-                .any(|w| w[0] == "--crate" && w[1] == "slean-tactic")
+                .any(|w| w[0] == "--crate" && w[1] == "slean-lean")
         );
-        assert!(!args.iter().any(|a| a == "slean-grind"), "{args:?}");
+        assert!(!args.iter().any(|a| a == "slean-lake"), "{args:?}");
     }
 
     /// spec 016 FR28: gen-check reruns the port exports for the crates whose `ports.txt` or
@@ -698,9 +666,9 @@ mod tests {
             &root,
             g,
             &[
-                "crates/slean-compiler/ports.txt",
-                "crates/slean-meta/src/gen/exports.rs",
-                "crates/slean-meta/src/lib.rs",
+                "crates/slean-lake/ports.txt",
+                "crates/slean-lean/src/gen/exports.rs",
+                "crates/slean-lean/src/meta/mod.rs",
             ],
             &[],
         );
@@ -710,12 +678,12 @@ mod tests {
             .filter(|w| w[0] == "--crate")
             .map(|w| w[1].as_str())
             .collect();
-        assert_eq!(named, ["slean-compiler", "slean-meta"]);
+        assert_eq!(named, ["slean-lake", "slean-lean"]);
         let forced = run_args(
             &root,
             g,
             &[
-                "crates/slean-compiler/ports.txt",
+                "crates/slean-lean/ports.txt",
                 "crates/lean-abi-gen/src/calls/sig.rs",
             ],
             &[],
@@ -770,42 +738,28 @@ mod tests {
         assert!(
             abi.contains(&"lean-calls".to_string()) && abi.contains(&"port exports".to_string())
         );
-        // A crate's ports.txt and exports also decide where derived instances go (spec 002 FR17);
-        // its ports.txt reruns the closed constants (spec 016 FR46) before the exports.
+        // A crate's ports.txt and exports also decide where derived instances go (spec 002 FR17).
         assert_eq!(
-            names(&["crates/slean-elab/ports.txt"]),
-            vec!["safe views and glue", "closed constants", "port exports"]
-        );
-        assert_eq!(
-            names(&["crates/slean-elab/src/gen/constants.rs"]),
-            vec!["closed constants"]
-        );
-        // spec 016 FR50: the generated encoders rerun their generator alone.
-        assert_eq!(
-            names(&["crates/slean-lake/src/gen/encoders.rs"]),
-            vec!["lake encoders"]
-        );
-        assert_eq!(
-            names(&["crates/slean-lake/src/gen/decoders.rs"]),
-            vec!["lake decoders"]
+            names(&["crates/slean-lean/ports.txt"]),
+            vec!["safe views and glue", "port exports"]
         );
         // spec 016 FR59: the storage a crate's exports define decides its `lean_globals` readers.
         assert_eq!(
-            names(&["crates/slean-elab/src/gen/exports.rs"]),
+            names(&["crates/slean-lean/src/gen/exports.rs"]),
             vec!["lean-calls", "safe views and glue", "port exports"]
         );
         assert!(
-            names(&["crates/slean-parser/src/gen/lean_globals.rs"])
+            names(&["crates/slean-lean/src/gen/lean_globals.rs"])
                 .contains(&"lean-calls".to_string())
         );
         assert!(
             names(&[
-                "crates/slean-meta/src/infer_type.rs",
+                "crates/slean-lean/src/meta/infer_type.rs",
                 "specs/004-gates/spec.md"
             ])
             .is_empty()
         );
-        let level = names(&["crates/slean-grammar/src/level.rs"]);
+        let level = names(&["crates/slean-lean/src/grammar/level.rs"]);
         assert_eq!(level, vec!["grammar Lean.Parser.Level"]);
         assert!(
             all.iter()
@@ -824,24 +778,24 @@ mod tests {
         // FR13); the same crate's, or a shared source of the generator, do interact.
         assert!(
             both(
-                &["crates/slean-elab/ports.txt"],
+                &["crates/slean-lean/ports.txt"],
                 &[
-                    "crates/slean-meta/ports.txt",
-                    "crates/slean-meta/src/gen/exports.rs"
+                    "crates/slean-lake/ports.txt",
+                    "crates/slean-lake/src/gen/exports.rs"
                 ]
             )
             .is_empty()
         );
         assert_eq!(
             both(
-                &["crates/slean-elab/ports.txt"],
-                &["crates/slean-elab/ports.txt"]
+                &["crates/slean-lean/ports.txt"],
+                &["crates/slean-lean/ports.txt"]
             ),
-            vec!["safe views and glue", "closed constants", "port exports"]
+            vec!["safe views and glue", "port exports"]
         );
         assert!(
             both(
-                &["crates/slean-elab/ports.txt"],
+                &["crates/slean-lean/ports.txt"],
                 &["crates/lean-abi-gen/src/lib.rs"]
             )
             .contains(&"port exports".to_string())
@@ -855,14 +809,14 @@ mod tests {
         );
         assert!(
             both(
-                &["crates/slean-elab/ports.txt"],
-                &["crates/slean-meta/src/x.rs"]
+                &["crates/slean-lean/ports.txt"],
+                &["crates/slean-lean/src/meta/x.rs"]
             )
             .is_empty()
         );
         assert!(
             both(
-                &["crates/slean-meta/src/x.rs"],
+                &["crates/slean-lean/src/meta/x.rs"],
                 &["crates/lean-abi-gen/calls.txt"]
             )
             .is_empty()
@@ -880,19 +834,19 @@ mod tests {
         assert!(
             pairs(&[
                 &[],
-                &["crates/slean-elab/ports.txt"],
-                &["crates/slean-meta/ports.txt"],
+                &["crates/slean-lean/ports.txt"],
+                &["crates/slean-init/ports.txt"],
                 &["crates/slean-lake/ports.txt"]
             ])
             .is_empty()
         );
         assert_eq!(
             pairs(&[
-                &["crates/slean-elab/ports.txt"],
-                &["crates/slean-meta/ports.txt"],
-                &["crates/slean-elab/ports.txt"]
+                &["crates/slean-lean/ports.txt"],
+                &["crates/slean-lean/ports.txt"],
+                &["crates/slean-lean/ports.txt"]
             ]),
-            vec!["safe views and glue", "closed constants", "port exports"]
+            vec!["safe views and glue", "port exports"]
         );
     }
 

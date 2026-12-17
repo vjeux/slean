@@ -250,3 +250,207 @@ fn flat_and_table_reads_give_the_same_verdicts() {
         assert_eq!(flat, table);
     }
 }
+
+/// An export of `Nat` and its recursor (`good_issue5_nat_literals.ndjson`'s, lean4export's
+/// output), then `names` (name ids from 20) and `lines` (expression ids from 36; the prefix's
+/// expressions: 1 `Nat`, 2 `Nat → Nat`, 5 `#0`, 6 `Nat.zero`; its constant 9 is `Nat.rec`; level
+/// 1 is `1`).
+fn nat_export(names: &[&str], lines: &[&str]) -> Vec<u8> {
+    let nat = include_str!("data/gruszka/good_issue5_nat_literals.ndjson");
+    let mut s = String::new();
+    for l in nat.lines() {
+        s.push_str(l);
+        s.push('\n');
+        if l.starts_with(r#"{"inductive""#) {
+            break;
+        }
+    }
+    for (i, name) in names.iter().enumerate() {
+        s.push_str(&format!(
+            r#"{{"in":{},"str":{{"pre":0,"str":"{name}"}}}}"#,
+            20 + i
+        ));
+        s.push('\n');
+    }
+    for l in lines {
+        s.push_str(l);
+        s.push('\n');
+    }
+    s.into_bytes()
+}
+
+/// `low n := Nat.rec 0 (fun _ _ => 0) n` (an abbreviation), `slow n := Nat.rec 0 (fun _ ih =>
+/// ih) n` (it recurses `n` times), `wrap := low (slow 10^18)`, axioms `Q : Nat → Prop`,
+/// `q : Q wrap`, and `check : Q (low (slow 10^18)) := q`.
+fn recursor_waits() -> Vec<u8> {
+    nat_export(
+        &["Q", "q", "low", "slow", "wrap", "check", "n", "ih", "x"],
+        &[
+            r#"{"sort":0,"ie":36}"#,
+            r#"{"forallE":{"binderInfo":"default","body":36,"name":28,"type":1},"ie":37}"#,
+            r#"{"axiom":{"name":20,"type":37,"levelParams":[],"isUnsafe":false}}"#,
+            r#"{"const":{"name":20,"us":[]},"ie":38}"#,
+            r#"{"const":{"name":9,"us":[1]},"ie":39}"#,
+            r#"{"ie":40,"lam":{"binderInfo":"default","body":1,"name":28,"type":1}}"#,
+            r#"{"app":{"arg":40,"fn":39},"ie":41}"#,
+            r#"{"app":{"arg":6,"fn":41},"ie":42}"#,
+            r#"{"ie":43,"lam":{"binderInfo":"default","body":6,"name":27,"type":1}}"#,
+            r#"{"ie":44,"lam":{"binderInfo":"default","body":43,"name":26,"type":1}}"#,
+            r#"{"app":{"arg":44,"fn":42},"ie":45}"#,
+            r#"{"app":{"arg":5,"fn":45},"ie":46}"#,
+            r#"{"ie":47,"lam":{"binderInfo":"default","body":46,"name":28,"type":1}}"#,
+            r#"{"def":{"name":22,"type":2,"value":47,"levelParams":[],"all":[22],"hints":"abbrev","safety":"safe"}}"#,
+            r#"{"ie":48,"lam":{"binderInfo":"default","body":5,"name":27,"type":1}}"#,
+            r#"{"ie":49,"lam":{"binderInfo":"default","body":48,"name":26,"type":1}}"#,
+            r#"{"app":{"arg":49,"fn":42},"ie":50}"#,
+            r#"{"app":{"arg":5,"fn":50},"ie":51}"#,
+            r#"{"ie":52,"lam":{"binderInfo":"default","body":51,"name":28,"type":1}}"#,
+            r#"{"def":{"name":23,"type":2,"value":52,"levelParams":[],"all":[23],"hints":{"regular":1},"safety":"safe"}}"#,
+            r#"{"natVal":"1000000000000000000","ie":53}"#,
+            r#"{"const":{"name":23,"us":[]},"ie":54}"#,
+            r#"{"app":{"arg":53,"fn":54},"ie":55}"#,
+            r#"{"const":{"name":22,"us":[]},"ie":56}"#,
+            r#"{"app":{"arg":55,"fn":56},"ie":57}"#,
+            r#"{"def":{"name":24,"type":1,"value":57,"levelParams":[],"all":[24],"hints":{"regular":2},"safety":"safe"}}"#,
+            r#"{"const":{"name":24,"us":[]},"ie":58}"#,
+            r#"{"app":{"arg":58,"fn":38},"ie":59}"#,
+            r#"{"axiom":{"name":21,"type":59,"levelParams":[],"isUnsafe":false}}"#,
+            r#"{"app":{"arg":57,"fn":38},"ie":60}"#,
+            r#"{"const":{"name":21,"us":[]},"ie":61}"#,
+            r#"{"thm":{"name":25,"type":60,"value":61,"levelParams":[],"all":[25]}}"#,
+        ],
+    )
+}
+
+/// spec 014 FR37: a recursor application on the side lazy delta reduction unfolds waits, when its
+/// major premise takes long to reduce, for the other side, which lands on that side's earlier
+/// form: `low (slow 10^18) =?= wrap` (`low` an abbreviation, unfolded first) is decided at once,
+/// where reducing `slow 10^18` first never ends.
+#[test]
+fn a_recursor_whose_major_premise_computes_at_length_waits() {
+    let r = verdict(recursor_waits(), Duration::from_secs(60));
+    assert!(r.is_ok(), "{r:?}");
+}
+
+/// The first lines of the next two exports: `Q : Nat → Prop` (expression 38 `Q`), the constant
+/// motive (40), `Nat.rec (fun _ => Nat) 0` (42), `fun _ ih => ih` (44), `Nat.rec … 0 (fun _ ih
+/// => ih)` (45) and `slow n := Nat.rec (fun _ => Nat) 0 (fun _ ih => ih) n` (it recurses `n`
+/// times; name 22).
+const SLOW: [&str; 15] = [
+    r#"{"sort":0,"ie":36}"#,
+    r#"{"forallE":{"binderInfo":"default","body":36,"name":29,"type":1},"ie":37}"#,
+    r#"{"axiom":{"name":20,"type":37,"levelParams":[],"isUnsafe":false}}"#,
+    r#"{"const":{"name":20,"us":[]},"ie":38}"#,
+    r#"{"const":{"name":9,"us":[1]},"ie":39}"#,
+    r#"{"ie":40,"lam":{"binderInfo":"default","body":1,"name":29,"type":1}}"#,
+    r#"{"app":{"arg":40,"fn":39},"ie":41}"#,
+    r#"{"app":{"arg":6,"fn":41},"ie":42}"#,
+    r#"{"ie":43,"lam":{"binderInfo":"default","body":5,"name":28,"type":1}}"#,
+    r#"{"ie":44,"lam":{"binderInfo":"default","body":43,"name":27,"type":1}}"#,
+    r#"{"app":{"arg":44,"fn":42},"ie":45}"#,
+    r#"{"app":{"arg":5,"fn":45},"ie":46}"#,
+    r#"{"ie":47,"lam":{"binderInfo":"default","body":46,"name":27,"type":1}}"#,
+    r#"{"def":{"name":22,"type":2,"value":47,"levelParams":[],"all":[22],"hints":{"regular":1},"safety":"safe"}}"#,
+    r#"{"natVal":"1000000000000000000","ie":48}"#,
+];
+
+/// spec 014 FR38: the arguments of a common regular head in lazy delta reduction are compared on
+/// a budget: `wrapA =?= wrapB` (`wrapA := k (slow 10^18)`, `wrapB := k 0`, `k x := (fun _ => 0)
+/// x`, equal heights) unfolds both to `k`, whose arguments' comparison never ends and whose
+/// unfolding decides at once.
+#[test]
+fn a_common_head_s_arguments_are_compared_on_a_budget() {
+    let mut lines = SLOW.to_vec();
+    lines.extend([
+        r#"{"ie":49,"lam":{"binderInfo":"default","body":6,"name":30,"type":1}}"#,
+        r#"{"app":{"arg":5,"fn":49},"ie":50}"#,
+        r#"{"ie":51,"lam":{"binderInfo":"default","body":50,"name":29,"type":1}}"#,
+        r#"{"def":{"name":23,"type":2,"value":51,"levelParams":[],"all":[23],"hints":{"regular":1},"safety":"safe"}}"#,
+        r#"{"const":{"name":22,"us":[]},"ie":52}"#,
+        r#"{"app":{"arg":48,"fn":52},"ie":53}"#,
+        r#"{"const":{"name":23,"us":[]},"ie":54}"#,
+        r#"{"app":{"arg":53,"fn":54},"ie":55}"#,
+        r#"{"def":{"name":24,"type":1,"value":55,"levelParams":[],"all":[24],"hints":{"regular":2},"safety":"safe"}}"#,
+        r#"{"app":{"arg":6,"fn":54},"ie":56}"#,
+        r#"{"def":{"name":25,"type":1,"value":56,"levelParams":[],"all":[25],"hints":{"regular":2},"safety":"safe"}}"#,
+        r#"{"const":{"name":24,"us":[]},"ie":57}"#,
+        r#"{"const":{"name":25,"us":[]},"ie":58}"#,
+        r#"{"app":{"arg":58,"fn":38},"ie":59}"#,
+        r#"{"axiom":{"name":21,"type":59,"levelParams":[],"isUnsafe":false}}"#,
+        r#"{"app":{"arg":57,"fn":38},"ie":60}"#,
+        r#"{"const":{"name":21,"us":[]},"ie":61}"#,
+        r#"{"thm":{"name":26,"type":60,"value":61,"levelParams":[],"all":[26]}}"#,
+    ]);
+    let names = [
+        "Q", "q", "slow", "k", "wrapA", "wrapB", "check", "n", "ih", "x", "y",
+    ];
+    let r = verdict(nat_export(&names, &lines), Duration::from_secs(60));
+    assert!(r.is_ok(), "{r:?}");
+}
+
+/// spec 014 FR38: two applications of a recursor that lazy delta's cheap reduction left
+/// unreduced (FR37) are compared argument by argument before their major premise is reduced in
+/// full: `lowA =?= lowB` (`lowA := Nat.rec … 0 s (slow 10^18)`, `lowB := Nat.rec … zero' s (slow
+/// 10^18)`, `zero' := 0`) holds by the arguments, where reducing `slow 10^18` never ends.
+#[test]
+fn stuck_recursor_applications_compare_their_arguments_first() {
+    let mut lines = SLOW.to_vec();
+    lines.extend([
+        r#"{"def":{"name":23,"type":1,"value":6,"levelParams":[],"all":[23],"hints":{"regular":1},"safety":"safe"}}"#,
+        r#"{"const":{"name":22,"us":[]},"ie":49}"#,
+        r#"{"app":{"arg":48,"fn":49},"ie":50}"#,
+        r#"{"app":{"arg":50,"fn":45},"ie":51}"#,
+        r#"{"def":{"name":24,"type":1,"value":51,"levelParams":[],"all":[24],"hints":{"regular":3},"safety":"safe"}}"#,
+        r#"{"const":{"name":23,"us":[]},"ie":52}"#,
+        r#"{"app":{"arg":52,"fn":41},"ie":53}"#,
+        r#"{"app":{"arg":44,"fn":53},"ie":54}"#,
+        r#"{"app":{"arg":50,"fn":54},"ie":55}"#,
+        r#"{"def":{"name":25,"type":1,"value":55,"levelParams":[],"all":[25],"hints":{"regular":3},"safety":"safe"}}"#,
+        r#"{"const":{"name":24,"us":[]},"ie":56}"#,
+        r#"{"const":{"name":25,"us":[]},"ie":57}"#,
+        r#"{"app":{"arg":57,"fn":38},"ie":58}"#,
+        r#"{"axiom":{"name":21,"type":58,"levelParams":[],"isUnsafe":false}}"#,
+        r#"{"app":{"arg":56,"fn":38},"ie":59}"#,
+        r#"{"const":{"name":21,"us":[]},"ie":60}"#,
+        r#"{"thm":{"name":26,"type":59,"value":60,"levelParams":[],"all":[26]}}"#,
+    ]);
+    let names = [
+        "Q", "q", "slow", "zero'", "lowA", "lowB", "check", "n", "ih", "x",
+    ];
+    let r = verdict(nat_export(&names, &lines), Duration::from_secs(60));
+    assert!(r.is_ok(), "{r:?}");
+}
+
+/// spec 014 FR38: a common deep head's arguments are compared in full even after the entry
+/// probe ran out of its budget on them (a probe that ran out found no difference): `deep (slow
+/// 100000) =?= deep 0` (`deep x := Nat.rec (fun _ => Nat) x (fun _ ih => ih) 10^18`, height 10)
+/// holds by its arguments, `slow 100000` reducing to `0` in more steps than the probe's budget,
+/// where unfolding `deep` on both sides recurses 10^18 times (gruszka-verify's CFSG
+/// `KernelD43.GX.eq`: `String.ofList` of two lists of 80,000 characters, 63 minutes and 89 GiB).
+#[test]
+fn a_deep_head_s_arguments_are_compared_in_full_after_the_probe_runs_out() {
+    let mut lines = SLOW.to_vec();
+    lines.extend([
+        r#"{"natVal":"100000","ie":49}"#,
+        r#"{"const":{"name":22,"us":[]},"ie":50}"#,
+        r#"{"app":{"arg":49,"fn":50},"ie":51}"#,
+        r#"{"app":{"arg":5,"fn":41},"ie":52}"#,
+        r#"{"app":{"arg":44,"fn":52},"ie":53}"#,
+        r#"{"app":{"arg":48,"fn":53},"ie":54}"#,
+        r#"{"ie":55,"lam":{"binderInfo":"default","body":54,"name":29,"type":1}}"#,
+        r#"{"def":{"name":23,"type":2,"value":55,"levelParams":[],"all":[23],"hints":{"regular":10},"safety":"safe"}}"#,
+        r#"{"const":{"name":23,"us":[]},"ie":56}"#,
+        r#"{"app":{"arg":51,"fn":56},"ie":57}"#,
+        r#"{"app":{"arg":6,"fn":56},"ie":58}"#,
+        r#"{"app":{"arg":58,"fn":38},"ie":59}"#,
+        r#"{"axiom":{"name":21,"type":59,"levelParams":[],"isUnsafe":false}}"#,
+        r#"{"app":{"arg":57,"fn":38},"ie":60}"#,
+        r#"{"const":{"name":21,"us":[]},"ie":61}"#,
+        r#"{"thm":{"name":26,"type":60,"value":61,"levelParams":[],"all":[26]}}"#,
+    ]);
+    let names = [
+        "Q", "q", "slow", "deep", "unused", "unused2", "check", "n", "ih", "x", "y",
+    ];
+    let r = verdict(nat_export(&names, &lines), Duration::from_secs(30));
+    assert!(r.is_ok(), "{r:?}");
+}

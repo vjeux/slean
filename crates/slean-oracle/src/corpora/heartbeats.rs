@@ -269,7 +269,10 @@ fn compare(reference: &[Run], slean: &[Run]) -> Comparison {
                     ..Default::default()
                 };
             }
-            if !column.iter().any(|x| x.messages == sc.messages) {
+            if !column
+                .iter()
+                .any(|x| crate::normalize::same_messages(&x.messages, &sc.messages))
+            {
                 message_runs += 1;
                 message_diff.get_or_insert_with(|| {
                     crate::normalize::line_diff(&c.messages, &sc.messages, 12)
@@ -333,7 +336,9 @@ fn compare(reference: &[Run], slean: &[Run]) -> Comparison {
         }
         // Messages: when the reference's runs print the same, some slean run must print it too;
         // messages that differ between reference runs (random bytes, timings) are not compared.
-        let reference_agrees = column.iter().all(|x| x.messages == c.messages);
+        let reference_agrees = column
+            .iter()
+            .all(|x| crate::normalize::same_messages(&x.messages, &c.messages));
         if reference_agrees
             && message_runs == sls.len()
             && let Some(d) = message_diff

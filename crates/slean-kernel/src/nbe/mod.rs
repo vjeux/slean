@@ -528,6 +528,24 @@ pub(crate) struct Vk<
     /// The order of the inductive block the reference port is checking
     /// ([`crate::inductive::BlockChecker`]).
     block: u32,
+    /// An unsafe or partial definition and the definitions of its block, visible while its
+    /// value is checked (Lean's `add_mutual`; spec 014 FR15).
+    block_defs: smallvec::SmallVec<[NameId; 4]>,
+    /// The safety mode of the declaration being checked: which constants its terms may use.
+    safety: DefinitionSafety,
+    /// The safety mode of the inductive block the reference port is checking.
+    block_safety: DefinitionSafety,
+    /// Copies of the reference port's terms in this checker's overlay (spec 014 FR9), made in
+    /// session `copied_in`.
+    copier: crate::copy::Copier,
+    copied_in: u64,
+    /// The block the reference port is checking and the constants it generated, as the port has
+    /// them: where the environment does not hold the block (a loader's check), they are this
+    /// check's own constants, declared again after a session reset.
+    port_block: Option<(crate::inductive::IndDecl, Vec<ConstantInfo>)>,
+    /// Bumped by a use of a constant only the declaration's safety mode or block allows: a
+    /// check that made one holds for that declaration alone.
+    mode_uses: u64,
     names: Names,
     // Values.
     vals: Vec<Node>,
@@ -687,9 +705,9 @@ pub(crate) struct Vk<
     region_from: usize,
     region_kept: u32,
     undo: Vec<region::Undo>,
-    /// Whether a `whnf_core_cheap` under way left a projection's structure in `whnf_core` (spec
-    /// 014 FR37): its result is then not the full one, and not memoized.
-    proj_left: bool,
+    /// Whether a `whnf_core_cheap` under way left a projection's structure or a recursor's major
+    /// premise unreduced (spec 014 FR37): its result is then not the full one, and not memoized.
+    cheap_left: bool,
     pub(crate) region_rollbacks: u64,
     pub(crate) region_freed: u64,
     /// What the session's rollbacks forgot that a later check could ask for again (spec 014
@@ -995,6 +1013,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             level_eq: FxHashMap::default(),
             uparams: LevelsId::EMPTY,
             uparam_names: Vec::new(),
+            block_defs: smallvec::SmallVec::new(),
+            safety: DefinitionSafety::Safe,
+            block_safety: DefinitionSafety::Safe,
+            copier: crate::copy::Copier::default(),
+            copied_in: u64::MAX,
+            port_block: None,
+            mode_uses: 0,
             scoped: 0,
             eager: false,
             debug_unfolds: 0,
@@ -1041,7 +1066,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             region_from: region::region_from(),
             region_kept: 0,
             undo: Vec::new(),
-            proj_left: false,
+            cheap_left: false,
             region_rollbacks: 0,
             region_freed: 0,
             forgotten: Vec::new(),
@@ -1503,15 +1528,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.heavy.as_deref().map(|c| &*c.gate)
     }
 
-    /// Gives back what this worker registered with the run's heavy-declaration gate (spec 014
-    /// FR28): its session was reset, its room given back.
-    #[cold]
-    #[inline(never)]
     /// Whether this worker holds room of its run's heavy gate (spec 014 FR28).
     pub(crate) fn holds_heavy(&self) -> bool {
         self.heavy.as_deref().is_some_and(|c| c.ticket != 0)
     }
 
+    /// Gives back what this worker registered with the run's heavy-declaration gate (spec 014
+    /// FR28): its session was reset, its room given back.
+    #[cold]
+    #[inline(never)]
     pub(crate) fn heavy_release(&mut self) {
         if let Some(claim) = self.heavy.as_deref_mut() {
             claim.release();
@@ -1651,7 +1676,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             && !self.own_consts.is_empty()
             && let Some(&(c, order)) = self.own_consts.get(&n)
         {
-            return (order < self.limit).then_some(c);
+            return (order < self.limit
+                || (order == self.block_types && matches!(c, ConstantInfo::Induct(_)))
+                || self.block_defs.contains(&n))
+            .then_some(c);
         }
         let env: &'a Env = self.env;
         match env.get(n) {
@@ -1659,7 +1687,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Some(e) if e.order == self.block_types && matches!(e.info, ConstantInfo::Induct(_)) => {
                 Some(&e.info)
             }
-            Some(_) => None,
+            // An unsafe or partial definition's block, while its value is checked.
+            Some(e) => self.block_defs.contains(&n).then_some(&e.info),
             None if L::LOADS => self.loaded_decl(n),
             None => None,
         }

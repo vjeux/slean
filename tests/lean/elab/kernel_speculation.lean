@@ -11,13 +11,9 @@ change. The oracle runs slean's tests with and without the switch against the re
 -/
 open Lean Elab Command
 
-/--
-error: (kernel) declaration type mismatch, 'bad' has type
-  True
-but it is expected to have type
-  False
--/
-#guard_msgs in
+-- The kernel's rejection, in words both kernels print (spec 014 FR31: slean's prints no terms).
+/-- error: (kernel) declaration type mismatch, 'bad' -/
+#guard_msgs (substring := true) in
 run_cmd liftCoreM <| addDecl <| .thmDecl {
   name := `bad, levelParams := [], type := mkConst ``False, value := mkConst ``True.intro }
 

@@ -11,8 +11,8 @@
 //! [`find_best_subset_base`] finds the largest such base among the directory's images: it reads the
 //! records' headers first and then whole records largest first, until one is a subset.
 //!
-//! A miss finds its base for the `image` log (`base <key> <pid> <base key> <delta>`, spec 007 FR4):
-//! how far each import is from the images there.
+//! A miss finds its base (logged as `base <key> <pid> <base key> <delta>`, spec 007 FR4), which
+//! the import extends with its other modules when no save follows the miss (spec 011 FR31).
 //!
 //! A record is not authenticated: it chooses which image an import tries as its base, and a base is
 //! loaded only through the image's own authentication and the record of the files its key covers

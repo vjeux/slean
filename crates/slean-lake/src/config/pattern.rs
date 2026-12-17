@@ -201,12 +201,12 @@ pub fn default_version_tags() -> Obj {
 
 /// `Lake.versionTagPresets`: `verLike` and `default` by name.
 pub fn version_tag_presets() -> Obj {
-    let m = slean_data::data::name_map::basic::name_map_insert(
+    let m = slean_lean::data::data::name_map::basic::name_map_insert(
         Obj::boxed(1),
         crate::util::insts::dotted("verLike"),
         str_pat_ver_like(),
     );
-    slean_data::data::name_map::basic::name_map_insert(
+    slean_lean::data::data::name_map::basic::name_map_insert(
         m.into_obj(),
         crate::util::insts::dotted("default"),
         default_version_tags(),
@@ -346,4 +346,18 @@ pub fn pattern_star_red_arg() -> Obj {
 /// `Lake.Pattern.star`: [`pattern_star_red_arg`], whatever the types.
 pub fn pattern_star() -> Obj {
     pattern_star_red_arg()
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::ctor;
+    lean_obj::import! {
+        fn f_l_lake_instinhabitedpattern_default_1_redarg() -> lean_obj::Obj = "l_Lake_instInhabitedPattern_default__1___redArg";
+    }
+    lean_obj::lean_const! { pub c_l_lake_instinhabitedpathpatdescr "Lake.instInhabitedPathPatDescr" = { c_l_lake_instinhabitedpathpatdescr_default() } }
+    lean_obj::lean_const! { pub c_l_lake_instinhabitedpathpatdescr_default "Lake.instInhabitedPathPatDescr.default" = {
+        let v248_x_1 = f_l_lake_instinhabitedpattern_default_1_redarg();
+        ctor(0, [v248_x_1.clone()], 0).finish()
+    } }
 }

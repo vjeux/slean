@@ -13,14 +13,21 @@ pub(crate) fn normalize(p: FilePath) -> FilePath {
     if !cfg!(windows) {
         return p;
     }
-    let s = p.to_string().as_str();
+    FilePath::mk(LString::new(&normalize_str(p.to_string().as_str())))
+}
+
+/// [`normalize`] on a path's string.
+pub(crate) fn normalize_str(s: &str) -> std::borrow::Cow<'_, str> {
+    if !cfg!(windows) {
+        return std::borrow::Cow::Borrowed(s);
+    }
     let mut out: String = s.chars().map(|c| if c == '/' { '\\' } else { c }).collect();
     let b = out.as_bytes();
     if b.len() >= 2 && b[1] == b':' && b[0].is_ascii_lowercase() {
         let up = (b[0] as char).to_ascii_uppercase().to_string();
         out.replace_range(0..1, &up);
     }
-    FilePath::mk(LString::new(&out))
+    std::borrow::Cow::Owned(out)
 }
 
 const SEP: char = if cfg!(windows) { '\\' } else { '/' };

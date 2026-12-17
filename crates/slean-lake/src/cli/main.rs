@@ -251,7 +251,7 @@ fn cli_ex(r: Obj) -> R<Obj> {
 
 /// `IO.println s`.
 fn println(s: &str) -> R<()> {
-    let out = lean_calls::init::system::io::get_stdout();
+    let out = lean_types::externs::init::system::io::get_stdout();
     io(slean_init::system::init::system::io::stream_put_str_ln(
         out,
         LString::new(s),
@@ -1088,7 +1088,7 @@ fn mk_load_config_in(opts: &Obj) -> R<Obj> {
 
 /// `Lean.Options.empty` (a `KVMap`, the structure of its `NameMap`).
 fn empty_options() -> Obj {
-    slean_data::lean_globals::lean::data::options::EMPTY
+    slean_lean::lean_globals::lean::data::options::EMPTY
         .get()
         .clone()
         .into_obj()
@@ -1299,8 +1299,8 @@ fn cdn_fill(opts: &Obj, ws: &Obj) {
         return;
     }
     let root = std::path::PathBuf::from(crate::config::workspace::dir(ws).to_string().as_str());
-    if let Ok(toolchain) = slean_build::lake::toolchain::Toolchain::detect(&root) {
-        slean_build::lake::cdn::fill_root(&root, &toolchain);
+    if let Ok(toolchain) = crate::toolchain::Toolchain::detect(&root) {
+        crate::cdn::fill_root(&root, &toolchain);
     }
 }
 
@@ -1310,7 +1310,7 @@ fn lake_build_cmd(c: &mut Cli) -> R<()> {
     let opts = c.opts().clone();
     // spec 037 FR9: the CDN's assets fetched in the background while the workspace loads.
     let dir = field(&opts, lo::ROOT_DIR).clone();
-    let _prefetch = slean_build::lake::cdn::prefetch(std::path::Path::new(
+    let _prefetch = crate::cdn::prefetch(std::path::Path::new(
         FilePath::cast_ref(&dir).to_string().as_str(),
     ));
     let config = c.load_config()?;
@@ -1510,7 +1510,7 @@ fn lake_setup_file_cmd(c: &mut Cli) -> R<()> {
             Some(h) => {
                 let h = if h.as_str() == "-" {
                     // `(← IO.getStdin).getLine`: the stream's `getLine` (field 3).
-                    let stdin = lean_calls::init::system::io::get_stdin();
+                    let stdin = lean_types::externs::init::system::io::get_stdin();
                     let f = Closure::cast_ref(field(stdin.as_obj(), 3));
                     let r = decode_est_out(f.apply1(Obj::boxed(0))).map_err(IoError::from_obj);
                     io(r.map(LString::from_obj))?
@@ -1689,7 +1689,7 @@ fn lake_comparator_cmd(c: &mut Cli) -> R<()> {
 fn lake_check_cmd(c: &mut Cli) -> R<()> {
     process_options(c)?;
     let opts = c.opts().clone();
-    if lean_calls::init::system::io::get_env(&LString::new("LAKE_CHECK_EXPORT"))
+    if lean_types::externs::init::system::io::get_env(&LString::new("LAKE_CHECK_EXPORT"))
         .get()
         .is_some()
     {
@@ -1763,8 +1763,10 @@ fn lake_env_cmd(c: &mut Cli) -> R<()> {
             true,
             false,
         );
-        let child = io(lean_calls::init::system::io::spawn(spawn))?;
-        let rc = io(lean_calls::init::system::io::child_wait(&stdio, &child))?;
+        let child = io(lean_types::externs::init::system::io::spawn(spawn))?;
+        let rc = io(lean_types::externs::init::system::io::child_wait(
+            &stdio, &child,
+        ))?;
         exit(rc)
     } else {
         for v in LArray::<Obj>::cast_ref(&env).iter() {
@@ -1873,7 +1875,10 @@ fn lake_translate_config_cmd(c: &mut Cli) -> R<()> {
                 config_file.to_string().as_str(),
                 "bak",
             ));
-            io(lean_calls::init::system::io::rename(&config_file, &bak))?;
+            io(lean_types::externs::init::system::io::rename(
+                &config_file,
+                &bak,
+            ))?;
         }
         Ok(())
     })
@@ -2127,9 +2132,14 @@ lean_obj::global! {
 fn pretty(f: Obj) -> String {
     let f = lean_types::init::data::format::basic::Format::from_obj(f);
     let w = slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get();
-    slean_init::core_data::init::data::format::basic::pretty(f, w, Nat::from_u64(0), Nat::from_u64(0))
-        .as_str()
-        .to_string()
+    slean_init::core_data::init::data::format::basic::pretty(
+        f,
+        w,
+        Nat::from_u64(0),
+        Nat::from_u64(0),
+    )
+    .as_str()
+    .to_string()
 }
 
 /// `Lake.verifyLeanVersion leanInstall` (private): the installation's githash is Lake's.
@@ -2366,7 +2376,7 @@ fn lake_reservoir_config_cmd(c: &mut Cli) -> R<()> {
         .u8(0, byte(config, crate::cli::main::pcb::RESERVOIR))
         .finish();
         let json = reservoir_config_to_json(rc);
-        let s = slean_data::data::json::pretty(json, &Nat::from_u64(80));
+        let s = slean_lean::data::data::json::pretty(json, &Nat::from_u64(80));
         println(s.as_str())
     })
 }
@@ -2490,7 +2500,7 @@ fn lake_check_export_cmd(c: &mut Cli) -> R<()> {
         .collect();
     let env = io(import_modules_raw(
         LArray::from_vec(imports).into_obj(),
-        slean_data::lean_globals::lean::data::options::EMPTY
+        slean_lean::lean_globals::lean::data::options::EMPTY
             .get()
             .clone()
             .into_obj(),
@@ -3108,7 +3118,9 @@ fn lake_cache_unstage_cmd(c: &mut Cli) -> R<()> {
             if slean_init::system::init::system::io::path_exists(&cache_path) {
                 if overwrite {
                     // Cache artifacts are read-only: the old artifact is deleted first.
-                    io(lean_calls::init::system::io::remove_file(&cache_path))?;
+                    io(lean_types::externs::init::system::io::remove_file(
+                        &cache_path,
+                    ))?;
                 } else {
                     continue;
                 }
@@ -3695,7 +3707,7 @@ fn lake_query_kind_cmd(c: &mut Cli) -> R<()> {
     for p in r.iter() {
         // `job.wait?`: the task's result, `none` for a failure.
         let task = lean_types::Task::<Obj>::from_obj(field(field(p, 1), 0).clone());
-        let res: Obj = lean_calls::init::system::io::io_wait(task);
+        let res: Obj = lean_types::externs::init::system::io::io_wait(task);
         if res.ctor().expect("a JobResult").tag() != 0 {
             return error("build failed");
         }
@@ -3751,56 +3763,63 @@ fn repr_lake_install(x: Obj) -> Obj {
 // Compiled Lake functions whose v4.37 versions take one more argument: `runComparator` and
 // `runCheck` a `json` flag (`opts.outFormat matches .json`), the cache services
 // `hasPackageScopes` (default `true`). The wrappers keep the call sites version-neutral.
-slean_version::if_lt_4_37! {
-    lean_obj::import! {
-        /// `Lake.Check.runComparator` (IO UInt32)
-        fn check_run_comparator_c(config: &Obj, challenge: Obj, solution: Obj, paranoid: bool, no_sandbox: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runComparator";
-        /// `Lake.Check.runCheck` (IO UInt32)
-        fn check_run_check_c(from_export: Obj, paranoid: bool, no_sandbox: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runCheck";
-        /// `Lake.CacheService.uploadService key artifactEndpoint revisionEndpoint`
-        fn cache_upload_service_c(key: LString, art: LString, rev: LString) -> Obj = "l_Lake_CacheService_uploadService";
-        /// `Lake.CacheService.downloadService artifactEndpoint revisionEndpoint service?`
-        fn cache_download_service_c(art: LString, rev: LString, service: Obj) -> Obj = "l_Lake_CacheService_downloadService";
-        /// `Lake.CacheService.downloadArtsService artifactEndpoint service?`
-        fn cache_download_arts_service_c(art: LString, service: Obj) -> Obj = "l_Lake_CacheService_downloadArtsService";
-    }
-    #[allow(clippy::too_many_arguments)]
-    fn check_run_comparator(config: &Obj, challenge: Obj, solution: Obj, paranoid: bool, no_sandbox: bool, _json: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> {
-        check_run_comparator_c(config, challenge, solution, paranoid, no_sandbox, lean, lake, ws_dir)
-    }
-    fn check_run_check(from_export: Obj, paranoid: bool, no_sandbox: bool, _json: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> {
-        check_run_check_c(from_export, paranoid, no_sandbox, lean, lake, ws_dir)
-    }
-    fn cache_upload_service(key: LString, art: LString, rev: LString) -> Obj {
-        cache_upload_service_c(key, art, rev)
-    }
-    fn cache_download_service(art: LString, rev: LString, service: Obj) -> Obj {
-        cache_download_service_c(art, rev, service)
-    }
-    fn cache_download_arts_service(art: LString, service: Obj) -> Obj {
-        cache_download_arts_service_c(art, service)
-    }
+
+lean_obj::import! {
+    /// `Lake.Check.runComparator` (IO UInt32)
+    fn check_run_comparator_c(config: &Obj, challenge: Obj, solution: Obj, paranoid: bool, no_sandbox: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runComparator";
+    /// `Lake.Check.runCheck` (IO UInt32)
+    fn check_run_check_c(from_export: Obj, paranoid: bool, no_sandbox: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runCheck";
+    /// `Lake.CacheService.uploadService key artifactEndpoint revisionEndpoint`
+    fn cache_upload_service_c(key: LString, art: LString, rev: LString) -> Obj = "l_Lake_CacheService_uploadService";
+    /// `Lake.CacheService.downloadService artifactEndpoint revisionEndpoint service?`
+    fn cache_download_service_c(art: LString, rev: LString, service: Obj) -> Obj = "l_Lake_CacheService_downloadService";
+    /// `Lake.CacheService.downloadArtsService artifactEndpoint service?`
+    fn cache_download_arts_service_c(art: LString, service: Obj) -> Obj = "l_Lake_CacheService_downloadArtsService";
 }
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `Lake.Check.runComparator` (IO UInt32), v4.37: with `json`.
-        fn check_run_comparator(config: &Obj, challenge: Obj, solution: Obj, paranoid: bool, no_sandbox: bool, json: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runComparator";
-        /// `Lake.Check.runCheck` (IO UInt32), v4.37: with `json`.
-        fn check_run_check(from_export: Obj, paranoid: bool, no_sandbox: bool, json: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runCheck";
-        /// `Lake.CacheService.uploadService key artifactEndpoint revisionEndpoint hasPackageScopes`
-        fn cache_upload_service_c(key: LString, art: LString, rev: LString, scopes: bool) -> Obj = "l_Lake_CacheService_uploadService";
-        /// `Lake.CacheService.downloadService artifactEndpoint revisionEndpoint name? hasPackageScopes`
-        fn cache_download_service_c(art: LString, rev: LString, service: Obj, scopes: bool) -> Obj = "l_Lake_CacheService_downloadService";
-        /// `Lake.CacheService.downloadArtsService artifactEndpoint name? hasPackageScopes`
-        fn cache_download_arts_service_c(art: LString, service: Obj, scopes: bool) -> Obj = "l_Lake_CacheService_downloadArtsService";
-    }
-    fn cache_upload_service(key: LString, art: LString, rev: LString) -> Obj {
-        cache_upload_service_c(key, art, rev, true)
-    }
-    fn cache_download_service(art: LString, rev: LString, service: Obj) -> Obj {
-        cache_download_service_c(art, rev, service, true)
-    }
-    fn cache_download_arts_service(art: LString, service: Obj) -> Obj {
-        cache_download_arts_service_c(art, service, true)
-    }
+#[allow(clippy::too_many_arguments)]
+fn check_run_comparator(
+    config: &Obj,
+    challenge: Obj,
+    solution: Obj,
+    paranoid: bool,
+    no_sandbox: bool,
+    _json: bool,
+    lean: Obj,
+    lake: &Obj,
+    ws_dir: FilePath,
+) -> Result<u32, IoError> {
+    check_run_comparator_c(
+        config, challenge, solution, paranoid, no_sandbox, lean, lake, ws_dir,
+    )
+}
+fn check_run_check(
+    from_export: Obj,
+    paranoid: bool,
+    no_sandbox: bool,
+    _json: bool,
+    lean: Obj,
+    lake: &Obj,
+    ws_dir: FilePath,
+) -> Result<u32, IoError> {
+    check_run_check_c(from_export, paranoid, no_sandbox, lean, lake, ws_dir)
+}
+fn cache_upload_service(key: LString, art: LString, rev: LString) -> Obj {
+    cache_upload_service_c(key, art, rev)
+}
+fn cache_download_service(art: LString, rev: LString, service: Obj) -> Obj {
+    cache_download_service_c(art, rev, service)
+}
+fn cache_download_arts_service(art: LString, service: Obj) -> Obj {
+    cache_download_arts_service_c(art, service)
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { pub c_l_private_lake_cli_main_0_lake_clistatem_runlogio_redarg_boxed_const_1 "_private.Lake.CLI.Main.0.Lake.CliStateM.runLogIO._redArg._boxed_const_1" = {
+        let x_1 = 1u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lake_cli_main_0_lake_lake_script_run_boxed_const_1 "_private.Lake.CLI.Main.0.Lake.lake.script.run._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
 }

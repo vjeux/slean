@@ -11,6 +11,7 @@ const EQ: u8 = 1;
 const GT: u8 = 2;
 
 /// `compareOn f a b`: `compare (f a) (f b)` through the instance (an `Ord` is its `compare`).
+#[lean_obj::lean_export("compareOn", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5), red_arg_boxed, ret_repr = u8)]
 pub fn compare_on(ord: Ord<Obj>, f: Obj, a: Obj, b: Obj) -> u8 {
     let f = Closure::cast_ref(&f);
     let (fa, fb) = (f.apply1(a), f.apply1(b));
@@ -21,6 +22,7 @@ pub fn compare_on(ord: Ord<Obj>, f: Obj, a: Obj, b: Obj) -> u8 {
 }
 
 /// `instOrdBool`'s `compare a b` (`_lam_0`): `false < true`.
+#[lean_obj::lean_export("instOrdBool._lam_0", boxed)]
 pub fn inst_ord_bool_lam(a: u8, b: u8) -> u8 {
     match (a != 0, b != 0) {
         (false, true) => LT,
@@ -30,6 +32,7 @@ pub fn inst_ord_bool_lam(a: u8, b: u8) -> u8 {
 }
 
 /// `instOrdNat`'s `compare a b` (`_lam_0`).
+#[lean_obj::lean_export("instOrdNat._lam_0", boxed)]
 pub fn inst_ord_nat_lam(a: &Obj, b: &Obj) -> u8 {
     let (a, b) = (Nat::cast_ref(a), Nat::cast_ref(b));
     if a < b {
@@ -43,6 +46,7 @@ pub fn inst_ord_nat_lam(a: &Obj, b: &Obj) -> u8 {
 
 /// `compareLex cmp₁ cmp₂ a b`: `cmp₁ a b`, then `cmp₂ a b` on a tie (`Ordering`: `lt` 0, `eq` 1,
 /// `gt` 2).
+#[lean_obj::lean_export("compareLex", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5), red_arg_boxed, ret_repr = u8)]
 pub fn compare_lex(cmp1: Obj, cmp2: Obj, a: Obj, b: Obj) -> u8 {
     let r = Closure::cast_ref(&cmp1)
         .apply2(a.clone(), b.clone())
@@ -65,6 +69,7 @@ lean_obj::import! {
 
 /// `lexOrd : Ord (α × β)`: `compareLex (compareOn Prod.fst) (compareOn Prod.snd)`, as the
 /// partial applications compiled code builds (an `Ord` is its `compare`).
+#[lean_obj::lean_export("lexOrd", erased = [0, 1], red_arg(x2, x3))]
 pub fn lex_ord(ord1: Ord<Obj>, ord2: Ord<Obj>) -> Ord<lean_types::Prod<Obj, Obj>> {
     use lean_types::{Prod, ProdApi as _};
     let fst = Closure::from_fn(1, |a| Prod::<Obj, Obj>::cast_ref(&a[0]).fst().clone());
@@ -85,17 +90,44 @@ fn ordering_index(o: std::cmp::Ordering) -> u8 {
 }
 
 /// `instOrdChar`'s `compare` (`_lam_0`): the code points compared.
+#[lean_obj::lean_export("instOrdChar._lam_0", boxed)]
 pub fn inst_ord_char_lam(x: u32, y: u32) -> u8 {
     ordering_index(x.cmp(&y))
 }
 
 /// `instOrdInt`'s `compare` (`_lam_0`).
+#[lean_obj::lean_export("instOrdInt._lam_0", boxed)]
 pub fn inst_ord_int_lam(x: &Obj, y: &Obj) -> u8 {
     ordering_index(lean_obj::Int::cast_ref(x).cmp(lean_obj::Int::cast_ref(y)))
 }
 
 /// `instOrdOrdering`'s `compareOn Ordering.toCtorIdx` key (`_lam_0`): the constructor's index as
 /// a `Nat`.
+#[lean_obj::lean_export("instOrdOrdering._lam_0", boxed)]
 pub fn inst_ord_ordering_lam(x: u8) -> Obj {
     Nat::small(x as usize).into_obj()
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, obj};
+    lean_obj::import! {
+        pap fn p_l_compareon_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_compareOn___boxed" / 6;
+        pap fn p_l_instordbool_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instOrdBool___lam__0___boxed" / 2;
+        pap fn p_l_instordchar_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instOrdChar___lam__0___boxed" / 2;
+        pap fn p_l_instordint_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instOrdInt___lam__0___boxed" / 2;
+        pap fn p_l_instordnat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instOrdNat___lam__0___boxed" / 2;
+        pap fn p_l_instordordering_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instOrdOrdering___lam__0___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdBool")] pub c_l_instordbool "instOrdBool" = { obj(p_l_instordbool_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdChar")] pub c_l_instordchar "instOrdChar" = { obj(p_l_instordchar_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdInt")] pub c_l_instordint "instOrdInt" = { obj(p_l_instordint_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdNat")] pub c_l_instordnat "instOrdNat" = { c_l_instordnat_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_instordnat_closed_0 "instOrdNat._closed_0" = { obj(p_l_instordnat_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdOrdering")] pub c_l_instordordering "instOrdOrdering" = {
+        let v485_x_1 = obj(p_l_instordordering_lam_0_boxed_0());
+        let v485_x_2 = c_l_instordnat_closed_0();
+        obj(p_l_compareon_boxed_4(boxed(0), boxed(0), v485_x_2.clone(), v485_x_1.clone()))
+    } }
 }

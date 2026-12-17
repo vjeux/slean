@@ -40,11 +40,20 @@ fn prev(ss: &SubstringRaw, p: &Nat) -> Nat {
 }
 
 /// `Substring.Raw.Internal.isEmptyImpl ss` (`lean_substring_isempty`).
+#[lean_obj::lean_export(
+    "Substring.Raw.Internal.isEmptyImpl",
+    symbol = "lean_substring_isempty",
+    boxed
+)]
 pub fn substring_is_empty_impl(ss: SubstringRaw) -> bool {
     bsize(&ss).is_zero()
 }
 
 /// `Substring.Raw.Internal.toStringImpl ss` (`lean_substring_tostring`): the region's copy.
+#[lean_obj::lean_export(
+    "Substring.Raw.Internal.toStringImpl",
+    symbol = "lean_substring_tostring"
+)]
 pub fn substring_to_string_impl(ss: SubstringRaw) -> LString {
     rt::utf8_extract(
         ss.str(),
@@ -54,21 +63,29 @@ pub fn substring_to_string_impl(ss: SubstringRaw) -> LString {
 }
 
 /// `Substring.Raw.Internal.getImpl ss p` (`lean_substring_get`): the character at `start + p`.
+#[lean_obj::lean_export("Substring.Raw.Internal.getImpl", symbol = "lean_substring_get", boxed)]
 pub fn substring_get_impl(ss: SubstringRaw, p: PosRaw) -> u32 {
     rt::utf8_get(ss.str(), &p.byte_idx().add(ss.start_pos().byte_idx()))
 }
 
 /// `Substring.Raw.Internal.prevImpl ss p` (`lean_substring_prev`).
+#[lean_obj::lean_export("Substring.Raw.Internal.prevImpl", symbol = "lean_substring_prev")]
 pub fn substring_prev_impl(ss: SubstringRaw, p: PosRaw) -> PosRaw {
     pos(prev(&ss, p.byte_idx()))
 }
 
 /// `Substring.Raw.Internal.frontImpl ss` (`lean_substring_front`): `ss.get 0`.
+#[lean_obj::lean_export(
+    "Substring.Raw.Internal.frontImpl",
+    symbol = "lean_substring_front",
+    boxed
+)]
 pub fn substring_front_impl(ss: SubstringRaw) -> u32 {
     rt::utf8_get(ss.str(), ss.start_pos().byte_idx())
 }
 
 /// `Substring.Raw.nextn ss n p`: `n` characters after `p`, stopping at the end.
+#[lean_obj::lean_export("Substring.Raw.nextn", boxed)]
 pub fn substring_nextn(ss: &SubstringRaw, n: Nat, p: PosRaw) -> PosRaw {
     let mut p = p.byte_idx().clone();
     let mut n = n;
@@ -81,6 +98,7 @@ pub fn substring_nextn(ss: &SubstringRaw, n: Nat, p: PosRaw) -> PosRaw {
 
 /// `Substring.Raw.Internal.dropImpl ss n` (`lean_substring_drop`): the start moved `n`
 /// characters forward, not past the end.
+#[lean_obj::lean_export("Substring.Raw.Internal.dropImpl", symbol = "lean_substring_drop")]
 pub fn substring_drop_impl(ss: SubstringRaw, n: Nat) -> SubstringRaw {
     let p = substring_nextn(&ss, n, pos(Nat::small(0)));
     let b = p.byte_idx().add(ss.start_pos().byte_idx());
@@ -89,6 +107,10 @@ pub fn substring_drop_impl(ss: SubstringRaw, n: Nat) -> SubstringRaw {
 
 /// `Substring.Raw.Internal.extractImpl ss b' e'` (`lean_substring_extract`): the region between
 /// two substring-relative positions (an empty substring of `""` when `b' ≥ e'`).
+#[lean_obj::lean_export(
+    "Substring.Raw.Internal.extractImpl",
+    symbol = "lean_substring_extract"
+)]
 pub fn substring_extract_impl(ss: SubstringRaw, b2: PosRaw, e2: PosRaw) -> SubstringRaw {
     if b2.byte_idx() >= e2.byte_idx() {
         return SubstringRaw::mk(LString::new(""), pos(Nat::small(0)), pos(Nat::small(0)));
@@ -102,6 +124,7 @@ pub fn substring_extract_impl(ss: SubstringRaw, b2: PosRaw, e2: PosRaw) -> Subst
 
 /// `Substring.Raw.Internal.allImpl ss p` (`lean_substring_all`): `p` holds for every character,
 /// through `toSlice?.get!` (an invalid substring panics, then reads as empty).
+#[lean_obj::lean_export("Substring.Raw.Internal.allImpl", symbol = "lean_substring_all", boxed)]
 pub fn substring_all_impl(ss: SubstringRaw, p: Obj) -> bool {
     let s = ss.str();
     let (b, e) = (ss.start_pos().byte_idx(), ss.stop_pos().byte_idx());
@@ -136,6 +159,10 @@ fn take_while_aux(s: &LString, stop: &Nat, p: &Closure, mut i: Nat) -> Nat {
 
 /// `Substring.Raw.Internal.takeWhileImpl ss p` (`lean_substring_takewhile`): the longest prefix
 /// whose characters satisfy `p`.
+#[lean_obj::lean_export(
+    "Substring.Raw.Internal.takeWhileImpl",
+    symbol = "lean_substring_takewhile"
+)]
 pub fn substring_take_while_impl(ss: SubstringRaw, p: Obj) -> SubstringRaw {
     let e = take_while_aux(
         ss.str(),
@@ -147,6 +174,7 @@ pub fn substring_take_while_impl(ss: SubstringRaw, p: Obj) -> SubstringRaw {
 }
 
 /// `Substring.Raw.repair ss`: each invalid endpoint moved to the string's end.
+#[lean_obj::lean_export("Substring.Raw.repair")]
 pub fn substring_repair(ss: SubstringRaw) -> SubstringRaw {
     let s = ss.str();
     let end = Nat::small(s.as_bytes().len());
@@ -166,6 +194,7 @@ pub fn substring_repair(ss: SubstringRaw) -> SubstringRaw {
 
 /// `String.Pos.Raw.substrEq s1 pos1 s2 pos2 sz`: both regions in bounds and equal character by
 /// character.
+#[lean_obj::lean_export("String.Pos.Raw.substrEq", boxed)]
 pub fn string_pos_raw_substr_eq(
     s1: &LString,
     pos1: PosRaw,
@@ -183,6 +212,10 @@ pub fn string_pos_raw_substr_eq(
 
 /// `Pos.Raw.substrEq.loop s1 s2 off1 off2 stop1` (private): the characters from `off1` up to
 /// `stop1` equal those from `off2`.
+#[lean_obj::lean_export(
+    "_private.Init.Data.String.Basic.0.String.Pos.Raw.substrEq.loop",
+    boxed
+)]
 pub fn string_pos_raw_substr_eq_loop(
     s1: &LString,
     s2: &LString,
@@ -215,6 +248,7 @@ fn substr_eq_loop(s1: &LString, s2: &LString, o1: Nat, o2: Nat, stop: &Nat) -> b
 
 /// `Substring.Raw.beq ss1 ss2` (`lean_substring_beq` through `beqImpl`): the repaired regions hold
 /// the same characters.
+#[lean_obj::lean_export("Substring.Raw.beq", boxed)]
 pub fn substring_beq(ss1: SubstringRaw, ss2: SubstringRaw) -> bool {
     let (a, b) = (substring_repair(ss1), substring_repair(ss2));
     bsize(&a) == bsize(&b)
@@ -228,6 +262,17 @@ pub fn substring_beq(ss1: SubstringRaw, ss2: SubstringRaw) -> bool {
 }
 
 /// `Substring.Raw.Internal.beqImpl ss1 ss2`.
+#[lean_obj::lean_export("Substring.Raw.Internal.beqImpl", symbol = "lean_substring_beq", boxed)]
 pub fn substring_beq_impl(ss1: SubstringRaw, ss2: SubstringRaw) -> bool {
     substring_beq(ss1, ss2)
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_substring_raw_beq_boxed_0() -> lean_obj::closure::Closure = "l_Substring_Raw_beq___boxed" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Substring.Raw.hasBeq")] pub c_l_substring_raw_hasbeq "Substring.Raw.hasBeq" = { obj(p_l_substring_raw_beq_boxed_0()) } }
 }

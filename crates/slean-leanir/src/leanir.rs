@@ -44,12 +44,12 @@ fn string_to_string() -> lean_types::init::data::to_string::basic::ToString<LStr
 /// `mkIRSigData env`: the exported module data, with the IR's extra constant names.
 pub fn mk_ir_sig_data(env: &Environment) -> IoResult<ModuleData> {
     use lean_types::lean::environment::ModuleDataApi as _;
-    let data = slean_env::module_data::mk_module_data(
+    let data = slean_lean::env::module_data::mk_module_data(
         env.clone(),
         lean_types::lean::environment::OLeanLevel::Exported,
         &lean_types::Option::none(),
     )?;
-    let extra = slean_compiler_ir::compiler::ir::compiler_m::get_ir_extra_const_names(
+    let extra = slean_lean::compiler_ir::compiler::ir::compiler_m::get_ir_extra_const_names(
         env.clone(),
         lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_EXPORTED),
         false,
@@ -66,9 +66,10 @@ const OLEAN_PRIVATE: u8 = 2;
 /// constants; every IR-reachable name as an extra constant name.
 pub fn mk_ir_data(env: &Environment) -> IoResult<ModuleData> {
     use lean_types::lean::environment::{EnvironmentHeaderApi as _, ModuleDataApi as _};
-    let ir_entries = slean_compiler_ir::compiler::ir::compiler_m::export_ir_entries(env.clone());
+    let ir_entries =
+        slean_lean::compiler_ir::compiler::ir::compiler_m::export_ir_entries(env.clone());
     let ir_ext_names: Vec<Name> = ir_entries.iter().map(|e| e.fst().clone()).collect();
-    let data = slean_env::module_data::mk_module_data(
+    let data = slean_lean::env::module_data::mk_module_data(
         env.clone(),
         lean_types::lean::environment::OLeanLevel::Private,
         &lean_types::Option::none(),
@@ -79,8 +80,8 @@ pub fn mk_ir_data(env: &Environment) -> IoResult<ModuleData> {
             entries.push(e.clone());
         }
     }
-    let header = slean_env::environment::header(env);
-    let extra = slean_compiler_ir::compiler::ir::compiler_m::get_ir_extra_const_names(
+    let header = slean_lean::env::environment::header(env);
+    let extra = slean_lean::compiler_ir::compiler::ir::compiler_m::get_ir_extra_const_names(
         env.clone(),
         lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_PRIVATE),
         true,
@@ -111,13 +112,13 @@ pub fn set_config_option(opts: Options, arg: &str) -> IoResult<Options> {
     let val = LString::new(&arg[pos + 1..]);
     use lean_containers::tree_map::TreeMapExt as _;
     let decls = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::from_obj(
-        slean_data::data::options::get_option_decls()?,
+        slean_lean::data::data::options::get_option_decls()?,
     );
     match decls.get(
         |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b),
         &name,
     ) {
-        Some(decl) => slean_elab::language::lean::main::set_option(
+        Some(decl) => slean_lean::elab::language::lean::main::set_option(
             opts,
             lean_types::lean::data::options::OptionDecl::cast_ref(decl).clone(),
             name,
@@ -147,7 +148,7 @@ fn run(args: Obj) -> IoResult<u32> {
         println("usage: leanir <setup.json> <output.ir> <output.c> [--stat] <-Dopt=val>...")?;
         return Ok(1);
     };
-    let setup = slean_env::setup::module_setup_load(&FilePath::mk(LString::new(setup_file)))?;
+    let setup = slean_lean::env::setup::module_setup_load(&FilePath::mk(LString::new(setup_file)))?;
     crate::import::run(setup, ir_file, c_file, opt_args)
 }
 

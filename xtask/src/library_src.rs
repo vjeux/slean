@@ -21,6 +21,9 @@ name = "lean4"
 bootstrap = true
 defaultTargets = ["Init", "Std", "Lean", "LeanExport", "Lake", "LakeMain", "LeanChecker", "LeanIR", "Leanc"]
 buildType = "release"
+# Lean expects its libraries to always have a `lib` prefix (as Lean's own lakefile says: on Windows,
+# Lake names them `Init.a` otherwise, and leanc links `-lInit`)
+libPrefixOnWindows = true
 buildDir = {build}
 srcDir = {src}
 irDir = "lib/temp"
@@ -76,6 +79,192 @@ defaultFacets = ["leanArts"]
         src = toml_string(src),
         include = toml_string(include),
     )
+}
+
+/// How often a running `lake` of the library build reports where it is: its log's last line, so that
+/// a long build (a CI runner's, whose step shows no log) is seen to move.
+const PROGRESS_EVERY: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// How long a `lake` of the library build may write nothing to its log before it is stopped as stuck,
+/// with its last line: Lake writes a line per job, and no job of Lean's library takes a hundredth of
+/// this (9.5 s at most on one x86_64 Linux machine, Dec 16; a Windows dry run went past 3.5 hours
+/// with nothing shown).
+const STALL: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+
+/// spec 004 FR31: runs `cmd` with its output in `log`, reporting the log's last line every `every`
+/// (as `label`), and stopping it as stuck when the log has not grown for `stall`.
+fn run_logged(
+    cmd: &mut Command,
+    log: &Path,
+    label: &str,
+    every: std::time::Duration,
+    stall: std::time::Duration,
+) -> Result<std::process::ExitStatus, String> {
+    let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    let file = std::fs::File::create(log).map_err(|e| io(log, e))?;
+    let mut child = cmd
+        .stdout(file.try_clone().map_err(|e| io(log, e))?)
+        .stderr(file)
+        .spawn()
+        .map_err(|e| format!("{label}: {e}"))?;
+    let started = std::time::Instant::now();
+    let (mut reported, mut size, mut grew) = (started, 0u64, started);
+    loop {
+        if let Some(status) = child.try_wait().map_err(|e| format!("{label}: {e}"))? {
+            return Ok(status);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200).min(stall / 4));
+        let now = std::time::Instant::now();
+        let len = std::fs::metadata(log).map(|m| m.len()).unwrap_or(0);
+        if len != size {
+            (size, grew) = (len, now);
+        }
+        if now.duration_since(grew) >= stall {
+            // The processes still running under it (a compile that never exited names its module),
+            // listed, then stopped with it.
+            let running = descendants(child.id());
+            for (pid, _) in running.iter().rev() {
+                kill_pid(*pid);
+            }
+            let _ = child.kill();
+            let _ = child.wait();
+            let shown: Vec<String> = running
+                .iter()
+                .map(|(pid, cmd)| format!("  {pid}: {}", cmd.chars().take(240).collect::<String>()))
+                .collect();
+            return Err(format!(
+                "spec 004 FR31: `{label}` wrote nothing to {} for {} s, stopped as stuck; its last line: {}; the processes still running under it ({}):\n{}",
+                log.display(),
+                stall.as_secs(),
+                last_line(log),
+                running.len(),
+                shown.join("\n")
+            ));
+        }
+        if now.duration_since(reported) >= every {
+            reported = now;
+            eprintln!(
+                "library: `{label}`, {:.0} min: {}",
+                now.duration_since(started).as_secs_f64() / 60.0,
+                last_line(log)
+            );
+        }
+    }
+}
+
+/// The processes descended from `root` (its children, theirs, ...), each with its command line, parents
+/// first: read from `/proc` on Linux, `ps` on macOS, PowerShell's `Win32_Process` on Windows. Empty when
+/// they cannot be read.
+fn descendants(root: u32) -> Vec<(u32, String)> {
+    let table = process_table();
+    let mut out: Vec<(u32, String)> = Vec::new();
+    let mut frontier = vec![root];
+    while let Some(p) = frontier.pop() {
+        for (pid, ppid, cmd) in &table {
+            if *ppid == p && *pid != p && !out.iter().any(|(q, _)| q == pid) {
+                out.push((*pid, cmd.clone()));
+                frontier.push(*pid);
+            }
+        }
+    }
+    out
+}
+
+/// Every process of the machine: its id, its parent's and its command line.
+fn process_table() -> Vec<(u32, u32, String)> {
+    let mut out = Vec::new();
+    if cfg!(target_os = "linux") {
+        for e in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
+            let Ok(pid) = e.file_name().to_string_lossy().parse::<u32>() else {
+                continue;
+            };
+            let Ok(stat) = std::fs::read_to_string(e.path().join("stat")) else {
+                continue;
+            };
+            // `pid (comm) state ppid ...`: the command may hold spaces and parentheses.
+            let Some(ppid) = stat
+                .rsplit_once(')')
+                .and_then(|(_, rest)| rest.split_whitespace().nth(1))
+                .and_then(|p| p.parse().ok())
+            else {
+                continue;
+            };
+            let cmd = std::fs::read(e.path().join("cmdline"))
+                .map(|b| {
+                    String::from_utf8_lossy(&b)
+                        .replace('\0', " ")
+                        .trim()
+                        .to_string()
+                })
+                .unwrap_or_default();
+            out.push((pid, ppid, cmd));
+        }
+        return out;
+    }
+    let listing = if cfg!(windows) {
+        Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId)`t$($_.ParentProcessId)`t$($_.CommandLine)\" }",
+            ])
+            .output()
+    } else {
+        Command::new("ps")
+            .args(["-A", "-o", "pid=,ppid=,command="])
+            .output()
+    };
+    let Ok(listing) = listing else {
+        return out;
+    };
+    for line in String::from_utf8_lossy(&listing.stdout).lines() {
+        let fields: Vec<&str> = if cfg!(windows) {
+            line.splitn(3, '\t').collect()
+        } else {
+            let mut f = Vec::new();
+            let mut rest = line.trim_start();
+            for _ in 0..2 {
+                let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
+                f.push(&rest[..end]);
+                rest = rest[end..].trim_start();
+            }
+            f.push(rest);
+            f
+        };
+        let (Some(pid), Some(ppid)) = (
+            fields.first().and_then(|p| p.trim().parse().ok()),
+            fields.get(1).and_then(|p| p.trim().parse().ok()),
+        ) else {
+            continue;
+        };
+        out.push((pid, ppid, fields.get(2).unwrap_or(&"").trim().to_string()));
+    }
+    out
+}
+
+/// Stops the process `pid` (one this build started, found under its own child).
+fn kill_pid(pid: u32) {
+    let _ = if cfg!(windows) {
+        Command::new("taskkill")
+            .args(["/F", "/PID", &pid.to_string()])
+            .output()
+    } else {
+        Command::new("kill")
+            .args(["-KILL", &pid.to_string()])
+            .output()
+    };
+}
+
+/// The last line of `log` with text, at most 200 characters.
+fn last_line(log: &Path) -> String {
+    let text = std::fs::read_to_string(log).unwrap_or_default();
+    let line = text
+        .lines()
+        .rev()
+        .find(|l| !l.trim().is_empty())
+        .unwrap_or("");
+    line.trim().chars().take(200).collect()
 }
 
 /// `p`, a directory under `base`, relative to it.
@@ -184,8 +373,7 @@ fn toolchain_key(toolchain: &Path) -> Result<String, String> {
 /// The environment of the library build's `lake`: `PATH` (the toolchain's `bin` first) and `HOME`,
 /// nothing else of the caller's, but `SLEAN_LOG` when it is set: a log changes no output, and
 /// `SLEAN_LOG=cold-tail-trace=<file>` must reach every `lean` the build runs for the bootstrap
-/// closure (`xtask slean --cold-tail --cold-tail-trace`, then `xtask link-check --hits`; spec 002
-/// FR30).
+/// closure (spec 002 FR30).
 fn build_env(
     path: std::ffi::OsString,
     home: Option<std::ffi::OsString>,
@@ -207,14 +395,13 @@ fn build_env(
 }
 
 /// Builds Lean's library from `src` (a release's `src` directory) with `toolchain`'s `lake` in
-/// `out` (`extra_env` added to its environment), then installs each module's `.slean` and `.ilean` in the toolchain's `lib/lean`, removing
+/// `out`, then installs each module's `.slean` and `.ilean` in the toolchain's `lib/lean`, removing
 /// the release's files of that module there (links into the mirrored release: removing one never
 /// touches the release itself; spec 035 FR10's mirror).
 pub(crate) fn build_and_install(
     toolchain: &Path,
     src: &Path,
     out: &Path,
-    extra_env: &[(&str, std::ffi::OsString)],
 ) -> Result<LibraryBuild, String> {
     let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
     let start = std::time::Instant::now();
@@ -263,17 +450,14 @@ pub(crate) fn build_and_install(
                 }
             }
         }
-        // The caller's own additions (`xtask bootstrap`'s measuring pass: `SLEAN_B0_IR`, its log).
-        for (k, v) in extra_env {
-            cmd.env(k, v);
-        }
         let log = out.join(log);
-        let file = std::fs::File::create(&log).map_err(|e| io(&log, e))?;
-        let status = cmd
-            .stdout(file.try_clone().map_err(|e| io(&log, e))?)
-            .stderr(file)
-            .status()
-            .map_err(|e| format!("lake: {e}"))?;
+        let status = run_logged(
+            &mut cmd,
+            &log,
+            &format!("lake {}", args.join(" ")),
+            PROGRESS_EVERY,
+            STALL,
+        )?;
         if !status.success() {
             let text = std::fs::read_to_string(&log).unwrap_or_default();
             let tail: Vec<&str> = text.lines().rev().take(30).collect();
@@ -436,6 +620,56 @@ mod tests {
 
     /// spec 004 FR31: the bootstrap package names Lean's nine libraries, Lean's options and Lean
     /// arguments, and the source and build directories it is given.
+    /// spec 004 FR31: a library build's `lake` that writes nothing for its stall time is stopped as
+    /// stuck (not waited for), with its log's last line; one that ends is waited for, its log kept.
+    #[cfg(unix)]
+    #[test]
+    fn a_stuck_library_build_is_stopped_with_its_last_line() {
+        use std::time::{Duration, Instant};
+        let dir = std::env::temp_dir().join(format!("slean-run-logged-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("x.log");
+        let mut done = std::process::Command::new("echo");
+        done.arg("[1/1] Built X");
+        let minute = Duration::from_secs(60);
+        let st = super::run_logged(&mut done, &log, "echo", minute, minute).unwrap();
+        assert!(st.success());
+        assert_eq!(super::last_line(&log), "[1/1] Built X");
+        let mut stuck = std::process::Command::new("sleep");
+        stuck.arg("30");
+        let t = Instant::now();
+        let e = super::run_logged(
+            &mut stuck,
+            &log,
+            "sleep 30",
+            minute,
+            Duration::from_millis(400),
+        )
+        .unwrap_err();
+        assert!(e.contains("stopped as stuck"), "{e}");
+        assert!(
+            t.elapsed() < Duration::from_secs(20),
+            "stopped, not waited for"
+        );
+        // The processes running under a stuck one are listed (a compile that never exited names its
+        // module) and stopped with it: here `xtask`'s own child, found under this test's process.
+        let mut child = std::process::Command::new("sleep")
+            .arg("37")
+            .spawn()
+            .unwrap();
+        let under = super::descendants(std::process::id());
+        assert!(
+            under
+                .iter()
+                .any(|(pid, cmd)| *pid == child.id() && cmd.contains("sleep 37")),
+            "{under:?}"
+        );
+        super::kill_pid(child.id());
+        assert!(!child.wait().unwrap().success(), "stopped");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn the_bootstrap_package_mirrors_lean_s() {
         let t = super::lakefile(
@@ -449,6 +683,8 @@ mod tests {
             "{t}"
         );
         assert!(t.contains("bootstrap = true"));
+        // spec 035 FR11: the static archives are `libInit.a`, `libStd.a` on Windows too.
+        assert!(t.contains("\nlibPrefixOnWindows = true\n"), "{t}");
         assert!(t.contains("srcDir = \"/s/src\"") && t.contains("buildDir = \"/b\""));
         // spec 035 FR11: a Windows path's separators are escaped, so that the TOML holds the path
         // (`"D:\a"` would read as an invalid escape).

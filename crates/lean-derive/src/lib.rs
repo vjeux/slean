@@ -1,7 +1,8 @@
 //! Derive macros for the instances Lean's deriving handlers generate (spec 002 FR17,
 //! Lean/Elab/Deriving/*.lean). `cargo xtask abi-gen --safe` puts them on the generated
 //! lean-types, with `#[lean(..)]` attributes describing the Lean type; they are never written by
-//! hand. The derived code follows the handler's: field order, JSON keys, `?` fields, error texts.
+//! hand (but `LakeConfig`, slean-lake's description of a Lake configuration's encoders and
+//! decoder, `lake_config.rs`). The derived code follows the handler's: field order, JSON keys, `?` fields, error texts.
 //! It runs over the traits and base instances of lean-types' `derive` module.
 //!
 //! Attributes (one item per attribute):
@@ -66,6 +67,9 @@ enum ReprVia {
     Cast(Type),
     /// `inst = "D"`: through the instance object `D` (`lean_types::derive::repr_via`).
     Inst(String),
+    /// `char`: a `Char` stored as its `u32`, shown as `Char.quote` does
+    /// (`lean_types::derive::repr_char`).
+    Char,
 }
 enum Shape {
     Structure {
@@ -81,7 +85,7 @@ enum Shape {
         ctors: Vec<Ctor>,
         /// `Repr`: each constructor's full name, variant, and explicit arguments (`None` for a type
         /// or a proof).
-        repr: Vec<(String, Ident, Vec<Option<(Ident, Option<String>)>>)>,
+        repr: Vec<(String, Ident, Vec<Option<(Ident, Option<ReprVia>)>>)>,
     },
     /// A Rust enum (every constructor nullary): variant, constructor name, and full constructor
     /// name (`Repr`).
@@ -133,7 +137,7 @@ enum Item {
     Ctor(Ctor),
     EnumCtor(String, Option<String>),
     ReprField(String, Option<(Ident, Option<ReprVia>)>),
-    ReprCtor(String, Ident, Vec<Option<(Ident, Option<String>)>>),
+    ReprCtor(String, Ident, Vec<Option<(Ident, Option<ReprVia>)>>),
     Default(Expr),
     /// `proj = "S.x", of = "x"` (LeanConfig).
     Proj(String, String),
@@ -300,7 +304,10 @@ impl Parse for Item {
                     None
                 } else {
                     comma(input)?;
-                    if input.peek(Ident) && input.fork().parse::<Ident>()? == "inst" {
+                    if input.peek(Ident) && input.fork().parse::<Ident>()? == "char" {
+                        key(input, "char")?;
+                        Some(ReprVia::Char)
+                    } else if input.peek(Ident) && input.fork().parse::<Ident>()? == "inst" {
                         key(input, "inst")?;
                         Some(ReprVia::Inst(input.parse::<LitStr>()?.value()))
                     } else {
@@ -329,11 +336,23 @@ impl Parse for Item {
                         content.parse::<Token![_]>()?;
                         args.push(None);
                     } else {
-                        // `a = "D"`: the argument shown through the instance object `D`.
+                        // `a = "D"`: the argument shown through the instance object `D`;
+                        // `a = char`: a `Char` (its `u32`).
                         let id = content.parse::<Ident>()?;
                         let inst = if content.peek(Token![=]) {
                             content.parse::<Token![=]>()?;
-                            Some(content.parse::<LitStr>()?.value())
+                            if content.peek(LitStr) {
+                                Some(ReprVia::Inst(content.parse::<LitStr>()?.value()))
+                            } else {
+                                let c: Ident = content.parse()?;
+                                if c != "char" {
+                                    return Err(syn::Error::new(
+                                        c.span(),
+                                        "expected an instance (\"D\") or `char`",
+                                    ));
+                                }
+                                Some(ReprVia::Char)
+                            }
                         } else {
                             None
                         };
@@ -749,6 +768,7 @@ fn repr(info: &Info) -> Tokens {
                                 let d = lit(d);
                                 quote!(#rt::repr_via::<R>(#d, lean_obj::Value::as_obj(self.#g()), 0))
                             }
+                            Some(ReprVia::Char) => quote!(#rt::repr_char(self.#g())),
                         };
                         quote!(#rt::group(#rt::nest(#indent, #v)))
                     }
@@ -773,10 +793,12 @@ fn repr(info: &Info) -> Tokens {
                 let steps = args.iter().map(|a| {
                     let v = match a {
                         Some((id, None)) => quote!(#rt::repr_prec::<R, _>(&#id, #rt::MAX_PREC)),
-                        Some((id, Some(d))) => {
+                        Some((id, Some(ReprVia::Char))) => quote!(#rt::repr_char(#id)),
+                        Some((id, Some(ReprVia::Inst(d)))) => {
                             let d = lit(d);
                             quote!(#rt::repr_via::<R>(#d, lean_obj::Value::as_obj(#id), #rt::MAX_PREC))
                         }
+                        Some((_, Some(ReprVia::Cast(_)))) => quote!(#rt::text("_")),
                         None => quote!(#rt::text("_")),
                     };
                     quote!(#rhs = #rt::app(#rt::app(#rhs, <Format as FormatApi>::line()), #v);)
@@ -987,6 +1009,18 @@ pub fn derive_repr(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(BEq, attributes(lean))]
 pub fn derive_beq(input: TokenStream) -> TokenStream {
     run(input, beq)
+}
+
+mod lake_config;
+
+/// spec 016 FR50/FR51: a Lake configuration's `mkDeclFields`, `toToml` and `decodeToml`
+/// (`lake_config.rs`).
+#[proc_macro_derive(LakeConfig, attributes(lake))]
+pub fn derive_lake_config(input: TokenStream) -> TokenStream {
+    let input = syn::parse_macro_input!(input as DeriveInput);
+    lake_config::lake_config(&input)
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
 }
 
 /// `deriving Inhabited` (Lean/Elab/Deriving/Inhabited.lean): the default value the generator

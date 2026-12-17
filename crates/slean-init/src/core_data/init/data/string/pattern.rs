@@ -21,6 +21,7 @@ fn bytes(s: &Slice) -> &[u8] {
 /// `ForwardSliceSearcher.buildTable pat`: for each byte index `i`, the length of the longest
 /// proper prefix of `pat[..=i]` that is also its suffix (`go` pushes `computeDistance` of each
 /// next byte, from `#[0]`; `#v[]` for the empty pattern).
+#[lean_obj::lean_export("String.Slice.Pattern.ForwardSliceSearcher.buildTable", boxed)]
 pub fn build_table(pat: &Slice) -> Vector<Nat> {
     let b = bytes(pat);
     let mut table: Vec<usize> = Vec::with_capacity(b.len());
@@ -74,18 +75,27 @@ fn option_pos(p: Option<usize>) -> Obj {
 }
 
 /// The instance's `skipPrefix? s` (`instForwardPatternForallCharBool._lam_0`).
+#[lean_obj::lean_export(
+    "String.Slice.Pattern.CharPred.instForwardPatternForallCharBool._lam_0",
+    boxed
+)]
 pub fn inst_forward_pattern_forall_char_bool_lam_0(p: Obj, s: &Obj) -> Obj {
     option_pos(skip_prefix(&p, s))
 }
 
 /// The instance's `skipPrefixOfNonempty? s h` (`instForwardPatternForallCharBool._lam_1`): as
 /// `skipPrefix?`, the slice being nonempty (`h`).
+#[lean_obj::lean_export("String.Slice.Pattern.CharPred.instForwardPatternForallCharBool._lam_1", erased = [2], boxed)]
 pub fn inst_forward_pattern_forall_char_bool_lam_1(p: Obj, s: &Obj) -> Obj {
     option_pos(skip_prefix(&p, s))
 }
 
 /// The instance's `startsWith s := (skipPrefix? s).isSome` (the class's default;
 /// `instForwardPatternForallCharBool._lam_2`).
+#[lean_obj::lean_export(
+    "String.Slice.Pattern.CharPred.instForwardPatternForallCharBool._lam_2",
+    boxed
+)]
 pub fn inst_forward_pattern_forall_char_bool_lam_2(p: Obj, s: &Obj) -> u8 {
     u8::from(skip_prefix(&p, s).is_some())
 }
@@ -99,6 +109,7 @@ lean_obj::import! {
 
 /// `instance {p : Char → Bool} : ForwardPattern p` (Pattern/Pred.lean): its `skipPrefix?`,
 /// `skipPrefixOfNonempty?` and (default) `startsWith`, each its lambda applied to `p`.
+#[lean_obj::lean_export("String.Slice.Pattern.CharPred.instForwardPatternForallCharBool")]
 pub fn inst_forward_pattern_forall_char_bool(p: Obj) -> ForwardPattern<Obj> {
     ForwardPattern::mk(
         skip_prefix_pap().apply1(p.clone()),

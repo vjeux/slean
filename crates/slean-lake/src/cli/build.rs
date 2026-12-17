@@ -143,7 +143,7 @@ fn facet_spec(key: Obj, kind: Obj, target: Obj, facet: Obj, config: &Obj) -> Obj
 /// `irArts` data, which is `""` as text and `null` as JSON (`Json.compress Json.null`, built once).
 fn module_default_format() -> Obj {
     static NULL: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
-        slean_data::data::json::compress(lean_types::lean::data::json::basic::Json::from_obj(
+        slean_lean::data::data::json::compress(lean_types::lean::data::json::basic::Json::from_obj(
             Obj::boxed(0),
         ))
         .into_obj()
@@ -175,11 +175,7 @@ fn module_target(ws: &Obj, module: Obj, facet: Obj) -> Cli<Obj> {
                 key,
                 kind,
                 module,
-                slean_version::if_else_ge_4_36!({
-                    crate::build::facet_names::module_ir_arts_facet()
-                } else {
-                    crate::build::facet_names::module_lean_arts_facet()
-                }),
+                crate::build::facet_names::module_ir_arts_facet(),
             ],
             0,
         )
@@ -240,8 +236,10 @@ fn config_decl_target(ws: &Obj, pkg: Obj, target: Obj, decl: &Obj, facet: Obj) -
             )))
         }
         None => {
-            let kind =
-                slean_init::core_data::init::data::to_string::name::name_to_string(Name::from_obj(kind), true);
+            let kind = slean_init::core_data::init::data::to_string::name::name_to_string(
+                Name::from_obj(kind),
+                true,
+            );
             Err(unknown_facet(kind, facet))
         }
     }
@@ -264,7 +262,10 @@ fn target_in_package(ws: &Obj, pkg: Obj, target: Obj, facet: Obj) -> Cli<Obj> {
         return module_target(ws, module.clone(), facet).map(singleton);
     }
     let base = field(&pkg, 1).clone();
-    let target = slean_init::core_data::init::data::to_string::name::name_to_string(Name::from_obj(target), false);
+    let target = slean_init::core_data::init::data::to_string::name::name_to_string(
+        Name::from_obj(target),
+        false,
+    );
     Err(cli_error(17, vec![base, target.into_obj()]))
 }
 

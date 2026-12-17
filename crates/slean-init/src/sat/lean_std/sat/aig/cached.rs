@@ -26,10 +26,17 @@ struct DeclKeys<'a> {
 
 impl KeyOps for DeclKeys<'_> {
     fn hash(&self, k: &Obj) -> u64 {
-        lean_types::derive_hand::aig_decl_hash_by_inst(Hashable::cast_ref(self.hash), Decl::cast_ref(k))
+        lean_types::derive_hand::aig_decl_hash_by_inst(
+            Hashable::cast_ref(self.hash),
+            Decl::cast_ref(k),
+        )
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        lean_types::derive_hand::aig_decl_dec_eq_by_inst(self.deq, Decl::cast_ref(a), Decl::cast_ref(b))
+        lean_types::derive_hand::aig_decl_dec_eq_by_inst(
+            self.deq,
+            Decl::cast_ref(a),
+            Decl::cast_ref(b),
+        )
     }
 }
 
@@ -220,6 +227,7 @@ pub(crate) fn binary(input: &BinaryInput<Obj>) -> (R, R) {
 }
 
 /// `mkAtomCached aig n`: the atom `n`'s node, added unless the cache has it.
+#[lean_obj::lean_export("Std.Sat.AIG.mkAtomCached", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn mk_atom_cached(inst1: Hashable<Obj>, inst2: Obj, aig: AIG<Obj>, n: Obj) -> Entrypoint<Obj> {
     let mut b = Builder::new(&inst1, &inst2, aig);
     let r = b.atom(n);
@@ -227,6 +235,7 @@ pub fn mk_atom_cached(inst1: Hashable<Obj>, inst2: Obj, aig: AIG<Obj>, n: Obj) -
 }
 
 /// `mkConstCached aig val`.
+#[lean_obj::lean_export("Std.Sat.AIG.mkConstCached", erased = [0], boxed, red_arg(x4), red_arg_boxed)]
 pub fn mk_const_cached(
     _inst1: &Hashable<Obj>,
     _inst2: &Obj,
@@ -237,6 +246,7 @@ pub fn mk_const_cached(
 }
 
 /// `mkGateCached aig input`: an and gate of the two references (in node order).
+#[lean_obj::lean_export("Std.Sat.AIG.mkGateCached", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn mk_gate_cached(
     inst1: Hashable<Obj>,
     inst2: Obj,
@@ -250,6 +260,7 @@ pub fn mk_gate_cached(
 }
 
 /// `mkGateCached.go aig input`: the and gate of the references in the order given.
+#[lean_obj::lean_export("Std.Sat.AIG.mkGateCached.go", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn go(
     inst1: Hashable<Obj>,
     inst2: Obj,

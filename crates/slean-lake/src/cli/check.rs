@@ -38,12 +38,16 @@ fn str_of(o: &Obj) -> &str {
 }
 
 fn println(s: &str) -> Result<(), IoError> {
-    let out = lean_calls::init::system::io::get_stdout();
+    let out = lean_types::externs::init::system::io::get_stdout();
     slean_init::system::init::system::io::stream_put_str_ln(out, LString::new(s)).map(|_| ())
 }
 
 fn eprint(s: LString) -> Result<(), IoError> {
-    slean_init::system::init::system::io::eprint(::lean_obj::retype(INST_TO_STRING_STRING.get().clone()), ::lean_obj::retype(s)).map(|_| ())
+    slean_init::system::init::system::io::eprint(
+        ::lean_obj::retype(INST_TO_STRING_STRING.get().clone()),
+        ::lean_obj::retype(s),
+    )
+    .map(|_| ())
 }
 
 fn user_error(msg: &str) -> IoError {
@@ -119,7 +123,7 @@ pub fn missing_sandbox_error(cmd: &LString, exe: &LString) -> LString {
 fn sandbox_env(sa: &Obj) -> Vec<(String, String)> {
     let mut env: Vec<(String, String)> = Vec::new();
     for name in LArray::<LString>::cast_ref(field(sa, 2)).iter() {
-        if let Some(v) = lean_calls::init::system::io::get_env(name).get() {
+        if let Some(v) = lean_types::externs::init::system::io::get_env(name).get() {
             env.push((name.as_str().to_string(), v.as_str().to_string()));
         }
     }
@@ -281,7 +285,8 @@ pub fn sandbox_spawn_args(sa: Obj, ctx: &Obj) -> Result<SpawnArgs, IoError> {
 /// `Lake.Check.runSandBoxedWithStdout spawnArgs`: the run's output (its stderr passed through),
 /// a non-zero exit an error.
 pub fn run_sandboxed_with_stdout(sa: Obj, ctx: &Obj) -> Result<LString, IoError> {
-    let out = slean_init::system::init::system::io::output(sandbox_spawn(&sa, ctx), &LOption::none())?;
+    let out =
+        slean_init::system::init::system::io::output(sandbox_spawn(&sa, ctx), &LOption::none())?;
     eprint(out.stderr().clone())?;
     if out.exit_code() != 0 {
         return Err(user_error(&format!(
@@ -295,8 +300,8 @@ pub fn run_sandboxed_with_stdout(sa: Obj, ctx: &Obj) -> Result<LString, IoError>
 fn exit_code(sa: &Obj, ctx: &Obj) -> Result<u32, IoError> {
     let spawn = sandbox_spawn(sa, ctx);
     let cfg = spawn.to_stdio_config().clone();
-    let child = lean_calls::init::system::io::spawn(spawn)?;
-    lean_calls::init::system::io::child_wait(&cfg, &child)
+    let child = lean_types::externs::init::system::io::spawn(spawn)?;
+    lean_types::externs::init::system::io::child_wait(&cfg, &child)
 }
 
 /// `Lake.Check.runSandBoxedExitCode spawnArgs`: the run's exit code, its output let through.
@@ -355,7 +360,7 @@ fn join(p: &FilePath, sub: &str) -> FilePath {
 fn ensure_dot_lake(ctx: &Obj) -> Result<FilePath, IoError> {
     let dot_lake = join(&project_dir(ctx), ".lake");
     if !slean_init::system::init::system::io::path_exists(&dot_lake) {
-        lean_calls::init::system::io::create_dir(&dot_lake)?;
+        lean_types::externs::init::system::io::create_dir(&dot_lake)?;
     }
     Ok(dot_lake)
 }
@@ -538,8 +543,11 @@ fn string_to_name(s: &LString) -> Name {
 }
 
 fn eprintln(s: &str) -> Result<(), IoError> {
-    slean_init::system::init::system::io::eprintln(::lean_obj::retype(INST_TO_STRING_STRING.get().clone()), ::lean_obj::retype(LString::new(s)))
-        .map(|_| ())
+    slean_init::system::init::system::io::eprintln(
+        ::lean_obj::retype(INST_TO_STRING_STRING.get().clone()),
+        ::lean_obj::retype(LString::new(s)),
+    )
+    .map(|_| ())
 }
 
 fn io_error_str(e: IoError) -> String {
@@ -606,11 +614,11 @@ fn ctx_with(mut ctx: Obj, i: usize, v: Obj) -> Obj {
 /// removal's error first).
 fn with_temp_file<T>(f: impl FnOnce(&Obj, &FilePath) -> Result<T, IoError>) -> Result<T, IoError> {
     use lean_types::containers::ProdApi;
-    let p = lean_calls::init::system::io::create_temp_file()?;
+    let p = lean_types::externs::init::system::io::create_temp_file()?;
     let (h, path) = (p.fst().clone(), p.snd().clone());
     let r = f(&h, &path);
     drop(h);
-    match lean_calls::init::system::io::remove_file(&path) {
+    match lean_types::externs::init::system::io::remove_file(&path) {
         Err(e) => Err(e),
         Ok(_) => r,
     }
@@ -630,7 +638,7 @@ fn call_m(f: &Obj, path: FilePath, ctx: &Obj) -> Result<Obj, IoError> {
 /// called by its Rust path so the crate is linked; by name, its symbol came from the compiled
 /// LeanExport object, which the all-Rust binary has no more).
 fn parse_export(path: &FilePath) -> Result<Obj, IoError> {
-    let h = lean_calls::init::system::io::mk(path, READ)?;
+    let h = lean_types::externs::init::system::io::mk(path, READ)?;
     let stream = lean_types::init::system::io::Stream::from_obj(stream_of_handle(h));
     slean_leanexport::parse::parse_stream(stream).map(Value::into_obj)
 }
@@ -674,14 +682,13 @@ pub fn run_sandboxed_with_stdout_to(handle: Obj, sa: Obj, ctx: &Obj) -> Result<(
 /// `runSandBoxedWithStdoutTo.pipedOutput.loop`: the child's output copied in 4096-byte reads
 /// until its end, then the handle flushed.
 fn piped_output_loop(out: &Obj, handle: &Obj) -> Result<Obj, IoError> {
-    use lean_calls::init::system::io::{flush, handle_read, write};
     loop {
-        let buf = handle_read(out, 4096)?;
+        let buf = lean_types::externs::init::system::io::handle_read(out, 4096)?;
         if lean_obj::LByteArray::cast_ref(buf.as_obj()).is_empty() {
-            flush(handle)?;
+            lean_types::externs::init::system::io::flush(handle)?;
             return Ok(Obj::boxed(0));
         }
-        write(handle, &buf)?;
+        lean_types::externs::init::system::io::write(handle, &buf)?;
     }
 }
 
@@ -710,7 +717,7 @@ fn piped_output(handle: &Obj, args: SpawnArgs) -> Result<(LString, u32), IoError
         args.inherit_env(),
         args.setsid(),
     );
-    let child = lean_calls::init::system::io::spawn(args)?;
+    let child = lean_types::externs::init::system::io::spawn(args)?;
     let out = lean_obj::Shared::new(child.stdout().clone());
     let target = lean_obj::Shared::new(handle.clone());
     let body = lean_obj::closure::Closure::from_fn(1, move |_world| {
@@ -724,7 +731,7 @@ fn piped_output(handle: &Obj, args: SpawnArgs) -> Result<(LString, u32), IoError
         lean_obj::Nat::from_u64(9),
     );
     let stderr = slean_init::system::init::system::io::handle_read_to_end(child.stderr())?;
-    let rc = lean_calls::init::system::io::child_wait(&stdio, &child)?;
+    let rc = lean_types::externs::init::system::io::child_wait(&stdio, &child)?;
     // `discard <| IO.ofExcept stdout.get`
     let task = lean_obj::LTask::<Obj>::from_obj(task.into_obj());
     let r = task.get().ctor().expect("an Except");
@@ -924,11 +931,11 @@ pub fn run_external_kernel(
         ];
         let obj = {
             use lean_types::containers::ListApi;
-            slean_data::data::json::mk_obj(&lean_types::List::from_vec(fields))
+            slean_lean::data::data::json::mk_obj(&lean_types::List::from_vec(fields))
         };
-        let text = slean_data::data::json::compress(obj);
-        lean_calls::init::system::io::put_str(config_handle, &text)?;
-        lean_calls::init::system::io::flush(config_handle)?;
+        let text = slean_lean::data::data::json::compress(obj);
+        lean_types::externs::init::system::io::put_str(config_handle, &text)?;
+        lean_types::externs::init::system::io::flush(config_handle)?;
         let cmd: Vec<String> = kernel_command
             .iter()
             .map(|a| a.as_str().to_string())
@@ -1165,7 +1172,8 @@ fn cannot_run_str(msg: &str) -> Result<u32, IoError> {
 /// `Lake.Check.checkManifest cmd projectDir`: why sandboxed resolution cannot run without the
 /// project's `lake-manifest.json` (the sandbox cannot write it).
 pub fn check_manifest(cmd: &LString, project_dir: FilePath) -> Result<LOption<Obj>, IoError> {
-    if slean_init::system::init::system::io::path_exists(&join(&project_dir, "lake-manifest.json")) {
+    if slean_init::system::init::system::io::path_exists(&join(&project_dir, "lake-manifest.json"))
+    {
         return Ok(LOption::none());
     }
     let rc = cannot_run_str(&format!(
@@ -1222,7 +1230,7 @@ fn module_store(
             let rc = cannot_run_str(&format!("`lake {cmd} {flag}`: '{shown}' is a directory"))?;
             return Ok(Err(rc));
         }
-        let real = lean_calls::init::system::io::real_path(path)?;
+        let real = lean_types::externs::init::system::io::real_path(path)?;
         store = lean_containers::hash_map::raw::insert(
             &ModuleKindOps,
             store,
@@ -1282,7 +1290,8 @@ fn context(
             ))?;
             return Ok(Err(rc));
         }
-        let which = lean_calls::init::system::io::get_env(&LString::new("COMPARATOR_BWRAP"));
+        let which =
+            lean_types::externs::init::system::io::get_env(&LString::new("COMPARATOR_BWRAP"));
         let which = which
             .get()
             .cloned()
@@ -1314,7 +1323,7 @@ fn context(
     } else {
         LArray::new()
     };
-    let project_dir = lean_calls::init::system::io::real_path(project_dir)?;
+    let project_dir = lean_types::externs::init::system::io::real_path(project_dir)?;
     let empty_names = || LArray::<Name>::new().into_obj();
     let kernels = {
         use lean_containers::TreeMapExt;
@@ -1680,4 +1689,13 @@ pub fn run_check(
             Ok(1)
         }
     }
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { pub c_l_lake_check_runcomparator_boxed_const_1 "Lake.Check.runComparator._boxed_const_1" = { let x_1 = 1u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_lake_check_runcomparator_lam_0_closed_0_boxed_const_1 "Lake.Check.runComparator._lam_0._closed_0._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_private_lake_cli_check_0_lake_check_cannotrun_boxed_const_1 "_private.Lake.CLI.Check.0.Lake.Check.cannotRun._boxed_const_1" = { let x_1 = 2u32; boxed(x_1 as usize) } }
 }

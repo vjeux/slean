@@ -64,7 +64,7 @@ The level column says what kind of evidence it is: unit, integration (Lean's tes
 - **Every regression gets a requirement and a test.** A fix for a bug lands with a test cited from a spec's Verification plan, adding a requirement when none covers it. A bug that can come back unnoticed isn't fixed.
 - **Status.** A **Draft** spec may have `TODO` in its Verification cells. An **Active** spec may not: every requirement has at least one entry that resolves.
 - **Changing a spec** is a decision: vjeux decides, and the change is recorded as above.
-- **Design documents** (`PORT-DESIGN.md`, `SAFETY.md`, `INCREMENTAL.md` and the like) explain how and why. The spec states what must hold. Where a design document and a spec disagree, the spec wins.
+- **Design documents** (`SAFETY.md` and the like) explain how and why. The spec states what must hold. Where a design document and a spec disagree, the spec wins.
 
 ## The check
 

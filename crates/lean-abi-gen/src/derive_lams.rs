@@ -552,6 +552,57 @@ fn rename_vars(s: &str, pre: &str) -> String {
 }
 
 /// Whether the variable `v` is read by a statement other than the `skip`th, or by `ret`.
+/// Calls `f` on each `x_<digits>` identifier of `text` that [`uses`] counts: not right after a letter, a
+/// digit or `_`, with all of its digits.
+fn for_each_x_token<'a>(text: &'a str, mut f: impl FnMut(&'a str)) {
+    let b = text.as_bytes();
+    let mut i = 0;
+    while i + 1 < b.len() {
+        if b[i] == b'x'
+            && b[i + 1] == b'_'
+            && (i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_'))
+        {
+            let mut j = i + 2;
+            while j < b.len() && b[j].is_ascii_digit() {
+                j += 1;
+            }
+            if j > i + 2 {
+                f(&text[i..j]);
+            }
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+}
+
+/// Whether `v` is an `x_<digits>` identifier (the locals and parameters `body` writes).
+fn is_x_token(v: &str) -> bool {
+    v.strip_prefix("x_")
+        .is_some_and(|d| !d.is_empty() && d.bytes().all(|c| c.is_ascii_digit()))
+}
+
+/// How often each `x_<digits>` identifier occurs in `lines` and `ret` ([`for_each_x_token`]): one scan
+/// answering [`uses`] for every local of a body (a scan of the whole body per local was quadratic
+/// in long inlined bodies: most of `abi-gen --safe`'s time after the tables' copies, Dec 16).
+fn x_token_counts<'a>(lines: &'a [String], ret: &'a str) -> HashMap<&'a str, usize> {
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+    for l in lines.iter().map(String::as_str).chain(std::iter::once(ret)) {
+        for_each_x_token(l, |t| *counts.entry(t).or_default() += 1);
+    }
+    counts
+}
+
+/// [`uses`] for an `x_<digits>` `v` from its counts: whether it occurs outside line `skip`.
+fn uses_counted(counts: &HashMap<&str, usize>, lines: &[String], v: &str, skip: usize) -> bool {
+    let own = lines.get(skip).map_or(0, |l| {
+        let mut n = 0;
+        for_each_x_token(l, |t| n += usize::from(t == v));
+        n
+    });
+    counts.get(v).copied().unwrap_or(0) > own
+}
+
 fn uses(lines: &[String], ret: &str, v: &str, skip: usize) -> bool {
     lines
         .iter()
@@ -818,6 +869,18 @@ pub struct Lams<'a> {
     pub globals: BTreeSet<String>,
     /// The closed terms built here: C symbol -> their `LeanLazy` static.
     pub statics: BTreeMap<String, String>,
+    /// The insertions into `globals`, `statics` and `paps` since the last top-level translation, for
+    /// rolling a failed one back (instead of copying the three tables before each attempt: a
+    /// crate's tables grew with the crates merged into slean-lean, and copying them per lambda and
+    /// per inline attempt took nine of `abi-gen --safe`'s ten minutes, Dec 16).
+    undo: Vec<Undo>,
+}
+
+/// An insertion into one of [`Lams`]' tables and what it replaced.
+enum Undo {
+    Global(String),
+    Static(String, Option<String>),
+    Pap(String, Option<String>),
 }
 
 impl<'a> Lams<'a> {
@@ -838,6 +901,59 @@ impl<'a> Lams<'a> {
             static_callees: HashMap::new(),
             globals: BTreeSet::new(),
             statics: BTreeMap::new(),
+            undo: Vec::new(),
+        }
+    }
+
+    /// Records a closed term's static.
+    fn insert_static(&mut self, sym: String, s: String) {
+        let prev = self.statics.insert(sym.clone(), s);
+        self.undo.push(Undo::Static(sym, prev));
+    }
+
+    /// Records a closure line.
+    fn insert_pap(&mut self, ident: String, line: String) {
+        let prev = self.paps.insert(ident.clone(), line);
+        self.undo.push(Undo::Pap(ident, prev));
+    }
+
+    /// Records a global read.
+    fn insert_global(&mut self, sym: String) {
+        if self.globals.insert(sym.clone()) {
+            self.undo.push(Undo::Global(sym));
+        }
+    }
+
+    /// The point a failed translation rolls back to ([`Self::rollback`]).
+    fn checkpoint(&self) -> usize {
+        self.undo.len()
+    }
+
+    /// Undoes the insertions since `point`: the tables are as they were then.
+    fn rollback(&mut self, point: usize) {
+        while self.undo.len() > point {
+            match self.undo.pop() {
+                Some(Undo::Global(sym)) => {
+                    self.globals.remove(&sym);
+                }
+                Some(Undo::Static(sym, prev)) => match prev {
+                    Some(s) => {
+                        self.statics.insert(sym, s);
+                    }
+                    None => {
+                        self.statics.remove(&sym);
+                    }
+                },
+                Some(Undo::Pap(ident, prev)) => match prev {
+                    Some(l) => {
+                        self.paps.insert(ident, l);
+                    }
+                    None => {
+                        self.paps.remove(&ident);
+                    }
+                },
+                None => break,
+            }
         }
     }
 
@@ -845,11 +961,7 @@ impl<'a> Lams<'a> {
     /// term it reads) is not one this module writes; on failure nothing is recorded.
     pub fn lambda_fn(&mut self, decl: &Decl, f: &str, typed: bool) -> Result<String, String> {
         self.called_now.clear();
-        let saved = (
-            self.globals.clone(),
-            self.statics.clone(),
-            self.paps.clone(),
-        );
+        let point = self.checkpoint();
         // A function past this size stays compiled (rustc's checks grow faster than the code).
         let r = self
             .lambda_fn_inner(decl, f, typed)
@@ -857,10 +969,19 @@ impl<'a> Lams<'a> {
                 n if n > 200_000 => Err(format!("{f}: {n} bytes of Rust")),
                 _ => Ok(src),
             });
-        if r.is_err() {
-            (self.globals, self.statics, self.paps) = saved;
-        }
+        self.settle(point, r.is_err());
         r
+    }
+
+    /// After a top-level translation: a failed one's insertions undone, and the log emptied when no
+    /// attempt encloses it.
+    fn settle(&mut self, point: usize, failed: bool) {
+        if failed {
+            self.rollback(point);
+        }
+        if point == 0 {
+            self.undo.clear();
+        }
     }
 
     /// The Rust function `f` for the nullary declaration `c` (a derived instance object: a
@@ -868,19 +989,13 @@ impl<'a> Lams<'a> {
     /// from its IR; on failure nothing is recorded.
     pub fn constant_fn(&mut self, c: &Name, f: &str) -> Result<String, String> {
         self.called_now.clear();
-        let saved = (
-            self.globals.clone(),
-            self.statics.clone(),
-            self.paps.clone(),
-        );
+        let point = self.checkpoint();
         self.shapes.clear();
         self.jps.clear();
         let r = self.closed(c).map(|v| {
             format!("/// `{c}`, from its IR.\npub fn {f}() -> lean_obj::Obj {{\n    {v}\n}}\n")
         });
-        if r.is_err() {
-            (self.globals, self.statics, self.paps) = saved;
-        }
+        self.settle(point, r.is_err());
         r
     }
 
@@ -934,10 +1049,11 @@ impl<'a> Lams<'a> {
         // object), a scalar any `BoxedScalar` (an enumeration's or a number's, read as its bits).
         let mut sig = Vec::new();
         let mut generics = Vec::new();
+        let counts = x_token_counts(&lines, &ret);
         let mut views = Vec::new();
         for (x, t, h) in ps {
             let v = format!("x_{x}");
-            let used = uses(&lines, &ret, &v, usize::MAX);
+            let used = uses_counted(&counts, &lines, &v, usize::MAX);
             // An owned parameter the body updates in place (`set`, `setTag`) is mutable.
             let m = if h == Held::Owned && updates(body, x) {
                 "mut "
@@ -1037,7 +1153,7 @@ impl<'a> Lams<'a> {
             let mine = std::mem::replace(&mut self.called_now, before);
             let s = built?;
             self.called_now.extend(mine.iter().cloned());
-            self.statics.insert(sym.clone(), s);
+            self.insert_static(sym.clone(), s);
             self.static_callees.insert(sym, mine);
         }
         Ok(format!("{k}.get().clone()"))
@@ -1094,7 +1210,7 @@ impl<'a> Lams<'a> {
         else {
             return Err(format!("{c}: an extern"));
         };
-        if !(self.is_constant)(c) || crate::calls::constants::compiler_made(&c.mangle("l_")) {
+        if !(self.is_constant)(c) || crate::calls::compiler_made(&c.mangle("l_")) {
             self.called_now.insert(c.clone());
         }
         if params.len() != args.len() {
@@ -1140,7 +1256,7 @@ impl<'a> Lams<'a> {
             ps.push(format!("a{i}: {pt}"));
             vs.push(v);
         }
-        self.paps.insert(
+        self.insert_pap(
             ident.clone(),
             format!("    fn {ident}({}) -> {ret} = {sym:?};\n", ps.join(", ")),
         );
@@ -1295,7 +1411,7 @@ impl<'a> Lams<'a> {
                             else {
                                 unreachable!("one variable argument")
                             };
-                            self.paps.insert(
+                            self.insert_pap(
                                 "st_ref_get".to_string(),
                                 "    fn st_ref_get(a0: &lean_obj::Obj) -> lean_obj::Obj = \"lean_st_ref_get\";\n"
                                     .to_string(),
@@ -1346,7 +1462,7 @@ impl<'a> Lams<'a> {
                             } else {
                                 let sym = c.mangle("l_");
                                 let v = format!("{}.get().clone()", global_ident(&sym));
-                                self.globals.insert(sym);
+                                self.insert_global(sym);
                                 v
                             }
                         }
@@ -1358,7 +1474,7 @@ impl<'a> Lams<'a> {
                                 return Err(format!("{c}: not a definition"));
                             };
                             if !(self.is_constant)(c)
-                                || crate::calls::constants::compiler_made(&c.mangle("l_"))
+                                || crate::calls::compiler_made(&c.mangle("l_"))
                             {
                                 self.called_now.insert(c.clone());
                             }
@@ -1384,7 +1500,7 @@ impl<'a> Lams<'a> {
                             let ps: Vec<String> = (0..args.len())
                                 .map(|i| format!("a{i}: lean_obj::Obj"))
                                 .collect();
-                            self.paps.insert(
+                            self.insert_pap(
                                 ident.clone(),
                                 format!(
                                     "    pap fn {ident}({}) -> lean_obj::closure::Closure = {target:?} / {};\n",
@@ -1440,16 +1556,12 @@ impl<'a> Lams<'a> {
                                 Some(v) => v,
                                 None => {
                                     // A failed inline leaves none of the statics it built.
-                                    let saved = (
-                                        self.globals.clone(),
-                                        self.statics.clone(),
-                                        self.paps.clone(),
-                                    );
+                                    let point = self.checkpoint();
                                     let called = self.called_now.clone();
                                     match self.inline(c, args, &held) {
                                         Ok(v) => v,
                                         Err(_) => {
-                                            (self.globals, self.statics, self.paps) = saved;
+                                            self.rollback(point);
                                             self.called_now = called;
                                             self.call_by_symbol(c, args, &held)?
                                         }
@@ -1808,6 +1920,7 @@ impl<'a> Lams<'a> {
             }
         };
         // A local nothing reads (`#[]`'s capacity) is `_x_N`.
+        let counts = x_token_counts(&lines, &ret);
         let lines = lines
             .iter()
             .enumerate()
@@ -1816,7 +1929,15 @@ impl<'a> Lams<'a> {
                     .strip_prefix("let ")
                     .map(|r| r.strip_prefix("mut ").unwrap_or(r));
                 match decl.and_then(|r| r.split([':', ' ']).next()) {
-                    Some(v) if !uses(&lines, &ret, v, i) => l.replacen(v, &format!("_{v}"), 1),
+                    Some(v)
+                        if !(if is_x_token(v) {
+                            uses_counted(&counts, &lines, v, i)
+                        } else {
+                            uses(&lines, &ret, v, i)
+                        }) =>
+                    {
+                        l.replacen(v, &format!("_{v}"), 1)
+                    }
                     _ => l.clone(),
                 }
             })
@@ -1964,6 +2085,49 @@ mod tests {
             usize: 0,
             ssize,
         }
+    }
+
+    /// spec 002 FR17, spec 004 DEC-7: the counted reads answer exactly what `uses` answers for every
+    /// `x_<digits>` local (positive control: a read on another line counts, one inside a longer
+    /// identifier or number does not), and a rolled-back translation leaves the tables as they
+    /// were.
+    #[test]
+    fn counted_reads_and_rollback_match_the_copies_they_replace() {
+        let lines: Vec<String> = [
+            "let x_1 = f(x_2);",
+            "let x_10 = x_1.clone();",
+            "let y_x_3 = 1; let x_3a = x_4_y;",
+            "let x_5 = 0;",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let ret = "g(x_10, x_6)";
+        let counts = super::x_token_counts(&lines, ret);
+        for v in ["x_1", "x_2", "x_3", "x_4", "x_5", "x_6", "x_10", "x_7"] {
+            for skip in [0, 1, 2, 3, usize::MAX] {
+                assert_eq!(
+                    super::uses_counted(&counts, &lines, v, skip),
+                    super::uses(&lines, ret, v, skip),
+                    "{v} skipping {skip}"
+                );
+            }
+        }
+        assert!(
+            super::is_x_token("x_12") && !super::is_x_token("x_") && !super::is_x_token("jp_1")
+        );
+        let lookup = |_: &Name| -> Option<Decl> { None };
+        let constant = |_: &Name| false;
+        let mut l = super::Lams::new(&lookup, &constant);
+        l.insert_static("a".into(), "1".into());
+        let point = l.checkpoint();
+        l.insert_static("a".into(), "2".into());
+        l.insert_static("b".into(), "3".into());
+        l.insert_pap("p".into(), "q".into());
+        l.insert_global("g".into());
+        l.rollback(point);
+        assert_eq!(l.statics.get("a").map(String::as_str), Some("1"));
+        assert!(!l.statics.contains_key("b") && l.paps.is_empty() && l.globals.is_empty());
     }
 
     /// spec 002 FR17: a derived default's closure `fun _ _ => throw default` in `EIO` is its IR:

@@ -218,9 +218,12 @@ pub fn package_rec_collect_default_modules(
 }
 
 fn name_s(n: &Obj) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(Name::cast_ref(n).clone(), true)
-        .as_str()
-        .to_string()
+    slean_init::core_data::init::data::to_string::name::name_to_string(
+        Name::cast_ref(n).clone(),
+        true,
+    )
+    .as_str()
+    .to_string()
 }
 
 /// The workspace's Lake environment (`BuildContext` field 1, `Workspace` field 0).
@@ -822,4 +825,20 @@ pub fn package_after_build_cache_sync(
         &nil,
     );
     eresult(0, j, log)
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj};
+    lean_obj::lean_const! { pub c_l_lake_ordhashset_empty_at_00_private_lake_build_package_0_lake_package_reccomputetransdeps_spec_2 "Lake.OrdHashSet.empty._at_._private.Lake.Build.Package.0.Lake.Package.recComputeTransDeps.spec_2" = {
+        let _x_1 = nat(0);
+        let v357_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v354_x_1 = boxed(0);
+        let v354_x_2 = nat(16);
+        let v355_x_1 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v354_x_2).to_u64().expect("a replicate count") as usize; obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![v354_x_1.clone(); n])) };
+        let v355_x_2 = nat(0);
+        let v357_x_2 = ctor(0, [v355_x_2.clone(), v355_x_1.clone()], 0).finish();
+        ctor(0, [v357_x_2.clone(), v357_x_1.clone()], 0).finish()
+    } }
 }

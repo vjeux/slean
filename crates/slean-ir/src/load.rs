@@ -159,7 +159,7 @@ pub fn decode_module(img: &Image) -> Result<ModuleIr> {
         }
     };
     for e in entries("Lean.IR.declMapExt")? {
-        out.decls.push(d.decl(e)?);
+        out.decls.push(d.decl(e, None)?);
     }
     for e in entries("Lean.regularInitAttr")? {
         out.init_decls
@@ -198,4 +198,42 @@ pub fn find_module_file(dirs: &[PathBuf], module: &Name, ext: &str) -> Option<Pa
     }
     rel.set_extension(ext);
     dirs.iter().map(|d| d.join(&rel)).find(|p| p.is_file())
+}
+
+#[cfg(test)]
+mod refusal_tests {
+    /// spec 003 FR14: slean-ir's own reader of a module's IR (`.ir` after its `.ir.sig`, decoded
+    /// into IR declarations, never executed) refuses a corrupted file with an error, not a crash:
+    /// the root pointing outside the file, an object's tag made unknown, the file cut short.
+    #[test]
+    fn a_corrupted_ir_file_does_not_decode() {
+        let lib = crate::abi::toolchain_dir()
+            .expect("a Lean toolchain: set LEAN_SYSROOT")
+            .join("lib")
+            .join("lean")
+            .join("Init");
+        let sig = std::fs::read(lib.join("Prelude.ir.sig")).unwrap();
+        let ir = std::fs::read(lib.join("Prelude.ir")).unwrap();
+        let d = std::env::temp_dir().join(format!("slean-ir-refusal-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let decode = |name: &str, b: &[u8]| {
+            std::fs::write(d.join(format!("{name}.ir.sig")), &sig).unwrap();
+            let p = d.join(format!("{name}.ir"));
+            std::fs::write(&p, b).unwrap();
+            super::read_ir_file(&p)
+        };
+        const HEADER: usize = 88;
+        assert!(decode("Prelude", &ir).is_ok(), "a pristine copy decodes");
+        let mut root = ir.clone();
+        root[HEADER..HEADER + 8].copy_from_slice(&0x7777_0000_0000u64.to_le_bytes());
+        assert!(decode("Root", &root).is_err(), "a root outside the file");
+        let mut tag = ir.clone();
+        tag[HEADER + 8 + 7] = 255;
+        assert!(decode("Tag", &tag).is_err(), "an unknown tag");
+        assert!(
+            decode("Cut", &ir[..ir.len() / 2]).is_err(),
+            "a file cut short"
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }

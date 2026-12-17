@@ -438,13 +438,13 @@ mod tests {
     #[test]
     fn module_ab_parses_configurations() {
         let tc =
-            parse_tc("sl=/tc/bin/lean@SLEAN_TUNE=whnf-memo-limited=1@-DmaxHeartbeats=400").unwrap();
+            parse_tc("sl=/tc/bin/lean@SLEAN_TUNE=jit-threshold=1@-DmaxHeartbeats=400").unwrap();
         assert_eq!(tc.name, "sl");
         assert_eq!(tc.bin, PathBuf::from("/tc/bin/lean"));
         assert_eq!(tc.flags, vec!["-DmaxHeartbeats=400".to_string()]);
         assert_eq!(
             tc.env,
-            vec![("SLEAN_TUNE".to_string(), "whnf-memo-limited=1".to_string())]
+            vec![("SLEAN_TUNE".to_string(), "jit-threshold=1".to_string())]
         );
         assert!(parse_tc("noequals").is_err());
         assert!(parse_tc("a=/bin/lean@bare").is_err());

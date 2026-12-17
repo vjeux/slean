@@ -223,7 +223,7 @@ pub enum Mode {
 
 /// spec 038 FR2: the mode a fetch installs in unless its caller says otherwise: [`Mode::Store`], as a
 /// package's `.store.slean`, when Lake builds natively (the default), else [`Mode::Hydrate`]
-/// (`SLEAN_OLEAN=1`: slean-build's native rule, without its check that
+/// (`SLEAN_OLEAN=1`: slean-lake's native rule, without its check that
 /// the toolchain writes `.slean` files).
 pub fn mode_from_env() -> Mode {
     mode_in(std::env::var_os("SLEAN_OLEAN").as_deref())
@@ -246,7 +246,7 @@ fn hex(b: &[u8]) -> String {
 /// as the first `lean` to import them would (one process at a time per store, bounded), so that no
 /// build pays for it: the delta's base is found in `over`'s directory, the toolchain's `lib/lean`,
 /// or in the packages' own. The number of modules written (0: no store installed, or all were
-/// cached), or `None` when the region cache is off (`SLEAN_OFF=regions`).
+/// cached), or `None` when there is no region cache (no writable cache directory).
 pub fn fill_store(
     done: &Installed,
     over: Option<&Path>,
@@ -525,7 +525,7 @@ mod tests {
     use super::*;
 
     /// spec 038 FR2: a fetch installs a package's store unless `SLEAN_OLEAN=1` (perf-daemon:
-    /// slean-build's rule; the old opt-in variable is gone).
+    /// slean-lake's rule; the old opt-in variable is gone).
     #[test]
     fn install_mode_follows_native_slean() {
         use std::ffi::OsStr;

@@ -50,12 +50,6 @@ impl Library {
         Self::read_impl(path, false, true)
     }
 
-    /// Like `read`, with only strong (non-weak) definitions in `defined`: the symbols that
-    /// tell which member a linked binary took its definition from.
-    pub fn read_strong(path: &Path) -> Result<Library, String> {
-        Self::read_impl(path, true, false)
-    }
-
     fn read_impl(path: &Path, strong_only: bool, lenient: bool) -> Result<Library, String> {
         let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let archive = ArchiveFile::parse(&*data).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -200,38 +194,6 @@ pub fn object_data_symbols(path: &Path) -> Result<BTreeMap<String, bool>, String
             _ => false,
         };
         out.insert(name.to_string(), zeroed);
-    }
-    Ok(out)
-}
-
-/// The global functions and data the object file at `path` defines, each with its section's name,
-/// its offset in that section (where an alias of it must point) and whether it is a function.
-pub fn object_symbol_locations(
-    path: &Path,
-) -> Result<BTreeMap<String, (String, u64, bool)>, String> {
-    use object::{ObjectSection, SymbolKind, SymbolSection};
-    let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let file = object::File::parse(&*data).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut out = BTreeMap::new();
-    for s in file.symbols() {
-        let function = match s.kind() {
-            SymbolKind::Text => true,
-            SymbolKind::Data => false,
-            _ => continue,
-        };
-        if !s.is_global() || !s.is_definition() {
-            continue;
-        }
-        let (Ok(name), SymbolSection::Section(i)) =
-            (s.name().map(|n| c_name(&file, n)), s.section())
-        else {
-            continue;
-        };
-        let section = file
-            .section_by_index(i)
-            .and_then(|sec| sec.name().map(str::to_string))
-            .map_err(|e| format!("{}: {name}: {e}", path.display()))?;
-        out.insert(name.to_string(), (section, s.address(), function));
     }
     Ok(out)
 }

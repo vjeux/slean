@@ -47,7 +47,7 @@ impl ProofSnapshot {
         types: Vec<Expr>,
     ) -> Result<ProofSnapshot, IoError> {
         let lctx = lctx.unwrap_or_else(|| {
-            slean_data::lean_globals::lean::local_context::EMPTY
+            slean_lean::lean_globals::lean::local_context::EMPTY
                 .get()
                 .clone()
         });
@@ -66,7 +66,7 @@ impl ProofSnapshot {
                 let mut gs: Vec<Obj> = LArray::<Obj>::cast_ref(&caps[0]).iter().cloned().collect();
                 let env_obj: Option<Obj> = LArray::<Obj>::cast_ref(&caps[2]).iter().next().cloned();
                 for t in LArray::<Obj>::cast_ref(&caps[1]).iter() {
-                    let e = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
+                    let e = slean_lean::meta::meta_basic::exports::mk_fresh_expr_mvar(
                         m,
                         lean_types::Option::some(Expr::from_obj(t.clone())),
                         lean_types::lean::metavar_context::MetavarKind::from_repr(0),
@@ -92,7 +92,7 @@ impl ProofSnapshot {
                 .into_obj())
             },
         );
-        let r = slean_elab::info_tree::main::context_info_run_meta_m(
+        let r = slean_lean::elab::info_tree::main::context_info_run_meta_m(
             ctx.clone(),
             lctx,
             act.into_obj(),
@@ -107,7 +107,7 @@ impl ProofSnapshot {
             core_context: core_m::Context::from_obj(parts[1].clone()),
             meta_state: meta::State::from_obj(parts[2].clone()),
             meta_context: meta::Context::from_obj(parts[3].clone()),
-            term_state: slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+            term_state: slean_lean::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
                 .get()
                 .clone(),
             root_goals: root_goals.unwrap_or_else(|| goals.clone()),
@@ -151,7 +151,7 @@ impl ProofSnapshot {
         let (r, _) = self.run_meta_m(|m| {
             goals
                 .iter()
-                .map(|g| slean_meta::pp_goal::exports::pp_goal(m, g))
+                .map(|g| slean_lean::meta::pp_goal::exports::pp_goal(m, g))
                 .collect::<Result<Vec<_>, _>>()
         });
         let fs = r.map_err(|e| exception_string(&e))?;
@@ -173,8 +173,8 @@ pub fn format_string(f: lean_types::init::data::format::basic::Format) -> String
 
 /// An exception's message, as `CoreM.toIO` turns it into an `IO` error.
 pub fn exception_string(e: &lean_types::lean::exception::Exception) -> String {
-    let md = slean_env::exception::to_message_data(e.clone());
-    slean_data::vocab::message_format::message_to_string(md)
+    let md = slean_lean::env::exception::to_message_data(e.clone());
+    slean_lean::data::vocab::message_format::message_to_string(md)
         .as_str()
         .to_string()
 }
@@ -197,7 +197,7 @@ pub fn run_meta_m_in(
         0,
         move |m, caps, _| f(m, caps).map_err(Value::into_obj),
     );
-    slean_elab::info_tree::main::context_info_run_meta_m(ctx.clone(), lctx, act.into_obj())
+    slean_lean::elab::info_tree::main::context_info_run_meta_m(ctx.clone(), lctx, act.into_obj())
 }
 
 /// `toString (← ctx.ppGoals goals)` (Lean's `ContextInfo.ppGoals`): `no goals`, or each goal
@@ -210,7 +210,7 @@ pub fn context_pp_goals(ctx: &ContextInfo, goals: &[MVarId]) -> Result<String, I
     let gs = LArray::<Obj>::from_vec(goals.iter().map(|g| g.clone().into_obj()).collect());
     let r = run_meta_m_in(
         ctx,
-        slean_data::lean_globals::lean::local_context::EMPTY
+        slean_lean::lean_globals::lean::local_context::EMPTY
             .get()
             .clone(),
         vec![gs.into_obj()],
@@ -218,7 +218,8 @@ pub fn context_pp_goals(ctx: &ContextInfo, goals: &[MVarId]) -> Result<String, I
             let nl = || Format::text(lean_obj::LString::new("\n"));
             let mut f: Option<Format> = None;
             for g in LArray::<Obj>::cast_ref(&caps[0]).iter() {
-                let pg = slean_meta::pp_goal::exports::pp_goal(m, &MVarId::from_obj(g.clone()))?;
+                let pg =
+                    slean_lean::meta::pp_goal::exports::pp_goal(m, &MVarId::from_obj(g.clone()))?;
                 f = Some(match f {
                     None => Format::append(nl(), pg),
                     Some(acc) => Format::append(Format::append(acc, nl()), pg),
@@ -241,14 +242,14 @@ pub fn pp_tactic(
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     let r = run_meta_m_in(
         ctx,
-        slean_data::lean_globals::lean::local_context::EMPTY
+        slean_lean::lean_globals::lean::local_context::EMPTY
             .get()
             .clone(),
         vec![stx.clone().into_obj()],
         |m, caps| {
             let tstx = lean_types::init::prelude::TSyntax::from_obj(caps[0].clone());
             Ok(
-                match slean_pp::pretty_printer::entries2::pp_tactic(m.inner_mut(), tstx) {
+                match slean_lean::pp::pretty_printer::entries2::pp_tactic(m.inner_mut(), tstx) {
                     Ok(f) => f,
                     Err(_) => Format::text(lean_obj::LString::new("<failed to pretty print>")),
                 }

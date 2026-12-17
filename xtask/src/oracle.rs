@@ -7,7 +7,7 @@ use slean_oracle::corpus::{Ctx, Mode, Status};
 use slean_oracle::report::Report;
 use slean_oracle::slean::Slean;
 use slean_oracle::toolchain::Reference;
-use slean_oracle::{fetch, process, run};
+use slean_oracle::{process, run};
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str =
@@ -39,8 +39,7 @@ struct OracleArgs {
     /// regressions (spec 040 FR23), with `mathlib-modules`.
     #[arg(long)]
     canary: bool,
-    /// Don't write `<corpus>-latest.json` (runs that are not the corpus's latest state, such as
-    /// `xtask corpus bisect`'s).
+    /// Don't write `<corpus>-latest.json` (runs that are not the corpus's latest state).
     #[arg(long)]
     no_latest: bool,
     /// Skip items whose id contains one of these substrings.
@@ -70,29 +69,6 @@ struct OracleArgs {
     /// not hide the tests' verdict).
     #[arg(long)]
     startup_report_only: bool,
-    /// Only the tests that reach these Lean modules (comma-separated; a trailing `*` matches a
-    /// prefix), from the coverage index that `cargo xtask oracle coverage` builds.
-    #[arg(long)]
-    affected: Option<String>,
-    /// Only the tests that reach the Lean modules named in the comments of the Rust files
-    /// changed since this revision (e.g. origin/main), from the coverage index.
-    #[arg(long)]
-    affected_by: Option<String>,
-    /// With --affected/--affected-by: at most this many tests, those reaching the most of the
-    /// modules' functions (default 300). The landing gate's check pass takes 20 by default, those
-    /// with the most coverage per second of the plain pass's run time.
-    #[arg(long)]
-    affected_max: Option<usize>,
-    /// `coverage`: the corpus to run with the coverage build (default lean-tests).
-    #[arg(long)]
-    coverage_corpus: Option<String>,
-    /// `coverage`: the coverage build's object directory (default target/slean-coverage/obj).
-    #[arg(long)]
-    coverage_obj: Option<PathBuf>,
-    /// `coverage`: build the index from the coverage files of an earlier run of the same binary,
-    /// without running the tests again.
-    #[arg(long)]
-    index_only: bool,
     /// The slean binary to check (default: build `slean` in release mode and use it).
     #[arg(long)]
     slean: Option<PathBuf>,
@@ -130,10 +106,6 @@ struct OracleArgs {
     /// libraries), so a variant that silently did nothing cannot pass.
     #[arg(long)]
     variant_log: Option<String>,
-    /// `port-progress`: count ports begun at or after this time (unix seconds) in the
-    /// per-agent porting rate (default: 24 hours ago).
-    #[arg(long)]
-    rate_since: Option<i64>,
     /// Only run the reference (and check it against the corpus's own expectations).
     #[arg(long)]
     reference_only: bool,
@@ -309,22 +281,6 @@ pub fn lock_corpus(work: &std::path::Path, name: &str) -> Result<std::fs::File, 
     Ok(f)
 }
 
-/// A work directory of its own next to the shared one (`<shared>/../<name>`), its sources,
-/// toolchains, tools and result cache shared read-mostly through symlinks, its run trees its own:
-/// for a run beside others of the same corpus (spec 040 FR29: Lean's tests run in place).
-pub fn isolated_work(name: &str) -> Result<PathBuf, String> {
-    let shared = work_dir(None);
-    let work = shared.with_file_name(name);
-    std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
-    for d in ["src", "toolchains", "tools", "cache"] {
-        if !work.join(d).exists() && shared.join(d).exists() {
-            crate::util::symlink_any(&shared.join(d), &work.join(d))
-                .map_err(|e| format!("{}: {e}", work.join(d).display()))?;
-        }
-    }
-    Ok(work)
-}
-
 pub fn work_dir(explicit: Option<PathBuf>) -> PathBuf {
     explicit
         .or_else(|| std::env::var_os("SLEAN_ORACLE_DIR").map(PathBuf::from))
@@ -470,55 +426,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Err("the builds differ".into())
         };
     }
-    if a.corpus == "port-progress" {
-        // The share of Lean's implementation that slean replaced with Rust.
-        let src = work.join("src").join("lean4");
-        fetch::git_checkout(
-            corpora::lean_tests::URL,
-            corpora::lean_tests::REV,
-            &src,
-            &work.join("logs"),
-        )?;
-        let sizes = slean_oracle::porting::implementation_modules(&src.join("src"))?;
-        let bin = match a.slean.clone() {
-            Some(p) => p,
-            None => build_slean()?,
-        };
-        let p = slean_oracle::porting::progress_of(&sizes, &bin)?;
-        println!("{}", slean_oracle::porting::table(&p));
-        // The porting rate per agent: ports begun since `--rate-since` (default: 24 hours ago).
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs() as i64)
-            .unwrap_or(0);
-        let since = a.rate_since.unwrap_or(now - 24 * 3600);
-        let entries = slean_oracle::porting::port_entries(&bin)?;
-        let modules: Vec<String> = entries
-            .iter()
-            .filter(|e| e.switchable())
-            .map(|e| e.module.clone())
-            .collect();
-        let starts = slean_oracle::porting::port_start_times(&repo_root(), &modules);
-        let rates = slean_oracle::porting::owner_rates(
-            &sizes,
-            &entries,
-            &starts,
-            &|m| crate::porting::owner(m).to_string(),
-            since,
-            now,
-        );
-        println!(
-            "Porting rate by agent (a port counts from the first commit naming its module; partial ports by their share of real entry points; {:.1} hours):\n\n{}",
-            (now - since) as f64 / 3600.0,
-            slean_oracle::porting::rate_table(&rates, &format!("unix {since}"))
-        );
-        return Ok(());
-    }
-    let corpus_name = if a.corpus == "coverage" {
-        a.coverage_corpus.as_deref().unwrap_or("lean-tests")
-    } else {
-        a.corpus.as_str()
-    };
+    let corpus_name = a.corpus.as_str();
     let corpus = corpora::by_name(corpus_name).ok_or_else(|| {
         let names: Vec<&str> = corpora::all().iter().map(|c| c.name()).collect();
         format!(
@@ -584,75 +492,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             n
         }
     });
-    // Coverage selection: the tests the coverage index says reach the modules matching
-    // `patterns`, with a line describing the selection.
-    let select =
-        |patterns: &[String]| -> Result<(std::collections::BTreeSet<String>, String), String> {
-            let index = slean_oracle::coverage::Index::load(&work)?;
-            let sel = index.select(patterns, a.affected_max.unwrap_or(300));
-            if sel.modules.is_empty() {
-                return Err(format!(
-                    "no module of the coverage index matches {}",
-                    patterns.join(", ")
-                ));
-            }
-            let matched = &sel.modules;
-            let shown: Vec<&str> = matched.iter().take(12).map(|s| s.as_str()).collect();
-            let capped = if sel.reaching > sel.tests.len() {
-                format!(
-                    " (the {} of their {} tests that reach the most of their functions: --affected-max)",
-                    sel.tests.len(),
-                    sel.reaching
-                )
-            } else {
-                String::new()
-            };
-            Ok((
-                sel.tests.clone(),
-                format!(
-                    "coverage selection (index of unix {}, {} tests, binary {}): the tests reaching {}{}{capped}",
-                    index.created,
-                    index.test_ids.len(),
-                    &index.binary[..index.binary.len().min(12)],
-                    shown.join(", "),
-                    if matched.len() > shown.len() {
-                        format!(" and {} more modules", matched.len() - shown.len())
-                    } else {
-                        String::new()
-                    }
-                ),
-            ))
-        };
-    // `--affected` / `--affected-by`: only the tests the coverage index says reach the modules.
-    let mut patterns: Vec<String> = a
-        .affected
-        .iter()
-        .flat_map(|l| l.split(','))
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .collect();
-    if let Some(rev) = &a.affected_by {
-        let named = slean_oracle::coverage::modules_changed_since(&repo_root(), rev)?;
-        if named.is_empty() && patterns.is_empty() {
-            return Err(format!(
-                "--affected-by {rev}: the Rust files changed since {rev} name no Lean source file (a port's comment names it, e.g. Lean/Meta/InferType.lean)"
-            ));
-        }
-        patterns.extend(named);
-    }
-    // The landing gate selects only its check pass (spec 004 FR2); its plain pass runs the
-    // whole corpus.
-    let affected = if patterns.is_empty() || a.landing_gate {
-        None
-    } else {
-        Some(select(&patterns)?)
-    };
     let opts = Options {
         full: a.full,
         filter: a.filter.clone(),
         exclude: a.exclude.clone(),
         busy_ok: a.busy_ok,
-        affected,
+        selection: None,
     };
     // spec 040 FR56: the image directory stays bounded: two hours, 8 GB.
     let (pruned, freed) = prune_images(
@@ -788,16 +633,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         // spec 004 FR2 / DEC-6: on lean-tests, the risk-tiered fast gate: what the change is
         // likely to break, within 5 minutes of build and test (--full-corpus: every test).
-        let fast_tier = (corpus.name() == "lean-tests"
-            && !a.full_corpus
-            && patterns.is_empty()
-            && a.filter.is_empty())
-        .then(|| {
-            crate::fast_gate::tier(&crate::fast_gate::changed_paths(
-                &crate::util::repo_root(),
-                "origin/main",
-            ))
-        });
+        let fast_tier = (corpus.name() == "lean-tests" && !a.full_corpus && a.filter.is_empty())
+            .then(|| {
+                crate::fast_gate::tier(&crate::fast_gate::changed_paths(
+                    &crate::util::repo_root(),
+                    "origin/main",
+                ))
+            });
         if let Some(t) = &fast_tier {
             println!("landing gate: the fast gate, {t:?}");
         }
@@ -841,8 +683,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             // about 15 s): the server's hooks and the splice-back agreement with the reference.
             println!("{}", crate::snapshot::gate(b)?);
         }
-        // The fast gate's lean-tests: the tier's selection and the tests the coverage index
-        // says reach the changed Lean modules.
+        // The fast gate's lean-tests: the tier's selection.
         let fast_selection = match &fast_tier {
             Some(t) => {
                 let costs = crate::fast_gate::read_costs(
@@ -851,30 +692,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     )
                     .unwrap_or_default(),
                 );
-                let (mut sel, mut what) = crate::fast_gate::selection(t, &costs);
-                let named = slean_oracle::coverage::modules_changed_since(
-                    &crate::util::repo_root(),
-                    "origin/main",
-                )
-                .unwrap_or_default();
-                if !named.is_empty() {
-                    match slean_oracle::coverage::Index::load(&work) {
-                        Ok(index) => {
-                            let c = index.select_cheap(&named, crate::fast_gate::COVERAGE_MAX, &costs);
-                            what.push_str(&format!(
-                                ", and {} of the {} tests reaching {}",
-                                c.tests.len(),
-                                c.reaching,
-                                c.modules.join(", ")
-                            ));
-                            sel.extend(c.tests);
-                        }
-                        Err(_) => what.push_str(
-                            " (no coverage index here: `cargo xtask oracle coverage` adds the tests reaching the changed modules)",
-                        ),
-                    }
-                }
-                Some((sel, what))
+                Some(crate::fast_gate::selection(t, &costs))
             }
             None => None,
         };
@@ -886,7 +704,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             filter: a.filter.clone(),
             exclude: a.exclude.clone(),
             busy_ok: a.busy_ok,
-            affected: fast_selection.clone(),
+            selection: fast_selection.clone(),
         };
         let r = run::run(&ctx, corpus.as_ref(), &pass_opts, &modes)?;
         r.write(
@@ -913,7 +731,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
         // spec 004 FR2: the whole corpus runs; a decline beyond the standing ones fails the gate.
         if corpus.name().starts_with("lean-tests")
-            && patterns.is_empty()
             && let Some((_, plain)) = reports.iter().find(|(l, _)| l == "plain")
         {
             let extra = slean_oracle::gate::unexpected_declines(
@@ -967,7 +784,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     filter: vec![],
                     exclude: vec![],
                     busy_ok: a.busy_ok,
-                    affected: None,
+                    selection: None,
                 };
                 let _ = b;
                 match run::run(&ctx, st.as_ref(), &st_opts, &modes) {
@@ -1003,9 +820,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // toolchain (the coordinator, Dec 12: the JIT default broke five core-selftest container
         // tests and no gate ran them).
         let verdict = match (verdict, &bin) {
-            (Ok(()), Some(b))
-                if corpus.name().starts_with("lean-tests") && patterns.is_empty() && core =>
-            {
+            (Ok(()), Some(b)) if corpus.name().starts_with("lean-tests") && core => {
                 let t = std::time::Instant::now();
                 let r = crate::core_selftest::gate_selftests(b)
                     .map_err(|e| format!("landing gate: selftests: {e}"));
@@ -1017,7 +832,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // spec 004 FR29: a new user's first hour (a language-server session and Lake's day-1
         // commands, ~2 s) with the gated toolchain, in every lean-tests gate (the coordinator, Dec 14).
         let verdict = match (verdict, &bin) {
-            (Ok(()), Some(b)) if corpus.name().starts_with("lean-tests") && patterns.is_empty() => {
+            (Ok(()), Some(b)) if corpus.name().starts_with("lean-tests") => {
                 let t = std::time::Instant::now();
                 let r = crate::ide_smoke::run_cmd(
                     ["--slean".to_string(), b.to_string_lossy().to_string()].into_iter(),
@@ -1044,77 +859,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             record_landing_gate(b, &reports, &verdict, t_gate.elapsed().as_secs(), kind);
         }
         return verdict;
-    }
-    if a.corpus == "coverage" {
-        // Lean's tests with the coverage build: which tests reach which modules.
-        let Some(b) = &bin else {
-            return Err(
-                "coverage needs --slean: the coverage build's lean (target/slean-coverage-toolchain/bin/lean, from `cargo xtask slean --coverage`)"
-                    .into(),
-            );
-        };
-        let binary = slean_oracle::hash::file(b)?.hex();
-        let runs = work.join("coverage").join("runs").join(&binary);
-        let ids: Vec<String> = if a.index_only {
-            // The items of the corpus, as prepared now.
-            corpus
-                .prepare(&make_ctx(vec![])?, &opts)?
-                .items
-                .into_iter()
-                .map(|i| i.id)
-                .collect()
-        } else {
-            let _ = std::fs::remove_dir_all(&runs);
-            let mut ctx = make_ctx(vec![])?;
-            ctx.coverage = Some(runs.clone());
-            let r = run::run(&ctx, corpus.as_ref(), &opts, &modes)?;
-            println!("coverage run: {}", r.summary(a.details));
-            r.results.iter().map(|x| x.id.clone()).collect()
-        };
-        let obj = a
-            .coverage_obj
-            .clone()
-            .unwrap_or_else(|| repo_root().join("target/slean-coverage/obj"));
-        let lean_abs = b
-            .canonicalize()
-            .map_err(|e| format!("{}: {e}", b.display()))?;
-        let lake = lean_abs.with_file_name("lake");
-        let _ = std::fs::remove_dir_all(runs.join(slean_oracle::coverage::BASELINE));
-        slean_oracle::coverage::baseline_runs(&runs, &lean_abs, &lake)?;
-        let index = slean_oracle::coverage::build_index(&runs, &obj, &ids, corpus.name(), &binary)?;
-        let path = slean_oracle::coverage::Index::path(&work);
-        let json = serde_json::to_string(&index).map_err(|e| e.to_string())?;
-        slean_oracle::cache::write_atomic(&path, json.as_bytes())?;
-        let mut sizes: Vec<usize> = index.modules.values().map(|t| t.len()).collect();
-        sizes.sort_unstable();
-        let median = sizes.get(sizes.len() / 2).copied().unwrap_or(0);
-        println!(
-            "coverage index: {} (binary {}): {} of {} tests wrote coverage; {} modules reached; tests per module: median {median}, max {}",
-            path.display(),
-            &binary[..12],
-            index.test_ids.len(),
-            ids.len(),
-            index.modules.len(),
-            sizes.last().copied().unwrap_or(0)
-        );
-        if !index.without_coverage.is_empty() {
-            println!(
-                "tests without coverage ({}): {}",
-                index.without_coverage.len(),
-                index
-                    .without_coverage
-                    .iter()
-                    .take(a.details)
-                    .cloned()
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            );
-        }
-        return if index.test_ids.is_empty() {
-            Err("no test wrote coverage: is --slean the coverage build?".into())
-        } else {
-            Ok(())
-        };
     }
     if a.images {
         if bin.is_none() {
@@ -1165,7 +909,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let (mut saves, mut hits, mut evicted) = (0, 0, 0);
         let mut unhit = vec![];
         for x in &reports[2].1.results {
-            let key = format!("{}.log", slean_oracle::coverage::item_key(&x.id));
+            let key = format!("{}.log", slean_oracle::corpus::item_key(&x.id));
             let read = |p: std::path::PathBuf| std::fs::read_to_string(p).unwrap_or_default();
             let o = slean_oracle::slean::image_outcome(
                 &read(save_logs.join(&key)),

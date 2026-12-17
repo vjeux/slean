@@ -13,28 +13,6 @@ use std::ffi::CStr;
 use std::path::{Path, PathBuf};
 use std::sync::Once;
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        let e = lean_alloc_ctor(18, 1, 0);
-        lean_ctor_set(e, 0, s);
-        e
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_io_eprintln(s: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        lean_dec(s);
-        lean_io_result_mk_ok(lean_box(0))
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *mut lean_object {
-    h
-}
-
 fn init() {
     static INIT: Once = Once::new();
     // SAFETY: initializes slean-rt once for the test process.
@@ -131,7 +109,7 @@ fn constant_maps_have_leans_layout() {
             .iter()
             .map(|m| read_module(&parts(&m.path)))
             .collect();
-        build_maps(&data, &[], None).unwrap()
+        build_maps(&data, &[], None, false).unwrap()
     };
     let got: Vec<Vec<String>> = maps
         .constants_to_list()
@@ -171,7 +149,7 @@ fn constant_maps_have_leans_layout() {
     // As Lean objects: `Raw` (size, buckets), buckets of `AssocList`s whose fold gives the same
     // order.
     unsafe {
-        let m = maps.to_lean(false);
+        let m = &maps;
         let raw = m.private;
         assert_eq!(lean_unbox(lean_ctor_get(raw, 0)), expected.len());
         let buckets = lean_ctor_get(raw, 1);
@@ -231,9 +209,8 @@ fn constant_maps_never_read_persistent_constants() {
         lean_ctor_set(md, 4, empty());
         lean_ctor_set_uint8(md, 8 * 5, 0);
         (*md).m_rc = 0;
-        let maps = build_maps(&[md], &[], None).unwrap();
         // As a leaked environment's maps: persistent, so nothing ever releases them.
-        let m = maps.to_lean(true);
+        let m = build_maps(&[md], &[], None, true).unwrap();
         assert_eq!(lean_unbox(lean_ctor_get(m.private, 0)), n);
         let buckets = lean_ctor_get(m.private, 1);
         let mut seen = 0usize;
@@ -281,8 +258,7 @@ fn constant_maps_count_the_constants_of_counted_module_data() {
         lean_ctor_set_uint8(md, 8 * 5, 0);
         assert!(!lean_is_persistent(md));
         let rc = |i: usize| (*lean_array_get_core(consts, i)).m_rc;
-        let maps = build_maps(&[md], &[], None).unwrap();
-        let m = maps.to_lean(false);
+        let m = build_maps(&[md], &[], None, false).unwrap();
         assert!(
             (0..n).all(|i| rc(i) == 2),
             "the map holds a reference on each constant"
@@ -312,8 +288,7 @@ fn public_map_of_an_importing_module() {
             .collect();
         let private: Vec<*mut lean_object> = parts.iter().map(|p| *p.last().unwrap()).collect();
         let public: Vec<*mut lean_object> = parts.iter().map(|p| p[0]).collect();
-        let maps = build_maps(&private, &[], Some(&public)).unwrap();
-        let m = maps.to_lean(false);
+        let m = build_maps(&private, &[], Some(&public), false).unwrap();
         let (npriv, npub) = (
             lean_unbox(lean_ctor_get(m.private, 0)),
             lean_unbox(lean_ctor_get(m.public, 0)),
@@ -363,7 +338,7 @@ fn a_constant_defined_twice_names_the_module_importing_it_second() {
         lean_ctor_set(other, 2, one(lean_array_get_core(consts, 1)));
         let off = (5 * std::mem::size_of::<*mut lean_object>()) as u32;
         lean_ctor_set_uint8(other, off, lean_ctor_get_uint8(md, off));
-        match build_maps(&[md, other], &[], None) {
+        match build_maps(&[md, other], &[], None, false) {
             Err(e) => {
                 assert_eq!(e.module_index, 1);
                 assert_eq!(components(e.constant), components(dup));

@@ -118,6 +118,7 @@ pub fn ensure_frontend() {
         runtime_initialize_lake_dsl,
         runtime_initialize_lake_cli_main,
     ] {
+        // not a Lean exception: an initializer's `IO` error.
         if lean_obj::closure::decode_est_out(init(1)).is_err() {
             eprintln!("lake: initializing Lean's frontend failed");
         }
@@ -133,6 +134,7 @@ pub fn ensure_frontend() {
         initialize_lake_cli_actions,
         initialize_lake_version,
     ] {
+        // not a Lean exception: an initializer's `IO` error.
         if lean_obj::closure::decode_est_out(init(0)).is_err() {
             eprintln!("lake: initializing Lake's modules failed");
         }
@@ -174,5 +176,9 @@ fn initialize(builtin: u8) -> Obj {
 /// `lake` on the command line `args` (the program name first): `main`'s exit code, or 1 with the
 /// `IO` error shown, as the generated C `main` returns it.
 pub fn run(args: Vec<std::ffi::CString>) -> i32 {
-    lean_obj::lean_main::run_lean_main_with_args(args, initialize, main)
+    // spec 031 FR66: the build's module workers end with it, whichever way it ends.
+    slean_rt::io::at_exit(crate::build::lake_workers::shutdown);
+    let code = lean_obj::lean_main::run_lean_main_with_args(args, initialize, main);
+    crate::build::lake_workers::shutdown();
+    code
 }

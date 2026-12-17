@@ -1,4 +1,4 @@
-//! Monad handles (SAFETY.md section 3, PORT-DESIGN.md section 4, spec 021).
+//! Monad handles (SAFETY.md section 3, spec 021).
 //!
 //! A compiled function in a Lean monad takes, after its own arguments, the contexts and state
 //! cells the monad unfolds to (`MetaM := ReaderT Meta.Context (StateRefT Meta.State CoreM)`,

@@ -74,7 +74,10 @@ pub fn has_tag(
             let s = persistent_get_state(empty, &ext, env, &async_mode, Obj::boxed(0), 0);
             use lean_types::init::prelude::Name;
             names(s).iter().any(|n| {
-                lean_calls::init::prelude::name_beq(Name::cast_ref(n), Name::cast_ref(decl))
+                lean_types::externs::init::prelude::name_beq(
+                    Name::cast_ref(n),
+                    Name::cast_ref(decl),
+                )
             })
         }
         Some(c) => {
@@ -147,7 +150,7 @@ pub fn register_ordered_tag_attribute(
         false,
     );
     let d = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, rota_lam_0_pap().into_obj());
-    let ext = slean_env::environment::register_persistent_env_extension_unsafe(
+    let ext = slean_lean::env::environment::register_persistent_env_extension_unsafe(
         &Inhabited::mk(Obj::boxed(0)),
         d,
     )?;
@@ -164,7 +167,7 @@ pub fn register_ordered_tag_attribute(
         add.into_obj(),
         rota_lam_4_pap(name.into_obj()).into_obj(),
     );
-    slean_env::attributes::register_builtin_attribute(attr.clone())?;
+    slean_lean::env::attributes::register_builtin_attribute(attr.clone())?;
     Ok(Obj::new_ctor(0, [attr.into_obj(), ext], 0).finish())
 }
 
@@ -207,7 +210,7 @@ pub fn rota_lam_4(
     name: Obj,
     _decl: &Obj,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
-    slean_env::attributes::throw_cannot_be_erased(
+    slean_lean::env::attributes::throw_cannot_be_erased(
         m,
         &lean_types::init::prelude::Name::from_obj(name),
     )
@@ -246,18 +249,21 @@ pub fn rota_lam_8(
     use lean_types::init::prelude::Name;
     use lean_types::lean::environment::{EnvExtension, EnvExtensionApi as _};
     use lean_types::prelude::*;
-    use slean_core::rt::CoreOps as _;
+    use slean_lean::core::rt::CoreOps as _;
     let (name, decl_n) = (Name::from_obj(name), Name::from_obj(decl.clone()));
-    slean_env::attributes::ensure_no_args(m, lean_types::init::prelude::Syntax::from_obj(stx))?;
+    slean_lean::env::attributes::ensure_no_args(
+        m,
+        lean_types::init::prelude::Syntax::from_obj(stx),
+    )?;
     if kind != 0 {
-        return slean_env::attributes::throw_attr_must_be_global(m, &name, kind);
+        return slean_lean::env::attributes::throw_attr_must_be_global(m, &name, kind);
     }
     let env = m.env();
-    if slean_env::environment::get_module_idx_for_q(&env, &decl_n)
+    if slean_lean::env::environment::get_module_idx_for_q(&env, &decl_n)
         .get()
         .is_some()
     {
-        return slean_env::attributes::throw_attr_decl_in_imported_module(m, &name, &decl_n);
+        return slean_lean::env::attributes::throw_attr_decl_in_imported_module(m, &name, &decl_n);
     }
     lean_obj::closure::Closure::cast_ref(&validate)
         .call(m, vec![decl.clone()])
@@ -265,16 +271,12 @@ pub fn rota_lam_8(
     let ee = EnvExtension::<Obj>::from_obj(field(&ext, 0));
     let f = rota_lam_7_pap(ext, decl).into_obj();
     m.modify_env(|env| {
-        let env = slean_version::if_else_ge_4_36!({
-            if ee.log_writes() {
-                slean_env::environment::panic_unlogged_write(ee.clone(), &env)
-            } else {
-                env
-            }
+        let env = if ee.log_writes() {
+            slean_lean::env::environment::panic_unlogged_write(ee.clone(), &env)
         } else {
             env
-        });
-        slean_env::environment::modify_state_core(
+        };
+        slean_lean::env::environment::modify_state_core(
             ee.clone(),
             env,
             f,
@@ -284,4 +286,89 @@ pub fn rota_lam_8(
         )
     });
     Ok(Obj::boxed(0))
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_instinhabitedenvextension_default_redarg() -> lean_obj::Obj = "l_Lean_instInhabitedEnvExtension_default___redArg";
+        fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        pap fn p_l_lake_instinhabitedorderedtagattribute_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instInhabitedOrderedTagAttribute_default___lam__0___boxed" / 3;
+        pap fn p_l_lake_instinhabitedorderedtagattribute_default_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instInhabitedOrderedTagAttribute_default___lam__1___boxed" / 2;
+        pap fn p_l_lake_instinhabitedorderedtagattribute_default_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instInhabitedOrderedTagAttribute_default___lam__2___boxed" / 2;
+        pap fn p_l_lake_instinhabitedorderedtagattribute_default_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instInhabitedOrderedTagAttribute_default___lam__3___boxed" / 1;
+    }
+    lean_obj::global! {
+        pub static G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT: lean_obj::Obj = "l_Lean_instInhabitedAttributeImpl_default";
+    }
+    lean_obj::lean_const! { pub c_l_lake_instinhabitedorderedtagattribute "Lake.instInhabitedOrderedTagAttribute" = { c_l_lake_instinhabitedorderedtagattribute_default() } }
+    lean_obj::lean_const! { pub c_l_lake_instinhabitedorderedtagattribute_default "Lake.instInhabitedOrderedTagAttribute.default" = {
+        let v240_x_1 = obj(p_l_lake_instinhabitedorderedtagattribute_default_lam_3_boxed_0());
+        let v240_x_2 = obj(p_l_lake_instinhabitedorderedtagattribute_default_lam_2_boxed_0());
+        let v240_x_3 = obj(p_l_lake_instinhabitedorderedtagattribute_default_lam_1_boxed_0());
+        let v240_x_4 = obj(p_l_lake_instinhabitedorderedtagattribute_default_lam_0_boxed_0());
+        let v240_x_5 = boxed(0);
+        let v240_x_6 = f_l_lean_instinhabitedenvextension_default_redarg();
+        let v241_x_1 = ctor(0, [v240_x_6.clone(), v240_x_5.clone(), v240_x_4.clone(), v240_x_3.clone(), v240_x_2.clone(), v240_x_1.clone()], 0).finish();
+        let v241_x_2 = G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT.get().clone();
+        ctor(0, [v241_x_2.clone(), v241_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lake_registerorderedtagattribute_auto_1 "Lake.registerOrderedTagAttribute._auto_1" = {
+        let v365_x_1 = s("decl_name%");
+        let v366_x_1 = f_l_lean_mkatom(v365_x_1.clone());
+        let v366_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();
+        let v367_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v366_x_2.clone()).push(v366_x_1.clone()));
+        let v363_x_1 = s("declName");
+        let v363_x_2 = s("Term");
+        let v363_x_3 = c_l_lake_registerorderedtagattribute_auto_1_closed_1();
+        let v363_x_4 = c_l_lake_registerorderedtagattribute_auto_1_closed_0();
+        let v367_x_2 = f_l_lean_name_mkstr4(v363_x_4.clone(), v363_x_3.clone(), v363_x_2.clone(), v363_x_1.clone());
+        let v367_x_3 = boxed(2);
+        let v368_x_1 = ctor(1, [v367_x_3.clone(), v367_x_2.clone(), v367_x_1.clone()], 0).finish();
+        let v359_x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_10();
+        let v360_x_1 = f_l_lean_mkatom(v359_x_1.clone());
+        let v360_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();
+        let v368_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v360_x_2.clone()).push(v360_x_1.clone()));
+        let v369_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v368_x_2.clone()).push(v368_x_1.clone()));
+        let v358_x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_10();
+        let v358_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_2();
+        let v358_x_3 = c_l_lake_registerorderedtagattribute_auto_1_closed_1();
+        let v358_x_4 = c_l_lake_registerorderedtagattribute_auto_1_closed_0();
+        let v369_x_2 = f_l_lean_name_mkstr4(v358_x_4.clone(), v358_x_3.clone(), v358_x_2.clone(), v358_x_1.clone());
+        let v369_x_3 = boxed(2);
+        let v370_x_1 = ctor(1, [v369_x_3.clone(), v369_x_2.clone(), v369_x_1.clone()], 0).finish();
+        let v370_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();
+        let v371_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v370_x_2.clone()).push(v370_x_1.clone()));
+        let v381_x_1 = s("null");
+        let v371_x_2 = f_l_lean_name_mkstr1(v381_x_1.clone());
+        let v371_x_3 = boxed(2);
+        let v372_x_1 = ctor(1, [v371_x_3.clone(), v371_x_2.clone(), v371_x_1.clone()], 0).finish();
+        let v372_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();
+        let v373_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v372_x_2.clone()).push(v372_x_1.clone()));
+        let v379_x_1 = s("tacticSeq1Indented");
+        let v379_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_2();
+        let v379_x_3 = c_l_lake_registerorderedtagattribute_auto_1_closed_1();
+        let v379_x_4 = c_l_lake_registerorderedtagattribute_auto_1_closed_0();
+        let v373_x_2 = f_l_lean_name_mkstr4(v379_x_4.clone(), v379_x_3.clone(), v379_x_2.clone(), v379_x_1.clone());
+        let v373_x_3 = boxed(2);
+        let v374_x_1 = ctor(1, [v373_x_3.clone(), v373_x_2.clone(), v373_x_1.clone()], 0).finish();
+        let v374_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();
+        let v375_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v374_x_2.clone()).push(v374_x_1.clone()));
+        let v377_x_1 = s("tacticSeq");
+        let v377_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_2();
+        let v377_x_3 = c_l_lake_registerorderedtagattribute_auto_1_closed_1();
+        let v377_x_4 = c_l_lake_registerorderedtagattribute_auto_1_closed_0();
+        let v375_x_2 = f_l_lean_name_mkstr4(v377_x_4.clone(), v377_x_3.clone(), v377_x_2.clone(), v377_x_1.clone());
+        let v375_x_3 = boxed(2);
+        ctor(1, [v375_x_3.clone(), v375_x_2.clone(), v375_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_registerorderedtagattribute_auto_1_closed_0 "Lake.registerOrderedTagAttribute._auto_1._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_registerorderedtagattribute_auto_1_closed_1 "Lake.registerOrderedTagAttribute._auto_1._closed_1" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_registerorderedtagattribute_auto_1_closed_10 "Lake.registerOrderedTagAttribute._auto_1._closed_10" = { s("exact") } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_registerorderedtagattribute_auto_1_closed_2 "Lake.registerOrderedTagAttribute._auto_1._closed_2" = { s("Tactic") } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_registerorderedtagattribute_auto_1_closed_5 "Lake.registerOrderedTagAttribute._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
 }

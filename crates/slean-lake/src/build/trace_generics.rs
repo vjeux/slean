@@ -67,6 +67,7 @@ pub fn mix_trace_array(mix_inst: impl Value, nil_inst: impl Value, traces: impl 
 /// `GetMTime` instance, an `IO` function) is after `self`; false on error.
 pub fn mtime_check_up_to_date(get_mtime: impl Value, info: Obj, mtime: &impl Value) -> bool {
     let r = Closure::cast_ref(get_mtime.as_obj()).apply2(info, Obj::boxed(0));
+    // not a Lean exception: `getMTime`'s `IO` error.
     match lean_obj::closure::decode_est_out(r) {
         Ok(t) => crate::build::trace::mtime_cmp_pub(mtime.as_obj(), &t) == std::cmp::Ordering::Less,
         Err(_) => false,

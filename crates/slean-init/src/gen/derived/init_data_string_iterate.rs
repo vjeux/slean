@@ -8,21 +8,26 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `String.Slice.instInhabitedByteIterator.default`.
-pub fn string_slice_inst_inhabited_byte_iterator_default() -> lean_types::init::data::string::iterate::ByteIterator {
-    <lean_types::init::data::string::iterate::ByteIterator as Inhabited>::default_value()
-}
-/// `String.Slice.instInhabitedByteIterator`: its default (a one-field class is its field).
-pub fn string_slice_inst_inhabited_byte_iterator() -> lean_types::init::prelude::Inhabited<lean_types::init::data::string::iterate::ByteIterator> {
-    <lean_types::init::prelude::Inhabited<lean_types::init::data::string::iterate::ByteIterator> as lean_types::init::prelude::InhabitedApi<lean_types::init::data::string::iterate::ByteIterator>>::mk(
-        <lean_types::init::data::string::iterate::ByteIterator as Inhabited>::default_value())
-}
 /// `String.Slice.instInhabitedPosIterator.default`.
+#[lean_obj::lean_export(
+    "String.Slice.instInhabitedPosIterator.default",
+    boxed,
+    red_arg(void),
+    red_arg_boxed,
+    types(x0 = "&lean_types::init::data::string::defs::Slice")
+)]
 pub fn string_slice_inst_inhabited_pos_iterator_default<P0>(_p0: P0,
         ) -> lean_types::init::data::string::iterate::PosIterator {
     <lean_types::init::data::string::iterate::PosIterator as Inhabited>::default_value()
 }
 /// `String.Slice.instInhabitedRevPosIterator.default`.
+#[lean_obj::lean_export(
+    "String.Slice.instInhabitedRevPosIterator.default",
+    boxed,
+    red_arg(void),
+    red_arg_boxed,
+    types(x0 = "&lean_types::init::data::string::defs::Slice")
+)]
 pub fn string_slice_inst_inhabited_rev_pos_iterator_default<P0>(_p0: P0,
         ) -> lean_types::init::data::string::iterate::RevPosIterator {
     <lean_types::init::data::string::iterate::RevPosIterator as Inhabited>::default_value()

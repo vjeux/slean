@@ -67,7 +67,7 @@ fn mk_obj(fields: Vec<(&str, Obj)>) -> Obj {
         .into_iter()
         .map(|(k, v)| Prod::new(LString::new(k), Json::from_obj(v)))
         .collect();
-    slean_data::data::json::mk_obj(&List::from_vec(fields)).into_obj()
+    slean_lean::data::data::json::mk_obj(&List::from_vec(fields)).into_obj()
 }
 
 fn entry_json(e: &Obj) -> Obj {
@@ -131,7 +131,7 @@ pub fn manifest_to_json(m: Obj) -> Json {
 
 /// `Json.pretty j` and a final newline, written to `file`.
 fn write_json(file: &FilePath, j: Obj) -> Result<(), IoError> {
-    let s = slean_data::data::json::pretty(Json::from_obj(j), &Nat::from_u64(80));
+    let s = slean_lean::data::data::json::pretty(Json::from_obj(j), &Nat::from_u64(80));
     let s = LString::new(&format!("{}\n", s.as_str()));
     slean_init::system::init::system::io::write_file(file, &s).map(|_| ())
 }
@@ -188,7 +188,7 @@ fn get_packages(ver: &Obj, obj: &Obj) -> Decoded<LArray<Obj>> {
     let mut entries = Vec::with_capacity(elems.len());
     for e in elems.iter() {
         let entry = if v6 {
-            let r = crate::derived::_private_lake_load_manifest_0_lake_inst_from_json_package_entry_v6_from_json(
+            let r = ::lean_types::lake::load::manifest::private_lake_load_manifest_0_lake_inst_from_json_package_entry_v6_from_json::<::slean_lean::data::derive_rt::Rt>(
                 Json::from_obj(e.clone()),
             );
             match r.view() {
@@ -218,7 +218,7 @@ type Decoded<T> = Result<T, String>;
 
 /// `toString` of a `Json` (`Json.pretty` at width 80).
 fn pretty(j: &Obj) -> String {
-    let s = slean_data::data::json::pretty(Json::from_obj(j.clone()), &Nat::from_u64(80));
+    let s = slean_lean::data::data::json::pretty(Json::from_obj(j.clone()), &Nat::from_u64(80));
     s.as_str().to_string()
 }
 
@@ -227,7 +227,7 @@ fn is_null(j: &Obj) -> bool {
 }
 
 fn str_of(j: &Obj) -> Decoded<LString> {
-    let r = slean_data::data::json::get_str_q(Json::from_obj(j.clone()));
+    let r = slean_lean::data::data::json::get_str_q(Json::from_obj(j.clone()));
     match r.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
@@ -427,7 +427,7 @@ use lean_types::init::system::io_error::{ErrorApi, ErrorView as IoErrorView};
 
 /// `Json.parse data`, its error as `invalid JSON: …`.
 fn parse_json(data: LString) -> Decoded<Obj> {
-    match slean_data::data::json_parse::parse(data).view() {
+    match slean_lean::data::data::json_parse::parse(data).view() {
         ExceptView::Ok { a0 } => Ok(a0.obj().clone()),
         ExceptView::Error { a0 } => Err(format!("invalid JSON: {}", a0.as_str())),
     }

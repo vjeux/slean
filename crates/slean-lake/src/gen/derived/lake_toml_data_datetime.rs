@@ -6,105 +6,14 @@ use super::*;
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
+use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-/// `Lake.Toml.instDecidableEqDateTime.decEq`.
-pub fn lake_toml_inst_decidable_eq_date_time_dec_eq(a: lean_obj::Obj, b: lean_obj::Obj) -> bool {
-    DecEq::dec_eq(<lean_types::lake::toml::data::date_time::DateTime as lean_obj::Value>::cast_ref(&a),
-        <lean_types::lake::toml::data::date_time::DateTime as lean_obj::Value>::cast_ref(&b))
-}
-/// `Lake.Toml.instInhabitedDateTime.default`.
-pub fn lake_toml_inst_inhabited_date_time_default() -> lean_types::lake::toml::data::date_time::DateTime {
-    <lean_types::lake::toml::data::date_time::DateTime as Inhabited>::default_value()
-}
-/// `Lake.Toml.instInhabitedDateTime`: its default (a one-field class is its field).
-pub fn lake_toml_inst_inhabited_date_time() -> lean_types::init::prelude::Inhabited<lean_types::lake::toml::data::date_time::DateTime> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::toml::data::date_time::DateTime> as lean_types::init::prelude::InhabitedApi<lean_types::lake::toml::data::date_time::DateTime>>::mk(
-        <lean_types::lake::toml::data::date_time::DateTime as Inhabited>::default_value())
-}
-/// `Lake.Toml.instDecidableEqTime.decEq`.
-pub fn lake_toml_inst_decidable_eq_time_dec_eq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-    DecEq::dec_eq(<lean_types::lake::toml::data::date_time::Time as lean_obj::Value>::cast_ref(a),
-        <lean_types::lake::toml::data::date_time::Time as lean_obj::Value>::cast_ref(b))
-}
-/// `Lake.Toml.instInhabitedTime.default`.
-pub fn lake_toml_inst_inhabited_time_default() -> lean_types::lake::toml::data::date_time::Time {
-    <lean_types::lake::toml::data::date_time::Time as Inhabited>::default_value()
-}
-/// `Lake.Toml.instInhabitedTime`: its default (a one-field class is its field).
-pub fn lake_toml_inst_inhabited_time() -> lean_types::init::prelude::Inhabited<lean_types::lake::toml::data::date_time::Time> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::toml::data::date_time::Time> as lean_types::init::prelude::InhabitedApi<lean_types::lake::toml::data::date_time::Time>>::mk(
-        <lean_types::lake::toml::data::date_time::Time as Inhabited>::default_value())
-}
-lean_types::lean_elim! {
-    /// `Lake.Toml.DateTime.localDate.elim`: an eliminator (its IR's `case`).
-    pub fn lake_toml_date_time_local_date_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2), 1 => (0, 1), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lake.Toml.DateTime.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lake_toml_date_time_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0, 1, 2), 1 => (0, 1), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lake.Toml.DateTime.offsetDateTime.elim`: an eliminator (its IR's `case`).
-    pub fn lake_toml_date_time_offset_date_time_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2), 1 => (0, 1), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lake.Toml.DateTime.localDateTime.elim`: an eliminator (its IR's `case`).
-    pub fn lake_toml_date_time_local_date_time_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2), 1 => (0, 1), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lake.Toml.DateTime.localTime.elim`: an eliminator (its IR's `case`).
-    pub fn lake_toml_date_time_local_time_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2), 1 => (0, 1), _ => (0)
-}
 /// `Lake.Toml.instDecidableEqDateTime`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_toml_inst_decidable_eq_date_time<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1, x_2: A2) -> bool {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: u8 = call_l_lake_toml_instdecidableeqdatetime_deceq(x_1.clone(), x_2.clone());
     (x_3) != 0
-}
-/// `Lake.Toml.instDecidableEqDateTime.decEq._lam_0`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_toml_inst_decidable_eq_date_time_dec_eq_lam_0<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar,
-        A3: lean_types::BoxedScalar>(x_1: A1, x_2: A2, x_3: A3) -> u8 {
-    let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
-    let x_2: u8 = lean_types::BoxedScalar::to_bits(x_2) as u8;
-    let x_3: u8 = lean_types::BoxedScalar::to_bits(x_3) as u8;
-    match x_3 as usize { 0 => {  match x_2 as usize { 0 => {  x_1 } 1 => {  x_3 } _ => unreachable!(
-        "a constructor the case lists") } } 1 => {  x_2 } _ => unreachable!("a constructor the case lists") }
-}
-/// `Lake.Toml.instDecidableEqDateTime.decEq._lam_1`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_toml_inst_decidable_eq_date_time_dec_eq_lam_1<A1: lean_obj::Value, A2: lean_obj::Value, A3: lean_obj::Value>(
-        x_1: A1, x_2: A2, x_3: A3) -> u8 {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lake_toml_instdecidableeqtime_boxed_0());
-    let x_5: u8 = { let (i1_1, i1_2, i1_3, i1_4,): (lean_obj::Obj, lean_obj::Obj, lean_obj::Obj, lean_obj::Obj,) = (
-        x_1.clone(), x_4.clone(), x_2.clone(), x_3.clone(),); let i1_5: lean_obj::Obj = i1_3.ctor().expect(
-        "a constructor").field(0).clone(); let i1_6: lean_obj::Obj = i1_3.ctor().expect("a constructor").field(1).clone();
-        let i1_7: lean_obj::Obj = i1_4.ctor().expect("a constructor").field(0).clone();
-        let i1_8: lean_obj::Obj = i1_4.ctor().expect("a constructor").field(1).clone();
-        let i1_9: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_1.clone()).apply(
-        vec![i1_5.clone(), i1_7.clone()]); let i1_10: u8 = <lean_types::Boxed<u8> as lean_types::BoxedApi<u8>>::get(
-        <lean_types::Boxed<u8> as lean_obj::Value>::cast_ref(&i1_9.clone()));
-        match i1_10 as usize { 0 => { let i1_11: u8 = <lean_types::Boxed<u8> as lean_types::BoxedApi<u8>>::get(
-        <lean_types::Boxed<u8> as lean_obj::Value>::cast_ref(&i1_9.clone()));
-        i1_11 } 1 => { let i1_12: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
-        &i1_2.clone()).apply(vec![i1_6.clone(), i1_8.clone()]);
-        let i1_13: u8 = <lean_types::Boxed<u8> as lean_types::BoxedApi<u8>>::get(
-        <lean_types::Boxed<u8> as lean_obj::Value>::cast_ref(&i1_12.clone())); i1_13 } _ => unreachable!(
-        "a constructor the case lists") } };
-    x_5
 }
 /// `Lake.Toml.instDecidableEqTime`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_toml_inst_decidable_eq_time<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {

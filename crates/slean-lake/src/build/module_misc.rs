@@ -25,7 +25,7 @@ fn field(o: &Obj, i: usize) -> &Obj {
 
 /// `Lean.Internal.hasLLVMBackend ()`.
 fn has_llvm() -> bool {
-    lean_calls::init::meta::defs::has_llvm_backend(Obj::boxed(0))
+    lean_types::externs::init::meta::defs::has_llvm_backend(Obj::boxed(0))
 }
 
 fn exists(p: &FilePath) -> bool {

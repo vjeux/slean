@@ -117,11 +117,11 @@ pub(super) fn dequeue(q: &Obj) -> Option<(Obj, Obj)> {
 pub(super) fn atomically<R>(m: &Obj, f: impl FnOnce(&Ref<Obj, Obj>) -> R) -> R {
     let c = m.ctor().expect("a Mutex");
     let (r, base) = (Ref::<Obj, Obj>::cast_ref(c.field(0)), c.field(1));
-    lean_calls::lean_std::sync::mutex::lock(base);
+    lean_types::externs::lean_std::sync::mutex::lock(base);
     struct Unlock<'a>(&'a Obj);
     impl Drop for Unlock<'_> {
         fn drop(&mut self) {
-            lean_calls::lean_std::sync::mutex::unlock(self.0);
+            lean_types::externs::lean_std::sync::mutex::unlock(self.0);
         }
     }
     let _unlock = Unlock(base);
@@ -129,32 +129,32 @@ pub(super) fn atomically<R>(m: &Obj, f: impl FnOnce(&Ref<Obj, Obj>) -> R) -> R {
 }
 
 pub(super) fn get(r: &Ref<Obj, Obj>) -> Obj {
-    lean_calls::init::system::st::r_ref_get_(r)
+    lean_types::externs::init::system::st::r_ref_get_(r)
 }
 
 pub(super) fn set(r: &Ref<Obj, Obj>, v: Obj) {
-    let _ = lean_calls::init::system::st::r_ref_swap(r, v);
+    let _ = lean_types::externs::init::system::st::r_ref_swap(r, v);
 }
 
 fn mk_ref(v: Obj) -> Obj {
-    lean_calls::init::system::st::prim_mk_ref::<Obj, Obj>(v).into_obj()
+    lean_types::externs::init::system::st::prim_mk_ref::<Obj, Obj>(v).into_obj()
 }
 
 // ----- promises and tasks
 
 fn promise_new() -> Obj {
-    lean_calls::init::system::promise::new::<Obj>().into_obj()
+    lean_types::externs::init::system::promise::new::<Obj>().into_obj()
 }
 
 pub(super) fn promise_resolve(p: &Obj, v: Obj) {
     use lean_types::init::system::promise::Promise;
-    let _ = lean_calls::init::system::promise::resolve(v, Promise::<Obj>::cast_ref(p));
+    let _ = lean_types::externs::init::system::promise::resolve(v, Promise::<Obj>::cast_ref(p));
 }
 
 /// `promise.result?`: a task of `some v` once the promise is resolved, `none` if it is dropped.
 fn promise_result(p: &Obj) -> Obj {
     use lean_types::init::system::promise::Promise;
-    lean_calls::init::system::promise::result_q(Promise::<Obj>::cast_ref(p)).into_obj()
+    lean_types::externs::init::system::promise::result_q(Promise::<Obj>::cast_ref(p)).into_obj()
 }
 
 /// `Task.pure v`.
@@ -182,7 +182,7 @@ fn bind_task(
         let _world = a.pop();
         f(caps, a.pop().expect("the value"))
     });
-    lean_calls::init::system::io::base_io_bind_task::<Obj, Obj>(
+    lean_types::externs::init::system::io::base_io_bind_task::<Obj, Obj>(
         lean_types::Task::from_obj(t),
         f.into_obj(),
         prio,
@@ -199,7 +199,7 @@ pub(super) fn race(waiter: &Obj) -> Option<Obj> {
     let c = waiter.ctor().expect("a Waiter");
     let finished = Ref::<Obj, Obj>::cast_ref(c.field(0));
     // `finished.modifyGet fun s => (s == false, true)`
-    let was = lean_calls::init::system::st::r_ref_swap(finished, Obj::boxed(1));
+    let was = lean_types::externs::init::system::st::r_ref_swap(finished, Obj::boxed(1));
     (!bool_of(&was)).then(|| c.field(1).clone())
 }
 
@@ -489,7 +489,8 @@ fn try_recv(tag: u8, r: &Ref<Obj, Obj>) -> Option<Obj> {
             if st.buf_count == 0 {
                 return None;
             }
-            let val = lean_calls::init::system::st::r_ref_swap(&st.slot(st.recv_idx), none());
+            let val =
+                lean_types::externs::init::system::st::r_ref_swap(&st.slot(st.recv_idx), none());
             st.buf_count -= 1;
             st.recv_idx = inc_mod(st.recv_idx, st.cap());
             if let Some((producer, rest)) = dequeue(&st.producers) {
@@ -563,6 +564,7 @@ fn bounded_recv(ch: Obj, m: Obj) -> Obj {
 // ----- `Std.Channel`
 
 /// `Std.Channel.new capacity` (BaseIO): `⟨← CloseableChannel.new capacity⟩`.
+#[lean_obj::lean_export("Std.Channel.new", erased = [0], world, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn new(capacity: lean_types::Option<Nat>) -> Channel<Obj> {
     use lean_types::OptionApi as _;
     let cap = capacity.get().map(|n| {
@@ -574,6 +576,7 @@ pub fn new(capacity: lean_types::Option<Nat>) -> Channel<Obj> {
 
 /// `Std.Channel.send ch v` (BaseIO): a task of `()` once `v` is sent (`CloseableChannel.send`'s
 /// error unreachable: a `Channel` is never closed).
+#[lean_obj::lean_export("Std.Channel.send", erased = [0], world, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn send(ch: Channel<Obj>, v: Obj) -> lean_types::Task<Obj> {
     let t = closeable_send(ch.inner().clone(), v);
     lean_types::Task::from_obj(bind_task(t, Nat::small(0), true, Vec::new(), |_, res| {
@@ -585,6 +588,7 @@ pub fn send(ch: Channel<Obj>, v: Obj) -> lean_types::Task<Obj> {
 
 /// `Std.Channel.recv ch` (BaseIO): a task of the next value (`none` unreachable: a `Channel` is
 /// never closed).
+#[lean_obj::lean_export("Std.Channel.recv", erased = [0], world, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn recv(_inst: Inhabited<Obj>, ch: Channel<Obj>) -> lean_types::Task<Obj> {
     let t = closeable_recv(ch.inner().clone());
     lean_types::Task::from_obj(bind_task(t, Nat::small(0), true, Vec::new(), |_, res| {
@@ -593,18 +597,21 @@ pub fn recv(_inst: Inhabited<Obj>, ch: Channel<Obj>) -> lean_types::Task<Obj> {
 }
 
 /// `Std.Channel.sync ch`: the channel itself (`Channel.Sync α := Channel α`).
+#[lean_obj::lean_export("Std.Channel.sync", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn sync(ch: &Channel<Obj>) -> Obj {
     ch.as_obj().clone()
 }
 
 /// `Std.Channel.Sync.send ch v` (BaseIO): `IO.wait (← Channel.send ch v)`.
+#[lean_obj::lean_export("Std.Channel.Sync.send", erased = [0], world, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn sync_send(ch: Obj, v: Obj) {
     let t = send(Channel::from_obj(ch), v);
-    let _ = lean_calls::init::system::io::io_wait(t);
+    let _ = lean_types::externs::init::system::io::io_wait(t);
 }
 
 /// `Std.Channel.forAsync f ch prio` (BaseIO): `f` called on every value received, each after the
 /// last, in tasks of priority `prio`.
+#[lean_obj::lean_export("Std.Channel.forAsync", erased = [0], world, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
 pub fn for_async(
     inst: Inhabited<Obj>,
     f: Obj,
@@ -630,6 +637,7 @@ pub fn for_async(
 
 /// `instance : ToString Error`'s `toString` (`CloseableChannel.instToStringError._lam_0`), of the
 /// error's index (`closed`, `alreadyClosed`).
+#[lean_obj::lean_export("Std.CloseableChannel.instToStringError._lam_0", boxed)]
 pub fn inst_to_string_error_lam_0(e: u8) -> Obj {
     lean_obj::LString::new(match e {
         0 => "trying to send on an already closed channel",
@@ -641,6 +649,7 @@ pub fn inst_to_string_error_lam_0(e: u8) -> Obj {
 /// `instance : MonadLift (EIO Error) IO`'s `monadLift x`
 /// (`CloseableChannel.instMonadLiftEIOErrorIO._lam_0`): `EIO.toIO (.userError <| toString ·) x`,
 /// run: `x`'s value, or its error as `IO.userError` of its message.
+#[lean_obj::lean_export("Std.CloseableChannel.instMonadLiftEIOErrorIO._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_lift_eioerror_io_lam_0(x: Obj) -> Obj {
     let r = lean_obj::closure::decode_est_out(Closure::cast_ref(&x).apply1(Obj::boxed(0)));
     lean_obj::closure::est_out(r.map_err(|e| {
@@ -648,4 +657,16 @@ pub fn inst_monad_lift_eioerror_io_lam_0(x: Obj) -> Obj {
         let msg = lean_obj::LString::from_obj(inst_to_string_error_lam_0(index));
         crate::system::init::system::io_error::user_error(msg).into_obj()
     }))
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_std_closeablechannel_instmonadlifteioerrorio_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_CloseableChannel_instMonadLiftEIOErrorIO___lam__0___boxed" / 3;
+        pap fn p_l_std_closeablechannel_insttostringerror_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_CloseableChannel_instToStringError___lam__0___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.CloseableChannel.instMonadLiftEIOErrorIO")] pub c_l_std_closeablechannel_instmonadlifteioerrorio "Std.CloseableChannel.instMonadLiftEIOErrorIO" = { obj(p_l_std_closeablechannel_instmonadlifteioerrorio_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.CloseableChannel.instToStringError")] pub c_l_std_closeablechannel_insttostringerror "Std.CloseableChannel.instToStringError" = { obj(p_l_std_closeablechannel_insttostringerror_lam_0_boxed_0()) } }
 }

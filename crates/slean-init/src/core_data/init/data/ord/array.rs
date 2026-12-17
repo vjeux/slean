@@ -6,6 +6,7 @@ use lean_obj::{LArray, Nat, Obj, Value};
 /// `Array.compareLex.go cmp a₁ a₂ i` (`_redArg`, the arrays borrowed): `a₁[i:]` and `a₂[i:]`
 /// compared lexicographically by `cmp`, a missing element first (`Ordering`: `lt` 0, `eq` 1,
 /// `gt` 2).
+#[lean_obj::lean_export("Array.compareLex.go._redArg", boxed)]
 pub fn array_compare_lex_go_red_arg(cmp: Obj, a1: &Obj, a2: &Obj, i: Obj) -> u8 {
     let (a1, a2) = (LArray::<Obj>::cast_ref(a1), LArray::<Obj>::cast_ref(a2));
     let cmp = Closure::from_obj(cmp);

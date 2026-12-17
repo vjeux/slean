@@ -165,8 +165,6 @@ pub fn extract(
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
     /// spec 004 FR30: a release is usable with its `lean`, sources and archives, and without CaDiCaL's
     /// archive, which slean does not link and v4.35's release does not ship (its build fell back to a
     /// Lean build that no longer exists, Dec 15).

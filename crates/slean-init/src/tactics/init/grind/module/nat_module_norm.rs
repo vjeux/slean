@@ -7,6 +7,7 @@ use lean_obj::Int;
 use lean_types::init::grind::ordered::linarith::{Expr, ExprView, Poly, PolyApi as _};
 
 /// `Expr.toPolyN e`.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Expr.toPolyN")]
 pub fn to_poly_n(e: Expr) -> Poly {
     go(&e)
 }

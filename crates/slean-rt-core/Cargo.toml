@@ -60,8 +60,8 @@ lean_4_36 = ["slean-version/lean_4_36"]
 lean_4_37 = ["slean-version/lean_4_37"]
 
 [lints.rust]
-# `cargo xtask slean`'s release (PGO) builds pass `--cfg slean_release` (spec 004 FR23).
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(slean_release)", "cfg(slean_no_crosscheck)"] }
+# `cargo xtask slean`'s builds but the PGO ones pass the no-op `--cfg slean_no_crosscheck` (spec 004 FR27).
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(slean_no_crosscheck)"] }
 
 [dev-dependencies]
 # The Init functions the runtime calls, ported to Rust (spec 010 FR20, spec 002 FR29).

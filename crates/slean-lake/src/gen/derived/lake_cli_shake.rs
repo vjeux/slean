@@ -6,7 +6,7 @@ use super::*;
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
+use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `_private.Lake.CLI.Shake.0.Lake.Shake.instDecidableEqBitset.decEq`.
 pub fn _private_lake_cli_shake_0_lake_shake_inst_decidable_eq_bitset_dec_eq(a: &lean_obj::Obj,
@@ -33,21 +33,6 @@ pub fn _private_lake_cli_shake_0_lake_shake_inst_repr_bitset() -> lean_types::in
     <lean_types::init::data::repr::Repr<lean_types::lake::cli::shake::Bitset> as lean_types::init::data::repr::ReprApi<lean_types::lake::cli::shake::Bitset>>::mk(
         lean_obj::Value::into_obj(_private_lake_cli_shake_0_lake_shake_inst_repr_bitset_closure()))
 }
-/// `Lake.Shake.instInhabitedNeeds.default`.
-pub fn lake_shake_inst_inhabited_needs_default() -> lean_types::lake::cli::shake::Needs {
-    <lean_types::lake::cli::shake::Needs as Inhabited>::default_value()
-}
-/// `_private.Lake.CLI.Shake.0.Lake.Shake.instInhabitedNeeds`: its default (a one-field class is its field).
-pub fn _private_lake_cli_shake_0_lake_shake_inst_inhabited_needs() -> lean_types::init::prelude::Inhabited<lean_types::lake::cli::shake::Needs> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::cli::shake::Needs> as lean_types::init::prelude::InhabitedApi<lean_types::lake::cli::shake::Needs>>::mk(
-        <lean_types::lake::cli::shake::Needs as Inhabited>::default_value())
-}
-/// `_private.Lake.CLI.Shake.0.Lake.Shake.instReprNeeds.repr`.
-pub fn _private_lake_cli_shake_0_lake_shake_inst_repr_needs_repr(x: lean_obj::Obj,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(<lean_types::lake::cli::shake::Needs as lean_obj::Value>::cast_ref(&x),
-        lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lake.CLI.Shake.0.Lake.Shake.instReprNeeds.repr`.
     pap fn _private_lake_cli_shake_0_lake_shake_inst_repr_needs_closure() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Shake_0__Lake_Shake_instReprNeeds_repr___boxed" / 2;
@@ -56,11 +41,6 @@ lean_obj::import! {
 pub fn _private_lake_cli_shake_0_lake_shake_inst_repr_needs() -> lean_types::init::data::repr::Repr<lean_types::lake::cli::shake::Needs> {
     <lean_types::init::data::repr::Repr<lean_types::lake::cli::shake::Needs> as lean_types::init::data::repr::ReprApi<lean_types::lake::cli::shake::Needs>>::mk(
         lean_obj::Value::into_obj(_private_lake_cli_shake_0_lake_shake_inst_repr_needs_closure()))
-}
-/// `_private.Lake.CLI.Shake.0.Lake.Shake.instBEqNeedsKind.beq`.
-pub fn _private_lake_cli_shake_0_lake_shake_inst_beq_needs_kind_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-    BEq::beq(<lean_types::lake::cli::shake::NeedsKind as lean_obj::Value>::cast_ref(a),
-        <lean_types::lake::cli::shake::NeedsKind as lean_obj::Value>::cast_ref(b))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lake.CLI.Shake.0.Lake.Shake.instBEqNeedsKind.beq`.
@@ -71,10 +51,6 @@ pub fn _private_lake_cli_shake_0_lake_shake_inst_beq_needs_kind() -> lean_types:
     <lean_types::init::prelude::BEq<lean_types::lake::cli::shake::NeedsKind> as lean_types::init::prelude::BEqApi<lean_types::lake::cli::shake::NeedsKind>>::mk(
         lean_obj::Value::into_obj(_private_lake_cli_shake_0_lake_shake_inst_beq_needs_kind_closure()))
 }
-/// `_private.Lake.CLI.Shake.0.Lake.Shake.instHashableNeedsKind.hash`.
-pub fn _private_lake_cli_shake_0_lake_shake_inst_hashable_needs_kind_hash(x: &lean_obj::Obj) -> u64 {
-    Hashable::hash(<lean_types::lake::cli::shake::NeedsKind as lean_obj::Value>::cast_ref(x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lake.CLI.Shake.0.Lake.Shake.instHashableNeedsKind.hash`.
     pap fn _private_lake_cli_shake_0_lake_shake_inst_hashable_needs_kind_closure() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Shake_0__Lake_Shake_instHashableNeedsKind_hash___boxed" / 1;
@@ -83,21 +59,6 @@ lean_obj::import! {
 pub fn _private_lake_cli_shake_0_lake_shake_inst_hashable_needs_kind() -> lean_types::init::prelude::Hashable<lean_types::lake::cli::shake::NeedsKind> {
     <lean_types::init::prelude::Hashable<lean_types::lake::cli::shake::NeedsKind> as lean_types::init::prelude::HashableApi<lean_types::lake::cli::shake::NeedsKind>>::mk(
         lean_obj::Value::into_obj(_private_lake_cli_shake_0_lake_shake_inst_hashable_needs_kind_closure()))
-}
-/// `Lake.Shake.instInhabitedNeedsKind.default`.
-pub fn lake_shake_inst_inhabited_needs_kind_default() -> lean_types::lake::cli::shake::NeedsKind {
-    <lean_types::lake::cli::shake::NeedsKind as Inhabited>::default_value()
-}
-/// `_private.Lake.CLI.Shake.0.Lake.Shake.instInhabitedNeedsKind`: its default (a one-field class is its field).
-pub fn _private_lake_cli_shake_0_lake_shake_inst_inhabited_needs_kind() -> lean_types::init::prelude::Inhabited<lean_types::lake::cli::shake::NeedsKind> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::cli::shake::NeedsKind> as lean_types::init::prelude::InhabitedApi<lean_types::lake::cli::shake::NeedsKind>>::mk(
-        <lean_types::lake::cli::shake::NeedsKind as Inhabited>::default_value())
-}
-/// `_private.Lake.CLI.Shake.0.Lake.Shake.instReprNeedsKind.repr`.
-pub fn _private_lake_cli_shake_0_lake_shake_inst_repr_needs_kind_repr(x: &lean_obj::Obj,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(<lean_types::lake::cli::shake::NeedsKind as lean_obj::Value>::cast_ref(x),
-        lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lake.CLI.Shake.0.Lake.Shake.instReprNeedsKind.repr`.

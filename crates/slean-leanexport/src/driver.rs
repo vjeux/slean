@@ -12,7 +12,7 @@ use lean_types::prelude::*;
 /// `Syntax.decodeNameLit ("`" ++ s) |>.get!`.
 fn decode_name(s: &LString) -> Name {
     let lit = LString::new(&format!("`{}", s.as_str()));
-    match lean_calls::init::meta::defs::decode_name_lit(lit)
+    match slean_init::core_data::init::meta::defs::syntax_decode_name_lit(lit)
         .get()
         .cloned()
     {
@@ -35,8 +35,8 @@ fn list<T: lean_obj::Value>(v: Vec<T>) -> lean_types::List<T> {
 /// `main args`: `leanexport [--flags] <modules…> [-- <constants…>]`: imports the modules and
 /// writes the NDJSON export of the constants (every non-internal one when none are given).
 pub fn main(args: lean_types::List<LString>) -> Result<Obj, IoError> {
-    let sysroot = slean_data::util::path::find_sysroot(LString::new("lean"))?;
-    slean_data::util::path::init_search_path(sysroot, lean_types::List::nil())?;
+    let sysroot = slean_lean::data::util::path::find_sysroot(LString::new("lean"))?;
+    slean_lean::data::util::path::init_search_path(sysroot, lean_types::List::nil())?;
     // `args.partition (fun s => s.startsWith "--" && s.length ≥ 3)`.
     let (opts, args): (Vec<LString>, Vec<LString>) = args
         .iter()
@@ -54,7 +54,7 @@ pub fn main(args: lean_types::List<LString>) -> Result<Obj, IoError> {
         .collect();
     // `arts := {}`: an empty `NameMap ImportArtifacts`.
     let empty_arts = <lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Obj> as lean_containers::tree_map::TreeMapExt<Name, Obj>>::empty();
-    let env = slean_env::module_data::import_modules(
+    let env = slean_lean::env::module_data::import_modules(
         LArray::from_vec(imports),
         // `{}`: `Options.empty` (an empty map, no trace option set).
         <lean_types::lean::data::options::Options as lean_types::lean::data::options::OptionsApi>::mk(

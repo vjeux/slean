@@ -142,7 +142,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             for (decl, m, a) in stale_marks(&text) {
                 overridden.push(format!(
-                    "crates/{krate}/ports.txt: {decl} is marked `# unreferenced` at line {m} but provided by the active entry at line {a} (a stale mark: `cargo xtask refscan --drop-stale-marks` drops it)"
+                    "crates/{krate}/ports.txt: {decl} is marked `# unreferenced` at line {m} but provided by the active entry at line {a} (a stale mark: delete the `# unreferenced` line)"
                 ));
             }
         }
@@ -185,8 +185,19 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let has_base = !base_ref.is_empty();
     let mut moved = vec![];
     if has_base {
-        let base: std::collections::BTreeMap<String, String> = ports
-            .keys()
+        // The crates at the head and those only at the base: a crate merged into a new one (the
+        // Lean.* ports into slean-lean, spec 002 FR32) carries its states into a crate the base
+        // did not have, and its own ports.txt exists at the base alone.
+        let at_base = std::process::Command::new("git")
+            .args(["ls-tree", "--name-only", &format!("{base_ref}:crates")])
+            .current_dir(&root)
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+            .unwrap_or_default();
+        let base: std::collections::BTreeMap<String, String> = base_crates(ports.keys(), &at_base)
+            .into_iter()
             .filter_map(|k| {
                 let o = std::process::Command::new("git")
                     .args(["show", &format!("{base_ref}:crates/{k}/ports.txt")])
@@ -267,10 +278,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
     units.sort();
-    let mut replaced = crate::link_check::rust_provided(&root);
+    let mut replaced = crate::glue_symbols::rust_provided(&root);
     replaced.extend(no_mangle_items(&root));
     replaced.extend(glue_forwards_and_initializers(&root));
-    let dead = crate::refscan::marked_symbols(&root);
+    let dead = marked_symbols(&root);
     let mut referenced: BTreeSet<String> = BTreeSet::new();
     let mut defs_of = vec![];
     for (m, o) in &units {
@@ -432,6 +443,20 @@ pub fn generated_states(text: &str) -> (BTreeSet<String>, BTreeSet<String>) {
 /// crate) that the generator turned off at the head (any crate) lost it in a move, and its
 /// derived instance or constant runs compiled again (the Html and Meta.Tactic moves, Dec 15: 94
 /// entries). Carry the active line into the new crate's section.
+/// spec 016 FR66: the crates whose base ports.txt the move checks read: the head's, and every
+/// crate directory `git ls-tree --name-only <base>:crates` lists (one a merge deleted included).
+pub fn base_crates<'a>(head: impl Iterator<Item = &'a String>, ls_tree: &str) -> BTreeSet<String> {
+    head.cloned()
+        .chain(
+            ls_tree
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .map(str::to_string),
+        )
+        .collect()
+}
+
 pub fn generated_states_lost(
     base: &std::collections::BTreeMap<String, String>,
     head: &std::collections::BTreeMap<String, String>,
@@ -604,36 +629,70 @@ mod move_tests {
     fn a_compat_rule_left_behind_is_reported() {
         let ports = map(&[
             (
-                "slean-meta",
+                "slean-lean",
                 "Lean.Meta.throwApplyError = meta_tactic::apply::exports::throw_apply_error\n",
             ),
             (
-                "slean-tactic",
+                "slean-lake",
                 "Lean.MVarId.applyRfl = meta::tactic::rfl::apply_rfl\n",
             ),
         ]);
         let compat = map(&[(
-            "slean-tactic",
+            "slean-lake",
             "# rules\n<=4.35 Lean.Meta.throwApplyError = compat_entries::throw_apply_error\n<=4.35 Lean.MVarId.applyRfl = hold\n>=4.37 Lean.Meta.newIn437 = meta::x\n",
         )]);
         let out = compat_rules_left_behind(&ports, &compat, None);
         assert_eq!(out.len(), 1, "{out:?}");
-        assert!(out[0].starts_with("crates/slean-tactic/ports-compat.txt:2: the rule for Lean.Meta.throwApplyError, whose port is crates/slean-meta's"));
-        // Against a base where slean-tactic already did not port it, the mismatch predates the
+        assert!(out[0].starts_with("crates/slean-lake/ports-compat.txt:2: the rule for Lean.Meta.throwApplyError, whose port is crates/slean-lean's"));
+        // Against a base where slean-lake already did not port it, the mismatch predates the
         // push and is not this push's to fix.
         let base = map(&[(
-            "slean-tactic",
+            "slean-lake",
             "Lean.MVarId.applyRfl = meta::tactic::rfl::apply_rfl\n",
         )]);
         assert!(compat_rules_left_behind(&ports, &compat, Some(&base)).is_empty());
         let base = map(&[(
-            "slean-tactic",
+            "slean-lake",
             "Lean.Meta.throwApplyError = meta::tactic::apply::exports::throw_apply_error\n",
         )]);
         assert_eq!(
             compat_rules_left_behind(&ports, &compat, Some(&base)).len(),
             1
         );
+    }
+
+    /// spec 016 FR66: a crate merged into a new one (slean-server into slean-lean, spec 002 FR32)
+    /// is read at the base though the head has no such crate: its active RPC encoder, off in
+    /// the new crate's section, is reported (cycle 244's six link traps; positive control: the
+    /// head's own crates are kept, blank lines skipped).
+    #[test]
+    fn a_state_lost_in_a_crate_merge_is_reported() {
+        let head_keys = ["slean-lean".to_string(), "slean-init".to_string()];
+        let keys = super::base_crates(head_keys.iter(), "slean-init\nslean-server\n\n");
+        assert_eq!(
+            keys.into_iter().collect::<Vec<_>>(),
+            ["slean-init", "slean-lean", "slean-server"]
+        );
+        let section = |body: &str| {
+            format!(
+                "# ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----\n{body}# ---- end of derived instances ----\n"
+            )
+        };
+        let base = map(&[(
+            "slean-server",
+            &section("Lean.Widget.instRpcEncodableWidgetInstance.enc = derived::enc\n"),
+        )]);
+        let head = map(&[(
+            "slean-lean",
+            &section(
+                "# pending (derived instances, off until their landing gate): Lean.Widget.instRpcEncodableWidgetInstance.enc = derived::enc\n",
+            ),
+        )]);
+        let out = super::generated_states_lost(&base, &head);
+        assert_eq!(out.len(), 1, "{out:?}");
+        assert!(out[0].starts_with(
+            "crates/slean-lean/ports.txt: Lean.Widget.instRpcEncodableWidgetInstance.enc is off"
+        ));
     }
 
     /// spec 016 FR66: an entry active at the base that the generator turned off at the head is
@@ -647,13 +706,13 @@ mod move_tests {
             )
         };
         let base = map(&[(
-            "slean-data",
+            "slean-init",
             &section(
                 "Lean.Html.Syntax.instBEqInterpView = derived::a\nLean.Html.Syntax.instReprView = derived::b\n# pending (derived instances, off until their landing gate): Lean.Html.Syntax.instC = derived::c\n",
             ),
         )]);
         let head = map(&[(
-            "slean-elab",
+            "slean-lean",
             &section(
                 "# pending (derived instances, off until their landing gate): Lean.Html.Syntax.instBEqInterpView = derived::a\n# pending (perf: +2%): Lean.Html.Syntax.instReprView = derived::b\n# pending (derived instances, off until their landing gate): Lean.Html.Syntax.instC = derived::c\n",
             ),
@@ -661,5 +720,57 @@ mod move_tests {
         let out = generated_states_lost(&base, &head);
         assert_eq!(out.len(), 1, "{out:?}");
         assert!(out[0].contains("Lean.Html.Syntax.instBEqInterpView is off"));
+    }
+}
+
+/// A Lean name's C symbol (`_private.M.0.f` → `l___private_M_0__f`).
+pub fn c_symbol(name: &str) -> String {
+    slean_ir::name::Name::parse_escaped(name).mangle("l_")
+}
+
+/// The C symbols of the declarations a `# unreferenced (…): NAME` line marks dead: their code is
+/// dead by that claim, so its references keep nothing alive in other modules (kernel, Dec 11:
+/// DenoteExpr's dead denoteIneq kept Linear.Util's getLeFn live).
+pub(crate) fn marked_symbols(root: &Path) -> std::collections::HashSet<String> {
+    let mut out = std::collections::HashSet::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let Ok(text) = crate::lean_export::ports_text(&d.path()) else {
+            continue;
+        };
+        for l in text.lines().map(str::trim) {
+            if let Some(rest) = l.strip_prefix("# unreferenced (")
+                && let Some((_, name)) = rest.split_once("): ")
+            {
+                out.insert(c_symbol(name.trim()));
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod marked_tests {
+    /// spec 040 FR33: the code of a declaration a `# unreferenced` line marks dead keeps nothing
+    /// alive in other modules: its symbol is in the marked set, an active entry's is not
+    /// (positive control: an unmarked root has none).
+    #[test]
+    fn marked_declarations_are_read_from_unreferenced_lines() {
+        use super::marked_symbols;
+        let root = std::env::temp_dir().join(format!("refscan-marked-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("crates/x")).unwrap();
+        std::fs::write(
+            root.join("crates/x/ports.txt"),
+            "Lean.A.f = a::f\n# unreferenced (oracle refscan abc: no reference): _private.Lean.M.0.Lean.g\n",
+        )
+        .unwrap();
+        let marked = marked_symbols(&root);
+        assert!(marked.contains("l___private_Lean_M_0__Lean_g"));
+        assert!(!marked.contains("l_Lean_A_f"));
+        std::fs::write(root.join("crates/x/ports.txt"), "Lean.A.f = a::f\n").unwrap();
+        assert!(marked_symbols(&root).is_empty());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

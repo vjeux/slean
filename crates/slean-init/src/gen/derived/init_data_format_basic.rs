@@ -8,58 +8,24 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Std.instInhabitedFormat.default`.
-pub fn std_inst_inhabited_format_default() -> lean_types::init::data::format::basic::Format {
-    <lean_types::init::data::format::basic::Format as Inhabited>::default_value()
-}
-/// `Std.instInhabitedFormat`: its default (a one-field class is its field).
-pub fn std_inst_inhabited_format() -> lean_types::init::prelude::Inhabited<lean_types::init::data::format::basic::Format> {
-    <lean_types::init::prelude::Inhabited<lean_types::init::data::format::basic::Format> as lean_types::init::prelude::InhabitedApi<lean_types::init::data::format::basic::Format>>::mk(
-        <lean_types::init::data::format::basic::Format as Inhabited>::default_value())
-}
-/// `Std.Format.instBEqFlattenAllowability.beq`.
-pub fn std_format_inst_beq_flatten_allowability_beq(a: &lean_types::init::data::format::basic::FlattenAllowability,
-        b: &lean_types::init::data::format::basic::FlattenAllowability) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Format.instBEqFlattenAllowability.beq`.
     pap fn std_format_inst_beq_flatten_allowability_closure() -> lean_obj::closure::Closure = "l_Std_Format_instBEqFlattenAllowability_beq___boxed" / 2;
 }
 /// `Std.Format.instBEqFlattenAllowability`: the closure over its one method.
+#[lean_obj::lean_export("Std.Format.instBEqFlattenAllowability")]
 pub fn std_format_inst_beq_flatten_allowability() -> lean_types::init::prelude::BEq<lean_types::init::data::format::basic::FlattenAllowability> {
     <lean_types::init::prelude::BEq<lean_types::init::data::format::basic::FlattenAllowability> as lean_types::init::prelude::BEqApi<lean_types::init::data::format::basic::FlattenAllowability>>::mk(
         lean_obj::Value::into_obj(std_format_inst_beq_flatten_allowability_closure()))
-}
-/// `Std.Format.instBEqFlattenBehavior.beq`.
-pub fn std_format_inst_beq_flatten_behavior_beq(a: lean_types::init::data::format::basic::FlattenBehavior,
-        b: lean_types::init::data::format::basic::FlattenBehavior) -> bool {
-    BEq::beq(&a, &b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Format.instBEqFlattenBehavior.beq`.
     pap fn std_format_inst_beq_flatten_behavior_closure() -> lean_obj::closure::Closure = "l_Std_Format_instBEqFlattenBehavior_beq___boxed" / 2;
 }
 /// `Std.Format.instBEqFlattenBehavior`: the closure over its one method.
+#[lean_obj::lean_export("Std.Format.instBEqFlattenBehavior")]
 pub fn std_format_inst_beq_flatten_behavior() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::init::data::format::basic::FlattenBehavior>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::init::data::format::basic::FlattenBehavior>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::init::data::format::basic::FlattenBehavior>>>::mk(
         lean_obj::Value::into_obj(std_format_inst_beq_flatten_behavior_closure()))
-}
-/// `Std.Format.instInhabitedFlattenBehavior.default`: a scalar constant.
-pub fn std_format_inst_inhabited_flatten_behavior_default() -> u8 {
-    <lean_types::init::data::format::basic::FlattenBehavior as Inhabited>::default_value() as u8
-}
-/// `Std.Format.instInhabitedFlattenBehavior`: its default (a one-field class is its field), a scalar constant.
-pub fn std_format_inst_inhabited_flatten_behavior() -> u8 {
-    std_format_inst_inhabited_flatten_behavior_default()
-}
-/// `Std.Format.instInhabitedSpaceResult.default`.
-pub fn std_format_inst_inhabited_space_result_default() -> lean_types::init::data::format::basic::SpaceResult {
-    <lean_types::init::data::format::basic::SpaceResult as Inhabited>::default_value()
-}
-/// `_private.Init.Data.Format.Basic.0.Std.Format.instInhabitedSpaceResult`: its default (a one-field class is its field).
-pub fn _private_init_data_format_basic_0_std_format_inst_inhabited_space_result() -> lean_types::init::prelude::Inhabited<lean_types::init::data::format::basic::SpaceResult> {
-    <lean_types::init::prelude::Inhabited<lean_types::init::data::format::basic::SpaceResult> as lean_types::init::prelude::InhabitedApi<lean_types::init::data::format::basic::SpaceResult>>::mk(
-        <lean_types::init::data::format::basic::SpaceResult as Inhabited>::default_value())
 }
 }

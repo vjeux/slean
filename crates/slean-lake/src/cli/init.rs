@@ -423,8 +423,10 @@ fn unreachable_at(line: u32) -> String {
         "PANIC at _private.Lake.CLI.Init.0.Lake.escapeName! Lake.CLI.Init:{line}:23: \
          unreachable code has been reached"
     );
-    let r: LString =
-        lean_calls::init::prelude::panic_core(&Inhabited::mk(LString::new("")), LString::new(&msg));
+    let r: LString = lean_types::externs::init::prelude::panic_core(
+        &Inhabited::mk(LString::new("")),
+        LString::new(&msg),
+    );
     r.as_str().to_string()
 }
 
@@ -518,7 +520,6 @@ mod tests {
 mod initialize {
     use crate::load::resolve::{Logger, join_rel, path, path_str};
     use crate::util::elog::{Failed, Log};
-    use lean_calls::init::system::io::{mk as handle_mk, put_str as handle_put_str, real_path};
     use lean_obj::{LArray, LString, Obj, Value};
     use lean_types::Option as LOption;
     use lean_types::containers::OptionApi;
@@ -749,8 +750,14 @@ mod initialize {
                 lg.warning("failed to initialize git repository");
             }
         }
-        let h = lg.io(handle_mk(&path(&join_rel(dir, ".gitignore")), APPEND))?;
-        lg.io(handle_put_str(&h, GITIGNORE_CONTENTS.get()))?;
+        let h = lg.io(lean_types::externs::init::system::io::mk(
+            &path(&join_rel(dir, ".gitignore")),
+            APPEND,
+        ))?;
+        lg.io(lean_types::externs::init::system::io::put_str(
+            &h,
+            GITIGNORE_CONTENTS.get(),
+        ))?;
         let toolchain_file = join_rel(dir, "lean-toolchain");
         if toolchain.as_str().is_empty() {
             let githash = LString::cast_ref(ctor(ctor(env).field(1)).field(1));
@@ -860,7 +867,9 @@ mod initialize {
         let lg = Logger(logger);
         let r = (|| -> Result<(), ()> {
             let name = if name.as_str() == "." {
-                let p = lg.io(real_path(cwd.clone()))?;
+                let p = lg.io(lean_types::externs::init::system::io::real_path(
+                    cwd.clone(),
+                ))?;
                 match crate::config::module::file_name(&path_str(p.as_obj())) {
                     Some(d) => d.to_string(),
                     None => {
@@ -922,3 +931,21 @@ mod initialize {
 pub use initialize::{
     create_lean_action_workflow_port, init, init_pkg_port, new, validate_pkg_name_port,
 };
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    /// `Lake.instInhabitedInitTemplate`
+    pub fn c_l_lake_instinhabitedinittemplate() -> u8 {
+        0u8
+    }
+    lean_obj::lean_const! { pub c_l_wellfounded_opaquefix_u2083_at_00string_slice_contains_at_00_private_lake_cli_init_0_lake_validatepkgname_spec_2_spec_2_redarg_closed_0_boxed_const_1 "WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_0._boxed_const_1" = {
+        let x_1 = 92u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_wellfounded_opaquefix_u2083_at_00string_slice_contains_at_00_private_lake_cli_init_0_lake_validatepkgname_spec_2_spec_2_redarg_closed_1_boxed_const_1 "WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_1._boxed_const_1" = {
+        let x_1 = 47u32;
+        boxed(x_1 as usize)
+    } }
+}

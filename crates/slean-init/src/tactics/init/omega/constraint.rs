@@ -53,17 +53,20 @@ fn impossible() -> Constraint {
 }
 
 /// `Constraint.isImpossible`: `⟨some x, some y⟩` with `y < x`.
+#[lean_obj::lean_export("Lean.Omega.Constraint.isImpossible", boxed)]
 pub fn is_impossible(c: &Constraint) -> bool {
     matches!(bounds(c), (Some(x), Some(y)) if y < x)
 }
 
 /// `Constraint.isExact`: `⟨some x, some y⟩` with `x = y`.
+#[lean_obj::lean_export("Lean.Omega.Constraint.isExact", boxed)]
 pub fn is_exact(c: &Constraint) -> bool {
     matches!(bounds(c), (Some(x), Some(y)) if x == y)
 }
 
 /// `Constraint.scale k c`: `c` multiplied by `k` (flipped when `k < 0`; for `k = 0`, `c` when it is
 /// impossible, else `{0}`).
+#[lean_obj::lean_export("Lean.Omega.Constraint.scale")]
 pub fn scale(k: Int, c: Constraint) -> Constraint {
     let zero = Int::from_i64(0);
     if k == zero {
@@ -87,6 +90,7 @@ fn add(x: &Constraint, y: &Constraint) -> Constraint {
 }
 
 /// `Constraint.combo a x b y`: `add (scale a x) (scale b y)`.
+#[lean_obj::lean_export("Lean.Omega.Constraint.combo")]
 pub fn combo(a: Int, x: Constraint, b: Int, y: Constraint) -> Constraint {
     add(&scale(a, x), &scale(b, y))
 }
@@ -101,6 +105,7 @@ fn merge(a: Option<Int>, b: Option<Int>, f: impl Fn(Int, Int) -> Int) -> Option<
 }
 
 /// `Constraint.combine x y`: the intersection, the larger lower bound and the smaller upper bound.
+#[lean_obj::lean_export("Lean.Omega.Constraint.combine")]
 pub fn combine(x: Constraint, y: Constraint) -> Constraint {
     let ((xl, xh), (yl, yh)) = (bounds(&x), bounds(&y));
     mk(merge(xl, yl, std::cmp::max), merge(xh, yh, std::cmp::min))
@@ -150,6 +155,7 @@ fn tidy_core(s: &Constraint, x: &List<Int>) -> Option<(Constraint, List<Int>)> {
 }
 
 /// `tidy? (s, x)`: `positivize?`, then `normalize?`; `none` when neither changes anything.
+#[lean_obj::lean_export("Lean.Omega.tidy?")]
 pub fn tidy_q(p: Prod<Constraint, List<Int>>) -> LOption<Prod<Constraint, List<Int>>> {
     use lean_types::ProdApi as _;
     LOption::from_option(tidy_core(p.fst(), p.snd()).map(|(s, x)| Prod::new(s, x)))
@@ -161,16 +167,19 @@ fn tidy(s: Constraint, x: List<Int>) -> (Constraint, List<Int>) {
 }
 
 /// `tidyConstraint s x`: `(tidy (s, x)).1`.
+#[lean_obj::lean_export("Lean.Omega.tidyConstraint")]
 pub fn tidy_constraint(s: Constraint, x: List<Int>) -> Constraint {
     tidy(s, x).0
 }
 
 /// `tidyCoeffs s x`: `(tidy (s, x)).2`.
+#[lean_obj::lean_export("Lean.Omega.tidyCoeffs")]
 pub fn tidy_coeffs(s: Constraint, x: List<Int>) -> List<Int> {
     tidy(s, x).1
 }
 
 /// `bmod_coeffs m i x`: `Coeffs.set (Coeffs.bmod x m) i m`.
+#[lean_obj::lean_export("Lean.Omega.bmod_coeffs", boxed)]
 pub fn bmod_coeffs(m: Nat, i: &Nat, x: List<Int>) -> List<Int> {
     let mi = m.to_int();
     int_list::set(int_list::bmod(x, m), i, mi)
@@ -180,6 +189,7 @@ pub fn bmod_coeffs(m: Nat, i: &Nat, x: List<Int>) -> List<Int> {
 /// src/Init/Omega/Constraint.lean): `(-∞, ∞)`, `(-∞, y]`, `[x, ∞)`, `∅` when `y < x`, `{x}` when
 /// `x = y`, else `[x, y]`; the bounds as the file's private `ToString Int` writes them (decimal,
 /// `-` first when negative).
+#[lean_obj::lean_export("Lean.Omega.Constraint.instToString._private_1", boxed)]
 pub fn inst_to_string_private_1(c: &Constraint) -> lean_obj::LString {
     let lower: Option<Int> = c.lower_bound().get().cloned();
     let upper: Option<Int> = c.upper_bound().get().cloned();
@@ -224,4 +234,25 @@ mod to_string_tests {
         assert_eq!(s(Some(-4), Some(-4)), "{-4}");
         assert_eq!(s(Some(-1), Some(5)), "[-1, 5]");
     }
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj};
+    lean_obj::import! {
+        fn f_lean_nat_to_int(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_nat_to_int";
+        pap fn p_l_lean_omega_constraint_insttostring_private_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Omega_Constraint_instToString___private__1___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.Constraint.impossible")] pub c_l_lean_omega_constraint_impossible "Lean.Omega.Constraint.impossible" = {
+        let v5445_x_1 = nat(0);
+        let v1323_x_1 = f_lean_nat_to_int(v5445_x_1.clone());
+        let v1324_x_1 = ctor(1, [v1323_x_1.clone()], 0).finish();
+        let v1321_x_1 = nat(1);
+        let v1322_x_1 = f_lean_nat_to_int(v1321_x_1.clone());
+        let v1324_x_2 = ctor(1, [v1322_x_1.clone()], 0).finish();
+        ctor(0, [v1324_x_2.clone(), v1324_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.Constraint.instToString")] pub c_l_lean_omega_constraint_insttostring "Lean.Omega.Constraint.instToString" = { obj(p_l_lean_omega_constraint_insttostring_private_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.Constraint.trivial")] pub c_l_lean_omega_constraint_trivial "Lean.Omega.Constraint.trivial" = { let v1326_x_1 = boxed(0); ctor(0, [v1326_x_1.clone(), v1326_x_1.clone()], 0).finish() } }
 }

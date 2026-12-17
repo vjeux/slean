@@ -244,7 +244,12 @@ fn for_in_values(
     init: Obj,
     step: Closure,
 ) -> Obj {
-    slean_init::core_data::init::data::array::basic::array_for_in_prime_unsafe(inst, xs, init, step.into_obj())
+    slean_init::core_data::init::data::array::basic::array_for_in_prime_unsafe(
+        inst,
+        xs,
+        init,
+        step.into_obj(),
+    )
 }
 
 /// `Lake.RBArray.forIn self init f`: `ForIn.forIn self.toArray init f`.

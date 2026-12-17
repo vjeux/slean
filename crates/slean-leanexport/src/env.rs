@@ -54,7 +54,7 @@ fn init_state_go(
     cli_options: &lean_types::List<LString>,
     s: State,
 ) -> State {
-    let consts = slean_env::environment::constants(env.clone());
+    let consts = slean_lean::env::environment::constants(env.clone());
     let recursor_map: RecursorMap = lean_containers::const_map::ConstMapExt::fold(
         &consts,
         TreeMapExt::empty(),
@@ -119,7 +119,7 @@ pub fn dump_env(
         Some(cs) => cs.iter().cloned().collect(),
         None => {
             // `env.constants.toList`: consed while folding, so the fold order reversed.
-            let consts = slean_env::environment::constants(env.clone());
+            let consts = slean_lean::env::environment::constants(env.clone());
             let mut all: Vec<Name> = lean_containers::const_map::ConstMapExt::fold(
                 &consts,
                 Vec::new(),
@@ -129,7 +129,7 @@ pub fn dump_env(
                 },
             );
             all.reverse();
-            all.retain(|n| !slean_data::data::name::is_internal(n));
+            all.retain(|n| !slean_lean::data::data::name::is_internal(n));
             all
         }
     };
@@ -138,8 +138,12 @@ pub fn dump_env(
     // state's maps, which nothing reads meanwhile, start empty.
     crate::visited::with_session(|| {
         let s = init_state_go(&env, &cli_options, session_state());
-        let version = lean_calls::init::meta::defs::VERSION_STRING.get().clone();
-        let githash = lean_calls::init::meta::defs::GITHASH.get().clone();
+        let version = slean_init::lean_globals::init::meta::defs::VERSION_STRING
+            .get()
+            .clone();
+        let githash = slean_init::lean_globals::init::meta::defs::GITHASH
+            .get()
+            .clone();
         crate::basic::print_with(|o| {
             slean_ndjson::write::meta(o, version.as_str(), githash.as_str())
         })?;

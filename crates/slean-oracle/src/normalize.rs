@@ -172,20 +172,75 @@ pub fn measurements(text: &str) -> String {
     out
 }
 
+/// spec 001 FR1, DEC-9: each side's `?m.<N>`, `?u.<N>`, `_uniq.<N>` and `_fvar.<N>` (the IDs
+/// Lean's name generator mints) renumbered by first appearance, each kind on its own from 1:
+/// outputs that differ only in the generated counters' values read the same, while two IDs merged
+/// into one, or one split into two, still differ. A `_fvar.` right after a letter,
+/// digit or `_` is part of another name and stays; `_uniq.` is renumbered there too (a completion
+/// item names a free variable `f_uniq.52`: its user name glued to its unique name).
+pub fn alpha_ids(text: &str) -> String {
+    let b = text.as_bytes();
+    let mut maps: [std::collections::HashMap<&str, usize>; 4] = Default::default();
+    let mut out = String::with_capacity(text.len());
+    let (mut i, mut last) = (0, 0);
+    while i < b.len() {
+        let boundary = i == 0 || !is_word(b[i - 1]);
+        let prefix = if b[i..].starts_with(b"?m.") {
+            Some((0, 3))
+        } else if b[i..].starts_with(b"?u.") {
+            Some((1, 3))
+        } else if b[i..].starts_with(b"_uniq.") {
+            Some((2, 6))
+        } else if boundary && b[i..].starts_with(b"_fvar.") {
+            Some((3, 6))
+        } else {
+            None
+        };
+        let Some((kind, len)) = prefix else {
+            i += 1;
+            continue;
+        };
+        let start = i + len;
+        let mut j = start;
+        while j < b.len() && b[j].is_ascii_digit() {
+            j += 1;
+        }
+        if j == start {
+            i += 1;
+            continue;
+        }
+        let next = maps[kind].len() + 1;
+        let n = *maps[kind].entry(&text[start..j]).or_insert(next);
+        out.push_str(&text[last..start]);
+        out.push_str(&n.to_string());
+        (i, last) = (j, j);
+    }
+    out.push_str(&text[last..]);
+    out
+}
+
+/// spec 001 FR1, DEC-9: two message texts compare equal up to [`alpha_ids`].
+pub fn same_messages(a: &str, b: &str) -> bool {
+    a == b || alpha_ids(a) == alpha_ids(b)
+}
+
 /// Equality of two outputs up to a carriage return at the end of a line, like
-/// `diff --strip-trailing-cr`.
+/// `diff --strip-trailing-cr`, and up to the generated IDs' numbers ([`alpha_ids`], spec 001 DEC-9).
 pub fn same_output(a: &str, b: &str) -> bool {
     let strip = |s: &str| -> Vec<String> {
-        s.split('\n')
+        alpha_ids(s)
+            .split('\n')
             .map(|l| l.strip_suffix('\r').unwrap_or(l).to_string())
             .collect()
     };
-    strip(a) == strip(b)
+    a == b || strip(a) == strip(b)
 }
 
 /// A unified-style line diff of two texts (`-` lines only in `a`, `+` lines only in `b`),
-/// at most `max_lines` lines long.
+/// at most `max_lines` lines long, each side's generated IDs renumbered first ([`alpha_ids`], spec 001
+/// DEC-9: only real differences are shown).
 pub fn line_diff(a: &str, b: &str, max_lines: usize) -> String {
+    let (a, b) = (alpha_ids(a), alpha_ids(b));
     let la: Vec<&str> = a.lines().collect();
     let lb: Vec<&str> = b.lines().collect();
     // Trim the common prefix and suffix, then run an LCS on what is left (outputs that
@@ -260,21 +315,30 @@ fn diagnostic_header(line: &str) -> Option<(&str, &str)> {
         let Some(i) = line.find(sev) else {
             continue;
         };
-        // `<file>:<line>:<column>` before the severity.
-        let mut parts = line[..i].rsplitn(3, ':');
+        // `<file>:<line>:<column>` before the severity, or `<file>:<line>:<column>-<line>:<column>`
+        // (Lean's `printMessageEndPos`, as Lean's test suite runs).
+        let mut pos = &line[..i];
+        if let Some((start, end)) = pos.rsplit_once('-')
+            && end
+                .split_once(':')
+                .is_some_and(|(r, c)| digits(r) && digits(c))
+        {
+            pos = start;
+        }
+        let mut parts = pos.rsplitn(3, ':');
         let (col, row) = (parts.next()?, parts.next()?);
         let file = parts.next()?;
-        if !file.is_empty()
-            && !row.is_empty()
-            && row.bytes().all(|b| b.is_ascii_digit())
-            && !col.is_empty()
-            && col.bytes().all(|b| b.is_ascii_digit())
-        {
+        if !file.is_empty() && digits(row) && digits(col) {
             let end = i + sev.len();
             return Some((&line[..end], &line[end..]));
         }
     }
     None
+}
+
+/// Whether `s` is a nonempty run of decimal digits.
+fn digits(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
 }
 
 /// Whether a diagnostic body is the kernel's deterministic timeout (its heartbeat budget spent:
@@ -284,33 +348,83 @@ fn kernel_timeout(body: &str) -> bool {
         || (body.contains("deterministic) timeout") && body.contains("kernel"))
 }
 
-/// Lean's output with each kernel rejection's message (a diagnostic whose body starts with
-/// `(kernel) `) reduced to its position and verdict, `<file>:<line>:<column>: error: (kernel)`,
-/// its continuation lines dropped; with `drop_timeouts`, the kernel's deterministic timeouts are
-/// dropped whole. Every other line stays as it is.
+/// The first line of a message (a diagnostic's body, or one of `#guard_msgs`'s messages) up to and
+/// including its kernel exception's text, when it holds one (`(kernel) …`, Lean's
+/// `Kernel.Exception.toMessageData`, at its start or after another message's words): its verdict,
+/// whatever the kernel's words.
+fn kernel_verdict(line: &str) -> Option<&str> {
+    let i = line.find("(kernel)")?;
+    let end = i + "(kernel)".len();
+    let rest = &line[end..];
+    (rest.is_empty() || rest.starts_with(' ')).then(|| &line[..end])
+}
+
+/// Lean's output with each kernel rejection's message (a diagnostic whose body holds a kernel
+/// exception's text, [`kernel_verdict`]) reduced to its position and verdict,
+/// `<file>:<line>:<column>: error: (kernel)`, its continuation lines dropped, and each kernel
+/// exception's message printed outside a diagnostic reduced as [`kernel_line`] does; with
+/// `drop_timeouts`, the kernel's deterministic timeouts are dropped whole. Every other line stays
+/// as it is.
 fn kernel_normalized(text: &str, drop_timeouts: bool) -> String {
     let mut out = String::with_capacity(text.len());
     let mut skipping = false;
+    // Under a kernel exception's message printed outside a diagnostic: its continuation lines go.
+    let mut continuing = false;
     for line in text.split('\n') {
         if let Some((prefix, body)) = diagnostic_header(line) {
             skipping = false;
+            continuing = false;
             if drop_timeouts && kernel_timeout(body) {
                 skipping = true;
                 continue;
             }
-            if body.starts_with("(kernel) ") || body == "(kernel)" {
+            if let Some(verdict) = kernel_verdict(body) {
                 out.push_str(prefix);
-                out.push_str("(kernel)\n");
+                out.push_str(verdict);
+                out.push('\n');
                 skipping = true;
                 continue;
             }
-        } else if skipping {
+        } else if skipping || (continuing && kernel_continuation(line)) {
+            continue;
+        } else if let Some(verdict) = kernel_line(line) {
+            out.push_str(verdict);
+            out.push('\n');
+            continuing = true;
             continue;
         }
+        continuing = false;
         out.push_str(line.strip_suffix('\r').unwrap_or(line));
         out.push('\n');
     }
     out
+}
+
+/// A kernel exception's message printed at the start of a line outside a diagnostic (an uncaught
+/// exception, leanchecker's report of a replay it rejects), reduced to its verdict: its first line
+/// without the words that introduce the terms Lean's kernel prints after it (` has type`,
+/// `, expression:`). Its kind and the declaration it names stay.
+fn kernel_line(line: &str) -> Option<&str> {
+    let l = line.strip_suffix('\r').unwrap_or(line).trim_end();
+    if !l.starts_with("(kernel) ") {
+        return None;
+    }
+    Some(
+        l.strip_suffix(" has type")
+            .or_else(|| l.strip_suffix(", expression:"))
+            .unwrap_or(l),
+    )
+}
+
+/// A continuation line of a kernel exception's message: an indented term, or a line Lean's
+/// `Kernel.Exception.toMessageData` writes between its terms.
+fn kernel_continuation(line: &str) -> bool {
+    let l = line.strip_suffix('\r').unwrap_or(line);
+    (l.starts_with(char::is_whitespace) && !l.trim().is_empty())
+        || matches!(
+            l,
+            "but it is expected to have type" | "argument has type" | "but function has type"
+        )
 }
 
 /// How two outputs of a test of Lean's suite compare once kernel-specific text is set aside
@@ -331,23 +445,206 @@ pub enum KernelComparison {
 }
 
 /// spec 040 FR45: the comparison of two outputs of a test of Lean's suite, insensitive to the
-/// kernel's error wording at the same rejection positions and to its deterministic timeouts.
+/// kernel's error wording at the same rejection positions (in a `#guard_msgs` docstring too) and to
+/// its deterministic timeouts.
 pub fn kernel_comparison(reference: &str, slean: &str) -> KernelComparison {
     if same_output(reference, slean) {
         return KernelComparison::Same;
     }
-    if kernel_normalized(reference, false) == kernel_normalized(slean, false) {
+    let (reference, slean) = (
+        without_kernel_wording_guards(reference),
+        without_kernel_wording_guards(slean),
+    );
+    if kernel_normalized(&reference, false) == kernel_normalized(&slean, false) {
         return KernelComparison::KernelWording;
     }
-    if kernel_normalized(reference, true) == kernel_normalized(slean, true) {
+    if kernel_normalized(&reference, true) == kernel_normalized(&slean, true) {
         return KernelComparison::KernelTimeout;
     }
     KernelComparison::Differs
 }
 
+/// The body of `#guard_msgs`'s failure (Lean's `Elab/GuardMsgs.lean`), whose continuation lines
+/// are the diff of the docstring's messages against the generated ones (`guard_msgs.diff`).
+const GUARD_MSGS_FAILED: &str = "❌️ Docstring on `#guard_msgs` does not match generated message:";
+
+/// `text` without the `#guard_msgs` failures whose docstring differs from the generated messages
+/// only in the wording of kernel rejections (spec 040 FR45), and without the generated messages
+/// each put back on the log just before it: a passing `#guard_msgs` leaves neither.
+fn without_kernel_wording_guards(text: &str) -> String {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let mut drop = vec![false; lines.len()];
+    for (i, l) in lines.iter().enumerate() {
+        let Some((_, body)) = diagnostic_header(l) else {
+            continue;
+        };
+        if body.trim_end() != GUARD_MSGS_FAILED {
+            continue;
+        }
+        let end = (i + 1..lines.len())
+            .find(|&j| diagnostic_header(lines[j]).is_some())
+            .unwrap_or(lines.len());
+        let Some(generated) = kernel_wording_only(&lines[i + 1..end]) else {
+            continue;
+        };
+        if let Some(start) = put_back(&lines[..i], &generated) {
+            drop[start..end].iter_mut().for_each(|x| *x = true);
+        }
+    }
+    lines
+        .iter()
+        .zip(&drop)
+        .filter(|(_, d)| !**d)
+        .map(|(l, _)| *l)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Where the generated messages a failed `#guard_msgs` put back on the log start, in the output
+/// `before` it: the messages, in their order, end right before it, each printed as Lean prints it
+/// (`<position>: error: …` and `<position>: warning: …` with their continuation lines, an
+/// information's text alone), a kernel rejection's in any wording.
+fn put_back(before: &[&str], generated: &[String]) -> Option<usize> {
+    let mut at = before.len();
+    for m in generated.iter().rev() {
+        let mut ls: Vec<&str> = m.lines().collect();
+        if let Some(verdict) = ls.first().and_then(|l| kernel_verdict(l)) {
+            // The nearest diagnostic above with this verdict, nothing but its continuation lines
+            // after it.
+            let h = (0..at)
+                .rev()
+                .find(|&j| diagnostic_header(before[j]).is_some())?;
+            let (prefix, body) = diagnostic_header(before[h])?;
+            let severity = prefix.trim_end().trim_end_matches(':').rsplit_once(": ")?.1;
+            if kernel_verdict(&format!("{severity}: {body}"))? != verdict {
+                return None;
+            }
+            at = h;
+            continue;
+        }
+        if let Some(info) = ls.first().and_then(|l| l.strip_prefix("info: ")) {
+            ls[0] = info;
+        }
+        let start = at.checked_sub(ls.len())?;
+        let printed = &before[start..at];
+        let first_ok = match diagnostic_header(printed[0]) {
+            Some((prefix, body)) => {
+                let severity = prefix.trim_end().trim_end_matches(':').rsplit_once(": ")?.1;
+                format!("{severity}: {body}") == ls[0]
+            }
+            None => printed[0] == ls[0],
+        };
+        if !first_ok || printed[1..] != ls[1..] {
+            return None;
+        }
+        at = start;
+    }
+    Some(at)
+}
+
+/// For the diff of a `#guard_msgs` failure (`Diff.linesToString`: `- ` before a line of the
+/// docstring only, `+ ` before one of the generated messages only, `  ` before one of both), the
+/// generated messages when the two sides differ only in the wording of kernel rejections (a
+/// message holding a kernel exception's text, its continuation lines included); `None` otherwise.
+fn kernel_wording_only(diff: &[&str]) -> Option<Vec<String>> {
+    let (mut expected, mut generated) = (Vec::new(), Vec::new());
+    for l in diff {
+        let l = l.strip_suffix('\r').unwrap_or(l);
+        let (side, rest) = match l.as_bytes().first() {
+            Some(b'-') => (Some(true), &l[1..]),
+            Some(b'+') => (Some(false), &l[1..]),
+            Some(b' ') => (None, &l[1..]),
+            // The blank line after the failure's first line, and the end of the output.
+            None => continue,
+            Some(_) => return None,
+        };
+        let line = rest.strip_prefix(' ').unwrap_or(rest);
+        match side {
+            Some(true) => expected.push(line),
+            Some(false) => generated.push(line),
+            None => {
+                expected.push(line);
+                generated.push(line);
+            }
+        }
+    }
+    let reduced = |ms: &[String]| -> Vec<String> {
+        ms.iter()
+            .map(|m| match m.lines().next().and_then(kernel_verdict) {
+                Some(verdict) => verdict.to_string(),
+                None => m.clone(),
+            })
+            .collect()
+    };
+    let (e, g) = (messages(&expected), messages(&generated));
+    let kernel = e
+        .iter()
+        .any(|m| m.lines().next().and_then(kernel_verdict).is_some());
+    if !kernel || reduced(&e) != reduced(&g) {
+        return None;
+    }
+    Some(g)
+}
+
+/// The messages of one side of a `#guard_msgs` diff, which separates them with `---` lines.
+fn messages(lines: &[&str]) -> Vec<String> {
+    lines
+        .split(|l| l.trim_end() == "---")
+        .map(|m| m.join("\n").trim().to_string())
+        .filter(|m| !m.is_empty())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 001 FR1, DEC-9: generated IDs compare up to their numbering: `?m.43` against `?m.44`
+    /// passes, while two IDs merged into one or one split into two still fail (positive
+    /// controls), and a `?m.`/`_uniq.` inside another name, or another kind of ID, stays.
+    #[test]
+    fn generated_ids_compare_up_to_renaming() {
+        assert!(same_output(
+            "type mismatch ?m.43 : ?m.44\n_uniq.7",
+            "type mismatch ?m.12 : ?m.13\n_uniq.900"
+        ));
+        assert!(!same_output("?m.1 =?= ?m.2", "?m.5 =?= ?m.5"), "merged");
+        assert!(!same_output("?m.1 =?= ?m.1", "?m.5 =?= ?m.6"), "split");
+        assert!(!same_output("?m.1 ?m.2 ?m.1", "?m.3 ?m.4 ?m.4"));
+        // The universe metavariables and free variables the same generator mints (meta7: `_fvar.8020`
+        // against `_fvar.7400`), each kind numbered on its own.
+        assert!(same_messages(
+            "?m.10 ?u.3 _fvar.8020",
+            "?m.11 ?u.9 _fvar.7400"
+        ));
+        assert!(
+            !same_messages("_fvar.1 _fvar.2", "_fvar.7 _fvar.7"),
+            "merged free variables"
+        );
+        assert!(
+            !same_messages("?u.1 ?u.1", "?u.4 ?u.5"),
+            "split universe metavariables"
+        );
+        assert!(!same_messages("x.3", "x.4"), "other numbered names stay");
+        assert_eq!(
+            alpha_ids("?m.5 ?u.5 _fvar.5 _uniq.5"),
+            "?m.1 ?u.1 _fvar.1 _uniq.1"
+        );
+        assert_eq!(alpha_ids("a_fvar.5"), "a_fvar.5");
+        assert_eq!(alpha_ids("x_uniq.5 a?m.7 ?m.x"), "x_uniq.1 a?m.1 ?m.x");
+        // tests/server_interactive/completionPrefixIssue.lean: a completion item's `f_uniq.52`.
+        assert!(same_messages("\"f_uniq.52\"", "\"f_uniq.23\""));
+        assert_eq!(
+            alpha_ids("?m.9 ?m.10 ?m.9 _uniq.3"),
+            "?m.1 ?m.2 ?m.1 _uniq.1"
+        );
+        // A diff shows only the real difference, with the IDs renumbered.
+        let d = line_diff("?m.4 ok\nx", "?m.8 ok\ny", 10);
+        assert!(
+            d.contains("x") && d.contains("y") && !d.contains("?m.8") && !d.contains("ok"),
+            "{d}"
+        );
+    }
 
     #[test]
     fn mvars() {
@@ -417,6 +714,12 @@ mod kernel_tests {
             kernel_comparison(reference, slean),
             KernelComparison::KernelWording
         );
+        // With end positions too (`printMessageEndPos`, as Lean's test suite runs).
+        let ranged = |s: &str| s.replace("t.lean:3:0:", "t.lean:3:0-4:9:");
+        assert_eq!(
+            kernel_comparison(&ranged(reference), &ranged(slean)),
+            KernelComparison::KernelWording
+        );
         // Positive control: the same output is Same, and a difference outside kernel messages
         // (the info line) still differs.
         assert_eq!(
@@ -477,6 +780,101 @@ mod kernel_tests {
         assert_eq!(kernel_comparison(whnf, accepted), KernelComparison::Differs);
         assert_eq!(
             kernel_comparison(timeout, "t.lean:9:2: info: no\n"),
+            KernelComparison::Differs
+        );
+    }
+
+    /// spec 040 FR45 (d): a `#guard_msgs` whose docstring has Lean's kernel message fails on slean's
+    /// wording; with the generated messages it put back, it compares as kernel wording. A failure
+    /// of another kind (a kernel rejection on one side only, another message changed) still
+    /// differs (positive controls).
+    #[test]
+    fn a_guard_msgs_failure_on_kernel_wording_alone_passes() {
+        let guard = |diff: &str| {
+            format!(
+                "t.lean:2:0: info: before\nt.lean:4:0: error: (kernel) type mismatch at 'f'\nt.lean:3:0: error: \u{274c}\u{fe0f} Docstring on `#guard_msgs` does not match generated message:\n\n{diff}t.lean:9:2: info: ok\n"
+            )
+        };
+        let reference = "t.lean:2:0: info: before\nt.lean:9:2: info: ok\n";
+        let wording = guard(
+            "- error: (kernel) declaration type mismatch, 'f' has type\n-   Nat\n- but it is expected to have type\n-   Bool\n+ error: (kernel) type mismatch at 'f'\n",
+        );
+        assert_eq!(
+            kernel_comparison(reference, &wording),
+            KernelComparison::KernelWording
+        );
+        let ranged = |s: &str| {
+            s.replace(":4:0:", ":4:0-6:3:")
+                .replace(":3:0:", ":3:0-3:11:")
+        };
+        assert_eq!(
+            kernel_comparison(reference, &ranged(&wording)),
+            KernelComparison::KernelWording
+        );
+        // Slean accepts where the docstring expects a kernel rejection: no message put back.
+        let accepted = "t.lean:2:0: info: before\nt.lean:3:0: error: \u{274c}\u{fe0f} Docstring on `#guard_msgs` does not match generated message:\n\n- error: (kernel) declaration has metavariables 'f'\nt.lean:9:2: info: ok\n";
+        assert_eq!(
+            kernel_comparison(reference, accepted),
+            KernelComparison::Differs
+        );
+        // Another message changed beside the kernel's.
+        let more = guard(
+            "- error: (kernel) declaration has metavariables 'f'\n+ error: (kernel) type mismatch at 'f'\n  ---\n- info: 3\n+ info: 4\n",
+        );
+        assert_eq!(
+            kernel_comparison(reference, &more),
+            KernelComparison::Differs
+        );
+        // Slean rejects where the docstring expects another message.
+        let extra = guard("- info: 3\n+ error: (kernel) type mismatch at 'f'\n");
+        assert_eq!(
+            kernel_comparison(reference, &extra),
+            KernelComparison::Differs
+        );
+        // An information among the generated messages (printed as its text alone), and a kernel
+        // exception's text after another message's words.
+        let both = "t.lean:2:0: info: before\nkernel accepted f\nt.lean:4:0: error: seed: (kernel) type expected\nt.lean:3:0: error: \u{274c}\u{fe0f} Docstring on `#guard_msgs` does not match generated message:\n\n  info: kernel accepted f\n  ---\n  error: seed: (kernel) type expected\n-   resultSort w\nt.lean:9:2: info: ok\n";
+        assert_eq!(
+            kernel_comparison(reference, both),
+            KernelComparison::KernelWording
+        );
+        // The information put back is not the generated one's (positive control).
+        let other = both.replacen("kernel accepted f\n", "kernel accepted g\n", 1);
+        assert_eq!(
+            kernel_comparison(reference, &other),
+            KernelComparison::Differs
+        );
+    }
+
+    /// spec 040 FR45 (e): a kernel exception's message printed outside a diagnostic (leanchecker's
+    /// report of a replay it rejects, Lean's tests/pkg/leanchecker) compares by its verdict: its
+    /// kind and the declaration it names, without Lean's terms. Positive controls: another kind,
+    /// no kernel rejection on one side, and a difference in the line after its continuation
+    /// lines all differ.
+    #[test]
+    fn a_kernel_exception_outside_a_diagnostic_compares_by_its_verdict() {
+        let head = "leanchecker found a problem in T.AddFalse\nuncaught exception: while replaying declaration 'false':\n";
+        let reference = format!(
+            "{head}(kernel) declaration type mismatch, 'false' has type\n  Prop\nbut it is expected to have type\n  False\ndone\n"
+        );
+        let slean = format!("{head}(kernel) declaration type mismatch, 'false'\ndone\n");
+        assert_eq!(
+            kernel_comparison(&reference, &slean),
+            KernelComparison::KernelWording
+        );
+        let kind = format!("{head}(kernel) application type mismatch\n  f x\ndone\n");
+        assert_eq!(
+            kernel_comparison(&reference, &kind),
+            KernelComparison::Differs
+        );
+        let none = format!("{head}No such constructor False.intro\ndone\n");
+        assert_eq!(
+            kernel_comparison(&reference, &none),
+            KernelComparison::Differs
+        );
+        let after = format!("{head}(kernel) declaration type mismatch, 'false'\ndone twice\n");
+        assert_eq!(
+            kernel_comparison(&reference, &after),
             KernelComparison::Differs
         );
     }

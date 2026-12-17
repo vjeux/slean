@@ -37,7 +37,7 @@ pub fn custom_externs(files: &[PathBuf]) -> Result<Vec<String>, String> {
         let md = ModuleData::read(&img, img.root()).map_err(|e| format!("{}: {e}", f.display()))?;
         for p in entries(&img, &md, "Lean.IR.declMapExt")? {
             let d = dec
-                .decl(FileObj { img: &img, ptr: p })
+                .decl(FileObj { img: &img, ptr: p }, None)
                 .map_err(|e| format!("{}: {e}", f.display()))?;
             if let Decl::Extern { name, ext, .. } = &d
                 && let Some(why) = needs_c(&name.to_string(), extern_c(ext))

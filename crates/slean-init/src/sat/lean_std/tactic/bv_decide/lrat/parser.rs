@@ -443,12 +443,14 @@ fn byte_array(v: &[u8]) -> ByteArray {
 }
 
 /// `LRAT.loadLRATProof path`: `path`'s bytes parsed, a parse error thrown as a user error.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.loadLRATProof", io, boxed)]
 pub fn load_lrat_proof(path: &FilePath) -> Result<LArray<IntAction>, IoError> {
-    let proof = lean_calls::init::system::io::read_bin_file(path)?;
+    let proof = crate::system::init::system::io::read_bin_file(path)?;
     run(bytes(&proof)).map_err(|err| IoError::user_error(LString::new(&err)))
 }
 
 /// `LRAT.parseLRATProof proof`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.parseLRATProof")]
 pub fn parse_lrat_proof(proof: ByteArray) -> Except<LString, LArray<IntAction>> {
     match run(bytes(&proof)) {
         Ok(actions) => Except::ok(actions),
@@ -458,6 +460,7 @@ pub fn parse_lrat_proof(proof: ByteArray) -> Except<LString, LArray<IntAction>> 
 
 /// `LRAT.lratProofToString proof`: an action a line (deletions with step id 1: a deletion's id does
 /// not matter).
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.lratProofToString", boxed)]
 pub fn lrat_proof_to_string(proof: &LArray<IntAction>) -> LString {
     let mut s = String::new();
     let ids = |s: &mut String, xs: &LArray<Nat>| {
@@ -514,6 +517,7 @@ pub fn lrat_proof_to_string(proof: &LArray<IntAction>) -> LString {
 }
 
 /// `LRAT.lratProofToBinary proof`: drat-trim's binary format.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.lratProofToBinary", boxed)]
 pub fn lrat_proof_to_binary(proof: &LArray<IntAction>) -> ByteArray {
     let mut acc: Vec<u8> = Vec::with_capacity(4 * proof.len());
     for a in proof.iter() {
@@ -593,7 +597,7 @@ fn add_int(acc: &mut Vec<u8>, lit: &Int) {
 /// `addInt`'s `assert!` failure: Lean's panic message (`panic` returns the default, which the
 /// caller substitutes).
 fn add_int_panic() {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = crate::system::init::util::mk_panic_message_with_decl(
         &LString::new("Std.Tactic.BVDecide.LRAT.Parser"),
         &LString::new(
             "_private.Std.Tactic.BVDecide.LRAT.Parser.0.Std.Tactic.BVDecide.LRAT.lratProofToBinary.addInt",
@@ -605,11 +609,12 @@ fn add_int_panic() {
         ),
     );
     let inst = Inhabited::<Obj>::from_obj(LByteArray::new().into_obj());
-    let _ = lean_calls::init::prelude::panic_core(&inst, msg);
+    let _ = lean_types::externs::init::prelude::panic_core(&inst, msg);
 }
 
 /// `LRAT.dumpLRATProof path proof binaryProofs`: the proof written to `path` in the binary or the
 /// text format.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.dumpLRATProof", io, boxed)]
 pub fn dump_lrat_proof(
     path: &FilePath,
     proof: &LArray<IntAction>,
@@ -620,5 +625,5 @@ pub fn dump_lrat_proof(
     } else {
         byte_array(lrat_proof_to_string(proof).as_bytes())
     };
-    lean_calls::init::system::io::write_bin_file(path, &out).map(drop)
+    crate::system::init::system::io::write_bin_file(path, &out).map(drop)
 }

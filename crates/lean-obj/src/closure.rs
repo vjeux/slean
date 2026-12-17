@@ -2,10 +2,12 @@
 //! closures, and typed calls of Lean closures.
 //!
 //! A Rust function becomes a Lean closure whose one fixed argument is an external object owning
-//! the boxed function. It must be `Fn + 'static`: Lean may apply a closure any number of times,
-//! re-entrantly (the function calls Lean, which applies the same closure) and after the call that
-//! made it. It cannot capture a monad handle (handles borrow); a monadic function gets a handle
-//! that the trampoline builds from the arguments Lean applies it to.
+//! the boxed function, or, for a function with no data of its own (a zero-sized closure, as most
+//! are), a closure whose fixed arguments are the address of its entry and its captures alone: no
+//! external object, box or vector to make. It must be `Fn + 'static`: Lean may apply a closure
+//! any number of times, re-entrantly (the function calls Lean, which applies the same closure)
+//! and after the call that made it. It cannot capture a monad handle (handles borrow); a monadic
+//! function gets a handle that the trampoline builds from the arguments Lean applies it to.
 
 use crate::monad::{AbiArgs, FromArgs, MonadHandle};
 use crate::obj::{Obj, Value};
@@ -13,7 +15,7 @@ use slean_rt::lean::{
     lean_alloc_closure, lean_alloc_external, lean_apply_1, lean_apply_2, lean_apply_3,
     lean_apply_4, lean_apply_m, lean_box, lean_closure_set, lean_ctor_get, lean_ctor_set,
     lean_ctor_set_tag, lean_external_class, lean_get_external_data, lean_inc, lean_object,
-    lean_register_external_class,
+    lean_register_external_class, lean_unbox,
 };
 use std::ffi::c_void;
 use std::sync::OnceLock;
@@ -135,7 +137,166 @@ trampolines! {
     tramp15(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15);
 }
 
+/// The most captures and arguments together of a zero-sized closure's Lean closure: 16 parameters
+/// (Lean's `LEAN_CLOSURE_MAX_ARGS`) with its entry and capture count.
+const ZST_MAX: usize = 14;
+
+/// Whether a Rust closure of type `F` over `ncaps` captures and `arity` arguments is made without
+/// boxing ([`Closure::zst`]): it has no data (zero-sized, without drop glue: it captures nothing
+/// but zero-sized values, such as function items), and takes at least one and at most
+/// [`ZST_MAX`] captures and arguments together. Otherwise its closure boxes it.
+fn zst_fits<F>(_: &F, ncaps: usize, arity: usize) -> bool {
+    std::mem::size_of::<F>() == 0
+        && !std::mem::needs_drop::<F>()
+        && arity >= 1
+        && ncaps + arity <= ZST_MAX
+}
+
+/// The entry of a zero-sized closure's Lean closure: the closure applied to its captures and its
+/// arguments.
+type ZstEntry = unsafe fn(&[Obj], Vec<Obj>) -> Obj;
+
+/// The [`ZstEntry`] of the closure type `F`.
+///
+/// # Safety
+/// `F` is zero-sized and without drop glue, and its value was moved into the closure being
+/// applied and forgotten there ([`Closure::zst`]).
+unsafe fn zst_entry<F: Fn(&[Obj], Vec<Obj>) -> Obj>(caps: &[Obj], args: Vec<Obj>) -> Obj {
+    // SAFETY: the caller's contract: a dangling, aligned pointer is a valid place of the
+    // zero-sized `F`, whose one value (forgotten, so never dropped) this refers to.
+    let f = unsafe { &*std::ptr::NonNull::<F>::dangling().as_ptr() };
+    f(caps, args)
+}
+
+/// The trampolines of zero-sized closures' Lean closures, one per parameter count: Lean applies
+/// such a closure with its fixed arguments (its entry's address and its capture count, boxed,
+/// then the captures) and its own arguments, all owned (the boxed calling convention). Each lends
+/// the entry the captures, hands it the arguments, then releases the captures.
+macro_rules! zst_trampolines {
+    ($($name:ident($($a:ident),*);)*) => {$(
+        unsafe extern "C" fn $name(
+            entry: *mut lean_object,
+            ncaps: *mut lean_object,
+            $($a: *mut lean_object),*
+        ) -> *mut lean_object {
+            let rest = [$($a),*];
+            // SAFETY: `entry` and `ncaps` are the boxed scalars `Closure::zst` stored: the
+            // address of a `ZstEntry` whose contract it met (which `lean_box` keeps, checked
+            // there) and the number of captures, at most `rest.len()`; each of `rest` is an owned
+            // reference, and `Obj` is `#[repr(transparent)]` over the pointer, so the captures
+            // are `Obj`s in place, lent to the entry and released after it returns, and the
+            // arguments are handed over.
+            unsafe {
+                let entry = std::mem::transmute::<usize, ZstEntry>(lean_unbox(entry));
+                let n = lean_unbox(ncaps);
+                let caps = std::slice::from_raw_parts(rest.as_ptr() as *const Obj, n);
+                let args = rest[n..].iter().map(|&a| Obj::from_raw(a)).collect();
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| entry(caps, args)));
+                for &c in &rest[..n] {
+                    drop(Obj::from_raw(c));
+                }
+                match r {
+                    Ok(v) => v.into_raw(),
+                    // Panics never unwind into C (spec 003 FR9).
+                    Err(e) => abort_on_panic(e),
+                }
+            }
+        }
+    )*};
+}
+
+/// Whether `fun` is one of the trampolines of zero-sized closures' Lean closures, whose first
+/// fixed argument is then their entry's address ([`crate::graph`]'s digests read it as code).
+pub(crate) fn is_unboxed_trampoline(fun: usize) -> bool {
+    [
+        zst1 as *const () as usize,
+        zst2 as *const () as usize,
+        zst3 as *const () as usize,
+        zst4 as *const () as usize,
+        zst5 as *const () as usize,
+        zst6 as *const () as usize,
+        zst7 as *const () as usize,
+        zst8 as *const () as usize,
+        zst9 as *const () as usize,
+        zst10 as *const () as usize,
+        zst11 as *const () as usize,
+        zst12 as *const () as usize,
+        zst13 as *const () as usize,
+        zst14 as *const () as usize,
+    ]
+    .contains(&fun)
+}
+
+zst_trampolines! {
+    zst1(a1);
+    zst2(a1, a2);
+    zst3(a1, a2, a3);
+    zst4(a1, a2, a3, a4);
+    zst5(a1, a2, a3, a4, a5);
+    zst6(a1, a2, a3, a4, a5, a6);
+    zst7(a1, a2, a3, a4, a5, a6, a7);
+    zst8(a1, a2, a3, a4, a5, a6, a7, a8);
+    zst9(a1, a2, a3, a4, a5, a6, a7, a8, a9);
+    zst10(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10);
+    zst11(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11);
+    zst12(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12);
+    zst13(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13);
+    zst14(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14);
+}
+
 impl Closure {
+    /// The Lean closure of the zero-sized Rust closure `f` (one [`zst_fits`] accepts) of `arity`
+    /// arguments over `captures`, as one Lean closure object: its fixed arguments are the address
+    /// of `f`'s [`zst_entry`] and the number of captures (boxed scalars), then the captures, and
+    /// its code is a trampoline for its parameter count. `f` has no data to keep: its value is
+    /// forgotten here (it has no drop glue) and conjured by the entry. Marking the closure
+    /// multi-threaded or persistent marks the captures, as for a pap's (spec 003 FR13). Like every
+    /// Rust closure it never enters an import image (whose closures run exported Lean functions),
+    /// so the entry's address never leaves the process.
+    fn zst<F: Fn(&[Obj], Vec<Obj>) -> Obj + Send + Sync + 'static>(
+        captures: impl ExactSizeIterator<Item = Obj>,
+        arity: usize,
+        f: F,
+    ) -> Closure {
+        let n = captures.len();
+        assert!(zst_fits(&f, n, arity));
+        let fun: *const c_void = match n + arity {
+            1 => zst1 as *const _,
+            2 => zst2 as *const _,
+            3 => zst3 as *const _,
+            4 => zst4 as *const _,
+            5 => zst5 as *const _,
+            6 => zst6 as *const _,
+            7 => zst7 as *const _,
+            8 => zst8 as *const _,
+            9 => zst9 as *const _,
+            10 => zst10 as *const _,
+            11 => zst11 as *const _,
+            12 => zst12 as *const _,
+            13 => zst13 as *const _,
+            _ => zst14 as *const _,
+        };
+        std::mem::forget(f);
+        let entry = zst_entry::<F> as ZstEntry as usize;
+        // `lean_box` keeps 63 bits: a code address does (user space is far below 2^63).
+        assert!(entry >> 63 == 0, "Closure: a code address above 2^63");
+        // SAFETY: a closure of `n + arity + 2` parameters whose first `n + 2`, fixed, are the
+        // entry's address and `n` (boxed scalars, which own nothing) and the captures (each moving
+        // its owned reference into the closure); the trampoline takes exactly `n + arity + 2`
+        // arguments, and `arity >= 1` leaves one unfixed, as `lean_alloc_closure` requires. The
+        // entry's contract holds: `F` is zero-sized without drop glue (checked above), and its
+        // value was forgotten.
+        unsafe {
+            let c = lean_alloc_closure(fun as *mut c_void, (n + arity + 2) as u32, (n + 2) as u32);
+            lean_closure_set(c, 0, lean_box(entry));
+            lean_closure_set(c, 1, lean_box(n));
+            for (i, o) in captures.enumerate() {
+                lean_closure_set(c, (i + 2) as u32, o.into_raw());
+            }
+            Closure(Obj::from_raw(c))
+        }
+    }
+
     fn from_boxed(arity: usize, f: BoxedFn) -> Closure {
         Closure::from_boxed_in(class(), Vec::new(), arity, f)
     }
@@ -205,14 +366,22 @@ impl Closure {
     ///     args[0].clone()
     /// });
     /// ```
+    ///
+    /// A function with no data of its own (zero-sized: a closure that captures nothing, or only
+    /// function items) makes one Lean closure object and nothing else ([`zst_fits`]; captures
+    /// given as an array allocate no vector either); any other is boxed in an external object.
     pub fn from_fn_with(
-        captures: Vec<Obj>,
+        captures: impl IntoIterator<Item = Obj, IntoIter: ExactSizeIterator>,
         arity: usize,
         f: impl Fn(&[Obj], Vec<Obj>) -> Obj + Send + Sync + 'static,
     ) -> Closure {
+        let captures = captures.into_iter();
+        if zst_fits(&f, captures.len(), arity) {
+            return Closure::zst(captures, arity, f);
+        }
         let fixed = captures.len();
         Closure::from_boxed_with(
-            captures,
+            captures.collect(),
             arity,
             Box::new(move |mut args: Vec<Obj>| {
                 let own = args.split_off(fixed);
@@ -224,11 +393,21 @@ impl Closure {
     /// [`Closure::from_monadic_fn`] over captured Lean values, as [`Closure::from_fn_with`]: the
     /// captures are the Lean closure's own fixed arguments and `f` gets them borrowed.
     pub fn from_monadic_fn_with<M: MonadFamily>(
-        captures: Vec<Obj>,
+        captures: impl IntoIterator<Item = Obj, IntoIter: ExactSizeIterator>,
         arity: usize,
         f: impl Fn(&mut M::Handle<'_>, &[Obj], Vec<Obj>) -> Result<Obj, Obj> + Send + Sync + 'static,
     ) -> Closure {
-        Closure::monadic_with::<M>(class(), captures, arity, f)
+        let captures = captures.into_iter();
+        let n = <M::Handle<'static> as MonadHandle>::ARGS;
+        if zst_fits(&f, captures.len(), arity + n + 1) {
+            // zero-sized as `f` is (it captures only `f`)
+            return Closure::zst(
+                captures,
+                arity + n + 1,
+                move |caps: &[Obj], rest: Vec<Obj>| monadic_call::<M>(&f, caps, rest),
+            );
+        }
+        Closure::monadic_with::<M>(class(), captures.collect(), arity, f)
     }
 
     /// The monadic closure over `captures` (the Lean closure's own fixed arguments after the
@@ -246,26 +425,9 @@ impl Closure {
             cls,
             captures,
             arity + n + 1,
-            Box::new(move |args: Vec<Obj>| {
-                let MonadicArgs {
-                    captures,
-                    own,
-                    ctx,
-                    slots,
-                } = monadic_args(
-                    args,
-                    fixed,
-                    arity,
-                    n,
-                    <M::Handle<'static> as MonadHandle>::SCALARS,
-                );
-                // SAFETY: Lean applied the closure to `M`'s context arguments in compiled order;
-                // `ctx` keeps them alive while the handle is used.
-                let mut m = unsafe { <M::Handle<'_> as FromArgs<'_>>::from_args(&slots) };
-                let r = f(&mut m, &captures, own);
-                drop(m);
-                drop(ctx);
-                est_out(r)
+            Box::new(move |mut args: Vec<Obj>| {
+                let rest = args.split_off(fixed);
+                monadic_call::<M>(&f, &args, rest)
             }),
         )
     }
@@ -299,6 +461,12 @@ impl Closure {
     /// }
     /// ```
     pub fn from_fn(arity: usize, f: impl Fn(Vec<Obj>) -> Obj + Send + Sync + 'static) -> Closure {
+        if zst_fits(&f, 0, arity) {
+            // zero-sized as `f` is (it captures only `f`)
+            return Closure::zst([].into_iter(), arity, move |_: &[Obj], args: Vec<Obj>| {
+                f(args)
+            });
+        }
         Closure::from_boxed(arity, Box::new(f))
     }
 
@@ -347,7 +515,7 @@ impl Closure {
         arity: usize,
         f: impl Fn(&mut M::Handle<'_>, Vec<Obj>) -> Result<Obj, Obj> + Send + Sync + 'static,
     ) -> Closure {
-        Closure::monadic_with::<M>(class(), Vec::new(), arity, move |m, _, args| f(m, args))
+        Closure::from_monadic_fn_with::<M>(Vec::new(), arity, move |m, _, args| f(m, args))
     }
 
     /// A thread-local monadic function, as [`Closure::from_fn_local`]: marking it aborts.
@@ -526,29 +694,41 @@ fn abort_on_panic(e: Box<dyn std::any::Any + Send>) -> ! {
     std::process::abort()
 }
 
-/// A monadic closure's arguments split as its function takes them: the captures, the own
-/// arguments, the context arguments after them (the world token last), and the words the handle
-/// is built from.
+/// A monadic closure's own arguments split as its function takes them: the own arguments, the
+/// context arguments after them (the world token last), and the words the handle is built from.
 struct MonadicArgs {
-    captures: Vec<Obj>,
     own: Vec<Obj>,
     ctx: Vec<Obj>,
     slots: Vec<*mut lean_object>,
 }
 
-/// spec 021 FR23: the splitting of a monadic closure's arguments, one function for every closure
-/// (each of `monadic_with`'s 1,100 instances carried it): `fixed` captures, `arity` own arguments,
-/// then the context arguments, of which the first `n` build the handle, a scalar one (bit `i` of
+/// A monadic closure's function `f` applied: to the handle that `rest`'s context arguments build,
+/// the captures `caps` and the own arguments `rest` starts with (all of `rest` but `M`'s context
+/// arguments and the world token, which end it); its result encoded as the action's.
+fn monadic_call<M: MonadFamily>(
+    f: &impl Fn(&mut M::Handle<'_>, &[Obj], Vec<Obj>) -> Result<Obj, Obj>,
+    caps: &[Obj],
+    rest: Vec<Obj>,
+) -> Obj {
+    let n = <M::Handle<'static> as MonadHandle>::ARGS;
+    let arity = rest.len() - n - 1;
+    let MonadicArgs { own, ctx, slots } =
+        monadic_args(rest, arity, n, <M::Handle<'static> as MonadHandle>::SCALARS);
+    // SAFETY: Lean applied the closure to `M`'s context arguments in compiled order; `ctx` keeps
+    // them alive while the handle is used.
+    let mut m = unsafe { <M::Handle<'_> as FromArgs<'_>>::from_args(&slots) };
+    let r = f(&mut m, caps, own);
+    drop(m);
+    drop(ctx);
+    est_out(r)
+}
+
+/// spec 021 FR23: the splitting of a monadic closure's own arguments, one function for every
+/// closure (each of `monadic_call`'s instances would carry it): `arity` own arguments, then the
+/// context arguments, of which the first `n` build the handle, a scalar one (bit `i` of
 /// `scalars`) arriving boxed and passed as its unboxed word.
 #[inline(never)]
-fn monadic_args(
-    mut args: Vec<Obj>,
-    fixed: usize,
-    arity: usize,
-    n: usize,
-    scalars: u64,
-) -> MonadicArgs {
-    let mut own = args.split_off(fixed);
+fn monadic_args(mut own: Vec<Obj>, arity: usize, n: usize, scalars: u64) -> MonadicArgs {
     // The world token, then the context arguments, follow the own arguments.
     let ctx: Vec<Obj> = own.split_off(arity);
     // A scalar context argument arrives boxed; the handle takes its unboxed word.
@@ -560,10 +740,5 @@ fn monadic_args(
             _ => o.as_raw(),
         })
         .collect();
-    MonadicArgs {
-        captures: args,
-        own,
-        ctx,
-        slots,
-    }
+    MonadicArgs { own, ctx, slots }
 }

@@ -248,11 +248,11 @@ pub fn inst_store1_lam_0(store: Obj, key: Obj, a: Obj) -> Obj {
 /// `m.find? k` (`Lean.NameMap.find?`).
 fn name_map_find(m: &Obj, k: &Obj) -> Obj {
     let k = lean_types::init::prelude::Name::cast_ref(k);
-    slean_data::data::name_map::basic::name_map_find_q(m, k).into_obj()
+    slean_lean::data::data::name_map::basic::name_map_find_q(m, k).into_obj()
 }
 
 /// `m.insert k v` (`Lean.NameMap.insert`).
 fn name_map_insert(k: Obj, v: Obj, m: Obj) -> Obj {
     let k = <lean_types::init::prelude::Name as Value>::from_obj(k);
-    slean_data::data::name_map::basic::name_map_insert(m, k, v).into_obj()
+    slean_lean::data::data::name_map::basic::name_map_insert(m, k, v).into_obj()
 }

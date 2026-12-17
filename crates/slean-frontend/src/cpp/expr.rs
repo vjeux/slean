@@ -5,15 +5,10 @@ use lean_obj::{Nat, Value};
 use slean_leanobj::abi::internal_panic;
 
 // `lean_expr_mk_data`'s hash: a `uint64_t` until v4.36, a `uint32_t` from v4.37 (spec 036 FR3).
-slean_version::if_else_ge_4_37!({
-    lean_obj::export! {
-        native fn lean_expr_mk_data(hash: u32, bvar_range: &Nat, approx_depth: u32, has_fvar: u8, has_expr_mvar: u8, has_level_mvar: u8, has_level_param: u8) -> u64 = crate::cpp::expr::mk_data;
-    }
-} else {
-    lean_obj::export! {
-        native fn lean_expr_mk_data(hash: u64, bvar_range: &Nat, approx_depth: u32, has_fvar: u8, has_expr_mvar: u8, has_level_mvar: u8, has_level_param: u8) -> u64 = crate::cpp::expr::mk_data;
-    }
-});
+
+lean_obj::export! {
+    native fn lean_expr_mk_data(hash: u64, bvar_range: &Nat, approx_depth: u32, has_fvar: u8, has_expr_mvar: u8, has_level_mvar: u8, has_level_param: u8) -> u64 = crate::cpp::expr::mk_data;
+}
 
 lean_obj::export! {
     native fn lean_expr_mk_app_data(f_data: u64, a_data: u64) -> u64 = slean_leanobj::expr::mk_app_data;

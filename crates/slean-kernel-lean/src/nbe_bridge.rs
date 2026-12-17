@@ -25,20 +25,20 @@
 //! back after, so that there are as many as checks run at once, not one per thread that ever
 //! checked.
 
-use crate::declaration::{
-    ConstantInfo as LConstantInfo, ConstantInfoKind, DeclKind, DefinitionSafety as LSafety,
-    HintsKind, constructor_name, constructor_type, decl_kind, decl_val, hints_height, hints_kind,
-    ind_decl_lparams, ind_decl_nparams, ind_decl_types, ind_type_cnstrs, ind_type_name,
-    ind_type_type, rule_cnstr, rule_nfields, rule_rhs,
-};
 use crate::environment::Environment;
 use crate::exception::R;
-use crate::expr::*;
-use crate::level::{LevelKind, level_kind, level_lhs, level_rhs, param_id, succ_of};
-use crate::name::{name_is_anonymous, name_is_string, name_numeral, name_prefix, name_string};
-use crate::nat::Nat;
-use crate::obj::ObjExt as _;
-use crate::obj::{Obj, list_iter, string_to_str};
+use lean_obj::{LString, Obj, Value as _};
+use lean_types::List;
+use lean_types::init::prelude::{Name, NameView as LNameView};
+use lean_types::lean::declaration::{
+    ConstantInfo as LInfo, ConstantInfoView as LInfoView, ConstantVal as LConstantVal,
+    Declaration as LDecl, DeclarationView as LDeclView, DefinitionSafety as LSafety,
+    DefinitionVal as LDefn, QuotKind as LQuotKind, ReducibilityHints as LHints,
+    ReducibilityHintsView as LHintsView,
+};
+use lean_types::lean::expr::{BinderInfo as LBinderInfo, Expr, ExprView as LExprView, LiteralView};
+use lean_types::lean::level::{Level, LevelView as LLevelView};
+use lean_types::prelude::*;
 
 /// A Lean object the stores' threads share: multi-threaded or persistent (lean-obj's `Shared`).
 type SharedObj = lean_obj::Shared<Obj>;
@@ -71,9 +71,13 @@ fn evaluation_kernel_decides() -> bool {
 
 /// The fast kernel's verdict on a declaration.
 #[derive(Clone, Debug)]
-pub enum Verdict {
+pub(crate) enum Verdict {
     Accept,
+    /// Rejected by the kernel's check, with its message.
     Reject(String),
+    /// Rejected by the bridge's own checks of the declaration before the kernel's (its names, a
+    /// mutual block's own checks), with Lean's kernel's message.
+    Refused(String),
     /// A resource limit or a value left out: no verdict.
     Decline(String),
     /// A declaration the bridge does not hand to the fast kernel.
@@ -85,6 +89,7 @@ impl Verdict {
         match self {
             Verdict::Accept => "accept".into(),
             Verdict::Reject(m) => format!("reject ({})", one_line(m)),
+            Verdict::Refused(m) => format!("refuse ({})", one_line(m)),
             Verdict::Decline(m) => format!("decline ({})", one_line(m)),
             Verdict::Unsupported(w) => format!("unsupported ({w})"),
         }
@@ -133,26 +138,85 @@ pub(crate) fn census(line: impl FnOnce() -> (String, String)) {
     }
 }
 
+/// The kind of a declaration (`declaration_kind`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum DeclKind {
+    Axiom,
+    Definition,
+    Theorem,
+    Opaque,
+    Quot,
+    MutualDefinition,
+    Inductive,
+}
+
+fn decl_kind(d: &LDecl) -> DeclKind {
+    match d.view() {
+        LDeclView::AxiomDecl { .. } => DeclKind::Axiom,
+        LDeclView::DefnDecl { .. } => DeclKind::Definition,
+        LDeclView::ThmDecl { .. } => DeclKind::Theorem,
+        LDeclView::OpaqueDecl { .. } => DeclKind::Opaque,
+        LDeclView::QuotDecl => DeclKind::Quot,
+        LDeclView::MutualDefnDecl { .. } => DeclKind::MutualDefinition,
+        _ => DeclKind::Inductive,
+    }
+}
+
+/// The `ConstantVal` of an axiom, definition, theorem or opaque declaration.
+fn decl_cval(d: &LDecl) -> Option<&LConstantVal> {
+    match d.view() {
+        LDeclView::AxiomDecl { val } => Some(val.to_constant_val()),
+        LDeclView::DefnDecl { val } => Some(val.to_constant_val()),
+        LDeclView::ThmDecl { val } => Some(val.to_constant_val()),
+        LDeclView::OpaqueDecl { val } => Some(val.to_constant_val()),
+        _ => None,
+    }
+}
+
+/// A natural number's value, 0 for a big number (`nat_small`).
+fn small(n: &lean_obj::Nat) -> usize {
+    n.as_obj().unbox().unwrap_or(0)
+}
+
+/// `Name.anonymous`?
+fn is_anonymous(n: &Name) -> bool {
+    matches!(n.view(), LNameView::Anonymous)
+}
+
+/// A name's prefix (the anonymous name's own).
+fn prefix(n: &Name) -> &Name {
+    match n.view() {
+        LNameView::Str { pre, .. } | LNameView::Num { pre, .. } => pre,
+        _ => n,
+    }
+}
+
+/// The name of a free variable, metavariable or level metavariable (one-field structures over
+/// a name, which Lean represents as the name itself).
+fn id_name<T: lean_obj::Value>(id: &T) -> &Name {
+    lean_obj::retype_ref(id)
+}
+
 /// The name of a declaration's first constant, for messages.
-pub(crate) fn decl_label(d: &Obj) -> String {
-    let n = match decl_kind(d) {
-        DeclKind::Quot => return "Quot".into(),
-        DeclKind::MutualDefinition => match list_iter(d.field(0)).next() {
-            Some(v) => crate::declaration::Val(v).get_name().clone(),
+pub(crate) fn decl_label(d: &LDecl) -> String {
+    let n = match d.view() {
+        LDeclView::QuotDecl => return "Quot".into(),
+        LDeclView::MutualDefnDecl { defns } => match defns.iter().next() {
+            Some(v) => v.to_constant_val().name(),
             None => return "(empty mutual block)".into(),
         },
-        DeclKind::Inductive => match list_iter(ind_decl_types(d)).next() {
-            Some(t) => ind_type_name(t).clone(),
+        LDeclView::InductDecl { types, .. } => match types.iter().next() {
+            Some(t) => t.name(),
             None => return "(empty inductive block)".into(),
         },
-        _ => decl_val(d).get_name().clone(),
+        _ => decl_cval(d).expect("a declaration of one constant").name(),
     };
-    crate::name::name_to_string(&n)
+    crate::name::name_to_string(n)
 }
 
 /// [`check`], a panic of the fast kernel (a bug in it) logged and taken as no verdict, so that it
 /// never takes the elaborator down.
-fn check_caught(env: &Environment, d: &Obj) -> Verdict {
+fn check_caught(env: &Environment, d: &LDecl) -> Verdict {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| check(env, d))) {
         Ok(v) => v,
         Err(p) => {
@@ -185,7 +249,7 @@ fn check_caught(env: &Environment, d: &Obj) -> Verdict {
 /// the port decides, following that version's rules ([`evaluation_kernel_decides`]).
 pub(crate) fn add_checked(
     env: &Environment,
-    d: &Obj,
+    d: &LDecl,
     speculated: impl FnOnce() -> Option<Environment>,
 ) -> R<Environment> {
     let Some(log) = log_all() else {
@@ -231,7 +295,7 @@ pub(crate) fn add_checked(
 /// [`add_checked`]'s verdict.
 fn decide(
     env: &Environment,
-    d: &Obj,
+    d: &LDecl,
     speculated: impl FnOnce() -> Option<Environment>,
 ) -> R<Environment> {
     let kind = decl_kind(d);
@@ -249,7 +313,7 @@ fn decide(
         if matches!(kind, DeclKind::Inductive | DeclKind::Quot) {
             return inductive(env, d, true);
         }
-        return match port_check(env, d, kind, None, PortUse::Decide { unfolds: true }) {
+        return match port_check(env, d, kind, true) {
             Ok(Port::Accepts(counts)) => {
                 let diag = with_unfolds(env, &counts);
                 env.add_unchecked(d).map(|e| e.set_diag(&diag))
@@ -277,12 +341,9 @@ fn decide(
     DEPTH_LIMIT.with(|c| c.set(None));
     match v {
         Verdict::Accept => env.add_unchecked(d),
-        Verdict::Reject(m) => rejected(env, d, m),
-        // A mutual block whose own checks fail (the ones the evaluation-based kernel's order cannot
-        // make, [`mutual_unsupported`]): Lean's kernel rejects it.
-        Verdict::Unsupported(why) if MUTUAL_REJECTED.contains(&why) => {
-            rejected(env, d, why.to_string())
-        }
+        // spec 014 FR31: the fast kernel's rejection is the verdict, reported from its check.
+        Verdict::Reject(m) => Err(rejection(env, d, &m)),
+        Verdict::Refused(m) => Err(crate::exception::other(env, &m)),
         // Declined (near Lean's kernel's recursion limit, which the port counts as Lean's kernel
         // does, spec 014 FR31, or out of the evaluation-based kernel's reach): the port decides.
         _ => by_port(env, d),
@@ -296,7 +357,7 @@ fn heartbeats_spent() -> bool {
 }
 
 /// The diagnostics of `env` with `counts`, the unfoldings of a check, recorded.
-fn with_unfolds(env: &Environment, counts: &[(Obj, u64)]) -> crate::environment::Diagnostics {
+fn with_unfolds(env: &Environment, counts: &[(Name, u64)]) -> crate::environment::Diagnostics {
     let mut diag = env.get_diag();
     for (n, k) in counts {
         for _ in 0..*k {
@@ -306,57 +367,128 @@ fn with_unfolds(env: &Environment, counts: &[(Obj, u64)]) -> crate::environment:
     diag
 }
 
-/// slean-kernel's port of Lean's type checker decides `d` (spec 014 FR15).
-fn by_port(env: &Environment, d: &Obj) -> R<Environment> {
-    // The port's loads need no margin under the recursion limit.
-    DEPTH_LIMIT.with(|c| c.set(None));
-    match port_check(
-        env,
-        d,
-        decl_kind(d),
-        None,
-        PortUse::Decide { unfolds: false },
-    ) {
-        Ok(Port::Accepts(_)) => env.add_unchecked(d),
-        Ok(Port::Rejects(ex)) => Err(ex),
-        Err(why) => match why.strip_prefix("decoding: reject (") {
-            // The declaration's own checks, made by decoding: its rejection.
-            Some(m) => rejected(env, d, m.trim_end_matches(')').to_string()),
-            None => declined(env, d, &why),
-        },
+/// spec 014 FR31: the fast kernel's rejection of `d`, with message `m`, as Lean's kernel exception:
+/// `other` with the message, but for a declaration that involves an earlier error's stand-in (a
+/// synthetic sorry, [`synthetic_sorry`]): Lean's exception then prints it (its value's type, when a
+/// constant it names was added with a `sorry` type after its own rejection), and the elaborator
+/// leaves out an error that holds one (`Lean/Log.lean`); the report holds it too.
+fn rejection(env: &Environment, d: &LDecl, m: &str) -> Box<crate::exception::KernelError> {
+    use crate::exception::KernelError as K;
+    match synthetic_sorry(env, d) {
+        Some(s) if matches!(decl_kind(d), DeclKind::Definition | DeclKind::Theorem) => {
+            K::definition_type_mismatch(env, d.obj(), s.obj())
+        }
+        Some(s) => K::expr_type_mismatch(env, &crate::local_ctx::LocalCtx::new(), s.obj(), s.obj()),
+        None => crate::exception::other(env, m),
     }
 }
 
-/// slean-kernel rejected `d` with message `m`: Lean's exception, as the port reports it (spec 014
-/// FR31); the port's acceptance, when the evaluation-based kernel's rejection was not its
-/// (logged as a disagreement); else the message.
-fn rejected(env: &Environment, d: &Obj, m: String) -> R<Environment> {
-    match lean_rejection_or_why(env, d) {
-        Ok(ex) => Err(ex),
-        Err(why) if why == PORT_ACCEPTS => {
-            log_line(&format!(
-                "slean-kernel disagreement: {} port=accept fast={}",
-                decl_label(d),
-                Verdict::Reject(m).label()
-            ));
-            env.add_unchecked(d)
+/// A synthetic sorry (`sorryAx α true`) in `d`'s own terms or in the types of the constants they
+/// name, each node visited once.
+fn synthetic_sorry(env: &Environment, d: &LDecl) -> Option<Expr> {
+    let own: Vec<&Expr> = match d.view() {
+        LDeclView::AxiomDecl { val } => vec![val.to_constant_val().r#type()],
+        LDeclView::DefnDecl { val } => vec![val.to_constant_val().r#type(), val.value()],
+        LDeclView::ThmDecl { val } => vec![val.to_constant_val().r#type(), val.value()],
+        LDeclView::OpaqueDecl { val } => vec![val.to_constant_val().r#type(), val.value()],
+        LDeclView::MutualDefnDecl { defns } => defns
+            .iter()
+            .flat_map(|v| [v.to_constant_val().r#type(), v.value()])
+            .collect(),
+        _ => Vec::new(),
+    };
+    let sorry_ax = mk_name(&["sorryAx"]);
+    let bool_true = mk_name(&["Bool", "true"]);
+    let is_const = |e: &Expr, n: &Name| matches!(e.view(), LExprView::Const { decl_name, .. } if decl_name == n);
+    let mut seen: FxHashSet<usize> = FxHashSet::default();
+    let mut types: Vec<Expr> = Vec::new();
+    let mut scan = |roots: &[&Expr], types: Option<&mut Vec<Expr>>| -> Option<Expr> {
+        let mut types = types;
+        let mut stack: Vec<&Expr> = roots.to_vec();
+        while let Some(e) = stack.pop() {
+            if !seen.insert(e.obj().addr()) {
+                continue;
+            }
+            match e.view() {
+                LExprView::App { r#fn, arg } => {
+                    if is_const(arg, &bool_true)
+                        && let LExprView::App { r#fn: g, .. } = r#fn.view()
+                        && is_const(g, &sorry_ax)
+                    {
+                        return Some(e.clone());
+                    }
+                    stack.extend([r#fn, arg]);
+                }
+                LExprView::Const { decl_name, .. } => {
+                    if let Some(ts) = types.as_deref_mut()
+                        && let Some(c) = env.find(decl_name)
+                    {
+                        ts.push(info_cval(&c).r#type().clone());
+                    }
+                }
+                LExprView::Lam {
+                    binder_type, body, ..
+                }
+                | LExprView::ForallE {
+                    binder_type, body, ..
+                } => stack.extend([binder_type, body]),
+                LExprView::LetE {
+                    r#type,
+                    value,
+                    body,
+                    ..
+                } => stack.extend([r#type, value, body]),
+                LExprView::Mdata { expr, .. } => stack.push(expr),
+                LExprView::Proj { r#struct, .. } => stack.push(r#struct),
+                _ => {}
+            }
         }
-        Err(why) => {
-            census(|| {
-                (
-                    decl_label(d),
-                    format!("{} ({why})", Verdict::Reject(m.clone()).label()),
-                )
-            });
-            Err(crate::exception::other(env, &m))
-        }
+        None
+    };
+    if let Some(s) = scan(&own, Some(&mut types)) {
+        return Some(s);
+    }
+    let named: Vec<&Expr> = types.iter().collect();
+    scan(&named, None)
+}
+
+/// The name `parts` (`name{"A", "B"}`).
+fn mk_name(parts: &[&str]) -> Name {
+    parts
+        .iter()
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+}
+
+/// A constant info's `ConstantVal`.
+fn info_cval(c: &LInfo) -> &LConstantVal {
+    match c.view() {
+        LInfoView::AxiomInfo { val } => val.to_constant_val(),
+        LInfoView::DefnInfo { val } => val.to_constant_val(),
+        LInfoView::ThmInfo { val } => val.to_constant_val(),
+        LInfoView::OpaqueInfo { val } => val.to_constant_val(),
+        LInfoView::QuotInfo { val } => val.to_constant_val(),
+        LInfoView::InductInfo { val } => val.to_constant_val(),
+        LInfoView::CtorInfo { val } => val.to_constant_val(),
+        LInfoView::RecInfo { val } => val.to_constant_val(),
+        _ => unreachable!("a constant info"),
+    }
+}
+
+/// slean-kernel's port of Lean's type checker decides `d` (spec 014 FR15).
+fn by_port(env: &Environment, d: &LDecl) -> R<Environment> {
+    // The port's loads need no margin under the recursion limit.
+    DEPTH_LIMIT.with(|c| c.set(None));
+    match port_check(env, d, decl_kind(d), false) {
+        Ok(Port::Accepts(_)) => env.add_unchecked(d),
+        Ok(Port::Rejects(ex)) => Err(ex),
+        Err(why) => declined(env, d, &why),
     }
 }
 
 /// slean-kernel could not decide `d` (`why`): an error, which no declaration of Lean's tests or
 /// library meets (the census, spec 014 FR15), marked `slean: unsupported:` (spec 040 FR3: the
 /// oracle declines an item that meets one, a difference DIFFERENCES.md records).
-fn declined(env: &Environment, d: &Obj, why: &str) -> R<Environment> {
+fn declined(env: &Environment, d: &LDecl, why: &str) -> R<Environment> {
     census(|| (decl_label(d), format!("declined: {why}")));
     Err(crate::exception::other(
         env,
@@ -369,21 +501,14 @@ fn declined(env: &Environment, d: &Obj, why: &str) -> R<Environment> {
 
 /// An inductive block or the quotient package, checked by slean-kernel's port and its generated
 /// constants added (with `unfolds`, its unfoldings counted as Lean's kernel counts them).
-fn inductive(env: &Environment, d: &Obj, unfolds: bool) -> R<Environment> {
+fn inductive(env: &Environment, d: &LDecl, unfolds: bool) -> R<Environment> {
     DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
     let r = nbe_inductive_caught(env, d, unfolds);
     DEPTH_LIMIT.with(|c| c.set(None));
     match r {
         IndOutcome::Added(e) => Ok(e),
         IndOutcome::Stopped(ex) => Err(ex),
-        IndOutcome::Rejected(m) => match lean_rejection(env, d) {
-            // spec 014 FR31: Lean's exception, as the port reports it.
-            Some(ex) => Err(ex),
-            None => {
-                census(|| (decl_label(d), Verdict::Reject(m.clone()).label()));
-                Err(crate::exception::other(env, &m))
-            }
-        },
+        IndOutcome::Rejected(ex) => Err(ex),
         IndOutcome::Declined(why) => declined(env, d, &why),
     }
 }
@@ -405,13 +530,8 @@ fn big_of_limbs(limbs: &[u64]) -> num_bigint::BigUint {
 }
 
 /// A small natural number as a `u32`; `None` past it.
-fn nat_u32(o: &Obj) -> Option<u32> {
-    let k = Nat::view(o);
-    if k.is_small() {
-        u32::try_from(k.get_small_value()).ok()
-    } else {
-        None
-    }
+fn nat_u32(o: &lean_obj::Nat) -> Option<u32> {
+    o.as_obj().unbox().and_then(|v| u32::try_from(v).ok())
 }
 
 /// The metadata objects of the store's and the loaded constants' terms (spec 014 FR15, FR29,
@@ -495,18 +615,18 @@ struct Dec<'s, B: TermsMut> {
     /// would be read as another (two names, or two indices, made one).
     unsupported: Option<&'static str>,
     /// Constants named by the decoded terms and not yet looked up.
-    pending: Vec<Obj>,
+    pending: Vec<Name>,
     /// Constants already queued or looked up.
     queued: FxHashSet<NameId>,
     /// The objects the decoded terms came from, by term: a query (`Kernel.whnf` and its kin) gives
     /// them back for the terms it returns ([`kernel_query`]).
-    by_id: Option<FxHashMap<ExprId, Obj>>,
+    by_id: Option<FxHashMap<ExprId, Expr>>,
     /// Decoding a query's terms ([`kernel_query`]): a free variable is one of its context's (in
     /// `m.fvars`, the checker's own variables).
     query: bool,
     /// The free variables of a query's terms its context does not declare, by the checker's id
     /// ([`OUTSIDE_FVARS`] on).
-    outside: Vec<(u32, Obj)>,
+    outside: Vec<(u32, Expr)>,
     /// Metadata kept as Lean's objects, for terms the fast kernel gives back ([`Enc`]): each
     /// metadata object (by address) as a marker the kernel reads through, `[(anonymous, n)]` for the
     /// n-th; otherwise every metadata node holds one empty map, as its contents never matter to
@@ -542,7 +662,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
 
     /// A variable's or projection's index, or a block's parameter count (a natural number
     /// object): past 2^32, not one the store's terms hold ([`Dec::unsupported`]).
-    fn index(&mut self, o: &Obj) -> u32 {
+    fn index(&mut self, o: &lean_obj::Nat) -> u32 {
         nat_u32(o).unwrap_or_else(|| {
             self.unsupported.get_or_insert(BIG_INDEX);
             0
@@ -553,7 +673,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
     /// v4.36's kernel takes 32-bit indices and refuses the others as invalid projections, as it
     /// refuses one past a structure's fields; [`Enc`] gives such a projection back only as the
     /// term it was decoded from).
-    fn proj_index(&mut self, o: &Obj) -> u32 {
+    fn proj_index(&mut self, o: &lean_obj::Nat) -> u32 {
         nat_u32(o).filter(|&i| i < BIG_PROJ).unwrap_or(BIG_PROJ)
     }
 
@@ -566,54 +686,52 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         })
     }
 
-    fn name(&mut self, n: &Obj) -> NameId {
-        if name_is_anonymous(n) {
+    fn name(&mut self, n: &Name) -> NameId {
+        if is_anonymous(n) {
             return NameId::ANONYMOUS;
         }
-        if let Some(&id) = self.m.names.get(&n.addr()) {
+        if let Some(&id) = self.m.names.get(&n.obj().addr()) {
             return id;
         }
         // The chain of prefixes, outermost last.
-        let mut chain: Vec<&Obj> = vec![n];
-        let mut p = name_prefix(n);
-        while !name_is_anonymous(p) && !self.m.names.contains_key(&p.addr()) {
+        let mut chain: Vec<&Name> = vec![n];
+        let mut p = prefix(n);
+        while !is_anonymous(p) && !self.m.names.contains_key(&p.obj().addr()) {
             chain.push(p);
-            p = name_prefix(p);
+            p = prefix(p);
         }
-        let mut id = if name_is_anonymous(p) {
+        let mut id = if is_anonymous(p) {
             NameId::ANONYMOUS
         } else {
-            self.m.names[&p.addr()]
+            self.m.names[&p.obj().addr()]
         };
         for c in chain.into_iter().rev() {
-            id = if name_is_string(c) {
-                let s = string_to_str(name_string(c));
-                let sid = self.b.intern_str(s);
-                self.b.intern_name(NameView::Str(id, sid))
-            } else {
-                let k = Nat::view(name_numeral(c));
-                let v = if k.is_small() {
-                    k.get_small_value() as u64
-                } else {
-                    // A numeral past a machine word in a name: past 2^64 it is not one the
-                    // store's names hold (two such would be one).
-                    k.to_string().parse::<u64>().unwrap_or_else(|_| {
+            id = match c.view() {
+                LNameView::Str { str, .. } => {
+                    let sid = self.b.intern_str(str.as_str());
+                    self.b.intern_name(NameView::Str(id, sid))
+                }
+                LNameView::Num { i, .. } => {
+                    // A numeral past 2^64 in a name is not one the store's names hold (two such
+                    // would be one).
+                    let v = i.to_u64().unwrap_or_else(|| {
                         self.unsupported.get_or_insert(BIG_NAME_NUMBER);
                         u64::MAX
-                    })
-                };
-                self.b.intern_name(NameView::Num(id, v))
+                    });
+                    self.b.intern_name(NameView::Num(id, v))
+                }
+                _ => unreachable!("a prefix of a name"),
             };
-            self.m.names.insert(c.addr(), id);
-            self.m.retain(c);
+            self.m.names.insert(c.obj().addr(), id);
+            self.m.retain(c.obj());
         }
         id
     }
 
     /// The id of the constant name `n`: the anonymous name's is [`ANONYMOUS_STAND_IN`]'s (spec 014
     /// FR20).
-    fn const_name(&mut self, n: &Obj) -> NameId {
-        if name_is_anonymous(n) {
+    fn const_name(&mut self, n: &Name) -> NameId {
+        if is_anonymous(n) {
             return self.stand_in();
         }
         let id = self.name(n);
@@ -623,8 +741,8 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         id
     }
 
-    fn const_names(&mut self, l: &Obj) -> Vec<NameId> {
-        list_iter(l).map(|n| self.const_name(n)).collect()
+    fn const_names(&mut self, l: &List<Name>) -> Vec<NameId> {
+        l.iter().map(|n| self.const_name(n)).collect()
     }
 
     /// [`ANONYMOUS_STAND_IN`]'s id.
@@ -637,61 +755,69 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         id
     }
 
-    fn names(&mut self, l: &Obj) -> Vec<NameId> {
-        list_iter(l).map(|n| self.name(n)).collect()
+    fn names(&mut self, l: &List<Name>) -> Vec<NameId> {
+        l.iter().map(|n| self.name(n)).collect()
     }
 
-    fn level(&mut self, l: &Obj) -> LevelId {
-        if let Some(&id) = self.m.levels.get(&l.addr()) {
+    fn level(&mut self, l: &Level) -> LevelId {
+        if let Some(&id) = self.m.levels.get(&l.obj().addr()) {
             return id;
         }
-        let v = match level_kind(l) {
-            LevelKind::Zero => LevelView::Zero,
-            LevelKind::Succ => LevelView::Succ(self.level(succ_of(l))),
-            LevelKind::Max => {
-                let (a, b) = (self.level(level_lhs(l)), self.level(level_rhs(l)));
+        let v = match l.view() {
+            LLevelView::Succ { a0 } => LevelView::Succ(self.level(a0)),
+            LLevelView::Max { a0, a1 } => {
+                let (a, b) = (self.level(a0), self.level(a1));
                 LevelView::Max(a, b)
             }
-            LevelKind::IMax => {
-                let (a, b) = (self.level(level_lhs(l)), self.level(level_rhs(l)));
+            LLevelView::Imax { a0, a1 } => {
+                let (a, b) = (self.level(a0), self.level(a1));
                 LevelView::IMax(a, b)
             }
-            LevelKind::Param => LevelView::Param(self.name(param_id(l))),
-            LevelKind::MVar => LevelView::MVar(self.name(crate::level::level_id(l))),
+            LLevelView::Param { a0 } => LevelView::Param(self.name(a0)),
+            LLevelView::Mvar { a0 } => LevelView::MVar(self.name(id_name(a0))),
+            _ => LevelView::Zero,
         };
         let id = self.b.intern_level(v);
-        self.m.levels.insert(l.addr(), id);
-        self.m.retain(l);
+        self.m.levels.insert(l.obj().addr(), id);
+        self.m.retain(l.obj());
         id
     }
 
     /// Children first, with an explicit stack; a node's children's ids are the last ones on the
     /// `done` stack when it is built. A node with one reference (Lean's `is_likely_unshared`) has
     /// one parent, so a walk reaches it once: it is neither looked up nor entered in the memo.
-    fn expr(&mut self, root: &Obj) -> ExprId {
-        if let Some(&id) = self.m.exprs.get(&root.addr()) {
+    fn expr(&mut self, root: &Expr) -> ExprId {
+        if let Some(&id) = self.m.exprs.get(&root.obj().addr()) {
             return id;
         }
-        let mut stack: Vec<(&Obj, bool)> = vec![(root, false)];
+        let mut stack: Vec<(&Expr, bool)> = vec![(root, false)];
         let mut done: Vec<ExprId> = Vec::new();
         while let Some((e, expanded)) = stack.pop() {
             if !expanded {
                 self.max_depth = self.max_depth.max(stack.len() + 1);
-                if !e.is_likely_unshared()
-                    && let Some(&id) = self.m.exprs.get(&e.addr())
+                if !e.obj().is_likely_unshared()
+                    && let Some(&id) = self.m.exprs.get(&e.obj().addr())
                 {
                     done.push(id);
                     continue;
                 }
                 stack.push((e, true));
-                let kids: [Option<&Obj>; 3] = match expr_kind(e) {
-                    ExprKind::App => [Some(app_fn(e)), Some(app_arg(e)), None],
-                    ExprKind::Lambda | ExprKind::Pi => {
-                        [Some(binding_domain(e)), Some(binding_body(e)), None]
+                let kids: [Option<&Expr>; 3] = match e.view() {
+                    LExprView::App { r#fn, arg } => [Some(r#fn), Some(arg), None],
+                    LExprView::Lam {
+                        binder_type, body, ..
                     }
-                    ExprKind::Let => [Some(let_type(e)), Some(let_value(e)), Some(let_body(e))],
-                    ExprKind::MData => [Some(mdata_expr(e)), None, None],
-                    ExprKind::Proj => [Some(proj_expr(e)), None, None],
+                    | LExprView::ForallE {
+                        binder_type, body, ..
+                    } => [Some(binder_type), Some(body), None],
+                    LExprView::LetE {
+                        r#type,
+                        value,
+                        body,
+                        ..
+                    } => [Some(r#type), Some(value), Some(body)],
+                    LExprView::Mdata { expr, .. } => [Some(expr), None, None],
+                    LExprView::Proj { r#struct, .. } => [Some(r#struct), None, None],
                     _ => [None, None, None],
                 };
                 for k in kids.into_iter().flatten().rev() {
@@ -699,21 +825,21 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 }
                 continue;
             }
-            let kind = expr_kind(e);
-            let n = match kind {
-                ExprKind::App | ExprKind::Lambda | ExprKind::Pi => 2,
-                ExprKind::Let => 3,
-                ExprKind::MData | ExprKind::Proj => 1,
+            let view = e.view();
+            let n = match view {
+                LExprView::App { .. } | LExprView::Lam { .. } | LExprView::ForallE { .. } => 2,
+                LExprView::LetE { .. } => 3,
+                LExprView::Mdata { .. } | LExprView::Proj { .. } => 1,
                 _ => 0,
             };
             let base = done.len() - n;
             let mut k = [ExprId::NONE; 3];
             k[..n].copy_from_slice(&done[base..]);
             done.truncate(base);
-            let v = match kind {
-                ExprKind::BVar => ExprView::BVar(self.index(bvar_idx(e))),
-                ExprKind::FVar => {
-                    let n = self.name(fvar_name(e));
+            let v = match view {
+                LExprView::Bvar { de_bruijn_index } => ExprView::BVar(self.index(de_bruijn_index)),
+                LExprView::Fvar { fvar_id } => {
+                    let n = self.name(id_name(fvar_id));
                     if self.query && !self.m.fvars.contains_key(&n) {
                         // A variable the query's context does not declare: one the checker knows
                         // nothing of, as Lean's kernel takes it (reduced around, reported when its
@@ -725,66 +851,67 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     let next = self.m.fvars.len() as u32;
                     ExprView::FVar(FVarId(*self.m.fvars.entry(n).or_insert(next)))
                 }
-                ExprKind::MVar => {
+                LExprView::Mvar { mvar_id } => {
                     if self.query {
                         self.unsupported.get_or_insert(QUERY_MVAR);
                     }
-                    ExprView::MVar(self.name(mvar_name(e)))
+                    ExprView::MVar(self.name(id_name(mvar_id)))
                 }
-                ExprKind::Sort => ExprView::Sort(self.level(sort_level(e))),
-                ExprKind::Const => {
-                    let n = self.const_name(const_name(e));
+                LExprView::Sort { u } => ExprView::Sort(self.level(u)),
+                LExprView::Const { decl_name, us } => {
+                    let n = self.const_name(decl_name);
                     if self.queued.insert(n) {
-                        self.pending.push(const_name(e).clone());
+                        self.pending.push(decl_name.clone());
                     }
-                    let ls: Vec<LevelId> =
-                        list_iter(const_levels(e)).map(|l| self.level(l)).collect();
+                    let ls: Vec<LevelId> = us.iter().map(|l| self.level(l)).collect();
                     ExprView::Const(n, self.b.intern_levels(&ls))
                 }
-                ExprKind::App => ExprView::App(k[0], k[1]),
-                ExprKind::Lambda | ExprKind::Pi => {
-                    let n = self.name(binding_name(e));
-                    let bi = match binding_info(e) {
-                        BinderInfo::Default => TBinderInfo::Default,
-                        BinderInfo::Implicit => TBinderInfo::Implicit,
-                        BinderInfo::StrictImplicit => TBinderInfo::StrictImplicit,
-                        BinderInfo::InstImplicit => TBinderInfo::InstImplicit,
-                    };
-                    if kind == ExprKind::Lambda {
-                        ExprView::Lam(n, k[0], k[1], bi)
-                    } else {
-                        ExprView::Pi(n, k[0], k[1], bi)
-                    }
+                LExprView::App { .. } => ExprView::App(k[0], k[1]),
+                LExprView::Lam {
+                    binder_name,
+                    binder_info,
+                    ..
+                } => {
+                    let n = self.name(binder_name);
+                    ExprView::Lam(n, k[0], k[1], tbinder(binder_info))
                 }
-                ExprKind::Let => {
-                    let n = self.name(let_name(e));
-                    ExprView::Let(n, k[0], k[1], k[2], let_nondep(e))
+                LExprView::ForallE {
+                    binder_name,
+                    binder_info,
+                    ..
+                } => {
+                    let n = self.name(binder_name);
+                    ExprView::Pi(n, k[0], k[1], tbinder(binder_info))
                 }
-                ExprKind::Lit => {
-                    let l = lit_value(e);
-                    if literal_is_nat(l) {
-                        let k = Nat::view(lit_value_nat(l));
-                        match k.limbs() {
-                            None => ExprView::NatSmall(k.get_small_value() as u64),
-                            Some(_) if k.is_negative() => {
-                                self.unsupported.get_or_insert(NEGATIVE_LITERAL);
-                                ExprView::NatSmall(0)
-                            }
-                            // Below 2^64 (a big number object from 2^63 on): the store's
-                            // literals below 2^64 are small ones, as the kernel's arithmetic
-                            // makes them, so that equal literals are one term.
-                            Some(&[v]) => ExprView::NatSmall(v),
-                            Some(limbs) => {
-                                ExprView::NatBig(self.b.intern_big_nat(big_of_limbs(limbs)))
-                            }
+                LExprView::LetE {
+                    decl_name, nondep, ..
+                } => {
+                    let n = self.name(decl_name);
+                    ExprView::Let(n, k[0], k[1], k[2], nondep)
+                }
+                LExprView::Lit { a0 } => match a0.view() {
+                    LiteralView::NatVal { val } => match val.limbs() {
+                        None => ExprView::NatSmall(small(val) as u64),
+                        Some(_)
+                            if lean_obj::Int::cast_ref(val.as_obj())
+                                .parts()
+                                .is_some_and(|(neg, _)| neg) =>
+                        {
+                            self.unsupported.get_or_insert(NEGATIVE_LITERAL);
+                            ExprView::NatSmall(0)
                         }
-                    } else {
-                        ExprView::Str(self.b.intern_str(string_to_str(lit_value_string(l))))
-                    }
-                }
-                ExprKind::MData => {
+                        // Below 2^64 (a big number object from 2^63 on): the store's literals
+                        // below 2^64 are small ones, as the kernel's arithmetic makes them, so
+                        // that equal literals are one term.
+                        Some(&[v]) => ExprView::NatSmall(v),
+                        Some(limbs) => ExprView::NatBig(self.b.intern_big_nat(big_of_limbs(limbs))),
+                    },
+                    LiteralView::StrVal { val } => ExprView::Str(self.b.intern_str(val.as_str())),
+                    _ => unreachable!("a literal"),
+                },
+                LExprView::Mdata { data_0, .. } => {
+                    let kv = data_0.obj();
                     if let Some((objs, slots)) = &mut self.mdatas {
-                        let kv = mdata_data(e);
                         let slot = *slots.entry(kv.addr()).or_insert_with(|| {
                             objs.push(kv.clone());
                             (objs.len() - 1) as u64
@@ -792,7 +919,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                         let m = self.b.intern_mdata(kv_marker(LOCAL_KV | slot));
                         ExprView::MData(m, k[0])
                     } else if let Some(t) = self.kvt {
-                        let slot = t.borrow_mut().slot(mdata_data(e));
+                        let slot = t.borrow_mut().slot(kv);
                         let m = self.b.intern_mdata(kv_marker(slot));
                         ExprView::MData(m, k[0])
                     } else {
@@ -808,19 +935,20 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                         ExprView::MData(m, k[0])
                     }
                 }
-                ExprKind::Proj => {
-                    let s = self.const_name(proj_sname(e));
+                LExprView::Proj { type_name, idx, .. } => {
+                    let s = self.const_name(type_name);
                     if self.queued.insert(s) {
-                        self.pending.push(proj_sname(e).clone());
+                        self.pending.push(type_name.clone());
                     }
-                    ExprView::Proj(s, self.proj_index(proj_idx(e)), k[0])
+                    ExprView::Proj(s, self.proj_index(idx), k[0])
                 }
+                _ => unreachable!("an expression"),
             };
             let id = self.b.intern_expr(v);
-            if !e.is_likely_unshared() {
-                self.m.exprs.insert(e.addr(), id);
+            if !e.obj().is_likely_unshared() {
+                self.m.exprs.insert(e.obj().addr(), id);
                 if !self.scratch {
-                    self.m.retain(e);
+                    self.m.retain(e.obj());
                 }
             }
             if let Some(t) = &mut self.by_id {
@@ -831,18 +959,18 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         done.pop().expect("the root's id")
     }
 
-    fn queue_name(&mut self, n: &Obj) {
+    fn queue_name(&mut self, n: &Name) {
         let id = self.const_name(n);
         if self.queued.insert(id) {
             self.pending.push(n.clone());
         }
     }
 
-    fn cval(&mut self, v: crate::declaration::Val<'_>) -> td::ConstantVal {
+    fn cval(&mut self, v: &LConstantVal) -> td::ConstantVal {
         td::ConstantVal {
-            name: self.const_name(v.get_name()),
-            level_params: self.names(v.get_lparams()),
-            ty: self.expr(v.get_type()),
+            name: self.const_name(v.name()),
+            level_params: self.names(v.level_params()),
+            ty: self.expr(v.r#type()),
         }
     }
 
@@ -854,123 +982,122 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         }
     }
 
-    fn hints(h: &Obj) -> td::ReducibilityHints {
-        match hints_kind(h) {
-            HintsKind::Opaque => td::ReducibilityHints::Opaque,
-            HintsKind::Abbreviation => td::ReducibilityHints::Abbrev,
-            HintsKind::Regular => td::ReducibilityHints::Regular(hints_height(h)),
+    fn hints(h: &LHints) -> td::ReducibilityHints {
+        match h.view() {
+            LHintsView::Abbrev => td::ReducibilityHints::Abbrev,
+            LHintsView::Regular { a0 } => td::ReducibilityHints::Regular(a0),
+            _ => td::ReducibilityHints::Opaque,
         }
     }
 
     /// A definition value (`DefinitionVal`).
-    fn defn(&mut self, o: &Obj, with_value: bool) -> td::DefinitionVal {
-        let v = crate::declaration::Val(o);
+    fn defn(&mut self, v: &LDefn, with_value: bool) -> td::DefinitionVal {
         td::DefinitionVal {
-            cval: self.cval(v),
+            cval: self.cval(v.to_constant_val()),
             value: if with_value && self.values {
-                self.expr(v.get_value())
+                self.expr(v.value())
             } else {
                 ExprId::NONE
             },
-            hints: Self::hints(v.get_hints()),
-            safety: Self::safety(v.get_safety()),
-            all: self.const_names(o.field(3)),
+            hints: Self::hints(v.hints()),
+            safety: Self::safety(v.safety()),
+            all: self.const_names(v.all()),
         }
     }
 
     /// A constant of the environment (its value left out for a theorem or opaque constant;
     /// the constants its inductive block holds queued).
-    fn constant(&mut self, ci: &LConstantInfo) -> ConstantInfo {
-        let o = ci.0.field(0);
-        let v = crate::declaration::Val(o);
-        match ci.kind() {
-            ConstantInfoKind::Axiom => ConstantInfo::Axiom(td::AxiomVal {
-                cval: self.cval(v),
-                is_unsafe: v.axiom_is_unsafe(),
+    fn constant(&mut self, ci: &LInfo) -> ConstantInfo {
+        match ci.view() {
+            LInfoView::AxiomInfo { val } => ConstantInfo::Axiom(td::AxiomVal {
+                cval: self.cval(val.to_constant_val()),
+                is_unsafe: val.is_unsafe(),
             }),
-            ConstantInfoKind::Definition => ConstantInfo::Defn(self.defn(o, true)),
-            ConstantInfoKind::Theorem => ConstantInfo::Thm(td::TheoremVal {
-                cval: self.cval(v),
+            LInfoView::DefnInfo { val } => ConstantInfo::Defn(self.defn(val, true)),
+            LInfoView::ThmInfo { val } => ConstantInfo::Thm(td::TheoremVal {
+                cval: self.cval(val.to_constant_val()),
                 value: if self.theorems && self.values {
-                    self.expr(v.get_value())
+                    self.expr(val.value())
                 } else {
                     ExprId::NONE
                 },
-                all: self.const_names(o.field(2)),
+                all: self.const_names(val.all()),
             }),
-            ConstantInfoKind::Opaque => ConstantInfo::Opaque(td::OpaqueVal {
-                cval: self.cval(v),
+            LInfoView::OpaqueInfo { val } => ConstantInfo::Opaque(td::OpaqueVal {
+                cval: self.cval(val.to_constant_val()),
                 value: ExprId::NONE,
-                is_unsafe: v.opaque_is_unsafe(),
-                all: self.const_names(o.field(2)),
+                is_unsafe: val.is_unsafe(),
+                all: self.const_names(val.all()),
             }),
-            ConstantInfoKind::Quot => {
-                let cval = self.cval(v);
-                let s = crate::name::name_to_string(v.get_name());
-                let kind = match s.as_str() {
-                    "Quot.mk" => td::QuotKind::Ctor,
-                    "Quot.lift" => td::QuotKind::Lift,
-                    "Quot.ind" => td::QuotKind::Ind,
-                    _ => td::QuotKind::Type,
+            LInfoView::QuotInfo { val } => {
+                let cval = self.cval(val.to_constant_val());
+                let kind = match val.kind() {
+                    LQuotKind::Ctor => td::QuotKind::Ctor,
+                    LQuotKind::Lift => td::QuotKind::Lift,
+                    LQuotKind::Ind => td::QuotKind::Ind,
+                    LQuotKind::Type => td::QuotKind::Type,
                 };
                 ConstantInfo::Quot(td::QuotVal { cval, kind })
             }
-            ConstantInfoKind::Inductive => {
-                for n in list_iter(v.ind_all()) {
+            LInfoView::InductInfo { val } => {
+                for n in val.all().iter() {
                     self.queue_name(n);
                 }
-                for n in list_iter(v.ind_cnstrs()) {
+                for n in val.ctors().iter() {
                     self.queue_name(n);
                 }
                 ConstantInfo::Induct(td::InductiveVal {
-                    cval: self.cval(v),
-                    num_params: self.count(v.ind_nparams()),
-                    num_indices: self.count(v.ind_nindices()),
-                    all: self.const_names(v.ind_all()),
-                    ctors: self.const_names(v.ind_cnstrs()),
-                    num_nested: self.count(v.ind_nnested()),
-                    is_rec: v.inductive_is_rec(),
-                    is_unsafe: v.inductive_is_unsafe(),
-                    is_reflexive: v.inductive_is_reflexive(),
+                    cval: self.cval(val.to_constant_val()),
+                    num_params: self.count(small(val.num_params())),
+                    num_indices: self.count(small(val.num_indices())),
+                    all: self.const_names(val.all()),
+                    ctors: self.const_names(val.ctors()),
+                    num_nested: self.count(small(val.num_nested())),
+                    is_rec: val.is_rec(),
+                    is_unsafe: val.is_unsafe(),
+                    is_reflexive: val.is_reflexive(),
                 })
             }
-            ConstantInfoKind::Constructor => {
-                self.queue_name(v.ctor_induct());
+            LInfoView::CtorInfo { val } => {
+                self.queue_name(val.induct());
                 ConstantInfo::Ctor(td::ConstructorVal {
-                    cval: self.cval(v),
-                    induct: self.const_name(v.ctor_induct()),
-                    cidx: self.count(v.ctor_cidx()),
-                    num_params: self.count(v.ctor_nparams()),
-                    num_fields: self.count(v.ctor_nfields()),
-                    is_unsafe: v.constructor_is_unsafe(),
+                    cval: self.cval(val.to_constant_val()),
+                    induct: self.const_name(val.induct()),
+                    cidx: self.count(small(val.cidx())),
+                    num_params: self.count(small(val.num_params())),
+                    num_fields: self.count(small(val.num_fields())),
+                    is_unsafe: val.is_unsafe(),
                 })
             }
-            ConstantInfoKind::Recursor => {
-                for n in list_iter(v.rec_all()) {
+            LInfoView::RecInfo { val } => {
+                for n in val.all().iter() {
                     self.queue_name(n);
                 }
-                let rules = list_iter(v.rec_rules())
+                let rules = val
+                    .rules()
+                    .iter()
                     .map(|r| {
-                        self.queue_name(rule_cnstr(r));
+                        self.queue_name(r.ctor());
                         td::RecursorRule {
-                            ctor: self.const_name(rule_cnstr(r)),
-                            nfields: self.count(rule_nfields(r)),
-                            rhs: self.expr(rule_rhs(r)),
+                            ctor: self.const_name(r.ctor()),
+                            nfields: self.count(small(r.nfields())),
+                            rhs: self.expr(r.rhs()),
                         }
                     })
                     .collect();
                 ConstantInfo::Rec(td::RecursorVal {
-                    cval: self.cval(v),
-                    all: self.const_names(v.rec_all()),
-                    num_params: self.count(v.rec_nparams()),
-                    num_indices: self.count(v.rec_nindices()),
-                    num_motives: self.count(v.rec_nmotives()),
-                    num_minors: self.count(v.rec_nminors()),
+                    cval: self.cval(val.to_constant_val()),
+                    all: self.const_names(val.all()),
+                    num_params: self.count(small(val.num_params())),
+                    num_indices: self.count(small(val.num_indices())),
+                    num_motives: self.count(small(val.num_motives())),
+                    num_minors: self.count(small(val.num_minors())),
                     rules,
-                    k: v.rec_is_k(),
-                    is_unsafe: v.recursor_is_unsafe(),
+                    k: val.k(),
+                    is_unsafe: val.is_unsafe(),
                 })
             }
+            _ => unreachable!("a constant info"),
         }
     }
 
@@ -988,14 +1115,18 @@ impl<'s, B: TermsMut> Dec<'s, B> {
     /// Brings `known` up to date with the constant `n` of `env`. A constant of this file (not
     /// persistent: one Lean's elaborator can take back, or declare again in another branch) is
     /// kept for the current check only ([`Known::locals`]).
-    fn bring(&mut self, env: &Environment, known: &mut Known, skip: &FxHashSet<NameId>, n: &Obj) {
+    fn bring(&mut self, env: &Environment, known: &mut Known, skip: &FxHashSet<NameId>, n: &Name) {
         let id = self.const_name(n);
         if skip.contains(&id) {
             return;
         }
         match env.find(n) {
             Some(ci) => {
-                if known.objs.get(&id).is_some_and(|o| o.get().ptr_eq(&ci.0)) {
+                if known
+                    .objs
+                    .get(&id)
+                    .is_some_and(|o| o.get().ptr_eq(ci.obj()))
+                {
                     return;
                 }
                 let c = self.constant(&ci);
@@ -1004,10 +1135,12 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 } else {
                     known.env.add(c, 0);
                 }
-                if ci.0.rc() != 0 {
+                if ci.obj().rc() != 0 {
                     known.locals.push(id);
                 }
-                known.objs.insert(id, lean_obj::Shared::new(ci.0.clone()));
+                known
+                    .objs
+                    .insert(id, lean_obj::Shared::new(ci.obj().clone()));
             }
             None => {
                 if known.objs.remove(&id).is_some() {
@@ -1061,12 +1194,10 @@ struct Loader<'e> {
 
 impl Loader<'_> {
     /// `n`'s constant: the kernel environment's, else the fallback's.
-    fn find(&self, n: &Obj) -> Option<crate::declaration::ConstantInfo> {
-        self.env.find(n).or_else(|| {
-            self.fallback
-                .and_then(|f| f(n))
-                .map(crate::declaration::ConstantInfo)
-        })
+    fn find(&self, n: &Name) -> Option<LInfo> {
+        self.env
+            .find(n)
+            .or_else(|| self.fallback.and_then(|f| f(n.obj())).map(LInfo::from_obj))
     }
 }
 
@@ -1108,24 +1239,22 @@ fn lean_name<T: Terms>(
     n: NameId,
     t: &T,
     cache: &std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
-) -> Obj {
+) -> Name {
     let held = n.0 & slean_term::LOCAL_BIT == 0;
     if held && let Some(o) = cache.borrow().get(&n) {
-        return o.get().clone();
+        return Name::from_obj(o.get().clone());
     }
     let o = match t.name(n).view() {
-        NameView::Anonymous => Obj::nil(),
+        NameView::Anonymous => Name::anonymous(),
         // The fast kernel's name for the anonymous constant (spec 014 FR20).
-        NameView::Str(NameId::ANONYMOUS, s) if t.str(s) == ANONYMOUS_STAND_IN => Obj::nil(),
-        NameView::Str(p, s) => crate::name::name_mk_str(&lean_name(p, t, cache), t.str(s)),
-        NameView::Num(p, k) => {
-            crate::name::name_mk_num_obj(&lean_name(p, t, cache), &Nat::from_u64(k))
-        }
+        NameView::Str(NameId::ANONYMOUS, s) if t.str(s) == ANONYMOUS_STAND_IN => Name::anonymous(),
+        NameView::Str(p, s) => Name::str(lean_name(p, t, cache), LString::new(t.str(s))),
+        NameView::Num(p, k) => Name::num(lean_name(p, t, cache), lean_obj::Nat::from_u64(k)),
     };
     if held {
         cache
             .borrow_mut()
-            .insert(n, lean_obj::Shared::new(o.clone()));
+            .insert(n, lean_obj::Shared::new(o.obj().clone()));
     }
     o
 }
@@ -1147,12 +1276,14 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         };
         // One of this file's constants decoded by an earlier check, from the object the
         // environment holds now (another branch's constant of the same name is another object).
-        let local_const = ci.0.rc() != 0;
+        let local_const = ci.obj().rc() != 0;
         if local_const
             && let Some((o, c)) = self.held.get(&name)
-            && o.get().ptr_eq(&ci.0)
+            && o.get().ptr_eq(ci.obj())
         {
-            self.locals_loaded.borrow_mut().push((name, ci.0.clone()));
+            self.locals_loaded
+                .borrow_mut()
+                .push((name, ci.obj().clone()));
             if let Some(&s) = self.serials.get(&name) {
                 self.vouched.borrow_mut().insert(name, s);
             }
@@ -1173,12 +1304,13 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             return Err(why.into());
         }
         if local_const {
-            self.fresh.borrow_mut().push((n, ci.0.clone()));
-            self.locals_loaded.borrow_mut().push((name, ci.0.clone()));
+            let ci = ci.into_obj();
+            self.locals_loaded.borrow_mut().push((name, ci.clone()));
+            self.fresh.borrow_mut().push((n.into_obj(), ci));
         } else {
             // An imported constant is the same for the life of the process.
             self.vouched.borrow_mut().insert(name, 0);
-            self.imported.borrow_mut().push(n);
+            self.imported.borrow_mut().push(n.into_obj());
         }
         Ok(Some(c))
     }
@@ -1207,16 +1339,13 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         let Some(ci) = self.find(&n) else {
             return Err("a value of a constant the environment no longer has".into());
         };
-        if !matches!(
-            ci.kind(),
-            ConstantInfoKind::Definition | ConstantInfoKind::Theorem | ConstantInfoKind::Opaque
-        ) {
+        let Some(value) = info_value(&ci) else {
             return Err("a value of a constant without one".into());
-        }
+        };
         let mut dec = Dec::new(local, Memo::default(), self.theorems);
         dec.scratch = true;
         dec.kvt = Some(self.kvt);
-        let e = dec.expr(crate::declaration::Val(ci.0.field(0)).get_value());
+        let e = dec.expr(value);
         if let Some(limit) = DEPTH_LIMIT.with(|c| c.get())
             && dec.max_depth > limit / 2
         {
@@ -1226,11 +1355,22 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             return Err(why.into());
         }
         self.values.set(self.values.get() + 1);
-        if ci.0.rc() != 0 {
-            self.locals_loaded.borrow_mut().push((name, ci.0.clone()));
+        let ci = ci.into_obj();
+        if ci.rc() != 0 {
+            self.locals_loaded.borrow_mut().push((name, ci.clone()));
         }
-        self.asked.borrow_mut().push((n, ci.0.clone()));
+        self.asked.borrow_mut().push((n.into_obj(), ci));
         Ok(e)
+    }
+}
+
+/// The value of a definition, theorem or opaque constant.
+fn info_value(c: &LInfo) -> Option<&Expr> {
+    match c.view() {
+        LInfoView::DefnInfo { val } => Some(val.value()),
+        LInfoView::ThmInfo { val } => Some(val.value()),
+        LInfoView::OpaqueInfo { val } => Some(val.value()),
+        _ => None,
     }
 }
 
@@ -1311,9 +1451,15 @@ struct Known {
     kvt: std::cell::RefCell<KvTable>,
 }
 
-/// [`slean_env::free_regions::REGIONS_FREED`] now.
+/// How many times regions were freed (`Environment.freeRegions`, slean-lean's `env::free_regions`
+/// counts them): a cache that holds objects across declarations (the fast kernel's decoder on
+/// `addDecl`, spec 014 FR15) must not touch them again once this moves (it forgets them instead
+/// of releasing them).
+pub static REGIONS_FREED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// [`REGIONS_FREED`] now.
 fn regions_epoch() -> u64 {
-    slean_env::free_regions::REGIONS_FREED.load(std::sync::atomic::Ordering::SeqCst)
+    REGIONS_FREED.load(std::sync::atomic::Ordering::SeqCst)
 }
 
 impl Drop for Known {
@@ -1333,12 +1479,6 @@ impl Drop for Known {
             std::mem::forget(self.kvt.take());
         }
     }
-}
-
-thread_local! {
-    /// Decoding leaves a declaration's own checks to the port ([`decode_with`], for
-    /// [`lean_rejection`]).
-    static LAX_DECODE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 thread_local! {
@@ -1379,11 +1519,25 @@ thread_local! {
 /// a box moves a pointer, not the store.
 static KNOWNS: Mutex<Vec<Box<Known>>> = Mutex::new(Vec::new());
 
+/// The stores of the checks that load theorems' values (a rejection checked again, [`check`]),
+/// kept apart from [`KNOWNS`]: a store made for each such check and dropped after it took a
+/// Mathlib-heavy file's checks a tenth of its page faults (10 of its 116 checks, perf-daemon).
+static KNOWNS_THEOREMS: Mutex<Vec<Box<Known>>> = Mutex::new(Vec::new());
+
 /// Runs `f` with a store from [`KNOWNS`] (a new one when none is free), given back after it,
 /// unless it grew past [`Known::too_big`].
 fn with_known<T>(f: impl FnOnce(&mut Known) -> T) -> T {
-    let free = KNOWNS.lock().unwrap_or_else(|e| e.into_inner()).pop();
-    let mut known = free.unwrap_or_else(|| Box::new(Known::new(false)));
+    with_known_in(&KNOWNS, false, f)
+}
+
+/// [`with_known`] with a store of `pool`, whose stores load theorems' values when `theorems`.
+fn with_known_in<T>(
+    pool: &Mutex<Vec<Box<Known>>>,
+    theorems: bool,
+    f: impl FnOnce(&mut Known) -> T,
+) -> T {
+    let free = pool.lock().unwrap_or_else(|e| e.into_inner()).pop();
+    let mut known = free.unwrap_or_else(|| Box::new(Known::new(theorems)));
     let r = f(&mut known);
     if known.too_big() {
         if let Some(t) = log_all() {
@@ -1394,7 +1548,7 @@ fn with_known<T>(f: impl FnOnce(&mut Known) -> T) -> T {
             ));
         }
     } else {
-        KNOWNS.lock().unwrap_or_else(|e| e.into_inner()).push(known);
+        pool.lock().unwrap_or_else(|e| e.into_inner()).push(known);
     }
     r
 }
@@ -1458,7 +1612,7 @@ impl Known {
 }
 
 /// The fast kernel's verdict on adding `d` to `env`.
-pub fn check(env: &Environment, d: &Obj) -> Verdict {
+pub(crate) fn check(env: &Environment, d: &LDecl) -> Verdict {
     let kind = decl_kind(d);
     if kind == DeclKind::Quot && env.is_quot_initialized() {
         return Verdict::Accept;
@@ -1467,14 +1621,16 @@ pub fn check(env: &Environment, d: &Obj) -> Verdict {
     match v {
         // A check without the values of theorems can miss an unfolding Lean's kernel does: a
         // rejection is checked again with every value (once, from scratch; rejections are rare).
-        Verdict::Reject(_) => check_with(&mut Known::new(true), env, d, kind),
+        Verdict::Reject(_) => with_known_in(&KNOWNS_THEOREMS, true, |known| {
+            check_with(known, env, d, kind)
+        }),
         v => v,
     }
 }
 
-fn check_with(known: &mut Known, env: &Environment, d: &Obj, kind: DeclKind) -> Verdict {
+fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -> Verdict {
     let t0 = Instant::now();
-    let decoded = prepare(known, env, d, kind);
+    let decoded = prepare(known, env, d);
     let t_decode = t0.elapsed();
     let setup = std::cell::Cell::new(std::time::Duration::ZERO);
     let skip = match decoded {
@@ -1518,21 +1674,30 @@ fn check_with(known: &mut Known, env: &Environment, d: &Obj, kind: DeclKind) -> 
                         );
                     }
                     if kind == DeclKind::Inductive || quot {
-                        let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
-                        tc.set_stack_room(room);
-                        lean_limits(&mut tc);
+                        // spec 014 FR9: the port builds what the block generates, the
+                        // evaluation-based checker deciding on copies of the block's terms.
+                        let mut w =
+                            slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
+                                frozen, env_ref, buffers, &loading,
+                            );
+                        w.set_stack_room(room);
+                        w.set_limits(
+                            crate::interrupt::heartbeat_budget().map(|h| h as u64),
+                            Some(crate::interrupt::cancel_requested),
+                        );
+                        lean_limits(w.port());
                         let r = if quot {
-                            tc.add_quot()
+                            w.port().add_quot()
                         } else {
-                            tc.add_inductive_decoded(|local| {
-                                decode_own_into(d, kind, theorems, local, &depth)
+                            w.add_inductive_decoded(|local| {
+                                decode_own_into(d, theorems, local, &depth)
                                     .1
                                     .expect("an inductive block")
                             })
                         };
                         // Past the limit, the reference stops at once (the count is past it).
-                        let _ = lean_limits_back(&tc);
-                        return (r.map(|_| ()), Some(buffers), None);
+                        let _ = lean_limits_back(w.port());
+                        return (r.map(|_| ()), Some(w.into_buffers()), None);
                     }
                     let t1 = Instant::now();
                     let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
@@ -1550,7 +1715,7 @@ fn check_with(known: &mut Known, env: &Environment, d: &Obj, kind: DeclKind) -> 
                     // The declaration's constants, decoded into the worker's overlay at orders 1..
                     // (index 0 is never checked), and gone with the check.
                     let r = w.check_decoded(|local| {
-                        let (own, _) = decode_own_into(d, kind, theorems, local, &depth);
+                        let (own, _) = decode_own_into(d, theorems, local, &depth);
                         let mut decls = vec![own[0].clone()];
                         decls.extend(own);
                         decls
@@ -1619,8 +1784,7 @@ fn check_with(known: &mut Known, env: &Environment, d: &Obj, kind: DeclKind) -> 
 /// ([`decode_own`]), and they go with it.
 fn decode(
     env: &Environment,
-    d: &Obj,
-    kind: DeclKind,
+    d: &LDecl,
     store: &Store,
     known: &mut Known,
 ) -> Result<FxHashSet<NameId>, Verdict> {
@@ -1629,7 +1793,7 @@ fn decode(
     let mut dec = Dec::new(&mut b, std::mem::take(&mut known.memo), known.theorems);
     dec.values = false;
     dec.kvt = Some(&kvt);
-    let r = decode_with(env, d, kind, &mut dec, known);
+    let r = decode_with(env, d, &mut dec, known);
     known.memo = std::mem::take(&mut dec.m);
     drop(dec);
     known.kvt = kvt;
@@ -1641,26 +1805,30 @@ fn decode(
 
 /// The names of the constants `d` declares: an inductive block's types, their recursors and
 /// constructors; the quotient package's four.
-fn own_names(d: &Obj, kind: DeclKind) -> Vec<Obj> {
-    match kind {
-        DeclKind::Axiom | DeclKind::Definition | DeclKind::Theorem | DeclKind::Opaque => {
-            vec![decl_val(d).get_name().clone()]
-        }
-        DeclKind::MutualDefinition => list_iter(d.field(0))
-            .map(|o| crate::declaration::Val(o).get_name().clone())
+fn own_names(d: &LDecl) -> Vec<Name> {
+    match d.view() {
+        LDeclView::QuotDecl => QUOT_NAMES.iter().map(|p| mk_name(p)).collect(),
+        LDeclView::MutualDefnDecl { defns } => defns
+            .iter()
+            .map(|v| v.to_constant_val().name().clone())
             .collect(),
-        DeclKind::Inductive => {
+        LDeclView::InductDecl { types, .. } => {
             let mut names = Vec::new();
-            for t in list_iter(ind_decl_types(d)) {
-                names.push(ind_type_name(t).clone());
-                names.push(crate::name::name_mk_str(ind_type_name(t), "rec"));
-                for c in list_iter(ind_type_cnstrs(t)) {
-                    names.push(constructor_name(c).clone());
+            for t in types.iter() {
+                names.push(t.name().clone());
+                names.push(Name::str(t.name().clone(), LString::new("rec")));
+                for c in t.ctors().iter() {
+                    names.push(c.name().clone());
                 }
             }
             names
         }
-        DeclKind::Quot => QUOT_NAMES.iter().map(|p| crate::name::mk_name(p)).collect(),
+        _ => vec![
+            decl_cval(d)
+                .expect("a declaration of one constant")
+                .name()
+                .clone(),
+        ],
     }
 }
 
@@ -1670,22 +1838,20 @@ fn own_names(d: &Obj, kind: DeclKind) -> Vec<Obj> {
 /// package, whose constants slean-kernel builds.
 #[allow(clippy::type_complexity)]
 fn decode_own<B: TermsMut>(
-    d: &Obj,
-    kind: DeclKind,
+    d: &LDecl,
     dec: &mut Dec<'_, B>,
 ) -> (Vec<ExportDecl>, Option<slean_kernel::inductive::IndDecl>) {
     let mut own: Vec<ExportDecl> = Vec::new();
     let mut ind: Option<slean_kernel::inductive::IndDecl> = None;
-    match kind {
-        DeclKind::Axiom => {
-            let v = decl_val(d);
+    match d.view() {
+        LDeclView::AxiomDecl { val } => {
             own.push(ExportDecl::Constant(ConstantInfo::Axiom(td::AxiomVal {
-                cval: dec.cval(v),
-                is_unsafe: v.axiom_is_unsafe(),
+                cval: dec.cval(val.to_constant_val()),
+                is_unsafe: val.is_unsafe(),
             })));
         }
-        DeclKind::Definition => {
-            let mut v = dec.defn(d.field(0), true);
+        LDeclView::DefnDecl { val } => {
+            let mut v = dec.defn(val, true);
             // `add_definition` checks a partial definition as a safe one, alone (`check_definition`:
             // the safe mode, itself not visible); slean-kernel's partial mode is `add_mutual`'s.
             if v.safety == td::DefinitionSafety::Partial {
@@ -1693,47 +1859,48 @@ fn decode_own<B: TermsMut>(
             }
             own.push(ExportDecl::Constant(ConstantInfo::Defn(v)));
         }
-        DeclKind::Theorem => {
-            let o = d.field(0);
-            let v = crate::declaration::Val(o);
-            let cval = dec.cval(v);
+        LDeclView::ThmDecl { val } => {
+            let cval = dec.cval(val.to_constant_val());
             own.push(ExportDecl::Constant(ConstantInfo::Thm(td::TheoremVal {
                 cval,
-                value: dec.expr(v.get_value()),
-                all: dec.const_names(o.field(2)),
+                value: dec.expr(val.value()),
+                all: dec.const_names(val.all()),
             })));
         }
-        DeclKind::Opaque => {
-            let o = d.field(0);
-            let v = crate::declaration::Val(o);
-            let cval = dec.cval(v);
+        LDeclView::OpaqueDecl { val } => {
+            let cval = dec.cval(val.to_constant_val());
             own.push(ExportDecl::Constant(ConstantInfo::Opaque(td::OpaqueVal {
                 cval,
-                value: dec.expr(v.get_value()),
-                is_unsafe: v.opaque_is_unsafe(),
-                all: dec.const_names(o.field(2)),
+                value: dec.expr(val.value()),
+                is_unsafe: val.is_unsafe(),
+                all: dec.const_names(val.all()),
             })));
         }
-        DeclKind::MutualDefinition => {
-            for o in list_iter(d.field(0)) {
-                own.push(ExportDecl::Constant(ConstantInfo::Defn(dec.defn(o, true))));
+        LDeclView::MutualDefnDecl { defns } => {
+            for v in defns.iter() {
+                own.push(ExportDecl::Constant(ConstantInfo::Defn(dec.defn(v, true))));
             }
         }
-        DeclKind::Inductive => {
-            let lparams = dec.names(ind_decl_lparams(d));
-            let nparams = dec.index(ind_decl_nparams(d));
-            let mut types = Vec::new();
-            for t in list_iter(ind_decl_types(d)) {
+        LDeclView::InductDecl {
+            lparams,
+            nparams,
+            types,
+            is_unsafe,
+        } => {
+            let lparams = dec.names(lparams);
+            let nparams = dec.index(nparams);
+            let mut tys = Vec::new();
+            for t in types.iter() {
                 let mut ctors = Vec::new();
-                for c in list_iter(ind_type_cnstrs(t)) {
+                for c in t.ctors().iter() {
                     ctors.push(slean_kernel::inductive::IndCtor {
-                        name: dec.const_name(constructor_name(c)),
-                        ty: dec.expr(constructor_type(c)),
+                        name: dec.const_name(c.name()),
+                        ty: dec.expr(c.r#type()),
                     });
                 }
-                types.push(slean_kernel::inductive::IndType {
-                    name: dec.const_name(ind_type_name(t)),
-                    ty: dec.expr(ind_type_type(t)),
+                tys.push(slean_kernel::inductive::IndType {
+                    name: dec.const_name(t.name()),
+                    ty: dec.expr(t.r#type()),
                     ctors,
                     // Lean v4.36's declarations have no flags (spec 014 FR27).
                     flags: None,
@@ -1742,11 +1909,11 @@ fn decode_own<B: TermsMut>(
             ind = Some(slean_kernel::inductive::IndDecl {
                 lparams,
                 nparams,
-                types,
-                is_unsafe: crate::declaration::decl_is_unsafe(d),
+                types: tys,
+                is_unsafe,
             });
         }
-        DeclKind::Quot => {}
+        _ => {}
     }
     (own, ind)
 }
@@ -1754,15 +1921,14 @@ fn decode_own<B: TermsMut>(
 /// [`decode_own`] into a checker's overlay, the deepest term's nesting kept in `depth`.
 #[allow(clippy::type_complexity)]
 fn decode_own_into(
-    d: &Obj,
-    kind: DeclKind,
+    d: &LDecl,
     theorems: bool,
     local: &mut slean_term::Local<'_>,
     depth: &std::cell::Cell<usize>,
 ) -> (Vec<ExportDecl>, Option<slean_kernel::inductive::IndDecl>) {
     let mut dec = Dec::new(local, Memo::default(), theorems);
     dec.scratch = true;
-    let r = decode_own(d, kind, &mut dec);
+    let r = decode_own(d, &mut dec);
     depth.set(depth.get().max(dec.max_depth));
     if let Some(why) = dec.unsupported {
         UNSUPPORTED.with(|c| c.set(Some(why)));
@@ -1795,67 +1961,100 @@ const ANONYMOUS_STAND_IN: &str = "\u{0}anonymous";
 /// ([`Dec::unsupported`], DIFFERENCES.md).
 const STAND_IN_NAME: &str = "the name the fast kernel gives the anonymous constant";
 
-/// Why a mutual block (`Declaration.mutualDefnDecl`) is one Lean's kernel rejects, if it is. slean-kernel
-/// checks a block's members one after another, the others visible while it checks a value (its
-/// `check_decl`, spec 014 FR20), where `add_mutual` checks every member's type before any member is
-/// visible, then every value with all of them: the verdicts agree unless a member's type names a
-/// member (visible to the fast kernel when a member before it named it). The block's own checks
-/// (a safe block, members of another safety or other universe parameters) are left to
-/// slean-kernel's reference port, with Lean's messages. An empty block is [`decode_with`]'s.
-/// The reasons [`mutual_unsupported`] and [`decode_with`] give for a mutual block, each one Lean's
-/// kernel rejects.
-const MUTUAL_REJECTED: [&str; 4] = [
-    "an empty mutual block",
-    "a safe mutual block",
-    "a mutual block of mixed safety or universe parameters",
-    "a mutual block whose types name its members",
-];
-
-fn mutual_unsupported(d: &Obj) -> Option<&'static str> {
-    use crate::declaration::{DefinitionSafety, Val};
-    let members: Vec<Val<'_>> = list_iter(d.field(0)).map(Val).collect();
-    let first = members.first()?;
-    let safety = first.get_safety();
-    if safety == DefinitionSafety::Safe {
-        return Some("a safe mutual block");
+/// `add_mutual`'s own checks of a mutual block (`Declaration.mutualDefnDecl`), made by the bridge
+/// in Lean's order with Lean's messages (spec 014 FR31; `src/kernel/environment.cpp` of Lean
+/// v4.36.0): the block's emptiness and safety, then each member's safety, universe parameters,
+/// name and header. A header naming a member is one Lean's kernel rejects: `add_mutual` checks
+/// every member's type before any member is visible, where slean-kernel checks the members one
+/// after another, the ones before visible (its `check_decl`, spec 014 FR20). The rest of a header,
+/// and the values, are the fast kernel's.
+fn mutual_rejection(env: &Environment, defns: &List<LDefn>) -> Option<String> {
+    let members: Vec<&LDefn> = defns.iter().collect();
+    let Some(first) = members.first() else {
+        return Some("invalid empty mutual definition".into());
+    };
+    let safety = first.safety();
+    if safety == LSafety::Safe {
+        return Some(
+            "invalid mutual definition, declaration is not tagged as unsafe/partial".into(),
+        );
     }
-    let lparams = first.get_lparams();
-    if members.iter().any(|v| {
-        v.get_safety() != safety || !crate::environment::names_eq(v.get_lparams(), lparams)
-    }) {
-        return Some("a mutual block of mixed safety or universe parameters");
-    }
-    let names: Vec<&Obj> = members.iter().map(|v| v.get_name()).collect();
-    if members.iter().any(|v| names_any(v.get_type(), &names)) {
-        return Some("a mutual block whose types name its members");
+    let names: Vec<&Name> = members.iter().map(|v| v.to_constant_val().name()).collect();
+    for (j, v) in members.iter().enumerate() {
+        let c = v.to_constant_val();
+        if v.safety() != safety {
+            return Some(
+                "invalid mutual definition, declarations must have the same safety annotation"
+                    .into(),
+            );
+        }
+        if !crate::environment::names_eq(c.level_params(), first.to_constant_val().level_params()) {
+            return Some(
+                "invalid mutual definition, declarations must have the same universe level parameters"
+                    .into(),
+            );
+        }
+        let n = c.name();
+        if names[..j].iter().any(|m| *m == n) {
+            return Some(format!(
+                "invalid mutual definition, duplicate declaration name '{}'",
+                crate::name::name_to_string(n)
+            ));
+        }
+        if env.find(n).is_some() {
+            return Some(already_declared(n));
+        }
+        if let Some(m) = named_member(c.r#type(), &names) {
+            return Some(format!(
+                "unknown constant '{}'",
+                crate::name::name_to_string(m)
+            ));
+        }
     }
     None
 }
 
-/// Whether `e` holds a constant named one of `names` (each node visited once).
-fn names_any(e: &Obj, names: &[&Obj]) -> bool {
+/// Lean's kernel's message for a declaration of a name the environment has (`alreadyDeclared`).
+fn already_declared(n: &Name) -> String {
+    format!(
+        "constant has already been declared '{}'",
+        crate::name::name_to_string(n)
+    )
+}
+
+/// The first of `names` `e` holds a constant of (each node visited once).
+fn named_member<'a>(e: &Expr, names: &[&'a Name]) -> Option<&'a Name> {
     let mut seen: FxHashSet<usize> = FxHashSet::default();
     let mut stack = vec![e];
     while let Some(e) = stack.pop() {
-        if !seen.insert(e.addr()) {
+        if !seen.insert(e.obj().addr()) {
             continue;
         }
-        match expr_kind(e) {
-            ExprKind::Const => {
-                let n = const_name(e);
-                if names.iter().any(|m| crate::name::name_eq(m, n)) {
-                    return true;
+        match e.view() {
+            LExprView::Const { decl_name, .. } => {
+                if let Some(m) = names.iter().find(|m| **m == decl_name) {
+                    return Some(m);
                 }
             }
-            ExprKind::App => stack.extend([app_fn(e), app_arg(e)]),
-            ExprKind::Lambda | ExprKind::Pi => stack.extend([binding_domain(e), binding_body(e)]),
-            ExprKind::Let => stack.extend([let_type(e), let_value(e), let_body(e)]),
-            ExprKind::MData => stack.push(mdata_expr(e)),
-            ExprKind::Proj => stack.push(proj_expr(e)),
+            LExprView::App { r#fn, arg } => stack.extend([r#fn, arg]),
+            LExprView::Lam {
+                binder_type, body, ..
+            }
+            | LExprView::ForallE {
+                binder_type, body, ..
+            } => stack.extend([binder_type, body]),
+            LExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => stack.extend([r#type, value, body]),
+            LExprView::Mdata { expr, .. } => stack.push(expr),
+            LExprView::Proj { r#struct, .. } => stack.push(r#struct),
             _ => {}
         }
     }
-    false
+    None
 }
 
 /// Why the fast kernel leaves a declaration to slean-kernel's reference port ([`too_deep_for_the_reference`]).
@@ -1872,41 +2071,27 @@ fn too_deep_for_the_reference(depth: usize) -> bool {
 
 fn decode_with<B: TermsMut>(
     env: &Environment,
-    d: &Obj,
-    kind: DeclKind,
+    d: &LDecl,
     dec: &mut Dec<'_, B>,
     known: &mut Known,
 ) -> Result<FxHashSet<NameId>, Verdict> {
-    let own_names = own_names(d, kind);
-    if kind == DeclKind::MutualDefinition && own_names.is_empty() {
-        return Err(Verdict::Unsupported("an empty mutual block"));
-    }
-    // For Lean's report of a rejection ([`lean_rejection`]), the declaration's own checks are
-    // left to the port, which makes them in Lean's order.
-    let lax = LAX_DECODE.with(|c| c.get());
-    // spec 014 FR15: a mutual block is checked as `add_mutual` checks it when the fast kernel's
-    // order cannot tell (see [`mutual_unsupported`]): Lean's kernel rejects those, with the messages
-    // of slean-kernel's reference port.
-    if !lax
-        && kind == DeclKind::MutualDefinition
-        && let Some(why) = mutual_unsupported(d)
+    let own_names = own_names(d);
+    // spec 014 FR31: a mutual block's own checks, in Lean's order and with its messages.
+    if let LDeclView::MutualDefnDecl { defns } = d.view()
+        && let Some(m) = mutual_rejection(env, defns)
     {
-        return Err(Verdict::Unsupported(why));
+        return Err(Verdict::Refused(m));
     }
     // A name the environment already has: Lean's kernel rejects the declaration.
-    for n in own_names.iter().filter(|_| !lax) {
+    for n in &own_names {
         if env.find(n).is_some() {
-            return Err(Verdict::Reject(format!(
-                "already declared '{}'",
-                crate::name::name_to_string(n)
-            )));
+            return Err(Verdict::Refused(already_declared(n)));
         }
     }
     let skip: FxHashSet<NameId> = own_names.iter().map(|n| dec.const_name(n)).collect();
-    // A block that declares a name twice: Lean's kernel rejects it (`add_mutual`'s duplicate
-    // check), with its own message.
-    if !lax && skip.len() < own_names.len() {
-        return Err(Verdict::Reject(
+    // A block that declares a name twice: Lean's kernel rejects it.
+    if skip.len() < own_names.len() {
+        return Err(Verdict::Refused(
             "a duplicate declaration name in the block".into(),
         ));
     }
@@ -1943,24 +2128,24 @@ fn bring_base<B: TermsMut>(
         BUILTINS
             .iter()
             .map(|path| {
-                let n = crate::name::mk_name(path);
+                let n = mk_name(path);
                 dec.queue_name(&n);
                 dec.name(&n)
             })
             .collect()
     };
     for n in std::mem::take(&mut known.persist) {
-        dec.queue_name(n.get());
+        dec.queue_name(Name::cast_ref(n.get()));
     }
     dec.bring_queued(env, known, &skip);
     // This file's constants the last checks loaded go to the store, for the checks after this one
     // to load from it while their environment holds the same objects.
     for (n, o) in std::mem::take(&mut known.locals_next) {
-        let id = dec.name(n.get());
+        let id = dec.name(Name::cast_ref(n.get()));
         if skip.contains(&id) {
             continue;
         }
-        let c = dec.constant(&LConstantInfo(o.get().clone()));
+        let c = dec.constant(LInfo::cast_ref(o.get()));
         known.locals_held.insert(id, (o, c));
         known.next_serial += 1;
         known.serials.insert(id, known.next_serial);
@@ -1969,7 +2154,7 @@ fn bring_base<B: TermsMut>(
     // for the checks after this one to unfold them without decoding them again: a value the
     // kernel needed once it tends to need again, and most it never needs.
     for (n, o) in std::mem::take(&mut known.values_next) {
-        let id = dec.name(n.get());
+        let id = dec.name(Name::cast_ref(n.get()));
         if skip.contains(&id) {
             continue;
         }
@@ -1981,7 +2166,10 @@ fn bring_base<B: TermsMut>(
         if !imported && !local {
             continue;
         }
-        let value = dec.expr(crate::declaration::Val(o.get().field(0)).get_value());
+        let Some(value) = info_value(LInfo::cast_ref(o.get())) else {
+            continue;
+        };
+        let value = dec.expr(value);
         if imported {
             if let Some(e) = known.env.get(id) {
                 let mut c = e.info.clone();
@@ -2015,12 +2203,12 @@ fn set_value(c: &mut ConstantInfo, value: ExprId) {
 /// past 2^64).
 struct Enc<'t, T: Terms> {
     t: &'t T,
-    names: FxHashMap<NameId, Obj>,
-    levels: FxHashMap<LevelId, Obj>,
-    exprs: FxHashMap<ExprId, Obj>,
+    names: FxHashMap<NameId, Name>,
+    levels: FxHashMap<LevelId, Level>,
+    exprs: FxHashMap<ExprId, Expr>,
     /// The objects of the free variables a query's answer may hold, by the checker's variable
     /// ([`kernel_query`]).
-    fvars: FxHashMap<u32, Obj>,
+    fvars: FxHashMap<u32, Expr>,
     /// The metadata objects of the decoded terms, by the markers [`Dec::mdatas`] gave them.
     mdatas: Vec<Obj>,
     /// The store's and the loaded constants' metadata objects ([`KvTable`]).
@@ -2040,79 +2228,76 @@ impl<'t, T: Terms> Enc<'t, T> {
         }
     }
 
-    fn name(&mut self, n: NameId) -> Obj {
+    fn name(&mut self, n: NameId) -> Name {
         if let Some(o) = self.names.get(&n) {
             return o.clone();
         }
         let o = match self.t.name_view(n) {
-            NameView::Anonymous => Obj::nil(),
+            NameView::Anonymous => Name::anonymous(),
             // The fast kernel's name for the anonymous constant (spec 014 FR20).
             NameView::Str(NameId::ANONYMOUS, s) if self.t.str(s) == ANONYMOUS_STAND_IN => {
-                Obj::nil()
+                Name::anonymous()
             }
             NameView::Str(p, s) => {
                 let p = self.name(p);
-                crate::name::name_mk_str(&p, self.t.str(s))
+                Name::str(p, LString::new(self.t.str(s)))
             }
             NameView::Num(p, k) => {
                 let p = self.name(p);
-                match u32::try_from(k) {
-                    Ok(k) => crate::name::name_mk_num(&p, k),
-                    Err(_) => crate::name::name_mk_num_obj(&p, &Nat::from_u64(k)),
-                }
+                Name::num(p, lean_obj::Nat::from_u64(k))
             }
         };
         self.names.insert(n, o.clone());
         o
     }
 
-    fn names(&mut self, ns: &[NameId]) -> Obj {
-        let v: Vec<Obj> = ns.iter().map(|&n| self.name(n)).collect();
-        crate::obj::list_of(&v)
+    fn names(&mut self, ns: &[NameId]) -> List<Name> {
+        let v: Vec<Name> = ns.iter().map(|&n| self.name(n)).collect();
+        List::from_vec(v)
     }
 
-    fn level(&mut self, l: LevelId) -> Option<Obj> {
+    fn level(&mut self, l: LevelId) -> Option<Level> {
         if let Some(o) = self.levels.get(&l) {
             return Some(o.clone());
         }
         let o = match self.t.level_view(l) {
-            LevelView::Zero => crate::level::mk_level_zero().clone(),
-            LevelView::Succ(a) => crate::level::mk_succ(&self.level(a)?),
+            LevelView::Zero => Level::zero(),
+            LevelView::Succ(a) => Level::succ(self.level(a)?),
             LevelView::Max(a, b) => {
                 let (a, b) = (self.level(a)?, self.level(b)?);
-                crate::level::mk_max_core(&a, &b)
+                Level::max(a, b)
             }
             LevelView::IMax(a, b) => {
                 let (a, b) = (self.level(a)?, self.level(b)?);
-                crate::level::mk_imax_core(&a, &b)
+                Level::imax(a, b)
             }
-            LevelView::Param(n) => crate::level::mk_univ_param(&self.name(n)),
+            LevelView::Param(n) => Level::param(self.name(n)),
             LevelView::MVar(_) => return None,
         };
         self.levels.insert(l, o.clone());
         Some(o)
     }
 
-    fn levels(&mut self, ls: slean_term::LevelsId) -> Option<Obj> {
+    fn levels(&mut self, ls: slean_term::LevelsId) -> Option<List<Level>> {
         let ids = self.t.levels(ls).to_vec();
         let mut v = Vec::with_capacity(ids.len());
         for l in ids {
             v.push(self.level(l)?);
         }
-        Some(crate::obj::list_of(&v))
+        Some(List::from_vec(v))
     }
 
-    fn binder(bi: TBinderInfo) -> BinderInfo {
+    fn binder(bi: TBinderInfo) -> LBinderInfo {
         match bi {
-            TBinderInfo::Default => BinderInfo::Default,
-            TBinderInfo::Implicit => BinderInfo::Implicit,
-            TBinderInfo::StrictImplicit => BinderInfo::StrictImplicit,
-            TBinderInfo::InstImplicit => BinderInfo::InstImplicit,
+            TBinderInfo::Default => LBinderInfo::Default,
+            TBinderInfo::Implicit => LBinderInfo::Implicit,
+            TBinderInfo::StrictImplicit => LBinderInfo::StrictImplicit,
+            TBinderInfo::InstImplicit => LBinderInfo::InstImplicit,
         }
     }
 
     /// Children first, with an explicit stack (generated types nest as deep as their inputs).
-    fn expr(&mut self, root: ExprId) -> Option<Obj> {
+    fn expr(&mut self, root: ExprId) -> Option<Expr> {
         let mut stack = vec![(root, false)];
         while let Some((e, expanded)) = stack.pop() {
             if self.exprs.contains_key(&e) {
@@ -2141,58 +2326,62 @@ impl<'t, T: Terms> Enc<'t, T> {
                 }
                 continue;
             }
-            let get = |m: &FxHashMap<ExprId, Obj>, x: ExprId| m.get(&x).cloned();
+            let get = |m: &FxHashMap<ExprId, Expr>, x: ExprId| m.get(&x).cloned();
+            let nat_lit = |n: lean_obj::Nat| Expr::lit(lean_types::lean::expr::Literal::nat_val(n));
             let o = match v {
-                ExprView::BVar(i) => mk_bvar(&Nat::from_u64(u64::from(i))),
-                ExprView::Sort(l) => mk_sort(&self.level(l)?),
+                ExprView::BVar(i) => Expr::bvar(lean_obj::Nat::from_u64(u64::from(i))),
+                ExprView::Sort(l) => Expr::sort(self.level(l)?),
                 ExprView::Const(c, ls) => {
                     let n = self.name(c);
-                    mk_const(&n, &self.levels(ls)?)
+                    Expr::r#const(n, self.levels(ls)?)
                 }
-                ExprView::App(f, a) => mk_app(&get(&self.exprs, f)?, &get(&self.exprs, a)?),
+                ExprView::App(f, a) => Expr::app(get(&self.exprs, f)?, get(&self.exprs, a)?),
                 ExprView::Lam(n, t, b, bi) => {
                     let n = self.name(n);
-                    mk_lambda(
-                        &n,
-                        &get(&self.exprs, t)?,
-                        &get(&self.exprs, b)?,
+                    Expr::lam(
+                        n,
+                        get(&self.exprs, t)?,
+                        get(&self.exprs, b)?,
                         Self::binder(bi),
                     )
                 }
                 ExprView::Pi(n, t, b, bi) => {
                     let n = self.name(n);
-                    mk_pi(
-                        &n,
-                        &get(&self.exprs, t)?,
-                        &get(&self.exprs, b)?,
+                    Expr::forall_e(
+                        n,
+                        get(&self.exprs, t)?,
+                        get(&self.exprs, b)?,
                         Self::binder(bi),
                     )
                 }
                 ExprView::Let(n, t, val, b, nondep) => {
                     let n = self.name(n);
-                    mk_let(
-                        &n,
-                        &get(&self.exprs, t)?,
-                        &get(&self.exprs, val)?,
-                        &get(&self.exprs, b)?,
+                    Expr::let_e(
+                        n,
+                        get(&self.exprs, t)?,
+                        get(&self.exprs, val)?,
+                        get(&self.exprs, b)?,
                         nondep,
                     )
                 }
-                ExprView::NatSmall(k) => mk_lit(&mk_literal_nat(Nat::from_u64(k))),
+                ExprView::NatSmall(k) => nat_lit(lean_obj::Nat::from_u64(k)),
                 ExprView::NatBig(n) => {
                     let digits = self.t.nat(n).to_u64_digits();
-                    let v = lean_obj::Value::into_obj(lean_obj::Nat::from_limbs(&digits));
-                    mk_lit(&mk_literal_nat(v))
+                    nat_lit(lean_obj::Nat::from_limbs(&digits))
                 }
-                ExprView::Str(s) => {
-                    mk_lit(&Obj::mk_cnstr(1, &[&crate::obj::mk_string(self.t.str(s))]))
-                }
+                ExprView::Str(s) => Expr::lit(lean_types::lean::expr::Literal::str_val(
+                    LString::new(self.t.str(s)),
+                )),
                 ExprView::Proj(s, i, x) => {
                     if i == BIG_PROJ {
                         return None;
                     }
                     let s = self.name(s);
-                    mk_proj(&s, &Nat::from_u64(u64::from(i)), &get(&self.exprs, x)?)
+                    Expr::proj(
+                        s,
+                        lean_obj::Nat::from_u64(u64::from(i)),
+                        get(&self.exprs, x)?,
+                    )
                 }
                 ExprView::FVar(FVarId(i)) => self.fvars.get(&i)?.clone(),
                 ExprView::MData(m, x) => match self.t.mdata(m).0.as_slice() {
@@ -2204,7 +2393,7 @@ impl<'t, T: Terms> Enc<'t, T> {
                         } else {
                             self.kvt?.borrow().objs.get(*k as usize)?.get().clone()
                         };
-                        mk_mdata(&kv, &get(&self.exprs, x)?)
+                        Expr::mdata(lean_obj::Value::from_obj(kv), get(&self.exprs, x)?)
                     }
                     _ => return None,
                 },
@@ -2216,88 +2405,73 @@ impl<'t, T: Terms> Enc<'t, T> {
     }
 
     /// A generated constant as Lean's `ConstantInfo`.
-    fn constant(&mut self, c: &ConstantInfo) -> Option<crate::declaration::ConstantInfo> {
+    fn constant(&mut self, c: &ConstantInfo) -> Option<LInfo> {
+        use lean_types::lean::declaration::{
+            ConstructorVal, InductiveVal, QuotVal, RecursorRule, RecursorVal,
+        };
         let cv = c.cval();
         let n = self.name(cv.name);
         let lps = self.names(&cv.level_params);
         let ty = self.expr(cv.ty)?;
-        let u = |x: u32| x as usize;
+        let nat = |x: u32| lean_obj::Nat::from_u64(u64::from(x));
+        // The record's `ConstantVal` is made after the fields Lean's `mk*ValEx` takes, as its
+        // allocations are ordered.
         Some(match c {
             ConstantInfo::Induct(v) => {
                 let all = self.names(&v.all);
                 let ctors = self.names(&v.ctors);
-                crate::declaration::ConstantInfo::of_inductive_val(
-                    &crate::declaration::mk_inductive_val(
-                        &n,
-                        &lps,
-                        &ty,
-                        u(v.num_params),
-                        u(v.num_indices),
-                        &all,
-                        &ctors,
-                        u(v.num_nested),
-                        v.is_rec,
-                        v.is_unsafe,
-                        v.is_reflexive,
-                    ),
-                )
+                LInfo::induct_info(InductiveVal::mk(
+                    LConstantVal::mk(n, lps, ty),
+                    nat(v.num_params),
+                    nat(v.num_indices),
+                    all,
+                    ctors,
+                    nat(v.num_nested),
+                    v.is_rec,
+                    v.is_unsafe,
+                    v.is_reflexive,
+                ))
             }
             ConstantInfo::Ctor(v) => {
                 let induct = self.name(v.induct);
-                crate::declaration::ConstantInfo::of_constructor_val(
-                    &crate::declaration::mk_constructor_val(
-                        &n,
-                        &lps,
-                        &ty,
-                        &induct,
-                        u(v.cidx),
-                        u(v.num_params),
-                        u(v.num_fields),
-                        v.is_unsafe,
-                    ),
-                )
-            }
-            ConstantInfo::Quot(v) => {
-                crate::declaration::ConstantInfo::of_quot_val(&crate::declaration::mk_quot_val(
-                    &n,
-                    &lps,
-                    &ty,
-                    match v.kind {
-                        td::QuotKind::Type => crate::declaration::QuotKind::Type,
-                        td::QuotKind::Ctor => crate::declaration::QuotKind::Mk,
-                        td::QuotKind::Lift => crate::declaration::QuotKind::Lift,
-                        td::QuotKind::Ind => crate::declaration::QuotKind::Ind,
-                    },
+                LInfo::ctor_info(ConstructorVal::mk(
+                    LConstantVal::mk(n, lps, ty),
+                    induct,
+                    nat(v.cidx),
+                    nat(v.num_params),
+                    nat(v.num_fields),
+                    v.is_unsafe,
                 ))
             }
+            ConstantInfo::Quot(v) => LInfo::quot_info(QuotVal::mk(
+                LConstantVal::mk(n, lps, ty),
+                match v.kind {
+                    td::QuotKind::Type => LQuotKind::Type,
+                    td::QuotKind::Ctor => LQuotKind::Ctor,
+                    td::QuotKind::Lift => LQuotKind::Lift,
+                    td::QuotKind::Ind => LQuotKind::Ind,
+                },
+            )),
             ConstantInfo::Rec(v) => {
                 let all = self.names(&v.all);
                 let mut rules = Vec::with_capacity(v.rules.len());
                 for r in &v.rules {
                     let ctor = self.name(r.ctor);
                     let rhs = self.expr(r.rhs)?;
-                    rules.push(crate::declaration::mk_recursor_rule(
-                        &ctor,
-                        u(r.nfields),
-                        &rhs,
-                    ));
+                    rules.push(RecursorRule::mk(ctor, nat(r.nfields), rhs));
                 }
-                let rules = crate::obj::list_of(&rules);
-                crate::declaration::ConstantInfo::of_recursor_val(
-                    &crate::declaration::mk_recursor_val(
-                        &n,
-                        &lps,
-                        &ty,
-                        &all,
-                        u(v.num_params),
-                        u(v.num_indices),
-                        u(v.num_motives),
-                        u(v.num_minors),
-                        &rules,
-                        v.k,
-                        v.is_unsafe,
-                    ),
-                )
+                let rules = List::from_vec(rules);
+                LInfo::rec_info(RecursorVal::mk(
+                    LConstantVal::mk(n, lps, ty),
+                    all,
+                    nat(v.num_params),
+                    nat(v.num_indices),
+                    nat(v.num_motives),
+                    nat(v.num_minors),
+                    rules,
+                    v.k,
+                    v.is_unsafe,
+                ))
             }
             _ => return None,
         })
@@ -2432,16 +2606,11 @@ pub fn with_persistent_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
 }
 
 /// Decodes `d` into `known` (its store thawed for the purpose and frozen again).
-fn prepare(
-    known: &mut Known,
-    env: &Environment,
-    d: &Obj,
-    kind: DeclKind,
-) -> Result<FxHashSet<NameId>, Verdict> {
+fn prepare(known: &mut Known, env: &Environment, d: &LDecl) -> Result<FxHashSet<NameId>, Verdict> {
     let t0 = Instant::now();
     let store = thaw_for(known, env);
     let t_thaw = t0.elapsed();
-    let decoded = decode(env, d, kind, &store, known);
+    let decoded = decode(env, d, &store, known);
     let t_decode = t0.elapsed();
     known.store = Some(store.freeze());
     let t_all = t0.elapsed();
@@ -2488,15 +2657,7 @@ fn reset_for(known: &mut Known, env: &Environment) {
     // holds without asking the environment for it, so an environment of other imports (another
     // `importModules` or `mkEmptyEnvironment`: the REPL, a program's own environments) starts
     // afresh (spec 014 FR15).
-    let imports = env.imports_identity();
-    if !known
-        .imports
-        .as_ref()
-        .is_some_and(|i| i.get().ptr_eq(&imports))
-    {
-        *known = Known::new(known.theorems);
-        known.imports = Some(lean_obj::Shared::new(imports));
-    }
+    adopt_imports(known, env.imports_identity());
     // This file's constants the last check decoded go ([`Dec::bring`]): the environment of this
     // one may hold others under their names, which are loaded when needed.
     if !known.locals.is_empty() {
@@ -2509,12 +2670,27 @@ fn reset_for(known: &mut Known, env: &Environment) {
     }
 }
 
+/// `known` for an environment of `imports` (`Environment::imports_identity`): as it is for its
+/// own imports, afresh for others. A new store takes them as its own (spec 014 FR15): making
+/// another one for it dropped the new one's tables, a store made and dropped for nothing each
+/// time a store was made (14 of a Mathlib-heavy file's 24, perf-daemon).
+fn adopt_imports(known: &mut Known, imports: Obj) {
+    match &known.imports {
+        Some(i) if i.get().ptr_eq(&imports) => {}
+        None => known.imports = Some(lean_obj::Shared::new(imports)),
+        Some(_) => {
+            *known = Known::new(known.theorems);
+            known.imports = Some(lean_obj::Shared::new(imports));
+        }
+    }
+}
+
 /// What slean-kernel makes of an inductive declaration when it decides.
 enum IndOutcome {
     /// Checked, and its generated constants added to the environment.
     Added(Environment),
-    /// Rejected, with slean-kernel's message.
-    Rejected(String),
+    /// Rejected, with Lean's exception from the check (spec 014 FR31).
+    Rejected(Box<crate::exception::KernelError>),
     /// Stopped at one of Lean's kernel's limits, with its exception (a deterministic timeout,
     /// `deepRecursion`).
     Stopped(Box<crate::exception::KernelError>),
@@ -2526,17 +2702,19 @@ enum IndOutcome {
 /// constants it generates (spec 014 FR15), on this thread: Lean objects are made here. With
 /// `unfolds`, the check's unfoldings go to the environment's diagnostics, counted as Lean's kernel
 /// counts them.
-fn nbe_inductive(env: &Environment, d: &Obj, unfolds: bool) -> IndOutcome {
+fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
     let kind = decl_kind(d);
     if kind == DeclKind::Quot && env.is_quot_initialized() {
         return IndOutcome::Added(env.clone());
     }
     with_known(|known| {
-        let decoded = prepare(known, env, d, kind);
+        let decoded = prepare(known, env, d);
         let skip = match decoded {
             Ok(skip) if matches!(kind, DeclKind::Inductive | DeclKind::Quot) => skip,
             Ok(_) => return IndOutcome::Declined("not an inductive block".into()),
-            Err(Verdict::Reject(m)) => return IndOutcome::Rejected(m),
+            Err(Verdict::Refused(m)) => {
+                return IndOutcome::Rejected(crate::exception::other(env, &m));
+            }
             Err(v) => return IndOutcome::Declined(format!("decoding: {}", v.label())),
         };
         let Some(frozen) = known.store.as_ref() else {
@@ -2557,45 +2735,61 @@ fn nbe_inductive(env: &Environment, d: &Obj, unfolds: bool) -> IndOutcome {
             &known.names,
             &known.kvt,
         ));
-        let outcome = {
-            let mut tc = slean_kernel::Checker::with_loader(frozen, &known.env, &loading);
-            // This thread's own stack: a check that needs more declines.
-            tc.set_stack_room(
-                crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN),
+        let buffers = known.buffers.take().unwrap_or_else(|| {
+            let mut b = slean_kernel::nbe::Buffers::small();
+            b.keep_closed_values();
+            b
+        });
+        let (outcome, buffers) = {
+            // spec 014 FR9: the port builds what the block generates, the evaluation-based
+            // checker deciding on copies of the block's terms.
+            let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
+                frozen, &known.env, buffers, &loading,
             );
-            lean_limits(&mut tc);
+            // This thread's own stack: a check that needs more declines.
+            w.set_stack_room(crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN));
+            w.set_limits(
+                crate::interrupt::heartbeat_budget().map(|h| h as u64),
+                Some(crate::interrupt::cancel_requested),
+            );
+            lean_limits(w.port());
             if unfolds {
-                tc.unfolds = Some(FxHashMap::default());
-                tc.v4_36_rec_order = true;
+                w.port().unfolds = Some(FxHashMap::default());
+                w.port().v4_36_rec_order = true;
             }
             // The block's metadata, for the generated constants that hold it (a constructor's type
             // with a `match`, its recursor's minor premise).
             let mut kvs: Vec<Obj> = Vec::new();
-            let r = if kind == DeclKind::Quot {
-                tc.add_quot()
-            } else {
-                tc.add_inductive_decoded(|local| {
-                    let mut dec = Dec::new(local, Memo::default(), theorems);
-                    dec.scratch = true;
-                    dec.mdatas = Some((Vec::new(), FxHashMap::default()));
-                    let (_, ind) = decode_own(d, kind, &mut dec);
-                    depth.set(depth.get().max(dec.max_depth));
-                    if let Some(why) = dec.unsupported {
-                        UNSUPPORTED.with(|c| c.set(Some(why)));
-                    }
-                    kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
-                    ind.expect("an inductive block")
-                })
+            let decode = |local: &mut slean_term::Local<'_>| {
+                let mut dec = Dec::new(local, Memo::default(), theorems);
+                dec.scratch = true;
+                dec.mdatas = Some((Vec::new(), FxHashMap::default()));
+                let (_, ind) = decode_own(d, &mut dec);
+                depth.set(depth.get().max(dec.max_depth));
+                if let Some(why) = dec.unsupported {
+                    UNSUPPORTED.with(|c| c.set(Some(why)));
+                }
+                kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
+                ind.expect("an inductive block")
             };
+            let r = if kind == DeclKind::Quot {
+                w.port().add_quot()
+            } else if unfolds {
+                // Diagnostics count the unfoldings as Lean's kernel makes them: the port's.
+                w.port().add_inductive_decoded(decode)
+            } else {
+                w.add_inductive_decoded(decode)
+            };
+            let tc = w.port();
             // Past one of Lean's kernel's limits, its exception (spec 014 FR31); the port counts its
             // recursion depth as Lean's kernel does.
-            let stopped = lean_limits_back(&tc);
+            let stopped = lean_limits_back(tc);
             let r = if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
                 slean_kernel::tc::decline(why)
             } else {
                 r
             };
-            match r {
+            let outcome = match r {
                 _ if stopped.is_some() => IndOutcome::Stopped(stopped.expect("stopped")),
                 Ok(generated) => {
                     let mut enc = Enc::new(&tc.st);
@@ -2621,22 +2815,37 @@ fn nbe_inductive(env: &Environment, d: &Obj, unfolds: bool) -> IndOutcome {
                         if let Some(counts) = tc.unfolds.take() {
                             let mut counts: Vec<(NameId, u64)> = counts.into_iter().collect();
                             counts.sort_unstable();
-                            let counts: Vec<(Obj, u64)> =
+                            let counts: Vec<(Name, u64)> =
                                 counts.into_iter().map(|(n, k)| (enc.name(n), k)).collect();
                             out = out.set_diag(&with_unfolds(env, &counts));
                         }
                         IndOutcome::Added(out)
                     }
                 }
+                // spec 014 FR31: Lean's exception, its kind and terms from this check; else its
+                // message.
                 Err(e) if e.failure == slean_kernel::Failure::Reject => {
-                    IndOutcome::Rejected(e.msg.clone())
+                    let lean = e.detail.as_deref().and_then(|rej| {
+                        let parts = (FxHashMap::default(), std::mem::take(&mut kvs), &known.kvt);
+                        encode_rejection(env, Some(d), &tc.st, &e.msg, rej, parts, None)
+                    });
+                    IndOutcome::Rejected(
+                        lean.unwrap_or_else(|| crate::exception::other(env, &e.msg)),
+                    )
                 }
                 Err(e) if out_of_stack(&e) => {
                     IndOutcome::Stopped(Box::new(crate::exception::KernelError::DeepRecursion))
                 }
                 Err(e) => IndOutcome::Declined(one_line(&e.msg)),
-            }
+            };
+            (outcome, w.into_buffers())
         };
+        // What one large check grew the buffers to is not kept for every check after it.
+        known.buffers = Some({
+            let mut b = buffers;
+            b.trim();
+            b
+        });
         // What the check loaded goes to the store before the next, as for any other check.
         let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
         let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
@@ -2648,7 +2857,7 @@ fn nbe_inductive(env: &Environment, d: &Obj, unfolds: bool) -> IndOutcome {
 }
 
 /// [`nbe_inductive`], with a panic logged and taken as no verdict.
-fn nbe_inductive_caught(env: &Environment, d: &Obj, unfolds: bool) -> IndOutcome {
+fn nbe_inductive_caught(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         nbe_inductive(env, d, unfolds)
     })) {
@@ -2674,7 +2883,7 @@ fn nbe_inductive_caught(env: &Environment, d: &Obj, unfolds: bool) -> IndOutcome
 /// inductive block and the quotient package, which Lean's kernel checks and generates the constants
 /// of either way (`add_inductive`, `add_quot`): slean-kernel's port does, as on `addDecl` (spec 014
 /// FR15), counting its unfoldings under `diagnostics`.
-pub(crate) fn add_unchecked(env: &Environment, d: &Obj) -> R<Environment> {
+pub(crate) fn add_unchecked(env: &Environment, d: &LDecl) -> R<Environment> {
     if matches!(decl_kind(d), DeclKind::Inductive | DeclKind::Quot) {
         return inductive(env, d, env.get_diag().is_enabled());
     }
@@ -2709,9 +2918,9 @@ pub(crate) fn kernel_query(
     env: &Environment,
     lctx: &Obj,
     q: Query,
-    args: &[&Obj],
+    args: &[&Expr],
 ) -> Result<Result<Obj, Box<crate::exception::KernelError>>, String> {
-    if args.iter().any(|a| crate::expr::has_mvar(a)) {
+    if args.iter().any(|a| a.has_expr_mvar() || a.has_level_mvar()) {
         return Err(QUERY_MVAR.into());
     }
     let decls = query_decls(lctx, args).ok_or("a context index past 2^64")?;
@@ -2747,10 +2956,10 @@ pub(crate) fn kernel_query(
             // The reference's terms: its order of reduction where the fast kernel's differs.
             tc.v4_36_rec_order = true;
             let mut memo = Memo::default();
-            let mut by_id: FxHashMap<ExprId, Obj> = FxHashMap::default();
-            let mut fvars: FxHashMap<u32, Obj> = FxHashMap::default();
+            let mut by_id: FxHashMap<ExprId, Expr> = FxHashMap::default();
+            let mut fvars: FxHashMap<u32, Expr> = FxHashMap::default();
             let mut mdatas = Some((Vec::new(), FxHashMap::default()));
-            let mut outside: Vec<(u32, Obj)> = Vec::new();
+            let mut outside: Vec<(u32, Expr)> = Vec::new();
             // The context's declarations as the checker's own variables, in the context's order.
             for d in &decls {
                 let (fv, name, ty, value) = {
@@ -2813,7 +3022,7 @@ pub(crate) fn kernel_query(
                     enc.mdatas = kvs;
                     enc.kvt = Some(kvt);
                     enc.expr(e)
-                        .map(Ok)
+                        .map(|e| Ok(e.into_obj()))
                         .ok_or_else(|| "a term not given back".into())
                 }
                 Ok(Err(b)) => Ok(Ok(Obj::boxed(usize::from(b)))),
@@ -2847,33 +3056,33 @@ pub(crate) fn kernel_query(
 }
 
 /// slean-term's binder information for Lean's.
-fn tbinder(bi: BinderInfo) -> TBinderInfo {
+fn tbinder(bi: LBinderInfo) -> TBinderInfo {
     match bi {
-        BinderInfo::Default => TBinderInfo::Default,
-        BinderInfo::Implicit => TBinderInfo::Implicit,
-        BinderInfo::StrictImplicit => TBinderInfo::StrictImplicit,
-        BinderInfo::InstImplicit => TBinderInfo::InstImplicit,
+        LBinderInfo::Default => TBinderInfo::Default,
+        LBinderInfo::Implicit => TBinderInfo::Implicit,
+        LBinderInfo::StrictImplicit => TBinderInfo::StrictImplicit,
+        LBinderInfo::InstImplicit => TBinderInfo::InstImplicit,
     }
 }
 
 /// The declarations of `lctx` that `args` name, with those their types and values name, in the
 /// context's order; `None` when one is not `lctx`'s (the reference reports it).
-fn query_decls(lctx: &Obj, args: &[&Obj]) -> Option<Vec<crate::local_ctx::LocalDecl>> {
+fn query_decls(lctx: &Obj, args: &[&Expr]) -> Option<Vec<crate::local_ctx::LocalDecl>> {
     let l = crate::local_ctx::LocalCtx::from_obj(lctx.clone());
     let mut found: Vec<(u64, crate::local_ctx::LocalDecl)> = Vec::new();
-    let mut names: Vec<Obj> = Vec::new();
+    let mut names: Vec<Name> = Vec::new();
     let mut seen: FxHashSet<usize> = FxHashSet::default();
-    let mut todo: Vec<Obj> = args.iter().map(|a| (*a).clone()).collect();
+    let mut todo: Vec<Expr> = args.iter().map(|a| (*a).clone()).collect();
     while let Some(root) = todo.pop() {
         let mut stack = vec![root];
         while let Some(e) = stack.pop() {
-            if !crate::expr::has_fvar(&e) || !seen.insert(e.addr()) {
+            if !e.has_fvar() || !seen.insert(e.obj().addr()) {
                 continue;
             }
-            match expr_kind(&e) {
-                ExprKind::FVar => {
-                    let n = fvar_name(&e);
-                    if names.iter().any(|m| crate::name::name_eq(m, n)) {
+            match e.view() {
+                LExprView::Fvar { fvar_id } => {
+                    let n = id_name(fvar_id);
+                    if names.iter().any(|m| m == n) {
                         continue;
                     }
                     names.push(n.clone());
@@ -2881,27 +3090,28 @@ fn query_decls(lctx: &Obj, args: &[&Obj]) -> Option<Vec<crate::local_ctx::LocalD
                     let Some(d) = l.find_local_decl(n) else {
                         continue;
                     };
-                    let k = Nat::view(d.0.field(0));
-                    if !k.is_small() {
-                        return None;
-                    }
+                    let k = d.index().as_obj().unbox()?;
                     todo.push(d.get_type().clone());
                     if let Some(v) = d.get_value() {
                         todo.push(v);
                     }
-                    found.push((k.get_small_value() as u64, d));
+                    found.push((k as u64, d));
                 }
-                ExprKind::App => stack.extend([app_fn(&e).clone(), app_arg(&e).clone()]),
-                ExprKind::Lambda | ExprKind::Pi => {
-                    stack.extend([binding_domain(&e).clone(), binding_body(&e).clone()])
+                LExprView::App { r#fn, arg } => stack.extend([r#fn.clone(), arg.clone()]),
+                LExprView::Lam {
+                    binder_type, body, ..
                 }
-                ExprKind::Let => stack.extend([
-                    let_type(&e).clone(),
-                    let_value(&e).clone(),
-                    let_body(&e).clone(),
-                ]),
-                ExprKind::MData => stack.push(mdata_expr(&e).clone()),
-                ExprKind::Proj => stack.push(proj_expr(&e).clone()),
+                | LExprView::ForallE {
+                    binder_type, body, ..
+                } => stack.extend([binder_type.clone(), body.clone()]),
+                LExprView::LetE {
+                    r#type,
+                    value,
+                    body,
+                    ..
+                } => stack.extend([r#type.clone(), value.clone(), body.clone()]),
+                LExprView::Mdata { expr, .. } => stack.push(expr.clone()),
+                LExprView::Proj { r#struct, .. } => stack.push(r#struct.clone()),
                 _ => {}
             }
         }
@@ -2928,95 +3138,6 @@ fn decode_query(
     known.kvt = kvt;
     b.give_back();
     r
-}
-
-/// spec 014 FR31: Lean's kernel exception for a declaration the fast kernel rejects, as the
-/// reference kernel raises it: the check run again by slean-kernel's reference port alone (in
-/// the order of Lean's checks), its rejection's kind, terms and local context given back as
-/// Lean's objects. `None` when that check does not reject with a report of Lean's (a rejection of
-/// slean's own, a decline, an acceptance) or a term cannot be given back.
-fn lean_rejection(env: &Environment, d: &Obj) -> Option<Box<crate::exception::KernelError>> {
-    lean_rejection_or_why(env, d).ok()
-}
-
-/// [`lean_rejection`], or why there is none.
-fn lean_rejection_or_why(
-    env: &Environment,
-    d: &Obj,
-) -> Result<Box<crate::exception::KernelError>, String> {
-    use crate::exception::{KernelError as K, other};
-    let kind = decl_kind(d);
-    match kind {
-        // `add_quot` declares the package's constants in order, each name checked first.
-        DeclKind::Quot => {
-            for p in QUOT_NAMES {
-                let n = crate::name::mk_name(p);
-                if env.find(&n).is_some() {
-                    return Ok(K::already_declared(env, &n));
-                }
-            }
-            return Err("the quotient package".into());
-        }
-        // A name the environment has: `check_name`, the first check of a declaration's.
-        DeclKind::Axiom | DeclKind::Definition | DeclKind::Theorem | DeclKind::Opaque => {
-            let n = decl_val(d).get_name();
-            if env.find(n).is_some() {
-                return Ok(K::already_declared(env, n));
-            }
-        }
-        // `add_mutual`'s own checks, in its order: the block's safety, then each member's safety,
-        // universe parameters and name, and its header (`check_constant_val`), before any value.
-        // A partial block's headers are checked as safe ones (Lean checks them in the partial
-        // mode, which differs only in allowing partial constants in them).
-        DeclKind::MutualDefinition => {
-            use crate::declaration::{DefinitionSafety, Val};
-            let members: Vec<Val<'_>> = list_iter(d.field(0)).map(Val).collect();
-            let Some(first) = members.first() else {
-                return Ok(other(env, "invalid empty mutual definition"));
-            };
-            let safety = first.get_safety();
-            if safety == DefinitionSafety::Safe {
-                return Ok(other(
-                    env,
-                    "invalid mutual definition, declaration is not tagged as unsafe/partial",
-                ));
-            }
-            let mut found: Vec<&Obj> = Vec::new();
-            for (j, v) in members.iter().enumerate() {
-                if v.get_safety() != safety {
-                    return Ok(other(
-                        env,
-                        "invalid mutual definition, declarations must have the same safety annotation",
-                    ));
-                }
-                if !crate::environment::names_eq(v.get_lparams(), first.get_lparams()) {
-                    return Ok(other(
-                        env,
-                        "invalid mutual definition, declarations must have the same universe level parameters",
-                    ));
-                }
-                if found.iter().any(|n| crate::name::name_eq(n, v.get_name())) {
-                    return Ok(other(
-                        env,
-                        &format!(
-                            "invalid mutual definition, duplicate declaration name '{}'",
-                            crate::name::name_to_string(v.get_name())
-                        ),
-                    ));
-                }
-                found.push(v.get_name());
-                if env.find(v.get_name()).is_some() {
-                    return Ok(K::already_declared(env, v.get_name()));
-                }
-                match port_reject(env, d, kind, Some((j, safety == DefinitionSafety::Unsafe))) {
-                    Err(why) if why == PORT_ACCEPTS => {}
-                    r => return r,
-                }
-            }
-        }
-        DeclKind::Inductive => {}
-    }
-    port_reject(env, d, kind, None)
 }
 
 /// Lean's kernel's rules for slean-kernel's reference port, those of the Lean version slean targets
@@ -3046,24 +3167,6 @@ fn lean_limits_back(tc: &slean_kernel::Checker<'_>) -> Option<Box<crate::excepti
     }
 }
 
-/// Why [`port_reject`] has no report: the port accepts the declaration.
-const PORT_ACCEPTS: &str = "the reference port accepts";
-
-/// [`lean_rejection`]'s check by slean-kernel's reference port: of `d` (its own checks the
-/// port's), or with `header` (`(j, unsafe)`) of member `j`'s header alone, as an axiom of that
-/// safety.
-fn port_reject(
-    env: &Environment,
-    d: &Obj,
-    kind: DeclKind,
-    header: Option<(usize, bool)>,
-) -> Result<Box<crate::exception::KernelError>, String> {
-    match port_check(env, d, kind, header, PortUse::Report)? {
-        Port::Rejects(ex) => Ok(ex),
-        Port::Accepts(_) => Err(PORT_ACCEPTS.into()),
-    }
-}
-
 /// Stack slean-kernel's port leaves below its recursion, for the calls into Lean its loader makes:
 /// like Lean's kernel, which checks its stack against a small buffer, it uses the rest of what the
 /// thread has, and past it reports `deepRecursion` ([`DEEP_RECURSION_DECLINE`]; spec 014 FR31). The
@@ -3080,41 +3183,27 @@ fn out_of_stack(e: &slean_kernel::tc::KernelError) -> bool {
     e.failure == slean_kernel::Failure::Decline && e.msg == DEEP_RECURSION_DECLINE
 }
 
-/// What [`port_check`] is for.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum PortUse {
-    /// Lean's report of a rejection: the declaration's own checks left to the port, made in
-    /// Lean's order ([`LAX_DECODE`]).
-    Report,
-    /// The verdict: the declaration's own checks made by decoding, as the fast kernel's are; with
-    /// `unfolds`, its unfoldings counted as Lean's kernel counts them under `diagnostics`.
-    Decide { unfolds: bool },
-}
-
 /// What slean-kernel's reference port made of a declaration ([`port_check`]).
 enum Port {
     /// Accepted, with the unfoldings Lean's kernel counts under `diagnostics` (by constant),
     /// when asked for.
-    Accepts(Vec<(Obj, u64)>),
+    Accepts(Vec<(Name, u64)>),
     /// Rejected, with Lean's exception.
     Rejects(Box<crate::exception::KernelError>),
 }
 
-/// slean-kernel's reference port's check of `d`, for `usage` (with unfoldings counted, its
-/// reductions in v4.36's order, as the counts are).
-fn port_check(
-    env: &Environment,
-    d: &Obj,
-    kind: DeclKind,
-    header: Option<(usize, bool)>,
-    usage: PortUse,
-) -> Result<Port, String> {
-    let unfolds = matches!(usage, PortUse::Decide { unfolds: true });
+/// slean-kernel's reference port's check of `d`; with `unfolds`, its unfoldings counted as Lean's
+/// kernel counts them under `diagnostics` (its reductions in v4.36's order, as the counts are).
+fn port_check(env: &Environment, d: &LDecl, kind: DeclKind, unfolds: bool) -> Result<Port, String> {
     with_known(|known| {
-        LAX_DECODE.with(|c| c.set(usage == PortUse::Report));
-        let decoded = prepare(known, env, d, kind);
-        LAX_DECODE.with(|c| c.set(false));
-        let skip = decoded.map_err(|v| format!("decoding: {}", v.label()))?;
+        let skip = match prepare(known, env, d) {
+            Ok(skip) => skip,
+            // The declaration's own checks, made by decoding (spec 014 FR31): its rejection.
+            Err(Verdict::Refused(m)) => {
+                return Ok(Port::Rejects(crate::exception::other(env, &m)));
+            }
+            Err(v) => return Err(format!("decoding: {}", v.label())),
+        };
         let frozen = known.store.as_ref().ok_or("no store")?;
         let theorems = known.theorems;
         let loading = slean_kernel::Loading::new(Loader::new(
@@ -3144,7 +3233,7 @@ fn port_check(
                 tc.v4_36_rec_order = true;
             }
             // The declaration's terms, their objects and metadata kept for the report.
-            let mut by_id: FxHashMap<ExprId, Obj> = FxHashMap::default();
+            let mut by_id: FxHashMap<ExprId, Expr> = FxHashMap::default();
             let mut kvs: Vec<Obj> = Vec::new();
             let mut unsupported = None;
             let mut decode = |local: &mut slean_term::Local<'_>| {
@@ -3152,24 +3241,13 @@ fn port_check(
                 dec.scratch = true;
                 dec.by_id = Some(FxHashMap::default());
                 dec.mdatas = Some((Vec::new(), FxHashMap::default()));
-                let r = match header {
-                    // A mutual block member's header, as an axiom (`check_constant_val`).
-                    Some((j, is_unsafe)) => {
-                        let v = crate::declaration::Val(
-                            list_iter(d.field(0)).nth(j).expect("a member"),
-                        );
-                        let cval = dec.cval(v);
-                        let ax = ConstantInfo::Axiom(td::AxiomVal { cval, is_unsafe });
-                        (vec![ExportDecl::Constant(ax)], None)
-                    }
-                    None => decode_own(d, kind, &mut dec),
-                };
+                let r = decode_own(d, &mut dec);
                 unsupported = dec.unsupported;
                 by_id = dec.by_id.take().unwrap_or_default();
                 kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
                 r
             };
-            let r = if kind == DeclKind::Inductive && header.is_none() {
+            let r = if kind == DeclKind::Inductive {
                 tc.add_inductive_decoded(|local| decode(local).1.expect("an inductive block"))
                     .map(|_| ())
             } else {
@@ -3233,16 +3311,16 @@ fn port_check(
 #[allow(clippy::too_many_arguments)]
 fn encode_rejection<T: Terms>(
     env: &Environment,
-    d: Option<&Obj>,
+    d: Option<&LDecl>,
     t: &T,
     msg: &str,
     rej: &slean_kernel::tc::Rejection,
     (by_id, kvs, kvt): (
-        FxHashMap<ExprId, Obj>,
+        FxHashMap<ExprId, Expr>,
         Vec<Obj>,
         &std::cell::RefCell<KvTable>,
     ),
-    base: Option<(&Obj, FxHashMap<u32, Obj>)>,
+    base: Option<(&Obj, FxHashMap<u32, Expr>)>,
 ) -> Option<Box<crate::exception::KernelError>> {
     use crate::exception::KernelError as K;
     use slean_kernel::tc::Detail as D;
@@ -3293,7 +3371,7 @@ fn encode_rejection<T: Terms>(
     if let Some((_, fvars)) = base {
         enc.fvars = fvars;
     }
-    let mut ngen = crate::name::NameGenerator::new(&crate::name::mk_name(&["_kernel_fresh"]));
+    let mut ngen = crate::local_ctx::NameGenerator::new(&mk_name(&["_kernel_fresh"]));
     for &(i, ld) in &rej.lctx {
         let n = ngen.next();
         let un = enc.name(ld.name);
@@ -3307,31 +3385,36 @@ fn encode_rejection<T: Terms>(
                 lctx.mk_local_decl_core(&n, &un, &ty, Enc::<'_, T>::binder(ld.bi));
             }
         }
-        enc.fvars.insert(i, mk_fvar(&n));
+        enc.fvars.insert(i, Expr::fvar(lean_obj::retype(n)));
     }
+    let o = |x: Expr| x.into_obj();
     Some(match rej.detail {
-        D::UnknownConstant(n) => K::unknown_constant(&ex_env, &enc.name(n)),
-        D::AlreadyDeclared(n) => K::already_declared(&ex_env, &enc.name(n)),
-        D::DeclTypeMismatch(g) => K::definition_type_mismatch(&ex_env, d?, &enc.expr(g)?),
-        D::DeclHasMVars(n, e) => K::declaration_has_metavars(&ex_env, &enc.name(n), &enc.expr(e)?),
-        D::DeclHasFVars(n, e) => K::declaration_has_free_vars(&ex_env, &enc.name(n), &enc.expr(e)?),
-        D::FunExpected(e) => K::function_expected(&ex_env, &lctx, &enc.expr(e)?),
-        D::TypeExpected(e) => K::type_expected(&ex_env, &lctx, &enc.expr(e)?),
+        D::UnknownConstant(n) => K::unknown_constant(&ex_env, enc.name(n).obj()),
+        D::AlreadyDeclared(n) => K::already_declared(&ex_env, enc.name(n).obj()),
+        D::DeclTypeMismatch(g) => K::definition_type_mismatch(&ex_env, d?.obj(), &o(enc.expr(g)?)),
+        D::DeclHasMVars(n, e) => {
+            K::declaration_has_metavars(&ex_env, enc.name(n).obj(), &o(enc.expr(e)?))
+        }
+        D::DeclHasFVars(n, e) => {
+            K::declaration_has_free_vars(&ex_env, enc.name(n).obj(), &o(enc.expr(e)?))
+        }
+        D::FunExpected(e) => K::function_expected(&ex_env, &lctx, &o(enc.expr(e)?)),
+        D::TypeExpected(e) => K::type_expected(&ex_env, &lctx, &o(enc.expr(e)?)),
         D::LetTypeMismatch(n, g, x) => {
             let (n, g, x) = (enc.name(n), enc.expr(g)?, enc.expr(x)?);
-            K::def_type_mismatch(&ex_env, &lctx, &n, &g, &x)
+            K::def_type_mismatch(&ex_env, &lctx, n.obj(), g.obj(), x.obj())
         }
         D::ExprTypeMismatch(e, x) => {
             let (e, x) = (enc.expr(e)?, enc.expr(x)?);
-            K::expr_type_mismatch(&ex_env, &lctx, &e, &x)
+            K::expr_type_mismatch(&ex_env, &lctx, e.obj(), x.obj())
         }
         D::AppTypeMismatch(e, f, a) => {
             let (e, f, a) = (enc.expr(e)?, enc.expr(f)?, enc.expr(a)?);
-            K::app_type_mismatch(&ex_env, &lctx, &e, &f, &a)
+            K::app_type_mismatch(&ex_env, &lctx, e.obj(), f.obj(), a.obj())
         }
-        D::InvalidProj(e) => K::invalid_proj(&ex_env, &lctx, &enc.expr(e)?),
+        D::InvalidProj(e) => K::invalid_proj(&ex_env, &lctx, &o(enc.expr(e)?)),
         D::ThmTypeIsNotProp(n, ty) => {
-            K::theorem_type_is_not_prop(&ex_env, &enc.name(n), &enc.expr(ty)?)
+            K::theorem_type_is_not_prop(&ex_env, enc.name(n).obj(), &o(enc.expr(ty)?))
         }
         D::Other => crate::exception::other(&ex_env, msg),
     })
@@ -3340,7 +3423,7 @@ fn encode_rejection<T: Terms>(
 /// With the fast kernel deciding, slean-kernel's speculative check of `d` against a speculative
 /// environment (spec 013 FR9, spec 014 FR15), with the recursion budget of the speculation's
 /// scope: whether it accepts.
-pub(crate) fn speculate_check(env: &Environment, d: &Obj) -> bool {
+pub(crate) fn speculate_check(env: &Environment, d: &LDecl) -> bool {
     // spec 036 FR3: where its rules are not the target version's, the evaluation-based kernel
     // decides nothing, speculatively either (v4.37 leaves a proof major premise unreduced: an
     // acceptance under v4.36's rules would stand).
@@ -3432,6 +3515,20 @@ mod tests {
             .keep
             .extend((0..=KEPT_MAX).map(|_| lean_obj::Shared::new(Obj::boxed(0))));
         assert!(known.too_big());
+    }
+
+    /// spec 014 FR15: a new store takes the imports of its first check as its own, not made
+    /// again for them; a store meeting other imports starts afresh.
+    #[test]
+    fn a_new_store_serves_its_first_imports_as_it_is() {
+        let mut known = Known::new(false);
+        known.next_serial = 5;
+        adopt_imports(&mut known, Obj::boxed(1));
+        assert_eq!(known.next_serial, 5, "the new store is kept");
+        adopt_imports(&mut known, Obj::boxed(1));
+        assert_eq!(known.next_serial, 5, "the same imports");
+        adopt_imports(&mut known, Obj::boxed(2));
+        assert_eq!(known.next_serial, 0, "other imports: afresh");
     }
 }
 

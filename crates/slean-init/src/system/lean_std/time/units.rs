@@ -17,41 +17,49 @@ fn repr(x: &Obj) -> LString {
 }
 
 /// `Std.Time.Day.instToStringOffset._aux_1`: `toString` of a day offset, `Int.repr` of its value.
+#[lean_obj::lean_export("Std.Time.Day.instToStringOffset._aux_1", boxed)]
 pub fn day_offset_to_string(x: &UnitVal) -> LString {
     repr(x.as_obj())
 }
 
 /// `Std.Time.Week.instToStringOffset._aux_1`.
+#[lean_obj::lean_export("Std.Time.Week.instToStringOffset._aux_1", boxed)]
 pub fn week_offset_to_string(x: &UnitVal) -> LString {
     repr(x.as_obj())
 }
 
 /// `Std.Time.Month.instToStringOffset._aux_1`.
+#[lean_obj::lean_export("Std.Time.Month.instToStringOffset._aux_1", boxed)]
 pub fn month_offset_to_string(x: &Int) -> LString {
     repr(x.as_obj())
 }
 
 /// `Std.Time.Year.instToStringOffset._aux_1`.
+#[lean_obj::lean_export("Std.Time.Year.instToStringOffset._aux_1", boxed)]
 pub fn year_offset_to_string(x: &Int) -> LString {
     repr(x.as_obj())
 }
 
 /// `Std.Time.Hour.instToStringOffset._aux_1`.
+#[lean_obj::lean_export("Std.Time.Hour.instToStringOffset._aux_1", boxed)]
 pub fn hour_offset_to_string(x: &UnitVal) -> LString {
     repr(x.as_obj())
 }
 
 /// `Std.Time.Minute.instToStringOffset._aux_1`.
+#[lean_obj::lean_export("Std.Time.Minute.instToStringOffset._aux_1", boxed)]
 pub fn minute_offset_to_string(x: &UnitVal) -> LString {
     repr(x.as_obj())
 }
 
 /// `Std.Time.Millisecond.instToStringOffset._aux_1`.
+#[lean_obj::lean_export("Std.Time.Millisecond.instToStringOffset._aux_1", boxed)]
 pub fn millisecond_offset_to_string(x: &UnitVal) -> LString {
     repr(x.as_obj())
 }
 
 /// `Std.Time.Nanosecond.instToStringOffset._aux_1`.
+#[lean_obj::lean_export("Std.Time.Nanosecond.instToStringOffset._aux_1", boxed)]
 pub fn nanosecond_offset_to_string(x: &UnitVal) -> LString {
     repr(x.as_obj())
 }
@@ -59,6 +67,7 @@ pub fn nanosecond_offset_to_string(x: &UnitVal) -> LString {
 /// `Std.Time.Second.instOfNatOrdinal` (`OfNat (Second.Ordinal leap) n`): `n` wrapped into
 /// `0 … 59` (`Bounded.LE.ofNatWrapping`), with or without a leap second: the leap ordinal only
 /// widens that instance's bound (`expandTop`).
+#[lean_obj::lean_export("Std.Time.Second.instOfNatOrdinal", boxed)]
 pub fn second_of_nat_ordinal(_leap: bool, n: Nat) -> OfNat<Obj> {
     let m = Nat::from_u64(60);
     OfNat::from_obj(n.modulo(&m).to_int().into_obj())
@@ -71,12 +80,19 @@ lean_obj::import! {
 
 /// `Std.Time.Second.instToStringOrdinal` (`ToString (Second.Ordinal leap)`): `Int.repr` of the
 /// value, a closure over its compiled entry as compiled code builds it.
+#[lean_obj::lean_export(
+    "Std.Time.Second.instToStringOrdinal",
+    boxed,
+    red_arg(void),
+    red_arg_boxed
+)]
 pub fn second_to_string_ordinal(_leap: bool) -> ToString<Obj> {
     ToString::from_obj(int_repr_pap().into_obj())
 }
 
 /// `Std.Time.Month.Ordinal.days leap month`: the days in `month` (1 … 12): 29 in February of a
 /// leap year.
+#[lean_obj::lean_export("Std.Time.Month.Ordinal.days", boxed)]
 pub fn month_ordinal_days(leap: bool, month: &Obj) -> Obj {
     const DAYS: [i64; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     let m = Int::cast_ref(month).to_i64().unwrap_or(0);
@@ -91,17 +107,20 @@ pub fn month_ordinal_days(leap: bool, month: &Obj) -> Obj {
 
 /// `Std.Time.instHSubOffsetOffset_9`'s function (`Millisecond.Offset - Hour.Offset`): the hours
 /// in milliseconds subtracted.
+#[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_9._lam_0", boxed)]
 pub fn millisecond_sub_hour(ms: &Obj, hours: &Obj) -> Obj {
     let h = Int::cast_ref(hours).mul(&Int::from_i64(3_600_000));
     Int::cast_ref(ms).sub(&h).into_obj()
 }
 
 /// `Std.Time.instToStringTimestamp`'s function: `Int.repr` of the timestamp's seconds.
+#[lean_obj::lean_export("Std.Time.instToStringTimestamp._lam_0", boxed)]
 pub fn timestamp_to_string(t: &Obj) -> Obj {
     repr(first_field(t)).into_obj()
 }
 
 /// `Std.Time.instToStringWallTime`'s function: `Int.repr` of the wall time's seconds.
+#[lean_obj::lean_export("Std.Time.instToStringWallTime._lam_0", boxed)]
 pub fn wall_time_to_string(t: &Obj) -> Obj {
     repr(first_field(t)).into_obj()
 }
@@ -118,6 +137,7 @@ pub fn unit_val_default(_ratio: &Rat) -> UnitVal {
 
 /// `localizedDayOfWeek weekday firstDay` (private): `(weekday.toOrdinal - firstDay.toOrdinal)
 /// emod 7`, the weekday counted from `firstDay` (0 … 6); `Weekday` is an enumeration from Monday.
+#[lean_obj::lean_export("_private.Std.Time.Date.PlainDate.0.Std.Time.PlainDate.localizedDayOfWeek", boxed, repr(x0 = u8, x1 = u8))]
 pub fn localized_day_of_week(weekday: Weekday, first_day: Weekday) -> Obj {
     let (w, f) = (i64::from(weekday as u8), i64::from(first_day as u8));
     Int::from_i64((w - f).rem_euclid(7)).into_obj()

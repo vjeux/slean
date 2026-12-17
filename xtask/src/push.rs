@@ -8,18 +8,12 @@ use crate::util::repo_root;
 use std::path::Path;
 use std::process::Command;
 
-pub const USAGE: &str = "  push [--tries N] [--tests] [--wait] [--status] [--no-queue]
-      The only way to push to main (spec 004 FR13): rebase on origin/main and `cargo xtask
-      pre-push` (--tests: with tests). With SLEAN_PUSH_HOLDER set and a merge-queue merger alive
-      (refs/heads/queue-merger renewed in the last 3 minutes), the checked commits are queued as
-      refs/heads/queue/<holder>/<ms> and the command returns: the merger rebases every queued
-      push onto main, checks the batch once and lands it, or rejects a push that conflicts or
-      fails the check. Every push first prints (and clears) the outcomes of the holder's earlier
-      queued pushes; --status prints them only; --wait waits for this push's outcome. Without a
-      merger (or with --no-queue) the push takes the remote branch push-lock for the final step
-      (rebase, the checks the incoming commits can affect, push, confirm; a rejection rebases and
-      retries up to N times, default 6); the lock has a 5-minute lease renewed every minute and
-      is released on exit or a signal. Exits non-zero unless the commit landed or was queued.
+pub const USAGE: &str = "  push [--tries N] [--tests]
+      The lander's push to main (spec 004 FR13): rebase on origin/main and `cargo xtask
+      pre-push` (--tests: with tests), then under the remote branch push-lock (a 5-minute lease
+      renewed every minute, released on exit or a signal) the final step: rebase, the checks the
+      incoming commits can affect, push, confirm; a rejection rebases and retries up to N times
+      (default 6). Exits non-zero unless the commit landed. Needs SLEAN_PUSH_HOLDER.
 ";
 
 /// What one push attempt came to.
@@ -1153,43 +1147,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     };
     let auth = auth_options();
-    // The merge queue (spec 004 FR13): the outcomes of this holder's earlier queued pushes
-    // first; then, when a merger is alive, the checked commits are queued instead of pushed
-    // under the lock.
-    let holder = std::env::var("SLEAN_PUSH_HOLDER").ok();
-    if let Some(h) = &holder {
-        let rejected = crate::merge_queue::report_outcomes(&root, "origin", &auth, h);
-        if args.iter().any(|a| a == "--status") {
-            return if rejected == 0 {
-                Ok(())
-            } else {
-                Err(format!("push: {rejected} queued push(es) rejected"))
-            };
-        }
-    }
-    let queue = !args.iter().any(|a| a == "--no-queue")
-        && holder.is_some()
-        && crate::merge_queue::merger_alive(&root, "origin", &auth);
-    if let (true, Some(h)) = (queue, &holder) {
-        let base = rebase(&root, "origin")?;
-        check(None)?;
-        let seq = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_millis() as u64);
-        let name = crate::merge_queue::queue_ref(h, seq);
-        let mut a: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
-        let refspec = format!("HEAD:{name}");
-        a.extend(["push", "-q", "origin", &refspec]);
-        git_out(&root, &a)?;
-        println!(
-            "push: queued as {name} (checked on origin/main {}); the merge queue checks the batch and lands it, and your next `cargo xtask push` (or `--status`) reports the outcome",
-            &base[..12.min(base.len())]
-        );
-        if args.iter().any(|a| a == "--wait") {
-            return wait_queued(&root, &auth, h, seq);
-        }
-        return Ok(());
-    }
     let regen = |d: &Path, g: &[crate::gen_check::Generator], f: &[String]| {
         let refs: Vec<&crate::gen_check::Generator> = g.iter().collect();
         regenerate(d, &refs, f)
@@ -1235,30 +1192,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         log_push_remote(&root, "origin", &auth, &holder, waited, held, &head);
     }
     Ok(())
-}
-
-/// `--wait`: until the merge queue landed or rejected `holder`'s push `seq` (checked every 15 s,
-/// for at most two hours).
-fn wait_queued(root: &Path, auth: &[String], holder: &str, seq: u64) -> Result<(), String> {
-    let h = crate::merge_queue::sanitize(holder);
-    for _ in 0..480 {
-        std::thread::sleep(std::time::Duration::from_secs(15));
-        let mut a: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
-        let landed = format!("{}{h}/{seq}", crate::merge_queue::LANDED_PREFIX);
-        let rejected = format!("{}{h}/{seq}", crate::merge_queue::REJECTED_PREFIX);
-        a.extend(["ls-remote", "origin", &landed, &rejected]);
-        let out = git_out(root, &a).unwrap_or_default();
-        if out.trim().is_empty() {
-            continue;
-        }
-        let n = crate::merge_queue::report_outcomes(root, "origin", auth, holder);
-        return if n == 0 {
-            Ok(())
-        } else {
-            Err("push: the merge queue rejected the push".into())
-        };
-    }
-    Err("push: still queued after two hours".into())
 }
 
 #[cfg(test)]
@@ -2035,7 +1968,7 @@ mod tests {
         ));
         assert!(!reserves(
             exports,
-            &["crates/slean-elab/ports.txt".to_string()]
+            &["crates/slean-lean/ports.txt".to_string()]
         ));
         assert!(!reserves(
             "crates/lean-calls (incoming) and xtask (pushed) are related",
@@ -2369,16 +2302,6 @@ pub fn read_lock(
     }
     let msg = git_out(dir, &["log", "-1", "--format=%B", sha])?;
     Ok(Some(parse_lock_message(&msg, sha)))
-}
-
-/// The holder and lease end a lock commit's message names ("push-lock: <holder> until <unix>");
-/// The step a lock commit `sha` names (`push-lock: <holder> (step: <step>) until <t>`), read
-/// from the local object store (after [`read_lock`] fetched it).
-pub fn lock_step(dir: &Path, sha: &str) -> Option<String> {
-    let msg = git_out(dir, &["log", "-1", "--format=%B", sha]).ok()?;
-    let (_, rest) = msg.split_once(" (step: ")?;
-    let (step, _) = rest.split_once(") until ")?;
-    Some(step.to_string())
 }
 
 /// an unreadable one counts as expired.
@@ -2906,49 +2829,5 @@ mod union_tests {
             );
         }
         assert!(!attrs.contains("merge=union"));
-    }
-}
-
-/// `cargo xtask push-reserve [--release]`: takes the lock reservation by hand for
-/// SLEAN_PUSH_HOLDER (waiting for another holder's to end), or releases one of ours, for a push
-/// already in flight whose binary predates the reservation or that the coordinator puts next
-/// (spec 004 FR13; Dec 10: the stack fixing the failing pushes had to land first).
-pub fn reserve_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args: Vec<String> = args.collect();
-    let root = repo_root();
-    let auth = auth_options();
-    let who_am_i = std::env::var("SLEAN_PUSH_HOLDER")
-        .ok()
-        .filter(|h| !h.trim().is_empty())
-        .ok_or("push-reserve: set SLEAN_PUSH_HOLDER")?;
-    let holder = format!("{who_am_i} [{}]", machine_tag());
-    if args.iter().any(|a| a == "--release") {
-        if let Some((who, _, sha)) = read_reservation(&root, "origin", &auth, unix_now())?
-            && who == holder
-        {
-            unreserve(&root, "origin", &auth, &sha);
-            println!("push-reserve: released");
-        }
-        return Ok(());
-    }
-    loop {
-        match read_reservation(&root, "origin", &auth, unix_now())? {
-            Some((who, until, _)) if who != holder => {
-                eprintln!(
-                    "push-reserve: waiting for {who}'s reservation ({} s left)",
-                    until.saturating_sub(unix_now())
-                );
-                std::thread::sleep(std::time::Duration::from_secs(5));
-            }
-            _ => break,
-        }
-    }
-    let until = unix_now() + RESERVE_MAX_SECS;
-    match reserve(&root, "origin", &auth, &holder, until)? {
-        Some(_) => {
-            println!("push-reserve: {holder} reserved the lock until {until}");
-            Ok(())
-        }
-        None => Err("push-reserve: another push reserved it first".into()),
     }
 }

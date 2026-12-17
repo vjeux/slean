@@ -448,9 +448,16 @@ fn region_elem(
 
 /// spec 011 FR29: a module name's element of its import's module set: its components, root first
 /// (`Name.str p s`, tag 1; `Name.num p i`, tag 2, its number when small), down to `Name.anonymous`
-/// (a scalar). A big number component is its tag alone: module names have none, and two modules
-/// that only such components told apart would still differ by their regions' elements.
-fn name_elem(n: &lean_obj::Obj, buf: &mut Vec<u8>, comps: &mut Vec<(u8, lean_obj::Obj)>) -> u64 {
+/// (a scalar), then how the import imports it (`flags`, spec 011 FR31: a base of the same modules
+/// imported otherwise is not a subset). A big number component is its tag alone: module names have
+/// none, and two modules that only such components told apart would still differ by their
+/// regions' elements.
+fn name_elem(
+    n: &lean_obj::Obj,
+    flags: u8,
+    buf: &mut Vec<u8>,
+    comps: &mut Vec<(u8, lean_obj::Obj)>,
+) -> u64 {
     use lean_obj::Value as _;
     buf.clear();
     comps.clear();
@@ -481,20 +488,23 @@ fn name_elem(n: &lean_obj::Obj, buf: &mut Vec<u8>, comps: &mut Vec<(u8, lean_obj
             }
         }
     }
-    bases::elem(bases::NAME, &[buf])
+    bases::elem(bases::NAME, &[buf, &[flags]])
 }
 
-/// spec 011 FR29: the module set of an import (`module_names`, its `Array Name`) whose key gave
-/// `inputs`.
+/// spec 011 FR29: the module set of an import (`module_names`, its `Array Name`, each module
+/// imported as its byte of `module_flags` says) whose key gave `inputs`.
 pub fn module_set(
     inputs: SetInputs,
     module_names: &lean_obj::LArray<lean_obj::Obj>,
+    module_flags: &[u8],
 ) -> bases::ModuleSet {
     let mut elems = inputs.regions;
     elems.reserve(module_names.len());
     let (mut buf, mut comps) = (Vec::new(), Vec::new());
-    for n in module_names.iter() {
-        elems.push(name_elem(n, &mut buf, &mut comps));
+    for (i, n) in module_names.iter().enumerate() {
+        // none given: a byte no import's flags make, so that the set is nobody's subset
+        let flags = module_flags.get(i).copied().unwrap_or(u8::MAX);
+        elems.push(name_elem(n, flags, &mut buf, &mut comps));
     }
     bases::ModuleSet::new(inputs.env, module_names.len() as u32, elems)
 }
@@ -1747,6 +1757,13 @@ pub fn expire_markers(dir: &Path, days: u64) {
                 manifest::key_of(dir, stem).is_none_or(|k| !dir.join(format!("{k}.img")).exists())
                     && age(&p).is_some_and(|a| a.as_secs() > 600)
             }
+            // spec 011 FR31: an extended import's manifest whose base image is gone
+            "extend" => {
+                let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+                manifest::extend_key_of(dir, stem)
+                    .is_none_or(|k| !dir.join(format!("{k}.img")).exists())
+                    && age(&p).is_some_and(|a| a.as_secs() > 600)
+            }
             _ => false,
         };
         if old {
@@ -1785,7 +1802,7 @@ pub fn gc() {
 }
 
 /// `slean_import_image_load (imports : @& Array Import) (opts : @& Options) (trustLevel : UInt32)
-/// (flags : UInt32) (moduleNames : @& Array Name) (regions : @& Array CompactedRegion) :
+/// (flags : UInt32) (moduleNames : @& Array Name) (moduleFlags : @& ByteArray) (regions : @& Array CompactedRegion) :
 /// IO (Option Environment)`: the environment of a previous identical import, mapped back from
 /// the cache, or `none`.
 ///
@@ -1798,6 +1815,7 @@ pub unsafe extern "C" fn slean_import_image_load(
     trust_level: u32,
     flags: u32,
     module_names: b_lean_obj_arg,
+    module_flags: b_lean_obj_arg,
     regions: b_lean_obj_arg,
 ) -> lean_obj_res {
     note_import();
@@ -1824,23 +1842,33 @@ pub unsafe extern "C" fn slean_import_image_load(
             let path = dir.join(format!("{fp}.img"));
             if !path.exists() {
                 log_event("miss", &fp);
-                // spec 011 FR29: how far the import is from the images there (its best base)
-                if slean_config::log("image").is_some() {
-                    let m = module_set(set, lean_obj::ffi::borrow(&module_names));
-                    let base = bases::find_best_subset_base(&dir, &m);
-                    let delta = bases::delta(&m, base.as_ref());
-                    let b = base.map_or_else(|| "-".to_string(), |b| b.key);
-                    log_event_why("base", &fp, &format!("{b} {delta}"));
-                }
-                SAVE_FOLLOWS.store(
-                    save_follows(
+                // spec 011 FR29: the import's best base and how far it is from it
+                let mflags = std::slice::from_raw_parts(
+                    lean_sarray_cptr(module_flags),
+                    lean_sarray_size(module_flags),
+                );
+                let m = module_set(set, lean_obj::ffi::borrow(&module_names), mflags);
+                let base = bases::find_best_subset_base(&dir, &m);
+                let delta = bases::delta(&m, base.as_ref());
+                let b = base.as_ref().map_or("-", |b| b.key.as_str());
+                log_event_why("base", &fp, &format!("{b} {delta}"));
+                // (`SLEAN_IMAGES=always` saves every miss, as its first sighting)
+                let saves = std::env::var_os("SLEAN_IMAGES").is_some_and(|v| v == "always")
+                    || delta_saves(base.as_ref().map(|_| delta));
+                *SMALL_DELTA.lock().unwrap_or_else(|e| e.into_inner()) =
+                    (!saves).then(|| fp.clone());
+                let follows = saves
+                    && save_follows(
                         &path,
                         std::env::var_os("SLEAN_IMAGES").as_deref(),
                         first_import(),
                         &build_epoch().unwrap_or_default(),
-                    ),
-                    std::sync::atomic::Ordering::Relaxed,
-                );
+                    );
+                SAVE_FOLLOWS.store(follows, std::sync::atomic::Ordering::Relaxed);
+                // spec 011 FR31: the base the import extends, unless its save writes an image
+                // (the cold import records what its initializers change, FR19)
+                *EXTEND_BASE.lock().unwrap_or_else(|e| e.into_inner()) =
+                    base.filter(|_| !follows).map(|b| (fp.clone(), b));
                 return None;
             }
             // spec 011 FR18: the files whose change time moved since the save still hold its bytes
@@ -2026,7 +2054,7 @@ pub fn forget_imports() {
 }
 
 /// `slean_import_image_save (imports : @& Array Import) (opts : @& Options) (trustLevel : UInt32)
-/// (flags : UInt32) (moduleNames : @& Array Name) (regions : @& Array CompactedRegion)
+/// (flags : UInt32) (moduleNames : @& Array Name) (moduleFlags : @& ByteArray) (regions : @& Array CompactedRegion)
 /// (env : @& Environment) : IO Bool`: snapshot `env` for later identical imports; `false` when
 /// images are disabled or `env` cannot be snapshotted.
 ///
@@ -2039,6 +2067,7 @@ pub unsafe extern "C" fn slean_import_image_save(
     trust_level: u32,
     flags: u32,
     module_names: b_lean_obj_arg,
+    module_flags: b_lean_obj_arg,
     regions: b_lean_obj_arg,
     env: b_lean_obj_arg,
 ) -> lean_obj_res {
@@ -2070,6 +2099,16 @@ pub unsafe extern "C" fn slean_import_image_save(
             // spec 011 FR9: a re-import in this process saves nothing.
             if !first_import() {
                 log_event("reimport", &fp);
+                return None;
+            }
+            // spec 011 FR29: an import within `SAVE_MIN_DELTA` modules of its best base extends it
+            if SMALL_DELTA
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_deref()
+                == Some(fp.as_str())
+            {
+                log_event("small-delta", &fp);
                 return None;
             }
             // the first miss of a key only leaves a marker (unless `SLEAN_IMAGES=always`)
@@ -2160,7 +2199,11 @@ pub unsafe extern "C" fn slean_import_image_save(
             }
             let importer = std::process::id();
             // spec 011 FR29: the module set the image's base record holds
-            let set = module_set(set, lean_obj::ffi::borrow(&module_names));
+            let mflags = std::slice::from_raw_parts(
+                lean_sarray_cptr(module_flags),
+                lean_sarray_size(module_flags),
+            );
+            let set = module_set(set, lean_obj::ffi::borrow(&module_names), mflags);
             // writes the image, then logs it as the importing process, removes the key's
             // first-sighting marker and evicts; an environment that cannot be an image leaves
             // `unsaveable`
@@ -3158,6 +3201,142 @@ mod region_identity_tests {
 /// ([`save_follows`]), which the recording of the initializers' state is for.
 static SAVE_FOLLOWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// spec 011 FR29: the most modules an import may have beyond its best saved base and still not be
+/// saved as an image of its own: it extends the base instead, each time (unless
+/// `SLEAN_IMAGES=always`). A small leaf edit of a project (`import Mathlib` and a few of its own
+/// modules) would otherwise save a copy of the base under the 2 GiB budget, which holds one
+/// `import Mathlib` image.
+pub const SAVE_MIN_DELTA: u32 = 200;
+
+/// spec 011 FR29: whether a miss whose best base leaves `delta` modules to add (`None`: no base)
+/// may be saved as an image of its own.
+pub fn delta_saves(delta: Option<u32>) -> bool {
+    delta.is_none_or(|d| d > SAVE_MIN_DELTA)
+}
+
+/// spec 011 FR29: the key of the last miss when its best base was within [`SAVE_MIN_DELTA`] of it:
+/// its save writes nothing.
+static SMALL_DELTA: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// spec 011 FR31: the key of the last miss and the best base it found, when no save follows it: the
+/// image the import extends.
+static EXTEND_BASE: std::sync::Mutex<Option<(String, bases::BaseMatch)>> =
+    std::sync::Mutex::new(None);
+
+/// spec 011 FR31: the key of the import the last [`slean_import_image_extend_base`] handed a base
+/// for (its extended import's manifest names it).
+static EXTENDED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// spec 011 FR31: `slean_import_image_extend_base : Option (String × Nat)` (no world argument; the
+/// importer calls it right after a miss): the image the import extends, its key and its module
+/// count, the base the miss found when no save follows; taken (a second call answers none).
+#[unsafe(no_mangle)]
+pub extern "C" fn slean_import_image_extend_base() -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    let base = EXTEND_BASE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take()
+        .map(|(fp, b)| {
+            *EXTENDED.lock().unwrap_or_else(|e| e.into_inner()) = Some(fp);
+            b
+        });
+    match base {
+        // `some (key, modules)`
+        Some(b) => {
+            let pair = lean_obj::Obj::new_ctor(
+                0,
+                [
+                    lean_obj::LString::new(&b.key).into_obj(),
+                    lean_obj::Nat::small(b.modules as usize).into_obj(),
+                ],
+                0,
+            )
+            .finish();
+            lean_obj::Obj::new_ctor(1, [pair], 0).finish()
+        }
+        None => lean_obj::Obj::boxed(0),
+    }
+}
+
+/// spec 011 FR31: `slean_import_image_load_base (key : @& String) (opts : @& Options) (trustLevel :
+/// UInt32) (flags : UInt32) (moduleNames : @& Array Name) (regions : @& Array CompactedRegion)
+/// (allRegions : @& Array CompactedRegion) : IO (Option Environment)`: the base image `key`, the
+/// import of its first `moduleNames` (the importer's first modules, `regions` theirs, data parts
+/// then IR parts, as the image's key named them), its files checked against the record of the
+/// files its key covers (FR18), and its references into the importer's mapped regions
+/// (`allRegions`) checked as a hit's are; `none` when it does not hold. Its initializers' state is
+/// kept for `slean_import_image_init_restore` (FR19).
+///
+/// # Safety
+/// Called with the declared argument types, the objects borrowed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_import_image_load_base(
+    key: b_lean_obj_arg,
+    opts: b_lean_obj_arg,
+    trust_level: u32,
+    flags: u32,
+    module_names: b_lean_obj_arg,
+    regions: b_lean_obj_arg,
+    all_regions: b_lean_obj_arg,
+) -> lean_obj_res {
+    // SAFETY: the arguments have the declared types, borrowed for the call; the dependency regions
+    // are the importer's parts, mapped for the process.
+    unsafe {
+        let found = (|| {
+            let dir = image_dir()?;
+            let fp = CStr::from_ptr(lean_string_cstr(key) as *const std::ffi::c_char)
+                .to_str()
+                .ok()?
+                .to_owned();
+            let path = dir.join(format!("{fp}.img"));
+            // the files the base's key covers: its regions, then the binary and its libraries (its
+            // imports are part of the key, not of the files)
+            let no_imports = lean_mk_empty_array();
+            let files = import_fingerprint(
+                no_imports,
+                opts,
+                trust_level,
+                flags,
+                module_names,
+                regions,
+                Stage::Load,
+            )
+            .map(|(_, files, _)| files);
+            lean_dec(no_imports);
+            let files = files.ok()?;
+            let checked = verify::load_key()
+                .ok_or_else(|| "no image key".to_string())
+                .and_then(|k| key_files::check(&path, &files, &k));
+            if let Err(why) = checked {
+                log_event_why("base-reject", &fp, &why);
+                return None;
+            }
+            match load_image_why(&path, &fp, dep_regions(all_regions)) {
+                Ok((env, state)) => {
+                    init_state::set_loaded(state.map(|s| lean_obj::ffi::from_raw(s)));
+                    log_event("base-hit", &fp);
+                    touch(&marker_path(&path));
+                    Some(env)
+                }
+                Err(why) => {
+                    log_event_why("base-reject", &fp, &why);
+                    None
+                }
+            }
+        })();
+        let r = match found {
+            Some(env) => {
+                let some = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(some, 0, env);
+                some
+            }
+            None => lean_box(0),
+        };
+        lean_io_result_mk_ok(r)
+    }
+}
+
 /// spec 011 FR19: whether [`slean_import_image_save`] would write the image at `path` after this
 /// miss: the checks it makes before compacting, without their side effects (a first sighting's
 /// marker). `images` is `SLEAN_IMAGES`, `first` whether this is the process's first import,
@@ -3185,6 +3364,14 @@ pub fn save_follows(
             .ok()
             .and_then(|s| s.trim().parse::<u64>().ok())
             .is_some_and(|size| too_big(size, max_bytes()))
+}
+
+/// spec 011 FR32: `slean_import_image_will_save : Bool` (no world argument): whether the last miss's
+/// save will write an image ([`save_follows`]), which the import's walk then finalizes cold for
+/// (recording what its initializers change, FR19) rather than extending a base.
+#[unsafe(no_mangle)]
+pub extern "C" fn slean_import_image_will_save() -> u8 {
+    u8::from(SAVE_FOLLOWS.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 /// spec 011 FR19: `slean_import_image_init_begin : IO Bool` (no world argument; the importer calls
@@ -3263,6 +3450,22 @@ pub extern "C" fn slean_import_image_init_restore() -> u8 {
         }
     }
     u8::from(r.is_ok())
+}
+
+#[cfg(test)]
+mod delta_saves_tests {
+    use super::*;
+
+    /// spec 011 FR29: an import more than `SAVE_MIN_DELTA` modules beyond its best base, or with no
+    /// base, may be saved; one within it extends the base instead.
+    #[test]
+    fn small_deltas_extend_their_base_instead_of_saving() {
+        assert!(delta_saves(None));
+        assert!(delta_saves(Some(SAVE_MIN_DELTA + 1)));
+        assert!(!delta_saves(Some(SAVE_MIN_DELTA)));
+        assert!(!delta_saves(Some(43)));
+        assert!(!delta_saves(Some(0)));
+    }
 }
 
 #[cfg(test)]
@@ -3471,6 +3674,270 @@ pub unsafe extern "C" fn slean_import_image_fast(
             Some(env) => {
                 let some = lean_alloc_ctor(1, 1, 0);
                 lean_ctor_set(some, 0, env);
+                some
+            }
+            None => lean_box(0),
+        };
+        lean_io_result_mk_ok(r)
+    }
+}
+
+// ----- spec 011 FR31: an extended import without the walk -----
+
+/// spec 011 FR31: `slean_import_image_note_extend (baseKey : @& String) (baseModules : UInt32)
+/// (moduleNames : @& Array Name) (regions : @& Array CompactedRegion) (shape : @& ByteArray) :
+/// UInt8` (no world argument; the importer calls it after an import extended the base image
+/// `baseKey`): writes the extended import's manifest under the pre-key [`slean_import_image_fast`]
+/// computed, so that the next run of the import maps its regions and extends the base without the
+/// walk ([`slean_import_image_fast_extend`]). Whether it wrote one.
+///
+/// # Safety
+/// Called with the declared argument types, the objects borrowed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_import_image_note_extend(
+    base_key: b_lean_obj_arg,
+    base_modules: u32,
+    module_names: b_lean_obj_arg,
+    regions: b_lean_obj_arg,
+    shape: b_lean_obj_arg,
+) -> u8 {
+    // SAFETY: the arguments have the declared types, borrowed for the call: a `CompactedRegion`'s
+    // field 0 is its file name and field 1 its root, its third scalar its root's offset in its
+    // buffer and the byte at 40 whether it is mapped (slean-olean-abi's `mk_compacted_region`).
+    unsafe {
+        let made = (|| -> Option<String> {
+            if !saving(std::env::var_os("SLEAN_IMAGES").as_deref()) || skipped_under_lake() {
+                return None;
+            }
+            let dir = image_dir()?;
+            let (pk, search) = PREKEY.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
+            let key = verify::load_key()?;
+            let fp = CStr::from_ptr(lean_string_cstr(base_key) as *const std::ffi::c_char)
+                .to_str()
+                .ok()?
+                .to_owned();
+            let views = dep_regions(regions);
+            let names = lean_obj::ffi::borrow(&module_names);
+            let shape_r = import_shape(names, lean_obj::ffi::borrow(&regions), &views)?;
+            // the files of the regions (a region cache entry's is its path, not a file of these)
+            let n = lean_array_size(regions);
+            let mut files: Vec<key_files::KeyFile> = Vec::new();
+            let mut seen: std::collections::HashSet<Vec<u8>> = Default::default();
+            for (path, _) in &shape_r.regions {
+                let p = std::str::from_utf8(path).ok()?;
+                if !slean_olean_abi::archive::content_addressed(p) && seen.insert(path.clone()) {
+                    files.push(key_files::KeyFile {
+                        path: path.clone(),
+                        id: slean_olean_abi::reader::read_identity(p),
+                        mapped: None,
+                        vouched: false,
+                    });
+                }
+            }
+            let m = manifest_of(&fp, &files, &shape_r, &search).ok()?;
+            // the identity of each file when the walk read it validated (`map_vouched`'s contract)
+            let ids: Vec<Option<slean_olean_abi::archive::FileId>> = m
+                .files
+                .iter()
+                .map(|p| {
+                    std::str::from_utf8(p)
+                        .ok()
+                        .and_then(slean_olean_abi::reader::read_identity)
+                })
+                .collect();
+            if ids.iter().any(Option::is_none) {
+                return None;
+            }
+            let roots = (0..n)
+                .map(|i| {
+                    let r = lean_array_get_core(regions, i);
+                    (
+                        lean_ctor_get(r, 1) as u64,
+                        lean_ctor_get_usize(r, 4) as u64,
+                        lean_ctor_get_uint8(r, 8 * 5) != 0,
+                    )
+                })
+                .collect();
+            let bytes =
+                std::slice::from_raw_parts(lean_sarray_cptr(shape), lean_sarray_size(shape))
+                    .to_vec();
+            let import_key = EXTENDED.lock().unwrap_or_else(|e| e.into_inner()).take()?;
+            let e = manifest::Extend {
+                m,
+                import_key,
+                base_modules,
+                roots,
+                ids,
+                shape: bytes,
+            };
+            manifest::write_extend(&dir, &pk, &e, &key);
+            Some(fp)
+        })();
+        match made {
+            Some(fp) => {
+                log_event("extend-manifest", &fp);
+                1
+            }
+            None => 0,
+        }
+    }
+}
+
+/// spec 011 FR31: `slean_import_image_fast_extend : IO (Option (Environment × Nat × ByteArray ×
+/// Array CompactedRegion))` (right after [`slean_import_image_fast`] missed, its pre-key known):
+/// the extended import's manifest under that pre-key, when it authenticates, its base's image is
+/// there, its roots, inputs and every file are as they were (each file's identity the one its walk
+/// read validated), and no region's range is held by a mapping of the process: every region mapped
+/// at its base address as the manifest says, the base image loaded, its module count, the
+/// importer's shape of the import and the regions (data parts, then IR parts, as the walk made them);
+/// none otherwise (nothing mapped).
+///
+/// # Safety
+/// Called with the declared types. Each region is mapped unread under `map_vouched`'s contract: the
+/// manifest, sealed under the image key, records the identity of the file the process that wrote it
+/// read validated, checked just before; a region's root is the address that process validated it
+/// at, the region mapped there.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_import_image_fast_extend() -> lean_obj_res {
+    // SAFETY: see the function's contract; the regions mapped are released before any of their
+    // objects is handed out when the import cannot finish.
+    unsafe {
+        let found = (|| {
+            if skipped_under_lake() {
+                return None;
+            }
+            let dir = image_dir()?;
+            let (pk, search) = PREKEY.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
+            let key = verify::load_key()?;
+            let e = manifest::read_extend(&dir, &pk, &key)?;
+            let m = &e.m;
+            let img = dir.join(format!("{}.img", m.key));
+            let reject = |why: &str| log_event_why("fast-extend-reject", &m.key, why);
+            if !img.exists() {
+                return None;
+            }
+            // the import's key recurs: its walk saves its own image (FR12), which a fast hit then maps
+            let own = dir.join(format!("{}.img", e.import_key));
+            if save_follows(
+                &own,
+                std::env::var_os("SLEAN_IMAGES").as_deref(),
+                first_import(),
+                &build_epoch().unwrap_or_default(),
+            ) {
+                log_event("fast-extend-declined", &e.import_key);
+                return None;
+            }
+            if !manifest::roots_hold(m, &search) {
+                reject("a root package is found elsewhere");
+                return None;
+            }
+            if !manifest::inputs_hold(m) {
+                reject("a `.slean`, a store or a region cache entry changed");
+                return None;
+            }
+            if manifest::mapped_ranges()
+                .and_then(|ranges| manifest::first_collision(m, &ranges))
+                .is_some()
+            {
+                reject("a region's range is mapped");
+                return None;
+            }
+            let ids = manifest::identities(m);
+            if ids != e.ids {
+                reject("a file changed since the import's walk");
+                return None;
+            }
+            let release = |done: &[&manifest::Region]| {
+                for r in done {
+                    let p = std::str::from_utf8(m.region_path(r)).unwrap_or_default();
+                    slean_olean_abi::reader::forget_vouched(p, r.base);
+                    slean_olean_abi::reader::release(r.base as *mut u8, r.size as usize, true);
+                }
+            };
+            slean_olean_abi::reader::reserve_vouched(m.regions.len());
+            let mut mapped: Vec<&manifest::Region> = Vec::with_capacity(m.regions.len());
+            for r in &m.regions {
+                let id = match r.file {
+                    Some(i) => ids.get(i as usize).copied().flatten(),
+                    None => slean_olean_abi::archive::FileId::of_path(&r.path),
+                };
+                let ok = std::str::from_utf8(m.region_path(r)).ok().zip(id);
+                let mapped_one = ok.and_then(|(p, id)| {
+                    slean_olean_abi::reader::map_vouched(
+                        p,
+                        id,
+                        r.base,
+                        r.size,
+                        r.data_off,
+                        r.data_size,
+                    )
+                });
+                if mapped_one.is_none() {
+                    release(&mapped);
+                    reject(&format!(
+                        "{} could not be mapped at its base address",
+                        String::from_utf8_lossy(m.region_path(r))
+                    ));
+                    return None;
+                }
+                mapped.push(r);
+            }
+            let views: Vec<RegionView> = m
+                .regions
+                .iter()
+                .map(|r| RegionView {
+                    begin: r.base as usize,
+                    size: r.size as usize,
+                    base_addr: r.base as usize,
+                })
+                .collect();
+            let (env, state) = match load_image_why(&img, &m.key, views) {
+                Ok(loaded) => loaded,
+                Err(why) => {
+                    release(&mapped);
+                    reject(&why);
+                    return None;
+                }
+            };
+            init_state::set_loaded(state.map(|s| lean_obj::ffi::from_raw(s)));
+            note_import();
+            slean_olean::archive::note_inputs_as(&m.inputs);
+            log_event("fast-extend", &m.key);
+            touch(&marker_path(&img));
+            // the regions as the walk made them (`mk_compacted_region`'s layout)
+            let regions = lean_alloc_array(m.regions.len(), m.regions.len());
+            for (i, (r, &(root, offset, is_mmap))) in m.regions.iter().zip(&e.roots).enumerate() {
+                let path = lean_mk_string_from_bytes(
+                    m.region_path(r).as_ptr() as *const std::ffi::c_char,
+                    m.region_path(r).len(),
+                );
+                let o = lean_alloc_ctor(0, 2, 8 * 3 + 1);
+                lean_ctor_set(o, 0, path);
+                lean_ctor_set(o, 1, root as usize as *mut lean_object);
+                lean_ctor_set_usize(o, 2, r.size as usize);
+                lean_ctor_set_usize(o, 3, r.base as usize);
+                lean_ctor_set_usize(o, 4, offset as usize);
+                lean_ctor_set_uint8(o, 8 * 5, u8::from(is_mmap));
+                lean_array_set_core(regions, i, o);
+            }
+            let shape = lean_alloc_sarray(1, e.shape.len(), e.shape.len());
+            std::ptr::copy_nonoverlapping(e.shape.as_ptr(), lean_sarray_cptr(shape), e.shape.len());
+            Some((env, e.base_modules, shape, regions))
+        })();
+        let r = match found {
+            // `some (env, modules, shape, regions)`
+            Some((env, modules, shape, regions)) => {
+                let inner = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(inner, 0, shape);
+                lean_ctor_set(inner, 1, regions);
+                let mid = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(mid, 0, lean_usize_to_nat(modules as usize));
+                lean_ctor_set(mid, 1, inner);
+                let outer = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(outer, 0, env);
+                lean_ctor_set(outer, 1, mid);
+                let some = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(some, 0, outer);
                 some
             }
             None => lean_box(0),

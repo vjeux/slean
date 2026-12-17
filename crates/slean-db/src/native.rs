@@ -339,7 +339,7 @@ pub fn module_files(held: &Held, name: &str, search: &dyn Fn() -> Vec<PathBuf>) 
 
 /// spec 038 DEC-2: the machine-local region cache: slean's cache's `regions`
 /// (`$XDG_CACHE_HOME/slean/regions`, else `~/.cache/slean/regions`: the oracle, xtask's checks and
-/// tests keep their own through `XDG_CACHE_HOME`), none under `SLEAN_OFF=regions`. A module's
+/// tests keep their own through `XDG_CACHE_HOME`), none without a home it can be made in. A module's
 /// regions are kept there under its own content id, written
 /// from its `.slean` the first time it is read and mapped from there afterwards (its pages shared
 /// between processes, nothing decoded), recorded as validated when written (spec 017 FR22: the
@@ -347,9 +347,6 @@ pub fn module_files(held: &Held, name: &str, search: &dyn Fn() -> Vec<PathBuf>) 
 pub fn cache_root() -> Option<&'static PathBuf> {
     static R: OnceLock<Option<PathBuf>> = OnceLock::new();
     R.get_or_init(|| {
-        if slean_config::env::off("regions") {
-            return None;
-        }
         let root = cache_dir("regions")?;
         // A cache that cannot be made (a read-only or missing home, a sandbox) is no cache: its
         // modules are decoded in memory rather than filled again for each module read (a
@@ -591,7 +588,9 @@ pub fn fill_cache(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Result<usiz
         return Ok(0);
     }
     if cache_root().is_none() {
-        return Err(Error::Corrupt("no region cache (SLEAN_OFF=regions)".into()));
+        return Err(Error::Corrupt(
+            "no region cache (no writable cache directory)".into(),
+        ));
     }
     let _lock = fill_lock(&store.reader.content_id());
     let written = std::sync::atomic::AtomicUsize::new(0);

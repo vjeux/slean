@@ -115,11 +115,11 @@ pub fn check(proof: &LArray<IntAction>, cnf: CNF<LNat>) -> bool {
 /// `Reflect.verifyCert cnf cert`: `match LRAT.parseLRATProof cert.toUTF8 with | .ok p =>
 /// `verifyCert` certificate parameter: owned `LString` in >= v4.36, borrowed `&LString` in
 /// <= v4.35 (spec 036 FR4).
-type CertArg<'a> = slean_version::if_else_ge_4_36!({ LString } else { &'a LString });
+type CertArg<'a> = LString;
 
 /// LRAT.check p cnf | .error _ => false`.
 pub fn verify_cert(cnf: CNF<LNat>, cert: CertArg<'_>) -> bool {
-    let cert_ref: &LString = slean_version::if_else_ge_4_36!({ &cert } else { cert });
+    let cert_ref: &LString = &cert;
     let bytes = cert_ref.as_str().as_bytes();
     // The text certificate takes about 3 bytes per word.
     let mut p = Problem::with_capacity(4 * cnf.clauses().len() + bytes.len() / 3);
@@ -143,7 +143,9 @@ mod tests {
                 lean_types::ByteArray::from_obj(LByteArray::from_slice(&pols).into_obj()),
             )
         };
-        CNF::mk(LArray::from_vec(clauses.iter().map(|c| clause(c)).collect()))
+        CNF::mk(LArray::from_vec(
+            clauses.iter().map(|c| clause(c)).collect(),
+        ))
     }
 
     /// spec 028 FR3: an input the flat encoding refuses (an atom beyond 2^31 − 2) is rejected, and

@@ -9,11 +9,13 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Std.Sat.AIG.instDecidableEqFanin.decEq`.
+#[lean_obj::lean_export("Std.Sat.AIG.instDecidableEqFanin.decEq", boxed)]
 pub fn std_sat_aig_inst_decidable_eq_fanin_dec_eq(a: &lean_types::lean_std::sat::aig::basic::Fanin,
         b: &lean_types::lean_std::sat::aig::basic::Fanin) -> bool {
     DecEq::dec_eq(a, b)
 }
 /// `Std.Sat.AIG.instHashableFanin.hash`.
+#[lean_obj::lean_export("Std.Sat.AIG.instHashableFanin.hash", boxed)]
 pub fn std_sat_aig_inst_hashable_fanin_hash(x: &lean_types::lean_std::sat::aig::basic::Fanin) -> u64 {
     Hashable::hash(x)
 }
@@ -22,20 +24,24 @@ lean_obj::import! {
     pap fn std_sat_aig_inst_hashable_fanin_closure() -> lean_obj::closure::Closure = "l_Std_Sat_AIG_instHashableFanin_hash___boxed" / 1;
 }
 /// `Std.Sat.AIG.instHashableFanin`: the closure over its one method.
+#[lean_obj::lean_export("Std.Sat.AIG.instHashableFanin")]
 pub fn std_sat_aig_inst_hashable_fanin() -> lean_types::init::prelude::Hashable<lean_types::lean_std::sat::aig::basic::Fanin> {
     <lean_types::init::prelude::Hashable<lean_types::lean_std::sat::aig::basic::Fanin> as lean_types::init::prelude::HashableApi<lean_types::lean_std::sat::aig::basic::Fanin>>::mk(
         lean_obj::Value::into_obj(std_sat_aig_inst_hashable_fanin_closure()))
 }
 /// `Std.Sat.AIG.instInhabitedFanin.default`.
+#[lean_obj::lean_export("Std.Sat.AIG.instInhabitedFanin.default")]
 pub fn std_sat_aig_inst_inhabited_fanin_default() -> lean_types::lean_std::sat::aig::basic::Fanin {
     <lean_types::lean_std::sat::aig::basic::Fanin as Inhabited>::default_value()
 }
 /// `Std.Sat.AIG.instInhabitedFanin`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Std.Sat.AIG.instInhabitedFanin")]
 pub fn std_sat_aig_inst_inhabited_fanin() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::sat::aig::basic::Fanin> {
     <lean_types::init::prelude::Inhabited<lean_types::lean_std::sat::aig::basic::Fanin> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::sat::aig::basic::Fanin>>::mk(
         <lean_types::lean_std::sat::aig::basic::Fanin as Inhabited>::default_value())
 }
 /// `Std.Sat.AIG.instReprFanin.repr`.
+#[lean_obj::lean_export("Std.Sat.AIG.instReprFanin.repr", boxed, red_arg(x0))]
 pub fn std_sat_aig_inst_repr_fanin_repr(x: lean_types::lean_std::sat::aig::basic::Fanin,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -45,19 +51,9 @@ lean_obj::import! {
     pap fn std_sat_aig_inst_repr_fanin_closure() -> lean_obj::closure::Closure = "l_Std_Sat_AIG_instReprFanin_repr___boxed" / 2;
 }
 /// `Std.Sat.AIG.instReprFanin`: the closure over its one method.
+#[lean_obj::lean_export("Std.Sat.AIG.instReprFanin")]
 pub fn std_sat_aig_inst_repr_fanin() -> lean_types::init::data::repr::Repr<lean_types::lean_std::sat::aig::basic::Fanin> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::sat::aig::basic::Fanin> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::sat::aig::basic::Fanin>>::mk(
         lean_obj::Value::into_obj(std_sat_aig_inst_repr_fanin_closure()))
-}
-/// `Std.Sat.AIG.instHashableDecl.hash`: lean-types' `derive_hand::aig_decl_hash_by_inst`.
-pub fn std_sat_aig_inst_hashable_decl_hash(inst: lean_types::init::prelude::Hashable<lean_obj::Obj>,
-        x: lean_types::lean_std::sat::aig::basic::Decl<lean_obj::Obj>) -> u64 {
-    lean_types::derive_hand::aig_decl_hash_by_inst(&inst, &x)
-}
-/// `Std.Sat.AIG.instDecidableEqDecl.decEq`: lean-types' `derive_hand::aig_decl_dec_eq_by_inst`.
-pub fn std_sat_aig_inst_decidable_eq_decl_dec_eq(inst: lean_obj::Obj,
-        a: lean_types::lean_std::sat::aig::basic::Decl<lean_obj::Obj>,
-        b: lean_types::lean_std::sat::aig::basic::Decl<lean_obj::Obj>) -> bool {
-    lean_types::derive_hand::aig_decl_dec_eq_by_inst(&inst, &a, &b)
 }
 }

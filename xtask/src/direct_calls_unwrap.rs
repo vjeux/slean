@@ -242,12 +242,12 @@ mod tests {
     #[test]
     fn conversions_around_generic_ports_arguments_go() {
         let callees = vec!["scoped_env_extension::add_entry".to_string()];
-        let text = "let e = slean_env::scoped_env_extension::add_entry(\n    ::lean_obj::retype(ext.clone()),\n    env,\n    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(b)),\n);\nlet f = other::add_entry(::lean_obj::retype(x));\n";
+        let text = "let e = slean_lean::env::scoped_env_extension::add_entry(\n    ::lean_obj::retype(ext.clone()),\n    env,\n    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(b)),\n);\nlet f = other::add_entry(::lean_obj::retype(x));\n";
         let (out, n) = unwrap_args(text, &callees);
         assert_eq!(n, 2);
         assert_eq!(
             out,
-            "let e = slean_env::scoped_env_extension::add_entry(\n    ext.clone(),\n    env,\n    b,\n);\nlet f = other::add_entry(::lean_obj::retype(x));\n"
+            "let e = slean_lean::env::scoped_env_extension::add_entry(\n    ext.clone(),\n    env,\n    b,\n);\nlet f = other::add_entry(::lean_obj::retype(x));\n"
         );
         // A multi-line wrapper's trailing comma, a turbofish, a nested call, a string.
         let text = "crate::scoped_env_extension::add_entry::<A, B, C>(::lean_obj::retype(\n    f(\"(\", g(1, 2)),\n), \"a, b\")";

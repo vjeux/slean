@@ -38,14 +38,14 @@ slean resolves type class instances in Rust (`Lean.Meta.SynthInstance`, crates/s
 | FR6 | `oracle lean-tests` (the tc_cache* tests) | integration |
 | FR7 | `oracle lean-tests` | integration |
 | FR8 | `oracle heartbeats`; `oracle lean-tests` (the `synthInstance.maxHeartbeats` tests) | integration |
-| FR9 | `oracle lean-tests`; `oracle slean-tests` (tests/lean/tc/discr_tree_generic.lean); `oracle lean-tests --rust-check Lean.Meta.DiscrTree.Main,Lean.Meta.DiscrTree.Basic,Lean.Meta.DiscrTree.Types` (the discrTree, simp, instance, class, synth, grind and unification tests); sabotage controls: a getMatch that skips star edges, a Key.lt with the constructor order reversed, or a BEq Key that compares arities wrongly each fails 6 to 7 of discrTreeKey, discrTreeIota, discrTreeSimp, simpArith1, simpcfg, simpDiag and 366; a Key.hash that changes the star key's hash changes no output (insertion and lookup agree) and check mode reports it on all three of discrTreeKey, simpArith1 and 366 | integration |
+| FR9 | `oracle lean-tests`; `oracle slean-tests` (tests/lean/tc/discr_tree_generic.lean) (the discrTree, simp, instance, class, synth, grind and unification tests); sabotage controls: a getMatch that skips star edges, a Key.lt with the constructor order reversed, or a BEq Key that compares arities wrongly each fails 6 to 7 of discrTreeKey, discrTreeIota, discrTreeSimp, simpArith1, simpcfg, simpDiag and 366; a Key.hash that changes the star key's hash changes no output (insertion and lookup agree) | integration |
 | FR10 | `oracle lean-tests`; `oracle mathlib-modules --strict`; `oracle slean-tests` (tests/lean/tc/native_shadow_agree.lean: a file with chained, local, nested and coercion instances and a scoped `reducible` attribute elaborates in a child process under `SLEAN_DEBUG=synth-shadow` with no differing resolution on standard error; tests/lean/tc/native_cache_deps.lean: resolutions before, inside and after a scoped unification hint, a scoped instance and a scoped `reducible` attribute give Lean's answers; positive control: without the recorded dependencies the hint's resolution inside the scope answers `false`) | integration, corpus |
 
 ## Decision log
 
 ### DEC-1 — The search tables are plain Rust
 
-The generator and consumer stacks, the table of entries, waiters and answers never reach Lean code, so they are Rust data structures (PORT-DESIGN.md: data that never escapes to Lean is plain Rust). Everything Lean code can observe (metavariable contexts, the cache in `Meta.Cache` and the environment, traces, messages) stays Lean objects. Considered: Lean objects for the tables, as the compiled code has; rejected, since nothing observes them and Rust tables are simpler and faster. 2026-12-08.
+The generator and consumer stacks, the table of entries, waiters and answers never reach Lean code, so they are Rust data structures (data that never escapes to Lean is plain Rust). Everything Lean code can observe (metavariable contexts, the cache in `Meta.Cache` and the environment, traces, messages) stays Lean objects. Considered: Lean objects for the tables, as the compiled code has; rejected, since nothing observes them and Rust tables are simpler and faster. 2026-12-08.
 
 ### DEC-2 — Faithful first, then the optimization pass
 

@@ -275,23 +275,16 @@ impl Worker {
             Backend::Server { end, ended, .. } => {
                 let _ = ended.recv();
                 let end = end.lock().unwrap_or_else(|e| e.into_inner()).take();
-                match end.unwrap_or(super::serve::End::Exit(1, None)) {
-                    super::serve::End::Exit(code, msg) => {
-                        if let Some(m) = msg {
-                            eprintln!("uncaught exception: {m}");
-                        }
-                        #[cfg(unix)]
-                        let st = ExitStatus::from_raw((code & 0xff) << 8);
-                        #[cfg(windows)]
-                        let st = ExitStatus::from_raw(code as u32);
-                        Some(st)
-                    }
-                    // The session's process was killed (spec 034 FR13): this one ends the same way.
-                    #[cfg(unix)]
-                    super::serve::End::Signal(sig) => Some(ExitStatus::from_raw(sig & 0x7f)),
-                    #[cfg(windows)]
-                    super::serve::End::Signal(sig) => Some(ExitStatus::from_raw(128 + sig as u32)),
+                let super::serve::End::Exit(code, msg) =
+                    end.unwrap_or(super::serve::End::Exit(1, None));
+                if let Some(m) = msg {
+                    eprintln!("uncaught exception: {m}");
                 }
+                #[cfg(unix)]
+                let st = ExitStatus::from_raw((code & 0xff) << 8);
+                #[cfg(windows)]
+                let st = ExitStatus::from_raw(code as u32);
+                Some(st)
             }
         }
     }

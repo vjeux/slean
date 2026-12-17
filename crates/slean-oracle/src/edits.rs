@@ -630,7 +630,7 @@ fn compare_builds(
         ));
     }
     let (ml, mr) = (build_messages(left.1), build_messages(right.1));
-    if ml != mr {
+    if !crate::normalize::same_messages(&ml.join("\n"), &mr.join("\n")) {
         problems.push(format!(
             "messages differ (- {}, + {}):\n{}",
             names.0,

@@ -1,22 +1,31 @@
-//! Rust-to-Rust calls between ports (spec 016 FR26): a ported crate's generated exports register,
-//! per enabled and unchecked port, a function with the slot signature of its symbol when the
-//! module's `entry_points()` runs, before Lean's initializers; an `import!` of that symbol looks
-//! it up on its first call and calls it directly from then on, without the C entry, its argument
-//! marshaling and `EST.Out` result (the C path stays for everything else). The slot signature
+//! Rust-to-Rust calls between ports (spec 016 FR26): every port's glue holds a static entry
+//! ([`crate::lean_export::ExportEntry`]) with a function of its symbol's slot signature; an
+//! `import!` of that symbol looks it up on its first call and calls it directly from then on,
+//! without the C entry, its argument marshaling and `EST.Out` result (the C path stays for
+//! everything else). A generated module's entries are one static table; its crate's
+//! `entry_points()` links the crate's tables into the binary's list ([`link`]: one push per crate,
+//! so a binary keeps only the ports it references); a `#[lean_export]` function's entry is in the
+//! `slean_exports` link section. The entries are indexed on the first lookup: a process that imports nothing
+//! through a slot (`lake --version`) pays nothing more for them. They were registered at startup
+//! before, one boxed copy and one locked insertion each, every time a crate's `entry_points()`
+//! ran: once the ported crates became one, its 17,000 entries were registered at each of 20
+//! callers (342,638 insertions, +190 M instructions in every `lean` and `lake` process;
+//! perf-daemon, Dec 16). The slot signature
 //! erases views to [`Obj`] (`&Obj` when borrowed) and keeps scalars and monad handles, so
 //! importer and exporter agree on it from the C signature alone; a registration whose type
 //! differs from the importer's is ignored (`SLEAN_LOG=slots` lists it), and that import keeps
 //! the C path.
 
+use crate::lean_export::ExportEntry;
 use crate::obj::{Obj, Value};
 use std::any::Any;
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::{Mutex, OnceLock};
 
-/// rustc's FxHash, 8 bytes a step: the registry's keys are symbol names of 40 to 80 bytes, which
-/// std's SipHash-1-3 hashed at about 2% of `lean`'s start-up cycles (one insert per enabled port
-/// entry; runtime's profile, Dec 12). Only `register` and an import's first call hash.
+/// rustc's FxHash, 8 bytes a step: the index's keys are symbol names of 40 to 80 bytes, which std's
+/// SipHash-1-3 hashed slowly (runtime's profile, Dec 12). Only the index's construction and an
+/// import's first call hash.
 #[derive(Default, Clone, Copy)]
 struct FxHasher(u64);
 
@@ -55,16 +64,32 @@ impl Hasher for FxHasher {
     }
 }
 
-/// Each registered entry lives as long as the process (the registry is never emptied), so it is
-/// kept as a `'static` reference that a lookup copies out of the lock.
-type Registry =
-    HashMap<&'static str, &'static (dyn Any + Send + Sync), BuildHasherDefault<FxHasher>>;
+/// The binary's entries by symbol (each a `'static` reference into its table or link section).
+type Index = HashMap<&'static str, &'static (dyn Any + Send + Sync), BuildHasherDefault<FxHasher>>;
 
-/// The registry's first allocation: thousands of entries register at start-up, so it starts large
-/// instead of rehashing through every smaller size.
-const REGISTRY_CAPACITY: usize = 1 << 14;
+/// The linked crates' tables, and the index of the entries (the link section's and the first
+/// `indexed` crates'), made on the first lookup and extended by a later one if a crate linked since.
+struct Registry {
+    tables: Vec<&'static [&'static [ExportEntry]]>,
+    indexed: usize,
+    index: Option<Index>,
+}
 
-static REGISTRY: Mutex<Option<Registry>> = Mutex::new(None);
+static REGISTRY: Mutex<Registry> = Mutex::new(Registry {
+    tables: Vec::new(),
+    indexed: 0,
+    index: None,
+});
+
+/// Links a crate's generated tables of entries into the binary's list (its `entry_points()`, at
+/// startup, before any import of its symbols runs).
+pub fn link(tables: &'static [&'static [ExportEntry]]) {
+    REGISTRY
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .tables
+        .push(tables);
+}
 
 /// Where `SLEAN_LOG=slots` sends each lookup's outcome (spec 007 FR4), if anywhere.
 fn log() -> Option<&'static slean_config::LogTarget> {
@@ -72,31 +97,27 @@ fn log() -> Option<&'static slean_config::LogTarget> {
     LOG.get_or_init(|| slean_config::log("slots")).as_ref()
 }
 
-/// Registers `f` as `symbol`'s Rust entry (generated exports, at startup, before any import of
-/// `symbol` runs). spec 021 FR23: generic only in boxing `f`; the locking and the insertion are one
-/// function for every signature (its 3,500 instances were 1.6 MB of the binary).
-#[inline]
-pub fn register<F: Any + Send + Sync + Copy>(symbol: &'static str, f: F) {
-    register_any(symbol, Box::leak(Box::new(f)));
-}
-
-#[inline(never)]
-fn register_any(symbol: &'static str, f: &'static (dyn Any + Send + Sync)) {
-    let mut g = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
-    g.get_or_insert_with(|| {
-        Registry::with_capacity_and_hasher(REGISTRY_CAPACITY, Default::default())
-    })
-    .insert(symbol, f);
-}
-
-/// `symbol`'s registered entry, if any, copied out of the lock (one function for every signature).
+/// `symbol`'s entry, if any (one function for every signature: spec 021 FR23).
 #[inline(never)]
 fn lookup_any(symbol: &'static str) -> Option<&'static (dyn Any + Send + Sync)> {
-    // spec 016 FR67: the `#[lean_export]` functions' slots, registered once (before the lock:
-    // registering takes it).
-    crate::lean_export::register();
-    let g = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
-    g.as_ref().and_then(|r| r.get(symbol)).copied()
+    let mut g = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
+    let r = &mut *g;
+    let index = r.index.get_or_insert_with(|| {
+        let mut index = Index::default();
+        for e in crate::lean_export::entries() {
+            if !e.symbol.is_empty() {
+                index.insert(e.symbol, e.slot);
+            }
+        }
+        index
+    });
+    let new = &r.tables[r.indexed..];
+    index.reserve(new.iter().flat_map(|ts| ts.iter()).map(|t| t.len()).sum());
+    for e in new.iter().flat_map(|ts| ts.iter()).flat_map(|t| t.iter()) {
+        index.insert(e.symbol, e.slot);
+    }
+    r.indexed = r.tables.len();
+    index.get(symbol).copied()
 }
 
 /// `SLEAN_LOG=slots`'s line for a lookup: no entry, the Rust entry, or a registration of another

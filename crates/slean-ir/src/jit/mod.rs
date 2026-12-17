@@ -2793,7 +2793,7 @@ impl Translator<'_, '_> {
             Expr::Ap(x, ys) => {
                 let f = self.get(*x);
                 let vals: Vec<ir::Value> = ys.iter().map(|a| self.arg(a)).collect();
-                if (1..=16).contains(&vals.len()) && !slean_config::env::off("apply-n-direct") {
+                if (1..=16).contains(&vals.len()) {
                     // spec 015 FR26: `lean_apply_<n>`, as the C backend calls it: the arguments in
                     // registers, no array spilled for `lean_apply_n` to unpack.
                     let mut args = vec![f];
@@ -2911,8 +2911,6 @@ mod runtime_import_tests {
     const NOT_IMPORTED: &[&str] = &[
         "lean_",
         "slean_",
-        // ops.rs's prefix test for the `Int` family (`SLEAN_OFF=int-inline`), not a symbol.
-        "lean_int_",
         "lean_array_fget",
         "lean_array_fget_borrowed",
         "lean_array_fset",
@@ -3481,21 +3479,24 @@ mod extern_boxed_tests {
     #[test]
     fn an_extern_without_its_wrapper_calls_its_c_function() {
         // Lean's runtime (the boxing and allocation the compiled code calls), as tests/live.rs
-        // loads it.
+        // loads it: the toolchain's `libleanshared.so`, which `dlopen` loads into this process
+        // (spec 035 FR12: no static thread-local storage).
         abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
             .expect("load libleanshared");
-        abi::register_symbol("slean_test_add_small", add_small as *const () as usize);
-        abi::register_symbol("slean_test_size_and", size_and as *const () as usize);
+        // The C functions' names are no runtime import (`every_runtime_import_is_listed` reads
+        // `lean_` and `slean_` names in this file).
+        abi::register_symbol("extern_test_add_small", add_small as *const () as usize);
+        abi::register_symbol("extern_test_size_and", size_and as *const () as usize);
         let mut decls = HashMap::new();
         decls.extend(extern_and_boxed(
             "Init.TestExt.add",
-            "slean_test_add_small",
+            "extern_test_add_small",
             vec![p(1, IrType::Object), p(2, IrType::Object)],
             IrType::Object,
         ));
         decls.extend(extern_and_boxed(
             "Init.TestExt.sizeAnd",
-            "slean_test_size_and",
+            "extern_test_size_and",
             vec![
                 p(1, IrType::Erased),
                 p(2, IrType::Object),

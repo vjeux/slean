@@ -238,9 +238,10 @@ pub fn port_items(
     ordered.sort_by_key(|p| !p.rust.starts_with("derived::"));
     for p in ordered {
         let Some(&d) = by_name.get(&p.lean) else {
-            // spec 016 FR46: a constant generated for a closed term EmitC boxes (`._boxed_const_N`)
-            // is no IR declaration on some Lean versions (v4.37): its global is its name's C symbol.
-            if p.rust.starts_with("gen_constants::") && is_boxed_const(&p.lean) {
+            // spec 016 FR46: a constant for a closed term EmitC boxes (`._boxed_const_N`, in a
+            // module's `lean_consts`) is no IR declaration on some Lean versions (v4.37): its global
+            // is its name's C symbol.
+            if p.rust.contains("lean_consts::") && is_boxed_const(&p.lean) {
                 let sym = c_name(&Name::parse_escaped(&p.lean));
                 let _ = writeln!(code, "    global {sym} = {};", rust_path(&p.rust));
                 symbols.push(sym);
@@ -267,10 +268,7 @@ pub fn port_items(
             symbols.push(sym);
             continue;
         }
-        // spec 016 FR53: a function translated from its IR (`gen_constants::d_…`) takes its IR
-        // signature, as a compiler-made declaration does.
-        let fr53 = rust_path(&p.rust).contains("gen_constants::d_");
-        let Some(rec) = tdb.record(&p.lean).filter(|_| !fr53 && !p.ir) else {
+        let Some(rec) = tdb.record(&p.lean).filter(|_| !p.ir) else {
             // A compiler-made declaration (`_lam_N`, ...): typed from its IR signature alone.
             if native {
                 return Err(format!(

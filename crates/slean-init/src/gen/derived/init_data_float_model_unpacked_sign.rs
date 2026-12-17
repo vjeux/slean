@@ -8,16 +8,12 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Float.Model.UnpackedFloat.instReprSign.repr`.
-pub fn float_model_unpacked_float_inst_repr_sign_repr(x: lean_types::init::data::float::model::unpacked::sign::Sign,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Float.Model.UnpackedFloat.instReprSign.repr`.
     pap fn float_model_unpacked_float_inst_repr_sign_closure() -> lean_obj::closure::Closure = "l_Float_Model_UnpackedFloat_instReprSign_repr___boxed" / 2;
 }
 /// `Float.Model.UnpackedFloat.instReprSign`: the closure over its one method.
+#[lean_obj::lean_export("Float.Model.UnpackedFloat.instReprSign")]
 pub fn float_model_unpacked_float_inst_repr_sign() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::init::data::float::model::unpacked::sign::Sign>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::init::data::float::model::unpacked::sign::Sign>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::init::data::float::model::unpacked::sign::Sign>>>::mk(
         lean_obj::Value::into_obj(float_model_unpacked_float_inst_repr_sign_closure()))

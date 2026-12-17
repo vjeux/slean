@@ -6,7 +6,7 @@ use super::*;
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
+use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.EResult.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_eresult_ctor_elim<A5: lean_obj::Value, A6: lean_obj::Value, A8: lean_obj::Value>(_x_5: &A5, x_6: A6,

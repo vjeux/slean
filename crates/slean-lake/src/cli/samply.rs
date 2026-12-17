@@ -47,7 +47,7 @@ fn except<T: Value + Clone>(e: Except<LString, T>) -> Result<T, String> {
 
 /// `toString j` (`Json.pretty` at width 80).
 fn json_string(j: &Json) -> String {
-    slean_data::data::json::pretty(j.clone(), &Nat::from_u64(80))
+    slean_lean::data::data::json::pretty(j.clone(), &Nat::from_u64(80))
         .as_str()
         .to_string()
 }
@@ -68,7 +68,7 @@ fn array_from_json<T>(j: Json, f: impl Fn(Json) -> Result<T, String>) -> Result<
 /// `j.getObjValAs? (Array Json) k`.
 fn get_arr(j: &Json, k: &str) -> Result<Vec<Json>, String> {
     array_from_json(
-        slean_data::data::json::get_obj_val_d(j.clone(), &LString::new(k)),
+        slean_lean::data::data::json::get_obj_val_d(j.clone(), &LString::new(k)),
         Ok,
     )
 }
@@ -76,21 +76,21 @@ fn get_arr(j: &Json, k: &str) -> Result<Vec<Json>, String> {
 /// `j.getObjValAs? (Array Nat) k`.
 fn get_nat_arr(j: &Json, k: &str) -> Result<Vec<Nat>, String> {
     array_from_json(
-        slean_data::data::json::get_obj_val_d(j.clone(), &LString::new(k)),
-        |e| except(slean_data::data::json::get_nat_q(e)),
+        slean_lean::data::data::json::get_obj_val_d(j.clone(), &LString::new(k)),
+        |e| except(slean_lean::data::data::json::get_nat_q(e)),
     )
 }
 
 /// `j.getObjValAs? String k`.
 fn get_str(j: &Json, k: &str) -> Result<LString, String> {
-    except(slean_data::data::json::get_str_q(
-        slean_data::data::json::get_obj_val_d(j.clone(), &LString::new(k)),
+    except(slean_lean::data::data::json::get_str_q(
+        slean_lean::data::data::json::get_obj_val_d(j.clone(), &LString::new(k)),
     ))
 }
 
 /// `j.getObjVal? k`.
 fn get_val(j: &Json, k: &str) -> Result<Json, String> {
-    except(slean_data::data::json::get_obj_val_q(
+    except(slean_lean::data::data::json::get_obj_val_q(
         j.clone(),
         &LString::new(k),
     ))
@@ -98,7 +98,7 @@ fn get_val(j: &Json, k: &str) -> Result<Json, String> {
 
 /// `j.getNat?.toOption`.
 fn nat_opt(j: &Json) -> Option<Nat> {
-    except(slean_data::data::json::get_nat_q(j.clone())).ok()
+    except(slean_lean::data::data::json::get_nat_q(j.clone())).ok()
 }
 
 /// `Json.arr`.
@@ -108,7 +108,7 @@ fn arr(v: Vec<Json>) -> Json {
 
 /// `toJson n` of a natural number.
 fn nat_json(n: Nat) -> Json {
-    Json::num(slean_data::data::json::from_nat(n))
+    Json::num(slean_lean::data::data::json::from_nat(n))
 }
 
 /// `Lake.Samply.requireCmd cmd installHint` (private): whether a command is on `PATH`.
@@ -138,11 +138,7 @@ pub fn shell_quote(s: LString) -> LString {
 /// `Lake.Samply.extractToken output port` (private): the token of the server URL samply logs
 /// (`http://127.0.0.1:{port}/{token}/...`, percent-encoded).
 pub fn extract_token(output: LString, port: Nat) -> LOption<LString> {
-    let decoded = slean_version::if_else_ge_4_36!({
-        lean_calls::init::system::uri::unescape_uri(output)
-    } else {
-        lean_calls::init::system::uri::unescape_uri(&output)
-    });
+    let decoded = lean_calls::init::system::uri::unescape_uri(output);
     let server_url = format!("http://127.0.0.1:{port}/");
     let Some(i) = decoded.as_str().find(&server_url) else {
         return LOption::none();
@@ -169,10 +165,10 @@ pub fn wait_for_server(
     port: Nat,
     timeout_ms: &Nat,
 ) -> Result<LString, IoError> {
-    let start = sio::mono_ms_now();
+    let start = lean_types::externs::init::system::io::mono_ms_now();
     let log = FilePath::mk(log_file.clone());
     loop {
-        let now = sio::mono_ms_now();
+        let now = lean_types::externs::init::system::io::mono_ms_now();
         // `now - start` (truncated) `> timeoutMs`; monotonic milliseconds fit in 64 bits
         let elapsed = now
             .to_u64()
@@ -181,7 +177,10 @@ pub fn wait_for_server(
         if timeout_ms.to_u64().is_some_and(|t| elapsed > t) {
             return user_error("timeout waiting for samply server to start");
         }
-        if let Some(code) = sio::try_wait(cfg, proc)?.get().cloned() {
+        if let Some(code) = lean_types::externs::init::system::io::try_wait(cfg, proc)?
+            .get()
+            .cloned()
+        {
             let contents = sio::read_file(&log)?;
             return user_error(&format!(
                 "samply exited with code {}:\n{}",
@@ -251,7 +250,7 @@ pub fn build_symbolication_request(
         stacks.push(arr(frames));
         func_maps.push(LArray::from_vec(func_map));
     }
-    let req = slean_data::data::json::mk_obj(&lean_types::List::from_vec(vec![
+    let req = slean_lean::data::data::json::mk_obj(&lean_types::List::from_vec(vec![
         Prod::new(LString::new("memoryMap"), arr(memory_map)),
         Prod::new(LString::new("stacks"), arr(stacks)),
     ]));
@@ -270,7 +269,7 @@ pub fn apply_symbols(
         return user_error("symbolication returned no results");
     };
     let stacks = of_except(array_from_json(
-        slean_data::data::json::get_obj_val_d(result.clone(), &LString::new("stacks")),
+        slean_lean::data::data::json::get_obj_val_d(result.clone(), &LString::new("stacks")),
         |s| array_from_json(s, Ok),
     ))?;
     let threads = of_except(get_arr(&profile, "threads"))?;
@@ -289,12 +288,15 @@ pub fn apply_symbols(
         let func_t = of_except(get_val(thread, "funcTable"))?;
         let mut names = of_except(get_nat_arr(&func_t, "name"))?;
         let mut strings = of_except(array_from_json(
-            slean_data::data::json::get_obj_val_d(thread.clone(), &LString::new("stringArray")),
-            |e| except(slean_data::data::json::get_str_q(e)),
+            slean_lean::data::data::json::get_obj_val_d(
+                thread.clone(),
+                &LString::new("stringArray"),
+            ),
+            |e| except(slean_lean::data::data::json::get_str_q(e)),
         ))?;
         for (func_idx, frame) in func_map.iter().zip(frames.iter()) {
             // `frame.getStr? <|> frame.getObjValAs? String "function"`
-            let name = match except(slean_data::data::json::get_str_q(frame.clone())) {
+            let name = match except(slean_lean::data::data::json::get_str_q(frame.clone())) {
                 Ok(n) => n,
                 Err(_) => match get_str(frame, "function") {
                     Ok(n) => n,
@@ -314,13 +316,14 @@ pub fn apply_symbols(
         }
         let names = arr(names.into_iter().map(nat_json).collect());
         let strings = arr(strings.into_iter().map(Json::str).collect());
-        let func_t = slean_data::data::json::set_obj_val_bang(func_t, LString::new("name"), names);
-        let t = slean_data::data::json::set_obj_val_bang(
+        let func_t =
+            slean_lean::data::data::json::set_obj_val_bang(func_t, LString::new("name"), names);
+        let t = slean_lean::data::data::json::set_obj_val_bang(
             thread.clone(),
             LString::new("funcTable"),
             func_t,
         );
-        new_threads.push(slean_data::data::json::set_obj_val_bang(
+        new_threads.push(slean_lean::data::data::json::set_obj_val_bang(
             t,
             LString::new("stringArray"),
             strings,
@@ -328,17 +331,17 @@ pub fn apply_symbols(
     }
     // Firefox Profiler otherwise tries to symbolicate again, overwriting demangled names.
     let metadata = of_except(get_val(&profile, "meta"))?;
-    let p = slean_data::data::json::set_obj_val_bang(
+    let p = slean_lean::data::data::json::set_obj_val_bang(
         profile,
         LString::new("threads"),
         arr(new_threads),
     );
-    let meta = slean_data::data::json::set_obj_val_bang(
+    let meta = slean_lean::data::data::json::set_obj_val_bang(
         metadata,
         LString::new("symbolicated"),
         Json::bool(true),
     );
-    Ok(slean_data::data::json::set_obj_val_bang(
+    Ok(slean_lean::data::data::json::set_obj_val_bang(
         p,
         LString::new("meta"),
         meta,
@@ -347,8 +350,8 @@ pub fn apply_symbols(
 
 /// `Lake.Samply.killSafe proc` (private): the child killed and waited for, errors ignored.
 pub fn kill_safe(cfg: &StdioConfig, proc: &Child) -> Result<Obj, IoError> {
-    if sio::kill(cfg, proc).is_ok() {
-        drop(sio::child_wait(cfg, proc));
+    if lean_types::externs::init::system::io::kill(cfg, proc).is_ok() {
+        drop(lean_types::externs::init::system::io::child_wait(cfg, proc));
     }
     Ok(Obj::boxed(0))
 }
@@ -368,7 +371,7 @@ pub fn split_on_dash(args: LArray<LString>) -> Prod<LArray<LString>, LArray<LStr
 
 /// `IO.eprintln s`.
 fn eprintln(s: &str) -> Result<(), IoError> {
-    let err = sio::get_stderr();
+    let err = lean_types::externs::init::system::io::get_stderr();
     sio::stream_put_str_ln(err, LString::new(s)).map(drop)
 }
 
@@ -426,7 +429,7 @@ pub fn run(
         )?;
     }
     // `IO.FS.withTempDir`: the directory removed afterwards, whatever the outcome.
-    let tmp_dir = sio::create_temp_dir()?;
+    let tmp_dir = lean_types::externs::init::system::io::create_temp_dir()?;
     let r = run_in(
         &tmp_dir,
         binary,
@@ -455,7 +458,10 @@ fn run_in(
 ) -> Result<LString, IoError> {
     // `tmpDir / p` (`System.FilePath.join`)
     let join = |p: &str| {
-        slean_init::system::init::system::file_path::join(tmp_dir.clone(), FilePath::mk(LString::new(p)))
+        slean_init::system::init::system::file_path::join(
+            tmp_dir.clone(),
+            FilePath::mk(LString::new(p)),
+        )
     };
     let raw_profile = join("profile.json.gz").to_string().clone();
     let out = output_path.get().cloned().unwrap_or_else(|| {
@@ -479,8 +485,9 @@ fn run_in(
     args.push(binary.as_str().to_string());
     args.extend(prog_args.iter().map(|a| a.as_str().to_string()));
     let inherit = StdioConfig::mk(Stdio::Inherit, Stdio::Inherit, Stdio::Inherit);
-    let recorder = sio::spawn(spawn("samply", args, env, inherit.clone()))?;
-    let exit_code = sio::child_wait(&inherit, &recorder)?;
+    let recorder =
+        lean_types::externs::init::system::io::spawn(spawn("samply", args, env, inherit.clone()))?;
+    let exit_code = lean_types::externs::init::system::io::child_wait(&inherit, &recorder)?;
     if exit_code != 0 {
         return user_error(&format!("samply record failed (exit {exit_code})"));
     }
@@ -501,7 +508,7 @@ fn run_in(
         shell_quote(samply_log.clone()).as_str()
     );
     let null = StdioConfig::mk(Stdio::Null, Stdio::Null, Stdio::Null);
-    let samply_proc = sio::spawn(spawn(
+    let samply_proc = lean_types::externs::init::system::io::spawn(spawn(
         "sh",
         vec!["-c".to_string(), script],
         LArray::new(),
@@ -522,7 +529,7 @@ fn run_in(
             vec!["-dc".to_string(), raw_profile.as_str().to_string()],
             None,
         )?;
-        let profile = of_except(except(slean_data::data::json_parse::parse(raw_json)))?;
+        let profile = of_except(except(slean_lean::data::data::json_parse::parse(raw_json)))?;
         let req = build_symbolication_request(profile.clone())?;
         let (symb_req, func_maps) = (req.fst(), req.snd());
         let symb_resp = run_proc(
@@ -538,12 +545,12 @@ fn run_in(
                 "--data-binary".to_string(),
                 "@-".to_string(),
             ],
-            Some(slean_data::data::json::compress(symb_req.clone())),
+            Some(slean_lean::data::data::json::compress(symb_req.clone())),
         )?;
-        let response = of_except(except(slean_data::data::json_parse::parse(symb_resp)))?;
+        let response = of_except(except(slean_lean::data::data::json_parse::parse(symb_resp)))?;
         let result = apply_symbols(profile, response, func_maps)?;
         let tmp_json = join("demangled.json");
-        sio::write_file(&tmp_json, &slean_data::data::json::compress(result))?;
+        sio::write_file(&tmp_json, &slean_lean::data::data::json::compress(result))?;
         run_proc(
             "gzip",
             vec![tmp_json.to_string().as_str().to_string()],
@@ -551,7 +558,7 @@ fn run_in(
         )?;
         // Samply opens the file afresh for each request, so its existing server can serve the
         // result.
-        sio::rename(&join("demangled.json.gz"), &raw_path)?;
+        lean_types::externs::init::system::io::rename(&join("demangled.json.gz"), &raw_path)?;
         crate::util::io::copy_file(&raw_path, &out_path)?;
         eprintln(&format!("Wrote demangled profile: {}", out.as_str()))?;
         if serve {
@@ -565,7 +572,7 @@ fn run_in(
                 encoded.as_str()
             ))?;
             eprintln("\nPress Ctrl+C to stop.")?;
-            let exit_code = sio::child_wait(&null, &samply_proc)?;
+            let exit_code = lean_types::externs::init::system::io::child_wait(&null, &samply_proc)?;
             if exit_code != 0 {
                 return user_error(&format!("samply server exited with code {exit_code}"));
             }

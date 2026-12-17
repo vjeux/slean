@@ -146,7 +146,8 @@ pub fn config_info(fields: Obj, arity: u64) -> Obj {
             f.ctor().expect("a ConfigFieldInfo").field(0),
         )
         .clone();
-        map = slean_data::data::name_map::basic::name_map_insert(map, name, f.clone()).into_obj();
+        map = slean_lean::data::data::name_map::basic::name_map_insert(map, name, f.clone())
+            .into_obj();
     }
     Obj::new_ctor(
         0,
@@ -533,5 +534,14 @@ pub mod lean_config_lams {
     /// `LeanConfig.precompileImports`'s default (`false`; also the other flags').
     pub fn precompile_imports_default(_cfg: &Obj) -> u8 {
         0
+    }
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    /// `Lake.Backend.instInhabited`
+    pub fn c_l_lake_backend_instinhabited() -> u8 {
+        2u8
     }
 }

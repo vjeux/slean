@@ -6,6 +6,7 @@ use lean_obj::Nat;
 
 /// `Nat.nextPowerOfTwo.go n power` (private): the first `power * 2 ^ k` that is at least `n`
 /// (`if power < n then go (power * 2) else power`).
+#[lean_obj::lean_export("_private.Init.Data.Nat.Power2.Basic.0.Nat.nextPowerOfTwo.go", erased = [2], boxed, red_arg(x0 borrowed, x1), red_arg_boxed)]
 pub fn next_power_of_two_go(n: &Nat, power: Nat) -> Nat {
     let mut power = power;
     while power < *n {
@@ -15,6 +16,7 @@ pub fn next_power_of_two_go(n: &Nat, power: Nat) -> Nat {
 }
 
 /// `Nat.nextPowerOfTwo n`: `go 1`, the least power of two at least `n` (1 for 0).
+#[lean_obj::lean_export("Nat.nextPowerOfTwo", boxed)]
 pub fn next_power_of_two(n: &Nat) -> Nat {
     next_power_of_two_go(n, nat(1))
 }

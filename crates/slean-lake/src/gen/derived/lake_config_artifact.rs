@@ -6,26 +6,8 @@ use super::*;
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
+use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-/// `Lake.instInhabitedArtifact.default`.
-pub fn lake_inst_inhabited_artifact_default() -> lean_types::lake::config::artifact::Artifact {
-    <lean_types::lake::config::artifact::Artifact as Inhabited>::default_value()
-}
-/// `Lake.instInhabitedArtifact`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_artifact() -> lean_types::init::prelude::Inhabited<lean_types::lake::config::artifact::Artifact> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::config::artifact::Artifact> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::artifact::Artifact>>::mk(
-        <lean_types::lake::config::artifact::Artifact as Inhabited>::default_value())
-}
-/// `Lake.instInhabitedArtifactDescr.default`.
-pub fn lake_inst_inhabited_artifact_descr_default() -> lean_types::lake::config::artifact::ArtifactDescr {
-    <lean_types::lake::config::artifact::ArtifactDescr as Inhabited>::default_value()
-}
-/// `Lake.instInhabitedArtifactDescr`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_artifact_descr() -> lean_types::init::prelude::Inhabited<lean_types::lake::config::artifact::ArtifactDescr> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::config::artifact::ArtifactDescr> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::artifact::ArtifactDescr>>::mk(
-        <lean_types::lake::config::artifact::ArtifactDescr as Inhabited>::default_value())
-}
 /// `Lake.instReprArtifact`, from its IR.
 pub fn lake_inst_repr_artifact() -> lean_obj::Obj {
     K_L_LAKE_INSTREPRARTIFACT.get().clone()

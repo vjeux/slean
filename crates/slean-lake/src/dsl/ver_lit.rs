@@ -17,12 +17,12 @@ use lean_types::{List, ListApi};
 
 /// `mkConst c []`.
 fn konst(c: &str) -> Expr {
-    slean_data::vocab::expr::mk_const(name(c), List::nil())
+    slean_lean::data::vocab::expr::mk_const(name(c), List::nil())
 }
 
 /// `mkConst c [levelZero]`.
 fn konst0(c: &str) -> Expr {
-    slean_data::vocab::expr::mk_const(name(c), List::from_vec(vec![Level::zero()]))
+    slean_lean::data::vocab::expr::mk_const(name(c), List::from_vec(vec![Level::zero()]))
 }
 
 fn field(o: &Obj, i: usize) -> &Obj {
@@ -31,15 +31,16 @@ fn field(o: &Obj, i: usize) -> &Obj {
 
 /// `Lake.DSL.SemVerCore.toExpr`: `SemVerCore.mk major minor patch`.
 pub fn semver_core_to_expr(v: Obj) -> Expr {
-    let lit = |i: usize| slean_data::vocab::expr::mk_nat_lit(Nat::cast_ref(field(&v, i)).clone());
-    slean_data::vocab::expr::mk_app3(konst("Lake.SemVerCore.mk"), lit(0), lit(1), lit(2))
+    let lit =
+        |i: usize| slean_lean::data::vocab::expr::mk_nat_lit(Nat::cast_ref(field(&v, i)).clone());
+    slean_lean::data::vocab::expr::mk_app3(konst("Lake.SemVerCore.mk"), lit(0), lit(1), lit(2))
 }
 
 /// `Lake.DSL.StdVer.toExpr`: `StdVer.mk core specialDescr`.
 pub fn std_ver_to_expr(v: Obj) -> Expr {
     let core = semver_core_to_expr(field(&v, 0).clone());
-    let descr = slean_data::vocab::expr::mk_str_lit(LString::cast_ref(field(&v, 1)).clone());
-    slean_data::vocab::expr::mk_app_b(konst("Lake.StdVer.mk"), core, descr)
+    let descr = slean_lean::data::vocab::expr::mk_str_lit(LString::cast_ref(field(&v, 1)).clone());
+    slean_lean::data::vocab::expr::mk_app_b(konst("Lake.StdVer.mk"), core, descr)
 }
 
 /// `Lake.DSL.ComparatorOp.toExpr`: the operator's constructor.
@@ -64,28 +65,32 @@ pub fn ver_comparator_to_expr(v: Obj) -> Expr {
     } else {
         "Bool.false"
     });
-    slean_data::vocab::expr::mk_app3(konst("Lake.VerComparator.mk"), ver, op, suffixes)
+    slean_lean::data::vocab::expr::mk_app3(konst("Lake.VerComparator.mk"), ver, op, suffixes)
 }
 
 /// `List.toExprAux nil cons xs` (`ToExpr (List α)`): `cons x₁ (cons x₂ … nil)`.
 fn list_to_expr(nil: &Expr, cons: &Expr, xs: &[Obj], f: &impl Fn(Obj) -> Expr) -> Expr {
     xs.iter().rev().fold(nil.clone(), |rest, x| {
-        slean_data::vocab::expr::mk_app_b(cons.clone(), f(x.clone()), rest)
+        slean_lean::data::vocab::expr::mk_app_b(cons.clone(), f(x.clone()), rest)
     })
 }
 
 /// `ToExpr (Array α)`: `List.toArray (α) (toExpr a.toList)`.
 fn array_to_expr(ty: Expr, xs: &[Obj], f: &impl Fn(Obj) -> Expr) -> Expr {
-    let nil = slean_data::vocab::expr::mk_app(konst0("List.nil"), ty.clone());
-    let cons = slean_data::vocab::expr::mk_app(konst0("List.cons"), ty.clone());
-    slean_data::vocab::expr::mk_app_b(konst0("List.toArray"), ty, list_to_expr(&nil, &cons, xs, f))
+    let nil = slean_lean::data::vocab::expr::mk_app(konst0("List.nil"), ty.clone());
+    let cons = slean_lean::data::vocab::expr::mk_app(konst0("List.cons"), ty.clone());
+    slean_lean::data::vocab::expr::mk_app_b(
+        konst0("List.toArray"),
+        ty,
+        list_to_expr(&nil, &cons, xs, f),
+    )
 }
 
 /// `Lake.DSL.VerRange.toExpr`: `VerRange.mk toString clauses`.
 pub fn ver_range_to_expr(v: Obj) -> Expr {
-    let s = slean_data::vocab::expr::mk_str_lit(LString::cast_ref(field(&v, 0)).clone());
+    let s = slean_lean::data::vocab::expr::mk_str_lit(LString::cast_ref(field(&v, 0)).clone());
     let comparator = konst("Lake.VerComparator");
-    let clause_ty = slean_data::vocab::expr::mk_app(konst0("Array"), comparator.clone());
+    let clause_ty = slean_lean::data::vocab::expr::mk_app(konst0("Array"), comparator.clone());
     let clauses: Vec<Obj> = LArray::<Obj>::cast_ref(field(&v, 1))
         .iter()
         .cloned()
@@ -95,18 +100,18 @@ pub fn ver_range_to_expr(v: Obj) -> Expr {
         array_to_expr(comparator.clone(), &cs, &ver_comparator_to_expr)
     };
     let clauses = array_to_expr(clause_ty, &clauses, &clause);
-    slean_data::vocab::expr::mk_app_b(konst("Lake.VerRange.mk"), s, clauses)
+    slean_lean::data::vocab::expr::mk_app_b(konst("Lake.VerRange.mk"), s, clauses)
 }
 
 /// `Lake.DSL.InputVer.toExpr`: `InputVer.none`, `InputVer.git rev` or `InputVer.ver range`.
 pub fn input_ver_to_expr(v: Obj) -> Expr {
     match v.ctor() {
         None => konst("Lake.InputVer.none"),
-        Some(c) if c.tag() == 1 => slean_data::vocab::expr::mk_app(
+        Some(c) if c.tag() == 1 => slean_lean::data::vocab::expr::mk_app(
             konst("Lake.InputVer.git"),
-            slean_data::vocab::expr::mk_str_lit(LString::cast_ref(c.field(0)).clone()),
+            slean_lean::data::vocab::expr::mk_str_lit(LString::cast_ref(c.field(0)).clone()),
         ),
-        Some(c) => slean_data::vocab::expr::mk_app(
+        Some(c) => slean_lean::data::vocab::expr::mk_app(
             konst("Lake.InputVer.ver"),
             ver_range_to_expr(c.field(0).clone()),
         ),
@@ -122,7 +127,7 @@ fn text_msg(s: LString) -> lean_types::lean::message::MessageData {
     let fmt = lean_types::init::data::format::basic::Format::from_obj(
         Obj::new_ctor(3, [s.into_obj()], 0).finish(),
     );
-    slean_data::vocab::message::message_of_format(fmt)
+    slean_lean::data::vocab::message::message_of_format(fmt)
 }
 
 /// `_private.Lake.DSL.VerLit.0.Lake.DSL.evalDecodeVersion stx expectedType`: the version
@@ -133,7 +138,7 @@ pub fn eval_decode_version(
     expected_type: Expr,
 ) -> TermR<Expr> {
     use lean_types::containers::OptionApi;
-    let of_ver_t = slean_meta::app_builder::exports::mk_app_m(
+    let of_ver_t = slean_lean::meta::app_builder::exports::mk_app_m(
         m.inner_mut(),
         name("Except"),
         LArray::from_vec(vec![konst("String"), expected_type]),
@@ -147,7 +152,7 @@ pub fn eval_decode_version(
     );
     let stx = lean_types::init::prelude::Syntax::from_obj(stx.into_obj());
     let app = q.node(&name("Lean.Parser.Term.app"), vec![f, q.null(vec![stx])]);
-    let of_ver_e = slean_elab::term::term_elab_m::elab_term_ensuring_type(
+    let of_ver_e = slean_lean::elab::term::term_elab_m::elab_term_ensuring_type(
         m,
         app,
         lean_types::Option::some(of_ver_t),
@@ -155,18 +160,18 @@ pub fn eval_decode_version(
         true,
         lean_types::Option::none(),
     )?;
-    let res_t = slean_meta::app_builder::exports::mk_app_m(
+    let res_t = slean_lean::meta::app_builder::exports::mk_app_m(
         m.inner_mut(),
         name("Except"),
         LArray::from_vec(vec![konst("String"), konst("Lean.Expr")]),
     )?;
-    let res_e = slean_meta::app_builder::exports::mk_app_m(
+    let res_e = slean_lean::meta::app_builder::exports::mk_app_m(
         m.inner_mut(),
         name("Lake.DSL.toResultExpr"),
         LArray::from_vec(vec![of_ver_e]),
     )?;
     // `unsafe evalExpr (Except String Expr) resT resE`
-    let r: Obj = slean_meta::eval::exports::eval_expr(
+    let r: Obj = slean_lean::meta::eval::exports::eval_expr(
         m.inner_mut(),
         res_t,
         res_e,
@@ -177,7 +182,7 @@ pub fn eval_decode_version(
     if c.tag() == 1 {
         Ok(Expr::cast_ref(c.field(0)).clone())
     } else {
-        slean_elab::throw::throw_error(m, text_msg(LString::cast_ref(c.field(0)).clone()))
+        slean_lean::elab::throw::throw_error(m, text_msg(LString::cast_ref(c.field(0)).clone()))
     }
 }
 
@@ -195,7 +200,7 @@ pub fn elab_eval_version(
 ) -> TermR<Expr> {
     use lean_types::containers::OptionApi;
     if !super::quote::is_of_kind(&stx, &name("Lake.DSL.evalVer")) {
-        return slean_elab::throw::throw_error(
+        return slean_lean::elab::throw::throw_error(
             m,
             super::decl_util::msg("ill-formed `eval_ver%` syntax"),
         );
@@ -208,9 +213,10 @@ pub fn elab_eval_version(
             lean_types::init::prelude::TSyntax::from_obj(v.into_obj()),
             t.clone(),
         ),
-        None => {
-            slean_elab::throw::throw_error(m, super::decl_util::msg("expected type is not known"))
-        }
+        None => slean_lean::elab::throw::throw_error(
+            m,
+            super::decl_util::msg("expected type is not known"),
+        ),
     }
 }
 
@@ -273,4 +279,75 @@ pub fn to_result_expr(
         )),
         ExceptView::_Phantom(..) => unreachable!(),
     }
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkconst(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkConst";
+        fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
+        pap fn p_l_lake_dsl_comparatorop_toexpr_boxed_0() -> lean_obj::closure::Closure = "l_Lake_DSL_ComparatorOp_toExpr___boxed" / 1;
+        pap fn p_l_lake_dsl_inputver_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_InputVer_toExpr" / 1;
+        pap fn p_l_lake_dsl_semvercore_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_SemVerCore_toExpr" / 1;
+        pap fn p_l_lake_dsl_stdver_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_StdVer_toExpr" / 1;
+        pap fn p_l_lake_dsl_vercomparator_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_VerComparator_toExpr" / 1;
+        pap fn p_l_lake_dsl_verrange_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_VerRange_toExpr" / 1;
+    }
+    lean_obj::lean_const! { pub c_l_lake_dsl_insttoexprcomparatorop "Lake.DSL.instToExprComparatorOp" = {
+        let v115_x_1 = boxed(0);
+        let v114_x_1 = s("ComparatorOp");
+        let v114_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
+        let v115_x_2 = f_l_lean_name_mkstr2(v114_x_2.clone(), v114_x_1.clone());
+        let v116_x_1 = f_l_lean_mkconst(v115_x_2.clone(), v115_x_1.clone());
+        let v116_x_2 = obj(p_l_lake_dsl_comparatorop_toexpr_boxed_0());
+        ctor(0, [v116_x_2.clone(), v116_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lake_dsl_insttoexprinputver "Lake.DSL.instToExprInputVer" = {
+        let v119_x_1 = boxed(0);
+        let v118_x_1 = s("InputVer");
+        let v118_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
+        let v119_x_2 = f_l_lean_name_mkstr2(v118_x_2.clone(), v118_x_1.clone());
+        let v120_x_1 = f_l_lean_mkconst(v119_x_2.clone(), v119_x_1.clone());
+        let v120_x_2 = obj(p_l_lake_dsl_inputver_toexpr_0());
+        ctor(0, [v120_x_2.clone(), v120_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lake_dsl_insttoexprsemvercore "Lake.DSL.instToExprSemVerCore" = {
+        let v123_x_1 = boxed(0);
+        let v122_x_1 = s("SemVerCore");
+        let v122_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
+        let v123_x_2 = f_l_lean_name_mkstr2(v122_x_2.clone(), v122_x_1.clone());
+        let v124_x_1 = f_l_lean_mkconst(v123_x_2.clone(), v123_x_1.clone());
+        let v124_x_2 = obj(p_l_lake_dsl_semvercore_toexpr_0());
+        ctor(0, [v124_x_2.clone(), v124_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lake_dsl_insttoexprstdver "Lake.DSL.instToExprStdVer" = {
+        let v127_x_1 = boxed(0);
+        let v126_x_1 = s("StdVer");
+        let v126_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
+        let v127_x_2 = f_l_lean_name_mkstr2(v126_x_2.clone(), v126_x_1.clone());
+        let v128_x_1 = f_l_lean_mkconst(v127_x_2.clone(), v127_x_1.clone());
+        let v128_x_2 = obj(p_l_lake_dsl_stdver_toexpr_0());
+        ctor(0, [v128_x_2.clone(), v128_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lake_dsl_insttoexprvercomparator "Lake.DSL.instToExprVerComparator" = {
+        let v131_x_1 = boxed(0);
+        let v130_x_1 = s("VerComparator");
+        let v130_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
+        let v131_x_2 = f_l_lean_name_mkstr2(v130_x_2.clone(), v130_x_1.clone());
+        let v132_x_1 = f_l_lean_mkconst(v131_x_2.clone(), v131_x_1.clone());
+        let v132_x_2 = obj(p_l_lake_dsl_vercomparator_toexpr_0());
+        ctor(0, [v132_x_2.clone(), v132_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lake_dsl_insttoexprverrange "Lake.DSL.instToExprVerRange" = {
+        let v135_x_1 = boxed(0);
+        let v134_x_1 = s("VerRange");
+        let v134_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
+        let v135_x_2 = f_l_lean_name_mkstr2(v134_x_2.clone(), v134_x_1.clone());
+        let v136_x_1 = f_l_lean_mkconst(v135_x_2.clone(), v135_x_1.clone());
+        let v136_x_2 = obj(p_l_lake_dsl_verrange_toexpr_0());
+        ctor(0, [v136_x_2.clone(), v136_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_dsl_semvercore_toexpr_closed_0 "Lake.DSL.SemVerCore.toExpr._closed_0" = { s("Lake") } }
 }

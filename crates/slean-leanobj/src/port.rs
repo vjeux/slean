@@ -1,7 +1,6 @@
-//! The plumbing of the Rust port's entry points (PORTING.md, "How a port plugs in"): every ported
-//! module is always in use (the port switch, `SLEAN_RUST`, and the cross-checks against the
-//! compiled originals, `SLEAN_RUST_CHECK` and `SLEAN_BUILTIN_CHECK`, were deleted with the hybrid
-//! build, PLAN Phase 1 #4, Dec 13).
+//! The plumbing of the Rust port's entry points: every ported module is always in use (the port
+//! switch and the cross-checks against the compiled originals were deleted with the hybrid build,
+//! PLAN Phase 1 #4, Dec 13).
 //!
 //! The compiled originals that stay linked (Init's, Std's and Lake's, whose compiled callers read
 //! the ported modules' globals) are still resolved by name: [`set_original_global`] shares a
@@ -13,8 +12,8 @@ use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
 
 /// With `SLEAN_LOG=originals=<file>`, appends each symbol looked up at run time (a compiled
-/// original, `slean_lean_<symbol>`) to the file, one per line (spec 007 FR4): the originals a run reaches, for
-/// `cargo xtask link-check --discover` (spec 040 FR27). Each lookup site resolves once.
+/// original, `slean_lean_<symbol>`) to the file, one per line (spec 007 FR4): the originals a run reaches. Each lookup site
+/// resolves once.
 fn log_original(name: &[u8]) {
     static LOG: OnceLock<Option<slean_config::LogTarget>> = OnceLock::new();
     if let Some(t) = LOG.get_or_init(|| slean_config::log("originals")) {
@@ -460,130 +459,6 @@ pub fn original_addr_if_linked(symbol: &str) -> Option<usize> {
     (!p.is_null()).then_some(p as usize)
 }
 
-/// The object constants `init!` steps store (module, symbol, address of the Rust static), for
-/// [`check_registrations`].
-static INIT_CONSTANTS: std::sync::Mutex<Vec<(&'static str, &'static str, usize)>> =
-    std::sync::Mutex::new(Vec::new());
-
-/// Records a constant that `module`'s `init!` steps store into the Rust static at `rust_static`
-/// (a `lean_object*` static) and into the original's storage.
-pub fn register_init_constant(module: &'static str, symbol: &'static str, rust_static: usize) {
-    INIT_CONSTANTS
-        .lock()
-        .unwrap()
-        .push((module, symbol, rust_static));
-}
-
-/// spec 016 FR23: whether registrations reach the ports, as a report (`Err` with a violation).
-///
-/// - Closures: registrations pass closed terms, `static const` closure objects whose function is
-///   bound at link time. Every such object of the executable whose function is a Rust-defined
-///   entry point must point at the Rust definition, never at the original's `slean_lean_`
-///   alias. A scan that finds no closed-term closure at all fails too (a broken scan). Since the
-///   all-Rust link (spec 040 FR36) the only compiled code is Init's and Std's, whose closed terms
-///   may name no Rust-defined entry point.
-/// - Constants: every object constant an `init!` step stored must be the same non-null object in
-///   the Rust static and in the original's storage, which registrations read, when the binary
-///   links that original (Init's and Std's ported declarations; the all-Rust binary links none of
-///   Lean's or Lake's, spec 040 FR36, so their constants have only the Rust static and are
-///   counted apart).
-pub fn check_registrations() -> Result<String, String> {
-    let syms = exe_symbols();
-    let u32_at = |b: &[u8], o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap()) as usize;
-    let u64_at = |b: &[u8], o: usize| u64::from_le_bytes(b[o..o + 8].try_into().unwrap());
-    let name_of = |e: &[u8]| -> &[u8] {
-        let start = u32_at(e, 0);
-        let len = syms.strtab[start..]
-            .iter()
-            .position(|&b| b == 0)
-            .unwrap_or(0);
-        &syms.strtab[start..start + len]
-    };
-    // Function symbols by name (STT_FUNC = 2), at their run-time addresses.
-    let mut functions: crate::fx::FxHashMap<&[u8], usize> = Default::default();
-    for e in syms.symtab.chunks_exact(24) {
-        if e[4] & 0xf == 2 && u64_at(e, 8) != 0 {
-            functions.insert(name_of(e), (u64_at(e, 8) as usize).wrapping_add(syms.bias));
-        }
-    }
-    // The originals of Rust-defined entry points (their `slean_lean_` aliases) and the Rust
-    // definitions, by address.
-    let mut originals: crate::fx::FxHashMap<usize, &[u8]> = Default::default();
-    let mut rust: crate::fx::FxHashMap<usize, &[u8]> = Default::default();
-    for (&name, &addr) in &functions {
-        if let Some(entry) = name.strip_prefix(b"slean_lean_")
-            && let Some(&r) = functions.get(entry)
-            && r != addr
-        {
-            originals.insert(addr, entry);
-            rust.insert(r, entry);
-        }
-    }
-    let consts = INIT_CONSTANTS.lock().unwrap().clone();
-    let (mut reach, mut to_originals, mut scanned) = (0usize, Vec::new(), 0usize);
-    let (mut same, mut differ, mut rust_only) = (0usize, Vec::new(), 0usize);
-    // SAFETY: each scanned symbol is a Lean closed term (`l_…_value`, STT_OBJECT = 1, at least a
-    // header and a function pointer long) in the executable's loaded data, so its header byte 7
-    // (`m_tag`) and, for a closure (tag 245), its `m_fun` word are readable; each registered
-    // constant's address is a `lean_object*` static (`register_init_constant`'s contract).
-    unsafe {
-        for e in syms.symtab.chunks_exact(24) {
-            let name = name_of(e);
-            if e[4] & 0xf != 1
-                || u64_at(e, 8) == 0
-                || u64_at(e, 16) < 16
-                || !name.starts_with(b"l_")
-                || !name.ends_with(b"_value")
-            {
-                continue;
-            }
-            let addr = (u64_at(e, 8) as usize).wrapping_add(syms.bias);
-            if *((addr + 7) as *const u8) != 245 {
-                continue;
-            }
-            scanned += 1;
-            let fun = *((addr + 8) as *const usize);
-            if let Some(entry) = originals.get(&fun) {
-                to_originals.push(format!(
-                    "{} -> slean_lean_{}",
-                    String::from_utf8_lossy(name),
-                    String::from_utf8_lossy(entry)
-                ));
-            } else if rust.contains_key(&fun) {
-                reach += 1;
-            }
-        }
-        for &(module, symbol, at) in &consts {
-            let r = *(at as *const *mut lean_object);
-            let Some(storage) = original_addr_if_linked(symbol) else {
-                rust_only += 1;
-                continue;
-            };
-            let o = *(storage as *const *mut lean_object);
-            if !r.is_null() && r == o {
-                same += 1;
-            } else {
-                differ.push(format!("{module}: {symbol}: Rust {r:p}, original {o:p}"));
-            }
-        }
-    }
-    let shown = |v: &[String]| v.iter().take(20).cloned().collect::<Vec<_>>().join("; ");
-    let report = format!(
-        "closures: {scanned} closed-term closures scanned, {reach} over Rust-defined entry points reach the Rust definitions, {} reach originals{}{}; constants: {same} init! constants are the same object in both storages, {} differ{}{}, {rust_only} have no linked original",
-        to_originals.len(),
-        if to_originals.is_empty() { "" } else { ": " },
-        shown(&to_originals),
-        differ.len(),
-        if differ.is_empty() { "" } else { ": " },
-        shown(&differ),
-    );
-    if to_originals.is_empty() && differ.is_empty() && scanned > 0 {
-        Ok(format!("registrations ok: {report}"))
-    } else {
-        Err(format!("registrations FAILED: {report}"))
-    }
-}
-
 /// The evaluator of a nullary declaration's IR body (slean-ir's interpreter), which a binary
 /// registers before Lean's initializers run: an `init!` step computes with it a constant of a
 /// module whose ported constants the compiled initializer would register (spec 016 FR22).
@@ -615,70 +490,6 @@ pub fn eval_constant_bits(module: &str, decl: &str) -> u64 {
             std::process::abort();
         }
     }
-}
-
-/// The local symbols of the running executable (its ELF `.symtab`), read once: the compiled
-/// modules' closed terms (`static const` objects, `lean_obj_once` cells and their `_init_`
-/// functions) are local, so `dlsym` cannot find them. Needs an unstripped binary.
-struct ExeSymbols {
-    /// `.symtab` entries (24 bytes each) and the `.strtab` they name into.
-    symtab: Vec<u8>,
-    strtab: Vec<u8>,
-    /// Run-time address minus link-time address (position-independent executables).
-    bias: usize,
-}
-
-fn exe_symbols() -> &'static ExeSymbols {
-    static SYMS: OnceLock<ExeSymbols> = OnceLock::new();
-    SYMS.get_or_init(|| {
-        let fail = |what: &str| -> ! {
-            eprintln!("slean: cannot read the executable's symbol table ({what}); the registrations check needs an unstripped binary");
-            std::process::abort();
-        };
-        use std::io::{Read, Seek, SeekFrom};
-        let mut f = std::env::current_exe()
-            .and_then(std::fs::File::open)
-            .unwrap_or_else(|_| fail("open"));
-        let mut read_at = |off: u64, len: usize| -> Vec<u8> {
-            let mut buf = vec![0u8; len];
-            f.seek(SeekFrom::Start(off)).unwrap_or_else(|_| fail("seek"));
-            f.read_exact(&mut buf).unwrap_or_else(|_| fail("read"));
-            buf
-        };
-        let u16_at = |b: &[u8], o: usize| u16::from_le_bytes([b[o], b[o + 1]]) as usize;
-        let u32_at = |b: &[u8], o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
-        let u64_at = |b: &[u8], o: usize| u64::from_le_bytes(b[o..o + 8].try_into().unwrap());
-        let eh = read_at(0, 64);
-        if &eh[0..4] != b"\x7fELF" || eh[4] != 2 {
-            fail("not a 64-bit ELF file");
-        }
-        let (shoff, shentsize, shnum) = (u64_at(&eh, 0x28), u16_at(&eh, 0x3a), u16_at(&eh, 0x3c));
-        let sh = read_at(shoff, shentsize * shnum);
-        let section = |i: usize| &sh[i * shentsize..(i + 1) * shentsize];
-        // SHT_SYMTAB = 2; sh_link is its string table.
-        let Some(sym_i) = (0..shnum).find(|&i| u32_at(section(i), 4) == 2) else {
-            fail("no .symtab")
-        };
-        let s = section(sym_i);
-        let (sym_off, sym_size, link) = (u64_at(s, 0x18), u64_at(s, 0x20), u32_at(s, 0x28));
-        let t = section(link as usize);
-        let (str_off, str_size) = (u64_at(t, 0x18), u64_at(t, 0x20));
-        let symtab = read_at(sym_off, sym_size as usize);
-        let strtab = read_at(str_off, str_size as usize);
-        // The bias: where a known global function is now, minus where the symbol table puts it.
-        let probe = CString::new("lean_initialize_runtime_module").unwrap();
-        let now = lean_obj::dynsym::dlsym_addr(&probe);
-        let mut bias = None;
-        for e in symtab.chunks_exact(24) {
-            let name = &strtab[u32_at(e, 0) as usize..];
-            if name.starts_with(b"lean_initialize_runtime_module\0") && u64_at(e, 8) != 0 {
-                bias = Some(now.wrapping_sub(u64_at(e, 8) as usize));
-                break;
-            }
-        }
-        let Some(bias) = bias.filter(|_| now != 0) else { fail("no lean_initialize_runtime_module") };
-        ExeSymbols { symtab, strtab, bias }
-    })
 }
 
 #[cfg(test)]

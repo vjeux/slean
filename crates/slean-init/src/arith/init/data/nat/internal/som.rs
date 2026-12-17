@@ -114,6 +114,10 @@ fn insert_sorted(k: Nat, m: Mon, p: &Poly) -> Poly {
 /// `Poly.mulMon.go k m p acc` (private): each `(k', m')` of `p` inserted into `acc` as
 /// `(k * k', m.mul m')` (`| [] => acc | (k', m') :: p => go p (acc.insertSorted (k*k') (m.mul
 /// m'))`).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Nat.Internal.SOM.0.Nat.Internal.SOM.Poly.mulMon.go",
+    boxed
+)]
 pub fn mul_mon_go(k: &Nat, m: Mon, p: Poly, acc: Poly) -> Poly {
     let mut acc = acc;
     let mut l = p;

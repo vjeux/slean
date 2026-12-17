@@ -43,13 +43,16 @@ fn mk_ident(n: Name) -> Syntax {
 /// `mkCIdent c`.
 fn mk_c_ident(c: &str) -> Syntax {
     Syntax::from_obj(
-        slean_init::core_data::init::meta::defs::mk_c_ident_from(&quote::missing(), name(c), false).into_obj(),
+        slean_init::core_data::init::meta::defs::mk_c_ident_from(&quote::missing(), name(c), false)
+            .into_obj(),
     )
 }
 
 /// `Syntax.mkStrLit s` with no info.
 fn str_lit(s: LString) -> Syntax {
-    Syntax::from_obj(slean_init::core_data::init::meta::defs::syntax_mk_str_lit(s, none_info()).into_obj())
+    Syntax::from_obj(
+        slean_init::core_data::init::meta::defs::syntax_mk_str_lit(s, none_info()).into_obj(),
+    )
 }
 
 /// `quote n` of a name: `` `n `` when its parts need no escaping (`Init`'s
@@ -145,8 +148,12 @@ pub fn lean_ver_to_lean(v: Obj) -> TSyntax {
     let s = crate::util::version::std_ver_to_string(v);
     let quoted = slean_init::core_data::init::data::repr::string_quote(s);
     let lit = Syntax::from_obj(
-        slean_init::core_data::init::meta::defs::syntax_mk_lit(name("interpolatedStrLitKind"), quoted, none_info())
-            .into_obj(),
+        slean_init::core_data::init::meta::defs::syntax_mk_lit(
+            name("interpolatedStrLitKind"),
+            quoted,
+            none_info(),
+        )
+        .into_obj(),
     );
     let interp = quote::mk_node(&name("interpolatedStrKind"), vec![lit]);
     ts(node("Lake.DSL.verLit", vec![atom("v!"), interp]))
@@ -170,7 +177,9 @@ pub fn get_escaped_name_parts_q(
             }
         }
         NameView::Str { pre: p, str: s } => {
-            match slean_init::core_data::init::data::to_string::name::escape_part(s.clone(), false).get() {
+            match slean_init::core_data::init::data::to_string::name::escape_part(s.clone(), false)
+                .get()
+            {
                 Some(s) => {
                     get_escaped_name_parts_q(lean_types::List::cons(s.clone(), acc), p.clone())
                 }
@@ -191,8 +200,11 @@ pub fn mk_name_lit_q(n: Name) -> lean_types::Option<TSyntax> {
             let parts: Vec<String> = parts.iter().map(|s| s.as_str().to_string()).collect();
             let lit = format!("`{}", parts.join("."));
             lean_types::Option::some(ts(Syntax::from_obj(
-                slean_init::core_data::init::meta::defs::syntax_mk_name_lit(LString::new(&lit), none_info())
-                    .into_obj(),
+                slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
+                    LString::new(&lit),
+                    none_info(),
+                )
+                .into_obj(),
             )))
         }
         None => lean_types::Option::none(),
@@ -580,7 +592,7 @@ fn name_map_entries(m: &Obj) -> Vec<(Obj, Obj)> {
     out
 }
 
-use crate::gen_encoders::{
+use crate::config::encoding::{
     input_dir_config_mk_decl_fields, input_file_config_mk_decl_fields,
     lean_exe_config_mk_decl_fields, lean_lib_config_mk_decl_fields,
 };
@@ -723,7 +735,7 @@ fn target_commands(
                 return None;
             }
             let n = Name::cast_ref(c.field(1)).clone();
-            let default = slean_data::data::name_map::basic::name_set_contains(
+            let default = slean_lean::data::data::name_map::basic::name_set_contains(
                 NameSet::cast_ref(default_targets),
                 &n,
             );
@@ -750,7 +762,8 @@ pub fn package_mk_target_commands(
             continue;
         }
         let n = Name::cast_ref(c.field(1)).clone();
-        let default = slean_data::data::name_map::basic::name_set_contains(&default_targets, &n);
+        let default =
+            slean_lean::data::data::name_map::basic::name_set_contains(&default_targets, &n);
         let cmd = lean_obj::closure::Closure::cast_ref(&mk_command).apply3(
             n.into_obj(),
             c.field(3).clone(),
@@ -772,12 +785,12 @@ pub fn package_mk_lean_config(pkg: Obj) -> TSyntax {
         m.set(12, c.field(22).clone());
         m.set(14, c.field(23).clone());
     }
-    let mut default_targets = slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
+    let mut default_targets = slean_lean::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
         .get()
         .clone();
     for t in LArray::<Name>::cast_ref(c.field(17)).iter() {
         default_targets =
-            slean_data::data::name_map::basic::name_set_insert(default_targets, t.clone());
+            slean_lean::data::data::name_map::basic::name_set_insert(default_targets, t.clone());
     }
     let default_targets = default_targets.into_obj();
     let import = node(
@@ -866,7 +879,7 @@ pub fn package_mk_lean_config(pkg: Obj) -> TSyntax {
 /// unused).
 fn package_config_mk_decl_fields(cfg: Obj, fs: LArray<TSyntax>) -> LArray<TSyntax> {
     let unused = Obj::boxed(0);
-    crate::gen_encoders::package_config_mk_decl_fields(
+    crate::config::encoding::package_config_mk_decl_fields(
         Name::cast_ref(&unused),
         Name::cast_ref(&unused),
         cfg,
@@ -1007,6 +1020,88 @@ pub fn pattern_to_lean_q(inst: Obj, p: Obj) -> lean_types::Option<TSyntax> {
         "Lean.Parser.Term.dotIdent",
         vec![atom("."), mk_ident(n.clone())],
     )))
+}
+
+// ----- The instances' closures (`_lam_0`s of the private `instToLean…` instances) and
+// `PatternDescr.toLean?`, ported (spec 016 FR53) and exported for the paps above: an image's
+// closure finds its function by symbol.
+
+/// `instBEqFilePath_lake`'s `beq` (this module's and Translate/Toml.lean's alike): the paths are
+/// equal once normalized.
+pub fn beq_file_path(a: Obj, b: Obj) -> u8 {
+    use lean_types::init::system::file_path::FilePath;
+    let normal = |p: Obj| {
+        slean_init::system::init::system::file_path::normalize(FilePath::from_obj(p)).into_obj()
+    };
+    let (a, b) = (normal(a), normal(b));
+    (LString::cast_ref(&a).as_str() == LString::cast_ref(&b).as_str()) as u8
+}
+
+/// `instToLean?OfToLeanMkStr1`'s `toLean? a`: `some (toLean a)`.
+pub fn to_lean_q_of_to_lean(inst: Obj, a: Obj) -> Obj {
+    let t = lean_obj::closure::Closure::from_obj(inst).apply1(a);
+    Obj::new_ctor(1, [t], 0).finish()
+}
+
+/// `instToLeanArrayMkStr1`'s encoding of an element: `toLean x`.
+pub fn to_lean_array_elem(inst: Obj, x: Obj) -> Obj {
+    lean_obj::closure::Closure::from_obj(inst).apply1(x)
+}
+
+/// `instToLeanArrayMkStr1`'s `toLean xs`: `#[$(xs.map toLean),*]`.
+pub fn to_lean_array(f: Obj, xs: Obj) -> Obj {
+    let f = lean_obj::closure::Closure::from_obj(f);
+    let items: Vec<Syntax> = LArray::<Obj>::from_obj(xs)
+        .iter()
+        .map(|x| Syntax::from_obj(f.apply1(x.clone())))
+        .collect();
+    array_lit(items).into_obj()
+}
+
+/// `instToLeanBoolMkStr1`'s `toLean b`: `mkIdent` of `true` or `false`.
+pub fn to_lean_bool(b: u8) -> Obj {
+    mk_ident(name(if b != 0 { "true" } else { "false" })).into_obj()
+}
+
+/// `instToLeanFilePathMkStr1`'s `toLean path`: its string literal.
+pub fn to_lean_file_path(path: Obj) -> Obj {
+    str_lit(LString::from_obj(path)).into_obj()
+}
+
+/// `instToLeanTargetMkStr1`'s `toLean t`: its key's encoding (`(·.key.toLean)`; a `Target` is its
+/// key).
+pub fn to_lean_target(key: Obj) -> Obj {
+    use lean_types::ListApi;
+    partial_build_key_to_lean_go(key, lean_types::List::nil()).into_obj()
+}
+
+/// `_private.Lake.CLI.Translate.Lean.0.Lake.PatternDescr.toLean? p` (`_redArg`), over the
+/// `ToLean? β` instance: `.not`, `.all` or `.any` of its patterns' encodings (`Pattern.toLean?`
+/// over this very function, arrays by `quoteArray?`), or the underlying description's.
+pub fn pattern_descr_to_lean_q(inst: Obj, p: Obj) -> Obj {
+    use lean_types::containers::OptionApi;
+    let descr_inst = pattern_descr_to_lean_q_pap(inst.clone()).into_obj();
+    let pattern = |x: &Obj| -> Option<Syntax> {
+        pattern_to_lean_q(descr_inst.clone(), x.clone())
+            .get()
+            .map(|t| Syntax::from_obj(t.clone().into_obj()))
+    };
+    // `quoteArray?`: every element's encoding, or none.
+    let patterns = |xs: &Obj| -> Option<Syntax> {
+        let vs: Option<Vec<Syntax>> = LArray::<Obj>::cast_ref(xs).iter().map(pattern).collect();
+        vs.map(array_lit)
+    };
+    let c = p.ctor().expect("a PatternDescr");
+    let r = match c.tag() {
+        0 => quote_singleton("not", pattern(c.field(0))),
+        1 => quote_singleton("all", patterns(c.field(0))),
+        2 => quote_singleton("any", patterns(c.field(0))),
+        _ => return lean_obj::closure::Closure::from_obj(inst).apply1(c.field(0).clone()),
+    };
+    match r {
+        Some(t) => Obj::new_ctor(1, [t.into_obj()], 0).finish(),
+        None => Obj::boxed(0),
+    }
 }
 
 #[cfg(test)]

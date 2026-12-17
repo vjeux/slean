@@ -9,7 +9,7 @@ use std::process::Command;
 pub const USAGE: &str = "  images-aot-check [--toolchain DIR]
       spec 011 FR4: builds a small Lake project with `slean build --aot` (a module with an
       environment extension, syntax, macro_rules and an elaborator), then elaborates a file
-      importing it three times with AOT on (no SLEAN_OFF) and SLEAN_IMAGES=always. The first run must miss
+      importing it three times (SLEAN_OFF unset, SLEAN_IMAGES=always). The first run must miss
       and save an image, the next two must hit it, every run must load the ahead-of-time library,
       exit 0 and print the same output. --toolchain defaults to target/slean-toolchain.";
 

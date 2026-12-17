@@ -28,7 +28,7 @@ fn get_state(inst: &Obj, ext: &Obj, env: &Environment) -> Obj {
     use lean_types::lean::environment::EnvExtensionApi as _;
     let e = to_env_ext(ext);
     let mode = e.async_mode().clone();
-    slean_env::environment::get_state_unsafe(
+    slean_lean::env::environment::get_state_unsafe(
         &lean_types::init::prelude::Inhabited::from_obj(inst.clone()),
         &e,
         env.clone(),
@@ -42,7 +42,7 @@ fn get_state(inst: &Obj, ext: &Obj, env: &Environment) -> Obj {
 fn set_state_sync(ext: &Obj, env: Environment, s: Obj) -> Environment {
     let s = lean_obj::Shared::new(s);
     let f = Closure::from_fn(1, move |_| s.get().clone()).into_obj();
-    slean_env::environment::modify_state_core(
+    slean_lean::env::environment::modify_state_core(
         to_env_ext(ext),
         env,
         f,
@@ -57,15 +57,11 @@ fn set_state_sync(ext: &Obj, env: Environment, s: Obj) -> Environment {
 fn set_state_sync_missing_log(ext: &Obj, env: Environment, s: Obj) -> Environment {
     use lean_types::lean::environment::EnvExtensionApi as _;
     let e = to_env_ext(ext);
-    let env = slean_version::if_else_ge_4_36!({
-        if e.log_writes() {
-            slean_env::environment::panic_unlogged_write(e, &env)
-        } else {
-            env
-        }
+    let env = if e.log_writes() {
+        slean_lean::env::environment::panic_unlogged_write(e, &env)
     } else {
         env
-    });
+    };
     set_state_sync(ext, env, s)
 }
 
@@ -92,7 +88,7 @@ fn init_ext(ext: &Obj, inst: Obj, env: Environment) -> IoResult<Environment> {
         0,
         [
             env.clone().into_obj(),
-            slean_data::lean_globals::lean::data::options::EMPTY
+            slean_lean::lean_globals::lean::data::options::EMPTY
                 .get()
                 .clone()
                 .into_obj(),
@@ -120,14 +116,14 @@ lean_obj::global! {
 /// The four extensions `initExt` rebuilds: `CSimp.ext.ext`, `instanceExtension.ext`,
 /// `classExtension` and `Match.Extension.extension`.
 pub(crate) fn init_extensions(env: Environment) -> IoResult<Environment> {
-    let csimp = slean_compiler_ir::lean_globals::lean::compiler::c_simp_attr::EXT
+    let csimp = slean_lean::lean_globals::lean::compiler::c_simp_attr::EXT
         .get()
         .ctor()
         .expect("a ScopedEnvExtension")
         .field(1)
         .clone();
     let env = init_ext(&csimp, CSIMP_STATE_DEFAULT.get().clone(), env)?;
-    let inst = slean_meta::lean_globals::lean::meta::instances::INSTANCE_EXTENSION
+    let inst = slean_lean::lean_globals::lean::meta::instances::INSTANCE_EXTENSION
         .get()
         .ctor()
         .expect("a ScopedEnvExtension")
@@ -135,7 +131,7 @@ pub(crate) fn init_extensions(env: Environment) -> IoResult<Environment> {
         .clone();
     let env = init_ext(&inst, INSTANCES_DEFAULT.get().clone(), env)?;
     let env = init_ext(
-        slean_env::lean_globals::lean::class::CLASS_EXTENSION.get(),
+        slean_lean::lean_globals::lean::class::CLASS_EXTENSION.get(),
         CLASS_STATE_DEFAULT.get().clone(),
         env,
     )?;
@@ -146,12 +142,12 @@ pub(crate) fn init_extensions(env: Environment) -> IoResult<Environment> {
 pub(crate) fn add_extern_sigs(env: Environment, mod_idx: &Nat) -> Environment {
     use lean_types::lean::compiler::lcnf::basic::SignatureApi as _;
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(
-        slean_compiler::lean_globals::lean::compiler::lcnf::phase_ext::IMPURE_SIG_EXT
+        slean_lean::lean_globals::lean::compiler::lcnf::phase_ext::IMPURE_SIG_EXT
             .get()
             .clone(),
     );
     let inst = lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0));
-    let decls = slean_env::environment::get_module_entries(
+    let decls = slean_lean::env::environment::get_module_entries(
         inst,
         &ext,
         &env,
@@ -162,7 +158,7 @@ pub(crate) fn add_extern_sigs(env: Environment, mod_idx: &Nat) -> Environment {
         .iter()
         .map(|d| lean_types::lean::compiler::lcnf::basic::Signature::cast_ref(d).clone())
         .filter(|d| {
-            slean_compiler_ir::compiler::extern_attr::is_extern(env.clone(), d.name().clone())
+            slean_lean::compiler_ir::compiler::extern_attr::is_extern(env.clone(), d.name().clone())
         })
         .collect();
     let mode = {
@@ -171,7 +167,7 @@ pub(crate) fn add_extern_sigs(env: Environment, mod_idx: &Nat) -> Environment {
     };
     let mut env = env;
     for d in &decls {
-        env = slean_env::environment::add_entry(
+        env = slean_lean::env::environment::add_entry(
             ext.clone(),
             env,
             d.clone().into_obj(),
@@ -181,7 +177,7 @@ pub(crate) fn add_extern_sigs(env: Environment, mod_idx: &Nat) -> Environment {
         );
     }
     for d in &decls {
-        env = slean_compiler_ir::compiler::lcnf::public_decls_ext::entries::set_decl_public(
+        env = slean_lean::compiler_ir::compiler::lcnf::public_decls_ext::entries::set_decl_public(
             env,
             d.name().clone(),
         );
@@ -195,7 +191,7 @@ const OLEAN_EXPORTED: u8 = 0;
 /// `declMapExt` filled with the module's IR declarations of `@[extern]` functions (boxed forms
 /// by their unboxed name), so the set of local declarations is the one `lean` compiled.
 pub(crate) fn fill_decl_map(env: Environment, mod_idx: &Nat) -> Environment {
-    let ext = slean_compiler_ir::lean_globals::lean::compiler::ir::compiler_m::DECL_MAP_EXT
+    let ext = slean_lean::lean_globals::lean::compiler::ir::compiler_m::DECL_MAP_EXT
         .get()
         .clone();
     let inst = inhabited_persistent_state(Obj::boxed(0));
@@ -216,7 +212,8 @@ pub(crate) fn fill_decl_map(env: Environment, mod_idx: &Nat) -> Environment {
         );
     for d in entries.iter() {
         let name = Name::cast_ref(ir_decl_name(d)).clone();
-        if slean_compiler_ir::compiler::extern_attr::is_extern(env.clone(), unbox_name(&name)) {
+        if slean_lean::compiler_ir::compiler::extern_attr::is_extern(env.clone(), unbox_name(&name))
+        {
             decls = Obj::new_ctor(1, [d.clone(), decls], 0).finish();
             map = map.insert(name, d.clone());
         }
@@ -250,7 +247,7 @@ pub(crate) fn with_module_imports(env: Environment, mod_idx: &Nat) -> Environmen
         EnvironmentHeaderApi as _, KernelEnvironmentApi as _, LeanEnvironmentApi as _,
         ModuleDataApi as _, VisibilityMapApi as _,
     };
-    let header = slean_env::environment::header(&env);
+    let header = slean_lean::env::environment::header(&env);
     let i = usize::try_from(mod_idx.to_u64().unwrap_or(u64::MAX)).unwrap_or(usize::MAX);
     let Some(m) = header.module_data().get(i).cloned() else {
         unreachable!("the module's index is in the header")
@@ -282,12 +279,12 @@ pub(crate) fn core_state_of_env(env: Environment) -> lean_types::lean::core_m::S
             parray_empty().into_obj(),
         ),
     );
-    let cache = slean_core::rt::imports::core_cache_default();
+    let cache = slean_lean::core::rt::imports::core_cache_default();
     let deps = Obj::new_ctor(
         0,
         [
             LArray::<Obj>::from_vec(Vec::new()).into_obj(),
-            slean_data::lean_globals::lean::data::options::EMPTY
+            slean_lean::lean_globals::lean::data::options::EMPTY
                 .get()
                 .clone()
                 .into_obj(),
@@ -304,7 +301,7 @@ pub(crate) fn core_state_of_env(env: Environment) -> lean_types::lean::core_m::S
         [
             parray_empty().into_obj(),
             parray_empty().into_obj(),
-            slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
+            slean_lean::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
                 .get()
                 .clone()
                 .into_obj(),
@@ -323,35 +320,19 @@ pub(crate) fn core_state_of_env(env: Environment) -> lean_types::lean::core_m::S
         .get()
         .clone()
         .add(&Nat::from_u64(1));
-    slean_version::if_else_ge_4_36!({
-        State::mk(
-            env,
-            next,
-            ngen,
-            aux,
-            trace,
-            cache,
-            lean_types::lean::core_m::RecordedDeps::from_obj(deps),
-            lean_types::lean::message::MessageLog::from_obj(messages),
-            lean_types::lean::elab::info_tree::types::InfoState::from_obj(info),
-            LArray::from_vec(Vec::new()),
-        )
-    } else {
-        {
-            let _ = deps;
-            State::mk(
-                env,
-                next,
-                ngen,
-                aux,
-                trace,
-                cache,
-                lean_types::lean::message::MessageLog::from_obj(messages),
-                lean_types::lean::elab::info_tree::types::InfoState::from_obj(info),
-                LArray::from_vec(Vec::new()),
-            )
-        }
-    })
+
+    State::mk(
+        env,
+        next,
+        ngen,
+        aux,
+        trace,
+        cache,
+        lean_types::lean::core_m::RecordedDeps::from_obj(deps),
+        lean_types::lean::message::MessageLog::from_obj(messages),
+        lean_types::lean::elab::info_tree::types::InfoState::from_obj(info),
+        LArray::from_vec(Vec::new()),
+    )
 }
 
 /// `{ s with moduleNameMap := s.moduleNameMap.modify modName fun m => { m with irPhases :=
@@ -377,5 +358,5 @@ pub(crate) fn set_ir_phases_runtime(
 }
 
 fn mk_empty_entries_array() -> Obj {
-    slean_data::data::persistent_hash_map::mk_empty_entries_array().into_obj()
+    slean_lean::data::data::persistent_hash_map::mk_empty_entries_array().into_obj()
 }

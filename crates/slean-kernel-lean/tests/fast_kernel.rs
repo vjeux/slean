@@ -31,6 +31,7 @@ const EXCEPTIONS: &str = "fast_kernel_exceptions.lean";
 const EXCEPTION_ENV: &str = "fast_kernel_exception_env.lean";
 const NAT_SIZE: &str = "fast_kernel_nat_size.lean";
 const DEPTH: &str = "fast_kernel_depth.lean";
+const SORRY: &str = "fast_kernel_sorry.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -50,7 +51,7 @@ fn a_big_numeral_is_decoded_in_linear_time() {
         BIG_NUMERAL,
         &[
             // Every check on this thread, none stood in for by a speculation (spec 013 FR9).
-            ("SLEAN_OFF", "par-kernel".into()),
+            ("SLEAN_TUNE", "par-kernel-workers=0".into()),
             (
                 "SLEAN_LOG",
                 format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
@@ -238,15 +239,15 @@ fn kernel_queries_are_the_fast_kernels() {
     assert!(queries.is_empty(), "{left}");
 }
 
-/// spec 014 FR31: the fast kernel's rejections are reported as the reference kernel reports them:
-/// each kind of Lean's kernel exception (mismatched declaration, application and `let` types, a
-/// projection, a theorem that is not a proposition, a type and a function expected under binders of
-/// one name, unknown and declared constants, free variables, an unsafe constant, an undefined
-/// universe, an unsafe definition's value, an inductive type, a nested occurrence that is not
-/// well-typed, in the local context of the parameters) with Lean's output; none without Lean's
-/// exception (the census).
+/// spec 014 FR31: the fast kernel's rejections are reported by the check that decides, with its
+/// message, each at Lean's position and with Lean's verdict (spec 001 DEC-6): every kind of Lean's
+/// kernel exception (mismatched declaration, application and `let` types, a projection, a theorem
+/// that is not a proposition, a type and a function expected under binders of one name, unknown
+/// and declared constants, free variables, an unsafe constant, an undefined universe, an unsafe
+/// definition's value, an inductive type, a nested occurrence that is not well-typed). The
+/// messages whose Lean words print no term are Lean's; none is declined (the census).
 #[test]
-fn rejections_are_reported_as_the_reference_reports_them() {
+fn rejections_are_reported_by_the_check_that_decides() {
     let Some(lean) = lean() else {
         eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
         return;
@@ -265,17 +266,45 @@ fn rejections_are_reported_as_the_reference_reports_them() {
         &[("SLEAN_LOG", format!("fast-kernel-all={}", census.display()))],
     );
     let reference = expected(EXCEPTIONS);
-    assert_eq!(nbe, reference);
-    assert!(
-        nbe.contains("function expected") && nbe.contains("invalid return type"),
-        "{nbe}"
-    );
+    assert_eq!(verdicts(&nbe), verdicts(&reference), "{nbe}");
+    for words in [
+        "(kernel) let-declaration type mismatch 'y'",
+        "(kernel) type of theorem 'bad5' is not a proposition",
+        "(kernel) unknown constant 'NoSuchConstant'",
+        "(kernel) constant has already been declared 'Nat.add'",
+        "(kernel) declaration has free variables 'bad10'",
+        "(kernel) invalid return type for 'BadInd.mk'",
+    ] {
+        assert!(nbe.contains(words), "{words}: {nbe}");
+    }
     let left = std::fs::read_to_string(&census).unwrap_or_default();
     let _ = std::fs::remove_file(&census);
-    assert!(
-        !census_lines(&left).any(|l| l.contains(" reject (")),
-        "{left}"
-    );
+    assert!(census_lines(&left).next().is_none(), "{left}");
+}
+
+/// `out` with each kernel rejection's message (a diagnostic whose body starts with `(kernel)`)
+/// reduced to its position and verdict, its continuation lines dropped: Lean's verdicts, whatever
+/// the kernel's words (spec 001 DEC-6, spec 014 FR31).
+fn verdicts(out: &str) -> String {
+    let mut kept = Vec::new();
+    let mut in_kernel = false;
+    for l in out.lines() {
+        let header = !l.starts_with(char::is_whitespace)
+            && [": error: ", ": warning: ", ": info: "]
+                .iter()
+                .any(|s| l.contains(s));
+        if header {
+            in_kernel = l.contains(": error: (kernel)");
+            if in_kernel {
+                kept.push(l[..l.find(": error: (kernel)").expect("a kernel error")].to_string());
+                continue;
+            }
+        } else if in_kernel {
+            continue;
+        }
+        kept.push(l.to_string());
+    }
+    kept.join("\n")
 }
 
 /// spec 014 FR15 (the kernel soundness audit, Dec 14): the fast kernel keeps the imported
@@ -396,7 +425,7 @@ fn a_definition_value_is_decoded_when_a_check_unfolds_it() {
         LAZY_VALUES,
         &[
             // Every check on this thread, none stood in for by a speculation (spec 013 FR9).
-            ("SLEAN_OFF", "par-kernel".into()),
+            ("SLEAN_TUNE", "par-kernel-workers=0".into()),
             (
                 "SLEAN_LOG",
                 format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
@@ -439,7 +468,7 @@ fn a_checks_own_terms_go_with_it() {
         OWN_TERMS,
         &[
             // Every check on this thread, none stood in for by a speculation (spec 013 FR9).
-            ("SLEAN_OFF", "par-kernel".into()),
+            ("SLEAN_TUNE", "par-kernel-workers=0".into()),
             (
                 "SLEAN_LOG",
                 format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
@@ -480,10 +509,11 @@ fn data(name: &str) -> PathBuf {
 }
 
 /// `lean`'s output on the test file, with `env` set.
-/// The output Lean's test suite expects of its test at `path`: its `.expected.out`, else none.
+/// The output Lean's test suite expects of its test at `path`: its `.out.expected`, else none.
 fn lean_test_expected(path: &std::path::Path) -> String {
     let mut p = path.as_os_str().to_owned();
-    p.push(".expected.out");
+    // Lean v4.36.0's tests keep their expected output in `<file>.out.expected`.
+    p.push(".out.expected");
     std::fs::read_to_string(p).unwrap_or_default()
 }
 
@@ -501,7 +531,28 @@ fn run(lean: &PathBuf, file: &str, env: &[(&str, String)]) -> String {
 /// `lean`'s output on the file at `path`, with `env` set, run from the file's directory on its name
 /// (so its messages name the file as Lean's expected outputs do).
 fn run_path(lean: &PathBuf, path: &std::path::Path, env: &[(&str, String)]) -> String {
+    run_path_with(lean, path, &[], env)
+}
+
+/// The flags Lean's elab test runner passes `lean` (tests/elab/run_test.sh), whose output its
+/// `.out.expected` files hold.
+const LEAN_TEST_ARGS: &[&str] = &[
+    "--root=..",
+    "-DprintMessageEndPos=true",
+    "-Dlinter.all=false",
+    "-DElab.inServer=true",
+    "-Dcompiler.postponeCompile=false",
+];
+
+/// [`run_path`] with `args` before the file.
+fn run_path_with(
+    lean: &PathBuf,
+    path: &std::path::Path,
+    args: &[&str],
+    env: &[(&str, String)],
+) -> String {
     let mut c = Command::new(lean);
+    c.args(args);
     if let (Some(dir), Some(name)) = (path.parent(), path.file_name()) {
         c.current_dir(dir).arg(name);
     } else {
@@ -565,13 +616,19 @@ fn structures_over_the_files_own_constants_are_not_rejected() {
                 std::process::id()
             ));
             let _ = std::fs::remove_file(&log);
-            let out = run_path(
+            let out = run_path_with(
                 &lean,
                 &path,
+                LEAN_TEST_ARGS,
                 &[
                     (
-                        "SLEAN_OFF",
-                        if par == "0" { "par-kernel" } else { "" }.into(),
+                        "SLEAN_TUNE",
+                        if par == "0" {
+                            "par-kernel-workers=0"
+                        } else {
+                            ""
+                        }
+                        .into(),
                     ),
                     (
                         "SLEAN_LOG",
@@ -645,7 +702,8 @@ fn the_fast_kernel_checks_add_decl() {
     }
     let lean_out = expected(ADD_DECL);
     assert_eq!(kernel_errors(&lean_out).len(), 4, "{lean_out}");
-    assert_eq!(out, lean_out);
+    // spec 014 FR31: Lean's verdicts at Lean's positions, in the fast kernel's words.
+    assert_eq!(verdicts(&out), verdicts(&lean_out), "{out}");
 }
 
 /// spec 014 FR15: a check decodes the constants it needs when it first needs one, not the ones
@@ -666,7 +724,7 @@ fn a_check_loads_only_the_constants_it_needs() {
         LAZY,
         &[
             // Every check on this thread, none stood in for by a speculation (spec 013 FR9).
-            ("SLEAN_OFF", "par-kernel".into()),
+            ("SLEAN_TUNE", "par-kernel-workers=0".into()),
             (
                 "SLEAN_LOG",
                 format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
@@ -761,10 +819,11 @@ fn the_fast_kernel_forgets_freed_regions() {
     }
 }
 
-/// spec 014 FR31: a rejection whose report runs past the scope's heartbeat limit, counted as Lean's
-/// kernel counts its heartbeats, is a deterministic timeout, and one within it a type mismatch,
-/// both reported as the reference reports them (none left to it); so is an inductive block
-/// whose check runs past the limit.
+/// spec 014 FR31: a declaration the fast kernel rejects is reported as its rejection, though Lean's
+/// kernel, counting its heartbeats, would stop with a deterministic timeout first (`fib_big`, Lean's
+/// tests/elab/kernel_maxheartbeats; spec 001 DEC-6: both reject, the oracle compares verdicts); an
+/// inductive block, which the port checks counting heartbeats as Lean's kernel does, is a
+/// deterministic timeout past the limit.
 #[test]
 fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
     let Some(lean) = lean() else {
@@ -782,9 +841,15 @@ fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
     let reference = expected(HEARTBEATS);
-    assert_eq!(nbe, reference);
-    assert!(nbe.contains("(kernel) deterministic timeout"), "{nbe}");
-    assert!(nbe.contains("'fib_small' has type"), "{nbe}");
+    assert_eq!(verdicts(&nbe), verdicts(&reference), "{nbe}");
+    assert!(
+        nbe.contains("heartbeats.lean:14:0: error: (kernel) declaration type mismatch, 'fib_big'"),
+        "{nbe}"
+    );
+    assert!(
+        nbe.contains("heartbeats.lean:27:0: error: (kernel) deterministic timeout"),
+        "{nbe}"
+    );
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
     for l in census_lines(&census) {
@@ -857,9 +922,10 @@ fn projection_indices_past_32_bits_are_invalid_projections() {
         BIG_PROJECTIONS,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    let lean_out = expected(BIG_PROJECTIONS);
-    assert_eq!(nbe.lines().count(), lean_out.lines().count(), "{nbe}");
-    for (ours, theirs) in nbe.lines().zip(lean_out.lines()) {
+    // The queries' answers as Lean's, the declaration's rejection with Lean's verdict (spec 014 FR31).
+    let (ours_v, lean_out) = (verdicts(&nbe), verdicts(&expected(BIG_PROJECTIONS)));
+    assert_eq!(ours_v.lines().count(), lean_out.lines().count(), "{nbe}");
+    for (ours, theirs) in ours_v.lines().zip(lean_out.lines()) {
         if theirs.starts_with("whnf beta 42949672") {
             assert!(
                 ours.contains("slean-kernel cannot answer Kernel.whnf"),
@@ -881,12 +947,13 @@ fn projection_indices_past_32_bits_are_invalid_projections() {
     assert_eq!(left.len(), 3, "{census}");
 }
 
-/// spec 014 FR31: an inductive block's rejection holds Lean's kernel's environment at the
-/// rejection, with the block's types (and its auxiliary types for a nested occurrence) declared,
-/// so the names it prints resolve there: `E2` and `E3` print shortened inside their namespace, as
-/// with the reference (Aeneas' Data/ListN.lean printed the full name).
+/// spec 014 FR9, FR31: an inductive block whose constructor's type is ill-typed is rejected by
+/// the check that decides, the evaluation-based checker on a copy of the term (Aeneas'
+/// Data/ListN.lean's case: the type names the block's own type, which the check declares), where
+/// Lean's kernel rejects it and with Lean's kind: the reference's diagnostics' first lines, the
+/// terms they print left out (DIFFERENCES.md).
 #[test]
-fn an_inductive_blocks_rejection_holds_its_declared_types() {
+fn an_inductive_blocks_rejection_is_the_deciding_checks() {
     let Some(lean) = lean() else {
         eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
         return;
@@ -902,9 +969,12 @@ fn an_inductive_blocks_rejection_holds_its_declared_types() {
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
     let reference = expected(EXCEPTION_ENV);
-    assert_eq!(nbe, reference);
-    assert!(nbe.contains("Nat.succ (E2 → Nat)"), "{nbe}");
-    assert!(nbe.contains("Nat.succ (E3 → Nat)"), "{nbe}");
+    let firsts: Vec<&str> = reference
+        .lines()
+        .filter(|l| l.contains(": error: (kernel) application type mismatch"))
+        .collect();
+    assert_eq!(firsts.len(), 2, "{reference}");
+    assert_eq!(nbe.lines().collect::<Vec<_>>(), firsts, "{nbe}");
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
     for l in census_lines(&census) {
@@ -983,6 +1053,37 @@ fn a_declaration_near_the_recursion_limit_is_the_ports() {
         assert!(
             !l.contains("tooDeep") && !l.contains("deepEnough"),
             "{census}"
+        );
+    }
+}
+
+/// spec 014 FR31: a declaration that names a constant added with a `sorry` type (after its own
+/// rejection) is rejected with an exception that holds that `sorry`, as Lean's does, so the
+/// elaborator leaves the error out: Lean's output (Lean's tests/elab/issue14484), not the fast
+/// kernel's message for `fromOpq` and `fromOpqThm`, which both kernels reject.
+#[test]
+fn a_rejection_after_an_earlier_errors_sorry_is_left_out() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-sorry-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        SORRY,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
+    );
+    let text = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    assert_eq!(verdicts(&nbe), verdicts(&expected(SORRY)), "{nbe}");
+    for name in ["fromOpq", "fromOpqThm"] {
+        assert!(
+            text.contains(&format!("slean-kernel: {name} fast=reject")),
+            "{name}: {text}"
         );
     }
 }

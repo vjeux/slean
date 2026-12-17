@@ -1,17 +1,16 @@
 //! `slean repl --serve SOCKET` (spec 034 FR6): one process serving the sessions of many clients
-//! over a Unix socket, so that they share what they import (the header cache) instead of each
+//! over a Unix socket, so that they share what they import (the environment loader's imports, spec 011 FR32) instead of each
 //! process building its own copy of `import Mathlib`. Each connection is one REPL session, the
 //! protocol unchanged; `slean repl` with `SLEAN_REPL_SERVER=SOCKET` is such a client, so that a
 //! harness that starts its REPL processes as before gets them served by one process. The end of
 //! a session is told to the client by a last line, `\u{1}exit CODE MESSAGE` (no response starts
-//! with that byte), or `\u{1}signal N` for a session process a signal killed (spec 034 FR13), so
-//! that the client process can end as the reference's would; a client tells its directory by a
-//! first line, `\u{1}cwd DIR`, against which the files its requests name are found.
+//! with that byte), so that the client process can end as the reference's would; a client tells
+//! its directory by a first line, `\u{1}cwd DIR`, against which the files its requests name are
+//! found.
 //!
-//! Each session runs in a child process forked from the server once the session's header is
-//! imported there (repl/fork_serve.rs, spec 034 FR13), so that the sessions share the imported
-//! environment's pages and a session that crashes ends alone; with `SLEAN_OFF=repl-fork`, or when
-//! the server cannot fork, a session runs on a task of the server's own process.
+//! Each session runs on a task of the server's process (spec 034 FR13), its header imported
+//! through the process's environment loader (spec 011 FR32): the sessions share the imports, each
+//! environment seeing what its own imports registered.
 
 use super::pipeline::{self, Out};
 use super::{State, Uncaught};
@@ -58,11 +57,6 @@ pub fn serve(path: &Path) -> Result<(), Uncaught> {
         std::fs::write(path, format!("{addr}\n")).map_err(|e| err(&e))?;
         l
     };
-    // spec 034 FR13: each session in a child process forked from this one (Unix).
-    #[cfg(unix)]
-    if !slean_config::off("repl-fork") {
-        return super::fork_serve::serve(listener, lock).map_err(|e| err(&e));
-    }
     for conn in listener.incoming() {
         match conn {
             Ok(stream) => spawn_session(stream, Vec::new()),
@@ -128,18 +122,14 @@ pub(super) fn run_session(stream: ReplStream, read: Vec<u8>) {
 pub enum End {
     /// The exit code, and the uncaught exception's message.
     Exit(i32, Option<String>),
-    /// The signal that killed the session's process (spec 034 FR13).
-    Signal(i32),
 }
 
-/// A session's end as a client reads it: the exit code and the uncaught exception's message, or
-/// the signal that killed its process.
+/// A session's end as a client reads it: the exit code and the uncaught exception's message.
 pub fn parse_end(line: &str) -> Option<End> {
-    let rest = line.strip_prefix(END_MARK)?;
-    if let Some(sig) = rest.strip_prefix("signal ") {
-        return Some(End::Signal(sig.trim_end().parse().ok()?));
-    }
-    let rest = rest.strip_prefix("exit ")?.trim_end();
+    let rest = line
+        .strip_prefix(END_MARK)?
+        .strip_prefix("exit ")?
+        .trim_end();
     let (code, msg) = match rest.split_once(' ') {
         Some((c, m)) => (c, serde_json::from_str::<String>(m).ok()),
         None => (rest, None),
@@ -152,16 +142,15 @@ mod tests {
     use super::*;
 
     /// spec 034 FR13: a session's last line tells an exit code (with an uncaught exception's
-    /// message) or the signal that killed its process; any other line is a response's.
+    /// message); any other line is a response's.
     #[test]
-    fn repl_serve_end_lines_tell_exit_codes_and_signals() {
+    fn repl_serve_end_lines_tell_exit_codes() {
         assert_eq!(parse_end("\u{1}exit 0\n"), Some(End::Exit(0, None)));
         assert_eq!(
             parse_end("\u{1}exit 1 \"boom\"\n"),
             Some(End::Exit(1, Some("boom".into())))
         );
-        assert_eq!(parse_end("\u{1}signal 11\n"), Some(End::Signal(11)));
         assert_eq!(parse_end("{\"env\": 0}\n"), None);
-        assert_eq!(parse_end("\u{1}signal x\n"), None);
+        assert_eq!(parse_end("\u{1}exit x\n"), None);
     }
 }

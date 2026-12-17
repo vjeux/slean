@@ -49,95 +49,111 @@ fn with_newline(s: LString) -> LString {
 }
 
 /// `IO.print s`: `toString s` on the current standard output.
+#[lean_obj::lean_export("IO.print", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn print(inst: ToString<Obj>, s: Obj) -> IoResult<()> {
-    let out = lean_calls::init::system::io::get_stdout();
+    let out = lean_types::externs::init::system::io::get_stdout();
     stream_put_str(&out, to_string(&inst, s))
 }
 
 /// `IO.println s`: `toString s` and a newline on the current standard output.
+#[lean_obj::lean_export("IO.println", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn println(inst: ToString<Obj>, s: Obj) -> IoResult<()> {
-    let out = lean_calls::init::system::io::get_stdout();
+    let out = lean_types::externs::init::system::io::get_stdout();
     stream_put_str(&out, with_newline(to_string(&inst, s)))
 }
 
 /// `IO.eprint s`: `toString s` on the current standard error.
+#[lean_obj::lean_export("IO.eprint", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn eprint(inst: ToString<Obj>, s: Obj) -> IoResult<()> {
-    let err = lean_calls::init::system::io::get_stderr();
+    let err = lean_types::externs::init::system::io::get_stderr();
     stream_put_str(&err, to_string(&inst, s))
 }
 
 /// `IO.eprintln s`: `toString s` and a newline on the current standard error.
+#[lean_obj::lean_export("IO.eprintln", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn eprintln(inst: ToString<Obj>, s: Obj) -> IoResult<()> {
-    let err = lean_calls::init::system::io::get_stderr();
+    let err = lean_types::externs::init::system::io::get_stderr();
     stream_put_str(&err, with_newline(to_string(&inst, s)))
 }
 
 /// `IO.FS.Stream.putStrLn strm s`: `s` and a newline.
+#[lean_obj::lean_export("IO.FS.Stream.putStrLn", io, boxed)]
 pub fn stream_put_str_ln(strm: Stream, s: LString) -> IoResult<()> {
     stream_put_str(&strm, with_newline(s))
 }
 
 /// `IO.FS.Handle.putStrLn h s`: `s` and a newline, in UTF-8.
+#[lean_obj::lean_export("IO.FS.Handle.putStrLn", io, boxed)]
 pub fn handle_put_str_ln(h: &Obj, s: LString) -> IoResult<()> {
-    lean_calls::init::system::io::put_str(h, &with_newline(s)).map(drop)
+    lean_types::externs::init::system::io::put_str(h, &with_newline(s)).map(drop)
 }
 
 /// `IO.hasFinished task` (BaseIO): whether the task's state is `finished`.
+#[lean_obj::lean_export("IO.hasFinished", erased = [0], world, boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn has_finished(task: &Task<Obj>) -> bool {
-    lean_calls::init::system::io::get_task_state(task) == 2
+    lean_types::externs::init::system::io::get_task_state(task) == 2
 }
 
 /// `IO.mkRef a` (BaseIO): a fresh reference holding `a`.
+#[lean_obj::lean_export("IO.mkRef", erased = [0], world, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn mk_ref(a: Obj) -> Obj {
-    lean_calls::init::system::st::prim_mk_ref::<Obj, Obj>(a).into_obj()
+    lean_types::externs::init::system::st::prim_mk_ref::<Obj, Obj>(a).into_obj()
 }
 
 /// `IO.sleep ms` (BaseIO): `dbgSleep ms`, the thread paused for `ms` milliseconds.
+#[lean_obj::lean_export("IO.sleep", world, boxed)]
 pub fn sleep(ms: u32) {
     std::thread::sleep(std::time::Duration::from_millis(u64::from(ms)));
 }
 
 /// `IO.addHeartbeats count` (BaseIO): the thread's heartbeat counter moved by `count`.
+#[lean_obj::lean_export("IO.addHeartbeats", world, boxed)]
 pub fn add_heartbeats(count: &Nat) {
-    let n = lean_calls::init::system::io::get_num_heartbeats();
-    drop(lean_calls::init::system::io::set_num_heartbeats(
+    let n = lean_types::externs::init::system::io::get_num_heartbeats();
+    drop(lean_types::externs::init::system::io::set_num_heartbeats(
         n.add(count),
     ));
 }
 
 /// `IO.FS.Stream.ofHandle h` (`@[export lean_stream_of_handle]`): a stream whose operations are
 /// the handle's.
+#[lean_obj::lean_export("IO.FS.Stream.ofHandle", symbol = "lean_stream_of_handle")]
 pub fn of_handle(h: Obj) -> Stream {
-    use lean_calls::init::system::io as prim;
     let unit = |r: IoResult<Obj>| est_out(r.map_err(Value::into_obj));
     let flush = Closure::from_fn_with(vec![h.clone()], 1, move |caps, _| {
-        unit(prim::flush(&caps[0]))
+        unit(lean_types::externs::init::system::io::flush(&caps[0]))
     });
     let read = Closure::from_fn_with(vec![h.clone()], 2, move |caps, args| {
         // a `USize` arrives boxed in a closure application (`lean_box_usize`)
         let n = usize::from_boxed(args[0].clone());
         est_out(
-            prim::handle_read(&caps[0], n)
+            lean_types::externs::init::system::io::handle_read(&caps[0], n)
                 .map(Value::into_obj)
                 .map_err(Value::into_obj),
         )
     });
     let write = Closure::from_fn_with(vec![h.clone()], 2, move |caps, args| {
-        unit(prim::write(&caps[0], ByteArray::cast_ref(&args[0])))
+        unit(lean_types::externs::init::system::io::write(
+            &caps[0],
+            ByteArray::cast_ref(&args[0]),
+        ))
     });
     let get_line = Closure::from_fn_with(vec![h.clone()], 1, move |caps, _| {
         est_out(
-            prim::get_line(&caps[0])
+            lean_types::externs::init::system::io::get_line(&caps[0])
                 .map(Value::into_obj)
                 .map_err(Value::into_obj),
         )
     });
     let put_str = Closure::from_fn_with(vec![h.clone()], 2, move |caps, args| {
-        unit(prim::put_str(&caps[0], LString::cast_ref(&args[0])))
+        unit(lean_types::externs::init::system::io::put_str(
+            &caps[0],
+            LString::cast_ref(&args[0]),
+        ))
     });
     // `BaseIO Bool`: the value itself, no `EST.Out`
     let is_tty = Closure::from_fn_with(vec![h], 1, |caps, _| {
-        Obj::boxed(prim::is_tty(&caps[0]) as usize)
+        Obj::boxed(lean_types::externs::init::system::io::is_tty(&caps[0]) as usize)
     });
     Stream::mk(
         flush.into_obj(),
@@ -156,8 +172,8 @@ fn user_error(msg: String) -> Error {
 
 /// `String.fromUTF8? data`: Lean's own validation (`ByteArray.validateUTF8`).
 fn from_utf8(data: ByteArray) -> std::option::Option<LString> {
-    if lean_calls::init::data::string::basic::validate_utf8(&data) {
-        Some(lean_calls::init::prelude::of_byte_array(data))
+    if lean_types::externs::init::data::string::basic::validate_utf8(&data) {
+        Some(lean_types::externs::init::prelude::of_byte_array(data))
     } else {
         None
     }
@@ -169,10 +185,11 @@ const MODE_WRITE: u8 = 1;
 
 /// `IO.FS.Handle.readBinToEndInto h buf`: `buf` followed by the handle's bytes read 1024 at a time
 /// until a read returns none.
+#[lean_obj::lean_export("IO.FS.Handle.readBinToEndInto", io, boxed)]
 pub fn read_bin_to_end_into(h: &Obj, buf: ByteArray) -> IoResult<ByteArray> {
     let mut acc: std::option::Option<Vec<u8>> = None;
     loop {
-        let b = lean_calls::init::system::io::handle_read(h, 1024)?;
+        let b = lean_types::externs::init::system::io::handle_read(h, 1024)?;
         let bytes = LByteArray::cast_ref(b.as_obj()).as_slice();
         if bytes.is_empty() {
             return Ok(match acc {
@@ -186,11 +203,13 @@ pub fn read_bin_to_end_into(h: &Obj, buf: ByteArray) -> IoResult<ByteArray> {
 }
 
 /// `IO.FS.Handle.readBinToEnd h`: the handle's remaining bytes.
+#[lean_obj::lean_export("IO.FS.Handle.readBinToEnd", io, boxed)]
 pub fn read_bin_to_end(h: &Obj) -> IoResult<ByteArray> {
     read_bin_to_end_into(h, ByteArray::from_obj(LByteArray::new().into_obj()))
 }
 
 /// `IO.FS.Handle.readToEnd h`: the handle's remaining bytes as a UTF-8 string.
+#[lean_obj::lean_export("IO.FS.Handle.readToEnd", io, boxed)]
 pub fn handle_read_to_end(h: &Obj) -> IoResult<LString> {
     from_utf8(read_bin_to_end(h)?)
         .ok_or_else(|| user_error("Tried to read from handle containing non UTF-8 data.".into()))
@@ -198,11 +217,12 @@ pub fn handle_read_to_end(h: &Obj) -> IoResult<LString> {
 
 /// `IO.FS.readBinFile fname`: the file's bytes, read in one piece of its size when it has one,
 /// then to its end.
+#[lean_obj::lean_export("IO.FS.readBinFile", io, boxed)]
 pub fn read_bin_file(fname: &FilePath) -> IoResult<ByteArray> {
-    let size = lean_calls::init::system::io::metadata(fname)?.byte_size() as usize;
-    let h = lean_calls::init::system::io::mk(fname, MODE_READ)?;
+    let size = lean_types::externs::init::system::io::metadata(fname)?.byte_size() as usize;
+    let h = lean_types::externs::init::system::io::mk(fname, MODE_READ)?;
     let buf = if size > 0 {
-        lean_calls::init::system::io::handle_read(&h, size)?
+        lean_types::externs::init::system::io::handle_read(&h, size)?
     } else {
         ByteArray::from_obj(LByteArray::new().into_obj())
     };
@@ -210,6 +230,7 @@ pub fn read_bin_file(fname: &FilePath) -> IoResult<ByteArray> {
 }
 
 /// `IO.FS.readFile fname`: the file's contents, which must be UTF-8.
+#[lean_obj::lean_export("IO.FS.readFile", io, boxed)]
 pub fn read_file(fname: &FilePath) -> IoResult<LString> {
     from_utf8(read_bin_file(fname)?).ok_or_else(|| {
         user_error(format!(
@@ -220,35 +241,40 @@ pub fn read_file(fname: &FilePath) -> IoResult<LString> {
 }
 
 /// `IO.FS.writeFile fname content`: the file truncated and `content` written in UTF-8.
+#[lean_obj::lean_export("IO.FS.writeFile", io, boxed)]
 pub fn write_file(fname: &FilePath, content: &LString) -> IoResult<()> {
-    let h = lean_calls::init::system::io::mk(fname, MODE_WRITE)?;
-    lean_calls::init::system::io::put_str(&h, content).map(drop)
+    let h = lean_types::externs::init::system::io::mk(fname, MODE_WRITE)?;
+    lean_types::externs::init::system::io::put_str(&h, content).map(drop)
 }
 
 /// `IO.FS.writeBinFile fname content`: the file truncated and `content` written.
+#[lean_obj::lean_export("IO.FS.writeBinFile", io, boxed)]
 pub fn write_bin_file(fname: &FilePath, content: &ByteArray) -> IoResult<()> {
-    let h = lean_calls::init::system::io::mk(fname, MODE_WRITE)?;
-    lean_calls::init::system::io::write(&h, content).map(drop)
+    let h = lean_types::externs::init::system::io::mk(fname, MODE_WRITE)?;
+    lean_types::externs::init::system::io::write(&h, content).map(drop)
 }
 
 /// `System.FilePath.isDir p` (BaseIO): whether the path's metadata (through symlinks) says
 /// directory.
+#[lean_obj::lean_export("System.FilePath.isDir", world, boxed)]
 pub fn is_dir(p: &FilePath) -> bool {
-    lean_calls::init::system::io::metadata(p).is_ok_and(|m| m.r#type() == FileType::Dir)
+    lean_types::externs::init::system::io::metadata(p).is_ok_and(|m| m.r#type() == FileType::Dir)
 }
 
 /// `System.FilePath.pathExists p` (BaseIO): whether the path's metadata (through symlinks) can be
 /// read.
+#[lean_obj::lean_export("System.FilePath.pathExists", world, boxed)]
 pub fn path_exists(p: &FilePath) -> bool {
-    lean_calls::init::system::io::metadata(p).is_ok()
+    lean_types::externs::init::system::io::metadata(p).is_ok()
 }
 
 /// `IO.appDir`: the real path of the directory of the running executable.
+#[lean_obj::lean_export("IO.appDir", io, boxed)]
 pub fn app_dir() -> IoResult<FilePath> {
-    let p = lean_calls::init::system::io::app_path()?;
+    let p = lean_types::externs::init::system::io::app_path()?;
     let shown = p.to_string().as_str().to_string();
     match super::file_path::parent(p).get().cloned() {
-        Some(d) => lean_calls::init::system::io::real_path(d),
+        Some(d) => lean_types::externs::init::system::io::real_path(d),
         None => Err(user_error(format!(
             "IO.appDir: unexpected filename '{shown}'"
         ))),
@@ -280,13 +306,15 @@ fn map_to_base_io_closure(f: Obj) -> Closure {
 }
 
 /// `EIO.asTask act prio` (BaseIO): `act.toBaseIO.asTask prio`, a task of its `Except`.
+#[lean_obj::lean_export("EIO.asTask", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn eio_as_task(act: Obj, prio: Nat) -> Task<Except<Obj, Obj>> {
-    lean_calls::init::system::io::base_io_as_task(to_base_io_closure(act).into_obj(), prio)
+    lean_types::externs::init::system::io::base_io_as_task(to_base_io_closure(act).into_obj(), prio)
 }
 
 /// `EIO.mapTask f t prio sync` (BaseIO): `BaseIO.mapTask (fun a => f a |>.toBaseIO) t prio sync`.
+#[lean_obj::lean_export("EIO.mapTask", erased = [0, 1, 2], world, boxed, red_arg(x3, x4, x5, x6, void), red_arg_boxed)]
 pub fn eio_map_task(f: Obj, t: Task<Obj>, prio: Nat, sync: bool) -> Task<Except<Obj, Obj>> {
-    lean_calls::init::system::io::base_io_map_task(
+    lean_types::externs::init::system::io::base_io_map_task(
         map_to_base_io_closure(f).into_obj(),
         t,
         prio,
@@ -296,6 +324,7 @@ pub fn eio_map_task(f: Obj, t: Task<Obj>, prio: Nat, sync: bool) -> Task<Except<
 
 /// `EIO.bindTask t f prio sync` (BaseIO): `BaseIO.bindTask t (fun a => f a |>.catchExceptions fun
 /// e => return Task.pure (.error e)) prio sync`.
+#[lean_obj::lean_export("EIO.bindTask", erased = [0, 1, 2], world, boxed, red_arg(x3, x4, x5, x6, void), red_arg_boxed)]
 pub fn eio_bind_task(t: Task<Obj>, f: Obj, prio: Nat, sync: bool) -> Task<Except<Obj, Obj>> {
     let k = Closure::from_fn_with(vec![f], 2, |caps, args| {
         let a = args[0].clone();
@@ -304,44 +333,52 @@ pub fn eio_bind_task(t: Task<Obj>, f: Obj, prio: Nat, sync: bool) -> Task<Except
             Err(e) => Task::pure(Except::<Obj, Obj>::error(e).into_obj()).into_obj(),
         }
     });
-    lean_calls::init::system::io::base_io_bind_task(t, k.into_obj(), prio, sync)
+    lean_types::externs::init::system::io::base_io_bind_task(t, k.into_obj(), prio, sync)
 }
 
 /// `EIO.chainTask t f prio sync`: `discard <| EIO.mapTask f t prio sync`.
+#[lean_obj::lean_export("EIO.chainTask", erased = [0, 1], io, boxed, red_arg(x2, x3, x4, x5, void), red_arg_boxed)]
 pub fn eio_chain_task(t: Task<Obj>, f: Obj, prio: Nat, sync: bool) -> Result<(), Obj> {
     drop(eio_map_task(f, t, prio, sync));
     Ok(())
 }
 
 /// `IO.asTask act prio` (BaseIO): `EIO.asTask act prio`.
+#[lean_obj::lean_export("IO.asTask", erased = [0], world, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn io_as_task(act: Obj, prio: Nat) -> Task<Except<Error, Obj>> {
     Task::from_obj(eio_as_task(act, prio).into_obj())
 }
 
 /// `IO.mapTask f t prio sync` (BaseIO): `EIO.mapTask f t prio sync`.
+#[lean_obj::lean_export("IO.mapTask", erased = [0, 1], world, boxed, red_arg(x2, x3, x4, x5, void), red_arg_boxed)]
 pub fn io_map_task(f: Obj, t: Task<Obj>, prio: Nat, sync: bool) -> Task<Except<Error, Obj>> {
     Task::from_obj(eio_map_task(f, t, prio, sync).into_obj())
 }
 
 /// `IO.bindTask t f prio sync` (BaseIO): `EIO.bindTask t f prio sync`.
+#[lean_obj::lean_export("IO.bindTask", erased = [0, 1], world, boxed, red_arg(x2, x3, x4, x5, void), red_arg_boxed)]
 pub fn io_bind_task(t: Task<Obj>, f: Obj, prio: Nat, sync: bool) -> Task<Except<Error, Obj>> {
     Task::from_obj(eio_bind_task(t, f, prio, sync).into_obj())
 }
 
 /// `IO.chainTask t f prio sync`: `EIO.chainTask t f prio sync`.
+#[lean_obj::lean_export("IO.chainTask", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
 pub fn io_chain_task(t: Task<Obj>, f: Obj, prio: Nat, sync: bool) -> IoResult<()> {
     drop(eio_map_task(f, t, prio, sync));
     Ok(())
 }
 
 /// `BaseIO.chainTask t f prio sync` (BaseIO): `discard <| BaseIO.mapTask f t prio sync`.
+#[lean_obj::lean_export("BaseIO.chainTask", erased = [0], world, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
 pub fn base_io_chain_task(t: Task<Obj>, f: Obj, prio: Nat, sync: bool) {
-    drop(lean_calls::init::system::io::base_io_map_task::<Obj, Obj>(
-        f, t, prio, sync,
-    ));
+    drop(lean_types::externs::init::system::io::base_io_map_task::<
+        Obj,
+        Obj,
+    >(f, t, prio, sync));
 }
 
 /// `IO.waitAny' tasks` (BaseIO): the value of the first task to finish, with the other tasks.
+#[lean_obj::lean_export("IO.waitAny'", erased = [0, 2], world, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn wait_any_prime(tasks: List<Task<Obj>>) -> Prod<Obj, List<Task<Obj>>> {
     // `tasks.mapIdx fun i t => t.map (sync := true) fun a => (i, a)`
     let indexed: Vec<Task<Obj>> = tasks
@@ -352,7 +389,7 @@ pub fn wait_any_prime(tasks: List<Task<Obj>>) -> Prod<Obj, List<Task<Obj>>> {
                 Closure::from_fn_with(vec![Nat::from_u64(i as u64).into_obj()], 2, |caps, args| {
                     Prod::<Obj, Obj>::new(caps[0].clone(), args[0].clone()).into_obj()
                 });
-            lean_calls::init::system::io::base_io_map_task(
+            lean_types::externs::init::system::io::base_io_map_task(
                 k.into_obj(),
                 t.clone(),
                 Nat::small(0),
@@ -360,7 +397,7 @@ pub fn wait_any_prime(tasks: List<Task<Obj>>) -> Prod<Obj, List<Task<Obj>>> {
             )
         })
         .collect();
-    let first = lean_calls::init::system::io::wait_any(&List::from_vec(indexed));
+    let first = lean_types::externs::init::system::io::wait_any(&List::from_vec(indexed));
     let p = Prod::<Nat, Obj>::cast_ref(&first);
     let i = p.fst().to_u64().unwrap_or(u64::MAX);
     let rest: Vec<Task<Obj>> = tasks
@@ -374,6 +411,7 @@ pub fn wait_any_prime(tasks: List<Task<Obj>>) -> Prod<Obj, List<Task<Obj>>> {
 
 /// `IO.FS.Stream.readBinToEndInto s buf`: `buf` followed by the stream's bytes read 1024 at a time
 /// until a read returns none.
+#[lean_obj::lean_export("IO.FS.Stream.readBinToEndInto", io, boxed)]
 pub fn stream_read_bin_to_end_into(s: Stream, buf: ByteArray) -> IoResult<ByteArray> {
     let mut acc: std::option::Option<Vec<u8>> = None;
     loop {
@@ -391,12 +429,14 @@ pub fn stream_read_bin_to_end_into(s: Stream, buf: ByteArray) -> IoResult<ByteAr
 }
 
 /// `IO.FS.Stream.readBinToEnd s`: the stream's remaining bytes.
+#[lean_obj::lean_export("IO.FS.Stream.readBinToEnd", io, boxed)]
 pub fn stream_read_bin_to_end(s: Stream) -> IoResult<ByteArray> {
     stream_read_bin_to_end_into(s, ByteArray::from_obj(LByteArray::new().into_obj()))
 }
 
 /// `IO.FS.Stream.lines s`: the stream's remaining lines, without their `\n` (or `\r\n`); a last
 /// line without one is kept.
+#[lean_obj::lean_export("IO.FS.Stream.lines", io, boxed)]
 pub fn stream_lines(s: Stream) -> IoResult<LArray<LString>> {
     let mut lines: Vec<LString> = Vec::new();
     loop {
@@ -418,6 +458,7 @@ pub fn stream_lines(s: Stream) -> IoResult<LArray<LString>> {
 
 /// `IO.FS.createDirAll p`: the directory and its missing parents created; a directory that
 /// appears meanwhile (made by someone else) is no error.
+#[lean_obj::lean_export("IO.FS.createDirAll", io, boxed)]
 pub fn create_dir_all(p: FilePath) -> IoResult<()> {
     if is_dir(&p) {
         return Ok(());
@@ -425,7 +466,7 @@ pub fn create_dir_all(p: FilePath) -> IoResult<()> {
     if let Some(parent) = super::file_path::parent(p.clone()).get().cloned() {
         create_dir_all(parent)?;
     }
-    match lean_calls::init::system::io::create_dir(&p) {
+    match lean_types::externs::init::system::io::create_dir(&p) {
         Ok(_) => Ok(()),
         Err(_) if is_dir(&p) => Ok(()),
         Err(e) => Err(e),
@@ -434,18 +475,20 @@ pub fn create_dir_all(p: FilePath) -> IoResult<()> {
 
 /// `IO.FS.removeDirAll p`: the directory's entries removed (directories recursively, symlinks
 /// not followed), then the directory.
+#[lean_obj::lean_export("IO.FS.removeDirAll", io, boxed)]
 pub fn remove_dir_all(p: &FilePath) -> IoResult<()> {
-    for ent in lean_calls::init::system::io::read_dir(p)?.iter() {
+    for ent in lean_types::externs::init::system::io::read_dir(p)?.iter() {
         // `DirEntry.path`: `root / fileName`
         let path =
             super::file_path::join(ent.root().clone(), FilePath::mk(ent.file_name().clone()));
-        if lean_calls::init::system::io::symlink_metadata(&path)?.r#type() == FileType::Dir {
+        if lean_types::externs::init::system::io::symlink_metadata(&path)?.r#type() == FileType::Dir
+        {
             remove_dir_all(&path)?;
         } else {
-            lean_calls::init::system::io::remove_file(&path)?;
+            lean_types::externs::init::system::io::remove_file(&path)?;
         }
     }
-    lean_calls::init::system::io::remove_dir(p).map(drop)
+    lean_types::externs::init::system::io::remove_dir(p).map(drop)
 }
 
 /// `Task.Priority.dedicated`.
@@ -453,22 +496,25 @@ const PRIORITY_DEDICATED: u64 = 9;
 
 /// `IO.Process.output args input?`: the process run to completion with its standard output and
 /// error captured (piped), its standard input `input?` (or null).
+#[lean_obj::lean_export("IO.Process.output", io, boxed)]
 pub fn output(args: SpawnArgs, input: &Option<LString>) -> IoResult<Output> {
-    use lean_calls::init::system::io as prim;
     let piped = |stdin| StdioConfig::mk(stdin, Stdio::Piped, Stdio::Piped);
     // the configuration of the child once its standard input is taken (or null)
     let cfg = piped(Stdio::Null);
     let child = match input.get() {
         Some(input) => {
             let args = args.with_to_stdio_config(piped(Stdio::Piped));
-            let spawned = prim::spawn(args)?;
-            let p = prim::take_stdin(&piped(Stdio::Piped), spawned)?;
+            let spawned = lean_types::externs::init::system::io::spawn(args)?;
+            let p =
+                lean_types::externs::init::system::io::take_stdin(&piped(Stdio::Piped), spawned)?;
             let (stdin, child) = (p.fst().clone(), p.snd().clone());
-            prim::put_str(&stdin, input)?;
-            prim::flush(&stdin)?;
+            lean_types::externs::init::system::io::put_str(&stdin, input)?;
+            lean_types::externs::init::system::io::flush(&stdin)?;
             child
         }
-        None => prim::spawn(args.with_to_stdio_config(piped(Stdio::Null)))?,
+        None => lean_types::externs::init::system::io::spawn(
+            args.with_to_stdio_config(piped(Stdio::Null)),
+        )?,
     };
     // `IO.asTask child.stdout.readToEnd Task.Priority.dedicated`
     let read_stdout = Closure::from_fn_with(vec![child.stdout().clone()], 1, |caps, _| {
@@ -480,7 +526,7 @@ pub fn output(args: SpawnArgs, input: &Option<LString>) -> IoResult<Output> {
     });
     let stdout_task = io_as_task(read_stdout.into_obj(), Nat::from_u64(PRIORITY_DEDICATED));
     let stderr = handle_read_to_end(child.stderr())?;
-    let exit_code = prim::child_wait(&cfg, &child)?;
+    let exit_code = lean_types::externs::init::system::io::child_wait(&cfg, &child)?;
     let stdout = match stdout_task.get().view() {
         ExceptView::Ok { a0 } => LString::cast_ref(a0).clone(),
         ExceptView::Error { a0 } => return Err(a0.clone()),
@@ -489,6 +535,7 @@ pub fn output(args: SpawnArgs, input: &Option<LString>) -> IoResult<Output> {
 }
 
 /// `IO.Process.run args input?`: the process's standard output, when it exits with code 0.
+#[lean_obj::lean_export("IO.Process.run", io, boxed)]
 pub fn run(args: SpawnArgs, input: &Option<LString>) -> IoResult<LString> {
     let cmd = args.cmd().as_str().to_string();
     let out = output(args, input)?;
@@ -514,24 +561,29 @@ pub fn run_v437(args: SpawnArgs, input: Option<LString>) -> IoResult<LString> {
     run(args, &input)
 }
 
-/// A closure of `IO.FS.Stream.ofBuffer`'s, over the buffer's reference.
+/// A closure of `IO.FS.Stream.ofBuffer`'s over the buffer's reference: one Lean object, since
+/// `f` is a function item (`Closure::from_fn_with` boxes nothing for a closure without data) and
+/// the capture an array, as every `withIsolatedStreams` makes six of them (each Lake job step's
+/// `withLoggedIO` one stream: spec 031 FR85 step 2.3).
 fn buffer_closure(
     r: &Obj,
     arity: usize,
-    f: impl Fn(&Ref<Obj, Buffer>, &[Obj]) -> Obj + Send + Sync + 'static,
+    f: impl Fn(&[Obj], &[Obj]) -> Obj + Send + Sync + 'static,
 ) -> Obj {
-    Closure::from_fn_with(vec![r.clone()], arity, move |caps, args| {
-        f(Ref::<Obj, Buffer>::cast_ref(&caps[0]), &args)
-    })
-    .into_obj()
+    Closure::from_fn_with([r.clone()], arity, move |caps, args| f(caps, &args)).into_obj()
+}
+
+/// The buffer's reference, a buffer closure's capture.
+fn buffer_ref(caps: &[Obj]) -> &Ref<Obj, Buffer> {
+    Ref::<Obj, Buffer>::cast_ref(&caps[0])
 }
 
 /// `r.modifyGet f` on a buffer's reference: the buffer taken out, `f` applied, the new buffer put
 /// back and the value returned.
 fn modify_get_buffer(r: &Ref<Obj, Buffer>, f: impl FnOnce(Buffer) -> (Obj, Buffer)) -> Obj {
-    let b = lean_calls::init::system::st::r_ref_take(r);
+    let b = lean_types::externs::init::system::st::r_ref_take(r);
     let (v, b) = f(b);
-    drop(lean_calls::init::system::st::r_ref_put_(r, b));
+    drop(lean_types::externs::init::system::st::r_ref_put_(r, b));
     v
 }
 
@@ -542,7 +594,7 @@ fn write_buffer(b: Buffer, data: &ByteArray) -> Buffer {
     let pos = b.pos().clone();
     let old = b.data().clone();
     drop(b);
-    let new = lean_calls::init::data::byte_array::basic::copy_slice(
+    let new = lean_types::externs::init::data::byte_array::basic::copy_slice(
         data,
         Nat::small(0),
         old,
@@ -554,14 +606,16 @@ fn write_buffer(b: Buffer, data: &ByteArray) -> Buffer {
 }
 
 /// `IO.FS.Stream.ofBuffer r`: a stream that reads and writes the buffer in `r` at its position.
+#[lean_obj::lean_export("IO.FS.Stream.ofBuffer")]
 pub fn of_buffer(r: Obj) -> Stream {
-    let ok = |v: Obj| est_out(Ok(v));
-    let flush = buffer_closure(&r, 1, move |_, _| ok(Obj::boxed(0)));
-    let read = buffer_closure(&r, 2, move |r, args| {
+    fn flush(_: &[Obj], _: &[Obj]) -> Obj {
+        est_out(Ok(Obj::boxed(0)))
+    }
+    fn read(caps: &[Obj], args: &[Obj]) -> Obj {
         let n = Nat::from_u64(usize::from_boxed(args[0].clone()) as u64);
-        let v = modify_get_buffer(r, |b| {
+        let v = modify_get_buffer(buffer_ref(caps), |b| {
             // `b.data.extract b.pos (b.pos + n)`: `b.data.copySlice b.pos empty 0 n`
-            let data = lean_calls::init::data::byte_array::basic::copy_slice(
+            let data = lean_types::externs::init::data::byte_array::basic::copy_slice(
                 b.data(),
                 b.pos().clone(),
                 ByteArray::from_obj(LByteArray::new().into_obj()),
@@ -573,15 +627,17 @@ pub fn of_buffer(r: Obj) -> Stream {
             let pos = b.pos().add(&size);
             (data.into_obj(), b.with_pos(pos))
         });
-        ok(v)
-    });
-    let write = buffer_closure(&r, 2, move |r, args| {
+        est_out(Ok(v))
+    }
+    fn write(caps: &[Obj], args: &[Obj]) -> Obj {
         let data = ByteArray::cast_ref(&args[0]).clone();
-        modify_get_buffer(r, |b| (Obj::boxed(0), write_buffer(b, &data)));
-        ok(Obj::boxed(0))
-    });
-    let get_line = buffer_closure(&r, 1, move |r, _| {
-        let line = modify_get_buffer(r, |b| {
+        modify_get_buffer(buffer_ref(caps), |b| {
+            (Obj::boxed(0), write_buffer(b, &data))
+        });
+        est_out(Ok(Obj::boxed(0)))
+    }
+    fn get_line(caps: &[Obj], _: &[Obj]) -> Obj {
+        let line = modify_get_buffer(buffer_ref(caps), |b| {
             let bytes = LByteArray::cast_ref(b.data().as_obj()).as_slice();
             let start = b
                 .pos()
@@ -597,19 +653,31 @@ pub fn of_buffer(r: Obj) -> Stream {
             (line.into_obj(), b.with_pos(Nat::from_u64(end as u64)))
         });
         match from_utf8(ByteArray::from_obj(line)) {
-            Some(s) => ok(s.into_obj()),
+            Some(s) => est_out(Ok(s.into_obj())),
             None => est_out(Err(user_error("invalid UTF-8".into()).into_obj())),
         }
-    });
-    let put_str = buffer_closure(&r, 2, move |r, args| {
-        let data =
-            lean_calls::init::prelude::string_to_byte_array(LString::cast_ref(&args[0]).clone());
-        modify_get_buffer(r, |b| (Obj::boxed(0), write_buffer(b, &data)));
-        ok(Obj::boxed(0))
-    });
+    }
+    fn put_str(caps: &[Obj], args: &[Obj]) -> Obj {
+        let data = lean_types::externs::init::prelude::string_to_byte_array(
+            LString::cast_ref(&args[0]).clone(),
+        );
+        modify_get_buffer(buffer_ref(caps), |b| {
+            (Obj::boxed(0), write_buffer(b, &data))
+        });
+        est_out(Ok(Obj::boxed(0)))
+    }
     // `BaseIO Bool`: the value itself, no `EST.Out`
-    let is_tty = buffer_closure(&r, 1, |_, _| Obj::boxed(0));
-    Stream::mk(flush, read, write, get_line, put_str, is_tty)
+    fn is_tty(_: &[Obj], _: &[Obj]) -> Obj {
+        Obj::boxed(0)
+    }
+    Stream::mk(
+        buffer_closure(&r, 1, flush),
+        buffer_closure(&r, 2, read),
+        buffer_closure(&r, 2, write),
+        buffer_closure(&r, 1, get_line),
+        buffer_closure(&r, 2, put_str),
+        buffer_closure(&r, 1, is_tty),
+    )
 }
 
 /// `walkDir.go p` (private): `p`'s entries pushed onto `acc` when `enter p` holds, each
@@ -622,12 +690,12 @@ fn walk_dir_go(p: FilePath, enter: &Closure, acc: &mut Vec<FilePath>) -> IoResul
     if !call_enter(&p)? {
         return Ok(());
     }
-    for d in lean_calls::init::system::io::read_dir(&p)?.iter() {
+    for d in lean_types::externs::init::system::io::read_dir(&p)?.iter() {
         let path = super::file_path::join(d.root().clone(), FilePath::mk(d.file_name().clone()));
         acc.push(path.clone());
-        match lean_calls::init::system::io::metadata(&path) {
+        match lean_types::externs::init::system::io::metadata(&path) {
             Ok(m) if m.r#type() == FileType::Symlink => {
-                let target = lean_calls::init::system::io::real_path(path)?;
+                let target = lean_types::externs::init::system::io::real_path(path)?;
                 if is_dir(&target) && call_enter(&p)? {
                     walk_dir_go(target, enter, acc)?;
                 }
@@ -643,6 +711,7 @@ fn walk_dir_go(p: FilePath, enter: &Closure, acc: &mut Vec<FilePath>) -> IoResul
 
 /// `System.FilePath.walkDir p enter`: the paths a preorder traversal from `p` visits, entering
 /// the directories `enter` accepts (symlinks followed).
+#[lean_obj::lean_export("System.FilePath.walkDir", io, boxed)]
 pub fn walk_dir(p: FilePath, enter: Obj) -> IoResult<LArray<FilePath>> {
     let mut acc = Vec::new();
     walk_dir_go(p, Closure::cast_ref(&enter), &mut acc)?;
@@ -650,6 +719,7 @@ pub fn walk_dir(p: FilePath, enter: Obj) -> IoResult<LArray<FilePath>> {
 }
 
 /// `unsafeIO fn` (`unsafeEIO fn`): the action run now, its result as an `Except`.
+#[lean_obj::lean_export("unsafeIO", erased = [0], red_arg(x1))]
 pub fn unsafe_io(f: Obj) -> Except<Error, Obj> {
     match decode_est_out(Closure::cast_ref(&f).apply1(Obj::boxed(0))) {
         Ok(a) => Except::ok(a),
@@ -692,6 +762,7 @@ static INST_MONAD_EIO: lean_obj::LeanLazy<lean_types::init::prelude::Monad<Obj>>
     });
 
 /// `instMonadEIO` (`Monad (EIO ε)`).
+#[lean_obj::lean_export("instMonadEIO", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn inst_monad_eio() -> lean_types::init::prelude::Monad<Obj> {
     INST_MONAD_EIO.get().clone()
 }
@@ -707,18 +778,21 @@ fn run_eio_thunk(x: &Obj) -> Result<Obj, Obj> {
 }
 
 /// `instMonadEIO`'s `map` (`instMonadEIO._aux_1`).
+#[lean_obj::lean_export("instMonadEIO._aux_1", erased = [0, 1, 2], io, boxed, red_arg(x3, x4, void), red_arg_boxed)]
 pub fn inst_monad_eio_map(f: Obj, x: Obj) -> Result<Obj, Obj> {
     let a = run_eio(&x)?;
     Ok(Closure::cast_ref(&f).apply1(a))
 }
 
 /// `instMonadEIO`'s `mapConst` (`instMonadEIO._aux_3`).
+#[lean_obj::lean_export("instMonadEIO._aux_3", erased = [0, 1, 2], io, boxed, red_arg(x3, x4, void), red_arg_boxed)]
 pub fn inst_monad_eio_map_const(b: Obj, x: Obj) -> Result<Obj, Obj> {
     run_eio(&x)?;
     Ok(b)
 }
 
 /// `instMonadEIO`'s `seq` (`instMonadEIO._aux_7`).
+#[lean_obj::lean_export("instMonadEIO._aux_7", erased = [0, 1, 2], io, boxed, red_arg(x3, x4, void), red_arg_boxed)]
 pub fn inst_monad_eio_seq(mf: Obj, mx: Obj) -> Result<Obj, Obj> {
     let f = run_eio(&mf)?;
     let a = run_eio_thunk(&mx)?;
@@ -726,6 +800,7 @@ pub fn inst_monad_eio_seq(mf: Obj, mx: Obj) -> Result<Obj, Obj> {
 }
 
 /// `instMonadEIO`'s `seqLeft` (`instMonadEIO._aux_9`).
+#[lean_obj::lean_export("instMonadEIO._aux_9", erased = [0, 1, 2], io, boxed, red_arg(x3, x4, void), red_arg_boxed)]
 pub fn inst_monad_eio_seq_left(ma: Obj, mb: Obj) -> Result<Obj, Obj> {
     let a = run_eio(&ma)?;
     run_eio_thunk(&mb)?;
@@ -733,18 +808,21 @@ pub fn inst_monad_eio_seq_left(ma: Obj, mb: Obj) -> Result<Obj, Obj> {
 }
 
 /// `instMonadEIO`'s `seqRight` (`instMonadEIO._aux_11`).
+#[lean_obj::lean_export("instMonadEIO._aux_11", erased = [0, 1, 2], io, boxed, red_arg(x3, x4, void), red_arg_boxed)]
 pub fn inst_monad_eio_seq_right(ma: Obj, mb: Obj) -> Result<Obj, Obj> {
     run_eio(&ma)?;
     run_eio_thunk(&mb)
 }
 
 /// `instMonadEIO`'s `pure` (`instMonadEIO._aux_5`): `fun a => EStateM.pure a`.
+#[lean_obj::lean_export("instMonadEIO._aux_5", erased = [0, 1], io, boxed, red_arg(x2, void), red_arg_boxed)]
 pub fn inst_monad_eio_pure(a: Obj) -> Result<Obj, Obj> {
     Ok(a)
 }
 
 /// `instMonadEIO`'s `bind` (`instMonadEIO._aux_13`): runs `x`, then `f` on its value; an error
 /// stops there.
+#[lean_obj::lean_export("instMonadEIO._aux_13", erased = [0, 1, 2], io, boxed, red_arg(x3, x4, void), red_arg_boxed)]
 pub fn inst_monad_eio_bind(x: Obj, f: Obj) -> Result<Obj, Obj> {
     let a = run_eio(&x)?;
     decode_est_out(Closure::cast_ref(&f).apply2(a, Obj::boxed(0)))
@@ -761,18 +839,21 @@ fn run_base_io_thunk(x: &Obj) -> Obj {
 }
 
 /// `instMonadBaseIO`'s `map` (`instMonadBaseIO._aux_1`): `f` on `x`'s value.
+#[lean_obj::lean_export("instMonadBaseIO._aux_1", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn inst_monad_base_io_map(f: Obj, x: Obj) -> Obj {
     let a = run_base_io(&x);
     Closure::cast_ref(&f).apply1(a)
 }
 
 /// `instMonadBaseIO`'s `mapConst` (`instMonadBaseIO._aux_3`): runs `x`, then `b`.
+#[lean_obj::lean_export("instMonadBaseIO._aux_3", erased = [0, 1], world, boxed, red_arg(x2 borrowed, x3, void), red_arg_boxed)]
 pub fn inst_monad_base_io_map_const(b: &Obj, x: Obj) -> Obj {
     drop(run_base_io(&x));
     b.clone()
 }
 
 /// `instMonadBaseIO`'s `seq` (`instMonadBaseIO._aux_7`): `mf`'s function on `mx ()`'s value.
+#[lean_obj::lean_export("instMonadBaseIO._aux_7", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn inst_monad_base_io_seq(mf: Obj, mx: Obj) -> Obj {
     let f = run_base_io(&mf);
     let a = run_base_io_thunk(&mx);
@@ -780,6 +861,7 @@ pub fn inst_monad_base_io_seq(mf: Obj, mx: Obj) -> Obj {
 }
 
 /// `instMonadBaseIO`'s `seqLeft` (`instMonadBaseIO._aux_9`): `ma`'s value, after `mb ()`.
+#[lean_obj::lean_export("instMonadBaseIO._aux_9", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn inst_monad_base_io_seq_left(ma: Obj, mb: Obj) -> Obj {
     let a = run_base_io(&ma);
     drop(run_base_io_thunk(&mb));
@@ -787,12 +869,14 @@ pub fn inst_monad_base_io_seq_left(ma: Obj, mb: Obj) -> Obj {
 }
 
 /// `instMonadBaseIO`'s `seqRight` (`instMonadBaseIO._aux_11`): `mb ()`'s value, after `ma`.
+#[lean_obj::lean_export("instMonadBaseIO._aux_11", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn inst_monad_base_io_seq_right(ma: Obj, mb: Obj) -> Obj {
     drop(run_base_io(&ma));
     run_base_io_thunk(&mb)
 }
 
 /// `instMonadBaseIO`'s `bind` (`instMonadBaseIO._aux_13`): runs `x`, then `f` on its value.
+#[lean_obj::lean_export("instMonadBaseIO._aux_13", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn inst_monad_base_io_bind(x: Obj, f: Obj) -> Obj {
     let a = run_base_io(&x);
     Closure::cast_ref(&f).apply2(a, Obj::boxed(0))
@@ -800,12 +884,14 @@ pub fn inst_monad_base_io_bind(x: Obj, f: Obj) -> Obj {
 
 /// `instMonadAttachBaseIO`'s `attach` (`instMonadAttachBaseIO._aux_3`): `x`'s value (its proof
 /// erased).
+#[lean_obj::lean_export("instMonadAttachBaseIO._aux_3", erased = [0], world, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn inst_monad_attach_base_io_attach(x: Obj) -> lean_types::init::prelude::Subtype<Obj, Obj> {
     Value::from_obj(run_base_io(&x))
 }
 
 /// `instMonadFinallyBaseIO`'s `tryFinally'` (`instMonadFinallyBaseIO._aux_1`): `x`'s value `a`,
 /// then `f (some a)`'s, as the pair `(a, b)` (`BaseIO` cannot fail, so `f` always sees `some`).
+#[lean_obj::lean_export("instMonadFinallyBaseIO._aux_1", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn inst_monad_finally_base_io_try_finally(x: Obj, f: Obj) -> Prod<Obj, Obj> {
     let a = run_base_io(&x);
     let b = Closure::cast_ref(&f).apply2(Option::<Obj>::some(a.clone()).into_obj(), Obj::boxed(0));
@@ -813,14 +899,26 @@ pub fn inst_monad_finally_base_io_try_finally(x: Obj, f: Obj) -> Prod<Obj, Obj> 
 }
 
 /// `IO.eprintAux s` (private, `@[export lean_io_eprint]`): `IO.eprint s`.
+#[lean_obj::lean_export(
+    "_private.Init.System.IO.0.IO.eprintAux",
+    symbol = "lean_io_eprint",
+    io,
+    boxed
+)]
 pub fn eprint_aux(s: LString) -> IoResult<()> {
-    let err = lean_calls::init::system::io::get_stderr();
+    let err = lean_types::externs::init::system::io::get_stderr();
     stream_put_str(&err, s)
 }
 
 /// `IO.eprintlnAux s` (private, `@[export lean_io_eprintln]`): `IO.eprintln s`.
+#[lean_obj::lean_export(
+    "_private.Init.System.IO.0.IO.eprintlnAux",
+    symbol = "lean_io_eprintln",
+    io,
+    boxed
+)]
 pub fn eprintln_aux(s: LString) -> IoResult<()> {
-    let err = lean_calls::init::system::io::get_stderr();
+    let err = lean_types::externs::init::system::io::get_stderr();
     stream_put_str(&err, with_newline(s))
 }
 
@@ -829,11 +927,13 @@ pub fn eprintln_aux(s: LString) -> IoResult<()> {
 
 /// `BaseIO.toIO act`: `act`, run as an `IO` action (a `BaseIO` action returns its value as it is:
 /// it has no error to carry).
+#[lean_obj::lean_export("BaseIO.toIO", erased = [0], io, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn base_io_to_io(act: Obj) -> IoResult<Obj> {
     Ok(run_base_io(&act))
 }
 
 /// `EIO.toBaseIO act`: `act` run, its result or error as an `Except`.
+#[lean_obj::lean_export("EIO.toBaseIO", erased = [0, 1], world, boxed, red_arg(x2, void), red_arg_boxed)]
 pub fn eio_to_base_io(act: Obj) -> Except<Obj, Obj> {
     match run_eio(&act) {
         Ok(a) => Except::ok(a),
@@ -842,12 +942,14 @@ pub fn eio_to_base_io(act: Obj) -> Except<Obj, Obj> {
 }
 
 /// `instMonadBaseIO`'s `pure` (`instMonadBaseIO._aux_5`).
+#[lean_obj::lean_export("instMonadBaseIO._aux_5", erased = [0], world, boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn inst_monad_base_io_pure(a: &Obj) -> Obj {
     a.clone()
 }
 
 /// `instInhabitedEIO`'s `default` (`instInhabitedEIO._aux_1`): an action throwing `ε`'s default
 /// (`EStateM`'s `Inhabited`, `fun s => .error default s`).
+#[lean_obj::lean_export("instInhabitedEIO._aux_1", erased = [0, 1], io, boxed, red_arg(x2, void), red_arg_boxed)]
 pub fn inst_inhabited_eio_default(
     inst: lean_types::init::prelude::Inhabited<Obj>,
 ) -> Result<Obj, Obj> {
@@ -856,12 +958,14 @@ pub fn inst_inhabited_eio_default(
 }
 
 /// `instMonadExceptOfEIO`'s `throw` (`instMonadExceptOfEIO._aux_1`).
+#[lean_obj::lean_export("instMonadExceptOfEIO._aux_1", erased = [0, 1], io, boxed, red_arg(x2, void), red_arg_boxed)]
 pub fn inst_monad_except_of_eio_throw(e: Obj) -> Result<Obj, Obj> {
     Err(e)
 }
 
 /// `instMonadExceptOfEIO`'s `tryCatch` (`instMonadExceptOfEIO._aux_3`): `body` run, and on an
 /// error `handler` run on it.
+#[lean_obj::lean_export("instMonadExceptOfEIO._aux_3", erased = [0, 1], io, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn inst_monad_except_of_eio_try_catch(body: Obj, handler: Obj) -> Result<Obj, Obj> {
     match run_eio(&body) {
         Ok(a) => Ok(a),
@@ -886,11 +990,13 @@ static INST_MONAD_EXCEPT_OF_EIO: lean_obj::LeanLazy<lean_types::init::prelude::M
     });
 
 /// `instMonadExceptOfEIO` (`MonadExceptOf ε (EIO ε)`).
+#[lean_obj::lean_export("instMonadExceptOfEIO", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn inst_monad_except_of_eio() -> lean_types::init::prelude::MonadExceptOf<Obj> {
     INST_MONAD_EXCEPT_OF_EIO.get().clone()
 }
 
 /// `IO.TaskState.toString`.
+#[lean_obj::lean_export("IO.TaskState.toString", boxed, repr(x0 = u8))]
 pub fn task_state_to_string(s: lean_types::init::system::io::TaskState) -> LString {
     use lean_types::init::system::io::TaskState;
     LString::new(match s {
@@ -901,6 +1007,7 @@ pub fn task_state_to_string(s: lean_types::init::system::io::TaskState) -> LStri
 }
 
 /// `IO.FS.DirEntry.path entry`: `entry.root / entry.fileName`.
+#[lean_obj::lean_export("IO.FS.DirEntry.path")]
 pub fn dir_entry_path(entry: lean_types::init::system::io::DirEntry) -> FilePath {
     use lean_types::init::system::io::DirEntryApi as _;
     super::file_path::join(
@@ -913,22 +1020,218 @@ pub fn dir_entry_path(entry: lean_types::init::system::io::DirEntry) -> FilePath
 // frontend, at the coordinator's request). ----
 
 /// `IO.instMaxTaskState`'s `max` (`_lam_0`): the later state (`waiting < running < finished`).
+#[lean_obj::lean_export("IO.instMaxTaskState._lam_0", boxed)]
 pub fn inst_max_task_state_lam(x: u8, y: u8) -> u8 {
     if x > y { x } else { y }
 }
 
 /// `IO.instMinTaskState`'s `min` (`_lam_0`): the earlier state.
+#[lean_obj::lean_export("IO.instMinTaskState._lam_0", boxed)]
 pub fn inst_min_task_state_lam(x: u8, y: u8) -> u8 {
     if x > y { y } else { x }
 }
 
 /// `IO.instMonadLiftSTRealWorldBaseIO`'s `monadLift mx` (`_lam_0`): `mx` run on the world.
+#[lean_obj::lean_export("IO.instMonadLiftSTRealWorldBaseIO._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_lift_st_real_world_base_io_lam(mx: Obj) -> Obj {
     Closure::cast_ref(&mx).apply1(Obj::boxed(0))
 }
 
 /// `instance : MonadLift BaseIO (EIO ε) := ⟨BaseIO.toEIO⟩` (`_redArg._lam_0`): the action's value,
 /// as a successful result.
+#[lean_obj::lean_export("instMonadLiftBaseIOEIO._redArg._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_lift_base_io_eio_lam(x: Obj) -> Obj {
     Obj::new_ctor(0, [Closure::cast_ref(&x).apply1(Obj::boxed(0))], 0).finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The stream's field `i` (`flush`, `read`, `write`, `getLine`, `putStr`, `isTty`).
+    fn field(s: &Stream, i: usize) -> Closure {
+        Closure::cast_ref(s.as_obj().ctor().expect("a Stream").field(i)).clone()
+    }
+
+    /// The buffer in `r`: its bytes and its position.
+    fn buffer(r: &Ref<Obj, Buffer>) -> (Vec<u8>, u64) {
+        let b = lean_types::externs::init::system::st::r_ref_get_(r);
+        let data = LByteArray::cast_ref(b.data().as_obj()).as_slice().to_vec();
+        (data, b.pos().to_u64().expect("a small position"))
+    }
+
+    /// spec 031 FR85 step 2.3: `IO.FS.Stream.ofBuffer`'s closures, plain functions over the
+    /// buffer's reference, read and write the buffer as Lean's: `getLine` through its `\n` or up
+    /// to a `\0`, `read` from the position, `putStr` and `write` at it, `flush` nothing and
+    /// `isTty` false.
+    #[test]
+    fn buffer_streams_read_and_write_as_leans() {
+        let data = ByteArray::from_obj(LByteArray::from_slice(b"ab\ncd\0e").into_obj());
+        let r: Ref<Obj, Buffer> =
+            lean_types::externs::init::system::st::prim_mk_ref(Buffer::mk(data, Nat::small(0)));
+        let s = of_buffer(r.as_obj().clone());
+        let w = Obj::boxed(0);
+        let line = decode_est_out(field(&s, 3).apply1(w.clone())).expect("a line");
+        assert_eq!(LString::cast_ref(&line).as_str(), "ab\n");
+        let line = decode_est_out(field(&s, 3).apply1(w.clone())).expect("a line");
+        assert_eq!(LString::cast_ref(&line).as_str(), "cd");
+        let read = field(&s, 1).apply2(2usize.into_boxed(), w.clone());
+        let read = decode_est_out(read).expect("bytes");
+        assert_eq!(LByteArray::cast_ref(&read).as_slice(), b"\0e");
+        let put = field(&s, 4).apply2(LString::new("xy").into_obj(), w.clone());
+        assert!(decode_est_out(put).is_ok());
+        let written = field(&s, 2).apply2(LByteArray::from_slice(b"z").into_obj(), w.clone());
+        assert!(decode_est_out(written).is_ok());
+        assert_eq!(buffer(&r), (b"ab\ncd\0exyz".to_vec(), 10));
+        assert!(decode_est_out(field(&s, 0).apply1(w.clone())).is_ok());
+        assert_eq!(field(&s, 5).apply1(w).unbox(), Some(0));
+    }
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        pap fn p_l_instmonadattachbaseio_aux_3_boxed_0() -> lean_obj::closure::Closure = "l_instMonadAttachBaseIO___aux__3___boxed" / 3;
+        pap fn p_l_instmonadbaseio_aux_11_boxed_0() -> lean_obj::closure::Closure = "l_instMonadBaseIO___aux__11___boxed" / 5;
+        pap fn p_l_instmonadbaseio_aux_13_boxed_0() -> lean_obj::closure::Closure = "l_instMonadBaseIO___aux__13___boxed" / 5;
+        pap fn p_l_instmonadbaseio_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_instMonadBaseIO___aux__1___boxed" / 5;
+        pap fn p_l_instmonadbaseio_aux_3_boxed_0() -> lean_obj::closure::Closure = "l_instMonadBaseIO___aux__3___boxed" / 5;
+        pap fn p_l_instmonadbaseio_aux_5_boxed_0() -> lean_obj::closure::Closure = "l_instMonadBaseIO___aux__5___boxed" / 3;
+        pap fn p_l_instmonadbaseio_aux_7_boxed_0() -> lean_obj::closure::Closure = "l_instMonadBaseIO___aux__7___boxed" / 5;
+        pap fn p_l_instmonadbaseio_aux_9_boxed_0() -> lean_obj::closure::Closure = "l_instMonadBaseIO___aux__9___boxed" / 5;
+        pap fn p_l_instmonadfinallybaseio_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_instMonadFinallyBaseIO___aux__1___boxed" / 5;
+        pap fn p_l_io_fs_instinhabitedstream_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_IO_FS_instInhabitedStream_default___lam__0___boxed" / 1;
+        pap fn p_l_io_fs_instinhabitedstream_default_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_IO_FS_instInhabitedStream_default___lam__1___boxed" / 1;
+        pap fn p_l_io_fs_instinhabitedstream_default_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_IO_FS_instInhabitedStream_default___lam__2___boxed" / 2;
+        pap fn p_l_io_fs_instinhabitedstream_default_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_IO_FS_instInhabitedStream_default___lam__3___boxed" / 2;
+        pap fn p_l_io_fs_instinhabitedstream_default_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_IO_FS_instInhabitedStream_default___lam__4___boxed" / 2;
+        pap fn p_l_io_fs_instinhabitedstream_default_lam_5_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_IO_FS_instInhabitedStream_default___lam__5___boxed" / 2;
+        pap fn p_l_io_instmaxtaskstate_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_IO_instMaxTaskState___lam__0___boxed" / 2;
+        pap fn p_l_io_instmintaskstate_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_IO_instMinTaskState___lam__0___boxed" / 2;
+        pap fn p_l_io_instmonadliftstrealworldbaseio_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_IO_instMonadLiftSTRealWorldBaseIO___lam__0___boxed" / 3;
+        pap fn p_l_io_taskstate_tostring_boxed_0() -> lean_obj::closure::Closure = "l_IO_TaskState_toString___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMonadAttachBaseIO")] pub c_l_instmonadattachbaseio "instMonadAttachBaseIO" = { obj(p_l_instmonadattachbaseio_aux_3_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMonadBaseIO")] pub c_l_instmonadbaseio "instMonadBaseIO" = {
+        let v447_x_1 = obj(p_l_instmonadbaseio_aux_13_boxed_0());
+        let v445_x_1 = obj(p_l_instmonadbaseio_aux_11_boxed_0());
+        let v445_x_2 = obj(p_l_instmonadbaseio_aux_9_boxed_0());
+        let v445_x_3 = obj(p_l_instmonadbaseio_aux_7_boxed_0());
+        let v445_x_4 = obj(p_l_instmonadbaseio_aux_5_boxed_0());
+        let v440_x_1 = obj(p_l_instmonadbaseio_aux_3_boxed_0());
+        let v440_x_2 = obj(p_l_instmonadbaseio_aux_1_boxed_0());
+        let v445_x_5 = ctor(0, [v440_x_2.clone(), v440_x_1.clone()], 0).finish();
+        let v447_x_2 = ctor(0, [v445_x_5.clone(), v445_x_4.clone(), v445_x_3.clone(), v445_x_2.clone(), v445_x_1.clone()], 0).finish();
+        ctor(0, [v447_x_2.clone(), v447_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMonadFinallyBaseIO")] pub c_l_instmonadfinallybaseio "instMonadFinallyBaseIO" = { obj(p_l_instmonadfinallybaseio_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instInhabitedStream")] pub c_l_io_fs_instinhabitedstream "IO.FS.instInhabitedStream" = { c_l_io_fs_instinhabitedstream_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instInhabitedStream.default")] pub c_l_io_fs_instinhabitedstream_default "IO.FS.instInhabitedStream.default" = {
+        let v644_x_1 = 0u8;
+        let v644_x_2 = boxed(v644_x_1 as usize);
+        let v645_x_1 = obj(p_l_io_fs_instinhabitedstream_default_lam_5_boxed_1(v644_x_2.clone()));
+        let v645_x_2 = obj(p_l_io_fs_instinhabitedstream_default_lam_2_boxed_0());
+        let v645_x_3 = obj(p_l_io_fs_instinhabitedstream_default_lam_0_boxed_0());
+        let v645_x_4 = obj(p_l_io_fs_instinhabitedstream_default_lam_3_boxed_0());
+        let v645_x_5 = obj(p_l_io_fs_instinhabitedstream_default_lam_4_boxed_0());
+        let v645_x_6 = obj(p_l_io_fs_instinhabitedstream_default_lam_1_boxed_0());
+        ctor(0, [v645_x_6.clone(), v645_x_5.clone(), v645_x_4.clone(), v645_x_3.clone(), v645_x_2.clone(), v645_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instLESystemTime")] pub c_l_io_fs_instlesystemtime "IO.FS.instLESystemTime" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instLTSystemTime")] pub c_l_io_fs_instltsystemtime "IO.FS.instLTSystemTime" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instLETaskState")] pub c_l_io_instletaskstate "IO.instLETaskState" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instLTTaskState")] pub c_l_io_instlttaskstate "IO.instLTTaskState" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instMaxTaskState")] pub c_l_io_instmaxtaskstate "IO.instMaxTaskState" = { obj(p_l_io_instmaxtaskstate_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instMinTaskState")] pub c_l_io_instmintaskstate "IO.instMinTaskState" = { obj(p_l_io_instmintaskstate_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instMonadLiftSTRealWorldBaseIO")] pub c_l_io_instmonadliftstrealworldbaseio "IO.instMonadLiftSTRealWorldBaseIO" = { obj(p_l_io_instmonadliftstrealworldbaseio_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instToStringTaskState")] pub c_l_io_insttostringtaskstate "IO.instToStringTaskState" = { obj(p_l_io_taskstate_tostring_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.RealWorld.nonemptyType")] pub c_l_io_realworld_nonemptytype "IO.RealWorld.nonemptyType" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.waitAny._auto_1")] pub c_l_io_waitany_auto_1 "IO.waitAny._auto_1" = { c_l_io_waitany_auto_1_closed_41() } }
+    lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_0 "IO.waitAny._auto_1._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_1 "IO.waitAny._auto_1._closed_1" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_10 "IO.waitAny._auto_1._closed_10" = { s("exact") } }
+    lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_14 "IO.waitAny._auto_1._closed_14" = { s("Term") } }
+    lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_2 "IO.waitAny._auto_1._closed_2" = { s("Tactic") } }
+    lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_41 "IO.waitAny._auto_1._closed_41" = {
+        let v665_x_1 = s("_");
+        let v666_x_1 = f_l_lean_mkatom(v665_x_1.clone());
+        let v666_x_2 = c_l_io_waitany_auto_1_closed_5();
+        let v667_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v666_x_2.clone()).push(v666_x_1.clone()));
+        let v663_x_1 = s("hole");
+        let v663_x_2 = c_l_io_waitany_auto_1_closed_14();
+        let v663_x_3 = c_l_io_waitany_auto_1_closed_1();
+        let v663_x_4 = c_l_io_waitany_auto_1_closed_0();
+        let v667_x_2 = f_l_lean_name_mkstr4(v663_x_4.clone(), v663_x_3.clone(), v663_x_2.clone(), v663_x_1.clone());
+        let v667_x_3 = boxed(2);
+        let v669_x_1 = ctor(1, [v667_x_3.clone(), v667_x_2.clone(), v667_x_1.clone()], 0).finish();
+        let v669_x_2 = c_l_io_waitany_auto_1_closed_5();
+        let v670_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v669_x_2.clone()).push(v669_x_1.clone()));
+        let v670_x_2 = c_l_io_waitany_auto_1_closed_9();
+        let v670_x_3 = boxed(2);
+        let v671_x_1 = ctor(1, [v670_x_3.clone(), v670_x_2.clone(), v670_x_1.clone()], 0).finish();
+        let v660_x_1 = boxed(0);
+        let v659_x_1 = s("zero_lt_succ");
+        let v659_x_2 = s("Nat");
+        let v660_x_2 = f_l_lean_name_mkstr2(v659_x_2.clone(), v659_x_1.clone());
+        let v656_x_1 = nat(16);
+        let v656_x_2 = nat(0);
+        let v656_x_3 = s("Nat.zero_lt_succ");
+        let v660_x_3 = ctor(0, [v656_x_3.clone(), v656_x_2.clone(), v656_x_1.clone()], 0).finish();
+        let v660_x_4 = boxed(2);
+        let v661_x_1 = ctor(3, [v660_x_4.clone(), v660_x_3.clone(), v660_x_2.clone(), v660_x_1.clone()], 0).finish();
+        let v661_x_2 = c_l_io_waitany_auto_1_closed_5();
+        let v671_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v661_x_2.clone()).push(v661_x_1.clone()));
+        let v672_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v671_x_2.clone()).push(v671_x_1.clone()));
+        let v654_x_1 = s("app");
+        let v654_x_2 = c_l_io_waitany_auto_1_closed_14();
+        let v654_x_3 = c_l_io_waitany_auto_1_closed_1();
+        let v654_x_4 = c_l_io_waitany_auto_1_closed_0();
+        let v672_x_2 = f_l_lean_name_mkstr4(v654_x_4.clone(), v654_x_3.clone(), v654_x_2.clone(), v654_x_1.clone());
+        let v672_x_3 = boxed(2);
+        let v673_x_1 = ctor(1, [v672_x_3.clone(), v672_x_2.clone(), v672_x_1.clone()], 0).finish();
+        let v651_x_1 = c_l_io_waitany_auto_1_closed_10();
+        let v652_x_1 = f_l_lean_mkatom(v651_x_1.clone());
+        let v652_x_2 = c_l_io_waitany_auto_1_closed_5();
+        let v673_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v652_x_2.clone()).push(v652_x_1.clone()));
+        let v674_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v673_x_2.clone()).push(v673_x_1.clone()));
+        let v650_x_1 = c_l_io_waitany_auto_1_closed_10();
+        let v650_x_2 = c_l_io_waitany_auto_1_closed_2();
+        let v650_x_3 = c_l_io_waitany_auto_1_closed_1();
+        let v650_x_4 = c_l_io_waitany_auto_1_closed_0();
+        let v674_x_2 = f_l_lean_name_mkstr4(v650_x_4.clone(), v650_x_3.clone(), v650_x_2.clone(), v650_x_1.clone());
+        let v674_x_3 = boxed(2);
+        let v675_x_1 = ctor(1, [v674_x_3.clone(), v674_x_2.clone(), v674_x_1.clone()], 0).finish();
+        let v675_x_2 = c_l_io_waitany_auto_1_closed_5();
+        let v676_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v675_x_2.clone()).push(v675_x_1.clone()));
+        let v676_x_2 = c_l_io_waitany_auto_1_closed_9();
+        let v676_x_3 = boxed(2);
+        let v677_x_1 = ctor(1, [v676_x_3.clone(), v676_x_2.clone(), v676_x_1.clone()], 0).finish();
+        let v677_x_2 = c_l_io_waitany_auto_1_closed_5();
+        let v678_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v677_x_2.clone()).push(v677_x_1.clone()));
+        let v682_x_1 = s("tacticSeq1Indented");
+        let v682_x_2 = c_l_io_waitany_auto_1_closed_2();
+        let v682_x_3 = c_l_io_waitany_auto_1_closed_1();
+        let v682_x_4 = c_l_io_waitany_auto_1_closed_0();
+        let v678_x_2 = f_l_lean_name_mkstr4(v682_x_4.clone(), v682_x_3.clone(), v682_x_2.clone(), v682_x_1.clone());
+        let v678_x_3 = boxed(2);
+        let v680_x_1 = ctor(1, [v678_x_3.clone(), v678_x_2.clone(), v678_x_1.clone()], 0).finish();
+        let v680_x_2 = c_l_io_waitany_auto_1_closed_5();
+        let x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v680_x_2.clone()).push(v680_x_1.clone()));
+        let v679_x_1 = s("tacticSeq");
+        let v679_x_2 = c_l_io_waitany_auto_1_closed_2();
+        let v679_x_3 = c_l_io_waitany_auto_1_closed_1();
+        let v679_x_4 = c_l_io_waitany_auto_1_closed_0();
+        let x_2 = f_l_lean_name_mkstr4(v679_x_4.clone(), v679_x_3.clone(), v679_x_2.clone(), v679_x_1.clone());
+        let x_3 = boxed(2);
+        ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_5 "IO.waitAny._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
+    lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_9 "IO.waitAny._auto_1._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.waitAny'._auto_1")] pub c_l_io_waitany_x27_auto_1 "IO.waitAny'._auto_1" = { c_l_io_waitany_auto_1_closed_41() } }
 }

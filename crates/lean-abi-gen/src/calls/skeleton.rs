@@ -1,4 +1,4 @@
-//! Module skeletons (PORT-DESIGN.md §3): one typed Rust function per compiled definition of a
+//! Module skeletons: one typed Rust function per compiled definition of a
 //! module, forwarding to its compiled code by its C symbol. Parameter and result types come from
 //! the definition's Lean type ([`crate::types::TypeDb::rust_type_in`]); borrowing, boxing and
 //! erasure come from its IR signature; a `MetaM` or `CoreM` function takes the monad's handle
@@ -667,7 +667,7 @@ fn global_item(
 }
 
 /// One `import!` item: the safe signature, the C symbol and the C argument list in compiled
-/// order (spec 016's plan.md).
+/// order.
 /// spec 016 FR26: whether the module being rendered is one being ported (not `Init` or `Std`),
 /// whose imports get slots (`#[slot]`); set by the generator per module.
 static SLOT_MODULE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

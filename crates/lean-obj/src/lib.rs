@@ -30,9 +30,9 @@
 // The glue macros' expansions name this crate by its absolute path, from inside it too.
 extern crate self as lean_obj;
 
-/// The C entries of a swapped module (tier-2 glue; syntax by IR, spec 016's plan.md).
+/// The C entries of a swapped module (tier-2 glue; syntax by IR, spec 016).
 pub use lean_obj_macros::export;
-/// Calls into compiled Lean (tier-2 glue; syntax by IR, spec 016's plan.md).
+/// Calls into compiled Lean (tier-2 glue; syntax by IR, spec 016).
 pub use lean_obj_macros::import;
 /// A ported declaration's C entries, declared on its Rust function (spec 016 FR67).
 pub use lean_obj_macros::lean_export;
@@ -53,6 +53,7 @@ pub use lean_obj_macros::{lean_enum, lean_struct};
 pub mod builtin;
 pub mod closure;
 pub mod containers;
+pub mod cst;
 pub mod dynsym;
 pub mod except;
 pub mod external;
@@ -83,7 +84,7 @@ pub use statics::{LeanLazy, LeanLazyWith, LeanStatic};
 pub use threads::{Persistent, Shared};
 
 /// Charges `n` heartbeats (Rust-native state at the Lean source's allocation points, never more
-/// than Lean: PORT-DESIGN.md).
+/// than Lean).
 pub fn charge(n: u64) {
     unsafe extern "C-unwind" {
         fn lean_add_heartbeats(n: u64);

@@ -35,7 +35,7 @@ fn cmp(a: &Name, b: &Name) -> std::cmp::Ordering {
 }
 
 fn find(ctx: &Context, n: &Name) -> Option<ConstantInfo> {
-    slean_env::environment::find_q(ctx.env().clone(), n.clone(), false)
+    slean_lean::env::environment::find_q(ctx.env().clone(), n.clone(), false)
         .get()
         .cloned()
 }
@@ -46,7 +46,7 @@ fn find_bang(ctx: &Context, n: &Name) -> ConstantInfo {
         Some(c) => c,
         None => {
             lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-            slean_data::lean_globals::lean::declaration::INST_INHABITED_CONSTANT_INFO
+            slean_lean::lean_globals::lean::declaration::INST_INHABITED_CONSTANT_INFO
                 .get()
                 .default()
                 .clone()
@@ -83,7 +83,7 @@ fn names(ns: &lean_types::List<Name>, s: State) -> R<Vec<u64>> {
 /// `dumpConstant.dumpDeps e`: every constant `e` uses.
 fn dump_deps(e: &Expr, ctx: &Context, s: State) -> Result<State, IoError> {
     let mut s = s;
-    for c in slean_data::util::fold_consts::get_used_constants(e.clone()).iter() {
+    for c in slean_lean::data::util::fold_consts::get_used_constants(e.clone()).iter() {
         s = dump_constant_go(c, ctx, s)?;
     }
     Ok(s)
@@ -145,7 +145,7 @@ fn not_found(c: &Name, s: State, line: u32, col: u32) -> Result<State, IoError> 
     if s.ignore_missing() {
         return Ok(s);
     }
-    let n = lean_calls::init::data::to_string::name::to_string(c.clone(), true);
+    let n = slean_init::core_data::init::data::to_string::name::name_to_string(c.clone(), true);
     panic_at(
         line,
         col,
@@ -167,7 +167,7 @@ pub(crate) fn dump_constant_go(c: &Name, ctx: &Context, s: State) -> Result<Stat
     let Some(declar) = find(ctx, c) else {
         return not_found(c, s, 254, 48);
     };
-    if (slean_data::vocab::declaration::is_unsafe(&declar) && !s.export_unsafe())
+    if (slean_lean::data::vocab::declaration::is_unsafe(&declar) && !s.export_unsafe())
         || s.visited_constants().contains(c)
     {
         return Ok(s);
@@ -257,7 +257,7 @@ fn dump_inductive(base: &InductiveVal, ctx: &Context, s: State) -> Result<State,
     let mut rec_names: NameSet = TreeSetExt::empty();
     for ind_name in base.all().iter() {
         let info = find_bang(ctx, ind_name);
-        let val = slean_data::vocab::declaration::inductive_val_bang(&info);
+        let val = slean_lean::data::vocab::declaration::inductive_val_bang(&info);
         if !(!val.is_unsafe() || s.export_unsafe()) {
             panic_at(329, 6, ASSERT_VAL);
         }
@@ -477,7 +477,11 @@ pub fn dump_rec_rule_entry(rule: RecursorRule, ctx: &Context, s: State) -> M<Jso
 }
 
 /// `dumpConstant.dumpDeps e`.
-#[lean_obj::lean_export("_private.LeanExport.Basic.0.LeanExport.dumpConstant.dumpDeps", io, boxed)]
+#[lean_obj::lean_export(
+    "_private.LeanExport.Basic.0.LeanExport.dumpConstant.dumpDeps",
+    io,
+    boxed
+)]
 pub fn dump_deps_entry(e: Expr, ctx: &Context, s: State) -> M<lean_obj::Obj> {
     let s = dump_deps(&e, ctx, s)?;
     Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
@@ -490,6 +494,6 @@ pub fn dump_obj_entry(
     _ctx: &Context,
     s: State,
 ) -> M<lean_obj::Obj> {
-    print_json(slean_data::data::json::mk_obj(fields))?;
+    print_json(slean_lean::data::data::json::mk_obj(fields))?;
     Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
 }

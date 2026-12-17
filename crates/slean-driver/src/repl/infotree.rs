@@ -45,8 +45,8 @@ pub fn stx_range(file_map: &FileMap, stx: &Syntax) -> (Position, Position) {
         .cloned()
         .unwrap_or_else(|| pos.clone());
     (
-        slean_data::data::position::to_position(file_map.clone(), &pos),
-        slean_data::data::position::to_position(file_map.clone(), &end_pos),
+        slean_lean::data::data::position::to_position(file_map.clone(), &pos),
+        slean_lean::data::data::position::to_position(file_map.clone(), &end_pos),
     )
 }
 
@@ -61,7 +61,7 @@ fn find_all_info(
 ) {
     match t.view() {
         InfoTreeView::Context { i, t } => {
-            let ctx = slean_elab::info_tree::basic::merge_into_outer_q(
+            let ctx = slean_lean::elab::info_tree::basic::merge_into_outer_q(
                 i.clone(),
                 match ctx {
                     Some(c) => lean_types::Option::some(c),
@@ -77,7 +77,7 @@ fn find_all_info(
                 out.push((i.clone(), ctx.clone()));
             }
             if !stop(i) {
-                for c in slean_data::data::persistent_array::to_list(children).iter() {
+                for c in slean_lean::data::data::persistent_array::to_list(children).iter() {
                     find_all_info(c, ctx.clone(), p, stop, out);
                 }
             }
@@ -185,7 +185,7 @@ pub fn info_is_original(i: &Info) -> bool {
     if matches!(i.view(), InfoView::OfFVarAliasInfo { .. }) {
         return true;
     }
-    let stx = slean_elab::info_tree::basic::info_stx(i);
+    let stx = slean_lean::elab::info_tree::basic::info_stx(i);
     matches!(
         slean_init::core_data::init::prelude::syntax_get_head_info(&stx).view(),
         lean_types::init::prelude::SourceInfoView::Original { .. }
@@ -222,7 +222,7 @@ fn merge_ctx(
     i: &lean_types::lean::elab::info_tree::types::PartialContextInfo,
     ctx: Option<ContextInfo>,
 ) -> Option<ContextInfo> {
-    slean_elab::info_tree::basic::merge_into_outer_q(
+    slean_lean::elab::info_tree::basic::merge_into_outer_q(
         i.clone(),
         match ctx {
             Some(c) => lean_types::Option::some(c),
@@ -260,7 +260,7 @@ fn find_all_info_tactics(
                     out.push((ti.clone(), ctx.clone(), rg));
                 }
             }
-            for c in slean_data::data::persistent_array::to_list(children).iter() {
+            for c in slean_lean::data::data::persistent_array::to_list(children).iter() {
                 find_all_info_tactics(c, ctx.clone(), root_goals, out);
             }
         }
@@ -335,7 +335,7 @@ fn find_root_goals(
                 }
             }
             _ => {
-                for c in slean_data::data::persistent_array::to_list(children).iter() {
+                for c in slean_lean::data::data::persistent_array::to_list(children).iter() {
                     find_root_goals(c, ctx.clone(), out);
                 }
             }
@@ -405,7 +405,7 @@ pub fn used_constants(i: &lean_types::lean::elab::info_tree::types::TacticInfo) 
         let assignments: Vec<Expr> = mvars
             .iter()
             .filter_map(|g| {
-                slean_data::vocab::metavar_context::get_expr_assignment_core_q(&mctx, g)
+                slean_lean::data::vocab::metavar_context::get_expr_assignment_core_q(&mctx, g)
                     .get()
                     .cloned()
             })
@@ -420,8 +420,8 @@ pub fn used_constants(i: &lean_types::lean::elab::info_tree::types::TacticInfo) 
             .iter()
             .flat_map(|a| {
                 use lean_types::lean::util::collect_m_vars::StateApi as _;
-                let s = slean_data::util::collect_mvars::collect_mvars(
-                    slean_data::lean_globals::lean::util::collect_m_vars::INST_INHABITED_STATE
+                let s = slean_lean::data::util::collect_mvars::collect_mvars(
+                    slean_lean::lean_globals::lean::util::collect_m_vars::INST_INHABITED_STATE
                         .get()
                         .default()
                         .clone(),

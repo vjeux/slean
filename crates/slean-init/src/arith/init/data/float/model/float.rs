@@ -16,11 +16,13 @@ fn bits(f: &Unpacked) -> u64 {
 
 /// `Float.Model.pack f`: `⟨UInt64.ofBitVec (UnpackedFloat.pack Format.binary64 f), _⟩`, a
 /// one-field structure, so its bits.
+#[lean_obj::lean_export("Float.Model.pack", boxed)]
 pub fn pack(f: &UnpackedFloat) -> u64 {
     bits(&Unpacked::of(f))
 }
 
 /// `Float.Model.ofNat n`: `pack (UnpackedFloat.ofNat Format.binary64 n)`.
+#[lean_obj::lean_export("Float.Model.ofNat", boxed)]
 pub fn of_nat(n: Nat) -> u64 {
     bits(&of_nat_spec(&Spec::binary64(), &n))
 }
@@ -46,38 +48,45 @@ fn value(a: u64) -> f64 {
 }
 
 /// `Float.Model.add a b`: `pack (UnpackedFloat.add Format.binary64 a.unpack b.unpack)`.
+#[lean_obj::lean_export("Float.Model.add", boxed)]
 pub fn add(a: u64, b: u64) -> u64 {
     canonical(value(a) + value(b))
 }
 
 /// `Float.Model.sub a b`: `pack (UnpackedFloat.sub Format.binary64 a.unpack b.unpack)`.
+#[lean_obj::lean_export("Float.Model.sub", boxed)]
 pub fn sub(a: u64, b: u64) -> u64 {
     canonical(value(a) - value(b))
 }
 
 /// `Float.Model.mul a b`: `pack (UnpackedFloat.mul Format.binary64 a.unpack b.unpack)`.
+#[lean_obj::lean_export("Float.Model.mul", boxed)]
 pub fn mul(a: u64, b: u64) -> u64 {
     canonical(value(a) * value(b))
 }
 
 /// `Float.Model.div a b`: `pack (UnpackedFloat.div Format.binary64 a.unpack b.unpack)`.
+#[lean_obj::lean_export("Float.Model.div", boxed)]
 pub fn div(a: u64, b: u64) -> u64 {
     canonical(value(a) / value(b))
 }
 
 /// `Float.Model.neg a`: `pack a.unpack.neg`, the sign flipped (`NaN` stays the canonical one).
+#[lean_obj::lean_export("Float.Model.neg", boxed)]
 pub fn neg(a: u64) -> u64 {
     canonical(-value(a))
 }
 
 /// `Float.Model.beq a b`: `a.unpack.beq b.unpack`, IEEE equality: `NaN` equals nothing and the
 /// zeros are equal.
+#[lean_obj::lean_export("Float.Model.beq", boxed)]
 pub fn beq(a: u64, b: u64) -> bool {
     value(a) == value(b)
 }
 
 /// `Float.Model.maximum a b`: `pack (a.unpack.maximum b.unpack)`, IEEE 754-2019's `maximum`:
 /// `NaN` if either is, `-0` below `+0`.
+#[lean_obj::lean_export("Float.Model.maximum", boxed)]
 pub fn maximum(a: u64, b: u64) -> u64 {
     let (x, y) = (value(a), value(b));
     if x.is_nan() || y.is_nan() {
@@ -93,6 +102,7 @@ pub fn maximum(a: u64, b: u64) -> u64 {
 
 /// `Float.Model.minimum a b`: `pack (a.unpack.minimum b.unpack)`, IEEE 754-2019's `minimum`:
 /// `NaN` if either is, `-0` below `+0`.
+#[lean_obj::lean_export("Float.Model.minimum", boxed)]
 pub fn minimum(a: u64, b: u64) -> u64 {
     let (x, y) = (value(a), value(b));
     if x.is_nan() || y.is_nan() {
@@ -293,5 +303,52 @@ mod tests {
         }
         assert_eq!(neg(0), 9223372036854775808);
         assert_eq!(neg(NAN), NAN);
+    }
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, obj};
+    lean_obj::import! {
+        fn f_l_float_model_ofnat(a0: lean_obj::Obj) -> u64 = "l_Float_Model_ofNat";
+        fn f_l_float_model_pack(a0: &lean_obj::Obj) -> u64 = "l_Float_Model_pack";
+        pap fn p_l_float_model_add_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_add___boxed" / 2;
+        pap fn p_l_float_model_beq_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_beq___boxed" / 2;
+        pap fn p_l_float_model_div_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_div___boxed" / 2;
+        pap fn p_l_float_model_maximum_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_maximum___boxed" / 2;
+        pap fn p_l_float_model_minimum_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_minimum___boxed" / 2;
+        pap fn p_l_float_model_mul_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_mul___boxed" / 2;
+        pap fn p_l_float_model_neg_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_neg___boxed" / 1;
+        pap fn p_l_float_model_sub_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_sub___boxed" / 2;
+    }
+    /// `Float.Model.inf`
+    #[lean_obj::lean_export("Float.Model.inf")]
+    pub fn c_l_float_model_inf() -> u64 {
+        let v269_x_1 = 1u8;
+        let v270_x_1 = lean_obj::Obj::new_ctor(0, [], 1).u8(0, v269_x_1).finish();
+        f_l_float_model_pack(&v270_x_1)
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instAdd")] pub c_l_float_model_instadd "Float.Model.instAdd" = { obj(p_l_float_model_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instBEq")] pub c_l_float_model_instbeq "Float.Model.instBEq" = { obj(p_l_float_model_beq_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instDiv")] pub c_l_float_model_instdiv "Float.Model.instDiv" = { obj(p_l_float_model_div_boxed_0()) } }
+    /// `Float.Model.instInhabited`
+    #[lean_obj::lean_export("Float.Model.instInhabited")]
+    pub fn c_l_float_model_instinhabited() -> u64 {
+        let v274_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        f_l_float_model_ofnat(v274_x_1.clone())
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instLE")] pub c_l_float_model_instle "Float.Model.instLE" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instLT")] pub c_l_float_model_instlt "Float.Model.instLT" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instMax")] pub c_l_float_model_instmax "Float.Model.instMax" = { obj(p_l_float_model_maximum_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instMin")] pub c_l_float_model_instmin "Float.Model.instMin" = { obj(p_l_float_model_minimum_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instMul")] pub c_l_float_model_instmul "Float.Model.instMul" = { obj(p_l_float_model_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instNeg")] pub c_l_float_model_instneg "Float.Model.instNeg" = { obj(p_l_float_model_neg_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instSub")] pub c_l_float_model_instsub "Float.Model.instSub" = { obj(p_l_float_model_sub_boxed_0()) } }
+    /// `Float.Model.nan`
+    #[lean_obj::lean_export("Float.Model.nan")]
+    pub fn c_l_float_model_nan() -> u64 {
+        let v280_x_1 = lean_obj::Obj::boxed(1);
+        f_l_float_model_pack(&v280_x_1)
     }
 }

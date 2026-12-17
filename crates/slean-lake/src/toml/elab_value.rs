@@ -14,8 +14,8 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::CoreM;
 use lean_types::{Boxed, Prod};
-use slean_core::rt::core_m::CoreOps;
-use slean_elab::throw::throw_error_at;
+use slean_lean::core::rt::core_m::CoreOps;
+use slean_lean::elab::throw::throw_error_at;
 
 type CoreResult<T> = Result<T, Exception>;
 
@@ -31,7 +31,7 @@ fn kind(s: &str) -> Name {
 }
 
 fn msg(s: &str) -> MessageData {
-    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
+    slean_lean::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn is_of_kind(x: &Syntax, k: &str) -> bool {
@@ -338,10 +338,10 @@ fn basic_string_core(
                         continue;
                     }
                     None => {
-                        let text = slean_core::rt::message::of_text(&format!(
+                        let text = slean_lean::core::rt::message::of_text(&format!(
                             "invalid unicode escape `{escape}`"
                         ));
-                        return slean_elab::throw::throw_error(m, text);
+                        return slean_lean::elab::throw::throw_error(m, text);
                     }
                 }
             }
@@ -526,7 +526,7 @@ pub fn decode_float(s: LString) -> f64 {
 fn redefine_msg(k: &Name) -> MessageData {
     let parts = vec![
         msg("cannot redefine key `"),
-        slean_data::vocab::message::message_of_name(k.clone()),
+        slean_lean::data::vocab::message::message_of_name(k.clone()),
         msg("`"),
     ];
     use lean_types::prelude::*;
@@ -544,10 +544,9 @@ pub fn elab_inline_table(m: &mut CoreM<'_>, x: TSyntax, elab_val: Obj) -> CoreRe
         return throw_error_at(m, &x, msg("ill-formed inline table syntax"));
     }
     let cmp = || name_quick_cmp_pap().into_obj();
-    let kvs = slean_init::core_data::init::prelude::syntax_get_args(&slean_init::core_data::init::prelude::syntax_get_arg(
-        &x,
-        &Nat::from_u64(1),
-    ));
+    let kvs = slean_init::core_data::init::prelude::syntax_get_args(
+        &slean_init::core_data::init::prelude::syntax_get_arg(&x, &Nat::from_u64(1)),
+    );
     let f = lean_obj::closure::Closure::cast_ref(&elab_val);
     // `NameDict (Option Value)`: `some` for a static value, `none` for a partial table.
     let mut t = super::dict::empty_red_arg();

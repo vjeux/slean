@@ -50,7 +50,10 @@ fn import_string(imp: &Import, is_module: bool, init: &str) -> String {
     if imp.import_all() {
         s.push_str("all ");
     }
-    let name = slean_init::core_data::init::data::to_string::name::name_to_string(imp.module().clone(), true);
+    let name = slean_init::core_data::init::data::to_string::name::name_to_string(
+        imp.module().clone(),
+        true,
+    );
     s.push_str(name.as_str());
     s
 }
@@ -279,7 +282,7 @@ pub fn format_query(inst: Obj, fmt: u8, a: Obj) -> LString {
         LString::from_obj(Closure::cast_ref(c.field(0)).apply1(a))
     } else {
         let j = Closure::cast_ref(c.field(1)).apply1(a);
-        slean_data::data::json::compress(Value::from_obj(j))
+        slean_lean::data::data::json::compress(Value::from_obj(j))
     }
 }
 

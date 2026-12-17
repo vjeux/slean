@@ -94,6 +94,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "Marks the child process of slean-compiler-ir's LLVM natives test.",
     ),
     e(
+        "SLEAN_INTERNAL_PANIC_EXPORT_CHILD",
+        "Marks the child process of slean-panic's test of a panic in an export (spec 003 FR9).",
+    ),
+    e(
         "SLEAN_INTERNAL_EPOCH_ROLE",
         "Marks the child processes of slean-image's build-epoch test.",
     ),
@@ -116,10 +120,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
     e(
         "SLEAN_INTERNAL_TRACE",
         "A file every slean invocation appends its arguments to: the oracle's record of what ran.",
-    ),
-    e(
-        "SLEAN_INTERNAL_COVERAGE_DIR",
-        "Where a coverage build writes the functions it reached, at exit (the oracle's coverage).",
     ),
     e(
         "SLEAN_INTERNAL_LINK_ARGS",
@@ -147,7 +147,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "image",
-        "Each import-image lookup and save: hit, miss, reject (with its reason), marker, save, save-failed.",
+        "Each import-image lookup and save: hit, miss, reject (with its reason), marker, save, save-failed, and small-delta for a miss within 200 modules of its best base, which saves no image of its own (spec 011 FR29).",
     ),
     e(
         "image-stats",
@@ -167,7 +167,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "originals",
-        "Each compiled original (`slean_lean_<symbol>`) looked up at run time (link-check --discover).",
+        "Each compiled original (`slean_lean_<symbol>`) looked up at run time.",
     ),
     e(
         "nbe-stats",
@@ -238,101 +238,20 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each kernel check's speculative check (spec 013 FR9): used, or why not.",
     ),
     e(
+        "env-loader",
+        "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `image <modules>` (an image hit), `extend <base modules> <modules> <memory|image|manifest>`, or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend.",
+    ),
+    e(
         "region-stats",
-        "What the run read of regions, as it exits: `regions <mapped> <resident>` bytes of the region cache's mappings (where `/proc` is), then `region-reads <read> <relocated> <walked>` (spec 038 FR4).",
+        "What the run read of regions, as it exits: `regions <mapped> <resident>` bytes of the region cache's mappings (where `/proc` is), then `region-reads <read> <relocated> <walked> <shared>` (spec 038 FR4; the reads a region an earlier read loaded served, spec 011 FR32).",
     ),
 ];
 
 /// spec 007 FR5: the features of `SLEAN_OFF`.
-pub const OFF_FEATURES: &[Entry] = &[
-    e(
-        "regions",
-        "The region cache (spec 038 DEC-2): each import decodes the stores it reads.",
-    ),
-    e(
-        "module-summaries",
-        "The logs of module files' summaries (imports, module system; spec 017 FR27): an import reads each file's objects.",
-    ),
-    e(
-        "olean-validated",
-        "The record of validated region files (spec 017 FR22): every region is walked.",
-    ),
-    e(
-        "aot",
-        "Ahead-of-time libraries: neither built by `slean build` nor loaded (spec 015 FR4).",
-    ),
-    e(
-        "apply-n-direct",
-        "Compiled code calling a closure with up to 16 arguments through `lean_apply_<n>` (spec 015 FR26); `lean_apply_n` with an array instead.",
-    ),
-    e(
-        "int-inline",
-        "Compiled code adding, subtracting and comparing small `Int`s inline, as `lean.h` does (spec 015 FR27).",
-    ),
-    e(
-        "server-fast",
-        "The language server's fast reports of edits inside one command (spec 006 FR9).",
-    ),
-    e(
-        "repl-header-cache",
-        "The REPL's cache of imported headers: every request imports again.",
-    ),
-    e(
-        "server-proof-cache",
-        "The language server's reads of the proof-term cache: every theorem is elaborated (spec 038 FR6).",
-    ),
-    e(
-        "repl-proof-cache",
-        "The REPL's reads of the proof-term cache: every theorem is elaborated (spec 038 FR6).",
-    ),
-    e(
-        "repl-fork",
-        "`slean repl --serve`'s sessions in forked children (spec 034 FR13): each on a task of the server instead.",
-    ),
-    e(
-        "server-fork",
-        "The language server's file workers forked from a zygote (spec 042 FR1): each spawned and importing alone.",
-    ),
-    e(
-        "exact-index",
-        "The library-search index: neither read nor saved (spec 027 FR6).",
-    ),
-    e(
-        "lazy-import",
-        "Pure extensions' imported states computed on first use; computed at import instead (spec 017 FR25).",
-    ),
-    e(
-        "parallel-import",
-        "Pure extensions' imported states computed on workers (spec 017 FR10).",
-    ),
-    e(
-        "whnf-memo",
-        "The replay memo of `whnf` on terms with free variables and no metavariables, without a heartbeat limit (spec 027 FR12).",
-    ),
-    e(
-        "par-kernel",
-        "Speculative kernel checks: a declaration's check run ahead, on its own thread, while the elaborator goes on (spec 013 FR9).",
-    ),
-    e(
-        "spec-freeze",
-        "Freezing the declarations speculative checks share across threads, in a batch elaboration (spec 010 FR17).",
-    ),
-    e(
-        "region-archives",
-        "Region archives on the import path: each region is read from its own file (spec 038 DEC-2).",
-    ),
-    e(
-        "db-cache",
-        "The cache of unpacked compact databases (spec 018 FR11): each is unpacked into memory.",
-    ),
-];
+pub const OFF_FEATURES: &[Entry] = &[];
 
 /// spec 007 FR6: the keys of `SLEAN_TUNE`.
 pub const TUNE_KEYS: &[Entry] = &[
-    e(
-        "omega-pruning",
-        "`on`: in a theorem's value, omega skips a case split's other branch when one branch proves `False` without its hypothesis, so its proofs can differ from Lean's (spec 001 DEC-7); `off` (the default): Lean's proofs.",
-    ),
     e(
         "omega-fresh-big-literals",
         "`1`: an omega proof holding a natural number literal past the boxed range is built afresh at each use, as Lean's omega builds it, so that a module's `.olean` holds Lean's copies of its big numbers and is byte-identical to Lean's (spec 017 FR1: the core library built from source keeps the release's bytes); unset (the default): such proofs are shared like any other (spec 001 DEC-8: an equivalent file, much faster on omega proofs over big numbers).",
@@ -426,6 +345,10 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The failures `slean check --olean` lists (default 50).",
     ),
     e(
+        "lake-worker-rss-mib",
+        "The anonymous memory (MiB) past which a `lake build` worker retires after its answer (spec 031 FR66; default 1024, or half the machine's memory shared among the workers when less).",
+    ),
+    e(
         "precompile",
         "`clang`: Lake's precompiled libraries are built with clang as stock Lake does (spec 015 FR21).",
     ),
@@ -468,14 +391,6 @@ pub const TUNE_KEYS: &[Entry] = &[
     e(
         "whnf-memo-min-work",
         "The fewest `whnf` and `isDefEq` entries a call on terms with free variables must make (its own included) for the replay memos to record it (default 8; spec 027 FR12, FR13).",
-    ),
-    e(
-        "aux-def-memo",
-        "0: no per-thread memo of `isAuxDef` for imported constants, which whnfCore asks of every definition at an application's head (default 1: the memo; spec 027 FR14).",
-    ),
-    e(
-        "whnf-memo-limited",
-        "0: the whnf and isDefEq replay memos run only without a heartbeat limit (default 1: under a limit too, while an eighth of it is left; spec 027 FR12).",
     ),
     e(
         "cache-max-gb",
@@ -902,8 +817,7 @@ mod tests {
 /// `cargo xtask env-check` refuses them anywhere in crates/ (tests included), xtask/src and tests/,
 /// so that a check or a test setting one does not silently stop doing what it says. Each one's
 /// setting, if it has one, is now a SLEAN_LOG area, SLEAN_OFF feature, SLEAN_TUNE key, SLEAN_DEBUG
-/// flag or SLEAN_INTERNAL_* variable above. (The port switches SLEAN_RUST* and
-/// SLEAN_BUILTIN_CHECK went with the hybrid build; xtask corpus still names them in its history.)
+/// flag or SLEAN_INTERNAL_* variable above.
 pub const RETIRED: &[&str] = &[
     // olean/db's (bb602d9a1: the store and region cache's variables into the lists).
     "SLEAN_COMPACT_DEBUG",
@@ -1022,4 +936,11 @@ pub const RETIRED: &[&str] = &[
     "SLEAN_TRACE",
     "SLEAN_TRACE_DELTA",
     "SLEAN_TRACE_PP",
+    // The port switches and cross-checks, which nothing reads since the hybrid build went (PLAN
+    // Phase 1 #4), and the perf runs' log tag of the port bisection that went with them.
+    "SLEAN_BUILTIN_CHECK",
+    "SLEAN_CROSSCHECK",
+    "SLEAN_PERF_LOG_TAG",
+    "SLEAN_RUST",
+    "SLEAN_RUST_CHECK",
 ];

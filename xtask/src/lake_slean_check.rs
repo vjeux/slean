@@ -59,7 +59,7 @@ fn without_durations(o: &Outcome, dir: &Path) -> (i32, String, String) {
 /// own"): the reference toolchain's `lake` (`LEAN_SYSROOT`, else elan's copy), which slean-lake's
 /// port of Lake stood in for before its deletion. It runs with its own toolchain's `lean`.
 fn reference_lake() -> Result<PathBuf, String> {
-    let lake = crate::downstream_summary::reference_sysroot()?
+    let lake = crate::util::reference_sysroot()?
         .join("bin")
         .join(if cfg!(windows) { "lake.exe" } else { "lake" });
     if lake.is_file() {

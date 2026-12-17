@@ -1,4 +1,4 @@
-//! Speculative parallel kernel checks (spec 013 FR9, DEC-5), on unless `SLEAN_OFF=par-kernel`.
+//! Speculative parallel kernel checks (spec 013 FR9, DEC-5), on unless `SLEAN_TUNE=par-kernel-workers=0`.
 //!
 //! Lean's `addDecl` checks an asynchronously added declaration in a task mapped over
 //! `Environment.checked`, the kernel environment that the previous check produces, so the checks
@@ -28,40 +28,30 @@
 //! as before. Verdicts, messages, deterministic timeouts and recursion limits stay the
 //! reference's.
 
-use crate::declaration::{DeclKind, DefinitionSafety, decl_kind, decl_val};
 use crate::environment::Environment;
-use crate::name::{
-    name_hash, name_is_anonymous, name_is_string, name_mk_num, name_mk_str, name_numeral,
-    name_prefix, name_string,
-};
-use crate::nat::Nat;
-use crate::obj::ObjExt as _;
-use crate::obj::{Obj, string_to_str};
+use lean_obj::{LString, Obj, Value as _};
+use lean_types::init::prelude::{Name, NameView};
+use lean_types::lean::declaration::{Declaration, DeclarationView, DefinitionSafety};
+use lean_types::prelude::*;
 use rustc_hash::FxHashMap;
 use slean_leanobj::abi::{add_heartbeats, heartbeats, set_heartbeats};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 
-/// The cap on speculation workers: none with `SLEAN_OFF=par-kernel`, else
-/// `SLEAN_TUNE=par-kernel-workers=N`, else [`default_workers`].
-pub fn workers() -> usize {
+/// The cap on speculation workers: `SLEAN_TUNE=par-kernel-workers=N` (0: none, no speculation),
+/// else [`default_workers`].
+pub(crate) fn workers() -> usize {
     static N: OnceLock<usize> = OnceLock::new();
-    *N.get_or_init(|| {
-        parse_workers(
-            slean_config::off("par-kernel"),
-            slean_config::tune("par-kernel-workers"),
-            default_workers(),
-        )
-    })
+    *N.get_or_init(|| parse_workers(slean_config::tune("par-kernel-workers"), default_workers()))
 }
 
-fn parse_workers(off: bool, tuned: Option<usize>, default: usize) -> usize {
-    if off { 0 } else { tuned.unwrap_or(default) }
+fn parse_workers(tuned: Option<usize>, default: usize) -> usize {
+    tuned.unwrap_or(default)
 }
 
 /// Whether speculation is on.
-pub fn enabled() -> bool {
+pub(crate) fn enabled() -> bool {
     workers() > 0
 }
 
@@ -83,21 +73,34 @@ fn default_workers() -> usize {
 /// max RSS on a deriving-heavy file whose submissions are a quarter abandoned). Only a batch elaboration freezes, as `lean_main` decides
 /// from its options (`slean_rt::init::batch_elaboration`): a long-lived process (the language
 /// server and its file workers, a `--run` script, the REPL, Lake) elaborates file after
-/// file, or edit after edit, and would keep every version. `SLEAN_OFF=spec-freeze` turns it off.
+/// file, or edit after edit, and would keep every version.
 fn freeze_declarations() -> bool {
     // read at each call: `lean_main` sets it after the initializers, which may add declarations
-    static OFF: OnceLock<bool> = OnceLock::new();
-    slean_rt::init::batch_elaboration() && !*OFF.get_or_init(|| slean_config::off("spec-freeze"))
+    slean_rt::init::batch_elaboration()
+}
+
+/// The kernel's hook for the checks `addDecl` runs in tasks (spec 013 FR9: the speculative checks):
+/// called with the declaration, the kernel environment its check task waits for when already
+/// computed, the check's cancellation token and its limits (`maxHeartbeats` thousands,
+/// `maxRecDepth`), once the task exists (its closure made them multi-threaded). slean-lean's
+/// `env::add_decl` calls it.
+pub type KernelCheckHook = fn(&lean_obj::Obj, Option<&lean_obj::Obj>, &lean_obj::Obj, usize, usize);
+
+static KERNEL_CHECK_HOOK: OnceLock<KernelCheckHook> = OnceLock::new();
+
+/// The registered [`KernelCheckHook`], if speculation is on.
+pub fn kernel_check_hook() -> Option<KernelCheckHook> {
+    KERNEL_CHECK_HOOK.get().copied()
 }
 
 /// Registers [`hook`] with `addDecl` when speculation is on.
-pub fn install() {
+pub(crate) fn install() {
     if enabled() {
-        slean_env::add_decl::set_kernel_check_hook(hook);
+        let _ = KERNEL_CHECK_HOOK.set(hook);
     }
 }
 
-/// slean-env's kernel check hook (`slean_env::add_decl::KernelCheckHook`).
+/// The kernel check hook ([`KernelCheckHook`]).
 fn hook(
     decl: &lean_obj::Obj,
     checked: Option<&lean_obj::Obj>,
@@ -128,7 +131,7 @@ type SharedObj = lean_obj::Shared<Obj>;
 
 /// `o` as a [`SharedObj`] when it is already shareable (nothing is marked).
 fn shared_of(o: &Obj) -> Option<SharedObj> {
-    o.is_shareable().then(|| lean_obj::Shared::new(o.clone()))
+    (o.rc() <= 0).then(|| lean_obj::Shared::new(o.clone()))
 }
 
 /// `o`, its object graph marked multi-threaded (`mark_mt`), as a [`SharedObj`].
@@ -145,59 +148,50 @@ enum Part {
 }
 
 /// A name's components from the root, or `None` for a numeral above `u32` (never recorded).
-fn name_parts(n: &Obj) -> Option<Vec<Part>> {
+fn name_parts(n: &Name) -> Option<Vec<Part>> {
     let mut parts = Vec::new();
     let mut c = n;
-    while !name_is_anonymous(c) {
-        if name_is_string(c) {
-            parts.push(Part::Str(string_to_str(name_string(c)).into()));
-        } else {
-            let k = Nat::view(name_numeral(c));
-            if !k.is_small() || k.get_small_value() > u32::MAX as usize {
-                return None;
+    loop {
+        c = match c.view() {
+            NameView::Str { pre, str } => {
+                parts.push(Part::Str(str.as_str().into()));
+                pre
             }
-            parts.push(Part::Num(k.get_small_value() as u64));
-        }
-        c = name_prefix(c);
+            NameView::Num { pre, i } => {
+                let k = i.as_obj().unbox().filter(|&k| k <= u32::MAX as usize)?;
+                parts.push(Part::Num(k as u64));
+                pre
+            }
+            _ => break,
+        };
     }
     parts.reverse();
     Some(parts)
 }
 
 /// Whether `n` has the components `parts`.
-fn name_has_parts(n: &Obj, parts: &[Part]) -> bool {
+fn name_has_parts(n: &Name, parts: &[Part]) -> bool {
     let mut c = n;
     for p in parts.iter().rev() {
-        if name_is_anonymous(c) {
-            return false;
-        }
-        let same = match p {
-            Part::Str(s) => name_is_string(c) && string_to_str(name_string(c)) == &**s,
-            Part::Num(k) => {
-                !name_is_string(c) && {
-                    let v = Nat::view(name_numeral(c));
-                    v.is_small() && v.get_small_value() as u64 == *k
-                }
+        c = match (p, c.view()) {
+            (Part::Str(s), NameView::Str { pre, str }) if str.as_str() == &**s => pre,
+            (Part::Num(k), NameView::Num { pre, i })
+                if i.as_obj().unbox().is_some_and(|v| v as u64 == *k) =>
+            {
+                pre
             }
+            _ => return false,
         };
-        if !same {
-            return false;
-        }
-        c = name_prefix(c);
     }
-    name_is_anonymous(c)
+    matches!(c.view(), NameView::Anonymous)
 }
 
 /// The name with components `parts` (allocates: the caller restores the heartbeats).
-fn mk_name_of_parts(parts: &[Part]) -> Obj {
-    let mut n = Obj::nil();
-    for p in parts {
-        n = match p {
-            Part::Str(s) => name_mk_str(&n, s),
-            Part::Num(k) => name_mk_num(&n, *k as u32),
-        };
-    }
-    n
+fn mk_name_of_parts(parts: &[Part]) -> Name {
+    parts.iter().fold(Name::anonymous(), |n, p| match p {
+        Part::Str(s) => Name::str(n, LString::new(s)),
+        Part::Num(k) => Name::num(n, lean_obj::Nat::from_u64(*k)),
+    })
 }
 
 /// A recorded lookup: the name and the constant info found, if any.
@@ -231,10 +225,10 @@ pub(crate) fn recording() -> bool {
 }
 
 /// Records `find(n)` of the speculative check running on this thread.
-pub(crate) fn record_find(n: &Obj, found: Option<&Obj>) {
+pub(crate) fn record_find(n: &Name, found: Option<&Obj>) {
     RECORDER.with(|r| {
         let mut r = r.borrow_mut();
-        let hash = name_hash(n);
+        let hash = n.hash();
         if let Some(ids) = r.by_hash.get(&hash)
             && ids.iter().any(|&i| name_has_parts(n, &r.reads[i].parts))
         {
@@ -326,11 +320,13 @@ fn slots() -> &'static Mutex<Slots> {
 /// theorems and opaque constants (as Lean's kernel's `add_*` do). An unsafe definition is
 /// added before its value is checked, and mutual definitions, inductive types and quotients are
 /// added in other ways.
-fn speculable(d: &Obj) -> bool {
-    match decl_kind(d) {
-        DeclKind::Axiom | DeclKind::Theorem | DeclKind::Opaque => true,
-        DeclKind::Definition => decl_val(d).get_safety() != DefinitionSafety::Unsafe,
-        DeclKind::Quot | DeclKind::MutualDefinition | DeclKind::Inductive => false,
+fn speculable(d: &Declaration) -> bool {
+    match d.view() {
+        DeclarationView::AxiomDecl { .. }
+        | DeclarationView::ThmDecl { .. }
+        | DeclarationView::OpaqueDecl { .. } => true,
+        DeclarationView::DefnDecl { val } => val.safety() != DefinitionSafety::Unsafe,
+        _ => false,
     }
 }
 
@@ -338,14 +334,14 @@ fn speculable(d: &Obj) -> bool {
 /// speculative check. `checked` is the kernel environment the task waits for, when already
 /// computed; `cancel_tk` is the check's cancellation token. Allocates no Lean object on this
 /// thread.
-pub fn submit(
+pub(crate) fn submit(
     decl: &Obj,
     checked: Option<&Obj>,
     cancel_tk: Option<&Obj>,
     max_heartbeat: usize,
     max_rec_depth: usize,
 ) {
-    if !enabled() || !speculable(decl) {
+    if !enabled() || !speculable(Declaration::cast_ref(decl)) {
         return;
     }
     // The kernel's persistent objects exist before a worker allocates (`initialize` takes its
@@ -479,17 +475,14 @@ impl Slot {
             .is_some_and(|t| crate::interrupt::token_is_set(Some(t.get())))
     }
 
-    fn name(&self) -> Obj {
-        decl_val(&self.decl.get())
-            .to_constant_val()
-            .get_name()
-            .clone()
+    fn name(&self) -> Name {
+        decl_name(Declaration::cast_ref(self.decl.get())).clone()
     }
 
     /// Whether `env` holds this declaration (a checked declaration is its own constant info).
     fn in_env(&self, env: &Environment) -> bool {
         env.find(&self.name())
-            .is_some_and(|i| i.0.ptr_eq(&self.decl.get()))
+            .is_some_and(|i| i.obj().ptr_eq(self.decl.get()))
     }
 }
 
@@ -506,7 +499,7 @@ impl SpecEnv {
             if !keep(&env, &s) {
                 continue;
             }
-            if let Ok(e) = env.add_unchecked(&s.decl.get()) {
+            if let Ok(e) = env.add_unchecked(Declaration::cast_ref(s.decl.get())) {
                 env = e;
                 kept.push_back(s);
             }
@@ -574,7 +567,9 @@ impl SpecEnv {
     /// Adds the declaration of `slot`, unchecked.
     fn push(&mut self, slot: Arc<Slot>) {
         let Some(env) = &self.env else { return };
-        if let Ok(e) = Environment::from_obj(env.get().clone()).add_unchecked(&slot.decl.get()) {
+        if let Ok(e) = Environment::from_obj(env.get().clone())
+            .add_unchecked(Declaration::cast_ref(slot.decl.get()))
+        {
             self.env = Some(share_mt(e.obj()));
             self.pending.push_back(slot);
             if self.pending.len() > MAX_PENDING {
@@ -585,7 +580,7 @@ impl SpecEnv {
 
     /// The speculative environment without the pending declarations named `name`, if the base
     /// lacks it.
-    fn without(&self, name: &Obj) -> Option<SharedObj> {
+    fn without(&self, name: &Name) -> Option<SharedObj> {
         let base = self.base.as_ref()?;
         if Environment::from_obj(base.get().clone())
             .find(name)
@@ -593,9 +588,7 @@ impl SpecEnv {
         {
             return None;
         }
-        let (env, _) = SpecEnv::build(base, self.pending.iter().cloned(), |_, s| {
-            !crate::name::name_eq(&s.name(), name)
-        });
+        let (env, _) = SpecEnv::build(base, self.pending.iter().cloned(), |_, s| &s.name() != name);
         Some(share_mt(env.obj()))
     }
 }
@@ -693,7 +686,7 @@ fn engine_main() {
         // realizes on its own branch): check against the environment without it.
         if Environment::from_obj(env.get().clone())
             .find(&name)
-            .is_some_and(|info| !info.0.ptr_eq(&sub.slot.decl.get()))
+            .is_some_and(|info| !info.obj().ptr_eq(sub.slot.decl.get()))
             && let Some(alt) = spec_env.without(&name)
         {
             env = alt;
@@ -839,7 +832,7 @@ fn speculate(job: &Job) -> Result<Spec, Why> {
     let hb0 = heartbeats();
     // The speculation is slean-kernel's check (spec 014 FR15), its lookups recorded; a verdict
     // other than acceptance leaves the real check to run.
-    let accepted = crate::nbe_bridge::speculate_check(&env, &slot.decl.get());
+    let accepted = crate::nbe_bridge::speculate_check(&env, Declaration::cast_ref(slot.decl.get()));
     let allocs = heartbeats() - hb0;
     let ticks = crate::interrupt::ticks();
     RECORDING.with(|r| r.set(false));
@@ -872,7 +865,7 @@ pub(crate) fn consume(
     max_rec_depth: usize,
     cancel_tk: Option<&Obj>,
 ) -> Option<Environment> {
-    if !enabled() || !speculable(d) {
+    if !enabled() || !speculable(Declaration::cast_ref(d)) {
         return None;
     }
     let slot = slots()
@@ -929,7 +922,7 @@ pub(crate) fn consume(
         log(d, "miss: environment differs");
         return None;
     }
-    let env = kenv.add_unchecked(d).ok()?;
+    let env = kenv.add_unchecked(Declaration::cast_ref(d)).ok()?;
     add_heartbeats(spec.allocs);
     crate::interrupt::set_ticks(spec.ticks);
     if logging() {
@@ -945,11 +938,23 @@ pub(crate) fn consume(
     Some(env)
 }
 
+/// The name of a declaration the kernel speculates on (an axiom, definition, theorem or opaque
+/// constant).
+fn decl_name(d: &Declaration) -> &Name {
+    match d.view() {
+        DeclarationView::AxiomDecl { val } => val.to_constant_val().name(),
+        DeclarationView::DefnDecl { val } => val.to_constant_val().name(),
+        DeclarationView::ThmDecl { val } => val.to_constant_val().name(),
+        DeclarationView::OpaqueDecl { val } => val.to_constant_val().name(),
+        _ => panic!("a declaration of one constant"),
+    }
+}
+
 /// With `SLEAN_LOG=par-kernel[=<file>]`, writes each real check's use of its speculation (a hit,
 /// or why not), for measuring how often speculation helps.
 fn log(d: &Obj, what: &str) {
     if let Some(t) = log_target() {
-        let name = crate::name::name_to_string(decl_val(d).to_constant_val().get_name());
+        let name = crate::name::name_to_string(decl_name(Declaration::cast_ref(d)));
         // One write per line: processes share a log.
         t.write(&format!("{what}\t{name}\n"));
     }
@@ -994,8 +999,8 @@ fn validate(kenv: &Environment, spec: &Spec) -> bool {
     }
     reads_match(&spec.reads, |r| {
         let n = mk_name_of_parts(&r.parts);
-        debug_assert_eq!(name_hash(&n), r.hash);
-        kenv.find(&n).map(|info| info.0.addr())
+        debug_assert_eq!(n.hash(), r.hash);
+        kenv.find(&n).map(|info| info.obj().addr())
     })
 }
 
@@ -1117,16 +1122,14 @@ mod tests {
         assert_eq!(runnable_threads("garbage"), None);
     }
 
-    /// spec 013 FR9: speculation is on unless `SLEAN_OFF=par-kernel`; `SLEAN_TUNE=
-    /// par-kernel-workers=N` runs at most N workers (0: none), the default number otherwise.
+    /// spec 013 FR9: speculation is on by default; `SLEAN_TUNE=par-kernel-workers=N` runs at most
+    /// N workers (0: none), the default number otherwise.
     #[test]
     fn workers_from_the_switch() {
-        assert_eq!(parse_workers(false, None, 6), 6);
-        assert_eq!(parse_workers(true, None, 6), 0);
-        assert_eq!(parse_workers(true, Some(12), 6), 0);
-        assert_eq!(parse_workers(false, Some(0), 6), 0);
-        assert_eq!(parse_workers(false, Some(1), 6), 1);
-        assert_eq!(parse_workers(false, Some(12), 6), 12);
+        assert_eq!(parse_workers(None, 6), 6);
+        assert_eq!(parse_workers(Some(0), 6), 0);
+        assert_eq!(parse_workers(Some(1), 6), 1);
+        assert_eq!(parse_workers(Some(12), 6), 12);
         assert_eq!(
             slean_config::env::tune_in::<usize>(
                 Some(std::ffi::OsStr::new("par-kernel-workers=3")),
@@ -1134,9 +1137,5 @@ mod tests {
             ),
             Some(3)
         );
-        assert!(slean_config::env::off_in(
-            Some(std::ffi::OsStr::new("par-kernel")),
-            "par-kernel"
-        ));
     }
 }

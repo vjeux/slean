@@ -26,9 +26,9 @@ pub struct Options {
     pub exclude: Vec<String>,
     /// Run timing-sensitive corpora even when the machine is busy at the start.
     pub busy_ok: bool,
-    /// `--affected`/`--affected-by`: only these items (the tests the coverage index says reach
-    /// the changed modules), with a description for the report.
-    pub affected: Option<(std::collections::BTreeSet<String>, String)>,
+    /// Only these items (the landing gate's fast tier: the tests its risk tier selects), with a
+    /// description for the report.
+    pub selection: Option<(std::collections::BTreeSet<String>, String)>,
 }
 
 impl Options {

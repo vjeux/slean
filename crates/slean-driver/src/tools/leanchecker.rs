@@ -10,9 +10,6 @@ use slean_frontend as _;
 // The library this binary runs (its driver is called only when LeanChecker is linked).
 use slean_leanchecker as _;
 
-#[cfg(feature = "coverage")]
-use slean_coverage as _;
-
 #[cfg(slean_leanchecker_linked)]
 mod linked {
     use lean_obj::{Obj, Value};
@@ -75,14 +72,8 @@ mod linked {
 
     pub fn run() -> i32 {
         std::hint::black_box(slean_frontend::interpreter_entry_points());
-        std::hint::black_box(slean_frontend::meta_entry_points());
+        std::hint::black_box(slean_frontend::lean_entry_points());
         std::hint::black_box(slean_frontend::kernel_entry_points());
-        std::hint::black_box(slean_frontend::parser_entry_points());
-        std::hint::black_box(slean_frontend::tactic_entry_points());
-        std::hint::black_box(slean_frontend::meta_match_entry_points());
-        std::hint::black_box(slean_frontend::simp_entry_points());
-        std::hint::black_box(slean_frontend::compiler_entry_points());
-        std::hint::black_box(slean_frontend::elab_decl_entry_points());
         std::hint::black_box(slean_lake::entry_points());
         std::hint::black_box(slean_leanexport::entry_points());
         lean_obj::lean_main::run_lean_main(initialize, main)
@@ -103,5 +94,5 @@ fn run() -> i32 {
 pub fn main() -> ! {
     slean_panic::install_hook();
     slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
-    std::process::exit(run());
+    slean_rt::io::process_exit(run());
 }

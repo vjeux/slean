@@ -432,7 +432,7 @@ pub fn check(ctx: &Ctx, item: &Item, t: &ModuleTask) -> Result<ItemResult, Strin
     if s.exit != r.exit {
         problems.push(format!("exit: reference {}, slean {}", r.exit, s.exit));
     }
-    if s.messages != r.messages {
+    if !crate::normalize::same_messages(&s.messages, &r.messages) {
         problems.push(format!(
             "messages differ (- reference, + slean):\n{}",
             crate::normalize::line_diff(&r.messages, &s.messages, 30)

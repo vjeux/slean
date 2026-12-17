@@ -1626,11 +1626,11 @@ mod tests {
     /// generated ones as regenerated (positive control: a generated-only output is kept as is).
     #[test]
     fn conflict_bounces_lead_with_the_hand_written_files() {
-        let out = "CONFLICT (content): Merge conflict in crates/slean-data/src/gen/exports.rs\nCONFLICT (content): Merge conflict in crates/slean-data/ports.txt\nerror: could not apply 544bd48";
+        let out = "CONFLICT (content): Merge conflict in crates/slean-lean/src/gen/exports.rs\nCONFLICT (content): Merge conflict in crates/slean-lean/ports.txt\nerror: could not apply 544bd48";
         let n = super::conflict_note(out);
         assert!(
             n.starts_with(
-                "hand-written conflict(s), the reason for the bounce: crates/slean-data/ports.txt\n(generated, the lander would have regenerated them: crates/slean-data/src/gen/exports.rs)"
+                "hand-written conflict(s), the reason for the bounce: crates/slean-lean/ports.txt\n(generated, the lander would have regenerated them: crates/slean-lean/src/gen/exports.rs)"
             ),
             "{n}"
         );
@@ -2079,10 +2079,10 @@ mod fr19_tests {
     fn documentation_paths_are_told_apart() {
         for p in [
             "specs/004-gates/spec.md",
-            "PLAN.md",
+            "README.md",
             "porting/owner-splits.md",
             "perf/OPPORTUNITIES.md",
-            "crates/slean-elab/README.md",
+            "crates/slean-lean/README.md",
         ] {
             assert!(super::is_doc_path(p), "{p}");
         }
@@ -2163,10 +2163,10 @@ mod tails_tests {
 }
 
 /// A line a generated ports.txt block writes itself: `NAME = derived::fn` (spec 002 FR17's derived
-/// instances) or `NAME = gen_constants::c_…` (spec 016's generated constants), pending forms
-/// included. Anything else inside a block is hand-written, and a regeneration would drop it.
+/// instances), pending forms included. Anything else inside a block is hand-written, and a
+/// regeneration would drop it.
 fn is_generated_line(l: &str) -> bool {
-    l.contains(" = derived::") || l.contains(" = gen_constants::") || l.contains(" = gen_")
+    l.contains(" = derived::") || l.contains(" = gen_")
 }
 
 /// The last branch that failed alone: holder, tip, failure signature, main.

@@ -9,20 +9,21 @@ repository.workspace = true
 [dependencies]
 slean-panic = { path = "../slean-panic" }
 slean-olean = { path = "../slean-olean" }
+# spec 015 FR34: Lean's `Name.hash`, by which a module file's declarations are found.
+slean-hash = { path = "../slean-hash" }
 # spec 038 FR3: a module held in a store (a release's Lean core) for `init!`'s constants.
 slean-db = { path = "../slean-db" }
 # Only with `capi`: the safe API its entry points are written on.
 lean-obj = { path = "../lean-obj", optional = true }
 lean-types = { path = "../lean-types", optional = true }
-lean-calls = { path = "../lean-calls", optional = true }
 # Only with `capi`: the target Lean's entry point signatures (spec 036 FR3).
 slean-version = { path = "../slean-version", optional = true }
 # Only with `capi`: the ports its entry points call directly (spec 016 FR54, no lean-calls crossing):
 # the environment's module index (slean-env), the IR declarations (slean-compiler-ir), options
 # (slean-data).
-slean-env = { path = "../slean-env", optional = true }
-slean-compiler-ir = { path = "../slean-compiler-ir", optional = true }
-slean-data = { path = "../slean-data", optional = true }
+slean-lean = { path = "../slean-lean", optional = true }
+# Only with `capi`: the Init ports its entry points call directly (Lean.Name.mkStr, mkNum).
+slean-init = { path = "../slean-init", optional = true }
 cranelift-codegen = { workspace = true }
 cranelift-frontend = { workspace = true }
 cranelift-module = { workspace = true }
@@ -51,15 +52,13 @@ windows-sys = { workspace = true, features = [
 [features]
 # The C entry points of Lean's interpreter (lean_eval_const, ...), for binaries that link Lean's
 # compiled frontend and use slean-ir instead of ir_interpreter.cpp. Written on the safe API
-# (lean-obj, lean-calls), bound at link time: only such binaries reference them.
+# (lean-obj, lean-types), bound at link time: only such binaries reference them.
 capi = [
     "dep:lean-obj",
     "dep:lean-types",
-    "dep:lean-calls",
     "dep:slean-version",
-    "dep:slean-env",
-    "dep:slean-compiler-ir",
-    "dep:slean-data",
+    "dep:slean-lean",
+    "dep:slean-init",
 ]
 # slean-rt's memory checking build (`cargo xtask slean --memcheck`): the interpreter's own reference
 # count operations also abort with a report on a freed object (slean-rt's `slean_memcheck_bad`).

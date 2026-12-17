@@ -244,8 +244,8 @@ pub fn ansi_mode_is_enabled(out: lean_types::init::system::io::Stream, mode: u8)
 /// or the given stream (`stream s`).
 pub fn out_stream_get(o: &Obj) -> lean_types::init::system::io::Stream {
     match o.unbox() {
-        Some(0) => lean_calls::init::system::io::get_stdout(),
-        Some(_) => lean_calls::init::system::io::get_stderr(),
+        Some(0) => lean_types::externs::init::system::io::get_stdout(),
+        Some(_) => lean_types::externs::init::system::io::get_stderr(),
         None => lean_types::init::system::io::Stream::cast_ref(
             o.ctor().expect("OutStream.stream").field(0),
         )
@@ -359,7 +359,9 @@ pub fn entry_of_serial_message(msg: lean_types::lean::message::SerialMessage) ->
 pub fn entry_of_message(
     msg: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>,
 ) -> Obj {
-    entry_of_serial_message(slean_data::vocab::message_format::message_serialize(msg))
+    entry_of_serial_message(slean_lean::data::vocab::message_format::message_serialize(
+        msg,
+    ))
 }
 
 #[cfg(test)]
@@ -681,7 +683,7 @@ pub fn inst_coe_stream_out_stream_lam_0(s: Obj) -> Obj {
 
 /// `Lake.instFromJsonLog._lam_0`: `Log.mk <$> fromJson? j` (the entries' instance first).
 pub fn inst_from_json_log_lam_0(inst: Obj, j: Obj) -> Obj {
-    slean_data::data::json_from_to::array_from_json_q(
+    slean_lean::data::data::json_from_to::array_from_json_q(
         lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(inst),
         lean_types::lean::data::json::basic::Json::from_obj(j),
     )
@@ -690,7 +692,7 @@ pub fn inst_from_json_log_lam_0(inst: Obj, j: Obj) -> Obj {
 
 /// `Lake.instToJsonLog._lam_0`: `toJson log.entries` (the entries' instance first).
 pub fn inst_to_json_log_lam_0(inst: Obj, log: Obj) -> Obj {
-    slean_data::data::json_from_to::array_to_json(
+    slean_lean::data::data::json_from_to::array_to_json(
         lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(inst),
         LArray::from_obj(log),
     )
@@ -2151,6 +2153,7 @@ pub fn logger_io_to_base_io(x: Obj, cfg: &Obj) -> lean_types::Option<Obj> {
     let (s, use_ansi) = stream_and_ansi(c.field(0), ansi_mode);
     let logger = logger_io_k_pap(s, boxed_u8(out_lv), boxed_u8(use_ansi)).into_obj();
     let r = lean_obj::closure::decode_est_out(apply(&x, vec![logger, Obj::boxed(0)]));
+    // not a Lean exception: `LoggerIO`'s error, a log position (`toBaseIO`).
     lean_types::Option::from_obj(match r {
         Ok(a) => Obj::new_ctor(1, [a], 0).finish(),
         Err(_) => Obj::boxed(0),
@@ -2171,7 +2174,7 @@ pub fn logger_io_to_base_io_lam_0(out: Obj, out_lv: u8, use_ansi: u8, e: &Obj) -
 /// `Lake.LoggerIO.captureLog self`: the action's value and the entries it logged.
 pub fn logger_io_capture_log(x: Obj) -> lean_types::Prod<lean_types::Option<Obj>, Obj> {
     let r: lean_types::init::system::st::Ref<Obj, Obj> =
-        lean_calls::init::system::st::prim_mk_ref(log_empty());
+        lean_types::externs::init::system::st::prim_mk_ref(log_empty());
     let res = lean_obj::closure::decode_est_out(apply(
         &x,
         vec![
@@ -2179,19 +2182,20 @@ pub fn logger_io_capture_log(x: Obj) -> lean_types::Prod<lean_types::Option<Obj>
             Obj::boxed(0),
         ],
     ));
+    // not a Lean exception: `LoggerIO`'s error, a log position.
     let a = match res {
         Ok(a) => Obj::new_ctor(1, [a], 0).finish(),
         Err(_) => Obj::boxed(0),
     };
-    let log = lean_calls::init::system::st::r_ref_get_(&r);
+    let log = lean_types::externs::init::system::st::r_ref_get_(&r);
     lean_types::Prod::from_obj(Obj::new_ctor(0, [a, log], 0).finish())
 }
 
 /// `Lake.LoggerIO.captureLog._redArg._lam_0`: `ref.modify (·.push e)`.
 pub fn logger_io_capture_log_lam_0(r: &Obj, e: Obj) -> Obj {
     let r = lean_types::init::system::st::Ref::<Obj, Obj>::cast_ref(r);
-    let log = lean_calls::init::system::st::r_ref_take(r);
-    drop(lean_calls::init::system::st::r_ref_put_(
+    let log = lean_types::externs::init::system::st::r_ref_take(r);
+    drop(lean_types::externs::init::system::st::r_ref_put_(
         r,
         log_push(log, e),
     ));
@@ -2206,6 +2210,7 @@ pub fn logger_io_run_q(x: Obj) -> lean_types::Prod<lean_types::Option<Obj>, Obj>
 /// `Lake.LoggerIO.run?' self logger`: the action's value with the given logger.
 pub fn logger_io_run_q_prime(x: Obj, logger: Obj) -> lean_types::Option<Obj> {
     let r = lean_obj::closure::decode_est_out(apply(&x, vec![logger, Obj::boxed(0)]));
+    // not a Lean exception: `LoggerIO`'s error, a log position (`toBaseIO`).
     lean_types::Option::from_obj(match r {
         Ok(a) => Obj::new_ctor(1, [a], 0).finish(),
         Err(_) => Obj::boxed(0),
@@ -2333,7 +2338,7 @@ pub fn with_logged_io_lam_0(p: &Obj) -> Obj {
 /// `Lake.withLoggedIO._redArg._lam_1 buf`: the buffer's contents (`buf.get`).
 pub fn with_logged_io_lam_1(buf: &Obj) -> Obj {
     let r = <lean_types::init::system::st::Ref<Obj, Obj> as Value>::cast_ref(buf);
-    lean_calls::init::system::st::r_ref_get_(r)
+    lean_types::externs::init::system::st::r_ref_get_(r)
 }
 
 /// `Lake.withLoggedIO._redArg._lam_2 pure a _`: `pure a`.
@@ -2359,7 +2364,7 @@ pub fn with_logged_io_lam_3(
         Err(_) => {
             use lean_types::prelude::*;
             // `String.fromUTF8!`: invalid UTF-8 panics, with the empty string as the value.
-            let _: Obj = lean_calls::init::prelude::panic_core(
+            let _: Obj = lean_types::externs::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::mk(LString::new("").into_obj()),
                 LString::new(
                     "PANIC at String.fromUTF8! Init.Data.String.Basic:193:46: invalid UTF-8 string",
@@ -2501,4 +2506,13 @@ pub fn with_logged_io_lam_9(
         vec![wlio_e(), wlio_set_stdout_pap(stream).into_obj()],
     );
     apply(&bind, vec![wlio_e(), wlio_e(), set, k8.into_obj()])
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    /// `Lake.instInhabitedVerbosity`
+    pub fn c_l_lake_instinhabitedverbosity() -> u8 {
+        1u8
+    }
 }

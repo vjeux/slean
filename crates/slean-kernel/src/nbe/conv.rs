@@ -23,6 +23,17 @@ fn arg_order(n: usize, last_first: bool) -> impl Iterator<Item = usize> {
     (0..n).map(move |j| if last_first { n - 1 - j } else { j })
 }
 
+/// The greatest height of a regular definition whose common application's arguments lazy delta
+/// compares on a budget (spec 014 FR38): a shallow wrapper (`Equiv.trans`, height 2) costs little
+/// to unfold; a deeper definition's arguments are compared in full, as Lean does.
+const SHALLOW_HEIGHT: u32 = 4;
+
+/// spec 014 FR38: whether lazy delta compares the arguments of a common application of a regular
+/// definition of hints `h` on a budget (shallow ones) rather than in full.
+fn args_on_budget(h: ReducibilityHints) -> bool {
+    matches!(h, ReducibilityHints::Regular(k) if k <= SHALLOW_HEIGHT)
+}
+
 /// The unfoldings of one side in a row after which the other side takes a step (spec 014 FR36).
 const FAIR_STREAK: i32 = 16;
 
@@ -114,9 +125,33 @@ const PAST: usize = 4;
 /// side, when it lands on the same head.
 const PAST_PROBE: u64 = 1 << 10;
 
-/// The forms one lazy delta run unfolded through, with the side each came from
-/// (`true`: the right).
-type Past = smallvec::SmallVec<[(bool, V); PAST]>;
+/// The forms one lazy delta run unfolded through, each side's apart (spec 014 FR33): one list
+/// for both let the side that unfolds most fill it, and the other side's first form, the one the
+/// first side lands on, was not remembered (a CFSG certificate's `Function.update … =?=
+/// runProgram …`: the right side took the four slots, the left side's form was dropped, and
+/// both sides were computed for over 9 minutes and 135 GiB; gruszka-verify, Dec 16).
+#[derive(Default)]
+struct Past {
+    /// The left side's forms, met by the right side.
+    left: smallvec::SmallVec<[V; PAST]>,
+    /// The right side's forms, met by the left side.
+    right: smallvec::SmallVec<[V; PAST]>,
+}
+
+impl Past {
+    fn new() -> Past {
+        Past::default()
+    }
+
+    fn is_empty(&self) -> bool {
+        self.left.is_empty() && self.right.is_empty()
+    }
+
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.left.len() + self.right.len()
+    }
+}
 
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// Definitional equality.
@@ -291,11 +326,16 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     ReducibilityHints::Regular(_) => EARLY_PROBE,
                     _ => ABBREV_PROBE,
                 };
-                if self.probe(budget, |k| k.def_eq_args(t, s))? == Some(true) {
-                    return Ok(true);
+                match self.probe(budget, |k| k.def_eq_args(t, s))? {
+                    Some(true) => return Ok(true),
+                    Some(false) => {
+                        self.deq_fail.insert(key, ());
+                        self.log(super::region::Undo::DeqFail(key));
+                    }
+                    // Out of budget, no difference found: lazy delta still compares them in full
+                    // for a deep head (spec 014 FR38).
+                    None => {}
                 }
-                self.deq_fail.insert(key, ());
-                self.log(super::region::Undo::DeqFail(key));
             }
         }
         let mut t_n = super::dbg_scope!(self, "whnf_core1", self.whnf_core(t))?;
@@ -330,12 +370,20 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         {
             return Ok(true);
         }
+        // spec 014 FR38: a side left a projection or a recursor application unreduced by lazy
+        // delta's cheap reduction (FR37) is compared argument by argument before `whnf_core2`
+        // reduces it in full: `dG.1 (coe (dG * dG) x) =?= dG.1 (coe dG (coe dG x))` holds by its
+        // arguments, where reducing `dG.1` computed a 68,177-element array (a CFSG certificate).
+        let stuck = self.reduces_at_head(t_n) || self.reduces_at_head(s_n);
+        if stuck && self.def_eq_app(t_n, s_n)? {
+            return Ok(true);
+        }
         let t_nn = super::dbg_scope!(self, "whnf_core2", self.whnf_core(t_n))?;
         let s_nn = self.whnf_core(s_n)?;
         if t_nn != t_n || s_nn != s_n {
             return self.def_eq_core(t_nn, s_nn);
         }
-        if self.def_eq_app(t_n, s_n)? {
+        if !stuck && self.def_eq_app(t_n, s_n)? {
             return Ok(true);
         }
         if self.eta(t_n, s_n)? || self.eta(s_n, t_n)? {
@@ -536,11 +584,16 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// `BEq.beq` application the other began at, and not remembering it computed a recursion
     /// for over 41 minutes and 124 GiB; gruszka-verify, Dec 15).
     fn remember(&self, past: &mut Past, right: bool, v: V, h: ReducibilityHints) {
-        if past.len() < PAST
+        let side = if right {
+            &mut past.right
+        } else {
+            &mut past.left
+        };
+        if side.len() < PAST
             && matches!(h, ReducibilityHints::Regular(_) | ReducibilityHints::Abbrev)
             && self.const_head(v).is_some_and(|(_, _, k)| k > 0)
         {
-            past.push((right, v));
+            side.push(v);
         }
     }
 
@@ -550,8 +603,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     #[cold]
     #[inline(never)]
     fn met_past(&mut self, t: V, s: V, past: &Past) -> R<bool> {
-        for &(right, p) in past.iter() {
-            let cur = if right { t } else { s };
+        let left = past.left.iter().map(|&p| (s, p));
+        let right = past.right.iter().map(|&p| (t, p));
+        for (cur, p) in left.chain(right) {
             // The very form the other side unfolded through: equal by transitivity.
             if cur == p {
                 return Ok(true);
@@ -659,7 +713,23 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                         let regular = matches!(ht, ReducibilityHints::Regular(_));
                         let key = pair(*t_n, *s_n);
                         if regular && !self.deq_fail.contains_key(&key) {
-                            if self.levels_equiv(lt, ls) && self.def_eq_args(*t_n, *s_n)? {
+                            // On a budget when the head is shallow (`EARLY_PROBE`; spec 014 FR38):
+                            // a failing comparison of the arguments may cost what unfolding both
+                            // sides does not (`Equiv.trans (dG * dG) dG =?= Equiv.trans dG (dG *
+                            // dG)` computed `dG`, a 68,177-element array, to tell `dG` from `dG *
+                            // dG`, for over 5 minutes and 120 GiB, a CFSG certificate). A deep head
+                            // compares them in full, as Lean: unfolding it may cost more
+                            // (`List.utf8Encode` (height 13) of two 10,000-character lists, equal
+                            // in more steps than the budget, took over 21 minutes unfolded).
+                            let (t0, s0) = (*t_n, *s_n);
+                            if self.levels_equiv(lt, ls)
+                                && if args_on_budget(ht) {
+                                    self.probe(EARLY_PROBE, |k| k.def_eq_args(t0, s0))?
+                                        == Some(true)
+                                } else {
+                                    self.def_eq_args(t0, s0)?
+                                }
+                            {
                                 return Ok(Status::Equal);
                             }
                             self.deq_fail.insert(key, ());
@@ -935,6 +1005,23 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         })
     }
 
+    /// Whether `v` is an application of a projection or of a recursor or quotient constant: what
+    /// `whnf_core` reduces past its head, and `whnf_core_cheap` may leave (spec 014 FR38).
+    fn reduces_at_head(&self, v: V) -> bool {
+        let (h, k) = self.head(v);
+        match self.tag(h) {
+            Tag::Proj => k > 0,
+            Tag::Const => {
+                k > 0
+                    && matches!(
+                        self.decl(NameId(self.node(h).a)),
+                        Some(ConstantInfo::Rec(_) | ConstantInfo::Quot(_))
+                    )
+            }
+            _ => false,
+        }
+    }
+
     /// `is_def_eq_app`: same head and pairwise equal arguments.
     fn def_eq_app(&mut self, t: V, s: V) -> R<bool> {
         let (nt, ns) = (self.node(t), self.node(s));
@@ -1104,6 +1191,18 @@ mod tests {
         w.close(x);
     }
 
+    /// spec 014 FR38: the arguments of a shallow regular head are compared on a budget, a deep
+    /// one's in full.
+    #[test]
+    fn only_a_shallow_head_s_arguments_are_compared_on_a_budget() {
+        use slean_term::decl::ReducibilityHints::{Abbrev, Opaque, Regular};
+        assert!(super::args_on_budget(Regular(2)), "Equiv.trans");
+        assert!(super::args_on_budget(Regular(super::SHALLOW_HEIGHT)));
+        assert!(!super::args_on_budget(Regular(13)), "List.utf8Encode");
+        assert!(!super::args_on_budget(Abbrev));
+        assert!(!super::args_on_budget(Opaque));
+    }
+
     /// spec 014 FR36: after sixteen unfoldings of one side in a row the other side takes a step,
     /// either way; a step of both sides ends the run.
     #[test]
@@ -1153,6 +1252,29 @@ mod tests {
             "the other side cannot unfold: evaluate"
         );
         assert_eq!(nat_wait(false, false, true, true), Wait::Neither);
+    }
+
+    /// spec 014 FR33: each side's forms are remembered apart: a side that filled its own room
+    /// leaves the other side's, whose first form is still met.
+    #[test]
+    fn a_side_s_forms_do_not_take_the_other_side_s_room() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let mut past = super::Past::new();
+        let hint = slean_term::decl::ReducibilityHints::Regular(1);
+        for i in 0..super::PAST as u64 + 2 {
+            let x = w.mk_nat_small(10 + i);
+            let r = w.mk_app(w.w.nat_succ, x);
+            w.remember(&mut past, true, r, hint);
+        }
+        assert_eq!(past.len(), super::PAST, "the right side's room is full");
+        let x = w.mk_nat_small(1);
+        let l = w.mk_app(w.w.nat_succ, x);
+        w.remember(&mut past, false, l, hint);
+        assert_eq!(past.len(), super::PAST + 1, "the left side's form is kept");
+        let other = w.mk_nat_small(9);
+        assert!(w.met_past(other, l, &past).expect("no error"));
     }
 
     /// spec 014 FR32: a comparison of binders that fails part way (here, out of its probe's

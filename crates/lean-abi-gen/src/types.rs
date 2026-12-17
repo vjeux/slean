@@ -1,5 +1,5 @@
 //! What Lean's types become in Rust, from the layouts Lean's compiler stores in the .olean files
-//! (frontend track; PORT-DESIGN.md "Generated, checked in, one file per Lean module").
+//! (frontend track; generated, checked in, one file per Lean module).
 //!
 //! Lean v4.36.0 persists, in each type's defining module:
 //! - `Lean.Compiler.LCNF.ctorLayoutExt`: per constructor, its `CtorInfo` (index, object fields,
@@ -1117,7 +1117,7 @@ mod tests {
             std::slice::from_ref(&tmp),
         )
         .expect("FileEnv::open_modules from .store.slean");
-        assert!(!env.module_infos().is_empty());
+        assert!(!env.module_infos().unwrap().is_empty());
 
         let _ = std::fs::remove_dir_all(&tmp);
     }

@@ -42,22 +42,15 @@ pub fn undefined_symbols(path: &Path) -> Result<Vec<String>, String> {
 }
 
 /// The modules a plugin imports, read from the module initializers it calls
-/// (`initialize_<module>`, each `_` a `.`), where the search path has their IR.
+/// (`initialize_<module>`, each `_` a `.`), where the search path has them: as files, or held in a
+/// directory's store (a release's Lean core, spec 038 FR1), read from the region cache.
 fn imported_modules(undefined: &[String], search_path: &[PathBuf]) -> Vec<Name> {
-    let mut out = vec![];
-    for s in undefined {
-        let Some(m) = s.strip_prefix("initialize_") else {
-            continue;
-        };
-        let rel: PathBuf = m.split('_').collect();
-        if search_path
-            .iter()
-            .any(|d| d.join(&rel).with_extension("ir").exists())
-        {
-            out.push(Name::from_dotted(&m.replace('_', ".")));
-        }
-    }
-    out
+    undefined
+        .iter()
+        .filter_map(|s| s.strip_prefix("initialize_"))
+        .map(|m| Name::from_dotted(&m.replace('_', ".")))
+        .filter(|m| FileEnv::has_module(search_path, m))
+        .collect()
 }
 
 /// The C symbol of declaration `f`: its `@[export]` name, else its mangled name.
@@ -76,10 +69,24 @@ pub fn shim_decls(
     has: &dyn Fn(&str) -> bool,
 ) -> Result<Vec<Name>, String> {
     let mut found: HashMap<String, Name> = HashMap::new();
-    for f in env.decl_names() {
-        let s = symbol(env, f);
-        if wanted.contains(&s) {
-            found.insert(s, f.clone());
+    // A function's symbol is its name mangled (`l_` and `Name.mangle`) unless an `@[export]`
+    // names it otherwise, so a wanted symbol demangled is the declaration's name, looked up by its
+    // hash (spec 015 FR34): no other declaration is decoded.
+    for s in wanted {
+        if let Some(n) = s.strip_prefix("l_").and_then(Name::demangle)
+            && env.decl(&n).is_some()
+            && symbol(env, &n) == *s
+        {
+            found.insert(s.clone(), n);
+        }
+    }
+    // An `@[export]` name or a package's symbol: every declaration's symbol.
+    if found.len() < wanted.len() {
+        for f in env.decl_names()? {
+            let s = symbol(env, &f);
+            if wanted.contains(&s) && !found.contains_key(&s) {
+                found.insert(s, f);
+            }
         }
     }
     let unknown: Vec<&String> = wanted.iter().filter(|s| !found.contains_key(*s)).collect();
@@ -378,7 +385,13 @@ pub fn compile_objects(
         ));
     }
     let env = FileEnv::open_modules(&roots, search_path)?;
-    let infos = env.module_infos();
+    // The modules compiled whole: only for module initializers the process lacks (their infos read
+    // every declaration's name, which the functions alone do not need).
+    let infos = if inits.is_empty() {
+        Vec::new()
+    } else {
+        env.module_infos()?
+    };
     let whole = whole_modules(&infos, &inits, has)?;
     let whole_decls: BTreeSet<Name> = whole.iter().flat_map(|m| m.decls.iter().cloned()).collect();
     let decls = shim_decls(&env, &wanted, &whole_decls, has)?;
@@ -398,78 +411,18 @@ pub fn compile_objects(
     crate::jit::aot::compile_modules(env, &mods, dir, jobs).map(|(objs, _)| objs)
 }
 
-/// The search path for the toolchain's IR: `$LEAN_PATH`, then the `lib/lean` of the toolchain
-/// this binary runs from (`<toolchain>/bin/lean`), and when that holds a core store rather than
-/// `.ir` files (a release, spec 035 FR8), the store's IR written out ([`store_ir_dir`]).
+/// The search path for the toolchain's IR: `$LEAN_PATH`, then the toolchain's `lib/lean`
+/// (`$LEAN_SYSROOT`'s, else that of the toolchain this binary runs from: `slean-ir aot` and its
+/// tests run outside one), whose modules are files or held in its store (a release, spec 035
+/// FR8), which [`FileEnv`] reads from the region cache module by module.
 pub(crate) fn search_path() -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = std::env::var_os("LEAN_PATH")
         .map(|p| std::env::split_paths(&p).collect())
         .unwrap_or_default();
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(root) = exe.parent().and_then(Path::parent)
-    {
-        let lib = root.join("lib").join("lean");
-        if let Some(ir) = store_ir_dir(&lib) {
-            out.push(ir);
-        }
-        out.push(lib);
+    if let Some(root) = crate::abi::toolchain_dir_known() {
+        out.push(root.join("lib").join("lean"));
     }
     out
-}
-
-/// spec 015 FR18: the IR of a toolchain whose `lib/lean` holds its modules as a core store
-/// (`.store.slean`, spec 035 FR8: a release carries no `.ir` files), written once into
-/// slean-config's cache `ir/<store id>` (every module's `.ir.sig` and `.ir`, moved into place
-/// whole) for the shims to compile from. `None` when `lib_lean` has no store, still has its `.ir`
-/// files (`Init.ir`), or the IR cannot be written.
-pub fn store_ir_dir(lib_lean: &Path) -> Option<PathBuf> {
-    store_ir_dir_in(lib_lean, &slean_config::cache_dir("ir")?)
-}
-
-/// [`store_ir_dir`] with the IR cache at `cache`.
-fn store_ir_dir_in(lib_lean: &Path, cache: &Path) -> Option<PathBuf> {
-    const COMPLETE: &str = ".slean-ir-complete";
-    let store = lib_lean.join(slean_db::native::STORE_FILE);
-    if !store.is_file() || lib_lean.join("Init.ir").is_file() {
-        return None;
-    }
-    let id = slean_db::values::store_id_of_path(&store).ok()??;
-    let hex: String = id.iter().map(|b| format!("{b:02x}")).collect();
-    let dir = cache.join(hex);
-    if dir.join(COMPLETE).is_file() {
-        return Some(dir);
-    }
-    let tmp = dir.with_extension(format!("tmp.{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
-    let written = (|| -> Result<(), String> {
-        let reader =
-            slean_db::values::StoreReader::open(&store, |_| None).map_err(|e| e.to_string())?;
-        for name in reader.names() {
-            let Some(files) = reader.module_files(&name).map_err(|e| e.to_string())? else {
-                continue;
-            };
-            let rel: PathBuf = name.split('.').collect();
-            for (suffix, bytes) in files {
-                if !slean_db::values::IR_SUFFIXES.contains(&suffix) {
-                    continue;
-                }
-                let mut path = tmp.join(&rel).into_os_string();
-                path.push(suffix);
-                let path = PathBuf::from(path);
-                if let Some(parent) = path.parent() {
-                    std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-                }
-                std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
-            }
-        }
-        std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
-        std::fs::write(tmp.join(COMPLETE), b"").map_err(|e| e.to_string())
-    })();
-    // Whole or not at all: another process may have put its copy in place first.
-    if written.is_err() || std::fs::rename(&tmp, &dir).is_err() {
-        let _ = std::fs::remove_dir_all(&tmp);
-    }
-    dir.join(COMPLETE).is_file().then_some(dir)
 }
 
 /// Where shims are cached: slean-config's cache `plugin-shims` (spec 007 FR1).
@@ -711,11 +664,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// spec 015 FR18: a toolchain whose `lib/lean` holds a core store and no `.ir` files (a
-    /// release, spec 035 FR8) has its modules' IR written once into the cache, byte for byte the
-    /// files the store was made from; a `lib/lean` with its `.ir` files needs none.
+    /// spec 015 FR18, FR34: a toolchain whose `lib/lean` holds its core as a store and no module
+    /// files (a release, spec 035 FR8) has its modules found and their declarations read from the
+    /// region cache, module by module: nothing else is written out (the shims wrote every
+    /// module's IR, 389 MB for Lean's, into a cache of their own before anything compiled).
     #[test]
-    fn a_core_stores_ir_is_written_out_for_the_shims() {
+    fn a_core_stores_modules_are_read_where_they_are_held() {
         let Ok(sysroot) = crate::abi::toolchain_dir() else {
             return;
         };
@@ -730,14 +684,27 @@ mod tests {
         let enc = slean_db::values::encode(&closure).unwrap();
         let packed = slean_db::values::to_file(enc).unwrap();
         std::fs::write(lib.join(slean_db::native::STORE_FILE), packed).unwrap();
-        let cache = d.join("cache");
-        let ir = store_ir_dir_in(&lib, &cache).expect("the store's IR");
+        let prelude = Name::from_dotted("Init.Prelude");
+        let search = vec![lib.clone()];
+        assert!(FileEnv::has_module(&search, &prelude));
+        assert!(!FileEnv::has_module(
+            &search,
+            &Name::from_dotted("Init.Missing")
+        ));
+        let env = FileEnv::open_modules(&[prelude], &search).expect("the store's modules");
+        let names = env.decl_names().unwrap();
+        assert!(names.len() > 100, "{} declarations", names.len());
+        for n in &names {
+            assert!(env.decl(n).is_some(), "{n} is found by its hash");
+        }
+        let written: Vec<_> = std::fs::read_dir(&lib)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
         assert_eq!(
-            std::fs::read(ir.join("Init").join("Prelude.ir")).unwrap(),
-            std::fs::read(stock.join("Init").join("Prelude.ir")).unwrap()
+            written,
+            [std::ffi::OsString::from(slean_db::native::STORE_FILE)]
         );
-        assert_eq!(store_ir_dir_in(&lib, &cache), Some(ir));
-        assert_eq!(store_ir_dir_in(&stock, &cache), None);
         let _ = std::fs::remove_dir_all(&d);
     }
 

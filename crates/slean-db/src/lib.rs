@@ -1,6 +1,6 @@
 //! The knowledge database: one memory-mapped, content-addressed store per dependency
 //! closure, with interfaces, proofs (loaded on demand), and per-module data, resolving
-//! environments exactly as Lean's `importModules` does. See DATABASE.md.
+//! environments exactly as Lean's `importModules` does.
 
 #![forbid(unsafe_code)]
 

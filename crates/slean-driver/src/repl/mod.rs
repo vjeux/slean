@@ -12,8 +12,6 @@
 mod cheat;
 mod command;
 mod ext;
-#[cfg(unix)]
-mod fork_serve;
 mod infotree;
 mod infotree_json;
 mod pickle;
@@ -115,7 +113,7 @@ struct Fields<'a> {
 
 impl Fields<'_> {
     fn val(&self, field: &str) -> Json {
-        slean_data::data::json::get_obj_val_d(self.j.clone(), &LString::new(field))
+        slean_lean::data::data::json::get_obj_val_d(self.j.clone(), &LString::new(field))
     }
 
     fn err(&self, field: &str, e: &LString) -> String {
@@ -123,13 +121,14 @@ impl Fields<'_> {
     }
 
     fn string(&self, field: &str) -> Result<String, String> {
-        except(slean_data::data::json::get_str_q(self.val(field)))
+        except(slean_lean::data::data::json::get_str_q(self.val(field)))
             .map(|s| s.as_str().to_string())
             .map_err(|e| self.err(field, &e))
     }
 
     fn nat(&self, field: &str) -> Result<Nat, String> {
-        except(slean_data::data::json::get_nat_q(self.val(field))).map_err(|e| self.err(field, &e))
+        except(slean_lean::data::data::json::get_nat_q(self.val(field)))
+            .map_err(|e| self.err(field, &e))
     }
 
     /// `Option α`'s `FromJson`: `null` (or a missing field) is `none`.
@@ -147,7 +146,7 @@ impl Fields<'_> {
     }
 
     fn bool(&self, field: &str) -> Result<bool, String> {
-        except(slean_data::data::json::get_bool_q(&self.val(field)))
+        except(slean_lean::data::data::json::get_bool_q(&self.val(field)))
             .map(|b| b.get())
             .map_err(|e| self.err(field, &e))
     }
@@ -172,7 +171,9 @@ fn except<T: Value>(r: Except<LString, T>) -> Result<T, LString> {
 /// `parse query` (REPL/Main.lean): the JSON, then each command's decoder in the reference
 /// REPL's order; the last decoder's error when none applies.
 pub fn parse(query: &str) -> Result<Input, Uncaught> {
-    let j = match except(slean_data::data::json_parse::parse(LString::new(query))) {
+    let j = match except(slean_lean::data::data::json_parse::parse(LString::new(
+        query,
+    ))) {
         Ok(j) => j,
         Err(e) => {
             return Err(Uncaught(error_json(&format!(
@@ -335,7 +336,7 @@ pub fn jstr(s: &str) -> Json {
 
 /// A JSON natural number.
 pub fn jnat(n: &Nat) -> Json {
-    Json::num(slean_data::data::json::from_nat(n.clone()))
+    Json::num(slean_lean::data::data::json::from_nat(n.clone()))
 }
 
 /// `Json.mkObj` of the fields, in order.
@@ -346,7 +347,7 @@ pub fn mk_obj(fields: Vec<(&str, Json)>) -> Json {
             .map(|(k, v)| lean_types::Prod::new(LString::new(k), v))
             .collect(),
     );
-    slean_data::data::json::mk_obj(&list)
+    slean_lean::data::data::json::mk_obj(&list)
 }
 
 /// `toString (toJson (⟨msg⟩ : Error))`: `{"message": msg}`, as `Json.pretty` prints it.
@@ -356,7 +357,7 @@ pub fn error_json(msg: &str) -> String {
 
 /// `toString j`: `Json.pretty j` (line width 80).
 pub fn pretty(j: &Json) -> String {
-    slean_data::data::json::pretty(j.clone(), &Nat::small(80))
+    slean_lean::data::data::json::pretty(j.clone(), &Nat::small(80))
         .as_str()
         .to_string()
 }
@@ -555,6 +556,9 @@ pub fn error_value(msg: &str) -> Json {
 
 /// `slean repl`: Lean's runtime initialized as `lean`'s is, then the reference REPL's `main`.
 pub fn main(args: &[String]) -> i32 {
+    // spec 011 FR32: a session imports a header per request on no environment; the server, every
+    // session's (the same files read once, and a kept import extended in memory).
+    slean_olean_abi::reader::share_regions();
     // spec 034 FR6: one process serving many clients' sessions.
     if let Some(i) = args.iter().position(|a| a == "--serve") {
         let Some(path) = args.get(i + 1) else {
@@ -564,8 +568,8 @@ pub fn main(args: &[String]) -> i32 {
         let _ = SERVE_PATH.set(std::path::PathBuf::from(path));
         crate::verify_batch::link_ports();
         read_proof_cache();
-        slean_build::aot::load_from_env();
-        slean_olean_abi::externs::set_olean_read_hook(slean_build::aot::note_import);
+        crate::aot::load_from_env();
+        slean_olean_abi::externs::set_olean_read_hook(crate::aot::note_import);
         let cargs = vec![std::ffi::CString::new("slean").expect("no NUL")];
         return lean_obj::lean_main::run_lean_main_with_args(
             cargs,
@@ -581,18 +585,16 @@ pub fn main(args: &[String]) -> i32 {
     crate::verify_batch::link_ports();
     read_proof_cache();
     // Native code of the packages, as the frontend loads it (spec 015 FR4).
-    slean_build::aot::load_from_env();
-    slean_olean_abi::externs::set_olean_read_hook(slean_build::aot::note_import);
+    crate::aot::load_from_env();
+    slean_olean_abi::externs::set_olean_read_hook(crate::aot::note_import);
     let cargs = vec![std::ffi::CString::new("slean").expect("no NUL")];
     lean_obj::lean_main::run_lean_main_with_args(cargs, crate::verify_batch::init, repl_main)
 }
 
 /// spec 038 FR6: the REPL reads the proof-term cache (a theorem whose entry the kernel accepts is not
-/// elaborated; nothing is written), unless `SLEAN_OFF=repl-proof-cache`.
+/// elaborated; nothing is written).
 fn read_proof_cache() {
-    if !slean_config::off("repl-proof-cache") {
-        slean_elab::proof_cache::set_read_only();
-    }
+    slean_lean::elab::proof_cache::set_read_only();
 }
 
 /// The reference REPL's `main`: `initSearchPath (← Lean.findSysroot)`, then the loop. An
@@ -602,7 +604,7 @@ fn repl_main(_args: Obj) -> Result<Obj, Obj> {
     let sysroot = sysroot().map_err(|e| {
         slean_init::system::init::system::io_error::user_error(LString::new(&e)).into_obj()
     })?;
-    slean_data::util::path::init_search_path(sysroot, lean_types::List::nil())
+    slean_lean::data::util::path::init_search_path(sysroot, lean_types::List::nil())
         .map_err(|e| e.into_obj())?;
     let mut state = State::default();
     // spec 034 FR6: requests read ahead, independent ones checked in parallel.
@@ -697,7 +699,7 @@ fn serve_main(_args: Obj) -> Result<Obj, Obj> {
     let sysroot = sysroot().map_err(|e| {
         slean_init::system::init::system::io_error::user_error(LString::new(&e)).into_obj()
     })?;
-    slean_data::util::path::init_search_path(sysroot, lean_types::List::nil())
+    slean_lean::data::util::path::init_search_path(sysroot, lean_types::List::nil())
         .map_err(|e| e.into_obj())?;
     let path = SERVE_PATH.get().cloned().unwrap_or_default();
     match serve::serve(&path) {

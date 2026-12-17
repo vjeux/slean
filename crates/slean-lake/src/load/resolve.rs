@@ -689,7 +689,7 @@ fn reuse_manifest(lg: &Logger, ws: &Obj, to_update: &Obj, entries: &mut Obj) -> 
                         path_str(pkgs_dir.as_obj())
                     ));
                     let rename = create_parent_dirs(pkgs_dir.clone()).and_then(|_| {
-                        lean_calls::init::system::io::rename(&old_pkgs_dir, &pkgs_dir)
+                        lean_types::externs::init::system::io::rename(&old_pkgs_dir, &pkgs_dir)
                     });
                     if let Err(e) = rename {
                         return lg.error(&format!(
@@ -923,14 +923,18 @@ fn update_ws_toolchain(lg: &Logger, ws: &Obj, root_deps: &[Obj]) -> Lio<()> {
         let Some(lake_args) = opt(field(ws, 3)).cloned() else {
             lg.info("cannot auto-restart; you will need to manually restart Lake");
             return lg
-                .io(lean_calls::init::system::io::exit::<Obj>(RESTART_CODE))
+                .io(lean_types::externs::init::system::io::exit::<Obj>(
+                    RESTART_CODE,
+                ))
                 .map(|_| ());
         };
         let lake_env = ws_lake_env(ws).clone();
         let Some(elan_install) = opt(field(&lake_env, 2)).cloned() else {
             lg.info("no Elan detected; you will need to manually restart Lake");
             return lg
-                .io(lean_calls::init::system::io::exit::<Obj>(RESTART_CODE))
+                .io(lean_types::externs::init::system::io::exit::<Obj>(
+                    RESTART_CODE,
+                ))
                 .map(|_| ());
         };
         lg.info("restarting Lake via Elan");
@@ -950,13 +954,15 @@ fn update_ws_toolchain(lg: &Logger, ws: &Obj, root_deps: &[Obj]) -> Lio<()> {
             true,
             false,
         );
-        let child = lg.io(lean_calls::init::system::io::spawn(spawn))?;
-        let code = lg.io(lean_calls::init::system::io::child_wait(
+        let child = lg.io(lean_types::externs::init::system::io::spawn(spawn))?;
+        let code = lg.io(lean_types::externs::init::system::io::child_wait(
             &stdio_default(),
             &child,
         ))?;
-        lg.io(lean_calls::init::system::io::exit::<Obj>(code as u8))
-            .map(|_| ())
+        lg.io(lean_types::externs::init::system::io::exit::<Obj>(
+            code as u8,
+        ))
+        .map(|_| ())
     } else {
         lg.info("toolchain not updated; no toolchain information found");
         Ok(())
@@ -984,8 +990,10 @@ pub(crate) fn opts_json(opts: &Obj) -> String {
             Prod::new(LString::new(&k), Json::from_obj(v))
         })
         .collect();
-    let j = slean_data::data::json::mk_obj(&List::from_vec(fields));
-    slean_data::data::json::compress(j).as_str().to_string()
+    let j = slean_lean::data::data::json::mk_obj(&List::from_vec(fields));
+    slean_lean::data::data::json::compress(j)
+        .as_str()
+        .to_string()
 }
 
 /// `Lake.Workspace.updateAndMaterializeCore ws toUpdate leanOpts updateToolchain`.
@@ -1234,11 +1242,14 @@ pub fn materialize_deps(
         }
         // spec 031 FR63: each Git dependency's queries, started at once (`materializeGitRepo` runs
         // them in `wsDir / relPkgsDir / name`).
-        crate::util::git_prefetch::start(git_entry_repos(
-            &inserted,
-            &path_str(ws_dir(&ws).as_obj()),
-            &path_str(rel_pkgs_dir.as_obj()),
-        ));
+        crate::util::git_prefetch::start(
+            git_entry_repos(
+                &inserted,
+                &path_str(ws_dir(&ws).as_obj()),
+                &path_str(rel_pkgs_dir.as_obj()),
+            ),
+            crate::util::git::native_remote_url,
+        );
         // Materialize all dependencies.
         let mut materialize = |pkg: &Obj, dep: &Obj, ws: &Obj| -> Lio<Obj> {
             if let Some(entry) = map_find(&pkg_entries, field(dep, 0)) {
@@ -1364,4 +1375,13 @@ pub fn guard_by_size_impl(
     _as: &LArray<Obj>,
 ) -> Obj {
     lean_obj::closure::Closure::cast_ref(pure.as_obj()).apply2(Obj::boxed(0), Obj::boxed(0))
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    /// `_private.Lake.Load.Resolve.0.Lake.restartCode`
+    pub fn c_l_private_lake_load_resolve_0_lake_restartcode() -> u32 {
+        4u32
+    }
 }

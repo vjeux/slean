@@ -24,6 +24,7 @@ fn div_induction_on(x: &Nat, y: &Nat, ind: &Closure, base: &Closure) -> Obj {
 }
 
 /// `Nat.mod.inductionOn x y ind base`: `div.inductionOn x y ind base`.
+#[lean_obj::lean_export("Nat.mod.inductionOn", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn mod_induction_on(x: Nat, y: Nat, ind: Obj, base: Obj) -> Obj {
     div_induction_on(&x, &y, &Closure::from_obj(ind), &Closure::from_obj(base))
 }
@@ -67,4 +68,11 @@ mod tests {
         assert_eq!(Nat::from_obj(r).to_u64(), Some(4000));
         assert_eq!(*log.lock().expect("log"), vec![("base", 4)]);
     }
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instDvd")] pub c_l_nat_instdvd "Nat.instDvd" = { boxed(0) } }
 }

@@ -1,4 +1,4 @@
-//! Contexts that follow tasks (INCREMENTAL.md 11, "frames follow tasks"): a hook registered by
+//! Contexts that follow tasks ("frames follow tasks"): a hook registered by
 //! slean-record captures the context current on the thread that creates a task (its recording
 //! frame) and installs it on the thread that runs the task's closure, so that what the task
 //! reads is recorded in the frame of the query that spawned it (spec 030 FR2). Nothing is

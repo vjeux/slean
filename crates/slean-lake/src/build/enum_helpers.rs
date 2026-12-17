@@ -37,7 +37,7 @@ pub fn job_action_ord(x: u8, y: u8) -> u8 {
 }
 
 fn name_eq(a: &Obj, b: &Obj) -> bool {
-    lean_calls::init::prelude::name_beq(Name::cast_ref(a), Name::cast_ref(b))
+    lean_types::externs::init::prelude::name_beq(Name::cast_ref(a), Name::cast_ref(b))
 }
 
 /// `Lake.instDecidableEqBuildKey.decEq x y`: the same constructor with equal fields (the facet

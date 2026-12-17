@@ -20,6 +20,7 @@ fn of_ordinal(f: u32) -> u32 {
 }
 
 /// `Char.succ? c`: the next character, skipping the surrogates; `none` after `0x10ffff`.
+#[lean_obj::lean_export("Char.succ?", boxed)]
 pub fn char_succ_q(c: char) -> LOption<Boxed<u32>> {
     let v = c as u32;
     if v < 0xd7ff {
@@ -34,10 +35,20 @@ pub fn char_succ_q(c: char) -> LOption<Boxed<u32>> {
 }
 
 /// `Char.succMany? m c`: `c.ordinal.addNat? m |>.map Char.ofOrdinal`, the `m`-th next character.
+#[lean_obj::lean_export("Char.succMany?", boxed)]
 pub fn char_succ_many_q(m: &lean_obj::Nat, c: char) -> LOption<Boxed<u32>> {
     let o = ordinal(c as u32) as u64;
     match m.to_u64().and_then(|m| m.checked_add(o)) {
         Some(n) if n < NUM_CODE_POINTS as u64 => LOption::some(Boxed::new(of_ordinal(n as u32))),
         _ => LOption::none(),
     }
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, nat};
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.numCodePoints")] pub c_l_char_numcodepoints "Char.numCodePoints" = { nat(1112064) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.numSurrogates")] pub c_l_char_numsurrogates "Char.numSurrogates" = { nat(2048) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.succ?._closed_0._boxed_const_1")] pub c_l_char_succ_x3f_closed_0_boxed_const_1 "Char.succ?._closed_0._boxed_const_1" = { let x_1 = 57344u32; boxed(x_1 as usize) } }
 }

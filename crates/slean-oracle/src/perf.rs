@@ -210,9 +210,6 @@ pub struct PerfReport {
     pub machine: Machine,
     pub runs: u32,
     pub items: Vec<PerfItem>,
-    /// The share of Lean's implementation the measured slean replaced with Rust.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub port: Option<crate::porting::Progress>,
 }
 
 /// Seconds since the Unix epoch as a UTC time `YYYY-MM-DDTHH:MM:SSZ` (Howard Hinnant's civil
@@ -288,8 +285,7 @@ fn run_specs(ctx: &Ctx, item: &Item, slean_side: bool) -> Result<(Vec<Spec>, Spe
             let dir = corpus::cmd_dir(ctx, item, t, slean_side)?;
             // The environment the oracle's check gives each side (corpus::run_cmd_side): slean's
             // switches (`--slean-env`, SLEAN_IMAGES=0 for timing) and both sides' padding.
-            // Without it a measured slean ran with every port on and import images on, whatever
-            // --slean-env said (Dec 8: SLEAN_RUST=none measured the same as all ports).
+            // Without it a measured slean ran with import images on, whatever --slean-env said.
             let padding = corpus::reference_padding(ctx, true);
             let side_env = |spec: Spec| side_env(ctx.slean.as_ref(), &padding, spec, slean_side);
             let setup = t
@@ -310,7 +306,7 @@ fn run_specs(ctx: &Ctx, item: &Item, slean_side: bool) -> Result<(Vec<Spec>, Spe
                 .join("tmp")
                 .join("perf-modules")
                 .join(if slean_side { "slean" } else { "reference" })
-                .join(crate::coverage::item_key(&item.id));
+                .join(crate::corpus::item_key(&item.id));
             crate::fetch::remove_tree(&dir)?;
             std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
             let (spec, _) = crate::modules::compile_spec(ctx, t, slean_side, &dir)?;
@@ -427,14 +423,9 @@ pub fn measure_sides(
             out[k].id
         );
         let (setup, mut spec, expected) = run_specs(ctx, item, s == 1)?;
-        // SLEAN_PERF_LOG_TAG: concurrent measurements of one item (`perf --rust-bisect`) each
-        // need their own logs and `perf stat` output.
-        let tag = std::env::var("SLEAN_PERF_LOG_TAG")
-            .map(|t| format!("-{t}"))
-            .unwrap_or_default();
         let log = ctx.log(
             "perf",
-            &format!("{}-{}-{side}-{}{tag}", out[k].corpus, out[k].id, round + 1),
+            &format!("{}-{}-{side}-{}", out[k].corpus, out[k].id, round + 1),
         );
         std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
         let mut failed = None;
@@ -510,7 +501,6 @@ pub fn measure_sides(
         machine,
         runs,
         items: out,
-        port: None,
     })
 }
 
@@ -664,25 +654,12 @@ pub fn table(history: &[PerfReport]) -> String {
         }
         let _ = writeln!(s);
     }
-    if let Some((r, p)) = history
-        .iter()
-        .rev()
-        .find_map(|r| r.port.as_ref().map(|p| (r, p)))
-    {
-        let _ = writeln!(s, "## Port progress\n");
-        let _ = writeln!(
-            s,
-            "The share of Lean's Lean-written implementation (the lean4 sources at v4.36.0 outside `Init` and `Std`, weighted by code lines) that slean replaced with Rust, as `slean --slean-ported` reports it; each port is checked on its own with `cargo xtask oracle <corpus> --rust each`. At slean commit `{}` ({}):\n",
-            r.commit, r.date
-        );
-        let _ = writeln!(s, "{}", crate::porting::table(p));
-    }
     let _ = writeln!(s, "## History\n");
     let _ = writeln!(
         s,
-        "| date | commit | corpora | items compared | instructions (geometric mean of ratios) | wall time (geometric mean of ratios) | ported |"
+        "| date | commit | corpora | items compared | instructions (geometric mean of ratios) | wall time (geometric mean of ratios) |"
     );
-    let _ = writeln!(s, "|---|---|---|--:|--:|--:|--:|");
+    let _ = writeln!(s, "|---|---|---|--:|--:|--:|");
     for r in history {
         let (n, ins, wall) = summary(r);
         let mut corpora: Vec<&str> = r.items.iter().map(|i| i.corpus.as_str()).collect();
@@ -690,20 +667,9 @@ pub fn table(history: &[PerfReport]) -> String {
         let mut seen = HashSet::new();
         corpora.retain(|c| seen.insert(*c));
         let f = |x: Option<f64>| x.map(|v| format!("{v:.3}")).unwrap_or_else(|| "—".into());
-        let ported = r
-            .port
-            .as_ref()
-            .map(|p| {
-                if p.lines == 0 {
-                    "—".to_string()
-                } else {
-                    format!("{:.2}%", p.ported_lines as f64 * 100.0 / p.lines as f64)
-                }
-            })
-            .unwrap_or_else(|| "—".into());
         let _ = writeln!(
             s,
-            "| {} | `{}` | {} | {n} | {} | {} | {ported} |",
+            "| {} | `{}` | {} | {n} | {} | {} |",
             r.date,
             r.commit,
             corpora.join(", "),

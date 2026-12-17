@@ -16,10 +16,6 @@ use slean_frontend as _;
 
 /// With slean-rt as the runtime, Rust allocations go to its heap (as `slean`'s and `lake`'s).
 
-// The coverage hooks Lean's instrumented C calls (`cargo xtask slean --coverage`).
-#[cfg(feature = "coverage")]
-use slean_coverage as _;
-
 #[cfg(slean_leanir_linked)]
 mod linked {
     use lean_obj::Obj;
@@ -84,14 +80,8 @@ mod linked {
     pub fn run() -> i32 {
         // Keep the Rust ports the Lean library linked here calls in the link (as `lake` does).
         std::hint::black_box(slean_frontend::interpreter_entry_points());
-        std::hint::black_box(slean_frontend::meta_entry_points());
+        std::hint::black_box(slean_frontend::lean_entry_points());
         std::hint::black_box(slean_frontend::kernel_entry_points());
-        std::hint::black_box(slean_frontend::parser_entry_points());
-        std::hint::black_box(slean_frontend::tactic_entry_points());
-        std::hint::black_box(slean_frontend::meta_match_entry_points());
-        std::hint::black_box(slean_frontend::simp_entry_points());
-        std::hint::black_box(slean_frontend::compiler_entry_points());
-        std::hint::black_box(slean_frontend::elab_decl_entry_points());
         lean_obj::lean_main::run_lean_main(init, crate::leanir::main)
     }
 }

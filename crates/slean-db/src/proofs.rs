@@ -1,4 +1,4 @@
-//! The proof tier (DATABASE.md "Tiers", spec 018 FR8): theorem values as blobs
+//! The proof tier (spec 018 FR8): theorem values as blobs
 //! ([`crate::proof`]), stored in the database file or in a companion `.proofs` file, or left out,
 //! either plain or in zstd-compressed blocks (libzstd), read through a bounded cache
 //! of decompressed blocks so that a long-running reader stays under its memory budget.

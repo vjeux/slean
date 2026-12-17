@@ -310,7 +310,11 @@ fn pair_key(a: ExprId, b: ExprId) -> u64 {
 /// The bytes Lean counts for a numeral (`lean_nat_size_in_bytes`): eight per 64-bit limb, eight
 /// for a small one.
 /// Lean's kernel's refusal of a numeral past `LEAN_NAT_MAX_SIZE` (spec 014 FR31: its words).
-const NAT_TOO_BIG: &str = "the kernel refused a `Nat` numeral because its size exceeds the maximum; increase the LEAN_NAT_MAX_SIZE environment variable to allow it";
+pub(crate) const NAT_TOO_BIG: &str = "the kernel refused a `Nat` numeral because its size exceeds the maximum; increase the LEAN_NAT_MAX_SIZE environment variable to allow it";
+
+/// Lean's kernel's refusal of a `Nat.pow` whose result would be past `LEAN_NAT_MAX_SIZE` (spec 014
+/// FR31: its words).
+pub(crate) const POW_TOO_BIG: &str = "the kernel refused to evaluate `Nat.pow` because the result would exceed the maximum numeral size; increase the LEAN_NAT_MAX_SIZE environment variable to allow it";
 
 pub(crate) fn nat_bytes(v: &BigUint) -> usize {
     (v.bits() as usize).div_ceil(64).max(1) * 8
@@ -2857,9 +2861,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             3 => {
                 let k = self.count_arg(&v2, "Nat.pow")?;
                 if v1 > BigUint::one() && k != 0 && nat_bytes(&v1) > nat_max_size() / k as usize {
-                    return reject_other(
-                        "the kernel refused to evaluate `Nat.pow` because the result would exceed the maximum numeral size; increase the LEAN_NAT_MAX_SIZE environment variable to allow it",
-                    );
+                    return reject_other(POW_TOO_BIG);
                 }
                 v1.pow(k)
             }

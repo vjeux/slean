@@ -53,7 +53,7 @@ fn unit_val(v: i128) -> UnitVal {
 }
 
 fn user_error(msg: &str) -> Error {
-    lean_calls::init::system::io_error::user_error(LString::new(msg))
+    crate::system::init::system::io_error::user_error(LString::new(msg))
 }
 
 /// `Offset.toIsoString offset true`.
@@ -598,7 +598,7 @@ fn path(p: &str) -> FilePath {
 
 /// `System.FilePath.pathExists p`: whether its metadata can be read (symbolic links followed).
 fn path_exists(p: &FilePath) -> bool {
-    lean_calls::init::system::io::metadata(p).is_ok()
+    lean_types::externs::init::system::io::metadata(p).is_ok()
 }
 
 fn join(base: &str, rel: &str) -> FilePath {
@@ -606,7 +606,7 @@ fn join(base: &str, rel: &str) -> FilePath {
 }
 
 fn get_env(name: &str) -> Option<String> {
-    lean_calls::init::system::io::get_env(&LString::new(name))
+    lean_types::externs::init::system::io::get_env(&LString::new(name))
         .get()
         .map(|s| s.as_str().to_string())
 }
@@ -687,7 +687,7 @@ fn id_from_path(p: &FilePath) -> String {
 
 /// `TZdb.parseTZIfFromDisk path id`.
 fn parse_tzif_from_disk(p: &FilePath, id: &str) -> IoResult<ZoneRules> {
-    let Ok(binary) = lean_calls::init::system::io::read_bin_file(p) else {
+    let Ok(binary) = crate::system::init::system::io::read_bin_file(p) else {
         return Err(user_error(&format!(
             "unable to locate {id} in the local timezone database at '{}'",
             p.to_string().as_str()
@@ -700,7 +700,7 @@ fn parse_tzif_from_disk(p: &FilePath, id: &str) -> IoResult<ZoneRules> {
 
 /// `TZdb.localRules path`: the rules of the zone file `path`, named after the file it resolves to.
 fn local_rules(p: &FilePath) -> IoResult<ZoneRules> {
-    let real = lean_calls::init::system::io::real_path(p.clone())?;
+    let real = lean_types::externs::init::system::io::real_path(p.clone())?;
     let id = id_from_path(&real);
     parse_tzif_from_disk(p, &id)
 }
@@ -721,6 +721,7 @@ fn zones_paths(db: &Obj) -> Vec<String> {
 
 /// `Std.Time.Database.TZdb.getLocalZoneRules db` (IO): `TZ` and `TZDIR` read again, as in
 /// `Database.defaultGetLocalZoneRules`, over `db`'s zoneinfo directories.
+#[lean_obj::lean_export("Std.Time.Database.TZdb.getLocalZoneRules", io, boxed)]
 pub fn tzdb_get_local_zone_rules(
     db: lean_types::lean_std::time::zoned::database::t_zdb::TZdb,
 ) -> IoResult<ZoneRules> {
@@ -730,6 +731,7 @@ pub fn tzdb_get_local_zone_rules(
 
 /// `Std.Time.Database.TZdb.getZoneRules db id` (IO): the rules of `id` in the first zoneinfo
 /// directory that has it (`readRulesFromDisk`).
+#[lean_obj::lean_export("Std.Time.Database.TZdb.getZoneRules", io, boxed)]
 pub fn tzdb_get_zone_rules(
     db: lean_types::lean_std::time::zoned::database::t_zdb::TZdb,
     id: LString,
@@ -1082,6 +1084,7 @@ mod tests {
 /// `instance : Std.Time.Database WindowsDb`'s `getZoneRules _ id := Windows.getZoneRules id`
 /// (Zoned/Database/Windows.lean; `WindowsDb.inst._lam_0`). A `WindowsDb` has no fields, so it
 /// is the scalar argument; the identifier is the other.
+#[lean_obj::lean_export("Std.Time.Database.WindowsDb.inst._lam_0", world, boxed)]
 pub fn windows_db_inst_lam_0(a: Obj, b: &Obj) -> Obj {
     let id = if a.is_scalar() { b.clone() } else { a };
     lean_obj::closure::est_out(
@@ -1093,10 +1096,53 @@ pub fn windows_db_inst_lam_0(a: Obj, b: &Obj) -> Obj {
 
 /// `instance : Std.Time.Database WindowsDb`'s `getLocalZoneRules _ := Windows.getZoneRules =<<
 /// Windows.getLocalTimeZoneIdentifierAt (-2147483648)` (`WindowsDb.inst._lam_1`).
+#[lean_obj::lean_export("Std.Time.Database.WindowsDb.inst._lam_1", world, boxed)]
 pub fn windows_db_inst_lam_1(_db: Obj) -> Obj {
     let r = windows_local_id_at((-2_147_483_648i64) as u64).and_then(|id| windows_zone_rules(&id));
     lean_obj::closure::est_out(
         r.map(lean_obj::Value::into_obj)
             .map_err(lean_obj::Value::into_obj),
     )
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_lean_int64_neg(a0: u64) -> u64 = "lean_int64_neg";
+        pap fn p_l_std_time_database_tzdb_getlocalzonerules_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Database_TZdb_getLocalZoneRules___boxed" / 2;
+        pap fn p_l_std_time_database_tzdb_getzonerules_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Database_TZdb_getZoneRules___boxed" / 3;
+        pap fn p_l_std_time_database_windowsdb_inst_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Database_WindowsDb_inst___lam__0___boxed" / 3;
+        pap fn p_l_std_time_database_windowsdb_inst_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Database_WindowsDb_inst___lam__1___boxed" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Database.TZdb.default")] pub c_l_std_time_database_tzdb_default "Std.Time.Database.TZdb.default" = {
+        let v6999_x_1 = s("/usr/share/lib/zoneinfo");
+        let v6999_x_2 = s("/etc/zoneinfo");
+        let v6999_x_3 = s("/share/zoneinfo");
+        let v6999_x_4 = s("/usr/share/zoneinfo");
+        let _x_5 = nat(4);
+        let v6999_x_6 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v6999_x_7 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v6999_x_6.clone()).push(v6999_x_4.clone()));
+        let v6999_x_8 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v6999_x_7.clone()).push(v6999_x_3.clone()));
+        let v6999_x_9 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v6999_x_8.clone()).push(v6999_x_2.clone()));
+        obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v6999_x_9.clone()).push(v6999_x_1.clone()))
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Database.TZdb.inst")] pub c_l_std_time_database_tzdb_inst "Std.Time.Database.TZdb.inst" = {
+        let v7002_x_1 = obj(p_l_std_time_database_tzdb_getlocalzonerules_boxed_0());
+        let v7002_x_2 = obj(p_l_std_time_database_tzdb_getzonerules_boxed_0());
+        ctor(0, [v7002_x_2.clone(), v7002_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Database.Windows.getZoneRules._closed_3._boxed_const_1")] pub c_l_std_time_database_windows_getzonerules_closed_3_boxed_const_1 "Std.Time.Database.Windows.getZoneRules._closed_3._boxed_const_1" = {
+        let v7003_x_1 = nat(2147483648);
+        let v7004_x_1 = ({ let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v7003_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) }) as u64;
+        let x_1 = f_lean_int64_neg(v7004_x_1);
+        lean_obj::ffi::IntoBoxed::into_boxed(x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Database.WindowsDb.default")] pub c_l_std_time_database_windowsdb_default "Std.Time.Database.WindowsDb.default" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Database.WindowsDb.inst")] pub c_l_std_time_database_windowsdb_inst "Std.Time.Database.WindowsDb.inst" = {
+        let v7007_x_1 = obj(p_l_std_time_database_windowsdb_inst_lam_1_boxed_0());
+        let v7007_x_2 = obj(p_l_std_time_database_windowsdb_inst_lam_0_boxed_0());
+        ctor(0, [v7007_x_2.clone(), v7007_x_1.clone()], 0).finish()
+    } }
 }

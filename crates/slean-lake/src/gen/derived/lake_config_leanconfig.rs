@@ -6,13 +6,8 @@ use super::*;
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
+use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-/// `Lake.instReprBackend.repr`.
-pub fn lake_inst_repr_backend_repr(x: u8, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&<lean_types::lake::config::lean_config::Backend>::from_repr(x), lean_types::derive::prec_of(
-        prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instReprBackend.repr`.
     pap fn lake_inst_repr_backend_closure() -> lean_obj::closure::Closure = "l_Lake_instReprBackend_repr___boxed" / 2;
@@ -21,19 +16,6 @@ lean_obj::import! {
 pub fn lake_inst_repr_backend() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::config::lean_config::Backend>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::config::lean_config::Backend>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::config::lean_config::Backend>>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_backend_closure()))
-}
-/// `Lake.instInhabitedBuildType.default`: a scalar constant.
-pub fn lake_inst_inhabited_build_type_default() -> u8 {
-    <lean_types::lake::config::lean_config::BuildType as Inhabited>::default_value() as u8
-}
-/// `Lake.instInhabitedBuildType`: its default (a one-field class is its field), a scalar constant.
-pub fn lake_inst_inhabited_build_type() -> u8 {
-    lake_inst_inhabited_build_type_default()
-}
-/// `Lake.instOrdBuildType.ord`.
-pub fn lake_inst_ord_build_type_ord(a: u8, b: u8) -> lean_types::init::data::ord::basic::Ordering {
-    lean_types::derive::lean_ordering(LeanOrd::ord(&<lean_types::lake::config::lean_config::BuildType>::from_repr(a),
-        &<lean_types::lake::config::lean_config::BuildType>::from_repr(b)))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instOrdBuildType.ord`.
@@ -44,11 +26,6 @@ pub fn lake_inst_ord_build_type() -> lean_types::init::data::ord::basic::Ord<lea
     <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lake::config::lean_config::BuildType>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lake::config::lean_config::BuildType>>>::mk(
         lean_obj::Value::into_obj(lake_inst_ord_build_type_closure()))
 }
-/// `Lake.instReprBuildType.repr`.
-pub fn lake_inst_repr_build_type_repr(x: u8, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&<lean_types::lake::config::lean_config::BuildType>::from_repr(x), lean_types::derive::prec_of(
-        prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instReprBuildType.repr`.
     pap fn lake_inst_repr_build_type_closure() -> lean_obj::closure::Closure = "l_Lake_instReprBuildType_repr___boxed" / 2;
@@ -57,62 +34,6 @@ lean_obj::import! {
 pub fn lake_inst_repr_build_type() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::config::lean_config::BuildType>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::config::lean_config::BuildType>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::config::lean_config::BuildType>>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_build_type_closure()))
-}
-/// `Lake.instInhabitedLeanConfig.default`.
-pub fn lake_inst_inhabited_lean_config_default() -> lean_types::lake::config::lean_config::LeanConfig {
-    <lean_types::lake::config::lean_config::LeanConfig as Inhabited>::default_value()
-}
-/// `Lake.instInhabitedLeanConfig`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_lean_config() -> lean_types::init::prelude::Inhabited<lean_types::lake::config::lean_config::LeanConfig> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::config::lean_config::LeanConfig> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::lean_config::LeanConfig>>::mk(
-        <lean_types::lake::config::lean_config::LeanConfig as Inhabited>::default_value())
-}
-/// `Lake.BuildType.minSizeRel.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_build_type_min_size_rel_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lake.Backend.c.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_backend_c_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lake.Backend.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_backend_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lake.BuildType.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_build_type_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lake.Backend.llvm.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_backend_llvm_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lake.BuildType.release.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_build_type_release_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lake.BuildType.debug.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_build_type_debug_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lake.Backend.default.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_backend_default_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lake.BuildType.relWithDebInfo.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_build_type_rel_with_deb_info_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
 }
 /// `Lake.Backend.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_backend_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {

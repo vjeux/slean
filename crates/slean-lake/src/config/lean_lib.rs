@@ -28,14 +28,14 @@ pub(crate) fn pkg_id(pkg: &Obj) -> LOption<LString> {
         LOption::none()
     } else {
         let orig = Name::cast_ref(field(pkg, 3)).clone();
-        LOption::some(slean_init::core_data::init::data::to_string::name::name_to_string(
-            orig, false,
-        ))
+        LOption::some(
+            slean_init::core_data::init::data::to_string::name::name_to_string(orig, false),
+        )
     }
 }
 
 fn stem(name: &Name, pkg: &Obj) -> LString {
-    slean_compiler_ir::compiler::name_mangling::mk_module_initialization_stem(
+    slean_lean::compiler_ir::compiler::name_mangling::mk_module_initialization_stem(
         name.clone(),
         &pkg_id(pkg),
     )
@@ -113,9 +113,9 @@ pub(crate) fn lib_package(lib: &Obj) -> Obj {
 /// package's.
 pub(crate) fn links_native_code(lib: &Obj) -> bool {
     let pkg_lean = field(field(lib_pkg(lib), 6), 1);
-    [lib_lean_cfg(lib), pkg_lean].into_iter().any(|cfg| {
-        (6..=8).any(|i| !LArray::<Obj>::cast_ref(field(cfg, i)).is_empty())
-    })
+    [lib_lean_cfg(lib), pkg_lean]
+        .into_iter()
+        .any(|cfg| (6..=8).any(|i| !LArray::<Obj>::cast_ref(field(cfg, i)).is_empty()))
 }
 
 fn lib_cfg(lib: &Obj) -> &Obj {

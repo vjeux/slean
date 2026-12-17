@@ -115,7 +115,7 @@ fn render() -> String {
         let l = LString::new(st);
         let sl = slices(st, &l);
         for (b, e, x) in &sl {
-            let fast = s::utf8_extract_fast_nat(&l, &Nat::small(*b), &Nat::small(*e));
+            let fast = s::utf8_extract(&l, &Nat::small(*b), &Nat::small(*e));
             let lt: String = sl
                 .iter()
                 .map(|(_, _, y)| if s::slice_dec_lt(x, y) { '1' } else { '0' })

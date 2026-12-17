@@ -18,8 +18,7 @@
 //! kills its worker; the zygote ends within a second of the watchdog, and its workers with it (the
 //! parent-death signal).
 //!
-//! The workers share the zygote's pages copy-on-write. `SLEAN_OFF=server-fork` spawns them as
-//! before.
+//! The workers share the zygote's pages copy-on-write.
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::sys::signal::{SigSet, Signal};
@@ -35,15 +34,14 @@ pub const FLAG: &str = "--slean-worker-zygote";
 /// The variable that makes `lean --worker` a shim: the zygote's socket.
 pub const ENV: &str = "SLEAN_INTERNAL_WORKER_ZYGOTE";
 
-/// The `SLEAN_OFF` feature that spawns workers as before.
-pub const OFF: &str = "server-fork";
-
 /// `lean --slean-worker-zygote <socket>`; returns the exit code.
 pub fn main(args: &[String]) -> i32 {
     let [socket] = args else {
         eprintln!("usage: lean {FLAG} <socket>");
         return 2;
     };
+    // spec 011 FR32: its preloads, then each worker's import, in processes forked from it
+    slean_olean_abi::reader::share_regions();
     match serve(Path::new(socket)) {
         Ok(()) => 0,
         Err(e) => {
@@ -270,7 +268,7 @@ fn run_worker(args: &[String], cwd: &Path, sock: &Path, zygote: &Path) -> i32 {
     // spec 042 FR2: an import the worker makes itself (not one the zygote froze) is sent to the
     // zygote, which makes it too for the workers it forks afterwards.
     let zygote = zygote.to_path_buf();
-    slean_elab::import::set_preload_hook(Box::new(move |args| send_preload(&zygote, args)));
+    slean_lean::elab::import::set_preload_hook(Box::new(move |args| send_preload(&zygote, args)));
     slean_rt::startup::run_shell(args)
 }
 
@@ -285,9 +283,6 @@ fn answer(mut conn: &UnixStream, v: serde_json::Value) {
 /// read from its standard input yet).
 pub fn shim(args: &[String]) -> Option<i32> {
     let zygote = std::env::var_os(ENV)?;
-    if slean_config::off(OFF) {
-        return None;
-    }
     shim_with(Path::new(&zygote), args)
 }
 
@@ -474,7 +469,7 @@ fn send_preload(zygote: &Path, args: lean_obj::Obj) {
     ));
     // The region writer takes any object graph without closures: `ModuleData` names its type only.
     let data = lean_types::lean::environment::ModuleData::from_obj(args);
-    if slean_env::module_data::save_module_data(
+    if slean_lean::env::module_data::save_module_data(
         &fname,
         &lean_types::init::prelude::Name::anonymous(),
         &data,
@@ -497,19 +492,19 @@ fn preload(file: &Path) {
     let fname = lean_types::init::system::file_path::FilePath::mk(lean_obj::LString::new(
         &file.to_string_lossy(),
     ));
-    let read = slean_env::module_data::read_module_data(&fname);
+    let read = slean_lean::env::module_data::read_module_data(&fname);
     let _ = std::fs::remove_file(file);
     let Ok(read) = read else {
         return;
     };
     let args = lean_types::ProdApi::fst(&read).clone().into_obj();
-    if let Err(e) = slean_elab::import::preload_import(args) {
+    if let Err(e) = slean_lean::elab::import::preload_import(args) {
         eprintln!(
             "slean worker zygote: importing a worker's header: {}",
-            lean_calls::init::system::io_error::to_string(e).as_str()
+            slean_init::system::init::system::io_error::to_string(e).as_str()
         );
     }
     // An import ends with initializers' execution off (`withImporting`): the workers forked
     // afterwards import with it on, as `lean` sets it up.
-    slean_data::util::importing_flag::enable_initializers_execution();
+    slean_lean::data::util::importing_flag::enable_initializers_execution();
 }

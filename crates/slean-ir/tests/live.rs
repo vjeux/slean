@@ -50,7 +50,7 @@ fn live_decls_match_file_decls() {
             let ext = d.name(e.field(0).unwrap()).unwrap();
             if ext.to_string() == "Lean.IR.declMapExt" {
                 for o in e.field(1).unwrap().array().unwrap() {
-                    decls.push(d.decl(o).unwrap());
+                    decls.push(d.decl(o, None).unwrap());
                 }
             }
         }

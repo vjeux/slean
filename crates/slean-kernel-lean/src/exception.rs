@@ -3,11 +3,12 @@
 
 use crate::environment::Environment;
 use crate::local_ctx::LocalCtx;
-use crate::obj::ObjExt as _;
-use crate::obj::{Obj, mk_string};
+use lean_obj::{LString, Obj, Value};
+use lean_types::init::prelude::{Except, ExceptApi as _};
+use lean_types::lean::environment::{Exception, ExceptionApi as _};
 
 /// A C++ kernel exception. The variants hold the same objects the C++ classes copy.
-pub enum KernelError {
+pub(crate) enum KernelError {
     UnknownConstant {
         env: Obj,
         name: Obj,
@@ -74,38 +75,37 @@ pub enum KernelError {
     /// A C++ `exception` (including a plain `kernel_exception(env, msg)`).
     Other(String),
     DeterministicTimeout,
-    ExcessiveMemory,
     DeepRecursion,
     Interrupted,
 }
 
 /// Results of kernel operations.
-pub type R<T> = Result<T, Box<KernelError>>;
+pub(crate) type R<T> = Result<T, Box<KernelError>>;
 
 /// `kernel_exception(env, msg)`: reported as `Kernel.Exception.other msg`.
-pub fn other(_env: &Environment, msg: &str) -> Box<KernelError> {
+pub(crate) fn other(_env: &Environment, msg: &str) -> Box<KernelError> {
     Box::new(KernelError::Other(msg.to_string()))
 }
 
 /// A plain C++ `exception(msg)`.
-pub fn exception(msg: &str) -> Box<KernelError> {
+pub(crate) fn exception(msg: &str) -> Box<KernelError> {
     Box::new(KernelError::Other(msg.to_string()))
 }
 
 impl KernelError {
-    pub fn unknown_constant(env: &Environment, n: &Obj) -> Box<KernelError> {
+    pub(crate) fn unknown_constant(env: &Environment, n: &Obj) -> Box<KernelError> {
         Box::new(KernelError::UnknownConstant {
             env: env.obj().clone(),
             name: n.clone(),
         })
     }
-    pub fn already_declared(env: &Environment, n: &Obj) -> Box<KernelError> {
+    pub(crate) fn already_declared(env: &Environment, n: &Obj) -> Box<KernelError> {
         Box::new(KernelError::AlreadyDeclared {
             env: env.obj().clone(),
             name: n.clone(),
         })
     }
-    pub fn definition_type_mismatch(
+    pub(crate) fn definition_type_mismatch(
         env: &Environment,
         decl: &Obj,
         given_type: &Obj,
@@ -116,35 +116,47 @@ impl KernelError {
             given_type: given_type.clone(),
         })
     }
-    pub fn declaration_has_metavars(env: &Environment, n: &Obj, e: &Obj) -> Box<KernelError> {
+    pub(crate) fn declaration_has_metavars(
+        env: &Environment,
+        n: &Obj,
+        e: &Obj,
+    ) -> Box<KernelError> {
         Box::new(KernelError::DeclHasMVars {
             env: env.obj().clone(),
             name: n.clone(),
             expr: e.clone(),
         })
     }
-    pub fn declaration_has_free_vars(env: &Environment, n: &Obj, e: &Obj) -> Box<KernelError> {
+    pub(crate) fn declaration_has_free_vars(
+        env: &Environment,
+        n: &Obj,
+        e: &Obj,
+    ) -> Box<KernelError> {
         Box::new(KernelError::DeclHasFVars {
             env: env.obj().clone(),
             name: n.clone(),
             expr: e.clone(),
         })
     }
-    pub fn function_expected(env: &Environment, lctx: &LocalCtx, e: &Obj) -> Box<KernelError> {
+    pub(crate) fn function_expected(
+        env: &Environment,
+        lctx: &LocalCtx,
+        e: &Obj,
+    ) -> Box<KernelError> {
         Box::new(KernelError::FunExpected {
             env: env.obj().clone(),
             lctx: lctx.obj().clone(),
             expr: e.clone(),
         })
     }
-    pub fn type_expected(env: &Environment, lctx: &LocalCtx, e: &Obj) -> Box<KernelError> {
+    pub(crate) fn type_expected(env: &Environment, lctx: &LocalCtx, e: &Obj) -> Box<KernelError> {
         Box::new(KernelError::TypeExpected {
             env: env.obj().clone(),
             lctx: lctx.obj().clone(),
             expr: e.clone(),
         })
     }
-    pub fn def_type_mismatch(
+    pub(crate) fn def_type_mismatch(
         env: &Environment,
         lctx: &LocalCtx,
         n: &Obj,
@@ -159,7 +171,7 @@ impl KernelError {
             expected_type: expected.clone(),
         })
     }
-    pub fn expr_type_mismatch(
+    pub(crate) fn expr_type_mismatch(
         env: &Environment,
         lctx: &LocalCtx,
         e: &Obj,
@@ -172,7 +184,7 @@ impl KernelError {
             expected_type: expected.clone(),
         })
     }
-    pub fn app_type_mismatch(
+    pub(crate) fn app_type_mismatch(
         env: &Environment,
         lctx: &LocalCtx,
         app: &Obj,
@@ -187,14 +199,18 @@ impl KernelError {
             arg_type: arg_type.clone(),
         })
     }
-    pub fn invalid_proj(env: &Environment, lctx: &LocalCtx, proj: &Obj) -> Box<KernelError> {
+    pub(crate) fn invalid_proj(env: &Environment, lctx: &LocalCtx, proj: &Obj) -> Box<KernelError> {
         Box::new(KernelError::InvalidProj {
             env: env.obj().clone(),
             lctx: lctx.obj().clone(),
             proj: proj.clone(),
         })
     }
-    pub fn theorem_type_is_not_prop(env: &Environment, n: &Obj, ty: &Obj) -> Box<KernelError> {
+    pub(crate) fn theorem_type_is_not_prop(
+        env: &Environment,
+        n: &Obj,
+        ty: &Obj,
+    ) -> Box<KernelError> {
         Box::new(KernelError::ThmTypeIsNotProp {
             env: env.obj().clone(),
             name: n.clone(),
@@ -204,56 +220,67 @@ impl KernelError {
 
     /// The `Except.error (Kernel.Exception ...)` object (`catch_kernel_exceptions`): the
     /// exception constructor is allocated first, then the `Except.error` cell.
-    pub fn into_except(self) -> Obj {
+    pub(crate) fn into_except(self) -> Obj {
         use KernelError::*;
+        fn t<T: Value>(o: Obj) -> T {
+            T::from_obj(o)
+        }
         let ex = match self {
-            UnknownConstant { env, name } => Obj::mk_cnstr(0, &[&env, &name]),
-            AlreadyDeclared { env, name } => Obj::mk_cnstr(1, &[&env, &name]),
+            UnknownConstant { env, name } => Exception::unknown_constant(t(env), t(name)),
+            AlreadyDeclared { env, name } => Exception::already_declared(t(env), t(name)),
             DeclTypeMismatch {
                 env,
                 decl,
                 given_type,
-            } => Obj::mk_cnstr(2, &[&env, &decl, &given_type]),
-            DeclHasMVars { env, name, expr } => Obj::mk_cnstr(3, &[&env, &name, &expr]),
-            DeclHasFVars { env, name, expr } => Obj::mk_cnstr(4, &[&env, &name, &expr]),
-            FunExpected { env, lctx, expr } => Obj::mk_cnstr(5, &[&env, &lctx, &expr]),
-            TypeExpected { env, lctx, expr } => Obj::mk_cnstr(6, &[&env, &lctx, &expr]),
+            } => Exception::decl_type_mismatch(t(env), t(decl), t(given_type)),
+            DeclHasMVars { env, name, expr } => {
+                Exception::decl_has_m_vars(t(env), t(name), t(expr))
+            }
+            DeclHasFVars { env, name, expr } => {
+                Exception::decl_has_f_vars(t(env), t(name), t(expr))
+            }
+            FunExpected { env, lctx, expr } => Exception::fun_expected(t(env), t(lctx), t(expr)),
+            TypeExpected { env, lctx, expr } => Exception::type_expected(t(env), t(lctx), t(expr)),
             LetTypeMismatch {
                 env,
                 lctx,
                 name,
                 given_type,
                 expected_type,
-            } => Obj::mk_cnstr(7, &[&env, &lctx, &name, &given_type, &expected_type]),
+            } => Exception::let_type_mismatch(
+                t(env),
+                t(lctx),
+                t(name),
+                t(given_type),
+                t(expected_type),
+            ),
             ExprTypeMismatch {
                 env,
                 lctx,
                 expr,
                 expected_type,
-            } => Obj::mk_cnstr(8, &[&env, &lctx, &expr, &expected_type]),
+            } => Exception::expr_type_mismatch(t(env), t(lctx), t(expr), t(expected_type)),
             AppTypeMismatch {
                 env,
                 lctx,
                 app,
                 fun_type,
                 arg_type,
-            } => Obj::mk_cnstr(9, &[&env, &lctx, &app, &fun_type, &arg_type]),
-            InvalidProj { env, lctx, proj } => Obj::mk_cnstr(10, &[&env, &lctx, &proj]),
-            ThmTypeIsNotProp { env, name, ty } => Obj::mk_cnstr(11, &[&env, &name, &ty]),
-            Other(msg) => {
-                let s = mk_string(&msg);
-                Obj::mk_cnstr(12, &[&s])
+            } => Exception::app_type_mismatch(t(env), t(lctx), t(app), t(fun_type), t(arg_type)),
+            InvalidProj { env, lctx, proj } => Exception::invalid_proj(t(env), t(lctx), t(proj)),
+            ThmTypeIsNotProp { env, name, ty } => {
+                Exception::thm_type_is_not_prop(t(env), t(name), t(ty))
             }
-            DeterministicTimeout => Obj::boxed(13),
-            ExcessiveMemory => Obj::boxed(14),
-            DeepRecursion => Obj::boxed(15),
-            Interrupted => Obj::boxed(16),
+            Other(msg) => Exception::other(LString::new(&msg)),
+            DeterministicTimeout => Exception::deterministic_timeout(),
+            DeepRecursion => Exception::deep_recursion(),
+            Interrupted => Exception::interrupted(),
         };
-        Obj::mk_cnstr(0, &[&ex])
+        Except::<Exception, Obj>::error(ex).into_obj()
     }
 }
 
-/// `Except.ok a` (`mk_cnstr(1, a)`).
-pub fn except_ok(a: &Obj) -> Obj {
-    Obj::mk_cnstr(1, &[a])
+/// `Except.ok a`.
+pub(crate) fn except_ok(a: &Obj) -> Obj {
+    Except::<Exception, Obj>::ok(a.clone()).into_obj()
 }

@@ -56,6 +56,7 @@ fn make_sides(
         tree: ref_tree,
         bin: ref_tc.join("bin"),
         tools_bin: tools.bin.clone(),
+        shim_bin: None,
         id: ctx.reference_id,
         is_slean: false,
     };
@@ -70,6 +71,7 @@ fn make_sides(
                 tree: slean_tree,
                 bin: tc.join("bin"),
                 tools_bin: tools.bin.clone(),
+                shim_bin: Some(tools.slean_bin.clone()),
                 id: KeyBuilder::new("slean-side")
                     .hash(sl.id)
                     .hash(ctx.reference_id)
@@ -122,12 +124,12 @@ pub fn run(
         .into_iter()
         .filter(|i| modes.is_empty() || modes.contains(&i.mode()))
         .filter(|i| {
-            opts.affected
+            opts.selection
                 .as_ref()
                 .is_none_or(|(tests, _)| tests.contains(&i.id))
         })
         .collect();
-    if let Some((_, what)) = &opts.affected {
+    if let Some((_, what)) = &opts.selection {
         notes.push(format!("{what}: {} item(s) of this corpus", items.len()));
     }
     // spec 040 FR42: a run that checks nothing fails, naming what selected nothing (a canary run
@@ -219,7 +221,7 @@ pub fn no_items(corpus: &str, opts: &Options, modes: &[Mode]) -> String {
             opts.filter.len()
         ));
     }
-    if let Some((_, what)) = &opts.affected {
+    if let Some((_, what)) = &opts.selection {
         why.push(format!("{what} selects none of its items"));
     }
     if !modes.is_empty() {
@@ -268,13 +270,13 @@ mod tests {
             m.contains("2 pattern(s), the first Mathlib.Order.Basic"),
             "{m}"
         );
-        let affected = Options {
-            affected: Some((Default::default(), "--affected Lean.Foo".to_string())),
+        let selected = Options {
+            selection: Some((Default::default(), "the fast tier's selection".to_string())),
             ..Options::default()
         };
-        let m = no_items("lean-tests", &affected, &[Mode::Elab]);
+        let m = no_items("lean-tests", &selected, &[Mode::Elab]);
         assert!(
-            m.contains("--affected Lean.Foo selects none of its items"),
+            m.contains("the fast tier's selection selects none of its items"),
             "{m}"
         );
         assert!(m.contains("no item of mode elab"), "{m}");

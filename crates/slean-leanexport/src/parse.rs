@@ -41,7 +41,7 @@ fn fail<T>(msg: &str) -> Result<T, IoError> {
 }
 
 fn name_str(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }
@@ -231,7 +231,11 @@ fn decl(d: DRec, s: State) -> P<Obj> {
         DRec::Axiom { cval, is_unsafe } => {
             let cv = constant_val(&cval, &s)?;
             let name = cv.name().clone();
-            add_const(name, ConstantInfo::axiom_info(AxiomVal::mk(cv, is_unsafe)), s)
+            add_const(
+                name,
+                ConstantInfo::axiom_info(AxiomVal::mk(cv, is_unsafe)),
+                s,
+            )
         }
         DRec::Def {
             cval,
@@ -262,7 +266,11 @@ fn decl(d: DRec, s: State) -> P<Obj> {
             let value = get_expr(value, &s)?;
             let all = get_name_list(&all, &s)?;
             let name = cv.name().clone();
-            add_const(name, ConstantInfo::thm_info(TheoremVal::mk(cv, value, all)), s)
+            add_const(
+                name,
+                ConstantInfo::thm_info(TheoremVal::mk(cv, value, all)),
+                s,
+            )
         }
         DRec::Opaque {
             cval,
@@ -421,8 +429,8 @@ fn parse_file_go(s: State) -> P<Obj> {
 
 /// The structure-instance default `{ stream := stream }` of `State`.
 fn initial_state(stream: lean_types::init::system::io::Stream) -> State {
-    let names =
-        <NatMap<Name> as HashMapExt<Nat, Name>>::empty().insert(Nat::from_u64(0), Name::anonymous());
+    let names = <NatMap<Name> as HashMapExt<Nat, Name>>::empty()
+        .insert(Nat::from_u64(0), Name::anonymous());
     let levels =
         <NatMap<Level> as HashMapExt<Nat, Level>>::empty().insert(Nat::from_u64(0), Level::zero());
     State::mk(
@@ -444,7 +452,11 @@ pub fn parse_item(line: LString, s: State) -> Out<Obj> {
     out(parse_item_go(line.as_str(), s))
 }
 /// `parseItems.go`.
-#[lean_obj::lean_export("_private.LeanExport.Parse.0.LeanExport.Parse.parseItems.go", io, boxed)]
+#[lean_obj::lean_export(
+    "_private.LeanExport.Parse.0.LeanExport.Parse.parseItems.go",
+    io,
+    boxed
+)]
 pub fn parse_items_loop(s: State) -> Out<Obj> {
     out(parse_items_go(s))
 }

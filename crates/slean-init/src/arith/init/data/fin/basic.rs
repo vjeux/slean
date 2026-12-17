@@ -12,51 +12,61 @@ fn reduce(n: &Nat, v: Nat) -> Fin {
 }
 
 /// `Fin.add a b`: `(a + b) % n`.
+#[lean_obj::lean_export("Fin.add", boxed)]
 pub fn add(n: &Nat, a: &Fin, b: &Fin) -> Fin {
     reduce(n, a.val().add(b.val()))
 }
 
 /// `Fin.sub a b`: `((n - b) + a) % n`.
+#[lean_obj::lean_export("Fin.sub", boxed)]
 pub fn sub(n: &Nat, a: &Fin, b: &Fin) -> Fin {
     reduce(n, n.sub(b.val()).add(a.val()))
 }
 
 /// `Fin.mul a b`: `(a * b) % n`.
+#[lean_obj::lean_export("Fin.mul", boxed)]
 pub fn mul(n: &Nat, a: &Fin, b: &Fin) -> Fin {
     reduce(n, a.val().mul(b.val()))
 }
 
 /// `Fin.div a b`: `a / b` (`a / 0 = 0`).
+#[lean_obj::lean_export("Fin.div", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn div(_n: &Nat, a: &Fin, b: &Fin) -> Fin {
     Fin::mk(a.val().div(b.val()))
 }
 
 /// `Fin.mod a b`: `a % b` (`a % 0 = a`).
+#[lean_obj::lean_export("Fin.mod", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn r_mod(_n: &Nat, a: &Fin, b: &Fin) -> Fin {
     Fin::mk(a.val().modulo(b.val()))
 }
 
 /// `Fin.land a b`: `(a &&& b) % n`.
+#[lean_obj::lean_export("Fin.land", boxed)]
 pub fn land(n: &Nat, a: &Fin, b: &Fin) -> Fin {
     reduce(n, a.val().land(b.val()))
 }
 
 /// `Fin.lor a b`: `(a ||| b) % n`.
+#[lean_obj::lean_export("Fin.lor", boxed)]
 pub fn lor(n: &Nat, a: &Fin, b: &Fin) -> Fin {
     reduce(n, a.val().lor(b.val()))
 }
 
 /// `Fin.xor a b`: `(a ^^^ b) % n`.
+#[lean_obj::lean_export("Fin.xor", boxed)]
 pub fn xor(n: &Nat, a: &Fin, b: &Fin) -> Fin {
     reduce(n, a.val().lxor(b.val()))
 }
 
 /// `Fin.shiftLeft a b`: `(a <<< b) % n`.
+#[lean_obj::lean_export("Fin.shiftLeft", boxed)]
 pub fn shift_left(n: &Nat, a: &Fin, b: &Fin) -> Fin {
     reduce(n, a.val().shiftl(b.val()))
 }
 
 /// `Fin.shiftRight a b`: `(a >>> b) % n`.
+#[lean_obj::lean_export("Fin.shiftRight", boxed)]
 pub fn shift_right(n: &Nat, a: &Fin, b: &Fin) -> Fin {
     reduce(n, a.val().shiftr(b.val()))
 }

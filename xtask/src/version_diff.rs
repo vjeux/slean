@@ -45,9 +45,7 @@ const ALL_PAIRS: [(LeanMinor, LeanMinor); 4] = [
 /// Tier 2 = Init/Std/compiler/lake/parser/pp/server/data/linter.
 fn crate_tier(krate: &str) -> u8 {
     match krate {
-        "slean-meta" | "slean-simp" | "slean-tactic" | "slean-tactic-meta" | "slean-elab"
-        | "slean-elab-decl" | "slean-kernel" | "slean-kernel-lean" | "slean-env"
-        | "slean-grind" | "slean-sym" => 1,
+        "slean-lean" | "slean-kernel" | "slean-kernel-lean" => 1,
         _ => 2,
     }
 }
@@ -55,15 +53,10 @@ fn crate_tier(krate: &str) -> u8 {
 fn lane_owner(krate: &str) -> &'static str {
     match krate {
         "slean-kernel" | "slean-kernel-lean" => "kernel",
-        "slean-meta" | "slean-meta-match" => "elaborator-core / perf-meta",
-        "slean-simp" | "slean-tactic" | "slean-tactic-meta" | "slean-tactic-do" => "tactics",
-        "slean-grind" | "slean-sym" => "kernel / grind",
-        "slean-elab" | "slean-elab-decl" | "slean-server" | "slean-doc" => "frontend",
-        "slean-env" => "olean/db",
-        "slean-compiler" | "slean-compiler-ir" => "IR / compiler",
+        // spec 002 FR32: one crate for every Lean.* area (its module names the area's lane).
+        "slean-lean" => "the Lean.* area's lane (slean-lean)",
         "slean-lake" | "slean-build" => "build / lake",
-        "slean-parser" | "slean-pp" | "slean-grammar" => "runtime / parser",
-        "slean-init" | "slean-data" | "slean-core" | "slean-sat-lean" => "init / runtime",
+        "slean-init" | "slean-sat-lean" => "init / runtime",
         _ => "other",
     }
 }
@@ -288,7 +281,7 @@ pub(crate) fn compat_status(
 }
 
 /// Active hand-written ports of every crate: `crate -> Vec<(lean_decl, rust_path)>`.
-/// Skips `derived::*`, `gen_constants::*`, and `= module` (auto-generated per version by abi-gen).
+/// Skips `derived::*`, the closed constants (`…::lean_consts::*`, spec 016 FR70), and `= module`.
 fn hand_ported_entries(root: &Path) -> BTreeMap<String, Vec<(String, String)>> {
     let mut out = BTreeMap::new();
     let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
@@ -312,7 +305,7 @@ fn hand_ported_entries(root: &Path) -> BTreeMap<String, Vec<(String, String)>> {
                 || rust.is_empty()
                 || rust == "module"
                 || rust.starts_with("derived::")
-                || rust.starts_with("gen_constants::")
+                || rust.contains("lean_consts::")
                 || rust.starts_with("gen::")
             {
                 continue;
@@ -593,8 +586,8 @@ impl RustIndex {
     /// gate in `lib.rs` / `mod.rs` or at the top of `path`.
     fn module_excluded_on(&self, root: &Path, krate: &str, path: &Path, minor: LeanMinor) -> bool {
         let src = root.join("crates").join(krate).join("src");
-        let gates = crate::import_drift::module_gates(path, &src);
-        !crate::import_drift::compiled_for(&gates, minor.minor() as u32)
+        let gates = crate::version_gates::module_gates(path, &src);
+        !crate::version_gates::compiled_for(&gates, minor.minor() as u32)
     }
 
     /// True if any Rust code outside `exports`/`tests` calls `fn_name(` from a function that is
@@ -1014,7 +1007,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     );
     let _ = writeln!(
         md,
-        "- **Hand-ported declarations audited:** `{total_decls_checked}` (across `Init`, `Std`, `Lean`, `Lake`; auto-generated `derived::*` and `gen_constants::*` excluded)"
+        "- **Hand-ported declarations audited:** `{total_decls_checked}` (across `Init`, `Std`, `Lean`, `Lake`; generated `derived::*` and the closed constants (`lean_consts`) excluded)"
     );
     let _ = writeln!(
         md,

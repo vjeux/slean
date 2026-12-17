@@ -16,23 +16,14 @@ pub const USAGE: &str = "  fast-gate [--write-costs [REPORT]]
 /// Crates whose changes stay inside one subsystem: with the lean-tests they are likely to break
 /// (directory prefixes or name fragments of the test ids).
 pub const LOCAL: &[(&str, &[&str])] = &[
-    ("slean-grind", &["grind"]),
-    ("slean-pp", &["pp", "delab", "format", "unexpander"]),
     ("slean-lake", &["tests/lake/", "tests/pkg/"]),
     ("slean-sat", &["bv_decide", "bv", "sat", "lrat"]),
     ("slean-sat-lean", &["bv_decide", "bv", "sat", "lrat"]),
     ("slean-cadical", &["bv_decide", "sat"]),
     ("slean-kernel", &["kernel", "defeq", "tests/elab_bench/"]),
     ("slean-ndjson", &["export", "ndjson"]),
-    (
-        "slean-compiler",
-        &["tests/compile/", "tests/compile_bench/", "compiler", "lcnf"],
-    ),
-    ("slean-compiler-ir", &["tests/compile/", "compiler", "ir_"]),
-    ("slean-doc", &["tests/docparse/", "doc"]),
     ("slean-snapshot-client", &["snapshot"]),
     ("slean-oracle", &[]),
-    ("slean-coverage", &[]),
 ];
 
 /// Crates whose changes reach everything (the object model, the runtime, the environment, the
@@ -46,13 +37,9 @@ pub const CORE: &[&str] = &[
     "lean-obj-macros",
     "slean-olean-abi",
     "slean-olean",
-    "slean-env",
-    "slean-meta",
-    "slean-elab",
+    "slean-lean",
     "lean-abi-gen",
     "slean-ir",
-    "slean-data",
-    "slean-core",
     "slean-cli",
     "lean-glue",
     "lean-types",
@@ -67,7 +54,7 @@ pub enum Tier {
     /// The xtask tool only: its unit tests.
     Tool,
     /// Subsystem crates only: those crates' unit tests and the lean-tests matching their
-    /// subsystems (plus the coverage-selected ones).
+    /// subsystems.
     Local {
         crates: Vec<String>,
         keywords: Vec<String>,
@@ -245,9 +232,6 @@ pub fn subsystem_tests(
     out
 }
 
-/// Coverage-selected tests the fast gate adds for the changed Lean modules, at most.
-pub const COVERAGE_MAX: usize = 40;
-
 /// Crates whose lib tests don't link on main, with why: the fast gate skips their unit tests
 /// (a change can't be held for main's breakage) until their owners fix them; remove a line with
 /// its fix (compiler-ir, Dec 12: rust-lld leaves lean_nat_big_* and lean_io_eprintln undefined,
@@ -257,7 +241,11 @@ pub const UNIT_TESTS_UNLINKED: &[(&str, &str)] = &[];
 /// Crates whose lib tests link only with features, and those features: slean-rt-core's out-of-line
 /// functions are imports without `abi` (its C ABI), which only a binary linking a runtime defines
 /// (`lean_alloc_object`, `lean_mk_string_unchecked`, ...).
-pub const UNIT_TEST_FEATURES: &[(&str, &str)] = &[("slean-rt-core", "abi")];
+pub const UNIT_TEST_FEATURES: &[(&str, &str)] = &[
+    ("slean-rt-core", "abi"),
+    // its lib tests (the AOT library's among them) link Lean's runtime
+    ("slean-driver", "slean-runtime"),
+];
 
 /// spec 004 FR2: the unit tests of the touched crates (`cargo test -p … --lib`; xtask with its own
 /// profile).
@@ -389,7 +377,7 @@ pub const PER_SUBSYSTEM: usize = 12;
 /// Tests per keyword of a local change's subsystems.
 pub const PER_KEYWORD: usize = 40;
 
-/// The lean-tests a tier runs (before the coverage-selected ones are added) and a description.
+/// The lean-tests a tier runs and a description.
 pub fn selection(t: &Tier, costs: &BTreeMap<String, f64>) -> (BTreeSet<String>, String) {
     match t {
         Tier::Docs | Tier::Tool => (BTreeSet::new(), "no lean-tests".to_string()),
@@ -512,7 +500,7 @@ mod tests {
                 v(&["test", "-p", "slean-kcheck", "--test", "soundness"])
             ]
         );
-        assert!(soundness_runs(&v(&["slean-grind"])).is_empty());
+        assert!(soundness_runs(&v(&["slean-lean"])).is_empty());
     }
 
     /// spec 004 FR2: a touched crate without a library target (a binary's, like slean-cli) runs no
@@ -532,20 +520,33 @@ mod tests {
 
     /// spec 004 FR2: the touched crates' unit tests run one crate per cargo invocation, so no
     /// crate's features change another's build (positive control: one crate is one run); a crate
-    /// whose lib tests link only with features (slean-rt-core's `abi`) runs with them.
+    /// whose lib tests link only with features (slean-rt-core's `abi`, slean-driver's
+    /// `slean-runtime`) runs with them.
     #[test]
     fn each_crates_unit_tests_run_alone() {
-        let (a, b) = ("slean-driver".to_string(), "slean-ir".to_string());
+        let (a, b) = ("slean-db".to_string(), "slean-ir".to_string());
         assert_eq!(
             lib_test_runs(&[&a, &b]),
             [
-                v(&["test", "--lib", "-p", "slean-driver"]),
+                v(&["test", "--lib", "-p", "slean-db"]),
                 v(&["test", "--lib", "-p", "slean-ir"])
             ]
         );
         assert_eq!(
             lib_test_runs(&[&a]),
-            [v(&["test", "--lib", "-p", "slean-driver"])]
+            [v(&["test", "--lib", "-p", "slean-db"])]
+        );
+        let driver = "slean-driver".to_string();
+        assert_eq!(
+            lib_test_runs(&[&driver]),
+            [v(&[
+                "test",
+                "--lib",
+                "-p",
+                "slean-driver",
+                "--features",
+                "slean-runtime"
+            ])]
         );
         let rt = "slean-rt-core".to_string();
         assert_eq!(
@@ -571,11 +572,11 @@ mod tests {
             Tier::Core { .. }
         ));
         assert!(matches!(
-            tier(&v(&["crates/slean-grind/src/gen/exports.rs"])),
+            tier(&v(&["crates/slean-lean/src/gen/exports.rs"])),
             Tier::Core { .. }
         ));
         assert!(matches!(
-            tier(&v(&["crates/slean-grind/src/core.rs"])),
+            tier(&v(&["crates/slean-sat/src/core.rs"])),
             Tier::Local { .. }
         ));
     }
@@ -590,22 +591,22 @@ mod tests {
             Tier::Docs
         );
         assert_eq!(tier(&v(&["xtask/src/oracle.rs"])), Tier::Tool);
-        match tier(&v(&["crates/slean-grind/src/a.rs", "specs/x.md"])) {
+        match tier(&v(&["crates/slean-sat/src/a.rs", "specs/x.md"])) {
             Tier::Local { crates, keywords } => {
-                assert_eq!(crates, v(&["slean-grind"]));
-                assert_eq!(keywords, v(&["grind"]));
+                assert_eq!(crates, v(&["slean-sat"]));
+                assert_eq!(keywords, v(&["bv", "bv_decide", "lrat", "sat"]));
             }
             t => panic!("{t:?}"),
         }
         assert!(matches!(
             tier(&v(&[
-                "crates/slean-grind/src/a.rs",
-                "crates/slean-env/src/b.rs"
+                "crates/slean-sat/src/a.rs",
+                "crates/slean-lean/src/env/b.rs"
             ])),
             Tier::Core { .. }
         ));
         assert!(matches!(
-            tier(&v(&["crates/slean-tactic/src/a.rs"])),
+            tier(&v(&["crates/slean-lean/src/tactic/a.rs"])),
             Tier::Core { .. }
         ));
         assert!(matches!(tier(&v(&["Cargo.lock"])), Tier::Core { .. }));

@@ -4,6 +4,7 @@
 use lean_obj::{LString, Nat};
 
 /// `String.crlfToLf text`: every `\r\n` made `\n`; `text` itself when it has none.
+#[lean_obj::lean_export("String.crlfToLf", boxed)]
 pub fn string_crlf_to_lf(text: &LString) -> LString {
     if !text.as_str().contains("\r\n") {
         return text.clone();
@@ -78,6 +79,7 @@ fn remove_num_leading_spaces(n: usize, s: &str) -> String {
 
 /// `String.removeLeadingSpaces s`: the lines after the first de-indented by their common
 /// indentation.
+#[lean_obj::lean_export("String.removeLeadingSpaces")]
 pub fn string_remove_leading_spaces(s: LString) -> LString {
     let n = find_leading_spaces_size(s.as_str());
     if n == 0 {
@@ -88,11 +90,16 @@ pub fn string_remove_leading_spaces(s: LString) -> LString {
 }
 
 /// `findLeadingSpacesSize s` (private), as compiled code calls it.
+#[lean_obj::lean_export("_private.Init.Data.String.Extra.0.String.findLeadingSpacesSize")]
 pub fn string_find_leading_spaces_size(s: LString) -> Nat {
     Nat::small(find_leading_spaces_size(s.as_str()))
 }
 
 /// `removeNumLeadingSpaces n s` (private), as compiled code calls it.
+#[lean_obj::lean_export(
+    "_private.Init.Data.String.Extra.0.String.removeNumLeadingSpaces",
+    boxed
+)]
 pub fn string_remove_num_leading_spaces(n: Nat, s: &LString) -> LString {
     let n = n.to_u64().map_or(usize::MAX, |n| n as usize);
     LString::new(&remove_num_leading_spaces(n, s.as_str()))

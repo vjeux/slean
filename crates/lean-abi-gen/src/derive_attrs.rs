@@ -70,6 +70,8 @@ const HAND_BASE: &[(&str, &[&str])] = &[
     ),
     ("init::core::Sum", &["Repr"]),
     ("lean_std::data::hash_map::basic::HashMap", &["Repr"]),
+    // `Std.TreeMap.ofList` of its entries (Std/Data/TreeMap/Basic.lean).
+    ("lean_std::data::tree_map::basic::TreeMap", &["Repr"]),
     ("lean_std::data::tree_set::basic::TreeSet", &["Repr"]),
     ("lean::data::s_map::SMap", &["Repr"]),
     ("lean::metavar_context::LocalInstance", &["BEq", "Hashable"]),
@@ -294,11 +296,19 @@ pub const HAND_DERIVED_PATH: &str = "hand-derived:";
 
 /// One-field structures over a scalar whose instances fields reach through a wrapper in
 /// derive_hand.rs (`via`): Lean type, classes, wrapper.
-const VIA: &[(&str, &[&str], &str)] = &[(
-    "Lean.Lsp.RpcRef",
-    &["ToJson", "FromJson"],
-    "crate::derive_hand::RpcRefJson",
-)];
+const VIA: &[(&str, &[&str], &str)] = &[
+    (
+        "Lean.Lsp.RpcRef",
+        &["ToJson", "FromJson"],
+        "crate::derive_hand::RpcRefJson",
+    ),
+    // `Lake.Hash`'s own (a hex string), not its `UInt64` field's.
+    (
+        "Lake.Hash",
+        &["ToJson", "FromJson"],
+        "crate::lake::build::trace::HashJson",
+    ),
+];
 
 /// The object type such a value reads as inside an object (an argument of a generic type), with
 /// the same instances (lean-derive's `cast`): Lean type, classes, type.
@@ -1065,7 +1075,8 @@ impl TypeDb {
                 return out;
             };
             for d in dirs.flatten() {
-                let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+                // Every crate's port list, an attributed crate's included (spec 016 FR67).
+                let Some(text) = crate::port_list(&d.path()) else {
                     continue;
                 };
                 for l in text.lines() {
@@ -1424,10 +1435,23 @@ impl TypeDb {
         {
             return true;
         }
+        // `Float` is a one-field structure too, its instances lean-types' `f64` ones; so are
+        // `Lean.Firefox.Milliseconds`'s and `Microseconds`'s JSON instances (Lean/Util/
+        // Profiler.lean: `toJson x.ms`, `Milliseconds.mk <$> fromJson? j`), their field's.
+        // So is `Char` (its `val` and a proof), stored as its `u32`: `#[lean(char)]` shows it.
+        let char = matches!(ty, RustTy::Char) && head.as_deref() == Some("Char");
+        let float = matches!(ty, RustTy::Scalar(crate::types::Scalar::F64))
+            && (head.as_deref() == Some("Float")
+                || (matches!(
+                    head.as_deref(),
+                    Some("Lean.Firefox.Milliseconds" | "Lean.Firefox.Microseconds")
+                ) && matches!(class, "ToJson" | "FromJson")));
         if matches!(
             ty,
             RustTy::Bool | RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. }
         ) && head.as_ref().is_none_or(|h| self.trivial.contains_key(h))
+            && !float
+            && !char
         {
             return false;
         }
@@ -1457,8 +1481,9 @@ impl TypeDb {
             RustTy::Scalar(
                 crate::types::Scalar::U8 | crate::types::Scalar::U16 | crate::types::Scalar::U32,
             ) => raw,
-            // A `Char` is a `u32`, whose `Repr` is `UInt32`'s.
-            RustTy::Char => raw && !repr,
+            // A `Char` is a `u32`: its comparisons and hash are `UInt32`'s; its `Repr` is
+            // `Char.quote`'s, through `#[lean(char)]` (lean-types' `repr_char`).
+            RustTy::Char => raw || repr,
             RustTy::Enum { path, .. } => ok.contains(path) || hand_base(class, path),
             // `Std.TreeMap String α compare`'s `ToJson` and `FromJson` (Lean/Data/Json/FromToJson/
             // Extra.lean).
@@ -1516,8 +1541,10 @@ impl TypeDb {
                             && (path == "lean::data::json::basic::Json"
                                 || path == "lean::data::json::basic::JsonNumber")))
             }
-            // `Float`'s `ToJson` (derive_hand.rs).
-            RustTy::Scalar(crate::types::Scalar::F64) => class == "ToJson",
+            // `Float`'s `ToJson` and `FromJson` (derive_hand.rs).
+            RustTy::Scalar(crate::types::Scalar::F64) => {
+                matches!(class, "ToJson" | "FromJson")
+            }
             RustTy::Array(t) | RustTy::List(t) | RustTy::Option(t) => {
                 self.derive_ty_ok(class, t, last, ok)
             }
@@ -1916,6 +1943,12 @@ impl TypeDb {
                                 "#[lean(reprfield = \"{}\", get = {}, inst = \"{inst}\")]\n",
                                 f.lean_name, f.ident
                             ));
+                        } else if matches!(f.ty, RustTy::Char) {
+                            // A `Char` (its `u32`): `Char.quote`'s.
+                            s.push_str(&format!(
+                                "#[lean(reprfield = \"{}\", get = {}, char)]\n",
+                                f.lean_name, f.ident
+                            ));
                         } else {
                             // A field read as another type for its `Repr` (`cast_ty`).
                             let cast = matches!(f.ty, RustTy::Obj)
@@ -2021,6 +2054,8 @@ impl TypeDb {
                                 {
                                     // Through the instance Lean's handler chose.
                                     format!("{} = \"{inst}\"", f.ident)
+                                } else if matches!(f.ty, RustTy::Char) {
+                                    format!("{} = char", f.ident)
                                 } else {
                                     f.ident.clone()
                                 }

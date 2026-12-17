@@ -24,11 +24,13 @@ pub(super) fn compare(ord: &Obj) -> impl Fn(&Obj, &Obj) -> Ordering + '_ {
 }
 
 /// `Impl.contains k t`.
+#[lean_obj::lean_export("Std.DTreeMap.Internal.Impl.contains", erased = [0, 1], boxed, red_arg(x2, x3, x4), red_arg_boxed)]
 pub fn impl_contains(ord: Ord<Obj>, k: Obj, t: Impl<Obj, Obj>) -> bool {
     raw::get_entry(&compare(ord.obj()), t.obj(), &k).is_some()
 }
 
 /// `Impl.get? t k` (`LawfulEqOrd`'s cast is the identity).
+#[lean_obj::lean_export("Std.DTreeMap.Internal.Impl.get?", erased = [0, 1, 3], red_arg(x2, x4, x5))]
 pub fn impl_get_q(ord: Ord<Obj>, t: Impl<Obj, Obj>, k: Obj) -> lean_types::Option<Obj> {
     match raw::get_entry(&compare(ord.obj()), t.obj(), &k) {
         Some((_, v)) => lean_types::Option::some(v.clone()),
@@ -37,6 +39,7 @@ pub fn impl_get_q(ord: Ord<Obj>, t: Impl<Obj, Obj>, k: Obj) -> lean_types::Optio
 }
 
 /// `Impl.Const.get? t k`.
+#[lean_obj::lean_export("Std.DTreeMap.Internal.Impl.Const.get?", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn impl_const_get_q(ord: Ord<Obj>, t: Impl<Obj, Obj>, k: Obj) -> lean_types::Option<Obj> {
     impl_get_q(ord, t, k)
 }
@@ -94,6 +97,7 @@ fn for_in_step(inst: Obj, f: Obj, init: Obj, t: Obj) -> Obj {
 }
 
 /// `Impl.forInStep f init t`.
+#[lean_obj::lean_export("Std.DTreeMap.Internal.Impl.forInStep", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn impl_for_in_step(inst: Monad<Obj>, f: Obj, init: Obj, t: Impl<Obj, Obj>) -> Obj {
     for_in_step(inst.into_obj(), f, init, t.into_obj())
 }

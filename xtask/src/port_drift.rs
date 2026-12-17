@@ -633,11 +633,14 @@ fn held_with_rust_callers(
         files.push((krate_dir.clone().unwrap_or_default(), used));
         let file_idx = files.len() - 1;
         if let Some(src) = &src
-            && !crate::import_drift::compiled_for(&crate::import_drift::module_gates(p, src), minor)
+            && !crate::version_gates::compiled_for(
+                &crate::version_gates::module_gates(p, src),
+                minor,
+            )
         {
             continue;
         }
-        let gates = crate::import_drift::line_gates(text);
+        let gates = crate::version_gates::line_gates(text);
         let mut enclosing = String::new();
         for (i, line) in text.lines().enumerate() {
             // A function with code for the target version (a gate, a `TARGET.minor()` test) follows it
@@ -647,7 +650,7 @@ fn held_with_rust_callers(
             }
             if gates
                 .get(i)
-                .is_some_and(|g| !crate::import_drift::compiled_for(g, minor))
+                .is_some_and(|g| !crate::version_gates::compiled_for(g, minor))
             {
                 continue;
             }
@@ -1023,7 +1026,7 @@ mod helper_tests {
             std::env::temp_dir().join(format!("slean-port-drift-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let init_dir = tmp.join("crates/slean-init");
-        let meta_dir = tmp.join("crates/slean-meta");
+        let meta_dir = tmp.join("crates/slean-lean");
         std::fs::create_dir_all(&init_dir).unwrap();
         std::fs::create_dir_all(&meta_dir).unwrap();
 

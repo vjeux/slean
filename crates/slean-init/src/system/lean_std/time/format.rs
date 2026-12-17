@@ -830,6 +830,7 @@ fn format_parts(parts: &[Part], f: &Fields) -> String {
 
 /// `Std.Time.DateTime.format data format`: the date formatted by the format string, or
 /// `error: <message>` when the string is no format.
+#[lean_obj::lean_export("Std.Time.DateTime.format")]
 pub fn date_time_format(data: DateTime, format: LString) -> LString {
     match spec_parse(format.as_str()) {
         Err(e) => LString::new(&format!("error: {e}")),
@@ -838,6 +839,7 @@ pub fn date_time_format(data: DateTime, format: LString) -> LString {
 }
 
 /// `Std.Time.PlainDate.toLeanDateString input`: `uuuu-MM-dd`.
+#[lean_obj::lean_export("Std.Time.PlainDate.toLeanDateString")]
 pub fn to_lean_date_string(input: PlainDate) -> LString {
     let y = input.year().to_i64().unwrap_or(0);
     let (m, d) = (int(input.month()), int(input.day()));
@@ -936,6 +938,7 @@ fn parse_sql(s: &str) -> Result<(i64, i64, i64), ParseError> {
 
 /// `Std.Time.PlainDate.parse input`: `fromAmericanDateString input <|> fromSQLDateString input`,
 /// the second's error when both fail.
+#[lean_obj::lean_export("Std.Time.PlainDate.parse")]
 pub fn plain_date_parse(input: LString) -> Except<LString, PlainDate> {
     let s = input.as_str();
     let r = parse_american(s).or_else(|_| parse_sql(s));
@@ -951,6 +954,7 @@ pub fn plain_date_parse(input: LString) -> Except<LString, PlainDate> {
 
 /// `Std.Time.PlainDate.fromSQLDateString`'s builder (`fun y m d => PlainDate.ofYearMonthDay? y m
 /// d`): the date when `d` fits `m` of `y`.
+#[lean_obj::lean_export("Std.Time.PlainDate.fromSQLDateString._lam_0")]
 pub fn from_sql_date_string_lam(year: Obj, month: Obj, day: Obj) -> Obj {
     let (y, m, d) = (
         Int::cast_ref(&year).to_i64().unwrap_or(0),
@@ -1111,12 +1115,14 @@ fn format_spec(spec: &str, f: &Fields) -> String {
 
 /// `Std.Time.DateTime.toISO8601String date`: `Formats.iso8601.format date`
 /// (`uuuu-MM-dd'T'HH:mm:ssXXX`).
+#[lean_obj::lean_export("Std.Time.DateTime.toISO8601String")]
 pub fn to_iso8601_string(date: DateTime) -> LString {
     LString::new(&format_spec("uuuu-MM-dd'T'HH:mm:ssXXX", &Fields::of(&date)))
 }
 
 /// `Std.Time.PlainTime.toLeanTime24Hour input`: `HH:mm:ss.SSSSSSSSS`
 /// (`Formats.leanTime24Hour.formatBuilder` of the hour, minute, second and nanosecond).
+#[lean_obj::lean_export("Std.Time.PlainTime.toLeanTime24Hour")]
 pub fn to_lean_time24_hour(input: PlainTime) -> LString {
     LString::new(&format_spec(
         "HH:mm:ss.SSSSSSSSS",
@@ -1126,6 +1132,7 @@ pub fn to_lean_time24_hour(input: PlainTime) -> LString {
 
 /// `Std.Time.PlainDateTime.toLeanDateTimeString pdt`: `uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSS`
 /// (`Formats.leanDateTime24Hour.formatBuilder`).
+#[lean_obj::lean_export("Std.Time.PlainDateTime.toLeanDateTimeString")]
 pub fn to_lean_date_time_string(pdt: PlainDateTime) -> LString {
     let f = plain_fields(Some(pdt.date()), pdt.time());
     LString::new(&format_spec("uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSS", &f))
@@ -1134,6 +1141,7 @@ pub fn to_lean_date_time_string(pdt: PlainDateTime) -> LString {
 /// `Std.Time.DateTime.toLeanDateTimeWithIdentifierString zdt`:
 /// `uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSS'['zzzz']'` (`formatBuilder` given the zone's name, which it
 /// prints as it is).
+#[lean_obj::lean_export("Std.Time.DateTime.toLeanDateTimeWithIdentifierString")]
 pub fn to_lean_date_time_with_identifier_string(zdt: DateTime) -> LString {
     let f = Fields::of(&zdt);
     LString::new(&format!(
@@ -1146,16 +1154,678 @@ pub fn to_lean_date_time_with_identifier_string(zdt: DateTime) -> LString {
 /// `Std.Time.DateTime.toLeanDateTimeWithZoneString zdt`: `Formats.leanDateTimeWithZone`
 /// (`uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSSZZZZZ`) of its fields (Format.lean; IR, Dec 15: for
 /// `instance : Repr DateTime`).
+#[lean_obj::lean_export("Std.Time.DateTime.toLeanDateTimeWithZoneString")]
 pub fn to_lean_date_time_with_zone_string(zdt: DateTime) -> LString {
     let f = Fields::of(&zdt);
     LString::new(&format_spec("uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSSZZZZZ", &f))
 }
 
 /// `Std.Time.DateTime.fromISO8601String input`: `Formats.iso8601.parse input`.
+#[lean_obj::lean_export("Std.Time.DateTime.fromISO8601String")]
 pub fn from_iso8601_string(input: LString) -> Except<LString, DateTime> {
-    let format = crate::gen_constants::c_l_std_time_formats_iso8601();
+    let format = crate::system::lean_std::time::format::lean_consts::c_l_std_time_formats_iso8601();
     match super::parse::generic_parse(&format, None, input.as_str()) {
         Ok(date) => Except::ok(date),
         Err(e) => Except::error(LString::new(&e)),
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        pap fn p_l_std_time_datetime_instrepr_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_DateTime_instRepr___lam__0___boxed" / 2;
+        pap fn p_l_std_time_datetime_toleandatetimewithidentifierstring_0() -> lean_obj::closure::Closure = "l_Std_Time_DateTime_toLeanDateTimeWithIdentifierString" / 1;
+        pap fn p_l_std_time_plaindate_instrepr_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_PlainDate_instRepr___lam__0___boxed" / 2;
+        pap fn p_l_std_time_plaindate_toleandatestring_0() -> lean_obj::closure::Closure = "l_Std_Time_PlainDate_toLeanDateString" / 1;
+        pap fn p_l_std_time_plaindatetime_instrepr_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_PlainDateTime_instRepr___lam__0___boxed" / 2;
+        pap fn p_l_std_time_plaindatetime_toleandatetimestring_0() -> lean_obj::closure::Closure = "l_Std_Time_PlainDateTime_toLeanDateTimeString" / 1;
+        pap fn p_l_std_time_plaintime_instrepr_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_PlainTime_instRepr___lam__0___boxed" / 2;
+        pap fn p_l_std_time_plaintime_toleantime24hour_0() -> lean_obj::closure::Closure = "l_Std_Time_PlainTime_toLeanTime24Hour" / 1;
+    }
+    lean_obj::global! {
+        pub static G_L_STD_TIME_DATEFORMAT_ENUS: lean_obj::Obj = "l_Std_Time_DateFormat_enUS";
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTime")] pub c_l_private_std_time_format_0_std_time_formats_httpdateasctime "_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTime" = {
+        let v5497_x_1 = c_l_std_time_formats_asctime_closed_15();
+        let v5497_x_2 = c_l_std_time_formats_rfc822_closed_1();
+        let v5498_x_1 = ctor(1, [v5497_x_2.clone(), v5497_x_1.clone()], 0).finish();
+        let v5498_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v5498_x_2.clone(), v5498_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTimePadded")] pub c_l_private_std_time_format_0_std_time_formats_httpdateasctimepadded "_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTimePadded" = {
+        let v5501_x_1 = c_l_std_time_formats_asctime_closed_12();
+        let v5500_x_1 = s("  ");
+        let v5501_x_2 = ctor(0, [v5500_x_1.clone()], 0).finish();
+        let v5502_x_1 = ctor(1, [v5501_x_2.clone(), v5501_x_1.clone()], 0).finish();
+        let v5502_x_2 = c_l_std_time_formats_asctime_closed_4();
+        let v5503_x_1 = ctor(1, [v5502_x_2.clone(), v5502_x_1.clone()], 0).finish();
+        let v5503_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v5504_x_1 = ctor(1, [v5503_x_2.clone(), v5503_x_1.clone()], 0).finish();
+        let v5504_x_2 = c_l_std_time_formats_rfc822_closed_1();
+        let v5505_x_1 = ctor(1, [v5504_x_2.clone(), v5504_x_1.clone()], 0).finish();
+        let v5505_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v5505_x_2.clone(), v5505_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Format.0.Std.Time.Formats.httpDateRFC850")] pub c_l_private_std_time_format_0_std_time_formats_httpdaterfc850 "_private.Std.Time.Format.0.Std.Time.Formats.httpDateRFC850" = {
+        let v5512_x_1 = c_l_std_time_formats_httpdate_closed_9();
+        let v5510_x_1 = boxed(1);
+        let v5511_x_1 = ctor(1, [v5510_x_1.clone()], 0).finish();
+        let v5512_x_2 = ctor(1, [v5511_x_1.clone()], 0).finish();
+        let v5513_x_1 = ctor(1, [v5512_x_2.clone(), v5512_x_1.clone()], 0).finish();
+        let v5513_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v5514_x_1 = ctor(1, [v5513_x_2.clone(), v5513_x_1.clone()], 0).finish();
+        let v5514_x_2 = c_l_std_time_formats_asctime_closed_4();
+        let v5515_x_1 = ctor(1, [v5514_x_2.clone(), v5514_x_1.clone()], 0).finish();
+        let v5515_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v5516_x_1 = ctor(1, [v5515_x_2.clone(), v5515_x_1.clone()], 0).finish();
+        let v5516_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v5517_x_1 = ctor(1, [v5516_x_2.clone(), v5516_x_1.clone()], 0).finish();
+        let v5517_x_2 = c_l_std_time_formats_longdateformat_closed_3();
+        let v5508_x_1 = ctor(1, [v5517_x_2.clone(), v5517_x_1.clone()], 0).finish();
+        let v5506_x_1 = c_l_std_time_formats_longdateformat_closed_4();
+        let v5507_x_1 = ctor(13, [v5506_x_1.clone()], 0).finish();
+        let v5508_x_2 = ctor(1, [v5507_x_1.clone()], 0).finish();
+        let v5509_x_1 = ctor(1, [v5508_x_2.clone(), v5508_x_1.clone()], 0).finish();
+        let v5509_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v5509_x_2.clone(), v5509_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instRepr")] pub c_l_std_time_datetime_instrepr "Std.Time.DateTime.instRepr" = { obj(p_l_std_time_datetime_instrepr_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instToString")] pub c_l_std_time_datetime_insttostring "Std.Time.DateTime.instToString" = { obj(p_l_std_time_datetime_toleandatetimewithidentifierstring_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.americanDate")] pub c_l_std_time_formats_americandate "Std.Time.Formats.americanDate" = {
+        let v7185_x_1 = c_l_std_time_formats_americandate_closed_1();
+        let v7185_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v7186_x_1 = ctor(1, [v7185_x_2.clone(), v7185_x_1.clone()], 0).finish();
+        let v7186_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7187_x_1 = ctor(1, [v7186_x_2.clone(), v7186_x_1.clone()], 0).finish();
+        let v7187_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v7188_x_1 = ctor(1, [v7187_x_2.clone(), v7187_x_1.clone()], 0).finish();
+        let v7188_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v7188_x_2.clone(), v7188_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_americandate_closed_0 "Std.Time.Formats.americanDate._closed_0" = {
+        let x_1 = boxed(0);
+        let x_2 = c_l_std_time_formats_iso8601_closed_2();
+        ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_americandate_closed_1 "Std.Time.Formats.americanDate._closed_1" = {
+        let x_1 = c_l_std_time_formats_americandate_closed_0();
+        let x_2 = c_l_std_time_formats_iso8601_closed_4();
+        ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.ascTime")] pub c_l_std_time_formats_asctime "Std.Time.Formats.ascTime" = {
+        let v7195_x_1 = c_l_std_time_formats_asctime_closed_15();
+        let v7189_x_1 = 0u8;
+        let v7190_x_1 = ctor(12, [], 1).u8(0, v7189_x_1).finish();
+        let v7195_x_2 = ctor(1, [v7190_x_1.clone()], 0).finish();
+        let v7196_x_1 = ctor(1, [v7195_x_2.clone(), v7195_x_1.clone()], 0).finish();
+        let v7196_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v7196_x_2.clone(), v7196_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_asctime_closed_12 "Std.Time.Formats.ascTime._closed_12" = {
+        let v7198_x_1 = c_l_std_time_formats_americandate_closed_0();
+        let v7198_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v7199_x_1 = ctor(1, [v7198_x_2.clone(), v7198_x_1.clone()], 0).finish();
+        let v7199_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v7200_x_1 = ctor(1, [v7199_x_2.clone(), v7199_x_1.clone()], 0).finish();
+        let v7200_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7201_x_1 = ctor(1, [v7200_x_2.clone(), v7200_x_1.clone()], 0).finish();
+        let v7201_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v7202_x_1 = ctor(1, [v7201_x_2.clone(), v7201_x_1.clone()], 0).finish();
+        let v7202_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7191_x_1 = ctor(1, [v7202_x_2.clone(), v7202_x_1.clone()], 0).finish();
+        let v7191_x_2 = c_l_std_time_formats_iso8601_closed_13();
+        let v7192_x_1 = ctor(1, [v7191_x_2.clone(), v7191_x_1.clone()], 0).finish();
+        let v7192_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let x_1 = ctor(1, [v7192_x_2.clone(), v7192_x_1.clone()], 0).finish();
+        let x_2 = c_l_std_time_formats_longdateformat_closed_8();
+        ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_asctime_closed_15 "Std.Time.Formats.ascTime._closed_15" = {
+        let v7193_x_1 = c_l_std_time_formats_asctime_closed_12();
+        let v7193_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v7194_x_1 = ctor(1, [v7193_x_2.clone(), v7193_x_1.clone()], 0).finish();
+        let v7194_x_2 = c_l_std_time_formats_asctime_closed_4();
+        let x_1 = ctor(1, [v7194_x_2.clone(), v7194_x_1.clone()], 0).finish();
+        let x_2 = c_l_std_time_formats_time12hour_closed_3();
+        ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_asctime_closed_2 "Std.Time.Formats.ascTime._closed_2" = { let x_1 = 0u8; let x_2 = boxed(x_1 as usize); ctor(1, [x_2.clone()], 0).finish() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_asctime_closed_4 "Std.Time.Formats.ascTime._closed_4" = {
+        let v7197_x_1 = c_l_std_time_formats_asctime_closed_2();
+        let x_1 = ctor(4, [v7197_x_1.clone()], 0).finish();
+        ctor(1, [x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.dateTime24Hour")] pub c_l_std_time_formats_datetime24hour "Std.Time.Formats.dateTime24Hour" = {
+        let v7204_x_1 = c_l_std_time_formats_datetime24hour_closed_10();
+        let v7204_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7205_x_1 = ctor(1, [v7204_x_2.clone(), v7204_x_1.clone()], 0).finish();
+        let v7205_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v7206_x_1 = ctor(1, [v7205_x_2.clone(), v7205_x_1.clone()], 0).finish();
+        let v7206_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7207_x_1 = ctor(1, [v7206_x_2.clone(), v7206_x_1.clone()], 0).finish();
+        let v7207_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v7208_x_1 = ctor(1, [v7207_x_2.clone(), v7207_x_1.clone()], 0).finish();
+        let v7208_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7209_x_1 = ctor(1, [v7208_x_2.clone(), v7208_x_1.clone()], 0).finish();
+        let v7209_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v7210_x_1 = ctor(1, [v7209_x_2.clone(), v7209_x_1.clone()], 0).finish();
+        let v7210_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v7210_x_2.clone(), v7210_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_datetime24hour_closed_1 "Std.Time.Formats.dateTime24Hour._closed_1" = { let x_1 = s("."); ctor(0, [x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_datetime24hour_closed_10 "Std.Time.Formats.dateTime24Hour._closed_10" = {
+        let v7212_x_1 = boxed(0);
+        let v7212_x_2 = c_l_std_time_formats_datetime24hour_closed_3();
+        let v7213_x_1 = ctor(1, [v7212_x_2.clone(), v7212_x_1.clone()], 0).finish();
+        let v7213_x_2 = c_l_std_time_formats_datetime24hour_closed_1();
+        let v7214_x_1 = ctor(1, [v7213_x_2.clone(), v7213_x_1.clone()], 0).finish();
+        let v7214_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v7215_x_1 = ctor(1, [v7214_x_2.clone(), v7214_x_1.clone()], 0).finish();
+        let v7215_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7216_x_1 = ctor(1, [v7215_x_2.clone(), v7215_x_1.clone()], 0).finish();
+        let v7216_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v7217_x_1 = ctor(1, [v7216_x_2.clone(), v7216_x_1.clone()], 0).finish();
+        let v7217_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let x_1 = ctor(1, [v7217_x_2.clone(), v7217_x_1.clone()], 0).finish();
+        let x_2 = c_l_std_time_formats_iso8601_closed_13();
+        ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_datetime24hour_closed_3 "Std.Time.Formats.dateTime24Hour._closed_3" = {
+        let v7211_x_1 = boxed(0);
+        let x_1 = ctor(25, [v7211_x_1.clone()], 0).finish();
+        ctor(1, [x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.dateTimeWithZone")] pub c_l_std_time_formats_datetimewithzone "Std.Time.Formats.dateTimeWithZone" = {
+        let v7227_x_1 = c_l_std_time_formats_datetimewithzone_closed_2();
+        let v7227_x_2 = c_l_std_time_formats_datetime24hour_closed_3();
+        let v7228_x_1 = ctor(1, [v7227_x_2.clone(), v7227_x_1.clone()], 0).finish();
+        let v7228_x_2 = c_l_std_time_formats_datetime24hour_closed_1();
+        let v7229_x_1 = ctor(1, [v7228_x_2.clone(), v7228_x_1.clone()], 0).finish();
+        let v7229_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v7230_x_1 = ctor(1, [v7229_x_2.clone(), v7229_x_1.clone()], 0).finish();
+        let v7230_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7231_x_1 = ctor(1, [v7230_x_2.clone(), v7230_x_1.clone()], 0).finish();
+        let v7231_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v7232_x_1 = ctor(1, [v7231_x_2.clone(), v7231_x_1.clone()], 0).finish();
+        let v7232_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7233_x_1 = ctor(1, [v7232_x_2.clone(), v7232_x_1.clone()], 0).finish();
+        let v7233_x_2 = c_l_std_time_formats_iso8601_closed_13();
+        let v7220_x_1 = ctor(1, [v7233_x_2.clone(), v7233_x_1.clone()], 0).finish();
+        let v7220_x_2 = c_l_std_time_formats_iso8601_closed_11();
+        let v7221_x_1 = ctor(1, [v7220_x_2.clone(), v7220_x_1.clone()], 0).finish();
+        let v7221_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v7222_x_1 = ctor(1, [v7221_x_2.clone(), v7221_x_1.clone()], 0).finish();
+        let v7222_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7223_x_1 = ctor(1, [v7222_x_2.clone(), v7222_x_1.clone()], 0).finish();
+        let v7223_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v7224_x_1 = ctor(1, [v7223_x_2.clone(), v7223_x_1.clone()], 0).finish();
+        let v7224_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7225_x_1 = ctor(1, [v7224_x_2.clone(), v7224_x_1.clone()], 0).finish();
+        let v7225_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v7226_x_1 = ctor(1, [v7225_x_2.clone(), v7225_x_1.clone()], 0).finish();
+        let v7226_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v7226_x_2.clone(), v7226_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_datetimewithzone_closed_2 "Std.Time.Formats.dateTimeWithZone._closed_2" = {
+        let x_1 = boxed(0);
+        let v7218_x_1 = 0u8;
+        let v7219_x_1 = ctor(35, [], 1).u8(0, v7218_x_1).finish();
+        let x_2 = ctor(1, [v7219_x_1.clone()], 0).finish();
+        ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.europeanDate")] pub c_l_std_time_formats_europeandate "Std.Time.Formats.europeanDate" = {
+        let v7234_x_1 = c_l_std_time_formats_americandate_closed_1();
+        let v7234_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v7235_x_1 = ctor(1, [v7234_x_2.clone(), v7234_x_1.clone()], 0).finish();
+        let v7235_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7236_x_1 = ctor(1, [v7235_x_2.clone(), v7235_x_1.clone()], 0).finish();
+        let v7236_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v7237_x_1 = ctor(1, [v7236_x_2.clone(), v7236_x_1.clone()], 0).finish();
+        let v7237_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v7237_x_2.clone(), v7237_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.httpDate")] pub c_l_std_time_formats_httpdate "Std.Time.Formats.httpDate" = {
+        let v7240_x_1 = c_l_std_time_formats_httpdate_closed_9();
+        let v7240_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v7241_x_1 = ctor(1, [v7240_x_2.clone(), v7240_x_1.clone()], 0).finish();
+        let v7241_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v7242_x_1 = ctor(1, [v7241_x_2.clone(), v7241_x_1.clone()], 0).finish();
+        let v7242_x_2 = c_l_std_time_formats_asctime_closed_4();
+        let v7243_x_1 = ctor(1, [v7242_x_2.clone(), v7242_x_1.clone()], 0).finish();
+        let v7243_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v7244_x_1 = ctor(1, [v7243_x_2.clone(), v7243_x_1.clone()], 0).finish();
+        let v7244_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v7245_x_1 = ctor(1, [v7244_x_2.clone(), v7244_x_1.clone()], 0).finish();
+        let v7245_x_2 = c_l_std_time_formats_longdateformat_closed_3();
+        let v7246_x_1 = ctor(1, [v7245_x_2.clone(), v7245_x_1.clone()], 0).finish();
+        let v7246_x_2 = c_l_std_time_formats_rfc822_closed_1();
+        let v7247_x_1 = ctor(1, [v7246_x_2.clone(), v7246_x_1.clone()], 0).finish();
+        let v7247_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v7247_x_2.clone(), v7247_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_httpdate_closed_9 "Std.Time.Formats.httpDate._closed_9" = {
+        let v7248_x_1 = boxed(0);
+        let v7239_x_1 = s("GMT");
+        let v7248_x_2 = ctor(0, [v7239_x_1.clone()], 0).finish();
+        let v7249_x_1 = ctor(1, [v7248_x_2.clone(), v7248_x_1.clone()], 0).finish();
+        let v7249_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v7250_x_1 = ctor(1, [v7249_x_2.clone(), v7249_x_1.clone()], 0).finish();
+        let v7250_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v7251_x_1 = ctor(1, [v7250_x_2.clone(), v7250_x_1.clone()], 0).finish();
+        let v7251_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7252_x_1 = ctor(1, [v7251_x_2.clone(), v7251_x_1.clone()], 0).finish();
+        let v7252_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v7253_x_1 = ctor(1, [v7252_x_2.clone(), v7252_x_1.clone()], 0).finish();
+        let v7253_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7254_x_1 = ctor(1, [v7253_x_2.clone(), v7253_x_1.clone()], 0).finish();
+        let v7254_x_2 = c_l_std_time_formats_iso8601_closed_13();
+        let x_1 = ctor(1, [v7254_x_2.clone(), v7254_x_1.clone()], 0).finish();
+        let x_2 = c_l_std_time_formats_time12hour_closed_3();
+        ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.iso8601")] pub c_l_std_time_formats_iso8601 "Std.Time.Formats.iso8601" = {
+        let v7263_x_1 = boxed(0);
+        let v7261_x_1 = 2u8;
+        let v7262_x_1 = ctor(33, [], 1).u8(0, v7261_x_1).finish();
+        let v7263_x_2 = ctor(1, [v7262_x_1.clone()], 0).finish();
+        let v7264_x_1 = ctor(1, [v7263_x_2.clone(), v7263_x_1.clone()], 0).finish();
+        let v7264_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v7265_x_1 = ctor(1, [v7264_x_2.clone(), v7264_x_1.clone()], 0).finish();
+        let v7265_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7266_x_1 = ctor(1, [v7265_x_2.clone(), v7265_x_1.clone()], 0).finish();
+        let v7266_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v7267_x_1 = ctor(1, [v7266_x_2.clone(), v7266_x_1.clone()], 0).finish();
+        let v7267_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7268_x_1 = ctor(1, [v7267_x_2.clone(), v7267_x_1.clone()], 0).finish();
+        let v7268_x_2 = c_l_std_time_formats_iso8601_closed_13();
+        let v7269_x_1 = ctor(1, [v7268_x_2.clone(), v7268_x_1.clone()], 0).finish();
+        let v7269_x_2 = c_l_std_time_formats_iso8601_closed_11();
+        let v7270_x_1 = ctor(1, [v7269_x_2.clone(), v7269_x_1.clone()], 0).finish();
+        let v7270_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v7272_x_1 = ctor(1, [v7270_x_2.clone(), v7270_x_1.clone()], 0).finish();
+        let v7272_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7273_x_1 = ctor(1, [v7272_x_2.clone(), v7272_x_1.clone()], 0).finish();
+        let v7273_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v7274_x_1 = ctor(1, [v7273_x_2.clone(), v7273_x_1.clone()], 0).finish();
+        let v7274_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7275_x_1 = ctor(1, [v7274_x_2.clone(), v7274_x_1.clone()], 0).finish();
+        let v7275_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v7276_x_1 = ctor(1, [v7275_x_2.clone(), v7275_x_1.clone()], 0).finish();
+        let v7276_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v7276_x_2.clone(), v7276_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_iso8601_closed_0 "Std.Time.Formats.iso8601._closed_0" = {
+        let x_1 = G_L_STD_TIME_DATEFORMAT_ENUS.get().clone();
+        let x_2 = 0u8;
+        ctor(0, [x_1.clone()], 1).u8(0, x_2).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_iso8601_closed_11 "Std.Time.Formats.iso8601._closed_11" = { let x_1 = s("T"); ctor(0, [x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_iso8601_closed_13 "Std.Time.Formats.iso8601._closed_13" = {
+        let v7257_x_1 = nat(2);
+        let x_1 = ctor(22, [v7257_x_1.clone()], 0).finish();
+        ctor(1, [x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_iso8601_closed_15 "Std.Time.Formats.iso8601._closed_15" = { let x_1 = s(":"); ctor(0, [x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_iso8601_closed_17 "Std.Time.Formats.iso8601._closed_17" = {
+        let v7259_x_1 = nat(2);
+        let x_1 = ctor(23, [v7259_x_1.clone()], 0).finish();
+        ctor(1, [x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_iso8601_closed_19 "Std.Time.Formats.iso8601._closed_19" = {
+        let v7260_x_1 = nat(2);
+        let x_1 = ctor(24, [v7260_x_1.clone()], 0).finish();
+        ctor(1, [x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_iso8601_closed_2 "Std.Time.Formats.iso8601._closed_2" = {
+        let v7255_x_1 = boxed(2);
+        let x_1 = ctor(1, [v7255_x_1.clone()], 0).finish();
+        ctor(1, [x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_iso8601_closed_4 "Std.Time.Formats.iso8601._closed_4" = { let x_1 = s("-"); ctor(0, [x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_iso8601_closed_7 "Std.Time.Formats.iso8601._closed_7" = {
+        let v7277_x_1 = nat(2);
+        let v7278_x_1 = ctor(0, [v7277_x_1.clone()], 0).finish();
+        let x_1 = ctor(4, [v7278_x_1.clone()], 0).finish();
+        ctor(1, [x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_iso8601_closed_9 "Std.Time.Formats.iso8601._closed_9" = {
+        let v7279_x_1 = nat(2);
+        let x_1 = ctor(6, [v7279_x_1.clone()], 0).finish();
+        ctor(1, [x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDate")] pub c_l_std_time_formats_leandate "Std.Time.Formats.leanDate" = { c_l_std_time_formats_leandate_closed_5() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_leandate_closed_5 "Std.Time.Formats.leanDate._closed_5" = {
+        let v7280_x_1 = boxed(0);
+        let v7280_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v7281_x_1 = ctor(1, [v7280_x_2.clone(), v7280_x_1.clone()], 0).finish();
+        let v7281_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7282_x_1 = ctor(1, [v7281_x_2.clone(), v7281_x_1.clone()], 0).finish();
+        let v7282_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v7283_x_1 = ctor(1, [v7282_x_2.clone(), v7282_x_1.clone()], 0).finish();
+        let v7283_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7284_x_1 = ctor(1, [v7283_x_2.clone(), v7283_x_1.clone()], 0).finish();
+        let v7284_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let x_1 = ctor(1, [v7284_x_2.clone(), v7284_x_1.clone()], 0).finish();
+        let x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTime24Hour")] pub c_l_std_time_formats_leandatetime24hour "Std.Time.Formats.leanDateTime24Hour" = {
+        let v7285_x_1 = c_l_std_time_formats_datetime24hour_closed_10();
+        let v7285_x_2 = c_l_std_time_formats_iso8601_closed_11();
+        let v7286_x_1 = ctor(1, [v7285_x_2.clone(), v7285_x_1.clone()], 0).finish();
+        let v7286_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v7287_x_1 = ctor(1, [v7286_x_2.clone(), v7286_x_1.clone()], 0).finish();
+        let v7287_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7288_x_1 = ctor(1, [v7287_x_2.clone(), v7287_x_1.clone()], 0).finish();
+        let v7288_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v7289_x_1 = ctor(1, [v7288_x_2.clone(), v7288_x_1.clone()], 0).finish();
+        let v7289_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7290_x_1 = ctor(1, [v7289_x_2.clone(), v7289_x_1.clone()], 0).finish();
+        let v7290_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v7291_x_1 = ctor(1, [v7290_x_2.clone(), v7290_x_1.clone()], 0).finish();
+        let v7291_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v7291_x_2.clone(), v7291_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTime24HourNoNanos")] pub c_l_std_time_formats_leandatetime24hournonanos "Std.Time.Formats.leanDateTime24HourNoNanos" = {
+        let v7292_x_1 = c_l_std_time_formats_time24hour_closed_4();
+        let v7292_x_2 = c_l_std_time_formats_iso8601_closed_11();
+        let v7293_x_1 = ctor(1, [v7292_x_2.clone(), v7292_x_1.clone()], 0).finish();
+        let v7293_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v7294_x_1 = ctor(1, [v7293_x_2.clone(), v7293_x_1.clone()], 0).finish();
+        let v7294_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7295_x_1 = ctor(1, [v7294_x_2.clone(), v7294_x_1.clone()], 0).finish();
+        let v7295_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v7296_x_1 = ctor(1, [v7295_x_2.clone(), v7295_x_1.clone()], 0).finish();
+        let v7296_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7297_x_1 = ctor(1, [v7296_x_2.clone(), v7296_x_1.clone()], 0).finish();
+        let v7297_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v7298_x_1 = ctor(1, [v7297_x_2.clone(), v7297_x_1.clone()], 0).finish();
+        let v7298_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v7298_x_2.clone(), v7298_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTimeWithIdentifier")] pub c_l_std_time_formats_leandatetimewithidentifier "Std.Time.Formats.leanDateTimeWithIdentifier" = {
+        let v7318_x_1 = c_l_std_time_formats_leandatetimewithidentifier_closed_8();
+        let v7318_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v7301_x_1 = ctor(1, [v7318_x_2.clone(), v7318_x_1.clone()], 0).finish();
+        let v7301_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7302_x_1 = ctor(1, [v7301_x_2.clone(), v7301_x_1.clone()], 0).finish();
+        let v7302_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v7303_x_1 = ctor(1, [v7302_x_2.clone(), v7302_x_1.clone()], 0).finish();
+        let v7303_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7304_x_1 = ctor(1, [v7303_x_2.clone(), v7303_x_1.clone()], 0).finish();
+        let v7304_x_2 = c_l_std_time_formats_iso8601_closed_13();
+        let v7305_x_1 = ctor(1, [v7304_x_2.clone(), v7304_x_1.clone()], 0).finish();
+        let v7305_x_2 = c_l_std_time_formats_iso8601_closed_11();
+        let v7306_x_1 = ctor(1, [v7305_x_2.clone(), v7305_x_1.clone()], 0).finish();
+        let v7306_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v7307_x_1 = ctor(1, [v7306_x_2.clone(), v7306_x_1.clone()], 0).finish();
+        let v7307_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7308_x_1 = ctor(1, [v7307_x_2.clone(), v7307_x_1.clone()], 0).finish();
+        let v7308_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v7309_x_1 = ctor(1, [v7308_x_2.clone(), v7308_x_1.clone()], 0).finish();
+        let v7309_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7310_x_1 = ctor(1, [v7309_x_2.clone(), v7309_x_1.clone()], 0).finish();
+        let v7310_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v7312_x_1 = ctor(1, [v7310_x_2.clone(), v7310_x_1.clone()], 0).finish();
+        let v7312_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v7312_x_2.clone(), v7312_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_leandatetimewithidentifier_closed_8 "Std.Time.Formats.leanDateTimeWithIdentifier._closed_8" = {
+        let v7316_x_1 = boxed(0);
+        let v7315_x_1 = s("]");
+        let v7316_x_2 = ctor(0, [v7315_x_1.clone()], 0).finish();
+        let v7317_x_1 = ctor(1, [v7316_x_2.clone(), v7316_x_1.clone()], 0).finish();
+        let v7311_x_1 = 1u8;
+        let v7313_x_1 = ctor(30, [], 1).u8(0, v7311_x_1).finish();
+        let v7317_x_2 = ctor(1, [v7313_x_1.clone()], 0).finish();
+        let x_1 = ctor(1, [v7317_x_2.clone(), v7317_x_1.clone()], 0).finish();
+        let v7300_x_1 = s("[");
+        let x_2 = ctor(0, [v7300_x_1.clone()], 0).finish();
+        ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTimeWithIdentifierAndNanos")] pub c_l_std_time_formats_leandatetimewithidentifierandnanos "Std.Time.Formats.leanDateTimeWithIdentifierAndNanos" = {
+        let v7319_x_1 = c_l_std_time_formats_leandatetimewithidentifier_closed_8();
+        let v7319_x_2 = c_l_std_time_formats_datetime24hour_closed_3();
+        let v7320_x_1 = ctor(1, [v7319_x_2.clone(), v7319_x_1.clone()], 0).finish();
+        let v7320_x_2 = c_l_std_time_formats_datetime24hour_closed_1();
+        let v7325_x_1 = ctor(1, [v7320_x_2.clone(), v7320_x_1.clone()], 0).finish();
+        let v7325_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v7326_x_1 = ctor(1, [v7325_x_2.clone(), v7325_x_1.clone()], 0).finish();
+        let v7326_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7327_x_1 = ctor(1, [v7326_x_2.clone(), v7326_x_1.clone()], 0).finish();
+        let v7327_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v7328_x_1 = ctor(1, [v7327_x_2.clone(), v7327_x_1.clone()], 0).finish();
+        let v7328_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7329_x_1 = ctor(1, [v7328_x_2.clone(), v7328_x_1.clone()], 0).finish();
+        let v7329_x_2 = c_l_std_time_formats_iso8601_closed_13();
+        let v7330_x_1 = ctor(1, [v7329_x_2.clone(), v7329_x_1.clone()], 0).finish();
+        let v7330_x_2 = c_l_std_time_formats_iso8601_closed_11();
+        let v7331_x_1 = ctor(1, [v7330_x_2.clone(), v7330_x_1.clone()], 0).finish();
+        let v7331_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v7332_x_1 = ctor(1, [v7331_x_2.clone(), v7331_x_1.clone()], 0).finish();
+        let v7332_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7321_x_1 = ctor(1, [v7332_x_2.clone(), v7332_x_1.clone()], 0).finish();
+        let v7321_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v7322_x_1 = ctor(1, [v7321_x_2.clone(), v7321_x_1.clone()], 0).finish();
+        let v7322_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7323_x_1 = ctor(1, [v7322_x_2.clone(), v7322_x_1.clone()], 0).finish();
+        let v7323_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v7324_x_1 = ctor(1, [v7323_x_2.clone(), v7323_x_1.clone()], 0).finish();
+        let v7324_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v7324_x_2.clone(), v7324_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTimeWithZone")] pub c_l_std_time_formats_leandatetimewithzone "Std.Time.Formats.leanDateTimeWithZone" = {
+        let v7342_x_1 = c_l_std_time_formats_leandatetimewithzone_closed_2();
+        let v7342_x_2 = c_l_std_time_formats_datetime24hour_closed_3();
+        let v7343_x_1 = ctor(1, [v7342_x_2.clone(), v7342_x_1.clone()], 0).finish();
+        let v7343_x_2 = c_l_std_time_formats_datetime24hour_closed_1();
+        let v7344_x_1 = ctor(1, [v7343_x_2.clone(), v7343_x_1.clone()], 0).finish();
+        let v7344_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v7345_x_1 = ctor(1, [v7344_x_2.clone(), v7344_x_1.clone()], 0).finish();
+        let v7345_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7346_x_1 = ctor(1, [v7345_x_2.clone(), v7345_x_1.clone()], 0).finish();
+        let v7346_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v7347_x_1 = ctor(1, [v7346_x_2.clone(), v7346_x_1.clone()], 0).finish();
+        let v7347_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7348_x_1 = ctor(1, [v7347_x_2.clone(), v7347_x_1.clone()], 0).finish();
+        let v7348_x_2 = c_l_std_time_formats_iso8601_closed_13();
+        let v7335_x_1 = ctor(1, [v7348_x_2.clone(), v7348_x_1.clone()], 0).finish();
+        let v7335_x_2 = c_l_std_time_formats_iso8601_closed_11();
+        let v7336_x_1 = ctor(1, [v7335_x_2.clone(), v7335_x_1.clone()], 0).finish();
+        let v7336_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v7337_x_1 = ctor(1, [v7336_x_2.clone(), v7336_x_1.clone()], 0).finish();
+        let v7337_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7338_x_1 = ctor(1, [v7337_x_2.clone(), v7337_x_1.clone()], 0).finish();
+        let v7338_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v7339_x_1 = ctor(1, [v7338_x_2.clone(), v7338_x_1.clone()], 0).finish();
+        let v7339_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7340_x_1 = ctor(1, [v7339_x_2.clone(), v7339_x_1.clone()], 0).finish();
+        let v7340_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v7341_x_1 = ctor(1, [v7340_x_2.clone(), v7340_x_1.clone()], 0).finish();
+        let v7341_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v7341_x_2.clone(), v7341_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_leandatetimewithzone_closed_2 "Std.Time.Formats.leanDateTimeWithZone._closed_2" = {
+        let x_1 = boxed(0);
+        let v7333_x_1 = 2u8;
+        let v7334_x_1 = ctor(35, [], 1).u8(0, v7333_x_1).finish();
+        let x_2 = ctor(1, [v7334_x_1.clone()], 0).finish();
+        ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTimeWithZoneNoNanos")] pub c_l_std_time_formats_leandatetimewithzonenonanos "Std.Time.Formats.leanDateTimeWithZoneNoNanos" = {
+        let v7349_x_1 = c_l_std_time_formats_leandatetimewithzone_closed_2();
+        let v7349_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v7350_x_1 = ctor(1, [v7349_x_2.clone(), v7349_x_1.clone()], 0).finish();
+        let v7350_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7353_x_1 = ctor(1, [v7350_x_2.clone(), v7350_x_1.clone()], 0).finish();
+        let v7353_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v7354_x_1 = ctor(1, [v7353_x_2.clone(), v7353_x_1.clone()], 0).finish();
+        let v7354_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7355_x_1 = ctor(1, [v7354_x_2.clone(), v7354_x_1.clone()], 0).finish();
+        let v7355_x_2 = c_l_std_time_formats_iso8601_closed_13();
+        let v7356_x_1 = ctor(1, [v7355_x_2.clone(), v7355_x_1.clone()], 0).finish();
+        let v7356_x_2 = c_l_std_time_formats_iso8601_closed_11();
+        let v7357_x_1 = ctor(1, [v7356_x_2.clone(), v7356_x_1.clone()], 0).finish();
+        let v7357_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v7358_x_1 = ctor(1, [v7357_x_2.clone(), v7357_x_1.clone()], 0).finish();
+        let v7358_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7359_x_1 = ctor(1, [v7358_x_2.clone(), v7358_x_1.clone()], 0).finish();
+        let v7359_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v7360_x_1 = ctor(1, [v7359_x_2.clone(), v7359_x_1.clone()], 0).finish();
+        let v7360_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7351_x_1 = ctor(1, [v7360_x_2.clone(), v7360_x_1.clone()], 0).finish();
+        let v7351_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v7352_x_1 = ctor(1, [v7351_x_2.clone(), v7351_x_1.clone()], 0).finish();
+        let v7352_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v7352_x_2.clone(), v7352_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanTime24Hour")] pub c_l_std_time_formats_leantime24hour "Std.Time.Formats.leanTime24Hour" = {
+        let v7361_x_1 = c_l_std_time_formats_datetime24hour_closed_10();
+        let v7361_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v7361_x_2.clone(), v7361_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanTime24HourNoNanos")] pub c_l_std_time_formats_leantime24hournonanos "Std.Time.Formats.leanTime24HourNoNanos" = { c_l_std_time_formats_time24hour_closed_5() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.longDateFormat")] pub c_l_std_time_formats_longdateformat "Std.Time.Formats.longDateFormat" = {
+        let v7376_x_1 = c_l_std_time_formats_time24hour_closed_4();
+        let v7376_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v7364_x_1 = ctor(1, [v7376_x_2.clone(), v7376_x_1.clone()], 0).finish();
+        let v7364_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v7365_x_1 = ctor(1, [v7364_x_2.clone(), v7364_x_1.clone()], 0).finish();
+        let v7365_x_2 = c_l_std_time_formats_longdateformat_closed_3();
+        let v7366_x_1 = ctor(1, [v7365_x_2.clone(), v7365_x_1.clone()], 0).finish();
+        let v7366_x_2 = c_l_std_time_formats_longdateformat_closed_8();
+        let v7367_x_1 = ctor(1, [v7366_x_2.clone(), v7366_x_1.clone()], 0).finish();
+        let v7367_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v7368_x_1 = ctor(1, [v7367_x_2.clone(), v7367_x_1.clone()], 0).finish();
+        let v7373_x_1 = c_l_std_time_formats_longdateformat_closed_4();
+        let v7374_x_1 = ctor(4, [v7373_x_1.clone()], 0).finish();
+        let v7368_x_2 = ctor(1, [v7374_x_1.clone()], 0).finish();
+        let v7369_x_1 = ctor(1, [v7368_x_2.clone(), v7368_x_1.clone()], 0).finish();
+        let v7369_x_2 = c_l_std_time_formats_longdateformat_closed_3();
+        let v7370_x_1 = ctor(1, [v7369_x_2.clone(), v7369_x_1.clone()], 0).finish();
+        let v7362_x_1 = 1u8;
+        let v7363_x_1 = ctor(12, [], 1).u8(0, v7362_x_1).finish();
+        let v7370_x_2 = ctor(1, [v7363_x_1.clone()], 0).finish();
+        let v7371_x_1 = ctor(1, [v7370_x_2.clone(), v7370_x_1.clone()], 0).finish();
+        let v7371_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v7371_x_2.clone(), v7371_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_longdateformat_closed_3 "Std.Time.Formats.longDateFormat._closed_3" = { let x_1 = s(", "); ctor(0, [x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_longdateformat_closed_4 "Std.Time.Formats.longDateFormat._closed_4" = { let x_1 = 1u8; let x_2 = boxed(x_1 as usize); ctor(1, [x_2.clone()], 0).finish() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_longdateformat_closed_8 "Std.Time.Formats.longDateFormat._closed_8" = {
+        let v7375_x_1 = nat(1);
+        let x_1 = ctor(6, [v7375_x_1.clone()], 0).finish();
+        ctor(1, [x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.rfc822")] pub c_l_std_time_formats_rfc822 "Std.Time.Formats.rfc822" = {
+        let v7378_x_1 = c_l_std_time_formats_rfc822_closed_9();
+        let v7378_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v7379_x_1 = ctor(1, [v7378_x_2.clone(), v7378_x_1.clone()], 0).finish();
+        let v7379_x_2 = c_l_std_time_formats_asctime_closed_4();
+        let v7380_x_1 = ctor(1, [v7379_x_2.clone(), v7379_x_1.clone()], 0).finish();
+        let v7380_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v7381_x_1 = ctor(1, [v7380_x_2.clone(), v7380_x_1.clone()], 0).finish();
+        let v7381_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v7382_x_1 = ctor(1, [v7381_x_2.clone(), v7381_x_1.clone()], 0).finish();
+        let v7382_x_2 = c_l_std_time_formats_longdateformat_closed_3();
+        let v7383_x_1 = ctor(1, [v7382_x_2.clone(), v7382_x_1.clone()], 0).finish();
+        let v7383_x_2 = c_l_std_time_formats_rfc822_closed_1();
+        let v7384_x_1 = ctor(1, [v7383_x_2.clone(), v7383_x_1.clone()], 0).finish();
+        let v7384_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v7384_x_2.clone(), v7384_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_rfc822_closed_1 "Std.Time.Formats.rfc822._closed_1" = {
+        let v7377_x_1 = c_l_std_time_formats_asctime_closed_2();
+        let x_1 = ctor(13, [v7377_x_1.clone()], 0).finish();
+        ctor(1, [x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_rfc822_closed_9 "Std.Time.Formats.rfc822._closed_9" = {
+        let v7385_x_1 = c_l_std_time_formats_datetimewithzone_closed_2();
+        let v7385_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v7386_x_1 = ctor(1, [v7385_x_2.clone(), v7385_x_1.clone()], 0).finish();
+        let v7386_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v7387_x_1 = ctor(1, [v7386_x_2.clone(), v7386_x_1.clone()], 0).finish();
+        let v7387_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7388_x_1 = ctor(1, [v7387_x_2.clone(), v7387_x_1.clone()], 0).finish();
+        let v7388_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v7389_x_1 = ctor(1, [v7388_x_2.clone(), v7388_x_1.clone()], 0).finish();
+        let v7389_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7390_x_1 = ctor(1, [v7389_x_2.clone(), v7389_x_1.clone()], 0).finish();
+        let v7390_x_2 = c_l_std_time_formats_iso8601_closed_13();
+        let v7391_x_1 = ctor(1, [v7390_x_2.clone(), v7390_x_1.clone()], 0).finish();
+        let v7391_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let x_1 = ctor(1, [v7391_x_2.clone(), v7391_x_1.clone()], 0).finish();
+        let x_2 = c_l_std_time_formats_iso8601_closed_2();
+        ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.rfc850")] pub c_l_std_time_formats_rfc850 "Std.Time.Formats.rfc850" = {
+        let v7392_x_1 = c_l_std_time_formats_rfc822_closed_9();
+        let v7392_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7393_x_1 = ctor(1, [v7392_x_2.clone(), v7392_x_1.clone()], 0).finish();
+        let v7393_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v7394_x_1 = ctor(1, [v7393_x_2.clone(), v7393_x_1.clone()], 0).finish();
+        let v7394_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v7395_x_1 = ctor(1, [v7394_x_2.clone(), v7394_x_1.clone()], 0).finish();
+        let v7395_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v7396_x_1 = ctor(1, [v7395_x_2.clone(), v7395_x_1.clone()], 0).finish();
+        let v7396_x_2 = c_l_std_time_formats_longdateformat_closed_3();
+        let v7397_x_1 = ctor(1, [v7396_x_2.clone(), v7396_x_1.clone()], 0).finish();
+        let v7397_x_2 = c_l_std_time_formats_rfc822_closed_1();
+        let v7398_x_1 = ctor(1, [v7397_x_2.clone(), v7397_x_1.clone()], 0).finish();
+        let v7398_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v7398_x_2.clone(), v7398_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.sqlDate")] pub c_l_std_time_formats_sqldate "Std.Time.Formats.sqlDate" = { c_l_std_time_formats_leandate_closed_5() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.time12Hour")] pub c_l_std_time_formats_time12hour "Std.Time.Formats.time12Hour" = {
+        let v7408_x_1 = boxed(0);
+        let v7406_x_1 = 0u8;
+        let v7407_x_1 = ctor(16, [], 1).u8(0, v7406_x_1).finish();
+        let v7408_x_2 = ctor(1, [v7407_x_1.clone()], 0).finish();
+        let v7409_x_1 = ctor(1, [v7408_x_2.clone(), v7408_x_1.clone()], 0).finish();
+        let v7409_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v7410_x_1 = ctor(1, [v7409_x_2.clone(), v7409_x_1.clone()], 0).finish();
+        let v7410_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v7411_x_1 = ctor(1, [v7410_x_2.clone(), v7410_x_1.clone()], 0).finish();
+        let v7411_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7401_x_1 = ctor(1, [v7411_x_2.clone(), v7411_x_1.clone()], 0).finish();
+        let v7401_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v7402_x_1 = ctor(1, [v7401_x_2.clone(), v7401_x_1.clone()], 0).finish();
+        let v7402_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7403_x_1 = ctor(1, [v7402_x_2.clone(), v7402_x_1.clone()], 0).finish();
+        let v7399_x_1 = nat(2);
+        let v7400_x_1 = ctor(19, [v7399_x_1.clone()], 0).finish();
+        let v7403_x_2 = ctor(1, [v7400_x_1.clone()], 0).finish();
+        let v7404_x_1 = ctor(1, [v7403_x_2.clone(), v7403_x_1.clone()], 0).finish();
+        let v7404_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [v7404_x_2.clone(), v7404_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_time12hour_closed_3 "Std.Time.Formats.time12Hour._closed_3" = { let x_1 = s(" "); ctor(0, [x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.time24Hour")] pub c_l_std_time_formats_time24hour "Std.Time.Formats.time24Hour" = { c_l_std_time_formats_time24hour_closed_5() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_time24hour_closed_4 "Std.Time.Formats.time24Hour._closed_4" = {
+        let v7412_x_1 = boxed(0);
+        let v7412_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v7413_x_1 = ctor(1, [v7412_x_2.clone(), v7412_x_1.clone()], 0).finish();
+        let v7413_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v7414_x_1 = ctor(1, [v7413_x_2.clone(), v7413_x_1.clone()], 0).finish();
+        let v7414_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v7415_x_1 = ctor(1, [v7414_x_2.clone(), v7414_x_1.clone()], 0).finish();
+        let v7415_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let x_1 = ctor(1, [v7415_x_2.clone(), v7415_x_1.clone()], 0).finish();
+        let x_2 = c_l_std_time_formats_iso8601_closed_13();
+        ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_formats_time24hour_closed_5 "Std.Time.Formats.time24Hour._closed_5" = {
+        let x_1 = c_l_std_time_formats_time24hour_closed_4();
+        let x_2 = c_l_std_time_formats_iso8601_closed_0();
+        ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDate.instRepr")] pub c_l_std_time_plaindate_instrepr "Std.Time.PlainDate.instRepr" = { obj(p_l_std_time_plaindate_instrepr_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDate.instToString")] pub c_l_std_time_plaindate_insttostring "Std.Time.PlainDate.instToString" = { obj(p_l_std_time_plaindate_toleandatestring_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instRepr")] pub c_l_std_time_plaindatetime_instrepr "Std.Time.PlainDateTime.instRepr" = { obj(p_l_std_time_plaindatetime_instrepr_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instToString")] pub c_l_std_time_plaindatetime_insttostring "Std.Time.PlainDateTime.instToString" = { obj(p_l_std_time_plaindatetime_toleandatetimestring_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.instRepr")] pub c_l_std_time_plaintime_instrepr "Std.Time.PlainTime.instRepr" = { obj(p_l_std_time_plaintime_instrepr_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.instToString")] pub c_l_std_time_plaintime_insttostring "Std.Time.PlainTime.instToString" = { obj(p_l_std_time_plaintime_toleantime24hour_0()) } }
+}
+pub mod date_format;

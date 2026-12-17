@@ -47,7 +47,7 @@ pub fn elab_meta_if(
 ) -> Result<(), lean_types::lean::exception::Exception> {
     use super::decl_util::msg;
     use lean_types::lean::elab::command::ContextApi;
-    use slean_elab::syntax::throw_error_at_cmd;
+    use slean_lean::elab::syntax::throw_error_at_cmd;
     let ill_formed = |m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax| {
         throw_error_at_cmd::<()>(m, stx, msg("ill-formed meta if command"))
     };
@@ -71,12 +71,12 @@ pub fn elab_meta_if(
     let eval = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
         1,
         move |m, _vars| {
-            let bool_ty = slean_data::vocab::expr::mk_const(name("Bool"), {
+            let bool_ty = slean_lean::data::vocab::expr::mk_const(name("Bool"), {
                 use lean_types::ListApi;
                 lean_types::List::nil()
             });
             // `DefinitionSafety.unsafe`
-            slean_elab::eval::entry_eval_term(
+            slean_lean::elab::eval::entry_eval_term(
                 m,
                 bool_ty,
                 c0.get().clone(),
@@ -86,7 +86,7 @@ pub fn elab_meta_if(
         },
     );
     let cond = m.with_ctx(&ctx, |m| {
-        slean_elab::command::run_term_elab_m(m, eval.into_obj())
+        slean_lean::elab::command::run_term_elab_m(m, eval.into_obj())
     })?;
     let branch = if cond.unbox() == Some(1) { Some(t) } else { e };
     let Some(cmds) = branch else {
@@ -98,8 +98,13 @@ pub fn elab_meta_if(
         .collect();
     let cmd = quote::mk_null_node(cmds);
     let r = m.ctx().r#ref().clone();
-    slean_elab::command::with_macro_expansion(m, r, cmd.clone(), elab_command_pap(cmd).into_obj())
-        .map(drop)
+    slean_lean::elab::command::with_macro_expansion(
+        m,
+        r,
+        cmd.clone(),
+        elab_command_pap(cmd).into_obj(),
+    )
+    .map(drop)
 }
 
 lean_obj::import! {}
@@ -109,7 +114,7 @@ fn text_msg(s: lean_obj::LString) -> lean_types::lean::message::MessageData {
     let fmt = lean_types::init::data::format::basic::Format::from_obj(
         Obj::new_ctor(3, [s.into_obj()], 0).finish(),
     );
-    slean_data::vocab::message::message_of_format(fmt)
+    slean_lean::data::vocab::message::message_of_format(fmt)
 }
 
 /// `_private.Lake.DSL.Meta.0.Lake.DSL.elabRunIO` (`@[builtin_term_elab runIO]`): `run_io $t`
@@ -145,12 +150,14 @@ pub fn elab_run_io(
                 lean_types::List::nil()
             };
             // `← mkFreshExprMVar <| mkSort <| .succ .zero` (made whether or not it is used)
-            let sort = slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(
-                slean_data::lean_globals::lean::level::LEVEL_ZERO
-                    .get()
-                    .clone(),
-            ));
-            let mvar = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
+            let sort = slean_lean::data::vocab::expr::mk_sort(
+                slean_lean::data::vocab::level::mk_level_succ(
+                    slean_lean::lean_globals::lean::level::LEVEL_ZERO
+                        .get()
+                        .clone(),
+                ),
+            );
+            let mvar = slean_lean::meta::meta_basic::exports::mk_fresh_expr_mvar(
                 m.inner_mut(),
                 lean_types::Option::some(sort),
                 lean_types::lean::metavar_context::MetavarKind::from_repr(0),
@@ -159,9 +166,9 @@ pub fn elab_run_io(
                     Name::anonymous()
                 },
             )?;
-            let io_const = slean_data::vocab::expr::mk_const(name("IO"), nil());
+            let io_const = slean_lean::data::vocab::expr::mk_const(name("IO"), nil());
             let ty = expected.get().cloned().unwrap_or(mvar);
-            let expected_type = slean_data::vocab::expr::mk_app(io_const.clone(), ty);
+            let expected_type = slean_lean::data::vocab::expr::mk_app(io_const.clone(), ty);
             // `(do $t)`
             let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
             use lean_types::init::prelude::SyntaxApi;
@@ -173,7 +180,7 @@ pub fn elab_run_io(
                     t.clone(),
                 ]),
             );
-            let v = slean_elab::term::term_elab_m::elab_term_ensuring_type(
+            let v = slean_lean::elab::term::term_elab_m::elab_term_ensuring_type(
                 m,
                 do_stx,
                 lean_types::Option::some(expected_type),
@@ -181,27 +188,28 @@ pub fn elab_run_io(
                 true,
                 lean_types::Option::none(),
             )?;
-            slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
+            slean_lean::elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
             let v = instantiate_mvars(m.inner_mut(), v);
-            let mvars = slean_meta::collect_mvars::exports::get_mvars(m.inner_mut(), v.clone())?;
-            if slean_elab::term::term_elab_m::log_unassigned_using_error_infos(
+            let mvars =
+                slean_lean::meta::collect_mvars::exports::get_mvars(m.inner_mut(), v.clone())?;
+            if slean_lean::elab::term::term_elab_m::log_unassigned_using_error_infos(
                 m,
                 &mvars,
                 lean_types::Option::none(),
             )? {
                 return throw_abort_term(m).map(Expr::from_obj);
             }
-            let v = slean_meta::app_builder::exports::mk_app_m(
+            let v = slean_lean::meta::app_builder::exports::mk_app_m(
                 m.inner_mut(),
                 name("Lake.DSL.toExprIO"),
                 LArray::from_vec(vec![v]),
             )?;
-            let io_expr_ty = slean_data::vocab::expr::mk_app(
+            let io_expr_ty = slean_lean::data::vocab::expr::mk_app(
                 io_const,
-                slean_data::vocab::expr::mk_const(name("Lean.Expr"), nil()),
+                slean_lean::data::vocab::expr::mk_const(name("Lean.Expr"), nil()),
             );
             // `DefinitionSafety.safe`, `checkMeta := true`
-            let io: Obj = slean_meta::eval::exports::eval_expr(
+            let io: Obj = slean_lean::meta::eval::exports::eval_expr(
                 m.inner_mut(),
                 io_expr_ty,
                 v,
@@ -215,6 +223,7 @@ pub fn elab_run_io(
                 move |m, _| {
                     let r = lean_obj::closure::Closure::cast_ref(io.get())
                         .call(m.inner_mut().inner_mut().inner_mut(), vec![]);
+                    // not a Lean exception: the action's `IO` error (`io.toBaseIO`).
                     Ok(match r {
                         Ok(x) => Obj::new_ctor(1, [x], 0).finish(),
                         Err(e) => Obj::new_ctor(0, [e], 0).finish(),
@@ -249,12 +258,12 @@ fn instantiate_mvars(
 ) -> lean_types::lean::expr::Expr {
     use lean_types::containers::ProdApi;
     use lean_types::lean::meta::basic::StateApi;
-    if !slean_data::vocab::expr::has_mvar(&e) {
+    if !slean_lean::data::vocab::expr::has_mvar(&e) {
         return e;
     }
     let mut out = None;
     m.state().update(|s| {
-        let r = slean_data::vocab::metavar_context::instantiate::instantiate_mvars_core(
+        let r = slean_lean::data::vocab::metavar_context::instantiate::instantiate_mvars_core(
             s.mctx().clone(),
             e,
         );
@@ -268,7 +277,7 @@ fn instantiate_mvars(
 fn throw_unsupported_syntax(
     _m: &mut lean_types::monad::TermM<'_>,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
-    Err(slean_elab::exception::unsupported_syntax_exception())
+    Err(slean_lean::elab::exception::unsupported_syntax_exception())
 }
 
 /// `IO.FS.withIsolatedStreams x isolateStderr` at `TermElabM`.
@@ -277,7 +286,7 @@ fn with_isolated_streams(
     x: Obj,
     isolate_stderr: bool,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
-    slean_elab::isolated_streams::with_isolated_streams(m, x, isolate_stderr as u8)
+    slean_lean::elab::isolated_streams::with_isolated_streams(m, x, isolate_stderr as u8)
 }
 
 /// `throwErrorAt ref msg` at `TermElabM`.
@@ -286,7 +295,7 @@ fn throw_error_at_term(
     r: &Syntax,
     msg: lean_types::lean::message::MessageData,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
-    slean_elab::throw::throw_error_at(m, r, msg)
+    slean_lean::elab::throw::throw_error_at(m, r, msg)
 }
 
 /// `logInfoAt ref msg` at `TermElabM`.
@@ -295,14 +304,14 @@ fn log_info_at(
     r: &Syntax,
     msg: lean_types::lean::message::MessageData,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
-    slean_core::rt::log::log_info_at(m, r, msg).map(|()| Obj::boxed(0))
+    slean_lean::core::rt::log::log_info_at(m, r, msg).map(|()| Obj::boxed(0))
 }
 
 /// `throwAbortTerm` at `TermElabM`.
 fn throw_abort_term(
     _m: &mut lean_types::monad::TermM<'_>,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
-    Err(slean_elab::exception::abort_term_exception())
+    Err(slean_lean::elab::exception::abort_term_exception())
 }
 
 /// `Lake.DSL.toExprIO x`: `toExpr <$> x` (`run_io`'s action, run by `evalExpr`).

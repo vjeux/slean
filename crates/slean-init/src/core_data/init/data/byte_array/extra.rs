@@ -5,6 +5,7 @@ use lean_types::ByteArray;
 use lean_types::prelude::*;
 
 /// `ByteArray.toUInt64LE!`: eight bytes read little-endian; otherwise the `assert!` panic and 0.
+#[lean_obj::lean_export("ByteArray.toUInt64LE!", boxed)]
 pub fn byte_array_to_uint64_le_bang(bs: &ByteArray) -> u64 {
     let b = LByteArray::cast_ref(bs.as_obj()).as_slice();
     if b.len() != 8 {

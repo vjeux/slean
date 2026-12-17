@@ -41,6 +41,25 @@ fn spawn(cmd: &str, args: Vec<String>, env: Vec<(&str, String)>) -> SpawnArgs {
     )
 }
 
+/// spec 031 FR66: `lean args` with `env` run by a worker, as `IO.Process.output` reports it; `None`
+/// when the module's `lean` must be spawned: no worker ran it, or its output is not UTF-8 (which
+/// `IO.Process.output` reports as an error, which the spawned `lean` then gives).
+fn worker_output(
+    lean: &str,
+    args: &[String],
+    env: &[(&str, String)],
+) -> Option<lean_types::init::system::io::Output> {
+    use lean_types::init::system::io::OutputApi as _;
+    let ran = crate::build::lake_workers::run(lean, args, env)?;
+    let stdout = String::from_utf8(ran.stdout).ok()?;
+    let stderr = String::from_utf8(ran.stderr).ok()?;
+    Some(lean_types::init::system::io::Output::mk(
+        ran.exit,
+        LString::new(&stdout),
+        LString::new(&stderr),
+    ))
+}
+
 /// `SearchPath.toString`: the directories joined with the platform's separator.
 fn search_path(dirs: &List<FilePath>) -> String {
     let sep = if cfg!(windows) { ";" } else { ":" };
@@ -112,7 +131,7 @@ fn mk_args_in<'a>(
 ) -> Result<Vec<String>, Failed> {
     let rsp = add_extension(&s(base), "rsp");
     let rsp_path = FilePath::mk(LString::new(&rsp));
-    let h = log.io(lean_calls::init::system::io::mk(&rsp_path, 1))?;
+    let h = log.io(lean_types::externs::init::system::io::mk(&rsp_path, 1))?;
     for arg in args {
         let mut line = String::from("\"");
         for c in arg.chars() {
@@ -122,7 +141,7 @@ fn mk_args_in<'a>(
             line.push(c);
         }
         line.push_str("\"\n");
-        log.io(lean_calls::init::system::io::put_str(
+        log.io(lean_types::externs::init::system::io::put_str(
             &h,
             &LString::new(&line),
         ))?;
@@ -231,26 +250,19 @@ pub fn compile_exe(
 /// `Lake.download url file headers`: `curl` (or `CURL`) into a fresh file.
 pub fn download(url: LString, file: FilePath, headers: &LArray<LString>, log: Obj) -> Obj {
     run(log, |log| {
-        slean_version::if_else_ge_4_37!({
-            {
+        {
+            if lean_calls::init::system::io::path_exists(&file) {
+                log.io(lean_types::externs::init::system::io::remove_file(&file))?;
+            } else {
                 create_parent_dirs(log, &file)?;
-                log.io(crate::util::io::remove_file_if_exists(&file))?;
             }
-        } else {
-            {
-                if lean_calls::init::system::io::path_exists(&file) {
-                    log.io(lean_calls::init::system::io::remove_file(&file))?;
-                } else {
-                    create_parent_dirs(log, &file)?;
-                }
-            }
-        });
+        };
         let mut args: Vec<String> = ["-s", "-S", "-f", "-o"].map(String::from).to_vec();
         args.extend([s(&file), "-L".to_string(), url.as_str().to_string()]);
         for h in headers.iter() {
             args.extend(["-H".to_string(), h.as_str().to_string()]);
         }
-        let curl = lean_calls::init::system::io::get_env(&LString::new("CURL"))
+        let curl = lean_types::externs::init::system::io::get_env(&LString::new("CURL"))
             .get()
             .map_or("curl".to_string(), |c| c.as_str().to_string());
         unit(proc_in(
@@ -345,7 +357,6 @@ fn bool_option(opts: &Obj, opt: &Obj) -> bool {
     }
 }
 
-slean_version::if_lt_4_37! {
 /// `Lake.compileLeanModule leanFile relLeanFile setup setupFile arts leanArgs leanPath lean`:
 /// write the module's setup file, run `lean` on the file with the artifacts' output options and
 /// `--json`, and log its messages (with the file shown by its relative path) and any other
@@ -408,7 +419,7 @@ pub fn compile_lean_module(
         out_arg(log, &mut args, 8, "-b")?;
         create_parent_dirs(log, &setup_file)?;
         let json = module_setup_to_json(setup.as_obj().clone());
-        let text = slean_data::data::json::pretty(json, &lean_obj::Nat::from_u64(80));
+        let text = slean_lean::data::data::json::pretty(json, &lean_obj::Nat::from_u64(80));
         log.io(slean_init::system::init::system::io::write_file(&setup_file, &text).map(|_| ()))?;
         args.push("--setup".to_string());
         args.push(s(&setup_file));
@@ -430,8 +441,19 @@ pub fn compile_lean_module(
             if let Some(f) = &natives_env {
                 env.push(("SLEAN_INTERNAL_NATIVE_IMPORTS", f.clone()));
             }
-            let spawn_args = spawn(&s(&lean), args, env);
-            let out = crate::util::proc::raw_proc_in(log, &spawn_args, false, &LOption::none())?;
+            let spawn_args = spawn(&s(&lean), args.clone(), env.clone());
+            // spec 031 FR66: in a worker (logged as the command it stands for);
+            // as a new process otherwise, or when the worker leaves it.
+            let out = match worker_output(&s(&lean), &args, &env) {
+                Some(out) => {
+                    log.push(
+                        crate::util::elog::TRACE,
+                        &crate::util::proc::cmd_log(&spawn_args),
+                    );
+                    out
+                }
+                None => crate::util::proc::raw_proc_in(log, &spawn_args, false, &LOption::none())?,
+            };
             use lean_types::init::system::io::OutputApi;
             let out_log_pos = log.pos();
             let stdout = out.stdout().as_str().to_string();
@@ -514,15 +536,18 @@ fn with_file_name(
 /// `Json.parse ln >>= fromJson?` of a `SerialMessage`.
 fn serial_message_of_line(ln: &str) -> Option<lean_types::lean::message::SerialMessage> {
     use lean_types::init::prelude::ExceptView;
-    let j = match slean_data::data::json_parse::parse(LString::new(ln)).view() {
+    let j = match slean_lean::data::data::json_parse::parse(LString::new(ln)).view() {
         ExceptView::Ok { a0 } => a0.clone(),
         ExceptView::Error { .. } => return None,
     };
-    match lean_types::lean::message::lean_inst_from_json_serial_message_from_json::<slean_data::derive_rt::Rt>(j).view() {
+    match lean_types::lean::message::lean_inst_from_json_serial_message_from_json::<
+        slean_lean::data::derive_rt::Rt,
+    >(j)
+    .view()
+    {
         ExceptView::Ok { a0 } => Some(a0.clone()),
         ExceptView::Error { .. } => None,
     }
-}
 }
 
 /// The macOS bootstrap branch of `LeanLib.recBuildStatic`'s archive: the object files listed one

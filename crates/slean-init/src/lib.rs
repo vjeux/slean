@@ -5,7 +5,7 @@
 //!
 //! # How a port plugs in
 //!
-//! As every other port (PORTING.md): a declaration listed in `ports.txt` gets its C entry (`l_…`)
+//! As every other port: a declaration listed in `ports.txt` gets its C entry (`l_…`)
 //! from `cargo xtask abi-gen --exports` (`gen/exports.rs`, never edited by hand), so compiled
 //! callers, `lean_calls::…` callers and the IR interpreter all bind to the Rust function (spec 002
 //! DEC-8). A module with a ported declaration swaps whole: its other required symbols forward to
@@ -59,10 +59,8 @@
 
 pub mod derive_rt;
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
-#[cfg(not(slean_non_default_abi))]
 #[path = "gen/derived/mod.rs"]
 pub mod derived;
-slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-init.rs";);
 
 pub mod arith;
 pub mod builtins;
@@ -71,21 +69,212 @@ pub mod sat;
 pub mod system;
 pub mod tactics;
 
-#[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
-slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-init.rs";);
-#[cfg(not(slean_non_default_abi))]
 #[path = "gen/lean_globals.rs"]
 pub mod lean_globals;
-slean_version::abi_non_default_leaf_mod!(pub mod lean_globals = "lean_globals/slean-init.rs";);
 
 /// The C entries of the ports: a reference from code the binary runs keeps them linked.
 pub fn entry_points() -> Vec<*const ()> {
     exports::entry_points()
 }
 
-#[cfg(not(slean_non_default_abi))]
-#[path = "gen/constants.rs"]
-pub mod gen_constants;
-slean_version::abi_non_default_leaf_mod!(pub mod gen_constants = "constants/slean-init.rs";);
+// spec 016 FR67: the lines of this crate's port list that name no function of its own.
+lean_obj::lean_ports! {
+    module "Std.Internal.Order.Basic";
+    module "Std.Internal.Order.FrameClosure";
+    module "Std.Internal.Order.Heyting";
+    module "Std.Internal.Parsec";
+    module "Std.Internal.UV.System";
+    module "Std.Sync.Basic";
+    module "Std.Sync.CancellationToken";
+    module "Std.Sync.Broadcast";
+    module "Std.Time";
+    module "Std.Time.Date.Unit.Basic";
+    module "Std.Time.Date.Unit.Weekday";
+    module "Std.Time.Date.ValidDate";
+    module "Std.Time.Duration";
+    module "Std.Time.Format.Modifier";
+    module "Std.Time.Internal";
+    module "Std.Time.Notation.Spec";
+    module "Std.Time.Time";
+    module "Std.Time.Zoned";
+    module "Std.Time.Zoned.Database.Basic";
+    module "Std.Time.Zoned.RecurringRule";
+    module "Std.Time.Zoned.TimeZone";
+    module "Std.Internal.Order.OfProp";
+    module "Std.Internal.Order.PredTrans";
+    module "Std.Internal.Order.PreservesSup";
+    module "Std.Time.Date";
+    module "Std.Time.DateTime";
+    module "Std.Time.Format.DateFormat";
+    module "Std.Time.Internal.Bounded";
+    module "Std.Time.Internal.UnitVal";
+    module "Std.Time.Notation";
+    module "Std.Time.Time.Basic";
+    module "Std.Time.Time.HourMarker";
+    module "Std.Time.Time.PlainTime";
+    module "Std.Time.Zoned.Database";
+    module "Std.Time.Zoned.Database.PosixTz";
+    module "Std.Time.Zoned.Database.TzIf";
+    module "Std.Internal.Order.Lemmas";
+    module "Std.Internal.Order.Product";
+    module "Std.Time.DateTime.PlainDateTime";
+    module "Std.Time.Time.Unit.Basic";
+    module "Std.Time.Zoned.Database.TZdb";
+    module "Std.Internal.Order.Prop";
+    module "Init.Data.String.Length";
+    module "Init.Notation";
+    module "Init.GrindInstances.Ring.Int";
+    module "Std.WP.Tactic";
+    module "Init.NotationExtra";
+    module "Init.Data.BitVec.Bootstrap";
+    module "Init.Data.Float";
+    module "Init.Data.Float.Model.Format.Valid";
+    module "Init.Data.Float.Model.Unpacked.Operations";
+    module "Init.Data.Float.Model.Unpacked.Pack.Lemmas";
+    module "Init.Data.Int.DivMod";
+    module "Init.Data.Int.DivMod.Bootstrap";
+    module "Init.Data.Int.Lemmas";
+    module "Init.Data.Int.LemmasAux";
+    module "Init.Data.Int.Order";
+    module "Init.Data.Int.Pow";
+    module "Init.Data.Nat.Bitwise";
+    module "Init.Data.Nat.Bitwise.Lemmas";
+    module "Init.Data.Nat.Compare";
+    module "Init.Data.Nat.Log2";
+    module "Init.Data.Nat.Order";
+    module "Init.Data.Nat.PowMod";
+    module "Init.Data.Nat.Power2.Lemmas";
+    module "Init.Data.Nat.Simproc";
+    module "Init.Data.Rat";
+    module "Init.Data.SInt.IntToBitVec";
+    module "Init.Data.SInt.Lemmas";
+    module "Init.Data.UInt.IntToBitVec";
+    module "Init.Data.UInt.Lemmas";
+    module "Init.Data.UInt.Log2";
+    module "Init.Data.Fin.Bitwise";
+    module "Init.Data.Float.Model";
+    module "Init.Data.Int.DivMod.Pow";
+    module "Init.Data.Nat.Div.Lemmas";
+    module "Init.Data.Nat.MinMax";
+    module "Init.Data.SInt.Bitwise";
+    module "Init.Data.UInt.Bitwise";
+    module "Init.Grind";
+    module "Init.Grind.Annotated";
+    module "Init.Grind.Attr";
+    module "Init.Grind.Cases";
+    module "Init.Grind.Config";
+    module "Init.Grind.Ext";
+    module "Init.Grind.FieldNormNum";
+    module "Init.Grind.Homo";
+    module "Init.Grind.Homo.BitVec";
+    module "Init.Grind.Homo.Extra";
+    module "Init.Grind.Homo.Fin";
+    module "Init.Grind.Homo.ISize";
+    module "Init.Grind.Homo.Int16";
+    module "Init.Grind.Homo.Int32";
+    module "Init.Grind.Homo.Int64";
+    module "Init.Grind.Homo.Int8";
+    module "Init.Grind.Homo.UInt16";
+    module "Init.Grind.Homo.UInt32";
+    module "Init.Grind.Homo.UInt64";
+    module "Init.Grind.Homo.UInt8";
+    module "Init.Grind.Homo.USize";
+    module "Init.Grind.Injective";
+    module "Init.Grind.Interactive";
+    module "Init.Grind.Lemmas";
+    module "Init.Grind.Lint";
+    module "Init.Grind.Module";
+    module "Init.Grind.Module.Basic";
+    module "Init.Grind.Module.Envelope";
+    module "Init.Grind.Module.OfNatModule";
+    module "Init.Grind.Norm";
+    module "Init.Grind.Offset";
+    module "Init.Grind.Order";
+    module "Init.Grind.Ordered";
+    module "Init.Grind.Ordered.Field";
+    module "Init.Grind.Ordered.Int";
+    module "Init.Grind.Ordered.Module";
+    module "Init.Grind.Ordered.Order";
+    module "Init.Grind.Ordered.Rat";
+    module "Init.Grind.Ordered.Ring";
+    module "Init.Grind.PP";
+    module "Init.Grind.Propagator";
+    module "Init.Grind.Ring";
+    module "Init.Grind.Ring.Basic";
+    module "Init.Grind.Ring.Envelope";
+    module "Init.Grind.Ring.Field";
+    module "Init.Grind.Ring.IntSolver";
+    module "Init.Grind.Ring.OfScientific";
+    module "Init.Grind.Tactics";
+    module "Init.Grind.ToInt";
+    module "Init.Grind.Util";
+    module "Init.Omega";
+    module "Init.Omega.Int";
+    module "Init.Omega.Logic";
+    module "Init.Conv";
+    module "Init.Simproc";
+    module "Init.Tactics";
+    module "Init.TacticsExtra";
+    module "Std.Tactic.Do";
+    module "Std.Tactic.Do.ProofMode";
+    module "Init";
+    module "Std";
+    owns "Init.Data.String.Hashable";
+    owns "Init.GrindInstances.Ring.Int";
+    owns "Std.WP.Tactic";
+    owns "Init.Data.Float.Float";
+    owns "Init.Data.Float.Float32";
+    owns "Init.Conv";
+    owns "Init.TacticsExtra";
+    owns "Init.Data.Range.Polymorphic.SInt";
+    owns "Init.Data.Range.Polymorphic.UInt";
+    owns "Std.Tactic.BVDecide.LRAT.Internal.Assignment";
+    derived ::lean_types::init::data::ac;
+    derived ::lean_types::init::data::dyadic::basic;
+    derived ::lean_types::init::data::float::model::unpacked::sign;
+    derived ::lean_types::init::data::format::basic;
+    derived ::lean_types::init::data::int::linear;
+    derived ::lean_types::init::data::nat::internal::linear;
+    derived ::lean_types::init::data::nat::internal::som;
+    derived ::lean_types::init::data::ord::basic;
+    derived ::lean_types::init::data::rat::basic;
+    derived ::lean_types::init::data::string::iterate;
+    derived ::lean_types::init::grind::ac;
+    derived ::lean_types::init::grind::config;
+    derived ::lean_types::init::grind::ordered::linarith;
+    derived ::lean_types::init::grind::ring::comm_solver;
+    derived ::lean_types::init::grind::ring::field_solver;
+    derived ::lean_types::init::meta_types;
+    derived ::lean_types::init::omega::constraint;
+    derived ::lean_types::init::omega::linear_combo;
+    derived ::lean_types::init::prelude;
+    derived ::lean_types::init::r#try;
+    derived ::lean_types::init::system::io;
+    derived ::lean_types::lean_std::internal::parsec::basic;
+    derived ::lean_types::lean_std::internal::uv::system;
+    derived ::lean_types::lean_std::sat::aig::basic;
+    derived ::lean_types::lean_std::sync::broadcast;
+    derived ::lean_types::lean_std::sync::cancellation_token;
+    derived ::lean_types::lean_std::sync::channel;
+    derived ::lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic;
+    derived ::lean_types::lean_std::tactic::r#do::syntax;
+    derived ::lean_types::lean_std::time::date::plain_date;
+    derived ::lean_types::lean_std::time::date::unit::weekday;
+    derived ::lean_types::lean_std::time::date::unit::year;
+    derived ::lean_types::lean_std::time::date_time::plain_date_time;
+    derived ::lean_types::lean_std::time::duration;
+    derived ::lean_types::lean_std::time::format::basic;
+    derived ::lean_types::lean_std::time::format::date_format;
+    derived ::lean_types::lean_std::time::format::modifier;
+    derived ::lean_types::lean_std::time::time::hour_marker;
+    derived ::lean_types::lean_std::time::time::plain_time;
+    derived ::lean_types::lean_std::time::zoned::database::t_zdb;
+    derived ::lean_types::lean_std::time::zoned::database::tz_if;
+    derived ::lean_types::lean_std::time::zoned::recurring_rule;
+    derived ::lean_types::lean_std::time::zoned::time_zone;
+    derived ::lean_types::lean_std::time::zoned::zone_rules;
+    native "Float.abs" = crate::arith::init::data::float::float::abs;
+    native "Float32.abs" = crate::arith::init::data::float::float32::abs;
+}
