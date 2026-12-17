@@ -22,6 +22,8 @@ pub mod computed;
 pub mod containers;
 pub mod derive;
 pub mod derive_config;
+/// `Lean.ToExpr` for the derived `ToExpr` instances (spec 002 FR17).
+pub mod derive_expr;
 pub mod derive_hand;
 mod derive_macros;
 pub mod derive_rpc;

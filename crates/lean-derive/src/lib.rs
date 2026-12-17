@@ -1554,3 +1554,10 @@ mod rpc_encodable;
 pub fn derive_rpc_encodable(input: TokenStream) -> TokenStream {
     run(input, rpc_encodable::rpc_encodable)
 }
+
+mod to_expr;
+/// `deriving ToExpr` (Lean/Elab/Deriving/ToExpr.lean).
+#[proc_macro_derive(ToExpr, attributes(lean))]
+pub fn derive_to_expr(input: TokenStream) -> TokenStream {
+    run(input, to_expr::to_expr)
+}

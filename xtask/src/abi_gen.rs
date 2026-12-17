@@ -5348,16 +5348,7 @@ fn derived_exports(
     // wrote as `<instance>.<method>` (a hand-written `instance … where` has no such
     // declaration).
     const METHODS: &[&str] = &[
-        "beq",
-        "hash",
-        "repr",
-        "decEq",
-        "ord",
-        "toJson",
-        "fromJson",
-        "toExpr",
-        "toTypeExpr",
-        "default",
+        "beq", "hash", "repr", "decEq", "ord", "toJson", "fromJson", "default",
     ];
     for module in owners.keys() {
         if ["Init", "Std"]

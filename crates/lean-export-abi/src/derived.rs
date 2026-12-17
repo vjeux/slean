@@ -525,6 +525,7 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
     };
     let mut derives = Vec::new();
     let mut rpc = false;
+    let mut to_expr = false;
     for a in attrs.iter().filter(|a| a.path().is_ident("derive")) {
         let paths = a.parse_args_with(
             syn::punctuated::Punctuated::<syn::Path, Token![,]>::parse_terminated,
@@ -536,6 +537,7 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
                 derives.push(*c);
             }
             rpc |= p.is_ident("LeanRpcEncodable");
+            to_expr |= p.is_ident("LeanToExpr");
         }
     }
     let o = Overrides::read(attrs)?;
@@ -666,6 +668,28 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
             o.borrowed.iter().any(|c| c == "RpcEncodable"),
             &mut out,
         );
+    }
+    // `deriving ToExpr`'s `toExpr` (its instance object, over it and `toTypeExpr`, is a closed
+    // constant, spec 016 FR70).
+    if to_expr && instances && type_params.is_empty() {
+        let inst =
+            Overrides::named(&o.inst, "ToExpr").unwrap_or_else(|| format!("{ns}instToExpr{last}"));
+        let decl = format!("{inst}.toExpr");
+        let rust = format_ident!("{}", snake(&decl));
+        out.push(DerivedExport {
+            lean: decl.clone(),
+            kind: DerivedKind::Fn {
+                rust: rust.clone(),
+                extra: 0,
+            },
+            sig: syn::parse_quote!(fn #rust<R>(x: #ident) -> ::lean_types::lean::expr::Expr),
+            args: ExportArgs {
+                lean: decl.clone(),
+                ..ExportArgs::default()
+            },
+            body: quote!({ <#ident as ::lean_types::derive_expr::ToExpr>::to_expr(&x) }),
+            doc: format!("`{decl}`: `deriving ToExpr`'s `toExpr` (spec 002 FR17)."),
+        });
     }
     // The eliminators Lean generates for a type of several constructors (`T.c.elim`,
     // `T.ctorElim`: `Lean.Meta.Constructions.CtorElim`), unless `skip(Elim)`.
