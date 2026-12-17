@@ -1059,7 +1059,8 @@ pub(crate) fn wrap_long_lines_with(text: &str, width: usize, parens: bool) -> St
                 last_break = Some((i + 1, i + 1));
             }
             let taken = if start == 0 { 0 } else { indent.len() };
-            if i - start + taken > width
+            // A break taken at a separator moves `start` past its space, so `i` may be `start - 1`.
+            if i + taken > start + width
                 && let Some((b, next)) = last_break.take()
                 && b > start
             {
