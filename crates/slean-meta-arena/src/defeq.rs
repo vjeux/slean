@@ -860,7 +860,7 @@ fn is_def_eq_unit_like<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Expr
 }
 
 /// `getStuckMVar? e`
-fn get_stuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
+pub fn get_stuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
     match chk.st.expr_view(e) {
         ExprView::MData(_, x) => get_stuck_mvar(chk, x),
         ExprView::Proj(_, _, x) => {

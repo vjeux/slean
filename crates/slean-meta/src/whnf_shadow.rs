@@ -1877,14 +1877,34 @@ fn smart_unfolding_reduce_match(
     let Some(info) = crate::imports::get_matcher_info_q(&chk.ctx.env, &name) else {
         return Ok(None);
     };
-    let Some(r) = reduce_matcher(chk, f, &args, &info)? else {
-        return Ok(None);
+    let r = match reduce_matcher_core(chk, f, &args, &info)? {
+        Matched::Reduced(r) => r,
+        // `goMatch`'s `.stuck e'`: the pending instance problem it is stuck on resolved
+        // (`synthPending`), the match is tried again.
+        Matched::Stuck(e2) => {
+            let Some(m) = slean_meta_arena::defeq::get_stuck_mvar(chk, e2)? else {
+                return Ok(None);
+            };
+            if !<MetaCtx as slean_meta_arena::ArenaCtx>::synth_pending(chk, m)? {
+                return Ok(None);
+            }
+            return smart_unfolding_reduce_match(chk, e);
+        }
+        Matched::Not => return Ok(None),
     };
     let r = head_beta(chk, r);
     if let Some(alt) = annotation(chk, N_SUNFOLD_MATCH_ALT.get(), r) {
         return Ok(Some(alt));
     }
     smart_unfolding_reduce(chk, r)
+}
+
+/// `ReduceMatcherResult`: reduced, stuck (the matcher's value applied, in weak head normal
+/// form), or not a full matcher application.
+enum Matched {
+    Reduced(ExprId),
+    Stuck(ExprId),
+    Not,
 }
 
 /// `reduceMatcher? e` on the checker, `e` the application of the matcher `f` to `args`: the
@@ -1899,6 +1919,19 @@ fn reduce_matcher(
     args: &[ExprId],
     info: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
 ) -> slean_kernel::R<Option<ExprId>> {
+    Ok(match reduce_matcher_core(chk, f, args, info)? {
+        Matched::Reduced(r) => Some(r),
+        Matched::Stuck(_) | Matched::Not => None,
+    })
+}
+
+/// [`reduce_matcher`], telling a stuck matcher from one that does not apply.
+fn reduce_matcher_core(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    f: ExprId,
+    args: &[ExprId],
+    info: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
+) -> slean_kernel::R<Matched> {
     use crate::basic::TransparencyMode as T;
     let small = |n: &lean_obj::Nat| n.to_small().unwrap_or(usize::MAX);
     let num_params = small(info.num_params());
@@ -1907,11 +1940,11 @@ fn reduce_matcher(
     let num_alts = info.alt_infos().len();
     let prefix = num_params + 1 + num_discrs;
     if args.len() < prefix.saturating_add(num_alts) {
-        return Ok(None);
+        return Ok(Matched::Not);
     }
     // The matcher's type and value at its universe levels (closed terms, kept for the session).
     let TExprView::Const(c, us_id) = chk.st.expr_view(f) else {
-        return Ok(None);
+        return Ok(Matched::Not);
     };
     let imported = const_facts(chk, c).imported;
     let known = if imported {
@@ -1923,15 +1956,15 @@ fn reduce_matcher(
         Some(x) => x,
         None => {
             let Some(ci) = chk.find_or_load_const(c) else {
-                return Ok(None);
+                return Ok(Matched::Not);
             };
             let (ps, ty) = (ci.cval().level_params.clone(), ci.cval().ty);
             let us = chk.st.levels(us_id).to_vec();
             if ps.len() != us.len() {
-                return Ok(None);
+                return Ok(Matched::Not);
             }
             let Some(value) = chk.constant_value(c) else {
-                return Ok(None);
+                return Ok(Matched::Not);
             };
             let x = (
                 chk.instantiate_level_params(ty, &ps, &us),
@@ -1958,7 +1991,7 @@ fn reduce_matcher(
         peeled += 1;
     }
     if peeled < prefix {
-        return Ok(None);
+        return Ok(Matched::Not);
     }
     let ty = chk.instantiate_rev(ty, &args[..prefix]);
     // `forallBoundedTelescope auxAppType numAlts`: each alternative's type instantiated by the
@@ -1967,7 +2000,7 @@ fn reduce_matcher(
     let mut hs: Vec<ExprId> = Vec::with_capacity(num_alts);
     for _ in 0..num_alts {
         let TExprView::Pi(n, dom, body, bi) = chk.st.expr_view(rest) else {
-            return Ok(None);
+            return Ok(Matched::Not);
         };
         let dom = chk.instantiate_rev(dom, &hs);
         let k = chk.ctx.fvars.len() as u32;
@@ -1989,10 +2022,12 @@ fn reduce_matcher(
     for (j, h) in hs.iter().enumerate() {
         if rf == *h {
             let res = chk.st.mk_apps(args[prefix + j], &rargs);
-            return Ok(Some(chk.st.mk_apps(res, &args[prefix + num_alts..])));
+            return Ok(Matched::Reduced(
+                chk.st.mk_apps(res, &args[prefix + num_alts..]),
+            ));
         }
     }
-    Ok(None)
+    Ok(Matched::Stuck(r))
 }
 
 /// `whnf e`, shadowed: `f` is the real call.
