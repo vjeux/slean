@@ -80,9 +80,6 @@ pub(crate) struct PortsTable {
     /// `derived ::lean_types::module;`: the derived instances that module's `#[derive(Lean..)]`
     /// items export (spec 016 FR69).
     pub derived: Vec<String>,
-    /// `native "Float.abs" = crate::path;`: an `@[extern]` declaration whose C entry is a runtime
-    /// symbol (`fabs`): abi-gen's `native fn` item, calling the function.
-    pub natives: Vec<(String, String)>,
 }
 
 /// A crate's functions and port table.
@@ -604,13 +601,6 @@ fn parse_table(tokens: proc_macro2::TokenStream, t: &mut PortsTable) -> Result<(
                     }
                     let path = quote::quote!(#p).to_string().replace(' ', "");
                     t.exports.push((v.value(), path));
-                }
-                "native" => {
-                    input.parse::<syn::Token![=]>()?;
-                    let p: syn::Path = input.parse()?;
-                    let path = quote::quote!(#p).to_string().replace(' ', "");
-                    let path = path.strip_prefix("crate::").unwrap_or(&path).to_string();
-                    t.natives.push((v.value(), path));
                 }
                 w => return Err(syn::Error::new(k.span(), format!("lean_ports!: `{w}`"))),
             }
@@ -1470,9 +1460,6 @@ pub(crate) fn render_text(c: &CrateSource) -> String {
     for m in &c.table.modules {
         s.push_str(&format!("{m} = module\n"));
     }
-    for (d, rust) in &c.table.natives {
-        s.push_str(&format!("{d} = {rust}\n"));
-    }
     for m in &c.table.owns {
         s.push_str(&format!("# owns: {m}\n"));
     }
@@ -1846,6 +1833,9 @@ fn unescape(s: &str) -> String {
 pub(crate) struct Check {
     pub fixes: Vec<(FnSite, ExportArgs)>,
     pub errors: Vec<String>,
+    /// The C entries of the attributed `@[extern]` declarations checked since the last module's
+    /// items ([`check_natives`]): the next module's `keep [..]` references them.
+    pub native_keep: Vec<String>,
 }
 
 /// spec 016 FR70: an attributed crate's module items (`port` blocks and `global` lines abi-gen
@@ -1952,10 +1942,87 @@ pub(crate) fn check_items(items: &str, src: &CrateSource, check: &mut Check) -> 
             Err(e) => check.errors.push(format!("{lean} ({}): {e}", f.rust)),
         }
     }
+    keep.append(&mut check.native_keep);
     if !keep.is_empty() {
         out.push_str(&format!("    keep [{}];\n", keep.join(", ")));
     }
     out
+}
+
+/// spec 016 FR16, FR67: an attributed crate's `@[extern]` declarations whose C entry Rust
+/// defines (abi-gen's `native fn` items from the IR, one a line): each checked against its
+/// function's attribute, whose `symbol = "<the extern's C symbol>"` makes the attribute's glue
+/// that entry, its symbols kept by the module's `keep [..]`. The items no attribute covers are
+/// returned.
+pub(crate) fn check_natives(natives: &str, src: &CrateSource, check: &mut Check) -> String {
+    let by_rust: HashMap<&str, &FnSite> = src.exports().map(|f| (f.rust.as_str(), f)).collect();
+    let mut out = String::new();
+    for l in natives.lines() {
+        let Some((sig, path, boxed)) = native_parts(l) else {
+            out.push_str(l);
+            out.push('\n');
+            continue;
+        };
+        let Some(f) = by_rust.get(path.strip_prefix("crate::").unwrap_or(path)) else {
+            out.push_str(l);
+            out.push('\n');
+            continue;
+        };
+        let lean = &f.args().lean;
+        let block = native_block(lean, sig, path, boxed);
+        let expected = match Skeleton::parse(&block, &|s: &str| s.to_string()) {
+            Ok(s) => s,
+            Err(e) => {
+                check.errors.push(format!("{lean}: {e}"));
+                continue;
+            }
+        };
+        match actual_skeleton(f, f.args()) {
+            Ok(Some(actual)) => {
+                let d = abi_differences(&expected, &actual);
+                if !d.is_empty() {
+                    check.errors.push(format!(
+                        "{}:{}: #[lean_export(\"{lean}\")] on {} (an @[extern] declaration): {}",
+                        f.file.display(),
+                        f.attr.as_ref().map_or(f.line, |a| a.0.0),
+                        f.rust,
+                        d.join("; ")
+                    ));
+                }
+            }
+            Ok(None) => check.errors.push(format!(
+                "{lean} ({}): a function of no argument, but the IR's extern has arguments",
+                f.rust
+            )),
+            Err(e) => check.errors.push(format!("{lean} ({}): {e}", f.rust)),
+        }
+        if f.args().pending.is_none() {
+            check.native_keep.push(expected.symbol.clone());
+            check.native_keep.extend(expected.boxed.clone());
+        }
+    }
+    out
+}
+
+/// A `native fn sym(..) -> R [via H] = path [boxed b];` item's signature, path and boxed form.
+fn native_parts(line: &str) -> Option<(&str, &str, Option<&str>)> {
+    let item = line.trim().strip_prefix("native fn ")?.strip_suffix(';')?;
+    let (sig, tail) = item.rsplit_once(" = ")?;
+    Some(match tail.split_once(" boxed ") {
+        Some((p, b)) => (sig, p.trim(), Some(b.trim())),
+        None => (sig, tail.trim(), None),
+    })
+}
+
+/// A native item as the port block of declaration `lean` (the same C entry: the extern's symbol,
+/// its boxed form), so it reads as a port's [`Skeleton`].
+fn native_block(lean: &str, sig: &str, path: &str, boxed: Option<&str>) -> String {
+    let mut b = format!("    port {lean:?} = {path} {{\n        fn {sig};\n");
+    if let Some(bs) = boxed {
+        b.push_str(&format!("        boxed {bs};\n"));
+    }
+    b.push_str("    }\n");
+    b
 }
 
 /// spec 016 FR67: the `lean_ports!` table's text, entries in its order (modules, owned modules,
@@ -1976,9 +2043,6 @@ fn render_table(t: &PortsTable) -> String {
     }
     for path in &t.derived {
         s.push_str(&format!("    derived {path};\n"));
-    }
-    for (d, path) in &t.natives {
-        s.push_str(&format!("    native {d:?} = crate::{path};\n"));
     }
     s.push_str("}\n");
     s
@@ -2591,18 +2655,21 @@ mod tests {
         std::fs::create_dir_all(&src).unwrap();
         std::fs::write(
             src.join("lib.rs"),
-            "pub mod r#impl;\npub use crate::r#impl::f as g;\nlean_obj::lean_ports! {\n    native \"Float.abs\" = crate::r#impl::abs;\n}\n",
+            "pub mod r#impl;\npub use crate::r#impl::f as g;\n",
         )
         .unwrap();
         std::fs::write(
             src.join("impl.rs"),
-            "type Al = AssocList<Obj, Obj>;\n#[lean_obj::lean_export(\"A.f\")]\n#[lean_obj::lean_export(\"A.f._redArg\")]\npub fn f(a: &Al) -> bool { true }\npub fn abs(x: f64) -> f64 { x.abs() }\npub mod exports {\n    pub use super::{f, abs as fabs};\n}\nmod inner {\n    pub fn h() {}\n}\npub use inner::h;\n",
+            "type Al = AssocList<Obj, Obj>;\n#[lean_obj::lean_export(\"A.f\")]\n#[lean_obj::lean_export(\"A.f._redArg\")]\npub fn f(a: &Al) -> bool { true }\n#[lean_obj::lean_export(\"Float.abs\", symbol = \"fabs\", boxed)]\npub fn abs(x: f64) -> f64 { x.abs() }\npub mod exports {\n    pub use super::{f, abs as fabs};\n}\nmod inner {\n    pub fn h() {}\n}\npub use inner::h;\n",
         )
         .unwrap();
         let c = scan(&root.join("crates/c")).unwrap();
         let leans: Vec<&str> = c.exports().map(|f| f.args().lean.as_str()).collect();
-        assert_eq!(leans, ["A.f", "A.f._redArg"]);
-        assert!(c.exports().all(|f| f.rust == "r#impl::f"));
+        assert_eq!(leans, ["A.f", "A.f._redArg", "Float.abs"]);
+        assert!(
+            c.exports()
+                .all(|f| f.rust == "r#impl::f" || f.rust == "r#impl::abs")
+        );
         let aliases: Vec<(&str, &str)> = c
             .aliases
             .iter()
@@ -2617,14 +2684,7 @@ mod tests {
                 ("g", "r#impl::f")
             ]
         );
-        assert_eq!(
-            c.table.natives,
-            [("Float.abs".to_string(), "r#impl::abs".to_string())]
-        );
         assert!(render_text(&c).contains("\nFloat.abs = r#impl::abs\n"));
-        assert!(
-            render_table(&c.table).contains("    native \"Float.abs\" = crate::r#impl::abs;\n")
-        );
         let f = c.exports().next().unwrap();
         assert_eq!((f.rename())("Al"), "AssocList");
         std::fs::remove_dir_all(&root).unwrap();
@@ -2818,6 +2878,38 @@ mod tests {
         assert_eq!(back, a);
     }
 
+    /// spec 016 FR16: an `@[extern]` declaration's attribute (`symbol = "<C symbol>"`) is checked
+    /// against abi-gen's `native fn` item, which it replaces, its entries kept by the module; one
+    /// without the extern's symbol is an error (positive control), and an item no attribute covers
+    /// stays.
+    #[test]
+    fn an_extern_s_attribute_is_checked_against_its_native_item() {
+        let natives = "    native fn fabs(x0: f64) -> f64 = crate::m::abs boxed l_Float_abs___boxed;\n    native fn fabsf(x0: f32) -> f32 = crate::m::absf boxed l_Float32_abs___boxed;\n";
+        let attributed = |args: &str| {
+            let mut f = site("fn abs(x: f64) -> f64 { x.abs() }");
+            f.attr = Some(((1, 1), syn::parse_str::<ExportArgs>(args).unwrap()));
+            let mut c = CrateSource::default();
+            c.fns.push(f);
+            c
+        };
+        let c = attributed("\"Float.abs\", symbol = \"fabs\", boxed");
+        let mut check = Check::default();
+        let left = check_natives(natives, &c, &mut check);
+        assert!(check.errors.is_empty(), "{:?}", check.errors);
+        assert_eq!(left, natives.lines().nth(1).unwrap().to_string() + "\n");
+        assert_eq!(check.native_keep, ["fabs", "l_Float_abs___boxed"]);
+        let kept = check_items("", &c, &mut check);
+        assert_eq!(kept, "    keep [fabs, l_Float_abs___boxed];\n");
+        let c = attributed("\"Float.abs\", boxed");
+        let mut check = Check::default();
+        check_natives(natives, &c, &mut check);
+        assert!(
+            check.errors.iter().any(|e| e.contains("symbol = \"fabs\"")),
+            "{:?}",
+            check.errors
+        );
+    }
+
     /// spec 016 FR70: an attribute whose function takes an argument borrowed that the IR passes
     /// owned is refused, loudly.
     #[test]
@@ -3005,9 +3097,9 @@ mod tests {
         .unwrap();
         let rt = "crate::derive_rt::Rt";
         let text = "Lean.Foo = foo\n# --- derived ---\nderived ::lean_types::lean::message\n";
-        // The instance's method, then the enumeration's eliminators (stage 3b: `.elim` per
-        // constructor, generic in its motive and minor premise, and `ctorElim`).
-        let entries = "Lean.instBEqMessageSeverity.beq = ::lean_types::lean::message::lean_inst_beq_message_severity_beq::<crate::derive_rt::Rt>\nLean.MessageSeverity.information.elim = ::lean_types::lean::message::lean_message_severity_information_elim::<crate::derive_rt::Rt, _, _>\nLean.MessageSeverity.warning.elim = ::lean_types::lean::message::lean_message_severity_warning_elim::<crate::derive_rt::Rt, _, _>\nLean.MessageSeverity.error.elim = ::lean_types::lean::message::lean_message_severity_error_elim::<crate::derive_rt::Rt, _, _>\nLean.MessageSeverity.ctorElim = ::lean_types::lean::message::lean_message_severity_ctor_elim::<crate::derive_rt::Rt, _, _, _>\n";
+        // The instance's method, then the enumeration's eliminators: `.elim` per constructor,
+        // generic in its minor premise (its motive erased), and `ctorElim`.
+        let entries = "Lean.instBEqMessageSeverity.beq = ::lean_types::lean::message::lean_inst_beq_message_severity_beq::<crate::derive_rt::Rt>\nLean.MessageSeverity.information.elim = ::lean_types::lean::message::lean_message_severity_information_elim::<crate::derive_rt::Rt, _>\nLean.MessageSeverity.warning.elim = ::lean_types::lean::message::lean_message_severity_warning_elim::<crate::derive_rt::Rt, _>\nLean.MessageSeverity.error.elim = ::lean_types::lean::message::lean_message_severity_error_elim::<crate::derive_rt::Rt, _>\nLean.MessageSeverity.ctorElim = ::lean_types::lean::message::lean_message_severity_ctor_elim::<crate::derive_rt::Rt, _, _>\n";
         assert_eq!(
             expand_derived(&root, text, rt).unwrap(),
             format!("Lean.Foo = foo\n# --- derived ---\n{entries}")

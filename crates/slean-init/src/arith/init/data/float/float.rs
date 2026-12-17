@@ -47,6 +47,7 @@ pub fn repr(n: f64, prec: &Nat) -> Format {
 }
 
 /// `Float.abs` (`@[extern "fabs"]`): the sign bit cleared.
+#[lean_obj::lean_export("Float.abs", symbol = "fabs", boxed)]
 pub fn abs(x: f64) -> f64 {
     x.abs()
 }
