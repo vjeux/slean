@@ -181,6 +181,16 @@ jobs:
             Write-Host "=== $($log.FullName) (last 100 lines) ==="
             Get-Content $log.FullName -Tail 100
           }
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: slean-library-debug-${{ env.TAG }}-${{ matrix.platform }}
+          path: |
+            target/slean-library/*/build/lib/lean/**
+            target/slean-library/*/build/lib/temp/**/*.setup.json
+            target/slean-library/*/*.log
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@v7
         with:
           name: slean-${{ env.TAG }}-${{ matrix.platform }}
