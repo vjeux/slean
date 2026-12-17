@@ -1,5 +1,4 @@
-//! Parallel import (on unless `SLEAN_OFF=parallel-import`; `SLEAN_DEBUG=parallel-import-check` also checks
-//! it): `finalizePersistentExtensions` computes the imported state of every extension whose
+//! Parallel import (`SLEAN_DEBUG=parallel-import-check` also checks it): `finalizePersistentExtensions` computes the imported state of every extension whose
 //! `addImportedFn` is pure by construction on its own worker thread, started before the loop, and
 //! the loop takes each result at the extension's own index, so the environment is updated in the
 //! same order as without it. Workers run on idle cores only (the cores the kernel counts no
@@ -30,21 +29,18 @@ use lean_types::init::system::io::{BufferApi, Stream, StreamApi};
 use std::collections::{HashMap as FxHashMap, HashSet as FxHashSet};
 use std::sync::{Mutex, OnceLock};
 
-/// What `SLEAN_OFF=parallel-import` and `SLEAN_DEBUG=parallel-import-check` ask for.
+/// What `SLEAN_DEBUG=parallel-import-check` asks for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mode {
-    Off,
     On,
     Check,
 }
 
-/// The mode, read once: on unless `SLEAN_OFF=parallel-import`.
+/// The mode, read once.
 pub fn mode() -> Mode {
     static M: OnceLock<Mode> = OnceLock::new();
     *M.get_or_init(|| {
-        if slean_config::off("parallel-import") {
-            Mode::Off
-        } else if slean_config::debug("parallel-import-check") {
+        if slean_config::debug("parallel-import-check") {
             Mode::Check
         } else {
             Mode::On
@@ -159,9 +155,6 @@ pub fn start(
     entries: impl Fn(usize) -> LArray<LArray<Obj>>,
 ) -> Option<Prefetch> {
     use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
-    if mode() == Mode::Off {
-        return None;
-    }
     // The workers use idle cores only (`check` runs every one, to compare them all).
     let cap = match mode() {
         Mode::Check => usize::MAX,

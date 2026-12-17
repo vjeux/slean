@@ -252,8 +252,8 @@ mod tests {
 
     /// tests/data/equiv: Equiv.lean.txt (lean-bench core/omega's `disj`, its hypotheses named so the
     /// unused-variables linter is quiet, and `def d : Nat := 1`) compiled by Lean v4.36.0
-    /// (stock.olean) and by slean with SLEAN_TUNE=omega-pruning=on, whose pruned proof uses fewer
-    /// hypotheses (slean.olean: `disj._proof_1_1` has fewer binders); def2.olean is Lean's for the same
+    /// (stock.olean) and by slean with omega's case-split pruning (spec 001 DEC-7, since deleted),
+    /// whose pruned proof uses fewer hypotheses (slean.olean: `disj._proof_1_1` has fewer binders); def2.olean is Lean's for the same
     /// file with `d := 2`.
     fn open(name: &str) -> Image {
         let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

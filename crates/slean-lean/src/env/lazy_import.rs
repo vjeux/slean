@@ -4,7 +4,7 @@
 //! `registerSimpleScopedEnvExtension`, the extensions `crate::env::parallel_import` runs on workers) a
 //! thunk in place of its imported state, and the state is computed when a read or a write of the
 //! extension first needs it, so a module pays only for the extensions it uses (on `import Lean`
-//! the specialization cache alone is a third of them). On unless `SLEAN_OFF=lazy-import`.
+//! the specialization cache alone is a third of them). On for the default Lean version.
 //!
 //! The thunk sits in the extension's slot of the environment's extension states, where the
 //! sequential loop puts `{ importedEntries, state := ← addImportedFn importedEntries }`, and only
@@ -36,7 +36,8 @@ use lean_types::lean::environment::{PersistentEnvExtensionState, PersistentEnvEx
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// What `SLEAN_OFF=lazy-import` and `SLEAN_DEBUG=lazy-import-check` ask for.
+/// Whether imported states are lazy: off on non-default Lean versions, checked with
+/// `SLEAN_DEBUG=lazy-import-check`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mode {
     Off,
@@ -44,25 +45,22 @@ pub enum Mode {
     Check,
 }
 
-/// The mode, read once: on unless `SLEAN_OFF=lazy-import` (off on non-default Lean versions, where
-/// held compiled originals such as v4.37's `replayKernel` read extension-state slots directly
-/// without forcing thunks; spec 017 FR23, spec 036 FR4).
+/// The mode, read once: on, off on non-default Lean versions (where held compiled originals such
+/// as v4.37's `replayKernel` read extension-state slots directly without forcing thunks; spec 017
+/// FR23, spec 036 FR4).
 pub fn mode() -> Mode {
-    if !slean_version::TARGET.is_default() {
-        return Mode::Off;
-    }
     static M: OnceLock<Mode> = OnceLock::new();
     *M.get_or_init(|| {
         mode_of(
-            slean_config::off("lazy-import"),
+            slean_version::TARGET.is_default(),
             slean_config::debug("lazy-import-check"),
         )
     })
 }
 
-/// [`mode`] from `SLEAN_OFF=lazy-import` (`off`) and `SLEAN_DEBUG=lazy-import-check` (`check`).
-fn mode_of(off: bool, check: bool) -> Mode {
-    if off {
+/// [`mode`] on the default Lean version or not, with `SLEAN_DEBUG=lazy-import-check` or not.
+fn mode_of(default_version: bool, check: bool) -> Mode {
+    if !default_version {
         Mode::Off
     } else if check {
         Mode::Check
@@ -411,12 +409,13 @@ pub fn force_all(
 mod tests {
     use super::{Mode, mode_of};
 
-    /// spec 017 FR23: the lazy imported states are on unless `SLEAN_OFF=lazy-import`.
+    /// spec 017 FR23: the lazy imported states are on for the default Lean version, checked with
+    /// `SLEAN_DEBUG=lazy-import-check`, and off on another version.
     #[test]
     fn lazy_import_mode() {
-        assert_eq!(mode_of(false, false), Mode::On);
-        assert_eq!(mode_of(false, true), Mode::Check);
-        assert_eq!(mode_of(true, true), Mode::Off);
+        assert_eq!(mode_of(true, false), Mode::On);
+        assert_eq!(mode_of(true, true), Mode::Check);
+        assert_eq!(mode_of(false, true), Mode::Off);
     }
 }
 

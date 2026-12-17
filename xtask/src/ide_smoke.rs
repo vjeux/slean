@@ -628,10 +628,7 @@ fn cache_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
     if !ok {
         return steps;
     }
-    let off = vec![
-        cache.clone(),
-        ("SLEAN_OFF".to_string(), "server-proof-cache".to_string()),
-    ];
+    let off = vec![("SLEAN_PROOF_CACHE".to_string(), "0".to_string())];
     let mut plain = None;
     let ok = step(&mut steps, "cache: uncached session", || {
         let a = cached_answers(bin, dir, &off, timeout)?;

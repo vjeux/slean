@@ -758,8 +758,8 @@ mod children_tests {
 
 pub const OPEN_USAGE: &str = "  lsp-open --slean BIN --file FILE [--lean-path PATH] [--env K=V]... [--runs N] [--timeout SECS]
       spec 038 FR6: how long the language server takes to process FILE once opened (didOpen to
-      the file progress report's end), alternating the server without the proof-term cache's
-      reads (SLEAN_OFF=server-proof-cache) and with them, N runs each (default 3); the
+      the file progress report's end), alternating the server without the proof-term cache
+      (SLEAN_PROOF_CACHE=0) and with it, N runs each (default 3); the
       diagnostics of the two must be equal. FILE's directory is the server's root; --env sets
       the servers' environment (SLEAN_PROOF_CACHE=DIR, for one).
 ";
@@ -799,7 +799,8 @@ pub fn open_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
     let uri = format!("file://{}", file.display());
     let mut plain_env = env.clone();
-    plain_env.push(("SLEAN_OFF".to_string(), "server-proof-cache".to_string()));
+    plain_env.retain(|(k, _)| k != "SLEAN_PROOF_CACHE");
+    plain_env.push(("SLEAN_PROOF_CACHE".to_string(), "0".to_string()));
     let mut times: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
     let mut diags: [Option<Value>; 2] = [None, None];
     for run in 0..runs {

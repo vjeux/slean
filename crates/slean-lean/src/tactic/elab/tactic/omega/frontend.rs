@@ -1737,18 +1737,6 @@ pub fn omega(
     g: &lean_types::lean::expr::MVarId,
     cfg: lean_types::init::meta::defs::OmegaConfig,
 ) -> MetaResult<()> {
-    omega_in(m, facts, g, cfg, false)
-}
-
-/// [`omega`], `in_theorem` when the proof is part of a theorem's value (spec 001 DEC-7: its case
-/// splits may then be pruned).
-pub fn omega_in(
-    m: &mut MetaM<'_>,
-    facts: List<Expr>,
-    g: &lean_types::lean::expr::MVarId,
-    cfg: lean_types::init::meta::defs::OmegaConfig,
-    in_theorem: bool,
-) -> MetaResult<()> {
     let g2 = g.clone();
     m.with_mvar_context(g, move |m| {
         use lean_types::init::meta_types::NameGeneratorApi;
@@ -1776,7 +1764,7 @@ pub fn omega_in(
         let prf: Expr = if tracing {
             super::omega_m::run(m, cfg, move |m| omega_impl(m, mp))?
         } else {
-            super::proof_cache::with_run(in_theorem, || {
+            super::proof_cache::with_run(|| {
                 // The local context's big number objects are the same in every build (read only
                 // when proofs holding big literals are built afresh at each use).
                 if super::proof_cache::fresh_big_literals() {
@@ -1880,23 +1868,7 @@ fn assuming_fact(
 
 /// `splitDisjunction m`: case splits on the first disjunction; a branch that adds a usable fact
 /// is solved by `omegaImpl`, and the other branch must be too.
-/// A case split's branch: its hypothesis abstracted, or a proof of `False` that does not use it.
-enum Case {
-    Lambda(Expr),
-    Free(Expr),
-}
-
 pub fn split_disjunction(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr> {
-    // spec 001 DEC-7 (vjeux, Dec 14): with SLEAN_TUNE=omega-pruning=on, in a theorem's value, a branch
-    // whose proof does not use its hypothesis proves the split's goal alone, and the other branch is
-    // not explored. Opt-in: the proof then uses fewer hypotheses, which the unused-variables linter
-    // reports. Never in a definition (its value applies the proof's auxiliary theorem to the
-    // hypotheses the proof uses), with the omega trace (FR6: its trace is Lean's) or with
-    // SLEAN_DEBUG=omega-check (whose reference is the port's unpruned proof).
-    let pruning = super::proof_cache::may_prune()
-        && slean_config::tune::<String>("omega-pruning").as_deref() == Some("on")
-        && !slean_config::debug("omega-check")
-        && !tracing_omega(m);
     let disjunctions: Vec<Expr> = p.disjunctions().iter().cloned().collect();
     let Some((h, rest)) = disjunctions.split_first() else {
         let msg = format_error_message(m, p.problem())?;
@@ -1934,18 +1906,13 @@ pub fn split_disjunction(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr>
                         let (m1, n) = process_facts(m, m1)?;
                         if !n.is_zero() {
                             let p1 = omega_impl(m, m1)?;
-                            if pruning
-                                && super::proof_cache::mentions_top_branch(&p1) == Some(false)
-                            {
-                                return Ok(Some(Case::Free(p1)));
-                            }
                             let p1 =
                                 match super::proof_cache::lambda_branch(N_H1.get(), &ty1, &h1, &p1)
                                 {
                                     Some(l) => l,
                                     None => calls::mk_lambda_fvars(meta(m), &[h1.clone()], p1)?,
                                 };
-                            Ok(Some(Case::Lambda(p1)))
+                            Ok(Some(p1))
                         } else {
                             Ok(None)
                         }
@@ -1956,12 +1923,6 @@ pub fn split_disjunction(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr>
             )
         })
     })?;
-    // Pruning: a first branch proved `False` without its hypothesis, so the split is not needed.
-    let p1 = match p1 {
-        Some(Case::Free(prf)) => return Ok(prf),
-        Some(Case::Lambda(l)) => Some(l),
-        None => None,
-    };
     if let Some(p1) = p1 {
         with_local_decl_d(m, N_H2.get(), &ty2, |m, h2| {
             crate::core::rt::trace::with_trace_node(
@@ -1976,20 +1937,11 @@ pub fn split_disjunction(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr>
                         .with_disjunctions(t.clone());
                     let p2 = super::proof_cache::in_branch(&h2, || {
                         let p2 = omega_impl(m, m2)?;
-                        if pruning && super::proof_cache::mentions_top_branch(&p2) == Some(false) {
-                            return Ok(Case::Free(p2));
-                        }
                         match super::proof_cache::lambda_branch(N_H2.get(), &ty2, &h2, &p2) {
-                            Some(l) => Ok(Case::Lambda(l)),
-                            None => {
-                                calls::mk_lambda_fvars(meta(m), &[h2.clone()], p2).map(Case::Lambda)
-                            }
+                            Some(l) => Ok(l),
+                            None => calls::mk_lambda_fvars(meta(m), &[h2.clone()], p2),
                         }
                     })?;
-                    let p2 = match p2 {
-                        Case::Free(prf) => return Ok(prf),
-                        Case::Lambda(l) => l,
-                    };
                     Ok(crate::data::vocab::expr::mk_app_n(
                         cnst(&N_OR_ELIM, vec![]),
                         &LArray::from_vec(vec![
@@ -2097,15 +2049,6 @@ pub fn omega_tactic(
     t: &mut lean_types::monad::TacticM<'_>,
     cfg: lean_types::init::meta::defs::OmegaConfig,
 ) -> crate::tactic::runtime::TacticResult<()> {
-    // The declaration this proof is part of: a theorem's value (spec 001 DEC-7).
-    let in_theorem = {
-        use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
-        t.inner()
-            .ctx()
-            .decl_name_q()
-            .get()
-            .is_some_and(crate::core::rt::theorem_body::in_theorem_body)
-    };
     // `recordExtraModUse `Init.Omega false`: unless it is the main module.
     {
         let module = N_INIT_OMEGA.get().clone();
@@ -2162,12 +2105,11 @@ pub fn omega_tactic(
                     crate::data::vocab::message::message_of_list(List::from_vec(types))
                 )
             })?;
-            omega_in(
+            omega(
                 m,
                 List::from_vec(hyps),
                 &crate::data::vocab::expr::mvar_id_bang(&g_new),
                 cfg,
-                in_theorem,
             )?;
             let value = crate::meta::basic_misc::exports::instantiate_mvars_profiling(m, g_new)?;
             let e = crate::meta::closure::mk_aux_theorem(

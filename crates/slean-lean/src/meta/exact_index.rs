@@ -11,7 +11,7 @@
 //! file worker, `slean serve`) saves, in the background, under a 5 GiB budget, and it
 //! abandons an unfinished save when it exits. `SLEAN_TUNE=exact-index-save=all` (the cache
 //! directory) or `SLEAN_TUNE=exact-index-dir=<dir>` makes any process save, under a 20 GiB budget,
-//! and a run waits for its saves before it exits; `SLEAN_OFF=exact-index` reads and saves nothing.
+//! and a run waits for its saves before it exits.
 //! `SLEAN_TUNE=exact-index-max-bytes` sets the budget. A tree is saved only when building it took
 //! at least 2 s on the search's path (`SLEAN_TUNE=exact-index-min-build-ms`), and only while the
 //! machine's available memory covers the save. The directory is kept under its budget by evicting
@@ -78,14 +78,12 @@ pub struct Policy {
     pub max_bytes: u64,
 }
 
-/// The policy for `var` in a process that is long-lived or not, given the cache directory: `0`
-/// (`SLEAN_OFF=exact-index`) reads and saves nothing; `1` (`SLEAN_TUNE=exact-index-save=all`: the
-/// cache directory) or a directory (`SLEAN_TUNE=exact-index-dir=<dir>`) reads and saves from every
+/// The policy for `var` in a process that is long-lived or not, given the cache directory: `1`
+/// (`SLEAN_TUNE=exact-index-save=all`: the cache directory) or a directory (`SLEAN_TUNE=exact-index-dir=<dir>`) reads and saves from every
 /// process; unset (or empty) reads the cache directory and saves only in a long-lived process (a
 /// server's file worker or `slean serve`), under a smaller default budget.
 pub fn decide(var: Option<&str>, long_lived: bool, cache: Option<PathBuf>) -> Option<Policy> {
     match var {
-        Some("0") => None,
         None | Some("") => Some(Policy {
             dir: cache?,
             saves: long_lived,
@@ -101,14 +99,12 @@ pub fn decide(var: Option<&str>, long_lived: bool, cache: Option<PathBuf>) -> Op
     }
 }
 
-/// This process's policy, read once (spec 007: `SLEAN_OFF=exact-index`, `SLEAN_TUNE=exact-index-dir`
-/// and `exact-index-save=all`, as [`decide`]'s `var`).
+/// This process's policy, read once (spec 007: `SLEAN_TUNE=exact-index-dir` and
+/// `exact-index-save=all`, as [`decide`]'s `var`).
 fn policy() -> Option<&'static Policy> {
     static P: OnceLock<Option<Policy>> = OnceLock::new();
     P.get_or_init(|| {
-        let var = if slean_config::off("exact-index") {
-            Some("0".to_string())
-        } else if let Some(d) =
+        let var = if let Some(d) =
             slean_config::tune::<String>("exact-index-dir").filter(|d| !d.is_empty())
         {
             Some(d)
@@ -1177,8 +1173,8 @@ mod tests {
 
     /// spec 027 FR7: by default a command-line run only reads the cache directory; a long-lived
     /// process (a server's file worker, `slean serve`) also saves there, under the smaller budget,
-    /// abandoning an unfinished save when it exits; `1` or a directory saves in any process; `0`
-    /// is off.
+    /// abandoning an unfinished save when it exits; `1` or a directory saves in any process; no
+    /// cache directory, no index.
     #[test]
     fn plain_cli_runs_never_save() {
         let cache = || Some(PathBuf::from("/cache/slean/exact-index"));
@@ -1192,7 +1188,6 @@ mod tests {
         assert!(asked.saves && !asked.abandons && asked.max_bytes == 20 << 30);
         let dir = decide(Some("/tmp/ix"), true, cache()).unwrap();
         assert!(dir.dir == PathBuf::from("/tmp/ix") && dir.saves && dir.abandons);
-        assert_eq!(decide(Some("0"), true, cache()), None);
         assert_eq!(decide(None, false, None), None);
     }
 

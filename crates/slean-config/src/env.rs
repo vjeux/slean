@@ -246,14 +246,6 @@ pub const LOG_AREAS: &[Entry] = &[
 /// spec 007 FR5: the features of `SLEAN_OFF`.
 pub const OFF_FEATURES: &[Entry] = &[
     e(
-        "server-fast",
-        "The language server's fast reports of edits inside one command (spec 006 FR9).",
-    ),
-    e(
-        "server-proof-cache",
-        "The language server's reads of the proof-term cache: every theorem is elaborated (spec 038 FR6).",
-    ),
-    e(
         "repl-fork",
         "`slean repl --serve`'s sessions in forked children (spec 034 FR13): each on a task of the server instead.",
     ),
@@ -261,30 +253,10 @@ pub const OFF_FEATURES: &[Entry] = &[
         "server-fork",
         "The language server's file workers forked from a zygote (spec 042 FR1): each spawned and importing alone.",
     ),
-    e(
-        "exact-index",
-        "The library-search index: neither read nor saved (spec 027 FR6).",
-    ),
-    e(
-        "lazy-import",
-        "Pure extensions' imported states computed on first use; computed at import instead (spec 017 FR25).",
-    ),
-    e(
-        "parallel-import",
-        "Pure extensions' imported states computed on workers (spec 017 FR10).",
-    ),
-    e(
-        "whnf-memo",
-        "The replay memo of `whnf` on terms with free variables and no metavariables, without a heartbeat limit (spec 027 FR12).",
-    ),
 ];
 
 /// spec 007 FR6: the keys of `SLEAN_TUNE`.
 pub const TUNE_KEYS: &[Entry] = &[
-    e(
-        "omega-pruning",
-        "`on`: in a theorem's value, omega skips a case split's other branch when one branch proves `False` without its hypothesis, so its proofs can differ from Lean's (spec 001 DEC-7); `off` (the default): Lean's proofs.",
-    ),
     e(
         "omega-fresh-big-literals",
         "`1`: an omega proof holding a natural number literal past the boxed range is built afresh at each use, as Lean's omega builds it, so that a module's `.olean` holds Lean's copies of its big numbers and is byte-identical to Lean's (spec 017 FR1: the core library built from source keeps the release's bytes); unset (the default): such proofs are shared like any other (spec 001 DEC-8: an equivalent file, much faster on omega proofs over big numbers).",

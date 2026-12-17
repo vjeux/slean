@@ -32,7 +32,6 @@ The `.olean` files slean writes hold the same module as stock Lean's: the same d
 
 ## Opt-in proof shortcuts
 
-- **omega case-split pruning.** With `SLEAN_TUNE=omega-pruning=on`, `omega` in a theorem's proof does not explore the other branch of a case split when one branch proves the goal without its case hypothesis, where stock Lean explores both. The theorems are the same, with the same statements and axioms, but their proofs, and the `.olean` files holding them, can differ, and the unused-variables linter can report a hypothesis that only the skipped branch used.
 
 ## Kernel
 

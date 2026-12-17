@@ -6,8 +6,7 @@
 //! the file processed. The full elaboration of the new version still runs, so that requests in
 //! later commands answer from it; its final diagnostics are published when it ends, and a
 //! difference from the fast report turns the fast path off for the worker's life. The decisions
-//! are slean-reuse's. On by default (spec 006 FR9); `SLEAN_OFF=server-fast`
-//! turns it off.
+//! are slean-reuse's.
 
 use crate::reuse::{fast, lean as rl};
 use lean_containers::tree_map::TreeMapExt;
@@ -33,9 +32,6 @@ use std::time::{Duration, Instant};
 
 pub(crate) type InteractiveDiagnostic = DiagnosticWith<TaggedText<MsgEmbed>>;
 
-/// Whether the fast path is wanted (not `SLEAN_OFF=server-fast`).
-static WANTED: AtomicBool = AtomicBool::new(false);
-
 /// Whether the worker records every command's reads: from its first change on, so that a worker
 /// that only opens its file (browsing, go-to-definition) pays nothing.
 static ENABLED: AtomicBool = AtomicBool::new(false);
@@ -58,15 +54,10 @@ static KEPT: Mutex<Option<Kept>> = Mutex::new(None);
 /// not pass for the next version's commands at the same position.
 static STASH: Mutex<Vec<CollectedCommand>> = Mutex::new(Vec::new());
 
-/// Whether the fast path is wanted: unless `SLEAN_OFF=server-fast`, read at the worker's start.
-pub(crate) fn init() {
-    WANTED.store(!slean_config::off("server-fast"), Ordering::Relaxed);
-}
-
 /// Starts recording every command's reads, its tasks' included, at the first change (before the
 /// processor elaborates it): that version is recorded and kept, so the next change can be fast.
 pub(crate) fn begin() {
-    if !WANTED.load(Ordering::Relaxed) || ENABLED.swap(true, Ordering::Relaxed) {
+    if ENABLED.swap(true, Ordering::Relaxed) {
         return;
     }
     let (capture, enter, exit, release) = slean_record::task_context_hooks();

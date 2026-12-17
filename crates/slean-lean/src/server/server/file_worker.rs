@@ -2300,13 +2300,9 @@ pub fn init_and_run_worker(
     e: lean_types::init::system::io::Stream,
     opts: lean_types::lean::data::options::Options,
 ) -> Result<Obj, IoError> {
-    // spec 030 FR24: whether the fast report is wanted (recording starts at the first change).
-    fast_report::init();
     // spec 038 FR6: the worker reads the proof-term cache: a theorem whose entry the kernel accepts
     // is not elaborated until a request needs its info trees.
-    if !slean_config::off("server-proof-cache") {
-        crate::elab::proof_cache::set_read_only();
-    }
+    crate::elab::proof_cache::set_read_only();
     let init_params = crate::data::data::stream_io::read_lsp_request_as_typed::<
         lean_types::lean::data::lsp::init_shutdown::InitializeParams,
     >(

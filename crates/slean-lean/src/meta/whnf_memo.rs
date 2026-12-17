@@ -32,7 +32,7 @@
 //! `whnf-memo-min-work` entries into `whnf` and `isExprDefEqAux` (`SLEAN_TUNE`, default 8): a cheaper call costs less
 //! than its entry.
 //! Entries per thread: two generations of `CAP / 2`, a hit in the old one moving to the young one.
-//! `SLEAN_OFF=whnf-memo` turns it off; `SLEAN_LOG=whnf-memo` reports each thread's counts.
+//! `SLEAN_LOG=whnf-memo` reports each thread's counts.
 
 use crate::meta::basic::MetaOps as _;
 use lean_containers::PersistentHashMapExt as _;
@@ -307,12 +307,6 @@ thread_local! {
     static REPLACED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
-/// Whether the memo is on (unless `SLEAN_OFF=whnf-memo`).
-pub fn enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| !slean_config::off("whnf-memo"))
-}
-
 /// The calls being recorded on a thread, innermost last, the events they made in order, the first
 /// frame that has not overflowed (overflowing goes outside in: an outer frame holds more), and
 /// the inserts and emptyings per field pushed so far.
@@ -531,9 +525,7 @@ fn compact(events: &[Event]) -> Vec<Event> {
 
 /// Notes a wholesale replacement of the Meta cache (a reset or a restore).
 pub fn cache_replaced() {
-    if enabled() {
-        REPLACED.with(|r| r.set(r.get() + 1));
-    }
+    REPLACED.with(|r| r.set(r.get() + 1));
 }
 
 /// The addresses of a constructor object's object fields.
@@ -865,8 +857,7 @@ pub fn whnf(
     f: impl FnOnce(&mut MetaM<'_>, Expr) -> crate::meta::imports::MetaResult<Expr>,
 ) -> crate::meta::imports::MetaResult<Expr> {
     tick();
-    if !enabled()
-        || !e.has_fvar()
+    if !e.has_fvar()
         || e.has_expr_mvar()
         || e.has_level_mvar()
         || !unlimited(m)
@@ -1133,8 +1124,7 @@ pub fn is_def_eq(
     f: impl FnOnce(&mut MetaM<'_>, Expr, Expr) -> crate::meta::imports::MetaResult<bool>,
 ) -> crate::meta::imports::MetaResult<bool> {
     tick();
-    if !enabled()
-        || !(t.has_fvar() || s.has_fvar())
+    if !(t.has_fvar() || s.has_fvar())
         || t.has_expr_mvar()
         || t.has_level_mvar()
         || s.has_expr_mvar()

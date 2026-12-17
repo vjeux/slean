@@ -1282,26 +1282,8 @@ fn elab_fun_value_body(
     })
 }
 
-/// `elabFunValues`'s body inside the header's declaration name and level names, a theorem's marked
-/// as one (spec 001 DEC-7: omega may prove differently in a theorem's value; olean/db, a small
-/// interface addition for the elaborator core).
+/// `elabFunValues`'s body inside the header's declaration name and level names.
 fn elab_fun_value_core(
-    m: &mut TermM<'_>,
-    header: &DefViewElabHeader,
-    vars: &LArray<Expr>,
-    sc: &lean_types::lean::elab::command::scope::Scope,
-) -> Result<Expr> {
-    if def_kind_is_theorem(header.to_def_view().kind()) {
-        let decl = header.to_def_view_elab_header_data().decl_name().clone();
-        crate::core::rt::theorem_body::with_theorem_body(&decl, || {
-            elab_fun_value_in_header(m, header, vars, sc)
-        })
-    } else {
-        elab_fun_value_in_header(m, header, vars, sc)
-    }
-}
-
-fn elab_fun_value_in_header(
     m: &mut TermM<'_>,
     header: &DefViewElabHeader,
     vars: &LArray<Expr>,
