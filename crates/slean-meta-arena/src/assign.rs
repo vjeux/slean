@@ -580,6 +580,26 @@ fn mk_lambda_fvars_with_let_deps<C: ArenaCtx>(
         }
         decls.push(d);
     }
+    // `elimMVarDeps xs v`: the assigned metavariables instantiated; one whose local context has
+    // one of `xs` would be replaced by a new one abstracting them (declined).
+    let v = if chk.st.expr(v).has_mvar() {
+        inst(chk, v)
+    } else {
+        v
+    };
+    let foreign = foreign_indices(chk, xs);
+    if !foreign.is_empty() {
+        for m in mvars_of(chk, v) {
+            let mctx = chk.ctx.mctx();
+            if mctx.value(m).is_none()
+                && mctx
+                    .decl(m)
+                    .is_some_and(|d| d.lctx.iter().any(|k| foreign.contains(k)))
+            {
+                return decline("mkLambdaFVars: elimMVarDeps would make a metavariable");
+            }
+        }
+    }
     let mut e = chk.abstract_fvars(v, xs);
     for i in (0..xs.len()).rev() {
         let d = &decls[i];
