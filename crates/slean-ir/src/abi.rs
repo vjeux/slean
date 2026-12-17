@@ -994,6 +994,17 @@ pub fn toolchain_dir() -> Result<PathBuf, String> {
     )
 }
 
+/// [`toolchain_dir`] without its last resort: `$LEAN_SYSROOT`, else the toolchain this executable
+/// is in; `None` where only `lean --print-prefix` could tell.
+pub fn toolchain_dir_known() -> Option<PathBuf> {
+    toolchain_dir_from(
+        std::env::var_os("LEAN_SYSROOT"),
+        std::env::current_exe().ok(),
+        true,
+    )
+    .ok()
+}
+
 /// [`toolchain_dir`] given `$LEAN_SYSROOT`, the executable's path and whether this process is a
 /// `lean --print-prefix` that [`toolchain_dir`] started.
 fn toolchain_dir_from(

@@ -138,6 +138,15 @@ fn run(args: &[String]) -> Result<u32, String> {
         None
     } else {
         for lib in &dynlibs {
+            // spec 015 FR18: the shim its note names first (the functions of Lean's own libraries
+            // it calls that this process lacks: on the all-Rust binary, Lean's specializations), as
+            // the loader of `lean` loads it.
+            if let Some(cache) = slean_ir::jit::shim::cache_dir() {
+                let key = slean_ir::jit::seal::key()?;
+                let has = |s: &str| abi::bindable(s);
+                let search = slean_ir::jit::shim::library_search_path();
+                slean_ir::jit::shim::load_library_shim(lib, &search, &cache, &has, &key)?;
+            }
             abi::load_library(lib)?;
         }
         let info = env

@@ -411,16 +411,15 @@ pub fn compile_objects(
     crate::jit::aot::compile_modules(env, &mods, dir, jobs).map(|(objs, _)| objs)
 }
 
-/// The search path for the toolchain's IR: `$LEAN_PATH`, then the `lib/lean` of the toolchain
-/// this binary runs from (`<toolchain>/bin/lean`), whose modules are files or held in its store (a
-/// release, spec 035 FR8), which [`FileEnv`] reads from the region cache module by module.
+/// The search path for the toolchain's IR: `$LEAN_PATH`, then the toolchain's `lib/lean`
+/// (`$LEAN_SYSROOT`'s, else that of the toolchain this binary runs from: `slean-ir aot` and its
+/// tests run outside one), whose modules are files or held in its store (a release, spec 035
+/// FR8), which [`FileEnv`] reads from the region cache module by module.
 pub(crate) fn search_path() -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = std::env::var_os("LEAN_PATH")
         .map(|p| std::env::split_paths(&p).collect())
         .unwrap_or_default();
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(root) = exe.parent().and_then(Path::parent)
-    {
+    if let Some(root) = crate::abi::toolchain_dir_known() {
         out.push(root.join("lib").join("lean"));
     }
     out
