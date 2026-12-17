@@ -773,12 +773,12 @@ impl slean_meta_arena::discr::TrieSource<MetaCtx> for HintTree {
         &mut self,
         chk: &mut slean_kernel::Checker<'_, MetaCtx>,
         n: &Obj,
-    ) -> slean_meta_arena::discr::TrieView<Obj, NameId> {
+    ) -> std::rc::Rc<slean_meta_arena::discr::TrieView<Obj, NameId>> {
         use lean_types::compat::{CompatTrieView, discr_trie_force, discr_trie_view};
         use slean_meta_arena::discr::TrieView;
         type T = lean_types::lean::meta::discr_tree::types::Trie<Name>;
         let t = discr_trie_force(<T as Value>::cast_ref(n));
-        match discr_trie_view(&t) {
+        std::rc::Rc::new(match discr_trie_view(&t) {
             CompatTrieView::Chain { key, child } => {
                 TrieView::Chain(decode_hint_key(chk, key), child.as_obj().clone())
             }
@@ -790,7 +790,7 @@ impl slean_meta_arena::discr::TrieSource<MetaCtx> for HintTree {
                     .collect();
                 TrieView::Node(vs, cs)
             }
-        }
+        })
     }
 }
 
@@ -3356,6 +3356,18 @@ struct Dec {
     /// The terms and levels [`Dec::collect`] visited for the question.
     seen: FxHashSet<ExprId>,
     seen_levels: FxHashSet<LevelId>,
+    /// What each free variable's declaration reaches, transitively through the declarations of
+    /// the variables it names: its metavariables and universe-metavariable levels, for the local
+    /// context object `closure_lctx` (by address; a declaration changes only with it).
+    fvar_closures: FxHashMap<usize, std::rc::Rc<FVarClosure>>,
+    closure_lctx: usize,
+}
+
+/// A free variable's declaration's metavariables and universe levels with metavariables, through
+/// the declarations of the variables it names ([`Dec::fvar_closure`]).
+struct FVarClosure {
+    mvars: Vec<ExprId>,
+    levels: Vec<LevelId>,
 }
 
 /// An unassigned expression metavariable the shadow decoded.
@@ -3404,6 +3416,8 @@ impl Dec {
             rev: FxHashMap::default(),
             seen: FxHashSet::default(),
             seen_levels: FxHashSet::default(),
+            fvar_closures: FxHashMap::default(),
+            closure_lctx: 0,
         }
     }
 
@@ -3439,10 +3453,11 @@ impl Dec {
                 TExprView::FVar(FVarId(k)) if k & FOREIGN_FVAR != 0 => {
                     // Its declaration in the question's local context (decoded again when that
                     // is another object), whose metavariables the question reads too.
-                    let k = (k & !FOREIGN_FVAR) as usize;
-                    let d = self.fvar_decl(st, k)?;
-                    stack.push(d.ty);
-                    stack.extend(d.value);
+                    let c = self.fvar_closure(st, (k & !FOREIGN_FVAR) as usize)?;
+                    stack.extend(c.mvars.iter().copied());
+                    for &l in &c.levels {
+                        self.collect_level(st, l);
+                    }
                 }
                 TExprView::Sort(l) => self.collect_level(st, l),
                 TExprView::Const(_, ls) => {
@@ -3468,6 +3483,73 @@ impl Dec {
             }
         }
         Some(())
+    }
+
+    /// What the declaration of the question's free variable `k` reaches ([`FVarClosure`]): kept
+    /// while the local context is the same object.
+    fn fvar_closure(&mut self, st: &mut Local<'_>, k: usize) -> Option<std::rc::Rc<FVarClosure>> {
+        let lctx = self.lctx.as_obj().addr();
+        if self.closure_lctx != lctx {
+            self.fvar_closures.clear();
+            self.closure_lctx = lctx;
+        }
+        if let Some(c) = self.fvar_closures.get(&k) {
+            return Some(c.clone());
+        }
+        let d = self.fvar_decl(st, k)?;
+        let mut mvars = Vec::new();
+        let mut levels = Vec::new();
+        let mut seen = FxHashSet::default();
+        let mut stack = vec![d.ty];
+        stack.extend(d.value);
+        while let Some(e) = stack.pop() {
+            let n = st.expr(e);
+            if !(n.has_mvar() || n.has_fvar()) || !seen.insert(e) {
+                continue;
+            }
+            match st.expr_view(e) {
+                TExprView::MVar(_) => mvars.push(e),
+                TExprView::FVar(FVarId(k2)) if k2 & FOREIGN_FVAR != 0 => {
+                    let c = self.fvar_closure(st, (k2 & !FOREIGN_FVAR) as usize)?;
+                    mvars.extend(c.mvars.iter().copied());
+                    levels.extend(c.levels.iter().copied());
+                }
+                TExprView::Sort(l) => {
+                    if st.level(l).has_mvar() {
+                        levels.push(l);
+                    }
+                }
+                TExprView::Const(_, ls) => {
+                    for &l in st.levels(ls) {
+                        if st.level(l).has_mvar() {
+                            levels.push(l);
+                        }
+                    }
+                }
+                TExprView::App(f, a) => {
+                    stack.push(f);
+                    stack.push(a);
+                }
+                TExprView::Lam(_, t, b, _) | TExprView::Pi(_, t, b, _) => {
+                    stack.push(t);
+                    stack.push(b);
+                }
+                TExprView::Let(_, t, v, b, _) => {
+                    stack.push(t);
+                    stack.push(v);
+                    stack.push(b);
+                }
+                TExprView::MData(_, x) | TExprView::Proj(_, _, x) => stack.push(x),
+                _ => {}
+            }
+        }
+        mvars.sort_unstable();
+        mvars.dedup();
+        levels.sort_unstable();
+        levels.dedup();
+        let c = std::rc::Rc::new(FVarClosure { mvars, levels });
+        self.fvar_closures.insert(k, c.clone());
+        Some(c)
     }
 
     /// The metavariable `e` (named `n`): its declaration and value in the question's context.
