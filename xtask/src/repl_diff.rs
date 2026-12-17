@@ -34,10 +34,10 @@ pub const USAGE: &str = "\
       Writes the generated inputs (`repl diff`'s generated suite) as DIR/<name>.in.
   repl serve-mem [--candidate 'PROGRAM ARGS…'] [--clients K] [--header TEXT]
       spec 034 FR13: K clients (default 16) of one `slean repl --serve`, each sending a command
-      with the header (default `import Lean`) and commands on its environment, the sessions
-      forked and then on the server's tasks (SLEAN_OFF=repl-fork): every response compared
-      between the two, and the memory of the server's process tree while every session is open
-      (RSS, PSS, private, and the share of the RSS its processes share).";
+      with the header (default `import Lean`) and commands on its environment, the sessions on
+      the server's tasks: every session's responses the same, and the memory of the server's
+      process tree while every session is open (RSS, PSS, private, and the share of the RSS its
+      processes share).";
 
 /// The generated inputs (spec 034 FR5): one REPL session each, so that an input ending the
 /// process (the reference REPL exits on input it cannot parse) does not hide the others.

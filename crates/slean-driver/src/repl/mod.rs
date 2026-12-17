@@ -13,7 +13,6 @@ mod cheat;
 mod command;
 mod ext;
 #[cfg(unix)]
-mod fork_serve;
 mod infotree;
 mod infotree_json;
 mod pickle;

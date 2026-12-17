@@ -248,10 +248,7 @@ pub const LOG_AREAS: &[Entry] = &[
 ];
 
 /// spec 007 FR5: the features of `SLEAN_OFF`.
-pub const OFF_FEATURES: &[Entry] = &[e(
-    "repl-fork",
-    "`slean repl --serve`'s sessions in forked children (spec 034 FR13): each on a task of the server instead.",
-)];
+pub const OFF_FEATURES: &[Entry] = &[];
 
 /// spec 007 FR6: the keys of `SLEAN_TUNE`.
 pub const TUNE_KEYS: &[Entry] = &[

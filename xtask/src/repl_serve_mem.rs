@@ -1,10 +1,9 @@
 //! `cargo xtask repl serve-mem` (spec 034 FR13): K clients of one `slean repl --serve`, each
-//! importing the same header and checking commands on its environment, with the server's sessions
-//! in forked children (the default) and then on tasks of the server's process
-//! (`SLEAN_OFF=repl-fork`). The responses of the two modes are compared, and each mode's memory is
-//! read while every session is open: the server's process tree (the server and its children),
-//! summed over /proc/PID/smaps_rollup's `Rss`, `Pss` and private (`Private_Clean` +
-//! `Private_Dirty`) memory, with the share of the resident memory that the processes share.
+//! importing the same header and checking commands on its environment, the server's sessions on
+//! tasks of its process sharing its imports. Every session's responses must be the same, and the
+//! memory is read while every session is open: the server's process tree, summed over
+//! /proc/PID/smaps_rollup's `Rss`, `Pss` and private (`Private_Clean` + `Private_Dirty`) memory,
+//! with the share of the resident memory that its processes share.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
@@ -47,36 +46,26 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
         .transpose()?
         .unwrap_or(16);
     let header = a.value("header").unwrap_or("import Lean").to_string();
-    let mut runs = vec![];
-    for (mode, off) in [("forked", None), ("tasks", Some("repl-fork"))] {
-        let r = run_mode(&argv, k, &header, off)?;
-        println!(
-            "{mode:<7} {k} clients: ready in {:.2} s; server tree of {} processes: RSS {:.2} GB, \
-             PSS {:.2} GB, private {:.2} GB; {:.1}% of its RSS shared",
-            r.ready_s,
-            r.processes,
-            gb(r.mem.rss),
-            gb(r.mem.pss),
-            gb(r.mem.private),
-            100.0 * (1.0 - r.mem.private as f64 / r.mem.rss.max(1) as f64),
-        );
-        runs.push(r);
-    }
-    let (forked, tasks) = (&runs[0], &runs[1]);
-    let differing = forked
-        .responses
-        .iter()
-        .zip(&tasks.responses)
-        .filter(|(f, t)| f != t)
-        .count();
+    let r = run_mode(&argv, k, &header, None)?;
     println!(
-        "responses: {} of {k} sessions identical between the modes; PSS forked/tasks {:.2}",
-        k - differing,
-        forked.mem.pss as f64 / tasks.mem.pss.max(1) as f64
+        "{k} clients: ready in {:.2} s; server tree of {} processes: RSS {:.2} GB, PSS {:.2} GB, \
+         private {:.2} GB; {:.1}% of its RSS shared",
+        r.ready_s,
+        r.processes,
+        gb(r.mem.rss),
+        gb(r.mem.pss),
+        gb(r.mem.private),
+        100.0 * (1.0 - r.mem.private as f64 / r.mem.rss.max(1) as f64),
+    );
+    // every session sends the same requests: the same responses
+    let differing = r.responses.iter().filter(|s| *s != &r.responses[0]).count();
+    println!(
+        "responses: {} of {k} sessions identical to the first's",
+        k - differing
     );
     if differing > 0 {
         return Err(format!(
-            "repl serve-mem: {differing} session(s) answered differently when forked"
+            "repl serve-mem: {differing} session(s) answered differently from the first"
         ));
     }
     Ok(())
