@@ -1155,13 +1155,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "slean-coverage"
-version = "0.0.0"
-dependencies = [
- "libc",
-]
-
-[[package]]
 name = "slean-db"
 version = "0.0.0"
 dependencies = [
@@ -1190,7 +1183,6 @@ dependencies = [
  "slean-cadical",
  "slean-cdn",
  "slean-config",
- "slean-coverage",
  "slean-db",
  "slean-frontend",
  "slean-image",
@@ -1392,7 +1384,6 @@ dependencies = [
  "serde_json",
  "slean-cdn",
  "slean-config",
- "slean-coverage",
  "slean-db",
  "slean-init",
  "slean-ir",
@@ -1460,7 +1451,6 @@ dependencies = [
  "rayon",
  "rustc-hash",
  "slean-config",
- "slean-coverage",
  "slean-db",
  "slean-frontend",
  "slean-ir",
@@ -1486,7 +1476,6 @@ dependencies = [
  "lean-containers",
  "lean-obj",
  "lean-types",
- "slean-coverage",
  "slean-ir",
  "slean-lean",
  "slean-leanobj",
@@ -1504,7 +1493,6 @@ dependencies = [
  "lean-containers",
  "lean-obj",
  "lean-types",
- "slean-coverage",
  "slean-frontend",
  "slean-init",
  "slean-ir",

@@ -181,7 +181,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             filter: scoped(&a.filter, name),
             exclude: scoped(&a.exclude, name),
             busy_ok: true,
-            affected: None,
+            selection: None,
         };
         for i in c.prepare(&ctx, &opts)?.items {
             let mode = i.mode();

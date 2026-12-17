@@ -54,7 +54,7 @@ pub enum Tier {
     /// The xtask tool only: its unit tests.
     Tool,
     /// Subsystem crates only: those crates' unit tests and the lean-tests matching their
-    /// subsystems (plus the coverage-selected ones).
+    /// subsystems.
     Local {
         crates: Vec<String>,
         keywords: Vec<String>,
@@ -232,9 +232,6 @@ pub fn subsystem_tests(
     out
 }
 
-/// Coverage-selected tests the fast gate adds for the changed Lean modules, at most.
-pub const COVERAGE_MAX: usize = 40;
-
 /// Crates whose lib tests don't link on main, with why: the fast gate skips their unit tests
 /// (a change can't be held for main's breakage) until their owners fix them; remove a line with
 /// its fix (compiler-ir, Dec 12: rust-lld leaves lean_nat_big_* and lean_io_eprintln undefined,
@@ -380,7 +377,7 @@ pub const PER_SUBSYSTEM: usize = 12;
 /// Tests per keyword of a local change's subsystems.
 pub const PER_KEYWORD: usize = 40;
 
-/// The lean-tests a tier runs (before the coverage-selected ones are added) and a description.
+/// The lean-tests a tier runs and a description.
 pub fn selection(t: &Tier, costs: &BTreeMap<String, f64>) -> (BTreeSet<String>, String) {
     match t {
         Tier::Docs | Tier::Tool => (BTreeSet::new(), "no lean-tests".to_string()),

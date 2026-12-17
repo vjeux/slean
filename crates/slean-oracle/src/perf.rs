@@ -310,7 +310,7 @@ fn run_specs(ctx: &Ctx, item: &Item, slean_side: bool) -> Result<(Vec<Spec>, Spe
                 .join("tmp")
                 .join("perf-modules")
                 .join(if slean_side { "slean" } else { "reference" })
-                .join(crate::coverage::item_key(&item.id));
+                .join(crate::corpus::item_key(&item.id));
             crate::fetch::remove_tree(&dir)?;
             std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
             let (spec, _) = crate::modules::compile_spec(ctx, t, slean_side, &dir)?;

@@ -108,24 +108,6 @@ core programs, the runtime track's `#hb` probe, and test files for ported code i
 
 ## Quick checks and variants
 
-- Choosing tests by the code a change reaches (PORT-DESIGN.md 5): `cargo xtask slean --coverage`
-  builds a slean whose compiled Lean code records each function it enters (Lean's generated C
-  with `-fsanitize-coverage=func,trace-pc-guard,pc-table`, hooks in crates/slean-coverage; its
-  own target directory and toolchain, `target/slean-coverage-toolchain`). `cargo xtask oracle
-  coverage --slean target/slean-coverage-toolchain/bin/lean` runs Lean's tests with it, each
-  test's processes writing their reached functions to the test's own directory, and builds the
-  index: for each Lean module, the tests that enter any of its compiled functions, minus what
-  every process reaches (the functions of a baseline that only starts, imports `Init`, imports
-  `Lean` and starts Lake: module initializers and the import path); `--index-only` rebuilds the
-  index from the last run's files. Measured at a92eef2: 4,562 of 4,563 tests write coverage;
-  2,027 modules are reached beyond the baseline, by a median of 114 tests (612 modules by at
-  most 50; Lean.Elab.Deriving.SizeOf 27, Lean.Elab.Tactic.Omega.Frontend 570, the unifier and
-  type class resolution by almost all). Then any
-  corpus of Lean's tests takes `--affected Lean.Meta.SynthInstance,Lean.Elab.Deriving.*` (module
-  names, a trailing `*` for a prefix) or `--affected-by origin/main` (the Lean files named in the
-  comments of the Rust files changed since that revision) and runs only those tests, at most
-  `--affected-max` (300) of them: those reaching the most of the modules' functions. The index
-  is of the code before the port: rebuild it when Lean's code moves, not for each port.
 - `lean-tests-smoke`: every 15th test of Lean's suite (305 of 4563, from every directory), about
   four minutes on 40 cores; the full `lean-tests` stays the landing bar.
 - `--variant KEY=VALUE` (repeatable) with `--variant-base KEY=VALUE`: runs the corpus with the

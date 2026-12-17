@@ -355,10 +355,6 @@ pub struct Ctx {
     pub logs: PathBuf,
     file_hashes: Mutex<HashMap<PathBuf, (u64, i128, H)>>,
     slean_tc: std::sync::OnceLock<Result<PathBuf, String>>,
-    /// `cargo xtask oracle coverage`: each item's slean runs write their reached functions under
-    /// `<dir>/<hash of the item id>/` (`SLEAN_INTERNAL_COVERAGE_DIR`), and slean results are neither read
-    /// from nor written to the cache.
-    pub coverage: Option<PathBuf>,
     /// A `SLEAN_LOG` area given a file of its own per item on the slean side (`--images` checks
     /// each item's image log): the area and the directory of the files.
     pub item_logs: Option<(String, PathBuf)>,
@@ -369,6 +365,15 @@ pub struct Ctx {
     /// --fresh <root>` and compare its exit code and output with the reference's, instead of
     /// `slean check --olean` (spec 001 FR8: the same CLI on both sides).
     pub olean_leanchecker: bool,
+}
+
+/// The file name an item's own outputs go by (its kept outputs, its per-item log, its perf
+/// files): a hash of its id. The key's tag is the one it was made with when the coverage runs
+/// named their directories so, which keeps every such path where it was.
+pub fn item_key(id: &str) -> String {
+    let mut k = KeyBuilder::new("coverage-item");
+    k.str(id);
+    k.finish().hex()
 }
 
 /// The reference toolchain's identity, the key of its cached results: its commit, its shared
@@ -425,7 +430,6 @@ impl Ctx {
             logs,
             file_hashes: Mutex::new(HashMap::new()),
             slean_tc: std::sync::OnceLock::new(),
-            coverage: None,
             item_logs: None,
             keep_outputs: None,
             olean_leanchecker: false,
@@ -493,19 +497,12 @@ impl Ctx {
     /// (`SLEAN_LOG=<area>=<dir>/<item>.log`, spec 007 FR4).
     pub fn item_log_of(&self, id: &str) -> Option<(String, String)> {
         self.item_logs.as_ref().map(|(area, dir)| {
-            let file = dir.join(format!("{}.log", crate::coverage::item_key(id)));
+            let file = dir.join(format!("{}.log", item_key(id)));
             (
                 "SLEAN_LOG".to_string(),
                 format!("{area}={}", file.display()),
             )
         })
-    }
-
-    /// Where an item's slean runs write their coverage (`cargo xtask oracle coverage`).
-    pub fn coverage_dir_of(&self, id: &str) -> Option<PathBuf> {
-        self.coverage
-            .as_ref()
-            .map(|d| d.join(crate::coverage::item_key(id)))
     }
 
     /// A fresh log file path for one run.
@@ -1535,10 +1532,7 @@ fn run_script_once(
     };
     let item_env = item_slean_env(&item.id);
     let key = script_key(ctx, side, t, src_tree, item_env)?;
-    // A coverage run must run slean: its results are not cached.
-    let cached = !(side.is_slean && ctx.coverage.is_some());
-    if cached
-        && !fresh
+    if !fresh
         && let Some(r) = ctx.cache.get::<ScriptRun>(ns, &key)
         && reusable(side.is_slean, &r)
     {
@@ -1599,9 +1593,6 @@ fn run_script_once(
         std::fs::create_dir_all(trace.parent().unwrap()).map_err(|e| e.to_string())?;
         let _ = std::fs::remove_file(&trace);
         spec = spec.env("SLEAN_INTERNAL_TRACE", &trace);
-        if let Some(d) = ctx.coverage_dir_of(&item.id) {
-            spec = spec.env("SLEAN_INTERNAL_COVERAGE_DIR", d);
-        }
         if let Some((var, file)) = ctx.item_log_of(&item.id) {
             spec = spec.env(var, file);
         }
@@ -1705,7 +1696,7 @@ fn run_script_once(
     if crashed {
         log_crash(ctx, &item.id, side, &r);
     }
-    if cached && !crashed && cacheable(side.is_slean, &r, cpus()) {
+    if !crashed && cacheable(side.is_slean, &r, cpus()) {
         ctx.cache.put(ns, &key, &r)?;
     }
     Ok(r)
@@ -2314,12 +2305,7 @@ fn run_cmd_side_with(
     } else {
         "reference-cmd"
     };
-    // A coverage run must run slean: its results are not cached.
-    let cached = !(slean_side && ctx.coverage.is_some());
-    if cached
-        && !fresh
-        && let Some(r) = ctx.cache.get::<CmdRun>(ns, &key)
-    {
+    if !fresh && let Some(r) = ctx.cache.get::<CmdRun>(ns, &key) {
         return Ok((r, true));
     }
     let dir = cmd_dir(ctx, item, t, slean_side)?;
@@ -2330,7 +2316,6 @@ fn run_cmd_side_with(
         .join(format!("{}-{key}.txt", std::process::id()));
     std::fs::create_dir_all(trace.parent().unwrap()).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(&trace);
-    let coverage = ctx.coverage_dir_of(&item.id);
     let item_log = ctx.item_log_of(&item.id);
     let mk = |s: &Step| -> Result<Spec, String> {
         let spec = cmd_step_spec(t, s, &bin, &dir)?;
@@ -2341,9 +2326,6 @@ fn run_cmd_side_with(
                     spec.env("SLEAN_INTERNAL_TRACE", &trace),
                     item_slean_env(&item.id),
                 );
-                if let Some(d) = &coverage {
-                    spec = spec.env("SLEAN_INTERNAL_COVERAGE_DIR", d);
-                }
                 if let Some((var, file)) = &item_log {
                     spec = spec.env(var, file);
                 }
@@ -2415,7 +2397,7 @@ fn run_cmd_side_with(
         }
     };
     let _ = std::fs::remove_file(&trace);
-    if !run.exit.limit() && cached {
+    if !run.exit.limit() {
         ctx.cache.put(ns, &key, &run)?;
     }
     Ok((run, false))

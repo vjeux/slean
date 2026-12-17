@@ -118,10 +118,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "A file every slean invocation appends its arguments to: the oracle's record of what ran.",
     ),
     e(
-        "SLEAN_INTERNAL_COVERAGE_DIR",
-        "Where a coverage build writes the functions it reached, at exit (the oracle's coverage).",
-    ),
-    e(
         "SLEAN_INTERNAL_LINK_ARGS",
         "The link line `cargo xtask stdlib` gives the build scripts of slean's binaries.",
     ),
