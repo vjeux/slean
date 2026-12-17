@@ -41,7 +41,7 @@ pub const USAGE: &str =
       an import extended from its base image, as a cold import makes it (spec 011 FR31).
       Each step must finish within SECS (default 60). Fails on any
       failed step. BIN defaults to target/slean-toolchain/bin/lean; the scratch directory is
-      removed unless --keep.
+      removed unless --keep or a step failed.
 ";
 
 /// The file the session edits: no imports beyond `Init`, a definition, a theorem proved by
@@ -780,17 +780,18 @@ run_cmd Elab.Command.liftCoreM <| modifyEnv fun env => regA.addEntry env `a
 run_cmd Elab.Command.liftCoreM <| modifyEnv fun env => regB.addEntry env `b
 ";
 
-/// spec 011 FR32: a module whose initializer registers an equation getter (a process-wide
-/// registry) for `Nat.pred`.
+/// spec 011 FR32: a module whose initializers register an equation getter for `Nat.pred` and an
+/// attribute (process-wide registries).
 const EQNS_MODULE: &str = "import Lean.Meta.Eqns
 open Lean Meta
 initialize registerGetEqnsFn fun declName => do
   if declName == ``Nat.pred then return some #[``Nat.le_refl] else return none
+initialize registerBuiltinAttribute { name := `smoke_attr, descr := \"smoke\", add := fun _ _ _ => pure () }
 ";
 
 /// spec 011 FR32: a program importing [`EQNS_MODULE`]'s module, then another closure, in one
-/// process: each environment's equations of `Nat.pred`, the getter the module registered only
-/// seen by its importers.
+/// process: each environment's equations of `Nat.pred` and whether it has the attribute, what
+/// the module registered only seen by its importers.
 const EQNS_MAIN: &str = "import Lean.Meta.Eqns
 open Lean Meta
 unsafe def main (args : List String) : IO Unit := do
@@ -802,7 +803,7 @@ unsafe def main (args : List String) : IO Unit := do
   let a ← importModules #[{module := `SmokeEqns}] {} (loadExts := true) (leakEnv := true)
   enableInitializersExecution
   let b ← importModules #[{module := `Lean.Meta.Eqns}] {} (loadExts := true) (leakEnv := true)
-  IO.println s!\"{← eqns a} {← eqns b}\"
+  IO.println s!\"{← eqns a}|{← eqns b}|{isAttribute a `smoke_attr}|{isAttribute b `smoke_attr}\"
 ";
 
 /// spec 011 FR32: a module whose initializer registers an option (a process-wide registry).
@@ -964,17 +965,19 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             &sysroot.to_string_lossy(),
             &out.to_string_lossy(),
         ])?;
-        // the two arrays, `#[…] #[…]`
-        let ok = text
-            .trim()
-            .split_once("] ")
-            .is_some_and(|(a, b)| a == "#[Nat.le_refl" && !b.contains("Nat.le_refl"));
+        // the two arrays of equations, then whether each sees the attribute
+        let parts: Vec<&str> = text.trim().split('|').collect();
+        let ok = parts.len() == 4
+            && parts[0] == "#[Nat.le_refl]"
+            && !parts[1].contains("Nat.le_refl")
+            && parts[2] == "true"
+            && parts[3] == "false";
         if !ok {
             return Err(format!(
-                "expected the getter's `#[Nat.le_refl]`, then another closure's equations, got:\n{text}"
+                "expected the getter's `#[Nat.le_refl]`, another closure's equations, `true` and `false`, got:\n{text}"
             ));
         }
-        Ok("the module's equation getter, seen by its importer only".into())
+        Ok("the module's equation getter and attribute, seen by its importer only".into())
     });
     // spec 011 FR32: a keyed registry an initializer fills (the options) as each environment's
     // imports registered it
@@ -1350,7 +1353,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         started.elapsed().as_secs_f64(),
         bin.display()
     );
-    if args.has("keep") {
+    // a failed run keeps what its steps left (their logs and caches), for the failure's cause
+    if args.has("keep") || failed > 0 {
         println!("ide-smoke: kept {}", scratch.display());
     } else {
         let _ = std::fs::remove_dir_all(&scratch);

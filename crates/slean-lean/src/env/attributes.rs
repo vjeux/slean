@@ -524,8 +524,14 @@ pub fn get_num_builtin_attributes_impl()
     Ok(lean_obj::Nat::small(map.size()))
 }
 
+crate::env::environment::keyed_tags! {
+    static ATTRIBUTE_TAGS = "attribute-modules";
+}
+
 /// `updateEnvAttributesImpl env` (`@[export lean_update_env_attributes]`): every builtin
-/// attribute of `attributeMapRef` the environment's table lacks, added in the ref's fold order.
+/// attribute of `attributeMapRef` the environment's table lacks, added in the ref's fold order;
+/// of those a module's initializers registered, only its importers' (spec 011 FR32: a process
+/// that imported another closure holds that closure's attributes too).
 pub fn update_env_attributes_impl(
     env: LeanEnvironment,
 ) -> Result<LeanEnvironment, lean_types::init::system::io_error::Error> {
@@ -555,7 +561,7 @@ pub fn update_env_attributes_impl(
         false,
     ));
     let s = map.fold(s, |s, name, imp| {
-        if s.map().contains(name) {
+        if s.map().contains(name) || !ATTRIBUTE_TAGS.visible(&env, name) {
             s
         } else {
             // spec 016 FR49: the table updated in place
@@ -769,6 +775,7 @@ pub fn register_builtin_attribute(
             "Failed to register attribute: Attributes can only be registered during initialization",
         );
     }
+    ATTRIBUTE_TAGS.note(&name);
     r.set(m.insert(name, attr).into_obj());
     Ok(Obj::boxed(0))
 }
@@ -2072,10 +2079,12 @@ pub mod instance_lams {
 
 /// `AttributeExtension.addImported es` (private; `ImportM`): `attributeMapRef`'s attributes with
 /// each imported entry's implementation (`mkAttributeImplOfEntry`) inserted, in import order;
-/// no new entries.
+/// no new entries. Of the attributes a module's initializers registered, only those of the
+/// importing environment's modules (spec 011 FR32: a process that imported another closure holds
+/// that closure's attributes too).
 pub fn attribute_extension_add_imported(
     es: &LArray<LArray<lean_types::lean::attributes::AttributeExtensionOLeanEntry>>,
-    _ctx: &lean_types::lean::environment::Context,
+    ctx: &lean_types::lean::environment::Context,
 ) -> Result<
     lean_types::lean::attributes::AttributeExtensionState,
     lean_types::init::system::io_error::Error,
@@ -2092,6 +2101,19 @@ pub fn attribute_extension_add_imported(
     )
     .expect("attributeMapRef: an IO.Ref");
     let mut map = AttrMap::from_obj(r.get());
+    {
+        use lean_types::lean::environment::ContextApi as _;
+        let env = ctx.env();
+        let hidden = map.fold(Vec::new(), |mut hidden, name: &Name, _| {
+            if !ATTRIBUTE_TAGS.visible(env, name) {
+                hidden.push(name.clone());
+            }
+            hidden
+        });
+        for name in &hidden {
+            map = map.erase(name);
+        }
+    }
     for entries in es.iter() {
         for entry in entries.iter() {
             let attr_impl = mk_attribute_impl_of_entry(entry.clone())?;
