@@ -10,7 +10,7 @@
 use rustc_hash::FxHashMap;
 use slean_kernel::{Checker, R};
 use slean_term::decl::ConstantInfo;
-use slean_term::{BinderInfo, ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
+use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
 use crate::{ArenaCtx, Transparency, beta_rev, decline};
 
@@ -259,8 +259,9 @@ fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
     mk_forall_fvars(chk, &xs, &nondep, body)
 }
 
-/// `mkForallFVars xs e` (`usedOnly := false`, `usedLetOnly := true`,
-/// `generalizeNondepLet := true`) over the checker's local declarations.
+/// `mkForallFVars (generalizeNondepLet := false) xs e` (`usedOnly := false`,
+/// `usedLetOnly := true`) over the checker's local declarations: a `let` or `have` the body
+/// uses stays one.
 fn mk_forall_fvars<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     xs: &[ExprId],
@@ -273,24 +274,19 @@ fn mk_forall_fvars<C: ArenaCtx>(
             return decline("mkForallFVars: an unknown free variable");
         };
         match d.value {
-            Some(v) if !nondep[i] => {
+            Some(v) => {
                 if crate::assign::has_loose_bvar(chk, r, 0) {
                     let ty = chk.abstract_fvars(d.ty, &xs[..i]);
                     let v = chk.abstract_fvars(v, &xs[..i]);
-                    r = chk.st.mk_let(d.name, ty, v, r, false);
+                    r = chk.st.mk_let(d.name, ty, v, r, nondep[i]);
                 } else {
                     r = crate::assign::lower_loose_bvars(chk, r);
                 }
             }
-            _ => {
-                let bi = if d.value.is_some() {
-                    BinderInfo::Default
-                } else {
-                    d.bi
-                };
+            None => {
                 let ty = crate::assign::head_beta(chk, d.ty);
                 let ty = chk.abstract_fvars(ty, &xs[..i]);
-                r = chk.st.mk_pi(d.name, ty, r, bi);
+                r = chk.st.mk_pi(d.name, ty, r, d.bi);
             }
         }
     }
