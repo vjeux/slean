@@ -336,17 +336,32 @@ pub const LLVM_MINGW: Bundle = Bundle {
     root: "llvm-mingw-20261215-ucrt-x86_64",
 };
 
-/// LLVM-MinGW's binaries a Windows release carries (`from`, `to`): the driver, linker and archiver
-/// and the DLLs they load (their import tables: libc++, libclang-cpp, libLLVM-23, libunwind).
-const MINGW_BIN: [(&str, &str); 7] = [
+/// spec 035 FR11: LLVM-MinGW's runtime DLLs, which slean's own Windows binaries load (`lean.exe` and
+/// the tools linked to it, the DLLs of FR10: Rust's gnullvm target links libunwind, its C++ libc++)
+/// and the compiler's too: a Windows toolchain's `bin` carries them beside the binaries, where
+/// Windows finds a program's DLLs (the same bytes as the target's `x86_64-w64-mingw32/bin` copies).
+pub const MINGW_RUNTIME: [&str; 3] = ["libc++.dll", "libunwind.dll", "libwinpthread-1.dll"];
+
+/// LLVM-MinGW's binaries a Windows release carries (`from`, `to`) besides [`MINGW_RUNTIME`]: the
+/// driver, linker and archiver and the other DLLs they load (their import tables: libclang-cpp,
+/// libLLVM-23).
+const MINGW_BIN: [(&str, &str); 5] = [
     ("bin/clang-23.exe", "bin/clang.exe"),
     ("bin/ld.lld.exe", "bin/ld.lld.exe"),
     ("bin/llvm-ar.exe", "bin/llvm-ar.exe"),
-    ("bin/libc++.dll", "bin/libc++.dll"),
     ("bin/libclang-cpp.dll", "bin/libclang-cpp.dll"),
     ("bin/libLLVM-23.dll", "bin/libLLVM-23.dll"),
-    ("bin/libunwind.dll", "bin/libunwind.dll"),
 ];
+
+/// spec 035 FR11: copies [`MINGW_RUNTIME`] from the extracted LLVM-MinGW `root` ([`llvm_mingw`]) into
+/// `bin`, a Windows toolchain's or release's, so that its binaries run with nothing else on `PATH`;
+/// returns how many it wrote.
+pub fn install_mingw_runtime(root: &Path, bin: &Path) -> Result<usize, String> {
+    for dll in MINGW_RUNTIME {
+        copy(&root.join("bin").join(dll), &bin.join(dll))?;
+    }
+    Ok(MINGW_RUNTIME.len())
+}
 
 /// LLVM-MinGW's `x86_64-w64-mingw32/lib` files a Windows release carries in `lib`, where leanc's
 /// `--sysroot ROOT -L ROOT/lib` finds them: the C runtime's objects and every library slean's link
@@ -467,6 +482,7 @@ pub fn layout_llvm_mingw(root: &Path, stage: &Path) -> Result<usize, String> {
         copy(&root.join(from), &stage.join(to))?;
         written += 1;
     }
+    written += install_mingw_runtime(root, &stage.join("bin"))?;
     for l in MINGW_LIBS {
         copy(
             &root.join("x86_64-w64-mingw32/lib").join(l),
@@ -545,10 +561,16 @@ pub fn llvm_mingw() -> Result<PathBuf, String> {
     let archive = fetch_archive(&asset, &cache)?;
     let out = archive.with_extension("x");
     let root = out.join(b.root);
-    if !root.join(MINGW_BUILTINS).is_file() {
+    // An extraction from before a member was taken is extracted again.
+    let complete = root.join(MINGW_BUILTINS).is_file()
+        && MINGW_RUNTIME
+            .iter()
+            .all(|d| root.join("bin").join(d).is_file());
+    if !complete {
         let mut members: Vec<String> = MINGW_BIN
             .iter()
             .map(|(f, _)| f.to_string())
+            .chain(MINGW_RUNTIME.iter().map(|d| format!("bin/{d}")))
             .chain(MINGW_BUILD_TOOLS.iter().map(|f| f.to_string()))
             .chain(
                 MINGW_LIBS
@@ -563,6 +585,19 @@ pub fn llvm_mingw() -> Result<PathBuf, String> {
         extract_zip(&archive, &out, &members)?;
     }
     Ok(root)
+}
+
+/// spec 035 FR11, DEC-9: a Windows toolchain's (or release's) C toolchain in `dir`, from the pinned
+/// LLVM-MinGW ([`llvm_mingw`], [`layout_llvm_mingw`]: the compiler, linker and archiver, the C
+/// runtime and libraries, the runtime DLLs slean's binaries load), and the executables' manifest
+/// library built from Lean's `src/shell` in `lean_source` ([`build_manifest_lib`]): what `leanc` and
+/// Lake link a program with on Windows, with nothing from a stock release. Returns how many files
+/// the layout wrote.
+pub fn install_windows_c_toolchain(dir: &Path, lean_source: &Path) -> Result<usize, String> {
+    let mingw = llvm_mingw()?;
+    let n = layout_llvm_mingw(&mingw, dir)?;
+    build_manifest_lib(dir, lean_source, &mingw)?;
+    Ok(n)
 }
 
 /// spec 035 FR11, DEC-9: `release llvm-mingw --out DIR`: [`LLVM_MINGW`] fetched (pinned) and extracted
@@ -653,6 +688,9 @@ mod tests {
         for (from, _) in MINGW_BIN {
             write(&root.join(from), from).unwrap();
         }
+        for d in MINGW_RUNTIME {
+            write(&root.join("bin").join(d), d).unwrap();
+        }
         for l in MINGW_LIBS {
             write(&root.join("x86_64-w64-mingw32/lib").join(l), l).unwrap();
         }
@@ -684,7 +722,19 @@ mod tests {
             write(&stage.join(f), "stock").unwrap();
         }
         let n = layout_llvm_mingw(&root, &stage).unwrap();
-        assert_eq!(n, MINGW_BIN.len() + MINGW_LIBS.len() + 1 + 6 + 1);
+        assert_eq!(
+            n,
+            MINGW_BIN.len() + MINGW_RUNTIME.len() + MINGW_LIBS.len() + 1 + 6 + 1
+        );
+        // The runtime DLLs slean's binaries load are in `bin`, beside them.
+        for d in MINGW_RUNTIME {
+            assert_eq!(
+                std::fs::read_to_string(stage.join("bin").join(d))
+                    .ok()
+                    .as_deref(),
+                Some(d)
+            );
+        }
         let read = |f: &str| std::fs::read_to_string(stage.join(f)).ok();
         assert_eq!(read("bin/clang.exe").as_deref(), Some("bin/clang-23.exe"));
         assert_eq!(read("lib/libkernel32.a").as_deref(), Some("libkernel32.a"));

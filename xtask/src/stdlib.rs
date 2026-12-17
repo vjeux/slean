@@ -1277,6 +1277,13 @@ fn assemble_standalone_toolchain(
         .ok_or("xtask slean --no-stock: unsupported host platform")?;
     let lean_source = crate::lean_src::ensure(minor)?;
     crate::release_src::install(&lean_source, dir, minor.default_version_str(), platform)?;
+    // spec 035 FR11 (perf-db, small change): on Windows the toolchain carries LLVM-MinGW's C toolchain
+    // and runtime DLLs, as its release does: its binaries load libunwind and libc++ from `bin`, and
+    // `leanc` (the library's static archives, users' executables) runs `bin/clang.exe` and links
+    // `lib/lean/libleanmanifest.a`.
+    if cfg!(windows) {
+        crate::release_src::install_windows_c_toolchain(dir, &lean_source)?;
+    }
     Ok(dir.to_path_buf())
 }
 

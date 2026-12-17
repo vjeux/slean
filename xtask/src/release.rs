@@ -909,15 +909,19 @@ fn build(args: &Args) -> Result<(), String> {
     // spec 035 FR4, FR11, DEC-9: a Windows release's C toolchain from LLVM-MinGW's pinned release,
     // and its executables' manifest library built from Lean's sources, not the stock copy's.
     if platform == Platform::Windows && tag.lean == LEAN_VERSION {
-        let mingw = crate::release_src::llvm_mingw()?;
-        let n = crate::release_src::layout_llvm_mingw(&mingw, &stage)?;
-        eprintln!(
-            "release: the C toolchain, {n} files, from {} (pinned)",
-            crate::release_src::LLVM_MINGW.root
-        );
         if cfg!(windows) {
-            crate::release_src::build_manifest_lib(&stage, &lean_source, &mingw)?;
-            eprintln!("release: lib/lean/libleanmanifest.a built from Lean's src/shell");
+            let n = crate::release_src::install_windows_c_toolchain(&stage, &lean_source)?;
+            eprintln!(
+                "release: the C toolchain, {n} files, from {} (pinned), and lib/lean/libleanmanifest.a from Lean's src/shell",
+                crate::release_src::LLVM_MINGW.root
+            );
+        } else {
+            let mingw = crate::release_src::llvm_mingw()?;
+            let n = crate::release_src::layout_llvm_mingw(&mingw, &stage)?;
+            eprintln!(
+                "release: the C toolchain, {n} files, from {} (pinned)",
+                crate::release_src::LLVM_MINGW.root
+            );
         }
     }
     // spec 035 FR4, DEC-9: a toolchain whose library slean built from Lean's sources
