@@ -657,11 +657,13 @@ pub(crate) fn shadow(
             arena: Default::default(),
             dec: Dec::new(lctx.clone()),
             session: None,
+            imported: Default::default(),
         });
     let Persist {
         arena,
         dec: pdec,
         session,
+        ..
     } = &mut persist;
     // The native answer, encoded, and the generator's index after it (when promoted).
     let mut promoted: Option<(

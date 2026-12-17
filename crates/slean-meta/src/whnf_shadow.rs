@@ -352,6 +352,8 @@ struct MetaCtx {
     /// What reduction asks of a constant's environment entries, for the session
     /// ([`const_facts`]).
     facts: RefCell<FxHashMap<NameId, std::rc::Rc<ConstFacts>>>,
+    /// What was read of imported constants, kept with the arena ([`ImportedMemo`]).
+    imported: RefCell<ImportedMemo>,
     /// `_sunfold` bodies at universe levels, decoded ([`MetaCtx`]'s `delta`).
     sunfold_values: RefCell<FxHashMap<(NameId, slean_term::LevelsId), ExprId>>,
     /// Whether a constant is a class (`isClass`), for the session.
@@ -476,18 +478,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         chk: &mut slean_kernel::Checker<'_, Self>,
         c: NameId,
     ) -> Option<slean_meta_arena::ProjInfo> {
-        use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
-        let n = chk.ctx.name_obj(&chk.st, c);
-        let p = slean_core::proj_fns::get_projection_fn_info_q(chk.ctx.env.clone(), n)
-            .get()
-            .cloned()?;
-        let ctor = chk.ctx.name_id(&mut chk.st, p.ctor_name());
-        Some(slean_meta_arena::ProjInfo {
-            ctor,
-            num_params: p.num_params().to_u64().unwrap_or(0) as u32,
-            i: p.i().to_u64().unwrap_or(0) as u32,
-            from_class: p.from_class(),
-        })
+        const_facts(chk, c).projection
     }
 
     fn is_class(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> bool {
@@ -1047,7 +1038,16 @@ impl ReduceCtx for MetaCtx {
         chk.st.app_spine(e, &mut args);
         // `deltaBetaDefinition fAuxInfo fLvls e.getAppRevArgs (preserveMData := true)`: the
         // `_sunfold` body at these levels, decoded once for the session.
-        let known = chk.ctx.sunfold_values.borrow().get(&(c, ls)).copied();
+        let known = if facts.imported {
+            chk.ctx
+                .imported
+                .borrow()
+                .sunfold_values
+                .get(&(c, ls))
+                .copied()
+        } else {
+            chk.ctx.sunfold_values.borrow().get(&(c, ls)).copied()
+        };
         let v = match known {
             Some(v) => v,
             None => {
@@ -1060,7 +1060,15 @@ impl ReduceCtx for MetaCtx {
                 let Some(v) = dec.expr(&mut chk.st, value.as_obj()) else {
                     return Ok(Delta::Kernel);
                 };
-                chk.ctx.sunfold_values.borrow_mut().insert((c, ls), v);
+                if facts.imported {
+                    chk.ctx
+                        .imported
+                        .borrow_mut()
+                        .sunfold_values
+                        .insert((c, ls), v);
+                } else {
+                    chk.ctx.sunfold_values.borrow_mut().insert((c, ls), v);
+                }
                 v
             }
         };
@@ -1491,58 +1499,88 @@ fn reduce_quot_rec(
     Ok(Some(chk.st.mk_apps(r, &args[major_pos + 1..])))
 }
 
-/// `unfoldDefault` on the checker: the kernel's delta, but at `reducible` with
-/// `backward.whnf.reducibleClassField` a class field unfolded goes on through its instance's
 /// What reduction asks of a constant's environment entries: its matcher information, whether it
 /// is an auxiliary recursor (`casesOn`, ...), its smart-unfolding body (`_sunfold`: universe
-/// parameters and value), whether it is a class projection.
+/// parameters and value), its projection information, and whether it is imported (what was read
+/// of an imported constant holds while the imports do: [`ImportedMemo`]).
 pub(crate) struct ConstFacts {
     matcher: Option<lean_types::lean::meta::r#match::matcher_info::MatcherInfo>,
     aux_recursor: bool,
     sunfold: Option<(Vec<Name>, Expr)>,
-    class_projection: bool,
+    projection: Option<slean_meta_arena::ProjInfo>,
+    imported: bool,
 }
 
-/// The constant `c`'s [`ConstFacts`], asked of the environment once for the session.
+/// What reduction read of imported constants, kept with the arena across Meta's environments
+/// (an imported constant does not change while the imports stay, unlike this file's, whose
+/// names a later environment may give to other constants): their [`ConstFacts`], matchers'
+/// types and values and `_sunfold` bodies at universe levels.
+#[derive(Default)]
+pub(crate) struct ImportedMemo {
+    facts: FxHashMap<NameId, std::rc::Rc<ConstFacts>>,
+    matchers: FxHashMap<(NameId, slean_term::LevelsId), (ExprId, ExprId)>,
+    sunfold_values: FxHashMap<(NameId, slean_term::LevelsId), ExprId>,
+}
+
+/// The constant `c`'s [`ConstFacts`], asked of the environment once for the session (for the
+/// arena, when imported).
 fn const_facts(chk: &mut slean_kernel::Checker<'_, MetaCtx>, c: NameId) -> std::rc::Rc<ConstFacts> {
     if let Some(f) = chk.ctx.facts.borrow().get(&c) {
         return f.clone();
     }
+    if let Some(f) = chk.ctx.imported.borrow().facts.get(&c) {
+        return f.clone();
+    }
+    use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
     let name = chk.ctx.name_obj(&chk.st, c);
-    let env = &chk.ctx.env;
+    let env = chk.ctx.env.clone();
     let matcher = if crate::imports::may_be_matcher_name(&name) {
-        crate::imports::get_matcher_info_q(env, &name)
+        crate::imports::get_matcher_info_q(&env, &name)
     } else {
         None
     };
-    let aux_recursor = crate::completion_name::is_aux_recursor(env, &name);
+    let aux_recursor = crate::completion_name::is_aux_recursor(&env, &name);
     let sname = Name::str(name.clone(), lean_obj::LString::new("_sunfold"));
-    let sunfold = slean_env::environment::find(env, &sname, false).and_then(|ci| match ci.view() {
-        ConstantInfoView::DefnInfo { val } => {
-            let params: Vec<Name> = val
-                .to_constant_val()
-                .level_params()
-                .iter()
-                .cloned()
-                .collect();
-            Some((params, val.value().clone()))
-        }
-        _ => None,
-    });
-    let class_projection =
-        slean_core::proj_fns::get_projection_fn_info_q(env.clone(), name.clone())
-            .get()
-            .is_some_and(|p| p.from_class());
+    let sunfold =
+        slean_env::environment::find(&env, &sname, false).and_then(|ci| match ci.view() {
+            ConstantInfoView::DefnInfo { val } => {
+                let params: Vec<Name> = val
+                    .to_constant_val()
+                    .level_params()
+                    .iter()
+                    .cloned()
+                    .collect();
+                Some((params, val.value().clone()))
+            }
+            _ => None,
+        });
+    let projection = slean_core::proj_fns::get_projection_fn_info_q(env.clone(), name.clone())
+        .get()
+        .cloned()
+        .map(|p| slean_meta_arena::ProjInfo {
+            ctor: chk.ctx.name_id(&mut chk.st, p.ctor_name()),
+            num_params: p.num_params().to_u64().unwrap_or(0) as u32,
+            i: p.i().to_u64().unwrap_or(0) as u32,
+            from_class: p.from_class(),
+        });
+    let imported = slean_env::environment::is_imported_const(&env, &name);
     let f = std::rc::Rc::new(ConstFacts {
         matcher,
         aux_recursor,
         sunfold,
-        class_projection,
+        projection,
+        imported,
     });
-    chk.ctx.facts.borrow_mut().insert(c, f.clone());
+    if imported {
+        chk.ctx.imported.borrow_mut().facts.insert(c, f.clone());
+    } else {
+        chk.ctx.facts.borrow_mut().insert(c, f.clone());
+    }
     f
 }
 
+/// `unfoldDefault` on the checker: the kernel's delta, but at `reducible` with
+/// `backward.whnf.reducibleClassField` a class field unfolded goes on through its instance's
 /// projection, reduced at `instances` (`reduceProj?`), when it reduces.
 fn unfold_default(
     chk: &mut slean_kernel::Checker<'_, MetaCtx>,
@@ -1555,7 +1593,7 @@ fn unfold_default(
     if !has_args
         || !chk.ctx.reducible_class_field
         || chk.ctx.transparency != T::Reducible
-        || !facts.class_projection
+        || !facts.projection.is_some_and(|p| p.from_class)
     {
         return Ok(Delta::Kernel);
     }
@@ -1783,7 +1821,12 @@ fn reduce_matcher(
     let TExprView::Const(c, us_id) = chk.st.expr_view(f) else {
         return Ok(None);
     };
-    let known = chk.ctx.matchers.borrow().get(&(c, us_id)).copied();
+    let imported = const_facts(chk, c).imported;
+    let known = if imported {
+        chk.ctx.imported.borrow().matchers.get(&(c, us_id)).copied()
+    } else {
+        chk.ctx.matchers.borrow().get(&(c, us_id)).copied()
+    };
     let (cty, cval) = match known {
         Some(x) => x,
         None => {
@@ -1802,7 +1845,11 @@ fn reduce_matcher(
                 chk.instantiate_level_params(ty, &ps, &us),
                 chk.instantiate_level_params(value, &ps, &us),
             );
-            chk.ctx.matchers.borrow_mut().insert((c, us_id), x);
+            if imported {
+                chk.ctx.imported.borrow_mut().matchers.insert((c, us_id), x);
+            } else {
+                chk.ctx.matchers.borrow_mut().insert((c, us_id), x);
+            }
             x
         }
     };
@@ -2385,6 +2432,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         classes: RefCell::new(FxHashMap::default()),
         facts: RefCell::new(FxHashMap::default()),
         sunfold_values: RefCell::new(FxHashMap::default()),
+        imported: RefCell::new(ImportedMemo::default()),
         cache_sets: Vec::new(),
         synth: None,
     }
@@ -2473,10 +2521,12 @@ fn shadow_at(
             arena,
             dec,
             session,
+            imported,
         } = g.get_or_insert_with(|| Persist {
             arena: Default::default(),
             dec: Dec::new(lctx.clone()),
             session: None,
+            imported: ImportedMemo::default(),
         });
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
             &kenv,
@@ -2489,11 +2539,14 @@ fn shadow_at(
                 if !kept {
                     *dec = Dec::new(lctx.clone());
                     *session = None;
+                    *imported = ImportedMemo::default();
                 }
+                *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
                 let out = shadow_question(
                     chk, dec, session, class, input, want, &lctx, &mctx, &after, ngen, samples,
                     obj_ns, timed,
                 );
+                *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
                 session_kept = chk.ctx.session_kept;
                 too_big =
                     chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
@@ -2646,6 +2699,7 @@ struct Persist {
     arena: slean_kernel_lean::nbe_bridge::MetaArena,
     dec: Dec,
     session: Option<GlueSession>,
+    imported: ImportedMemo,
 }
 
 thread_local! {
