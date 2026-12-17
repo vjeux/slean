@@ -25,10 +25,10 @@ lean_obj::import! {
     /// `importImageLoad imports opts trustLevel flags moduleNames regions` (src/Lean/Environment.lean,
     /// slean's lean-patches 0040): the environment slean-image's heap image cache saved for an
     /// identical import, if any.
-    fn import_image_load(imports: &LArray<Import>, opts: &Options, trust_level: u32, flags: u32, module_names: &LArray<Name>, regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>) -> core::result::Result<LOption<LeanEnvironment>, IoError> = "slean_import_image_load";
+    fn import_image_load(imports: &LArray<Import>, opts: &Options, trust_level: u32, flags: u32, module_names: &LArray<Name>, module_flags: &lean_obj::LByteArray, regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>) -> core::result::Result<LOption<LeanEnvironment>, IoError> = "slean_import_image_load";
     /// `importImageSave imports opts trustLevel flags moduleNames regions env`: offers `env` to the
     /// image cache under the same key.
-    fn import_image_save(imports: &LArray<Import>, opts: &Options, trust_level: u32, flags: u32, module_names: &LArray<Name>, regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>, env: &LeanEnvironment) -> core::result::Result<bool, IoError> = "slean_import_image_save";
+    fn import_image_save(imports: &LArray<Import>, opts: &Options, trust_level: u32, flags: u32, module_names: &LArray<Name>, module_flags: &lean_obj::LByteArray, regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>, env: &LeanEnvironment) -> core::result::Result<bool, IoError> = "slean_import_image_save";
     /// `importImageNativeInits` (private): whether shared libraries holding compiled modules were
     /// loaded, so that a hit runs every module's native initializer.
     fn import_image_native_inits() -> core::result::Result<bool, IoError> = "slean_import_image_native_inits";
@@ -376,10 +376,18 @@ pub(crate) fn import_modules_with_image(
             )?;
             let s = lean_calls::init::system::st::r_ref_get_(&st);
             let (module_names, regions) = image_key(&s);
-            if let Some(env) =
-                import_image_load(&imports, &opts, trust_level, flags, &module_names, &regions)?
-                    .get()
-                    .cloned()
+            let module_flags = module_flags_of(&s, level != 2);
+            if let Some(env) = import_image_load(
+                &imports,
+                &opts,
+                trust_level,
+                flags,
+                &module_names,
+                &module_flags,
+                &regions,
+            )?
+            .get()
+            .cloned()
             {
                 // spec 017 FR27: the import state is leaked with the environment (`leakEnv`): freeing
                 // it would read the root of every module part, mapped from its file, and each first read
@@ -429,6 +437,7 @@ pub(crate) fn import_modules_with_image(
                         trust_level,
                         flags,
                         &module_names,
+                        &module_flags,
                         &regions,
                         &env,
                     )?;
@@ -493,6 +502,7 @@ pub(crate) fn import_modules_with_image(
                             trust_level,
                             flags,
                             &module_names,
+                            &module_flags,
                             &regions,
                             &env,
                         )?;
@@ -556,6 +566,7 @@ pub(crate) fn import_modules_with_image(
                 trust_level,
                 flags,
                 &module_names,
+                &module_flags,
                 &regions,
                 &env,
             )?;
@@ -657,6 +668,39 @@ fn import_shape_bytes(s: &lean_types::lean::environment::ImportState) -> Vec<u8>
         out.extend_from_slice(&(m.ir_parts().len() as u32).to_le_bytes());
     }
     out
+}
+
+/// spec 011 FR31: how the import `s` imports each of its modules, in its order, a byte each (`import
+/// all`, `public`, `meta`, its data imported, its IR phases, the importer a `module`): their image
+/// keys' module sets tell bases of the same modules imported otherwise apart (FR29), so that such
+/// a base is not loaded to be declined.
+fn module_flags_of(
+    s: &lean_types::lean::environment::ImportState,
+    is_module: bool,
+) -> lean_obj::LByteArray {
+    use lean_containers::HashMapExt as _;
+    use lean_types::lean::environment::{
+        EffectiveImportApi as _, ImportStateApi as _, ImportedModuleApi as _,
+    };
+    use lean_types::lean::setup::ImportApi as _;
+    let bytes: Vec<u8> = s
+        .module_names()
+        .iter()
+        .map(|n| match s.module_name_map().get(n) {
+            Some(m) => {
+                let e = m.to_effective_import();
+                let i = e.to_import();
+                u8::from(i.import_all())
+                    | u8::from(i.is_exported()) << 1
+                    | u8::from(i.is_meta()) << 2
+                    | u8::from(e.has_data()) << 3
+                    | (e.ir_phases() as u8 & 3) << 4
+                    | u8::from(is_module) << 6
+            }
+            None => u8::MAX,
+        })
+        .collect();
+    lean_obj::LByteArray::from_slice(&bytes)
 }
 
 /// spec 011 FR31: the import state [`import_shape_bytes`] gave `shape` of, its modules' parts the

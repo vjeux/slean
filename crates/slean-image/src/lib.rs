@@ -448,9 +448,16 @@ fn region_elem(
 
 /// spec 011 FR29: a module name's element of its import's module set: its components, root first
 /// (`Name.str p s`, tag 1; `Name.num p i`, tag 2, its number when small), down to `Name.anonymous`
-/// (a scalar). A big number component is its tag alone: module names have none, and two modules
-/// that only such components told apart would still differ by their regions' elements.
-fn name_elem(n: &lean_obj::Obj, buf: &mut Vec<u8>, comps: &mut Vec<(u8, lean_obj::Obj)>) -> u64 {
+/// (a scalar), then how the import imports it (`flags`, spec 011 FR31: a base of the same modules
+/// imported otherwise is not a subset). A big number component is its tag alone: module names have
+/// none, and two modules that only such components told apart would still differ by their
+/// regions' elements.
+fn name_elem(
+    n: &lean_obj::Obj,
+    flags: u8,
+    buf: &mut Vec<u8>,
+    comps: &mut Vec<(u8, lean_obj::Obj)>,
+) -> u64 {
     use lean_obj::Value as _;
     buf.clear();
     comps.clear();
@@ -481,20 +488,23 @@ fn name_elem(n: &lean_obj::Obj, buf: &mut Vec<u8>, comps: &mut Vec<(u8, lean_obj
             }
         }
     }
-    bases::elem(bases::NAME, &[buf])
+    bases::elem(bases::NAME, &[buf, &[flags]])
 }
 
-/// spec 011 FR29: the module set of an import (`module_names`, its `Array Name`) whose key gave
-/// `inputs`.
+/// spec 011 FR29: the module set of an import (`module_names`, its `Array Name`, each module
+/// imported as its byte of `module_flags` says) whose key gave `inputs`.
 pub fn module_set(
     inputs: SetInputs,
     module_names: &lean_obj::LArray<lean_obj::Obj>,
+    module_flags: &[u8],
 ) -> bases::ModuleSet {
     let mut elems = inputs.regions;
     elems.reserve(module_names.len());
     let (mut buf, mut comps) = (Vec::new(), Vec::new());
-    for n in module_names.iter() {
-        elems.push(name_elem(n, &mut buf, &mut comps));
+    for (i, n) in module_names.iter().enumerate() {
+        // none given: a byte no import's flags make, so that the set is nobody's subset
+        let flags = module_flags.get(i).copied().unwrap_or(u8::MAX);
+        elems.push(name_elem(n, flags, &mut buf, &mut comps));
     }
     bases::ModuleSet::new(inputs.env, module_names.len() as u32, elems)
 }
@@ -1792,7 +1802,7 @@ pub fn gc() {
 }
 
 /// `slean_import_image_load (imports : @& Array Import) (opts : @& Options) (trustLevel : UInt32)
-/// (flags : UInt32) (moduleNames : @& Array Name) (regions : @& Array CompactedRegion) :
+/// (flags : UInt32) (moduleNames : @& Array Name) (moduleFlags : @& ByteArray) (regions : @& Array CompactedRegion) :
 /// IO (Option Environment)`: the environment of a previous identical import, mapped back from
 /// the cache, or `none`.
 ///
@@ -1805,6 +1815,7 @@ pub unsafe extern "C" fn slean_import_image_load(
     trust_level: u32,
     flags: u32,
     module_names: b_lean_obj_arg,
+    module_flags: b_lean_obj_arg,
     regions: b_lean_obj_arg,
 ) -> lean_obj_res {
     note_import();
@@ -1832,7 +1843,11 @@ pub unsafe extern "C" fn slean_import_image_load(
             if !path.exists() {
                 log_event("miss", &fp);
                 // spec 011 FR29: the import's best base and how far it is from it
-                let m = module_set(set, lean_obj::ffi::borrow(&module_names));
+                let mflags = std::slice::from_raw_parts(
+                    lean_sarray_cptr(module_flags),
+                    lean_sarray_size(module_flags),
+                );
+                let m = module_set(set, lean_obj::ffi::borrow(&module_names), mflags);
                 let base = bases::find_best_subset_base(&dir, &m);
                 let delta = bases::delta(&m, base.as_ref());
                 let b = base.as_ref().map_or("-", |b| b.key.as_str());
@@ -2033,7 +2048,7 @@ pub fn forget_imports() {
 }
 
 /// `slean_import_image_save (imports : @& Array Import) (opts : @& Options) (trustLevel : UInt32)
-/// (flags : UInt32) (moduleNames : @& Array Name) (regions : @& Array CompactedRegion)
+/// (flags : UInt32) (moduleNames : @& Array Name) (moduleFlags : @& ByteArray) (regions : @& Array CompactedRegion)
 /// (env : @& Environment) : IO Bool`: snapshot `env` for later identical imports; `false` when
 /// images are disabled or `env` cannot be snapshotted.
 ///
@@ -2046,6 +2061,7 @@ pub unsafe extern "C" fn slean_import_image_save(
     trust_level: u32,
     flags: u32,
     module_names: b_lean_obj_arg,
+    module_flags: b_lean_obj_arg,
     regions: b_lean_obj_arg,
     env: b_lean_obj_arg,
 ) -> lean_obj_res {
@@ -2167,7 +2183,11 @@ pub unsafe extern "C" fn slean_import_image_save(
             }
             let importer = std::process::id();
             // spec 011 FR29: the module set the image's base record holds
-            let set = module_set(set, lean_obj::ffi::borrow(&module_names));
+            let mflags = std::slice::from_raw_parts(
+                lean_sarray_cptr(module_flags),
+                lean_sarray_size(module_flags),
+            );
+            let set = module_set(set, lean_obj::ffi::borrow(&module_names), mflags);
             // writes the image, then logs it as the importing process, removes the key's
             // first-sighting marker and evicts; an environment that cannot be an image leaves
             // `unsaveable`

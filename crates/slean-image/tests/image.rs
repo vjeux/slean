@@ -309,22 +309,29 @@ fn import_cache_hits_only_identical_keys() {
         let names = mk_array(vec![mk_name("Init.Prelude")]);
         let opts = lean_box(0);
         let env = sample_graph(lean_array_get_core(regions, 0));
+        // the module's flags (spec 011 FR31): a plain import of a non-`module`, its data imported
+        let mflags = lean_alloc_sarray(1, 1, 1);
+        *lean_sarray_cptr(mflags) = 0b1000;
 
-        let miss = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
+        let miss = io_value(slean_import_image_load(
+            imports, opts, 0, 3, names, mflags, regions,
+        ));
         assert!(lean_is_scalar(miss), "nothing cached yet");
         // the first miss only leaves a marker, the second one saves
         // each save stands for a fresh process (spec 011 FR9 saves only a first import)
         slean_image::forget_imports();
         let saved = io_value(slean_import_image_save(
-            imports, opts, 0, 3, names, regions, env,
+            imports, opts, 0, 3, names, mflags, regions, env,
         ));
         assert_eq!(saved, lean_box(0));
-        let miss = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
+        let miss = io_value(slean_import_image_load(
+            imports, opts, 0, 3, names, mflags, regions,
+        ));
         assert!(lean_is_scalar(miss));
         // each save stands for a fresh process (spec 011 FR9 saves only a first import)
         slean_image::forget_imports();
         let saved = io_value(slean_import_image_save(
-            imports, opts, 0, 3, names, regions, env,
+            imports, opts, 0, 3, names, mflags, regions, env,
         ));
         assert_eq!(saved, lean_box(1));
         let mut files: Vec<String> = std::fs::read_dir(&dir)
@@ -348,18 +355,24 @@ fn import_cache_hits_only_identical_keys() {
         let same = slean_image::bases::find_best_subset_base(&dir, &base).expect("its own base");
         assert_eq!((same.key.as_str(), same.modules), (key, 1));
 
-        let hit = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
+        let hit = io_value(slean_import_image_load(
+            imports, opts, 0, 3, names, mflags, regions,
+        ));
         assert_eq!(lean_obj_tag(hit), 1);
         check_graph(lean_ctor_get(hit, 0), env);
 
         // any part of the key differing misses
-        let other = io_value(slean_import_image_load(imports, opts, 1, 3, names, regions));
+        let other = io_value(slean_import_image_load(
+            imports, opts, 1, 3, names, mflags, regions,
+        ));
         assert!(lean_is_scalar(other));
-        let other = io_value(slean_import_image_load(imports, opts, 0, 2, names, regions));
+        let other = io_value(slean_import_image_load(
+            imports, opts, 0, 2, names, mflags, regions,
+        ));
         assert!(lean_is_scalar(other));
         let names2 = mk_array(vec![mk_name("Init.Core")]);
         let other = io_value(slean_import_image_load(
-            imports, opts, 0, 3, names2, regions,
+            imports, opts, 0, 3, names2, mflags, regions,
         ));
         assert!(lean_is_scalar(other));
 
@@ -370,17 +383,19 @@ fn import_cache_hits_only_identical_keys() {
         std::env::set_var("XDG_CACHE_HOME", &fresh);
         slean_image::forget_imports();
         let saved = io_value(slean_import_image_save(
-            imports, opts, 4, 3, names, regions, env,
+            imports, opts, 4, 3, names, mflags, regions, env,
         ));
         assert_eq!(saved, lean_box(1), "saved into a new directory");
         std::env::set_var("XDG_CACHE_HOME", &home);
         // each save stands for a fresh process (spec 011 FR9 saves only a first import)
         slean_image::forget_imports();
         let saved = io_value(slean_import_image_save(
-            imports, opts, 5, 3, names, regions, env,
+            imports, opts, 5, 3, names, mflags, regions, env,
         ));
         assert_eq!(saved, lean_box(1));
-        let hit = io_value(slean_import_image_load(imports, opts, 5, 3, names, regions));
+        let hit = io_value(slean_import_image_load(
+            imports, opts, 5, 3, names, mflags, regions,
+        ));
         assert_eq!(lean_obj_tag(hit), 1);
 
         // spec 011 FR13: an environment that cannot be an image (here an external object) leaves
@@ -394,7 +409,7 @@ fn import_cache_hits_only_identical_keys() {
         for _ in 0..2 {
             slean_image::forget_imports();
             let saved = io_value(slean_import_image_save(
-                imports, opts, 6, 3, names, regions, bad,
+                imports, opts, 6, 3, names, mflags, regions, bad,
             ));
             assert_eq!(saved, lean_box(0));
         }
@@ -417,7 +432,9 @@ fn import_cache_hits_only_identical_keys() {
         std::env::remove_var("SLEAN_LOG");
 
         std::env::set_var("SLEAN_IMAGES", "0");
-        let off = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
+        let off = io_value(slean_import_image_load(
+            imports, opts, 0, 3, names, mflags, regions,
+        ));
         assert!(lean_is_scalar(off));
 
         // spec 011 FR18: a region file whose change time moved with its bytes unchanged (a hard
@@ -437,11 +454,11 @@ fn import_cache_hits_only_identical_keys() {
         // each save stands for a fresh process (spec 011 FR9 saves only a first import)
         slean_image::forget_imports();
         let saved = io_value(slean_import_image_save(
-            imports, opts, 7, 3, names, cregions, cenv,
+            imports, opts, 7, 3, names, mflags, cregions, cenv,
         ));
         assert_eq!(saved, lean_box(1));
         let hit = io_value(slean_import_image_load(
-            imports, opts, 7, 3, names, cregions,
+            imports, opts, 7, 3, names, mflags, cregions,
         ));
         assert_eq!(lean_obj_tag(hit), 1);
         use std::os::unix::fs::MetadataExt;
@@ -478,6 +495,7 @@ fn import_cache_hits_only_identical_keys() {
             7,
             3,
             names,
+            mflags,
             read_again(),
         ));
         assert_eq!(lean_obj_tag(hit), 1, "a hard-linked region file still hits");
@@ -508,7 +526,7 @@ fn import_cache_hits_only_identical_keys() {
         // the region as mapped before still has its recorded identity (its bytes are unchanged
         // in memory), so the image still matches it in this process
         let still = io_value(slean_import_image_load(
-            imports, opts, 7, 3, names, cregions,
+            imports, opts, 7, 3, names, mflags, cregions,
         ));
         assert_eq!(lean_obj_tag(still), 1);
         // a process reading the rewritten file maps other bytes, and misses
@@ -522,6 +540,7 @@ fn import_cache_hits_only_identical_keys() {
             7,
             3,
             names,
+            mflags,
             read_again(),
         ));
         assert!(
@@ -536,10 +555,12 @@ fn import_cache_hits_only_identical_keys() {
         let fresh_env = sample_graph(lean_array_get_core(fresh, 0));
         slean_image::forget_imports();
         let saved = io_value(slean_import_image_save(
-            imports, opts, 7, 3, names, fresh, fresh_env,
+            imports, opts, 7, 3, names, mflags, fresh, fresh_env,
         ));
         assert_eq!(saved, lean_box(1), "the new bytes' key saves");
-        let hit = io_value(slean_import_image_load(imports, opts, 7, 3, names, fresh));
+        let hit = io_value(slean_import_image_load(
+            imports, opts, 7, 3, names, mflags, fresh,
+        ));
         assert_eq!(lean_obj_tag(hit), 1);
         check_graph(lean_ctor_get(hit, 0), fresh_env);
 
@@ -552,7 +573,9 @@ fn import_cache_hits_only_identical_keys() {
                 std::fs::write(&p, b"not an image").unwrap();
             }
         }
-        let miss = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
+        let miss = io_value(slean_import_image_load(
+            imports, opts, 0, 3, names, mflags, regions,
+        ));
         assert!(lean_is_scalar(miss), "a damaged image must not load");
         let events = std::fs::read_to_string(&log).unwrap();
         let reject = events
