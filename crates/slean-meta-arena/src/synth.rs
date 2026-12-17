@@ -1043,7 +1043,10 @@ struct Synth {
     result: Option<AbstractResult>,
     generator_stack: Vec<GeneratorNode>,
     resume_stack: Vec<(ConsumerNode, Answer)>,
+    /// `tableEntries`, by the keys' [`eqv_key`] (Lean's `HashMap Expr` compares them with
+    /// `Expr.eqv`), and the keys made.
     table: FxHashMap<ExprId, TableEntry>,
+    eqv: FxHashMap<ExprId, ExprId>,
     redf: NameId,
 }
 
@@ -1097,8 +1100,9 @@ impl Synth {
             crate::trace(|| format!("new goal {}", chk.pp(key)));
             if let Some(node) = Self::mk_generator_node(chk, key, mvar)? {
                 self.generator_stack.push(node);
+                let k = eqv_key(chk, &mut self.eqv, key);
                 self.table.insert(
-                    key,
+                    k,
                     TableEntry {
                         waiters: vec![waiter],
                         answers: Vec::new(),
@@ -1180,9 +1184,27 @@ impl Synth {
         }
         with_mctx(chk, &c.mctx, |chk| {
             let answer = Self::mk_answer(chk, c)?;
+            // `isNewAnswer`: answers compare by their types' `Expr.eqv` too.
+            let k = eqv_key(chk, &mut self.eqv, c.key);
+            let ty = eqv_key(chk, &mut self.eqv, answer.result_type);
+            let old_types: Vec<ExprId> = self
+                .table
+                .get(&k)
+                .expect("invalid key at synthInstance")
+                .answers
+                .iter()
+                .map(|a| a.result_type)
+                .collect();
+            let mut is_new = true;
+            for t in old_types {
+                if eqv_key(chk, &mut self.eqv, t) == ty {
+                    is_new = false;
+                    break;
+                }
+            }
             let entry = self
                 .table
-                .get_mut(&c.key)
+                .get_mut(&k)
                 .expect("invalid key at synthInstance");
             crate::trace(|| {
                 format!(
@@ -1191,11 +1213,7 @@ impl Synth {
                     chk.pp(c.key)
                 )
             });
-            if entry
-                .answers
-                .iter()
-                .all(|old| old.result_type != answer.result_type)
-            {
+            if is_new {
                 entry.answers.push(answer.clone());
                 let waiters = entry.waiters.clone();
                 for w in &waiters {
@@ -1262,7 +1280,8 @@ impl Synth {
         };
         let waiter = Waiter::ConsumerNode(c.clone());
         let key = Self::mk_table_key_for(chk, &c.mctx, mvar)?;
-        if let Some(entry) = self.table.get_mut(&key) {
+        let k = eqv_key(chk, &mut self.eqv, key);
+        if let Some(entry) = self.table.get_mut(&k) {
             for a in &entry.answers {
                 self.resume_stack.push((c.clone(), a.clone()));
             }
@@ -1275,7 +1294,8 @@ impl Synth {
             return self.new_subgoal(chk, &mctx, key, mvar, waiter);
         };
         let key2 = with_mctx(chk, &c.mctx, |chk| Ok(mk_table_key(chk, mvar_type2)))?;
-        if let Some(entry2) = self.table.get(&key2) {
+        let k2 = eqv_key(chk, &mut self.eqv, key2);
+        if let Some(entry2) = self.table.get(&k2) {
             let answers = entry2.answers.clone();
             let mut answers2 = Vec::with_capacity(answers.len());
             for a in &answers {
@@ -1299,7 +1319,7 @@ impl Synth {
                 self.resume_stack.push((c.clone(), a));
             }
             self.table
-                .get_mut(&key2)
+                .get_mut(&k2)
                 .expect("found above")
                 .waiters
                 .push(waiter);
@@ -1336,9 +1356,10 @@ impl Synth {
         // `getRecordedOption backward.synthInstance.canonInstances`
         chk.ctx
             .note_recorded_read(crate::RecordedRead::CanonInstances);
+        let k = eqv_key(chk, &mut self.eqv, key);
         if C::canon_instances(chk)
             && !type_has_mvars
-            && let Some(entry) = self.table.get(&key)
+            && let Some(entry) = self.table.get(&k)
             && entry.answers.iter().any(|a| a.result.num_mvars == 0)
         {
             self.generator_stack.pop();
@@ -1449,6 +1470,7 @@ pub fn main<C: SynthHost>(
         generator_stack: Vec::new(),
         resume_stack: Vec::new(),
         table: FxHashMap::default(),
+        eqv: FxHashMap::default(),
         redf,
     };
     let mctx = snapshot(chk);
@@ -1668,7 +1690,8 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
     // erased), `synthPendingDepth` and `maxResultSize`.
     let nkey = NestedKey {
         local_insts: C::local_instances(chk).clone(),
-        ty: key,
+        // The cache's keys compare their types with `Expr.eqv`.
+        ty: eqv_key(chk, &mut FxHashMap::default(), key),
         synth_pending_depth: chk.ctx.config().synth_pending_depth,
         max_result_size: max,
     };
@@ -1774,4 +1797,57 @@ pub struct NestedKey {
     pub synth_pending_depth: u32,
     /// `maxResultSize`
     pub max_result_size: usize,
+}
+
+/// The class of `e` under `Expr.eqv`, which compares binder names and binder infos alike (Lean's
+/// `BEq Expr` and `Hashable Expr`, with which type class resolution's tables, answers and cache
+/// compare their keys): `e` with every binder anonymous and default. A key or answer equal to an
+/// earlier one up to them finds the earlier one's entry, as in Lean (the binders of the answers
+/// it holds are the earlier question's).
+pub(crate) fn eqv_key<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    memo: &mut FxHashMap<ExprId, ExprId>,
+    e: ExprId,
+) -> ExprId {
+    if let Some(&r) = memo.get(&e) {
+        return r;
+    }
+    let r = match chk.st.expr_view(e) {
+        ExprView::App(f, a) => {
+            let (f2, a2) = (eqv_key(chk, memo, f), eqv_key(chk, memo, a));
+            if (f2, a2) == (f, a) {
+                e
+            } else {
+                chk.st.mk_app(f2, a2)
+            }
+        }
+        ExprView::Lam(_, t, b, _) => {
+            let (t2, b2) = (eqv_key(chk, memo, t), eqv_key(chk, memo, b));
+            chk.st
+                .mk_lam(NameId::ANONYMOUS, t2, b2, BinderInfo::Default)
+        }
+        ExprView::Pi(_, t, b, _) => {
+            let (t2, b2) = (eqv_key(chk, memo, t), eqv_key(chk, memo, b));
+            chk.st.mk_pi(NameId::ANONYMOUS, t2, b2, BinderInfo::Default)
+        }
+        ExprView::Let(_, t, v, b, nondep) => {
+            let (t2, v2, b2) = (
+                eqv_key(chk, memo, t),
+                eqv_key(chk, memo, v),
+                eqv_key(chk, memo, b),
+            );
+            chk.st.mk_let(NameId::ANONYMOUS, t2, v2, b2, nondep)
+        }
+        ExprView::MData(m, x) => {
+            let x2 = eqv_key(chk, memo, x);
+            if x2 == x { e } else { chk.st.mk_mdata(m, x2) }
+        }
+        ExprView::Proj(s, i, x) => {
+            let x2 = eqv_key(chk, memo, x);
+            if x2 == x { e } else { chk.st.mk_proj(s, i, x2) }
+        }
+        _ => e,
+    };
+    memo.insert(e, r);
+    r
 }
