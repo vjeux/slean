@@ -62,7 +62,6 @@ mod pap_check;
 mod perf;
 mod perf_tests;
 mod port_drift;
-mod ports_check;
 mod post_merge;
 mod prepush;
 mod push;
@@ -129,7 +128,6 @@ fn usage() -> String {
         byname::USAGE,
         core_modules::USAGE,
         fast_gate::USAGE,
-        ports_check::USAGE,
         post_merge::USAGE,
         perf_tests::USAGE,
         direct_calls::USAGE,
@@ -216,7 +214,6 @@ fn main() {
         Some("submit") => lander::submit(args),
         Some("lander") => lander::lander(args),
         Some("fast-gate") => fast_gate::run(args),
-        Some("ports-check") => ports_check::run(args),
         Some("post-merge") => post_merge::run(args),
         Some("perf-tests") => perf_tests::run(args),
         Some("direct-calls") => direct_calls::run(args),

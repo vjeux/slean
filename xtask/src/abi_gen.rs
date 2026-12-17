@@ -1811,6 +1811,18 @@ fn write_exports(
         } else {
             None
         };
+        // spec 004 FR20: a table mark one of the crate's attributes contradicts.
+        if let Some(src) = &source {
+            let stale = crate::lean_export::stale_marks(src);
+            if !stale.is_empty() {
+                return Err(format!(
+                    "abi-gen: {}: {} lean_ports! mark(s) contradict an attribute (spec 004 FR20):\n  {}",
+                    dir.display(),
+                    stale.len(),
+                    stale.join("\n  ")
+                ));
+            }
+        }
         let mut check = crate::lean_export::Check::default();
         // spec 016 FR52: the declarations this crate records unreferenced keep no forward.
         let dead = unreferenced_symbols(&text);
@@ -6651,7 +6663,7 @@ fn unreferenced_symbols(ports: &str) -> std::collections::HashSet<String> {
         .map(str::trim)
         .filter_map(|l| {
             let (_, name) = l.strip_prefix("# unreferenced (")?.split_once("): ")?;
-            Some(crate::ports_check::c_symbol(name.trim()))
+            Some(slean_ir::name::Name::parse_escaped(name.trim()).mangle("l_"))
         })
         .collect()
 }

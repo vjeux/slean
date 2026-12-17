@@ -2025,6 +2025,25 @@ fn native_block(lean: &str, sig: &str, path: &str, boxed: Option<&str>) -> Strin
     b
 }
 
+/// spec 004 FR20: the `lean_ports!` table's `unreferenced "D"` marks for a declaration one of the
+/// crate's attributes ports (`#[lean_export("D")]`, not pending): stale by construction (the mark
+/// says no Rust provides it).
+pub(crate) fn stale_marks(src: &CrateSource) -> Vec<String> {
+    let ported: std::collections::HashSet<&str> = src
+        .exports()
+        .filter(|f| f.args().pending.is_none())
+        .map(|f| f.args().lean.as_str())
+        .collect();
+    src.table
+        .unreferenced
+        .iter()
+        .filter(|(d, _)| ported.contains(d.as_str()))
+        .map(|(d, _)| {
+            format!("lean_ports! unreferenced {d:?}: a #[lean_export] ports it (delete the mark)")
+        })
+        .collect()
+}
+
 /// spec 016 FR67: the `lean_ports!` table's text, entries in its order (modules, owned modules,
 /// unreferenced declarations, other crates' functions, derived modules).
 fn render_table(t: &PortsTable) -> String {
@@ -2908,6 +2927,27 @@ mod tests {
             "{:?}",
             check.errors
         );
+    }
+
+    /// spec 004 FR20: a `lean_ports!` table's `unreferenced` mark for a declaration an attribute
+    /// ports is stale; a pending attribute or another declaration's mark is not (positive control).
+    #[test]
+    fn a_mark_beside_an_attribute_is_stale() {
+        let mut c = CrateSource::default();
+        let mut f = site("fn f(x: Name) -> Name { todo!() }");
+        f.attr = Some(((1, 1), syn::parse_str::<ExportArgs>("\"A.f\"").unwrap()));
+        let mut g = site("fn g(x: Name) -> Name { todo!() }");
+        g.attr = Some((
+            (1, 1),
+            syn::parse_str::<ExportArgs>("\"A.g\", pending = \"why\"").unwrap(),
+        ));
+        c.fns.extend([f, g]);
+        c.table.unreferenced = ["A.f", "A.g", "A.h"]
+            .map(|d| (d.to_string(), "oracle refscan: no reference".to_string()))
+            .to_vec();
+        let stale = stale_marks(&c);
+        assert_eq!(stale.len(), 1, "{stale:?}");
+        assert!(stale[0].contains("\"A.f\""), "{stale:?}");
     }
 
     /// spec 016 FR70: an attribute whose function takes an argument borrowed that the IR passes

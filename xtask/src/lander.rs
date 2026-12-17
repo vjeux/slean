@@ -422,7 +422,8 @@ pub fn generator_timings(out: &str) -> Vec<String> {
 /// 13): no internal hostname or path in the added lines or the commit messages, then (unless the
 /// commits change only documentation, the lander's fast lane) the lander's own pre-push checks
 /// against the commits' base on main: fmt, gen-check, build, spec-check, unsafe-report,
-/// byname-check, direct-calls and ports-check. `--no-check` skips those (not the hostname check).
+/// byname-check, direct-calls, env-check and abi-verify. `--no-check` skips those (not the hostname
+/// check).
 fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), String> {
     let _ = git(
         dir,

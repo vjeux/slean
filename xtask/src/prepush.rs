@@ -582,10 +582,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // spec 007 FR8: every SLEAN_* variable, log area, feature, key and flag is listed.
         eprintln!("pre-push: env-check");
         crate::env_check::check(&crate::util::repo_root())?;
-        // spec 004 FR20: every crate's ports.txt has no stale marks or overridden perf holds.
-        eprintln!("pre-push: ports-check");
-        crate::ports_check::run(std::iter::empty())?;
-        // spec 016 FR70: every #[lean_export] and every import!'s ownership against the IR.
+        // spec 016 FR70: every #[lean_export] and every import!'s ownership against the IR, and
+        // every lean_ports! table's marks against the attributes (spec 004 FR20).
         eprintln!("pre-push: abi-verify");
         crate::lean_export::verify_cmd(std::iter::empty())?;
         Ok(())
