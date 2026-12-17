@@ -3049,6 +3049,25 @@ fn shadow_question_on(
                         clip(chk.pp(id)),
                         clip(chk.pp(rid))
                     );
+                    // LOCAL debug: Meta's values of the metavariables `PELAB_MVAR` names.
+                    let mut head = head;
+                    if let Some(want) = std::env::var_os("PELAB_MVAR") {
+                        let want = want.to_string_lossy().to_string();
+                        for (t, mid) in chk.ctx.mvar_ids.clone() {
+                            if !chk.pp(t).contains(&want) {
+                                continue;
+                            }
+                            let v = crate::meta_basic::mctx_expr_assignment(after, &mid).cloned();
+                            give_back_fvars(chk, dec);
+                            let vid = v.and_then(|v| dec.expr(&mut chk.st, v.as_obj()));
+                            lend_fvars(chk, dec);
+                            head += &format!(
+                                " | META {} := {}",
+                                chk.pp(t),
+                                vid.map_or("unassigned".to_string(), |v| chk.pp(v))
+                            );
+                        }
+                    }
                     head + &steps(chk)
                 });
                 Outcome::Differ { decode_ns, sample }
