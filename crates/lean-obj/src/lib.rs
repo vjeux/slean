@@ -36,6 +36,8 @@ pub use lean_obj_macros::export;
 pub use lean_obj_macros::import;
 /// A ported declaration's C entries, declared on its Rust function (spec 016 FR67).
 pub use lean_obj_macros::lean_export;
+/// The module initializers of a crate's swapped modules, as one table (spec 016 FR67).
+pub use lean_obj_macros::lean_module_init;
 /// The non-function lines of a crate's port list: swapped modules, owned modules, unreferenced
 /// declarations (spec 016 FR67).
 pub use lean_obj_macros::lean_ports;

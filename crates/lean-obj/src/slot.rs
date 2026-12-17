@@ -27,7 +27,7 @@ use std::sync::{Mutex, OnceLock};
 /// SipHash-1-3 hashed slowly (runtime's profile, Dec 12). Only the index's construction and an
 /// import's first call hash.
 #[derive(Default, Clone, Copy)]
-struct FxHasher(u64);
+pub(crate) struct FxHasher(u64);
 
 impl FxHasher {
     #[inline]

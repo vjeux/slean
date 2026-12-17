@@ -380,6 +380,7 @@ mod lean_derive;
 mod lean_enum;
 mod lean_export;
 mod lean_struct;
+mod module_table;
 
 /// spec 016 FR67: `#[lean_export("Lean.Decl.name", …)]` on a ported function: its C entries (full,
 /// `___boxed` and `_redArg` forms), slot and slot registration, from its Rust signature and the
@@ -401,6 +402,18 @@ pub fn lean_export(args: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro]
 pub fn lean_ports(input: TokenStream) -> TokenStream {
     match syn::parse::<lean_export::PortsTable>(input).and_then(|t| t.expand()) {
+        Ok(t) => t.into(),
+        Err(e) => e.to_compile_error().into(),
+    }
+}
+
+/// spec 016 FR67: `lean_module_init! { "M" { imports [..]; steps [..]; .. } .. }`, a crate's
+/// module initializers (one entry per swapped module), hand-maintained and checked against the IR
+/// by `cargo xtask abi-verify`: each entry expands to its module's initializers and statics, the
+/// table to the crate's `entry_points()`.
+#[proc_macro]
+pub fn lean_module_init(input: TokenStream) -> TokenStream {
+    match syn::parse::<module_table::Table>(input).and_then(|t| t.expand()) {
         Ok(t) => t.into(),
         Err(e) => e.to_compile_error().into(),
     }

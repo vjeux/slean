@@ -5,18 +5,15 @@
 //!
 //! # How a port plugs in
 //!
-//! As every other port: a declaration listed in `ports.txt` gets its C entry (`l_…`)
-//! from `cargo xtask abi-gen --exports` (`gen/exports.rs`, never edited by hand), so compiled
-//! callers and the IR interpreter all bind to the Rust function (spec 002
-//! DEC-8). A module with a ported declaration swaps whole: its other required symbols forward to
-//! its compiled original, which the build keeps in `libInitStdOriginals.a` while anything forwards
-//! to it (spec 002 FR28, FR29). Callers in Rust then call the port directly, in the
-//! same batch.
+//! As every other port: a declaration's Rust function carries `#[lean_obj::lean_export("D", ..)]`,
+//! which defines its C entry (`l_…`), so the IR interpreter binds to the Rust function (spec 016
+//! FR67). Each module the crate swaps has its initializer in the crate's `lean_module_init!` table
+//! (`module_init.rs`, checked against the IR by `cargo xtask abi-verify`). Callers in Rust then
+//! call the port directly, in the same batch.
 //!
 //! # Layout: one lane per module, disjoint files
 //!
-//! Five lanes port in parallel, each in its own module and its own section of `ports.txt`, so no
-//! two lanes touch one file:
+//! Five lanes port in parallel, each in its own module, so no two lanes touch one file:
 //!
 //! | Module | Lane | Lean modules |
 //! |---|---|---|
@@ -35,15 +32,15 @@
 //!
 //! # What not to port by hand
 //!
-//! - **Derived instances** (spec 002 FR17): `abi-gen --safe` derives an Init or Std module's into
-//!   `gen/derived` once a lane ports the module; one lean-derive cannot generate yet stays
-//!   compiled (`abi-gen --safe` lists them).
+//! - **Derived instances** (spec 016 FR69): a lean-types item's `#[derive(Lean..)]` defines them,
+//!   and the crate instantiates them with a `derived ::lean_types::…` line of its `lean_ports!`
+//!   table.
 //! - **Instance closed terms and instance builders** (`instHashableName`, `Name.instBEq`, ...):
 //!   never as a Rust closure (`Closure::from_fn`, an external object). Reachable from Init's
 //!   environment, such an object keeps `lean` from saving its import image ("external objects
 //!   cannot be compacted"), so every run imports again (the gate's startup check, +70% on
-//!   frontend's first batch). `abi-gen --exports --constants` builds the closed ones as partial
-//!   applications of their lambdas' symbols. Check: `SLEAN_DEBUG=image-sync
+//!   frontend's first batch). The closed ones are their modules' `lean_consts` constants (spec 016
+//!   FR70), partial applications of their lambdas' symbols. Check: `SLEAN_DEBUG=image-sync
 //!   SLEAN_LOG=image=/tmp/img.log lean empty.lean` logs a save, then a hit on the next run.
 //! - **No `.ir`** (spec 002 FR30, DEC-15): every Init and Std declaration Rust reaches is ported to
 //!   Rust here; nothing of Lean's compiled `.ir` stands in for it, linked or resolved at run time.
@@ -66,14 +63,13 @@ pub mod sat;
 pub mod system;
 pub mod tactics;
 
-#[path = "gen/exports.rs"]
-pub mod exports;
 #[path = "gen/lean_globals.rs"]
 pub mod lean_globals;
+pub mod module_init;
 
 /// The C entries of the ports: a reference from code the binary runs keeps them linked.
 pub fn entry_points() -> Vec<*const ()> {
-    exports::entry_points()
+    module_init::entry_points()
 }
 
 // spec 016 FR67: the lines of this crate's port list that name no function of its own.

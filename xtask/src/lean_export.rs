@@ -102,9 +102,10 @@ impl CrateSource {
 }
 
 /// Whether `dir` is a ported crate: its ports are attributes, its module tables generated
-/// exports.
+/// exports or its module-initializer table (spec 016 FR67).
 pub(crate) fn is_attributed(dir: &Path) -> bool {
     dir.join("src").join("gen").join("exports.rs").exists()
+        || dir.join(crate::module_init::FILE).exists()
 }
 
 /// A ported crate for other modules' tests: `src/lib.rs` as given (its attributes and table are

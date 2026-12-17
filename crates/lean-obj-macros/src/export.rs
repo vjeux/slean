@@ -1332,6 +1332,7 @@ fn cell_of(k: &Kind) -> Cell {
 /// as `Result<value, Obj>`. `None` for a hook, or an `EIO` scalar result (whose type the entry
 /// does not name).
 fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
+    // (the slot function's definition, the entry's `symbol` and `slot` fields)
     if port.hook.is_some() {
         return None;
     }
@@ -1419,14 +1420,11 @@ fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
     };
     // Every port is on and nothing is compared (PLAN Phase 1 #4): the slot is always an entry
     // (static data: its module's table, or `#[lean_export]`'s link section; spec 016 FR26).
-    let reg = quote! {
-        ::lean_obj::lean_export::ExportEntry {
-            symbol: #sym,
-            slot: &(#f as fn(#(#tys),*) -> #ret),
-            global: None,
-        }
+    let fields = quote! {
+        symbol: #sym,
+        slot: &(#f as fn(#(#tys),*) -> #ret),
     };
-    Some((def, reg))
+    Some((def, fields))
 }
 
 /// A pending port's entry (spec 016 FR27): the body an exported entry runs (its arguments bound,
@@ -1491,9 +1489,9 @@ pub(crate) fn expand_port(
 ) -> syn::Result<(Tokens, Vec<Ident>, Option<Tokens>)> {
     let mut out = Tokens::new();
     let mut symbols = Vec::new();
-    let reg = slot(port).map(|(def, reg)| {
+    let fields = slot(port).map(|(def, fields)| {
         out.extend(def);
-        reg
+        fields
     });
     // The full form.
     let mut cps = Vec::new();
@@ -1616,7 +1614,17 @@ pub(crate) fn expand_port(
             symbols.push(b.clone());
         }
     }
-    Ok((out, symbols, reg))
+    // The entry, with the port's slot (a hook has none): a binary keeps the entry, and with it the
+    // object defining the port's C entries, which the executable exports (spec 016 FR67: nothing
+    // lists them).
+    let fields = fields.unwrap_or_else(|| quote!(symbol: "", slot: &(),));
+    let reg = quote! {
+        ::lean_obj::lean_export::ExportEntry {
+            #fields
+            global: None,
+        }
+    };
+    Ok((out, symbols, Some(reg)))
 }
 
 /// The `import!` item calling the compiled original of `port` (`slean_orig_<symbol>`, see
@@ -2110,9 +2118,10 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                     | InitStep::Exported { .. } => None,
                 })
                 .collect();
-            // The exported constants the schedule stores; the module's others (static data, which
-            // no initializer computes) are stored first.
-            let exported: Vec<String> = rs
+            // The exported constants the schedule stores, sorted (`store_module_constants` looks
+            // them up); the module's others (static data, which no initializer computes) are
+            // stored first.
+            let mut exported: Vec<String> = rs
                 .iter()
                 .chain(ms)
                 .filter_map(|s| match s {
@@ -2120,6 +2129,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                     _ => None,
                 })
                 .collect();
+            exported.sort();
             let rest: Vec<(&Ident, &Path)> = m
                 .global_ports
                 .iter()

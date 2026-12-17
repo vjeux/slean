@@ -64,11 +64,20 @@ pub fn storage(
             None => root.join("crates").join(&krate).join("src/gen/exports.rs"),
             Some(d) => d.join("exports").join(format!("{krate}.rs")),
         };
-        let Ok(text) = std::fs::read_to_string(&file) else {
-            continue;
-        };
+        let text = std::fs::read_to_string(&file).unwrap_or_default();
         for (sym, module) in storage_of(&text) {
             out.entry(sym).or_insert_with(|| (krate.clone(), module));
+        }
+        // spec 016 FR67: the globals a crate's module-initializer table defines.
+        if abi_dir.is_none() {
+            for e in crate::module_init::tables_of(&root.join("crates").join(&krate)) {
+                let ident = e.module.replace('.', "_").to_lowercase();
+                for g in e.globals.iter().chain(&e.scalar_globals) {
+                    let sym = g.split(':').next().unwrap_or(g).trim().to_string();
+                    out.entry(sym)
+                        .or_insert_with(|| (krate.clone(), ident.clone()));
+                }
+            }
         }
         // spec 016 FR22: a constant whose #[lean_export] defines its global (no module table line).
         if abi_dir.is_none()
