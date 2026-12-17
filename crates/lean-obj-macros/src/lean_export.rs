@@ -33,10 +33,8 @@ pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
             #entry
         }
     };
-    // Another Lean version's build (spec 036) takes its exports from its own generated glue.
     Ok(quote! {
         #item
-        #[cfg(not(slean_non_default_abi))]
         #[allow(non_snake_case, clippy::too_many_arguments)]
         const _: () = {
             #glue
