@@ -23,6 +23,17 @@ fn strip_mdata<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
     e
 }
 
+/// What `match_expr`/`let_expr` look at (`meta := true`): `e` with its assigned metavariables
+/// instantiated and without metadata at its head.
+fn matched<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    let e = if chk.st.expr(e).has_expr_mvar() {
+        inst(chk, e)
+    } else {
+        e
+    };
+    strip_mdata(chk, e)
+}
+
 /// The head constant's name and the arguments when `e` is an application of a constant.
 fn const_app<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<(NameId, Vec<ExprId>)> {
     let mut args = Vec::new();
@@ -86,7 +97,8 @@ fn nat_head<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
 
 fn is_const<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, dotted: &str) -> bool {
     let n = name(chk, dotted);
-    matches!(chk.st.expr_view(strip_mdata(chk, e)), ExprView::Const(c, _) if c == n)
+    let e = matched(chk, e);
+    matches!(chk.st.expr_view(e), ExprView::Const(c, _) if c == n)
 }
 
 /// `let_expr inst _ i ← e`: `e` is `inst` applied to `arity` arguments, the last one `i`.
@@ -97,7 +109,7 @@ fn app_of<C: ArenaCtx>(
     arity: usize,
 ) -> Option<Vec<ExprId>> {
     let n = name(chk, dotted);
-    let e = strip_mdata(chk, e);
+    let e = matched(chk, e);
     let (c, args) = const_app(chk, e)?;
     (c == n && args.len() == arity).then_some(args)
 }
@@ -125,7 +137,7 @@ fn is_inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &str, i: ExprId) -> boo
 
 /// `evalNat e` (structural instance tests).
 pub(crate) fn eval_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<BigUint> {
-    let e = strip_mdata(chk, e);
+    let e = matched(chk, e);
     match chk.st.expr_view(e) {
         ExprView::NatSmall(n) => return Some(BigUint::from(n)),
         ExprView::NatBig(n) => return Some(chk.st.nat(n).clone()),
@@ -265,7 +277,7 @@ fn mk_nat_add(chk: &mut Checker<'_, impl ArenaCtx>, a: ExprId, b: ExprId) -> Exp
 
 /// `isOffset? e`
 fn is_offset<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<(ExprId, BigUint)>> {
-    let e0 = strip_mdata(chk, e);
+    let e0 = matched(chk, e);
     if !nat_head(chk, e0) {
         return Ok(None);
     }
