@@ -349,7 +349,16 @@ pub struct Checker<'a, C = Kernel> {
     e: WellKnown,
 }
 
+/// The ids a checker interns in its overlay for itself (its names, its well-known terms): valid
+/// as long as the overlay is ([`Checker::into_local`], [`Checker::with_ctx_on`]).
+#[derive(Clone)]
+pub struct CheckerSeed {
+    names: Names,
+    e: WellKnown,
+}
+
 /// Well-known expressions of the current store view.
+#[derive(Clone)]
 struct WellKnown {
     nat: ExprId,
     nat_zero: ExprId,
@@ -439,19 +448,36 @@ impl<'a> Checker<'a, Kernel> {
 impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// A checker over `base` and `env` whose reductions ask `ctx` (spec 014 FR18).
     pub fn with_ctx(base: &'a Frozen, env: &'a Env, ctx: C) -> Checker<'a, C> {
-        Self::with_ctx_on(base.local(), env, ctx)
+        Self::with_ctx_on(base.local(), env, ctx, None)
     }
 
-    /// The checker's overlay, for a later session ([`Checker::with_ctx_on`]).
-    pub fn into_local(self) -> slean_term::Local<'a> {
-        self.st
+    /// The checker's overlay, with the ids it interned there for itself, for a later session
+    /// ([`Checker::with_ctx_on`]).
+    pub fn into_local(self) -> (slean_term::Local<'a>, CheckerSeed) {
+        let seed = CheckerSeed {
+            names: self.names,
+            e: self.e,
+        };
+        (self.st, seed)
     }
 
-    /// [`Checker::with_ctx`] on the overlay `st` (kept from an earlier session on the same store).
-    pub fn with_ctx_on(st: slean_term::Local<'a>, env: &'a Env, ctx: C) -> Checker<'a, C> {
+    /// [`Checker::with_ctx`] on the overlay `st` kept from an earlier session on the same store,
+    /// with the ids that session's checker interned there (`seed`: interned again when `None`).
+    pub fn with_ctx_on(
+        st: slean_term::Local<'a>,
+        env: &'a Env,
+        ctx: C,
+        seed: Option<CheckerSeed>,
+    ) -> Checker<'a, C> {
         let mut st = st;
-        let names = Names::new(&mut st);
-        let e = WellKnown::new(&mut st, &names);
+        let (names, e) = match seed {
+            Some(s) => (s.names, s.e),
+            None => {
+                let names = Names::new(&mut st);
+                let e = WellKnown::new(&mut st, &names);
+                (names, e)
+            }
+        };
         let mut c = Checker {
             ctx,
             st,

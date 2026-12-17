@@ -2340,7 +2340,7 @@ pub fn with_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
 #[derive(Default)]
 pub struct MetaArena {
     store: (u64, u64),
-    parts: Option<slean_term::LocalParts>,
+    parts: Option<(slean_term::LocalParts, slean_kernel::CheckerSeed)>,
 }
 
 impl MetaArena {
@@ -2391,17 +2391,18 @@ pub fn with_persistent_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
             None
         };
         let kept = parts.is_some();
-        let st = match parts {
-            Some(p) => slean_term::Local::from_parts(frozen, p),
-            None => frozen.local(),
+        let (st, seed) = match parts {
+            Some((p, seed)) => (slean_term::Local::from_parts(frozen, p), Some(seed)),
+            None => (frozen.local(), None),
         };
-        let mut chk = slean_kernel::Checker::with_ctx_on(st, &known.env, ctx);
+        let mut chk = slean_kernel::Checker::with_ctx_on(st, &known.env, ctx, seed);
         chk.set_loader(&loading);
         let room =
             crate::interrupt::stack_available().saturating_sub(slean_kernel::tc::STACK_MARGIN);
         chk.set_stack_room(room);
         let r = f(&mut chk, kept);
-        arena.parts = Some(chk.into_local().into_parts());
+        let (st, seed) = chk.into_local();
+        arena.parts = Some((st.into_parts(), seed));
         arena.store = (known.id, known.thaws);
         r
     })
