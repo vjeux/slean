@@ -1,5 +1,5 @@
 //! `cargo xtask elab-prof`: where Lean's elaborator spends its time, for the elaborator-core
-//! track (ELABORATOR.md).
+//! track.
 //!
 //! `run` elaborates files with a `lean` binary under Lean's own profiler (`-Dprofiler=true`) and,
 //! unless `--no-perf`, under `perf record` with call graphs (frame pointers by default, which a

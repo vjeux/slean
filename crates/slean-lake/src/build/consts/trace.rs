@@ -195,7 +195,7 @@ pub fn inst_get_mtime_text_file_path() -> Obj {
 }
 
 // ----- The instances' lambdas, ported and exported: each instance above that closes over a
-// compiled lambda is the `pap` of the lambda's symbol (spec 002 FR16; PORTING.md: a
+// compiled lambda is the `pap` of the lambda's symbol (spec 002 FR16: a
 // `Closure::from_fn` cannot be compacted).
 
 /// `Lake.BuildTrace.instCoeHash._lam_0`: `ofHash` with the caption `<hash>`.

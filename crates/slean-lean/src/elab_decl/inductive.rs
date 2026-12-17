@@ -2,7 +2,7 @@
 //! 2.0): the `inductive` command's helpers on the safe API (inductive families, binder names,
 //! constructor argument reordering).
 //! The `@[builtin_inductive_elab]` descriptors are built here (spec 002 FR16) from `import!` paps
-//! of their ported lambdas (closures stored in an attribute: PORTING.md); their registration
+//! of their ported lambdas (closures stored in an attribute); their registration
 //! (startup code) is compiler-ir's.
 
 use crate::elab_decl::term;

@@ -1,5 +1,5 @@
 //! Lean's declaration elaborators, ported to safe Rust over lean-types and lean-obj
-//! (PORT-DESIGN.md, SAFETY.md tier 3; owner: elab-decl): `structure` and `inductive` commands and
+//! (SAFETY.md tier 3; owner: elab-decl): `structure` and `inductive` commands and
 //! their mutual-inductive framework (`src/Lean/Elab/Structure.lean`, `Inductive.lean`,
 //! `MutualInductive.lean`), computed fields (`ComputedFields.lean`) and pattern variables
 //! (`PatternVar.lean`). One Rust file per Lean file, one function per definition, same names and

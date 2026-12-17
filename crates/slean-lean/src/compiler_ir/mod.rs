@@ -1,5 +1,5 @@
 //! Lean's compiler backend ported to Rust on lean-obj's safe API and lean-types' views, with
-//! byte-identical output (PORT-DESIGN.md, spec 019, SAFETY.md tier 3; owner: compiler-ir):
+//! byte-identical output (spec 019, SAFETY.md tier 3; owner: compiler-ir):
 //! `Lean.Compiler.IR` (the IR, its checker and lowering), the impure-phase LCNF passes and C
 //! emission (`Lean.Compiler.LCNF.{ToImpure, ExplicitBoxing, ExplicitRC, ResetReuse, ...,
 //! EmitC}`), and the compiler's attributes and name mangling (`Lean.Compiler.*`). One Rust file

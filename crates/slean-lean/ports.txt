@@ -22917,7 +22917,7 @@ _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mkProofOverApp = 
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mkProofOverApp.go = compiler::lcnf::to_lcnf::mk_proof_over_app_go
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.checkComputable = compiler::lcnf::to_lcnf::check_computable
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitAppDefaultConst = compiler::lcnf::to_lcnf::visit_app_default_const
-# Lean.Compiler.LCNF.PhaseExt: keyed recording for build's B2 reuse (INCREMENTAL.md 11). Every
+# Lean.Compiler.LCNF.PhaseExt: keyed recording for build's B2 reuse. Every
 # entry that reaches a lookup or a save is ported (the original's internal calls stay internal).
 Lean.Compiler.LCNF.getDeclCore? = compiler::lcnf::phase_ext::get_decl_core
 Lean.Compiler.LCNF.getLocalImpureDecls = compiler::lcnf::phase_ext::get_local_impure_decls

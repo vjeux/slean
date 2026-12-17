@@ -1,5 +1,5 @@
 //! Lean's language server (`src/Lean/Server`, `src/Lean/Widget`), ported to Rust on lean-obj's
-//! safe API (PORT-DESIGN.md; SAFETY.md tier 3; owner: server). One Rust file per Lean file, one
+//! safe API (SAFETY.md tier 3; owner: server). One Rust file per Lean file, one
 //! function per definition. Their C entries are generated `lean_obj::export!` invocations
 //! (`gen/exports.rs`, from `ports.txt`); `cargo xtask slean` links the originals under
 //! `slean_lean_<symbol>` (the older Lean versions' own code, spec 036 FR4).

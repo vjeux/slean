@@ -84,8 +84,6 @@ Without `--lto` the build is faster (no cross-crate LTO); `--pgo` builds the pro
 
 ## Architecture & Development
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — system overview
-- [PLAN.md](PLAN.md) — roadmap and track ownership
 - [specs/](specs/README.md) — specifications and verification contracts
 - [SAFETY.md](SAFETY.md) — tier-1 `unsafe` audit rules (`#![forbid(unsafe_code)]` everywhere else)
 - [DIFFERENCES.md](DIFFERENCES.md) — every intentional difference from stock Lean 4

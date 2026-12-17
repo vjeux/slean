@@ -4,7 +4,7 @@
 //! `Lean/Meta/Tactic/Simp/Simproc.lean`'s `ToFormat SimprocEntry`,
 //! `Lean/Meta/Tactic/Simp/Types.lean`'s `AndThen Simproc`/`AndThen DSimproc` and
 //! `Lean/Meta/Tactic/Simp/Arith/{Nat,Int}/Basic.lean`'s `ToExpr` instances. Each instance object
-//! is built, as PORTING.md requires, from `import!` paps of exported functions: the Rust ports of
+//! is built from `import!` paps of exported functions: the Rust ports of
 //! the compiled `_lam_N` lambdas its fields close over (`lams`, ported as their own entries), or
 //! the named functions it applies, never a Rust closure. Derived instances are lean-derive's.
 

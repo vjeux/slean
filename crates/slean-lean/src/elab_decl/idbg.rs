@@ -696,7 +696,7 @@ pub fn elab_idbg_core(
             ("value", expr_to_json(abstracted_value.clone())),
         ]);
         let cancel_tk = slean_init::system::init::system::cancel_token::new();
-        // the action runs on another thread: what it captures is shared (PORTING.md)
+        // the action runs on another thread: what it captures is shared
         let (site_sh, json_sh, ref_sh) = (
             lean_obj::Shared::new(site_id.clone()),
             lean_obj::Shared::new(json),

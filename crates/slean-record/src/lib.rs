@@ -1,4 +1,4 @@
-//! Read recording (INCREMENTAL.md, sections 2 and 3): every query runs in a frame, every read of
+//! Read recording: every query runs in a frame, every read of
 //! shared state made while a frame is current is recorded with a fingerprint of what it saw, and
 //! a cached result is valid when every recorded read still has its recorded fingerprint
 //! (a verifying trace).
@@ -15,7 +15,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-/// A 128-bit fingerprint (BLAKE3-128 for anything persisted or shared; see INCREMENTAL.md 6).
+/// A 128-bit fingerprint (BLAKE3-128 for anything persisted or shared).
 pub type Fp = u128;
 
 /// A component of a `Name`.
@@ -25,7 +25,7 @@ pub enum NamePart<'a> {
 }
 
 /// The fingerprint of the `Name` with these components, root first, as slean-db's database
-/// computes it (DATABASE.md, tag `N`: 0 anonymous; 1 `str`: prefix, string; 2 `num`: prefix,
+/// computes it (tag `N`: 0 anonymous; 1 `str`: prefix, string; 2 `num`: prefix,
 /// number as a `u64`): the key every keyed read and write of a declaration uses.
 pub fn name_parts_fp(parts: &[NamePart<'_>]) -> Fp {
     // The anonymous name's fingerprint, the root of every name's.
@@ -473,7 +473,7 @@ fn task_release(token: usize) {
     }
 }
 
-/// The hooks that make frames follow tasks (INCREMENTAL.md 11, spec 030 FR2), for the runtime's
+/// The hooks that make frames follow tasks (spec 030 FR2), for the runtime's
 /// `task_context` (slean-rt): `(capture, enter, exit, release)`. A task created while a frame is
 /// current runs in that frame on whichever thread runs it.
 pub fn task_context_hooks() -> (fn() -> usize, fn(usize), fn(usize), fn(usize)) {
@@ -538,7 +538,7 @@ pub fn pop_frame() -> Option<Recording> {
 }
 
 /// The fingerprints of the constants added so far by the file being elaborated, by name
-/// fingerprint: what a read of a local constant saw (INCREMENTAL.md 11). Imported constants are
+/// fingerprint: what a read of a local constant saw. Imported constants are
 /// not here: they cannot change while a file elaborates, and the file's dependency on its imports
 /// is its module-level trace.
 static LOCALS: Mutex<Option<FxHashMap<Fp, Fp>>> = Mutex::new(None);
@@ -585,7 +585,7 @@ thread_local! {
 
 /// Runs `f` with recording off on this thread: no read or write it makes is recorded. A keyed
 /// accessor records its key itself and runs the whole-state read or write it is built on this way
-/// (INCREMENTAL.md 11: the state write that implements a keyed write is not recorded again).
+/// (the state write that implements a keyed write is not recorded again).
 pub fn unrecorded<T>(f: impl FnOnce() -> T) -> T {
     SUPPRESSED.with(|s| s.set(s.get() + 1));
     struct Restore;
@@ -645,7 +645,7 @@ fn mix(a: Fp, b: Fp, c: Fp) -> Fp {
     mem_fp(&v)
 }
 
-/// Records a read of the extension `ext`'s state (INCREMENTAL.md 11) in the current frame.
+/// Records a read of the extension `ext`'s state in the current frame.
 pub fn record_ext(ext: Fp) {
     if active() {
         trace_whole_read(ext);

@@ -48,7 +48,7 @@
 
 ### DEC-1 — Port by the bar of results and kernel-checked proofs
 
-The bar is the same verdicts and messages plus kernel-checked proofs, not the same internal states: grind's goal, grind and sym states hold address-keyed maps whose layout differs from run to run even in Lean. Check mode therefore compares results and the `MetaM`/`CoreM` states, and restores the others (PORT-DESIGN.md). Dec 8, 2026.
+The bar is the same verdicts and messages plus kernel-checked proofs, not the same internal states: grind's goal, grind and sym states hold address-keyed maps whose layout differs from run to run even in Lean. Check mode therefore compares results and the `MetaM`/`CoreM` states, and restores the others. Dec 8, 2026.
 
 ### DEC-2 — Solver data stays in Lean's types
 

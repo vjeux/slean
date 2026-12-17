@@ -43,7 +43,7 @@ slean resolves type class instances in Rust (`Lean.Meta.SynthInstance`, crates/s
 
 ### DEC-1 — The search tables are plain Rust
 
-The generator and consumer stacks, the table of entries, waiters and answers never reach Lean code, so they are Rust data structures (PORT-DESIGN.md: data that never escapes to Lean is plain Rust). Everything Lean code can observe (metavariable contexts, the cache in `Meta.Cache` and the environment, traces, messages) stays Lean objects. Considered: Lean objects for the tables, as the compiled code has; rejected, since nothing observes them and Rust tables are simpler and faster. 2026-12-08.
+The generator and consumer stacks, the table of entries, waiters and answers never reach Lean code, so they are Rust data structures (data that never escapes to Lean is plain Rust). Everything Lean code can observe (metavariable contexts, the cache in `Meta.Cache` and the environment, traces, messages) stays Lean objects. Considered: Lean objects for the tables, as the compiled code has; rejected, since nothing observes them and Rust tables are simpler and faster. 2026-12-08.
 
 ### DEC-2 — Faithful first, then the optimization pass
 

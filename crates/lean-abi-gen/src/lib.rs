@@ -1,5 +1,5 @@
 //! The generator of slean's glue: lean-calls, lean-types' safe views, the port exports and the
-//! closed constants (PORT-DESIGN.md), run by `cargo xtask abi-gen`.
+//! closed constants, run by `cargo xtask abi-gen`.
 //!
 //! - [`types`] (frontend track): what every Lean type becomes in Rust ([`types::RustTy`]), from the
 //!   layouts Lean's compiler stores in the .olean files, and the views generated from them.

@@ -22,7 +22,7 @@ pub const USAGE: &str = "  abi-gen --calls [--prune | --all] [--lean-version V]
       Prints the layout data read from Lean's .olean files ($LEAN_SYSROOT or elan's toolchain
       for --lean-version) and the Rust type of each field of the named types.
   abi-gen --scan-symbols --mathlib <mathlib4 checkout> [--out porting/symbols]
-      The symbol inventory (PORT-DESIGN.md 2): every symbol of Lean's implementation that other
+      The symbol inventory: every symbol of Lean's implementation that other
       modules' compiled code references, from the IR of Init, Std, Lean, Lake ($LEAN_SYSROOT)
       and the checkout's built libraries: <out>/<Module>.json per module of Lean and Lake, and
       <out>/summary.json for every defining module.

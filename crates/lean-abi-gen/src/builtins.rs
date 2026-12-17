@@ -1,8 +1,7 @@
 //! Built-in registrations (frontend track): Rust versions of a module's
 //! `<f>._regBuiltin.<f>_N` declarations (and their `declRange_N`/`docString_N` companions), which
 //! its runtime initializer runs to register built-in elaborators, macros, tactics, parsers,
-//! simprocs, docstrings and declaration ranges (PORT-DESIGN.md section 3: "Registration of
-//! built-ins through each module's initializer, in Lean's order").
+//! simprocs, docstrings and declaration ranges (each module's initializer registers its built-ins, in Lean's order).
 //!
 //! A swapped module's compiled registrations would close over the renamed original functions, so
 //! a ported module registers through these instead: each is its IR body translated to Rust (the

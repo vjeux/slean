@@ -1,4 +1,4 @@
-//! Keyed recording for ports on the safe API (INCREMENTAL.md 11; SAFETY.md tier 3): the reads and
+//! Keyed recording for ports on the safe API (SAFETY.md tier 3): the reads and
 //! writes a ported extension accessor records key by key, over lean-types handles, with the same
 //! fingerprints as the raw recording (slean-leanobj's `fingerprint::name_fp` for names, `entry_fp`
 //! for entries, through `lean_obj::graph`).

@@ -69,7 +69,7 @@ The bundled solver is deterministic: the same DIMACS text, arguments and solver 
 
 ### DEC-7 — Bitblasting over flat vectors, node for node
 
-On `bv_decide_large_aig` (128-bit `smtUDiv` and multiplication), Std's compiled bitblaster, `toCNF` and their hash maps took 21.65% of the time, and allocation and reference counting of their boxed objects another 30%; the solver took 23.3%. So FR9 rebuilds the AIG over flat vectors instead of tuning the boxed one. Its indices and clause order must be Lean's, because the solver's proof, and through it the certificate stored in the `.olean`, depends on the exact DIMACS text. So the port follows every circuit literally rather than simplifying it, and a differential test against the compiled bitblaster guards it, with an identity log over the corpus. Approved as Phase 2 #22 of PLAN.md by the coordinator, Dec 12, 2026.
+On `bv_decide_large_aig` (128-bit `smtUDiv` and multiplication), Std's compiled bitblaster, `toCNF` and their hash maps took 21.65% of the time, and allocation and reference counting of their boxed objects another 30%; the solver took 23.3%. So FR9 rebuilds the AIG over flat vectors instead of tuning the boxed one. Its indices and clause order must be Lean's, because the solver's proof, and through it the certificate stored in the `.olean`, depends on the exact DIMACS text. So the port follows every circuit literally rather than simplifying it, and a differential test against the compiled bitblaster guards it, with an identity log over the corpus. Approved by the coordinator, Dec 12, 2026.
 
 ### DEC-8 — No compiled fallback, no A/B switches
 

@@ -8,7 +8,7 @@
 
 `slean-parser` ports Lean v4.36.0's parser (`src/Lean/Parser`): the parser state and combinators, the built-in grammars, the parser extension, and later the pretty printer and linters (`slean-pp`, slean-elab's `linter` module). Everything downstream reads its output, `Syntax`: the elaborator, macros, the language server, error messages and their positions. So the port has to produce Lean's exact `Syntax` for every input, errors and positions included, and a ported parser must be indistinguishable from Lean's.
 
-Code and data are ported differently (PORT-DESIGN.md, SAFETY.md §4). The combinators and the parser state are code: they're ported by hand from the Lean source, one function at a time. The built-in grammars (`Term`, `Command`, `Do`, `Tactic`, `Level`, `Attr`, `Syntax`) are data: each is generated, as safe calls to the ported combinators, from its definition in the .olean files. Lean's compiled form of a module is never translated into Rust.
+Code and data are ported differently (SAFETY.md §4). The combinators and the parser state are code: they're ported by hand from the Lean source, one function at a time. The built-in grammars (`Term`, `Command`, `Do`, `Tactic`, `Level`, `Attr`, `Syntax`) are data: each is generated, as safe calls to the ported combinators, from its definition in the .olean files. Lean's compiled form of a module is never translated into Rust.
 
 ## Terms
 

@@ -1,4 +1,4 @@
-//! Editing sessions on real files (spec 030 FR21, INCREMENTAL.md section 10), for `cargo xtask
+//! Editing sessions on real files (spec 030 FR21), for `cargo xtask
 //! lsp-replay` (FR23): seeded, reproducible edits of a file's commands, each applied to the last
 //! version (a tactic proof given a `skip`, a failing tactic or `sorry`; a theorem renamed or
 //! restated; a definition's body replaced by `sorry`; a theorem, an instance or an `open` added;

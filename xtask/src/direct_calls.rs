@@ -1,4 +1,4 @@
-//! `cargo xtask direct-calls` (PLAN.md Phase 2: direct Rust-to-Rust calls): a crate's calls
+//! `cargo xtask direct-calls` (direct Rust-to-Rust calls): a crate's calls
 //! through lean-calls to declarations the crate ports itself become direct calls of the Rust
 //! functions its ports.txt names. A lean-calls function is Lean's ABI: an exported entry and its
 //! glue per call (the swap and check machinery included), for a function defined in this crate.
@@ -3231,7 +3231,7 @@ mod tests {
         );
     }
 
-    /// spec 016 FR54 (PLAN.md Phase 2): a lean-calls call of a declaration the crate ports is
+    /// spec 016 FR54: a lean-calls call of a declaration the crate ports is
     /// rewritten to the Rust function its ports.txt names; one of an unported declaration, a
     /// `use` line, a non-call path and a generated constant's entry are left alone.
     #[test]
@@ -3417,7 +3417,7 @@ mod tests {
         );
     }
 
-    /// spec 016 FR54 (PLAN.md Phase 2): reverting a rewrite also restores the index its
+    /// spec 016 FR54: reverting a rewrite also restores the index its
     /// converted arguments had, and only inside its own call.
     #[test]
     fn a_reverted_rewrite_gets_its_indices_back() {

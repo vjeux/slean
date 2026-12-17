@@ -1,5 +1,5 @@
 //! `Lean.Meta.Sym` (`src/Lean/Meta/Sym`), ported to Rust on lean-obj's safe API, lean-types'
-//! views and lean-containers (PORT-DESIGN.md, SAFETY.md tier 3; owner: kernel-perf). One Rust
+//! views and lean-containers (SAFETY.md tier 3; owner: kernel-perf). One Rust
 //! file per Lean file, one function per definition. Module paths mirror Lean's below
 //! `Lean.Meta.Sym`: the port of `Lean.Meta.Sym.Arith.Poly` is [`arith::poly`]. Ported
 //! declarations are listed in `ports.txt` (`# pending` until their batch's landing

@@ -1,7 +1,7 @@
 //! Lean's functional induction principles, the `cbv` evaluator, `try?` and its "Try this"
 //! suggestions (`src/Lean/Meta/Tactic/FunInd.lean`, `Cbv/`, `Try/`, `TryThis.lean`,
 //! `IndependentOf.lean`; `src/Lean/Elab/Tactic/Try.lean`, `AutoTry.lean`), ported to Rust over
-//! lean-types and lean-obj (PORT-DESIGN.md, SAFETY.md; owner: tactic-meta).
+//! lean-types and lean-obj (SAFETY.md; owner: tactic-meta).
 //! One Rust file per Lean file, one function per definition, same names and order. Ported
 //! declarations are listed in `ports.txt`; `cargo xtask abi-gen --exports` generates their C
 //! entries in `gen/exports.rs`.

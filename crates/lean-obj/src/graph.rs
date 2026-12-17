@@ -1,5 +1,5 @@
-//! Structural digests and comparisons of Lean object graphs, for slean-record's content versions
-//! (INCREMENTAL.md 6): what an object is made of, not where it lives. A
+//! Structural digests and comparisons of Lean object graphs, for slean-record's content versions:
+//! what an object is made of, not where it lives. A
 //! constructor is its tag, object fields and scalar bytes; arrays, scalar arrays and strings
 //! their contents; a scalar its value. Shared subobjects are walked once per call (memoized by
 //! address), so a DAG costs its size, not its paths. Closures, thunks and references have an

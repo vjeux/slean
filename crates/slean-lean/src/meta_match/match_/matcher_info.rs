@@ -329,7 +329,7 @@ pub mod consts {
 
 // ----- the monad-generic queries, over the caller's dictionaries -----
 
-/// The monad-generic definitions (PORTING.md: plain Rust over the caller's `Monad` and `MonadEnv`
+/// The monad-generic definitions (plain Rust over the caller's `Monad` and `MonadEnv`
 /// dictionaries).
 pub mod generic {
     use super::*;

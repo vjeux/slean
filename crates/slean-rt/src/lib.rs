@@ -2,7 +2,7 @@
 //! crate the rest of slean depends on. The tier-1 core (allocator, object headers and reference
 //! counts, layouts, closures and apply, thunks, tasks, libuv edges) is slean-rt-core, re-exported
 //! here whole; the runtime functions written on lean-obj's safe API move to slean-rt-std
-//! (specs/010-runtime/plan.md).
+//! (spec 010).
 
 #![forbid(unsafe_code)]
 

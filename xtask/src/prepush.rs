@@ -831,7 +831,7 @@ mod tests {
         assert_eq!(why(&["crates/d/src/x.rs"], &["crates/a/src/y.rs"]), None);
         assert_eq!(
             why(
-                &["specs/004-gates/spec.md", "PLAN.md"],
+                &["specs/004-gates/spec.md", "README.md"],
                 &["crates/a/src/y.rs"]
             ),
             None

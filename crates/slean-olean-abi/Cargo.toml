@@ -9,7 +9,7 @@ repository.workspace = true
 [dependencies]
 slean-leanobj = { path = "../slean-leanobj" }
 slean-lean = { path = "../slean-lean" }
-# Reads of local constants for incremental elaboration (INCREMENTAL.md 11).
+# Reads of local constants for incremental elaboration.
 slean-record = { path = "../slean-record" }
 slean-olean = { path = "../slean-olean" }
 # spec 007: SLEAN_DEBUG=compact.

@@ -1,5 +1,5 @@
 //! `cargo xtask lsp-replay`: editing sessions through the language server (spec 030 FR23,
-//! INCREMENTAL.md section 12, B4's measure): each version of a file is sent to `lean --server`
+//! B4's measure): each version of a file is sent to `lean --server`
 //! as a whole-text change, and the time until the file worker reports the file processed (its
 //! `$/lean/fileProgress` with nothing left) is the edit's latency in an editor. A version's final
 //! diagnostics can be compared with a fresh server's.
@@ -29,7 +29,7 @@ pub const USAGE: &str =
       each --env to its environment. The server's fast reports (spec 030 FR24) are counted from
       its log, and a full run that contradicted one fails the run.
       With --versions, each file (or each `.lean` file of a directory) holds its versions, between
-      `-- daemon-check: next version` lines (tests/daemon), instead of random edits.
+      `-- lsp-edits: next version` lines (tests/lsp-edits), instead of random edits.
       BIN defaults to target/slean-toolchain/bin/lean.
 ";
 
@@ -291,17 +291,14 @@ struct Version {
     fast: Option<String>,
 }
 
-/// The versions of a scenario file (tests/daemon): the texts between
-/// `-- daemon-check: next version` lines, those marked `answered fast` kept apart.
+/// The versions of a scenario file (tests/lsp-edits): the texts between
+/// `-- lsp-edits: next version` lines, those marked `answered fast` kept apart.
 pub(crate) fn split_versions(text: &str) -> Vec<(&'static str, String, String)> {
     let mut out = Vec::new();
     let mut cur = String::new();
     let mut kind = "original";
     for line in text.split_inclusive('\n') {
-        if let Some(rest) = line
-            .trim_end()
-            .strip_prefix("-- daemon-check: next version")
-        {
+        if let Some(rest) = line.trim_end().strip_prefix("-- lsp-edits: next version") {
             let n = out.len() + 1;
             out.push((kind, format!("version {n}"), std::mem::take(&mut cur)));
             kind = if rest.contains("answered fast") {
@@ -627,11 +624,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// spec 030 FR24: scenario files (tests/daemon) split into their versions, the marked ones apart.
+    /// spec 030 FR24: scenario files (tests/lsp-edits) split into their versions, the marked ones apart.
     #[test]
-    fn lsp_replay_splits_daemon_check_versions() {
+    fn lsp_replay_splits_scenario_versions() {
         let v = split_versions(
-            "a\n-- daemon-check: next version\nb\n-- daemon-check: next version, answered fast\nc\n",
+            "a\n-- lsp-edits: next version\nb\n-- lsp-edits: next version, answered fast\nc\n",
         );
         let kinds: Vec<&str> = v.iter().map(|x| x.0).collect();
         let texts: Vec<&str> = v.iter().map(|x| x.2.as_str()).collect();

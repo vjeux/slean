@@ -2,7 +2,7 @@
 //! `Environment.synthCache`/`setSynthCache` (the cache's persistent tier, tagged with the
 //! environment's `trackedGen`) and `MetavarContext.synthNormMemo?`/`setSynthNormMemo` (the
 //! free-variable normalization memo). The cache keys' derived `BEq`/`Hashable` instances stay with
-//! lean-derive (PORTING.md: never hand-port a derived instance).
+//! lean-derive (never hand-port a derived instance).
 
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::environment::{LeanEnvironment, LeanEnvironmentApi as _};

@@ -1,6 +1,6 @@
 //! Port of `Lean.Util.ParamMinimizer` (`src/Lean/Util/ParamMinimizer.lean`, Copyright (c) 2025
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): a minimizer of parameter bitmasks against
-//! a monotonic predicate. Monad-generic (PORTING.md): `search` runs over the caller's `Monad`
+//! a monotonic predicate. Monad-generic: `search` runs over the caller's `Monad`
 //! dictionary, its `M m := ReaderT Context (ExceptT Unit (StateT State m))` program as an explicit
 //! machine (`init`, then `prune`) that stops at each `test` call and resumes in that call's
 //! `bind` continuation. A continuation's Lean values are its captures (the `Monad` instance,

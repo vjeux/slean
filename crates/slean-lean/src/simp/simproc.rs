@@ -1340,7 +1340,7 @@ pub(crate) fn stx_kind(stx: &lean_types::init::prelude::Syntax) -> Name {
 
 // `mkSimprocExt`, `mkSimprocAttr`, `registerSimprocAttr`: the simproc attributes' extension and
 // attribute. Their descriptors keep closures (compacted with the environment), so each closure
-// is an `import!` pap of an exported Rust function (PORTING.md), never a Rust closure.
+// is an `import!` pap of an exported Rust function, never a Rust closure.
 
 /// `mkSimprocExt`'s `exportEntry?` (the field's default `fun _ a => .uniform (some a)`).
 pub fn mk_simproc_ext_lam_0(_env: &Obj, a: Obj) -> Obj {

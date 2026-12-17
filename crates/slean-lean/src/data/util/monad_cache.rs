@@ -1,6 +1,6 @@
 //! Port of `Lean.Util.MonadCache` (`src/Lean/Util/MonadCache.lean`, Copyright (c) 2019 Microsoft
 //! Corporation, Apache 2.0): caching the results of a computation keyed by its argument.
-//! Monad-generic (PORTING.md): plain Rust over the caller's dictionaries. `MonadCacheT` is
+//! Monad-generic: plain Rust over the caller's dictionaries. `MonadCacheT` is
 //! `StateRefT'` (a reader of the cache's reference) and `MonadStateCacheT` is `StateT`; their
 //! instances are those monads' (`inferInstanceAs`), whose methods the compiler expands into the
 //! `_aux_N` definitions ported here one by one.

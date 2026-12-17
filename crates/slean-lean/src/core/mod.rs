@@ -4,7 +4,7 @@
 //! (lean-containers', lean-calls' and export!'s) next to Lean's compiled code ([`selftest`],
 //! [`abi_selftest`]).
 //!
-//! The core modules are ported to safe Rust over lean-types (PORT-DESIGN.md, SAFETY.md tier 3;
+//! The core modules are ported to safe Rust over lean-types (SAFETY.md tier 3;
 //! owner: frontend): one Rust file per Lean file, one function per definition, same names and
 //! order. Ported declarations are listed in `ports.txt`; `cargo xtask abi-gen --exports`
 //! generates their C entries in `gen/exports.rs`. (They were the slean-lean-core crate until

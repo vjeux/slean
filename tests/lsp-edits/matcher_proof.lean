@@ -18,7 +18,7 @@ def h (x : Option Nat) : Nat :=
   | none => 0
 
 example : h (some 3) = 3 := rfl
--- daemon-check: next version, answered fast
+-- lsp-edits: next version, answered fast
 -- spec 030 FR18: a proof's `match` makes a matcher (`t.match_1`), with its reducibility and
 -- inlining; made `sorry`, the proof makes none. Matcher infos, reducibility and inlining are read
 -- by name (`getMatcherInfo?`, `getReducibilityStatusCore`, `EnumAttributes.getValue` and

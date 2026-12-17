@@ -1,7 +1,7 @@
 //! The solver monads' class instances (`src/Lean/Meta/Tactic/Grind/Arith/CommRing/RingM.lean`, `src/Lean/Meta/Tactic/Grind/Arith/CommRing/SemiringM.lean`, `src/Lean/Meta/Tactic/Grind/Arith/CommRing/NonCommRingM.lean`,
 //! `src/Lean/Meta/Tactic/Grind/Arith/CommRing/NonCommSemiringM.lean`): each `instance : MonadX M where getX := M.getX; modifyX :=
 //! M.modifyX` is a two-field dictionary of closures over the (ported) functions, built once from
-//! `import!` paps (spec 002 FR16; PORTING.md's instance objects).
+//! `import!` paps (spec 002 FR16).
 
 use lean_obj::{LeanLazy, Obj, Value};
 

@@ -343,7 +343,7 @@ fn _unused() -> TT {
 
 // The module's instances (spec 002 FR16: closed terms built once per process).
 
-// The monad-generic traversals (PORTING.md: plain Rust over the caller's `Monad` dictionary). A
+// The monad-generic traversals (plain Rust over the caller's `Monad` dictionary). A
 // continuation's Lean values (the instance, `f`, the items) are its captures (spec 003 FR13).
 
 use crate::data::monad::Dict;

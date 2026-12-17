@@ -6,13 +6,13 @@
 
 ## Intent
 
-slean-db replaces Lean's per-process import (mapping every `.olean` part and rebuilding the constant table and the extension indexes) with one memory-mapped, content-addressed file per dependency closure, built once and read lazily (DATABASE.md). It is only a faster way to get the same environment: whatever a file sees through the database, it would have seen through Lean's `importModules`. Its fingerprints are what slean's incremental build keys its reuse on (INCREMENTAL.md §6, §11), so they have to depend on content alone.
+slean-db replaces Lean's per-process import (mapping every `.olean` part and rebuilding the constant table and the extension indexes) with one memory-mapped, content-addressed file per dependency closure, built once and read lazily. It is only a faster way to get the same environment: whatever a file sees through the database, it would have seen through Lean's `importModules`. Its fingerprints are what slean's incremental build keys its reuse on (spec 030), so they have to depend on content alone.
 
 ## Terms
 
 - **Closure**: the modules a set of roots imports, transitively; one database per closure.
 - **Environment**: what a file's import list resolves to: module order, constants, extension entries and indexes.
-- **Fingerprint**: a 128-bit hash, serialization version 1 (`fp::FP_VERSION`, the tables of DATABASE.md "Fingerprints").
+- **Fingerprint**: a 128-bit hash, serialization version 1 (`fp::FP_VERSION`).
 - **Interface**: a constant's name, kind, universe parameters, type and, for exposed definitions, value and hints; a theorem's proof is never part of it.
 
 ## Requirements

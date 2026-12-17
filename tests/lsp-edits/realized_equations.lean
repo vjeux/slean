@@ -12,7 +12,7 @@ theorem t (n : Nat) : (f (n + 1)).length = (f n).length + 1 := by
 theorem u : (f 3).length = (f 2).length + 1 := t 2
 
 #check u
--- daemon-check: next version, answered fast
+-- lsp-edits: next version, answered fast
 -- spec 030 FR18: a proof's `simp [f]` realizes `f`'s equation lemmas, whose entries in the tag
 -- extensions (`protectedExt`, `auxRecExt`, …) and `backward.defeq` a realization writes outside the
 -- command's recording; made `sorry`, the proof realizes none. The states tell which keys differ
@@ -27,7 +27,7 @@ theorem t (n : Nat) : (f (n + 1)).length = (f n).length + 1 := by
 theorem u : (f 3).length = (f 2).length + 1 := t 2
 
 #check u
--- daemon-check: next version, answered fast
+-- lsp-edits: next version, answered fast
 -- spec 030 FR18: a proof's `simp [f]` realizes `f`'s equation lemmas, whose entries in the tag
 -- extensions (`protectedExt`, `auxRecExt`, …) and `backward.defeq` a realization writes outside the
 -- command's recording; made `sorry`, the proof realizes none. The states tell which keys differ

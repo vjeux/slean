@@ -1,10 +1,10 @@
 //! The hand-written instances of Lean v4.36.0's Meta modules (Copyright Microsoft Corporation and
 //! Lean FRO, Apache 2.0), built from their sources as the modules' globals (spec 002 FR16).
-//! Each instance object is built, as PORTING.md requires, from `import!` paps of exported
+//! Each instance object is built from `import!` paps of exported
 //! functions: the Rust ports of the compiled `_lam_N` lambdas its fields close over (`lams`,
 //! ported as their own entries), or the named functions it applies, never a Rust closure, so the
-//! object compacts if it lands in an environment extension. Derived instances are lean-derive's
-//! (PORTING.md), never built here. Sources: `Lean/Meta/RecursorInfo.lean`,
+//! object compacts if it lands in an environment extension. Derived instances are lean-derive's,
+//! never built here. Sources: `Lean/Meta/RecursorInfo.lean`,
 //! `Lean/Meta/TransparencyMode.lean`, `Lean/Meta/DiscrTree/Basic.lean`, `Lean/Meta/Instances.lean`,
 //! `Lean/Meta/TryThis.lean`, `Lean/Meta/Hint.lean`, `Lean/Meta/CoeAttr.lean`,
 //! `Lean/Meta/ReduceEval.lean`, `Lean/Meta/Basic.lean`.

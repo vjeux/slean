@@ -1,5 +1,5 @@
 //! Lean's match compiler and the auxiliary constructions of inductive types, ported to Rust
-//! over lean-types and lean-obj (PORT-DESIGN.md, SAFETY.md tier 3; owner: meta-match):
+//! over lean-types and lean-obj (SAFETY.md tier 3; owner: meta-match):
 //! `Lean.Meta.Match.*`, `Lean.Meta.Constructions.*`, `Lean.Meta.IndPredBelow` and
 //! `Lean.Meta.SizeOf`. One Rust file per Lean file, one function per definition, same names and
 //! order. Module paths mirror Lean's below `Lean.Meta`: the port of `Lean.Meta.Match.Basic` is

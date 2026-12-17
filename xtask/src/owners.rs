@@ -1,7 +1,7 @@
-//! Who ports which Lean modules (PLAN.md, "The Rust port"): the owner of a module, for the oracle's
+//! Who ports which Lean modules: the owner of a module, for the oracle's
 //! and perf's porting rates and tactic-prof's report.
 
-/// Who ports what (PLAN.md, "The Rust port"): the first matching module-name prefix wins.
+/// Who ports what: the first matching module-name prefix wins.
 /// `Init` and `Std` by slean-init's lanes (spec 002 FR29), core_data's (frontend) by default.
 const OWNERS: &[(&str, &str)] = &[
     ("Init.System", "runtime"),
@@ -445,7 +445,7 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Meta.IndPredBelow", "elaborator core"),
     ("Lean.Meta.SizeOf", "elaborator core"),
     ("Lean.Meta", "elaborator core"),
-    // PORT-DESIGN.md section 6: the elaborator, info trees, snapshots and the command driver are
+    // The elaborator, info trees, snapshots and the command driver are
     // the frontend's; the rest of Lean's core files (the vocabulary: Expr, Syntax, CoreM, ...)
     // olean/db's.
     ("Lean.Elab.Do", "frontend"),

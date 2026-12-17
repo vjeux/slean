@@ -3,7 +3,7 @@
 //! (`addBuiltinModule`, `evalPanelWidgets`, `WidgetInstance.ofHash`, `savePanelWidgetInfo`,
 //! `widgetInfosAt?`) and the RPC procedures `getWidgetSource` and `getWidgets` (with
 //! `evalUserWidgetDefinition` in `MetaM`). The attributes, the RPC instances, the derived JSON
-//! instances (lean-derive's, never hand ports: PORTING.md) and the monad-generic panel widget
+//! instances (lean-derive's, never hand ports) and the monad-generic panel widget
 //! helpers stay compiled.
 
 #![forbid(unsafe_code)]

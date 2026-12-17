@@ -1,4 +1,4 @@
-//! The plumbing of the Rust port's entry points (PORTING.md, "How a port plugs in"): every ported
+//! The plumbing of the Rust port's entry points: every ported
 //! module is always in use (the port switch, `SLEAN_RUST`, and the cross-checks against the
 //! compiled originals, `SLEAN_RUST_CHECK` and `SLEAN_BUILTIN_CHECK`, were deleted with the hybrid
 //! build, PLAN Phase 1 #4, Dec 13).

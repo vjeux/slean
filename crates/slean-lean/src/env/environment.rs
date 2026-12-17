@@ -1,5 +1,5 @@
 //! Lean/Environment.lean on the safe API, with slean's recording for incremental elaboration
-//! (INCREMENTAL.md 11, spec 030): extension state reads and writes, constant lookups and
+//! (spec 030): extension state reads and writes, constant lookups and
 //! additions, and every path of theirs, Lean's panics included, in Rust (the all-Rust binary has no
 //! compiled original to fall back on).
 

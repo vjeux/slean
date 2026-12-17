@@ -1,4 +1,4 @@
-//! The `TacticM` layer of the monad runtime (PORT-DESIGN.md §3, SAFETY.md §3, spec 021, spec 022),
+//! The `TacticM` layer of the monad runtime (SAFETY.md §3, spec 021, spec 022),
 //! from the monad parts of `Lean/Elab/Tactic/Basic.lean` and the `Tactic` section of
 //! `Lean/Elab/Term/TermElabM.lean`, on `lean_types::monad::TacticM` (elaborator core's `Layer`:
 //! `&mut` handles, state guards).

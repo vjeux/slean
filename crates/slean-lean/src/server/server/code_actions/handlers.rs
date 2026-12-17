@@ -299,7 +299,7 @@ pub fn handle_code_action_resolve(
 use lean_types::lean::data::json::basic::Json;
 
 /// `instToJsonCodeActionResolveData.toJson x`: the derived instance, which stays compiled
-/// (derived instances come from lean-derive, never hand ports: PORTING.md).
+/// (derived instances come from lean-derive, never hand ports).
 pub fn code_action_resolve_data_to_json(x: &CodeActionResolveData) -> Json {
     crate::derived::lean_server_inst_to_json_code_action_resolve_data_to_json(x.clone())
 }

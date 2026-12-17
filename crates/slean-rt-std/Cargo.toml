@@ -1,6 +1,6 @@
 [package]
 name = "slean-rt-std"
-description = "Lean's runtime library over the safe API: strings, arrays, big numbers, files, processes (SAFETY.md tier 3, spec 010 plan.md; runtime track)"
+description = "Lean's runtime library over the safe API: strings, arrays, big numbers, files, processes (SAFETY.md tier 3, spec 010; runtime track)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

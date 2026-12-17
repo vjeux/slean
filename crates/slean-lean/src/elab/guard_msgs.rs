@@ -654,7 +654,7 @@ pub fn guard_msgs_code_action(
         LOption::none(),
     );
     // an `IO CodeAction`: the edit computed when the client asks for it, possibly on another
-    // thread (what it captures is shared, PORTING.md)
+    // thread (what it captures is shared)
     let (e_sh, stx_sh, res_sh, doc_sh) = (
         lean_obj::Shared::new(eager.clone()),
         lean_obj::Shared::new(stx),

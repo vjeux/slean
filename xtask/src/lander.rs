@@ -2079,7 +2079,7 @@ mod fr19_tests {
     fn documentation_paths_are_told_apart() {
         for p in [
             "specs/004-gates/spec.md",
-            "PLAN.md",
+            "README.md",
             "porting/owner-splits.md",
             "perf/OPPORTUNITIES.md",
             "crates/slean-lean/README.md",

@@ -1,6 +1,6 @@
 [package]
 name = "slean-leanchecker"
-description = "Lean's leanchecker (LeanChecker: replays a module's constants through the kernel) in Rust over lean-types and lean-obj (PORT-DESIGN.md, SAFETY.md; kernel track)"
+description = "Lean's leanchecker (LeanChecker: replays a module's constants through the kernel) in Rust over lean-types and lean-obj (SAFETY.md; kernel track)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -441,7 +441,7 @@ pub fn inst_empty_collection_interactive_goals() -> lean_types::init::core::Empt
     )
 }
 
-// The monad-generic definitions (PORTING.md: plain Rust over the caller's dictionaries).
+// The monad-generic definitions (plain Rust over the caller's dictionaries).
 
 /// `Lean.Widget.withGoalCtx goal action`: `action` with the goal's (sanitized) local context and
 /// local instances, in any monad that controls `MetaM`; throws for an unknown goal. The

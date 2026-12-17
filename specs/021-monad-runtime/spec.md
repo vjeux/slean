@@ -6,7 +6,7 @@
 
 ## Intent
 
-Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) through Rust handles over the contexts and state cells that compiled Lean passes. This spec states what those handles guarantee: memory safety at the boundary with compiled Lean, and Lean's own semantics for contexts, state, exceptions and backtracking, so a port written on them behaves like the Lean code it translates. Design: PORT-DESIGN.md §4, SAFETY.md §3.
+Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) through Rust handles over the contexts and state cells that compiled Lean passes. This spec states what those handles guarantee: memory safety at the boundary with compiled Lean, and Lean's own semantics for contexts, state, exceptions and backtracking, so a port written on them behaves like the Lean code it translates. Design: SAFETY.md §3.
 
 ## Terms
 

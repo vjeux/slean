@@ -1,6 +1,6 @@
 [package]
 name = "slean-leanexport"
-description = "Lean's leanexport (LeanExport, LeanExport.Basic, LeanExport.Parse: the lean4export NDJSON writer and reader) in Rust over lean-types and lean-obj (PORT-DESIGN.md, SAFETY.md; kernel-perf track)"
+description = "Lean's leanexport (LeanExport, LeanExport.Basic, LeanExport.Parse: the lean4export NDJSON writer and reader) in Rust over lean-types and lean-obj (SAFETY.md; kernel-perf track)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

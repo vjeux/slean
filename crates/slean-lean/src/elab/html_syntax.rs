@@ -1108,7 +1108,7 @@ pub fn get_syntax(v: TextCommentsView) -> Syntax {
     slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(args))
 }
 
-// ## The views, monad-generic (PORTING.md: plain Rust over the caller's `Monad` and `MonadError`
+// ## The views, monad-generic (plain Rust over the caller's `Monad` and `MonadError`
 // dictionaries; `Elab.throwUnsupportedSyntax` through its `MonadExceptOf Exception`)
 
 use crate::elab::html_elab::{arg, args, kind_is, num_args};

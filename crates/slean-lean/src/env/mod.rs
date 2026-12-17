@@ -1,5 +1,5 @@
 //! Lean's environment extensions ported to Rust on lean-obj's safe API, lean-types' views and
-//! lean-containers (PORT-DESIGN.md, SAFETY.md tier 3; owner: olean/db). One Rust file per Lean
+//! lean-containers (SAFETY.md tier 3; owner: olean/db). One Rust file per Lean
 //! file. Ported declarations are listed in `ports.txt`; `cargo xtask abi-gen --exports`
 //! generates their C entries in `gen/exports.rs` as `lean_obj::export!` invocations.
 

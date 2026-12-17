@@ -1,5 +1,5 @@
 //! Lean's elaborator (`src/Lean/Elab`) and language processor (`src/Lean/Language`), ported to
-//! safe Rust over lean-types (PORT-DESIGN.md, SAFETY.md tier 3; owner: frontend): term and
+//! safe Rust over lean-types (SAFETY.md tier 3; owner: frontend): term and
 //! command elaborators, definitions and recursion, `do`, deriving, info trees, snapshots and the
 //! command driver. One Rust file per Lean file, one function per definition, same names and
 //! order. Ported declarations are listed in `ports.txt`; `cargo xtask abi-gen --exports`

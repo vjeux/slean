@@ -8,7 +8,7 @@ def d (n : Nat) : Nat := n + 1
 theorem d_eq (n : Nat) : d n = n + 1 := rfl
 
 theorem w (n : Nat) : n + 1 = d n := by simp only [← d_eq]
--- daemon-check: next version
+-- lsp-edits: next version
 -- spec 038 DEC-3, spec 030 FR2: a theorem served from the proof-term cache under recording
 -- reads what its entry's auxiliary theorems name (run with SLEAN_PROOF_CACHE=<dir> and
 -- SLEAN_TUNE=proof-cache-min-ms=0). `w`'s proof, `simp only [← d_eq]`, adds an auxiliary lemma (the
@@ -19,7 +19,7 @@ def d (n : Nat) : Nat := n + 2
 theorem d_eq (n : Nat) : d n = n + 1 := rfl
 
 theorem w (n : Nat) : n + 1 = d n := by simp only [← d_eq]
--- daemon-check: next version
+-- lsp-edits: next version
 -- spec 038 DEC-3, spec 030 FR2: a theorem served from the proof-term cache under recording
 -- reads what its entry's auxiliary theorems name (run with SLEAN_PROOF_CACHE=<dir> and
 -- SLEAN_TUNE=proof-cache-min-ms=0). `w`'s proof, `simp only [← d_eq]`, adds an auxiliary lemma (the
@@ -30,7 +30,7 @@ def d (n : Nat) : Nat := n + 1
 theorem d_eq (n : Nat) : d n = n + 1 := rfl
 
 theorem w (n : Nat) : n + 1 = d n := by simp only [← d_eq]
--- daemon-check: next version
+-- lsp-edits: next version
 -- spec 038 DEC-3, spec 030 FR2: a theorem served from the proof-term cache under recording
 -- reads what its entry's auxiliary theorems name (run with SLEAN_PROOF_CACHE=<dir> and
 -- SLEAN_TUNE=proof-cache-min-ms=0). `w`'s proof, `simp only [← d_eq]`, adds an auxiliary lemma (the
@@ -41,7 +41,7 @@ def d (n : Nat) : Nat := n + 2
 theorem d_eq (n : Nat) : d n = n + 1 := rfl
 
 theorem w (n : Nat) : n + 1 = d n := by simp only [← d_eq]
--- daemon-check: next version
+-- lsp-edits: next version
 -- spec 038 DEC-3, spec 030 FR2: a theorem served from the proof-term cache under recording
 -- reads what its entry's auxiliary theorems name (run with SLEAN_PROOF_CACHE=<dir> and
 -- SLEAN_TUNE=proof-cache-min-ms=0). `w`'s proof, `simp only [← d_eq]`, adds an auxiliary lemma (the

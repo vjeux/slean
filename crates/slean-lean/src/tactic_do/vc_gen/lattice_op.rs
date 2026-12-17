@@ -358,7 +358,7 @@ pub fn mk_lattice_op_rule(
 
 lean_obj::import! {
     /// `fun _ => true`, the default `LatticeOp.applies?` (its lambda is ported below, so the
-    /// closure is over the Rust function: an instance's closures are compactable, PORTING.md).
+    /// closure is over the Rust function: an instance's closures are compactable).
     pap fn applies_always_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_LatticeOp_meet___lam__0___boxed" / 1;
     /// `LatticeOp.exists`'s `applies?`.
     pap fn exists_applies_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_LatticeOp_exists___lam__0___boxed" / 1;

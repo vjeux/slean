@@ -1,6 +1,6 @@
 //! Lean's elaborator core (`Lean.Meta`) in Rust, behind Lean's own symbols and object layouts:
 //! `whnf`, `isDefEq`, `inferType`, instantiation, type class resolution, discrimination trees,
-//! `Match`, constructions and the simp engine (ELABORATOR.md, PORTING.md).
+//! `Match`, constructions and the simp engine.
 //!
 //! Each port is exported under the C symbols Lean's compiled code calls (a whole module, or a
 //! function hook added by `lean-patches/0050-meta-*.patch`), and works on Lean's own objects.

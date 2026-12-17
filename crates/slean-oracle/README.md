@@ -87,7 +87,7 @@ be equal on both sides, and the reference's must equal what its Lake build wrote
 
 ## Heartbeats (information)
 
-Heartbeats decide every `maxHeartbeats` error; PORT-DESIGN.md asks that slean never charge
+Heartbeats decide every `maxHeartbeats` error; slean must never charge
 more than Lean and be exact where Lean's tests assert a timeout. `cargo xtask oracle heartbeats`
 elaborates each sample file command by command on both sides (`Lean.Elab.Frontend.processCommand`
 with `leakEnv := true` as `lean file.lean` imports, `Elab.async` off, `IO.getNumHeartbeats` read
@@ -126,7 +126,7 @@ core programs, the runtime track's `#hb` probe, and test files for ported code i
 
 ## Rust ports of Lean's implementation
 
-slean replaces Lean's Lean-written implementation module by module (PORTING.md). The oracle
+slean replaces Lean's Lean-written implementation module by module. The oracle
 checks each port on its own and counts what is ported:
 - `--rust <all|none|modules>` runs slean with exactly those ports switched in
   (`SLEAN_RUST`); `--rust each` runs the corpus once with every port off, then once per port

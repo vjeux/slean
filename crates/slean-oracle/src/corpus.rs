@@ -912,7 +912,7 @@ struct ScriptRun {
     artifacts: BTreeMap<String, String>,
 }
 
-/// The extensions of the build outputs compared byte for byte (PORT-DESIGN.md: the .olean bytes
+/// The extensions of the build outputs compared byte for byte (the .olean bytes
 /// the writer produces are part of the results bar).
 const ARTIFACT_EXTENSIONS: &[&str] =
     &[".olean", ".olean.server", ".olean.private", ".ilean", ".ir"];

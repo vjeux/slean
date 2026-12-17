@@ -5,7 +5,7 @@
 //!
 //! # How a port plugs in
 //!
-//! As every other port (PORTING.md): a declaration listed in `ports.txt` gets its C entry (`l_…`)
+//! As every other port: a declaration listed in `ports.txt` gets its C entry (`l_…`)
 //! from `cargo xtask abi-gen --exports` (`gen/exports.rs`, never edited by hand), so compiled
 //! callers, `lean_calls::…` callers and the IR interpreter all bind to the Rust function (spec 002
 //! DEC-8). A module with a ported declaration swaps whole: its other required symbols forward to

@@ -1,11 +1,11 @@
-//! 128-bit content fingerprints (INCREMENTAL.md, section 6): BLAKE3 truncated to 128 bits over a
+//! 128-bit content fingerprints: BLAKE3 truncated to 128 bits over a
 //! canonical serialization, with no ids or pointers, so a fingerprint means the same thing in
 //! every process and on every machine.
 //!
 //! Names, levels and expressions are hashed node by node, each node over its own fields and the
 //! fingerprints of its children (a Merkle hash), so a fingerprint can be memoized per node id.
 //! Binder names, binder infos and metadata are included: they all change elaboration. The
-//! serialization is defined in DATABASE.md ("Fingerprints"); [`FP_VERSION`] changes with it.
+//! [`FP_VERSION`] changes with the serialization.
 
 use rustc_hash::FxHashMap;
 use slean_term::{

@@ -6,7 +6,7 @@
 
 ## Intent
 
-Lean's implementation (about 210k lines of Lean: elaborator, Meta, tactics, compiler, Lake, server) moves to Rust as a faithful port that mirrors Lean's modules, so it can be reviewed against Lean line by line and kept up to date release by release. Compiled Lean code (Mathlib, `Init`/`Std`, packages, Lean's own unported modules) keeps working unchanged throughout. The design record is [PORT-DESIGN.md](../../PORT-DESIGN.md).
+Lean's implementation (about 210k lines of Lean: elaborator, Meta, tactics, compiler, Lake, server) moves to Rust as a faithful port that mirrors Lean's modules, so it can be reviewed against Lean line by line and kept up to date release by release. Compiled Lean code (Mathlib, `Init`/`Std`, packages, Lean's own unported modules) keeps working unchanged throughout.
 
 ## Terms
 
@@ -133,7 +133,7 @@ The first gate with every user on showed why that is not enough: compiled code c
 
 ### DEC-13 — Main builds all-Rust (Phase 1B)
 
-After Gate 0 (every ported declaration links without Lean's compiled implementation, and the all-Rust binary passes Lean's tests), the coordinator and vjeux approved making the all-Rust build main's own (PLAN.md Phase 1B). It took two steps: first every ports.txt entry on by default, then the default link without the Lean originals (FR28). A same-commit A/B of the two PGO builds at 94fe2194a showed no program losing beyond noise: hybrid against every entry on, 20 lean-bench programs, alternating order, geomean time 0.996, peak memory 0.982. The multi-call binary (spec 004 FR26) holds Lake too, so Lake's compiled code stayed linked until Lake was wholly ported (Dec 13: its last compiled modules swapped and the Lake symbols slean's Rust imported ported, by perf-sat and perf-elab-kernel). The hybrid link stayed behind `--hybrid` until the oracle reported main green on all-Rust (Dec 13, 0db70982: 0 of 4,563 lean-tests failing, Mathlib `--strict` 8,713 of 8,713) and went with the swap glue (PLAN Phase 1 #4). Dec 12, 2026.
+After Gate 0 (every ported declaration links without Lean's compiled implementation, and the all-Rust binary passes Lean's tests), the coordinator and vjeux approved making the all-Rust build main's own. It took two steps: first every ports.txt entry on by default, then the default link without the Lean originals (FR28). A same-commit A/B of the two PGO builds at 94fe2194a showed no program losing beyond noise: hybrid against every entry on, 20 lean-bench programs, alternating order, geomean time 0.996, peak memory 0.982. The multi-call binary (spec 004 FR26) holds Lake too, so Lake's compiled code stayed linked until Lake was wholly ported (Dec 13: its last compiled modules swapped and the Lake symbols slean's Rust imported ported, by perf-sat and perf-elab-kernel). The hybrid link stayed behind `--hybrid` until the oracle reported main green on all-Rust (Dec 13, 0db70982: 0 of 4,563 lean-tests failing, Mathlib `--strict` 8,713 of 8,713) and went with the swap glue (PLAN Phase 1 #4). Dec 12, 2026.
 
 ### DEC-14 — Zero C: Init and Std move to Rust
 

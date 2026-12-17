@@ -1,4 +1,4 @@
-//! spec 030 FR24 (B4-lite, INCREMENTAL.md section 12): the file worker's fast report. When an
+//! spec 030 FR24 (B4-lite): the file worker's fast report. When an
 //! edit replaces commands that have commands after them, and those later commands' recorded
 //! reads (slean-record, collected with their tasks) see nothing the edited commands changed, the
 //! worker publishes the new commands' diagnostics with the later commands' diagnostics from the

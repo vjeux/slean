@@ -1,5 +1,5 @@
 //! `cargo xtask unsafe-report [--files] [--json] [--check] [CRATE...]`: the `unsafe` code of the porting
-//! crates (PORT-DESIGN.md's subsystem crates by default), per crate and per kind of operation,
+//! crates (the subsystem crates by default), per crate and per kind of operation,
 //! for the memory-safety work: every `unsafe { }` block and `unsafe fn`, each block classified
 //! by what it does (raw field access, reference counts, handles from or to raw pointers, calls
 //! of compiled Lean, building objects, closures, state cells, globals, runtime/IO). Generated
@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// The porting crates (PORT-DESIGN.md section 6).
+/// The porting crates.
 const PORTING_CRATES: &[&str] = &[
     "slean-lean",
     "slean-lake",

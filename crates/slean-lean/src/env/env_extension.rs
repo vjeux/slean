@@ -1,6 +1,6 @@
 //! Port of `Lean.EnvExtension` (`src/Lean/EnvExtension.lean`): simple persistent extensions and the
 //! declaration-keyed tag and map extensions. Lookups and writes of a local declaration record the
-//! extension at that declaration only (INCREMENTAL.md 11, `slean_record::keyed`) and read the
+//! extension at that declaration only (`slean_record::keyed`) and read the
 //! state underneath unrecorded.
 //!
 //! The registration functions (`registerSimplePersistentEnvExtension`,

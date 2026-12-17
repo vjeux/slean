@@ -1,5 +1,5 @@
 //! Ports of Lake's modules (`src/lake/Lake`), one Rust module per Lean module, for slean's
-//! `lake` (LAKE.md), on lean-obj's safe API (SAFETY.md tier 3). Their C entries are generated
+//! `lake`, on lean-obj's safe API (SAFETY.md tier 3). Their C entries are generated
 //! `lean_obj::export!` invocations (`gen/exports.rs`, from `ports.txt`); `cargo xtask slean` links
 //! the originals under `slean_lean_<symbol>` (the older Lean versions' own code, below).
 //!

@@ -1,7 +1,7 @@
 //! Typed calls, module skeletons and symbol forms from Lean's compiled IR (IR track; see the
 //! crate documentation). Parameter and result types come from [`crate::types::TypeDb::rust_type`].
 //!
-//! [`scan_symbols`] is the symbol inventory (PORT-DESIGN.md §2, "Symbols"): every C symbol of one
+//! [`scan_symbols`] is the symbol inventory: every C symbol of one
 //! module that another module's compiled code references, read from the IR of every module in the
 //! import closure of the given roots (Mathlib and its dependencies, `Init`, `Std`, `Lean`, `Lake`).
 //! A module's compiled code can leave the binary only once each of its referenced symbols is
@@ -1161,7 +1161,7 @@ const AUX_SUFFIXES: &[&str] = &[
 
 /// Per module of `modules`, its computationally relevant definitions that have no compiled
 /// symbol (`@[inline]`, `@[macro_inline]`, reducible instances, `abbrev`s, noncomputable
-/// definitions): a port must translate them before their callers (PORT-DESIGN.md §3). Type
+/// definitions): a port must translate them before their callers. Type
 /// formers and the elaborator's auxiliary definitions (recursors, matchers, ...) are left out.
 pub fn without_symbol(
     search_path: &[PathBuf],

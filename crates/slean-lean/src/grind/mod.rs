@@ -1,5 +1,5 @@
 //! Rust ports of Lean v4.36.0's `grind` tactic (`src/Lean/Meta/Tactic/Grind`, then
-//! `src/Lean/Elab/Tactic/Grind`), one Rust module per Lean module (PORTING.md, kernel track).
+//! `src/Lean/Elab/Tactic/Grind`), one Rust module per Lean module (kernel track).
 //! Module paths mirror Lean's below `Lean.Meta.Tactic.Grind`: the port of
 //! `Lean.Meta.Tactic.Grind.Arith.Types` is [`arith::types`]. Safe code on lean-types' handles; the
 //! entries replacing compiled functions come from export! (`ports.txt`), the rest of each module

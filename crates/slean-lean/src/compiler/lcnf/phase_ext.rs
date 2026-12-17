@@ -1,6 +1,6 @@
 //! Port of `Lean.Compiler.LCNF.PhaseExt` (`src/Lean/Compiler/LCNF/PhaseExt.lean`): the lookups and
 //! saves of the LCNF declaration extensions, recorded key by key for incremental reuse
-//! (INCREMENTAL.md §11, build's B2). Each entry records its read or write at the declaration's
+//! (build's B2). Each entry records its read or write at the declaration's
 //! key (`slean_record::keyed`, keyed by the extension's `EnvExtension` name, as olean/db's
 //! EnvExtension port keys `getState`) and does the extension access itself with recording off, so
 //! the whole-extension access underneath is not recorded.

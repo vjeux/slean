@@ -1,6 +1,6 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/DiscrTree/Types.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `Key.hash`, which every lookup in a tree runs. The
-//! derived instances (`BEq`, `Repr`, `Inhabited`) are never ported by hand (PORTING.md): they
+//! derived instances (`BEq`, `Repr`, `Inhabited`) are never ported by hand: they
 //! stay Lean's until lean-derive generates them, like the module's eliminators.
 
 #![forbid(unsafe_code)]

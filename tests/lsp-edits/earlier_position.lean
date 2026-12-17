@@ -105,7 +105,7 @@ noncomputable def Tree.map (f : α → β) : Tree α → Tree β :=
   fix (sizeOf · < sizeOf ·) (fun map t => ⟨f t.val, t.cs.map map⟩)
     (InvImage.wf (sizeOf ·) WellFoundedRelation.wf) <| by
   intro ⟨v, cs⟩
--- daemon-check edit 11
+-- lsp-edits edit 11
   dsimp only
   apply callsOn_app2
   · apply callsOn_const
@@ -116,7 +116,7 @@ noncomputable def Tree.map (f : α → β) : Tree α → Tree β :=
 
 
 end examples
--- daemon-check: next version
+-- lsp-edits: next version
 -- spec 030 FR18: a later command's message can point before the edit (Lean's
 -- tests/elab/wfWithSidecondition.lean: a `variable` binder's error, logged where a later
 -- declaration uses it); only positions after the edited lines move.
@@ -225,7 +225,7 @@ noncomputable def Tree.map (f : α → β) : Tree α → Tree β :=
   fix (sizeOf · < sizeOf ·) (fun map t => ⟨f t.val, t.cs.map map⟩)
     (InvImage.wf (sizeOf ·) WellFoundedRelation.wf) <| by
   intro ⟨v, cs⟩
--- daemon-check edit 11
+-- lsp-edits edit 11
   dsimp only
   apply callsOn_app2
   · apply callsOn_const

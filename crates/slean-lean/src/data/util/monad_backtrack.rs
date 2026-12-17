@@ -1,6 +1,6 @@
 //! Port of `Lean.Util.MonadBacktrack` (`src/Lean/Util/MonadBacktrack.lean`, Copyright (c) 2021
 //! Microsoft Corporation, Apache 2.0): running an action and restoring the monad's saved state
-//! when it fails or answers `none`/`false`. Monad-generic (PORTING.md): plain Rust over the
+//! when it fails or answers `none`/`false`. Monad-generic: plain Rust over the
 //! caller's `Monad`, `MonadBacktrack`, `MonadExcept` and `MonadFinally` dictionaries.
 //!
 //! A continuation's Lean values are its captures (the instances, the action, the saved state),

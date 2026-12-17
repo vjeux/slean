@@ -1,5 +1,5 @@
 //! `cargo xtask tactic-prof`: where the time of tactic execution goes, to order the tactics
-//! track's port by profile share (PORT-DESIGN.md, "Order: by profile share").
+//! track's port by profile share (by profile share).
 //!
 //! It reads `cargo xtask elab-prof run` directories made with `--lean-arg -Dprofiler.threshold=0`:
 //! - Lean's profiler prints `tactic execution of K took T` for every `evalTactic` call on syntax
@@ -24,7 +24,7 @@ pub const USAGE: &str = "  tactic-prof DIR... [--top N] [--owner NAME] [--lib DI
       Lean's profiler time of `tactic execution` per syntax kind (the exclusive time of each
       `evalTactic` call: nested tactics, type class inference, simp and the kernel excluded), and
       from the perf samples the self and inclusive time of each Lean module's compiled code,
-      per owner (PORTING.md), with the modules of --owner (default tactics) listed. Symbols come
+      per owner, with the modules of --owner (default tactics) listed. Symbols come
       from the IR of the library --lib (default: the reference toolchain's lib/lean); inclusive
       times need call stacks, i.e. a Lean built with frame pointers (Lean's own CMake build with `-fno-omit-frame-pointer`).
       --unmapped N lists the N hottest leaf symbols that are not the library's compiled code.

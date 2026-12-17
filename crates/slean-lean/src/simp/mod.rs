@@ -1,5 +1,5 @@
 //! Lean's `simp` (`src/Lean/Meta/Tactic/Simp`), ported to Rust over lean-types and lean-obj
-//! (PORT-DESIGN.md, SAFETY.md; owner: elaborator core). One Rust file per Lean file, one function
+//! (SAFETY.md; owner: elaborator core). One Rust file per Lean file, one function
 //! per definition, same names and order.
 
 #![forbid(unsafe_code)]

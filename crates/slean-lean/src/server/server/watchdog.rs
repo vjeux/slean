@@ -3759,7 +3759,7 @@ pub fn mk_lean_server_capabilities() -> lean_types::lean::data::lsp::capabilitie
     )
 }
 
-// The monad-generic definitions (PORTING.md: plain Rust over the caller's `Monad` dictionary).
+// The monad-generic definitions (plain Rust over the caller's `Monad` dictionary).
 
 /// `Lean.Server.Watchdog.ReferenceData.modifyReferencesM rd f`: `f` runs on the references while
 /// `rd` holds `.empty` (so they stay unshared), then the result is stored back.

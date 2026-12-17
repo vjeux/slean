@@ -1705,7 +1705,7 @@ pub(crate) fn promise_result_d<T: Value>(
     promise: &lean_types::init::system::promise::Promise<T>,
     dflt: T,
 ) -> lean_types::Task<T> {
-    // the map runs on the task's thread: the default is shared (PORTING.md)
+    // the map runs on the task's thread: the default is shared
     let dflt = lean_obj::Shared::new(dflt);
     let f = Closure::from_fn(2, move |args| {
         let r = LOption::<T>::from_obj(args.into_iter().next().expect("the promise result"));
@@ -2688,7 +2688,7 @@ pub fn log_goals_accomplished_snapshot_task(
         false,
     );
     let tree = SnapshotTree::mk(element, LArray::from_vec(snaps));
-    // `act` runs on another thread (wrapAsyncAsSnapshot): what it captures is shared (PORTING.md)
+    // `act` runs on another thread (wrapAsyncAsSnapshot): what it captures is shared
     let (tree_sh, dps_sh, log_sh) = (
         lean_obj::Shared::new(tree.clone()),
         lean_obj::Shared::new(defs_parsed_snap.clone()),
@@ -3945,7 +3945,7 @@ pub fn elab_mutual_def_elab_async(
         slean_init::core_data::init::data::to_string::name::name_to_string(decl_name.clone(), true)
             .as_str()
     ));
-    // the body runs on another thread: what it captures is shared (PORTING.md)
+    // the body runs on another thread: what it captures is shared
     let (h2, ar2, vars2, sc2, views2, ip) = (
         lean_obj::Shared::new(header.clone()),
         lean_obj::Shared::new(async_res.clone()),
@@ -4226,7 +4226,7 @@ fn deferred_finish_elab(
     if !crate::data::data::options::get_bool(&opts, &name_of(&["Elab", "inServer"]), false) {
         return None;
     }
-    // the elaboration runs on a request's thread: what it captures is shared (PORTING.md)
+    // the elaboration runs on a request's thread: what it captures is shared
     let core_ctx = Shared::new(m.inner().inner().ctx().clone());
     let core_st = Shared::new(m.inner().inner().get_state());
     let meta_ctx = Shared::new(m.inner().ctx().clone());

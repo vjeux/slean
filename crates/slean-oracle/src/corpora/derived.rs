@@ -1,11 +1,11 @@
 //! Corpora built from other corpora's items or from files of this repository:
 //!
 //! - `slean-tests`: slean's own dedicated Lean tests (`tests/lean/**/*.lean` of the slean
-//!   checkout, e.g. environment branching and realizations, restore rules, parser recovery;
-//!   PORT-DESIGN.md 5), each run as `lean -o F.olean F.lean` in a fresh copy of its directory
+//!   checkout, e.g. environment branching and realizations, restore rules, parser recovery),
+//!   each run as `lean -o F.olean F.lean` in a fresh copy of its directory
 //!   on both sides; exit status, output and the .olean's bytes compared.
-//! - `tc-unifier-traces`: the week-4 checkpoint of PORT-DESIGN.md 6 ("Lean's type class and
-//!   unifier trace tests green"): the tests of `lean-tests` whose file sets a type class or
+//! - `tc-unifier-traces`: the week-4 checkpoint of the port (Lean's type class and
+//!   unifier trace tests green): the tests of `lean-tests` whose file sets a type class or
 //!   unifier trace option (`trace.Meta.synthInstance…`, `trace.Meta.synthPending`,
 //!   `trace.Meta.isDefEq…`), results only.
 

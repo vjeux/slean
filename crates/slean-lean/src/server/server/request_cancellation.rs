@@ -131,7 +131,7 @@ pub fn cancellable_m_run_red_arg(tk: Obj, x: Obj) -> Obj {
     )
 }
 
-// The monad-generic definitions (PORTING.md: plain Rust over the caller's `Monad` dictionary).
+// The monad-generic definitions (plain Rust over the caller's `Monad` dictionary).
 
 /// `tk.wasCancelledByCancelRequest`, a `BaseIO Bool` action (a closure of the world).
 fn was_cancelled_by_cancel_request_action(tk: RequestCancellationToken) -> Closure {
