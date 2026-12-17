@@ -38,6 +38,41 @@ pub(crate) fn retry_reservation(reached: usize, budget: usize) -> usize {
         .min(budget)
 }
 
+/// The first deferred declaration (`(declaration, ticket, bytes reached)`, in deferral order) the
+/// gate has room for, taken out of `q` with its reservation made: one that needs more than is free
+/// waits without holding back the ones behind it (spec 014 FR28: a declaration reserving the
+/// whole budget at the queue's head left 86 of 88 workers idle for hours while 80,000 small ones
+/// waited behind it, the CFSG check, gruszka-verify, Dec 17).
+pub(crate) fn take_deferred(
+    q: &mut std::collections::VecDeque<(usize, u64, usize)>,
+    gate: &HeavyGate,
+) -> Option<(usize, u64, usize)> {
+    let budget = gate.budget();
+    let (used, heavy) = gate.held();
+    let free = budget.saturating_sub(used);
+    let at = q
+        .iter()
+        .position(|&(_, _, reached)| heavy == 0 || retry_reservation(reached, budget) <= free)?;
+    let (k, ticket, reached) = q[at];
+    let bytes = retry_reservation(reached, budget);
+    // The room may have gone meanwhile: the declaration then waits where it was.
+    if !gate.try_reserve(ticket, bytes) {
+        return None;
+    }
+    q.remove(at);
+    Some((k, ticket, bytes))
+}
+
+/// Whether a declaration whose check the gate deferred goes to the queue of deferred ones: it
+/// started on a session under half of [`HEAVY_FROM`] (`held` bytes). One that met an older
+/// session's bytes is checked again at once on a session of its own, deferred only if it then
+/// passes the gate by itself (spec 014 FR28: light declarations met sessions of 120 MiB, crossed
+/// the threshold and waited for a reservation of a 24th of the budget each, the CFSG check,
+/// gruszka-verify, Dec 17).
+pub(crate) fn defer_from(held: usize) -> bool {
+    held < HEAVY_FROM / 2
+}
+
 /// A worker's claim on its run's gate: the bytes it registered and its ticket (0: none).
 pub(crate) struct Claim {
     pub gate: std::sync::Arc<HeavyGate>,
@@ -234,6 +269,47 @@ mod tests {
             .filter(|&t| gate.try_reserve(t, retry_reservation(150 << 20, budget)))
             .count();
         assert_eq!(admitted, RETRY_SHARE);
+    }
+
+    /// spec 014 FR28: the first deferred declaration the gate has room for is taken, wherever it
+    /// waits: a small one behind one that needs the whole budget goes while a heavy worker holds
+    /// part of it, and the big one, still first, once nothing does (positive control: it is not
+    /// taken while the room is not there).
+    #[test]
+    fn a_deferred_declaration_with_room_is_taken_whatever_waits_before_it() {
+        let budget = 2_400usize;
+        let gate = HeavyGate::new(budget);
+        let mut running = 0;
+        assert!(gate.grow(&mut running, 400));
+        let mut q: std::collections::VecDeque<(usize, u64, usize)> =
+            [(1, 101, budget), (2, 102, 10), (3, 103, 10)].into();
+        let (k, ticket, bytes) = take_deferred(&mut q, &gate).expect("a small one has room");
+        assert_eq!((k, ticket, bytes), (2, 102, budget / RETRY_SHARE));
+        assert_eq!(
+            q.front().map(|e| e.0),
+            Some(1),
+            "the big one still waits first"
+        );
+        assert_eq!(take_deferred(&mut q, &gate).map(|e| e.0), Some(3));
+        assert!(
+            take_deferred(&mut q, &gate).is_none(),
+            "no room for the big one"
+        );
+        gate.release(running, 400);
+        gate.release(102, bytes);
+        gate.release(103, bytes);
+        assert_eq!(take_deferred(&mut q, &gate).map(|e| e.0), Some(1));
+        assert!(q.is_empty());
+    }
+
+    /// spec 014 FR28: a declaration deferred after its check began on a session holding half the
+    /// threshold or more is checked again at once on a session of its own, not queued.
+    #[test]
+    fn only_a_declaration_that_began_on_a_light_session_is_deferred() {
+        assert!(defer_from(0));
+        assert!(defer_from(HEAVY_FROM / 2 - 1));
+        assert!(!defer_from(HEAVY_FROM / 2));
+        assert!(!defer_from(120 << 20));
     }
 
     /// spec 014 FR28: a deferred declaration waits for room, older than the heavy workers running

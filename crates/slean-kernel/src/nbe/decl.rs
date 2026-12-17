@@ -886,13 +886,9 @@ fn check_nbe_impl<
                         // it reached (spec 014 FR28).
                         let retry = w.vk.heavy_gate().and_then(|g| {
                             let mut q = deferred.lock().unwrap_or_else(|p| p.into_inner());
-                            let &(k, ticket, reached) = q.front()?;
-                            let bytes = super::heavy::retry_reservation(reached, g.budget());
-                            g.try_reserve(ticket, bytes).then(|| {
-                                q.pop_front();
-                                in_flight.fetch_add(1, Ordering::SeqCst);
-                                (k, ticket, bytes)
-                            })
+                            let r = super::heavy::take_deferred(&mut q, g)?;
+                            in_flight.fetch_add(1, Ordering::SeqCst);
+                            Some(r)
                         });
                         let k = match retry {
                             Some((k, _, _)) => k,
@@ -954,7 +950,18 @@ fn check_nbe_impl<
                                 w.vk.reset_session();
                                 w.vk.heavy_resume(ticket, bytes);
                             }
-                            let r = w.check(decls, k);
+                            let held: usize = w.vk.held_bytes().iter().sum();
+                            let mut r = w.check(decls, k);
+                            // Deferred having met an older session's bytes: checked again at once on
+                            // a session of its own (spec 014 FR28).
+                            if r.is_err()
+                                && retry.is_none()
+                                && !super::heavy::defer_from(held)
+                                && w.vk.take_deferral().is_some()
+                            {
+                                w.vk.reset_session();
+                                r = w.check(decls, k);
+                            }
                             current.store(0, Ordering::Relaxed);
                             if r.is_err()
                                 && let Some((ticket, bytes)) = w.vk.take_deferral()

@@ -1503,15 +1503,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.heavy.as_deref().map(|c| &*c.gate)
     }
 
-    /// Gives back what this worker registered with the run's heavy-declaration gate (spec 014
-    /// FR28): its session was reset, its room given back.
-    #[cold]
-    #[inline(never)]
     /// Whether this worker holds room of its run's heavy gate (spec 014 FR28).
     pub(crate) fn holds_heavy(&self) -> bool {
         self.heavy.as_deref().is_some_and(|c| c.ticket != 0)
     }
 
+    /// Gives back what this worker registered with the run's heavy-declaration gate (spec 014
+    /// FR28): its session was reset, its room given back.
+    #[cold]
+    #[inline(never)]
     pub(crate) fn heavy_release(&mut self) {
         if let Some(claim) = self.heavy.as_deref_mut() {
             claim.release();
