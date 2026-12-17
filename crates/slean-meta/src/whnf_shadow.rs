@@ -372,6 +372,8 @@ struct MetaCtx {
     mvar_lets: Cell<bool>,
     /// `exponentiation.threshold` ([`slean_meta_arena::ArenaCtx::exponent_threshold`]).
     exponent_threshold: u64,
+    /// Meta's options (their identity keys [`KeptCaches`]).
+    options: Obj,
     /// `_sunfold` bodies at universe levels, decoded ([`MetaCtx`]'s `delta`).
     sunfold_values: RefCell<FxHashMap<(NameId, slean_term::LevelsId), ExprId>>,
     /// Lean's names by object (kept alive: the address is the key), as the checker's names.
@@ -2726,6 +2728,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         lctx: m.lctx().clone(),
         reducible_class_field: ov.reducible_class_field,
         exponent_threshold: ov.exponent_threshold,
+        options: m.inner().options().as_obj().clone(),
         names: RefCell::new(FxHashMap::default()),
         unfold: RefCell::new(FxHashMap::default()),
         session_kept: false,
@@ -2839,12 +2842,14 @@ fn shadow_at(
             session,
             imported,
             spare,
+            kept: kept_caches,
         } = g.get_or_insert_with(|| Persist {
             arena: Default::default(),
             dec: Dec::new(lctx.clone()),
             session: None,
             imported: ImportedMemo::default(),
             spare: Vec::new(),
+            kept: None,
         });
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
             &kenv,
@@ -2862,16 +2867,15 @@ fn shadow_at(
                 }
                 *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
                 chk.ctx.spare_caches = std::mem::take(spare);
-                if let Some(mut c) = chk.ctx.spare_caches.pop() {
-                    chk.swap_caches(&mut c);
-                }
+                take_kept_caches(chk, kept_caches.take().filter(|_| kept));
                 let out = shadow_question(
                     chk, dec, session, class, input, want, &lctx, &mctx, &after, ngen, samples,
                     obj_ns, timed,
                 );
                 *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
                 session_kept = chk.ctx.session_kept;
-                *spare = recycle_caches(chk);
+                *kept_caches = Some(keep_caches(chk));
+                *spare = std::mem::take(&mut chk.ctx.spare_caches);
                 too_big =
                     chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
                 t_exit = timed.then(std::time::Instant::now);
@@ -2961,21 +2965,59 @@ fn switch_caches(chk: &mut slean_kernel::Checker<'_, MetaCtx>, from: u32, to: u3
 const SPARE_CACHES: usize = 4;
 const SPARE_ROOM: usize = 1 << 16;
 
-/// The question's cache sets, emptied for the next questions' (whose sets would otherwise start
-/// empty and grow again at each question): the reduction caches are not kept between questions,
-/// their room is.
-fn recycle_caches(chk: &mut slean_kernel::Checker<'_, MetaCtx>) -> Vec<slean_kernel::Caches> {
-    let mut out = std::mem::take(&mut chk.ctx.spare_caches);
-    let mut current = slean_kernel::Caches::default();
-    chk.swap_caches(&mut current);
-    let parked = std::mem::take(&mut chk.ctx.cache_sets);
-    for mut c in std::iter::once(current).chain(parked.into_iter().map(|(_, c)| c)) {
-        if out.len() < SPARE_CACHES && c.room() <= SPARE_ROOM {
-            c.clear();
-            out.push(c);
+/// The question's starting caches: the last question's [`KeptCaches`] when the overlay, Meta's
+/// environment and options are the same (the set for this question's settings in the checker,
+/// the others parked), else emptied sets ([`MetaCtx::spare_caches`], whose room the earlier
+/// questions grew).
+fn take_kept_caches(chk: &mut slean_kernel::Checker<'_, MetaCtx>, kept: Option<KeptCaches>) {
+    let key = cache_key(&chk.ctx);
+    match kept {
+        Some(k)
+            if k.env.addr() == chk.ctx.env.as_obj().addr()
+                && k.options.addr() == chk.ctx.options.addr() =>
+        {
+            for (k2, mut c) in k.sets {
+                if k2 == key {
+                    chk.swap_caches(&mut c);
+                } else {
+                    chk.ctx.cache_sets.push((k2, c));
+                }
+            }
+        }
+        k => {
+            for (_, mut c) in k.into_iter().flat_map(|k| k.sets) {
+                if chk.ctx.spare_caches.len() < SPARE_CACHES && c.room() <= SPARE_ROOM {
+                    c.clear();
+                    chk.ctx.spare_caches.push(c);
+                }
+            }
+            if let Some(mut c) = chk.ctx.spare_caches.pop() {
+                chk.swap_caches(&mut c);
+            }
         }
     }
-    out
+}
+
+/// The question's cache sets, their facts about closed terms kept for the next questions
+/// ([`KeptCaches`]); a set past [`KEPT_ROOM`] is dropped.
+fn keep_caches(chk: &mut slean_kernel::Checker<'_, MetaCtx>) -> KeptCaches {
+    let key = cache_key(&chk.ctx);
+    let mut current = slean_kernel::Caches::default();
+    chk.swap_caches(&mut current);
+    let mut sets = vec![(key, current)];
+    sets.extend(std::mem::take(&mut chk.ctx.cache_sets));
+    sets.retain_mut(|(_, c)| {
+        if c.room() > KEPT_ROOM {
+            return false;
+        }
+        c.retain_closed(&chk.st);
+        true
+    });
+    KeptCaches {
+        env: chk.ctx.env.as_obj().clone(),
+        options: chk.ctx.options.clone(),
+        sets,
+    }
 }
 
 /// What the checker and the context loaded in one question that the next one may keep while the
@@ -3087,7 +3129,22 @@ struct Persist {
     imported: ImportedMemo,
     /// Emptied cache sets ([`recycle_caches`]).
     spare: Vec<slean_kernel::Caches>,
+    /// The last question's facts about closed terms ([`KeptCaches`]).
+    kept: Option<KeptCaches>,
 }
+
+/// The facts a question's caches hold about closed terms (no free variable, no metavariable:
+/// [`slean_kernel::Caches::retain_closed`]), by settings key, for the next questions on the same
+/// overlay while Meta's environment and options are the same objects: a closed term reduces the
+/// same way then, as Meta's own caches (whnf, inferType, `defEqPerm`) assume across its calls.
+struct KeptCaches {
+    env: Obj,
+    options: Obj,
+    sets: Vec<(u32, slean_kernel::Caches)>,
+}
+
+/// The largest room a kept cache set may have (keeping it costs its room at every question).
+const KEPT_ROOM: usize = 1 << 16;
 
 thread_local! {
     static PERSIST: RefCell<Option<Persist>> = const { RefCell::new(None) };

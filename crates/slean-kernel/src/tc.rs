@@ -63,6 +63,25 @@ impl Caches {
         self.unit_like.clear();
     }
 
+    /// Keeps only the facts about closed terms (no free variable, no metavariable of either
+    /// kind): what a later session on the same overlay, environment and settings may still
+    /// read (free variables are numbered per session, metavariables get assigned).
+    pub fn retain_closed(&mut self, st: &impl slean_term::Terms) {
+        let closed = |raw: u32| {
+            let n = st.expr(ExprId(raw));
+            !n.has_fvar() && !n.has_mvar()
+        };
+        self.infer[0].retain(|&k, _| closed(k));
+        self.infer[1].retain(|&k, _| closed(k));
+        self.whnf_core.retain(|&k, _| closed(k));
+        self.whnf.retain(|&k, _| closed(k));
+        self.success
+            .retain(|&k| closed((k >> 32) as u32) && closed(k as u32));
+        self.failure
+            .retain(|&k| closed((k >> 32) as u32) && closed(k as u32));
+        self.unit_like.retain(|&k, _| closed(k.raw()));
+    }
+
     /// The most entries one of them has room for.
     pub fn room(&self) -> usize {
         [

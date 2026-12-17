@@ -752,12 +752,14 @@ pub(crate) fn native_main(
             session: None,
             imported: Default::default(),
             spare: Vec::new(),
+            kept: None,
         });
     let Persist {
         arena,
         dec: pdec,
         session,
         imported,
+        kept: kept_caches,
         ..
     } = &mut persist;
     // The native answer, encoded, and the generator's index after it (when promoted).
@@ -780,6 +782,7 @@ pub(crate) fn native_main(
                 // were on the emptied overlay (their ids mean nothing now).
                 *session = None;
                 *imported = Default::default();
+                *kept_caches = None;
                 drop_memo();
             }
             let dec = &mut *pdec;
