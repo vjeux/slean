@@ -1658,6 +1658,9 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                                 frozen, env_ref, buffers, &loading,
                             );
                         w.set_stack_room(room);
+                        // The port has the room it had alone (spec 014 FR31), not the worker's
+                        // margin for a declaration it takes after the evaluation-based checker.
+                        w.port().set_stack_room(room);
                         w.set_limits(
                             crate::interrupt::heartbeat_budget().map(|h| h as u64),
                             Some(crate::interrupt::cancel_requested),
@@ -2637,8 +2640,14 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
                 frozen, &known.env, buffers, &loading,
             );
-            // This thread's own stack: a check that needs more declines.
-            w.set_stack_room(crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN));
+            // This thread's own stack: a check that needs more declines. The port uses what is
+            // left but a small buffer for its loader's calls into Lean (spec 014 FR31; Lean's
+            // tests/elab_bench/simp_congr checks a large inductive's auxiliary definitions on a
+            // thread with less than the evaluation-based checker's margin left), not the worker's
+            // margin for a declaration it takes after the evaluation-based checker.
+            let room = crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN);
+            w.set_stack_room(room);
+            w.port().set_stack_room(room);
             w.set_limits(
                 crate::interrupt::heartbeat_budget().map(|h| h as u64),
                 Some(crate::interrupt::cancel_requested),
