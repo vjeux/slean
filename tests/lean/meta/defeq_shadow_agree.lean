@@ -1,0 +1,54 @@
+/-!
+spec 027 FR17: the native `isDefEq` (Step 3) answers as Meta. A file elaborated in a child
+process with `SLEAN_DEBUG=defeq-shadow` reports no differing `isDefEq`: `have` variables left
+alone by the pattern assignment (`simpAssignmentArg`'s `getValue?`), a pair's `casesOn` reduced
+with its fields in declaration order (`toCtorWhenStructure`'s `mkProjFn`), and a smart-unfolded
+`Nat.add` whose match is stuck on a pending instance (`smartUnfoldingReduce?`'s `goMatch`:
+`synthPending`, then the match again). (The reference prints no shadow counts.)
+-/
+
+def dir : System.FilePath := "defeq_shadow_agree_dir"
+
+def src : String := "
+example :
+  have v :=
+    BitVec.ofNat 64 ((BitVec.ofNat (64 - 0) ((BitVec.setWidth 64 (Int64.toBitVec 2)).toNat >>> 0)).toNat >>> 0) - 1;
+  have v_1 := BitVec.ofNat 64 ((BitVec.ofNat (64 - 0) (v.toNat >>> 0)).toNat >>> 0) - 1;
+  v ≠ v_1
+:= by
+  cbv
+  intro hyp
+  trivial
+
+set_option linter.unusedVariables false in
+theorem zip_hint (l1 : List α) (l2 : List β) (f : α → β → γ) :
+    List.zipWith f l1 l2 = (List.zip l1 l2).mapIdx
+      (fun i ⟨a, b⟩ => binderNameHint a f <| binderNameHint b (f a) <| f a b)
+  := by simp [List.zip_eq_zipWith, List.map_zipWith]
+
+set_option backward.grind.normalizer false in
+example {C : Type} (h : Fin 2 → C) : h (@OfNat.ofNat (Fin (1 + 1)) 0 Fin.instOfNat) = h 0 := by
+  grind
+
+#check @zip_hint
+"
+
+/-- The shadow's counts on standard error: its lines reporting a differing `isDefEq`. -/
+def differing (err : String) : List String :=
+  (err.splitOn "\n").filter fun l =>
+    (l.splitOn "isDefEq").length > 1 && (l.splitOn "differ ").length > 1 &&
+      !((l.splitOn "differ 0 ").length > 1)
+
+#eval show IO Unit from do
+  IO.FS.createDirAll dir
+  let file := dir / "Agree.lean"
+  IO.FS.writeFile file src
+  let out ← IO.Process.output {
+    cmd := (← IO.appPath).toString
+    args := #[file.toString]
+    env := #[("SLEAN_DEBUG", some "defeq-shadow")]
+  }
+  IO.print s!"exit {out.exitCode}\n{out.stdout}"
+  match differing out.stderr with
+  | [] => IO.println "no differing isDefEq"
+  | ls => IO.println s!"differing isDefEq:\n{String.intercalate "\n" ls}"
