@@ -62,9 +62,13 @@ pub struct ExportArgs {
     pub reprs: Vec<(usize, String)>,
     /// `ret_repr = u8`: the result is an enumeration returned as its representation.
     pub ret_repr: Option<String>,
-    /// `types(x0 = "&lean_types::List<Name>")`: the C type of an argument the function takes
-    /// generically (`P0`): the instance its glue calls it at.
+    /// `types(x0 = "&lean_types::List<Name>")`: the C type of an argument the function takes as
+    /// another type than its C one (generically, `P0`; through a conversion, `impl Borrow<Name>`
+    /// for `&Name`): the type its glue receives and converts, as a port block's did.
     pub types: Vec<(usize, String)>,
+    /// `types(ret = "u16")`: likewise the C type of the result (an enumeration's view the glue
+    /// converts to its representation).
+    pub ret_type: Option<String>,
     /// `pending = "reason"`: the glue is type-checked only, neither exported nor swapped in (spec
     /// 016 FR27).
     pub pending: Option<String>,
@@ -174,11 +178,19 @@ impl Parse for ExportArgs {
                     syn::parenthesized!(inner in input);
                     while !inner.is_empty() {
                         let x: Ident = inner.parse()?;
+                        if x == "ret" {
+                            inner.parse::<Token![=]>()?;
+                            a.ret_type = Some(inner.parse::<LitStr>()?.value());
+                            if !inner.is_empty() {
+                                inner.parse::<Token![,]>()?;
+                            }
+                            continue;
+                        }
                         let i = x
                             .to_string()
                             .strip_prefix('x')
                             .and_then(|n| n.parse::<usize>().ok())
-                            .ok_or_else(|| syn::Error::new(x.span(), "expected `x<n>`"))?;
+                            .ok_or_else(|| syn::Error::new(x.span(), "expected `x<n>` or `ret`"))?;
                         inner.parse::<Token![=]>()?;
                         let t: LitStr = inner.parse()?;
                         a.types.push((i, t.value()));
@@ -265,12 +277,15 @@ impl ExportArgs {
         if let Some(r) = &self.ret_repr {
             let _ = write!(s, ", ret_repr = {r}");
         }
-        if !self.types.is_empty() {
-            let ts: Vec<String> = self
+        if !self.types.is_empty() || self.ret_type.is_some() {
+            let mut ts: Vec<String> = self
                 .types
                 .iter()
                 .map(|(i, t)| format!("x{i} = {t:?}"))
                 .collect();
+            if let Some(t) = &self.ret_type {
+                ts.push(format!("ret = {t:?}"));
+            }
             let _ = write!(s, ", types({})", ts.join(", "));
         }
         if let Some(p) = &self.pending {
@@ -724,16 +739,22 @@ pub fn port_block(
         .as_ref()
         .map(|r| Ident::new(r, Span::call_site()));
     let ret = if handle.is_some() || args.io {
-        let ok = objectify(
-            &ok_type(&ret_ty).unwrap_or_else(|| syn::parse_quote!(::lean_obj::Obj)),
-            &generics,
-        );
+        let ok = match &args.ret_type {
+            Some(s) => syn::parse_str::<Type>(s).map_err(|e| format!("types(ret = {s:?}): {e}"))?,
+            None => objectify(
+                &ok_type(&ret_ty).unwrap_or_else(|| syn::parse_quote!(::lean_obj::Obj)),
+                &generics,
+            ),
+        };
         match repr {
             Some(r) => quote!(eio #r as #ok),
             None => quote!(eio #ok),
         }
     } else {
-        let t = objectify(&ret_ty, &generics);
+        let t = match &args.ret_type {
+            Some(s) => syn::parse_str::<Type>(s).map_err(|e| format!("types(ret = {s:?}): {e}"))?,
+            None => objectify(&ret_ty, &generics),
+        };
         match repr {
             Some(r) => quote!(#r as #t),
             None => quote!(#t),
@@ -797,6 +818,9 @@ pub struct Skeleton {
     /// Each argument's type as the block writes it (`None` for an erased argument, the world, a
     /// slot, or an enumeration passed as its representation).
     pub tys: Vec<Option<String>>,
+    /// The result's type as the block writes it (an `EIO` result's value type; `None` for a
+    /// representation).
+    pub ret_ty: Option<String>,
     pub ret: String,
     pub via: Option<String>,
     pub boxed: Option<String>,
@@ -897,8 +921,13 @@ impl Parse for SkParam {
         let ty: Type = input.parse()?;
         if input.peek(Token![as]) {
             input.parse::<Token![as]>()?;
-            let _: Type = input.parse()?;
-            return Ok(SkParam(format!("\u{1}{}", c_scalar(&ty).unwrap_or("?"))));
+            let view: Type = input.parse()?;
+            // The representation, then (after `\u{2}`) the view the glue converts it to.
+            return Ok(SkParam(format!(
+                "\u{1}{}\u{2}{}",
+                c_scalar(&ty).unwrap_or("?"),
+                quote!(#view)
+            )));
         }
         // Kept raw here; [`Skeleton::parse`] names the types through its renames.
         Ok(SkParam(format!("\u{0}{}", quote!(#ty))))
@@ -940,6 +969,7 @@ impl Skeleton {
                 body.parse::<Ident>()?;
             }
             let rty: Type = body.parse()?;
+            let ret_ty = (!body.peek(Token![as])).then(|| quote!(#rty).to_string());
             let mut ret = value_kind(&rty, rename);
             let ret_repr = body.peek(Token![as]);
             if ret_repr {
@@ -994,9 +1024,16 @@ impl Skeleton {
                 }
             }
             let mut reprs = Vec::new();
+            // A representation's view (`u8 as T`: `T`) is the argument's written type too.
             let tys: Vec<Option<String>> = raw
                 .iter()
-                .map(|SkParam(s)| s.strip_prefix('\u{0}').map(String::from))
+                .map(|SkParam(s)| {
+                    s.strip_prefix('\u{0}').map(String::from).or_else(|| {
+                        s.strip_prefix('\u{1}')
+                            .and_then(|r| r.split_once('\u{2}'))
+                            .map(|(_, v)| v.to_string())
+                    })
+                })
                 .collect();
             let params = raw
                 .into_iter()
@@ -1004,7 +1041,7 @@ impl Skeleton {
                 .map(|(i, SkParam(s))| {
                     if let Some(c) = s.strip_prefix('\u{1}') {
                         reprs.push(i);
-                        return c.to_string();
+                        return c.split('\u{2}').next().unwrap_or(c).to_string();
                     }
                     match s.strip_prefix('\u{0}') {
                         Some(t) => match syn::parse_str::<Type>(t) {
@@ -1020,6 +1057,7 @@ impl Skeleton {
                 symbol: symbol.to_string(),
                 params,
                 tys,
+                ret_ty,
                 ret,
                 via,
                 boxed,

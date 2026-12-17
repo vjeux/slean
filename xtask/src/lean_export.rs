@@ -241,6 +241,90 @@ pub(crate) fn expand_derived(root: &Path, text: &str, rt: &str) -> Result<String
 
 /// The module a source file (relative to `src/`) defines, as a path from the crate root; `None`
 /// for the generated exports, which hold no port.
+/// The modules declared with `#[path = "…"]` (`#[path = "for_.rs"] pub mod r#for;`), by file:
+/// the module path its name alone would not give. A `#[path]` outside inline modules is relative
+/// to its file's directory; inside one, to a mod-rs file's directory (a non-mod-rs file's with its
+/// name as a directory) and the inline modules' names.
+fn path_attr_modules(
+    src: &Path,
+    files: &[PathBuf],
+    overlay: &HashMap<PathBuf, String>,
+) -> HashMap<PathBuf, String> {
+    fn walk(
+        items: &[syn::Item],
+        top: &Path,
+        inline: &Path,
+        module: &str,
+        out: &mut HashMap<PathBuf, String>,
+    ) {
+        for item in items {
+            let syn::Item::Mod(m) = item else {
+                continue;
+            };
+            let name = m.ident.to_string();
+            let sub = if module.is_empty() {
+                name.clone()
+            } else {
+                format!("{module}::{name}")
+            };
+            let path = m.attrs.iter().find_map(|a| match &a.meta {
+                syn::Meta::NameValue(nv) if nv.path.is_ident("path") => match &nv.value {
+                    syn::Expr::Lit(syn::ExprLit {
+                        lit: syn::Lit::Str(s),
+                        ..
+                    }) => Some(s.value()),
+                    _ => None,
+                },
+                _ => None,
+            });
+            match (&m.content, path) {
+                (None, Some(p)) => {
+                    out.insert(top.join(p), sub);
+                }
+                (Some((_, items)), p) => {
+                    let dir =
+                        inline.join(p.unwrap_or_else(|| name.trim_start_matches("r#").into()));
+                    walk(items, &dir, &dir, &sub, out);
+                }
+                (None, None) => {}
+            }
+        }
+    }
+    let mut out = HashMap::new();
+    for f in files {
+        let text = match overlay.get(f) {
+            Some(t) => t.clone(),
+            None => match std::fs::read_to_string(f) {
+                Ok(t) => t,
+                Err(_) => continue,
+            },
+        };
+        if !text.contains("#[path") {
+            continue;
+        }
+        let (Ok(parsed), Ok(rel)) = (syn::parse_file(&text), f.strip_prefix(src)) else {
+            continue;
+        };
+        let Some(module) = out.get(f).cloned().or_else(|| module_of(rel)) else {
+            continue;
+        };
+        let Some(parent) = f.parent() else {
+            continue;
+        };
+        let mod_rs = matches!(
+            f.file_name().and_then(|n| n.to_str()),
+            Some("mod.rs" | "lib.rs" | "main.rs")
+        );
+        let inline = if mod_rs {
+            parent.to_path_buf()
+        } else {
+            parent.join(f.file_stem().unwrap_or_default())
+        };
+        walk(&parsed.items, parent, &inline, &module, &mut out);
+    }
+    out
+}
+
 fn module_of(rel: &Path) -> Option<String> {
     let s = rel.to_string_lossy().replace('\\', "/");
     if s == "gen/exports.rs" || s == "gen/lean_globals.rs" || s.starts_with("bin/") {
@@ -932,6 +1016,20 @@ thread_local! {
     static CRATE_MACROS: std::cell::RefCell<
         HashMap<PathBuf, std::rc::Rc<Macros>>,
     > = Default::default();
+    /// The crates' macros as the overlay of edited sources being scanned has them
+    /// (`scan_overlay`, which empties it first).
+    static OVERLAY_MACROS: std::cell::RefCell<
+        HashMap<PathBuf, std::rc::Rc<Macros>>,
+    > = Default::default();
+}
+
+/// Starts the span map over (proc-macro2's positions, 4 GiB of parsed text a thread at most), with
+/// the macros read before, whose tokens carried the old spans: called where no earlier span's
+/// position is asked for again.
+fn fresh_spans() {
+    CRATE_MACROS.with(|c| c.borrow_mut().clear());
+    OVERLAY_MACROS.with(|c| c.borrow_mut().clear());
+    proc_macro2::extra::invalidate_current_thread_spans();
 }
 
 /// The macros a crate's sources define, by name (`#[macro_export]` ones included).
@@ -952,9 +1050,16 @@ fn crate_macros(dir: &Path, overlay: &HashMap<PathBuf, String>) -> std::rc::Rc<M
         }
         std::rc::Rc::new(out)
     };
-    // Edited sources not yet written (a migration's) are read afresh.
+    // Edited sources not yet written (a migration's) are read afresh, once per `scan_overlay`
+    // (re-reading per invocation parsed a large crate's macro files thousands of times, past the
+    // span map's 4 GiB of positions).
     if overlay.keys().any(|f| f.starts_with(dir)) {
-        return read();
+        return OVERLAY_MACROS.with(|c| {
+            c.borrow_mut()
+                .entry(dir.to_path_buf())
+                .or_insert_with(read)
+                .clone()
+        });
     }
     CRATE_MACROS.with(|c| {
         c.borrow_mut()
@@ -1065,12 +1170,14 @@ pub(crate) fn scan_overlay(
     dir: &Path,
     overlay: &HashMap<PathBuf, String>,
 ) -> Result<CrateSource, String> {
+    OVERLAY_MACROS.with(|c| c.borrow_mut().clear());
     let src = dir.join("src");
     let files = default_files(&src);
+    let path_mods = path_attr_modules(&src, &files, overlay);
     let mut out = CrateSource::default();
     for f in files {
         let rel = f.strip_prefix(&src).unwrap_or(&f);
-        let Some(module) = module_of(rel) else {
+        let Some(module) = path_mods.get(&f).cloned().or_else(|| module_of(rel)) else {
             continue;
         };
         let text = match overlay.get(&f) {
@@ -1426,6 +1533,17 @@ fn first_handle(sig: &syn::Signature) -> Option<String> {
     p.path.segments.last().map(|s| s.ident.to_string())
 }
 
+/// A type as a block's tokens print it, written back as Rust is (`&lean_types::List<…>`).
+fn written_type(raw: &str) -> String {
+    raw.replace(" :: ", "::")
+        .replace(":: ", "::")
+        .replace("< ", "<")
+        .replace(" >", ">")
+        .replace(" <", "<")
+        .replace("& ", "&")
+        .replace(" ,", ",")
+}
+
 /// The attribute that stands for the port block `block` (abi-gen's, from the declaration's IR) on
 /// the function `f`: what the C ABI has that `f`'s signature does not say, over `base` (the Lean
 /// name, `via`, `ir`, `pending`); checked to expand to the same ABI.
@@ -1469,7 +1587,11 @@ pub(crate) fn args_from_block(
         .type_params()
         .map(|t| t.ident.to_string())
         .collect();
-    if !generics.is_empty() {
+    // An argument-position `impl Trait` (`impl Borrow<Expr>`) is a type parameter too.
+    let has_impl = f.sig.inputs.iter().any(
+        |x| matches!(x, syn::FnArg::Typed(t) if quote::quote!(#t).to_string().contains("impl ")),
+    );
+    if !generics.is_empty() || has_impl {
         let rust: Vec<&syn::Type> = f
             .sig
             .inputs
@@ -1488,7 +1610,7 @@ pub(crate) fn args_from_block(
             quote::quote!(#t)
                 .to_string()
                 .split(|c: char| !c.is_alphanumeric() && c != '_')
-                .any(|w| generics.iter().any(|g| g == w))
+                .any(|w| w == "impl" || generics.iter().any(|g| g == w))
         };
         let mut j = 0;
         for (i, p) in sk.params.iter().enumerate() {
@@ -1505,16 +1627,7 @@ pub(crate) fn args_from_block(
             if mentions_generic(t)
                 && let Some(Some(raw)) = sk.tys.get(i)
             {
-                // As written (`&lean_types::List<…>`), not as tokens print.
-                let t = raw
-                    .replace(" :: ", "::")
-                    .replace(":: ", "::")
-                    .replace("< ", "<")
-                    .replace(" >", ">")
-                    .replace(" <", "<")
-                    .replace("& ", "&")
-                    .replace(" ,", ",");
-                a.types.push((i, t));
+                a.types.push((i, written_type(raw)));
             }
         }
     }
@@ -1556,6 +1669,40 @@ pub(crate) fn args_from_block(
         .collect();
     if sk.ret_repr {
         a.ret_repr = Some(sk.ret.trim_start_matches("eio ").to_string());
+    }
+    // An argument (or result) the function takes as another type than the IR's C one, which its
+    // port block converted (`impl Borrow<Name>` for `&Name`, an enumeration's view for its
+    // `u16`), or names through a type alias the attribute's expansion cannot see (`type R =
+    // Result<(), E>`, `type LLVMType = usize`): the attribute names the C type (`types(..)`), so
+    // its glue converts as the block's. Compared as the expansion sees the signature, unaliased.
+    let rust: proc_macro2::TokenStream = f.rust.parse().map_err(|e| format!("{e}"))?;
+    let raw = lean_export_abi::port_block(&a, &f.sig, &rust)
+        .ok()
+        .flatten()
+        .and_then(|b| Skeleton::parse(&b.to_string(), &|s: &str| s.to_string()).ok());
+    if let Some(actual) = raw {
+        for (i, (want, got)) in sk.params.iter().zip(&actual.params).enumerate() {
+            // Not a borrow of what the IR passes owned: no glue converts an owned argument into
+            // a borrow it then drops (refused below, FR70).
+            let borrows_owned = got.starts_with('&') && !want.starts_with('&');
+            if !param_matches(want, got)
+                && !borrows_owned
+                && !a.types.iter().any(|(j, _)| *j == i)
+                && let Some(Some(raw)) = sk.tys.get(i)
+            {
+                a.types.push((i, written_type(raw)));
+            }
+        }
+        a.types.sort();
+        let (want, got) = (sk.ret.as_str(), actual.ret.as_str());
+        let differs = match (want.strip_prefix("eio "), got.strip_prefix("eio ")) {
+            // An `EIO` value: its class, and whether it is `()` (the glue's unit), must agree.
+            (Some(w), Some(g)) => ret_class(w) != ret_class(g) || (w == "()") != (g == "()"),
+            _ => ret_class(want) != ret_class(got),
+        };
+        if differs && let Some(raw) = &sk.ret_ty {
+            a.ret_type = Some(written_type(raw));
+        }
     }
     match actual_skeleton(f, &a)? {
         Some(actual) => {
@@ -1852,6 +1999,81 @@ pub(crate) fn edit_table(dir: &Path, edit: impl FnOnce(&mut PortsTable)) -> Resu
 
 /// Rewrites each function's `#[lean_export]` to its new arguments (inserting one where it has
 /// none).
+/// spec 016 FR67: a generated file's regeneration (`grammar-gen --emit …`) keeps the
+/// `#[lean_obj::lean_export(..)]` attributes its functions carried: each goes back before the
+/// function of the same name in the new text, as written (a generator writes the functions, the
+/// attributes are the crate's port list).
+pub(crate) fn carry_attributes(old: &str, new: &str) -> String {
+    let mut attrs: HashMap<String, Vec<String>> = HashMap::new();
+    let mut pending: Vec<String> = Vec::new();
+    let mut lines = old.lines();
+    while let Some(l) = lines.next() {
+        let t = l.trim_start();
+        if t.starts_with("#[lean_obj::lean_export(") {
+            // The whole attribute, over several lines when rustfmt broke it.
+            let mut attr = l.to_string();
+            let mut depth: i32 =
+                attr.matches('[').count() as i32 - attr.matches(']').count() as i32;
+            while depth > 0 {
+                let Some(next) = lines.next() else {
+                    break;
+                };
+                attr.push('\n');
+                attr.push_str(next);
+                depth += next.matches('[').count() as i32 - next.matches(']').count() as i32;
+            }
+            pending.push(attr);
+            continue;
+        }
+        if pending.is_empty() {
+            continue;
+        }
+        if let Some(name) = fn_name(t) {
+            attrs.entry(name).or_default().append(&mut pending);
+        } else if !(t.starts_with("#[") || t.starts_with("///") || t.starts_with("//")) {
+            // Not this attribute's function after all (an attribute inside a macro's text).
+            pending.clear();
+        }
+    }
+    if attrs.is_empty() {
+        return new.to_string();
+    }
+    let mut out = String::with_capacity(new.len());
+    for l in new.lines() {
+        let t = l.trim_start();
+        if let Some(name) = fn_name(t)
+            && let Some(list) = attrs.remove(&name)
+        {
+            // As it was written (its lines' own indentation): the generator writes the function
+            // where it was.
+            for a in list {
+                for al in a.lines() {
+                    out.push_str(al);
+                    out.push('\n');
+                }
+            }
+        }
+        out.push_str(l);
+        out.push('\n');
+    }
+    out
+}
+
+/// The name of the function a line starts (`pub fn name(`, `pub(crate) fn name<`), if any.
+fn fn_name(t: &str) -> Option<String> {
+    let rest = t
+        .strip_prefix("pub(crate) ")
+        .or_else(|| t.strip_prefix("pub "))
+        .unwrap_or(t);
+    let rest = rest.strip_prefix("unsafe ").unwrap_or(rest);
+    let rest = rest.strip_prefix("fn ")?;
+    let name: String = rest
+        .chars()
+        .take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '#')
+        .collect();
+    (!name.is_empty()).then_some(name)
+}
+
 pub(crate) fn set_attributes(edits: &[(FnSite, ExportArgs)]) -> Result<(), String> {
     for (file, text) in edited_texts(edits, &[])? {
         std::fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()))?;
@@ -2382,6 +2604,8 @@ fn exports_items(dir: &Path) -> Result<ExportsItems, String> {
 /// and unreferenced lines into a `lean_obj::lean_ports!` table in `src/lib.rs`, and deletes the
 /// ports.txt; `abi-gen --exports` then drops the crate's port blocks.
 pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
+    // What the generators parsed before (the whole workspace's sources) is not needed again.
+    fresh_spans();
     let ports_path = dir.join("ports.txt");
     let text = std::fs::read_to_string(&ports_path)
         .map_err(|e| format!("{}: {e}", ports_path.display()))?;
@@ -2419,6 +2643,15 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
             table
                 .unreferenced
                 .push((decl.trim().to_string(), why.to_string()));
+            continue;
+        }
+        // `derived ::lean_types::m`: a module's derived instances (spec 016 FR69), the table's
+        // (once: a ports.txt may name one in its hand part and its derived section both).
+        if let Some(path) = l.strip_prefix("derived ") {
+            let path = path.trim().to_string();
+            if !table.derived.contains(&path) {
+                table.derived.push(path);
+            }
             continue;
         }
         let (pending, entry) = match l.strip_prefix("# pending (") {
@@ -2470,13 +2703,27 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
                         s
                     }
                     None => {
-                        errors.push(format!(
-                            "{}: no function {} in {}",
-                            p.lean,
-                            p.rust,
-                            dir.display()
-                        ));
-                        continue;
+                        // A function under a re-exported module (`pub use crate::parser::safe::
+                        // tactic_doc as parser_tactic_doc;`): `parser_tactic_doc::f` is
+                        // `parser::safe::tactic_doc::f` (the module's re-export stays).
+                        let target = src
+                            .aliases
+                            .iter()
+                            .filter(|(a, ..)| p.rust.starts_with(&format!("{a}::")))
+                            .max_by_key(|(a, ..)| a.len())
+                            .map(|(a, t, ..)| format!("{t}{}", &p.rust[a.len()..]));
+                        match target.as_deref().and_then(|t| sites.get(t)) {
+                            Some(s) => (*s).clone(),
+                            None => {
+                                errors.push(format!(
+                                    "{}: no function {} in {}",
+                                    p.lean,
+                                    p.rust,
+                                    dir.display()
+                                ));
+                                continue;
+                            }
+                        }
                     }
                 },
             }
@@ -2563,6 +2810,9 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
         .iter()
         .any(|(f, _)| f.inline.is_some() || f.lake.is_some())
     {
+        // The positions computed so far are numbers by now: the span map starts over (a large
+        // crate's scans would otherwise fill its 4 GiB of positions).
+        fresh_spans();
         let after = scan_overlay(dir, &texts)?;
         let got: HashMap<(&str, &str), &ExportArgs> = after
             .exports()
@@ -2614,6 +2864,10 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
     // written below), not from before the edits.
     CRATE_MACROS.with(|c| c.borrow_mut().clear());
     remove_unused_aliases(dir, &used_aliases)?;
+    // The `derived` lines in the order abi-gen's derived writer gives them (by module path), so
+    // its next section writes the table unchanged.
+    table.derived.sort();
+    table.derived.dedup();
     let table_empty = |t: &PortsTable| {
         t.modules.is_empty()
             && t.owns.is_empty()
@@ -2835,6 +3089,64 @@ mod tests {
             a.render(),
             "\"X.f\", io, boxed, red_arg(x1 borrowed, x2, void), red_arg_boxed, repr(x0 = u8)"
         );
+    }
+
+    /// spec 016 FR67: an argument or result the function takes as another type than the IR's C one
+    /// (`impl Borrow<Name>` for `&Name`, an enumeration's view for its `u16`) gets the block's C type
+    /// (`types(x0 = "…", ret = "…")`), so its glue converts as the block's did.
+    #[test]
+    fn a_converted_argument_takes_the_irs_type() {
+        // A monadic function whose `EIO` result is a type alias the expansion cannot see through
+        // (`type R = Result<(), Exception>`): the IR's `()` is named.
+        let block = "    port \"X.d\" = crate::m::d {\n        fn l_X_d(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;\n        boxed l_X_d___boxed;\n    }\n";
+        let f =
+            site("fn d(m: &mut lean_types::monad::CoreM<'_>, a: Name, p: Nat) -> R { todo!() }");
+        let base = ExportArgs {
+            lean: "X.d".into(),
+            ..Default::default()
+        };
+        let a = args_from_block(block, &f, &base).unwrap();
+        assert_eq!(a.ret_type.as_deref(), Some("()"), "{}", a.render());
+        let block = "    port \"X.k\" = crate::m::k {\n        fn l_X_k(x0: &lean_types::init::prelude::Name, x1: u16) -> u16;\n    }\n";
+        let f = site("fn k(n: impl std::borrow::Borrow<Name>, s: State) -> State { todo!() }");
+        let base = ExportArgs {
+            lean: "X.k".into(),
+            ..Default::default()
+        };
+        let a = args_from_block(block, &f, &base).unwrap();
+        assert_eq!(
+            a.types,
+            [
+                (0, "&lean_types::init::prelude::Name".to_string()),
+                (1, "u16".to_string())
+            ]
+        );
+        assert_eq!(a.ret_type.as_deref(), Some("u16"));
+        let back: ExportArgs = syn::parse_str(&a.render()).unwrap();
+        assert_eq!(back, a);
+    }
+
+    /// spec 016 FR67: a module declared with `#[path = "…"]` (`#[path = "for_.rs"] pub mod r#for;`)
+    /// is scanned under its declared name, not its file's.
+    #[test]
+    fn a_path_attribute_names_the_module() {
+        let root = std::env::temp_dir().join(format!("lean-pathattr-{}", std::process::id()));
+        let src = root.join("crates/c/src");
+        std::fs::create_dir_all(src.join("outer")).unwrap();
+        std::fs::write(
+            src.join("lib.rs"),
+            "pub mod outer {\n    #[path = \"for_.rs\"]\n    pub mod r#for;\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            src.join("outer/for_.rs"),
+            "#[lean_obj::lean_export(\"A.f\")]\npub fn f(x: Obj) -> Obj { x }\n",
+        )
+        .unwrap();
+        let c = scan(&root.join("crates/c")).unwrap();
+        let rust: Vec<&str> = c.exports().map(|f| f.rust.as_str()).collect();
+        assert_eq!(rust, ["outer::r#for::f"]);
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     /// spec 016 FR67: an argument a function takes generically (`P0`) gets the block's C type
