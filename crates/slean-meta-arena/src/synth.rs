@@ -149,18 +149,14 @@ fn mk_fresh_expr_mvar<C: ArenaCtx>(
     ty: ExprId,
     scope: std::rc::Rc<[u32]>,
 ) -> ExprId {
-    let mut m = std::mem::take(chk.ctx.mctx_mut());
-    let e = m.mk_fresh_expr_mvar(chk, ty, MVarKind::Natural, scope, 0);
-    *chk.ctx.mctx_mut() = m;
-    e
+    chk.ctx
+        .mctx_mut()
+        .mk_fresh_aux_mvar(&mut chk.st, ty, scope, 0)
 }
 
 /// `mkFreshLevelMVar`
 fn mk_fresh_level_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> LevelId {
-    let mut m = std::mem::take(chk.ctx.mctx_mut());
-    let l = m.mk_fresh_level_mvar(chk);
-    *chk.ctx.mctx_mut() = m;
-    l
+    chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st)
 }
 
 /// A fresh free variable of a binder Meta opens (`mkFreshFVarId`, then `mkLocalDecl`): the

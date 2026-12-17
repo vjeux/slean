@@ -770,11 +770,7 @@ pub(crate) fn shadow(
                 ran = true;
                 // The previous question's session (the loader's constants, the names, closed
                 // FunInfos) continues while Meta's environment is the same.
-                if let Some(prev) = session.take()
-                    && prev.env == chk.ctx.env.as_obj().addr()
-                {
-                    prev.put(chk);
-                }
+                continue_session(chk, session);
                 chk.ctx.arena = slean_meta_arena::MCtx::new(
                     depth,
                     level_assign_depth,
@@ -1219,4 +1215,140 @@ pub(crate) fn is_lean_stuck(e: &lean_types::lean::exception::Exception) -> bool 
         }
         _ => false,
     }
+}
+
+/// What a question other than a resolution keeps to run `synthPending` natively: Meta's
+/// metavariable context (a pending metavariable's local instances are its declaration's) and
+/// the options a resolution reads.
+pub(crate) struct SynthSeed {
+    pub(crate) mctx: lean_types::lean::metavar_context::MetavarContext,
+    pub(crate) canon: bool,
+    pub(crate) max_size: usize,
+}
+
+/// `instances.canon` and `synthInstance.maxSize` under `opts` (kept for the last options
+/// object: a question reads them each time).
+pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> (bool, usize) {
+    thread_local! {
+        static LAST: std::cell::RefCell<Option<(Obj, bool, usize)>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    if let Some(r) = LAST.with(|l| {
+        l.borrow()
+            .as_ref()
+            .filter(|(o, _, _)| o.addr() == opts.as_obj().addr())
+            .map(|&(_, c, s)| (c, s))
+    }) {
+        return r;
+    }
+    let (canon_name, canon_default) = crate::imports::canon_instances_option();
+    let canon = slean_data::data::options::get_bool(opts, &canon_name, canon_default);
+    let (name, default) = crate::imports::synth_instance_max_size_option();
+    let max_size = slean_data::data::options::get_nat(opts, &name, default as u64)
+        .to_u64()
+        .map_or(usize::MAX, |v| v as usize);
+    LAST.with(|l| *l.borrow_mut() = Some((opts.as_obj().clone(), canon, max_size)));
+    (canon, max_size)
+}
+
+/// Drops what the instance tree's memo holds (the arena it was on was emptied).
+pub(crate) fn drop_memo() {
+    SYNTH_MEMO.with(|m| m.borrow_mut().take());
+}
+
+/// `synthPendingImp m` in a question other than a resolution: a resolution state in `m`'s
+/// context (`mvarId.withContext`: its declaration's local context and local instances, for a
+/// metavariable the question decoded), the engine's `synthPending` in it.
+pub(crate) fn synth_pending_outside(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    m: ExprId,
+) -> slean_kernel::R<bool> {
+    use lean_types::lean::metavar_context::LocalInstanceApi as _;
+    use lean_types::lean::metavar_context::MetavarDeclApi as _;
+    let Some(seed) = chk.ctx.synth_seed.take() else {
+        return slean_meta_arena::default_synth_pending(chk, m);
+    };
+    let r = (|| {
+        let Some(id) = chk
+            .ctx
+            .mvar_ids
+            .iter()
+            .find(|(t, _)| *t == m)
+            .map(|(_, id)| id.clone())
+        else {
+            return slean_meta_arena::decline("synthPending: a metavariable the engine made");
+        };
+        let Some(d) = crate::meta_basic::mctx_find_decl(&seed.mctx, &id) else {
+            return slean_meta_arena::decline("synthPending: an undeclared metavariable");
+        };
+        let mut local_insts = Vec::new();
+        for li in d.local_instances().iter() {
+            let ExprView::Fvar { fvar_id } = li.fvar().view() else {
+                return slean_meta_arena::decline("synthPending: a local instance not a variable");
+            };
+            let want = chk
+                .ctx
+                .name_id(&mut chk.st, <Name as Value>::cast_ref(fvar_id.as_obj()));
+            let mut found = None;
+            for k in 0..chk.ctx.fvar_objs.len() {
+                let o = chk.ctx.fvar_objs[k].clone();
+                if chk.ctx.name_id(&mut chk.st, <Name as Value>::cast_ref(&o)) == want {
+                    found = Some(k as u32);
+                    break;
+                }
+            }
+            let Some(k) = found else {
+                return slean_meta_arena::decline(
+                    "synthPending: a local instance the question did not decode",
+                );
+            };
+            let cls = chk.ctx.name_id(&mut chk.st, li.class_name());
+            local_insts.push((cls, chk.st.mk_fvar(FVarId(FOREIGN_FVAR | k))));
+        }
+        let Some(scope) = chk.ctx.arena.decl(m).map(|d| d.lctx.clone()) else {
+            return slean_meta_arena::decline("synthPending: an undeclared metavariable");
+        };
+        let env = chk.ctx.env.clone();
+        let (globals, erased) = {
+            use lean_types::lean::meta::instances::InstancesApi as _;
+            let s = crate::instances::instances_state(&env);
+            (s.discr_tree().clone(), s.erased().clone())
+        };
+        let mut memo = SYNTH_MEMO
+            .with(|x| x.borrow_mut().take())
+            .unwrap_or_default();
+        if memo.erased.as_ref().map(|e| e.addr()) != Some(erased.addr()) {
+            memo.hidden.clear();
+            memo.instances.clear();
+            memo.erased = Some(erased.clone());
+        }
+        let env_addr = env.as_obj().addr();
+        if memo.nested_env != env_addr {
+            memo.nested.clear();
+            memo.nested_env = env_addr;
+        }
+        let exporting = env.is_exporting();
+        chk.ctx.synth = Some(Box::new(SynthState {
+            local_insts,
+            scope,
+            user_names: FxHashMap::default(),
+            canon: seed.canon,
+            env,
+            erased,
+            exporting,
+            tree: Some(InstTree::new(&globals, memo)),
+            steps: 0,
+            getunify_ns: 0,
+            max_size: seed.max_size,
+        }));
+        let r = slean_meta_arena::synth::synth_pending(chk, m);
+        if let Some(s) = chk.ctx.synth.take()
+            && let Some(t) = s.tree
+        {
+            SYNTH_MEMO.with(|x| *x.borrow_mut() = Some(t.memo));
+        }
+        r
+    })();
+    chk.ctx.synth_seed = Some(seed);
+    r
 }

@@ -1054,6 +1054,9 @@ struct Loader<'e> {
     /// Where a constant the kernel environment lacks is looked up next (a Meta context's
     /// environment, whose constants the kernel has not received yet: [`with_meta_checker`]).
     fallback: Option<&'e dyn Fn(&Obj) -> Option<Obj>>,
+    /// This file's constants loaded (and those whose values were), with the objects they were
+    /// decoded from ([`take_meta_locals`]).
+    locals_loaded: std::cell::RefCell<Vec<(NameId, Obj)>>,
 }
 
 impl Loader<'_> {
@@ -1093,6 +1096,7 @@ impl<'e> Loader<'e> {
             values: Default::default(),
             asked: Default::default(),
             fallback: None,
+            locals_loaded: Default::default(),
         }
     }
 }
@@ -1148,6 +1152,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             && let Some((o, c)) = self.held.get(&name)
             && o.get().ptr_eq(&ci.0)
         {
+            self.locals_loaded.borrow_mut().push((name, ci.0.clone()));
             if let Some(&s) = self.serials.get(&name) {
                 self.vouched.borrow_mut().insert(name, s);
             }
@@ -1169,6 +1174,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         }
         if local_const {
             self.fresh.borrow_mut().push((n, ci.0.clone()));
+            self.locals_loaded.borrow_mut().push((name, ci.0.clone()));
         } else {
             // An imported constant is the same for the life of the process.
             self.vouched.borrow_mut().insert(name, 0);
@@ -1220,6 +1226,9 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             return Err(why.into());
         }
         self.values.set(self.values.get() + 1);
+        if ci.0.rc() != 0 {
+            self.locals_loaded.borrow_mut().push((name, ci.0.clone()));
+        }
         self.asked.borrow_mut().push((n, ci.0.clone()));
         Ok(e)
     }
@@ -2410,6 +2419,8 @@ pub fn with_persistent_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
         // The imported constants and the values this call decoded into the overlay go to the store
         // at the next check's thaw (which empties the overlay): the overlays after it find them
         // there instead of decoding them again.
+        let locals = std::mem::take(&mut *loading.loader().locals_loaded.borrow_mut());
+        META_LOCALS.with(|v| v.borrow_mut().extend(locals));
         let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
         let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
         drop(loading);
@@ -3420,4 +3431,18 @@ mod tests {
             .extend((0..=KEPT_MAX).map(|_| lean_obj::Shared::new(Obj::boxed(0))));
         assert!(known.too_big());
     }
+}
+
+thread_local! {
+    /// This file's constants the Meta checker loaded since [`take_meta_locals`] last ran, with the
+    /// objects they were decoded from.
+    static META_LOCALS: std::cell::RefCell<Vec<(NameId, Obj)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// This file's constants (and constants' values) the Meta checker loaded on this thread since
+/// the last call, by the overlay's names, with the objects they were decoded from: a session
+/// that keeps them for another environment checks that it holds the same objects.
+pub fn take_meta_locals() -> Vec<(NameId, Obj)> {
+    META_LOCALS.with(|v| std::mem::take(&mut *v.borrow_mut()))
 }
