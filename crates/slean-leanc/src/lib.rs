@@ -21,198 +21,61 @@ pub const LEANC_EXTRA_CC_FLAGS: &str = "-fstack-clash-protection -ffp-contract=o
 /// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
 #[cfg(target_os = "macos")]
 pub const LEANC_EXTRA_CC_FLAGS: &str = "-fstack-clash-protection -ffp-contract=off -fdata-sections -ffunction-sections -fvisibility=hidden";
-/// Windows `LEANC_EXTRA_CC_FLAGS` by Lean minor version (`-mno-incremental-linker-compatible` was
-/// added in v4.35.0; spec 035 FR11, spec 036 FR3).
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-const fn windows_extra_cc_flags(minor: u32) -> &'static str {
-    if minor >= 35 {
-        "-fstack-clash-protection -ffp-contract=off -mno-incremental-linker-compatible -fdata-sections -ffunction-sections"
-    } else {
-        "-fstack-clash-protection -ffp-contract=off -fdata-sections -ffunction-sections"
-    }
-}
-
-/// Windows non-default static linker flags by Lean minor version (`-lLeanExport` from v4.35,
-/// `-lcadical` from v4.36; spec 035 FR11, spec 036 FR3).
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-const fn windows_stock_static_linker_flags(minor: u32) -> &'static str {
-    if minor >= 36 {
-        "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
-         -Wl,--start-group -lInit -lleanrt -Wl,--end-group -lcadical -lc++ -lc++abi \
-         -lLake -lLeanExport -lgmp -luv -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv \
-         -lws2_32 -ldbghelp -lole32 -lshell32 -lssl -lcrypto -lcrypt32 -lgdi32 -lucrtbase \
-         -Wl,--stack,104857600 -licu -Wl,--gc-sections -lm -lbcrypt -pthread"
-    } else if minor >= 35 {
-        "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
-         -Wl,--start-group -lInit -lleanrt -Wl,--end-group -lc++ -lc++abi \
-         -lLake -lLeanExport -lgmp -luv -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv \
-         -lws2_32 -ldbghelp -lole32 -lshell32 -lssl -lcrypto -lcrypt32 -lgdi32 -lucrtbase \
-         -Wl,--stack,104857600 -licu -Wl,--gc-sections -lm -lbcrypt -pthread"
-    } else {
-        "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
-         -Wl,--start-group -lInit -lleanrt -Wl,--end-group -lc++ -lc++abi \
-         -lLake -lgmp -luv -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv \
-         -lws2_32 -ldbghelp -lole32 -lshell32 -lssl -lcrypto -lcrypt32 -lgdi32 -lucrtbase \
-         -Wl,--stack,104857600 -licu -Wl,--gc-sections -lm -lbcrypt -pthread"
-    }
-}
-
-/// Windows non-default shared linker flags by Lean minor version (`-lcadical` from v4.36,
-/// `-lleanshared_3` from v4.37; spec 035 FR11, spec 036 FR3).
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-const fn windows_stock_shared_linker_flags(minor: u32) -> &'static str {
-    if minor >= 37 {
-        "-lcadical -lc++ -lc++abi -lLake_shared -lInit_shared -lleanshared_3 -lleanshared_2 \
-         -lleanshared_1 -lleanshared -lgmp -luv -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv \
-         -lws2_32 -ldbghelp -lole32 -lshell32 -lssl -lcrypto -lcrypt32 -lgdi32 -lucrtbase \
-         -Wl,--stack,104857600 -licu -Wl,--gc-sections -lm -lbcrypt -pthread"
-    } else if minor >= 36 {
-        "-lcadical -lc++ -lc++abi -lLake_shared -lInit_shared -lleanshared_2 -lleanshared_1 \
-         -lleanshared -lgmp -luv -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv -lws2_32 \
-         -ldbghelp -lole32 -lshell32 -lssl -lcrypto -lcrypt32 -lgdi32 -lucrtbase \
-         -Wl,--stack,104857600 -licu -Wl,--gc-sections -lm -lbcrypt -pthread"
-    } else {
-        "-lc++ -lc++abi -lLake_shared -lInit_shared -lleanshared_2 -lleanshared_1 \
-         -lleanshared -lgmp -luv -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv -lws2_32 \
-         -ldbghelp -lole32 -lshell32 -lssl -lcrypto -lcrypt32 -lgdi32 -lucrtbase \
-         -Wl,--stack,104857600 -licu -Wl,--gc-sections -lm -lbcrypt -pthread"
-    }
-}
-
 /// (Windows: the stock x86_64-w64-windows-gnu toolchain's value, spec 035 FR11.)
 #[cfg(target_os = "windows")]
-pub const LEANC_EXTRA_CC_FLAGS: &str = windows_extra_cc_flags(slean_version::LEAN_MINOR);
+pub const LEANC_EXTRA_CC_FLAGS: &str = "-fstack-clash-protection -ffp-contract=off -mno-incremental-linker-compatible -fdata-sections -ffunction-sections";
 
 /// Flags for the C compiler bundled with the toolchain (`getInternalCFlags`; `ROOT` is the
 /// toolchain directory).
 pub const LEANC_INTERNAL_FLAGS: &str = "--sysroot ROOT -nostdinc -isystem ROOT/include/clang";
 
-/// Linker flags for linking against Lean's static libraries (`getLinkerFlags' true`). For the
-/// default Lean version, slean's (spec 035 FR10): Lean's `Std` and `Init` over slean's runtime,
-/// `libslean_rt_static.a`, in place of stock Lean's C++ runtime and library, GMP and libuv; a
-/// program that imports Lean or Lake links against slean's `libleanshared` instead (slean-ir's
-/// `exe_link`, which Lake's `compileExe` and leanc's links run). The other versions keep the
-/// official release's flags and libraries: their Lake is Lean's compiled code, whose `compileExe`
-/// does not plan the link.
+/// Linker flags for linking against Lean's static libraries (`getLinkerFlags' true`, spec 035
+/// FR10): Lean's `Std` and `Init` over slean's runtime, `libslean_rt_static.a`, in place of stock
+/// Lean's C++ runtime and library, GMP and libuv; a program that imports Lean or Lake links
+/// against slean's `libleanshared` instead (slean-ir's `exe_link`, which Lake's `compileExe` and
+/// leanc's links run).
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-pub const LEANC_STATIC_LINKER_FLAGS: &str = if slean_version::TARGET.is_default() {
-    "-lStd -Wl,--start-group -lInit -lslean_rt_static -Wl,--end-group \
-     -Wl,--as-needed -lpthread -ldl -lrt -Wl,--no-as-needed -Wl,--gc-sections -lm -ldl -pthread"
-} else {
-    STOCK_STATIC_LINKER_FLAGS
-};
-/// The official release's static linker flags (other Lean versions than the default).
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-const STOCK_STATIC_LINKER_FLAGS: &str = slean_version::if_else_ge_4_36!({
-    "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
-     -Wl,--start-group -lInit -lleanrt -Wl,--end-group -lcadical -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
-     -lLake -lLeanExport -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
-     -Wl,--gc-sections -lm -ldl -pthread"
-} else {
-    slean_version::if_else_ge_4_35!({
-        "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
-         -Wl,--start-group -lInit -lleanrt -Wl,--end-group -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
-         -lLake -lLeanExport -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
-         -Wl,--gc-sections -lm -ldl -pthread"
-    } else {
-        "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
-         -Wl,--start-group -lInit -lleanrt -Wl,--end-group -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
-         -lLake -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
-         -Wl,--gc-sections -lm -ldl -pthread"
-    })
-});
-/// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
-/// (macOS, spec 035 FR7: for the default Lean version slean's, without groups: ld64 searches every
-/// archive for every symbol; the other versions keep the stock darwin_aarch64 toolchain's value.)
+pub const LEANC_STATIC_LINKER_FLAGS: &str = "-lStd -Wl,--start-group -lInit -lslean_rt_static -Wl,--end-group \
+     -Wl,--as-needed -lpthread -ldl -lrt -Wl,--no-as-needed -Wl,--gc-sections -lm -ldl -pthread";
+/// (macOS, spec 035 FR7: without groups: ld64 searches every archive for every symbol.)
 #[cfg(target_os = "macos")]
-pub const LEANC_STATIC_LINKER_FLAGS: &str = if slean_version::TARGET.is_default() {
-    "-lInit -lStd -lslean_rt_static -Wl,-dead_strip"
-} else {
-    slean_version::if_else_ge_4_36!({
-        "-lleancpp -lInit -lStd -lLean -lleanrt -lcadical -lc++ -lLake -lLeanExport -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
-    } else {
-        slean_version::if_else_ge_4_35!({
-            "-lleancpp -lInit -lStd -lLean -lleanrt -lc++ -lLake -lLeanExport -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
-        } else {
-            "-lleancpp -lInit -lStd -lLean -lleanrt -lc++ -lLake -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
-        })
-    })
-};
+pub const LEANC_STATIC_LINKER_FLAGS: &str = "-lInit -lStd -lslean_rt_static -Wl,-dead_strip";
 /// (Windows: LLVM-MinGW UCRT, spec 035 FR11 / DEC-8.)
 #[cfg(target_os = "windows")]
-pub const LEANC_STATIC_LINKER_FLAGS: &str = if slean_version::TARGET.is_default() {
-    "-lStd -Wl,--start-group -lInit -lslean_rt_static -Wl,--end-group \
+pub const LEANC_STATIC_LINKER_FLAGS: &str = "-lStd -Wl,--start-group -lInit -lslean_rt_static -Wl,--end-group \
      -lunwind -lntdll -lsynchronization -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv \
      -lws2_32 -ldbghelp -lole32 -lshell32 -lbcrypt -lucrtbase \
-     -Wl,--stack,104857600 -Wl,--gc-sections -lm -pthread"
-} else {
-    windows_stock_static_linker_flags(slean_version::LEAN_MINOR)
-};
+     -Wl,--stack,104857600 -Wl,--gc-sections -lm -pthread";
 
 /// Linker flags for linking against Lean's shared libraries (`getLinkerFlags' false`): slean's
 /// `libleanshared` (spec 035 FR10), which holds Lean, Lake and the runtime; stock Lean's other
-/// shared libraries are names of it in the toolchain's `lib/lean`. (Other Lean versions than the
-/// default keep the official release's flags, whose `-lLake_shared` names slean's library too.)
+/// shared libraries are names of it in the toolchain's `lib/lean`.
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-pub const LEANC_SHARED_LINKER_FLAGS: &str = if slean_version::TARGET.is_default() {
-    "-Wl,--as-needed -lleanshared -Wl,--no-as-needed -Wl,-Bsymbolic \
-     -Wl,--as-needed -lpthread -ldl -lrt -Wl,--no-as-needed -Wl,--gc-sections -lm -ldl -pthread"
-} else {
-    slean_version::if_else_ge_4_36!({
-        "-lcadical -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
-         -Wl,--as-needed -lLake_shared -Wl,--no-as-needed -Wl,-Bsymbolic -Wl,--as-needed -lgmp -luv -lssl \
-         -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed -Wl,--gc-sections -lm -ldl -pthread"
-    } else {
-        "-Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
-         -Wl,--as-needed -lLake_shared -Wl,--no-as-needed -Wl,-Bsymbolic -Wl,--as-needed -lgmp -luv -lssl \
-         -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed -Wl,--gc-sections -lm -ldl -pthread"
-    })
-};
-/// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
+pub const LEANC_SHARED_LINKER_FLAGS: &str = "-Wl,--as-needed -lleanshared -Wl,--no-as-needed -Wl,-Bsymbolic \
+     -Wl,--as-needed -lpthread -ldl -lrt -Wl,--no-as-needed -Wl,--gc-sections -lm -ldl -pthread";
+/// (macOS: spec 035 FR7.)
 #[cfg(target_os = "macos")]
-pub const LEANC_SHARED_LINKER_FLAGS: &str = if slean_version::TARGET.is_default() {
-    "-lleanshared -Wl,-undefined,dynamic_lookup -Wl,-no_fixup_chains -Wl,-dead_strip"
-} else {
-    slean_version::if_else_ge_4_36!({
-        "-lcadical -lc++ -lLake_shared -Wl,-undefined,dynamic_lookup -Wl,-no_fixup_chains -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
-    } else {
-        "-lc++ -lLake_shared -Wl,-undefined,dynamic_lookup -Wl,-no_fixup_chains -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
-    })
-};
+pub const LEANC_SHARED_LINKER_FLAGS: &str =
+    "-lleanshared -Wl,-undefined,dynamic_lookup -Wl,-no_fixup_chains -Wl,-dead_strip";
 /// (Windows: LLVM-MinGW UCRT, spec 035 FR11 / DEC-8.)
 #[cfg(target_os = "windows")]
-pub const LEANC_SHARED_LINKER_FLAGS: &str = if slean_version::TARGET.is_default() {
-    "-lleanshared -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv -lws2_32 -ldbghelp \
-     -lole32 -lshell32 -lbcrypt -lucrtbase -Wl,--stack,104857600 -Wl,--gc-sections -lm -pthread"
-} else {
-    windows_stock_shared_linker_flags(slean_version::LEAN_MINOR)
-};
+pub const LEANC_SHARED_LINKER_FLAGS: &str = "-lleanshared -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv -lws2_32 -ldbghelp \
+     -lole32 -lshell32 -lbcrypt -lucrtbase -Wl,--stack,104857600 -Wl,--gc-sections -lm -pthread";
 
-/// Flags for the linker bundled with the toolchain (`getInternalLinkerFlags`): stock Lean's,
-/// without GMP and libuv for the default Lean version (spec 035 FR10).
+/// Flags for the linker bundled with the toolchain (`getInternalLinkerFlags`, spec 035 FR10):
+/// without GMP and libuv.
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-pub const LEANC_INTERNAL_LINKER_FLAGS: &str = if slean_version::TARGET.is_default() {
-    "--sysroot ROOT -L ROOT/lib -L ROOT/lib/glibc -lc -lc_nonshared \
+pub const LEANC_INTERNAL_LINKER_FLAGS: &str = "--sysroot ROOT -L ROOT/lib -L ROOT/lib/glibc -lc -lc_nonshared \
      -Wl,--as-needed -l:ld.so -Wl,--no-as-needed -lpthread_nonshared -Wl,--as-needed -Wl,-Bstatic \
-     -lunwind -lssl -lcrypto -Wl,-Bdynamic -Wl,--no-as-needed -fuse-ld=lld"
-} else {
-    "--sysroot ROOT -L ROOT/lib -L ROOT/lib/glibc -lc -lc_nonshared \
-     -Wl,--as-needed -l:ld.so -Wl,--no-as-needed -lpthread_nonshared -Wl,--as-needed -Wl,-Bstatic -lgmp \
-     -lunwind -luv -lssl -lcrypto -Wl,-Bdynamic -Wl,--no-as-needed -fuse-ld=lld"
-};
-/// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
+     -lunwind -lssl -lcrypto -Wl,-Bdynamic -Wl,--no-as-needed -fuse-ld=lld";
+/// (macOS: spec 035 FR7.)
 #[cfg(target_os = "macos")]
 pub const LEANC_INTERNAL_LINKER_FLAGS: &str =
     "--sysroot ROOT -L ROOT/lib -L ROOT/lib/libc -fuse-ld=lld";
 /// (Windows: LLVM-MinGW UCRT, spec 035 FR11 / DEC-8.)
 #[cfg(target_os = "windows")]
-pub const LEANC_INTERNAL_LINKER_FLAGS: &str = if slean_version::TARGET.is_default() {
-    "--sysroot ROOT -L ROOT/lib -Wl,-Bstatic -lunwind -Wl,-Bdynamic -fuse-ld=lld"
-} else {
-    "--sysroot ROOT -L ROOT/lib -Wl,-Bstatic -lgmp -luv -lpsapi -luser32 -ladvapi32 \
-     -liphlpapi -luserenv -lws2_32 -ldbghelp -lole32 -lshell32 -lssl -lcrypto -lunwind \
-     -Wl,-Bdynamic -lcrypt32 -lgdi32 -fuse-ld=lld"
-};
+pub const LEANC_INTERNAL_LINKER_FLAGS: &str =
+    "--sysroot ROOT -L ROOT/lib -Wl,-Bstatic -lunwind -Wl,-Bdynamic -fuse-ld=lld";
 
 /// `flagsStringToArray`: the flags split at single spaces, empty ones dropped.
 fn flags(s: &str) -> Vec<String> {
@@ -573,33 +436,6 @@ mod tests {
         }
     }
 
-    /// spec 036 FR3: Windows non-default leanc flags gate `-mno-incremental-linker-compatible`
-    /// and `-lLeanExport` (>= 4.35), `-lcadical` (>= 4.36), and `-lleanshared_3` (>= 4.37).
-    #[test]
-    fn windows_non_default_leanc_flags_match_version_gates() {
-        for v in [33, 34] {
-            assert!(!windows_extra_cc_flags(v).contains("-mno-incremental-linker-compatible"));
-            assert!(!windows_stock_static_linker_flags(v).contains("-lLeanExport"));
-            assert!(!windows_stock_static_linker_flags(v).contains("-lcadical"));
-            assert!(!windows_stock_shared_linker_flags(v).contains("-lcadical"));
-            assert!(!windows_stock_shared_linker_flags(v).contains("-lleanshared_3"));
-        }
-        assert!(windows_extra_cc_flags(35).contains("-mno-incremental-linker-compatible"));
-        assert!(windows_stock_static_linker_flags(35).contains("-lLeanExport"));
-        assert!(!windows_stock_static_linker_flags(35).contains("-lcadical"));
-        assert!(!windows_stock_shared_linker_flags(35).contains("-lcadical"));
-        assert!(!windows_stock_shared_linker_flags(35).contains("-lleanshared_3"));
-
-        assert!(windows_stock_static_linker_flags(36).contains("-lLeanExport"));
-        assert!(windows_stock_static_linker_flags(36).contains("-lcadical"));
-        assert!(windows_stock_shared_linker_flags(36).contains("-lcadical"));
-        assert!(!windows_stock_shared_linker_flags(36).contains("-lleanshared_3"));
-
-        assert!(windows_stock_static_linker_flags(37).contains("-lcadical"));
-        assert!(windows_stock_shared_linker_flags(37).contains("-lcadical"));
-        assert!(windows_stock_shared_linker_flags(37).contains("-lleanshared_3"));
-    }
-
     /// spec 035 FR4, DEC-9: a toolchain without its C compiler (slean's Linux and macOS releases)
     /// runs the host's, `CC` or else `cc`, with Lean's include and library flags but none of the
     /// bundled compiler's (no sysroot, no bundled linker), as Lake's `LeanInstall.get` does;
@@ -671,17 +507,7 @@ mod tests {
             .join("bin")
             .join(if cfg!(windows) { "leanc.exe" } else { "leanc" });
         let none = |_: &str| None;
-        // The linker flags are slean's own for the default Lean version (spec 035 FR10).
-        let ldflags = if !slean_version::TARGET.is_default() {
-            vec![
-                s(&["--print-ldflags"]),
-                s(&["-shared", "--print-ldflags"]),
-                s(&["-leanshared", "--print-ldflags"]),
-            ]
-        } else {
-            vec![]
-        };
-        for args in [vec![], s(&["--print-cflags"])].into_iter().chain(ldflags) {
+        for args in [vec![], s(&["--print-cflags"])] {
             let out = std::process::Command::new(&leanc)
                 .args(&args)
                 .env("LEAN_SYSROOT", &root)

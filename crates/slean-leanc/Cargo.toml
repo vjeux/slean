@@ -12,7 +12,3 @@ path = "src/lib.rs"
 [[bin]]
 name = "leanc"
 path = "src/main.rs"
-
-[dependencies]
-# The flags differ by Lean version (spec 035 FR10: slean's for the default one).
-slean-version = { path = "../slean-version" }
