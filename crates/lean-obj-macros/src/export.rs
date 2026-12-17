@@ -1409,17 +1409,12 @@ fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
             #conv
         }
     };
-    // Every port is on and nothing is compared (PLAN Phase 1 #4): the slot is always in the
-    // binary's entries (static data in a link section, spec 016 FR26).
-    // A block of its own, so that every entry's static can have the same name.
+    // Every port is on and nothing is compared (PLAN Phase 1 #4): the slot is always an entry
+    // (static data: its module's table, or `#[lean_export]`'s link section; spec 016 FR26).
     let reg = quote! {
-        {
-            ::lean_obj::lean_export_entry!(
-                __SLOT_ENTRY = ::lean_obj::lean_export::ExportEntry {
-                    symbol: #sym,
-                    slot: &(#f as fn(#(#tys),*) -> #ret),
-                }
-            );
+        ::lean_obj::lean_export::ExportEntry {
+            symbol: #sym,
+            slot: &(#f as fn(#(#tys),*) -> #ret),
         }
     };
     Some((def, reg))
@@ -1753,6 +1748,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             originals.push(original_item(p)?);
         }
     }
+    let n_slots = slot_regs.len();
     // spec 016 FR35: the boxed forms of `@[extern]` declarations, over their C symbols (declared
     // once each: two declarations can share one, as `String.get?` and `String.Pos.Raw.get?` do).
     let mut declared = std::collections::HashSet::new();
@@ -2217,10 +2213,13 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 meta: |builtin| unsafe { #meta_body };
             }
 
-            /// Every entry point of the module, referenced from the binary so the linker keeps them, and
-            /// its ports' Rust entries for `import!` sites (spec 016 FR26: static link-section data).
+            /// The module's ports' Rust entries for `import!` sites (spec 016 FR26): static
+            /// data, which the crate's `entry_points()` links into the binary's list.
+            pub(crate) static __SLOT_TABLE: [::lean_obj::lean_export::ExportEntry; #n_slots] =
+                [#(#slot_regs),*];
+
+            /// Every entry point of the module, referenced from the binary so the linker keeps them.
             pub fn entry_points() -> Vec<*const ()> {
-                #(#slot_regs)*
                 let mut v = forwarders();
                 v.extend([
                     #(&raw const #aliases as *const (),)*
@@ -2371,6 +2370,8 @@ pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
             Ok(quote! {
                 pub mod #name {
                     #out
+                    /// Native entries have no slot (spec 016 FR26).
+                    pub(crate) static __SLOT_TABLE: [::lean_obj::lean_export::ExportEntry; 0] = [];
                     /// The native entries, referenced so the linker keeps them.
                     pub fn entry_points() -> Vec<*const ()> {
                         vec![#(#syms as *const ()),*]
@@ -2378,15 +2379,25 @@ pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
                 }
             })
         }
-        Export::EntryPoints(ms) => Ok(quote! {
-            /// Every entry point of the crate's ported modules, referenced from the binary so the
-            /// linker keeps them.
-            pub fn entry_points() -> Vec<*const ()> {
-                let mut v = Vec::new();
-                #(v.extend(#ms::entry_points());)*
-                v
-            }
-        }),
+        Export::EntryPoints(ms) => {
+            let n = ms.len();
+            Ok(quote! {
+                /// The crate's modules' slot tables (spec 016 FR26), which [`entry_points`] links.
+                static __SLOT_TABLES: [&[::lean_obj::lean_export::ExportEntry]; #n] =
+                    [#(&#ms::__SLOT_TABLE),*];
+
+                /// Every entry point of the crate's ported modules, referenced from the binary so
+                /// the linker keeps them. First links the modules' slot tables, once for the crate:
+                /// so a binary keeps the ports it references, and `import!` sites find their Rust
+                /// entries (spec 016 FR26).
+                pub fn entry_points() -> Vec<*const ()> {
+                    ::lean_obj::slot::link(&__SLOT_TABLES);
+                    let mut v = Vec::new();
+                    #(v.extend(#ms::entry_points());)*
+                    v
+                }
+            })
+        }
     }
 }
 

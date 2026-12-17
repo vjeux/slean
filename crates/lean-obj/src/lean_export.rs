@@ -1,10 +1,11 @@
-//! spec 016 FR26, FR67: the ports' Rust entries in the binary, for `import!` sites to call. Each
-//! port's glue (`export!`'s generated one and `#[lean_export]`'s alike: its C entries, boxed and
-//! `_redArg` forms and slot function) adds an [`ExportEntry`] to the `slean_exports` link section
-//! (Mach-O `__DATA,slean_exports`; PE/COFF pointers in `.slexp$a`..`.slexp$z`, as spec 035
-//! FR11's builtins): static data, so nothing runs at startup. `lean_obj::slot` indexes the section
-//! on an import's first lookup. The C entries themselves are kept by the module tables that list
-//! their symbols (`keep [..]`).
+//! spec 016 FR26, FR67: the ports' Rust entries, for `import!` sites to call. An [`ExportEntry`]
+//! is a port's symbol and slot function, static data: `export!`'s generated modules hold theirs
+//! in one table per module (`lean_obj::slot::link`), and each `#[lean_export]` function (whose
+//! glue is expanded next to it: its C entries, boxed and `_redArg` forms and slot) adds its own to
+//! the `slean_exports` link section (Mach-O `__DATA,slean_exports`; PE/COFF pointers in
+//! `.slexp$a`..`.slexp$z`, as spec 035 FR11's builtins). `lean_obj::slot` indexes both on an
+//! import's first lookup. The C entries themselves are kept by the module tables that list their
+//! symbols (`keep [..]`).
 
 #[cfg(windows)]
 use std::sync::OnceLock;
@@ -29,8 +30,8 @@ pub struct ExportEntryPtr(pub *const ExportEntry);
 // SAFETY: `ExportEntryPtr` points exclusively to immutable `'static ExportEntry` statics.
 unsafe impl Sync for ExportEntryPtr {}
 
-/// `lean_export_entry!(NAME = ExportEntry { .. })`: adds the entry to the binary's entries (a static
-/// in the `slean_exports` link section, kept by the linker).
+/// `lean_export_entry!(NAME = ExportEntry { .. })`: adds the entry to the `slean_exports` link
+/// section (a static, kept by the linker).
 #[macro_export]
 macro_rules! lean_export_entry {
     ($name:ident = $entry:expr) => {

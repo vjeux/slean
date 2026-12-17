@@ -25,12 +25,13 @@ pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
     let glue = if a.pending.is_some() {
         expand_pending_named(&port, &format_ident!("__lean_export_pending_{}", ident))?
     } else {
-        // The slot's entry in the binary's link section (spec 016 FR26), as `export!`'s.
+        // The slot's entry, in the binary's link section (spec 016 FR26): an attributed function
+        // has no module table to join.
         let (tokens, _symbols, reg) = expand_port(&port, false)?;
-        let reg = reg.unwrap_or_default();
+        let entry = reg.map(|e| quote!(::lean_obj::lean_export_entry!(__LEAN_EXPORT_ENTRY = #e);));
         quote! {
             #tokens
-            #reg
+            #entry
         }
     };
     // Another Lean version's build (spec 036) takes its exports from its own generated glue.

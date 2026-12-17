@@ -16,6 +16,11 @@ extern "C" fn slean_slot_test_unregistered(x: u8) -> u8 {
     x.wrapping_add(1)
 }
 
+#[unsafe(no_mangle)]
+extern "C" fn slean_slot_test_linked(x: u8) -> u8 {
+    x.wrapping_add(1)
+}
+
 lean_obj::import! {
     #[slot]
     pub fn registered(x: u8) -> u8 = "slean_slot_test_registered";
@@ -23,6 +28,8 @@ lean_obj::import! {
     pub fn other_signature(x: u8) -> u8 = "slean_slot_test_other_signature";
     #[slot]
     pub fn unregistered(x: u8) -> u8 = "slean_slot_test_unregistered";
+    #[slot]
+    pub fn linked(x: u8) -> u8 = "slean_slot_test_linked";
 }
 
 fn rust_entry(x: u8) -> u8 {
@@ -33,7 +40,14 @@ fn wide_entry(x: u16) -> u8 {
     x as u8
 }
 
-// The Rust entries, as a port's glue adds them to the binary.
+// A generated module's table, which its crate's `entry_points()` links with the crate's others.
+static TABLE: [lean_obj::lean_export::ExportEntry; 1] = [lean_obj::lean_export::ExportEntry {
+    symbol: "slean_slot_test_linked",
+    slot: &(rust_entry as fn(u8) -> u8),
+}];
+static TABLES: [&[lean_obj::lean_export::ExportEntry]; 1] = [&TABLE];
+
+// `#[lean_export]` functions' entries, in the link section.
 lean_obj::lean_export_entry!(
     REGISTERED = lean_obj::lean_export::ExportEntry {
         symbol: "slean_slot_test_registered",
@@ -57,4 +71,13 @@ fn an_import_calls_the_registered_rust_entry() {
     assert_eq!(registered(5), 7, "the cached Rust entry");
     assert_eq!(other_signature(1), 2, "another signature: the C entry");
     assert_eq!(unregistered(1), 2, "no registration: the C entry");
+}
+
+/// spec 016 FR26: a crate's tables, linked after the index was first made (an import of another
+/// symbol already looked up), are indexed by the next lookup.
+#[test]
+fn a_linked_table_is_looked_up() {
+    assert_eq!(unregistered(1), 2, "the C entry; the index is made");
+    lean_obj::slot::link(&TABLES);
+    assert_eq!(linked(1), 3, "the linked table's Rust entry");
 }
