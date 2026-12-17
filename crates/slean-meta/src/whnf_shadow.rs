@@ -201,7 +201,6 @@ struct MetaCtx {
     /// shadow assigned them (slean-meta-arena), each one's Lean `MVarId` and local context.
     arena: slean_meta_arena::MCtx,
     mvar_ids: Vec<(ExprId, lean_types::lean::expr::MVarId)>,
-    mvar_lctxs: Vec<lean_types::lean::local_context::LocalContext>,
     /// The decoded free variables' `FVarId`s, by index.
     fvar_objs: Vec<Obj>,
     /// Meta's configuration and option flags as the native engine reads them.
@@ -428,27 +427,22 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         kv.0.len() == 1 && kv.0.iter().any(|(k, _)| *k == inacc || *k == pat)
     }
 
-    fn lctx_sub_prefix(
-        chk: &mut slean_kernel::Checker<'_, Self>,
-        j: usize,
-        i: usize,
-        xs: &[ExprId],
-    ) -> bool {
-        let except: Vec<lean_types::lean::expr::FVarId> = xs
-            .iter()
-            .filter_map(|&x| match chk.st.expr_view(x) {
-                TExprView::FVar(FVarId(k)) if k & FOREIGN_FVAR != 0 => chk
-                    .ctx
-                    .fvar_objs
-                    .get((k & !FOREIGN_FVAR) as usize)
-                    .map(|o| <lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone()),
-                _ => None,
-            })
-            .collect();
-        let (Some(l1), Some(l2)) = (chk.ctx.mvar_lctxs.get(j), chk.ctx.mvar_lctxs.get(i)) else {
+    fn is_nondep_let(chk: &mut slean_kernel::Checker<'_, Self>, x: ExprId) -> bool {
+        let TExprView::FVar(FVarId(k)) = chk.st.expr_view(x) else {
             return false;
         };
-        lctx_is_sub_prefix_of(l1, l2, &except)
+        if k & FOREIGN_FVAR == 0 {
+            return false;
+        }
+        let Some(o) = chk.ctx.fvar_objs.get((k & !FOREIGN_FVAR) as usize) else {
+            return false;
+        };
+        let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(o);
+        chk.ctx
+            .lctx
+            .fvar_id_to_decl()
+            .find(id)
+            .is_some_and(|d| matches!(d.view(), LocalDeclView::Ldecl { nondep: true, .. }))
     }
 
     fn let_decls_between(chk: &mut slean_kernel::Checker<'_, Self>, a: ExprId, b: ExprId) -> bool {
@@ -496,56 +490,6 @@ impl MetaCtx {
     fn acfg_unification_hints(&self) -> bool {
         self.acfg_hints
     }
-}
-
-/// `LocalContext.isSubPrefixOf l1 l2 exceptFVars`: `l1`'s declarations (but those of
-/// `except`) are a subsequence of `l2`'s, in order.
-fn lctx_is_sub_prefix_of(
-    l1: &lean_types::lean::local_context::LocalContext,
-    l2: &lean_types::lean::local_context::LocalContext,
-    except: &[lean_types::lean::expr::FVarId],
-) -> bool {
-    let ids = |l: &lean_types::lean::local_context::LocalContext| -> Vec<Option<lean_types::lean::expr::FVarId>> {
-        lctx_decls(l)
-            .into_iter()
-            .map(|d| {
-                d.map(|d| match d.view() {
-                    LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
-                        fvar_id.clone()
-                    }
-                    LocalDeclView::_Phantom(..) => unreachable!(),
-                })
-            })
-            .collect()
-    };
-    let a1 = ids(l1);
-    let a2 = ids(l2);
-    let (mut i, mut j) = (0, 0);
-    while i < a1.len() {
-        let Some(d1) = &a1[i] else {
-            i += 1;
-            continue;
-        };
-        if except.iter().any(|x| x == d1) {
-            i += 1;
-            continue;
-        }
-        if j >= a2.len() {
-            return false;
-        }
-        match &a2[j] {
-            None => j += 1,
-            Some(d2) => {
-                if d1 == d2 {
-                    i += 1;
-                    j += 1;
-                } else {
-                    j += 1;
-                }
-            }
-        }
-    }
-    true
 }
 
 /// The index of `id`'s declaration in `lctx`.
@@ -1680,7 +1624,6 @@ fn shadow_at(
         at_matcher,
         arena: slean_meta_arena::MCtx::default(),
         mvar_ids: Vec::new(),
-        mvar_lctxs: Vec::new(),
         fvar_objs: Vec::new(),
         acfg: slean_meta_arena::Config {
             transparency: to_arena_transparency(cfg.transparency()),
@@ -1700,6 +1643,7 @@ fn shadow_at(
             proof_irrelevance: cfg.proof_irrelevance(),
             assign_synthetic_opaque: cfg.assign_synthetic_opaque(),
             fo_approx: cfg.fo_approx(),
+            ctx_approx: cfg.ctx_approx(),
             const_approx: cfg.const_approx(),
             quasi_pattern_approx: cfg.quasi_pattern_approx(),
             is_def_eq_stuck_ex: cfg.is_def_eq_stuck_ex(),
@@ -1793,25 +1737,27 @@ fn shadow_at(
             .map(|n| chk.ctx.name_id(&mut chk.st, n))
             .collect();
         chk.ctx.hint_other = other;
-        chk.ctx.fvar_objs = dec.fvar_objs.clone();
-        // Each metavariable's scope: the decoded free variables its local context has.
+        // Each metavariable's local context: its free variables in order, numbered as the
+        // decoded ones (the others numbered after them, without declarations: no term the
+        // checker sees mentions them).
         let mut decls = Vec::with_capacity(dec.mvars.len());
         let mut ids = Vec::with_capacity(dec.mvars.len());
-        let mut lctxs = Vec::with_capacity(dec.mvars.len());
         for i in std::mem::take(&mut dec.mvars) {
-            let scope = dec
-                .fvar_objs
-                .iter()
-                .enumerate()
-                .filter(|(_, o)| {
-                    let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(o);
-                    i.lctx.fvar_id_to_decl().find(id).is_some()
+            let lctx: std::rc::Rc<[u32]> = lctx_decls(&i.lctx)
+                .into_iter()
+                .flatten()
+                .map(|d| match d.view() {
+                    LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
+                        dec.fvar_ordinal(fvar_id.as_obj())
+                    }
+                    LocalDeclView::_Phantom(..) => unreachable!(),
                 })
-                .map(|(k, _)| k as u32)
                 .collect();
+            let scope = lctx.iter().copied().collect();
             decls.push(slean_meta_arena::MVarDecl {
                 term: i.term,
                 ty: i.ty,
+                lctx,
                 scope,
                 kind: match i.kind {
                     0 => slean_meta_arena::MVarKind::Natural,
@@ -1823,8 +1769,8 @@ fn shadow_at(
                 instance_typed: i.instance_typed,
             });
             ids.push((i.term, i.id));
-            lctxs.push(i.lctx);
         }
+        chk.ctx.fvar_objs = dec.fvar_objs.clone();
         let ldecls = std::mem::take(&mut dec.lmvars)
             .into_iter()
             .map(|i| slean_meta_arena::LMVarDecl {
@@ -1856,7 +1802,6 @@ fn shadow_at(
         };
         chk.ctx.arena = fresh_ctx();
         chk.ctx.mvar_ids = ids;
-        chk.ctx.mvar_lctxs = lctxs;
         let decode_ns = t0.elapsed().as_nanos() as u64;
         let t1 = std::time::Instant::now();
         if let Want::Bool(_, real) = want {
@@ -2531,6 +2476,27 @@ impl<'l> Dec<'l> {
     }
 
     /// The index of free variable `fv` (its name), `None` when the local context lacks it.
+    /// The number of free variable `fv`, registered when new (after [`Dec::decls`]: without a
+    /// declaration).
+    fn fvar_ordinal(&mut self, fv: &Obj) -> u32 {
+        if let Some(&k) = self.fvars.get(&fv.addr()) {
+            return k;
+        }
+        let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(fv);
+        use lean_types::lean::expr::FVarIdApi as _;
+        let k = match self.fvar_objs.iter().position(|o| {
+            <lean_types::lean::expr::FVarId as Value>::cast_ref(o).name() == id.name()
+        }) {
+            Some(k) => k as u32,
+            None => {
+                self.fvar_objs.push(fv.clone());
+                (self.fvar_objs.len() - 1) as u32
+            }
+        };
+        self.fvars.insert(fv.addr(), k);
+        k
+    }
+
     fn fvar(&mut self, fv: &Obj) -> Option<u32> {
         if let Some(&k) = self.fvars.get(&fv.addr()) {
             return Some(k);

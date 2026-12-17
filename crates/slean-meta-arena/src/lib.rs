@@ -87,6 +87,8 @@ pub struct Config {
     pub assign_synthetic_opaque: bool,
     /// `foApprox`, `constApprox`, `quasiPatternApprox`
     pub fo_approx: bool,
+    /// `ctxApprox`
+    pub ctx_approx: bool,
     /// See `fo_approx`.
     pub const_approx: bool,
     /// See `fo_approx`.
@@ -216,7 +218,9 @@ pub struct MVarDecl {
     /// Its type.
     pub ty: ExprId,
     /// The foreign free variables (their indices, without [`FOREIGN_FVAR`]) of its local
-    /// context: the ones a value may mention.
+    /// context, in order (`LocalContext` order: what `isSubPrefixOf` compares).
+    pub lctx: std::rc::Rc<[u32]>,
+    /// The same as a set: the ones a value may mention.
     pub scope: FxHashSet<u32>,
     /// Its kind.
     pub kind: MVarKind,
@@ -326,6 +330,27 @@ impl MCtx {
         &self.etrail
     }
 
+    /// `LocalContext.isSubPrefixOf a b except`: the free variables of `a` but those of `except`
+    /// are a subsequence of `b`'s, in order.
+    pub fn lctx_sub_prefix(a: &[u32], b: &[u32], except: &[u32]) -> bool {
+        let mut j = 0;
+        for &x in a {
+            if except.contains(&x) {
+                continue;
+            }
+            loop {
+                if j >= b.len() {
+                    return false;
+                }
+                j += 1;
+                if b[j - 1] == x {
+                    break;
+                }
+            }
+        }
+        true
+    }
+
     /// `MVarId.isReadOnly`: its depth is not the context's.
     pub fn read_only(&self, d: &MVarDecl) -> bool {
         d.depth != self.depth
@@ -417,22 +442,47 @@ impl MCtx {
         self.fresh_names += 1;
     }
 
-    /// `mkFreshExprMVar ty kind` at the current depth, in the local context `scope`.
+    /// `mkAuxMVar lctx ty numScopeArgs`: a natural metavariable at the current depth.
+    pub(crate) fn mk_fresh_aux_mvar(
+        &mut self,
+        st: &mut slean_term::Local<'_>,
+        ty: ExprId,
+        lctx: std::rc::Rc<[u32]>,
+        num_scope_args: u32,
+    ) -> ExprId {
+        self.mk_fresh_expr_mvar_in(st, ty, MVarKind::Natural, lctx, num_scope_args)
+    }
+
+    /// `mkFreshExprMVarAt lctx ty kind` at the current depth: `lctx` the foreign free variables of
+    /// its local context, in order.
     pub fn mk_fresh_expr_mvar<C: ReduceCtx>(
         &mut self,
         chk: &mut Checker<'_, C>,
         ty: ExprId,
         kind: MVarKind,
-        scope: FxHashSet<u32>,
+        lctx: std::rc::Rc<[u32]>,
         num_scope_args: u32,
     ) -> ExprId {
-        let n = self.fresh_name(&mut chk.st);
-        let term = chk.st.mk_mvar(n);
+        self.mk_fresh_expr_mvar_in(&mut chk.st, ty, kind, lctx, num_scope_args)
+    }
+
+    fn mk_fresh_expr_mvar_in(
+        &mut self,
+        st: &mut slean_term::Local<'_>,
+        ty: ExprId,
+        kind: MVarKind,
+        lctx: std::rc::Rc<[u32]>,
+        num_scope_args: u32,
+    ) -> ExprId {
+        let n = self.fresh_name(st);
+        let term = st.mk_mvar(n);
         self.mvar_counter += 1;
         self.by_term.insert(term, self.mvars.len());
+        let scope = lctx.iter().copied().collect();
         self.mvars.push(MVarDecl {
             term,
             ty,
+            lctx,
             scope,
             kind,
             depth: self.depth,
@@ -566,8 +616,9 @@ pub trait ArenaCtx: ReduceCtx {
     /// `_inaccessible`, `_patWithRef`).
     fn is_pattern_annotation(chk: &mut Checker<'_, Self>, m: slean_term::MDataId) -> bool;
 
-    /// `(decls[j]).lctx.isSubPrefixOf (decls[i]).lctx xs` for the question's metavariables.
-    fn lctx_sub_prefix(chk: &mut Checker<'_, Self>, j: usize, i: usize, xs: &[ExprId]) -> bool;
+    /// Whether the free variable `x` is a `have` (a non-dependent `let`, locally an assumption:
+    /// `checkAssignment` does not unfold it).
+    fn is_nondep_let(chk: &mut Checker<'_, Self>, x: ExprId) -> bool;
 
     /// Whether `let` declarations lie between the free variables `a` and `b` in the local
     /// context (`mkLambdaFVarsWithLetDeps.hasLetDeclsInBetween`).

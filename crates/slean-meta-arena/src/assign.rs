@@ -10,7 +10,7 @@ use crate::defeq::{
     is_expr_def_eq_aux,
 };
 use crate::{ArenaCtx, beta_rev, decline, inst};
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::ctx::FOREIGN_FVAR;
 use slean_kernel::{Checker, R};
 use slean_term::{ExprId, ExprView, FVarId, Terms as _, TermsMut as _};
@@ -127,9 +127,28 @@ enum Checked {
     Fail,
 }
 
-/// `checkAssignment mvar xs v`, with `v` instantiated (`processAssignment` enforces it): the free
-/// variables of `v` in `?m`'s local context or among `xs`, its metavariables declared in a
-/// sub-prefix of `?m`'s local context (minus `xs`), `?m` not among them nor in their types.
+/// Why `CheckAssignment.check` failed: `outOfScopeExceptionId` (a free variable out of the
+/// metavariable's scope) or `checkAssignmentExceptionId`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CheckFail {
+    OutOfScope,
+    Failure,
+}
+
+type CR = Result<ExprId, CheckFail>;
+
+/// `CheckAssignment.Context`, with the state's cache.
+struct CheckCtx {
+    idx: usize,
+    mvar: ExprId,
+    fvars: Vec<ExprId>,
+    has_ctx_locals: bool,
+    cache: FxHashMap<ExprId, ExprId>,
+}
+
+/// `checkAssignment mvar xs v`: `v`, possibly fixed (out-of-scope `let` variables unfolded,
+/// metavariables with larger local contexts replaced by auxiliary ones), if `?m := fun xs => v`
+/// is a valid assignment.
 fn check_assignment<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     idx: usize,
@@ -146,70 +165,16 @@ fn check_assignment<C: ArenaCtx>(
     if !chk.st.expr(v).has_expr_mvar() && !chk.st.expr(v).has_fvar() {
         return Ok(Checked::Ok(v));
     }
-    // `CheckAssignmentQuick.check`, and `CheckAssignment.check` where it fails: no free variable
-    // out of scope (a `let` variable would be unfolded: declined), no metavariable with a larger
-    // local context (an auxiliary one would be made: declined) or `?m` itself.
-    let mut stack = vec![v];
-    let mut seen: FxHashSet<ExprId> = FxHashSet::default();
-    while let Some(y) = stack.pop() {
-        if (!chk.st.expr(y).has_expr_mvar() && !chk.st.expr(y).has_fvar()) || !seen.insert(y) {
-            continue;
+    let has_ctx_locals = xs.iter().any(|&x| in_mvar_lctx(chk, idx, x));
+    let v = if check_assignment_quick(chk, idx, mvar, xs, has_ctx_locals, v) {
+        v
+    } else {
+        let vi = inst(chk, v);
+        match check_assignment_aux(chk, idx, mvar, xs, has_ctx_locals, vi)? {
+            Some(w) => w,
+            None => return Ok(Checked::Fail),
         }
-        match chk.st.expr_view(y) {
-            ExprView::FVar(_) => {
-                if in_mvar_lctx(chk, idx, y) {
-                    continue;
-                }
-                if let Some(d) = chk.local_decl(y)
-                    && d.value.is_some()
-                {
-                    return decline("checkAssignment: a let variable out of scope would unfold");
-                }
-                if xs.contains(&y) {
-                    continue;
-                }
-                // An application with this argument may still head-beta reduce (`check`'s
-                // retry): declined when the term has a beta redex.
-                return Ok(Checked::Fail);
-            }
-            ExprView::MVar(_) => {
-                if y == mvar {
-                    return Ok(Checked::Fail);
-                }
-                let Some(j) = chk.ctx.mctx().decl_index(y) else {
-                    return decline("checkAssignment: a metavariable the question did not decode");
-                };
-                if !C::lctx_sub_prefix(chk, j, idx, xs) {
-                    let mctx = chk.ctx.mctx();
-                    let d = &mctx.decls()[j];
-                    if mctx.read_only(d) || d.kind == crate::MVarKind::SyntheticOpaque {
-                        return Ok(Checked::Fail);
-                    }
-                    return decline(
-                        "checkAssignment: context approximation (an auxiliary metavariable)",
-                    );
-                }
-                if xs.iter().any(|&x| in_mvar_lctx(chk, j, x)) {
-                    return decline("mkLambdaFVars: elimMVarDeps would make a metavariable");
-                }
-            }
-            ExprView::App(f, a) => {
-                stack.push(f);
-                stack.push(a);
-            }
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                stack.push(t);
-                stack.push(b);
-            }
-            ExprView::Let(_, t, x, b, _) => {
-                stack.push(t);
-                stack.push(x);
-                stack.push(b);
-            }
-            ExprView::MData(_, z) | ExprView::Proj(_, _, z) => stack.push(z),
-            _ => {}
-        }
-    }
+    };
     // `typeOccursCheck`: `?m` in the type of none of `v`'s metavariables.
     for m in mvars_of(chk, v) {
         if let Some(ty) = chk.ctx.mctx().decl(m).map(|d| d.ty)
@@ -219,6 +184,377 @@ fn check_assignment<C: ArenaCtx>(
         }
     }
     Ok(Checked::Ok(v))
+}
+
+/// The foreign indices of the free variables `xs` (the others are in no decoded local context).
+fn foreign_indices<C: ArenaCtx>(chk: &Checker<'_, C>, xs: &[ExprId]) -> Vec<u32> {
+    xs.iter().filter_map(|&x| foreign_index(chk, x)).collect()
+}
+
+/// `CheckAssignmentQuick.check`: `true` when `v` needs no fixing; `false` asks the full check.
+fn check_assignment_quick<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    idx: usize,
+    mvar: ExprId,
+    xs: &[ExprId],
+    has_ctx_locals: bool,
+    v: ExprId,
+) -> bool {
+    let except = foreign_indices(chk, xs);
+    let mut stack = vec![v];
+    let mut seen: FxHashSet<ExprId> = FxHashSet::default();
+    while let Some(y) = stack.pop() {
+        if (!chk.st.expr(y).has_expr_mvar() && !chk.st.expr(y).has_fvar()) || !seen.insert(y) {
+            continue;
+        }
+        match chk.st.expr_view(y) {
+            ExprView::MData(_, z) | ExprView::Proj(_, _, z) => stack.push(z),
+            ExprView::App(f, a) => {
+                stack.push(a);
+                stack.push(f);
+            }
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+                stack.push(b);
+                stack.push(t);
+            }
+            ExprView::Let(_, t, x, b, _) => {
+                stack.push(b);
+                stack.push(x);
+                stack.push(t);
+            }
+            ExprView::FVar(_) => {
+                if in_mvar_lctx(chk, idx, y) {
+                    continue;
+                }
+                if chk.local_decl(y).is_some_and(|d| d.value.is_some()) && !C::is_nondep_let(chk, y)
+                {
+                    return false;
+                }
+                if xs.contains(&y) {
+                    continue;
+                }
+                return false;
+            }
+            ExprView::MVar(_) => {
+                let mctx = chk.ctx.mctx();
+                if mctx.value(y).is_some() || y == mvar {
+                    return false;
+                }
+                let Some(d) = mctx.decl(y) else {
+                    return false;
+                };
+                if has_ctx_locals {
+                    return false;
+                }
+                let target = &mctx.decls()[idx].lctx;
+                if !crate::MCtx::lctx_sub_prefix(&d.lctx, target, &except) {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    true
+}
+
+/// `CheckAssignment.checkAssignmentAux mvar fvars hasCtxLocals v`: `CheckAssignment.check v`,
+/// `None` on its failures.
+fn check_assignment_aux<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    idx: usize,
+    mvar: ExprId,
+    xs: &[ExprId],
+    has_ctx_locals: bool,
+    v: ExprId,
+) -> R<Option<ExprId>> {
+    let mut cc = CheckCtx {
+        idx,
+        mvar,
+        fvars: xs.to_vec(),
+        has_ctx_locals,
+        cache: FxHashMap::default(),
+    };
+    Ok(check(chk, &mut cc, v)?.ok())
+}
+
+/// `CheckAssignment.check e`
+fn check<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, e: ExprId) -> R<CR> {
+    if !chk.st.expr(e).has_expr_mvar() && !chk.st.expr(e).has_fvar() {
+        return Ok(Ok(e));
+    }
+    if let Some(&r) = cc.cache.get(&e) {
+        return Ok(Ok(r));
+    }
+    macro_rules! go {
+        ($x:expr) => {
+            match check(chk, cc, $x)? {
+                Ok(r) => r,
+                Err(f) => return Ok(Err(f)),
+            }
+        };
+    }
+    let r = match chk.st.expr_view(e) {
+        ExprView::MData(m, b) => {
+            let b = go!(b);
+            chk.st.mk_mdata(m, b)
+        }
+        ExprView::Proj(sn, i, b) => {
+            let b = go!(b);
+            chk.st.mk_proj(sn, i, b)
+        }
+        ExprView::Lam(n, d, b, bi) => {
+            let d = go!(d);
+            let b = go!(b);
+            chk.st.mk_lam(n, d, b, bi)
+        }
+        ExprView::Pi(n, d, b, bi) => {
+            let d = go!(d);
+            let b = go!(b);
+            chk.st.mk_pi(n, d, b, bi)
+        }
+        ExprView::Let(n, t, v, b, nd) => {
+            let t = go!(t);
+            let v = go!(v);
+            let b = go!(b);
+            chk.st.mk_let(n, t, v, b, nd)
+        }
+        ExprView::FVar(_) => match check_fvar(chk, cc, e)? {
+            Ok(r) => r,
+            Err(f) => return Ok(Err(f)),
+        },
+        ExprView::MVar(_) => match check_mvar(chk, cc, e)? {
+            Ok(r) => r,
+            Err(f) => return Ok(Err(f)),
+        },
+        ExprView::App(..) => match check_app(chk, cc, e)? {
+            Ok(r) => r,
+            // A beta redex is reduced and tried again (`?m := (fun _ => A) a`, `a` out of scope).
+            Err(f) => {
+                let h = chk.st.app_head(e);
+                if !is_head_beta_target_fn(chk, h) {
+                    return Ok(Err(f));
+                }
+                let hb = head_beta(chk, e);
+                match check_app(chk, cc, hb)? {
+                    Ok(r) => r,
+                    Err(f) => return Ok(Err(f)),
+                }
+            }
+        },
+        _ => e,
+    };
+    cc.cache.insert(e, r);
+    Ok(Ok(r))
+}
+
+/// `CheckAssignment.checkFVar x`
+fn check_fvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, x: ExprId) -> R<CR> {
+    if in_mvar_lctx(chk, cc.idx, x) {
+        return Ok(Ok(x));
+    }
+    if let Some(v) = chk.local_decl(x).and_then(|d| d.value)
+        && !C::is_nondep_let(chk, x)
+    {
+        return check(chk, cc, v);
+    }
+    if cc.fvars.contains(&x) {
+        return Ok(Ok(x));
+    }
+    Ok(Err(CheckFail::OutOfScope))
+}
+
+/// `findLocalDeclDependsOn` for the free variable `x`: whether its type (or value) mentions one
+/// of `erased`, or an unassigned metavariable whose local context has one.
+fn local_decl_depends_on<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId, erased: &[u32]) -> bool {
+    let Some(d) = chk.local_decl(x) else {
+        return false;
+    };
+    let mut stack: Vec<ExprId> = vec![d.ty];
+    stack.extend(d.value);
+    let mut seen: FxHashSet<ExprId> = FxHashSet::default();
+    while let Some(y) = stack.pop() {
+        if (!chk.st.expr(y).has_expr_mvar() && !chk.st.expr(y).has_fvar()) || !seen.insert(y) {
+            continue;
+        }
+        match chk.st.expr_view(y) {
+            ExprView::FVar(_) => {
+                if foreign_index(chk, y).is_some_and(|k| erased.contains(&k)) {
+                    return true;
+                }
+            }
+            ExprView::MVar(_) => match chk.ctx.mctx().value(y) {
+                Some(v) => stack.push(v),
+                None => {
+                    if chk
+                        .ctx
+                        .mctx()
+                        .decl(y)
+                        .is_some_and(|d| d.lctx.iter().any(|k| erased.contains(k)))
+                    {
+                        return true;
+                    }
+                }
+            },
+            ExprView::MData(_, z) | ExprView::Proj(_, _, z) => stack.push(z),
+            ExprView::App(f, a) => {
+                stack.push(f);
+                stack.push(a);
+            }
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+                stack.push(t);
+                stack.push(b);
+            }
+            ExprView::Let(_, t, v, b, _) => {
+                stack.push(t);
+                stack.push(v);
+                stack.push(b);
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+/// `CheckAssignment.checkMVar m`
+fn check_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, m: ExprId) -> R<CR> {
+    if m == cc.mvar {
+        return Ok(Err(CheckFail::Failure));
+    }
+    if let Some(v) = chk.ctx.mctx().value(m) {
+        return check(chk, cc, v);
+    }
+    let Some(d) = chk.ctx.mctx().decl(m).cloned() else {
+        return decline("checkAssignment: a metavariable the question did not decode");
+    };
+    if cc.has_ctx_locals {
+        return Ok(Err(CheckFail::Failure));
+    }
+    let target = chk.ctx.mctx().decls()[cc.idx].lctx.clone();
+    let except = foreign_indices(chk, &cc.fvars);
+    if crate::MCtx::lctx_sub_prefix(&d.lctx, &target, &except) {
+        return Ok(Ok(m));
+    }
+    if chk.ctx.mctx().read_only(&d) || d.kind == crate::MVarKind::SyntheticOpaque {
+        return Ok(Err(CheckFail::Failure));
+    }
+    if !chk.ctx.config().ctx_approx || !crate::MCtx::lctx_sub_prefix(&target, &d.lctx, &[]) {
+        return Ok(Err(CheckFail::Failure));
+    }
+    // An auxiliary metavariable with a smaller context: `m`'s context without the variables
+    // outside `?mvar`'s and the abstracted ones that depend on those.
+    let mut erased: Vec<u32> = Vec::new();
+    for &k in d.lctx.iter() {
+        if target.contains(&k) {
+            continue;
+        }
+        let x = chk.st.mk_fvar(FVarId(FOREIGN_FVAR | k));
+        if cc.fvars.contains(&x) {
+            if local_decl_depends_on(chk, x, &erased) {
+                erased.push(k);
+            }
+        } else {
+            erased.push(k);
+        }
+    }
+    let lctx: std::rc::Rc<[u32]> = d
+        .lctx
+        .iter()
+        .copied()
+        .filter(|k| !erased.contains(k))
+        .collect();
+    let ty = match check(chk, cc, d.ty)? {
+        Ok(t) => t,
+        Err(f) => return Ok(Err(f)),
+    };
+    let n = chk
+        .ctx
+        .mctx_mut()
+        .mk_fresh_aux_mvar(&mut chk.st, ty, lctx, d.num_scope_args);
+    chk.ctx.mctx_mut().assign(m, n);
+    Ok(Ok(n))
+}
+
+/// `CheckAssignment.checkApp e`
+fn check_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, e: ExprId) -> R<CR> {
+    let mut args = Vec::new();
+    let f = chk.st.app_spine(e, &mut args);
+    let fvar_args = args
+        .iter()
+        .all(|&a| matches!(chk.st.expr_view(a), ExprView::FVar(_)));
+    if matches!(chk.st.expr_view(f), ExprView::MVar(_)) && chk.ctx.config().ctx_approx && fvar_args
+    {
+        let f2 = match check(chk, cc, f)? {
+            Ok(r) => r,
+            Err(x) => return Ok(Err(x)),
+        };
+        let mut args2 = Vec::with_capacity(args.len());
+        let mut out_of_scope = false;
+        for &a in &args {
+            match check(chk, cc, a)? {
+                Ok(r) => args2.push(r),
+                Err(CheckFail::OutOfScope) => {
+                    out_of_scope = true;
+                    break;
+                }
+                Err(x) => return Ok(Err(x)),
+            }
+        }
+        if !out_of_scope {
+            return Ok(Ok(chk.st.mk_apps(f2, &args2)));
+        }
+        if !matches!(chk.st.expr_view(f2), ExprView::MVar(_)) {
+            return Ok(Err(CheckFail::OutOfScope));
+        }
+        // `?f := fun _ … _ => ?n`, `?n` a fresh metavariable in `?mvar`'s context.
+        let e_ty = crate::infer::infer_type(chk, e)?;
+        let ty = match check(chk, cc, e_ty)? {
+            Ok(t) => t,
+            Err(x) => return Ok(Err(x)),
+        };
+        let lctx = chk.ctx.mctx().decls()[cc.idx].lctx.clone();
+        let n = chk
+            .ctx
+            .mctx_mut()
+            .mk_fresh_aux_mvar(&mut chk.st, ty, lctx, 0);
+        if assign_to_const_fun(chk, f2, args.len(), n)? {
+            return Ok(Ok(n));
+        }
+        return Ok(Err(CheckFail::OutOfScope));
+    }
+    let f2 = match check(chk, cc, f)? {
+        Ok(r) => r,
+        Err(x) => return Ok(Err(x)),
+    };
+    let mut args2 = Vec::with_capacity(args.len());
+    for &a in &args {
+        match check(chk, cc, a)? {
+            Ok(r) => args2.push(r),
+            Err(x) => return Ok(Err(x)),
+        }
+    }
+    Ok(Ok(chk.st.mk_apps(f2, &args2)))
+}
+
+/// `CheckAssignment.assignToConstFun mvar numArgs newMVar`: `mvar := fun xs => newMVar`.
+fn assign_to_const_fun<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    mvar: ExprId,
+    n: usize,
+    new_mvar: ExprId,
+) -> R<bool> {
+    let Some(idx) = chk.ctx.mctx().decl_index(mvar) else {
+        return decline("assignToConstFun: a metavariable the question did not decode");
+    };
+    let ty = chk.ctx.mctx().decls()[idx].ty;
+    let xs = forall_bounded_telescope(chk, ty, n)?;
+    if xs.len() != n {
+        return Ok(false);
+    }
+    let v = mk_lambda_fvars_with_let_deps(chk, &xs, new_mvar)?;
+    let Some(v) = check_assignment_aux(chk, idx, mvar, &[], false, v)? else {
+        return Ok(false);
+    };
+    check_types_and_assign(chk, mvar, v)
 }
 
 /// `mkLambdaFVarsWithLetDeps xs v`: `fun xs => v`, eta-reduced at each binder (`etaReduce :=
@@ -657,15 +993,22 @@ pub(crate) fn is_def_eq_mvar_self<C: ArenaCtx>(
     if is_def_eq_args(chk, mvar, a1, a2)? {
         return Ok(true);
     }
-    let Some(d) = chk.ctx.mctx().decl(mvar) else {
+    let Some(idx) = chk.ctx.mctx().decl_index(mvar) else {
         return Ok(false);
     };
-    let d_scope_args = d.num_scope_args;
+    let d = chk.ctx.mctx().decls()[idx].clone();
     if !crate::is_assignable(chk, mvar) || chk.ctx.mctx().value(mvar).is_some() {
         return Ok(false);
     }
-    if d_scope_args as usize == a1.len() || chk.ctx.config().const_approx {
-        return decline("isDefEqMVarSelf: assignConst with an auxiliary metavariable");
+    if d.num_scope_args as usize == a1.len() || chk.ctx.config().const_approx {
+        // `?m := fun xs => ?n`, `?n` an auxiliary metavariable of `?m xs`'s type.
+        let app = chk.st.mk_apps(mvar, a1);
+        let ty = crate::infer::infer_type(chk, app)?;
+        let n = chk
+            .ctx
+            .mctx_mut()
+            .mk_fresh_aux_mvar(&mut chk.st, ty, d.lctx.clone(), 0);
+        return assign_const(chk, idx, mvar, a1.len(), n);
     }
     Ok(false)
 }
