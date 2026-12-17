@@ -2823,16 +2823,25 @@ macro_rules! list_tags {
 }
 pub(crate) use list_tags;
 
-/// spec 011 FR32: a registry keyed by names: each key a module's initializers registered, with
-/// that module, by the hashes of both names (builtin keys are not kept), kept with import images'
-/// initializers' state as the participant `label` ([`keyed_tags!`] declares one).
+/// spec 011 FR32: a registry keyed by names: for each key, whether the binary's builtin
+/// initialization registered it and the modules whose initializers did (a key may be registered
+/// several times: a builtin derivable class a module registers a handler for again), by the
+/// hashes of the names, kept with import images' initializers' state as the participant `label`
+/// ([`keyed_tags!`] declares one).
 pub struct KeyedTags {
     label: &'static str,
     save: fn() -> Vec<u8>,
     restore: fn(&[u8]) -> bool,
     once: std::sync::Once,
     any: std::sync::atomic::AtomicBool,
-    keys: std::sync::RwLock<Option<rustc_hash::FxHashMap<u64, u64>>>,
+    keys: std::sync::RwLock<Option<rustc_hash::FxHashMap<u64, KeyRegistrations>>>,
+}
+
+/// Who registered a key of a [`KeyedTags`] registry.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct KeyRegistrations {
+    builtin: bool,
+    modules: Vec<u64>,
 }
 
 impl KeyedTags {
@@ -2852,7 +2861,8 @@ impl KeyedTags {
         }
     }
 
-    /// Notes the registration of `key`: a module's, while its initializers run.
+    /// Notes a registration of `key`: the builtin initialization's, or a module's while its
+    /// initializers run ([`initializing_module`]).
     pub fn note(&self, key: &Name) {
         self.once.call_once(|| {
             lean_obj::init_snapshot::participate(lean_obj::init_snapshot::Participant {
@@ -2861,41 +2871,51 @@ impl KeyedTags {
                 restore: self.restore,
             })
         });
-        if let Some(m) = initializing_module() {
-            self.keys
-                .write()
-                .unwrap_or_else(|e| e.into_inner())
-                .get_or_insert_with(Default::default)
-                .insert(name_hash(key), m);
-            self.any.store(true, std::sync::atomic::Ordering::Release);
+        let mut keys = self.keys.write().unwrap_or_else(|e| e.into_inner());
+        let r = keys
+            .get_or_insert_with(Default::default)
+            .entry(name_hash(key))
+            .or_default();
+        match initializing_module() {
+            None => r.builtin = true,
+            Some(m) => {
+                if !r.modules.contains(&m) {
+                    r.modules.push(m);
+                }
+                self.any.store(true, std::sync::atomic::Ordering::Release);
+            }
         }
     }
 
-    /// Whether `env` sees `key`: a builtin one, or one of its imports registered. Cheap for a
-    /// builtin key (one lookup), and without a lookup while no module registered a key.
+    /// Whether `env` sees `key`: one the builtin initialization registered (or a key never noted),
+    /// or one a module of `env`'s imports registered. One lookup for a builtin key, and none while
+    /// no module registered a key; nothing allocated.
     pub fn visible(&self, env: &LeanEnvironment, key: &Name) -> bool {
         if !self.any.load(std::sync::atomic::Ordering::Acquire) {
             return true;
         }
-        let module = self
-            .keys
-            .read()
-            .unwrap_or_else(|e| e.into_inner())
-            .as_ref()
-            .and_then(|k| k.get(&name_hash(key)).copied());
-        match module {
-            None => true,
-            Some(m) => module_ranks(env).contains_key(&m),
+        let keys = self.keys.read().unwrap_or_else(|e| e.into_inner());
+        let Some(r) = keys.as_ref().and_then(|k| k.get(&name_hash(key))) else {
+            return true;
+        };
+        if r.builtin || r.modules.is_empty() {
+            return true;
         }
+        let ranks = module_ranks(env);
+        r.modules.iter().any(|m| ranks.contains_key(m))
     }
 
+    /// The keys modules registered, each with whether the builtin initialization did too and the
+    /// modules: per key, its hash, 0 or 1, the number of modules, their hashes.
     #[doc(hidden)]
     pub fn save_bytes(&self) -> Vec<u8> {
         let keys = self.keys.read().unwrap_or_else(|e| e.into_inner());
         let mut out = Vec::new();
-        if let Some(k) = keys.as_ref() {
-            for (key, m) in k {
-                out.extend_from_slice(&key.to_le_bytes());
+        for (key, r) in keys.iter().flatten().filter(|(_, r)| !r.modules.is_empty()) {
+            out.extend_from_slice(&key.to_le_bytes());
+            out.push(u8::from(r.builtin));
+            out.extend_from_slice(&(r.modules.len() as u32).to_le_bytes());
+            for m in &r.modules {
                 out.extend_from_slice(&m.to_le_bytes());
             }
         }
@@ -2903,29 +2923,53 @@ impl KeyedTags {
     }
 
     /// Puts saved keys back in a process whose builtin initialization filled the registry and no
-    /// module's initializers ran ([`module_inits_ran`]: no key kept yet).
+    /// module's initializers ran ([`module_inits_ran`]: no module's key noted yet), merged with
+    /// the builtin keys noted.
     #[doc(hidden)]
-    pub fn restore_bytes(&self, b: &[u8]) -> bool {
-        if b.len() % 16 != 0 {
-            return false;
+    pub fn restore_bytes(&self, mut b: &[u8]) -> bool {
+        let mut saved: Vec<(u64, KeyRegistrations)> = Vec::new();
+        while !b.is_empty() {
+            let Some((key, rest)) = b.split_at_checked(8) else {
+                return false;
+            };
+            let Some((&builtin, rest)) = rest.split_first() else {
+                return false;
+            };
+            let Some((n, mut rest)) = rest.split_at_checked(4) else {
+                return false;
+            };
+            let n = u32::from_le_bytes(n.try_into().unwrap_or_default()) as usize;
+            let mut modules = Vec::with_capacity(n);
+            for _ in 0..n {
+                let Some((m, r)) = rest.split_at_checked(8) else {
+                    return false;
+                };
+                modules.push(u64::from_le_bytes(m.try_into().unwrap_or_default()));
+                rest = r;
+            }
+            saved.push((
+                u64::from_le_bytes(key.try_into().unwrap_or_default()),
+                KeyRegistrations {
+                    builtin: builtin == 1,
+                    modules,
+                },
+            ));
+            b = rest;
         }
         let mut keys = self.keys.write().unwrap_or_else(|e| e.into_inner());
-        if keys.as_ref().is_some_and(|k| !k.is_empty()) {
+        let map = keys.get_or_insert_with(Default::default);
+        if map.values().any(|r| !r.modules.is_empty()) {
             return false;
         }
-        let map: rustc_hash::FxHashMap<u64, u64> = b
-            .chunks_exact(16)
-            .map(|c| {
-                let (k, m) = c.split_at(8);
-                (
-                    u64::from_le_bytes(k.try_into().unwrap_or_default()),
-                    u64::from_le_bytes(m.try_into().unwrap_or_default()),
-                )
-            })
-            .collect();
-        self.any
-            .store(!map.is_empty(), std::sync::atomic::Ordering::Release);
-        *keys = Some(map);
+        let any = !saved.is_empty();
+        for (key, r) in saved {
+            let e = map.entry(key).or_default();
+            e.builtin |= r.builtin;
+            e.modules = r.modules;
+        }
+        if any {
+            self.any.store(true, std::sync::atomic::Ordering::Release);
+        }
         true
     }
 }
