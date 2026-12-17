@@ -9,7 +9,6 @@ pub struct AddMessageContext<T0> {
 
 #[lean_obj::lean_struct("Lean.BaseMessage")]
 #[derive(LeanToJson, LeanFromJson)]
-#[lean(skip(ToJson, FromJson))]
 pub struct BaseMessage<T0> {
     file_name: lean_obj::LString,
     pos: crate::lean::data::position::Position,
@@ -24,7 +23,6 @@ pub struct BaseMessage<T0> {
 
 #[lean_obj::lean_enum("Lean.MessageData")]
 #[derive(LeanInhabited)]
-#[lean(skip(Elim))]
 #[lean(default = <MessageData as MessageDataApi>::of_goal(<crate::lean::expr::MVarId as crate::derive::Inhabited>::default_value()))]
 pub enum MessageData {
     OfFormatWithInfos(crate::lean::util::pp_ext::FormatWithInfos),
@@ -67,7 +65,6 @@ pub struct MessageLog {
 
 #[lean_obj::lean_enum("Lean.MessageSeverity")]
 #[derive(LeanToJson, LeanFromJson, LeanBEq, LeanInhabited)]
-#[lean(skip(Elim))]
 #[lean(default = MessageSeverity::Information)]
 pub enum MessageSeverity {
     Information,
@@ -116,7 +113,6 @@ pub struct TraceData {
 
 #[lean_obj::lean_enum("Lean.TraceResult")]
 #[derive(LeanBEq, LeanRepr, LeanInhabited)]
-#[lean(skip(Elim))]
 #[lean(default = TraceResult::Success)]
 pub enum TraceResult {
     Success,

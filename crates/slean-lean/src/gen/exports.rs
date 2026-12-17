@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f636120a26f79815
+//! ports.txt fingerprint: 421d800deab4551e
 
 lean_obj::export! {
     module lean = "Lean";
@@ -54309,121 +54309,77 @@ lean_obj::export! {
         fn l_Lean_instInhabitedBaseMessage_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::message::BaseMessage<lean_obj::Obj>;
         red_arg l_Lean_instInhabitedBaseMessage_default___redArg(x1);
     }
-    port "Lean.MessageSeverity.information.elim" = crate::derived::lean_message_severity_information_elim {
-        fn l_Lean_MessageSeverity_information_elim(x0: _ O, x1: u8 as lean_types::lean::message::MessageSeverity, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_MessageSeverity_information_elim___boxed;
-        red_arg l_Lean_MessageSeverity_information_elim___redArg(x3 borrowed) boxed l_Lean_MessageSeverity_information_elim___redArg___boxed;
-    }
-    port "Lean.MessageData.ofFormatWithInfos.elim" = crate::derived::lean_message_data_of_format_with_infos_elim {
-        fn l_Lean_MessageData_ofFormatWithInfos_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_MessageData_ofFormatWithInfos_elim___redArg(x1, x3);
-    }
-    port "Lean.MessageData.ofOriginatingSyntax.elim" = crate::derived::lean_message_data_of_originating_syntax_elim {
-        fn l_Lean_MessageData_ofOriginatingSyntax_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_MessageData_ofOriginatingSyntax_elim___redArg(x1, x3);
-    }
-    port "Lean.TraceResult.failure.elim" = crate::derived::lean_trace_result_failure_elim {
-        fn l_Lean_TraceResult_failure_elim(x0: _ O, x1: u8 as lean_types::lean::message::TraceResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_TraceResult_failure_elim___boxed;
-        red_arg l_Lean_TraceResult_failure_elim___redArg(x3 borrowed) boxed l_Lean_TraceResult_failure_elim___redArg___boxed;
-    }
-    port "Lean.MessageData.tagged.elim" = crate::derived::lean_message_data_tagged_elim {
-        fn l_Lean_MessageData_tagged_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_MessageData_tagged_elim___redArg(x1, x3);
-    }
-    port "Lean.TraceResult.ctorElim" = crate::derived::lean_trace_result_ctor_elim {
-        fn l_Lean_TraceResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::message::TraceResult, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_TraceResult_ctorElim___boxed;
-        red_arg l_Lean_TraceResult_ctorElim___redArg(x4 borrowed) boxed l_Lean_TraceResult_ctorElim___redArg___boxed;
-    }
-    port "Lean.MessageData.withNamingContext.elim" = crate::derived::lean_message_data_with_naming_context_elim {
-        fn l_Lean_MessageData_withNamingContext_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_MessageData_withNamingContext_elim___redArg(x1, x3);
-    }
-    port "Lean.MessageData.ofLazy.elim" = crate::derived::lean_message_data_of_lazy_elim {
-        fn l_Lean_MessageData_ofLazy_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_MessageData_ofLazy_elim___redArg(x1, x3);
-    }
-    port "Lean.MessageData.group.elim" = crate::derived::lean_message_data_group_elim {
-        fn l_Lean_MessageData_group_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_MessageData_group_elim___redArg(x1, x3);
-    }
-    port "Lean.MessageSeverity.error.elim" = crate::derived::lean_message_severity_error_elim {
-        fn l_Lean_MessageSeverity_error_elim(x0: _ O, x1: u8 as lean_types::lean::message::MessageSeverity, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_MessageSeverity_error_elim___boxed;
-        red_arg l_Lean_MessageSeverity_error_elim___redArg(x3 borrowed) boxed l_Lean_MessageSeverity_error_elim___redArg___boxed;
-    }
-    port "Lean.MessageData.ofGoal.elim" = crate::derived::lean_message_data_of_goal_elim {
-        fn l_Lean_MessageData_ofGoal_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_MessageData_ofGoal_elim___redArg(x1, x3);
-    }
-    port "Lean.MessageData.ofWidget.elim" = crate::derived::lean_message_data_of_widget_elim {
-        fn l_Lean_MessageData_ofWidget_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_MessageData_ofWidget_elim___redArg(x1, x3);
-    }
-    port "Lean.MessageData.withContext.elim" = crate::derived::lean_message_data_with_context_elim {
-        fn l_Lean_MessageData_withContext_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_MessageData_withContext_elim___redArg(x1, x3);
-    }
-    port "Lean.TraceResult.error.elim" = crate::derived::lean_trace_result_error_elim {
-        fn l_Lean_TraceResult_error_elim(x0: _ O, x1: u8 as lean_types::lean::message::TraceResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_TraceResult_error_elim___boxed;
-        red_arg l_Lean_TraceResult_error_elim___redArg(x3 borrowed) boxed l_Lean_TraceResult_error_elim___redArg___boxed;
-    }
-    port "Lean.MessageSeverity.warning.elim" = crate::derived::lean_message_severity_warning_elim {
-        fn l_Lean_MessageSeverity_warning_elim(x0: _ O, x1: u8 as lean_types::lean::message::MessageSeverity, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_MessageSeverity_warning_elim___boxed;
-        red_arg l_Lean_MessageSeverity_warning_elim___redArg(x3 borrowed) boxed l_Lean_MessageSeverity_warning_elim___redArg___boxed;
-    }
-    port "Lean.MessageData.trace.elim" = crate::derived::lean_message_data_trace_elim {
-        fn l_Lean_MessageData_trace_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_MessageData_trace_elim___redArg(x1, x3);
-    }
-    port "Lean.MessageData.compose.elim" = crate::derived::lean_message_data_compose_elim {
-        fn l_Lean_MessageData_compose_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_MessageData_compose_elim___redArg(x1, x3);
-    }
-    port "Lean.MessageSeverity.ctorElim" = crate::derived::lean_message_severity_ctor_elim {
-        fn l_Lean_MessageSeverity_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::message::MessageSeverity, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_MessageSeverity_ctorElim___boxed;
-        red_arg l_Lean_MessageSeverity_ctorElim___redArg(x4 borrowed) boxed l_Lean_MessageSeverity_ctorElim___redArg___boxed;
-    }
-    port "Lean.MessageData.nest.elim" = crate::derived::lean_message_data_nest_elim {
-        fn l_Lean_MessageData_nest_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_MessageData_nest_elim___redArg(x1, x3);
-    }
-    port "Lean.TraceResult.success.elim" = crate::derived::lean_trace_result_success_elim {
-        fn l_Lean_TraceResult_success_elim(x0: _ O, x1: u8 as lean_types::lean::message::TraceResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_TraceResult_success_elim___boxed;
-        red_arg l_Lean_TraceResult_success_elim___redArg(x3 borrowed) boxed l_Lean_TraceResult_success_elim___redArg___boxed;
-    }
-    port "Lean.MessageData.ctorElim" = crate::derived::lean_message_data_ctor_elim {
-        fn l_Lean_MessageData_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::message::MessageData, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_MessageData_ctorElim___boxed;
-        red_arg l_Lean_MessageData_ctorElim___redArg(x2, x4);
-    }
     port "Lean.instFromJsonBaseMessage" = crate::derived::lean_inst_from_json_base_message {
         fn l_Lean_instFromJsonBaseMessage(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>) -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::message::BaseMessage<lean_obj::Obj>>;
         red_arg l_Lean_instFromJsonBaseMessage___redArg(x1);
-    }
-    port "Lean.instFromJsonBaseMessage.fromJson" = crate::derived::lean_inst_from_json_base_message_from_json {
-        fn l_Lean_instFromJsonBaseMessage_fromJson(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>, x2: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::message::BaseMessage<lean_obj::Obj>>;
-    }
-    port "Lean.instFromJsonBaseMessage.fromJson._redArg" = crate::derived::lean_inst_from_json_base_message_from_json_red_arg {
-        fn l_Lean_instFromJsonBaseMessage_fromJson___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.instToJsonBaseMessage" = crate::derived::lean_inst_to_json_base_message {
         fn l_Lean_instToJsonBaseMessage(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>) -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::message::BaseMessage<lean_obj::Obj>>;
         red_arg l_Lean_instToJsonBaseMessage___redArg(x1);
     }
-    port "Lean.instToJsonBaseMessage.toJson" = crate::derived::lean_inst_to_json_base_message_to_json {
+    port "Lean.instToJsonBaseMessage.toJson" = ::lean_types::lean::message::lean_inst_to_json_base_message_to_json::<crate::data::derive_rt::Rt, _, _> {
         fn l_Lean_instToJsonBaseMessage_toJson(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>, x2: lean_types::lean::message::BaseMessage<lean_obj::Obj>) -> lean_types::lean::data::json::basic::Json;
+        red_arg l_Lean_instToJsonBaseMessage_toJson___redArg(x1, x2);
     }
-    port "Lean.instToJsonBaseMessage.toJson._redArg" = crate::derived::lean_inst_to_json_base_message_to_json_red_arg {
-        fn l_Lean_instToJsonBaseMessage_toJson___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lean.instFromJsonBaseMessage.fromJson" = ::lean_types::lean::message::lean_inst_from_json_base_message_from_json::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_instFromJsonBaseMessage_fromJson(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>, x2: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::message::BaseMessage<lean_obj::Obj>>;
+        red_arg l_Lean_instFromJsonBaseMessage_fromJson___redArg(x1, x2);
     }
     global l_Lean_instInhabitedMessageData_default = ::lean_types::lean::message::lean_inst_inhabited_message_data_default::<crate::data::derive_rt::Rt>;
     global l_Lean_instInhabitedMessageData = ::lean_types::lean::message::lean_inst_inhabited_message_data::<crate::data::derive_rt::Rt>;
+    port "Lean.MessageData.ofFormatWithInfos.elim" = ::lean_types::lean::message::lean_message_data_of_format_with_infos_elim::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_MessageData_ofFormatWithInfos_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_MessageData_ofFormatWithInfos_elim___redArg(x1, x3);
+    }
+    port "Lean.MessageData.ofGoal.elim" = ::lean_types::lean::message::lean_message_data_of_goal_elim::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_MessageData_ofGoal_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_MessageData_ofGoal_elim___redArg(x1, x3);
+    }
+    port "Lean.MessageData.ofWidget.elim" = ::lean_types::lean::message::lean_message_data_of_widget_elim::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_MessageData_ofWidget_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_MessageData_ofWidget_elim___redArg(x1, x3);
+    }
+    port "Lean.MessageData.withContext.elim" = ::lean_types::lean::message::lean_message_data_with_context_elim::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_MessageData_withContext_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_MessageData_withContext_elim___redArg(x1, x3);
+    }
+    port "Lean.MessageData.withNamingContext.elim" = ::lean_types::lean::message::lean_message_data_with_naming_context_elim::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_MessageData_withNamingContext_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_MessageData_withNamingContext_elim___redArg(x1, x3);
+    }
+    port "Lean.MessageData.nest.elim" = ::lean_types::lean::message::lean_message_data_nest_elim::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_MessageData_nest_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_MessageData_nest_elim___redArg(x1, x3);
+    }
+    port "Lean.MessageData.group.elim" = ::lean_types::lean::message::lean_message_data_group_elim::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_MessageData_group_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_MessageData_group_elim___redArg(x1, x3);
+    }
+    port "Lean.MessageData.compose.elim" = ::lean_types::lean::message::lean_message_data_compose_elim::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_MessageData_compose_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_MessageData_compose_elim___redArg(x1, x3);
+    }
+    port "Lean.MessageData.tagged.elim" = ::lean_types::lean::message::lean_message_data_tagged_elim::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_MessageData_tagged_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_MessageData_tagged_elim___redArg(x1, x3);
+    }
+    port "Lean.MessageData.trace.elim" = ::lean_types::lean::message::lean_message_data_trace_elim::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_MessageData_trace_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_MessageData_trace_elim___redArg(x1, x3);
+    }
+    port "Lean.MessageData.ofLazy.elim" = ::lean_types::lean::message::lean_message_data_of_lazy_elim::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_MessageData_ofLazy_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_MessageData_ofLazy_elim___redArg(x1, x3);
+    }
+    port "Lean.MessageData.ofOriginatingSyntax.elim" = ::lean_types::lean::message::lean_message_data_of_originating_syntax_elim::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_MessageData_ofOriginatingSyntax_elim(x0: _ O, x1: lean_types::lean::message::MessageData, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_MessageData_ofOriginatingSyntax_elim___redArg(x1, x3);
+    }
+    port "Lean.MessageData.ctorElim" = ::lean_types::lean::message::lean_message_data_ctor_elim::<crate::data::derive_rt::Rt, _, _, _> {
+        fn l_Lean_MessageData_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::message::MessageData, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_MessageData_ctorElim___boxed;
+        red_arg l_Lean_MessageData_ctorElim___redArg(x2, x4);
+    }
     global l_Lean_instInhabitedMessageLog_default = ::lean_types::lean::message::lean_inst_inhabited_message_log_default::<crate::data::derive_rt::Rt>;
     global l_Lean_instInhabitedMessageLog = ::lean_types::lean::message::lean_inst_inhabited_message_log::<crate::data::derive_rt::Rt>;
     port "Lean.instToJsonMessageSeverity.toJson" = ::lean_types::lean::message::lean_inst_to_json_message_severity_to_json::<crate::data::derive_rt::Rt> {
@@ -54439,6 +54395,26 @@ lean_obj::export! {
     }
     global l_Lean_instInhabitedMessageSeverity_default: u8 = ::lean_types::lean::message::lean_inst_inhabited_message_severity_default::<crate::data::derive_rt::Rt>;
     global l_Lean_instInhabitedMessageSeverity: u8 = ::lean_types::lean::message::lean_inst_inhabited_message_severity::<crate::data::derive_rt::Rt>;
+    port "Lean.MessageSeverity.information.elim" = ::lean_types::lean::message::lean_message_severity_information_elim::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_MessageSeverity_information_elim(x0: _ O, x1: u8 as lean_types::lean::message::MessageSeverity, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_MessageSeverity_information_elim___boxed;
+        red_arg l_Lean_MessageSeverity_information_elim___redArg(x3 borrowed) boxed l_Lean_MessageSeverity_information_elim___redArg___boxed;
+    }
+    port "Lean.MessageSeverity.warning.elim" = ::lean_types::lean::message::lean_message_severity_warning_elim::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_MessageSeverity_warning_elim(x0: _ O, x1: u8 as lean_types::lean::message::MessageSeverity, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_MessageSeverity_warning_elim___boxed;
+        red_arg l_Lean_MessageSeverity_warning_elim___redArg(x3 borrowed) boxed l_Lean_MessageSeverity_warning_elim___redArg___boxed;
+    }
+    port "Lean.MessageSeverity.error.elim" = ::lean_types::lean::message::lean_message_severity_error_elim::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_MessageSeverity_error_elim(x0: _ O, x1: u8 as lean_types::lean::message::MessageSeverity, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_MessageSeverity_error_elim___boxed;
+        red_arg l_Lean_MessageSeverity_error_elim___redArg(x3 borrowed) boxed l_Lean_MessageSeverity_error_elim___redArg___boxed;
+    }
+    port "Lean.MessageSeverity.ctorElim" = ::lean_types::lean::message::lean_message_severity_ctor_elim::<crate::data::derive_rt::Rt, _, _, _> {
+        fn l_Lean_MessageSeverity_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::message::MessageSeverity, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_MessageSeverity_ctorElim___boxed;
+        red_arg l_Lean_MessageSeverity_ctorElim___redArg(x4 borrowed) boxed l_Lean_MessageSeverity_ctorElim___redArg___boxed;
+    }
     port "Lean.instToJsonSerialMessage.toJson" = ::lean_types::lean::message::lean_inst_to_json_serial_message_to_json::<crate::data::derive_rt::Rt> {
         fn l_Lean_instToJsonSerialMessage_toJson(x0: lean_types::lean::message::SerialMessage) -> lean_types::lean::data::json::basic::Json;
     }
@@ -54455,6 +54431,26 @@ lean_obj::export! {
     }
     global l_Lean_instInhabitedTraceResult_default: u8 = ::lean_types::lean::message::lean_inst_inhabited_trace_result_default::<crate::data::derive_rt::Rt>;
     global l_Lean_instInhabitedTraceResult: u8 = ::lean_types::lean::message::lean_inst_inhabited_trace_result::<crate::data::derive_rt::Rt>;
+    port "Lean.TraceResult.success.elim" = ::lean_types::lean::message::lean_trace_result_success_elim::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_TraceResult_success_elim(x0: _ O, x1: u8 as lean_types::lean::message::TraceResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_TraceResult_success_elim___boxed;
+        red_arg l_Lean_TraceResult_success_elim___redArg(x3 borrowed) boxed l_Lean_TraceResult_success_elim___redArg___boxed;
+    }
+    port "Lean.TraceResult.failure.elim" = ::lean_types::lean::message::lean_trace_result_failure_elim::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_TraceResult_failure_elim(x0: _ O, x1: u8 as lean_types::lean::message::TraceResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_TraceResult_failure_elim___boxed;
+        red_arg l_Lean_TraceResult_failure_elim___redArg(x3 borrowed) boxed l_Lean_TraceResult_failure_elim___redArg___boxed;
+    }
+    port "Lean.TraceResult.error.elim" = ::lean_types::lean::message::lean_trace_result_error_elim::<crate::data::derive_rt::Rt, _, _> {
+        fn l_Lean_TraceResult_error_elim(x0: _ O, x1: u8 as lean_types::lean::message::TraceResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_TraceResult_error_elim___boxed;
+        red_arg l_Lean_TraceResult_error_elim___redArg(x3 borrowed) boxed l_Lean_TraceResult_error_elim___redArg___boxed;
+    }
+    port "Lean.TraceResult.ctorElim" = ::lean_types::lean::message::lean_trace_result_ctor_elim::<crate::data::derive_rt::Rt, _, _, _> {
+        fn l_Lean_TraceResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::message::TraceResult, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_TraceResult_ctorElim___boxed;
+        red_arg l_Lean_TraceResult_ctorElim___redArg(x4 borrowed) boxed l_Lean_TraceResult_ctorElim___redArg___boxed;
+    }
     port "Lean.MessageSeverity.toString" = crate::data::vocab::message::severity_to_string {
         fn l_Lean_MessageSeverity_toString(x0: u8 as lean_types::lean::message::MessageSeverity) -> lean_obj::LString;
         boxed l_Lean_MessageSeverity_toString___boxed;
