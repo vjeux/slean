@@ -27,5 +27,5 @@ pub mod server_startup;
 /// Every entry point of the ported modules, referenced from the binary so the linker keeps them:
 /// the interpreter finds them by name.
 pub fn entry_points() -> Vec<*const ()> {
-    crate::exports::entry_points()
+    Vec::new()
 }

@@ -144,7 +144,7 @@ slean_version::if_lt_4_37! { pub mod options_startup; }
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
-    crate::exports::entry_points()
+    Vec::new()
 }
 
 /// The ports that still forward some entry points to the original: (module, real Rust entry

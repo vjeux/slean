@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1fdcb852ad7bad72
+//! ports.txt fingerprint: f636120a26f79815
 
 lean_obj::export! {
     module lean = "Lean";
@@ -50813,7 +50813,6 @@ lean_obj::export! {
     }
     port "Lean.Language.instInhabitedSnapshotTask.default" = crate::derived::lean_language_inst_inhabited_snapshot_task_default {
         fn l_Lean_Language_instInhabitedSnapshotTask_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::language::basic::SnapshotTask<lean_obj::Obj>;
-        red_arg l_Lean_Language_instInhabitedSnapshotTask_default___redArg(x1);
     }
     port "Lean.Language.SnapshotTask.ReportingRange.some.elim" = crate::derived::lean_language_snapshot_task_reporting_range_some_elim {
         fn l_Lean_Language_SnapshotTask_ReportingRange_some_elim(x0: _ O, x1: lean_types::lean::language::basic::ReportingRange, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
@@ -50831,6 +50830,9 @@ lean_obj::export! {
     port "Lean.Language.SnapshotTask.ReportingRange.inherit.elim" = crate::derived::lean_language_snapshot_task_reporting_range_inherit_elim {
         fn l_Lean_Language_SnapshotTask_ReportingRange_inherit_elim(x0: _ O, x1: lean_types::lean::language::basic::ReportingRange, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Language_SnapshotTask_ReportingRange_inherit_elim___redArg(x1, x3);
+    }
+    port "Lean.Language.instInhabitedSnapshotTask.default._redArg" = crate::derived::lean_language_inst_inhabited_snapshot_task_default_red_arg {
+        fn l_Lean_Language_instInhabitedSnapshotTask_default___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lean_Language_Snapshot_Diagnostics_empty = crate::elab::language::basic::diagnostics_empty;
     port "Lean.Language.SnapshotTask.ReportingRange.ofOptionInheriting" = crate::elab::language::basic::of_option_inheriting {
@@ -67450,6 +67452,18 @@ lean_obj::export! {
     globals [l_Lean_Meta_Tactic_BVDecide_sat_solver, l_Lean_Meta_Tactic_BVDecide_bvNormalizeExt, l_Lean_Meta_Tactic_BVDecide_symIntToBitVecExt, l_Lean_Meta_Tactic_BVDecide_metaIntToBitVecExt];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_921759773____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_3575118154____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1024257597____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1794396972____hygCtx___hyg_4_ -> l_Lean_Meta_Tactic_BVDecide_sat_solver, constant l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprBVDecideConfig "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig", constant l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode", constant l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalTermSolverMode "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode", init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1523930783____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_BVDecide_bvNormalizeExt, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_980589113____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_BVDecide_symIntToBitVecExt, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_2280756816____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_BVDecide_metaIntToBitVecExt, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig.evalExpr" = crate::derived::_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_eval_expr_bvdecide_config_eval_expr {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprBVDecideConfig_evalExpr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprBVDecideConfig_evalExpr___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode.evalExpr" = crate::derived::_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_eval_expr_solver_mode_eval_expr {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode_evalExpr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio u8 as lean_types::lean_std::tactic::bv_decide::syntax::SolverMode via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode_evalExpr___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode.evalTerm" = crate::derived::_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_eval_term_solver_mode_eval_term {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalTermSolverMode_evalTerm(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_types::Boxed<lean_types::lean_std::tactic::bv_decide::syntax::SolverMode>, lean_types::lean::expr::Expr> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalTermSolverMode_evalTerm___boxed;
+    }
     port "Lean.Meta.Tactic.BVDecide.isPotentialTypeAnalysisType" = crate::sym::bv_decide::attr::entry_is_potential_type_analysis_type {
         fn l_Lean_Meta_Tactic_BVDecide_isPotentialTypeAnalysisType(x0: &lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: void) -> eio bool via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_isPotentialTypeAnalysisType___boxed;
@@ -76738,8 +76752,11 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_Grind_Arith_instInhabitedState_default, l_Lean_Meta_Grind_Arith_instInhabitedState];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_Grind_Arith_instInhabitedState_default "Lean.Meta.Grind.Arith.instInhabitedState.default", constant l_Lean_Meta_Grind_Arith_instInhabitedState "Lean.Meta.Grind.Arith.instInhabitedState"] meta [];
+    global l_Lean_Meta_Grind_Arith_instInhabitedState = crate::derived::lean_meta_grind_arith_inst_inhabited_state;
+    global l_Lean_Meta_Grind_Arith_instInhabitedState_default = crate::derived::lean_meta_grind_arith_inst_inhabited_state_default;
 }
 
 lean_obj::export! {
@@ -101702,7 +101719,6 @@ lean_obj::export! {
     }
     port "Lean.instInhabitedScopedEnvExtension.default" = crate::derived::lean_inst_inhabited_scoped_env_extension_default {
         fn l_Lean_instInhabitedScopedEnvExtension_default(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>;
-        red_arg l_Lean_instInhabitedScopedEnvExtension_default___redArg(x3);
     }
     port "Lean.instInhabitedScopedEnvExtension.default._redArg._lam_1" = crate::derived::lean_inst_inhabited_scoped_env_extension_default_red_arg_lam_1 {
         fn l_Lean_instInhabitedScopedEnvExtension_default___redArg___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
@@ -101748,6 +101764,9 @@ lean_obj::export! {
     port "Lean.ScopedEnvExtension.Entry.scoped.elim" = crate::derived::lean_scoped_env_extension_entry_scoped_elim {
         fn l_Lean_ScopedEnvExtension_Entry_scoped_elim(x0: _ O, x1: _ O, x2: lean_types::lean::scoped_env_extension::Entry<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_ScopedEnvExtension_Entry_scoped_elim___redArg(x2, x4);
+    }
+    port "Lean.instInhabitedScopedEnvExtension.default._redArg" = crate::derived::lean_inst_inhabited_scoped_env_extension_default_red_arg {
+        fn l_Lean_instInhabitedScopedEnvExtension_default___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.ScopedEnvExtension.Descr.tracksScopes" = crate::env::scoped_env_extension::tracks_scopes {
         fn l_Lean_ScopedEnvExtension_Descr_tracksScopes(x0: _ O, x1: _ O, x2: _ O, x3: &lean_types::lean::scoped_env_extension::ScopedEnvExtensionDescr<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>) -> bool;
@@ -110469,6 +110488,7 @@ lean_obj::export! {
     global l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_173954553____hygCtx___hyg_3_ = crate::gen_constants::c_l_lean_widget_instimpl_00_x40_lean_widget_basic_173954553_hygctx_hyg_3;
     global l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_2038268869____hygCtx___hyg_3_ = crate::gen_constants::c_l_lean_widget_instimpl_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3;
     global l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_2318528980____hygCtx___hyg_3_ = crate::gen_constants::c_l_lean_widget_instimpl_00_x40_lean_widget_basic_2318528980_hygctx_hyg_3;
+    global l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_4075166457____hygCtx___hyg_3_ = crate::gen_constants::c_l_lean_widget_instimpl_00_x40_lean_widget_basic_4075166457_hygctx_hyg_3;
     global l_Lean_Widget_instTypeNameContextInfo = crate::gen_constants::c_l_lean_widget_insttypenamecontextinfo;
     global l_Lean_Widget_instTypeNameInfoWithCtx = crate::gen_constants::c_l_lean_widget_insttypenameinfowithctx;
     global l_Lean_Widget_instTypeNameLocalContext = crate::gen_constants::c_l_lean_widget_insttypenamelocalcontext;
@@ -111010,6 +111030,13 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.Widget.instRpcEncodableWidgetInstance.enc._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_widget_instance_enc_lean_widget_types_2243429567_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableWidgetInstance_enc_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_(x0: lean_types::lean::widget::types::WidgetInstance, x1: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instRpcEncodableWidgetInstance.dec._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_widget_instance_dec_lean_widget_types_2243429567_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableWidgetInstance_dec_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_(x0: lean_types::lean::data::json::basic::Json, x1: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instRpcEncodableWidgetInstance_dec_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1____boxed;
+    }
     port "Lean.Widget.instRpcEncodableWidgetInstance.dec._redArg._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1" = crate::server::derive_rpc_generic::widget_instance_dec_red_arg {
         fn l_Lean_Widget_instRpcEncodableWidgetInstance_dec___redArg_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -111206,58 +111233,6 @@ lean_obj::export! {
     }
     global l_Lean_Widget_instRpcEncodableGetWidgetsResponse = crate::gen_constants::c_l_lean_widget_instrpcencodablegetwidgetsresponse;
     global l_Lean_Widget_instRpcEncodablePanelWidgetInstance = crate::gen_constants::c_l_lean_widget_instrpcencodablepanelwidgetinstance;
-}
-
-lean_obj::export! {
-    pending lean_language_basic_pending;
-    port "Lean.Language.instInhabitedSnapshotTask.default._redArg" = crate::derived::lean_language_inst_inhabited_snapshot_task_default_red_arg {
-        fn l_Lean_Language_instInhabitedSnapshotTask_default___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_bvdecide_attr_pending;
-    port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig.evalExpr" = crate::derived::_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_eval_expr_bvdecide_config_eval_expr {
-        fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprBVDecideConfig_evalExpr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprBVDecideConfig_evalExpr___boxed;
-    }
-    port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode.evalExpr" = crate::derived::_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_eval_expr_solver_mode_eval_expr {
-        fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode_evalExpr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio u8 as lean_types::lean_std::tactic::bv_decide::syntax::SolverMode via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode_evalExpr___boxed;
-    }
-    port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode.evalTerm" = crate::derived::_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_eval_term_solver_mode_eval_term {
-        fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalTermSolverMode_evalTerm(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_types::Boxed<lean_types::lean_std::tactic::bv_decide::syntax::SolverMode>, lean_types::lean::expr::Expr> via lean_types::monad::TermM<'_>;
-        boxed l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalTermSolverMode_evalTerm___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_grind_arith_types_pending;
-    global l_Lean_Meta_Grind_Arith_instInhabitedState = crate::derived::lean_meta_grind_arith_inst_inhabited_state;
-    global l_Lean_Meta_Grind_Arith_instInhabitedState_default = crate::derived::lean_meta_grind_arith_inst_inhabited_state_default;
-}
-
-lean_obj::export! {
-    pending lean_scopedenvextension_pending;
-    port "Lean.instInhabitedScopedEnvExtension.default._redArg" = crate::derived::lean_inst_inhabited_scoped_env_extension_default_red_arg {
-        fn l_Lean_instInhabitedScopedEnvExtension_default___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-}
-
-lean_obj::export! {
-    pending lean_widget_basic_pending;
-    global l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_4075166457____hygCtx___hyg_3_ = crate::gen_constants::c_l_lean_widget_instimpl_00_x40_lean_widget_basic_4075166457_hygctx_hyg_3;
-}
-
-lean_obj::export! {
-    pending lean_widget_types_pending;
-    port "Lean.Widget.instRpcEncodableWidgetInstance.enc._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_widget_instance_enc_lean_widget_types_2243429567_hyg_ctx_hyg_1 {
-        fn l_Lean_Widget_instRpcEncodableWidgetInstance_enc_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_(x0: lean_types::lean::widget::types::WidgetInstance, x1: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
-    }
-    port "Lean.Widget.instRpcEncodableWidgetInstance.dec._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_widget_instance_dec_lean_widget_types_2243429567_hyg_ctx_hyg_1 {
-        fn l_Lean_Widget_instRpcEncodableWidgetInstance_dec_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_(x0: lean_types::lean::data::json::basic::Json, x1: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
-        boxed l_Lean_Widget_instRpcEncodableWidgetInstance_dec_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1____boxed;
-    }
 }
 
 lean_obj::export! {

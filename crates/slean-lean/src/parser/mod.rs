@@ -20,5 +20,5 @@ pub mod term_doc_startup;
 
 /// Every entry point of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
-    crate::exports::entry_points()
+    Vec::new()
 }

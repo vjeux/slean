@@ -32,5 +32,5 @@ pub mod to_level;
 
 /// Every port's exported symbols, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
-    crate::exports::entry_points()
+    Vec::new()
 }

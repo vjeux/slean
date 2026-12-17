@@ -28,5 +28,5 @@ pub mod util;
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
-    crate::exports::entry_points()
+    Vec::new()
 }

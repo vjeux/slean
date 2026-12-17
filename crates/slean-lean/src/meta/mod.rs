@@ -134,7 +134,6 @@ pub mod wrap_instance;
 /// compiled code, which calls them, comes later on the link line).
 pub fn entry_points() -> Vec<*const ()> {
     let mut v = level_params::hook_entries::entry_points();
-    v.extend(crate::exports::entry_points());
     v
 }
 

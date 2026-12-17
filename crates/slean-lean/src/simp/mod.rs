@@ -33,5 +33,5 @@ pub mod simp_trace_startup;
 /// Every C symbol slean-simp exports, for binaries to reference so the linker keeps them (Lean's
 /// compiled code, which calls them, comes later on the link line).
 pub fn entry_points() -> Vec<*const ()> {
-    crate::exports::entry_points()
+    Vec::new()
 }

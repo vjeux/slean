@@ -180,5 +180,5 @@ pub fn entry_points() -> Vec<*const ()> {
     // here too: the binary calls this at start-up, before `Lean.Elab.ConfigEval.Types`'
     // initializer port (the other registration) runs.
     crate::core::config_elab::register(config_eval::engine::elab_config_plain);
-    crate::exports::entry_points()
+    Vec::new()
 }

@@ -109,11 +109,7 @@ pub fn meta_entry_points() -> Vec<*const ()> {
 /// them in the link.
 pub fn parser_entry_points() -> Vec<*const ()> {
     let mut v = slean_lean::parser::entry_points();
-    v.extend(slean_lean::exports::entry_points());
-    v.extend(slean_lean::exports::entry_points());
     v.extend(slean_lean::pp::selftest::probes());
-    v.extend(slean_lean::exports::entry_points());
-    v.extend(slean_lean::exports::entry_points());
     v
 }
 
@@ -141,14 +137,13 @@ pub fn simp_entry_points() -> Vec<*const ()> {
     slean_lean::simp::entry_points()
 }
 
-/// The ports of the compiler, generated from each crate's `ports.txt`: the IR track's LCNF passes
-/// (slean-compiler) and the compiler-ir track's backend (slean-compiler-ir: `Lean.Compiler.IR`,
-/// the impure-phase passes, C emission, the compiler's attributes), which `lake` links too. A
-/// reference from code the binary runs keeps them in the link.
+/// Every port of slean-lean, generated from its `ports.txt`, the compiler's (`Lean.Compiler.*`,
+/// the LCNF passes, the IR backend) among them, which `lake` links too. One list for the crate's
+/// 21 modules, built once a start: the modules' own `entry_points` return only their probes
+/// (spec 002 FR32; each module returning the whole list cost every start 0.115 G instructions).
+/// A reference from code the binary runs keeps them in the link.
 pub fn compiler_entry_points() -> Vec<*const ()> {
-    let mut v = slean_lean::exports::entry_points();
-    v.extend(slean_lean::exports::entry_points());
-    v
+    slean_lean::exports::entry_points()
 }
 
 /// The server track's ports of the language server (slean-server: `Lean.Server.*`, `Lean.Widget.*`,
