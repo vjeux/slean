@@ -432,6 +432,51 @@ impl ToJson for f64 {
     }
 }
 
+/// `Float.fromJson?` (Lean/Data/Json/FromToJson/Basic.lean): the strings `"Infinity"`,
+/// `"-Infinity"` and `"NaN"` (`1.0 / 0.0`, `-1.0 / 0.0`, `0.0 / 0.0`), a number through
+/// `JsonNumber.toFloat` (Lean/Data/Json/Basic.lean): its sign times
+/// `OfScientific.ofScientific |m| true e`.
+impl FromJson for f64 {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        let expected = "Expected a number or a string 'Infinity', '-Infinity', 'NaN'.";
+        match j.view() {
+            JsonView::Str { s } => match s.as_str() {
+                "Infinity" => Ok(f64::INFINITY),
+                "-Infinity" => Ok(f64::NEG_INFINITY),
+                // At run time, as Lean's `0.0 / 0.0`: the platform's default NaN.
+                "NaN" => Ok(std::hint::black_box(0.0f64) / std::hint::black_box(0.0f64)),
+                _ => Err(LString::new(expected)),
+            },
+            JsonView::Num { n } => {
+                let m = n.mantissa();
+                let neg = m.cmp(&Int::from_i64(0)) == std::cmp::Ordering::Less;
+                let abs = if neg { m.neg().to_nat() } else { m.to_nat() };
+                let x = float_of_scientific(&abs, n.exponent());
+                Ok(if neg { -1.0 * x } else { 1.0 * x })
+            }
+            _ => Err(LString::new(expected)),
+        }
+    }
+}
+
+/// `Float.ofScientific m true e` (Init/Data/OfScientific.lean), `m·10^-e`: when `m < 2^53` and
+/// `e ≤ 22`, `m` divided by the exactly representable `10^e`; otherwise the model's value,
+/// `m·10^-e` correctly rounded (to nearest, ties to even), which is what Rust's decimal parsing
+/// computes.
+fn float_of_scientific(m: &Nat, e: &Nat) -> f64 {
+    const POW10: [f64; 23] = [
+        1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16,
+        1e17, 1e18, 1e19, 1e20, 1e21, 1e22,
+    ];
+    if let (Some(mv), Some(ev)) = (m.to_u64(), e.to_u64())
+        && mv < 1 << 53
+        && ev <= 22
+    {
+        return mv as f64 / POW10[ev as usize];
+    }
+    format!("{m}e-{e}").parse::<f64>().unwrap_or(0.0)
+}
+
 use crate::lean_std::data::d_tree_map::basic::DTreeMapApi;
 use crate::lean_std::data::d_tree_map::internal::def::{Impl, ImplApi, ImplView};
 use crate::lean_std::data::tree_map::basic::{TreeMap, TreeMapApi};
@@ -1600,4 +1645,26 @@ pub fn float_array_beq(a: &crate::FloatArray, b: &crate::FloatArray) -> bool {
     let a = lean_obj::LFloatArray::cast_ref(a.as_obj()).as_slice();
     let b = lean_obj::LFloatArray::cast_ref(b.as_obj()).as_slice();
     a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x == y)
+}
+
+#[cfg(test)]
+mod float_json_tests {
+    use super::float_of_scientific;
+    use lean_obj::Nat;
+
+    /// spec 016 FR69: `Float.fromJson?`'s numbers are `Float.ofScientific`'s: an exact division in
+    /// the fast case, the correctly rounded value otherwise (subnormals and underflow included).
+    #[test]
+    fn a_float_from_json_is_lean_s_of_scientific() {
+        let f = |m: u64, e: u64| float_of_scientific(&Nat::from_u64(m), &Nat::from_u64(e));
+        assert_eq!(f(15, 1), 1.5);
+        assert_eq!(f(1, 22), 1e-22);
+        assert_eq!(f(1, 23), 1e-23);
+        assert_eq!(f(1 << 60, 0), (1u64 << 60) as f64);
+        assert_eq!(f(123_456_789_012_345_678, 5), 1_234_567_890_123.456_78);
+        assert_eq!(f(4_940_656_458_412_465, 339), 5e-324);
+        assert_eq!(f(4_940_656_458_412_465, 340), 0.0);
+        assert_eq!(f(1, 400), 0.0);
+        assert_eq!(f(0, 0), 0.0);
+    }
 }
