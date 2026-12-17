@@ -25,6 +25,8 @@ mod aot;
 mod build_cli;
 mod export;
 mod gc;
+#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+mod lake_worker;
 mod repl;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod worker_zygote;
@@ -357,6 +359,11 @@ pub fn main(ported: &'static str) {
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
         std::process::exit(worker_zygote::main(&rest));
+    }
+    // spec 031 FR66: the worker slean's `lake build` runs its modules in.
+    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+    if args.get(1).is_some_and(|a| a == lake_worker::FLAG) {
+        std::process::exit(lake_worker::main());
     }
     #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
     if args.get(1).is_some_and(|a| a == "--worker") {

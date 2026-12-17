@@ -41,6 +41,25 @@ fn spawn(cmd: &str, args: Vec<String>, env: Vec<(&str, String)>) -> SpawnArgs {
     )
 }
 
+/// spec 031 FR66: `lean args` with `env` run by a worker, as `IO.Process.output` reports it; `None`
+/// when the module's `lean` must be spawned: no worker ran it, or its output is not UTF-8 (which
+/// `IO.Process.output` reports as an error, which the spawned `lean` then gives).
+fn worker_output(
+    lean: &str,
+    args: &[String],
+    env: &[(&str, String)],
+) -> Option<lean_types::init::system::io::Output> {
+    use lean_types::init::system::io::OutputApi as _;
+    let ran = crate::build::lake_workers::run(lean, args, env)?;
+    let stdout = String::from_utf8(ran.stdout).ok()?;
+    let stderr = String::from_utf8(ran.stderr).ok()?;
+    Some(lean_types::init::system::io::Output::mk(
+        ran.exit,
+        LString::new(&stdout),
+        LString::new(&stderr),
+    ))
+}
+
 /// `SearchPath.toString`: the directories joined with the platform's separator.
 fn search_path(dirs: &List<FilePath>) -> String {
     let sep = if cfg!(windows) { ";" } else { ":" };
@@ -422,8 +441,19 @@ pub fn compile_lean_module(
             if let Some(f) = &natives_env {
                 env.push(("SLEAN_INTERNAL_NATIVE_IMPORTS", f.clone()));
             }
-            let spawn_args = spawn(&s(&lean), args, env);
-            let out = crate::util::proc::raw_proc_in(log, &spawn_args, false, &LOption::none())?;
+            let spawn_args = spawn(&s(&lean), args.clone(), env.clone());
+            // spec 031 FR66: in a worker (logged as the command it stands for);
+            // as a new process otherwise, or when the worker leaves it.
+            let out = match worker_output(&s(&lean), &args, &env) {
+                Some(out) => {
+                    log.push(
+                        crate::util::elog::TRACE,
+                        &crate::util::proc::cmd_log(&spawn_args),
+                    );
+                    out
+                }
+                None => crate::util::proc::raw_proc_in(log, &spawn_args, false, &LOption::none())?,
+            };
             use lean_types::init::system::io::OutputApi;
             let out_log_pos = log.pos();
             let stdout = out.stdout().as_str().to_string();
