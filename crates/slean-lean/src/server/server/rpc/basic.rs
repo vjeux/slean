@@ -185,7 +185,7 @@ fn panic_found_in_refs_by_id() -> Boxed<usize> {
         Nat::small(15),
         &LString::new("Found object ID in `refsById` but not in `aliveRefs`."),
     );
-    lean_calls::init::prelude::panic_core::<Boxed<usize>>(
+    lean_types::externs::init::prelude::panic_core::<Boxed<usize>>(
         &lean_types::init::prelude::Inhabited::from_obj(Boxed::<usize>::new(0).into_obj()),
         msg,
     )

@@ -63,7 +63,7 @@ fn assert_fail(decl: &str, line: usize, col: usize, cond: &str) {
     let text = format!(
         "PANIC at {decl} Lean.Meta.BinderNameHint:{line}:{col}: assertion violation: {cond}\n  "
     );
-    let _: Nat = lean_calls::init::prelude::panic_core(
+    let _: Nat = lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
         lean_obj::LString::new(&text),
     );

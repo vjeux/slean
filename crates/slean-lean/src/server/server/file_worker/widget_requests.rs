@@ -146,7 +146,7 @@ pub fn highlight_string_matches_q(
 /// `ms[i]!` out of bounds: the runtime`s `lean_array_get_panic`, then the default position.
 fn array_get_panic() -> PosRaw {
     let msg = LString::new("Error: index out of bounds");
-    lean_calls::init::prelude::panic_core::<PosRaw>(
+    lean_types::externs::init::prelude::panic_core::<PosRaw>(
         &lean_types::init::prelude::Inhabited::from_obj(pos(0).into_obj()),
         msg,
     )

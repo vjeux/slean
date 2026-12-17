@@ -506,7 +506,7 @@ fn preload(file: &Path) {
     if let Err(e) = slean_lean::elab::import::preload_import(args) {
         eprintln!(
             "slean worker zygote: importing a worker's header: {}",
-            lean_calls::init::system::io_error::to_string(e).as_str()
+            slean_init::system::init::system::io_error::to_string(e).as_str()
         );
     }
     // An import ends with initializers' execution off (`withImporting`): the workers forked

@@ -61,7 +61,7 @@ fn snapshot_info_tree_raw(s: Snapshot) -> InfoTree {
             Nat::small(2),
             &LString::new("assertion violation: infoState.trees.size == 1\n  "),
         );
-        return lean_calls::init::prelude::panic_core::<InfoTree>(
+        return lean_types::externs::init::prelude::panic_core::<InfoTree>(
             &lean_types::init::prelude::Inhabited::from_obj(
                 crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
                     .get()
@@ -81,7 +81,7 @@ fn snapshot_info_tree_raw(s: Snapshot) -> InfoTree {
                 Nat::small(0),
                 &LString::new("index out of bounds"),
             );
-            lean_calls::init::prelude::panic_core::<InfoTree>(
+            lean_types::externs::init::prelude::panic_core::<InfoTree>(
                 &lean_types::init::prelude::Inhabited::from_obj(
                     crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
                         .get()

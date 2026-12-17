@@ -3510,7 +3510,7 @@ pub fn elab_register_try_tactic(
         )
     };
     let text = pretty(&tac_stx);
-    let tac_hash = lean_calls::init::prelude::hash(&text);
+    let tac_hash = lean_types::externs::init::prelude::hash(&text);
     let name = crate::tactic::names::simple(&format!("_auxTryTactic{tac_hash}"));
     let none = lean_types::init::prelude::SourceInfo::none();
     let prio_stx: Syntax = lean_obj::Value::from_obj(

@@ -435,7 +435,7 @@ fn panic_slice(msg: lean_obj::LString) -> lean_obj::Obj {
     )
     .finish();
     let inst = <lean_types::init::prelude::Inhabited<Obj> as Value>::from_obj(default);
-    lean_calls::init::prelude::panic_core(&inst, msg)
+    lean_types::externs::init::prelude::panic_core(&inst, msg)
 }
 
 /// `newFields`: each `fieldName := value`, the value delaborated (with `pp.mvars` off) and

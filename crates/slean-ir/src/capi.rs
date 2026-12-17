@@ -642,7 +642,7 @@ impl crate::jit::JitEnv for LeanEnv {
         if slean_lean::env::environment::get_module_idx_for_q(self.env(), &n)
             .get()
             .is_none()
-            && lean_calls::init::system::io::get_task_state(&self.env().checked()) != 2
+            && lean_types::externs::init::system::io::get_task_state(&self.env().checked()) != 2
         {
             return None;
         }

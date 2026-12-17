@@ -25,7 +25,7 @@ impl MkNameState {
         if !self
             .consts
             .iter()
-            .any(|c| lean_calls::init::prelude::name_beq(c, &n))
+            .any(|c| lean_types::externs::init::prelude::name_beq(c, &n))
         {
             self.consts.push(n);
         }
@@ -223,7 +223,7 @@ pub fn mk_base_name_with_suffix(m: &mut MetaM<'_>, pre: LString, ty: Expr) -> Re
     let is_module_local = modules.iter().any(|md| md.get().is_none());
     let is_project_local = is_module_local
         || modules.iter().any(|md| match md.get() {
-            Some(md) => lean_calls::init::prelude::name_beq(
+            Some(md) => lean_types::externs::init::prelude::name_beq(
                 &slean_init::core_data::init::meta::defs::name_get_root(md),
                 &project,
             ),

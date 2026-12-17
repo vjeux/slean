@@ -164,7 +164,7 @@ fn throw<T>(m: &mut MetaM<'_>, msg: MessageData) -> R<T> {
 fn panic_expr(decl: &str, line: usize, col: usize, msg: &str) -> Expr {
     let text = format!("PANIC at {decl} Lean.Meta.ArgsPacker:{line}:{col}: {msg}");
     let d = default_expr();
-    lean_calls::init::prelude::panic_core(
+    lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(d),
         lean_obj::LString::new(&text),
     )

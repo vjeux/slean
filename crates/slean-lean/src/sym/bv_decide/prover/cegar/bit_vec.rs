@@ -151,14 +151,14 @@ pub fn run_sat_solver(
     use crate::core::rt::trace::MetaStack;
     use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
     // `.dedicated` is priority 9.
-    let solve_task = lean_calls::init::system::io::base_io_as_task::<Obj>(
+    let solve_task = lean_types::externs::init::system::io::base_io_as_task::<Obj>(
         solve_pap(solver.clone()).into_obj(),
         Nat::small(9),
     );
     let mut sleep_ms: u64 = 1;
     let max_sleep_ms: u64 = 64;
     // `IO.getTaskState`: `finished` is constructor 2.
-    while lean_calls::init::system::io::get_task_state(&solve_task) != 2 {
+    while lean_types::externs::init::system::io::get_task_state(&solve_task) != 2 {
         if super::basic::get_solver_time(d).is_zero() {
             crate::sym::cadical::basic::solver_terminate(solver);
             break;
@@ -191,7 +191,7 @@ pub fn run_sat_solver(
         }
     }
     Ok(Boxed::<lean_types::lean::cadical::basic::Status>::from_obj(
-        lean_calls::init::system::io::io_wait(solve_task),
+        lean_types::externs::init::system::io::io_wait(solve_task),
     )
     .view())
 }

@@ -14,8 +14,8 @@ fn set_ref(tk: &CancelToken) -> &Ref<Obj, Obj> {
 /// `IO.CancelToken.new` (BaseIO): a fresh promise and a reference holding `false`.
 #[lean_obj::lean_export("IO.CancelToken.new", world, boxed)]
 pub fn new() -> CancelToken {
-    let promise = lean_calls::init::system::promise::new::<Obj>();
-    let set_ref = lean_calls::init::system::st::prim_mk_ref::<Obj, Obj>(Obj::boxed(0));
+    let promise = lean_types::externs::init::system::promise::new::<Obj>();
+    let set_ref = lean_types::externs::init::system::st::prim_mk_ref::<Obj, Obj>(Obj::boxed(0));
     CancelToken::mk(promise, set_ref.into_obj())
 }
 
@@ -23,11 +23,11 @@ pub fn new() -> CancelToken {
 /// `isSet = true` implies that the callbacks chained synchronously on it have run.
 #[lean_obj::lean_export("IO.CancelToken.set", world, boxed)]
 pub fn set(tk: &CancelToken) {
-    drop(lean_calls::init::system::promise::resolve(
+    drop(lean_types::externs::init::system::promise::resolve(
         Obj::boxed(0),
         tk.promise(),
     ));
-    drop(lean_calls::init::system::st::r_ref_swap(
+    drop(lean_types::externs::init::system::st::r_ref_swap(
         set_ref(tk),
         Obj::boxed(1),
     ));
@@ -36,7 +36,7 @@ pub fn set(tk: &CancelToken) {
 /// `IO.CancelToken.isSet tk` (BaseIO).
 #[lean_obj::lean_export("IO.CancelToken.isSet", world, boxed)]
 pub fn is_set(tk: &CancelToken) -> bool {
-    lean_calls::init::system::st::r_ref_get_(set_ref(tk)).unbox() == Some(1)
+    lean_types::externs::init::system::st::r_ref_get_(set_ref(tk)).unbox() == Some(1)
 }
 
 /// `IO.CancelToken.onSet tk action` (BaseIO): `action` chained synchronously on the promise's
@@ -48,7 +48,7 @@ pub fn on_set(tk: &CancelToken, action: Obj) {
         // `fun _ => action`, run in `BaseIO` (its world argument)
         Closure::from_obj(caps[0].clone()).apply1(Obj::boxed(0))
     });
-    let task = lean_calls::init::system::promise::result_q(tk.promise());
+    let task = lean_types::externs::init::system::promise::result_q(tk.promise());
     drop(lean_calls::init::system::io::base_io_chain_task(
         task,
         k.into_obj(),

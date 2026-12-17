@@ -353,7 +353,7 @@ fn unreachable_m(g: &Gen, decl: &str, line: u64, col: u64, dflt: Obj) -> Obj {
         &lean_obj::LString::new("unreachable code has been reached"),
     );
     let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(g.pure(dflt));
-    lean_calls::init::prelude::panic_core(&inst, msg)
+    lean_types::externs::init::prelude::panic_core(&inst, msg)
 }
 
 /// `Expr.mapFVarM f e`.

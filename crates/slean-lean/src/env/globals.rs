@@ -859,7 +859,7 @@ pub fn core_report_violation(
     let inh = lean_types::init::prelude::Inhabited::<Obj>::from_obj(
         crate::env::core_m_ops::id_fn().clone(),
     );
-    let f = lean_calls::init::prelude::panic_core(&inh, LString::new(MSG));
+    let f = lean_types::externs::init::prelude::panic_core(&inh, LString::new(MSG));
     lean_types::lean::data::options::Options::from_obj(
         Closure::cast_ref(&f).apply1(opts.into_obj()),
     )

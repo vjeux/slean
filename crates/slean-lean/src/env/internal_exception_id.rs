@@ -31,7 +31,7 @@ pub fn register_internal_exception_id(
     let exs = lean_obj::LArray::<lean_types::init::prelude::Name>::from_obj(r.get());
     if exs
         .iter()
-        .any(|n| lean_calls::init::prelude::name_beq(n, &name))
+        .any(|n| lean_types::externs::init::prelude::name_beq(n, &name))
     {
         use lean_types::init::system::io_error::{Error, ErrorApi as _};
         let n = slean_init::core_data::init::data::to_string::name::name_to_string(name, true);

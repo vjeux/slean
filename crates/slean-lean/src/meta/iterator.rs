@@ -41,7 +41,7 @@ fn none() -> Obj {
 pub fn of_list(m: &mut MetaM<'_>, l: Vec<Obj>) -> R<Obj> {
     let s = crate::meta::basic_state::exports::save_state(m)?;
     let r: lean_types::init::system::st::Ref<Obj, lean_types::List<Obj>> =
-        lean_calls::init::system::st::prim_mk_ref(lean_types::List::from_vec(l));
+        lean_types::externs::init::system::st::prim_mk_ref(lean_types::List::from_vec(l));
     let next = Closure::from_monadic_fn_with::<MetaFamily>(
         vec![s.into_obj(), r.into_obj()],
         0,
@@ -54,12 +54,12 @@ pub fn of_list(m: &mut MetaM<'_>, l: Vec<Obj>) -> R<Obj> {
                 let r = lean_types::init::system::st::Ref::<Obj, lean_types::List<Obj>>::cast_ref(
                     &caps[1],
                 );
-                let l: lean_types::List<Obj> = lean_calls::init::system::st::r_ref_get_(r);
+                let l: lean_types::List<Obj> = lean_types::externs::init::system::st::r_ref_get_(r);
                 match l.view() {
                     lean_types::containers::ListView::Nil => Ok(none()),
                     lean_types::containers::ListView::Cons { head, tail } => {
                         let (head, tail) = (head.clone(), tail.clone());
-                        let _ = lean_calls::init::system::st::r_ref_put_(r, tail);
+                        let _ = lean_types::externs::init::system::st::r_ref_put_(r, tail);
                         let s2 = crate::meta::basic_state::exports::save_state(m)?;
                         Ok(some_pair(head, s2))
                     }

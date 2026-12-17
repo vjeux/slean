@@ -2426,7 +2426,7 @@ pub fn is_explicit(stx: Syntax) -> bool {
 
 /// `isExplicitApp stx`: `@f a ...`.
 pub fn is_explicit_app(stx: Syntax) -> bool {
-    lean_calls::init::prelude::name_beq(
+    lean_types::externs::init::prelude::name_beq(
         &slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()),
         K_APP.get(),
     ) && is_explicit(stx_arg(&stx, 0))
@@ -4106,7 +4106,7 @@ pub fn get_info_tree_with_context_q(
         );
         // `panic! …` at `Option InfoTree`: reported, then `default` (`none`).
         let none = LOption::<lean_types::lean::elab::info_tree::types::InfoTree>::none().into_obj();
-        return Ok(lean_calls::init::prelude::panic_core::<
+        return Ok(lean_types::externs::init::prelude::panic_core::<
             LOption<lean_types::lean::elab::info_tree::types::InfoTree>,
         >(
             lean_types::init::prelude::Inhabited::cast_ref(&none), msg
@@ -5749,7 +5749,7 @@ pub fn meta_throw_error_spec(m: &mut lean_types::monad::MetaM<'_>, msg: Obj) -> 
 
 /// `panic msg` in `TermElabM`: the message reported, then `default`, which is `throw default`.
 pub(crate) fn term_panic<T>(msg: LString) -> TermResult<T> {
-    Err(lean_calls::init::prelude::panic_core::<Exception>(
+    Err(lean_types::externs::init::prelude::panic_core::<Exception>(
         crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION.get(),
         msg,
     ))
@@ -6040,7 +6040,7 @@ pub fn get_delayed_mvar_root(m: &mut TermM<'_>, mvar_id: MVarId) -> MVarId {
 pub fn with_decl_name_for_aux_naming(m: &mut TermM<'_>, name: Name, x: &Obj) -> TermResult<Obj> {
     use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi as _, StateApi as _};
     let ngen = m.inner().inner().with_state(|s| s.aux_decl_n_gen().clone());
-    if lean_calls::init::prelude::name_beq(ngen.name_prefix(), &name) {
+    if lean_types::externs::init::prelude::name_beq(ngen.name_prefix(), &name) {
         return run(m, x);
     }
     let fresh = DeclNameGenerator::mk(name, lean_obj::Nat::from_u64(1), List::nil());
@@ -6975,7 +6975,7 @@ pub fn with_restore_or_save_full<A: Clone>(
                                 ),
                             ),
                         );
-                    let _ = lean_calls::init::system::promise::resolve(v, snap.new());
+                    let _ = lean_types::externs::init::system::promise::resolve(v, snap.new());
                 }
             }
         }
@@ -6992,7 +6992,7 @@ pub fn with_restore_or_save_full<A: Clone>(
             Some((val, state)) => {
                 use lean_types::init::prelude::InhabitedApi as _;
                 if lean_types::compat::core_ctx_is_recording_deps(m.inner().inner().ctx()) {
-                    let _: lean_obj::Nat = lean_calls::init::prelude::panic_core(
+                    let _: lean_obj::Nat = lean_types::externs::init::prelude::panic_core(
                         &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
                         LString::new(
                             "PANIC at Lean.Core.withRestoreOrSaveFull Lean.CoreM:559:4: assertion violation: !( __do_lift._@.Lean.CoreM.805701171._hygCtx._hyg.57.0 ).isRecordingDeps\n    ",
@@ -7010,13 +7010,13 @@ pub fn with_restore_or_save_full<A: Clone>(
                 (val.clone(), saved)
             }
             None => {
-                let start = lean_calls::init::system::io::get_num_heartbeats();
+                let start = lean_types::externs::init::system::io::get_num_heartbeats();
                 let a = act(m)?;
                 let s = m
                     .inner()
                     .inner()
                     .with_state(|s: &lean_types::lean::core_m::State| s.clone());
-                let stop = lean_calls::init::system::io::get_num_heartbeats();
+                let stop = lean_types::externs::init::system::io::get_num_heartbeats();
                 (a, CoreSavedState::mk(s, stop.sub(&start)))
             }
         };

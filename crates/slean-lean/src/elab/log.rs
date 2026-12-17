@@ -300,7 +300,7 @@ pub fn add_declaration_ranges<M: EnvFileMapM>(
     ranges: lean_types::lean::data::declaration_range::DeclarationRanges,
 ) {
     use lean_types::lean::environment::AsyncModeApi;
-    if lean_calls::init::prelude::name_beq(&decl_name, &Name::anonymous()) {
+    if lean_types::externs::init::prelude::name_beq(&decl_name, &Name::anonymous()) {
         return;
     }
     let env = m.env();
@@ -729,7 +729,7 @@ pub fn add_declaration_ranges_for_builtin<M: EnvFileMapM>(
     mods_stx: Syntax,
     decl_stx: Syntax,
 ) {
-    if lean_calls::init::prelude::name_beq(
+    if lean_types::externs::init::prelude::name_beq(
         &slean_init::core_data::init::prelude::syntax_get_kind(decl_stx.clone()),
         EXAMPLE_KIND.get(),
     ) {
@@ -771,7 +771,9 @@ pub fn term_ensure_non_ambiguous(
             let default = lean_types::init::prelude::Inhabited::<Name>::from_obj(
                 Name::anonymous().into_obj(),
             );
-            Ok(lean_calls::init::prelude::panic_core(&default, msg))
+            Ok(lean_types::externs::init::prelude::panic_core(
+                &default, msg,
+            ))
         }
         1 => Ok(cs[0].clone()),
         _ => {
@@ -835,7 +837,7 @@ pub fn term_record_indirect_mod_use(
         ));
     if entries.iter().any(|e| {
         e.kind().as_str() == kind.as_str()
-            && lean_calls::init::prelude::name_beq(e.decl_name(), &decl_name)
+            && lean_types::externs::init::prelude::name_beq(e.decl_name(), &decl_name)
     }) {
         return Ok(());
     }

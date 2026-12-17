@@ -323,7 +323,10 @@ impl Dep<'_> {
             return e.clone();
         }
         let mctx = std::mem::replace(&mut self.mctx, MetavarContext::from_obj(Obj::boxed(0)));
-        let r = lean_calls::lean::metavar_context::instantiate_expr_m_vars_imp(mctx, e.clone());
+        let r = lean_types::externs::lean::metavar_context::instantiate_expr_m_vars_imp(
+            mctx,
+            e.clone(),
+        );
         self.mctx = r.fst().clone();
         r.snd().clone()
     }

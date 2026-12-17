@@ -22,7 +22,7 @@ pub fn format_deprecated_module_warning(
     if md.is_none() {
         // `moduleData[idx]!` out of range: `lean_array_get_panic`'s message, then the default
         // module data, which imports nothing
-        lean_calls::init::prelude::panic_core(
+        lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::<lean_obj::Obj>::from_obj(lean_obj::Obj::boxed(
                 0,
             )),

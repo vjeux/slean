@@ -131,7 +131,7 @@ fn mk_args_in<'a>(
 ) -> Result<Vec<String>, Failed> {
     let rsp = add_extension(&s(base), "rsp");
     let rsp_path = FilePath::mk(LString::new(&rsp));
-    let h = log.io(lean_calls::init::system::io::mk(&rsp_path, 1))?;
+    let h = log.io(lean_types::externs::init::system::io::mk(&rsp_path, 1))?;
     for arg in args {
         let mut line = String::from("\"");
         for c in arg.chars() {
@@ -141,7 +141,7 @@ fn mk_args_in<'a>(
             line.push(c);
         }
         line.push_str("\"\n");
-        log.io(lean_calls::init::system::io::put_str(
+        log.io(lean_types::externs::init::system::io::put_str(
             &h,
             &LString::new(&line),
         ))?;
@@ -252,7 +252,7 @@ pub fn download(url: LString, file: FilePath, headers: &LArray<LString>, log: Ob
     run(log, |log| {
         {
             if lean_calls::init::system::io::path_exists(&file) {
-                log.io(lean_calls::init::system::io::remove_file(&file))?;
+                log.io(lean_types::externs::init::system::io::remove_file(&file))?;
             } else {
                 create_parent_dirs(log, &file)?;
             }
@@ -262,7 +262,7 @@ pub fn download(url: LString, file: FilePath, headers: &LArray<LString>, log: Ob
         for h in headers.iter() {
             args.extend(["-H".to_string(), h.as_str().to_string()]);
         }
-        let curl = lean_calls::init::system::io::get_env(&LString::new("CURL"))
+        let curl = lean_types::externs::init::system::io::get_env(&LString::new("CURL"))
             .get()
             .map_or("curl".to_string(), |c| c.as_str().to_string());
         unit(proc_in(

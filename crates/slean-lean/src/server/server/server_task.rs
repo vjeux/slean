@@ -7,7 +7,6 @@
 //! Type parameters are erased: values of type `α` are `Obj`, actions (`BaseIO α`, `EIO ε α`,
 //! `IO α`) and continuations are the Lean closures the caller passed.
 
-use lean_calls::init::system::io as io_calls;
 use lean_obj::{LArray, Nat, Obj, Shared, Value};
 use lean_types::lean::server::server_task::{ServerTask, ServerTaskApi};
 use lean_types::{List, Task};
@@ -51,7 +50,7 @@ pub fn get(t: ServerTask<Obj>) -> Obj {
 
 /// `Lean.Server.ServerTask.wait t` (BaseIO).
 pub fn wait(t: ServerTask<Obj>) -> Obj {
-    io_calls::io_wait(task_of(t))
+    lean_types::externs::init::system::io::io_wait(task_of(t))
 }
 
 /// `Lean.Server.ServerTask.mapCheap f t`: `t.task.map f (sync := true)`.
@@ -97,7 +96,7 @@ pub fn join(ts: &LArray<ServerTask<Obj>>) -> ServerTask<LArray<Obj>> {
 
 /// `Lean.Server.ServerTask.BaseIO.asTask act`: `BaseIO.asTask (prio := .dedicated) act`.
 pub fn base_io_as_task(act: Obj) -> ServerTask<Obj> {
-    ServerTask::mk(io_calls::base_io_as_task(
+    ServerTask::mk(lean_types::externs::init::system::io::base_io_as_task(
         act,
         Nat::small(PRIO_DEDICATED as usize),
     ))
@@ -105,7 +104,7 @@ pub fn base_io_as_task(act: Obj) -> ServerTask<Obj> {
 
 /// `Lean.Server.ServerTask.BaseIO.mapTaskCheap f t`: `BaseIO.mapTask f t.task (sync := true)`.
 pub fn base_io_map_task_cheap(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
-    ServerTask::mk(io_calls::base_io_map_task(
+    ServerTask::mk(lean_types::externs::init::system::io::base_io_map_task(
         f,
         task_of(t),
         Nat::small(PRIO_DEFAULT as usize),
@@ -116,7 +115,7 @@ pub fn base_io_map_task_cheap(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
 /// `Lean.Server.ServerTask.BaseIO.mapTaskCostly f t`: `BaseIO.mapTask f t.task (prio :=
 /// .dedicated)`.
 pub fn base_io_map_task_costly(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
-    ServerTask::mk(io_calls::base_io_map_task(
+    ServerTask::mk(lean_types::externs::init::system::io::base_io_map_task(
         f,
         task_of(t),
         Nat::small(PRIO_DEDICATED as usize),
@@ -127,7 +126,7 @@ pub fn base_io_map_task_costly(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
 /// `Lean.Server.ServerTask.BaseIO.bindTaskCheap t f`: `BaseIO.bindTask t.task (ServerTask.task
 /// <$> f ·) (sync := true)` (the map is the identity on objects).
 pub fn base_io_bind_task_cheap(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
-    ServerTask::mk(io_calls::base_io_bind_task(
+    ServerTask::mk(lean_types::externs::init::system::io::base_io_bind_task(
         task_of(t),
         f,
         Nat::small(PRIO_DEFAULT as usize),
@@ -137,7 +136,7 @@ pub fn base_io_bind_task_cheap(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
 
 /// `Lean.Server.ServerTask.BaseIO.bindTaskCostly t f`.
 pub fn base_io_bind_task_costly(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
-    ServerTask::mk(io_calls::base_io_bind_task(
+    ServerTask::mk(lean_types::externs::init::system::io::base_io_bind_task(
         task_of(t),
         f,
         Nat::small(PRIO_DEDICATED as usize),
@@ -252,18 +251,18 @@ pub fn io_bind_task_costly(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
 /// `Lean.Server.ServerTask.hasFinished t`: `IO.hasFinished t.task`, whether the task state is
 /// `finished` (2).
 pub fn has_finished(t: &ServerTask<Obj>) -> bool {
-    io_calls::get_task_state(t.task()) == 2
+    lean_types::externs::init::system::io::get_task_state(t.task()) == 2
 }
 
 /// `Lean.Server.ServerTask.waitAny tasks`: `IO.waitAny (tasks.map (·.task))`.
 pub fn wait_any(tasks: List<ServerTask<Obj>>) -> Obj {
     let tasks: List<Task<Obj>> = List::from_obj(tasks.into_obj());
-    io_calls::wait_any(&tasks)
+    lean_types::externs::init::system::io::wait_any(&tasks)
 }
 
 /// `Lean.Server.ServerTask.cancel t`: `IO.cancel t.task`.
 pub fn cancel(t: &ServerTask<Obj>) {
-    let _ = io_calls::cancel(t.task());
+    let _ = lean_types::externs::init::system::io::cancel(t.task());
 }
 
 /// `Lean.Task.asServerTask t`: `.mk t`.

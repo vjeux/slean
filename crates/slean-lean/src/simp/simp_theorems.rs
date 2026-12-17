@@ -852,7 +852,7 @@ pub fn get_simp_extension_q(
     use lean_types::lean::environment::PersistentEnvExtensionApi as _;
     use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
     let map: lean_types::lean_std::data::hash_map::basic::HashMap<Name, lean_obj::Obj> =
-        lean_obj::Value::from_obj(lean_calls::init::system::st::r_ref_get_::<
+        lean_obj::Value::from_obj(lean_types::externs::init::system::st::r_ref_get_::<
             lean_obj::Obj,
             lean_obj::Obj,
         >(lean_types::init::system::st::Ref::cast_ref(
@@ -1683,7 +1683,7 @@ pub mod exports {
         let decl_name = match entry.view() {
             SimpEntryView::Thm { a0 } => match a0.origin().view() {
                 OriginView::Decl { decl_name, .. } => decl_name.clone(),
-                _ => lean_calls::init::prelude::panic_core(
+                _ => lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
                     lean_obj::LString::new(
                         "PANIC at Lean.Meta.mkSimpExt Lean.Meta.Tactic.Simp.SimpTheorems:742:17: unreachable code has been reached",

@@ -585,7 +585,7 @@ pub fn elab_idbg_core(
             .file_name()
             .clone()
     };
-    let file_name = lean_calls::init::system::io::real_path(
+    let file_name = lean_types::externs::init::system::io::real_path(
         lean_types::init::system::file_path::FilePath::from_obj(file_name.into_obj()),
     )
     .map_err(|e| io_err(m, e))?;
@@ -744,7 +744,7 @@ pub fn elab_idbg_core(
             desc,
         )?;
         let task_act = Closure::from_obj(f).apply1(unit());
-        let task = lean_calls::init::system::io::base_io_as_task::<
+        let task = lean_types::externs::init::system::io::base_io_as_task::<
             lean_types::lean::language::basic::SnapshotTree,
         >(task_act, nat(0));
         let stx_q = LOption::some(r.clone());
@@ -1056,7 +1056,7 @@ fn await_promise(action: core::result::Result<Obj, IoErr>) -> core::result::Resu
 /// A `ByteArray`'s bytes.
 fn bytes_of(b: &lean_types::ByteArray) -> Vec<u8> {
     use lean_types::BoxedApi;
-    lean_calls::init::prelude::data(b.clone())
+    lean_types::externs::init::prelude::data(b.clone())
         .iter()
         .map(|x| x.get())
         .collect()
@@ -1065,7 +1065,7 @@ fn bytes_of(b: &lean_types::ByteArray) -> Vec<u8> {
 /// A `ByteArray` of `bytes`.
 fn byte_array(bytes: &[u8]) -> lean_types::ByteArray {
     use lean_types::BoxedApi;
-    lean_calls::init::prelude::byte_array_mk(LArray::from_vec(
+    lean_types::externs::init::prelude::byte_array_mk(LArray::from_vec(
         bytes.iter().map(|b| lean_types::Boxed::new(*b)).collect(),
     ))
 }
@@ -1107,10 +1107,11 @@ pub fn send_msg(
     msg: LString,
 ) -> core::result::Result<(), IoErr> {
     let client = client.as_obj();
-    let bytes = lean_calls::init::prelude::string_to_byte_array(msg);
+    let bytes = lean_types::externs::init::prelude::string_to_byte_array(msg);
     let size = bytes_of(&bytes).len();
-    let header =
-        lean_calls::init::prelude::string_to_byte_array(LString::new(&format!("{size}\n")));
+    let header = lean_types::externs::init::prelude::string_to_byte_array(LString::new(&format!(
+        "{size}\n"
+    )));
     await_promise(uv_tcp_send(client, LArray::from_vec(vec![header, bytes])))?;
     Ok(())
 }
@@ -1283,7 +1284,7 @@ fn idbg_run_core(
             .clone(),
         LArray::new(),
     );
-    let init_heartbeats = lean_calls::init::system::io::get_num_heartbeats();
+    let init_heartbeats = lean_types::externs::init::system::io::get_num_heartbeats();
     let st = lean_obj::monad::LeanRef::<Obj>::alloc(state.into_obj());
     let inherited =
         st_ref_get_c(crate::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS.get());

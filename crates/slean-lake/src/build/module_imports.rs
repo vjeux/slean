@@ -523,7 +523,7 @@ pub fn module_fetch_import_libs_traced(
         }
         if crate::build::package::from_archive(&crate::config::module::module_pkg(imp)) {
             if trace_archived {
-                let job = if lean_calls::init::prelude::name_beq(&own, &n) {
+                let job = if lean_types::externs::init::prelude::name_beq(&own, &n) {
                     precompile_modules
                         .then(|| {
                             archived_lib_job(
@@ -549,12 +549,12 @@ pub fn module_fetch_import_libs_traced(
                 };
                 jobs.extend(job);
             }
-            if !lean_calls::init::prelude::name_beq(&own, &n) {
+            if !lean_types::externs::init::prelude::name_beq(&own, &n) {
                 libs.insert(ModKey(n));
             }
             continue;
         }
-        if lean_calls::init::prelude::name_beq(&own, &n) {
+        if lean_types::externs::init::prelude::name_beq(&own, &n) {
             // spec 015 FR21: a pure-Lean library's modules run on slean's JIT/AOT, their dynlibs
             // never built or loaded (their recorded traces when Lake built them).
             if precompile_modules && crate::build::native_precompile::native_lib(lib_of(imp)) {
@@ -888,7 +888,7 @@ pub fn fetch_import_info(
     let ws = field(ctx, 1).clone();
     for imp in LArray::<Obj>::cast_ref(hc.field(0)).iter() {
         let imp_mod = Name::cast_ref(field(imp, 0)).clone();
-        if lean_calls::init::prelude::name_beq(&mod_name, &imp_mod) {
+        if lean_types::externs::init::prelude::name_beq(&mod_name, &imp_mod) {
             log.push(
                 crate::util::elog::ERROR,
                 &format!("{file}: module imports itself"),
@@ -908,7 +908,10 @@ pub fn fetch_import_info(
                 .find(|m| crate::config::module::module_requires_module_system(m))
             {
                 let mp = field(field(md, 0), 0);
-                if lean_calls::init::prelude::name_beq(pkg_name, Name::cast_ref(field(mp, 2))) {
+                if lean_types::externs::init::prelude::name_beq(
+                    pkg_name,
+                    Name::cast_ref(field(mp, 2)),
+                ) {
                     log.push(
                         2,
                         &format!("{file}: missing `module` header as required by the `requiresModuleSystem` option"),
@@ -1444,11 +1447,12 @@ pub fn module_rec_fetch_pre_setup(
             let natives: Vec<String> = LArray::<Obj>::cast_ref(&pre_imps)
                 .iter()
                 .filter(|imp| {
-                    let wanted = if lean_calls::init::prelude::name_beq(&own, &lib_name(imp)) {
-                        sp
-                    } else {
-                        spi || crate::config::lean_lib::should_precompile(lib_of(imp))
-                    };
+                    let wanted =
+                        if lean_types::externs::init::prelude::name_beq(&own, &lib_name(imp)) {
+                            sp
+                        } else {
+                            spi || crate::config::lean_lib::should_precompile(lib_of(imp))
+                        };
                     wanted
                         && !crate::build::package::from_archive(&crate::config::module::module_pkg(
                             imp,
@@ -2203,7 +2207,7 @@ lean_obj::import! {
 }
 
 fn has_llvm() -> bool {
-    lean_calls::init::meta::defs::has_llvm_backend(Obj::boxed(0))
+    lean_types::externs::init::meta::defs::has_llvm_backend(Obj::boxed(0))
 }
 
 /// `ModuleOutputDescrs.resolve descrs service? scope?` within a job: each description's
@@ -5303,7 +5307,7 @@ fn lean_spawn_args(
     args.push(lean_file.to_string().clone());
     let tmp = jm
         .log
-        .io(lean_calls::init::system::io::create_temp_file())?;
+        .io(lean_types::externs::init::system::io::create_temp_file())?;
     let (h, setup_file) = (
         field(tmp.as_obj(), 0).clone(),
         lean_types::init::system::file_path::FilePath::cast_ref(field(tmp.as_obj(), 1)).clone(),
@@ -5311,8 +5315,9 @@ fn lean_spawn_args(
     let contents = slean_lean::data::data::json::compress(module_setup_to_json_m(setup));
     jm.log
         .push(0, &format!("module setup: {}", contents.as_str()));
-    jm.log
-        .io(lean_calls::init::system::io::put_str(&h, &contents))?;
+    jm.log.io(lean_types::externs::init::system::io::put_str(
+        &h, &contents,
+    ))?;
     args.push(LString::new("--setup"));
     args.push(setup_file.to_string().clone());
     args.extend(more_args.iter().cloned());

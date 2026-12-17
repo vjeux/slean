@@ -165,10 +165,10 @@ pub fn wait_for_server(
     port: Nat,
     timeout_ms: &Nat,
 ) -> Result<LString, IoError> {
-    let start = sio::mono_ms_now();
+    let start = lean_types::externs::init::system::io::mono_ms_now();
     let log = FilePath::mk(log_file.clone());
     loop {
-        let now = sio::mono_ms_now();
+        let now = lean_types::externs::init::system::io::mono_ms_now();
         // `now - start` (truncated) `> timeoutMs`; monotonic milliseconds fit in 64 bits
         let elapsed = now
             .to_u64()
@@ -177,7 +177,10 @@ pub fn wait_for_server(
         if timeout_ms.to_u64().is_some_and(|t| elapsed > t) {
             return user_error("timeout waiting for samply server to start");
         }
-        if let Some(code) = sio::try_wait(cfg, proc)?.get().cloned() {
+        if let Some(code) = lean_types::externs::init::system::io::try_wait(cfg, proc)?
+            .get()
+            .cloned()
+        {
             let contents = sio::read_file(&log)?;
             return user_error(&format!(
                 "samply exited with code {}:\n{}",
@@ -347,8 +350,8 @@ pub fn apply_symbols(
 
 /// `Lake.Samply.killSafe proc` (private): the child killed and waited for, errors ignored.
 pub fn kill_safe(cfg: &StdioConfig, proc: &Child) -> Result<Obj, IoError> {
-    if sio::kill(cfg, proc).is_ok() {
-        drop(sio::child_wait(cfg, proc));
+    if lean_types::externs::init::system::io::kill(cfg, proc).is_ok() {
+        drop(lean_types::externs::init::system::io::child_wait(cfg, proc));
     }
     Ok(Obj::boxed(0))
 }
@@ -368,7 +371,7 @@ pub fn split_on_dash(args: LArray<LString>) -> Prod<LArray<LString>, LArray<LStr
 
 /// `IO.eprintln s`.
 fn eprintln(s: &str) -> Result<(), IoError> {
-    let err = sio::get_stderr();
+    let err = lean_types::externs::init::system::io::get_stderr();
     sio::stream_put_str_ln(err, LString::new(s)).map(drop)
 }
 
@@ -426,7 +429,7 @@ pub fn run(
         )?;
     }
     // `IO.FS.withTempDir`: the directory removed afterwards, whatever the outcome.
-    let tmp_dir = sio::create_temp_dir()?;
+    let tmp_dir = lean_types::externs::init::system::io::create_temp_dir()?;
     let r = run_in(
         &tmp_dir,
         binary,
@@ -482,8 +485,9 @@ fn run_in(
     args.push(binary.as_str().to_string());
     args.extend(prog_args.iter().map(|a| a.as_str().to_string()));
     let inherit = StdioConfig::mk(Stdio::Inherit, Stdio::Inherit, Stdio::Inherit);
-    let recorder = sio::spawn(spawn("samply", args, env, inherit.clone()))?;
-    let exit_code = sio::child_wait(&inherit, &recorder)?;
+    let recorder =
+        lean_types::externs::init::system::io::spawn(spawn("samply", args, env, inherit.clone()))?;
+    let exit_code = lean_types::externs::init::system::io::child_wait(&inherit, &recorder)?;
     if exit_code != 0 {
         return user_error(&format!("samply record failed (exit {exit_code})"));
     }
@@ -504,7 +508,7 @@ fn run_in(
         shell_quote(samply_log.clone()).as_str()
     );
     let null = StdioConfig::mk(Stdio::Null, Stdio::Null, Stdio::Null);
-    let samply_proc = sio::spawn(spawn(
+    let samply_proc = lean_types::externs::init::system::io::spawn(spawn(
         "sh",
         vec!["-c".to_string(), script],
         LArray::new(),
@@ -554,7 +558,7 @@ fn run_in(
         )?;
         // Samply opens the file afresh for each request, so its existing server can serve the
         // result.
-        sio::rename(&join("demangled.json.gz"), &raw_path)?;
+        lean_types::externs::init::system::io::rename(&join("demangled.json.gz"), &raw_path)?;
         crate::util::io::copy_file(&raw_path, &out_path)?;
         eprintln(&format!("Wrote demangled profile: {}", out.as_str()))?;
         if serve {
@@ -568,7 +572,7 @@ fn run_in(
                 encoded.as_str()
             ))?;
             eprintln("\nPress Ctrl+C to stop.")?;
-            let exit_code = sio::child_wait(&null, &samply_proc)?;
+            let exit_code = lean_types::externs::init::system::io::child_wait(&null, &samply_proc)?;
             if exit_code != 0 {
                 return user_error(&format!("samply server exited with code {exit_code}"));
             }

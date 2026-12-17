@@ -321,7 +321,7 @@ pub fn record_extra_mod_use_from_decl_in(
                         .clone()
                         .into_obj(),
                 );
-                lean_calls::init::prelude::panic_core(
+                lean_types::externs::init::prelude::panic_core(
                     &d,
                     LString::new("Error: index out of bounds"),
                 )
@@ -656,7 +656,7 @@ pub fn record_extra_mod_use_from_decl_m(
                                 .clone()
                                 .into_obj(),
                         );
-                        lean_calls::init::prelude::panic_core(
+                        lean_types::externs::init::prelude::panic_core(
                             &d,
                             LString::new("Error: index out of bounds"),
                         )

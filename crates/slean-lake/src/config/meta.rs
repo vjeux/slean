@@ -1117,7 +1117,7 @@ fn get_string_bang(n: &Name) -> String {
                 Nat::small(0),
                 &LString::new("unreachable code has been reached"),
             );
-            let _: Obj = lean_calls::init::prelude::panic_core(
+            let _: Obj = lean_types::externs::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::mk(LString::new("").into_obj()),
                 msg,
             );

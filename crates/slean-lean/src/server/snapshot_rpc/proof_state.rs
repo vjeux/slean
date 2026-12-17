@@ -687,7 +687,7 @@ fn kernel_check(
         ))
     };
     // The kernel's C entry (slean-kernel-lean, which slean-server does not depend on).
-    let r = lean_calls::lean::environment::add_decl_check(
+    let r = lean_types::externs::lean::environment::add_decl_check(
         env,
         max_heartbeats,
         max_rec_depth,

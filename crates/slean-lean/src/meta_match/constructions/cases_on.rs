@@ -127,9 +127,10 @@ pub fn mk_cases_on(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
                 Some(d) => Declaration::defn_decl(d),
                 None => {
                     let kenv = crate::env::environment::to_kernel_env(m.env().clone());
-                    let r = lean_calls::lean::meta::constructions::cases_on::mk_cases_on_imp(
-                        kenv, decl_name,
-                    );
+                    let r =
+                        lean_types::externs::lean::meta::constructions::cases_on::mk_cases_on_imp(
+                            kenv, decl_name,
+                        );
                     of_except_kernel_exception(m, r)?
                 }
             };

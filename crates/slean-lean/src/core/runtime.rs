@@ -3,7 +3,6 @@
 //! `@[extern]` runtime function; the constants are their values. The `get…` ones are `static
 //! inline` in lean.h (no symbol to call), so their values are the runtime's own constants.
 
-use lean_calls::lean::runtime as rt;
 use lean_obj::{Nat, Obj};
 use slean_rt::lean::{LEAN_MAX_CTOR_NUM_OBJS, LEAN_MAX_CTOR_SCALARS_SIZE, LeanMaxCtorTag};
 
@@ -29,22 +28,22 @@ pub fn usize_size() -> Nat {
 
 /// `closureMaxArgs := closureMaxArgsFn ()`
 pub fn closure_max_args() -> Nat {
-    rt::closure_max_args_fn(Obj::boxed(0))
+    lean_types::externs::lean::runtime::closure_max_args_fn(Obj::boxed(0))
 }
 
 /// `maxSmallNat := maxSmallNatFn ()`
 pub fn max_small_nat() -> Nat {
-    rt::max_small_nat_fn(Obj::boxed(0))
+    lean_types::externs::lean::runtime::max_small_nat_fn(Obj::boxed(0))
 }
 
 /// `libUVVersion := libUVVersionFn ()`
 pub fn lib_uv_version() -> Nat {
-    rt::lib_uv_version_fn(Obj::boxed(0))
+    lean_types::externs::lean::runtime::lib_uv_version_fn(Obj::boxed(0))
 }
 
 /// `openSSLVersion := openSSLVersionFn ()`
 pub fn open_ssl_version() -> Nat {
-    rt::open_ssl_version_fn(Obj::boxed(0))
+    lean_types::externs::lean::runtime::open_ssl_version_fn(Obj::boxed(0))
 }
 
 /// `getMaxCtorNumObjs ()` (`@[extern "lean_get_max_ctor_num_objs"]`, `static inline` in lean.h):

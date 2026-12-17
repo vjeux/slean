@@ -10,7 +10,6 @@ use crate::server::server::requests::{
 use crate::server::server::server_task;
 use crate::server::server::snapshots::{snapshot_end_pos, snapshot_env};
 use crate::server::support;
-use lean_calls::init::system::io as io_calls;
 use lean_containers::tree_map::TreeMapExt;
 use lean_obj::closure::{Closure, est_out};
 use lean_obj::monad::LeanRef;
@@ -160,7 +159,7 @@ pub fn handle_rpc_call(p: RpcCallParams, rc: &RequestContext) -> Result<Obj, Req
                             Nat::small(12),
                             &LString::new("empty list"),
                         );
-                        let _ = lean_calls::init::prelude::panic_core::<Obj>(
+                        let _ = lean_types::externs::init::prelude::panic_core::<Obj>(
                             &lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
                             msg,
                         );
@@ -312,7 +311,7 @@ pub fn register_builtin_rpc_procedure(
         "Failed to register builtin RPC call handler for '{}'",
         support::name_to_string(&method).as_str()
     );
-    if !io_calls::initializing() {
+    if !lean_types::externs::init::system::io::initializing() {
         return Err(IoError::user_error(LString::new(&format!(
             "{err_msg}: only possible during initialization"
         ))));

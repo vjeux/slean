@@ -145,7 +145,7 @@ pub(crate) fn emit_c(env: Environment, mod_name: Name, ir_file: &str) -> IoResul
     let opts = slean_lean::lean_globals::lean::data::options::EMPTY
         .get()
         .clone();
-    let init = lean_calls::init::system::io::get_num_heartbeats();
+    let init = lean_types::externs::init::system::io::get_num_heartbeats();
     let (r, _) = core_run(env, ir_file, &opts, init, |m| {
         slean_lean::compiler::lcnf::impure::emit_c::emit_c(m, mod_name)
     });

@@ -19,7 +19,7 @@ fn panic_at<T: lean_obj::Value>(default: T, decl: &str, line: usize, col: usize,
     );
     let inst: lean_types::init::prelude::Inhabited<T> =
         lean_obj::Value::from_obj(default.into_obj());
-    lean_calls::init::prelude::panic_core(&inst, msg)
+    lean_types::externs::init::prelude::panic_core(&inst, msg)
 }
 
 const MAX_CHILDREN: usize = 4;

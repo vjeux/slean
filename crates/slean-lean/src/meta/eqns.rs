@@ -261,7 +261,7 @@ pub fn mk_simple_eq_thm(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> R<O
 fn registered_fns(r: &lean_obj::Obj) -> Vec<lean_obj::Obj> {
     let r: lean_types::init::system::st::Ref<lean_obj::Obj, List<lean_obj::Obj>> =
         Value::from_obj(r.clone());
-    let l: List<lean_obj::Obj> = lean_calls::init::system::st::r_ref_get_(&r);
+    let l: List<lean_obj::Obj> = lean_types::externs::init::system::st::r_ref_get_(&r);
     l.iter().cloned().collect()
 }
 
@@ -488,7 +488,7 @@ pub fn register_eqn_thms(core: &mut CoreM<'_>, decl_name: &Name, eq_thms: &[Name
                             )
                             .as_str()
                         );
-                        m = lean_calls::init::prelude::panic_core(
+                        m = lean_types::externs::init::prelude::panic_core(
                             &lean_types::init::prelude::Inhabited::mk(m.clone()),
                             lean_obj::LString::new(&msg),
                         );
@@ -713,10 +713,11 @@ pub mod exports {
             lean_types::init::system::st::Ref::cast_ref(r).clone();
         // `ref.modify (f :: ·)` is `Ref.modifyUnsafe`: take, then put (`lean_st_ref_put`). A swap
         // after the take would spin on a multi-threaded ref, whose taken cell holds no value.
-        let fs = lean_calls::init::system::st::r_ref_take(&r);
+        let fs = lean_types::externs::init::system::st::r_ref_take(&r);
         // spec 011 FR32: the getter's module, its registration being the list's `len`th
         super::getter_tags(r.as_obj()).note(fs.iter().count());
-        let _ = lean_calls::init::system::st::r_ref_put_(&r, lean_types::List::cons(f, fs));
+        let _ =
+            lean_types::externs::init::system::st::r_ref_put_(&r, lean_types::List::cons(f, fs));
         Ok(())
     }
 

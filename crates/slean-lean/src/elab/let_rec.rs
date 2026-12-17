@@ -72,7 +72,7 @@ pub fn register_let_recs_to_lift(
     for view in views.iter() {
         if curr
             .iter()
-            .any(|t| lean_calls::init::prelude::name_beq(t.decl_name(), view.decl_name()))
+            .any(|t| lean_types::externs::init::prelude::name_beq(t.decl_name(), view.decl_name()))
         {
             let msg = MessageData::compose(
                 MessageData::compose(
@@ -249,7 +249,7 @@ pub fn mk_let_rec_decl_view(
         }
         if decls
             .iter()
-            .any(|d| lean_calls::init::prelude::name_beq(d.decl_name(), &decl_name))
+            .any(|d| lean_types::externs::init::prelude::name_beq(d.decl_name(), &decl_name))
         {
             let dn = decl_name.clone();
             let msg = crate::m!(

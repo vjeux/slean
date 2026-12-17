@@ -3,7 +3,6 @@
 //! `map₂` and the byte `stage₁`.
 
 use crate::data::monad::Dict;
-use lean_calls::init::prelude::panic_core;
 use lean_containers::hash_map::raw as hmap;
 use lean_containers::key::{Instances, KeyOps};
 use lean_containers::phash_map::raw as pmap;
@@ -110,7 +109,7 @@ pub fn find_bang(
 ) -> Obj {
     match find_obj(&ops(&beq, &hash), m.as_obj(), &a) {
         Some(v) => v.clone(),
-        None => panic_core(
+        None => lean_types::externs::init::prelude::panic_core(
             inst,
             LString::new("PANIC at Lean.SMap.find! Lean.Data.SMap:70:14: key is not in the map"),
         ),

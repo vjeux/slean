@@ -6,7 +6,6 @@
 //! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
 //! `gen/exports.rs`).
 
-use lean_calls::lean::cadical::internal as ffi;
 use lean_obj::{LString, Nat, Value};
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
 use lean_types::lean::cadical::basic::{Solver, SolverApi, State, Status};
@@ -138,12 +137,12 @@ fn inner(s: &Solver) -> &lean_obj::Obj {
 
 /// `Solver.new`.
 pub fn solver_new() -> Solver {
-    Solver::mk(ffi::new())
+    Solver::mk(lean_types::externs::lean::cadical::internal::new())
 }
 
 /// `Solver.state s`.
 pub fn solver_state(s: &Solver) -> State {
-    ffi::state(inner(s))
+    lean_types::externs::lean::cadical::internal::state(inner(s))
 }
 
 /// `Solver.clause s clause`: the clause's literals added, then its terminating 0.
@@ -163,15 +162,15 @@ pub fn solver_clause(
     for (i, lit) in clause.atoms().iter().enumerate() {
         let pol = pols.get(i).copied().unwrap_or(0) == 1;
         let l = to_api_lit(lit, pol)?;
-        let _ = ffi::add(inner(s), l);
+        let _ = lean_types::externs::lean::cadical::internal::add(inner(s), l);
     }
-    let _ = ffi::add(inner(s), 0);
+    let _ = lean_types::externs::lean::cadical::internal::add(inner(s), 0);
     Ok(())
 }
 
 /// `Solver.inconsistent s`.
 pub fn solver_inconsistent(s: &Solver) -> bool {
-    ffi::inconsistent(inner(s))
+    lean_types::externs::lean::cadical::internal::inconsistent(inner(s))
 }
 
 /// `Solver.assume s lit pol`.
@@ -185,7 +184,7 @@ pub fn solver_assume(s: &Solver, lit: &Nat, pol: bool) -> IoRes<()> {
         return io_default();
     }
     let l = to_api_lit(lit, pol)?;
-    let _ = ffi::assume(inner(s), l);
+    let _ = lean_types::externs::lean::cadical::internal::assume(inner(s), l);
     Ok(())
 }
 
@@ -199,7 +198,9 @@ pub fn solver_solve(s: &Solver) -> Status {
         );
         return Status::Satisfiable;
     }
-    status_of_internal(IStatus::from_repr(ffi::solve(inner(s))))
+    status_of_internal(IStatus::from_repr(
+        lean_types::externs::lean::cadical::internal::solve(inner(s)),
+    ))
 }
 
 /// `Solver.val s lit`: whether the satisfying assignment makes the variable true.
@@ -214,38 +215,40 @@ pub fn solver_val(s: &Solver, lit: &Nat) -> IoRes<bool> {
         return Err(IoError::user_error(LString::new(&msg)));
     }
     let l = to_api_lit(lit, true)?;
-    let v = ffi::val(inner(s), l);
+    let v = lean_types::externs::lean::cadical::internal::val(inner(s), l);
     Ok(l == v)
 }
 
 /// `Solver.resetAssumptions s`.
 pub fn solver_reset_assumptions(s: &Solver) {
-    let _ = ffi::reset_assumptions(inner(s));
+    let _ = lean_types::externs::lean::cadical::internal::reset_assumptions(inner(s));
 }
 
 /// `Solver.status s`.
 pub fn solver_status(s: &Solver) -> Status {
-    status_of_internal(IStatus::from_repr(ffi::status(inner(s))))
+    status_of_internal(IStatus::from_repr(
+        lean_types::externs::lean::cadical::internal::status(inner(s)),
+    ))
 }
 
 /// `Solver.isValidOption opt`.
 pub fn solver_is_valid_option(opt: &LString) -> bool {
-    ffi::is_valid_option(opt)
+    lean_types::externs::lean::cadical::internal::is_valid_option(opt)
 }
 
 /// `Solver.isPreprocessingOption opt`.
 pub fn solver_is_preprocessing_option(opt: &LString) -> bool {
-    ffi::is_preprocessing_option(opt)
+    lean_types::externs::lean::cadical::internal::is_preprocessing_option(opt)
 }
 
 /// `Solver.isValidLongOption opt`.
 pub fn solver_is_valid_long_option(opt: &LString) -> bool {
-    ffi::is_valid_long_option(opt)
+    lean_types::externs::lean::cadical::internal::is_valid_long_option(opt)
 }
 
 /// `Solver.getOption s opt`.
 pub fn solver_get_option(s: &Solver, opt: &LString) -> u32 {
-    ffi::get(inner(s), opt)
+    lean_types::externs::lean::cadical::internal::get(inner(s), opt)
 }
 
 /// `Solver.setOption s opt val`.
@@ -258,7 +261,7 @@ pub fn solver_set_option(s: &Solver, opt: &LString, val: u32) -> bool {
         );
         return false;
     }
-    ffi::set(inner(s), opt, val)
+    lean_types::externs::lean::cadical::internal::set(inner(s), opt, val)
 }
 
 /// `Solver.setLongOption s opt`.
@@ -271,12 +274,12 @@ pub fn solver_set_long_option(s: &Solver, opt: &LString) -> bool {
         );
         return false;
     }
-    ffi::set_long_option(inner(s), opt)
+    lean_types::externs::lean::cadical::internal::set_long_option(inner(s), opt)
 }
 
 /// `Solver.isValidConfiguration opt`.
 pub fn solver_is_valid_configuration(opt: &LString) -> bool {
-    ffi::is_valid_configuration(opt)
+    lean_types::externs::lean::cadical::internal::is_valid_configuration(opt)
 }
 
 /// `Solver.configure s opt`.
@@ -289,7 +292,7 @@ pub fn solver_configure(s: &Solver, opt: &LString) -> bool {
         );
         return false;
     }
-    ffi::configure(inner(s), opt)
+    lean_types::externs::lean::cadical::internal::configure(inner(s), opt)
 }
 
 /// `Solver.terminate s`.
@@ -303,22 +306,22 @@ pub fn solver_terminate(s: &Solver) {
         );
         return;
     }
-    let _ = ffi::terminate(inner(s));
+    let _ = lean_types::externs::lean::cadical::internal::terminate(inner(s));
 }
 
 /// `Solver.printConfigurations`.
 pub fn solver_print_configurations() -> IoRes<()> {
-    ffi::configurations().map(|_| ())
+    lean_types::externs::lean::cadical::internal::configurations().map(|_| ())
 }
 
 /// `Solver.printStatistics s`.
 pub fn solver_print_statistics(s: &Solver) -> IoRes<()> {
-    ffi::statistics(inner(s)).map(|_| ())
+    lean_types::externs::lean::cadical::internal::statistics(inner(s)).map(|_| ())
 }
 
 /// `Solver.printResources s`.
 pub fn solver_print_resources(s: &Solver) -> IoRes<()> {
-    ffi::resources(inner(s)).map(|_| ())
+    lean_types::externs::lean::cadical::internal::resources(inner(s)).map(|_| ())
 }
 
 // ----- C entries (the compiled signatures' argument forms)
@@ -503,7 +506,7 @@ pub fn entry_internal_status_to_int32(s: IStatus) -> u32 {
 
 /// `Lean.Cadical.Internal.signature := getSignature ()`.
 pub fn entry_internal_signature() -> LString {
-    ffi::get_signature(lean_obj::Obj::boxed(0))
+    lean_types::externs::lean::cadical::internal::get_signature(lean_obj::Obj::boxed(0))
 }
 
 /// `Lean.Cadical.Internal.instHashableStatus.hash` (derived): lean-derive's impl, here with the

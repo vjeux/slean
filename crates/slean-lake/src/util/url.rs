@@ -89,7 +89,7 @@ mod tests {
 /// `Lake.Internal.getCurl`: `CURL` from the environment, else `curl`.
 pub fn get_curl() -> LString {
     use lean_types::containers::OptionApi;
-    match lean_calls::init::system::io::get_env(&LString::new("CURL")).get() {
+    match lean_types::externs::init::system::io::get_env(&LString::new("CURL")).get() {
         Some(s) => s.clone(),
         None => LString::new("curl"),
     }

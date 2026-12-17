@@ -61,7 +61,7 @@ pub fn set_all_diag_ranges(
     let msg_log = msg_log.with_unreported(unreported);
     // `Diagnostics.ofMessageLog msgLog`: `{ msgLog, interactiveDiagsRef? := some (← IO.mkRef none) }`.
     let slot: lean_types::init::system::st::Ref<Obj, lean_types::Option<Obj>> =
-        lean_calls::init::system::st::prim_mk_ref(lean_types::Option::none());
+        lean_types::externs::init::system::st::prim_mk_ref(lean_types::Option::none());
     let diagnostics = Diagnostics::mk(msg_log, lean_types::Option::some(slot.into_obj()));
     let element = Snapshot::mk(
         slean_init::core_data::init::data::to_string::name::name_to_string(
@@ -94,12 +94,13 @@ pub fn set_all_diag_ranges(
                     set_all_diag_ranges(child, pos, end_pos).into_obj()
                 },
             );
-            let t: lean_types::Task<SnapshotTree> = lean_calls::init::system::io::base_io_map_task(
-                f.into_obj(),
-                task.task().clone(),
-                Nat::small(0),
-                false,
-            );
+            let t: lean_types::Task<SnapshotTree> =
+                lean_types::externs::init::system::io::base_io_map_task(
+                    f.into_obj(),
+                    task.task().clone(),
+                    Nat::small(0),
+                    false,
+                );
             task.clone()
                 .with_stx_q(lean_types::Option::none())
                 .with_task(t)
@@ -154,7 +155,7 @@ fn run_action(m: &mut MetaM<'_>, k: &Obj) -> MetaResult<Obj> {
 /// exception.
 fn realize_value_unreachable<T>(line: u32, col: u32) -> MetaResult<T> {
     use lean_types::init::prelude::InhabitedApi as _;
-    let _: Nat = lean_calls::init::prelude::panic_core(
+    let _: Nat = lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
         lean_obj::LString::new(&format!(
             "PANIC at Lean.Meta.realizeValue Lean.Meta.Basic:{line}:{col}: unreachable code has been reached"
@@ -177,7 +178,7 @@ fn realization_core_context(m: &MetaM<'_>) -> lean_types::lean::core_m::Context 
     let file_name = cold.file_name().clone();
     let file_map = cold.file_map().clone();
     // `initHeartbeats := (← IO.getNumHeartbeats)`.
-    let init_heartbeats = lean_calls::init::system::io::get_num_heartbeats();
+    let init_heartbeats = lean_types::externs::init::system::io::get_num_heartbeats();
     let opts = crate::lean_globals::lean::data::options::INST_INHABITED
         .get()
         .default()
@@ -383,12 +384,13 @@ pub fn realize_const(
                     true,
                 ),
             )?;
-            let t: lean_types::Task<SnapshotTree> = lean_calls::init::system::io::base_io_map_task(
-                ex_act,
-                ex_task,
-                Nat::small(0),
-                false,
-            );
+            let t: lean_types::Task<SnapshotTree> =
+                lean_types::externs::init::system::io::base_io_map_task(
+                    ex_act,
+                    ex_task,
+                    Nat::small(0),
+                    false,
+                );
             // `{ stx? := none, task, cancelTk? := none }`: the default reporting range of no syntax.
             let task = {
                 use lean_types::lean::language::basic::ReportingRangeApi as _;
@@ -483,7 +485,6 @@ fn with_isolated_streams<T>(
     isolate_stderr: bool,
     x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
 ) -> MetaResult<(lean_obj::LString, T)> {
-    use lean_calls::init::system::io;
     let buffer = || {
         lean_obj::Obj::new_ctor(
             0,
@@ -497,24 +498,26 @@ fn with_isolated_streams<T>(
     };
     let b_in = slean_init::system::init::system::io::mk_ref(buffer());
     let b_out = slean_init::system::init::system::io::mk_ref(buffer());
-    let old_in = io::set_stdin(slean_init::system::init::system::io::of_buffer(b_in));
-    let old_out = io::set_stdout(slean_init::system::init::system::io::of_buffer(
-        b_out.clone(),
-    ));
+    let old_in = lean_types::externs::init::system::io::set_stdin(
+        slean_init::system::init::system::io::of_buffer(b_in),
+    );
+    let old_out = lean_types::externs::init::system::io::set_stdout(
+        slean_init::system::init::system::io::of_buffer(b_out.clone()),
+    );
     let old_err = isolate_stderr.then(|| {
-        io::set_stderr(slean_init::system::init::system::io::of_buffer(
-            b_out.clone(),
-        ))
+        lean_types::externs::init::system::io::set_stderr(
+            slean_init::system::init::system::io::of_buffer(b_out.clone()),
+        )
     });
     let r = x(m);
     if let Some(e) = old_err {
-        io::set_stderr(e);
+        lean_types::externs::init::system::io::set_stderr(e);
     }
-    io::set_stdout(old_out);
-    io::set_stdin(old_in);
+    lean_types::externs::init::system::io::set_stdout(old_out);
+    lean_types::externs::init::system::io::set_stdin(old_in);
     let r = r?;
     let buf: lean_obj::Obj =
-        lean_calls::init::system::st::r_ref_get_(lean_types::init::system::st::Ref::<
+        lean_types::externs::init::system::st::r_ref_get_(lean_types::init::system::st::Ref::<
             lean_obj::Obj,
             lean_obj::Obj,
         >::cast_ref(&b_out));
@@ -593,7 +596,7 @@ fn run_realization(
     let out = core_act.apply(vec![ctx.clone().into_obj(), r.clone(), Obj::boxed(0)]);
     let res = lean_obj::closure::decode_est_out(out);
     let st: lean_types::lean::core_m::State =
-        lean_calls::init::system::st::r_ref_get_(lean_types::init::system::st::Ref::<
+        lean_types::externs::init::system::st::r_ref_get_(lean_types::init::system::st::Ref::<
             Obj,
             lean_types::lean::core_m::State,
         >::cast_ref(&r));
@@ -683,7 +686,7 @@ pub mod exports {
                     lean_types::init::prelude::Except::error(default_exception()),
                     snap,
                 );
-                lean_calls::init::prelude::panic_core(
+                lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(default),
                     lean_obj::LString::new(
                         "PANIC at _private.Lean.Meta.Basic.0.Lean.Meta.realizeValue.realizeAndReport Lean.Meta.Basic:2882:8: unreachable code has been reached",
@@ -855,7 +858,7 @@ pub mod exports {
                     env,
                     mk_dyn(RealizeConstantResult::mk(snap, lean_types::Option::none())),
                 );
-                lean_calls::init::prelude::panic_core(
+                lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(default),
                     lean_obj::LString::new(
                         "PANIC at _private.Lean.Meta.Basic.0.Lean.Meta.realizeConst.realizeAndReport Lean.Meta.Basic:3000:6: unreachable code has been reached",

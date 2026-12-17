@@ -108,7 +108,7 @@ pub fn get_app_args_n_loop(i: Nat, e: Expr, as_: LArray<Expr>) -> LArray<Expr> {
             let inst = lean_types::init::prelude::Inhabited::<LArray<Expr>>::from_obj(
                 LArray::<Expr>::new().into_obj(),
             );
-            return lean_calls::init::prelude::panic_core(&inst, msg);
+            return lean_types::externs::init::prelude::panic_core(&inst, msg);
         };
         i -= 1;
         if (i as usize) < v.len() {
@@ -206,7 +206,7 @@ fn expr_panic(decl: &str, line: u64, col: u64, msg: &str) -> Expr {
         Nat::from_u64(col),
         &LString::new(msg),
     );
-    lean_calls::init::prelude::panic_core(
+    lean_types::externs::init::prelude::panic_core(
         crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
         m,
     )
@@ -491,7 +491,7 @@ pub mod app_spine_entries {
                     crate::data::vocab::expr::mk_app(new_fn, new_arg)
                 }
             }
-            _ => lean_calls::init::prelude::panic_core(
+            _ => lean_types::externs::init::prelude::panic_core(
                 crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
                 lean_obj::LString::new(
                     "PANIC at Lean.Expr.updateApp!Impl Lean.Expr:1864:18: application expected",

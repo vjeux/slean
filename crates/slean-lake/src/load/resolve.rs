@@ -689,7 +689,7 @@ fn reuse_manifest(lg: &Logger, ws: &Obj, to_update: &Obj, entries: &mut Obj) -> 
                         path_str(pkgs_dir.as_obj())
                     ));
                     let rename = create_parent_dirs(pkgs_dir.clone()).and_then(|_| {
-                        lean_calls::init::system::io::rename(&old_pkgs_dir, &pkgs_dir)
+                        lean_types::externs::init::system::io::rename(&old_pkgs_dir, &pkgs_dir)
                     });
                     if let Err(e) = rename {
                         return lg.error(&format!(
@@ -923,14 +923,18 @@ fn update_ws_toolchain(lg: &Logger, ws: &Obj, root_deps: &[Obj]) -> Lio<()> {
         let Some(lake_args) = opt(field(ws, 3)).cloned() else {
             lg.info("cannot auto-restart; you will need to manually restart Lake");
             return lg
-                .io(lean_calls::init::system::io::exit::<Obj>(RESTART_CODE))
+                .io(lean_types::externs::init::system::io::exit::<Obj>(
+                    RESTART_CODE,
+                ))
                 .map(|_| ());
         };
         let lake_env = ws_lake_env(ws).clone();
         let Some(elan_install) = opt(field(&lake_env, 2)).cloned() else {
             lg.info("no Elan detected; you will need to manually restart Lake");
             return lg
-                .io(lean_calls::init::system::io::exit::<Obj>(RESTART_CODE))
+                .io(lean_types::externs::init::system::io::exit::<Obj>(
+                    RESTART_CODE,
+                ))
                 .map(|_| ());
         };
         lg.info("restarting Lake via Elan");
@@ -950,13 +954,15 @@ fn update_ws_toolchain(lg: &Logger, ws: &Obj, root_deps: &[Obj]) -> Lio<()> {
             true,
             false,
         );
-        let child = lg.io(lean_calls::init::system::io::spawn(spawn))?;
-        let code = lg.io(lean_calls::init::system::io::child_wait(
+        let child = lg.io(lean_types::externs::init::system::io::spawn(spawn))?;
+        let code = lg.io(lean_types::externs::init::system::io::child_wait(
             &stdio_default(),
             &child,
         ))?;
-        lg.io(lean_calls::init::system::io::exit::<Obj>(code as u8))
-            .map(|_| ())
+        lg.io(lean_types::externs::init::system::io::exit::<Obj>(
+            code as u8,
+        ))
+        .map(|_| ())
     } else {
         lg.info("toolchain not updated; no toolchain information found");
         Ok(())

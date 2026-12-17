@@ -2055,7 +2055,7 @@ pub fn omega_tactic(
         let main = crate::env::environment::main_module(&crate::core::rt::core_m::CoreOps::env(
             t.inner().inner().inner(),
         ));
-        if !lean_calls::init::prelude::name_beq(&module, &main) {
+        if !lean_types::externs::init::prelude::name_beq(&module, &main) {
             let before = crate::core::rt::core_m::CoreOps::env(t.inner().inner().inner());
             crate::env::extra_mod_uses::record_extra_mod_use_core(
                 t,

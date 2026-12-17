@@ -180,7 +180,7 @@ pub(crate) fn fvar_state_contains(
     use lean_types::lean::util::collect_f_vars::StateApi;
     s.fvar_ids()
         .iter()
-        .any(|x| lean_calls::init::prelude::name_beq(x.name(), id.name()))
+        .any(|x| lean_types::externs::init::prelude::name_beq(x.name(), id.name()))
 }
 
 /// A `FVarId → Bool` closure: whether the variable is one of `ids` (negated when `negate`), the
@@ -199,7 +199,7 @@ pub(crate) fn fvar_set_pred(
             let id = FVarId::cast_ref(&args[0]);
             let hit = ids
                 .iter()
-                .any(|f| lean_calls::init::prelude::name_beq(f.name(), id.name()));
+                .any(|f| lean_types::externs::init::prelude::name_beq(f.name(), id.name()));
             lean_types::Boxed::new(hit != negate).into_obj()
         },
     )

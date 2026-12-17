@@ -379,7 +379,7 @@ pub fn mk_propagate_eq_false_proof_core_panic(msg: lean_obj::Obj) -> lean_obj::O
 }
 fn propagate_eq_false_unreachable(msg: lean_obj::LString) -> Name {
     let inst = lean_types::init::prelude::Inhabited::mk(Name::anonymous());
-    lean_calls::init::prelude::panic_core::<Name>(&inst, msg)
+    lean_types::externs::init::prelude::panic_core::<Name>(&inst, msg)
 }
 
 /// `mkPropagateEqFalseProofCore u v k huv k'`.

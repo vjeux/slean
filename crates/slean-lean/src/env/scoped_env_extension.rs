@@ -773,7 +773,7 @@ pub fn add_imported_continued(
     let descr = exts
         .iter()
         .map(|e| Ext::cast_ref(e).descr().clone())
-        .find(|d| lean_calls::init::prelude::name_beq(d.name(), name))?;
+        .find(|d| lean_types::externs::init::prelude::name_beq(d.name(), name))?;
     let base = Stack::cast_ref(base);
     let ListView::Cons { head, tail } = base.state_stack().view() else {
         return None;
@@ -943,7 +943,10 @@ pub fn register_scoped_env_extension_unsafe(descr: Descr) -> Result<Ext, ScopedI
         use lean_types::lean::scoped_env_extension::{
             ScopedEnvExtensionApi as _, ScopedEnvExtensionDescrApi as _,
         };
-        lean_calls::init::prelude::name_beq(Ext::cast_ref(e).descr().name(), r.descr().name())
+        lean_types::externs::init::prelude::name_beq(
+            Ext::cast_ref(e).descr().name(),
+            r.descr().name(),
+        )
     });
     exts_ref.set(
         match again {

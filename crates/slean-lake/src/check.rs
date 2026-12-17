@@ -18,7 +18,7 @@ impl lean_containers::key::KeyOps for NameOps {
         NameApi::hash(Name::cast_ref(k))
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        lean_calls::init::prelude::name_beq(Name::cast_ref(a), Name::cast_ref(b))
+        lean_types::externs::init::prelude::name_beq(Name::cast_ref(a), Name::cast_ref(b))
     }
 }
 
@@ -164,7 +164,7 @@ struct NameKey(Name);
 
 impl PartialEq for NameKey {
     fn eq(&self, other: &Self) -> bool {
-        lean_calls::init::prelude::name_beq(&self.0, &other.0)
+        lean_types::externs::init::prelude::name_beq(&self.0, &other.0)
     }
 }
 
@@ -188,7 +188,7 @@ pub fn used_axioms(env: &Obj) -> LArray<Obj> {
             continue;
         };
         let _ = run_for_used_consts::<()>(&info, &mut |r: &Name| {
-            if !lean_calls::init::prelude::name_beq(r, &name)
+            if !lean_types::externs::init::prelude::name_beq(r, &name)
                 && find_const(env, r).is_some_and(is_axiom)
                 && seen.insert(NameKey(r.clone()))
             {

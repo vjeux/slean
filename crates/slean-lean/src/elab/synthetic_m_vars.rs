@@ -292,7 +292,8 @@ pub(crate) mod typed {
         use lean_types::ProdApi as _;
         let mut out = None;
         m.inner_mut().modify_mctx(|mctx| {
-            let r = lean_calls::lean::metavar_context::instantiate_expr_m_vars_imp(mctx, e);
+            let r =
+                lean_types::externs::lean::metavar_context::instantiate_expr_m_vars_imp(mctx, e);
             out = Some(r.snd().clone());
             r.fst().clone()
         });
@@ -366,7 +367,7 @@ pub(crate) mod typed {
                     s.as_str()
                 ));
                 let k = Closure::from_fn_local(1, |_| Obj::boxed(0));
-                let _: Obj = lean_calls::init::util::dbg_trace(msg, k.into_obj());
+                let _: Obj = lean_types::externs::init::util::dbg_trace(msg, k.into_obj());
             }
         }
         let ctx = ctx.with_tac_snap_q(lean_types::Option::none());

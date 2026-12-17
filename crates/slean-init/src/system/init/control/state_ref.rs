@@ -18,7 +18,7 @@ fn lift_st(l: &MonadLiftT<Obj, Obj>, act: Closure) -> Obj {
 /// `ST.Prim.Ref.get r`, as an `ST` action.
 fn ref_get(r: Obj) -> Closure {
     Closure::from_fn_with(vec![r], 1, |caps, _| {
-        lean_calls::init::system::st::r_ref_get_(Ref::<Obj, Obj>::cast_ref(&caps[0]))
+        lean_types::externs::init::system::st::r_ref_get_(Ref::<Obj, Obj>::cast_ref(&caps[0]))
     })
 }
 
@@ -34,10 +34,13 @@ pub fn get(l: MonadLiftT<Obj, Obj>, r: &Ref<Obj, Obj>) -> Obj {
 pub fn modify_get(l: MonadLiftT<Obj, Obj>, f: Obj, r: &Ref<Obj, Obj>) -> Obj {
     let act = Closure::from_fn_with(vec![r.as_obj().clone(), f], 1, |caps, _| {
         let r = Ref::<Obj, Obj>::cast_ref(&caps[0]);
-        let v = lean_calls::init::system::st::r_ref_take(r);
+        let v = lean_types::externs::init::system::st::r_ref_take(r);
         let p = Closure::cast_ref(&caps[1]).apply1(v);
         let p = Prod::<Obj, Obj>::cast_ref(&p);
-        drop(lean_calls::init::system::st::r_ref_put_(r, p.snd().clone()));
+        drop(lean_types::externs::init::system::st::r_ref_put_(
+            r,
+            p.snd().clone(),
+        ));
         p.fst().clone()
     });
     lift_st(&l, act)
@@ -48,7 +51,7 @@ pub fn modify_get(l: MonadLiftT<Obj, Obj>, f: Obj, r: &Ref<Obj, Obj>) -> Obj {
 #[lean_obj::lean_export("StateRefT'.run'", erased = [0, 1, 2, 5], red_arg(x3, x4, x6, x7))]
 pub fn run_prime(inst: Monad<Obj>, l: MonadLiftT<Obj, Obj>, x: Obj, s: Obj) -> Obj {
     let mk = Closure::from_fn_with(vec![s], 1, |caps, _| {
-        lean_calls::init::system::st::prim_mk_ref::<Obj, Obj>(caps[0].clone()).into_obj()
+        lean_types::externs::init::system::st::prim_mk_ref::<Obj, Obj>(caps[0].clone()).into_obj()
     });
     let bind = Closure::cast_ref(inst.to_bind().bind()).clone();
     let lifted_mk = lift_st(&l, mk);

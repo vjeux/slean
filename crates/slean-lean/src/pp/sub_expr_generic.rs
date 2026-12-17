@@ -81,7 +81,7 @@ fn unreachable(inhabited: &Obj, decl: &str, line: u64, col: u64) -> Obj {
         Nat::from_u64(col),
         &LString::new("unreachable code has been reached"),
     );
-    lean_calls::init::prelude::panic_core(
+    lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::<Obj>::from_obj(inhabited.clone()),
         msg,
     )

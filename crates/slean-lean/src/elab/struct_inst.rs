@@ -611,7 +611,7 @@ fn sarg(stx: &Syntax, i: u64) -> Syntax {
 }
 
 fn kind_is(stx: &Syntax, k: &Name) -> bool {
-    lean_calls::init::prelude::name_beq(
+    lean_types::externs::init::prelude::name_beq(
         &slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()),
         k,
     )
@@ -878,7 +878,7 @@ pub fn add_source_fields(
     let contains = |names: &lean_obj::LArray<Name>, n: &Name| {
         names
             .iter()
-            .any(|x| lean_calls::init::prelude::name_beq(x, n))
+            .any(|x| lean_types::externs::init::prelude::name_beq(x, n))
     };
     let mut fields = fields;
     for source in sources.iter() {
@@ -1670,7 +1670,7 @@ fn panic_unit(decl: &str, line: u64, col: u64, msg: &str) {
         lean_obj::Nat::small(col as usize),
         &lean_obj::LString::new(msg),
     );
-    let _ = lean_calls::init::prelude::panic_core(
+    let _ = lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::<Obj>::mk(Obj::boxed(0)),
         m,
     );
@@ -1767,7 +1767,7 @@ pub fn pending_field_val_bang(f: &lean_types::lean::elab::struct_inst::PendingFi
                 lean_obj::Nat::small(21),
                 &lean_obj::LString::new("PendingField has no value"),
             );
-            lean_calls::init::prelude::panic_core(
+            lean_types::externs::init::prelude::panic_core(
                 crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
                 msg,
             )
@@ -1939,7 +1939,7 @@ fn name_map_get_bang(map: &Obj, k: &Name) -> Expr {
                 lean_obj::Nat::small(13),
                 &lean_obj::LString::new("Key is not present in map"),
             );
-            lean_calls::init::prelude::panic_core(
+            lean_types::externs::init::prelude::panic_core(
                 crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
                 msg,
             )
@@ -4735,7 +4735,7 @@ fn instantiate_default_value_fn_q(
         .iter()
         .count();
     if levels.iter().count() != n_params {
-        let _: lean_obj::Nat = lean_calls::init::prelude::panic_core(
+        let _: lean_obj::Nat = lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
             lean_obj::LString::new(
                 "PANIC at Lean.Meta.instantiateStructDefaultValueFn? Lean.Meta.Structure:202:2: assertion violation: us.length == cinfo.levelParams.length\n  ",

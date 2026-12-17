@@ -706,7 +706,7 @@ impl M {
             let msg = format!(
                 "PANIC at Lean.IR.EmitLLVM.toLLVMType Lean.Compiler.IR.EmitLLVM:{line}:25: not implemented yet"
             );
-            let _: Obj = lean_calls::init::prelude::panic_core(
+            let _: Obj = lean_types::externs::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(0)),
                 LString::new(&msg),
             );
@@ -1234,7 +1234,7 @@ pub fn quote_string(s: &LString) -> LString {
 
 /// A Lean panic with `msg`, then `M`'s `Inhabited` default: `throw "Error: inhabitant"`.
 fn panic_m<T>(msg: &str) -> R<T> {
-    let _: Obj = lean_calls::init::prelude::panic_core(
+    let _: Obj = lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(0)),
         LString::new(msg),
     );
@@ -2209,7 +2209,7 @@ pub fn ensure_has_default_prime(alts: LArray<Alt>) -> LArray<Alt> {
     let mut v: Vec<Alt> = alts.iter().cloned().collect();
     let last = match v.pop() {
         Some(a) => a,
-        None => lean_calls::init::prelude::panic_core(
+        None => lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::<Alt>::from_obj(
                 crate::lean_globals::lean::compiler::ir::basic::INST_INHABITED_ALT_DEFAULT_1
                     .get()
@@ -2444,7 +2444,7 @@ impl M {
                 // `params[i]!`.
                 let param = match params.get(i as usize) {
                     Some(p) => p.clone(),
-                    None => lean_calls::init::prelude::panic_core(
+                    None => lean_types::externs::init::prelude::panic_core(
                         &crate::lean_globals::lean::compiler::ir::basic::INST_INHABITED_PARAM
                             .get()
                             .clone(),
@@ -3222,7 +3222,7 @@ impl M {
         let ci = match crate::env::environment::find_q(env.clone(), main_name.clone(), false).get()
         {
             Some(ci) => ci.clone(),
-            None => lean_calls::init::prelude::panic_core(
+            None => lean_types::externs::init::prelude::panic_core(
                 &crate::lean_globals::lean::declaration::INST_INHABITED_CONSTANT_INFO
                     .get()
                     .clone(),

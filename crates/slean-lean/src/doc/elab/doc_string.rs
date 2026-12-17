@@ -4639,23 +4639,29 @@ pub mod constants {
     }
 
     fn ref_get(r: &lean_obj::Obj) -> lean_obj::Obj {
-        est_ok(lean_calls::init::system::st::r_ref_get_(st_ref(r)))
+        est_ok(lean_types::externs::init::system::st::r_ref_get_(st_ref(r)))
     }
 
     fn ref_set(r: &lean_obj::Obj, v: lean_obj::Obj) -> lean_obj::Obj {
-        drop(lean_calls::init::system::st::r_ref_swap(st_ref(r), v));
+        drop(lean_types::externs::init::system::st::r_ref_swap(
+            st_ref(r),
+            v,
+        ));
         est_ok(lean_obj::Obj::boxed(0))
     }
 
     fn ref_modify_get(r: &lean_obj::Obj, f: lean_obj::Obj) -> lean_obj::Obj {
         use lean_obj::Value as _;
-        let old: lean_obj::Obj = lean_calls::init::system::st::r_ref_take(st_ref(r));
+        let old: lean_obj::Obj = lean_types::externs::init::system::st::r_ref_take(st_ref(r));
         let p = lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(
             lean_obj::closure::Closure::cast_ref(&f).apply1(old),
         );
         use lean_types::ProdApi as _;
         let (a, s) = (p.fst().clone(), p.snd().clone());
-        drop(lean_calls::init::system::st::r_ref_put_(st_ref(r), s));
+        drop(lean_types::externs::init::system::st::r_ref_put_(
+            st_ref(r),
+            s,
+        ));
         est_ok(a)
     }
 

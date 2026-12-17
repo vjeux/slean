@@ -181,7 +181,7 @@ fn is2(t: &Expr, n: &Name) -> bool {
 /// message on stderr, then `default`.
 fn panic_at<T: lean_obj::Value>(default: T, decl: &str, line: usize, col: usize, msg: &str) -> T {
     let text = format!("PANIC at {decl} Lean.Meta.PProdN:{line}:{col}: {msg}");
-    lean_calls::init::prelude::panic_core(
+    lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(default),
         lean_obj::LString::new(&text),
     )

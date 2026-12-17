@@ -1223,7 +1223,7 @@ pub fn nary_var_names_freshen(m: &mut MetaM<'_>, ns: &LArray<Name>, n: Name) -> 
         let resolved = crate::env::resolve_name::direct::resolve_global_name(m, &n, true)?;
         let elem = ns
             .iter()
-            .any(|x| lean_calls::init::prelude::name_beq(x, &n));
+            .any(|x| lean_types::externs::init::prelude::name_beq(x, &n));
         if !elem && resolved.iter().next().is_none() {
             return Ok(n);
         }

@@ -643,8 +643,8 @@ fn kill_and_wait(
     cfg: &lean_types::init::system::io::StdioConfig,
     child: &lean_types::init::system::io::Child,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::init::system::io::kill(cfg, child)?;
-    lean_calls::init::system::io::child_wait(cfg, child)?;
+    lean_types::externs::init::system::io::kill(cfg, child)?;
+    lean_types::externs::init::system::io::child_wait(cfg, child)?;
     Ok(())
 }
 
@@ -670,7 +670,7 @@ pub fn run_interruptible(
     // `{ args with stdout := .piped, stderr := .piped, stdin := .null }`
     let cfg = StdioConfig::mk(Stdio::Null, Stdio::Piped, Stdio::Piped);
     let args = args.with_to_stdio_config(cfg.clone());
-    let child = lift_io(m, lean_calls::init::system::io::spawn(args))?;
+    let child = lift_io(m, lean_types::externs::init::system::io::spawn(args))?;
     // `Task.Priority.dedicated`
     let dedicated = lean_obj::Nat::small(9);
     type ReadTask = lean_types::Task<
@@ -679,11 +679,11 @@ pub fn run_interruptible(
             lean_obj::LString,
         >,
     >;
-    let stdout: ReadTask = lean_calls::init::system::io::base_io_as_task(
+    let stdout: ReadTask = lean_types::externs::init::system::io::base_io_as_task(
         read_stdout_pap(child.stdout().clone()).into_obj(),
         dedicated.clone(),
     );
-    let stderr: ReadTask = lean_calls::init::system::io::base_io_as_task(
+    let stderr: ReadTask = lean_types::externs::init::system::io::base_io_as_task(
         read_stderr_pap(child.stderr().clone()).into_obj(),
         dedicated,
     );
@@ -728,7 +728,12 @@ pub fn run_interruptible(
                 .clone();
             return Err(Exception::internal(id, KVMap::mk(lean_types::List::nil())));
         }
-        match lift_io(m, lean_calls::init::system::io::try_wait(&cfg, &child))?.get() {
+        match lift_io(
+            m,
+            lean_types::externs::init::system::io::try_wait(&cfg, &child),
+        )?
+        .get()
+        {
             Some(code) => {
                 let out = of_except(m, stdout.get())?;
                 let err = of_except(m, stderr.get())?;

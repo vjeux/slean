@@ -173,7 +173,7 @@ pub fn apply_edit_to_hint_q(
                 Nat::small(6),
                 &LString::new(&msg),
             );
-            lean_calls::init::prelude::panic_core::<PosRaw>(
+            lean_types::externs::init::prelude::panic_core::<PosRaw>(
                 &lean_types::init::prelude::Inhabited::from_obj(
                     PosRaw::mk(Nat::small(0)).into_obj(),
                 ),
@@ -240,7 +240,7 @@ pub mod hints {
             return Ok(Prod::new(r, s));
         }
         let inlay_hint_edit_delay_ms = Nat::small(3000);
-        let timestamp = lean_calls::init::system::io::mono_ms_now();
+        let timestamp = lean_types::externs::init::system::io::mono_ms_now();
         let edit_delay_ms = match s.last_edit_timestamp_q().get() {
             None => Nat::small(0),
             Some(last) => {
@@ -480,7 +480,7 @@ pub mod hints {
                 })
             })
         });
-        let timestamp = lean_calls::init::system::io::mono_ms_now();
+        let timestamp = lean_types::externs::init::system::io::mono_ms_now();
         if is_insertion {
             Ok(LOption::none())
         } else {

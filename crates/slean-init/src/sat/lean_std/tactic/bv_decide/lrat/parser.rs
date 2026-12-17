@@ -609,7 +609,7 @@ fn add_int_panic() {
         ),
     );
     let inst = Inhabited::<Obj>::from_obj(LByteArray::new().into_obj());
-    let _ = lean_calls::init::prelude::panic_core(&inst, msg);
+    let _ = lean_types::externs::init::prelude::panic_core(&inst, msg);
 }
 
 /// `LRAT.dumpLRATProof path proof binaryProofs`: the proof written to `path` in the binary or the

@@ -60,7 +60,7 @@ fn default_trust_level() -> u32 {
 /// `defaultNumThreads`: the hardware's concurrency if Lean is multithreaded, else `0`.
 fn default_num_threads() -> u32 {
     if sh::is_multi_thread(unit()) {
-        lean_calls::init::system::platform::get_hardware_concurrency(unit())
+        lean_types::externs::init::system::platform::get_hardware_concurrency(unit())
     } else {
         0
     }
@@ -180,9 +180,9 @@ pub fn set_config_option(opts: Options, arg: LString) -> IoResult<Options> {
 /// `displayHelp useStderr`: the usage message.
 pub fn display_help(use_stderr: bool) -> IoResult<()> {
     let out = if use_stderr {
-        lean_calls::init::system::io::get_stderr()
+        lean_types::externs::init::system::io::get_stderr()
     } else {
-        lean_calls::init::system::io::get_stdout()
+        lean_types::externs::init::system::io::get_stdout()
     };
     let put = |s: &str| {
         slean_init::system::init::system::io::stream_put_str_ln(out.clone(), LString::new(s))
@@ -707,17 +707,17 @@ pub fn write_file_atomically(
         &LString::new(&format!("tmp{pid}")),
     );
     let run = || -> IoResult<Obj> {
-        let handle = lean_calls::init::system::io::mk(&temp_name, 1)?;
+        let handle = lean_types::externs::init::system::io::mk(&temp_name, 1)?;
         f(&handle)?;
-        lean_calls::init::system::io::flush(&handle)?;
+        lean_types::externs::init::system::io::flush(&handle)?;
         drop(handle);
-        lean_calls::init::system::io::rename(&temp_name, &name)
+        lean_types::externs::init::system::io::rename(&temp_name, &name)
     };
     match run() {
         Ok(v) => Ok(v),
         Err(e) => {
             if slean_init::system::init::system::io::path_exists(&temp_name) {
-                lean_calls::init::system::io::remove_file(&temp_name)?;
+                lean_types::externs::init::system::io::remove_file(&temp_name)?;
             }
             Err(e)
         }
@@ -774,7 +774,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
     if opts.only_deps() && opts.deps_json() {
         let fns = if opts.use_stdin() {
             slean_init::system::init::system::io::stream_lines(
-                lean_calls::init::system::io::get_stdin(),
+                lean_types::externs::init::system::io::get_stdin(),
             )?
         } else {
             LArray::from_vec(args.iter().cloned().collect())
@@ -804,7 +804,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
     };
     let bytes = if opts.use_stdin() {
         slean_init::system::init::system::io::stream_read_bin_to_end(
-            lean_calls::init::system::io::get_stdin(),
+            lean_types::externs::init::system::io::get_stdin(),
         )?
     } else {
         slean_init::system::init::system::io::read_bin_file(&file_path(file_name.clone()))?
@@ -906,10 +906,10 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
                         crate::env::core_m_ops::core_m_to_io_prime(x.into_obj(), ctx, s),
                     );
                     let r = r.and_then(|data| {
-                        lean_calls::init::system::io::write(
+                        lean_types::externs::init::system::io::write(
                             &out,
                             ::lean_obj::retype_ref(
-                                &lean_calls::init::prelude::string_to_byte_array(data),
+                                &lean_types::externs::init::prelude::string_to_byte_array(data),
                             ),
                         )
                     });
@@ -941,14 +941,15 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
             )?;
         }
     }
-    lean_calls::lean::util::profile::display_cumulative_profiling_times();
+    lean_types::externs::lean::util::profile::display_cumulative_profiling_times();
     let code = if env_q.get().is_some() { 0 } else { 1 };
     if sh::has_address_sanitizer(unit()) || RETURNS.load(std::sync::atomic::Ordering::Relaxed) {
         Ok(code)
     } else {
         // When not using the address/leak sanitizer, we interrupt execution without garbage
         // collecting. This is useful when profiling improvements to Lean startup time.
-        lean_calls::init::system::io::exit::<lean_types::Boxed<u32>>(code as u8).map(|b| b.get())
+        lean_types::externs::init::system::io::exit::<lean_types::Boxed<u32>>(code as u8)
+            .map(|b| b.get())
     }
 }
 
@@ -1111,11 +1112,13 @@ pub fn version_header() -> LString {
 
 /// `featuresString` (Shell.lean:124): `[LLVM]` with the LLVM backend, else `[]`.
 pub fn features_string() -> LString {
-    LString::new(if lean_calls::init::meta::defs::has_llvm_backend(unit()) {
-        "[LLVM]"
-    } else {
-        "[]"
-    })
+    LString::new(
+        if lean_types::externs::init::meta::defs::has_llvm_backend(unit()) {
+            "[LLVM]"
+        } else {
+            "[]"
+        },
+    )
 }
 
 /// `defaultTrustLevel` (Shell.lean:207), as the module's constant.

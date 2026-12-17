@@ -141,7 +141,7 @@ fn const_unfold_act(
             &lean_obj::LString::new("unreachable code has been reached"),
         );
         use lean_types::init::prelude::InhabitedApi;
-        let _: lean_obj::Obj = lean_calls::init::prelude::panic_core(
+        let _: lean_obj::Obj = lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0)),
             msg,
         );

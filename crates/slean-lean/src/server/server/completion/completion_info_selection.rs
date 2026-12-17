@@ -113,7 +113,7 @@ fn get_bang(o: lean_types::Option<PosRaw>) -> PosRaw {
                 Nat::small(14),
                 &LString::new("value is none"),
             );
-            lean_calls::init::prelude::panic_core::<PosRaw>(
+            lean_types::externs::init::prelude::panic_core::<PosRaw>(
                 &lean_types::init::prelude::Inhabited::from_obj(
                     PosRaw::mk(Nat::small(0)).into_obj(),
                 ),

@@ -61,7 +61,7 @@ pub fn visit_proj(m: &mut ToLcnfM<'_>, s: Name, i: Nat, e: Expr) -> Res<Arg> {
             .to_u64()
             .and_then(|k| info.field_names().get(k as usize).cloned())
             .unwrap_or_else(|| {
-                lean_calls::init::prelude::panic_core(
+                lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
                     LString::new("Error: index out of bounds"),
                 )

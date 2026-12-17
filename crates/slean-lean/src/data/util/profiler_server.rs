@@ -39,8 +39,8 @@ pub fn open_in_browser(url: LString) -> Result<(), IoError> {
         false,
     );
     // `try … catch _ => pure ()`.
-    if let Ok(child) = lean_calls::init::system::io::spawn(spawn_args) {
-        let _ = lean_calls::init::system::io::child_wait(&stdio, &child);
+    if let Ok(child) = lean_types::externs::init::system::io::spawn(spawn_args) {
+        let _ = lean_types::externs::init::system::io::child_wait(&stdio, &child);
     }
     Ok(())
 }
@@ -114,7 +114,10 @@ pub fn profile_serve(profile: LString) -> Result<(), IoError> {
             Obj::new_ctor(1, [Obj::boxed(0)], 0).finish()
         },
     );
-    let _ = lean_calls::init::system::io::base_io_as_task::<Obj>(open.into_obj(), Nat::small(9));
+    let _ = lean_types::externs::init::system::io::base_io_as_task::<Obj>(
+        open.into_obj(),
+        Nat::small(9),
+    );
     // The initial (and only) request: answered, then the server shuts down.
     let (mut stream, _) = listener.accept().map_err(socket_error)?;
     read_request_head(&mut stream).map_err(socket_error)?;
@@ -132,7 +135,7 @@ fn eprintln_spec(s: LString) -> Result<Obj, IoError> {
     let mut t = s.as_str().to_string();
     t.push('\n');
     crate::data::data::stream_io::put_str(
-        &lean_calls::init::system::io::get_stderr(),
+        &lean_types::externs::init::system::io::get_stderr(),
         LString::new(&t),
     )?;
     Ok(Obj::boxed(0))

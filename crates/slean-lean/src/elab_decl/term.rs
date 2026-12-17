@@ -365,7 +365,7 @@ pub(crate) fn instantiate_level_mvars(
     l: lean_types::lean::level::Level,
 ) -> lean_types::lean::level::Level {
     let mctx = m.with_state(|s| s.mctx().clone());
-    let p = lean_calls::lean::metavar_context::instantiate_level_m_vars_imp(mctx, l);
+    let p = lean_types::externs::lean::metavar_context::instantiate_level_m_vars_imp(mctx, l);
     let (mctx, r) = (p.fst().clone(), p.snd().clone());
     drop(p);
     m.state().update(|s| s.with_mctx(mctx));

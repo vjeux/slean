@@ -460,7 +460,7 @@ pub fn eval_const<'a, H: TraceM<'a>>(
 /// exception (`Exception.error default default`).
 pub fn panic_throw_default<T>(msg: lean_obj::LString) -> CoreResult<T> {
     use lean_types::init::prelude::InhabitedApi as _;
-    let _: lean_obj::Obj = lean_calls::init::prelude::panic_core(
+    let _: lean_obj::Obj = lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0)),
         msg,
     );

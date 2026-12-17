@@ -1301,7 +1301,7 @@ fn whnf_forall(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
 /// exception the `Inhabited (MetaM α)` instance throws.
 fn panic_assert<T>(line: usize, col: usize, msg: &str) -> MetaResult<T> {
     let text = format!("PANIC at Lean.Meta.mkNoConfusion Lean.Meta.AppBuilder:{line}:{col}: {msg}");
-    let _: Nat = lean_calls::init::prelude::panic_core(
+    let _: Nat = lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
         LString::new(&text),
     );

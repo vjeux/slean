@@ -473,7 +473,7 @@ fn assert_purity(is: Purity, should: Purity) {
             purity_str(is)
         );
         let unit = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(0));
-        let _: Obj = lean_calls::init::prelude::panic_core(&unit, LString::new(&msg));
+        let _: Obj = lean_types::externs::init::prelude::panic_core(&unit, LString::new(&msg));
     }
 }
 

@@ -252,7 +252,7 @@ pub fn erase(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> Result<Obj, Exception
 
 /// Whether `n` is the name `` `{a}.{b} `` (`` `a.b ``, two string components).
 fn is_name2(n: &Name, a: &str, b: &str) -> bool {
-    lean_calls::init::prelude::name_beq(n, &name(&[a, b]))
+    lean_types::externs::init::prelude::name_beq(n, &name(&[a, b]))
 }
 
 /// The ids of a `suggest_for` attribute's syntax: `@[suggest_for a b …]` (`` `Lean.suggest_for ``,
@@ -260,7 +260,9 @@ fn is_name2(n: &Name, a: &str, b: &str) -> bool {
 fn suggest_for_ids(stx: &Syntax) -> Option<LArray<Syntax>> {
     let null = name(&["null"]);
     let is_null_node = |s: &Syntax| match s.view() {
-        SyntaxView::Node { kind, args, .. } if lean_calls::init::prelude::name_beq(kind, &null) => {
+        SyntaxView::Node { kind, args, .. }
+            if lean_types::externs::init::prelude::name_beq(kind, &null) =>
+        {
             Some(args.clone())
         }
         _ => None,
@@ -277,10 +279,10 @@ fn suggest_for_ids(stx: &Syntax) -> Option<LArray<Syntax>> {
         }
     }
     let simple = name(&["Lean", "Parser", "Attr", "simple"]);
-    if lean_calls::init::prelude::name_beq(kind, &simple) && args.len() == 2 {
+    if lean_types::externs::init::prelude::name_beq(kind, &simple) && args.len() == 2 {
         let a0 = args.get(0).expect("in bounds");
         let is_kw = matches!(a0.view(), SyntaxView::Ident { val, preresolved, .. }
-            if lean_calls::init::prelude::name_beq(val, &name(&["suggest_for"])) && preresolved.is_nil());
+            if lean_types::externs::init::prelude::name_beq(val, &name(&["suggest_for"])) && preresolved.is_nil());
         if is_kw
             && let Some(ids) = is_null_node(args.get(1).expect("in bounds"))
             && ids.len() == 1

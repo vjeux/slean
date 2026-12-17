@@ -713,7 +713,7 @@ pub fn add_and_compile_unsafe(
 fn get_pre_def(pre_defs: &LArray<PreDefinition>, i: usize) -> PreDefinition {
     match pre_defs.get(i) {
         Some(p) => p.clone(),
-        None => lean_calls::init::prelude::panic_core(
+        None => lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(
                 crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
                     .get()

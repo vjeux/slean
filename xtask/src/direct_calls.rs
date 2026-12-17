@@ -419,10 +419,55 @@ pub fn all_port_paths(root: &Path) -> BTreeMap<String, (String, String)> {
     for d in twice {
         out.remove(&d);
     }
+    // spec 006 FR11: a declaration with no Rust port whose symbol the runtime defines has a typed
+    // import in lean-types' `externs`: a crossing of it goes there.
+    for (decl, path) in externs(root) {
+        out.entry(decl)
+            .or_insert_with(|| ("lean-types".to_string(), path));
+    }
     out
 }
 
-/// The Rust paths `krate` can call each ported declaration by: its own ports as `crate::<path>`,
+/// lean-types' `externs` (spec 006 FR11): Lean declaration → `externs::<module>::<fn>`, a module
+/// named by a keyword raw (`r#match`).
+pub fn externs(root: &Path) -> BTreeMap<String, String> {
+    const KEYWORDS: [&str; 8] = ["match", "mod", "type", "fn", "impl", "macro", "use", "do"];
+    let src = root.join("crates/lean-types/src/externs");
+    let mut files = vec![];
+    util::walk(&src, &mut files);
+    let mut out = BTreeMap::new();
+    for f in files
+        .iter()
+        .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+    {
+        let Ok(rel) = f.strip_prefix(&src) else {
+            continue;
+        };
+        let module = rel
+            .with_extension("")
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().to_string())
+            .filter(|c| c != "mod")
+            .map(|c| {
+                if KEYWORDS.contains(&c.as_str()) {
+                    format!("r#{c}")
+                } else {
+                    c
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("::");
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        for (path, decl) in decls_of(&module, &text) {
+            out.insert(decl, format!("externs::{path}"));
+        }
+    }
+    out
+}
+
+/// The Rust paths `krate` can call each ported declaration by): its own ports as `crate::<path>`,
 /// a workspace dependency's as `<ident>::<path>`.
 pub fn callable_ports(
     krate: &str,
@@ -2969,6 +3014,43 @@ mod tests {
         assert_eq!(
             all.get("Lake.x"),
             Some(&("slean-lake".to_string(), "a::x".to_string()))
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// spec 016 FR71: an import in lean-types' `externs` is a port of lean-types at its module path
+    /// (a keyword module raw); a ports.txt port of the same declaration wins (positive control).
+    #[test]
+    fn externs_are_lean_types_ports() {
+        let root = std::env::temp_dir().join(format!("slean-dc-ext-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let ext = root.join("crates/lean-types/src/externs/lean/meta/match");
+        std::fs::create_dir_all(&ext).unwrap();
+        std::fs::write(
+            ext.join("match_eqs.rs"),
+            "lean_obj::import! {\n    /// `Lean.Meta.Match.getEquationsForImpl`\n    pub fn get_equations_for_impl(n0: Name) -> Name = \"lean_get_match_equations_for\";\n    /// `panicCore`\n    pub fn panic_core(msg0: LString) -> Obj = \"lean_panic_fn\";\n}\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(root.join("crates/slean-init")).unwrap();
+        std::fs::write(
+            root.join("crates/slean-init/ports.txt"),
+            "panicCore = core_data::panic_core\n",
+        )
+        .unwrap();
+        let all = all_port_paths(&root);
+        assert_eq!(
+            all.get("Lean.Meta.Match.getEquationsForImpl"),
+            Some(&(
+                "lean-types".to_string(),
+                "externs::lean::meta::r#match::match_eqs::get_equations_for_impl".to_string()
+            ))
+        );
+        assert_eq!(
+            all.get("panicCore"),
+            Some(&(
+                "slean-init".to_string(),
+                "core_data::panic_core".to_string()
+            ))
         );
         let _ = std::fs::remove_dir_all(&root);
     }

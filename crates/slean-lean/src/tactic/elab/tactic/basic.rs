@@ -1185,7 +1185,7 @@ fn expand_eval_incremental(
             let _ = snapshot_task_cancel_rec(inst.into_obj(), old.val().clone().into_obj());
         }
     }
-    let promise = lean_calls::init::system::promise::new::<TacticParsedSnapshot>();
+    let promise = lean_types::externs::init::system::promise::new::<TacticParsedSnapshot>();
     let cancel_tk_q = core(t).ctx().to_cold().cancel_tk_q().clone();
     let saved = t.save_state()?;
     let finished_snap = TacticFinishedSnapshot::mk(
@@ -1220,7 +1220,7 @@ fn expand_eval_incremental(
         TransformedSnap::mk(raw, transform),
         LArray::from_vec(vec![next_task]),
     );
-    let _ = lean_calls::init::system::promise::resolve(new_snap, snap.new());
+    let _ = lean_types::externs::init::system::promise::resolve(new_snap, snap.new());
     let next_old = old_q.and_then(|old| {
         let next0 = old.next().iter().next()?.clone();
         Some(SyntaxGuarded::mk(
@@ -1457,7 +1457,7 @@ pub fn with_restore_or_save_full<R: Clone>(
                         lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot::from_obj(
                             snapshot_task_get(old.val().clone().into_obj()),
                         );
-                    let _ = lean_calls::init::system::promise::resolve(v, snap.new());
+                    let _ = lean_types::externs::init::system::promise::resolve(v, snap.new());
                 }
             }
         }
@@ -1485,10 +1485,10 @@ pub fn with_restore_or_save_full<R: Clone>(
                     (val.clone(), saved)
                 }
                 None => {
-                    let start = lean_calls::init::system::io::get_num_heartbeats();
+                    let start = lean_types::externs::init::system::io::get_num_heartbeats();
                     let a = act(t)?;
                     let s = core(t).with_state(|s| s.clone());
-                    let stop = lean_calls::init::system::io::get_num_heartbeats();
+                    let stop = lean_types::externs::init::system::io::get_num_heartbeats();
                     (a, CoreSavedState::mk(s, stop.sub(&start)))
                 }
             };
@@ -1692,7 +1692,7 @@ fn dbg_trace_reuse_stopped(stx: &Syntax) {
     let msg = format!("reuse stopped: guard failed at {}", s.as_str());
     let k = lean_obj::closure::Closure::from_fn(1, |_| lean_obj::Obj::boxed(0));
     let _: lean_obj::Obj =
-        lean_calls::init::util::dbg_trace(lean_obj::LString::new(&msg), k.into_obj());
+        lean_types::externs::init::util::dbg_trace(lean_obj::LString::new(&msg), k.into_obj());
 }
 
 static N_NULL_KIND: LeanStatic<Name> = LeanStatic::new();

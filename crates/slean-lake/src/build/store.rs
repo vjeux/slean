@@ -28,7 +28,7 @@ fn facet_parts(k: &Obj) -> Option<(&Obj, &Name)> {
 }
 
 fn is(f: &Name, facet: &Name) -> bool {
-    lean_calls::init::prelude::name_beq(f, facet)
+    lean_types::externs::init::prelude::name_beq(f, facet)
 }
 
 fn module_facet(facet: &Name, k: &Obj) -> Option<Name> {

@@ -304,7 +304,7 @@ fn contains_rec_fn(env: &IndPredEnv, st: &RefCell<IndPredState>, e: &Expr) -> bo
             return env
                 .rec_fn_names
                 .iter()
-                .any(|n| lean_calls::init::prelude::name_beq(n, decl_name));
+                .any(|n| lean_types::externs::init::prelude::name_beq(n, decl_name));
         }
         ExprView::App { r#fn, arg } => {
             let (f, a) = (r#fn.clone(), arg.clone());
@@ -573,7 +573,7 @@ fn process_app(
         if let Some(fidx) = env
             .rec_fn_names
             .iter()
-            .position(|n| lean_calls::init::prelude::name_beq(n, c))
+            .position(|n| lean_types::externs::init::prelude::name_beq(n, c))
         {
             // `recArgInfos[fidx]!`: `fidx` indexes `recFnNames`, as long
             let info = env

@@ -68,7 +68,7 @@ fn print_str(out: &Stream, s: &str) {
             e.as_str(),
             quoted.as_str()
         );
-        let _: Obj = lean_calls::init::prelude::panic_core(
+        let _: Obj = lean_types::externs::init::prelude::panic_core(
             &Inhabited::mk(Obj::boxed(0)),
             LString::new(&msg),
         );
@@ -374,7 +374,7 @@ fn scan_jobs_core(
     let mut still = LArray::<Obj>::new();
     for j in unfinished.iter().chain(new.iter()) {
         let task = lean_types::Task::<Obj>::cast_ref(field(j, 0));
-        match lean_calls::init::system::io::get_task_state(task) {
+        match lean_types::externs::init::system::io::get_task_state(task) {
             2 => {
                 report_job_core(j, ctx, s);
                 s.job_no = s.job_no.add(&Nat::from_u64(1));
@@ -404,7 +404,7 @@ pub fn scan_jobs(
 
 /// The rest of the update period (`updateFrequency` since the last update), in milliseconds.
 fn rest_of_period(ctx: &Ctx, s: &State) -> u64 {
-    let now = lean_calls::init::system::io::mono_ms_now();
+    let now = lean_types::externs::init::system::io::mono_ms_now();
     let elapsed = now
         .to_u64()
         .unwrap_or(u64::MAX)
@@ -417,14 +417,15 @@ fn sleep_core(ctx: &Ctx, s: &mut State) {
     if sleep > 0 {
         let _ = slean_init::system::init::system::io::sleep(sleep as u32);
     }
-    s.last_update = lean_calls::init::system::io::mono_ms_now();
+    s.last_update = lean_types::externs::init::system::io::mono_ms_now();
 }
 
 /// Whether every job of `jobs` is done (`IO.getTaskState` is `finished`).
 fn all_finished(jobs: &LArray<Obj>) -> bool {
     jobs.iter().all(|j| {
-        lean_calls::init::system::io::get_task_state(lean_types::Task::<Obj>::cast_ref(field(j, 0)))
-            == 2
+        lean_types::externs::init::system::io::get_task_state(lean_types::Task::<Obj>::cast_ref(
+            field(j, 0),
+        )) == 2
     })
 }
 
@@ -435,7 +436,7 @@ fn all_finished(jobs: &LArray<Obj>) -> bool {
 /// printed at the next scan as after any period.
 fn sleep_until_done_core(ctx: &Ctx, s: &mut State, unfinished: &LArray<Obj>) {
     sleep_until(rest_of_period(ctx, s), || all_finished(unfinished));
-    s.last_update = lean_calls::init::system::io::mono_ms_now();
+    s.last_update = lean_types::externs::init::system::io::mono_ms_now();
 }
 
 /// Sleeps `ms` milliseconds, or until `done()` holds (checked every millisecond).
@@ -589,7 +590,7 @@ fn run_monitor(
         total_jobs: Nat::from_u64(0),
         failures,
         reset_ctrl,
-        last_update: lean_calls::init::system::io::mono_ms_now(),
+        last_update: lean_types::externs::init::system::io::mono_ms_now(),
         spinner_idx: 0,
         wants_rebuild: false,
     };
@@ -1032,7 +1033,7 @@ pub fn finalize_build(
     }
     let wants_rebuild = mres.ctor().expect("a MonitorResult").u8(0) != 0;
     if cfg.ctor().expect("a BuildConfig").u8(2) != 0 && wants_rebuild {
-        return lean_calls::init::system::io::exit::<Obj>(3);
+        return lean_types::externs::init::system::io::exit::<Obj>(3);
     }
     Err(lean_types::init::system::io_error::Error::user_error(
         LString::cast_ref(rc.field(0)).clone(),

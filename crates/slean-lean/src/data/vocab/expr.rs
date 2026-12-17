@@ -42,12 +42,12 @@ pub(crate) fn expr_panic(decl: &str, line: usize, col: usize, msg: &str) -> Expr
         Nat::small(col),
         &LString::new(msg),
     );
-    lean_calls::init::prelude::panic_core(&inhabited_expr(), m)
+    lean_types::externs::init::prelude::panic_core(&inhabited_expr(), m)
 }
 /// `args[i]!` past the end of an array of expressions (`lean_array_get_panic`): the runtime's
 /// message, then the default expression.
 pub(crate) fn expr_out_of_bounds() -> Expr {
-    lean_calls::init::prelude::panic_core(
+    lean_types::externs::init::prelude::panic_core(
         &inhabited_expr(),
         LString::new("Error: index out of bounds"),
     )

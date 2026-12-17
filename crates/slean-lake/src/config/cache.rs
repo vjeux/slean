@@ -442,7 +442,7 @@ pub fn download_artifact_core(hash: u64, url: LString, p: FilePath, log: Obj) ->
                     crate::build::trace::to_string_port(actual).as_str()
                 ),
             );
-            log.io(lean_calls::init::system::io::remove_file(&p))?;
+            log.io(lean_types::externs::init::system::io::remove_file(&p))?;
             return Err(LogFailed(pos));
         }
         Ok(Obj::boxed(0))
@@ -981,7 +981,7 @@ fn load_lines(
     mut cache: CacheMap,
 ) -> Result<CacheMap, LogFailed> {
     loop {
-        let line = log.io(lean_calls::init::system::io::get_line(h))?;
+        let line = log.io(lean_types::externs::init::system::io::get_line(h))?;
         if line.as_str().is_empty() {
             return Ok(cache);
         }
@@ -1026,7 +1026,7 @@ fn load_core_in(
     file_name: &str,
     platform_independent: bool,
 ) -> Result<CacheMap, LogFailed> {
-    let line = log.io(lean_calls::init::system::io::get_line(h))?;
+    let line = log.io(lean_types::externs::init::system::io::get_line(h))?;
     check_schema(log, file_name, line.as_str())?;
     load_lines(
         log,
@@ -1059,9 +1059,9 @@ fn load_in(
     platform_independent: bool,
     optional: bool,
 ) -> Result<Option<CacheMap>, LogFailed> {
-    match lean_calls::init::system::io::mk(file, MODE_READ) {
+    match lean_types::externs::init::system::io::mk(file, MODE_READ) {
         Ok(h) => {
-            log.io(lean_calls::init::system::io::lock(&h, false))?;
+            log.io(lean_types::externs::init::system::io::lock(&h, false))?;
             let name = file.to_string();
             load_core_in(log, &h, name.as_str(), platform_independent).map(Some)
         }
@@ -1150,16 +1150,19 @@ pub fn cache_map_update_file(file: FilePath, cache: &CacheMap, log: Obj) -> Obj 
     let r = (|| {
         log.io(crate::util::io::create_parent_dirs(file.clone()))?;
         // Ensure the file exists.
-        drop(log.io(lean_calls::init::system::io::mk(&file, MODE_APPEND))?);
-        let h = match lean_calls::init::system::io::mk(&file, MODE_READ_WRITE) {
+        drop(log.io(lean_types::externs::init::system::io::mk(
+            &file,
+            MODE_APPEND,
+        ))?);
+        let h = match lean_types::externs::init::system::io::mk(&file, MODE_READ_WRITE) {
             Ok(h) => h,
             Err(e) => return Err(open_failed(&mut log, &file, e)),
         };
-        log.io(lean_calls::init::system::io::lock(&h, true))?;
+        log.io(lean_types::externs::init::system::io::lock(&h, true))?;
         let name = file.to_string();
         let curr = load_core_in(&mut log, &h, name.as_str(), false)?;
         let merged = cache.fold(curr, |m, k, v| m.insert(k.clone(), v.clone()));
-        log.io(lean_calls::init::system::io::rewind(&h))?;
+        log.io(lean_types::externs::init::system::io::rewind(&h))?;
         write_entries(&mut log, &h, &merged, false)?;
         Ok(Obj::boxed(0))
     })();
@@ -1177,11 +1180,11 @@ pub fn cache_map_write_file(
     let mut log = ELog::of(log);
     let r = (|| {
         log.io(crate::util::io::create_parent_dirs(file.clone()))?;
-        let h = match lean_calls::init::system::io::mk(&file, MODE_WRITE) {
+        let h = match lean_types::externs::init::system::io::mk(&file, MODE_WRITE) {
             Ok(h) => h,
             Err(e) => return Err(open_failed(&mut log, &file, e)),
         };
-        log.io(lean_calls::init::system::io::lock(&h, true))?;
+        log.io(lean_types::externs::init::system::io::lock(&h, true))?;
         let version = crate::util::date::to_json(cache_map_schema_version());
         let line = slean_lean::data::data::json::compress(version);
         log.io(slean_init::system::init::system::io::handle_put_str_ln(
@@ -1700,7 +1703,7 @@ fn handle_failure_in(
         if size > Nat::from_u64(0) {
             // `size.toUSize`: wraps past the word size.
             let n = size.to_u64().unwrap_or(0) as usize;
-            let bytes = lg.io(lean_calls::init::system::io::handle_read(h_out, n))?;
+            let bytes = lg.io(lean_types::externs::init::system::io::handle_read(h_out, n))?;
             if let Ok(resp) =
                 std::str::from_utf8(lean_obj::LByteArray::cast_ref(bytes.obj()).as_slice())
             {
@@ -1793,7 +1796,7 @@ fn handle_transfer_in(
                     ),
                 );
                 s.did_error = true;
-            } else if let Err(e) = lean_calls::init::system::io::rename(&tmp, p) {
+            } else if let Err(e) = lean_types::externs::init::system::io::rename(&tmp, p) {
                 let e = slean_init::system::init::system::io_error::to_string(e);
                 lg.log(
                     crate::util::elog::ERROR,
@@ -1877,7 +1880,7 @@ fn monitor_in(
     mut s: TransferState,
 ) -> Lio<TransferState> {
     loop {
-        let line = lg.io(lean_calls::init::system::io::get_line(h))?;
+        let line = lg.io(lean_types::externs::init::system::io::get_line(h))?;
         let line = line.as_str();
         let trimmed = crate::util::elog::trim_ascii(line);
         if trimmed.is_empty() {
@@ -1938,11 +1941,11 @@ pub fn monitor_transfer(cfg: Obj, h: &Obj, h_out: Obj, s: Obj, logger: &Obj) -> 
 /// `IO.FS.withTempFile f` in `LoggerIO`: `f` on a new temporary file, removed afterwards (its
 /// removal failing fails the whole).
 fn with_temp_file<T>(lg: &Logger<'_>, f: impl FnOnce(&Obj, &FilePath) -> Lio<T>) -> Lio<T> {
-    let hp = lg.io(lean_calls::init::system::io::create_temp_file())?;
+    let hp = lg.io(lean_types::externs::init::system::io::create_temp_file())?;
     let (h, p) = (hp.fst().clone(), hp.snd().clone());
     drop(hp);
     let r = f(&h, &p);
-    lg.io(lean_calls::init::system::io::remove_file(&p))?;
+    lg.io(lean_types::externs::init::system::io::remove_file(&p))?;
     r
 }
 
@@ -1972,7 +1975,7 @@ fn transfer_in(lg: &Logger<'_>, cfg: &Obj) -> Lio<()> {
                 put(format!("url = {}", q(url.as_str())))?;
                 put(format!("-o {}", q(tmp.to_string().as_str())))?;
             }
-            lg.io(lean_calls::init::system::io::flush(h))?;
+            lg.io(lean_types::externs::init::system::io::flush(h))?;
             strs(&[
                 "-Z",
                 "-X",
@@ -1993,7 +1996,7 @@ fn transfer_in(lg: &Logger<'_>, cfg: &Obj) -> Lio<()> {
                 put(format!("-T {}", q(p.to_string().as_str())))?;
                 put(format!("url = {}", q(url.as_str())))?;
             }
-            lg.io(lean_calls::init::system::io::flush(h))?;
+            lg.io(lean_types::externs::init::system::io::flush(h))?;
             let ct = format!("Content-Type: {}", artifact_content_type().as_str());
             strs(&[
                 "-Z",
@@ -2017,7 +2020,7 @@ fn transfer_in(lg: &Logger<'_>, cfg: &Obj) -> Lio<()> {
         };
         let spawn = curl_piped(args);
         let cfg_stdio = StdioConfig::mk(Stdio::Inherit, Stdio::Piped, Stdio::Piped);
-        let child: Child = lg.io(lean_calls::init::system::io::spawn(spawn))?;
+        let child: Child = lg.io(lean_types::externs::init::system::io::spawn(spawn))?;
         let s = monitor_in(
             lg,
             cfg,
@@ -2028,7 +2031,9 @@ fn transfer_in(lg: &Logger<'_>, cfg: &Obj) -> Lio<()> {
                 num_successes: Nat::from_u64(0),
             },
         )?;
-        let rc = lg.io(lean_calls::init::system::io::child_wait(&cfg_stdio, &child))?;
+        let rc = lg.io(lean_types::externs::init::system::io::child_wait(
+            &cfg_stdio, &child,
+        ))?;
         let stdout = lg.io(slean_init::system::init::system::io::handle_read_to_end(
             child.stdout(),
         ))?;
@@ -2099,8 +2104,8 @@ fn fetch_urls_in(lg: &Logger<'_>, url: &str, infos: LArray<Obj>) -> Lio<LArray<O
         let body =
             Json::from_obj(Obj::new_ctor(4, [LArray::from_vec(hashes).into_obj()], 0).finish());
         let body = slean_lean::data::data::json::compress(body);
-        lg.io(lean_calls::init::system::io::put_str(h, &body))?;
-        lg.io(lean_calls::init::system::io::flush(h))?;
+        lg.io(lean_types::externs::init::system::io::put_str(h, &body))?;
+        lg.io(lean_types::externs::init::system::io::flush(h))?;
         let mut args: Vec<String> = [
             "-X",
             "POST",

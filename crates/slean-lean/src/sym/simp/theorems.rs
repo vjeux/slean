@@ -587,7 +587,7 @@ pub fn get_sym_simp_extension_q(
     use lean_types::lean::environment::PersistentEnvExtensionApi as _;
     use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
     let map: lean_types::lean_std::data::hash_map::basic::HashMap<Name, Obj> =
-        lean_obj::Value::from_obj(lean_calls::init::system::st::r_ref_get_::<Obj, Obj>(
+        lean_obj::Value::from_obj(lean_types::externs::init::system::st::r_ref_get_::<Obj, Obj>(
             lean_types::init::system::st::Ref::cast_ref(
                 crate::lean_globals::lean::meta::sym::simp::theorems::SYM_SIMP_EXTENSION_MAP_REF
                     .get(),

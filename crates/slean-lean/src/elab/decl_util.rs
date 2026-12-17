@@ -160,7 +160,7 @@ pub fn forall_telescope_compatible_aux(
                     lean_types::lean::expr::BinderInfo::from_repr(c1 as u8),
                 ) && slean_init::core_data::init::prelude::name_has_macro_scopes(&n1)
                     && slean_init::core_data::init::prelude::name_has_macro_scopes(&n2);
-            if !(lean_calls::init::prelude::name_beq(&n1, &n2) || hygienic_inst) {
+            if !(lean_types::externs::init::prelude::name_beq(&n1, &n2) || hygienic_inst) {
                 throw(
                     m,
                     vec![

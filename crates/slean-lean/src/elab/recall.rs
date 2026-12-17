@@ -400,7 +400,7 @@ fn check_recalled_value(
         .cloned()
     {
         Some(v) => v,
-        None => lean_calls::init::prelude::panic_core::<Expr>(
+        None => lean_types::externs::init::prelude::panic_core::<Expr>(
             crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
             slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Init.Data.Option.BasicAux"),

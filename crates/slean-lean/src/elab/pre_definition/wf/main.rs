@@ -104,7 +104,7 @@ fn decl_names(pre_defs: &LArray<PreDefinition>) -> LArray<Name> {
 fn first_pre_def(pre_defs: &LArray<PreDefinition>) -> PreDefinition {
     match pre_defs.get(0) {
         Some(p) => p.clone(),
-        None => lean_calls::init::prelude::panic_core(
+        None => lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(
                 crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
                     .get()
@@ -335,7 +335,7 @@ pub fn wf_recursion(
         )?;
     }
     for p in pre_defs.iter() {
-        if lean_calls::init::prelude::name_beq(p.decl_name(), &non_rec_name) {
+        if lean_types::externs::init::prelude::name_beq(p.decl_name(), &non_rec_name) {
             continue;
         }
         if p.kind() == DefKind::Theorem {
@@ -383,8 +383,8 @@ fn wf_rel_k(
                 let AttributeView { name, stx, .. } = a.view();
                 let reducible = name_of(&["reducible"]);
                 let semireducible = name_of(&["semireducible"]);
-                if lean_calls::init::prelude::name_beq(name, &reducible)
-                    || lean_calls::init::prelude::name_beq(name, &semireducible)
+                if lean_types::externs::init::prelude::name_beq(name, &reducible)
+                    || lean_types::externs::init::prelude::name_beq(name, &semireducible)
                 {
                     let s = format!(
                         "marking functions defined by well-founded recursion as `{}` is not effective",

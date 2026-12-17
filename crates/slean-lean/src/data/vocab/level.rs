@@ -658,7 +658,7 @@ pub fn mvar_override(id: LevelMVarId) -> Level {
 // ----- updateSucc!Impl, updateMax!Impl, updateIMax!Impl (Lean/Level.lean) -----
 
 fn level_panic(msg: &str) -> Level {
-    lean_calls::init::prelude::panic_core(
+    lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(Level::zero()),
         lean_obj::LString::new(msg),
     )

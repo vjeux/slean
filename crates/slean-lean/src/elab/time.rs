@@ -30,9 +30,9 @@ pub fn elab_time_cmd(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception>
     }
     let tk = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(0));
     let cmd = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(1));
-    let start = lean_calls::init::system::io::mono_ms_now();
+    let start = lean_types::externs::init::system::io::mono_ms_now();
     elab_command(m, cmd)?;
-    let now = lean_calls::init::system::io::mono_ms_now();
+    let now = lean_types::externs::init::system::io::mono_ms_now();
     // `m!"time: {(← IO.monoMsNow) - start}ms"`
     let ms = lean_obj::Nat::sub(&now, &start);
     let fmt = Format::text(slean_init::core_data::init::data::repr::nat_repr_fast(ms));

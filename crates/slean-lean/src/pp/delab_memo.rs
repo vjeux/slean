@@ -79,7 +79,7 @@ impl Drop for Scope {
 }
 
 fn heartbeats() -> u64 {
-    lean_calls::init::system::io::get_num_heartbeats()
+    lean_types::externs::init::system::io::get_num_heartbeats()
         .to_u64()
         .unwrap_or(u64::MAX)
 }
@@ -119,9 +119,9 @@ pub fn unresolve<E>(
             if charged != u64::MAX {
                 let now = heartbeats();
                 if now != u64::MAX {
-                    lean_calls::init::system::io::set_num_heartbeats(lean_obj::Nat::from_u64(
-                        now.saturating_add(charged),
-                    ));
+                    lean_types::externs::init::system::io::set_num_heartbeats(
+                        lean_obj::Nat::from_u64(now.saturating_add(charged)),
+                    );
                 }
             }
             return Ok(answer);

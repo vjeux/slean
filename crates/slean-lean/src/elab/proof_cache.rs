@@ -4359,7 +4359,7 @@ fn deferred_of(info: &lean_types::lean::elab::info_tree::types::Info) -> Option<
         return None;
     };
     let value = Prod::<Name, Obj>::cast_ref(i.value());
-    if !lean_calls::init::prelude::name_beq(value.fst(), DEFERRED_BODY_TYPE.get()) {
+    if !lean_types::externs::init::prelude::name_beq(value.fst(), DEFERRED_BODY_TYPE.get()) {
         return None;
     }
     deferred_class().get(value.snd())

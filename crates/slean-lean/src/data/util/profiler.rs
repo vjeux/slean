@@ -345,7 +345,7 @@ pub fn profile_export(
     for ts in trace_states.iter() {
         tids.entry(ts.tid()).or_default().push(ts.clone());
     }
-    let stop_time = lean_calls::init::system::io::mono_nanos_now()
+    let stop_time = lean_types::externs::init::system::io::mono_nanos_now()
         .to_u64()
         .map_or(0.0, |n| n as f64)
         / 1000000000.0;

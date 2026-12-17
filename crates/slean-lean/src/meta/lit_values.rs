@@ -239,7 +239,7 @@ pub fn get_bit_vec_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Na
 }
 
 fn pow2(bits: &Nat) -> Nat {
-    lean_calls::init::prelude::pow(&Nat::small(2), bits)
+    lean_types::externs::init::prelude::pow(&Nat::small(2), bits)
 }
 
 /// `getLitValueModulus? α`: the number of values of a fixed-width literal type (`Fin n`,

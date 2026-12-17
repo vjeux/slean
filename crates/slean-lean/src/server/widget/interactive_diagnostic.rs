@@ -539,7 +539,7 @@ fn embed_at(embeds: &LArray<EmbedFmt>, n: &Nat) -> EmbedFmt {
                 Nat::small(0),
                 &LString::new("index out of bounds"),
             );
-            lean_calls::init::prelude::panic_core::<EmbedFmt>(
+            lean_types::externs::init::prelude::panic_core::<EmbedFmt>(
                 &lean_types::init::prelude::Inhabited::from_obj(EmbedFmt::ignore_tags().into_obj()),
                 msg,
             )

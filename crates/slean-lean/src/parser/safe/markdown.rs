@@ -925,7 +925,7 @@ pub mod render {
 
     /// `withMdRendererBudget x`: `x` with a fresh `mdRendererHeartbeats` budget.
     pub fn with_md_renderer_budget(m: &mut MarkdownM<'_>, x: &Obj) -> Res<Obj> {
-        let now = lean_calls::init::system::io::get_num_heartbeats();
+        let now = lean_types::externs::init::system::io::get_num_heartbeats();
         let ctx = m.inner().ctx().clone();
         let cold = ctx
             .to_cold()

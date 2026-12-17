@@ -808,7 +808,7 @@ fn congr_unreachable<T>(decl: &str, line: usize, col: usize) -> MetaResult<T> {
     let text = format!(
         "PANIC at {decl} Lean.Meta.CongrTheorems:{line}:{col}: unreachable code has been reached"
     );
-    let _: Nat = lean_calls::init::prelude::panic_core(
+    let _: Nat = lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
         lean_obj::LString::new(&text),
     );

@@ -317,7 +317,7 @@ fn collect_go(
     let mut log = log;
     for m in LArray::<Obj>::cast_ref(rc.field(0)).iter() {
         let lib = m.ctor().expect("a Module").field(0);
-        if lean_calls::init::prelude::name_beq(
+        if lean_types::externs::init::prelude::name_beq(
             lean_types::init::prelude::Name::cast_ref(lib.ctor().expect("a LeanLib").field(1)),
             lean_types::init::prelude::Name::cast_ref(lib_name),
         ) {

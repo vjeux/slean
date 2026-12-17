@@ -58,7 +58,7 @@ fn delab_panic_t<T: lean_obj::Value>(
         &LString::new("unreachable code has been reached"),
     );
     let inst = ::lean_obj::retype(crate::pp::delab_consts::inst_inhabited_delab_m());
-    let act: Obj = lean_calls::init::prelude::panic_core(&inst, msg);
+    let act: Obj = lean_types::externs::init::prelude::panic_core(&inst, msg);
     let r = lean_obj::closure::Closure::from_obj(act).call(m, Vec::new());
     match r {
         Ok(v) => Ok(T::from_obj(v)),
@@ -4050,7 +4050,7 @@ fn instantiate_struct_default_value_fn_q(
             &LString::new("assertion violation: us.length == cinfo.levelParams.length\n  "),
         );
         // `assert!`'s `panic!` returns `DelabM`'s default: `throw default`
-        lean_calls::init::prelude::panic_core::<Obj>(
+        lean_types::externs::init::prelude::panic_core::<Obj>(
             &lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
             msg,
         );

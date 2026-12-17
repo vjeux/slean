@@ -229,7 +229,7 @@ pub fn load_q(file: &FilePath) -> Option<Boxed<u64>> {
 
 /// `Lake.getFileMTime`: the `modified` time of the file's metadata.
 pub fn get_file_m_time(file: &FilePath) -> Result<SystemTime, IoError> {
-    Ok(lean_calls::init::system::io::metadata(file)?
+    Ok(lean_types::externs::init::system::io::metadata(file)?
         .modified()
         .clone())
 }

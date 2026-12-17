@@ -759,7 +759,7 @@ pub fn print_recursor(m: &mut CommandM<'_>, sig_only: bool, rec_info: &RecursorV
 /// action, which then runs.
 fn panic_rule_msg(m: &mut lean_types::monad::TermM<'_>, msg: LString) -> R<MessageData> {
     let inst = crate::elab::term::term_elab_m::inst_inhabited_term_elab_m();
-    let act: Obj = lean_calls::init::prelude::panic_core(&inst, msg);
+    let act: Obj = lean_types::externs::init::prelude::panic_core(&inst, msg);
     let r = lean_obj::closure::Closure::from_obj(act)
         .call(m, vec![])
         .map_err(Exception::from_obj)?;
@@ -1136,7 +1136,7 @@ fn instantiate_struct_default_value(
             .iter()
             .count()
     {
-        lean_calls::init::prelude::panic_core(
+        lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
             slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Meta.Structure"),
@@ -1410,7 +1410,7 @@ fn print_structure_body(
                             .get()
                             .cloned()
                     else {
-                        return Err(lean_calls::init::prelude::panic_core(
+                        return Err(lean_types::externs::init::prelude::panic_core(
                             &lean_types::init::prelude::Inhabited::mk(Exception::error(
                                 Syntax::missing(),
                                 s("missing structure field info"),

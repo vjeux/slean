@@ -51,7 +51,7 @@ fn reduce_method(m: &mut SimpM<'_>, op_name: &str, e: &Expr) -> R<Step> {
         )?;
         if simp_thms.len() != 1 {
             // `assert! simpThms.size = 1`.
-            lean_calls::init::prelude::panic_core(
+            lean_types::externs::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::mk(
                     lean_types::lean::meta::tactic::simp::types::Step::r#continue(
                         lean_types::Option::none(),

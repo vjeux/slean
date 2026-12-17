@@ -3,7 +3,6 @@
 //! `t` and the byte `c`; `node v cs ts` constructor 2 with the fields `v`, `cs` (a `ByteArray`),
 //! `ts`.
 
-use lean_calls::init::prelude::panic_core;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LByteArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Inhabited;
@@ -52,7 +51,7 @@ fn is_some(o: &Obj) -> bool {
 fn child(ts: &LArray<Obj>, idx: usize) -> Obj {
     match ts.get(idx) {
         Some(t) => t.clone(),
-        None => panic_core(
+        None => lean_types::externs::init::prelude::panic_core(
             &Inhabited::mk(leaf(Obj::boxed(0))),
             LString::new("Error: index out of bounds"),
         ),

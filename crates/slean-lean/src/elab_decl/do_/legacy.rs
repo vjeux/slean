@@ -5179,7 +5179,7 @@ fn legacy_assert_panic(decl: &str, line: u64, msg: &str) -> LArray<Syntax> {
         lean_obj::Nat::small(2),
         &lean_obj::LString::new(msg),
     );
-    lean_calls::init::prelude::panic_core(
+    lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(LArray::<Syntax>::new()),
         msg,
     )

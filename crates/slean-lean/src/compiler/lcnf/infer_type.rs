@@ -49,7 +49,7 @@ fn panic_msg(decl: &str, line: u64, col: u64, text: &str) -> Expr {
     );
     let inst =
         lean_types::init::prelude::Inhabited::<Expr>::from_obj(INST_INHABITED_EXPR.get().clone());
-    lean_calls::init::prelude::panic_core(&inst, msg)
+    lean_types::externs::init::prelude::panic_core(&inst, msg)
 }
 
 /// `unreachable!` at `decl` (line, column).

@@ -713,7 +713,7 @@ pub fn sym_extensions_mk_initial_states()
 -> Result<lean_obj::LArray<lean_obj::Obj>, lean_types::init::system::io_error::Error> {
     use lean_types::lean::meta::sym::sym_m::{SymExtension, SymExtensionApi};
     let exts: lean_obj::LArray<SymExtension<lean_obj::Obj>> =
-        lean_obj::Value::from_obj(lean_calls::init::system::st::r_ref_get_::<
+        lean_obj::Value::from_obj(lean_types::externs::init::system::st::r_ref_get_::<
             lean_obj::Obj,
             lean_obj::Obj,
         >(lean_types::init::system::st::Ref::cast_ref(
@@ -1068,11 +1068,11 @@ pub fn register_sym_extension(
     let r = lean_types::init::system::st::Ref::<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>>::cast_ref(
         crate::lean_globals::lean::meta::sym::sym_m::SYM_EXTENSIONS_REF.get(),
     );
-    let id = lean_calls::init::system::st::r_ref_get_(r).len();
+    let id = lean_types::externs::init::system::st::r_ref_get_(r).len();
     let ext = SymExtension::<lean_obj::Obj>::mk(Nat::from_u64(id as u64), mk_initial);
     // `symExtensionsRef.modify fun exts => exts.push (unsafe unsafeCast ext)`
-    let exts = lean_calls::init::system::st::r_ref_take(r);
-    let _ = lean_calls::init::system::st::r_ref_put_(r, exts.push(ext.clone().into_obj()));
+    let exts = lean_types::externs::init::system::st::r_ref_take(r);
+    let _ = lean_types::externs::init::system::st::r_ref_put_(r, exts.push(ext.clone().into_obj()));
     Ok(ext)
 }
 

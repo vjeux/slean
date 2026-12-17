@@ -423,8 +423,10 @@ fn unreachable_at(line: u32) -> String {
         "PANIC at _private.Lake.CLI.Init.0.Lake.escapeName! Lake.CLI.Init:{line}:23: \
          unreachable code has been reached"
     );
-    let r: LString =
-        lean_calls::init::prelude::panic_core(&Inhabited::mk(LString::new("")), LString::new(&msg));
+    let r: LString = lean_types::externs::init::prelude::panic_core(
+        &Inhabited::mk(LString::new("")),
+        LString::new(&msg),
+    );
     r.as_str().to_string()
 }
 
@@ -518,7 +520,6 @@ mod tests {
 mod initialize {
     use crate::load::resolve::{Logger, join_rel, path, path_str};
     use crate::util::elog::{Failed, Log};
-    use lean_calls::init::system::io::{mk as handle_mk, put_str as handle_put_str, real_path};
     use lean_obj::{LArray, LString, Obj, Value};
     use lean_types::Option as LOption;
     use lean_types::containers::OptionApi;
@@ -749,8 +750,14 @@ mod initialize {
                 lg.warning("failed to initialize git repository");
             }
         }
-        let h = lg.io(handle_mk(&path(&join_rel(dir, ".gitignore")), APPEND))?;
-        lg.io(handle_put_str(&h, GITIGNORE_CONTENTS.get()))?;
+        let h = lg.io(lean_types::externs::init::system::io::mk(
+            &path(&join_rel(dir, ".gitignore")),
+            APPEND,
+        ))?;
+        lg.io(lean_types::externs::init::system::io::put_str(
+            &h,
+            GITIGNORE_CONTENTS.get(),
+        ))?;
         let toolchain_file = join_rel(dir, "lean-toolchain");
         if toolchain.as_str().is_empty() {
             let githash = LString::cast_ref(ctor(ctor(env).field(1)).field(1));
@@ -860,7 +867,9 @@ mod initialize {
         let lg = Logger(logger);
         let r = (|| -> Result<(), ()> {
             let name = if name.as_str() == "." {
-                let p = lg.io(real_path(cwd.clone()))?;
+                let p = lg.io(lean_types::externs::init::system::io::real_path(
+                    cwd.clone(),
+                ))?;
                 match crate::config::module::file_name(&path_str(p.as_obj())) {
                     Some(d) => d.to_string(),
                     None => {

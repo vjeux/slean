@@ -716,7 +716,7 @@ fn impure_decl_indices_panic(line: u32, col: u32, msg: &str) {
         "PANIC at Lean.Compiler.LCNF.getImpureDeclIndices Lean.Compiler.LCNF.PhaseExt:{line}:{col}: {msg}"
     );
     let unit = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(0));
-    let _ = lean_calls::init::prelude::panic_core(&unit, lean_obj::LString::new(&msg));
+    let _ = lean_types::externs::init::prelude::panic_core(&unit, lean_obj::LString::new(&msg));
 }
 
 /// `getImpureDeclIndices env targets`: each target's index in `declOrderExt`'s order, the most

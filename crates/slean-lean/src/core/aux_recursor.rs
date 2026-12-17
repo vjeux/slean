@@ -2,7 +2,6 @@
 //! 2.0): the auxiliary recursors (`casesOn`, `recOn`, `brecOn`, `below`), sparse `casesOn`s and
 //! `noConfusion` declarations, as tag and map extensions.
 
-use lean_calls::init::prelude::panic_core;
 use lean_obj::{LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, Name, NameView};
 use lean_types::lean::aux_recursor::{NoConfusionInfo, NoConfusionInfoView};
@@ -250,7 +249,7 @@ pub fn get_no_confusion_info(env: LeanEnvironment, n: Name) -> NoConfusionInfo {
                 Nat::from_u64(14),
                 &LString::new("value is none"),
             );
-            panic_core(&inhabited, msg)
+            lean_types::externs::init::prelude::panic_core(&inhabited, msg)
         }
     }
 }

@@ -2167,12 +2167,12 @@ fn assemble_import(
         .with_server_base_exts(server_base_exts);
     if leak_env {
         // Safety (the original's): nothing else holds `env` yet.
-        env = lean_calls::init::system::io::mark_persistent(env);
+        env = lean_types::externs::init::system::io::mark_persistent(env);
     }
     if load_exts {
         env = finalize_loop(md_arr, opts.clone(), 0, env, from)?;
         if leak_env {
-            env = lean_calls::init::system::io::mark_persistent(env);
+            env = lean_types::externs::init::system::io::mark_persistent(env);
         }
     }
     let r = fi_mk_ref(
@@ -2336,7 +2336,9 @@ fn import_modules_body(
             false,
             &st_ref,
         )?;
-        let s = ImportState::from_obj(lean_calls::init::system::st::r_ref_get_(&st_ref).into_obj());
+        let s = ImportState::from_obj(
+            lean_types::externs::init::system::st::r_ref_get_(&st_ref).into_obj(),
+        );
         finalize_import(
             &s,
             imports.clone(),

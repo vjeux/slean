@@ -217,8 +217,8 @@ fn spawn_in_env(cmd: LString, args: LArray<LString>, env: Obj) -> (SpawnArgs, St
 /// code.
 pub fn env(cmd: LString, args: LArray<LString>, ctx: &Obj) -> Result<u32, IoError> {
     let (spawn, stdio) = spawn_in_env(cmd, args, augmented_env_vars(ctx.clone()));
-    let child = lean_calls::init::system::io::spawn(spawn)?;
-    lean_calls::init::system::io::child_wait(&stdio, &child)
+    let child = lean_types::externs::init::system::io::spawn(spawn)?;
+    lean_types::externs::init::system::io::child_wait(&stdio, &child)
 }
 
 /// `runBuild build cfg` in `LakeT IO`.
@@ -374,6 +374,6 @@ pub fn workspace_eval_lean_file(
     let spawn = ws_run_build(Obj::boxed(0), ws, build.into_obj(), build_config)?;
     let spawn = SpawnArgs::from_obj(spawn);
     let stdio = spawn.to_stdio_config().clone();
-    let child = lean_calls::init::system::io::spawn(spawn)?;
-    lean_calls::init::system::io::child_wait(&stdio, &child)
+    let child = lean_types::externs::init::system::io::spawn(spawn)?;
+    lean_types::externs::init::system::io::child_wait(&stdio, &child)
 }

@@ -362,11 +362,11 @@ pub fn init_fn_sparse_cases_on_eq_reserved_name_action()
         let name2 = run_meta(c, |m| {
             crate::meta_match::constructions::sparse_cases_on_eq::get_sparse_cases_on_eq(m, &prefix)
         })?;
-        if !lean_calls::init::prelude::name_beq(&name, &name2) {
+        if !lean_types::externs::init::prelude::name_beq(&name, &name2) {
             let inst = lean_types::init::prelude::Inhabited::<lean_obj::Obj>::from_obj(
                 lean_obj::Obj::boxed(0),
             );
-            let _: lean_obj::Obj = lean_calls::init::prelude::panic_core(
+            let _: lean_obj::Obj = lean_types::externs::init::prelude::panic_core(
                 &inst,
                 lean_obj::LString::new(
                     "PANIC at Lean.Meta.initFn Lean.Meta.Constructions.SparseCasesOnEq:97:4: assertion violation: name = name'\n    ",

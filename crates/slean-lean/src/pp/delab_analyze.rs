@@ -405,7 +405,7 @@ fn get_bang(a: &[Expr], i: usize) -> Expr {
                 .clone();
             let msg =
                 lean_obj::LString::new("PANIC at Array.get! Init.GetElem: index out of bounds");
-            lean_calls::init::prelude::panic_core(&inst, msg)
+            lean_types::externs::init::prelude::panic_core(&inst, msg)
         }
     }
 }

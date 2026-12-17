@@ -123,7 +123,7 @@ pub fn read_response_as(
 }
 /// `Ipc.waitForExit`: the server's exit code.
 pub fn wait_for_exit(child: &Child) -> IoResult<u32> {
-    lean_calls::init::system::io::child_wait(
+    lean_types::externs::init::system::io::child_wait(
         crate::lean_globals::lean::data::lsp::ipc::IPC_STDIO_CONFIG.get(),
         child,
     )
@@ -132,7 +132,7 @@ pub fn wait_for_exit(child: &Child) -> IoResult<u32> {
 /// prints panics), then `Inhabited (IpcM _)`'s default run on the process: `instInhabitedEIO`'s
 /// `throw (default : IO.Error)`.
 fn shutdown_panic(msg: LString, _child: &Child) -> Result<Obj, IoError> {
-    Err(lean_calls::init::prelude::panic_core::<IoError>(
+    Err(lean_types::externs::init::prelude::panic_core::<IoError>(
         slean_init::lean_globals::init::system::io_error::INST_INHABITED_ERROR.get(),
         msg,
     ))
@@ -815,7 +815,7 @@ pub fn run_with(lean: LString, args: LArray<LString>, test: Obj) -> IoResult<Obj
         true,
         false,
     );
-    let proc_ = lean_calls::init::system::io::spawn(spawn_args)?;
+    let proc_ = lean_types::externs::init::system::io::spawn(spawn_args)?;
     let r = lean_obj::closure::Closure::cast_ref(&test).apply2(proc_.into_obj(), Obj::boxed(0));
     lean_obj::closure::decode_est_out(r).map_err(IoError::from_obj)
 }

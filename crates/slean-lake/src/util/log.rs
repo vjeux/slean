@@ -244,8 +244,8 @@ pub fn ansi_mode_is_enabled(out: lean_types::init::system::io::Stream, mode: u8)
 /// or the given stream (`stream s`).
 pub fn out_stream_get(o: &Obj) -> lean_types::init::system::io::Stream {
     match o.unbox() {
-        Some(0) => lean_calls::init::system::io::get_stdout(),
-        Some(_) => lean_calls::init::system::io::get_stderr(),
+        Some(0) => lean_types::externs::init::system::io::get_stdout(),
+        Some(_) => lean_types::externs::init::system::io::get_stderr(),
         None => lean_types::init::system::io::Stream::cast_ref(
             o.ctor().expect("OutStream.stream").field(0),
         )
@@ -2173,7 +2173,7 @@ pub fn logger_io_to_base_io_lam_0(out: Obj, out_lv: u8, use_ansi: u8, e: &Obj) -
 /// `Lake.LoggerIO.captureLog self`: the action's value and the entries it logged.
 pub fn logger_io_capture_log(x: Obj) -> lean_types::Prod<lean_types::Option<Obj>, Obj> {
     let r: lean_types::init::system::st::Ref<Obj, Obj> =
-        lean_calls::init::system::st::prim_mk_ref(log_empty());
+        lean_types::externs::init::system::st::prim_mk_ref(log_empty());
     let res = lean_obj::closure::decode_est_out(apply(
         &x,
         vec![
@@ -2185,15 +2185,15 @@ pub fn logger_io_capture_log(x: Obj) -> lean_types::Prod<lean_types::Option<Obj>
         Ok(a) => Obj::new_ctor(1, [a], 0).finish(),
         Err(_) => Obj::boxed(0),
     };
-    let log = lean_calls::init::system::st::r_ref_get_(&r);
+    let log = lean_types::externs::init::system::st::r_ref_get_(&r);
     lean_types::Prod::from_obj(Obj::new_ctor(0, [a, log], 0).finish())
 }
 
 /// `Lake.LoggerIO.captureLog._redArg._lam_0`: `ref.modify (·.push e)`.
 pub fn logger_io_capture_log_lam_0(r: &Obj, e: Obj) -> Obj {
     let r = lean_types::init::system::st::Ref::<Obj, Obj>::cast_ref(r);
-    let log = lean_calls::init::system::st::r_ref_take(r);
-    drop(lean_calls::init::system::st::r_ref_put_(
+    let log = lean_types::externs::init::system::st::r_ref_take(r);
+    drop(lean_types::externs::init::system::st::r_ref_put_(
         r,
         log_push(log, e),
     ));
@@ -2335,7 +2335,7 @@ pub fn with_logged_io_lam_0(p: &Obj) -> Obj {
 /// `Lake.withLoggedIO._redArg._lam_1 buf`: the buffer's contents (`buf.get`).
 pub fn with_logged_io_lam_1(buf: &Obj) -> Obj {
     let r = <lean_types::init::system::st::Ref<Obj, Obj> as Value>::cast_ref(buf);
-    lean_calls::init::system::st::r_ref_get_(r)
+    lean_types::externs::init::system::st::r_ref_get_(r)
 }
 
 /// `Lake.withLoggedIO._redArg._lam_2 pure a _`: `pure a`.
@@ -2361,7 +2361,7 @@ pub fn with_logged_io_lam_3(
         Err(_) => {
             use lean_types::prelude::*;
             // `String.fromUTF8!`: invalid UTF-8 panics, with the empty string as the value.
-            let _: Obj = lean_calls::init::prelude::panic_core(
+            let _: Obj = lean_types::externs::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::mk(LString::new("").into_obj()),
                 LString::new(
                     "PANIC at String.fromUTF8! Init.Data.String.Basic:193:46: invalid UTF-8 string",

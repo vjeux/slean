@@ -145,7 +145,7 @@ pub fn elab_bv_decide_types(
         }
         if !types
             .iter()
-            .any(|t| lean_calls::init::prelude::name_beq(t, &decl_name))
+            .any(|t| lean_types::externs::init::prelude::name_beq(t, &decl_name))
         {
             types.push(decl_name);
         }

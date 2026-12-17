@@ -475,7 +475,7 @@ pub fn of_const(e: Expr) -> MessageData {
         );
         let inst =
             lean_types::init::prelude::Inhabited::<MessageData>::from_obj(default.into_obj());
-        return lean_calls::init::prelude::panic_core(&inst, msg);
+        return lean_types::externs::init::prelude::panic_core(&inst, msg);
     }
     let delab = with_option_at_curr_pos_pap(
         Obj::boxed(0),

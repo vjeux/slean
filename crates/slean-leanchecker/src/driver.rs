@@ -143,7 +143,9 @@ pub fn replay_from_imports(module: Name) -> Result<(), IoError> {
     let module_data: ModuleData = first.fst().clone();
     let imports = module_data.imports().clone();
     // `importModulesCore mod.imports |>.run`: from an empty `ImportState`.
-    let state = lean_calls::init::system::st::prim_mk_ref::<Obj, ImportState>(empty_import_state());
+    let state = lean_types::externs::init::system::st::prim_mk_ref::<Obj, ImportState>(
+        empty_import_state(),
+    );
     slean_lean::env::module_data::import_modules_core(
         &imports,
         lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_PRIVATE),
@@ -152,7 +154,7 @@ pub fn replay_from_imports(module: Name) -> Result<(), IoError> {
         false,
         &state,
     )?;
-    let s = lean_calls::init::system::st::r_ref_get_(&state);
+    let s = lean_types::externs::init::system::st::r_ref_get_(&state);
     let env = slean_lean::env::module_data::finalize_import(
         &s,
         imports,
@@ -451,7 +453,7 @@ pub fn check_olean(
         slean_lean::lean_globals::lean::util::path::SEARCH_PATH_REF.get(),
     )
     .clone();
-    let sp: List<FilePath> = lean_calls::init::system::st::r_ref_get_(&sp_ref);
+    let sp: List<FilePath> = lean_types::externs::init::system::st::r_ref_get_(&sp_ref);
     for target in &targets {
         let mut found = false;
         let paths = slean_lean::data::util::path::find_all_with_ext(&sp, LString::new("olean"))?;

@@ -263,7 +263,10 @@ fn panic_at<T: lean_obj::Value>(decl: &str, line: u64, col: u64, msg: &str, d: T
         &LString::new(msg),
     );
     use lean_types::init::prelude::InhabitedApi;
-    lean_calls::init::prelude::panic_core(&lean_types::init::prelude::Inhabited::mk(d), msg)
+    lean_types::externs::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::mk(d),
+        msg,
+    )
 }
 
 const GO_PICK_FIXED: &str =
@@ -549,7 +552,7 @@ pub fn get_fixed_param_perms(
         Some(p) => p.clone(),
         None => {
             use lean_types::init::prelude::InhabitedApi;
-            lean_calls::init::prelude::panic_core(
+            lean_types::externs::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::mk(
                     lean_calls::lean::elab::pre_definition::basic::DEFAULT // lean-calls: the PreDefinition default is Elab's global (a panic's value only)
                         .get()
@@ -957,7 +960,7 @@ pub fn get_fixed_params_info(
                         return Ok(());
                     };
                     let Some(callee_idx) = names.iter().position(|d| {
-                        lean_calls::init::prelude::name_beq(d, n)
+                        lean_types::externs::init::prelude::name_beq(d, n)
                     }) else {
                         return Ok(());
                     };
@@ -996,7 +999,7 @@ pub fn get_fixed_params_info(
                         if let Some(param_idx) = caller_param.get().cloned() {
                             let param = match params.get(nat(&param_idx) as usize) {
                                 Some(p) => p.clone(),
-                                None => lean_calls::init::prelude::panic_core(
+                                None => lean_types::externs::init::prelude::panic_core(
                                     &<lean_types::init::prelude::Inhabited<Expr> as lean_types::init::prelude::InhabitedApi<Expr>>::mk(
                                         <lean_types::init::prelude::Inhabited<Expr> as lean_types::init::prelude::InhabitedApi<Expr>>::default(
                                             crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),

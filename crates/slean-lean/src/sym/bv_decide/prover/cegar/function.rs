@@ -557,7 +557,7 @@ fn check_uf_body(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
                     // `panic!` in the loop body: the monad's default step (`instInhabitedOfMonad`),
                     // `.done` with the default accumulator, ends the loop with `addedLemma` false.
                     let unit = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(0));
-                    let _ = lean_calls::init::prelude::panic_core(&unit, msg);
+                    let _ = lean_types::externs::init::prelude::panic_core(&unit, msg);
                     return Ok(false);
                 }
                 {
@@ -673,7 +673,7 @@ fn expr_cex_get_bang(m: Obj, key: Expr) -> PackedBitVec {
         Nat::small(11),
         &LString::new("key is not present in hash table"),
     );
-    lean_calls::init::prelude::panic_core(
+    lean_types::externs::init::prelude::panic_core(
         &crate::sym::bv_decide::instances::inhabited_packed_bit_vec(),
         msg,
     )

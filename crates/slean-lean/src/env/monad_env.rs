@@ -35,7 +35,7 @@ fn unreachable_none<T: Value>(decl: &str, line: u64) -> LOption<T> {
         lean_obj::Nat::from_u64(11),
         &lean_obj::LString::new("unreachable code has been reached"),
     );
-    lean_calls::init::prelude::panic_core(
+    lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::<LOption<T>>::from_obj(Obj::boxed(0)),
         msg,
     )

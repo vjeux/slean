@@ -1253,7 +1253,8 @@ pub fn eval_dbg_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         None => throw_ill_formed_syntax(t),
         Some(msg) => {
             let k = lean_obj::closure::Closure::from_fn(1, |_| lean_obj::Obj::boxed(0));
-            let _: lean_obj::Obj = lean_calls::init::util::dbg_trace(msg.clone(), k.into_obj());
+            let _: lean_obj::Obj =
+                lean_types::externs::init::util::dbg_trace(msg.clone(), k.into_obj());
             Ok(())
         }
     }
@@ -1475,7 +1476,7 @@ pub fn sep_go_even(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     if syntax::args(stx).iter().next().is_none() {
         if let Some(snap) = t.inner().ctx().tac_snap_q().get() {
             let dflt = crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT.get().clone();
-            let _ = lean_calls::init::system::promise::resolve(dflt, snap.new());
+            let _ = lean_types::externs::init::system::promise::resolve(dflt, snap.new());
         }
         return Ok(());
     }
@@ -1552,9 +1553,9 @@ fn sep_go_even_body(
                 .map(|n| SyntaxGuarded::mk(old.stx().clone(), n.clone()));
         }
     }
-    let next = lean_calls::init::system::promise::new::<ParsedSnap>();
-    let finished = lean_calls::init::system::promise::new::<TacticFinishedSnapshot>();
-    let inner = lean_calls::init::system::promise::new::<ParsedSnap>();
+    let next = lean_types::externs::init::system::promise::new::<ParsedSnap>();
+    let finished = lean_types::externs::init::system::promise::new::<TacticFinishedSnapshot>();
+    let inner = lean_types::externs::init::system::promise::new::<ParsedSnap>();
     let cancel_tk = meta(t).inner().ctx().to_cold().cancel_tk_q().clone();
     let trailing = slean_init::core_data::init::meta::defs::syntax_get_trailing_q(untrimmed)
         .get()
@@ -1600,7 +1601,7 @@ fn sep_go_even_body(
         TransformedSnap::mk(raw, transform),
         LArray::from_vec(vec![next_task]),
     );
-    let _ = lean_calls::init::system::promise::resolve(new_snap, snap.new());
+    let _ = lean_types::externs::init::system::promise::resolve(new_snap, snap.new());
     // getResetInfoTrees
     let trees = meta(t)
         .inner()
@@ -1637,7 +1638,7 @@ fn sep_go_even_body(
             lean_types::Option::some(state),
             more,
         );
-        let _ = lean_calls::init::system::promise::resolve(fin, &finished);
+        let _ = lean_types::externs::init::system::promise::resolve(fin, &finished);
         Ok(())
     })();
     // finally

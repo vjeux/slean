@@ -328,7 +328,7 @@ pub fn record_option_access(
             let seen = d
                 .options()
                 .iter()
-                .any(|n| lean_calls::init::prelude::name_beq(n, &name));
+                .any(|n| lean_types::externs::init::prelude::name_beq(n, &name));
             let base = crate::data::data::options::find_q(d.base(), &name);
             let same = match (base.get(), value.get()) {
                 (None, None) => true,
@@ -482,7 +482,7 @@ pub fn checked_options(ctx: &Context) -> lean_types::lean::data::options::Option
 /// then `default`.
 fn core_panic<T: lean_obj::Value>(default: T, decl: &str, line: u32, col: u32, msg: &str) -> T {
     let s = format!("PANIC at {decl} Lean.CoreM:{line}:{col}: {msg}");
-    lean_calls::init::prelude::panic_core(
+    lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::<T>::from_obj(default.into_obj()),
         lean_obj::LString::new(&s),
     )
@@ -616,12 +616,12 @@ pub fn with_restore_or_save_full(
         let _ = slean_init::system::init::system::io::add_heartbeats(state.passed_heartbeats());
         return Ok(p.clone());
     }
-    let start = lean_calls::init::system::io::get_num_heartbeats();
+    let start = lean_types::externs::init::system::io::get_num_heartbeats();
     let a = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(act)
         .call(m, vec![])
         .map_err(Exception::from_obj)?;
     let s = m.with_state(|s| s.clone());
-    let stop = lean_calls::init::system::io::get_num_heartbeats();
+    let stop = lean_types::externs::init::system::io::get_num_heartbeats();
     let passed = lean_obj::Nat::sub(&stop, &start);
     Ok(Prod::<Obj, SavedState>::new(a, SavedState::mk(s, passed)))
 }
@@ -647,7 +647,7 @@ pub fn get_and_empty_snapshot_tasks(
 /// count.
 pub fn with_curr_heartbeats_imp(m: &mut CoreM<'_>, x: Obj) -> Result<Obj, Exception> {
     use lean_types::lean::core_m::{ColdApi, ContextApi};
-    let hb = lean_calls::init::system::io::get_num_heartbeats();
+    let hb = lean_types::externs::init::system::io::get_num_heartbeats();
     let ctx = m.ctx().clone();
     let cold = ctx.to_cold().clone().with_init_heartbeats(hb);
     let ctx = ctx.with_to_cold(cold);
@@ -953,7 +953,7 @@ pub fn wrap_async(
     let ctx = m.ctx().clone();
     let cold = ctx.to_cold();
     let heartbeats = Nat::sub(
-        &lean_calls::init::system::io::get_num_heartbeats(),
+        &lean_types::externs::init::system::io::get_num_heartbeats(),
         cold.init_heartbeats(),
     );
     let f = wa_lam_1_pap(
@@ -1353,7 +1353,7 @@ pub fn compile_decls(
         lean_types::Option::some(tk.clone()),
         desc,
     )?;
-    let t = lean_calls::init::system::io::base_io_map_task::<Obj, Obj>(
+    let t = lean_types::externs::init::system::io::base_io_map_task::<Obj, Obj>(
         check_act,
         lean_types::Task::from_obj(env.checked().clone().into_obj()),
         Nat::small(0),
@@ -1526,7 +1526,7 @@ pub fn import_m_run_core_m(
             .clone(),
         LArray::new(),
     );
-    let init_heartbeats = lean_calls::init::system::io::get_num_heartbeats();
+    let init_heartbeats = lean_types::externs::init::system::io::get_num_heartbeats();
     let st =
         lean_obj::monad::LeanRef::<Obj>::new(st_mk_ref_c(state.into_obj())).expect("the state ref");
     let inherited =
@@ -1711,7 +1711,7 @@ pub fn core_m_to_io(
     lean_types::init::system::io_error::Error,
 > {
     use lean_types::lean::core_m::{ColdApi, ContextApi};
-    let hb = lean_calls::init::system::io::get_num_heartbeats();
+    let hb = lean_types::externs::init::system::io::get_num_heartbeats();
     let cold = ctx.to_cold().clone().with_init_heartbeats(hb);
     core_m_run(x, ctx.with_to_cold(cold), s).map_err(|e| core_exception_to_io_error(e.into_obj()))
 }

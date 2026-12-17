@@ -3077,7 +3077,7 @@ pub fn structure_syntax_to_view(
         )?;
         for field in fields.iter() {
             use lean_types::lean::elab::mutual_inductive::CtorViewApi;
-            if lean_calls::init::prelude::name_beq(field.decl_name(), ctor.decl_name()) {
+            if lean_types::externs::init::prelude::name_beq(field.decl_name(), ctor.decl_name()) {
                 let msg = crate::m!(
                     "Invalid field name `",
                     field.name().clone(),
@@ -3515,7 +3515,7 @@ fn with_struct_k(
         .cloned()
     {
         let info = field_at(&s, &idx);
-        if lean_calls::init::prelude::name_beq(struct_field_name, info.name()) {
+        if lean_types::externs::init::prelude::name_beq(struct_field_name, info.name()) {
             let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Elab.Structure"),
                 &LString::new(
@@ -4079,10 +4079,9 @@ fn with_parents_go(
         };
         let p = struct_parent_view_mk_to_parent_names(&parent_view, &parent_struct_name);
         let (raw_to_parent_name, to_parent_name) = (p.fst().clone(), p.snd().clone());
-        if s.parents()
-            .iter()
-            .any(|q| lean_calls::init::prelude::name_beq(q.struct_name(), &parent_struct_name))
-        {
+        if s.parents().iter().any(|q| {
+            lean_types::externs::init::prelude::name_beq(q.struct_name(), &parent_struct_name)
+        }) {
             let msg = crate::m!(
                 "Duplicate parent structure `",
                 crate::data::vocab::message_format::of_const_name_port(parent_struct_name, false),
@@ -4093,7 +4092,7 @@ fn with_parents_go(
         }
         if s.parents()
             .iter()
-            .any(|q| lean_calls::init::prelude::name_beq(q.name(), &to_parent_name))
+            .any(|q| lean_types::externs::init::prelude::name_beq(q.name(), &to_parent_name))
         {
             let msg = cat(
                 crate::m!("Field `", to_parent_name, "` has already been declared"),
@@ -4216,7 +4215,7 @@ fn with_fields_step(
     if let Some(parent) = s
         .parents()
         .iter()
-        .find(|p| lean_calls::init::prelude::name_beq(p.name(), view.name()))
+        .find(|p| lean_types::externs::init::prelude::name_beq(p.name(), view.name()))
     {
         let msg = crate::m!(
             "Field `",
@@ -4692,7 +4691,7 @@ fn elab_struct_field_default(
 
 fn fvar_id_eq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId) -> bool {
     use lean_types::lean::expr::FVarIdApi;
-    lean_calls::init::prelude::name_beq(a.name(), b.name())
+    lean_types::externs::init::prelude::name_beq(a.name(), b.name())
 }
 
 /// `resolveFieldDefaults structName`: each field's default (its own, else the inherited one of the
@@ -4721,7 +4720,7 @@ pub fn resolve_field_defaults(
     let index_of = |n: &Name| -> u64 {
         match order
             .iter()
-            .rposition(|x| lean_calls::init::prelude::name_beq(x, n))
+            .rposition(|x| lean_types::externs::init::prelude::name_beq(x, n))
         {
             Some(i) => i as u64,
             None => {

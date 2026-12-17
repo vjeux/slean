@@ -27,7 +27,7 @@ fn fail<T>(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> Result<T, Excepti
 fn top_down_first_choice(stx: &Syntax, out: &mut Vec<Syntax>) {
     out.push(stx.clone());
     if let SyntaxView::Node { kind, args: a, .. } = stx.view() {
-        if lean_calls::init::prelude::name_beq(kind, CHOICE.get()) {
+        if lean_types::externs::init::prelude::name_beq(kind, CHOICE.get()) {
             // `args[0]!`
             let first = a.iter().next().cloned().unwrap_or_else(Syntax::missing);
             top_down_first_choice(&first, out);

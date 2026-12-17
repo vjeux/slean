@@ -30,7 +30,7 @@ pub fn dynamic_type_name_impl(any: &Obj) -> Name {
 #[lean_obj::lean_export("_private.Init.Dynamic.0.Dynamic.get?Impl", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn get_q_impl(any: &Obj, inst: &TypeName<Obj>) -> Option<Obj> {
     let p = Prod::<Name, Obj>::cast_ref(any);
-    if lean_calls::init::prelude::name_beq(p.fst(), Name::cast_ref(inst.data())) {
+    if lean_types::externs::init::prelude::name_beq(p.fst(), Name::cast_ref(inst.data())) {
         Option::some(p.snd().clone())
     } else {
         Option::none()

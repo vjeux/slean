@@ -473,7 +473,7 @@ pub fn patch_uri(s: LString) -> Result<LString, IoError> {
     else {
         return Ok(s);
     };
-    let path = match lean_calls::init::system::io::real_path(path) {
+    let path = match lean_types::externs::init::system::io::real_path(path) {
         Ok(p) => p,
         Err(_) => return Ok(s),
     };
@@ -2018,7 +2018,10 @@ fn array_get_bang(args: &[LString], i: usize) -> LString {
             // `lean_array_get_panic`: `panicCore` with the runtime's message.
             let inst: lean_types::init::prelude::Inhabited<LString> =
                 Value::from_obj(LString::new("").into_obj());
-            lean_calls::init::prelude::panic_core(&inst, LString::new("Error: index out of bounds"))
+            lean_types::externs::init::prelude::panic_core(
+                &inst,
+                LString::new("Error: index out of bounds"),
+            )
         }
     }
 }

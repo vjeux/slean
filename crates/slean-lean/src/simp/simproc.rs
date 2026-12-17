@@ -8,7 +8,6 @@ use crate::m;
 use crate::simp::main::with_simp_index_config;
 use crate::simp::runtime::*;
 use crate::simp::types::{self as st, R, mk_result};
-use lean_calls::lean as lc;
 use lean_containers::PersistentHashSetExt;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::core::SumView;
@@ -652,7 +651,7 @@ pub fn register_builtin_simproc_core(
 ) -> IoRes<()> {
     use lean_containers::HashMapExt;
     use lean_types::lean::meta::tactic::simp::simproc::BuiltinSimprocsApi;
-    if !lean_calls::init::system::io::initializing() {
+    if !lean_types::externs::init::system::io::initializing() {
         return user_error(
             "Invalid builtin simproc declaration: It can only be registered during initialization"
                 .to_string(),

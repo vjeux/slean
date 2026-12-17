@@ -414,13 +414,15 @@ pub fn load_incr_snapshot(
         lean_types::init::prelude::ExceptView::_Phantom(n, _) => match n {},
     };
     let default_num_workers = std::cmp::min(
-        lean_calls::init::system::platform::get_hardware_concurrency(Obj::boxed(0)) as usize,
+        lean_types::externs::init::system::platform::get_hardware_concurrency(Obj::boxed(0))
+            as usize,
         4,
     );
-    let env_workers = lean_calls::init::system::io::get_env(&LString::new("LEAN_IMPORT_WORKERS"))
-        .get()
-        .and_then(|s| crate::elab::language::lean::main::string_to_nat_q_pub(s.as_str()))
-        .and_then(|n| n.to_u64());
+    let env_workers =
+        lean_types::externs::init::system::io::get_env(&LString::new("LEAN_IMPORT_WORKERS"))
+            .get()
+            .and_then(|s| crate::elab::language::lean::main::string_to_nat_q_pub(s.as_str()))
+            .and_then(|n| n.to_u64());
     let num_workers = std::cmp::max(1, env_workers.map_or(default_num_workers, |n| n as usize));
     let mut chunk_tasks = Vec::with_capacity(num_workers);
     for w in 0..num_workers {
@@ -623,7 +625,7 @@ pub fn run_frontend(
         incr_save_file_name_q.get().is_none(),
     );
     let start_time = {
-        let n = lean_calls::init::system::io::mono_nanos_now();
+        let n = lean_types::externs::init::system::io::mono_nanos_now();
         n.to_u64().map_or(f64::MAX, |n| n as f64) / 1_000_000_000.0
     };
     let end_pos = PosRaw::mk(Nat::small(input.as_str().len()));
@@ -809,7 +811,7 @@ pub fn run_frontend(
                 ),
                 &crate::data::data::json::compress(json),
             )?;
-            lean_calls::init::system::io::forget(compactor);
+            lean_types::externs::init::system::io::forget(compactor);
             Ok(())
         };
     // save full incremental snapshot for next invocation
@@ -957,7 +959,7 @@ pub fn run_frontend(
         ))?;
     }
     // no point in freeing the snapshot graph and all referenced data this close to process exit
-    lean_calls::init::system::io::forget(snaps);
+    lean_types::externs::init::system::io::forget(snaps);
     Ok(LOption::some(env))
 }
 
@@ -1131,7 +1133,7 @@ pub fn frontend_process_command(m: &mut FrontendM<'_>) -> Result<bool, IoError> 
         },
     );
     let r: Prod<Syntax, Prod<ModuleParserState, MessageLog>> =
-        lean_calls::lean::util::profile::profileit(
+        lean_types::externs::lean::util::profile::profileit(
             &LString::new("parsing"),
             scope.opts(),
             parse.into_obj(),

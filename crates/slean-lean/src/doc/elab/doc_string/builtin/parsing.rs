@@ -285,7 +285,7 @@ fn get_bang(o: LOption<PosRaw>) -> PosRaw {
     use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
     match o.get() {
         Some(val) => val.clone(),
-        None => lean_calls::init::prelude::panic_core(
+        None => lean_types::externs::init::prelude::panic_core(
             &Inhabited::mk(PosRaw::mk(Nat::small(0))),
             slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Init.Data.Option.BasicAux"),

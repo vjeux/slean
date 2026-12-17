@@ -130,7 +130,7 @@ pub fn copy_private_unfold_theorem(m: &mut MetaM<'_>, decl_name: Name) -> Res<Op
             let names = crate::env::environment::all_imported_module_names(&env);
             let module = match idx.to_small().and_then(|i| names.get(i)) {
                 Some(n) => n.clone(),
-                None => lean_calls::init::prelude::panic_core(
+                None => lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::from_obj(Name::anonymous().into_obj()),
                     lean_obj::LString::new("Error: index out of bounds"),
                 ),

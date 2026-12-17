@@ -42,7 +42,7 @@ pub fn code_action_get_file_source_bang(ca: CodeAction) -> LString {
                 Nat::small(22),
                 &e,
             );
-            lean_calls::init::prelude::panic_core::<LString>(
+            lean_types::externs::init::prelude::panic_core::<LString>(
                 &lean_types::init::prelude::Inhabited::from_obj(LString::new("").into_obj()),
                 msg,
             )

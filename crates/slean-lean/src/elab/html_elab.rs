@@ -26,7 +26,7 @@ fn text(s: &str) -> MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 pub(crate) fn kind_is(stx: &Syntax, k: &Name) -> bool {
-    lean_calls::init::prelude::name_beq(
+    lean_types::externs::init::prelude::name_beq(
         &slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()),
         k,
     )

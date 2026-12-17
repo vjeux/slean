@@ -80,8 +80,8 @@ pub fn delta_lhs_until_fix(
         let p = lean_obj::closure::Closure::from_fn_with(captures, 1, |caps, args| {
             let (a, b) = (Name::cast_ref(&caps[0]), Name::cast_ref(&caps[1]));
             let n = Name::from_obj(args[0].clone());
-            let hit = lean_calls::init::prelude::name_beq(&n, a)
-                || lean_calls::init::prelude::name_beq(&n, b);
+            let hit = lean_types::externs::init::prelude::name_beq(&n, a)
+                || lean_types::externs::init::prelude::name_beq(&n, b);
             lean_types::Boxed::new(hit).into_obj()
         });
         let lhs2 = crate::meta::meta_tactic::delta::exports::delta_expand(

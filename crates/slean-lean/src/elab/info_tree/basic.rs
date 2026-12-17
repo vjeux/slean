@@ -6,7 +6,6 @@
 //! Rust `_lam_0` (a Rust closure must not run on a task thread). Stays compiled: the derived
 //! `TypeName LinterInfoGroup` instance.
 
-use lean_calls::init::prelude::panic_core;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -118,7 +117,7 @@ pub(crate) fn panic_at<T: Value>(
         Nat::from_u64(col),
         &LString::new(msg),
     );
-    panic_core(&Inhabited::mk(default), msg)
+    lean_types::externs::init::prelude::panic_core(&Inhabited::mk(default), msg)
 }
 
 // ----- PartialContextInfo -----

@@ -125,21 +125,20 @@ fn buffer_bytes(r: &Obj) -> Vec<u8> {
 /// Runs `f` (an `addImportedFn`, its `ImportM` context unread) on `entries` on this thread, with
 /// what it prints captured.
 fn run(f: &Obj, entries: Obj) -> Done {
-    use lean_calls::init::system::io::{set_stderr, set_stdout};
     let (out_ref, err_ref) = (buffer_ref(), buffer_ref());
-    let old_out = set_stdout(slean_init::system::init::system::io::of_buffer(
-        out_ref.clone(),
-    ));
-    let old_err = set_stderr(slean_init::system::init::system::io::of_buffer(
-        err_ref.clone(),
-    ));
+    let old_out = lean_types::externs::init::system::io::set_stdout(
+        slean_init::system::init::system::io::of_buffer(out_ref.clone()),
+    );
+    let old_err = lean_types::externs::init::system::io::set_stderr(
+        slean_init::system::init::system::io::of_buffer(err_ref.clone()),
+    );
     let r = decode_est_out(Closure::cast_ref(f).apply3(
         entries,
         crate::env::lazy_import::dummy_import_ctx(),
         Obj::boxed(0),
     ));
-    set_stdout(old_out);
-    set_stderr(old_err);
+    lean_types::externs::init::system::io::set_stdout(old_out);
+    lean_types::externs::init::system::io::set_stderr(old_err);
     let (ok, v) = match r {
         Ok(v) => (true, v),
         Err(e) => (false, e),
@@ -298,8 +297,14 @@ impl Prefetch {
             Ok(d) => d,
             Err(p) => std::panic::resume_unwind(p),
         };
-        put(lean_calls::init::system::io::get_stdout(), &done.out);
-        put(lean_calls::init::system::io::get_stderr(), &done.err);
+        put(
+            lean_types::externs::init::system::io::get_stdout(),
+            &done.out,
+        );
+        put(
+            lean_types::externs::init::system::io::get_stderr(),
+            &done.err,
+        );
         let v = done.result.into_inner();
         let r = if done.ok { Ok(v) } else { Err(v) };
         if mode() == Mode::Check {

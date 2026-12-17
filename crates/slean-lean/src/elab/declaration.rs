@@ -202,7 +202,7 @@ fn assertion_panic(decl: &str, line: u64, col: u64, msg: &str) -> Syntax {
     let default = lean_types::init::prelude::Inhabited::<Syntax>::from_obj(
         <Syntax as lean_types::init::prelude::SyntaxApi>::missing().into_obj(),
     );
-    lean_calls::init::prelude::panic_core(&default, msg)
+    lean_types::externs::init::prelude::panic_core(&default, msg)
 }
 
 /// `setDeclIdName declId nameNew`: the declaration identifier with its name replaced (keeping the
@@ -1004,7 +1004,7 @@ pub fn expand_mutual_namespace(
                 Nat::from_u64(41),
                 &lean_obj::LString::new("unreachable code has been reached"),
             );
-            elems_new.push(lean_calls::init::prelude::panic_core(
+            elems_new.push(lean_types::externs::init::prelude::panic_core(
                 slean_init::lean_globals::init::prelude::INST_INHABITED_SYNTAX.get(),
                 msg,
             ));

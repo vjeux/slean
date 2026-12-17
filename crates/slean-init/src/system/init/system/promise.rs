@@ -7,9 +7,9 @@ use lean_types::init::system::promise::Promise;
 /// `IO.Promise.isResolved promise` (BaseIO): `IO.hasFinished promise.result?`.
 #[lean_obj::lean_export("IO.Promise.isResolved", erased = [0], world, boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn is_resolved(promise: &Promise<Obj>) -> bool {
-    let task = lean_calls::init::system::promise::result_q(promise);
+    let task = lean_types::externs::init::system::promise::result_q(promise);
     // `IO.TaskState.finished`
-    lean_calls::init::system::io::get_task_state(&task) == 2
+    lean_types::externs::init::system::io::get_task_state(&task) == 2
 }
 
 lean_obj::import! {
@@ -25,7 +25,7 @@ lean_obj::import! {
 #[lean_obj::lean_export("IO.Promise.result!", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn result_bang(promise: &Promise<Obj>) -> lean_types::Task<Obj> {
     use lean_obj::Value as _;
-    let t = lean_calls::init::system::promise::result_q(promise);
+    let t = lean_types::externs::init::system::promise::result_q(promise);
     lean_types::Task::from_obj(task_map_core(
         get_or_block_pap().into_obj(),
         t.into_obj(),

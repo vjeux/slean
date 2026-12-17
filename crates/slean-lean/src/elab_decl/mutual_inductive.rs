@@ -2847,7 +2847,7 @@ pub fn apply_deriving_handlers(
                 ::lean_obj::retype(crate::elab::command::lift_core_m(m, k.into_obj())?);
             if !processed
                 .iter()
-                .any(|n| lean_calls::init::prelude::name_beq(n, &class_name))
+                .any(|n| lean_types::externs::init::prelude::name_beq(n, &class_name))
             {
                 processed.push(class_name);
                 let mut decl_names = Vec::new();
@@ -3032,7 +3032,7 @@ pub fn elab_headers_aux(
         let n = Name::from_obj(args.into_iter().next().expect("a name"));
         let r = vs
             .iter()
-            .any(|v| lean_calls::init::prelude::name_beq(v.short_decl_name(), &n));
+            .any(|v| lean_types::externs::init::prelude::name_beq(v.short_decl_name(), &n));
         Obj::boxed(r as usize)
     });
     let (k, _scope_k) =
@@ -3866,7 +3866,7 @@ fn level_mvar_id_eq(
     b: &lean_types::lean::level::LevelMVarId,
 ) -> bool {
     use lean_types::lean::level::LevelMVarIdApi;
-    lean_calls::init::prelude::name_beq(a.name(), b.name())
+    lean_types::externs::init::prelude::name_beq(a.name(), b.name())
 }
 
 /// `accLevelAtCtor ctorParam r rOffset typeLMVarIds` (`StateT AccLevelState TermElabM`): the
@@ -4271,13 +4271,13 @@ pub fn check_no_inductive_name_conflicts(
     let find = |unique: &Vec<(Name, bool, Syntax)>, n: &Name| -> Option<(bool, Syntax)> {
         unique
             .iter()
-            .find(|(k, _, _)| lean_calls::init::prelude::name_beq(k, n))
+            .find(|(k, _, _)| lean_types::externs::init::prelude::name_beq(k, n))
             .map(|(_, b, s)| (*b, s.clone()))
     };
     let insert = |unique: &mut Vec<(Name, bool, Syntax)>, n: Name, b: bool, s: Syntax| {
         if let Some(e) = unique
             .iter_mut()
-            .find(|(k, _, _)| lean_calls::init::prelude::name_beq(k, &n))
+            .find(|(k, _, _)| lean_types::externs::init::prelude::name_beq(k, &n))
         {
             *e = (n, b, s);
         } else {

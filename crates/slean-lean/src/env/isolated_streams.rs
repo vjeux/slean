@@ -17,7 +17,6 @@ pub fn with_isolated_streams_with<H, T>(
     isolate_stderr: bool,
     x: impl FnOnce(&mut H) -> Result<T, Exception>,
 ) -> Result<(LString, T), Exception> {
-    use lean_calls::init::system::io::{set_stderr, set_stdin, set_stdout};
     use lean_obj::Value as _;
     // `{ : Stream.Buffer }`: `⟨ByteArray.empty, 0⟩`.
     let empty = || {
@@ -34,21 +33,23 @@ pub fn with_isolated_streams_with<H, T>(
         )
         .finish()
     };
-    let b_in = lean_calls::init::system::st::prim_mk_ref::<lean_obj::Obj, lean_obj::Obj>(empty());
-    let b_out = lean_calls::init::system::st::prim_mk_ref::<lean_obj::Obj, lean_obj::Obj>(empty());
+    let b_in =
+        lean_types::externs::init::system::st::prim_mk_ref::<lean_obj::Obj, lean_obj::Obj>(empty());
+    let b_out =
+        lean_types::externs::init::system::st::prim_mk_ref::<lean_obj::Obj, lean_obj::Obj>(empty());
     let s_in = slean_init::system::init::system::io::of_buffer(b_in.into_obj());
     let s_out = slean_init::system::init::system::io::of_buffer(b_out.clone().into_obj());
-    let prev_in = set_stdin(s_in);
-    let prev_out = set_stdout(s_out.clone());
-    let prev_err = isolate_stderr.then(|| set_stderr(s_out));
+    let prev_in = lean_types::externs::init::system::io::set_stdin(s_in);
+    let prev_out = lean_types::externs::init::system::io::set_stdout(s_out.clone());
+    let prev_err = isolate_stderr.then(|| lean_types::externs::init::system::io::set_stderr(s_out));
     let r = x(m);
     if let Some(p) = prev_err {
-        set_stderr(p);
+        lean_types::externs::init::system::io::set_stderr(p);
     }
-    set_stdout(prev_out);
-    set_stdin(prev_in);
+    lean_types::externs::init::system::io::set_stdout(prev_out);
+    lean_types::externs::init::system::io::set_stdin(prev_in);
     let r = r?;
-    let buf = lean_calls::init::system::st::r_ref_get_(&b_out);
+    let buf = lean_types::externs::init::system::st::r_ref_get_(&b_out);
     let data = <lean_types::ByteArray as lean_obj::Value>::from_obj(
         buf.ctor().expect("a buffer").field(0).clone(),
     );
@@ -65,7 +66,7 @@ pub fn with_isolated_streams_with<H, T>(
         let inst = <lean_types::init::prelude::Inhabited<LString> as lean_obj::Value>::from_obj(
             LString::new("").into_obj(),
         );
-        lean_calls::init::prelude::panic_core(&inst, msg)
+        lean_types::externs::init::prelude::panic_core(&inst, msg)
     };
     Ok((out, r))
 }

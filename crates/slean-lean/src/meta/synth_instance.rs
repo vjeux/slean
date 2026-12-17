@@ -2419,7 +2419,7 @@ fn panic_cache_hit_differs(msg: &str) {
     let text = format!(
         "PANIC at _private.Lean.Meta.SynthInstance.0.Lean.Meta.panicCacheHitDiffers Lean.Meta.SynthInstance:1198:9: {msg}"
     );
-    let _: lean_obj::Nat = lean_calls::init::prelude::panic_core(
+    let _: lean_obj::Nat = lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
         LString::new(&text),
     );

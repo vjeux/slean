@@ -119,7 +119,7 @@ fn join(p: &str, sub: &str) -> String {
 /// `determineLakePath`: `$LAKE`, else `$LEAN_SYSROOT/bin/lake`, else `lake` next to this binary.
 pub fn determine_lake_path() -> Result<FilePath, IoError> {
     let env = |k: &str| {
-        lean_calls::init::system::io::get_env(&LString::new(k))
+        lean_types::externs::init::system::io::get_env(&LString::new(k))
             .get()
             .cloned()
     };

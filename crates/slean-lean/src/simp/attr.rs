@@ -467,9 +467,9 @@ pub mod exports {
             crate::lean_globals::lean::meta::tactic::simp::simp_theorems::SIMP_EXTENSION_MAP_REF
                 .get(),
         );
-        let map: Map = lean_calls::init::system::st::r_ref_take(r);
+        let map: Map = lean_types::externs::init::system::st::r_ref_take(r);
         let map = map.insert(attr_name, ext.clone());
-        let _ = lean_calls::init::system::st::r_ref_put_(r, map);
+        let _ = lean_types::externs::init::system::st::r_ref_put_(r, map);
         Ok(ext)
     }
 

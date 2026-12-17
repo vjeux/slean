@@ -273,7 +273,7 @@ ir_files! {
 /// `Lake.Module.bcFile?`: the LLVM bitcode file, with an LLVM backend.
 pub fn module_bc_file_q(m: Obj) -> lean_types::Option<FilePath> {
     use lean_types::containers::OptionApi;
-    if lean_calls::init::meta::defs::has_llvm_backend(Obj::boxed(0)) {
+    if lean_types::externs::init::meta::defs::has_llvm_backend(Obj::boxed(0)) {
         lean_types::Option::some(module_ir_path(&LString::new("bc"), m))
     } else {
         lean_types::Option::none()
@@ -458,7 +458,7 @@ fn modules_in_dir(
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_types::init::prelude::NameApi;
     use lean_types::init::system::io::DirEntryApi;
-    for entry in lean_calls::init::system::io::read_dir(dir)?.iter() {
+    for entry in lean_types::externs::init::system::io::read_dir(dir)?.iter() {
         let name = entry.file_name().as_str();
         // `DirEntry.path`: `root / fileName`.
         let path = FilePath::mk(LString::new(&join(entry.root().to_string().as_str(), name)));
@@ -549,7 +549,7 @@ fn module_name_of(m: &Obj) -> &Name {
 
 /// `Lake.instBEqModule._lam_0`: `m.name == n.name`.
 pub fn inst_beq_module_lam_0(m: &Obj, n: &Obj) -> u8 {
-    lean_calls::init::prelude::name_beq(module_name_of(m), module_name_of(n)) as u8
+    lean_types::externs::init::prelude::name_beq(module_name_of(m), module_name_of(n)) as u8
 }
 
 /// `Lake.instHashableModule._lam_0`: `hash m.name`.

@@ -96,7 +96,11 @@ fn name_string(n: &Name) -> String {
 
 /// `IO.println s`.
 fn println(s: &str) -> Result<(), IoError> {
-    sio::stream_put_str_ln(sio::get_stdout(), LString::new(s)).map(drop)
+    sio::stream_put_str_ln(
+        lean_types::externs::init::system::io::get_stdout(),
+        LString::new(s),
+    )
+    .map(drop)
 }
 
 /// `IO.print s`.
@@ -112,7 +116,11 @@ fn print(s: &str) -> Result<(), IoError> {
 
 /// `IO.eprintln s`.
 fn eprintln(s: &str) -> Result<(), IoError> {
-    sio::stream_put_str_ln(sio::get_stderr(), LString::new(s)).map(drop)
+    sio::stream_put_str_ln(
+        lean_types::externs::init::system::io::get_stderr(),
+        LString::new(s),
+    )
+    .map(drop)
 }
 
 /// `Exception.error ref msg` at the `CoreM.toIO` context's reference (`.missing`).
@@ -298,7 +306,7 @@ pub fn record_exceptions_to_files(records: &LArray<Obj>) -> Result<Obj, IoError>
                 Some((_, cur)) => {
                     if !cur
                         .iter()
-                        .any(|o| lean_calls::init::prelude::name_beq(o, opt))
+                        .any(|o| lean_types::externs::init::prelude::name_beq(o, opt))
                     {
                         cur.push(opt.clone());
                     }
@@ -622,7 +630,7 @@ pub fn run_text_linters(
                     let l = Name::cast_ref(field(e, 0));
                     match counts
                         .iter_mut()
-                        .find(|(n, _)| lean_calls::init::prelude::name_beq(n, l))
+                        .find(|(n, _)| lean_types::externs::init::prelude::name_beq(n, l))
                     {
                         Some((_, c)) => *c += 1,
                         None => counts.push((l.clone(), 1)),
@@ -930,8 +938,8 @@ pub fn run_environment_linters(
                     for decl in hash_map_keys(field(p, 1)) {
                         let decl_mod = find_module_of_q(cm, &decl)?.unwrap_or_else(|| main.clone());
                         match counts.iter_mut().find(|((a, b), _)| {
-                            lean_calls::init::prelude::name_beq(a, &decl_mod)
-                                && lean_calls::init::prelude::name_beq(b, &decl)
+                            lean_types::externs::init::prelude::name_beq(a, &decl_mod)
+                                && lean_types::externs::init::prelude::name_beq(b, &decl)
                         }) {
                             Some((_, c)) => *c += 1,
                             None => counts.push(((decl_mod, decl), 1)),

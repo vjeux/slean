@@ -175,7 +175,7 @@ fn msg_cat(parts: &[MessageData]) -> MessageData {
 fn get_pre_def(pre_defs: &LArray<PreDefinition>, i: usize) -> PreDefinition {
     match pre_defs.get(i) {
         Some(p) => p.clone(),
-        None => lean_calls::init::prelude::panic_core(
+        None => lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(
                 crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
                     .get()
@@ -509,7 +509,7 @@ pub fn partition_pre_defs(pre_defs: LArray<PreDefinition>) -> LArray<LArray<PreD
     let get_pre_def = |n: &Name| -> PreDefinition {
         match pre_defs.iter().find(|p| name_beq(p.decl_name(), n)) {
             Some(p) => p.clone(),
-            None => lean_calls::init::prelude::panic_core(
+            None => lean_types::externs::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::mk(
                     crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
                         .get()

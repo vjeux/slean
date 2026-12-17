@@ -107,7 +107,7 @@ impl Replay<'_> {
     /// `addDecl d`: the kernel's check without limits; a rejection is an `IO.userError` with the
     /// kernel's message.
     fn add_decl(&mut self, d: Declaration) -> Result<(), IoError> {
-        let r = lean_calls::lean::environment::environment_add_decl_core_(
+        let r = lean_types::externs::lean::environment::environment_add_decl_core_(
             self.env.clone(),
             0,
             0,

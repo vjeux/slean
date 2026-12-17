@@ -103,7 +103,7 @@ pub fn add_declaration_ranges<M: DeclRangeM>(
 ) {
     use lean_types::init::prelude::NameApi as _;
     use lean_types::lean::environment::AsyncModeApi as _;
-    if lean_calls::init::prelude::name_beq(
+    if lean_types::externs::init::prelude::name_beq(
         &decl_name,
         &lean_types::init::prelude::Name::anonymous(),
     ) {
@@ -165,7 +165,7 @@ pub fn add_declaration_ranges_for_builtin<M: DeclRangeM>(
         lean_obj::LString::new("Command"),
         lean_obj::LString::new("example"),
     );
-    if lean_calls::init::prelude::name_beq(
+    if lean_types::externs::init::prelude::name_beq(
         &slean_init::core_data::init::prelude::syntax_get_kind(decl_stx.clone()),
         &example,
     ) {

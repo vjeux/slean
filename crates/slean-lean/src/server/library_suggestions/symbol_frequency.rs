@@ -38,12 +38,12 @@ pub(super) fn with_uncounted_heartbeats<T>(
 ) -> R<T> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     c.check_system("library suggestion initialization")?;
-    let heartbeats = lean_calls::init::system::io::get_num_heartbeats();
+    let heartbeats = lean_types::externs::init::system::io::get_num_heartbeats();
     let ctx = c.ctx();
     let cold = ctx.to_cold().clone().with_max_heartbeats(Nat::small(0));
     let inner = crate::core::rt::core_m::copy_of(ctx).with_to_cold(cold);
     let r = c.with_ctx(&inner, x);
-    lean_calls::init::system::io::set_num_heartbeats(heartbeats);
+    lean_types::externs::init::system::io::set_num_heartbeats(heartbeats);
     r
 }
 
@@ -58,26 +58,25 @@ fn base_io(f: impl Fn() + Send + Sync + 'static) -> Obj {
 
 /// `waitInterruptibly t`: `t`'s value, or an interrupt as soon as the caller is cancelled.
 fn wait_interruptibly(c: &mut CoreM<'_>, t: lean_types::Task<LOption<Obj>>) -> R<LOption<Obj>> {
-    use lean_calls::init::system::{io, promise};
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     if slean_init::system::init::system::io::has_finished(::lean_obj::retype_ref(&t)) {
         return Ok(t.get().clone());
     }
     let Some(tk) = c.ctx().to_cold().cancel_tk_q().get().cloned() else {
-        return Ok(io::io_wait(t));
+        return Ok(lean_types::externs::init::system::io::io_wait(t));
     };
-    let result = promise::new::<LOption<LOption<Obj>>>();
+    let result = lean_types::externs::init::system::promise::new::<LOption<LOption<Obj>>>();
     // The callbacks run on other threads: what they capture is marked multi-threaded first.
     let r1 = Shared::new(result.clone());
     slean_init::system::init::system::cancel_token::on_set(
         &tk,
         base_io(move || {
-            promise::resolve(LOption::none(), r1.get());
+            lean_types::externs::init::system::promise::resolve(LOption::none(), r1.get());
         }),
     );
     let r2 = Shared::new(result.clone());
     let k = crate::server::support::closure_fn(2, move |a| {
-        promise::resolve(
+        lean_types::externs::init::system::promise::resolve(
             LOption::some(LOption::<Obj>::from_obj(a[0].clone())),
             r2.get(),
         );
@@ -90,9 +89,11 @@ fn wait_interruptibly(c: &mut CoreM<'_>, t: lean_types::Task<LOption<Obj>>) -> R
         true,
     );
     // `IO.wait (result.resultD none)`.
-    match io::io_wait(promise::result_q(&result))
-        .get()
-        .and_then(|v| v.get().cloned())
+    match lean_types::externs::init::system::io::io_wait(
+        lean_types::externs::init::system::promise::result_q(&result),
+    )
+    .get()
+    .and_then(|v| v.get().cloned())
     {
         Some(r) => Ok(r),
         None => Err(interrupt()),
@@ -107,26 +108,27 @@ pub(super) fn get_or_compute(
     cache: &Obj,
     x: &dyn Fn(&mut CoreM<'_>) -> R<Obj>,
 ) -> R<Obj> {
-    use lean_calls::init::system::promise;
     loop {
         let r = cache_ref(cache);
-        let p = promise::new::<LOption<Obj>>();
+        let p = lean_types::externs::init::system::promise::new::<LOption<Obj>>();
         // `cache.modifyGet`: the running task, or ours (`promise.resultD none`) installed.
         let mut running: Option<lean_types::Task<LOption<Obj>>> = None;
-        let mine =
-            lean_calls::init::system::io::base_io_map_task::<LOption<LOption<Obj>>, LOption<Obj>>(
-                crate::server::support::closure_fn(2, |a| {
-                    LOption::<LOption<Obj>>::from_obj(a[0].clone())
-                        .get()
-                        .cloned()
-                        .unwrap_or_else(LOption::none)
-                        .into_obj()
-                })
-                .into_obj(),
-                promise::result_q(&p),
-                Nat::small(0),
-                true,
-            );
+        let mine = lean_types::externs::init::system::io::base_io_map_task::<
+            LOption<LOption<Obj>>,
+            LOption<Obj>,
+        >(
+            crate::server::support::closure_fn(2, |a| {
+                LOption::<LOption<Obj>>::from_obj(a[0].clone())
+                    .get()
+                    .cloned()
+                    .unwrap_or_else(LOption::none)
+                    .into_obj()
+            })
+            .into_obj(),
+            lean_types::externs::init::system::promise::result_q(&p),
+            Nat::small(0),
+            true,
+        );
         r.modify(|cur| {
             match LOption::<lean_types::Task<LOption<Obj>>>::from_obj(cur.clone()).get() {
                 Some(t) => {
@@ -151,11 +153,11 @@ pub(super) fn get_or_compute(
                 )))
                 .into_obj(),
             );
-            promise::resolve(LOption::some(v.clone()), &p);
+            lean_types::externs::init::system::promise::resolve(LOption::some(v.clone()), &p);
         }
         if !slean_init::system::init::system::promise::is_resolved(::lean_obj::retype_ref(&p)) {
             r.set(Obj::boxed(0));
-            promise::resolve(LOption::none(), &p);
+            lean_types::externs::init::system::promise::resolve(LOption::none(), &p);
         }
         return out;
     }
@@ -256,9 +258,10 @@ fn compute_imported_relevant_constants(
         },
     );
     // Chunks bound the size of each task's `MetaM` caches; more chunks repeat more work.
-    let n_tasks = (lean_calls::init::system::platform::get_hardware_concurrency(Obj::boxed(0))
-        as usize)
-        .max(1);
+    let n_tasks =
+        (lean_types::externs::init::system::platform::get_hardware_concurrency(Obj::boxed(0))
+            as usize)
+            .max(1);
     let chunk_size = names.len().div_ceil(n_tasks).max(1);
     let mut tasks = Vec::new();
     for i in 0..n_tasks {
@@ -280,7 +283,7 @@ fn compute_imported_relevant_constants(
     let mut consts: Vec<lean_types::Prod<Name, LArray<Name>>> = Vec::with_capacity(names.len());
     for t in tasks {
         use lean_types::init::prelude::ExceptView;
-        match lean_calls::init::system::io::io_wait(t).view() {
+        match lean_types::externs::init::system::io::io_wait(t).view() {
             ExceptView::Ok { a0 } => consts.extend(
                 LArray::<lean_types::Prod<Name, LArray<Name>>>::from_obj(a0.clone())
                     .iter()

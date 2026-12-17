@@ -5,7 +5,6 @@
 
 use crate::core::rt::imports as core_lean;
 use crate::core::rt::views::*;
-use lean_calls::lean as lc;
 use lean_types::monad::{CoreM, MetaM, TermM};
 
 pub use lean_types::lean::data::l_option::LOption as LeanLOption;
@@ -798,7 +797,7 @@ pub fn instantiate_level_mvars(m: &mut MetaM<'_>, u: Level) -> Level {
     if !u.has_mvar() {
         return u;
     }
-    let r = lc::metavar_context::instantiate_level_m_vars_imp(m.mctx(), u);
+    let r = lean_types::externs::lean::metavar_context::instantiate_level_m_vars_imp(m.mctx(), u);
     let (mctx, u) = (r.fst().clone(), r.snd().clone());
     m.set_mctx(mctx);
     u
@@ -976,7 +975,7 @@ pub fn panic_meta<T>(
     msg: &str,
 ) -> MetaResult<T> {
     let text = format!("PANIC at {decl} {module}:{line}:{col}: {msg}");
-    let _: Nat = lean_calls::init::prelude::panic_core(
+    let _: Nat = lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
         lean_obj::LString::new(&text),
     );
@@ -1168,7 +1167,11 @@ pub fn eval_const_meta(
             return throw_error_meta(m, msg);
         }
     }
-    let r = lc::environment::eval_const_core::<lean_obj::Obj>(&env, &opts, &const_name);
+    let r = lean_types::externs::lean::environment::eval_const_core::<lean_obj::Obj>(
+        &env,
+        &opts,
+        &const_name,
+    );
     match r.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => {

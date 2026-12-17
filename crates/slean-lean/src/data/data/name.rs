@@ -1,6 +1,5 @@
 //! Lean/Data/Name.lean: operations on hierarchical names (lean-types' `Name` view).
 
-use lean_calls::init::prelude::panic_core;
 use lean_containers::name;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
@@ -47,7 +46,7 @@ pub fn get_prefix(n: &Name) -> Name {
 pub fn get_string_bang(n: &Name) -> LString {
     match n.view() {
         NameView::Str { str, .. } => str.clone(),
-        _ => panic_core(
+        _ => lean_types::externs::init::prelude::panic_core(
             &Inhabited::mk(LString::new("")),
             LString::new(
                 "PANIC at Lean.Name.getString! Lean.Data.Name:31:15: unreachable code has been reached",

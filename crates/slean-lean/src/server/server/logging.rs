@@ -224,6 +224,6 @@ pub fn write_log_entry(
         );
     let entry = crate::data::data::json::compress(entry);
     slean_init::system::init::system::io::handle_put_str_ln(log, entry)?;
-    lean_calls::init::system::io::flush(log)?;
+    lean_types::externs::init::system::io::flush(log)?;
     Ok(())
 }

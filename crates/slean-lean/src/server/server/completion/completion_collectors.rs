@@ -122,7 +122,7 @@ fn truncate_go(id: &Name, new_len: usize) -> (Name, usize) {
     match id.view() {
         NameView::Anonymous => (id.clone(), 0),
         NameView::Num { .. } => {
-            let _: lean_obj::Nat = lean_calls::init::prelude::panic_core(
+            let _: lean_obj::Nat = lean_types::externs::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
                 LString::new(
                     "PANIC at _private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.truncate.go Lean.Server.Completion.CompletionCollectors:177:26: unreachable code has been reached",

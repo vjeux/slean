@@ -246,7 +246,10 @@ pub(crate) fn unreachable_msg(module: &str, decl: &str, line: u64, col: u64) -> 
 /// `panic! msg` with the default `d` (`panicCore`): the message is reported as Lean reports it and
 /// `d` is the result.
 pub(crate) fn panic_with<T: Value>(msg: LString, d: T) -> T {
-    lean_calls::init::prelude::panic_core(&lean_types::init::prelude::Inhabited::mk(d), msg)
+    lean_types::externs::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::mk(d),
+        msg,
+    )
 }
 
 /// `xs[i]!` on an array: the element, or Lean's out-of-bounds panic with the default `d`.
@@ -386,7 +389,7 @@ pub(crate) fn set_reducibility_status(
 /// (`mkPanicMessageWithDecl`): reported as Lean reports it (`panicCore`), then the monad's default
 /// action, which throws the default exception (as slean-meta's `panic_meta`).
 pub(crate) fn panic_meta_msg<T>(msg: LString) -> R<T> {
-    let _: Nat = lean_calls::init::prelude::panic_core(
+    let _: Nat = lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
         msg,
     );

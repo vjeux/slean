@@ -90,7 +90,10 @@ fn term_with_erased_fvars<T>(
     use lean_types::lean::meta::basic::ContextApi as _;
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
     let same = |a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId| {
-        lean_calls::init::prelude::name_beq(Name::cast_ref(a.as_obj()), Name::cast_ref(b.as_obj()))
+        lean_types::externs::init::prelude::name_beq(
+            Name::cast_ref(a.as_obj()),
+            Name::cast_ref(b.as_obj()),
+        )
     };
     let meta_ctx = m.inner().ctx().clone();
     let mut lctx = meta_ctx.lctx().clone();

@@ -53,7 +53,7 @@ fn unit_val(v: i128) -> UnitVal {
 }
 
 fn user_error(msg: &str) -> Error {
-    lean_calls::init::system::io_error::user_error(LString::new(msg))
+    crate::system::init::system::io_error::user_error(LString::new(msg))
 }
 
 /// `Offset.toIsoString offset true`.
@@ -598,7 +598,7 @@ fn path(p: &str) -> FilePath {
 
 /// `System.FilePath.pathExists p`: whether its metadata can be read (symbolic links followed).
 fn path_exists(p: &FilePath) -> bool {
-    lean_calls::init::system::io::metadata(p).is_ok()
+    lean_types::externs::init::system::io::metadata(p).is_ok()
 }
 
 fn join(base: &str, rel: &str) -> FilePath {
@@ -606,7 +606,7 @@ fn join(base: &str, rel: &str) -> FilePath {
 }
 
 fn get_env(name: &str) -> Option<String> {
-    lean_calls::init::system::io::get_env(&LString::new(name))
+    lean_types::externs::init::system::io::get_env(&LString::new(name))
         .get()
         .map(|s| s.as_str().to_string())
 }
@@ -700,7 +700,7 @@ fn parse_tzif_from_disk(p: &FilePath, id: &str) -> IoResult<ZoneRules> {
 
 /// `TZdb.localRules path`: the rules of the zone file `path`, named after the file it resolves to.
 fn local_rules(p: &FilePath) -> IoResult<ZoneRules> {
-    let real = lean_calls::init::system::io::real_path(p.clone())?;
+    let real = lean_types::externs::init::system::io::real_path(p.clone())?;
     let id = id_from_path(&real);
     parse_tzif_from_disk(p, &id)
 }

@@ -2,7 +2,6 @@
 //! metadata and edits, notification builders and the module/URI mapping. The derived
 //! `Inhabited DocumentMeta` is lean-derive's.
 
-use lean_calls::init::system::io as io_calls;
 use lean_obj::closure::{Closure, decode_est_out, est_out};
 use lean_obj::{Int, LArray, LString, LeanLazy, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::{Name, NameView, PosRaw};
@@ -318,7 +317,7 @@ pub fn document_uri_from_module_q(mod_name: Name) -> Result<LOption<LString>, Io
     };
     // Resolve symlinks (such as `src` in the build dir) so that files are opened in the right
     // folder.
-    let path = io_calls::real_path(path)?;
+    let path = lean_types::externs::init::system::io::real_path(path)?;
     Ok(LOption::some(
         slean_init::system::init::system::uri::path_to_uri(path),
     ))

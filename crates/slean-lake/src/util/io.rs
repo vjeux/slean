@@ -34,7 +34,7 @@ pub fn create_parent_dirs(path: FilePath) -> Result<(), IoError> {
 
 /// `Lake.removeFileIfExists path`: `IO.FS.removeFile`, a missing file being no error.
 pub fn remove_file_if_exists(path: &FilePath) -> Result<(), IoError> {
-    match lean_calls::init::system::io::remove_file(path) {
+    match lean_types::externs::init::system::io::remove_file(path) {
         Ok(_) => Ok(()),
         Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(()),
         Err(e) => Err(e),
@@ -43,7 +43,7 @@ pub fn remove_file_if_exists(path: &FilePath) -> Result<(), IoError> {
 
 /// `Lake.resolvePath path`: the normalized real path of an existing file, else `""`.
 pub fn resolve_path(path: FilePath) -> FilePath {
-    match lean_calls::init::system::io::real_path(path) {
+    match lean_types::externs::init::system::io::real_path(path) {
         Ok(p) if slean_init::system::init::system::io::path_exists(&p) => {
             crate::util::path_ops::normalize(p)
         }
@@ -67,7 +67,7 @@ const WRITE_NEW: u8 = 2;
 
 /// A new file at `path`, or nothing when one already exists.
 fn create_new(path: &FilePath) -> Result<Option<lean_obj::Obj>, IoError> {
-    match lean_calls::init::system::io::mk(path, WRITE_NEW) {
+    match lean_types::externs::init::system::io::mk(path, WRITE_NEW) {
         Ok(h) => Ok(Some(h)),
         Err(e) if matches!(e.view(), IoErrorView::AlreadyExists { .. }) => Ok(None),
         Err(e) => Err(e),
@@ -77,7 +77,7 @@ fn create_new(path: &FilePath) -> Result<Option<lean_obj::Obj>, IoError> {
 /// `Lake.writeFileIfNew path content`: write the file unless it exists.
 pub fn write_file_if_new(path: &FilePath, content: &LString) -> Result<(), IoError> {
     if let Some(h) = create_new(path)? {
-        lean_calls::init::system::io::put_str(&h, content)?;
+        lean_types::externs::init::system::io::put_str(&h, content)?;
     }
     Ok(())
 }
@@ -88,7 +88,7 @@ pub fn write_bin_file_if_new(
     content: &lean_types::ByteArray,
 ) -> Result<(), IoError> {
     if let Some(h) = create_new(path)? {
-        lean_calls::init::system::io::write(&h, content)?;
+        lean_types::externs::init::system::io::write(&h, content)?;
     }
     Ok(())
 }
@@ -110,14 +110,14 @@ fn entry_path(e: &lean_types::init::system::io::DirEntry) -> FilePath {
 /// symlinks), tolerating entries that disappear meanwhile.
 pub fn remove_dir_all_if_exists(path: &FilePath) -> Result<(), IoError> {
     use lean_types::init::system::io::MetadataApi;
-    let ents = match lean_calls::init::system::io::read_dir(path) {
+    let ents = match lean_types::externs::init::system::io::read_dir(path) {
         Ok(es) => es,
         Err(e) if not_found(&e) => return Ok(()),
         Err(e) => return Err(e),
     };
     for ent in ents.iter() {
         let p = entry_path(ent);
-        let md = match lean_calls::init::system::io::symlink_metadata(&p) {
+        let md = match lean_types::externs::init::system::io::symlink_metadata(&p) {
             Ok(md) => md,
             Err(e) if not_found(&e) => continue,
             Err(e) => return Err(e),
@@ -128,7 +128,7 @@ pub fn remove_dir_all_if_exists(path: &FilePath) -> Result<(), IoError> {
             remove_file_if_exists(&p)?;
         }
     }
-    match lean_calls::init::system::io::remove_dir(path) {
+    match lean_types::externs::init::system::io::remove_dir(path) {
         Ok(_) => Ok(()),
         Err(e) if not_found(&e) => Ok(()),
         Err(e) => Err(e),
@@ -149,7 +149,7 @@ pub fn copy_dir_all(src: FilePath, dst: FilePath) -> Result<(), IoError> {
         src.to_string().as_str().to_string(),
         dst.to_string().as_str().to_string(),
     );
-    for ent in lean_calls::init::system::io::read_dir(&src)?.iter() {
+    for ent in lean_types::externs::init::system::io::read_dir(&src)?.iter() {
         let name = ent.file_name().as_str();
         let sp = FilePath::mk(LString::new(&crate::util::path_ops::join(&s, name)));
         let dp = FilePath::mk(LString::new(&crate::util::path_ops::join(&d, name)));

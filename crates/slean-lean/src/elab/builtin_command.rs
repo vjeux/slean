@@ -407,8 +407,8 @@ pub fn elab_end(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
             );
             crate::elab::info_tree::main::add_completion_info(m, info);
             let scopes_name = name_of_scopes(scopes.clone(), &end_size);
-            if !lean_calls::init::prelude::name_beq(&scopes_name, &header) {
-                if lean_calls::init::prelude::name_beq(&scopes_name, &Name::anonymous()) {
+            if !lean_types::externs::init::prelude::name_beq(&scopes_name, &header) {
+                if lean_types::externs::init::prelude::name_beq(&scopes_name, &Name::anonymous()) {
                     throw_unnecessary_scope_name(m, header)?;
                 } else {
                     throw_scope_name_mismatch(m, header, scopes.clone(), &end_size)?;
@@ -1808,7 +1808,6 @@ pub fn fail_if_succeeds(m: &mut CommandM<'_>, x: Obj) -> CommandResult<()> {
     lean_src = "Lean/Elab/BuiltinCommand.lean:612"
 )]
 pub fn elab_version(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
-    use lean_calls::init::system::platform as p;
     let mut target = slean_init::lean_globals::init::system::platform::TARGET
         .get()
         .clone();
@@ -1817,17 +1816,17 @@ pub fn elab_version(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     }
     let unit = || Obj::boxed(0);
     let mut platforms: Vec<&str> = Vec::new();
-    if p::get_is_windows(unit()) {
+    if lean_types::externs::init::system::platform::get_is_windows(unit()) {
         platforms.push(" Windows");
     }
-    if p::get_is_osx(unit()) {
+    if lean_types::externs::init::system::platform::get_is_osx(unit()) {
         platforms.push(" macOS");
     }
-    let is_linux = p::get_is_linux(unit());
+    let is_linux = lean_types::externs::init::system::platform::get_is_linux(unit());
     if is_linux {
         platforms.push(" Linux");
     }
-    if p::get_is_emscripten(unit()) {
+    if lean_types::externs::init::system::platform::get_is_emscripten(unit()) {
         platforms.push(" Emscripten");
     }
     let head = compose(
@@ -2090,7 +2089,7 @@ pub fn elab_show_deprecated_modules(m: &mut CommandM<'_>, _stx: &Syntax) -> Comm
         {
             let data = match header.module_data().iter().nth(idx) {
                 Some(d) => d.clone(),
-                None => lean_calls::init::prelude::panic_core(
+                None => lean_types::externs::init::prelude::panic_core(
                     crate::lean_globals::lean::environment::INST_INHABITED_MODULE_DATA.get(),
                     LString::new("Error: index out of bounds"),
                 ),

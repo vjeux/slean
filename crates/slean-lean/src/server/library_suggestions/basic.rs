@@ -850,7 +850,7 @@ pub fn random(
         // `consts[i]!` (`i` may be `consts.size`).
         let name = match i.to_u64().and_then(|i| consts.get(i as usize)) {
             Some(n) => n.clone(),
-            None => lean_calls::init::prelude::panic_core(
+            None => lean_types::externs::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::<Name>::from_obj(
                     Name::anonymous().into_obj(),
                 ),

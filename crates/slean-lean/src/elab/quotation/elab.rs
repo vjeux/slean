@@ -61,7 +61,7 @@ pub(crate) fn quot_of(m: &TermM<'_>) -> Quot {
 
 /// `panic msg` at `String` (Lean's panic, its default the empty string).
 fn panic_string(msg: LString) -> LString {
-    lean_calls::init::prelude::panic_core(
+    lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(LString::new("")),
         msg,
     )
@@ -69,7 +69,7 @@ fn panic_string(msg: LString) -> LString {
 
 /// `panic msg` at `SyntaxNodeKind` (Lean's panic, its default the anonymous name).
 fn panic_name(msg: LString) -> Name {
-    lean_calls::init::prelude::panic_core(
+    lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
         msg,
     )
@@ -1506,7 +1506,7 @@ pub fn quote_syntax(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
                         let tuple = mk_tuple(m, &ids);
                         // `inner[0]!`: `lean_array_get`'s out-of-bounds panic, then `default`.
                         let first = inner.first().cloned().unwrap_or_else(|| {
-                            lean_calls::init::prelude::panic_core(
+                            lean_types::externs::init::prelude::panic_core(
                                 &lean_types::init::prelude::Inhabited::mk(Syntax::missing()),
                                 LString::new("Error: index out of bounds"),
                             )
@@ -1755,7 +1755,7 @@ pub(crate) fn log_error(m: &mut TermM<'_>, msg: MessageData) -> R<()> {
 /// which then runs.
 pub(crate) fn panic_term_syntax(m: &mut TermM<'_>, msg: LString) -> R<Syntax> {
     let inst = crate::elab::term::term_elab_m::inst_inhabited_term_elab_m();
-    let act: Obj = lean_calls::init::prelude::panic_core(&inst, msg);
+    let act: Obj = lean_types::externs::init::prelude::panic_core(&inst, msg);
     let r = lean_obj::closure::Closure::from_obj(act)
         .call(m, vec![])
         .map_err(Exception::from_obj)?;

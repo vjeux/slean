@@ -92,7 +92,7 @@ fn split_words(s: &str) -> (Vec<String>, Vec<String>) {
 fn get_or_panic(v: &[String], i: usize) -> String {
     match v.get(i) {
         Some(s) => s.clone(),
-        None => lean_calls::init::prelude::panic_core(
+        None => lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(LString::new("")),
             LString::new("Error: index out of bounds"),
         )

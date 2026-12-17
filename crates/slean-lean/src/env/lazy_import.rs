@@ -169,13 +169,13 @@ pub(crate) fn dummy_import_ctx() -> Obj {
 /// a dummy context: neither pure constructor's reads it) with its imported entries, the heartbeats it
 /// allocates not charged to this thread.
 fn compute(add_imported_fn: &Obj, entries: &Obj) -> Obj {
-    let hb = lean_calls::init::system::io::get_num_heartbeats();
+    let hb = lean_types::externs::init::system::io::get_num_heartbeats();
     let r = decode_est_out(Closure::cast_ref(add_imported_fn).apply3(
         entries.clone(),
         dummy_import_ctx(),
         Obj::boxed(0),
     ));
-    let _ = lean_calls::init::system::io::set_num_heartbeats(hb);
+    let _ = lean_types::externs::init::system::io::set_num_heartbeats(hb);
     match r {
         Ok(state) => PersistentEnvExtensionState::<Obj, Obj>::mk(
             LArray::<LArray<Obj>>::cast_ref(entries).clone(),
@@ -219,9 +219,9 @@ pub fn unmodified_export_state(idx: usize, s: &Obj, mk_initial: &Obj) -> Option<
     if !(bit(&EXPORT_LOCAL, idx) && unforced(idx, s)) {
         return None;
     }
-    let hb = lean_calls::init::system::io::get_num_heartbeats();
+    let hb = lean_types::externs::init::system::io::get_num_heartbeats();
     let r = decode_est_out(Closure::cast_ref(mk_initial).apply1(Obj::boxed(0)));
-    let _ = lean_calls::init::system::io::set_num_heartbeats(hb);
+    let _ = lean_types::externs::init::system::io::set_num_heartbeats(hb);
     Some(r.map(|init| {
         PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&init)
             .state()
@@ -329,7 +329,7 @@ pub fn lazy_scoped_state(
 
 fn scoped_state(mk_initial: &Obj, add_entry: &Obj, finalize_import: &Obj, entries: &Obj) -> Obj {
     use lean_types::lean::scoped_env_extension::{Entry, EntryView};
-    let hb = lean_calls::init::system::io::get_num_heartbeats();
+    let hb = lean_types::externs::init::system::io::get_num_heartbeats();
     let mut s = match decode_est_out(Closure::cast_ref(mk_initial).apply1(Obj::boxed(0))) {
         Ok(s) => s,
         // the pure constructor's `mkInitial` returns its initial state
@@ -344,7 +344,7 @@ fn scoped_state(mk_initial: &Obj, add_entry: &Obj, finalize_import: &Obj, entrie
         }
     }
     let s = Closure::cast_ref(finalize_import).apply1(s);
-    let _ = lean_calls::init::system::io::set_num_heartbeats(hb);
+    let _ = lean_types::externs::init::system::io::set_num_heartbeats(hb);
     s
 }
 

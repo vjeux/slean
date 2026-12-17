@@ -524,7 +524,7 @@ pub fn init_entry_mk_sub_entry(
     let todo = entry.fst();
     let lctx = entry.snd().fst().clone();
     let sub = todo.get(idx).cloned().unwrap_or_else(|| {
-        lean_calls::init::prelude::panic_core(
+        lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(Expr::bvar(Nat::small(0))),
             lean_obj::LString::new("Error: index out of bounds"),
         )
@@ -1376,7 +1376,7 @@ fn spawn_imported_environment_seq(
         },
     );
     let t: lean_types::Task<InitResults<Obj>> =
-        lean_calls::init::system::io::base_io_as_task(body.into_obj(), Nat::small(0));
+        lean_types::externs::init::system::io::base_io_as_task(body.into_obj(), Nat::small(0));
     lean_obj::LTask::from_obj(t.into_obj())
 }
 

@@ -362,7 +362,7 @@ pub fn with_restore_or_save_full(
         Some((val, state)) => {
             use lean_types::init::prelude::InhabitedApi as _;
             if lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()) {
-                let _: Nat = lean_calls::init::prelude::panic_core(
+                let _: Nat = lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
                     lean_obj::LString::new(
                         "PANIC at Lean.Core.withRestoreOrSaveFull Lean.CoreM:559:4: assertion violation: !( __do_lift._@.Lean.CoreM.805701171._hygCtx._hyg.57.0 ).isRecordingDeps\n    ",
@@ -382,14 +382,14 @@ pub fn with_restore_or_save_full(
             (val, core)
         }
         None => {
-            let start = lean_calls::init::system::io::get_num_heartbeats();
+            let start = lean_types::externs::init::system::io::get_num_heartbeats();
             let a = Closure::from_obj(act)
                 .call(m, Vec::new())
                 .map_err(lean_types::lean::exception::Exception::from_obj)?;
             let s = m
                 .inner()
                 .with_state(|s: &lean_types::lean::core_m::State| s.clone());
-            let stop = lean_calls::init::system::io::get_num_heartbeats();
+            let stop = lean_types::externs::init::system::io::get_num_heartbeats();
             let core = <lean_types::lean::core_m::SavedState as CoreSavedStateApi>::mk(
                 s,
                 stop.sub(&start),

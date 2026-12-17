@@ -1080,7 +1080,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
             return throw_error(m, message());
         };
         let name = lean_calls::init::prelude::get_id(&id_stx);
-        if lean_calls::init::prelude::name_beq(&name, &Name::anonymous()) {
+        if lean_types::externs::init::prelude::name_beq(&name, &Name::anonymous()) {
             return throw_error(m, message());
         }
         let env = m.inner().inner().inner().with_state(|s| s.env().clone());

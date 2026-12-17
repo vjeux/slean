@@ -3783,7 +3783,6 @@ fn cmd_log_info(
 /// empty buffer and stdout (and stderr, when isolated) a buffer, whose contents (`String.fromUTF8!`)
 /// are returned with `x`'s result; the previous streams restored, innermost first.
 fn with_isolated_streams<T>(isolate_stderr: bool, x: impl FnOnce() -> T) -> (LString, T) {
-    use lean_calls::init::system::io::{set_stderr, set_stdin, set_stdout};
     use lean_types::init::system::io::{Buffer, BufferApi as _};
     let empty = || {
         Buffer::mk(
@@ -3795,21 +3794,23 @@ fn with_isolated_streams<T>(isolate_stderr: bool, x: impl FnOnce() -> T) -> (LSt
     };
     let b_in = slean_init::system::init::system::io::mk_ref(::lean_obj::retype(empty()));
     let b_out = slean_init::system::init::system::io::mk_ref(::lean_obj::retype(empty()));
-    let prev_in = set_stdin(slean_init::system::init::system::io::of_buffer(b_in));
-    let prev_out = set_stdout(slean_init::system::init::system::io::of_buffer(
-        b_out.clone(),
-    ));
+    let prev_in = lean_types::externs::init::system::io::set_stdin(
+        slean_init::system::init::system::io::of_buffer(b_in),
+    );
+    let prev_out = lean_types::externs::init::system::io::set_stdout(
+        slean_init::system::init::system::io::of_buffer(b_out.clone()),
+    );
     let prev_err = isolate_stderr.then(|| {
-        set_stderr(slean_init::system::init::system::io::of_buffer(
-            b_out.clone(),
-        ))
+        lean_types::externs::init::system::io::set_stderr(
+            slean_init::system::init::system::io::of_buffer(b_out.clone()),
+        )
     });
     let r = x();
     if let Some(p) = prev_err {
-        set_stderr(p);
+        lean_types::externs::init::system::io::set_stderr(p);
     }
-    set_stdout(prev_out);
-    set_stdin(prev_in);
+    lean_types::externs::init::system::io::set_stdout(prev_out);
+    lean_types::externs::init::system::io::set_stdin(prev_in);
     let buf = lean_obj::monad::LeanRef::<Buffer>::new(b_out)
         .expect("an IO.Ref")
         .get();
@@ -3875,7 +3876,7 @@ fn validate_option_value(
             lean_obj::Nat::small(14),
             &LString::new("value is none"),
         );
-        lean_calls::init::prelude::panic_core(
+        lean_types::externs::init::prelude::panic_core(
             &crate::lean_globals::lean::expr::INST_INHABITED_EXPR
                 .get()
                 .clone(),

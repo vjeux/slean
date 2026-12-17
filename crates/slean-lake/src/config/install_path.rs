@@ -197,7 +197,7 @@ fn is_blank(s: &str) -> bool {
 }
 
 fn get_env(var: &str) -> Option<String> {
-    lean_calls::init::system::io::get_env(&LString::new(var))
+    lean_types::externs::init::system::io::get_env(&LString::new(var))
         .get()
         .map(|s| s.as_str().to_string())
 }
@@ -339,7 +339,7 @@ pub fn find_elan_install_q() -> LOption<Obj> {
 /// is next to it.
 pub fn find_lake_lean_joint_home_q() -> LOption<FilePath> {
     use crate::config::module::{add_extension, join, parent};
-    let Ok(app) = lean_calls::init::system::io::app_path() else {
+    let Ok(app) = lean_types::externs::init::system::io::app_path() else {
         return LOption::none();
     };
     let Some(dir) = parent(app.to_string().as_str()) else {
@@ -355,7 +355,7 @@ pub fn find_lake_lean_joint_home_q() -> LOption<FilePath> {
 
 /// `Lake.findLakeInstall?`: the running executable's build home, else `LAKE_HOME`.
 pub fn find_lake_install_q() -> LOption<Obj> {
-    if let Ok(app) = lean_calls::init::system::io::app_path()
+    if let Ok(app) = lean_types::externs::init::system::io::app_path()
         && let Some(lake) = lake_install_of_exe(&app)
     {
         return LOption::some(lake);

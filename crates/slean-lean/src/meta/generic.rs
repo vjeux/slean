@@ -2577,7 +2577,7 @@ pub fn instantiate_struct_default_value_fn_q(
                     .iter()
                     .count();
                 if us.iter().count() != n_params {
-                    let _: Nat = lean_calls::init::prelude::panic_core(
+                    let _: Nat = lean_types::externs::init::prelude::panic_core(
                         &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
                         lean_obj::LString::new(
                             "PANIC at Lean.Meta.instantiateStructDefaultValueFn? Lean.Meta.Structure:202:2: assertion violation: us.length == cinfo.levelParams.length\n  ",
@@ -3055,7 +3055,8 @@ fn fe_visit(ctx: &FeCtx, e: Expr) -> Obj {
         vec![fe_cache(ctx).clone(), e.clone().into_obj()],
         |_, caps| {
             use lean_containers::HashSetExt as _;
-            let set: FeCache = lean_calls::init::system::st::r_ref_get_(FeRef::cast_ref(&caps[0]));
+            let set: FeCache =
+                lean_types::externs::init::system::st::r_ref_get_(FeRef::cast_ref(&caps[0]));
             Ok(Obj::boxed(set.contains(Expr::cast_ref(&caps[1])) as usize))
         },
     );
@@ -3090,9 +3091,11 @@ fn fe_visit(ctx: &FeCtx, e: Expr) -> Obj {
                                 |_, caps| {
                                     use lean_containers::HashSetExt as _;
                                     let r = FeRef::cast_ref(&caps[0]);
-                                    let set: FeCache = lean_calls::init::system::st::r_ref_take(r);
+                                    let set: FeCache =
+                                        lean_types::externs::init::system::st::r_ref_take(r);
                                     let set = set.insert(Expr::cast_ref(&caps[1]).clone());
-                                    let _ = lean_calls::init::system::st::r_ref_put_(r, set);
+                                    let _ =
+                                        lean_types::externs::init::system::st::r_ref_put_(r, set);
                                     Ok(Obj::boxed(0))
                                 },
                             );

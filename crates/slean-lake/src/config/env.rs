@@ -10,7 +10,7 @@ use lean_types::containers::OptionApi;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 
 fn get_env(var: &str) -> std::option::Option<String> {
-    lean_calls::init::system::io::get_env(&LString::new(var))
+    lean_types::externs::init::system::io::get_env(&LString::new(var))
         .get()
         .map(|s| s.as_str().to_string())
 }

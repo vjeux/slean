@@ -100,7 +100,7 @@ pub fn instantiate_mvar_decl_mvars(m: &mut MetaM<'_>, mvar_id: &MVarId) {
     let lctx = instantiate_lctx_mvars(m, decl.lctx());
     let ty = m.instantiate_mvars(decl.r#type().clone());
     let p = Prod::<LocalContext, lean_types::lean::expr::Expr>::new(lctx, ty);
-    let p = lean_calls::init::share_common::share_common_prime(&p);
+    let p = lean_types::externs::init::share_common::share_common_prime(&p);
     let decl = decl.with_lctx(p.fst().clone()).with_type(p.snd().clone());
     let mvar_id = mvar_id.clone();
     m.modify_mctx(|mctx| crate::data::vocab::metavar_context::insert_decl(mctx, mvar_id, decl));

@@ -565,7 +565,7 @@ pub mod rest {
             None => true,
         };
         if !ok {
-            return lean_calls::init::prelude::panic_core(
+            return lean_types::externs::init::prelude::panic_core(
                 &Inhabited::mk(crate::lean_globals::lean::doc_string::extension::INST_INHABITED_VERSO_MODULE_DOCS_DEFAULT.get().clone()),
                 slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.DocString.Extension"),

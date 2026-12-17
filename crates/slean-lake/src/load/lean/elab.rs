@@ -22,10 +22,7 @@
 
 use crate::load::resolve::join_rel;
 use crate::util::elog::{Failed, Log};
-use lean_calls::init::system::io::{
-    flush, handle_put_str_ln, handle_read_to_end, lock, mk as handle_mk, remove_file, truncate,
-    try_lock, unlock,
-};
+use lean_calls::init::system::io::{handle_put_str_ln, handle_read_to_end};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::containers::OptionApi;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
@@ -396,15 +393,15 @@ struct Paths {
 /// The `acquireTrace h` of `importConfigFile`: an exclusive lock on the trace, through the lock
 /// file; `h` (holding a shared lock) is unlocked either way.
 fn acquire_trace(p: &Paths, h: &Obj) -> Result<Obj, IoError> {
-    let h_lock = handle_mk(&p.lock_file, WRITE)?;
-    if try_lock(&h_lock, true)? {
-        unlock(h)?;
-        let h = handle_mk(&p.trace_file, READ_WRITE)?;
-        lock(&h, true)?;
-        unlock(&h_lock)?;
+    let h_lock = lean_types::externs::init::system::io::mk(&p.lock_file, WRITE)?;
+    if lean_types::externs::init::system::io::try_lock(&h_lock, true)? {
+        lean_types::externs::init::system::io::unlock(h)?;
+        let h = lean_types::externs::init::system::io::mk(&p.trace_file, READ_WRITE)?;
+        lean_types::externs::init::system::io::lock(&h, true)?;
+        lean_types::externs::init::system::io::unlock(&h_lock)?;
         Ok(h)
     } else {
-        unlock(h)?;
+        lean_types::externs::init::system::io::unlock(h)?;
         Err(IoError::user_error(LString::new(
             "could not acquire an exclusive configuration lock; another process may already be reconfiguring the package",
         )))
@@ -444,17 +441,23 @@ fn import_config_file_go(cfg: &Obj, log: &mut Log) -> Result<Obj, Failed> {
     let config_hash = log.io(compute_text_file_hash(&config_file))?;
     let lake_opts = c.field(12).clone();
     if path_exists(&p.trace_file) != 0 {
-        let h = log.io(handle_mk(&p.trace_file, READ))?;
+        let h = log.io(lean_types::externs::init::system::io::mk(
+            &p.trace_file,
+            READ,
+        ))?;
         return validate_trace(cfg, &p, &config_hash, h, log);
     }
     log.io(create_dir_all(lake_dir(cfg.clone())))?;
-    match handle_mk(&p.trace_file, WRITE_NEW) {
+    match lean_types::externs::init::system::io::mk(&p.trace_file, WRITE_NEW) {
         Ok(h) => {
-            log.io(lock(&h, true))?;
+            log.io(lean_types::externs::init::system::io::lock(&h, true))?;
             elab_config(cfg, &p, &config_hash, &h, lake_opts, log)
         }
         Err(e) if e.as_obj().ctor().is_some_and(|c| c.tag() == 0) => {
-            let h = log.io(handle_mk(&p.trace_file, READ))?;
+            let h = log.io(lean_types::externs::init::system::io::mk(
+                &p.trace_file,
+                READ,
+            ))?;
             validate_trace(cfg, &p, &config_hash, h, log)
         }
         Err(e) => {
@@ -475,7 +478,7 @@ fn elab_config(
     log: &mut Log,
 ) -> Result<Obj, Failed> {
     let c = cfg.ctor().expect("a LoadConfig");
-    match remove_file(&p.olean) {
+    match lean_types::externs::init::system::io::remove_file(&p.olean) {
         Ok(_) => {}
         Err(e) if e.as_obj().ctor().is_some_and(|c| c.tag() == 11) => {}
         Err(e) => {
@@ -483,8 +486,10 @@ fn elab_config(
             let ini = log.pos();
             let msg = slean_init::system::init::system::io_error::to_string(e);
             log.push(crate::util::elog::ERROR, msg.as_str());
-            log.io(unlock(h))?;
-            log.io(remove_file(&p.trace_file))?;
+            log.io(lean_types::externs::init::system::io::unlock(h))?;
+            log.io(lean_types::externs::init::system::io::remove_file(
+                &p.trace_file,
+            ))?;
             return Err(Failed(ini));
         }
     }
@@ -504,8 +509,8 @@ fn elab_config(
     .finish();
     let text = json_pretty(trace_to_json(trace), &Obj::boxed(80));
     log.io(handle_put_str_ln(h, text))?;
-    log.io(flush(h))?;
-    log.io(truncate(h))?;
+    log.io(lean_types::externs::init::system::io::flush(h))?;
+    log.io(lean_types::externs::init::system::io::truncate(h))?;
     let env = elab_config_file(
         log,
         c.field(3).clone(),
@@ -516,7 +521,7 @@ fn elab_config(
         FilePath::cast_ref(c.field(8)),
     )?;
     log.io(write_module(env.clone(), p.olean.clone(), 1))?;
-    log.io(unlock(h))?;
+    log.io(lean_types::externs::init::system::io::unlock(h))?;
     Ok(env)
 }
 
@@ -540,7 +545,7 @@ fn validate_trace(
     if reconfigure {
         return elab_with(log, lake_opts);
     }
-    log.io(lock(&h, false))?;
+    log.io(lean_types::externs::init::system::io::lock(&h, false))?;
     let contents = log.io(handle_read_to_end(&h))?;
     let parsed = json_parse(contents);
     let pc = parsed.ctor().expect("an Except");
@@ -562,7 +567,7 @@ fn validate_trace(
             && LString::cast_ref(t.field(3)).as_str() == lean_githash(c.field(0)).as_str();
         if up_to_date {
             let env = log.io(import_config_file_core(&p.olean, c.field(13).clone()))?;
-            log.io(unlock(&h))?;
+            log.io(lean_types::externs::init::system::io::unlock(&h))?;
             return Ok(env);
         }
         return elab_with(log, t.field(4).clone());

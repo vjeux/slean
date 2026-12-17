@@ -11,7 +11,6 @@ use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use crate::meta::transform::ExprStructEq;
-use lean_calls::lean as lc;
 use lean_obj::Nat;
 use lean_types::init::meta_types::TransparencyMode;
 use slean_leanobj::fx::FxHashSet;
@@ -891,7 +890,7 @@ fn expose_diff_app(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Expr, Exp
 pub fn check_with_kernel(m: &mut MetaM<'_>, e: Expr) -> MetaResult<()> {
     let e = m.instantiate_mvars(e);
     let lctx = m.lctx().clone();
-    let r = lc::environment::check(m.env(), lctx, e.clone());
+    let r = lean_types::externs::lean::environment::check(m.env(), lctx, e.clone());
     match r.view() {
         lean_types::init::prelude::ExceptView::Ok { .. } => Ok(()),
         lean_types::init::prelude::ExceptView::Error { a0 } => {
@@ -956,7 +955,7 @@ pub mod exports {
             );
         }
         use lean_types::init::prelude::InhabitedApi as _;
-        let _: Nat = lean_calls::init::prelude::panic_core(
+        let _: Nat = lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
             lean_obj::LString::new(
                 "PANIC at Lean.Meta.throwLetTypeMismatchMessage Lean.Meta.Check:199:9: unreachable code has been reached",

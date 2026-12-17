@@ -275,7 +275,7 @@ pub fn get_rec_arg_info(
     let ind_all: Vec<Name> = ind_info.all().iter().cloned().collect();
     let ind_idx = match ind_all
         .iter()
-        .position(|n| lean_calls::init::prelude::name_beq(n, &ind_name))
+        .position(|n| lean_types::externs::init::prelude::name_beq(n, &ind_name))
     {
         Some(i) => i,
         None => {

@@ -3,7 +3,6 @@
 //! header.
 
 use crate::server::support;
-use lean_calls::init::system::io as io_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
@@ -74,13 +73,13 @@ pub fn collect_available_imports_from_lake() -> Result<LOption<LArray<Name>>, Io
         true,
         false,
     );
-    let lake_proc = io_calls::spawn(spawn_args)?;
+    let lake_proc = lean_types::externs::init::system::io::spawn(spawn_args)?;
     let out = slean_init::system::init::system::io::handle_read_to_end(lake_proc.stdout())?;
     let stdout = LString::new(
         out.as_str()
             .trim_matches(|c| matches!(c, ' ' | '\t' | '\r' | '\n')),
     );
-    let exit_code = io_calls::child_wait(&cfg, &lake_proc)?;
+    let exit_code = lean_types::externs::init::system::io::child_wait(&cfg, &lake_proc)?;
     match exit_code {
         0 => {
             let parsed = crate::data::data::json_parse::parse(stdout.clone());
@@ -308,7 +307,7 @@ pub fn is_import_cmd_completion_request(header_stx: TSyntax, completion_pos: &Po
 /// `unreachable!` in `computePartialImportCompletions` (an import not matching its pattern):
 /// Lean's panic message, then the default (`none`).
 fn unreachable_import() -> Option<(Name, LString)> {
-    let _: LOption<Obj> = lean_calls::init::prelude::panic_core(
+    let _: LOption<Obj> = lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(LOption::none()),
         LString::new(
             "PANIC at Lean.Lsp.ImportCompletion.computePartialImportCompletions Lean.Server.Completion.ImportCompletion:60:10: unreachable code has been reached",
@@ -431,7 +430,7 @@ fn modules_in_dir(
     use lean_types::init::prelude::NameApi as _;
     use lean_types::init::system::file_path::FilePathApi as _;
     use lean_types::init::system::io::DirEntryApi as _;
-    for entry in lean_calls::init::system::io::read_dir(dir)?.iter() {
+    for entry in lean_types::externs::init::system::io::read_dir(dir)?.iter() {
         let name = entry.file_name().clone();
         // `DirEntry.path`: `root / fileName`.
         let path = slean_init::system::init::system::file_path::join(

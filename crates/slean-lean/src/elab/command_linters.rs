@@ -337,12 +337,14 @@ impl Produced {
             if m.with_state(|s| s.info_state().enabled()) {
                 let node =
                     crate::elab::info_tree::basic::mk_linter_info_group_node(self.info_trees);
-                let _ = lean_calls::init::system::promise::resolve(node, p);
+                let _ = lean_types::externs::init::system::promise::resolve(node, p);
             }
         }
         if let Some(p) = code_quality_promise_q {
-            let _ =
-                lean_calls::init::system::promise::resolve(LArray::from_vec(self.code_quality), p);
+            let _ = lean_types::externs::init::system::promise::resolve(
+                LArray::from_vec(self.code_quality),
+                p,
+            );
         }
     }
 }
@@ -685,7 +687,7 @@ pub fn run_stateful_linters(
 fn prev_at(prev: &LArray<Obj>, i: usize) -> Obj {
     match prev.get(i) {
         Some(s) => s.clone(),
-        None => lean_calls::init::prelude::panic_core(
+        None => lean_types::externs::init::prelude::panic_core(
             crate::lean_globals::lean::elab::command::INST_INHABITED_LINTER_STATE.get(),
             LString::new("Error: index out of bounds"),
         ),
@@ -744,9 +746,9 @@ fn promise_result_d<T: Value>(promise: &Promise<T>, dflt: T) -> lean_types::Task
             None => caps[0].clone(),
         }
     });
-    lean_calls::init::system::io::base_io_map_task::<lean_types::Option<T>, T>(
+    lean_types::externs::init::system::io::base_io_map_task::<lean_types::Option<T>, T>(
         f.into_obj(),
-        lean_calls::init::system::promise::result_q(promise),
+        lean_types::externs::init::system::promise::result_q(promise),
         Nat::from_u64(0),
         true,
     )
@@ -910,7 +912,8 @@ fn add_info_hole(m: &mut CommandM<'_>, info_promise: &Promise<InfoTree>) -> R<()
 /// complete, their info trees in a hole of the command's.
 pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     const DESC: &str = "Lean.Elab.Command.runLintersAsync";
-    let cq_promise: Promise<LArray<CodeQualityLogEntry>> = lean_calls::init::system::promise::new();
+    let cq_promise: Promise<LArray<CodeQualityLogEntry>> =
+        lean_types::externs::init::system::promise::new();
     if !elab_async(m)? {
         without_modifying_env(m, |m| {
             run_linters(
@@ -924,7 +927,7 @@ pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         })?;
         return Ok(());
     }
-    let info_promise: Promise<InfoTree> = lean_calls::init::system::promise::new();
+    let info_promise: Promise<InfoTree> = lean_types::externs::init::system::promise::new();
     let tree = linted_tree(m, DESC);
     let tree_task = crate::elab::language::basic::wait_all(tree.clone());
     let cancel_tk = slean_init::system::init::system::cancel_token::new();
@@ -966,7 +969,7 @@ pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         let g = Closure::from_fn_with(vec![caps[0].clone(), info_st], 2, |caps, _| {
             Closure::cast_ref(&caps[0]).apply2(caps[1].clone(), Obj::boxed(0))
         });
-        lean_calls::init::system::io::base_io_map_task::<Obj, SnapshotTree>(
+        lean_types::externs::init::system::io::base_io_map_task::<Obj, SnapshotTree>(
             g.into_obj(),
             lean_types::Task::from_obj(caps[1].clone()),
             Nat::from_u64(0),
@@ -974,7 +977,7 @@ pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         )
         .into_obj()
     });
-    let task = lean_calls::init::system::io::base_io_bind_task::<InfoState, SnapshotTree>(
+    let task = lean_types::externs::init::system::io::base_io_bind_task::<InfoState, SnapshotTree>(
         info_task,
         f.into_obj(),
         Nat::from_u64(0),
@@ -994,9 +997,10 @@ pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
 #[allow(dead_code)]
 pub fn run_linters_async_le_4_35(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray<Syntax>) -> R<()> {
     const DESC: &str = "Lean.Elab.Command.runLintersAsync";
-    let cq_promise: Promise<LArray<CodeQualityLogEntry>> = lean_calls::init::system::promise::new();
+    let cq_promise: Promise<LArray<CodeQualityLogEntry>> =
+        lean_types::externs::init::system::promise::new();
     let mod_cq_promise: Promise<LArray<CodeQualityLogEntry>> =
-        lean_calls::init::system::promise::new();
+        lean_types::externs::init::system::promise::new();
     if !elab_async(m)? {
         without_modifying_env(m, |m| {
             run_linters(
@@ -1018,7 +1022,7 @@ pub fn run_linters_async_le_4_35(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray
         })?;
         return Ok(());
     }
-    let info_promise: Promise<InfoTree> = lean_calls::init::system::promise::new();
+    let info_promise: Promise<InfoTree> = lean_types::externs::init::system::promise::new();
     let tree = linted_tree(m, DESC);
     let tree_task = crate::elab::language::basic::wait_all(tree.clone());
     let cancel_tk = slean_init::system::init::system::cancel_token::new();
@@ -1071,7 +1075,7 @@ pub fn run_linters_async_le_4_35(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray
         let g = Closure::from_fn_with(vec![caps[0].clone(), info_st], 2, |caps, _| {
             Closure::cast_ref(&caps[0]).apply2(caps[1].clone(), Obj::boxed(0))
         });
-        lean_calls::init::system::io::base_io_map_task::<Obj, SnapshotTree>(
+        lean_types::externs::init::system::io::base_io_map_task::<Obj, SnapshotTree>(
             g.into_obj(),
             lean_types::Task::from_obj(caps[1].clone()),
             Nat::from_u64(0),
@@ -1079,7 +1083,7 @@ pub fn run_linters_async_le_4_35(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray
         )
         .into_obj()
     });
-    let task = lean_calls::init::system::io::base_io_bind_task::<InfoState, SnapshotTree>(
+    let task = lean_types::externs::init::system::io::base_io_bind_task::<InfoState, SnapshotTree>(
         info_task,
         f.into_obj(),
         Nat::from_u64(0),
@@ -1104,7 +1108,8 @@ pub fn run_module_linters_async(m: &mut CommandM<'_>, cmds: LArray<Syntax>) -> R
     {
         return Ok(());
     }
-    let cq_promise: Promise<LArray<CodeQualityLogEntry>> = lean_calls::init::system::promise::new();
+    let cq_promise: Promise<LArray<CodeQualityLogEntry>> =
+        lean_types::externs::init::system::promise::new();
     push_code_quality_task(m, promise_result_d(&cq_promise, LArray::new()));
     if !elab_async(m)? {
         without_modifying_env(m, |m| {
@@ -1136,7 +1141,7 @@ pub fn run_module_linters_async(m: &mut CommandM<'_>, cmds: LArray<Syntax>) -> R
         lean_types::Option::some(cancel_tk.clone()),
         LString::new(DESC),
     )?;
-    let task = lean_calls::init::system::io::base_io_as_task::<SnapshotTree>(
+    let task = lean_types::externs::init::system::io::base_io_as_task::<SnapshotTree>(
         Closure::cast_ref(&lint_act).apply1(Obj::boxed(0)),
         Nat::from_u64(0),
     );
@@ -1160,7 +1165,7 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     }
     // v4.34 collects no code-quality entries (v4.35's `codeQualityEntriesPromise?`).
     let cq_promise: Option<Promise<LArray<CodeQualityLogEntry>>> =
-        Some(lean_calls::init::system::promise::new());
+        Some(lean_types::externs::init::system::promise::new());
     let cq_opt = || match &cq_promise {
         Some(p) => lean_types::Option::some(p.clone()),
         None => lean_types::Option::none(),
@@ -1184,12 +1189,12 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     let tree_task = crate::elab::language::basic::wait_all(tree.clone());
     let prev_q = m.with_state(|s| s.prev_linter_states().clone());
     let prev_task = prev_linter_states_task(&prev_q);
-    let state_promise: Promise<LArray<Obj>> = lean_calls::init::system::promise::new();
+    let state_promise: Promise<LArray<Obj>> = lean_types::externs::init::system::promise::new();
     let inits = initial_linter_states();
     let next = promise_result_d(&state_promise, inits);
     m.state()
         .update(|s| s.with_prev_linter_states(lean_types::Option::some(next)));
-    let info_promise: Promise<InfoTree> = lean_calls::init::system::promise::new();
+    let info_promise: Promise<InfoTree> = lean_types::externs::init::system::promise::new();
     let cancel_tk = lean_calls::init::system::cancel_token::new();
     // `fun (prev, infoSt) => do …; statePromise.resolve (← runStatefulLinters stx prev …)`.
     let act = Closure::from_monadic_fn_with::<CommandFamily>(
@@ -1214,7 +1219,7 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
                 Value::from_obj(caps[3].clone()),
             )
             .map_err(Value::into_obj)?;
-            let _ = lean_calls::init::system::promise::resolve(
+            let _ = lean_types::externs::init::system::promise::resolve(
                 post_st,
                 Promise::<LArray<Obj>>::cast_ref(&caps[4]),
             );
@@ -1252,7 +1257,10 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
                             Closure::cast_ref(&caps[0]).apply2(pair.into_obj(), Obj::boxed(0))
                         },
                     );
-                    lean_calls::init::system::io::base_io_map_task::<LArray<Obj>, SnapshotTree>(
+                    lean_types::externs::init::system::io::base_io_map_task::<
+                        LArray<Obj>,
+                        SnapshotTree,
+                    >(
                         h.into_obj(),
                         lean_types::Task::from_obj(caps[1].clone()),
                         Nat::from_u64(0),
@@ -1261,7 +1269,7 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
                     .into_obj()
                 },
             );
-            lean_calls::init::system::io::base_io_bind_task::<Obj, SnapshotTree>(
+            lean_types::externs::init::system::io::base_io_bind_task::<Obj, SnapshotTree>(
                 lean_types::Task::from_obj(caps[1].clone()),
                 g.into_obj(),
                 Nat::from_u64(0),
@@ -1270,7 +1278,7 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
             .into_obj()
         },
     );
-    let task = lean_calls::init::system::io::base_io_bind_task::<InfoState, SnapshotTree>(
+    let task = lean_types::externs::init::system::io::base_io_bind_task::<InfoState, SnapshotTree>(
         info_task,
         f.into_obj(),
         Nat::from_u64(0),
@@ -1297,7 +1305,7 @@ pub fn register_stateful_linter_impl(
     post: Obj,
 ) -> Result<StatefulLinter<Obj, Obj>, lean_types::init::system::io_error::Error> {
     if !crate::data::util::importing_flag::initializing() {
-        return Err(lean_calls::init::system::io_error::user_error(
+        return Err(slean_init::system::init::system::io_error::user_error(
             LString::new("stateful linters can only be registered during initialization"),
         ));
     }

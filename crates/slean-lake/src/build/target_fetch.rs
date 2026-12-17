@@ -539,7 +539,7 @@ fn target_fetch_in(c: &Cx<'_>, kind: &Obj, default_pkg: &Obj, key: &Obj, log: Ob
     let root = partial_str(key);
     let ((_, job), log) = fetch_in_core_aux(c, default_pkg, &root, key, true, log)?;
     let jk = field(&job, 1);
-    if lean_calls::init::prelude::name_beq(Name::cast_ref(jk), Name::cast_ref(kind)) {
+    if lean_types::externs::init::prelude::name_beq(Name::cast_ref(jk), Name::cast_ref(kind)) {
         return Ok((job, log));
     }
     let actual = if is_anonymous(jk) {

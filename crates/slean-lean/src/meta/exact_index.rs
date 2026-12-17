@@ -478,7 +478,7 @@ impl Index {
         );
         // `Task.Priority.dedicated`: a thread of its own.
         let task: lean_types::Task<Obj> =
-            lean_calls::init::system::io::base_io_as_task(body.into_obj(), Nat::small(9));
+            lean_types::externs::init::system::io::base_io_as_task(body.into_obj(), Nat::small(9));
         // Lean's shell ends with `IO.Process.exit`, which runs the runtime's exit hooks.
         static HOOKED: std::sync::Once = std::sync::Once::new();
         HOOKED.call_once(|| slean_rt::io::at_exit(finish_saves));
@@ -1008,7 +1008,7 @@ impl Slices {
             },
         );
         let task: lean_types::Task<Obj> =
-            lean_calls::init::system::io::base_io_as_task(body.into_obj(), Nat::small(9));
+            lean_types::externs::init::system::io::base_io_as_task(body.into_obj(), Nat::small(9));
         static HOOKED: std::sync::Once = std::sync::Once::new();
         HOOKED.call_once(|| slean_rt::io::at_exit(finish_saves));
         pending().lock().unwrap().push(Pending {

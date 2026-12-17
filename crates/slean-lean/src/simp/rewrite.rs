@@ -1636,7 +1636,7 @@ pub fn discharge_eqn_thm_hypothesis_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Ex
             Nat::small(2),
             &lean_obj::LString::new("assertion violation: isEqnThmHypothesis e\n  "),
         );
-        let _: Nat = lean_calls::init::prelude::panic_core(
+        let _: Nat = lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
             msg,
         );

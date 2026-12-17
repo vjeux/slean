@@ -3,7 +3,6 @@
 //! leaves uninitialized, the postponed compilation in `CoreM`, and the outputs.
 
 use crate::leanir::{eprintln, mk_ir_data, mk_ir_sig_data, set_config_option};
-use lean_calls::lean as lc;
 use lean_obj::closure::Closure;
 use lean_obj::monad::{Io, Layer};
 use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
@@ -107,7 +106,7 @@ fn with_importing<T: Value>(act: impl FnOnce() -> IoResult<T> + Send + 'static) 
 fn import_env(setup: &ModuleSetup, mod_name: &Name, opts: &Options) -> IoResult<Environment> {
     use lean_types::lean::setup::ModuleSetupApi as _;
     let imports = LArray::from_vec(vec![Import::mk(mod_name.clone(), true, true, false)]);
-    let st = lean_calls::init::system::st::prim_mk_ref::<Obj, Obj>(
+    let st = lean_types::externs::init::system::st::prim_mk_ref::<Obj, Obj>(
         slean_lean::lean_globals::lean::environment::INST_INHABITED_IMPORT_STATE_DEFAULT
             .get()
             .clone()
@@ -122,7 +121,7 @@ fn import_env(setup: &ModuleSetup, mod_name: &Name, opts: &Options) -> IoResult<
         true,
         &st,
     )?;
-    let s = lean_calls::init::system::st::r_ref_get_(&st);
+    let s = lean_types::externs::init::system::st::r_ref_get_(&st);
     let s = crate::exts::set_ir_phases_runtime(s, mod_name);
     // `isModule := level != .private`, so true at the exported level.
     slean_lean::env::module_data::finalize_import(
@@ -220,7 +219,7 @@ pub(crate) fn run(
         Prod::new(FilePath::mk(LString::new(ir_file)), mk_ir_data(&env)?),
     ]);
     slean_lean::env::module_data::save_module_data_parts(&main_ir, &parts)?;
-    let out = match lean_calls::init::system::io::mk(
+    let out = match lean_types::externs::init::system::io::mk(
         &FilePath::mk(LString::new(c_file)),
         IO_MODE_WRITE,
     ) {
@@ -239,14 +238,14 @@ pub(crate) fn run(
         let ir_file = ir_file.to_string();
         profileit_io("C code generation", &opts, move || -> IoResult<Obj> {
             let data = crate::compile::emit_c(env.get().clone(), mod_name.get().clone(), &ir_file)?;
-            lean_calls::init::system::io::write(
+            lean_types::externs::init::system::io::write(
                 out.get(),
-                &lean_calls::init::prelude::string_to_byte_array(data.clone()),
+                &lean_types::externs::init::prelude::string_to_byte_array(data.clone()),
             )?;
             Ok(Obj::boxed(0))
         })?;
     }
-    lc::util::profile::display_cumulative_profiling_times();
+    lean_types::externs::lean::util::profile::display_cumulative_profiling_times();
     if print_stats {
         slean_lean::env::environment::display_stats(env)?;
     }
@@ -283,7 +282,7 @@ pub(crate) fn core_run<R>(
             .clone(),
         lean_types::Option::none(),
         lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(
-            lean_calls::init::system::st::r_ref_get_(
+            lean_types::externs::init::system::st::r_ref_get_(
                 &lean_types::init::system::st::Ref::<Obj, Obj>::from_obj(
                     slean_lean::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS
                         .get()

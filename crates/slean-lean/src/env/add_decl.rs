@@ -319,7 +319,7 @@ fn find_sorries(
     use crate::core::rt::trace::TraceM as _;
     use lean_obj::monad::MonadHandle as _;
     use lean_types::lean::message::MessageData;
-    let acc = lean_calls::init::system::st::prim_mk_ref::<Obj, Obj>(
+    let acc = lean_types::externs::init::system::st::prim_mk_ref::<Obj, Obj>(
         lean_obj::LArray::<Obj>::new().into_obj(),
     );
     let visit = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
@@ -333,10 +333,14 @@ fn find_sorries(
                 .add_message_context(crate::data::vocab::message_format::of_expr_port(s))
                 .map_err(|e| e.into_obj())?;
             let r = lean_types::init::system::st::Ref::<Obj, Obj>::cast_ref(&caps[0]);
-            let arr =
-                lean_obj::LArray::<Obj>::from_obj(lean_calls::init::system::st::r_ref_take(r));
+            let arr = lean_obj::LArray::<Obj>::from_obj(
+                lean_types::externs::init::system::st::r_ref_take(r),
+            );
             let pair = lean_types::Prod::new(Obj::boxed(synthetic as usize), md.into_obj());
-            lean_calls::init::system::st::r_ref_put_(r, arr.push(pair.into_obj()).into_obj());
+            lean_types::externs::init::system::st::r_ref_put_(
+                r,
+                arr.push(pair.into_obj()).into_obj(),
+            );
             Ok(Obj::boxed(0))
         },
     );
@@ -370,7 +374,8 @@ fn find_sorries(
             .map_err(lean_types::lean::exception::Exception::from_obj)
     });
     r?;
-    let arr = lean_obj::LArray::<Obj>::from_obj(lean_calls::init::system::st::r_ref_get_(&acc));
+    let arr =
+        lean_obj::LArray::<Obj>::from_obj(lean_types::externs::init::system::st::r_ref_get_(&acc));
     Ok(arr
         .iter()
         .map(|p| {
@@ -735,7 +740,7 @@ fn add_decl_core_body(
             LOption::some(tk.clone()),
             desc,
         )?;
-        let t = lean_calls::init::system::io::base_io_map_task::<Obj, Obj>(
+        let t = lean_types::externs::init::system::io::base_io_map_task::<Obj, Obj>(
             check_act,
             lean_types::Task::from_obj(env.checked().clone().into_obj()),
             Nat::small(0),

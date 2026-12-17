@@ -5,7 +5,6 @@
 //! `initSearchPath` (the search path and cache references),
 //! `forEachModuleInDir` and `getLibDir` stay Lean's.
 
-use lean_calls::init::system::io::{current_dir, get_env, real_path};
 use lean_obj::LString;
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameApi, NameView};
@@ -188,7 +187,7 @@ fn path_panic(module: &str, decl: &str, line: usize, col: usize, msg: &str) -> S
         &LString::new(msg),
     );
     let inst = lean_types::init::prelude::Inhabited::<FilePath>::from_obj(fp("").into_obj());
-    lean_calls::init::prelude::panic_core(&inst, m)
+    lean_types::externs::init::prelude::panic_core(&inst, m)
         .to_string()
         .as_str()
         .to_owned()
@@ -316,7 +315,7 @@ pub fn set_store_root_hook(f: fn(&str, &str) -> bool) {
 
 /// `addSearchPathFromEnv sp`: `LEAN_PATH`'s entries first, then `sp`.
 pub fn add_search_path_from_env(sp: List<FilePath>) -> Result<List<FilePath>, IoError> {
-    let lean_path = get_env(&LString::new("LEAN_PATH"));
+    let lean_path = lean_types::externs::init::system::io::get_env(&LString::new("LEAN_PATH"));
     let Some(v) = lean_path.get() else {
         return Ok(sp);
     };
@@ -326,7 +325,11 @@ pub fn add_search_path_from_env(sp: List<FilePath>) -> Result<List<FilePath>, Io
 }
 /// `getSrcSearchPath`: `LEAN_SRC_PATH`, then `<appDir>/../src/lean/lake` and `<appDir>/../src/lean`.
 pub fn get_src_search_path() -> Result<List<FilePath>, IoError> {
-    let mut all = match get_env(&LString::new("LEAN_SRC_PATH")).get() {
+    let mut all = match lean_types::externs::init::system::io::get_env(&LString::new(
+        "LEAN_SRC_PATH",
+    ))
+    .get()
+    {
         Some(v) => parse_search_path(v.as_str()),
         None => Vec::new(),
     };
@@ -353,10 +356,10 @@ pub fn get_build_dir() -> Result<FilePath, IoError> {
 }
 /// `realPathNormalized p` (`normalize` is the identity on Unix).
 pub fn real_path_normalized(p: FilePath) -> Result<FilePath, IoError> {
-    real_path(p)
+    lean_types::externs::init::system::io::real_path(p)
 }
 fn module_name_of(fname: &FilePath, root_dir: Option<&FilePath>) -> Result<Name, IoError> {
-    let fname = match real_path(fname.clone()) {
+    let fname = match lean_types::externs::init::system::io::real_path(fname.clone()) {
         Ok(f) => f,
         // spec 038 FR3: a module held natively has no `.olean` file; `findAllWithExt` lists it by
         // the `.olean` path `findOLean` resolves it to, whose directory exists.
@@ -364,9 +367,9 @@ fn module_name_of(fname: &FilePath, root_dir: Option<&FilePath>) -> Result<Name,
     };
     let root = match root_dir {
         Some(r) => r.clone(),
-        None => current_dir()?,
+        None => lean_types::externs::init::system::io::current_dir()?,
     };
-    let root = real_path(root)?;
+    let root = lean_types::externs::init::system::io::real_path(root)?;
     let mut root = root.to_string().as_str().to_owned();
     if !root.ends_with(is_sep) {
         root.push(SEP_CHAR);
@@ -390,7 +393,7 @@ fn native_olean_path(fname: &FilePath) -> Option<FilePath> {
     if !file.ends_with(".olean") || dir.is_empty() {
         return None;
     }
-    let dir = real_path(fp(dir)).ok()?;
+    let dir = lean_types::externs::init::system::io::real_path(fp(dir)).ok()?;
     Some(fp(&format!("{}{SEP}{file}", dir.to_string().as_str())))
 }
 
@@ -519,7 +522,7 @@ pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
         };
         if let Some(e) = cache
             .iter()
-            .find(|e| lean_calls::init::prelude::name_beq(e.fst(), &pkg))
+            .find(|e| lean_types::externs::init::prelude::name_beq(e.fst(), &pkg))
         {
             return Ok(mod_to_file_path(e.snd(), m, &ext));
         }
@@ -619,7 +622,9 @@ pub fn find_sysroot(lean: LString) -> Result<FilePath, IoError> {
     use lean_types::init::system::io::{
         SpawnArgs, SpawnArgsApi as _, Stdio, StdioConfig, StdioConfigApi as _,
     };
-    if let Some(root) = get_env(&LString::new("LEAN_SYSROOT")).get() {
+    if let Some(root) =
+        lean_types::externs::init::system::io::get_env(&LString::new("LEAN_SYSROOT")).get()
+    {
         return Ok(FilePath::mk(root.clone()));
     }
     let args = SpawnArgs::mk(
@@ -699,7 +704,7 @@ pub fn for_each_module_in_dir_red_arg(
     use lean_obj::Value as _;
     let d = Dict::of(&inst_monad);
     let read = lift_io(&inst_lift, dir, |dir| {
-        lean_calls::init::system::io::read_dir(FilePath::cast_ref(dir))
+        lean_types::externs::init::system::io::read_dir(FilePath::cast_ref(dir))
             .map(lean_obj::Value::into_obj)
             .map_err(lean_obj::Value::into_obj)
     });

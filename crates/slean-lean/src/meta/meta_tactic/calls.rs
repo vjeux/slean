@@ -4,7 +4,6 @@
 
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_calls::init::prelude as init_prelude;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -171,7 +170,7 @@ pub fn name_append(a: &Name, b: &Name) -> Name {
 
 /// `a == b` for names (`Name.beq`).
 pub fn name_beq(a: &Name, b: &Name) -> bool {
-    init_prelude::name_beq(a, b)
+    lean_types::externs::init::prelude::name_beq(a, b)
 }
 
 /// `ex.toMessageData`.

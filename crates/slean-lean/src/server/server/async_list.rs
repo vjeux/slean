@@ -254,9 +254,9 @@ pub fn get_finished_prefix_with_consistent_latency(
     latency_ms: u32,
     cancel_tks: List<ServerTask<Obj>>,
 ) -> Obj {
-    let timestamp = io_calls::mono_ms_now();
+    let timestamp = lean_types::externs::init::system::io::mono_ms_now();
     let r = get_finished_prefix_with_timeout(xs, latency_ms, cancel_tks.clone());
-    let passed = io_calls::mono_ms_now().sub(&timestamp);
+    let passed = lean_types::externs::init::system::io::mono_ms_now().sub(&timestamp);
     // `(latencyMs.toNat - passedTimeMs).toUInt32`: truncated subtraction, then modulo 2^32.
     let remaining = Nat::small(latency_ms as usize).sub(&passed);
     let remaining = remaining.to_u64().map_or(0, |n| n as u32);

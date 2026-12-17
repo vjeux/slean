@@ -283,7 +283,7 @@ fn with_shared_ctor_indices_go(
                 ..
             } = t.view()
             else {
-                let _: Nat = lean_calls::init::prelude::panic_core(
+                let _: Nat = lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
                     lean_obj::LString::new(
                         "PANIC at Lean.Meta.withSharedCtorIndices.go Lean.Meta.SameCtorUtils:91:8: assertion violation: t.isForall\n        ",

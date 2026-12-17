@@ -772,7 +772,8 @@ pub(crate) fn save_artifact_in(
         match &contents {
             Ok(normalized) => write_file_if_new(&cache_file, normalized)?,
             Err(bytes) => {
-                if let Err(e) = lean_calls::init::system::io::hard_link(file, &cache_file) {
+                if let Err(e) = lean_types::externs::init::system::io::hard_link(file, &cache_file)
+                {
                     if !matches!(e.view(), IoErrorView::AlreadyExists { .. }) {
                         write_bin_file_if_new(&cache_file, bytes)?;
                     }
@@ -847,7 +848,7 @@ pub fn restore_artifact(file: FilePath, art: Obj, exe: bool, log: Obj) -> Obj {
                 &format!("found artifact in cache: {}", path_string(&art_path)),
             );
             log.io(create_parent_dirs(file.clone()))?;
-            match lean_calls::init::system::io::hard_link(&art_path, &file) {
+            match lean_types::externs::init::system::io::hard_link(&art_path, &file) {
                 Err(e) => {
                     let msg = slean_init::system::init::system::io_error::to_string(e);
                     log.push(
@@ -1114,7 +1115,7 @@ pub(crate) fn build_action_in(
         }
         return Err(m.log.error("target is out-of-date and needs to be rebuilt"));
     }
-    let start = lean_calls::init::system::io::mono_ms_now();
+    let start = lean_types::externs::init::system::io::mono_ms_now();
     let r = (|| {
         let ini = m.log.pos();
         let a = m.run(build)?;
@@ -1128,7 +1129,7 @@ pub(crate) fn build_action_in(
             .io(crate::util::io::remove_file_if_exists(&no_build_file))?;
         Ok(a)
     })();
-    let end = lean_calls::init::system::io::mono_ms_now();
+    let end = lean_types::externs::init::system::io::mono_ms_now();
     let elapsed = end.sub(&start).to_u64().unwrap_or(0);
     m.add_build_time(elapsed);
     r

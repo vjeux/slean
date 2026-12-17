@@ -645,7 +645,10 @@ pub fn get_rev_aliases(env: LeanEnvironment, e: Name) -> List<Name> {
     type Map2 = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, List<Name>>;
     let st = alias_state(&env);
     let step = |acc: List<Name>, a: &Name, es: &List<Name>| {
-        if es.iter().any(|x| lean_calls::init::prelude::name_beq(x, e)) {
+        if es
+            .iter()
+            .any(|x| lean_types::externs::init::prelude::name_beq(x, e))
+        {
             List::cons(a.clone(), acc)
         } else {
             acc

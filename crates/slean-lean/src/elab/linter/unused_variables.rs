@@ -212,7 +212,7 @@ fn visit(cx: &Cx, st: &mut Refs, t: &InfoTree, ctx: Option<ContextInfo>, ignored
                     Nat::small(21),
                     &LString::new("unexpected context-free info tree node"),
                 );
-                let _: Obj = lean_calls::init::prelude::panic_core(
+                let _: Obj = lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
                     msg,
                 );
@@ -324,7 +324,7 @@ fn collect_macro_expansions_go(
                     Nat::small(21),
                     &LString::new("unexpected context-free info tree node"),
                 );
-                let _: Obj = lean_calls::init::prelude::panic_core(
+                let _: Obj = lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
                     msg,
                 );

@@ -51,7 +51,8 @@ fn visit_m(lift: &Obj, monad: &Monad<Obj>, g: &Obj, e: Expr, cache: &Obj) -> Obj
     let find = lift_st(
         lift,
         st_action(vec![cache.clone(), e.clone().into_obj()], |c| {
-            let m: Cache = lean_calls::init::system::st::r_ref_get_(CacheRef::cast_ref(&c[0]));
+            let m: Cache =
+                lean_types::externs::init::system::st::r_ref_get_(CacheRef::cast_ref(&c[0]));
             Obj::boxed(m.get(Expr::cast_ref(&c[1])).is_some() as usize)
         }),
     );
@@ -98,9 +99,9 @@ fn visit_m(lift: &Obj, monad: &Monad<Obj>, g: &Obj, e: Expr, cache: &Obj) -> Obj
                         &caps[0],
                         st_action(vec![caps[3].clone(), caps[2].clone()], |c| {
                             let r = CacheRef::cast_ref(&c[0]);
-                            let m: Cache = lean_calls::init::system::st::r_ref_take(r);
+                            let m: Cache = lean_types::externs::init::system::st::r_ref_take(r);
                             let m = m.insert(Expr::cast_ref(&c[1]).clone(), Obj::boxed(0));
-                            let _ = lean_calls::init::system::st::r_ref_put_(r, m);
+                            let _ = lean_types::externs::init::system::st::r_ref_put_(r, m);
                             Obj::boxed(0)
                         }),
                     );

@@ -165,9 +165,9 @@ pub fn capture_proc_q(args: SpawnArgs) -> LOption<LString> {
 pub fn test_proc(args: SpawnArgs) -> bool {
     let cfg = StdioConfig::mk(Stdio::Null, Stdio::Null, Stdio::Null);
     let args = args.with_to_stdio_config(cfg.clone());
-    match lean_calls::init::system::io::spawn(args) {
+    match lean_types::externs::init::system::io::spawn(args) {
         Ok(child) => matches!(
-            lean_calls::init::system::io::child_wait(&cfg, &child),
+            lean_types::externs::init::system::io::child_wait(&cfg, &child),
             Ok(0)
         ),
         Err(_) => false,

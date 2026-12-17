@@ -114,7 +114,7 @@ pub fn register_builtin_cbv_simproc(
     keys: Keys,
     proc: Obj,
 ) -> Result<(), IoError> {
-    if !lean_calls::init::system::io::initializing() {
+    if !lean_types::externs::init::system::io::initializing() {
         return crate::tactic_meta::helpers::io_user_error(
             "Invalid builtin cbv simproc declaration: It can only be registered during initialization",
         );

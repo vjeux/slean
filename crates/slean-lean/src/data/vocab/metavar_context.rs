@@ -593,7 +593,7 @@ fn mvar_pred(kind: PredKind, v: &Obj) -> Pred<MVarId> {
             let id = MVarId::from_obj(v.clone());
             std::rc::Rc::new(move |x: &MVarId| {
                 use lean_types::lean::expr::MVarIdApi;
-                lean_calls::init::prelude::name_beq(id.name(), x.name())
+                lean_types::externs::init::prelude::name_beq(id.name(), x.name())
             })
         }
         _ => never(),
@@ -659,7 +659,7 @@ fn never<T>() -> Pred<T> {
 
 fn fvar_eq(id: FVarId) -> Pred<FVarId> {
     std::rc::Rc::new(move |x: &FVarId| {
-        lean_calls::init::prelude::name_beq(fvar_name(&id), fvar_name(x))
+        lean_types::externs::init::prelude::name_beq(fvar_name(&id), fvar_name(x))
     })
 }
 
@@ -935,7 +935,6 @@ pub mod local_instance_insts {
 
 pub mod instantiate {
     use super::*;
-    use lean_calls::init::system::st;
     use lean_obj::LeanLazy;
 
     lean_obj::import! {
@@ -961,18 +960,20 @@ pub mod instantiate {
     /// `instantiateMVarsCore`'s `_lam_0`: the state and cache references, then
     /// `instantiateExprMVars e` at `StateRefT MetavarContext (ST ω)`.
     pub fn core_lam_0(mctx: Obj, e: Obj) -> Obj {
-        let mref = st::prim_mk_ref::<Obj, Obj>(mctx);
-        let cache = st::prim_mk_ref::<Obj, Obj>(EMPTY_CACHE.get().clone());
-        let m = st::r_ref_get_::<Obj, Obj>(&mref);
-        let r = lean_calls::lean::metavar_context::instantiate_expr_m_vars_imp(
+        let mref = lean_types::externs::init::system::st::prim_mk_ref::<Obj, Obj>(mctx);
+        let cache = lean_types::externs::init::system::st::prim_mk_ref::<Obj, Obj>(
+            EMPTY_CACHE.get().clone(),
+        );
+        let m = lean_types::externs::init::system::st::r_ref_get_::<Obj, Obj>(&mref);
+        let r = lean_types::externs::lean::metavar_context::instantiate_expr_m_vars_imp(
             MetavarContext::from_obj(m),
             Expr::from_obj(e),
         );
         let (m2, e2) = (r.fst().clone(), r.snd().clone());
-        let _ = st::r_ref_take::<Obj, Obj>(&mref);
-        st::r_ref_put_::<Obj, Obj>(&mref, m2.into_obj());
-        let _ = st::r_ref_get_::<Obj, Obj>(&cache);
-        let m3 = st::r_ref_get_::<Obj, Obj>(&mref);
+        let _ = lean_types::externs::init::system::st::r_ref_take::<Obj, Obj>(&mref);
+        lean_types::externs::init::system::st::r_ref_put_::<Obj, Obj>(&mref, m2.into_obj());
+        let _ = lean_types::externs::init::system::st::r_ref_get_::<Obj, Obj>(&cache);
+        let m3 = lean_types::externs::init::system::st::r_ref_get_::<Obj, Obj>(&mref);
         lean_types::Prod::<Expr, Obj>::new(e2, m3).into_obj()
     }
 
@@ -1548,7 +1549,7 @@ pub mod generic3 {
         /// `instantiateLevelMVars`' body.
         pub fn level_lam_2(l: Obj, pure: Obj, modify: Obj, bind: Obj, mctx: Obj) -> Obj {
             use lean_types::ProdApi;
-            let r = lean_calls::lean::metavar_context::instantiate_level_m_vars_imp(
+            let r = lean_types::externs::lean::metavar_context::instantiate_level_m_vars_imp(
                 MetavarContext::from_obj(mctx),
                 Value::from_obj(l),
             );
@@ -1964,7 +1965,7 @@ pub mod decl_inst {
         ) -> Obj {
             use lean_types::ProdApi;
             let p = lean_types::Prod::<Obj, Obj>::new(lctx, ty);
-            let p = lean_calls::init::share_common::share_common_prime(&p);
+            let p = lean_types::externs::init::share_common::share_common_prime(&p);
             let (lctx2, ty2) = (p.fst().clone(), p.snd().clone());
             let f = lam_0_pap(
                 user_name,
@@ -2548,7 +2549,7 @@ pub mod expr_inst {
         /// `let (mctx', e') := instantiateExprMVarsImp mctx e; modifyMCtx (fun _ => mctx') *> pure e'`.
         pub fn iem_lam_2(e: Obj, p: Obj, modify: Obj, b: Obj, mctx: Obj) -> Obj {
             use lean_types::ProdApi;
-            let r = lean_calls::lean::metavar_context::instantiate_expr_m_vars_imp(
+            let r = lean_types::externs::lean::metavar_context::instantiate_expr_m_vars_imp(
                 MetavarContext::from_obj(mctx),
                 Expr::from_obj(e),
             );

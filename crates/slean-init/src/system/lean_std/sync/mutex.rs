@@ -7,8 +7,8 @@ use lean_types::lean_std::sync::mutex::{Mutex, MutexApi as _};
 /// `Std.Mutex.new a` (BaseIO): a reference holding `a`, with a fresh base mutex.
 #[lean_obj::lean_export("Std.Mutex.new", erased = [0], world, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn mutex_new(a: Obj) -> Mutex<Obj> {
-    let r = lean_calls::init::system::st::prim_mk_ref::<Obj, Obj>(a);
-    let m = lean_calls::lean_std::sync::mutex::base_mutex_new();
+    let r = lean_types::externs::init::system::st::prim_mk_ref::<Obj, Obj>(a);
+    let m = lean_types::externs::lean_std::sync::mutex::base_mutex_new();
     Mutex::mk(r.into_obj(), m)
 }
 

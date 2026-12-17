@@ -705,7 +705,7 @@ pub fn register_lsp_request_handler(
     handler: Obj,
     serialize_q: LOption<Obj>,
 ) -> Result<Obj, IoError> {
-    if !io_calls::initializing() {
+    if !lean_types::externs::init::system::io::initializing() {
         return Err(io_user_error(format!(
             "Failed to register LSP request handler for '{}': only possible during initialization",
             method.as_str()
@@ -763,7 +763,7 @@ pub fn chain_lsp_request_handler(
     to_json_resp: lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
     handler: Obj,
 ) -> Result<Obj, IoError> {
-    if !io_calls::initializing() {
+    if !lean_types::externs::init::system::io::initializing() {
         return Err(io_user_error(format!(
             "Failed to chain LSP request handler for '{}': only possible during initialization",
             method.as_str()
@@ -911,7 +911,7 @@ pub fn override_stateful_lsp_request_handler(
     handler: Obj,
     on_did_change: Obj,
 ) -> Result<Obj, IoError> {
-    if !io_calls::initializing() {
+    if !lean_types::externs::init::system::io::initializing() {
         return Err(io_user_error(format!(
             "Failed to register stateful LSP request handler for '{}': only possible during initialization",
             method.as_str()
@@ -1296,7 +1296,7 @@ pub fn chain_stateful_lsp_request_handler(
     handler: Obj,
     on_did_change: Obj,
 ) -> Result<Obj, IoError> {
-    if !io_calls::initializing() {
+    if !lean_types::externs::init::system::io::initializing() {
         return Err(io_user_error(format!(
             "Failed to chain stateful LSP request handler for '{}': only possible during initialization",
             method.as_str()

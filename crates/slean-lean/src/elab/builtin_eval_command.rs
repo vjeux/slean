@@ -615,7 +615,7 @@ fn term_panic(_m: &mut lean_types::monad::TermM<'_>, msg: LString) -> R<()> {
     let inst = <lean_types::init::prelude::Inhabited<lean_obj::Obj> as lean_obj::Value>::from_obj(
         lean_obj::Obj::boxed(0),
     );
-    let _: lean_obj::Obj = lean_calls::init::prelude::panic_core(&inst, msg);
+    let _: lean_obj::Obj = lean_types::externs::init::prelude::panic_core(&inst, msg);
     Ok(())
 }
 
@@ -804,7 +804,7 @@ pub fn add_and_compile_expr_for_eval(
         let sorry = name(&["sorryAx"]);
         if axioms
             .iter()
-            .any(|a| lean_calls::init::prelude::name_beq(a, &sorry))
+            .any(|a| lean_types::externs::init::prelude::name_beq(a, &sorry))
         {
             return term_throw_error(
                 m,

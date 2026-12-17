@@ -2958,7 +2958,7 @@ pub mod private_entries {
         });
         // `Inhabited α` is its default value.
         let d = lean_types::Prod::<Obj, List<Obj>>::new(inh.into_obj(), List::nil());
-        let r: lean_types::Prod<Obj, List<Obj>> = lean_calls::init::prelude::panic_core(
+        let r: lean_types::Prod<Obj, List<Obj>> = lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::from_obj(d.into_obj()),
             MSG.get().clone(),
         );

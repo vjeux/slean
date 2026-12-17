@@ -74,7 +74,10 @@ pub fn has_tag(
             let s = persistent_get_state(empty, &ext, env, &async_mode, Obj::boxed(0), 0);
             use lean_types::init::prelude::Name;
             names(s).iter().any(|n| {
-                lean_calls::init::prelude::name_beq(Name::cast_ref(n), Name::cast_ref(decl))
+                lean_types::externs::init::prelude::name_beq(
+                    Name::cast_ref(n),
+                    Name::cast_ref(decl),
+                )
             })
         }
         Some(c) => {

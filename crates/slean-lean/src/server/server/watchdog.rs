@@ -6,7 +6,6 @@
 //! `ServerM := ReaderT ServerContext IO` functions take the context last, borrowed.
 
 use crate::server::server::file_worker::utils::atomically;
-use lean_calls::init::system::io as io_calls;
 use lean_containers::tree_map::TreeMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
@@ -248,7 +247,7 @@ pub fn file_worker_wait_for_proc(fw: FileWorker) -> Result<u32, IoError> {
     atomically(fw.exit_code(), |r| match r.get().get() {
         Some(code) => Ok(code.get()),
         None => {
-            let code = io_calls::child_wait(&worker_cfg(), fw.proc())?;
+            let code = lean_types::externs::init::system::io::child_wait(&worker_cfg(), fw.proc())?;
             r.set(LOption::some(lean_types::Boxed::new(code)));
             Ok(code)
         }
@@ -262,7 +261,7 @@ pub fn file_worker_kill_proc_and_wait(fw: FileWorker) -> Result<u32, IoError> {
         Some(code) => Ok(code.get()),
         None => {
             kill_child(&worker_cfg(), fw.proc())?;
-            let code = io_calls::child_wait(&worker_cfg(), fw.proc())?;
+            let code = lean_types::externs::init::system::io::child_wait(&worker_cfg(), fw.proc())?;
             r.set(LOption::some(lean_types::Boxed::new(code)));
             Ok(code)
         }
@@ -313,7 +312,7 @@ pub fn import_data_update(
                     Nat::small(13),
                     &LString::new("Key is not present in map"),
                 );
-                lean_calls::init::prelude::panic_core::<UriSet>(
+                lean_types::externs::init::prelude::panic_core::<UriSet>(
                     &lean_types::init::prelude::Inhabited::from_obj(UriSet::empty().into_obj()),
                     msg,
                 )
@@ -1635,7 +1634,7 @@ pub fn start_file_worker(m: DocumentMeta, ctx: &ServerContext) -> Result<Obj, Io
         // Open a session for `kill`.
         true,
     );
-    let worker_proc = io_calls::spawn(spawn_args)?;
+    let worker_proc = lean_types::externs::init::system::io::spawn(spawn_args)?;
     let exit_code = lean_calls::lean_std::sync::mutex::mutex_new::<LOption<lean_types::Boxed<u32>>>(
         LOption::none(),
     );
@@ -2675,8 +2674,10 @@ pub fn main_loop(
 /// `$LEAN_WORKER_PATH`.
 pub fn find_worker_path() -> Result<lean_types::init::system::file_path::FilePath, IoError> {
     use lean_types::init::system::file_path::FilePath;
-    let mut worker_path = io_calls::app_path()?;
-    if let Some(path) = io_calls::get_env(&LString::new("LEAN_SYSROOT")).get() {
+    let mut worker_path = lean_types::externs::init::system::io::app_path()?;
+    if let Some(path) =
+        lean_types::externs::init::system::io::get_env(&LString::new("LEAN_SYSROOT")).get()
+    {
         let p = slean_init::system::init::system::file_path::join(
             FilePath::mk(path.clone()),
             FilePath::mk(LString::new("bin")),
@@ -2690,7 +2691,9 @@ pub fn find_worker_path() -> Result<lean_types::init::system::file_path::FilePat
             slean_init::lean_globals::init::system::file_path::EXE_EXTENSION.get(),
         );
     }
-    if let Some(path) = io_calls::get_env(&LString::new("LEAN_WORKER_PATH")).get() {
+    if let Some(path) =
+        lean_types::externs::init::system::io::get_env(&LString::new("LEAN_WORKER_PATH")).get()
+    {
         worker_path = FilePath::mk(path.clone());
     }
     Ok(worker_path)
@@ -3427,23 +3430,27 @@ pub fn init_and_run_watchdog(
 /// `Lean.Server.Watchdog.watchdogMain args` (IO): the watchdog on stdin/stdout, the process
 /// exiting at the end (1 after an error, printed to stderr).
 pub fn watchdog_main(args: lean_types::List<LString>) -> Result<u32, IoError> {
-    let i = io_calls::get_stdin();
-    let o = io_calls::get_stdout();
-    let e = io_calls::get_stderr();
+    let i = lean_types::externs::init::system::io::get_stdin();
+    let o = lean_types::externs::init::system::io::get_stdout();
+    let e = lean_types::externs::init::system::io::get_stderr();
     let r: Result<u32, IoError> = match init_and_run_watchdog(args, i, o) {
-        Ok(_) => io_calls::force_exit::<lean_types::Boxed<u32>>(0).map(|b| b.get()),
+        Ok(_) => lean_types::externs::init::system::io::force_exit::<lean_types::Boxed<u32>>(0)
+            .map(|b| b.get()),
         Err(err) => {
-            let s = lean_calls::init::system::io_error::to_string(err);
+            let s = slean_init::system::init::system::io_error::to_string(err);
             slean_init::system::init::system::io::stream_put_str_ln(
                 e,
                 LString::new(&format!("Watchdog error: {}", s.as_str())),
             )
-            .and_then(|_| io_calls::force_exit::<lean_types::Boxed<u32>>(1).map(|b| b.get()))
+            .and_then(|_| {
+                lean_types::externs::init::system::io::force_exit::<lean_types::Boxed<u32>>(1)
+                    .map(|b| b.get())
+            })
         }
     };
     // `finally`
     let _ = r;
-    io_calls::force_exit::<lean_types::Boxed<u32>>(1).map(|b| b.get())
+    lean_types::externs::init::system::io::force_exit::<lean_types::Boxed<u32>>(1).map(|b| b.get())
 }
 
 /// `Lean.Server.Watchdog.initAndRunWatchdogAux` (ServerM): after `initialized`, the file
@@ -3544,7 +3551,7 @@ fn option_get_panic<T: Value>(inhabited: &lean_types::init::prelude::Inhabited<T
         Nat::small(14),
         &LString::new("value is none"),
     );
-    lean_calls::init::prelude::panic_core::<T>(inhabited, msg)
+    lean_types::externs::init::prelude::panic_core::<T>(inhabited, msg)
 }
 
 /// `Lean.Server.Watchdog.runMessageLoggingTask logData` (IO): with logging on, a task writing
@@ -3563,7 +3570,7 @@ pub fn run_message_logging_task(
         let r: Result<Obj, IoError> = (|| {
             let (log_data, ch) = (log_data.get(), ch.get());
             // `FS.Mode.append`.
-            let log_file = io_calls::mk(log_data.cfg().log_file(), 4)?;
+            let log_file = lean_types::externs::init::system::io::mk(log_data.cfg().log_file(), 4)?;
             let mut pending = raw::empty(lean_containers::hash_map::DEFAULT_CAPACITY);
             let beq = crate::lean_globals::lean::data::json_rpc::INST_B_EQ_REQUEST_ID
                 .get()
@@ -3584,7 +3591,7 @@ pub fn run_message_logging_task(
                         .clone(),
                     ch.clone(),
                 );
-                let msg: LogMsg = io_calls::io_wait(task);
+                let msg: LogMsg = lean_types::externs::init::system::io::io_wait(task);
                 let (direction, msg) = match msg.view() {
                     LogMsgView::Deserialized { direction, msg } => (direction, msg.clone()),
                     LogMsgView::Serialized { direction, msg } => {
@@ -3912,7 +3919,7 @@ pub mod hashed {
             Some(x) => x.clone(),
             None => {
                 let inst: lean_types::init::prelude::Inhabited<T> = Value::from_obj(Obj::boxed(0));
-                lean_calls::init::prelude::panic_core(
+                lean_types::externs::init::prelude::panic_core(
                     &inst,
                     LString::new("Error: index out of bounds"),
                 )
@@ -4027,7 +4034,7 @@ pub mod hashed {
                 .filter(
                     |u| match crate::data::data::lsp::ref_location_parent_decl_q(u).get() {
                         None => false,
-                        Some(pd) => lean_calls::init::prelude::name_beq(
+                        Some(pd) => lean_types::externs::init::prelude::name_beq(
                             item_data.name(),
                             &slean_init::core_data::init::meta::defs::string_to_name(pd.clone()),
                         ),
@@ -4305,7 +4312,7 @@ fn kill_child(
     cfg: &lean_types::init::system::io::StdioConfig,
     child: &lean_types::init::system::io::Child,
 ) -> Result<Obj, IoError> {
-    io_calls::kill(cfg, child)
+    lean_types::externs::init::system::io::kill(cfg, child)
 }
 
 // ---------------------------------------------------------------------------------------------

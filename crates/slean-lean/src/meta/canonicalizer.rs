@@ -231,7 +231,7 @@ pub fn canon_m_run_prime(
     s: Obj,
 ) -> R<Obj> {
     let r: lean_types::init::system::st::Ref<Obj, Obj> =
-        lean_calls::init::system::st::prim_mk_ref(s);
+        lean_types::externs::init::system::st::prim_mk_ref(s);
     lean_obj::closure::Closure::from_obj(x)
         .call(m, vec![Obj::boxed(transparency as usize), r.into_obj()])
         .map_err(lean_types::lean::exception::Exception::from_obj)

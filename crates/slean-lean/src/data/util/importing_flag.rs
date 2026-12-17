@@ -49,7 +49,7 @@ pub fn is_initializer_execution_enabled() -> bool {
 /// `initializing`: executing `builtin_initialize` declarations (`IO.initializing`) or importing
 /// modules.
 pub fn initializing() -> bool {
-    lean_calls::init::system::io::initializing() || get_bool(&importing_ref())
+    lean_types::externs::init::system::io::initializing() || get_bool(&importing_ref())
 }
 
 /// `withImporting x`: `x` with the "importing" flag on, both flags off afterwards.

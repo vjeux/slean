@@ -58,7 +58,7 @@ pub fn run_core(m: &mut CommandM<'_>, x: Obj) -> R<Obj> {
 pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> R<A>) -> R<A> {
     let s = m.get_state();
     let ctx = m.ctx().clone();
-    let heartbeats = lean_calls::init::system::io::get_num_heartbeats();
+    let heartbeats = lean_types::externs::init::system::io::get_num_heartbeats();
     let env = crate::env::environment::kernel_reset_diag_env(s.env().clone());
     let scope: Scope = s.scopes().iter().next().cloned().unwrap_or_else(|| {
         Scope::from_obj(

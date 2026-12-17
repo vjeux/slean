@@ -3,7 +3,6 @@
 
 use crate::server::server::server_task::{io_as_task, wait};
 use crate::server::support;
-use lean_calls::init::system::io as io_calls;
 use lean_obj::closure::est_out;
 use lean_obj::{LArray, LString, Obj, Shared, Value};
 use lean_types::init::prelude::{Except, ExceptView};
@@ -51,8 +50,8 @@ pub fn run_lake_setup_file(
         true,
         false,
     );
-    let lake_proc = io_calls::spawn(spawn_args.clone())?;
-    let pr = io_calls::take_stdin(&cfg, lake_proc)?;
+    let lake_proc = lean_types::externs::init::system::io::spawn(spawn_args.clone())?;
+    let pr = lean_types::externs::init::system::io::take_stdin(&cfg, lake_proc)?;
     let (stdin, lake_proc) = {
         let (stdin, lake_proc) = pr.view();
         (stdin.clone(), lake_proc.clone())
@@ -95,7 +94,8 @@ pub fn run_lake_setup_file(
         ExceptView::Error { a0 } => return Err(a0.clone()),
         _ => unreachable!(),
     };
-    let exit_code = io_calls::child_wait(&cfg_after_take(&cfg), &lake_proc)?;
+    let exit_code =
+        lean_types::externs::init::system::io::child_wait(&cfg_after_take(&cfg), &lake_proc)?;
     Ok(LakeSetupFileOutput::mk(
         spawn_args, exit_code, stdout, stderr,
     ))
@@ -117,7 +117,7 @@ pub fn run_lake_setup_file_process_stderr(
 ) -> Result<LString, IoError> {
     let mut acc = acc.as_str().to_string();
     loop {
-        let line = io_calls::get_line(lake_proc.stderr())?;
+        let line = lean_types::externs::init::system::io::get_line(lake_proc.stderr())?;
         if line.as_str().is_empty() {
             return Ok(LString::new(&acc));
         }

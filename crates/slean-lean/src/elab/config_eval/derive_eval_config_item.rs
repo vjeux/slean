@@ -578,7 +578,7 @@ fn visit_struct_body(
                     lean_obj::Nat::small(54),
                     &LString::new("(Internal error) Invalid projection {inlineExpr proj}"),
                 );
-                lean_calls::init::prelude::panic_core(
+                lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
                     msg,
                 );

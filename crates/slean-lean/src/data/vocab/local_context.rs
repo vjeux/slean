@@ -862,7 +862,7 @@ pub fn mk_binding(
                     Nat::from_u64(14),
                     &lean_obj::LString::new("unknown free variable"),
                 );
-                lean_calls::init::prelude::panic_core(
+                lean_types::externs::init::prelude::panic_core(
                     crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
                     msg,
                 )

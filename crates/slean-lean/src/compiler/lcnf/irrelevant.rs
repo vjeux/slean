@@ -155,7 +155,7 @@ pub fn get_relevant_ctor_fields_q(
             &LString::new("unreachable code has been reached"),
         );
         // `panic msg` at `CoreM`: its `default` action throws `default`.
-        let act = lean_calls::init::prelude::panic_core(
+        let act = lean_types::externs::init::prelude::panic_core(
             &crate::env::globals::core_inst_inhabited_core_m(),
             msg,
         );

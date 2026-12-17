@@ -87,7 +87,7 @@ impl Live {
                             lean_obj::Obj::boxed(0),
                         );
                     let b: lean_types::Boxed<bool> =
-                        lean_calls::init::prelude::panic_core(&inst, msg);
+                        lean_types::externs::init::prelude::panic_core(&inst, msg);
                     use lean_types::BoxedApi as _;
                     return Ok(b.get());
                 };

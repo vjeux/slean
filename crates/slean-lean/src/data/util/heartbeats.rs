@@ -26,14 +26,14 @@ pub fn get_init_heartbeats(m: &mut CoreM<'_>) -> CoreResult<Nat> {
 /// `Lean.getRemainingHeartbeats` (CoreM): the budget left (`max - (now - init)`, truncated).
 pub fn get_remaining_heartbeats(m: &mut CoreM<'_>) -> CoreResult<Nat> {
     let max = get_max_heartbeats(m)?;
-    let now = lean_calls::init::system::io::get_num_heartbeats();
+    let now = lean_types::externs::init::system::io::get_num_heartbeats();
     let init = get_init_heartbeats(m)?;
     Ok(max.sub(&now.sub(&init)))
 }
 
 /// `Lean.heartbeatsPercent` (CoreM): the share of the budget used so far, in percent.
 pub fn heartbeats_percent(m: &mut CoreM<'_>) -> CoreResult<Nat> {
-    let now = lean_calls::init::system::io::get_num_heartbeats();
+    let now = lean_types::externs::init::system::io::get_num_heartbeats();
     let init = get_init_heartbeats(m)?;
     let max = get_max_heartbeats(m)?;
     Ok(now.sub(&init).mul(&Nat::small(100)).div(&max))

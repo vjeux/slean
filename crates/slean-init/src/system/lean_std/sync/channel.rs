@@ -117,11 +117,11 @@ pub(super) fn dequeue(q: &Obj) -> Option<(Obj, Obj)> {
 pub(super) fn atomically<R>(m: &Obj, f: impl FnOnce(&Ref<Obj, Obj>) -> R) -> R {
     let c = m.ctor().expect("a Mutex");
     let (r, base) = (Ref::<Obj, Obj>::cast_ref(c.field(0)), c.field(1));
-    lean_calls::lean_std::sync::mutex::lock(base);
+    lean_types::externs::lean_std::sync::mutex::lock(base);
     struct Unlock<'a>(&'a Obj);
     impl Drop for Unlock<'_> {
         fn drop(&mut self) {
-            lean_calls::lean_std::sync::mutex::unlock(self.0);
+            lean_types::externs::lean_std::sync::mutex::unlock(self.0);
         }
     }
     let _unlock = Unlock(base);
@@ -129,32 +129,32 @@ pub(super) fn atomically<R>(m: &Obj, f: impl FnOnce(&Ref<Obj, Obj>) -> R) -> R {
 }
 
 pub(super) fn get(r: &Ref<Obj, Obj>) -> Obj {
-    lean_calls::init::system::st::r_ref_get_(r)
+    lean_types::externs::init::system::st::r_ref_get_(r)
 }
 
 pub(super) fn set(r: &Ref<Obj, Obj>, v: Obj) {
-    let _ = lean_calls::init::system::st::r_ref_swap(r, v);
+    let _ = lean_types::externs::init::system::st::r_ref_swap(r, v);
 }
 
 fn mk_ref(v: Obj) -> Obj {
-    lean_calls::init::system::st::prim_mk_ref::<Obj, Obj>(v).into_obj()
+    lean_types::externs::init::system::st::prim_mk_ref::<Obj, Obj>(v).into_obj()
 }
 
 // ----- promises and tasks
 
 fn promise_new() -> Obj {
-    lean_calls::init::system::promise::new::<Obj>().into_obj()
+    lean_types::externs::init::system::promise::new::<Obj>().into_obj()
 }
 
 pub(super) fn promise_resolve(p: &Obj, v: Obj) {
     use lean_types::init::system::promise::Promise;
-    let _ = lean_calls::init::system::promise::resolve(v, Promise::<Obj>::cast_ref(p));
+    let _ = lean_types::externs::init::system::promise::resolve(v, Promise::<Obj>::cast_ref(p));
 }
 
 /// `promise.result?`: a task of `some v` once the promise is resolved, `none` if it is dropped.
 fn promise_result(p: &Obj) -> Obj {
     use lean_types::init::system::promise::Promise;
-    lean_calls::init::system::promise::result_q(Promise::<Obj>::cast_ref(p)).into_obj()
+    lean_types::externs::init::system::promise::result_q(Promise::<Obj>::cast_ref(p)).into_obj()
 }
 
 /// `Task.pure v`.
@@ -182,7 +182,7 @@ fn bind_task(
         let _world = a.pop();
         f(caps, a.pop().expect("the value"))
     });
-    lean_calls::init::system::io::base_io_bind_task::<Obj, Obj>(
+    lean_types::externs::init::system::io::base_io_bind_task::<Obj, Obj>(
         lean_types::Task::from_obj(t),
         f.into_obj(),
         prio,
@@ -199,7 +199,7 @@ pub(super) fn race(waiter: &Obj) -> Option<Obj> {
     let c = waiter.ctor().expect("a Waiter");
     let finished = Ref::<Obj, Obj>::cast_ref(c.field(0));
     // `finished.modifyGet fun s => (s == false, true)`
-    let was = lean_calls::init::system::st::r_ref_swap(finished, Obj::boxed(1));
+    let was = lean_types::externs::init::system::st::r_ref_swap(finished, Obj::boxed(1));
     (!bool_of(&was)).then(|| c.field(1).clone())
 }
 
@@ -489,7 +489,8 @@ fn try_recv(tag: u8, r: &Ref<Obj, Obj>) -> Option<Obj> {
             if st.buf_count == 0 {
                 return None;
             }
-            let val = lean_calls::init::system::st::r_ref_swap(&st.slot(st.recv_idx), none());
+            let val =
+                lean_types::externs::init::system::st::r_ref_swap(&st.slot(st.recv_idx), none());
             st.buf_count -= 1;
             st.recv_idx = inc_mod(st.recv_idx, st.cap());
             if let Some((producer, rest)) = dequeue(&st.producers) {
@@ -605,7 +606,7 @@ pub fn sync(ch: &Channel<Obj>) -> Obj {
 #[lean_obj::lean_export("Std.Channel.Sync.send", erased = [0], world, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn sync_send(ch: Obj, v: Obj) {
     let t = send(Channel::from_obj(ch), v);
-    let _ = lean_calls::init::system::io::io_wait(t);
+    let _ = lean_types::externs::init::system::io::io_wait(t);
 }
 
 /// `Std.Channel.forAsync f ch prio` (BaseIO): `f` called on every value received, each after the

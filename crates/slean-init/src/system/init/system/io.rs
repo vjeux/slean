@@ -51,28 +51,28 @@ fn with_newline(s: LString) -> LString {
 /// `IO.print s`: `toString s` on the current standard output.
 #[lean_obj::lean_export("IO.print", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn print(inst: ToString<Obj>, s: Obj) -> IoResult<()> {
-    let out = lean_calls::init::system::io::get_stdout();
+    let out = lean_types::externs::init::system::io::get_stdout();
     stream_put_str(&out, to_string(&inst, s))
 }
 
 /// `IO.println s`: `toString s` and a newline on the current standard output.
 #[lean_obj::lean_export("IO.println", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn println(inst: ToString<Obj>, s: Obj) -> IoResult<()> {
-    let out = lean_calls::init::system::io::get_stdout();
+    let out = lean_types::externs::init::system::io::get_stdout();
     stream_put_str(&out, with_newline(to_string(&inst, s)))
 }
 
 /// `IO.eprint s`: `toString s` on the current standard error.
 #[lean_obj::lean_export("IO.eprint", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn eprint(inst: ToString<Obj>, s: Obj) -> IoResult<()> {
-    let err = lean_calls::init::system::io::get_stderr();
+    let err = lean_types::externs::init::system::io::get_stderr();
     stream_put_str(&err, to_string(&inst, s))
 }
 
 /// `IO.eprintln s`: `toString s` and a newline on the current standard error.
 #[lean_obj::lean_export("IO.eprintln", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn eprintln(inst: ToString<Obj>, s: Obj) -> IoResult<()> {
-    let err = lean_calls::init::system::io::get_stderr();
+    let err = lean_types::externs::init::system::io::get_stderr();
     stream_put_str(&err, with_newline(to_string(&inst, s)))
 }
 
@@ -85,19 +85,19 @@ pub fn stream_put_str_ln(strm: Stream, s: LString) -> IoResult<()> {
 /// `IO.FS.Handle.putStrLn h s`: `s` and a newline, in UTF-8.
 #[lean_obj::lean_export("IO.FS.Handle.putStrLn", io, boxed)]
 pub fn handle_put_str_ln(h: &Obj, s: LString) -> IoResult<()> {
-    lean_calls::init::system::io::put_str(h, &with_newline(s)).map(drop)
+    lean_types::externs::init::system::io::put_str(h, &with_newline(s)).map(drop)
 }
 
 /// `IO.hasFinished task` (BaseIO): whether the task's state is `finished`.
 #[lean_obj::lean_export("IO.hasFinished", erased = [0], world, boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn has_finished(task: &Task<Obj>) -> bool {
-    lean_calls::init::system::io::get_task_state(task) == 2
+    lean_types::externs::init::system::io::get_task_state(task) == 2
 }
 
 /// `IO.mkRef a` (BaseIO): a fresh reference holding `a`.
 #[lean_obj::lean_export("IO.mkRef", erased = [0], world, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn mk_ref(a: Obj) -> Obj {
-    lean_calls::init::system::st::prim_mk_ref::<Obj, Obj>(a).into_obj()
+    lean_types::externs::init::system::st::prim_mk_ref::<Obj, Obj>(a).into_obj()
 }
 
 /// `IO.sleep ms` (BaseIO): `dbgSleep ms`, the thread paused for `ms` milliseconds.
@@ -109,8 +109,8 @@ pub fn sleep(ms: u32) {
 /// `IO.addHeartbeats count` (BaseIO): the thread's heartbeat counter moved by `count`.
 #[lean_obj::lean_export("IO.addHeartbeats", world, boxed)]
 pub fn add_heartbeats(count: &Nat) {
-    let n = lean_calls::init::system::io::get_num_heartbeats();
-    drop(lean_calls::init::system::io::set_num_heartbeats(
+    let n = lean_types::externs::init::system::io::get_num_heartbeats();
+    drop(lean_types::externs::init::system::io::set_num_heartbeats(
         n.add(count),
     ));
 }
@@ -119,36 +119,41 @@ pub fn add_heartbeats(count: &Nat) {
 /// the handle's.
 #[lean_obj::lean_export("IO.FS.Stream.ofHandle", symbol = "lean_stream_of_handle")]
 pub fn of_handle(h: Obj) -> Stream {
-    use lean_calls::init::system::io as prim;
     let unit = |r: IoResult<Obj>| est_out(r.map_err(Value::into_obj));
     let flush = Closure::from_fn_with(vec![h.clone()], 1, move |caps, _| {
-        unit(prim::flush(&caps[0]))
+        unit(lean_types::externs::init::system::io::flush(&caps[0]))
     });
     let read = Closure::from_fn_with(vec![h.clone()], 2, move |caps, args| {
         // a `USize` arrives boxed in a closure application (`lean_box_usize`)
         let n = usize::from_boxed(args[0].clone());
         est_out(
-            prim::handle_read(&caps[0], n)
+            lean_types::externs::init::system::io::handle_read(&caps[0], n)
                 .map(Value::into_obj)
                 .map_err(Value::into_obj),
         )
     });
     let write = Closure::from_fn_with(vec![h.clone()], 2, move |caps, args| {
-        unit(prim::write(&caps[0], ByteArray::cast_ref(&args[0])))
+        unit(lean_types::externs::init::system::io::write(
+            &caps[0],
+            ByteArray::cast_ref(&args[0]),
+        ))
     });
     let get_line = Closure::from_fn_with(vec![h.clone()], 1, move |caps, _| {
         est_out(
-            prim::get_line(&caps[0])
+            lean_types::externs::init::system::io::get_line(&caps[0])
                 .map(Value::into_obj)
                 .map_err(Value::into_obj),
         )
     });
     let put_str = Closure::from_fn_with(vec![h.clone()], 2, move |caps, args| {
-        unit(prim::put_str(&caps[0], LString::cast_ref(&args[0])))
+        unit(lean_types::externs::init::system::io::put_str(
+            &caps[0],
+            LString::cast_ref(&args[0]),
+        ))
     });
     // `BaseIO Bool`: the value itself, no `EST.Out`
     let is_tty = Closure::from_fn_with(vec![h], 1, |caps, _| {
-        Obj::boxed(prim::is_tty(&caps[0]) as usize)
+        Obj::boxed(lean_types::externs::init::system::io::is_tty(&caps[0]) as usize)
     });
     Stream::mk(
         flush.into_obj(),
@@ -167,8 +172,8 @@ fn user_error(msg: String) -> Error {
 
 /// `String.fromUTF8? data`: Lean's own validation (`ByteArray.validateUTF8`).
 fn from_utf8(data: ByteArray) -> std::option::Option<LString> {
-    if lean_calls::init::data::string::basic::validate_utf8(&data) {
-        Some(lean_calls::init::prelude::of_byte_array(data))
+    if lean_types::externs::init::data::string::basic::validate_utf8(&data) {
+        Some(lean_types::externs::init::prelude::of_byte_array(data))
     } else {
         None
     }
@@ -184,7 +189,7 @@ const MODE_WRITE: u8 = 1;
 pub fn read_bin_to_end_into(h: &Obj, buf: ByteArray) -> IoResult<ByteArray> {
     let mut acc: std::option::Option<Vec<u8>> = None;
     loop {
-        let b = lean_calls::init::system::io::handle_read(h, 1024)?;
+        let b = lean_types::externs::init::system::io::handle_read(h, 1024)?;
         let bytes = LByteArray::cast_ref(b.as_obj()).as_slice();
         if bytes.is_empty() {
             return Ok(match acc {
@@ -214,10 +219,10 @@ pub fn handle_read_to_end(h: &Obj) -> IoResult<LString> {
 /// then to its end.
 #[lean_obj::lean_export("IO.FS.readBinFile", io, boxed)]
 pub fn read_bin_file(fname: &FilePath) -> IoResult<ByteArray> {
-    let size = lean_calls::init::system::io::metadata(fname)?.byte_size() as usize;
-    let h = lean_calls::init::system::io::mk(fname, MODE_READ)?;
+    let size = lean_types::externs::init::system::io::metadata(fname)?.byte_size() as usize;
+    let h = lean_types::externs::init::system::io::mk(fname, MODE_READ)?;
     let buf = if size > 0 {
-        lean_calls::init::system::io::handle_read(&h, size)?
+        lean_types::externs::init::system::io::handle_read(&h, size)?
     } else {
         ByteArray::from_obj(LByteArray::new().into_obj())
     };
@@ -238,38 +243,38 @@ pub fn read_file(fname: &FilePath) -> IoResult<LString> {
 /// `IO.FS.writeFile fname content`: the file truncated and `content` written in UTF-8.
 #[lean_obj::lean_export("IO.FS.writeFile", io, boxed)]
 pub fn write_file(fname: &FilePath, content: &LString) -> IoResult<()> {
-    let h = lean_calls::init::system::io::mk(fname, MODE_WRITE)?;
-    lean_calls::init::system::io::put_str(&h, content).map(drop)
+    let h = lean_types::externs::init::system::io::mk(fname, MODE_WRITE)?;
+    lean_types::externs::init::system::io::put_str(&h, content).map(drop)
 }
 
 /// `IO.FS.writeBinFile fname content`: the file truncated and `content` written.
 #[lean_obj::lean_export("IO.FS.writeBinFile", io, boxed)]
 pub fn write_bin_file(fname: &FilePath, content: &ByteArray) -> IoResult<()> {
-    let h = lean_calls::init::system::io::mk(fname, MODE_WRITE)?;
-    lean_calls::init::system::io::write(&h, content).map(drop)
+    let h = lean_types::externs::init::system::io::mk(fname, MODE_WRITE)?;
+    lean_types::externs::init::system::io::write(&h, content).map(drop)
 }
 
 /// `System.FilePath.isDir p` (BaseIO): whether the path's metadata (through symlinks) says
 /// directory.
 #[lean_obj::lean_export("System.FilePath.isDir", world, boxed)]
 pub fn is_dir(p: &FilePath) -> bool {
-    lean_calls::init::system::io::metadata(p).is_ok_and(|m| m.r#type() == FileType::Dir)
+    lean_types::externs::init::system::io::metadata(p).is_ok_and(|m| m.r#type() == FileType::Dir)
 }
 
 /// `System.FilePath.pathExists p` (BaseIO): whether the path's metadata (through symlinks) can be
 /// read.
 #[lean_obj::lean_export("System.FilePath.pathExists", world, boxed)]
 pub fn path_exists(p: &FilePath) -> bool {
-    lean_calls::init::system::io::metadata(p).is_ok()
+    lean_types::externs::init::system::io::metadata(p).is_ok()
 }
 
 /// `IO.appDir`: the real path of the directory of the running executable.
 #[lean_obj::lean_export("IO.appDir", io, boxed)]
 pub fn app_dir() -> IoResult<FilePath> {
-    let p = lean_calls::init::system::io::app_path()?;
+    let p = lean_types::externs::init::system::io::app_path()?;
     let shown = p.to_string().as_str().to_string();
     match super::file_path::parent(p).get().cloned() {
-        Some(d) => lean_calls::init::system::io::real_path(d),
+        Some(d) => lean_types::externs::init::system::io::real_path(d),
         None => Err(user_error(format!(
             "IO.appDir: unexpected filename '{shown}'"
         ))),
@@ -303,13 +308,13 @@ fn map_to_base_io_closure(f: Obj) -> Closure {
 /// `EIO.asTask act prio` (BaseIO): `act.toBaseIO.asTask prio`, a task of its `Except`.
 #[lean_obj::lean_export("EIO.asTask", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn eio_as_task(act: Obj, prio: Nat) -> Task<Except<Obj, Obj>> {
-    lean_calls::init::system::io::base_io_as_task(to_base_io_closure(act).into_obj(), prio)
+    lean_types::externs::init::system::io::base_io_as_task(to_base_io_closure(act).into_obj(), prio)
 }
 
 /// `EIO.mapTask f t prio sync` (BaseIO): `BaseIO.mapTask (fun a => f a |>.toBaseIO) t prio sync`.
 #[lean_obj::lean_export("EIO.mapTask", erased = [0, 1, 2], world, boxed, red_arg(x3, x4, x5, x6, void), red_arg_boxed)]
 pub fn eio_map_task(f: Obj, t: Task<Obj>, prio: Nat, sync: bool) -> Task<Except<Obj, Obj>> {
-    lean_calls::init::system::io::base_io_map_task(
+    lean_types::externs::init::system::io::base_io_map_task(
         map_to_base_io_closure(f).into_obj(),
         t,
         prio,
@@ -328,7 +333,7 @@ pub fn eio_bind_task(t: Task<Obj>, f: Obj, prio: Nat, sync: bool) -> Task<Except
             Err(e) => Task::pure(Except::<Obj, Obj>::error(e).into_obj()).into_obj(),
         }
     });
-    lean_calls::init::system::io::base_io_bind_task(t, k.into_obj(), prio, sync)
+    lean_types::externs::init::system::io::base_io_bind_task(t, k.into_obj(), prio, sync)
 }
 
 /// `EIO.chainTask t f prio sync`: `discard <| EIO.mapTask f t prio sync`.
@@ -366,9 +371,10 @@ pub fn io_chain_task(t: Task<Obj>, f: Obj, prio: Nat, sync: bool) -> IoResult<()
 /// `BaseIO.chainTask t f prio sync` (BaseIO): `discard <| BaseIO.mapTask f t prio sync`.
 #[lean_obj::lean_export("BaseIO.chainTask", erased = [0], world, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
 pub fn base_io_chain_task(t: Task<Obj>, f: Obj, prio: Nat, sync: bool) {
-    drop(lean_calls::init::system::io::base_io_map_task::<Obj, Obj>(
-        f, t, prio, sync,
-    ));
+    drop(lean_types::externs::init::system::io::base_io_map_task::<
+        Obj,
+        Obj,
+    >(f, t, prio, sync));
 }
 
 /// `IO.waitAny' tasks` (BaseIO): the value of the first task to finish, with the other tasks.
@@ -383,7 +389,7 @@ pub fn wait_any_prime(tasks: List<Task<Obj>>) -> Prod<Obj, List<Task<Obj>>> {
                 Closure::from_fn_with(vec![Nat::from_u64(i as u64).into_obj()], 2, |caps, args| {
                     Prod::<Obj, Obj>::new(caps[0].clone(), args[0].clone()).into_obj()
                 });
-            lean_calls::init::system::io::base_io_map_task(
+            lean_types::externs::init::system::io::base_io_map_task(
                 k.into_obj(),
                 t.clone(),
                 Nat::small(0),
@@ -391,7 +397,7 @@ pub fn wait_any_prime(tasks: List<Task<Obj>>) -> Prod<Obj, List<Task<Obj>>> {
             )
         })
         .collect();
-    let first = lean_calls::init::system::io::wait_any(&List::from_vec(indexed));
+    let first = lean_types::externs::init::system::io::wait_any(&List::from_vec(indexed));
     let p = Prod::<Nat, Obj>::cast_ref(&first);
     let i = p.fst().to_u64().unwrap_or(u64::MAX);
     let rest: Vec<Task<Obj>> = tasks
@@ -460,7 +466,7 @@ pub fn create_dir_all(p: FilePath) -> IoResult<()> {
     if let Some(parent) = super::file_path::parent(p.clone()).get().cloned() {
         create_dir_all(parent)?;
     }
-    match lean_calls::init::system::io::create_dir(&p) {
+    match lean_types::externs::init::system::io::create_dir(&p) {
         Ok(_) => Ok(()),
         Err(_) if is_dir(&p) => Ok(()),
         Err(e) => Err(e),
@@ -471,17 +477,18 @@ pub fn create_dir_all(p: FilePath) -> IoResult<()> {
 /// not followed), then the directory.
 #[lean_obj::lean_export("IO.FS.removeDirAll", io, boxed)]
 pub fn remove_dir_all(p: &FilePath) -> IoResult<()> {
-    for ent in lean_calls::init::system::io::read_dir(p)?.iter() {
+    for ent in lean_types::externs::init::system::io::read_dir(p)?.iter() {
         // `DirEntry.path`: `root / fileName`
         let path =
             super::file_path::join(ent.root().clone(), FilePath::mk(ent.file_name().clone()));
-        if lean_calls::init::system::io::symlink_metadata(&path)?.r#type() == FileType::Dir {
+        if lean_types::externs::init::system::io::symlink_metadata(&path)?.r#type() == FileType::Dir
+        {
             remove_dir_all(&path)?;
         } else {
-            lean_calls::init::system::io::remove_file(&path)?;
+            lean_types::externs::init::system::io::remove_file(&path)?;
         }
     }
-    lean_calls::init::system::io::remove_dir(p).map(drop)
+    lean_types::externs::init::system::io::remove_dir(p).map(drop)
 }
 
 /// `Task.Priority.dedicated`.
@@ -491,21 +498,23 @@ const PRIORITY_DEDICATED: u64 = 9;
 /// error captured (piped), its standard input `input?` (or null).
 #[lean_obj::lean_export("IO.Process.output", io, boxed)]
 pub fn output(args: SpawnArgs, input: &Option<LString>) -> IoResult<Output> {
-    use lean_calls::init::system::io as prim;
     let piped = |stdin| StdioConfig::mk(stdin, Stdio::Piped, Stdio::Piped);
     // the configuration of the child once its standard input is taken (or null)
     let cfg = piped(Stdio::Null);
     let child = match input.get() {
         Some(input) => {
             let args = args.with_to_stdio_config(piped(Stdio::Piped));
-            let spawned = prim::spawn(args)?;
-            let p = prim::take_stdin(&piped(Stdio::Piped), spawned)?;
+            let spawned = lean_types::externs::init::system::io::spawn(args)?;
+            let p =
+                lean_types::externs::init::system::io::take_stdin(&piped(Stdio::Piped), spawned)?;
             let (stdin, child) = (p.fst().clone(), p.snd().clone());
-            prim::put_str(&stdin, input)?;
-            prim::flush(&stdin)?;
+            lean_types::externs::init::system::io::put_str(&stdin, input)?;
+            lean_types::externs::init::system::io::flush(&stdin)?;
             child
         }
-        None => prim::spawn(args.with_to_stdio_config(piped(Stdio::Null)))?,
+        None => lean_types::externs::init::system::io::spawn(
+            args.with_to_stdio_config(piped(Stdio::Null)),
+        )?,
     };
     // `IO.asTask child.stdout.readToEnd Task.Priority.dedicated`
     let read_stdout = Closure::from_fn_with(vec![child.stdout().clone()], 1, |caps, _| {
@@ -517,7 +526,7 @@ pub fn output(args: SpawnArgs, input: &Option<LString>) -> IoResult<Output> {
     });
     let stdout_task = io_as_task(read_stdout.into_obj(), Nat::from_u64(PRIORITY_DEDICATED));
     let stderr = handle_read_to_end(child.stderr())?;
-    let exit_code = prim::child_wait(&cfg, &child)?;
+    let exit_code = lean_types::externs::init::system::io::child_wait(&cfg, &child)?;
     let stdout = match stdout_task.get().view() {
         ExceptView::Ok { a0 } => LString::cast_ref(a0).clone(),
         ExceptView::Error { a0 } => return Err(a0.clone()),
@@ -572,9 +581,9 @@ fn buffer_ref(caps: &[Obj]) -> &Ref<Obj, Buffer> {
 /// `r.modifyGet f` on a buffer's reference: the buffer taken out, `f` applied, the new buffer put
 /// back and the value returned.
 fn modify_get_buffer(r: &Ref<Obj, Buffer>, f: impl FnOnce(Buffer) -> (Obj, Buffer)) -> Obj {
-    let b = lean_calls::init::system::st::r_ref_take(r);
+    let b = lean_types::externs::init::system::st::r_ref_take(r);
     let (v, b) = f(b);
-    drop(lean_calls::init::system::st::r_ref_put_(r, b));
+    drop(lean_types::externs::init::system::st::r_ref_put_(r, b));
     v
 }
 
@@ -585,7 +594,7 @@ fn write_buffer(b: Buffer, data: &ByteArray) -> Buffer {
     let pos = b.pos().clone();
     let old = b.data().clone();
     drop(b);
-    let new = lean_calls::init::data::byte_array::basic::copy_slice(
+    let new = lean_types::externs::init::data::byte_array::basic::copy_slice(
         data,
         Nat::small(0),
         old,
@@ -606,7 +615,7 @@ pub fn of_buffer(r: Obj) -> Stream {
         let n = Nat::from_u64(usize::from_boxed(args[0].clone()) as u64);
         let v = modify_get_buffer(buffer_ref(caps), |b| {
             // `b.data.extract b.pos (b.pos + n)`: `b.data.copySlice b.pos empty 0 n`
-            let data = lean_calls::init::data::byte_array::basic::copy_slice(
+            let data = lean_types::externs::init::data::byte_array::basic::copy_slice(
                 b.data(),
                 b.pos().clone(),
                 ByteArray::from_obj(LByteArray::new().into_obj()),
@@ -649,8 +658,9 @@ pub fn of_buffer(r: Obj) -> Stream {
         }
     }
     fn put_str(caps: &[Obj], args: &[Obj]) -> Obj {
-        let data =
-            lean_calls::init::prelude::string_to_byte_array(LString::cast_ref(&args[0]).clone());
+        let data = lean_types::externs::init::prelude::string_to_byte_array(
+            LString::cast_ref(&args[0]).clone(),
+        );
         modify_get_buffer(buffer_ref(caps), |b| {
             (Obj::boxed(0), write_buffer(b, &data))
         });
@@ -680,12 +690,12 @@ fn walk_dir_go(p: FilePath, enter: &Closure, acc: &mut Vec<FilePath>) -> IoResul
     if !call_enter(&p)? {
         return Ok(());
     }
-    for d in lean_calls::init::system::io::read_dir(&p)?.iter() {
+    for d in lean_types::externs::init::system::io::read_dir(&p)?.iter() {
         let path = super::file_path::join(d.root().clone(), FilePath::mk(d.file_name().clone()));
         acc.push(path.clone());
-        match lean_calls::init::system::io::metadata(&path) {
+        match lean_types::externs::init::system::io::metadata(&path) {
             Ok(m) if m.r#type() == FileType::Symlink => {
-                let target = lean_calls::init::system::io::real_path(path)?;
+                let target = lean_types::externs::init::system::io::real_path(path)?;
                 if is_dir(&target) && call_enter(&p)? {
                     walk_dir_go(target, enter, acc)?;
                 }
@@ -896,7 +906,7 @@ pub fn inst_monad_finally_base_io_try_finally(x: Obj, f: Obj) -> Prod<Obj, Obj> 
     boxed
 )]
 pub fn eprint_aux(s: LString) -> IoResult<()> {
-    let err = lean_calls::init::system::io::get_stderr();
+    let err = lean_types::externs::init::system::io::get_stderr();
     stream_put_str(&err, s)
 }
 
@@ -908,7 +918,7 @@ pub fn eprint_aux(s: LString) -> IoResult<()> {
     boxed
 )]
 pub fn eprintln_aux(s: LString) -> IoResult<()> {
-    let err = lean_calls::init::system::io::get_stderr();
+    let err = lean_types::externs::init::system::io::get_stderr();
     stream_put_str(&err, with_newline(s))
 }
 
@@ -1045,7 +1055,7 @@ mod tests {
 
     /// The buffer in `r`: its bytes and its position.
     fn buffer(r: &Ref<Obj, Buffer>) -> (Vec<u8>, u64) {
-        let b = lean_calls::init::system::st::r_ref_get_(r);
+        let b = lean_types::externs::init::system::st::r_ref_get_(r);
         let data = LByteArray::cast_ref(b.data().as_obj()).as_slice().to_vec();
         (data, b.pos().to_u64().expect("a small position"))
     }
@@ -1058,7 +1068,7 @@ mod tests {
     fn buffer_streams_read_and_write_as_leans() {
         let data = ByteArray::from_obj(LByteArray::from_slice(b"ab\ncd\0e").into_obj());
         let r: Ref<Obj, Buffer> =
-            lean_calls::init::system::st::prim_mk_ref(Buffer::mk(data, Nat::small(0)));
+            lean_types::externs::init::system::st::prim_mk_ref(Buffer::mk(data, Nat::small(0)));
         let s = of_buffer(r.as_obj().clone());
         let w = Obj::boxed(0);
         let line = decode_est_out(field(&s, 3).apply1(w.clone())).expect("a line");

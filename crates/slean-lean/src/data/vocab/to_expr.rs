@@ -114,7 +114,7 @@ pub mod aux_entries {
                             &LString::new("unreachable code has been reached"),
                         )
                     });
-                    return lean_calls::init::prelude::panic_core(
+                    return lean_types::externs::init::prelude::panic_core(
                         crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
                         MSG.get().clone(),
                     );

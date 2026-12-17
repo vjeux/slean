@@ -367,7 +367,7 @@ pub fn sym_by_contradiction(s: &mut SymM<'_>, goal: MVarId) -> Res<(Vec<FVarId>,
                 lean_obj::Nat::small(37),
                 &lean_obj::LString::new("unreachable code has been reached"),
             );
-            lean_calls::init::prelude::panic_core(
+            lean_types::externs::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0)),
                 msg,
             );

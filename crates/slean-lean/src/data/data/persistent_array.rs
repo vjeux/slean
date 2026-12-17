@@ -3,7 +3,6 @@
 //! `tail` starts (`tailOff`).
 
 use crate::data::monad::Dict;
-use lean_calls::init::prelude::panic_core;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, Monad};
@@ -49,7 +48,10 @@ fn shr(i: usize, s: usize) -> usize {
 
 /// `Array.get!`'s out-of-bounds panic, returning `default`.
 fn out_of_bounds<T: Value>(default: &Inhabited<T>) -> T {
-    panic_core(default, LString::new("Error: index out of bounds"))
+    lean_types::externs::init::prelude::panic_core(
+        default,
+        LString::new("Error: index out of bounds"),
+    )
 }
 
 /// `a.set! i v`: unchanged, after Lean's panic message, when `i` is out of bounds.

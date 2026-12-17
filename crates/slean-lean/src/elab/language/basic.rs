@@ -8,7 +8,6 @@
 //! options and `Snapshot.desc`'s auto-param syntax.
 
 use crate::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
-use lean_calls::init::system::io::{base_io_as_task, base_io_bind_task, get_task_state};
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, LString, LTask, LeanLazy, Nat, Obj, Value};
 use lean_types::containers::ListView;
@@ -77,7 +76,8 @@ pub fn of_io(
     reporting_range: ReportingRange,
     act: Obj,
 ) -> SnapshotTask<Obj> {
-    let task = base_io_as_task::<Obj>(act, default_priority());
+    let task =
+        lean_types::externs::init::system::io::base_io_as_task::<Obj>(act, default_priority());
     SnapshotTask::mk(stx, reporting_range, cancel_tk, task)
 }
 
@@ -96,7 +96,7 @@ pub fn bind_io(
     cancel_tk: LOption<CancelToken>,
     sync: bool,
 ) -> SnapshotTask<Obj> {
-    let task = base_io_bind_task::<Obj, Obj>(
+    let task = lean_types::externs::init::system::io::base_io_bind_task::<Obj, Obj>(
         t.task().clone(),
         bind_io_lam_0_pap(act).into_obj(),
         default_priority(),
@@ -116,7 +116,7 @@ const TASK_FINISHED: u8 = 2;
 /// `SnapshotTask.get? t`: the result if the task has finished.
 pub fn get_q(t: SnapshotTask<Obj>) -> LOption<Obj> {
     let task = t.task();
-    if get_task_state(task) == TASK_FINISHED {
+    if lean_types::externs::init::system::io::get_task_state(task) == TASK_FINISHED {
         LOption::some(task.get().clone())
     } else {
         LOption::none()
@@ -240,7 +240,7 @@ fn option_get_nat(opts: &Options, name: &Name, default: &Nat) -> Nat {
 
 /// `IO.print s` at `IO`, through the standard output's `putStr`.
 fn print(s: LString) -> Result<Obj, IoError> {
-    let stdout = lean_calls::init::system::io::get_stdout();
+    let stdout = lean_types::externs::init::system::io::get_stdout();
     let r = Closure::cast_ref(stdout.put_str()).apply2(s.into_obj(), Obj::boxed(0));
     decode_est_out(r).map_err(IoError::from_obj)
 }
@@ -249,7 +249,7 @@ fn print(s: LString) -> Result<Obj, IoError> {
 /// compiled code calls): `s` and a newline through the standard output's `putStr`.
 pub fn report_messages_println(s: Obj) -> Obj {
     let s = LString::from_obj(s).push('\n');
-    let stdout = lean_calls::init::system::io::get_stdout();
+    let stdout = lean_types::externs::init::system::io::get_stdout();
     // The `IO` result of `putStr`, as compiled code returns it.
     Closure::cast_ref(stdout.put_str()).apply2(s.into_obj(), Obj::boxed(0))
 }
@@ -309,7 +309,7 @@ pub fn report_messages(
             }
         }
         if max_errors_reached {
-            lean_calls::init::system::io::exit::<Obj>(1)?;
+            lean_types::externs::init::system::io::exit::<Obj>(1)?;
         }
     }
     Ok(num_errors)
@@ -466,7 +466,12 @@ pub fn wait_all_go(ts: List<SnapshotTask<SnapshotTree>>) -> LTask<Obj> {
         ListView::Nil => LTask::pure(Obj::boxed(0)),
         ListView::Cons { head, tail } => {
             let k = wait_all_go_lam_0_pap(tail.clone().into_obj()).into_obj();
-            base_io_bind_task::<SnapshotTree, Obj>(head.task().clone(), k, default_priority(), true)
+            lean_types::externs::init::system::io::base_io_bind_task::<SnapshotTree, Obj>(
+                head.task().clone(),
+                k,
+                default_priority(),
+                true,
+            )
         }
     }
 }

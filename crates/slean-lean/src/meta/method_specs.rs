@@ -571,7 +571,7 @@ pub fn gen_specs(m: &mut MetaM<'_>, inst_name: &Name) -> R<()> {
     let first = match info.field_impls().get(0) {
         Some(p) => p.fst().clone(),
         None => {
-            let d: lean_types::Prod<Name, Name> = lean_calls::init::prelude::panic_core(
+            let d: lean_types::Prod<Name, Name> = lean_types::externs::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::mk(lean_types::Prod::new(
                     Name::anonymous(),
                     Name::anonymous(),

@@ -1142,7 +1142,7 @@ fn trace_reuse_stopped(a: &Syntax, b: &Syntax) {
         show(b).as_str()
     ));
     let k = Closure::from_fn(1, |_| Obj::boxed(0));
-    let _: Obj = lean_calls::init::util::dbg_trace(msg, k.into_obj());
+    let _: Obj = lean_types::externs::init::util::dbg_trace(msg, k.into_obj());
 }
 /// `Syntax.eqWithInfoAndTraceReuse opts stx₁ stx₂`.
 pub fn eq_with_info_and_trace_reuse(
@@ -1302,7 +1302,7 @@ fn syntax_unreachable<T: Value>(decl: &str, line: usize, col: usize, default: T)
         Nat::small(col),
         &LString::new("unreachable code has been reached"),
     );
-    lean_calls::init::prelude::panic_core(
+    lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::from_obj(default.into_obj()),
         m,
     )

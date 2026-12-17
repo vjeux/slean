@@ -237,7 +237,7 @@ pub fn to_position_loop(
     // `ps[i]!`: Lean's out-of-bounds panic and `0` past the end.
     let at = |i: usize| match ps.get(i) {
         Some(x) => byte(x),
-        None => byte(&lean_calls::init::prelude::panic_core(
+        None => byte(&lean_types::externs::init::prelude::panic_core(
             &Inhabited::mk(pos(0)),
             LString::new("Error: index out of bounds"),
         )),

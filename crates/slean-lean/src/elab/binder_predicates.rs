@@ -25,7 +25,7 @@ pub fn check_binder_predicate(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), 
     use crate::elab::quot::arg;
     let kind = slean_init::core_data::init::prelude::syntax_get_kind(arg(&arg(&arg(stx, 2), 0), 0));
     if !slean_init::core_data::init::meta::defs::syntax_is_none(&arg(stx, 0))
-        || lean_calls::init::prelude::name_beq(&kind, K_LOCAL.get())
+        || lean_types::externs::init::prelude::name_beq(&kind, K_LOCAL.get())
     {
         return Ok(());
     }

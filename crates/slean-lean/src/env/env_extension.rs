@@ -7,7 +7,6 @@
 //! `mkTagDeclarationExtension`, `mkMapDeclarationExtension`), `replayOfFilter` and the
 //! `Inhabited` instances stay Lean's (forwarded by the generated exports).
 
-use lean_calls::init::prelude::panic_core;
 use lean_calls::lean::environment as env;
 use lean_containers::{TreeMapExt, TreeSetExt, name::quick_cmp};
 use lean_obj::closure::Closure;
@@ -113,7 +112,7 @@ fn panic_env(
     msg: &str,
 ) -> LeanEnvironment {
     let m = format!("PANIC at {decl} Lean.EnvExtension:{line}:{col}: {msg}");
-    panic_core(&Inhabited::mk(environment), LString::new(&m))
+    lean_types::externs::init::prelude::panic_core(&Inhabited::mk(environment), LString::new(&m))
 }
 
 fn name_str(n: &Name) -> String {

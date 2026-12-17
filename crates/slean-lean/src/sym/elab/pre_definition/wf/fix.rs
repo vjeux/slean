@@ -38,7 +38,7 @@ fn eqv(a: &Expr, b: &Expr) -> bool {
 }
 
 fn name_eq(a: &Name, b: &Name) -> bool {
-    lean_calls::init::prelude::name_beq(a, b)
+    lean_types::externs::init::prelude::name_beq(a, b)
 }
 
 /// `mkDecreasingProof decreasingProp`: a synthetic opaque goal for the recursive call, its type

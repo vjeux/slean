@@ -483,7 +483,7 @@ pub fn pp_context_run_core_m(
     let (rec_name, rec_default) = crate::core::rt::imports::max_rec_depth_option();
     let max_rec_depth = crate::core::rt::options::get_nat(&opts, &rec_name, rec_default);
     let inherited: lean_types::lean_std::data::hash_set::basic::HashSet<Name> =
-        lean_obj::Value::from_obj(lean_calls::init::system::st::r_ref_get_::<
+        lean_obj::Value::from_obj(lean_types::externs::init::system::st::r_ref_get_::<
             lean_obj::Obj,
             lean_obj::Obj,
         >(lean_types::init::system::st::Ref::cast_ref(

@@ -11,8 +11,6 @@ use lean_types::init::system::promise::Promise;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption};
 
-use lean_calls::init::system::promise as pr;
-
 /// `ST.Ref.modifyGet r f`: `f` runs on the value taken out of the reference.
 fn modify_get<T: Value, R>(r: &LeanRef<T>, f: impl FnOnce(T) -> (R, T)) -> R {
     let mut out = None;
@@ -58,14 +56,14 @@ pub fn get_unblocked_cancel_tk() -> CancelToken {
 
 /// `mkTestTask label`: a fresh promise registered under `label`, or `none` when one is.
 pub fn mk_test_task(label: LString) -> LOption<Promise<Obj>> {
-    let prom: Promise<Obj> = pr::new();
+    let prom: Promise<Obj> = lean_types::externs::init::system::promise::new();
     let r: LeanRef<Obj> =
         lean_ref(crate::lean_globals::lean::server::test::cancel::TEST_TASKS_REF.get());
     modify_get(&r, |m| {
         if hm::find_entry(&StrKeyOps, &m, &label.clone().into_obj()).is_some() {
             (LOption::none(), m)
         } else {
-            let t = pr::result_q(&prom);
+            let t = lean_types::externs::init::system::promise::result_q(&prom);
             let m = hm::insert(&StrKeyOps, m, label.clone().into_obj(), t.into_obj(), true);
             (LOption::some(prom.clone()), m)
         }
@@ -74,7 +72,7 @@ pub fn mk_test_task(label: LString) -> LOption<Promise<Obj>> {
 
 /// `getSyncPromise label`: the promise registered under `label`, registering a fresh one.
 pub fn get_sync_promise(label: LString) -> Promise<Obj> {
-    let fresh: Promise<Obj> = pr::new();
+    let fresh: Promise<Obj> = lean_types::externs::init::system::promise::new();
     let r: LeanRef<Obj> =
         lean_ref(crate::lean_globals::lean::server::test::cancel::SYNC_PROMISES_REF.get());
     modify_get(&r, |m| {
@@ -97,7 +95,7 @@ pub fn get_sync_promise(label: LString) -> Promise<Obj> {
 /// `resolveSyncPromise label`.
 pub fn resolve_sync_promise(label: LString) -> Obj {
     let p = get_sync_promise(label);
-    pr::resolve(Obj::boxed(0), &p)
+    lean_types::externs::init::system::promise::resolve(Obj::boxed(0), &p)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -165,7 +163,8 @@ fn test_task(label: &LString) -> Option<Obj> {
 
 /// `IO.wait t` on a `Task (Option Unit)`: whether it resolved.
 fn wait_resolved(t: Obj) -> bool {
-    let r: LOption<Obj> = lean_calls::init::system::io::io_wait::<LOption<Obj>>(Value::from_obj(t));
+    let r: LOption<Obj> =
+        lean_types::externs::init::system::io::io_wait::<LOption<Obj>>(Value::from_obj(t));
     r.get().is_some()
 }
 
@@ -222,7 +221,7 @@ pub fn elab_wait_for_sync(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
     }
     let lbl = label_of(&stx);
     let p = get_sync_promise(lbl.clone());
-    if !wait_resolved(pr::result_q(&p).into_obj()) {
+    if !wait_resolved(lean_types::externs::init::system::promise::result_q(&p).into_obj()) {
         eprintln_t(
             t,
             format!(
@@ -263,7 +262,7 @@ pub fn elab_block_until_cancelled(t: &mut TacticM<'_>, stx: Syntax) -> TResult<O
                     Ok(())
                 })?;
             })();
-            pr::resolve(Obj::boxed(0), &prom);
+            lean_types::externs::init::system::promise::resolve(Obj::boxed(0), &prom);
             r
         }
     }
@@ -452,7 +451,7 @@ fn resolve_tac_snap(t: &mut TacticM<'_>, elab: &str, line: usize, col: usize) ->
         ),
     );
     let v = TacticParsedSnapshot::mk(raw, lean_obj::LArray::new());
-    let _ = pr::resolve(v, tac_snap.new());
+    let _ = lean_types::externs::init::system::promise::resolve(v, tac_snap.new());
     Ok(())
 }
 
@@ -460,7 +459,7 @@ fn resolve_tac_snap(t: &mut TacticM<'_>, elab: &str, line: usize, col: usize) ->
 fn log_async(core: &mut CoreM<'_>, act: Obj, cancel_tk: CancelToken) -> TResult<()> {
     let run = Closure::from_obj(act).apply1(Obj::boxed(0));
     let t: Task<SnapshotTree> =
-        lean_calls::init::system::io::base_io_as_task(run, lean_obj::Nat::small(0));
+        lean_types::externs::init::system::io::base_io_as_task(run, lean_obj::Nat::small(0));
     let none = LOption::none();
     let task = SnapshotTask::mk(
         none.clone(),
@@ -481,14 +480,14 @@ pub fn elab_wait_for_cancel_once(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Ob
     ) {
         return unsupported_syntax();
     }
-    let prom: Promise<Obj> = pr::new();
+    let prom: Promise<Obj> = lean_types::externs::init::system::promise::new();
     if let Some(task) = take_once(
         crate::lean_globals::lean::server::test::cancel::ONCE_REF.get(),
         &prom,
     )
     .get()
     {
-        let _: Obj = lean_calls::init::system::io::io_wait(task.clone());
+        let _: Obj = lean_types::externs::init::system::io::io_wait(task.clone());
         return Ok(Obj::boxed(0));
     }
     let _ = slean_init::system::init::system::io::eprintln_aux(LString::new("blocked!"));
@@ -500,7 +499,7 @@ pub fn elab_wait_for_cancel_once(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Ob
     wait_until_set(|| cancel_tk.clone());
     eprintln_t(t, "cancelled!".into())?;
     log_meta(meta(t), "cancelled (should never be visible)")?;
-    let _ = pr::resolve(Obj::boxed(0), &prom);
+    let _ = lean_types::externs::init::system::promise::resolve(Obj::boxed(0), &prom);
     crate::env::core_m_ops::check_interrupted(core(t))?;
     Ok(Obj::boxed(0))
 }
@@ -619,7 +618,7 @@ fn cancel_once_body(prom: Promise<Obj>, cancel_tk: Option<CancelToken>) -> Closu
             wait_until_set(|| tk.clone());
             eprintln_term(m, "cancelled!")?;
             log_meta(m.inner_mut(), "cancelled (should never be visible)")?;
-            let _ = pr::resolve(Obj::boxed(0), prom);
+            let _ = lean_types::externs::init::system::promise::resolve(Obj::boxed(0), prom);
             crate::env::core_m_ops::check_interrupted(m.inner_mut().inner_mut())?;
             Ok(())
         })();
@@ -637,14 +636,14 @@ pub fn elab_wait_for_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) -> TRes
     ) {
         return unsupported_syntax();
     }
-    let prom: Promise<Obj> = pr::new();
+    let prom: Promise<Obj> = lean_types::externs::init::system::promise::new();
     if let Some(task) = take_once(
         crate::lean_globals::lean::server::test::cancel::ONCE_REF.get(),
         &prom,
     )
     .get()
     {
-        let _: Obj = lean_calls::init::system::io::io_wait(task.clone());
+        let _: Obj = lean_types::externs::init::system::io::io_wait(task.clone());
         return Ok(Obj::boxed(0));
     }
     let cancel_tk = slean_init::system::init::system::cancel_token::new();
@@ -670,14 +669,14 @@ pub fn elab_wait_for_main_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) ->
     ) {
         return unsupported_syntax();
     }
-    let prom: Promise<Obj> = pr::new();
+    let prom: Promise<Obj> = lean_types::externs::init::system::promise::new();
     if let Some(task) = take_once(
         crate::lean_globals::lean::server::test::cancel::ONCE_REF.get(),
         &prom,
     )
     .get()
     {
-        let _: Obj = lean_calls::init::system::io::io_wait(task.clone());
+        let _: Obj = lean_types::externs::init::system::io::io_wait(task.clone());
         return Ok(Obj::boxed(0));
     }
     let Some(cancel_tk) = core(t).ctx().to_cold().cancel_tk_q().get().cloned() else {
@@ -706,14 +705,14 @@ pub fn elab_wait_for_cancel_once_command(c: &mut CommandM<'_>, stx: Syntax) -> T
     }
     let body = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(0, |core, _| {
         let r: TResult<()> = (|| {
-            let prom: Promise<Obj> = pr::new();
+            let prom: Promise<Obj> = lean_types::externs::init::system::promise::new();
             if let Some(task) = take_once(
                 crate::lean_globals::lean::server::test::cancel::CMD_ONCE_REF.get(),
                 &prom,
             )
             .get()
             {
-                let _: Obj = lean_calls::init::system::io::io_wait(task.clone());
+                let _: Obj = lean_types::externs::init::system::io::io_wait(task.clone());
                 return Ok(());
             }
             let Some(cancel_tk) = core.ctx().to_cold().cancel_tk_q().get().cloned() else {
@@ -745,7 +744,10 @@ pub fn elab_wait_for_cancel_once_command(c: &mut CommandM<'_>, stx: Syntax) -> T
                         });
                         crate::env::core_m_ops::lift_io_core(core, clo.into_obj())?;
                         log_info_core(core, "cancelled (should never be visible)")?;
-                        let _ = pr::resolve(Obj::boxed(0), prom);
+                        let _ = lean_types::externs::init::system::promise::resolve(
+                            Obj::boxed(0),
+                            prom,
+                        );
                         crate::env::core_m_ops::check_interrupted(core)?;
                         Ok(())
                     })();

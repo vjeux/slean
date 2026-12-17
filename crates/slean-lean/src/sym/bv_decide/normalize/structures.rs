@@ -337,7 +337,7 @@ pub fn add_structure_simp_lemmas(m: &mut PreProcessM<'_>, methods: Methods) -> R
             .next()
             .cloned()
             .unwrap_or_else(|| {
-                lean_calls::init::prelude::panic_core(
+                lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
                     slean_init::system::init::util::mk_panic_message_with_decl(
                         &lean_obj::LString::new("Init.Data.List.BasicAux"),

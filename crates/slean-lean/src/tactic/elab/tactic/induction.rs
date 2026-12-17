@@ -2362,12 +2362,13 @@ fn eval_alts_go_with_info(
     if let Some(alt_stxs) = env.alt_stxs_q {
         let tac_snap = t.inner().ctx().tac_snap_q().get().cloned();
         if let Some(tac_snap) = tac_snap {
-            let finished = lean_calls::init::system::promise::new::<TacticFinishedSnapshot>();
+            let finished =
+                lean_types::externs::init::system::promise::new::<TacticFinishedSnapshot>();
             let alt_promises: Vec<
                 lean_types::init::system::promise::Promise<TacticParsedSnapshot>,
             > = alt_stxs
                 .iter()
-                .map(|_| lean_calls::init::system::promise::new())
+                .map(|_| lean_types::externs::init::system::promise::new())
                 .collect();
             let cancel_tk_q = meta(t).inner().ctx().to_cold().cancel_tk_q().clone();
             let null_alts = null_node_none(alt_stxs.clone());
@@ -2416,7 +2417,7 @@ fn eval_alts_go_with_info(
                     .clone()
                     .into_obj(),
             );
-            let _ = lean_calls::init::system::promise::resolve(
+            let _ = lean_types::externs::init::system::promise::resolve(
                 TacticParsedSnapshot::mk(
                     TransformedSnap::mk(raw, transform),
                     LArray::from_vec(next),
@@ -2446,7 +2447,7 @@ fn eval_alts_go_with_info(
             };
             let more_snaps =
                 crate::env::core_m_ops::get_and_empty_snapshot_tasks(meta(t).inner_mut())?;
-            let _ = lean_calls::init::system::promise::resolve(
+            let _ = lean_types::externs::init::system::promise::resolve(
                 TacticFinishedSnapshot::mk(
                     go_with_info_snapshot(),
                     lean_types::Option::some(state),

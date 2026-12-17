@@ -75,7 +75,7 @@ pub fn worker_context_modify_get_partial_handler(
                     Nat::small(13),
                     &LString::new("Key is not present in map"),
                 );
-                lean_calls::init::prelude::panic_core::<PartialHandlerInfo>(
+                lean_types::externs::init::prelude::panic_core::<PartialHandlerInfo>(
                     &lean_types::init::prelude::Inhabited::from_obj(
                         crate::lean_globals::lean::server::file_worker::INST_INHABITED_PARTIAL_HANDLER_INFO
                             .get()
@@ -135,7 +135,7 @@ pub fn worker_context_init_pending_server_request(
     ctx: &WorkerContext,
     id: RequestID,
 ) -> ServerTask<ServerRequestResponse<Obj>> {
-    let promise = lean_calls::init::system::promise::new::<ServerRequestResponse<Json>>();
+    let promise = lean_types::externs::init::system::promise::new::<ServerRequestResponse<Json>>();
     pending_server_requests_ref(ctx).modify(|m| m.insert(cmp_id, id, promise.clone()));
     let task =
         slean_init::system::init::system::promise::result_bang(::lean_obj::retype_ref(&promise));
@@ -187,7 +187,7 @@ pub fn worker_context_resolve_server_request_response(
         m.erase(cmp_id, &id)
     });
     if let Some(p) = promise {
-        let _ = lean_calls::init::system::promise::resolve(response, &p);
+        let _ = lean_types::externs::init::system::promise::resolve(response, &p);
     }
 }
 
@@ -255,7 +255,7 @@ pub fn handle_rpc_keep_alive(
     else {
         return Ok(Obj::boxed(0));
     };
-    let now = lean_calls::init::system::io::mono_ms_now();
+    let now = lean_types::externs::init::system::io::mono_ms_now();
     LeanRef::<lean_types::lean::server::file_worker::utils::RpcSession>::new(sesh.into_obj())
         .expect("an IO.Ref")
         .modify(|s| crate::server::server::file_worker::utils::rpc_session_kept_alive(&now, s));
@@ -324,7 +324,7 @@ pub fn handle_rpc_release(
         return Ok(Obj::boxed(0));
     };
     let sesh = LeanRef::<RpcSession>::new(sesh.into_obj()).expect("an IO.Ref");
-    let now = lean_calls::init::system::io::mono_ms_now();
+    let now = lean_types::externs::init::system::io::mono_ms_now();
     let mut wire_format = None;
     sesh.modify(|st| {
         wire_format = Some(st.objects().wire_format());
@@ -916,7 +916,7 @@ pub fn emit_request_response_emit_response(
     is_complete: bool,
 ) -> Result<Obj, IoError> {
     send_out(&ctx, m);
-    let timestamp = lean_calls::init::system::io::mono_ms_now();
+    let timestamp = lean_types::externs::init::system::io::mono_ms_now();
     partial_handlers_ref(&ctx).modify(|hs| match hs.get(cmp_str, &method).cloned() {
         None => hs,
         Some(h) => {
@@ -1123,7 +1123,7 @@ fn report_handle_tasks(
         if let Some(t) = st.fast.as_ref().and_then(fast_report::Reporting::deciding) {
             tasks.push(t);
         }
-        let _ = lean_calls::init::system::io::wait_any(&lean_types::List::from_vec(tasks));
+        let _ = lean_types::externs::init::system::io::wait_any(&lean_types::List::from_vec(tasks));
     }
 }
 
@@ -1570,7 +1570,7 @@ pub fn handle_import_completion_request(
                 let r: Result<AvailableImportsCache, IoError> = (|| {
                     let available =
                         crate::server::server::completion::import_completion::collect_available_imports()?;
-                    let last = lean_calls::init::system::io::mono_ms_now();
+                    let last = lean_types::externs::init::system::io::mono_ms_now();
                     import_completions(ctx.get(), s.get(), id.get(), params.get(), &available);
                     Ok(AvailableImportsCache::mk(available, last))
                 })();
@@ -1592,7 +1592,7 @@ pub fn handle_import_completion_request(
                         _ => unreachable!(),
                     };
                     let mut available = cache.available_imports().clone();
-                    let now = lean_calls::init::system::io::mono_ms_now();
+                    let now = lean_types::externs::init::system::io::mono_ms_now();
                     if now.clone().sub(cache.last_request_timestamp_ms()) >= Nat::small(10000) {
                         available = crate::server::server::completion::import_completion::collect_available_imports()?;
                     }
@@ -2090,7 +2090,7 @@ pub fn handle_request(
 
 /// `runRefreshTasks.sleepWithCancellation ms` (BaseIO): naps of 200 ms; `true` when cancelled.
 pub fn run_refresh_tasks_sleep_with_cancellation(ms: u32) -> bool {
-    if lean_calls::init::system::io::check_canceled() {
+    if lean_types::externs::init::system::io::check_canceled() {
         return true;
     }
     let nap_ms = 200u32;
@@ -2103,7 +2103,7 @@ pub fn run_refresh_tasks_sleep_with_cancellation(ms: u32) -> bool {
         };
         let _ = slean_init::system::init::system::io::sleep(nap);
         remaining -= nap;
-        if lean_calls::init::system::io::check_canceled() {
+        if lean_types::externs::init::system::io::check_canceled() {
             return true;
         }
     }
@@ -2178,7 +2178,7 @@ pub fn run_refresh_tasks(
                     }
                     continue;
                 };
-                let now = lean_calls::init::system::io::mono_ms_now();
+                let now = lean_types::externs::init::system::io::mono_ms_now();
                 let passed = now.sub(&last_refresh_timestamp);
                 let remaining = interval.clone().sub(&passed);
                 if remaining > Nat::small(0)
@@ -2186,7 +2186,7 @@ pub fn run_refresh_tasks(
                 {
                     return Obj::boxed(0);
                 }
-                let now = lean_calls::init::system::io::mono_ms_now();
+                let now = lean_types::externs::init::system::io::mono_ms_now();
                 let mut can_refresh = false;
                 partial_handlers_ref(ctx).modify(|hs| {
                     let Some(h) = hs.get(cmp_str, method).cloned() else {
@@ -2349,7 +2349,7 @@ pub fn init_and_run_worker(
         e,
         LString::new(&format!("[{}] ", item.uri().as_str())),
     );
-    let _ = lean_calls::init::system::io::set_stderr(e.clone());
+    let _ = lean_types::externs::init::system::io::set_stderr(e.clone());
     let pr = match initialize_worker(doc.clone(), o.clone(), e, init_params.param().clone(), opts) {
         Ok(pr) => pr,
         Err(err) => {
@@ -2393,24 +2393,23 @@ pub fn init_and_run_worker(
 /// `Lean.Server.FileWorker.workerMain opts` (IO): the worker on stdin/stdout, the process exiting
 /// at the end (1 after an error, printed to stderr).
 pub fn worker_main(opts: lean_types::lean::data::options::Options) -> Result<u32, IoError> {
-    let i = lean_calls::init::system::io::get_stdin();
-    let o = lean_calls::init::system::io::get_stdout();
-    let e = lean_calls::init::system::io::get_stderr();
+    let i = lean_types::externs::init::system::io::get_stdin();
+    let o = lean_types::externs::init::system::io::get_stdout();
+    let e = lean_types::externs::init::system::io::get_stderr();
     let r: Result<u32, IoError> = match init_and_run_worker(i, o, e.clone(), opts) {
-        Ok(_) => {
-            lean_calls::init::system::io::force_exit::<lean_types::Boxed<u32>>(0).map(|b| b.get())
-        }
+        Ok(_) => lean_types::externs::init::system::io::force_exit::<lean_types::Boxed<u32>>(0)
+            .map(|b| b.get()),
         Err(err) => {
             let s = slean_init::system::init::system::io_error::to_string(err);
             slean_init::system::init::system::io::stream_put_str_ln(e, s).and_then(|_| {
-                lean_calls::init::system::io::force_exit::<lean_types::Boxed<u32>>(1)
+                lean_types::externs::init::system::io::force_exit::<lean_types::Boxed<u32>>(1)
                     .map(|b| b.get())
             })
         }
     };
     // `finally`
     let _ = r;
-    lean_calls::init::system::io::force_exit::<lean_types::Boxed<u32>>(1).map(|b| b.get())
+    lean_types::externs::init::system::io::force_exit::<lean_types::Boxed<u32>>(1).map(|b| b.get())
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2591,7 +2590,7 @@ pub fn initialize_worker(
     let pending_server_requests_ref = LeanRef::alloc(PendingServerRequests::empty());
     let chan_out =
         initialize_worker_mk_lsp_output_channel(o, max_doc_version_ref.as_obj().clone())?;
-    let timestamp = lean_calls::init::system::io::mono_ms_now();
+    let timestamp = lean_types::externs::init::system::io::mono_ms_now();
     let mut handlers: PartialHandlers = TreeMap::empty();
     for entry in crate::server::server::requests::partial_lsp_request_handler_methods()?.iter() {
         let (method, rest) = entry.view();
@@ -2818,8 +2817,8 @@ pub mod setup {
         if already {
             // Imports are never unloaded: ask the watchdog to restart the worker instead.
             slean_init::system::init::system::io::sleep(200);
-            if !lean_calls::init::system::io::check_canceled() {
-                lean_calls::init::system::io::force_exit::<Obj>(2)?;
+            if !lean_types::externs::init::system::io::check_canceled() {
+                lean_types::externs::init::system::io::force_exit::<Obj>(2)?;
             }
             return Ok(Except::error(header_error(
                 crate::lean_globals::lean::language::basic::EMPTY

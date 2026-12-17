@@ -105,17 +105,17 @@ pub fn replace_ref(r: &Syntax, old: &Syntax) -> Syntax {
 
 /// `IO.getNumHeartbeats`.
 pub fn get_num_heartbeats() -> Nat {
-    lean_calls::init::system::io::get_num_heartbeats()
+    lean_types::externs::init::system::io::get_num_heartbeats()
 }
 
 /// `IO.setHeartbeats n`.
 pub fn set_num_heartbeats(n: Nat) {
-    lean_calls::init::system::io::set_num_heartbeats(n);
+    lean_types::externs::init::system::io::set_num_heartbeats(n);
 }
 
 /// `IO.monoNanosNow`.
 pub fn mono_nanos_now() -> u64 {
-    let n = lean_calls::init::system::io::mono_nanos_now();
+    let n = lean_types::externs::init::system::io::mono_nanos_now();
     n.to_small().map_or(u64::MAX, |v| v as u64)
 }
 

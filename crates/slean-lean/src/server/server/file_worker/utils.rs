@@ -11,8 +11,6 @@ use crate::server::server::server_task::{bind_cheap, map_cheap};
 use crate::server::server::utils::mk_publish_diagnostics_notification;
 use crate::server::support;
 use crate::server::widget::interactive_diagnostic::interactive_diagnostic_to_diagnostic;
-use lean_calls::init::system::io as io_calls;
-use lean_calls::lean_std::sync::mutex as mutex_calls;
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
@@ -41,10 +39,10 @@ type Cmds = AsyncList<IoError, Snapshot>;
 
 /// `mutex.atomically k` at `BaseIO`: `k` with the mutex's state reference, the mutex held.
 pub(crate) fn atomically<T: Value, R>(mutex: &Mutex<T>, k: impl FnOnce(&LeanRef<T>) -> R) -> R {
-    let _ = mutex_calls::lock(mutex.mutex());
+    let _ = lean_types::externs::lean_std::sync::mutex::lock(mutex.mutex());
     let r = LeanRef::<T>::new(mutex.r#ref().clone()).expect("a mutex's state is an IO.Ref");
     let out = k(&r);
-    let _ = mutex_calls::unlock(mutex.mutex());
+    let _ = lean_types::externs::lean_std::sync::mutex::unlock(mutex.mutex());
     out
 }
 
@@ -304,7 +302,7 @@ pub fn rpc_session_new(
     wire_format: RpcWireFormat,
 ) -> Result<Prod<Boxed<u64>, RpcSession>, IoError> {
     // A random id, so that ids do not repeat across re-initializations and worker restarts.
-    let bytes = io_calls::get_random_bytes(8)?;
+    let bytes = lean_types::externs::init::system::io::get_random_bytes(8)?;
     let new_id =
         slean_init::core_data::init::data::byte_array::extra::byte_array_to_uint64_le_bang(&bytes);
     let objects = RpcObjectStore::mk(
@@ -319,7 +317,8 @@ pub fn rpc_session_new(
         0,
         wire_format,
     );
-    let expire = io_calls::mono_ms_now().add(&Nat::small(KEEP_ALIVE_TIME_MS));
+    let expire =
+        lean_types::externs::init::system::io::mono_ms_now().add(&Nat::small(KEEP_ALIVE_TIME_MS));
     Ok(Prod::new(
         Boxed::new(new_id),
         RpcSession::mk(objects, expire),
@@ -353,7 +352,7 @@ pub fn rpc_session_kept_alive(mono_ms_now: &Nat, s: RpcSession) -> RpcSession {
 
 /// `Lean.Server.FileWorker.RpcSession.hasExpired s` (IO).
 pub fn rpc_session_has_expired(s: &RpcSession) -> Result<bool, IoError> {
-    Ok(*s.expire_time() <= io_calls::mono_ms_now())
+    Ok(*s.expire_time() <= lean_types::externs::init::system::io::mono_ms_now())
 }
 
 #[allow(dead_code)]

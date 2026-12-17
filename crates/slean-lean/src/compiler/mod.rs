@@ -141,7 +141,7 @@ pub(crate) fn panic_at<T: lean_obj::Value>(
     msg: &str,
 ) -> T {
     use lean_types::init::prelude::{Inhabited, InhabitedApi};
-    lean_calls::init::prelude::panic_core(
+    lean_types::externs::init::prelude::panic_core(
         &Inhabited::mk(default),
         lean_obj::LString::new(&format!("PANIC at {decl} {module}:{line}:{col}: {msg}")),
     )

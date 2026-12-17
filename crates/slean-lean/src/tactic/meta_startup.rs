@@ -169,7 +169,7 @@ pub fn init_fn_symm_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_
             let e = Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(e);
             let keys = lean_obj::LArray::from_obj(e.snd().clone());
             let eq = |a: &lean_obj::Obj, b: &lean_obj::Obj| {
-                lean_calls::init::prelude::name_beq(
+                lean_types::externs::init::prelude::name_beq(
                     lean_types::init::prelude::Name::cast_ref(a),
                     lean_types::init::prelude::Name::cast_ref(b),
                 )
@@ -200,7 +200,7 @@ pub fn init_fn_monotone_ext() -> Result<lean_obj::Obj, lean_types::init::system:
             let e = Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(e);
             let keys = lean_obj::LArray::from_obj(e.snd().clone());
             let eq = |a: &lean_obj::Obj, b: &lean_obj::Obj| {
-                lean_calls::init::prelude::name_beq(
+                lean_types::externs::init::prelude::name_beq(
                     lean_types::init::prelude::Name::cast_ref(a),
                     lean_types::init::prelude::Name::cast_ref(b),
                 )
@@ -460,7 +460,7 @@ fn norm_cast_unreachable<T>(line: usize, col: usize) -> CoreR<T> {
     let text = format!(
         "PANIC at _private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn Lean.Meta.Tactic.NormCast:{line}:{col}: unreachable code has been reached"
     );
-    let _: lean_obj::Nat = lean_calls::init::prelude::panic_core(
+    let _: lean_obj::Nat = lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
         lean_obj::LString::new(&text),
     );

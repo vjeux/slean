@@ -284,7 +284,7 @@ pub fn elab_calc_steps(
         Some((a, b)) => Ok(Prod::new(a, b)),
         None => Ok(
             // `panic!` at `Expr × Expr`: its default, `(default, default)`.
-            lean_calls::init::prelude::panic_core::<lean_types::Prod<Expr, Expr>>(
+            lean_types::externs::init::prelude::panic_core::<lean_types::Prod<Expr, Expr>>(
                 &lean_types::init::prelude::Inhabited::mk({
                     use lean_types::init::prelude::InhabitedApi as _;
                     let e = crate::lean_globals::lean::expr::INST_INHABITED_EXPR

@@ -375,7 +375,7 @@ pub fn visit_post(
                     Nat::small(21),
                     &LString::new("unexpected context-free info tree node"),
                 );
-                let _ = lean_calls::init::prelude::panic_core::<Obj>(
+                let _ = lean_types::externs::init::prelude::panic_core::<Obj>(
                     &lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
                     msg,
                 );
@@ -1056,7 +1056,7 @@ pub fn references_imported_by(this: References, requested_mod: &Name) -> LArray<
                     Nat::small(14),
                     &LString::new("value is none"),
                 );
-                lean_calls::init::prelude::panic_core::<ModuleImport>(
+                lean_types::externs::init::prelude::panic_core::<ModuleImport>(
                     crate::lean_globals::lean::server::references::INST_INHABITED_MODULE_IMPORT
                         .get(),
                     msg,

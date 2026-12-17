@@ -495,7 +495,6 @@ fn bool_option(
 /// `IO.FS.withIsolatedStreams x isolateStderr` at `BaseIO`: `x` with stdin an empty buffer and
 /// stdout (and stderr, when isolated) a buffer, whose contents are returned with `x`'s result.
 fn with_isolated_streams<R>(isolate_stderr: bool, x: impl FnOnce() -> R) -> (LString, R) {
-    use lean_calls::init::system::io::{set_stderr, set_stdin, set_stdout};
     use lean_types::init::system::io::Buffer;
     let empty = || {
         Buffer::mk(
@@ -509,21 +508,23 @@ fn with_isolated_streams<R>(isolate_stderr: bool, x: impl FnOnce() -> R) -> (LSt
     let b_out = slean_init::system::init::system::io::mk_ref(::lean_obj::retype(empty()));
     // `withStdin`, `withStdout` and (when isolated) `withStderr`, each restoring the previous
     // stream after `x`, innermost first.
-    let prev_in = set_stdin(slean_init::system::init::system::io::of_buffer(b_in));
-    let prev_out = set_stdout(slean_init::system::init::system::io::of_buffer(
-        b_out.clone(),
-    ));
+    let prev_in = lean_types::externs::init::system::io::set_stdin(
+        slean_init::system::init::system::io::of_buffer(b_in),
+    );
+    let prev_out = lean_types::externs::init::system::io::set_stdout(
+        slean_init::system::init::system::io::of_buffer(b_out.clone()),
+    );
     let prev_err = isolate_stderr.then(|| {
-        set_stderr(slean_init::system::init::system::io::of_buffer(
-            b_out.clone(),
-        ))
+        lean_types::externs::init::system::io::set_stderr(
+            slean_init::system::init::system::io::of_buffer(b_out.clone()),
+        )
     });
     let r = x();
     if let Some(p) = prev_err {
-        set_stderr(p);
+        lean_types::externs::init::system::io::set_stderr(p);
     }
-    set_stdout(prev_out);
-    set_stdin(prev_in);
+    lean_types::externs::init::system::io::set_stdout(prev_out);
+    lean_types::externs::init::system::io::set_stdin(prev_in);
     let buf = lean_obj::monad::LeanRef::<Buffer>::new(b_out)
         .expect("an IO.Ref")
         .get();
@@ -677,7 +678,7 @@ pub fn process_do_elab(
         ),
         leaf.into_obj(),
     );
-    lean_calls::init::system::promise::resolve(dynamic, snap.new());
+    lean_types::externs::init::system::promise::resolve(dynamic, snap.new());
     // spec 010 FR31: a declaration that grew this thread's heap by a burst gives the burst's
     // memory back now (a long-lived LSP worker, REPL or build keeps no peak until it idles); any
     // other declaration costs a comparison
@@ -689,7 +690,7 @@ pub fn process_do_elab(
 
 /// `IO.Promise.new`.
 fn new_promise<T: Value>() -> lean_types::init::system::promise::Promise<T> {
-    lean_calls::init::system::promise::new()
+    lean_types::externs::init::system::promise::new()
 }
 
 /// `prom.result!`.
@@ -703,7 +704,7 @@ fn promise_result<T: Value>(
 
 /// `prom.resolve a`.
 fn resolve<T: Value>(prom: &lean_types::init::system::promise::Promise<T>, a: T) {
-    lean_calls::init::system::promise::resolve(a, prom);
+    lean_types::externs::init::system::promise::resolve(a, prom);
 }
 
 /// `{ stx?, reportingRange, task, cancelTk? }`.
@@ -885,7 +886,7 @@ pub fn process_parse_cmd(
             lean_types::lean::parser::module::ModuleParserState,
             lean_types::lean::message::MessageLog,
         >,
-    > = lean_calls::lean::util::profile::profileit(
+    > = lean_types::externs::lean::util::profile::profileit(
         &LString::new("parsing"),
         scope.opts(),
         parse.into_obj(),
@@ -966,7 +967,10 @@ pub fn process_parse_cmd(
             parse_cmd_elab(args, &ctx);
             Obj::boxed(0)
         });
-        let _ = lean_calls::init::system::io::base_io_as_task::<Obj>(act.into_obj(), Nat::small(0));
+        let _ = lean_types::externs::init::system::io::base_io_as_task::<Obj>(
+            act.into_obj(),
+            Nat::small(0),
+        );
     } else {
         parse_cmd_elab(args, ctx);
     }
@@ -1548,7 +1552,7 @@ fn parse_cmd_trace_task(
             .into_obj()
         },
     );
-    lean_calls::init::system::io::base_io_bind_task::<Obj, SnapshotTree>(
+    lean_types::externs::init::system::io::base_io_bind_task::<Obj, SnapshotTree>(
         crate::elab::language::basic::wait_all(tree),
         k.into_obj(),
         Nat::small(0),
@@ -1583,7 +1587,7 @@ fn command_info_node(
 
 /// `IO.monoNanosNow` in seconds, as a `Float`.
 fn mono_seconds() -> f64 {
-    let n = lean_calls::init::system::io::mono_nanos_now();
+    let n = lean_types::externs::init::system::io::mono_nanos_now();
     n.to_u64().map_or(f64::MAX, |n| n as f64) / 1_000_000_000.0
 }
 

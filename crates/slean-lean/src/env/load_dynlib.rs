@@ -3,8 +3,6 @@
 //! `@[export lean_load_plugin]`), over the runtime's `Dynlib` externs (`lean_dynlib_load`,
 //! `lean_dynlib_get`, `lean_dynlib_symbol_run_as_init`).
 
-use lean_calls::init::system::io::mark_persistent;
-use lean_calls::lean::load_dynlib::{get_q, load, run_as_init};
 use lean_obj::{LString, Obj};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
@@ -24,8 +22,8 @@ pub fn any_loaded() -> bool {
 /// library).
 pub fn load_dynlib(path: FilePath) -> Result<(), IoError> {
     FOREIGN.store(true, std::sync::atomic::Ordering::Relaxed);
-    let dynlib = load(&path)?;
-    let _ = mark_persistent(dynlib);
+    let dynlib = lean_types::externs::lean::load_dynlib::load(&path)?;
+    let _ = lean_types::externs::init::system::io::mark_persistent(dynlib);
     Ok(())
 }
 
@@ -73,7 +71,7 @@ fn is_own_library(path: &FilePath) -> bool {
 /// initialized as they are imported.
 pub fn load_plugin(path: FilePath, init_fn: lean_types::Option<LString>) -> Result<(), IoError> {
     let given = path.clone();
-    let path = lean_calls::init::system::io::real_path(path)?;
+    let path = lean_types::externs::init::system::io::real_path(path)?;
     let own = is_own_library(&path);
     if !own {
         FOREIGN.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -83,18 +81,22 @@ pub fn load_plugin(path: FilePath, init_fn: lean_types::Option<LString>) -> Resu
         (false, Some(n)) => Some(n.clone()),
         (false, None) => Some(default_init_fn(&path)?),
     };
-    let dynlib: Obj = load(if own { &given } else { &path })?;
+    let dynlib: Obj =
+        lean_types::externs::lean::load_dynlib::load(if own { &given } else { &path })?;
     let Some(name) = name else {
-        let _ = mark_persistent(dynlib);
+        let _ = lean_types::externs::init::system::io::mark_persistent(dynlib);
         return Ok(());
     };
-    let Some(sym) = get_q(&dynlib, &name).get().cloned() else {
+    let Some(sym) = lean_types::externs::lean::load_dynlib::get_q(&dynlib, &name)
+        .get()
+        .cloned()
+    else {
         return Err(IoError::user_error(LString::new(&format!(
             "error loading plugin, initializer not found '{}'",
             name.as_str()
         ))));
     };
-    let dynlib = mark_persistent(dynlib);
-    run_as_init(&dynlib, &sym)?;
+    let dynlib = lean_types::externs::init::system::io::mark_persistent(dynlib);
+    lean_types::externs::lean::load_dynlib::run_as_init(&dynlib, &sym)?;
     Ok(())
 }

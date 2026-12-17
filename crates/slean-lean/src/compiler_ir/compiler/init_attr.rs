@@ -608,8 +608,8 @@ fn run_init_attr_for_mod_inits(
             .into_obj(),
         );
         let same = |a: &Prod<Name, Name>, b: &Prod<Name, Name>| {
-            lean_calls::init::prelude::name_beq(a.fst(), b.fst())
-                && lean_calls::init::prelude::name_beq(a.snd(), b.snd())
+            lean_types::externs::init::prelude::name_beq(a.fst(), b.fst())
+                && lean_types::externs::init::prelude::name_beq(a.snd(), b.snd())
         };
         let mut all: Vec<Prod<Name, Name>> = entries.iter().cloned().collect();
         let first = all.len();

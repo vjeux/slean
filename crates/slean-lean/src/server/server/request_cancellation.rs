@@ -7,7 +7,6 @@
 
 use crate::server::server::server_task::{PRIO_DEFAULT, task_map};
 use crate::server::support;
-use lean_calls::init::system::promise as promise_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Except, ExceptApi};
@@ -23,21 +22,27 @@ pub fn request_cancellation_token_new() -> RequestCancellationToken {
     RequestCancellationToken::mk(
         slean_init::system::init::system::cancel_token::new(),
         slean_init::system::init::system::cancel_token::new(),
-        promise_calls::new(),
-        promise_calls::new(),
+        lean_types::externs::init::system::promise::new(),
+        lean_types::externs::init::system::promise::new(),
     )
 }
 
 /// `Lean.Server.RequestCancellationToken.cancelByCancelRequest tk` (BaseIO).
 pub fn request_cancellation_token_cancel_by_cancel_request(tk: &RequestCancellationToken) {
     let _ = slean_init::system::init::system::cancel_token::set(tk.cancelled_by_cancel_request());
-    let _ = promise_calls::resolve(Obj::boxed(0), tk.request_cancellation_promise());
+    let _ = lean_types::externs::init::system::promise::resolve(
+        Obj::boxed(0),
+        tk.request_cancellation_promise(),
+    );
 }
 
 /// `Lean.Server.RequestCancellationToken.cancelByEdit tk` (BaseIO).
 pub fn request_cancellation_token_cancel_by_edit(tk: &RequestCancellationToken) {
     let _ = slean_init::system::init::system::cancel_token::set(tk.cancelled_by_edit());
-    let _ = promise_calls::resolve(Obj::boxed(0), tk.edit_cancellation_promise());
+    let _ = lean_types::externs::init::system::promise::resolve(
+        Obj::boxed(0),
+        tk.edit_cancellation_promise(),
+    );
 }
 
 /// `promise.resultD ()`: `promise.result?.map (sync := true) (·.getD ())`.
@@ -47,7 +52,7 @@ fn result_d_unit(p: &Promise<Obj>) -> ServerTask<Obj> {
             Some(x) => x.clone(),
             None => Obj::boxed(0),
         });
-    let t = promise_calls::result_q(p);
+    let t = lean_types::externs::init::system::promise::result_q(p);
     ServerTask::from_obj(
         task_map(
             get_d.into_obj(),

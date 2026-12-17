@@ -156,7 +156,7 @@ fn find_best_visit<T: Clone>(
         InfoTreeView::Node { i, children } => {
             let Some(c) = ctx else {
                 // `panic! "unexpected context-free info tree node"` (`Id`'s default: `none`).
-                let _: Nat = lean_calls::init::prelude::panic_core(
+                let _: Nat = lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
                     LString::new(
                         "PANIC at Lean.Elab.InfoTree.visitM.go Lean.Elab.InfoTree.Util:65:17: unexpected context-free info tree node",
@@ -314,7 +314,7 @@ pub fn find_synthetic_identifier_completion_q(
     };
     let tail_pos = match get_tail_pos(&stx, false) {
         Some(p) => p,
-        None => lean_calls::init::prelude::panic_core(
+        None => lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(pos(0)),
             LString::new("PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none"),
         ),
@@ -582,7 +582,7 @@ pub fn find_expected_type_at(
     };
     let expected = match i.expected_type_q().get() {
         Some(e) => e.clone(),
-        None => lean_calls::init::prelude::panic_core(
+        None => lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(crate::data::vocab::expr::mk_bvar(
                 Nat::small(0),
             )),

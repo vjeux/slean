@@ -86,7 +86,7 @@ pub fn panic_at<T: Value>(
     col: u32,
     msg: &str,
 ) -> T {
-    lean_calls::init::prelude::panic_core(
+    lean_types::externs::init::prelude::panic_core(
         &Inhabited::mk(default),
         lean_obj::LString::new(&format!("PANIC at {decl} {module}:{line}:{col}: {msg}")),
     )
@@ -210,7 +210,7 @@ pub fn tree_map_get_bang_missing<T>(default: T) -> T {
 
 /// The runtime's out-of-bounds panic of `a[i]!` (`lean_array_get_panic`), returning `default`.
 pub fn array_get_bang_out_of_bounds<T>(default: T) -> T {
-    lean_calls::init::prelude::panic_core(
+    lean_types::externs::init::prelude::panic_core(
         &Inhabited::mk(Obj::boxed(0)),
         lean_obj::LString::new("Error: index out of bounds"),
     );

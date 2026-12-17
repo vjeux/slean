@@ -445,8 +445,11 @@ fn run_external_with(
                         return Ok(Some(bytes));
                     }
                     let s = LString::new(std::str::from_utf8(&bytes).expect("ASCII"));
-                    lift_io(m, lean_calls::init::system::io::put_str(handle, &s))?;
-                    lift_io(m, lean_calls::init::system::io::flush(handle))?;
+                    lift_io(
+                        m,
+                        lean_types::externs::init::system::io::put_str(handle, &s),
+                    )?;
+                    lift_io(m, lean_types::externs::init::system::io::flush(handle))?;
                     return Ok(None);
                 }
             };
@@ -456,8 +459,11 @@ fn run_external_with(
             }
             // ASCII: the writer's digits, signs, spaces and newlines.
             let s = LString::new(std::str::from_utf8(&bytes).expect("ASCII"));
-            lift_io(m, lean_calls::init::system::io::put_str(handle, &s))?;
-            lift_io(m, lean_calls::init::system::io::flush(handle))?;
+            lift_io(
+                m,
+                lean_types::externs::init::system::io::put_str(handle, &s),
+            )?;
+            lift_io(m, lean_types::externs::init::system::io::flush(handle))?;
             Ok(None)
         },
         true,
@@ -513,7 +519,7 @@ pub fn run_external(
     solver_mode: lean_types::lean_std::tactic::bv_decide::syntax::SolverMode,
 ) -> Res<lean_types::init::prelude::Except<Assignment, LString>> {
     // `IO.FS.withTempFile`: the file removed whatever the continuation does.
-    let file = lift_io(m, lean_calls::init::system::io::create_temp_file())?;
+    let file = lift_io(m, lean_types::externs::init::system::io::create_temp_file())?;
     let (handle, cnf_path) = (file.fst().clone(), file.snd().clone());
     let r = run_external_with(
         m,
@@ -527,7 +533,10 @@ pub fn run_external(
         binary_proofs,
         solver_mode,
     );
-    lift_io(m, lean_calls::init::system::io::remove_file(&cnf_path))?;
+    lift_io(
+        m,
+        lean_types::externs::init::system::io::remove_file(&cnf_path),
+    )?;
     r
 }
 

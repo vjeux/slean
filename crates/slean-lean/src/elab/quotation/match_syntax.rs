@@ -940,7 +940,7 @@ fn shape_head_info(_m: &mut TermM<'_>, quoted: &Syntax) -> HeadInfo {
                 let q = quot_of(m);
                 let val = slean_init::core_data::init::meta::defs::syntax_is_lit_q(&kind, &quoted);
                 let val = val.get().cloned().unwrap_or_else(|| {
-                    lean_calls::init::prelude::panic_core(
+                    lean_types::externs::init::prelude::panic_core(
                         &lean_types::init::prelude::Inhabited::mk(LString::new("")),
                         LString::new(
                             "PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none",

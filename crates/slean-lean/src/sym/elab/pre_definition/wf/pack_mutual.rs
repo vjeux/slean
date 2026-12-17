@@ -85,7 +85,7 @@ pub fn pack_mutual(
 ) -> Res<PreDefinition> {
     let new_fn = mutual_name(fpp, args_packer, pre_defs);
     let first = pre_def_bang(pre_defs, 0);
-    if lean_calls::init::prelude::name_beq(&new_fn, first.decl_name()) {
+    if lean_types::externs::init::prelude::name_beq(&new_fn, first.decl_name()) {
         return Ok(first);
     }
     let perm0 = perm_bang(fpp, 0);
@@ -364,7 +364,7 @@ pub fn pack_calls(
         };
         let Some(fidx) = fun_names
             .iter()
-            .position(|n| lean_calls::init::prelude::name_beq(n, decl_name))
+            .position(|n| lean_types::externs::init::prelude::name_beq(n, decl_name))
         else {
             return Ok(Step::Done(e.clone()));
         };

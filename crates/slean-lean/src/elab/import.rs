@@ -6,7 +6,7 @@
 //! `importImageNativeInits` stay compiled; `processHeaderCore` calls the former.
 
 use crate::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
-use lean_calls::init::prelude::{get_arg, panic_core};
+use lean_calls::init::prelude::get_arg;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{Inhabited, Name, NameView, PosRaw, Syntax, TSyntax};
@@ -346,7 +346,7 @@ pub(crate) fn import_modules_with_image(
             }
 
             // `importModulesCore (globalLevel := level) imports arts |>.run` from `{}`
-            let st = lean_calls::init::system::st::prim_mk_ref::<Obj, _>(
+            let st = lean_types::externs::init::system::st::prim_mk_ref::<Obj, _>(
                 lean_types::lean::environment::ImportState::mk(
                     lean_containers::HashMapExt::empty(),
                     LArray::new(),
@@ -360,7 +360,7 @@ pub(crate) fn import_modules_with_image(
                 false,
                 &st,
             )?;
-            let s = lean_calls::init::system::st::r_ref_get_(&st);
+            let s = lean_types::externs::init::system::st::r_ref_get_(&st);
             let (module_names, regions) = image_key(&s);
             let module_flags = module_flags_of(&s, level != 2);
             if let Some(env) = import_image_load(
@@ -924,7 +924,7 @@ fn unreachable<T: Value>(line: u64, col: u64, d: T) -> T {
         Nat::from_u64(col),
         &LString::new("unreachable code has been reached"),
     );
-    panic_core(&Inhabited::mk(d), msg)
+    lean_types::externs::init::prelude::panic_core(&Inhabited::mk(d), msg)
 }
 
 /// `HeaderSyntax.startPos header := header.raw.getPos?.getD 0`
@@ -1634,7 +1634,7 @@ fn in_memory_base(
         if !bnames
             .iter()
             .zip(names.iter())
-            .all(|(a, n)| lean_calls::init::prelude::name_beq(a, n))
+            .all(|(a, n)| lean_types::externs::init::prelude::name_beq(a, n))
         {
             continue;
         }
@@ -1661,7 +1661,7 @@ pub fn fresh_realizations(env: LeanEnvironment) -> LeanEnvironment {
     let Some(ctx) = env.import_realization_ctx_q().get().cloned() else {
         return env;
     };
-    let map = lean_calls::init::system::st::prim_mk_ref::<Obj, _>(
+    let map = lean_types::externs::init::system::st::prim_mk_ref::<Obj, _>(
         <lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Obj> as lean_containers::TreeMapExt<
             Name,
             Obj,

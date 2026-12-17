@@ -251,7 +251,7 @@ fn cli_ex(r: Obj) -> R<Obj> {
 
 /// `IO.println s`.
 fn println(s: &str) -> R<()> {
-    let out = lean_calls::init::system::io::get_stdout();
+    let out = lean_types::externs::init::system::io::get_stdout();
     io(slean_init::system::init::system::io::stream_put_str_ln(
         out,
         LString::new(s),
@@ -1510,7 +1510,7 @@ fn lake_setup_file_cmd(c: &mut Cli) -> R<()> {
             Some(h) => {
                 let h = if h.as_str() == "-" {
                     // `(← IO.getStdin).getLine`: the stream's `getLine` (field 3).
-                    let stdin = lean_calls::init::system::io::get_stdin();
+                    let stdin = lean_types::externs::init::system::io::get_stdin();
                     let f = Closure::cast_ref(field(stdin.as_obj(), 3));
                     let r = decode_est_out(f.apply1(Obj::boxed(0))).map_err(IoError::from_obj);
                     io(r.map(LString::from_obj))?
@@ -1689,7 +1689,7 @@ fn lake_comparator_cmd(c: &mut Cli) -> R<()> {
 fn lake_check_cmd(c: &mut Cli) -> R<()> {
     process_options(c)?;
     let opts = c.opts().clone();
-    if lean_calls::init::system::io::get_env(&LString::new("LAKE_CHECK_EXPORT"))
+    if lean_types::externs::init::system::io::get_env(&LString::new("LAKE_CHECK_EXPORT"))
         .get()
         .is_some()
     {
@@ -1763,8 +1763,10 @@ fn lake_env_cmd(c: &mut Cli) -> R<()> {
             true,
             false,
         );
-        let child = io(lean_calls::init::system::io::spawn(spawn))?;
-        let rc = io(lean_calls::init::system::io::child_wait(&stdio, &child))?;
+        let child = io(lean_types::externs::init::system::io::spawn(spawn))?;
+        let rc = io(lean_types::externs::init::system::io::child_wait(
+            &stdio, &child,
+        ))?;
         exit(rc)
     } else {
         for v in LArray::<Obj>::cast_ref(&env).iter() {
@@ -1873,7 +1875,10 @@ fn lake_translate_config_cmd(c: &mut Cli) -> R<()> {
                 config_file.to_string().as_str(),
                 "bak",
             ));
-            io(lean_calls::init::system::io::rename(&config_file, &bak))?;
+            io(lean_types::externs::init::system::io::rename(
+                &config_file,
+                &bak,
+            ))?;
         }
         Ok(())
     })
@@ -3113,7 +3118,9 @@ fn lake_cache_unstage_cmd(c: &mut Cli) -> R<()> {
             if slean_init::system::init::system::io::path_exists(&cache_path) {
                 if overwrite {
                     // Cache artifacts are read-only: the old artifact is deleted first.
-                    io(lean_calls::init::system::io::remove_file(&cache_path))?;
+                    io(lean_types::externs::init::system::io::remove_file(
+                        &cache_path,
+                    ))?;
                 } else {
                     continue;
                 }
@@ -3700,7 +3707,7 @@ fn lake_query_kind_cmd(c: &mut Cli) -> R<()> {
     for p in r.iter() {
         // `job.wait?`: the task's result, `none` for a failure.
         let task = lean_types::Task::<Obj>::from_obj(field(field(p, 1), 0).clone());
-        let res: Obj = lean_calls::init::system::io::io_wait(task);
+        let res: Obj = lean_types::externs::init::system::io::io_wait(task);
         if res.ctor().expect("a JobResult").tag() != 0 {
             return error("build failed");
         }

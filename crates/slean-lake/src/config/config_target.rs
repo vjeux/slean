@@ -62,7 +62,7 @@ pub fn mk_config_target(pkg: Obj, decl: &Obj) -> Obj {
 }
 
 fn kind_is(decl: &Obj, kind: &Name) -> bool {
-    lean_calls::init::prelude::name_beq(name(field(decl, 2)), kind)
+    lean_types::externs::init::prelude::name_beq(name(field(decl, 2)), kind)
 }
 
 fn config_targets_of(kind: &Name, pkg: &Obj) -> Vec<Obj> {
@@ -214,7 +214,7 @@ pub fn root(exe: Obj) -> Obj {
 
 /// `Lake.LeanExe.isRoot? name self`.
 pub fn is_root_q(n: &Name, exe: Obj) -> LOption<Obj> {
-    let r = lean_calls::init::prelude::name_beq(n, name(field(field(&exe, 2), 2)));
+    let r = lean_types::externs::init::prelude::name_beq(n, name(field(field(&exe, 2), 2)));
     LOption::from_option(r.then(|| root_of(&exe)))
 }
 
@@ -359,7 +359,9 @@ pub fn is_buildable_module(m: &Name, pkg: &Obj) -> bool {
             })
             || crate::config::config_decl::config_decl_lean_exe_config_q(d)
                 .get()
-                .is_some_and(|cfg| lean_calls::init::prelude::name_beq(name(field(cfg, 2)), m))
+                .is_some_and(|cfg| {
+                    lean_types::externs::init::prelude::name_beq(name(field(cfg, 2)), m)
+                })
     })
 }
 
@@ -543,7 +545,9 @@ pub fn find_facet_config_q(n: &Name, ws: &Obj) -> LOption<Obj> {
 /// `FacetConfig.toKind? kind`: the configuration if its kind (field 0) is `kind`.
 fn facet_of_kind(n: &Name, ws: &Obj, kind: &str) -> LOption<Obj> {
     let r = name_map_get(field(ws, 6), n)
-        .filter(|cfg| lean_calls::init::prelude::name_beq(name(field(cfg, 0)), &simple(kind)))
+        .filter(|cfg| {
+            lean_types::externs::init::prelude::name_beq(name(field(cfg, 0)), &simple(kind))
+        })
         .cloned();
     LOption::from_option(r)
 }

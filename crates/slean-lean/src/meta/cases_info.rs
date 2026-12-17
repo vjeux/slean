@@ -23,7 +23,7 @@ type R<T> = MetaResult<T>;
 /// default exception).
 fn panic_at<T>(line: usize, col: usize, msg: &str) -> R<T> {
     let text = format!("PANIC at Lean.getCasesInfo? Lean.Meta.CasesInfo:{line}:{col}: {msg}");
-    let _: Nat = lean_calls::init::prelude::panic_core(
+    let _: Nat = lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
         LString::new(&text),
     );
@@ -115,7 +115,7 @@ fn cases_info_body(
     let mut alt_num_params = Vec::new();
     for idx in lower..arity {
         let ty = xs_tys.get(idx - discr_pos - 1).cloned().unwrap_or_else(|| {
-            lean_calls::init::prelude::panic_core(
+            lean_types::externs::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::mk(crate::data::vocab::expr::mk_bvar(
                     Nat::small(0),
                 )),

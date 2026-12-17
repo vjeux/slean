@@ -271,7 +271,7 @@ pub fn add_univ_level(m: &mut CommandM<'_>, id_stx: &Syntax) -> CommandResult<()
     let level_names = get_level_names(m)?;
     if level_names
         .iter()
-        .any(|n| lean_calls::init::prelude::name_beq(n, &id))
+        .any(|n| lean_types::externs::init::prelude::name_beq(n, &id))
     {
         // throwAlreadyDeclaredUniverseLevel (Lean.Elab.Exception)
         use lean_types::lean::message::{MessageData, MessageDataApi as _};
@@ -1366,7 +1366,7 @@ fn elab_command_go_core(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()>
         );
     };
     let (k, args) = (kind.clone(), args.clone());
-    if lean_calls::init::prelude::name_beq(&k, NULL_KIND.get()) {
+    if lean_types::externs::init::prelude::name_beq(&k, NULL_KIND.get()) {
         // `withoutCommandIncrementality true <| args.forM elabCommand`
         let act = command_action(vec![args.into_obj()], |m, caps| {
             for a in lean_obj::LArray::<Syntax>::cast_ref(&caps[0]).iter() {
@@ -1555,7 +1555,7 @@ fn elab_expanded_commands(m: &mut CommandM<'_>, decl: &Name, stx_new: Syntax) ->
         let val = old.val().task().get().clone();
         let typed = crate::elab::language::basic::to_typed_q(type_name.as_obj(), &val);
         let o = MacroExpandedSnapshot::from_obj(typed.get()?.clone());
-        if !(lean_calls::init::prelude::name_beq(o.macro_decl(), decl)
+        if !(lean_types::externs::init::prelude::name_beq(o.macro_decl(), decl)
             && *o.new_next_macro_scope() == next_macro_scope)
         {
             return None;
@@ -1579,7 +1579,7 @@ fn elab_expanded_commands(m: &mut CommandM<'_>, decl: &Name, stx_new: Syntax) ->
     let old_cmds: Option<Vec<Syntax>> = old_snap.as_ref().map(|o| args_of(o.new_stx()));
     let promises: Vec<Promise<DynamicSnapshot>> = cmds
         .iter()
-        .map(|_| lean_calls::init::system::promise::new())
+        .map(|_| lean_types::externs::init::system::promise::new())
         .collect();
     let cancel_tk = m.ctx().cancel_tk_q().clone();
     let next = lean_obj::LArray::from_vec(
@@ -1632,7 +1632,7 @@ fn elab_expanded_commands(m: &mut CommandM<'_>, decl: &Name, stx_new: Syntax) ->
         ),
         expanded.into_obj(),
     );
-    lean_calls::init::system::promise::resolve(dynamic, snap.new());
+    lean_types::externs::init::system::promise::resolve(dynamic, snap.new());
     let mut reused_cmds = true;
     let opts = get_scope(m)?.opts().clone();
     for (i, (cmd, promise)) in cmds.iter().zip(promises.iter()).enumerate() {
@@ -1664,7 +1664,7 @@ fn elab_expanded_commands(m: &mut CommandM<'_>, decl: &Name, stx_new: Syntax) ->
             }
             elab_command(m, cmd.clone())?;
             // the promise of a command not supporting incrementality, resolved
-            lean_calls::init::system::promise::resolve(
+            lean_types::externs::init::system::promise::resolve(
                 crate::elab::language::basic::inst_inhabited_dynamic_snapshot(),
                 promise,
             );
@@ -1723,7 +1723,7 @@ pub fn without_command_incrementality(
                     s.as_str()
                 ));
                 let k = lean_obj::closure::Closure::from_fn(1, |_| lean_obj::Obj::boxed(0));
-                let _: Obj = lean_calls::init::util::dbg_trace(msg, k.into_obj());
+                let _: Obj = lean_types::externs::init::util::dbg_trace(msg, k.into_obj());
             }
         }
         !cond
@@ -1988,7 +1988,7 @@ pub fn stateful_linter_prev_state_impl(l: &Obj, prev: &Obj) -> Obj {
     );
     match l.to_small().and_then(|i| prev.get(i)) {
         Some(s) => s.clone(),
-        None => lean_calls::init::prelude::panic_core(
+        None => lean_types::externs::init::prelude::panic_core(
             crate::lean_globals::lean::elab::command::INST_INHABITED_LINTER_STATE.get(),
             lean_obj::LString::new("Error: index out of bounds"),
         ),
@@ -2006,7 +2006,7 @@ pub fn stateful_linter_pre_state_impl(l: &Obj, pre_st: &Obj) -> Obj {
     );
     match l.to_small().and_then(|i| pre_st.get(i)) {
         Some(s) => s.clone(),
-        None => lean_calls::init::prelude::panic_core(
+        None => lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(lean_types::Option::<Obj>::none().into_obj()),
             lean_obj::LString::new("Error: index out of bounds"),
         ),
@@ -2518,7 +2518,7 @@ fn elab_command_top_level_body(
             .get()
             .default()
             .clone();
-        lean_calls::init::system::promise::resolve(default, snap.new());
+        lean_types::externs::init::system::promise::resolve(default, snap.new());
     }
     r?;
     if contains_kind(stx, GUARD_MSGS_CMD.get()) {

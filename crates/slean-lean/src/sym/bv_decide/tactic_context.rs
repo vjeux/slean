@@ -50,7 +50,7 @@ fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
     if !option.as_str().is_empty() {
         return Ok(FilePath::mk(option));
     }
-    let app = match lean_calls::init::system::io::app_path() {
+    let app = match lean_types::externs::init::system::io::app_path() {
         Ok(p) => p,
         Err(e) => {
             // `IO` errors lift into `CoreM` as `throwError (toString e)` at the current ref.
@@ -68,7 +68,7 @@ fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
         .cloned()
     {
         Some(p) => p,
-        None => lean_calls::init::prelude::panic_core(
+        None => lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(FilePath::mk(LString::new(""))),
             slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Init.Data.Option.BasicAux"),

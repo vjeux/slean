@@ -1081,15 +1081,17 @@ pub mod m_entries {
         cc: &Obj,
         cs: &Obj,
     ) -> Obj {
-        let core_st = lean_calls::init::system::st::r_ref_get_(<lean_types::init::system::st::Ref<
-            Obj,
-            Obj,
-        > as Value>::cast_ref(cs));
+        let core_st =
+            lean_types::externs::init::system::st::r_ref_get_(<lean_types::init::system::st::Ref<
+                Obj,
+                Obj,
+            > as Value>::cast_ref(cs));
         let env = field(&core_st, 0);
-        let st = lean_calls::init::system::st::r_ref_get_(<lean_types::init::system::st::Ref<
-            Obj,
-            Obj,
-        > as Value>::cast_ref(s));
+        let st =
+            lean_types::externs::init::system::st::r_ref_get_(<lean_types::init::system::st::Ref<
+                Obj,
+                Obj,
+            > as Value>::cast_ref(s));
         let phase = Context::cast_ref(c).phase();
         let pu = phase_to_purity(phase);
         let lctx = match crate::compiler::lcnf::lctx_store::lctx_of_cell(s.addr()) {
@@ -1402,7 +1404,7 @@ pub mod m_entries {
         );
         let v = match found.get() {
             Some(v) => v.clone(),
-            None => lean_calls::init::prelude::panic_core(
+            None => lean_types::externs::init::prelude::panic_core(
                 Inhabited::<Obj>::cast_ref(inh),
                 LString::new(
                     "PANIC at Lean.PersistentHashMap.find! Lean.Data.PersistentHashMap:178:14: key is not in the map",

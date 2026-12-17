@@ -3,7 +3,6 @@
 //! well-formedness proof is erased).
 
 use crate::data::monad::Dict;
-use lean_calls::init::prelude::panic_core;
 use lean_containers::rbmap::raw;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -683,7 +682,7 @@ pub fn min_bang(_cmp: &Obj, ia: Inhabited<Obj>, ib: Inhabited<Obj>, t: &Obj) -> 
     let _cmp = Closure::cast_ref(_cmp);
     match map_min(_cmp.as_obj(), t).get() {
         Some(p) => p.clone(),
-        None => panic_core(
+        None => lean_types::externs::init::prelude::panic_core(
             &default_pair(&ia, &ib),
             LString::new("PANIC at Lean.RBMap.min! Lean.Data.RBMap:386:14: map is empty"),
         ),
@@ -694,7 +693,7 @@ pub fn max_bang(_cmp: &Obj, ia: Inhabited<Obj>, ib: Inhabited<Obj>, t: &Obj) -> 
     let _cmp = Closure::cast_ref(_cmp);
     match map_max(_cmp.as_obj(), t).get() {
         Some(p) => p.clone(),
-        None => panic_core(
+        None => lean_types::externs::init::prelude::panic_core(
             &default_pair(&ia, &ib),
             LString::new("PANIC at Lean.RBMap.max! Lean.Data.RBMap:391:14: map is empty"),
         ),
@@ -705,7 +704,7 @@ pub fn find_bang(cmp: Obj, inst: &Inhabited<Obj>, t: Obj, k: Obj) -> Obj {
     let cmp = Closure::from_obj(cmp);
     match find_obj(&cmp, &t, &k) {
         Some((_, v)) => v.clone(),
-        None => panic_core(
+        None => lean_types::externs::init::prelude::panic_core(
             inst,
             LString::new("PANIC at Lean.RBMap.find! Lean.Data.RBMap:397:14: key is not in the map"),
         ),

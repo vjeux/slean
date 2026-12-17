@@ -69,7 +69,10 @@ pub fn is_realized_name_q(env: &LeanEnvironment, name: &Name) -> Option<(Name, L
     let decl_name = cands
         .into_iter()
         .find(|c| crate::env::environment::contains(unexported.clone(), c.clone(), true))?;
-    if !lean_calls::init::prelude::name_beq(name, &mk_realized_name(env, &decl_name, s.as_str())) {
+    if !lean_types::externs::init::prelude::name_beq(
+        name,
+        &mk_realized_name(env, &decl_name, s.as_str()),
+    ) {
         return None;
     }
     Some((decl_name, s.clone()))
@@ -97,7 +100,7 @@ pub fn enum_to_bit_vec_type_q(env: &LeanEnvironment, f: &Name) -> Option<Name> {
     else {
         return None;
     };
-    if !lean_calls::init::prelude::name_beq(
+    if !lean_types::externs::init::prelude::name_beq(
         f,
         &mk_realized_name(env, enum_type, ENUM_TO_BIT_VEC_SUFFIX),
     ) {
@@ -139,7 +142,7 @@ pub fn enum_to_bit_vec_ctor(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
     let ctors: Vec<Name> = val.ctors().iter().cloned().collect();
     let Some(idx) = ctors
         .iter()
-        .position(|c| lean_calls::init::prelude::name_beq(c, a))
+        .position(|c| lean_types::externs::init::prelude::name_beq(c, a))
     else {
         return Ok(rfl());
     };

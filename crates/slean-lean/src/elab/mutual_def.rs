@@ -693,7 +693,7 @@ pub fn check_all_decl_names_distinct(
             crate::core::private_name::private_to_user_name(pre_def.decl_name().clone());
         if let Some((_, dup_stx)) = names
             .iter()
-            .find(|(n, _)| lean_calls::init::prelude::name_beq(n, &user_name))
+            .find(|(n, _)| lean_types::externs::init::prelude::name_beq(n, &user_name))
         {
             let msg = MessageData::compose(
                 MessageData::compose(
@@ -709,7 +709,7 @@ pub fn check_all_decl_names_distinct(
         }
         match names
             .iter_mut()
-            .find(|(n, _)| lean_calls::init::prelude::name_beq(n, &user_name))
+            .find(|(n, _)| lean_types::externs::init::prelude::name_beq(n, &user_name))
         {
             Some(entry) => entry.1 = pre_def.r#ref().clone(),
             None => names.push((user_name, pre_def.r#ref().clone())),
@@ -1186,7 +1186,7 @@ pub fn elab_fun_values(
                 let task = old.val().clone();
                 match crate::elab::language::basic::get_as(task.clone()).get() {
                     Some(o) => {
-                        lean_calls::init::system::promise::resolve(
+                        lean_types::externs::init::system::promise::resolve(
                             LOption::some(o.clone()),
                             snap.new(),
                         );
@@ -1242,7 +1242,7 @@ pub fn elab_fun_values(
                 val.clone(),
                 more_snaps,
             );
-            lean_calls::init::system::promise::resolve(LOption::some(body), snap.new());
+            lean_types::externs::init::system::promise::resolve(LOption::some(body), snap.new());
         }
         out.push(val);
     }
@@ -1500,7 +1500,7 @@ fn elab_fun_value_telescope(
                 let dflt = crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
                     .get()
                     .clone();
-                lean_calls::init::system::promise::resolve(dflt, bundle.new());
+                lean_types::externs::init::system::promise::resolve(dflt, bundle.new());
             }
             // The body's info node with its value (the unused-variables linter reads the value's
             // free variables from it) and, as children, the references its elaboration left
@@ -1716,8 +1716,8 @@ pub(crate) fn promise_result_d<T: Value>(
         // a `BaseIO` closure returns its value directly (no `EST.Out`: `BaseIO` cannot fail)
         v.into_obj()
     });
-    let t = lean_calls::init::system::promise::result_q(promise);
-    lean_calls::init::system::io::base_io_map_task::<LOption<T>, T>(
+    let t = lean_types::externs::init::system::promise::result_q(promise);
+    lean_types::externs::init::system::io::base_io_map_task::<LOption<T>, T>(
         f.into_obj(),
         t,
         Nat::from_u64(0),
@@ -1780,7 +1780,7 @@ pub fn mk_tac_task(
         crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
             .get()
             .clone();
-    lean_calls::init::system::promise::resolve(dflt, tac_promise);
+    lean_types::externs::init::system::promise::resolve(dflt, tac_promise);
     Ok(Prod::new(LOption::none(), LOption::none()))
 }
 
@@ -2045,7 +2045,7 @@ fn elab_headers_core(
                 body_snap,
                 more_snaps,
             );
-            lean_calls::init::system::promise::resolve(LOption::some(hps), snap.new());
+            lean_types::externs::init::system::promise::resolve(LOption::some(hps), snap.new());
             let tac_snap = if new_tac_task_q.get().is_some() {
                 LOption::some(SnapshotBundle::mk(old_tac_snap, tac_promise))
             } else {
@@ -2310,7 +2310,7 @@ pub fn expand_where_struct_inst(
         };
     let end_info = match tail.as_ref().map(|i| i.view()) {
         Some(SourceInfoView::Original { trailing, .. }) => {
-            let token_pos = lean_calls::init::data::string::basic::raw_prev(
+            let token_pos = lean_types::externs::init::data::string::basic::raw_prev(
                 trailing.str(),
                 trailing.stop_pos(),
             );
@@ -2431,7 +2431,7 @@ pub fn command_elab_mutual_def(
         lean_types::init::system::promise::Promise<LOption<HeaderProcessedSnapshot>>,
     > = ds
         .iter()
-        .map(|_| lean_calls::init::system::promise::new())
+        .map(|_| lean_types::externs::init::system::promise::new())
         .collect();
     let snap_q = m.ctx().snap_q().clone();
     let defs_parsed_type_name = {
@@ -2589,7 +2589,7 @@ pub fn command_elab_mutual_def(
                 .clone()),
             ::lean_obj::retype(defs_parsed_snap.clone()),
         );
-        lean_calls::init::system::promise::resolve(dynamic, snap.new());
+        lean_types::externs::init::system::promise::resolve(dynamic, snap.new());
     }
     let sc = crate::elab::command::get_scope(m)?;
     // `hash (views.map (·.declId[0].getId))`: `Array`'s `Hashable` folds `mixHash` from 7
@@ -2790,7 +2790,7 @@ pub fn log_goals_accomplished_snapshot_task(
         ),
     )?;
     let wait = crate::elab::language::basic::wait_all(tree);
-    let task = lean_calls::init::system::io::base_io_map_task::<lean_obj::Obj, SnapshotTree>(
+    let task = lean_types::externs::init::system::io::base_io_map_task::<lean_obj::Obj, SnapshotTree>(
         f,
         wait,
         Nat::from_u64(0),
@@ -2866,7 +2866,7 @@ pub fn elab_mutual_def_go(
         >,
     > = views
         .iter()
-        .map(|_| lean_calls::init::system::promise::new())
+        .map(|_| lean_types::externs::init::system::promise::new())
         .collect();
     let tac_promises: Vec<
         lean_types::init::system::promise::Promise<
@@ -2874,7 +2874,7 @@ pub fn elab_mutual_def_go(
         >,
     > = views
         .iter()
-        .map(|_| lean_calls::init::system::promise::new())
+        .map(|_| lean_types::externs::init::system::promise::new())
         .collect();
     let mut expanded = Vec::with_capacity(views.len());
     for view in views.iter() {
@@ -3915,7 +3915,7 @@ pub fn elab_mutual_def_elab_async(
         lean_types::lean::expr::MVarId::mk(m.inner_mut().mk_fresh_id())
     };
     let info_promise: lean_types::init::system::promise::Promise<InfoTree> =
-        lean_calls::init::system::promise::new();
+        lean_types::externs::init::system::promise::new();
     let dflt_tree =
         crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
             .get()
@@ -3990,7 +3990,7 @@ pub fn elab_mutual_def_elab_async(
     use lean_types::lean::language::basic::{SnapshotTask, SnapshotTaskApi};
     let unit_act =
         lean_obj::closure::Closure::from_obj(act.into_obj()).apply1(lean_obj::Obj::boxed(0));
-    let task = lean_calls::init::system::io::base_io_as_task::<
+    let task = lean_types::externs::init::system::io::base_io_as_task::<
         lean_types::lean::language::basic::SnapshotTree,
     >(unit_act.into_obj(), Nat::from_u64(0));
     crate::env::core_m_ops::log_snapshot_task(
@@ -4011,7 +4011,7 @@ pub fn elab_mutual_def_elab_async(
             .clone()
             .into_obj()
     });
-    let ktask = lean_calls::init::system::io::base_io_map_task::<
+    let ktask = lean_types::externs::init::system::io::base_io_map_task::<
         lean_types::lean::environment::KernelEnvironment,
         lean_types::lean::language::basic::SnapshotTree,
     >(f.into_obj(), checked, Nat::from_u64(0), false);
@@ -4185,7 +4185,7 @@ fn elab_async_body(
             PartialContextInfo::command_ctx(ctx),
             InfoTree::node(info, trees),
         );
-        lean_calls::init::system::promise::resolve(t, info_promise);
+        lean_types::externs::init::system::promise::resolve(t, info_promise);
         Ok(())
     })();
     fin?;

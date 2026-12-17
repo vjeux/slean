@@ -3,7 +3,6 @@
 //! (`phash_map::raw`). A map is its root node (`PersistentHashMap` has one field).
 
 use crate::data::monad::Dict;
-use lean_calls::init::prelude::panic_core;
 use lean_containers::key::{Instances, KeyOps};
 use lean_containers::phash_map::raw;
 use lean_obj::closure::Closure;
@@ -305,7 +304,7 @@ pub fn find_bang(
     let ops = ops(&beq, &hash);
     match raw::find_entry_aux(&ops, m.as_obj(), ops.hash(&a), &a) {
         Some((_, v)) => v.clone(),
-        None => panic_core(
+        None => lean_types::externs::init::prelude::panic_core(
             inst,
             LString::new(
                 "PANIC at Lean.PersistentHashMap.find! Lean.Data.PersistentHashMap:178:14: key is not in the map",

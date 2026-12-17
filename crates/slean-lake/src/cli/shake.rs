@@ -374,7 +374,7 @@ pub struct NameKey(pub Name);
 
 impl PartialEq for NameKey {
     fn eq(&self, o: &NameKey) -> bool {
-        lean_calls::init::prelude::name_beq(&self.0, &o.0)
+        lean_types::externs::init::prelude::name_beq(&self.0, &o.0)
     }
 }
 
@@ -775,12 +775,20 @@ impl ParsedHeader {
 
 /// `IO.println s`.
 fn println(s: &str) -> Result<(), IoError> {
-    sio::stream_put_str_ln(sio::get_stdout(), LString::new(s)).map(drop)
+    sio::stream_put_str_ln(
+        lean_types::externs::init::system::io::get_stdout(),
+        LString::new(s),
+    )
+    .map(drop)
 }
 
 /// `IO.eprintln s`.
 fn eprintln(s: &str) -> Result<(), IoError> {
-    sio::stream_put_str_ln(sio::get_stderr(), LString::new(s)).map(drop)
+    sio::stream_put_str_ln(
+        lean_types::externs::init::system::io::get_stderr(),
+        LString::new(s),
+    )
+    .map(drop)
 }
 
 /// `throw <| IO.userError msg`.
@@ -1124,7 +1132,7 @@ pub fn visit_module(
             && !args
                 .only_mods
                 .iter()
-                .any(|m| lean_calls::init::prelude::name_beq(m, &mod_name)))
+                .any(|m| lean_types::externs::init::prelude::name_beq(m, &mod_name)))
         || module_tk
             .as_ref()
             .is_some_and(|t| trailing_contains(t, "shake: keep-all"));
@@ -1668,7 +1676,7 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
         .collect();
     let imps = LArray::from_vec(imps);
     // Every module loaded.
-    let st = lean_calls::init::system::st::prim_mk_ref::<
+    let st = lean_types::externs::init::system::st::prim_mk_ref::<
         Obj,
         lean_types::lean::environment::ImportState,
     >(lean_types::lean::environment::ImportState::from_obj(

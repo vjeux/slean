@@ -30,6 +30,7 @@ pub mod derive_rpc;
 pub mod derive_via;
 pub mod exception;
 pub mod expr_data;
+pub mod externs;
 pub mod globals;
 pub mod hash_eq;
 #[allow(clippy::all, non_camel_case_types, non_snake_case, unused_imports)]

@@ -236,7 +236,7 @@ fn score_of_int16_bang(x: i16) -> i16 {
     // `instInhabitedScore`: `⟨0⟩`.
     let default: lean_types::init::prelude::Inhabited<Boxed<u16>> =
         Value::from_obj(Boxed::new(0u16).into_obj());
-    lean_calls::init::prelude::panic_core(&default, msg).get() as i16
+    lean_types::externs::init::prelude::panic_core(&default, msg).get() as i16
 }
 
 /// `selectBest missScore matchScore`.

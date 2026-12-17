@@ -10,7 +10,6 @@
 //! defaults stay compiled.
 
 use lean_calls::init::meta::defs::{is_id_first as lean_is_id_first, is_letter_like};
-use lean_calls::init::system::io::get_stdout;
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::Option as LOption;
@@ -768,7 +767,7 @@ pub fn parse_imports_prime(input: LString, file_name: LString) -> Result<ModuleH
 
 /// `IO.println s` at `IO`: `s` and a newline through the standard output's `putStr`.
 pub(crate) fn println(s: LString) -> Result<Obj, IoError> {
-    let stdout = get_stdout();
+    let stdout = lean_types::externs::init::system::io::get_stdout();
     let r = Closure::cast_ref(stdout.put_str()).apply2(s.push('\n').into_obj(), Obj::boxed(0));
     decode_est_out(r).map_err(IoError::from_obj)
 }

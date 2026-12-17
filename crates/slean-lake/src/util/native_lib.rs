@@ -56,7 +56,7 @@ pub fn name_to_shared_lib(name: &LString, lib_prefix_on_windows: bool) -> LStrin
 /// `[]` when it is unset.
 pub fn get_search_path(env_var: &LString) -> List<FilePath> {
     let sep = if IS_WINDOWS { ';' } else { ':' };
-    match lean_calls::init::system::io::get_env(env_var).get() {
+    match lean_types::externs::init::system::io::get_env(env_var).get() {
         Some(path) => List::from_vec(
             path.as_str()
                 .split(sep)

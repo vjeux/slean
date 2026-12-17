@@ -196,7 +196,7 @@ pub fn package_overrides_file(ws: &Obj) -> FilePath {
 pub fn find_package_by_name_q(name: Name, ws: Obj) -> LOption<Obj> {
     let found = packages(&ws)
         .iter()
-        .find(|p| lean_calls::init::prelude::name_beq(Name::cast_ref(field(p, 1)), &name))
+        .find(|p| lean_types::externs::init::prelude::name_beq(Name::cast_ref(field(p, 1)), &name))
         .cloned();
     LOption::from_option(found)
 }

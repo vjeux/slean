@@ -3244,7 +3244,7 @@ pub fn type_matches_base_name(m: &mut MetaM<'_>, ty: Expr, base_name: &Name) -> 
         m,
         lean_types::init::meta_types::TransparencyMode::Instances,
         |m| {
-            if lean_calls::init::prelude::name_beq(base_name, FUNCTION.get()) {
+            if lean_types::externs::init::prelude::name_beq(base_name, FUNCTION.get()) {
                 let w = crate::meta::whnf::exports::whnf_imp(m, ty)?;
                 return Ok(crate::data::vocab::expr::is_forall(&w));
             }
@@ -5562,7 +5562,7 @@ pub fn merge_failures(m: &mut TermM<'_>, failures: LArray<Obj>) -> Result<Obj> {
         .iter()
         .map(|f| match f.ctor().filter(|c| c.tag() == 1) {
             Some(c) => Exception::from_obj(c.field(0).clone()),
-            None => lean_calls::init::prelude::panic_core::<Exception>(
+            None => lean_types::externs::init::prelude::panic_core::<Exception>(
                 crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION.get(),
                 slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.Elab.App"),
@@ -5637,7 +5637,7 @@ pub fn add_lval_arg_go(
     use lean_types::lean::elab::arg::{Arg, ArgApi as _};
     use lean_types::lean::expr::BinderInfo;
     use lean_types::lean::metavar_context::{MetavarDeclApi as _, MetavarKind};
-    let name_eq = |a: &Name, b: &Name| lean_calls::init::prelude::name_beq(a, b);
+    let name_eq = |a: &Name, b: &Name| lean_types::externs::init::prelude::name_beq(a, b);
     m.with_inc_rec_depth(|m| {
         let (xs, b_infos, f_type_rest) =
             crate::meta::meta_telescope::forall_meta_telescope_reducing_aux(m, f_type, false, None, MetavarKind::Natural)?;
@@ -6449,7 +6449,7 @@ pub fn elab_app_fn(
     {
         use lean_types::OptionApi as _;
         use lean_types::lean::elab::term::term_elab_m::{ContextApi as _, LValApi as _};
-        if lean_calls::init::prelude::name_beq(
+        if lean_types::externs::init::prelude::name_beq(
             &lean_calls::init::prelude::get_kind(f.clone()),
             K_CHOICE.get(),
         ) {
@@ -7049,7 +7049,7 @@ fn deprecated_binder_name_loop(
         let Some(new_arg) = entry.new_arg_q().get().cloned() else {
             continue;
         };
-        if !lean_calls::init::prelude::name_beq(&new_arg, binder_name) {
+        if !lean_types::externs::init::prelude::name_beq(&new_arg, binder_name) {
             continue;
         }
         let msg = crate::elab::deprecated_arg::format_deprecated_arg_msg(entry.clone());

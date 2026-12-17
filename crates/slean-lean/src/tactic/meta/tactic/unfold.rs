@@ -256,7 +256,9 @@ pub fn unfold(
                 |caps, args| {
                     let k = Name::from_obj(args[0].clone());
                     let n = Name::cast_ref(&caps[0]);
-                    lean_obj::Obj::boxed(lean_calls::init::prelude::name_beq(&k, n) as usize)
+                    lean_obj::Obj::boxed(
+                        lean_types::externs::init::prelude::name_beq(&k, n) as usize
+                    )
                 },
             );
             let e2 = crate::tactic::meta::tactic::delta::exports::delta_expand(
