@@ -220,9 +220,15 @@ fn reduce_dt<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut e: ExprId, root: bool) -
     }
 }
 
-/// `getUnifyKeyArgs e (isMatch := false) root`'s key, and the reduced term whose arguments
-/// [`push_key_args`] reads.
-fn get_key<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, root: bool) -> R<(Key, ExprId)> {
+/// `getKeyArgs e isMatch root`'s key (`getUnifyKeyArgs`: `isMatch := false`;
+/// `getMatchKeyArgs`: `true`), and the reduced term whose arguments [`Todo::with_key_args`]
+/// reads.
+fn get_key<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    root: bool,
+    is_match: bool,
+) -> R<(Key, ExprId)> {
     let e = reduce_dt(chk, e, root)?;
     if !root && let Some(v) = to_nat_lit(chk, e) {
         return Ok((Key::Lit(LitKey::Nat(v)), e));
@@ -250,7 +256,9 @@ fn get_key<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, root: bool) -> R<(K
         }
         ExprView::FVar(_) => Key::FVar(f, nargs),
         ExprView::MVar(_) => {
-            if chk.ctx.config().is_def_eq_stuck_ex {
+            if is_match {
+                Key::Other
+            } else if chk.ctx.config().is_def_eq_stuck_ex {
                 Key::Star
             } else {
                 // `isReadOnlyOrSyntheticOpaque`: other.
@@ -320,7 +328,7 @@ pub fn get_unify<C: ArenaCtx, S: TrieSource<C>>(
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Reducible;
     C::with_config(chk, cfg, |chk| {
-        let (k, e) = get_key(chk, e, true)?;
+        let (k, e) = get_key(chk, e, true, false)?;
         let mut result = Vec::new();
         crate::trace(|| format!("getUnify root key {k:?}"));
         if k == Key::Star {
@@ -387,7 +395,7 @@ fn process<C: ArenaCtx, S: TrieSource<C>>(
     };
     match view {
         TrieView::Chain(key, child) => {
-            let (k, e) = get_key(chk, e, false)?;
+            let (k, e) = get_key(chk, e, false, false)?;
             if k == Key::Star {
                 process(chk, d, key.arity(), todo, &child, result)
             } else if key == Key::Star {
@@ -403,7 +411,7 @@ fn process<C: ArenaCtx, S: TrieSource<C>>(
             if children.is_empty() {
                 return Ok(());
             }
-            let (k, e) = get_key(chk, e, false)?;
+            let (k, e) = get_key(chk, e, false, false)?;
             if k == Key::Star {
                 for (ck, child) in &children {
                     process(chk, d, ck.arity(), todo.clone(), child, result)?;
@@ -417,6 +425,83 @@ fn process<C: ArenaCtx, S: TrieSource<C>>(
             if let Some((_, child)) = children.iter().find(|(ck, _)| *ck == k) {
                 let todo = todo.with_key_args(chk, &k, e);
                 process(chk, d, 0, todo, child, result)?;
+            }
+            Ok(())
+        }
+    }
+}
+
+/// `getMatch d e`: the values of the tree's paths that match `e` (whose metavariables are not
+/// stars: `getMatchKeyArgs`), in Lean's order: the root's star values first.
+pub fn get_match<C: ArenaCtx, S: TrieSource<C>>(
+    chk: &mut Checker<'_, C>,
+    d: &mut S,
+    e: ExprId,
+) -> R<Vec<S::Value>> {
+    let mut cfg = chk.ctx.config();
+    cfg.transparency = Transparency::Reducible;
+    C::with_config(chk, cfg, |chk| {
+        let mut result = Vec::new();
+        // `getStarResult d`
+        if let Some(c) = d.root_find(chk, &Key::Star)
+            && let TrieView::Node(vs, _) = d.view(chk, &c)
+        {
+            result.extend(vs);
+        }
+        let (k, e) = get_key(chk, e, true, true)?;
+        if k == Key::Star {
+            return Ok(result);
+        }
+        if let Some(c) = d.root_find(chk, &k) {
+            let todo = Todo::default().with_key_args(chk, &k, e);
+            match_loop(chk, d, todo, &c, &mut result)?;
+        }
+        Ok(result)
+    })
+}
+
+/// `getMatchLoop todo c result`
+fn match_loop<C: ArenaCtx, S: TrieSource<C>>(
+    chk: &mut Checker<'_, C>,
+    d: &mut S,
+    todo: Todo,
+    c: &S::Node,
+    result: &mut Vec<S::Value>,
+) -> R<()> {
+    match d.view(chk, c) {
+        TrieView::Node(vs, children) => {
+            let Some((e, todo)) = todo.pop() else {
+                result.extend(vs);
+                return Ok(());
+            };
+            if children.is_empty() {
+                return Ok(());
+            }
+            let (k, e) = get_key(chk, e, false, true)?;
+            // `visitStar`, then `visitNonStar` (not for a star key).
+            if children[0].0 == Key::Star {
+                match_loop(chk, d, todo.clone(), &children[0].1, result)?;
+            }
+            if k == Key::Star {
+                return Ok(());
+            }
+            if let Some((_, child)) = children.iter().find(|(ck, _)| *ck == k) {
+                let todo = todo.with_key_args(chk, &k, e);
+                match_loop(chk, d, todo, child, result)?;
+            }
+            Ok(())
+        }
+        TrieView::Chain(key, child) => {
+            let Some((e, todo)) = todo.pop() else {
+                return Ok(());
+            };
+            if key == Key::Star {
+                return match_loop(chk, d, todo, &child, result);
+            }
+            let (k, e) = get_key(chk, e, false, true)?;
+            if k == key {
+                let todo = todo.with_key_args(chk, &k, e);
+                match_loop(chk, d, todo, &child, result)?;
             }
             Ok(())
         }

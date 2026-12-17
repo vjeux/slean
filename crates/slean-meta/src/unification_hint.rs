@@ -7,7 +7,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use slean_core::m;
 use slean_core::rt::views::*;
@@ -408,15 +407,12 @@ pub fn recorded_hints(
     get_recorded_hints(m)
 }
 
-/// The head constants the unification hints of `env` start with (their discrimination tree's
-/// root keys), and whether one starts with another key: what may answer a failure of the native
-/// engine's shadow (Step 3, whnf_shadow.rs). Read without recording (the shadow is unrecorded).
-pub(crate) fn hint_root_heads(
+/// The unification hints' tree in `env` (`unificationHintExtension`'s state), read without
+/// recording the access (the shadow's question has read it already).
+pub(crate) fn recorded_hints_tree(
     env: &lean_types::lean::environment::LeanEnvironment,
-) -> (Vec<lean_types::init::prelude::Name>, bool) {
-    use lean_containers::PersistentHashMapExt as _;
+) -> lean_types::lean::meta::discr_tree::types::DiscrTree<lean_types::init::prelude::Name> {
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-    use lean_types::lean::meta::discr_tree::types::{DiscrTreeApi as _, Key, KeyView, Trie};
     use lean_types::lean::meta::unification_hint::UnificationHintsApi as _;
     use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
     let ext: ScopedEnvExtension<
@@ -441,16 +437,7 @@ pub(crate) fn hint_root_heads(
     );
     let hints: lean_types::lean::meta::unification_hint::UnificationHints =
         lean_obj::Value::from_obj(st);
-    hints.discr_tree().root().foldl(
-        (Vec::new(), false),
-        |(mut heads, other), k: &Key, _: &Trie<lean_types::init::prelude::Name>| match k.view() {
-            KeyView::Const { a0, .. } => {
-                heads.push(a0.clone());
-                (heads, other)
-            }
-            _ => (heads, true),
-        },
-    )
+    hints.discr_tree().clone()
 }
 
 fn get_recorded_hints(

@@ -15,17 +15,28 @@ use slean_kernel::ctx::FOREIGN_FVAR;
 use slean_kernel::{Checker, R};
 use slean_term::{ExprId, ExprView, FVarId, Terms as _, TermsMut as _};
 
-/// The foreign free variable index of `e`, when it is one.
-pub(crate) fn foreign_index<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<u32> {
+/// The code of the free variable `e` in a local context ([`crate::MVarDecl::lctx`]): a foreign
+/// variable's index, or a checker's own variable's with [`crate::LOCAL_FVAR`].
+pub(crate) fn lctx_code<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<u32> {
     match chk.st.expr_view(e) {
         ExprView::FVar(FVarId(i)) if i & FOREIGN_FVAR != 0 => Some(i & !FOREIGN_FVAR),
+        ExprView::FVar(FVarId(i)) => Some(crate::LOCAL_FVAR | i),
         _ => None,
+    }
+}
+
+/// The free variable of the local-context code `c` ([`lctx_code`]).
+fn of_lctx_code<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: u32) -> ExprId {
+    if c & crate::LOCAL_FVAR != 0 {
+        chk.st.mk_fvar(FVarId(c & !crate::LOCAL_FVAR))
+    } else {
+        chk.st.mk_fvar(FVarId(FOREIGN_FVAR | c))
     }
 }
 
 /// Whether the free variable `e` is in the local context of the metavariable declared at `idx`.
 fn in_mvar_lctx<C: ArenaCtx>(chk: &Checker<'_, C>, idx: usize, e: ExprId) -> bool {
-    foreign_index(chk, e).is_some_and(|k| chk.ctx.mctx().decls()[idx].scope.contains(&k))
+    lctx_code(chk, e).is_some_and(|k| chk.ctx.mctx().decls()[idx].scope.contains(&k))
 }
 
 /// `simpAssignmentArg arg`: instantiated when its head has metavariables, then without metadata
@@ -186,9 +197,9 @@ fn check_assignment<C: ArenaCtx>(
     Ok(Checked::Ok(v))
 }
 
-/// The foreign indices of the free variables `xs` (the others are in no decoded local context).
-fn foreign_indices<C: ArenaCtx>(chk: &Checker<'_, C>, xs: &[ExprId]) -> Vec<u32> {
-    xs.iter().filter_map(|&x| foreign_index(chk, x)).collect()
+/// The local-context codes of the free variables `xs` ([`lctx_code`]).
+fn lctx_codes<C: ArenaCtx>(chk: &Checker<'_, C>, xs: &[ExprId]) -> Vec<u32> {
+    xs.iter().filter_map(|&x| lctx_code(chk, x)).collect()
 }
 
 /// `CheckAssignmentQuick.check`: `true` when `v` needs no fixing; `false` asks the full check.
@@ -200,7 +211,7 @@ fn check_assignment_quick<C: ArenaCtx>(
     has_ctx_locals: bool,
     v: ExprId,
 ) -> bool {
-    let except = foreign_indices(chk, xs);
+    let except = lctx_codes(chk, xs);
     let mut stack = vec![v];
     let mut seen: FxHashSet<ExprId> = FxHashSet::default();
     while let Some(y) = stack.pop() {
@@ -378,7 +389,7 @@ fn local_decl_depends_on<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId, erase
         }
         match chk.st.expr_view(y) {
             ExprView::FVar(_) => {
-                if foreign_index(chk, y).is_some_and(|k| erased.contains(&k)) {
+                if lctx_code(chk, y).is_some_and(|k| erased.contains(&k)) {
                     return true;
                 }
             }
@@ -430,7 +441,7 @@ fn check_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, m: ExprI
         return Ok(Err(CheckFail::Failure));
     }
     let target = chk.ctx.mctx().decls()[cc.idx].lctx.clone();
-    let except = foreign_indices(chk, &cc.fvars);
+    let except = lctx_codes(chk, &cc.fvars);
     if crate::MCtx::lctx_sub_prefix(&d.lctx, &target, &except) {
         return Ok(Ok(m));
     }
@@ -447,7 +458,7 @@ fn check_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, m: ExprI
         if target.contains(&k) {
             continue;
         }
-        let x = chk.st.mk_fvar(FVarId(FOREIGN_FVAR | k));
+        let x = of_lctx_code(chk, k);
         if cc.fvars.contains(&x) {
             if local_decl_depends_on(chk, x, &erased) {
                 erased.push(k);
@@ -587,7 +598,7 @@ fn mk_lambda_fvars_with_let_deps<C: ArenaCtx>(
     } else {
         v
     };
-    let foreign = foreign_indices(chk, xs);
+    let foreign = lctx_codes(chk, xs);
     if !foreign.is_empty() {
         for m in mvars_of(chk, v) {
             let mctx = chk.ctx.mctx();

@@ -9,8 +9,8 @@
 //! assignments) declines.
 
 use crate::assign::{
-    foreign_index, has_loose_bvar, head_beta, is_def_eq_mvar_self, is_def_eq_quick_mvar_mvar,
-    lower_loose_bvars, process_assignment_prime,
+    has_loose_bvar, is_def_eq_mvar_self, is_def_eq_quick_mvar_mvar, lower_loose_bvars,
+    process_assignment_prime,
 };
 use crate::funinfo::{default_whnf, fun_info, is_prop_type};
 use crate::level::{is_level_def_eq, is_list_level_def_eq};
@@ -107,20 +107,6 @@ fn full_reduction(mut cfg: Config) -> Config {
     cfg.zeta_delta = true;
     cfg.proj = ProjMode::YesWithDelta;
     cfg
-}
-
-/// `f` with the transparency raised to at least `t`.
-fn at_least<C: ArenaCtx, T>(
-    chk: &mut Checker<'_, C>,
-    t: Transparency,
-    f: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
-) -> R<T> {
-    let mut cfg = chk.ctx.config();
-    if cfg.transparency >= t {
-        return f(chk);
-    }
-    cfg.transparency = t;
-    C::with_config(chk, cfg, f)
 }
 
 /// `unfoldDefinition? e`: the value applied to the arguments, `betaRev` with zeta
@@ -449,16 +435,26 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
         e1 = b1;
         e2 = b2;
     }
-    // `isDefEqBindingDomain`
-    for (i, &x) in fvars.iter().enumerate() {
-        let ty = chk.local_decl(x).expect("a binder's variable").ty;
-        if !is_expr_def_eq_aux(chk, ty, ds2[i])? {
-            return Ok(false);
-        }
+    // The variables are in the local context of what is compared under them (`withLCtx'`).
+    let open = chk.ctx.mctx().open_locals.len();
+    for &x in &fvars {
+        let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
+        chk.ctx.mctx_mut().open_locals.push(c);
     }
-    let e1 = instantiate_rev(chk, e1, &fvars);
-    let e2 = instantiate_rev(chk, e2, &fvars);
-    is_expr_def_eq_aux(chk, e1, e2)
+    let r = (|| {
+        // `isDefEqBindingDomain`
+        for (i, &x) in fvars.iter().enumerate() {
+            let ty = chk.local_decl(x).expect("a binder's variable").ty;
+            if !is_expr_def_eq_aux(chk, ty, ds2[i])? {
+                return Ok(false);
+            }
+        }
+        let e1 = instantiate_rev(chk, e1, &fvars);
+        let e2 = instantiate_rev(chk, e2, &fvars);
+        is_expr_def_eq_aux(chk, e1, e2)
+    })();
+    chk.ctx.mctx_mut().open_locals.truncate(open);
+    r
 }
 
 /// `e.instantiateRev fvars`: loose `#i` (counting from the last) replaced.
@@ -975,10 +971,129 @@ fn is_def_eq_on_failure<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Exp
     if let Some(s2) = unstuck_mvar(chk, s)? {
         return is_expr_def_eq_aux(chk, t, s2);
     }
-    if C::may_unify_by_hint(chk, t, s) {
-        return decline("isDefEqOnFailure: tryUnificationHints");
+    try_unification_hints(chk, t, s)
+}
+
+/// `tryUnificationHints t s`: a hint whose pattern matches `t =?= s` at reducible
+/// transparency, its constraints then solved.
+fn try_unification_hints<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    if !chk.ctx.config().unification_hints || is_mvar(chk, t) {
+        return Ok(false);
+    }
+    // `withConfigWithKey { iota := false, proj := .no } <| hints.discrTree.getMatch t`.
+    let mut cfg = chk.ctx.config();
+    cfg.iota = false;
+    cfg.proj = crate::ProjMode::No;
+    let candidates = C::with_config(chk, cfg, |chk| C::unification_hint_candidates(chk, t))?;
+    for c in candidates {
+        if try_hint_candidate(chk, c, t, s)? {
+            return Ok(true);
+        }
     }
     Ok(false)
+}
+
+/// `tryUnificationHints.tryCandidate candidate`: the hint's universe parameters and binders as
+/// fresh metavariables (`lambdaMetaTelescope`), its pattern matched without hints, its
+/// constraints solved, its instance binders synthesized (declined).
+fn try_hint_candidate<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    c: NameId,
+    t: ExprId,
+    s: ExprId,
+) -> R<bool> {
+    check_point(chk, |chk| {
+        let Some(ci) = chk.find_or_load_const(c) else {
+            return decline("tryUnificationHints: a hint the environment lacks");
+        };
+        let lparams: Vec<NameId> = ci.cval().level_params.clone();
+        let mut us: Vec<LevelId> = Vec::with_capacity(lparams.len());
+        for _ in 0..lparams.len() {
+            let l = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
+            us.push(l);
+        }
+        let Some(value) = chk.constant_value(c) else {
+            return decline("tryUnificationHints: a hint without a value");
+        };
+        let val = chk.instantiate_level_params(value, &lparams, &us);
+        // `lambdaMetaTelescope val`
+        let mut xs: Vec<ExprId> = Vec::new();
+        let mut bis: Vec<BinderInfo> = Vec::new();
+        let mut body = val;
+        while let ExprView::Lam(_, d, b, bi) = chk.st.expr_view(body) {
+            let d = instantiate_rev(chk, d, &xs);
+            let lctx = chk.ctx.mctx().current_lctx();
+            let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
+                &mut chk.st,
+                d,
+                MVarKind::Natural,
+                lctx,
+                0,
+            );
+            xs.push(m);
+            bis.push(bi);
+            body = b;
+        }
+        let body = instantiate_rev(chk, body, &xs);
+        // The pattern, without hints, at reducible transparency (`isDefEqPattern`).
+        let mut cfg = chk.ctx.config();
+        cfg.unification_hints = false;
+        let hint = C::with_config(chk, cfg, |chk| -> R<Option<Vec<(ExprId, ExprId)>>> {
+            let Some((pattern, constraints)) = decode_unification_hint(chk, body) else {
+                return Ok(None);
+            };
+            let mut rcfg = chk.ctx.config();
+            rcfg.transparency = Transparency::Reducible;
+            let ok =
+                C::with_config(chk, rcfg, |chk| -> R<bool> {
+                    Ok(is_expr_def_eq_aux(chk, pattern.0, t)?
+                        && is_expr_def_eq_aux(chk, pattern.1, s)?)
+                })?;
+            Ok(ok.then_some(constraints))
+        })?;
+        let Some(constraints) = hint else {
+            return Ok(false);
+        };
+        for (l, r) in constraints {
+            if !is_expr_def_eq_aux(chk, l, r)? {
+                return Ok(false);
+            }
+        }
+        if bis.contains(&BinderInfo::InstImplicit) {
+            return decline("tryUnificationHints: an instance binder (trySynthInstance)");
+        }
+        Ok(true)
+    })
+}
+
+/// `decodeUnificationHint e`: `∀ (_ : l₁ = r₁) … , l = r`, the pattern `l = r` and the
+/// constraints in order (`None` for another shape).
+fn decode_unification_hint<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    mut e: ExprId,
+) -> Option<((ExprId, ExprId), Vec<(ExprId, ExprId)>)> {
+    let eq = chk.st.mk_name_from_dotted("Eq");
+    let decode = |chk: &mut Checker<'_, C>, e: ExprId| -> Option<(ExprId, ExprId)> {
+        let (f, args) = spine(chk, e);
+        match chk.st.expr_view(f) {
+            ExprView::Const(n, _) if n == eq && args.len() == 3 => Some((args[1], args[2])),
+            _ => None,
+        }
+    };
+    let mut cs = Vec::new();
+    loop {
+        match chk.st.expr_view(e) {
+            ExprView::Pi(_, d, b, _) => {
+                let c = decode(chk, d)?;
+                if chk.st.expr(b).loose_bvar_range() > 0 {
+                    return None;
+                }
+                cs.push(c);
+                e = b;
+            }
+            _ => return Some((decode(chk, e)?, cs)),
+        }
+    }
 }
 
 /// `trySynthPending e`: `false` unless instance synthesis would run (declined).
@@ -1648,11 +1763,4 @@ fn unfold_non_proj_fn_def_eq<C: ArenaCtx>(
         ),
         _ => unfold_reducible_def_eq(chk, ti, si, t, s),
     }
-}
-
-#[allow(dead_code)]
-fn _uses(chk: &mut Checker<'_, impl ArenaCtx>, e: ExprId) {
-    let _ = foreign_index(chk, e);
-    let _ = head_beta(chk, e);
-    let _ = at_least(chk, Transparency::Default, |_| Ok(()));
 }

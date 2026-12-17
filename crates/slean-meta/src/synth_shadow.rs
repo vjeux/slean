@@ -494,12 +494,7 @@ pub(crate) fn shadow(
         dec.fvar_decls.resize(dec.fvar_objs.len(), None);
         chk.ctx.fvars = dec.fvar_decls.clone();
         // The unification hints' heads, as the checker's names.
-        let (heads, other) = crate::unification_hint::hint_root_heads(&chk.ctx.env);
-        chk.ctx.hint_heads = heads
-            .iter()
-            .map(|n| chk.ctx.name_id(&mut chk.st, n))
-            .collect();
-        chk.ctx.hint_other = other;
+        chk.ctx.hints = Some(crate::unification_hint::recorded_hints_tree(&chk.ctx.env));
         chk.ctx.fvar_objs = dec.fvar_objs.clone();
         // The question's local context, ordered as Lean's (the decoded free variables numbered
         // as decoded, the others after them): new metavariables of the ambient context get it.

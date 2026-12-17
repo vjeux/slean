@@ -97,6 +97,8 @@ pub struct Config {
     pub quasi_pattern_approx: bool,
     /// `isDefEqStuckEx`
     pub is_def_eq_stuck_ex: bool,
+    /// `unificationHints`
+    pub unification_hints: bool,
     /// `offsetCnstrs`
     pub offset_cnstrs: bool,
     /// The context's `inTypeClassResolution`.
@@ -212,6 +214,9 @@ pub fn decline<T>(why: &'static str) -> R<T> {
     }))
 }
 
+/// The bit of a checker's own free variable's code in a local context ([`MVarDecl::lctx`]).
+pub const LOCAL_FVAR: u32 = 1 << 30;
+
 /// The message of Meta's `isDefEqStuck` exception ([`throw_stuck`]).
 pub const STUCK: &str = "isDefEqStuck";
 
@@ -239,8 +244,9 @@ pub struct MVarDecl {
     pub term: ExprId,
     /// Its type.
     pub ty: ExprId,
-    /// The foreign free variables (their indices, without [`FOREIGN_FVAR`]) of its local
-    /// context, in order (`LocalContext` order: what `isSubPrefixOf` compares).
+    /// The free variables of its local context in order (`LocalContext` order: what
+    /// `isSubPrefixOf` compares), by code: a foreign variable's index (without
+    /// [`FOREIGN_FVAR`]), a variable of the checker's with [`LOCAL_FVAR`].
     pub lctx: std::rc::Rc<[u32]>,
     /// The same as a set: the ones a value may mention.
     pub scope: FxHashSet<u32>,
@@ -298,6 +304,10 @@ pub struct MCtx {
     /// Inside a computation Meta answers from its cache: nothing it computes is recorded as
     /// computed (Meta would not have computed it).
     pub(crate) quiet: u32,
+    /// The question's local context (codes, [`MVarDecl::lctx`]): with the binders the engine
+    /// opened since ([`MCtx::current_lctx`]), a new metavariable's at the current position.
+    pub base_lctx: std::rc::Rc<[u32]>,
+    pub(crate) open_locals: Vec<u32>,
     instance_typed: FxHashSet<ExprId>,
 }
 
@@ -377,6 +387,19 @@ impl MCtx {
             }
         }
         true
+    }
+
+    /// The local context at the current position: the question's, then the binders the engine
+    /// opened (`isDefEqBinding`).
+    pub fn current_lctx(&self) -> std::rc::Rc<[u32]> {
+        if self.open_locals.is_empty() {
+            return self.base_lctx.clone();
+        }
+        self.base_lctx
+            .iter()
+            .chain(&self.open_locals)
+            .copied()
+            .collect()
     }
 
     /// `MVarId.isReadOnly`: its depth is not the context's.
@@ -524,8 +547,12 @@ impl MCtx {
 
     /// `mkFreshLevelMVar` at the current depth.
     pub fn mk_fresh_level_mvar<C: ReduceCtx>(&mut self, chk: &mut Checker<'_, C>) -> LevelId {
-        let n = self.fresh_name(&mut chk.st);
-        let level = chk.st.mk_level_mvar(n);
+        self.mk_fresh_level_mvar_in(&mut chk.st)
+    }
+
+    pub(crate) fn mk_fresh_level_mvar_in(&mut self, st: &mut slean_term::Local<'_>) -> LevelId {
+        let n = self.fresh_name(st);
+        let level = st.mk_level_mvar(n);
         self.by_level.insert(level, self.lmvars.len());
         self.lmvars.push(LMVarDecl {
             level,
@@ -626,15 +653,12 @@ pub trait ArenaCtx: ReduceCtx {
     /// `isMatcherCore env c`
     fn is_matcher(chk: &mut Checker<'_, Self>, c: NameId) -> bool;
 
-    /// Whether the environment has unification hints (`tryUnificationHints` could apply).
-    fn has_unification_hints(chk: &mut Checker<'_, Self>) -> bool;
-
     /// `unfoldProjInstWhenInstances? e`
     fn unfold_proj_inst(chk: &mut Checker<'_, Self>, e: ExprId) -> R<Option<ExprId>>;
 
-    /// Whether a unification hint may solve `t =?= s` (`tryUnificationHints`): a `false` the
-    /// engine reaches is then declined.
-    fn may_unify_by_hint(chk: &mut Checker<'_, Self>, t: ExprId, s: ExprId) -> bool;
+    /// The unification hints whose pattern may match `t`: `getMatch` of the hints' tree
+    /// (`tryUnificationHints`' candidates, in Lean's order).
+    fn unification_hint_candidates(chk: &mut Checker<'_, Self>, t: ExprId) -> R<Vec<NameId>>;
 
     /// `Meta.synthPending m` (`synthPendingImp`): instance synthesis for a stuck metavariable,
     /// `true` when it assigned `m`. The default declines whenever Lean would run a resolution (the
