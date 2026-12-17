@@ -797,11 +797,9 @@ fn mathlib_bisect(
     ))
 }
 
-/// spec 004 FR6, spec 036 FR5 (layer 1): the other supported Lean versions, each with the Cargo
-/// feature that selects it: every supported version but the default (vjeux, Dec 15: all four;
-/// 4.37 is the final release since multi-version's c975c384). Every
-/// `--versions-hours` (default 2) a cycle checks that slean-init and slean-cli compile for them (the coordinator, Dec 14: v4.36 ports twice broke
-/// the other versions unnoticed for hours).
+/// spec 004 FR6, spec 036 FR5 (layer 1): historical list of supported Lean versions (kept for unit
+/// tests; each release branch builds only its own version under spec 036 DEC-4).
+#[cfg(test)]
 pub const OTHER_VERSIONS: &[(&str, &str)] = &[
     ("4.33.1", "lean_4_33"),
     ("4.34.1", "lean_4_34"),
@@ -809,38 +807,9 @@ pub const OTHER_VERSIONS: &[(&str, &str)] = &[
     ("4.37.0", "lean_4_37"),
 ];
 
-/// Runs `c` in `root` with LEAN_SYSROOT unset (the check then reads the version's own elan
-/// toolchain): Ok, or its first errors.
-fn run_for_version(root: &Path, c: &mut Command) -> Result<(), String> {
-    let o = c
-        .current_dir(root)
-        .env_remove("LEAN_SYSROOT")
-        .output()
-        .map_err(|e| e.to_string())?;
-    if o.status.success() {
-        return Ok(());
-    }
-    let text = format!(
-        "{}{}",
-        String::from_utf8_lossy(&o.stdout),
-        String::from_utf8_lossy(&o.stderr)
-    );
-    Err(first_errors(&text, 4))
-}
-
-/// spec 004 FR6, spec 036 FR5: whether slean-init and slean-cli compile for the version `feature`
-/// selects, in its own target directory: `None`, or the first errors.
-fn version_compile(root: &Path, feature: &str) -> Option<String> {
-    let run = |c: &mut Command| run_for_version(root, c);
-    let target = root.join(format!("target/version-check-{feature}"));
-    run(Command::new("cargo")
-        .args(version_check_args(feature))
-        .env("CARGO_TARGET_DIR", &target))
-    .err()
-}
-
 /// spec 036 DEC-4: pure branches — `crates/slean-version/` and `lean_4_3*` features are gone;
 /// `version_check_args` checks the toolchain libraries directly.
+#[cfg(test)]
 pub fn version_check_args(_feature: &str) -> Vec<String> {
     let libs = crate::stdlib::TOOLCHAIN_LIBRARIES;
     let mut a: Vec<String> = ["check", "--lib", "-p", "slean-init"]
@@ -855,6 +824,7 @@ pub fn version_check_args(_feature: &str) -> Vec<String> {
 }
 
 /// The first `n` errors of a cargo output, each with its location line.
+#[cfg(test)]
 pub fn first_errors(text: &str, n: usize) -> String {
     let mut out: Vec<String> = vec![];
     let mut lines = text.lines().peekable();
@@ -883,6 +853,7 @@ pub fn first_errors(text: &str, n: usize) -> String {
 }
 
 /// The versions check's report line, and whether every version compiles.
+#[cfg(test)]
 pub fn versions_line(head: &str, results: &[(&str, Option<String>)], secs: u64) -> (String, bool) {
     let all = results.iter().all(|(_, e)| e.is_none());
     let parts: Vec<String> = results
